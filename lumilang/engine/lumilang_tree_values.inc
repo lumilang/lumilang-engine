@@ -128,6 +128,10 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
 {
     uint16_t at = (uint16_t) (record - s_tree.n);
+    if (record->kind == TK_INPUT) {   /* controls: a field opens the keyboard, a segmented one takes and reports its option (input_tapped()) */
+        tree_field_tap(context, at);
+        return;
+    }
     if (record->kind == TK_TOGGLE) {   /* controls: a toggle's tap turns it, as LVGL checks a checkable object at the lift, and its change is what it reports (on_change()) */
         tree_toggle_turn(at, !(record->state & TST_CHECKED));
         verb = LUMIK_CHANGE;

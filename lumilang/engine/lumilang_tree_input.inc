@@ -105,6 +105,7 @@ static void tree_on_release(ctx_t *c, int target)
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_touch(lv_event_code_t code, lv_point_t p)
 {
+    if (tree_keyboard_press(code, p)) return;   /* controls: the keyboard up over the tree takes every press */
     ctx_t c = tree_ctx();
     if (code == LV_EVENT_PRESSED) {
         s_tree_pointer = s_tree_now;

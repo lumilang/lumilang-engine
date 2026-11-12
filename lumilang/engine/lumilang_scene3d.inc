@@ -775,8 +775,12 @@ static bool s3_flow_tune(s3_t *g, ctx_t *c, uint16_t k, lumiv_t node)
 static void s3_flow_pts(s3_t *g)
 {
     lv_area_t o, cc;
+#if LUMILANG_RECORDS
+    group_coords(g->host, &o, &cc);   /* a record's box (lumilang_tree_kinds.inc) */
+#else
     lv_obj_get_coords(g->obj, &o);
     lv_obj_get_content_coords(g->obj, &cc);
+#endif
     for (uint16_t f = 0; f < g->n_flow; f++) {
         const s3_item_t *it = &g->item[g->flow[f].item];
         line_draw_t *ld = g->flow[f].ld;
@@ -1998,7 +2002,7 @@ static bool s3_flowing(const s3_t *g)
     return false;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
+#if !defined(LUMILANG_LVGL_MOCK) && !LUMILANG_RECORDS   /* records: no copy of what lies under a scene is kept */
 /* @cost O(flows) per rest; as s3_flowing */
 static void s3_rest(lv_timer_t *t)
 {
@@ -2014,7 +2018,7 @@ static void s3_rest(lv_timer_t *t)
 /* @cost O(depth x siblings) per turn after a rest; depth <= 14 (LUMILANG_MAX_DEPTH) */
 static void s3_hold_under(s3_t *g)
 {
-#ifndef LUMILANG_LVGL_MOCK
+#if !defined(LUMILANG_LVGL_MOCK) && !LUMILANG_RECORDS
     if (g->hold && !lv_timer_get_paused(g->hold)) {
         lv_timer_reset(g->hold);
         return;
@@ -2232,7 +2236,11 @@ static void s3_draw_line(const s3_t *g, lv_layer_t *layer, const lv_area_t *cc, 
     }
     if (!ld) return;
     lv_area_t o;
+#if LUMILANG_RECORDS
+    group_coords(g->host, &o, NULL);
+#else
     lv_obj_get_coords(g->obj, &o);
+#endif
     line_flow_draw(ld, layer, &o, LV_OPA_COVER);
 }
 
@@ -2423,7 +2431,11 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
 {
 #ifndef LUMILANG_LVGL_MOCK
     lv_area_t cc;
+#if LUMILANG_RECORDS
+    group_coords(g->host, NULL, &cc);
+#else
     lv_obj_get_content_coords(g->obj, &cc);
+#endif
     const lv_area_t *clip = &layer->_clip_area;
     for (uint16_t o = 0; o < g->n_ord; o++) {
         const s3_box_t *reach = &g->reach[o];
@@ -2514,6 +2526,19 @@ static bool s3_named(const s3_t *g, int k, lumiv_t names)
     return false;
 }
 
+#if LUMILANG_RECORDS
+/* records: scene `g`'s box inside its record's padding (`*cc`, an object's content box), and whether screen point (x, y)
+ * lands in it where it shows: a scene of the entered tree, so a press lands in one tree (s3_hit()). */
+/* @cost O(trees x hosts + depth) per call; as tree_host_record and tree_shown_up */
+static bool s3_record_under(const s3_t *g, int32_t x, int32_t y, lv_area_t *cc)
+{
+    const tree_node_t *record = tree_host_record(g->host);
+    if (!record || !tree_shown_up((uint16_t) (record - s_tree.n))) return false;
+    group_coords(g->host, NULL, cc);
+    return x >= cc->x1 && x <= cc->x2 && y >= cc->y1 && y <= cc->y2;
+}
+#endif
+
 /* Whether screen point (x, y) lands on a 3D item named in `names` (an id or a list) where it shows: its drawn faces and
  * decals, not where another item covers it or where it is turned away. @req UI-88 */
 /* @cost O(scenes x items x kids x faces x pts) per press; as s3_item_at; bounded: each face once a scene */
@@ -2521,8 +2546,12 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 {
     for (const s3_t *g = s_s3; g; g = g->next) {
         lv_area_t cc;
+#if LUMILANG_RECORDS
+        if (!s3_record_under(g, x, y, &cc)) continue;
+#else
         lv_obj_get_content_coords(g->obj, &cc);
         if (x < cc.x1 || x > cc.x2 || y < cc.y1 || y > cc.y2 || !lv_obj_is_visible(g->obj)) continue;
+#endif
         int top = -1;
         hit_pt_t u = { 2 * (x - cc.x1) + 1, 2 * (y - cc.y1) + 1 };
         for (uint16_t o = 0; o < g->n_ord; o++) s3_item_at(g, g->ord[o], u, &top);
@@ -2534,10 +2563,30 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 
 /* ------------------------------------------------------------ the widget --- */
 
+#if LUMILANG_RECORDS
+/* records: whether a scene's box inside its record's padding, as an object's content box, is not the size last kept,
+ * which then keeps the new one (shapes_resized()). */
+/* @cost O(trees x hosts) per call; as group_coords */
+static bool scene_record_resized(s3_t *scene)
+{
+    lv_area_t content;
+    group_coords(scene->host, NULL, &content);
+    int32_t w = lv_area_get_width(&content), h = lv_area_get_height(&content);
+    if (w == scene->lay_w && h == scene->lay_h) return false;
+    scene->lay_w = w;
+    scene->lay_h = h;
+    return true;
+}
+#endif
+
 /* @cost O(items x (cls + faces) + verts) per resize; as s3_update */
 static void scene_layout_changed(s3_t *scene)
 {
+#if LUMILANG_RECORDS
+    if (!scene_record_resized(scene)) return;
+#else
     if (!shapes_resized(scene->obj, &scene->lay_w, &scene->lay_h)) return;
+#endif
     s3_layout(scene);
     s3_update(scene, s3_state(scene), true);
 }
@@ -2694,8 +2743,68 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
     s_scene_hit = s3_hit;   /* the press path (lumilang_hit.inc) asks scenes only once one exists */
 #endif
     s_scene_retheme = s3_retheme;
+#if LUMILANG_RECORDS
+    if (!object) {   /* records: the record being built hosts its group, and the tree draws, patches and frees it */
+        if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {
+            s3_free(scene);
+            tree_refused("memory");
+        }
+        return;
+    }
+#endif
     lv_obj_add_event_cb(object, s3_cb, LV_EVENT_DELETE, scene);
     lv_obj_add_event_cb(object, s3_cb, LV_EVENT_SIZE_CHANGED, scene);
     lv_obj_add_event_cb(object, s3_cb, LV_EVENT_DRAW_MAIN, scene);
     lumip_add(context, object, node, LUMIP_SHAPES, false);
 }
+
+#if LUMILANG_RECORDS
+/* records: the scene whose host group is `group` (lumilang_tree_kinds.inc hosts it); NULL for a group that is no scene. */
+/* @cost O(scenes) per call; scenes: those built, a handful */
+static s3_t *scene_of_group(const shapes_t *group)
+{
+    for (s3_t *scene = s_s3; scene; scene = scene->next)
+        if (scene->host == group) return scene;
+    return NULL;
+}
+
+/* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does. */
+/* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_layout_changed and s3_draw */
+static bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
+{
+    s3_t *scene = scene_of_group(group);
+    if (!scene) return false;
+    scene_layout_changed(scene);
+    s3_draw(scene, layer);
+    return true;
+}
+
+/* records: a state change read by a hosted scene, as its patch entry reads it (s3_patch()). */
+/* @cost O(scenes + items x (cls + faces) + verts) per patch; as scene_of_group and s3_update */
+static bool scene_record_patch(shapes_t *group, lumiv_t state)
+{
+    s3_t *scene = scene_of_group(group);
+    if (scene) s3_update(scene, state, false);
+    return scene != NULL;
+}
+
+/* records: a hosted scene freed with its tree, as its object's DELETE frees it. */
+/* @cost O(scenes) per free; as scene_of_group and s3_free */
+static bool scene_record_free(shapes_t *group)
+{
+    s3_t *scene = scene_of_group(group);
+    if (scene) s3_free(scene);
+    return scene != NULL;
+}
+
+/* records: the host group of the scene whose flow line `line` is, whose record's box its dots are drawn and repainted
+ * in; NULL for any other line. */
+/* @cost O(scenes x flows) per call; scenes and their flow lines: a handful each */
+static const shapes_t *scene_flow_group(const line_draw_t *line)
+{
+    for (const s3_t *scene = s_s3; scene; scene = scene->next)
+        for (uint16_t flow = 0; flow < scene->n_flow; flow++)
+            if (scene->flow[flow].ld == line) return scene->host;
+    return NULL;
+}
+#endif
