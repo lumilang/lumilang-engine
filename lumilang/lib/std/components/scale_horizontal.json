@@ -24,7 +24,8 @@
     "half": "{floor(sw / 2)}",
     "high": "{ceil((sw - 1) / 2)}",
     "sl": "{flip ? -tl : tl}",
-    "slm": "{flip ? -ml : ml}"
+    "slm": "{flip ? -ml : ml}",
+    "majors": 6
   },
   "classes": {
     "major": {
@@ -53,12 +54,11 @@
         "count": {
           "param": "ticks"
         },
-        "as": "k",
         "children": [
           {
             "type": "box",
             "class": [
-              "{k % major_every ? 'minor' : 'major'}",
+              "{i % major_every ? 'minor' : 'major'}",
               {
                 "param": "look"
               },
@@ -71,20 +71,28 @@
                 "param": "tint"
               }
             },
-            "hidden": "{k % major_every ? ml <= 0 : tl <= 0}",
+            "hidden": "{i % major_every ? ml <= 0 : tl <= 0}",
             "width": {
               "param": "sw"
             },
-            "height": "{abs((k % major_every ? slm : sl))}",
+            "height": "{abs((i % major_every ? slm : sl))}",
             "anchor": [
               0,
               0
             ],
             "at": [
-              "{((k == ticks - 1 ? w - 1 : floor(k * w / (ticks - 1))) - high) * 100 / w}",
-              "{((flip ? h - 1 + half : half) + min((k % major_every ? slm : sl), 0)) * 100 / h}"
+              "{((i == ticks - 1 ? w - 1 : floor(i * w / (ticks - 1))) - high) * 100 / w}",
+              "{((flip ? h - 1 + half : half) + min((i % major_every ? slm : sl), 0)) * 100 / h}"
             ]
-          },
+          }
+        ]
+      },
+      {
+        "type": "repeat",
+        "count": {
+          "param": "majors"
+        },
+        "children": [
           {
             "type": "label",
             "class": {
@@ -93,14 +101,14 @@
             "style": {
               "param": "label_style"
             },
-            "text": "{fixed(min + k * (max - min) / (ticks - 1), dec)}",
-            "hidden": "{!labels || k % major_every != 0}",
+            "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+            "hidden": "{!labels || 0}",
             "anchor": [
               50,
               "{flip ? 100 : 0}"
             ],
             "at": [
-              "{(k == ticks - 1 ? w - 1 : floor(k * w / (ticks - 1))) * 100 / w}",
+              "{(i * major_every == ticks - 1 ? w - 1 : floor(i * major_every * w / (ticks - 1))) * 100 / w}",
               "{((flip ? h - 1 + half : half) + sl) * 100 / h}"
             ]
           }
