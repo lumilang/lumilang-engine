@@ -54,8 +54,8 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_dumped(int at) { return tree_shown_up((uint16_t) at); }
 
-/* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows:
- * the dump's flat list is the screen's, on either build. */
+/* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows
+ * of the screen: the dump's flat list is the screen's, on either build; the console's top plane has them. */
 /* @cost O(depth) per step; as tree_after */
 static uint16_t tree_dump_after(uint16_t at)
 {
@@ -67,27 +67,37 @@ static uint16_t tree_dump_after(uint16_t at)
 /* @cost O(depth) per record; as tree_dumped */
 static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : tree_captioned(s_tree.n[at].kind) && s_tree.n[at].text ? 2 : 1; }
 
-/* The dump rows of the records before record `end`, in the order the tree is drawn (tree_after): the row a dump
- * gives `end` itself. */
+/* The dump rows of the records before record `end` on the screen or (`top`) the top plane, in the order the tree is
+ * drawn (tree_dump_record): the row a dump gives `end` itself, a scrim's its layer's hold. */
 /* @cost O(nodes x depth) per call; as tree_dumped over the records */
-static int tree_dump_rows(int end)
+static int tree_dump_rows(int end, bool top)
 {
     int rows = 0;
-    for (uint16_t at = 0; at != TREE_NONE && at != end; at = tree_dump_after(at)) rows += tree_dump_own(at);
+    for (uint16_t at = top ? s_tree.n[0].next : 0; at != TREE_NONE && at != end; at = top ? tree_after(at) : tree_dump_after(at))
+        rows += tree_dump_own(at) + (top && tree_scrim(&s_tree.n[at]));
     return rows;
 }
 
-/* The record of dump row `index`, the records in the order the tree is drawn, -1 past the last; `label`: the row is
- * its text's label. */
+/* The parts of a record a dump row stands for: the record itself, its text's label, its layer's hold. */
+enum { TREE_ROW_OWN, TREE_ROW_LABEL, TREE_ROW_HOLD };
+
+/* The record of dump row `index`, the records in the order the tree is drawn, -1 past the last, and which of its parts
+ * the row is. On the screen (`top` false) the document's root and what it holds; on the top plane the layers that are
+ * up, where the objects hold each (SPEC.md section 11: the dump names `<id>`, `<id>.scrim` and `<id>.sheet`): a
+ * scrim's first row is its layer's hold, which holds the scrim and the sheet side by side. */
 /* @cost O(nodes x depth) per row; as tree_dumped over the records */
-static int tree_dump_record(int index, bool *label)
+static int tree_dump_record(int index, bool top, int *part)
 {
     int rows = 0;
-    for (uint16_t at = 0; at != TREE_NONE; rows += tree_dump_own(at), at = tree_dump_after(at))
-        if (index < rows + tree_dump_own(at)) {
-            *label = index > rows;
+    for (uint16_t at = top ? s_tree.n[0].next : 0; at != TREE_NONE; at = top ? tree_after(at) : tree_dump_after(at)) {
+        bool scrim = top && tree_scrim(&s_tree.n[at]);
+        int own = tree_dump_own(at) + scrim;
+        if (index < rows + own) {
+            *part = index == rows ? (scrim ? TREE_ROW_HOLD : TREE_ROW_OWN) : (scrim ? TREE_ROW_OWN : TREE_ROW_LABEL);
             return at;
         }
+        rows += own;
+    }
     return -1;
 }
 
@@ -176,7 +186,7 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
     }
     row->font = tree_font(r);
     row->color = r->kind != TK_IMAGE ? tree_dump_color(r, true) : r->parent == TREE_NONE ? s_tree.color : tree_dump_color(&s_tree.n[r->parent], false);   /* an image's is the text colour around it, its tint apart */
-    row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent);
+    row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent, false);
     row->hidden = !tree_shown(r);
     tree_dump_press(r, row, node);
     const tree_lay_t *lay = tree_lay(r);   /* layout: a grid's columns, a grid child's span */
@@ -260,7 +270,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->scrollbar = true;
     row->scroll_at = row->scroll_max = 0;
     row->scrolling = false;
-    row->parent = tree_dump_rows(at);
+    row->parent = tree_dump_rows(at, false);
     row->depth++;
     row->clickable = row->checked = row->pressed = row->focused = row->edited = row->dragging = false;
     row->ring = 0;
@@ -269,24 +279,72 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->grab_pad = -1;
 }
 
+/* layers: a scrim's two rows as the objects give them, the hold's (`hold`: the panel less the bar, named by the layer's
+ * whole id, taking no press) and its own, beside the sheet under the hold; both unstyled objects (LVGL's default text
+ * colour, no font); the scrim reports its layer's `on.dismiss` with the note layer_dismiss() gives it. */
+/* @cost O(keys + bytes) per row; as tree_scrim_verb */
+static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_record_t *row)
+{
+    static char verb[LUMILANG_TEXT_MAX], name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+    row->font = NULL;
+    row->depth = hold ? 1 : 2;
+    ctx_t c = tree_ctx();
+    scope_read_in(&c, r->scope);
+    lumiv_t layer = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    if (hold) {
+        const char *given = node_id_of(&c, layer);
+        strlcpy(name, given ? given : "", sizeof name);
+        row->id = name;
+        row->clickable = row->grounded = false;
+        row->tap = row->note = NULL;
+        return;
+    }
+    bool asked;
+    const char *tap = tree_scrim_verb(&c, layer, &asked);
+    if (tap) strlcpy(verb, tap, sizeof verb);
+    row->tap = tap ? verb : NULL;
+    lumiv_t dismiss = lumiv_get(layer, LUMIK_DISMISS);
+    row->note = tap ? "layer scrim: modal, tap outside emits the dismiss verb"
+              : lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_BUTTON ? "layer scrim: modal, dismiss by a button in the sheet"
+                                                                      : "layer scrim: modal, dismiss none";
+}
+
+/* layers: a row of the top plane: its parent row there (-1 for a hold). Nothing under the plane paints: where no record
+ * above paints, a scrim, a sheet and a button are their own ground, as the dump's ground_of() starts from an object's
+ * own colour (the sheet's is style_ground()'s). */
+/* @cost O(nodes x depth + keys + bytes) per row; as tree_dump_rows and tree_dump_scrim */
+static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    row->parent = part == TREE_ROW_HOLD ? -1 : tree_dump_rows(part != TREE_ROW_OWN || tree_scrim(r) ? at : r->parent, true);
+    if (part != TREE_ROW_LABEL && !row->grounded && (tree_scrim(r) || tree_sheet(r) || r->kind == TK_BUTTON)) {
+        row->grounded = true;
+        row->ground = row->ground_far = tree_sheet(r) ? token_by_id(LUMIVV_BG) : r->bg;
+    }
+    if (tree_scrim(r)) tree_dump_scrim(r, part == TREE_ROW_HOLD, row);
+}
+
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
- * row under its object. */
+ * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there. */
 /* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
 static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
-    tree_t *tree = tree_drawing(object);
+    bool top = object == lv_layer_top();
+    tree_t *tree = tree_drawing(top ? lv_screen_active() : object);
     if (!tree || index < 0) return false;
     tree_t *was = tree_enter(tree);
-    bool label = false;
-    int at = tree_dump_record(index, &label);
+    int part = TREE_ROW_OWN;
+    int at = tree_dump_record(index, top, &part);
     if (at >= 0) {
         tree_dump_fields(at, row);
         tree_dump_ground(&s_tree.n[at], row);
-        if (label) {
+        if (part == TREE_ROW_LABEL) {
             tree_dump_label(&s_tree.n[at], at, row);
             row->virt = NULL;   /* a row's item is its root's, as the objects mark it */
             row->item = -1;
         }
+        if (top) tree_dump_layer(at, part, row);
     }
     tree_leave(was);
     return at >= 0;
