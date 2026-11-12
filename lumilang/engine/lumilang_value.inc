@@ -253,7 +253,8 @@ static bool compile_unit(value_compiler_t *c)
     return !(c->at < c->end && is_letter(*c->at));
 }
 
-/* A literal, rounded once to its float (number_of_digits()), and its unit; the float's zero low bytes are not kept. */
+/* A literal, rounded once to its float (number_of_text(): Clinger's one division when it fits), and its unit; the
+ * float's zero low bytes are not kept. */
 /* @cost O(len) per number; len <= 255 */
 static bool compile_number(value_compiler_t *c)
 {
@@ -263,7 +264,7 @@ static bool compile_number(value_compiler_t *c)
         if (++c->at >= c->end || !is_digit(*c->at)) return false;   /* "5." */
         while (c->at < c->end && is_digit(*c->at)) c->at++;
     }
-    uint32_t bits = float_bits(number_of_digits(from, c->at));
+    uint32_t bits = float_bits(number_of_text(from, (unsigned) (c->at - from)));
     unsigned bytes = bits ? 4 - (unsigned) __builtin_ctz(bits) / 8 : 0;
     if (!compile_emit(c, (uint8_t) (OP_NUMBER + bytes), 1)) return false;
     for (unsigned k = 0; k < bytes; k++) if (!compile_emit(c, (uint8_t) (bits >> (24 - 8 * k)), 0)) return false;
