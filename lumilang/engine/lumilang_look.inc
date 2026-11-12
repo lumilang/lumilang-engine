@@ -785,32 +785,27 @@ static void look_drop(look_node_t *n, look_entry_t *en, uint32_t now)
     en->tl = (look_time_t) { .t0 = now, .u0 = look_u(n, en, now), .phase = LE_IDLE };
 }
 
-/* Whether track `t` still runs the finish of entry `en`'s pass, the one-way loop's way out (look_finish_ms()). */
-static inline __attribute__((always_inline)) bool look_finishes(const look_node_t *n, const look_entry_t *en, const look_track_t *t, uint32_t now)
-{
-    return t->tw_fin == (uint8_t) (en - n->entry) + 1 && (t->flags & LT_TWEEN) && now - t->tw_t0 < t->tw_ms;
-}
-
 /* A loop that comes on while its finish still runs takes up at the phase that finish has reached, so it goes on forward. @req UI-67 */
 /* @cost O(tracks x sets) per entry that comes on; tracks and sets <= LP__N */
 static void look_resume(look_node_t *n, look_entry_t *en, uint32_t now)
 {
     look_track_t *end = n->track + n->n_tracks;
     for (look_track_t *t = n->track; t < end; t++) {
-        if (!look_finishes(n, en, t, now)) continue;
+        if (t->tw_fin != (uint8_t) (en - n->entry) + 1 || !(t->flags & LT_TWEEN) || now - t->tw_t0 >= t->tw_ms) continue;
         look_set_t *s = (look_set_t *) look_set_of(n, en, t->lp);
         s->u0 += (uint32_t) ((int64_t) look_pass_left(s) * trig_curve(t->tw_curve, now - t->tw_t0, t->tw_ms) / TRIG_SPAN);
     }
 }
 
 #if LOOK_RECORDS
-/* Records: an entry that comes on again with no finish of its own running starts its passes over, its phase counted
- * from the tick its condition turned true, as a fresh build at that state starts it (SPEC section 9, UI-67; DEC-264). */
+/* Records: an entry that comes on again with no finish of its own running (look_resume()'s test) starts its passes
+ * over, its phase counted from the tick its condition turned true, as a fresh build at that state starts it (SPEC
+ * section 9, UI-67; DEC-264). */
 /* @cost O(tracks + sets) per entry that comes on; tracks and sets <= LP__N */
 static bool look_restarts(look_node_t *n, look_entry_t *en, uint32_t now)
 {
     for (const look_track_t *t = n->track; t < n->track + n->n_tracks; t++)
-        if (look_finishes(n, en, t, now)) return false;
+        if (t->tw_fin == (uint8_t) (en - n->entry) + 1 && (t->flags & LT_TWEEN) && now - t->tw_t0 < t->tw_ms) return false;
     for (uint8_t k = 0; k < en->n_sets; k++) n->set[en->first_set + k].u0 = 0;
     return true;
 }
