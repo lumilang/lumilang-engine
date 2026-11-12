@@ -108,6 +108,27 @@ typedef struct {
     bool coloured;      /* a class states `background-color` */
 } tree_paint_read_t;
 
+enum { TPC_NONE, TPC_BOX, TPC_FILL };   /* what a class states of the paint keys: none; a colour, its opacity or a ramp; a fill key */
+
+/* What a class states of the keys tree_paint_class() reads, in one pass over it and over its size classes' patches: a
+ * fill key (fill_states()'s answer), else a colour, its opacity or a ramp, else none, as most classes of a text. */
+/* @cost O(keys) per class; keys <= 48, six patches, as fill_states */
+static int tree_class_paints(lumiv_t style, lumiv_t when)
+{
+    int states = TPC_NONE;
+    for (int patch = -1; patch < (lumiv_ok(when) ? N_CLASSES : 0); patch++) {
+        lumiv_t body = patch < 0 ? style : lumiv_get(when, LUMIK_CLASS_FIRST + patch);
+        LUMIV_FOREACH(value, body) {
+            int key = lumiv_key(value);
+#if LUMILANG_FILL
+            if ((key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_BLUR) || key == LUMIK_FILL_GLOW_AT) return TPC_FILL;
+#endif
+            if (key == LUMIK_BACKGROUND_COLOR || key == LUMIK_BACKGROUND_OPACITY || key == LUMIK_GRADIENT_TO) states = TPC_BOX;
+        }
+    }
+    return states;
+}
+
 /* One class onto the read, over an earlier class's, as apply_style_obj() lays it on the object: a class with a fill key
  * goes to the paint kernel (apply_fill_to, as apply_fill), else its `gradient-to` is LVGL's ramp (apply_gradient_read,
  * as apply_grad_style); the no-ladder hairline where a card colour has no border (hairline_wanted). */
@@ -115,10 +136,12 @@ typedef struct {
 static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *read)
 {
     lumiv_t when = lumiv_get(style, LUMIK_WHEN), value;
+    int states = tree_class_paints(style, when);
+    if (states == TPC_NONE) return;
     lv_color_t to;
     lv_grad_dir_t direction;
 #if LUMILANG_FILL
-    if (fill_states(style)) {
+    if (states == TPC_FILL) {
         if (!read->keys.fill) read->keys.fill = paint_new();
         if (read->keys.fill) apply_fill_to(context, read->keys.fill, style, when);
     } else
