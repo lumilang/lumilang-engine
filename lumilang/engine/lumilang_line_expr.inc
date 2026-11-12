@@ -8,6 +8,7 @@
  * tick (every frame). @req UI-43 @req UI-44 @req UI-31 */
 enum { PT_VW, PT_VH, PT_MM, PT_PX, PT_PCT, PT_W, PT_H, PT_PROGRESS, PT_N_RESERVED };
 static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "px", "pct", "w", "h", "progress" };
+static const uint8_t PT_EXPR_RESERVED_LEN[PT_N_RESERVED] = { 2, 2, 2, 2, 3, 1, 1, 8 };
 
 /* The names one line_pt_expr_apply() pass read, as the numbers the evaluator runs on: a name is classified and read
  * once a line (a box name once an axis), not once a point. Keyed by value_key()'s pointer, one per key id. */
@@ -32,14 +33,18 @@ typedef struct {
     const value_code_t *tx;       /* the expression being evaluated: a ctx_t lookup memoises its names through it */
 } pt_expr_lookup_ctx_t;
 
-/* @cost O(1) per call; bounded: the reserved-name table is fixed */
+/* The reserved word `name` is, or -1: only a word of its length and first letter is compared, so the cost follows the
+ * name and not where its bytes sit. */
+/* @cost O(1) per call; bounded: the reserved-name table is fixed, a word at most 8 bytes */
 static int pt_expr_reserved(const char *name, unsigned len)
 {
     int k = PT_N_RESERVED;
-    while (--k >= 0 && (strncmp(PT_EXPR_RESERVED[k], name, len) || PT_EXPR_RESERVED[k][len])) {}
+    while (--k >= 0 && (PT_EXPR_RESERVED_LEN[k] != len || PT_EXPR_RESERVED[k][0] != name[0]
+                        || memcmp(PT_EXPR_RESERVED[k], name, len))) {}
     return k;
 }
 
+_Static_assert(sizeof PT_EXPR_RESERVED_LEN == PT_N_RESERVED, "a length per word");
 _Static_assert(PT_VW == 0 && PT_VH == 1, "reserved_name_number() compares PT_VW/PT_VH with the axis (0 = x, 1 = y)");
 
 /* A reserved name's number: its exact quotient rounded once (one float division of two exact integers). */
