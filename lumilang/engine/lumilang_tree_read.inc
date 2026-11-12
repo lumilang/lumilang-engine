@@ -58,21 +58,10 @@ static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int d
 
 enum { TREE_PICKS_RESHAPE = 2 };   /* tree_node_t.picks: a pick read again where it stands that may move a box key; an odd figure is tree_picks_fold()'s */
 
-/* A text, tint or border colour only a pick states (`unset`, repaint_pick()'s) that the record holds from its build:
- * the object would hold a value of its own a patch cannot put back (repaint_unsettable()), unless it is the theme's
- * text colour. */
-/* @cost O(classes) per node; as tree_key */
-static bool tree_pick_held(ctx_t *c, const tree_node_t *r, lumiv_t node, int unset)
-{
-    if ((unset & 4) && (r->state & TST_OWN_COLOR) && !lv_color_eq(r->color, token_by_id(LUMIVV_FG))) return true;
-    if ((unset & 8) && (lumiv_ok(P(c, node, LUMIK_TINT)) || lumiv_ok(tree_key(c, node, LUMIK_TINT)))) return true;
-    return (unset & 16) && r->paint && (s_tree.paint[r->paint - 1].flags & TP_BORDER_COLOR);
-}
-
-/* At the build, a `class` that names a class by a value reading the state, as record_class_pick() takes it. A pick
- * repaint_pick() moves in place is read again at every patch (patch_repaint()); any other is structural, the object
- * a gate holding one figure per value: the record keeps their fold, which a patch holds it to (tree_picks_hold). The
- * screen stands in for the widget the verdict asks; what a widget would hold of its own is tree_pick_held()'s. */
+/* At the build, a `class` that names a class by a value reading the state. A pick repaint_pick() moves in place, one
+ * whose every class states the keys it paints, is read again at every patch (tree_paint, tree_reread); of any other,
+ * one that can leave a colour unstated (`unset`) among them, the record keeps the fold, and is read again from nothing
+ * when a patch finds another (tree_patch_classes). The screen stands in for the widget the verdict asks. */
 /* @cost O(refs x (program + keys) + cls x keys) per node; as tree_picks_fold and repaint_pick */
 static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -81,20 +70,30 @@ static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!r->picks) return;
     r->flags |= TF_DYN;
     int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
-    if (!keys || tree_pick_held(c, r, node, unset)) return;
+    if (!keys || unset) return;
     r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : 0;
 }
 
-/* A state change at a record with a structural pick: whether the object path's gate would hold, by the comparison its
- * patch makes (entry_holds()): each value's class read again in the patch's context, which holds no classes of the
- * document, against the figure of the build. So a pick of a document class holds while the build named none, and
- * moves at every patch once it named one: the record follows that, stale or read again, as the object does. */
-/* @cost O(refs x (program + keys)) per record; as tree_picks_fold */
-static bool tree_picks_hold(const ctx_t *c, const tree_node_t *r, lumiv_t node)
+/* tree_pick_looks()'s walk over the names a class value can give: false, which ends it, at a class that states a `while`. */
+/* @cost O(keys) per name; keys = a styles object's names, as class_by_name */
+static bool tree_pick_name_plain(void *user, const char *name, unsigned len)
 {
-    ctx_t plain = *c;
-    plain.styles = lumiv_none();
-    return tree_picks_fold(&plain, patched(c, node, LUMIK_CLASS), 0, 0) == r->picks;
+    pick_names_t *names = user;
+    return !len || !lumiv_ok(lumiv_get(class_by_name(names->c, names->v, name, len), LUMIK_WHILE));
+}
+
+/* Whether a class the record's `class` can name by the state, down every branch, states a `while` (or cannot be told):
+ * a look is read at a build alone, so a record whose pick moves between such classes is not read again in place. */
+/* @cost O(refs x (program + keys)) per class list; refs = its entries, nested at most LUMILANG_NODE_CLASSES deep, as value_names_each */
+static bool tree_pick_looks(ctx_t *c, lumiv_t ref, int depth)
+{
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(named, ref)
+            if (depth > LUMILANG_NODE_CLASSES || tree_pick_looks(c, named, depth + 1)) return true;
+        return false;
+    }
+    pick_names_t names = { c, ref, 0, 0, false };
+    return value_is(ref) && value_string_reads(c, ref) && !value_names_each(c, ref, tree_pick_name_plain, &names);
 }
 
 /* @cost O(classes + nodes x tracks) per read; as tree_key and tree_tint_children; bounded: the subtree walk runs only when the colour moved */

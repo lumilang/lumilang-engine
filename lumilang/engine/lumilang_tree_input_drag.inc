@@ -40,13 +40,14 @@ static void tree_drag_state(bool on)
     tree_leave(was);
 }
 
-/* What the drag maps over: the record's content box, the whole box on an axis padding empties (drag_area_of()). */
+/* What the drag maps over: the record's content box, inside its padding and its border as lv_obj_get_content_coords()
+ * gives an object's, the whole box on an axis they empty (drag_area_of()). */
 
 static drag_box_t tree_drag_area_in(void)
 {
     const tree_node_t *r = &s_tree.n[s_tree_input.host];
     drag_box_t box = { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 };
-    return drag_area((drag_box_t) { box.x1 + r->pad[3], box.y1 + r->pad[0], box.x2 - r->pad[1], box.y2 - r->pad[2] }, box);
+    return drag_area((drag_box_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) }, box);
 }
 
 /* The drag part asks from its own gesture, outside every tree: the pointer's tree is entered for the answer. */
