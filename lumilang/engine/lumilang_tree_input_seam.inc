@@ -8,7 +8,8 @@
 typedef struct {
     bool (*hosts)(const lv_obj_t *object);                         /* tree_drag_hosts() */
     bool (*on_tap)(void);                                          /* tree_drag_on_tap() */
-    bool (*across)(void);                                          /* tree_drag_across() */
+    unsigned char (*bind_kind)(void);                              /* tree_drag_bind_kind() */
+    void (*ring)(drag_axis_t *axis);                               /* tree_drag_ring() */
     void (*state)(bool on);                                        /* tree_drag_state() */
     drag_box_t (*area)(void);                                      /* tree_drag_area() */
     void (*shift)(const lv_obj_t *object, lv_point_t *point);      /* tree_drag_shift() */

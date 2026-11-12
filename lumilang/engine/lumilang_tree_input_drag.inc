@@ -15,14 +15,30 @@ static bool tree_drag_hosts(const lv_obj_t *object)
 /* The press landed on a tap inside or over the drag record, not on it (drag_on_tap()). */
 static bool tree_drag_on_tap(void) { return s_tree_input.target != s_tree_input.host; }
 
-/* The host record is a bound slider along its width, as lv_slider reads its box (slider_across()). */
+/* The one part a bound host record drags on: the angle over an arc's ring, else a slider's own axis, along its width
+ * where it is at least as wide as tall, as lv_slider reads its box (slider_across()). */
 /* @cost O(trees) per call; as tree_leave */
-static bool tree_drag_across(void)
+static unsigned char tree_drag_bind_kind(void)
 {
     tree_t *was = tree_enter(s_tree_pointer);
-    bool across = s_tree.n[s_tree_input.host].w >= s_tree.n[s_tree_input.host].h;
+    const tree_node_t *host = &s_tree.n[s_tree_input.host];
+    unsigned char kind = host->kind == TK_ARC ? DRAG_ANGLE : host->w >= host->h ? DRAG_X : DRAG_Y;
     tree_leave(was);
-    return across;
+    return kind;
+}
+
+/* A bound arc record's ring on its drag part: its track's angles, as arc_track() reads an arc object's. */
+/* @cost O(trees + hosts + readings) per call; as tree_leave, tree_host_of and tree_reading_of */
+static void tree_drag_ring(drag_axis_t *axis)
+{
+    tree_t *was = tree_enter(s_tree_pointer);
+    const tree_arc_t *block = tree_host_of((uint16_t) s_tree_input.host);
+    const tree_reading_t *reading = tree_reading_of((uint16_t) s_tree_input.host);
+    if (block && reading) {
+        arc_shape_t ring = tree_arc_shape(block, reading);
+        arc_track_in(&ring, axis);
+    }
+    tree_leave(was);
 }
 
 /* `dragging` on the drag record and everything in it (drag_state_tree()); a tap the press was handed over from stops looking pressed. */
@@ -107,6 +123,7 @@ static int tree_drag_of(int target, int under)
 static void tree_drag_press(int target, int under)
 {
     int host = tree_drag_of(target, under);
+    if (host >= 0 && host == target && (s_tree.n[host].state & TST_DISABLED)) host = -1;   /* a disabled record takes no press (SPEC section 5): a bound slider or arc that is disabled is not dragged */
     s_tree_input.hears = host >= 0;
     if (host < 0) return;
     if (drag_obj() == s_tree.root) drag_settle();
