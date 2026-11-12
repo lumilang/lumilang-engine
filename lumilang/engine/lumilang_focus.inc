@@ -878,6 +878,11 @@ static void edit_key(lumilang_key_role_t r)
 /* ------------------------------------------------------------------ keys */
 
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
+#if LUMILANG_RECORDS
+/* layers: Back asks the records first: a document's layers are records of its screen's tree (tree_layers_back()). */
+#define layers_back() (tree_layers_back() || layers_back())
+#endif
+
 /* @cost O(looks x entries x tracks x node_sets) per back; as edit_end, focus_move and layers_back */
 bool lumilang_focus_back(void)
 {

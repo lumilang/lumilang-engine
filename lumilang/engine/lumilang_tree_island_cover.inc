@@ -271,6 +271,7 @@ static const tree_cover_key_t TREE_COVER[] = {
 static const uint16_t TREE_COVER_DOCUMENT[] = {
     LUMIK_LUMILANG, LUMIK_ROOT, LUMIK_ID, LUMIK_CLASSES, LUMIK_COMPONENTS,
     LUMIK_GLOBALS,   /* values: a host's value is read through lumilang_scope.inc as a state name is, and a feed patches as a state does */
+    LUMIK_LAYERS,   /* layers: each one that is up as records beside the root (tree_layers_add()) */
 };
 
 /* ---------------------------------------------------------------------------------------------------- the walk -- */
@@ -771,8 +772,24 @@ static void tree_cover_reset(void)
     s_tree_cover.walked = 0;
 }
 
+/* layers: a layer's root that states no width while a child of it states one that fills it (`fill`, a percent). The
+ * shipped build's sheet lays such a root out at no width, a sliver of its padding, where a screen gives the same root its
+ * child's content; records would draw the latter. Refused by name and not copied (oddity layer-hugs-fill). */
+/* @cost O(children x classes) per layer; as P for each child of the root */
+static bool tree_cover_sheet_hugs(ctx_t *c, lumiv_t top)
+{
+    c->cls_valid = false;
+    if (lumiv_ok(P(c, top, LUMIK_WIDTH))) return false;
+    LUMIV_FOREACH(child, P(c, top, LUMIK_CHILDREN)) {
+        c->cls_valid = false;
+        int16_t spec = lumiv_is_obj(child) ? tree_size_spec(P(c, child, LUMIK_WIDTH), TS_HUG) : TS_HUG;
+        if (spec == TS_FILL || spec <= TS_PCT) return true;
+    }
+    return false;
+}
+
 /* A screen document's count: its reasons from nothing, its top-level keys, then every node. Whether it is covered whole. */
-/* @cost O(nodes x (keys x rows + classes x keys x rows)) per document; as tree_cover_node */
+/* @cost O(nodes x (keys x rows + classes x keys x rows)) per document; as tree_cover_node; bounded: a layer's nodes are the document's, counted in nodes */
 static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
 {
     tree_cover_reset();
@@ -789,6 +806,16 @@ static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
     tree_cover_t cover = { .c = c, .count = true, .parent = -1 };
     uint16_t scope = c->fs;
     if (!tree_cover_node(&cover, root)) covered = false;
+    LUMIV_FOREACH(layer, lumiv_get(doc, LUMIK_LAYERS)) {   /* layers: every layer's root, up or not: one that shows later is built from the same rows */
+        lumiv_t top = lumiv_get(layer, LUMIK_ROOT);
+        cover.parent = -1;
+        cover.control = false;
+        if (lumiv_is_obj(top) && !tree_cover_node(&cover, top)) covered = false;
+        if (lumiv_is_obj(top) && tree_cover_sheet_hugs(c, top)) {
+            tree_reason_once("oddity", "layer-hugs-fill");
+            covered = false;
+        }
+    }
     c->fs = scope;
     c->cls_valid = false;
     return covered;

@@ -86,7 +86,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 /* @cost O(classes) per record; as tree_focus_stop_node */
 static void tree_focus_stop(ctx_t *c, uint16_t at)
 {
-    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at])) s_tree.n[at].press_kind |= TIN_STOP;
+    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at]) && tree_reached(at)) s_tree.n[at].press_kind |= TIN_STOP;   /* layers: only what the keys reach */
 }
 
 /* The entered tree's stops marked from record `from` on. */
