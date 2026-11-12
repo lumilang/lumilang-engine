@@ -23,11 +23,17 @@ typedef struct {
 typedef struct { lv_color_t color; lv_opa_t opa; } tree_recolor_t;
 
 /* What only an arc record has, outside the record: its ring (lumilang_arc.inc's), its track and sweep colours, and
- * whether it shows no value yet (lv_arc's unset sweep). Its value and range are its reading (tree_reading_t). */
+ * whether it shows no value yet (lv_arc's unset sweep). Its value and range are its reading (tree_reading_t); while
+ * that value sweeps to a new reading (the value role, SPEC section 9) `behind` is how far the drawn value still is
+ * from it, 0 at rest. */
 typedef struct {
     arc_shape_t shape;
+    struct tree_s *tree;   /* whose record it is: its sweep's frames run outside every tree */
+    int32_t behind;
+    uint16_t record;
     lv_color_t track, sweep;
     bool unset;
+    bool dark;             /* its last read found it in a hidden part: what it reads next lands, as a part shown is drawn as built */
 } tree_arc_t;
 #else
 
@@ -125,14 +131,15 @@ static lv_color_t tree_recolored(lv_color_t c, tree_recolor_t rc)
     return rc.opa ? lv_color_mix(rc.color, c, rc.opa) : c;   /* normal_apply_layer_recolor() */
 }
 
-/* An arc record's ring with its reading's value on the range as the document gave it (high to low stays so). */
+/* An arc record's ring with the value it draws (its reading's, or where its sweep there stands) on the range as the
+ * document gave it (high to low stays so). */
 static arc_shape_t tree_arc_shape(const tree_arc_t *block, const tree_reading_t *reading)
 {
     arc_shape_t arc = block->shape;
     arc.min = reading->reversed ? reading->max : reading->min;
     arc.max = reading->reversed ? reading->min : reading->max;
     arc.shift = reading->shift;
-    arc.value = block->unset ? ARC_UNSET : reading->value;
+    arc.value = block->unset ? ARC_UNSET : tree_arc_shown(block, reading);
     return arc;
 }
 
