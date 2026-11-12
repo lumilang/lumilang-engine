@@ -34,17 +34,46 @@ static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *aft
     *after = r->extent - r->scroll - view;
 }
 
-/* find_snap_point_x() and _y() for a START snap: how far to scroll to rest on the child nearest the view's start
- * among those that, moved by `shift`, begin within [min, max]; LV_COORD_MAX none. */
-/* @cost O(children) per call; children <= TREE_MAX, the scroller's own */
+/* A snapping scroller's rest positions in turn, each from its content's start: a paged list's page starts, a view
+ * apart (virt_view_pages() turns a page per view), else its shown children's starts. */
+typedef struct { const tree_node_t *r; uint16_t child; int page, pages; int32_t view, first; } tree_rests_t;
+
+/* @cost O(LUMILANG_VIRT_MAX) per call; as tree_virt_measured */
+static tree_rests_t tree_rests(const tree_node_t *r)
+{
+    const tree_virt_t *v = tree_virt_measured(r);
+    lumilang_virt_state_t vt = { 0 };
+    if (v && v->pub.paged) vt = tree_virt_state(v, r);
+    return (tree_rests_t) { r, r->first, 0, LV_MAX(vt.page_count, v && v->pub.paged), vt.viewport, tree_scroll_line(r) - r->scroll };
+}
+
+/* @cost O(children) per walk, a call each; children <= TREE_MAX, the scroller's own, or its pages <= 64 (LUMILANG_EACH_LIMIT_MAX) */
+static bool tree_rest(tree_rests_t *rests, int32_t *offset)
+{
+    if (rests->pages) {
+        *offset = rests->page * rests->view;
+        return rests->page++ < rests->pages;
+    }
+    for (; rests->child != TREE_NONE; rests->child = s_tree.n[rests->child].next) {
+        const tree_node_t *kid = &s_tree.n[rests->child];
+        if (kid->flags & TF_HIDDEN) continue;
+        *offset = (tree_scroll_down(rests->r) ? kid->y : kid->x) - rests->first;
+        rests->child = kid->next;
+        return true;
+    }
+    return false;
+}
+
+/* find_snap_point_x() and _y() for a START snap: how far to scroll to rest on the rest position (tree_rest()) nearest
+ * the view's start among those that, moved by `shift`, begin within [min, max]; LV_COORD_MAX none. */
+/* @cost O(children) per call; as tree_rest; bounded: each tree_rest() goes on from the child the last one stopped at, so the walk reads each child once */
 static int32_t tree_snap_point(const tree_node_t *r, int32_t min, int32_t max, int32_t shift)
 {
-    int32_t nearest = LV_COORD_MAX, line = tree_scroll_line(r);
-    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
-        const tree_node_t *page = &s_tree.n[child];
-        int32_t at = (tree_scroll_down(r) ? page->y : page->x) + shift;
-        if ((page->flags & TF_HIDDEN) || at < min || at > max) continue;
-        if (LV_ABS(at - line) < LV_ABS(nearest)) nearest = at - line;
+    int32_t nearest = LV_COORD_MAX, line = tree_scroll_line(r), offset;
+    tree_rests_t rests = tree_rests(r);
+    while (tree_rest(&rests, &offset)) {
+        int32_t at = rests.first + offset + shift;
+        if (at >= min && at <= max && LV_ABS(at - line) < LV_ABS(nearest)) nearest = at - line;
     }
     return nearest == LV_COORD_MAX ? LV_COORD_MAX : -nearest;
 }
@@ -281,16 +310,13 @@ static void tree_scroll_on_move(void)
     tree_scroll_move(vect);
 }
 
-/* snap_one_page() on records: `target` held to the page nearest `start` and its two neighbours. */
-/* @cost O(children) per lift; as tree_snap_point */
+/* snap_one_page() on records: `target` held to the rest position (tree_rest()) nearest `start` and its two neighbours. */
+/* @cost O(children) per lift; as tree_snap_point, two walks; bounded: each tree_rest() goes on from the child the last one stopped at */
 static int32_t tree_one_page(const tree_node_t *r, int32_t start, int32_t target)
 {
-    int32_t first = tree_scroll_line(r) - r->scroll, page = start, nearest = INT32_MAX, below = INT32_MIN, above = INT32_MAX;
+    int32_t page = start, nearest = INT32_MAX, below = INT32_MIN, above = INT32_MAX, offset;
     for (int pass = 0; pass < 2; pass++)
-        for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
-            const tree_node_t *kid = &s_tree.n[child];
-            int32_t offset = (tree_scroll_down(r) ? kid->y : kid->x) - first;
-            if (kid->flags & TF_HIDDEN) continue;
+        for (tree_rests_t rests = tree_rests(r); tree_rest(&rests, &offset);) {
             if (!pass && LV_ABS(offset - start) < nearest) {
                 nearest = LV_ABS(offset - start);
                 page = offset;

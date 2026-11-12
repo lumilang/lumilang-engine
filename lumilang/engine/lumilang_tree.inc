@@ -330,8 +330,10 @@ typedef struct {
     const tree_t *tree;
     uint16_t record, slots;
     uint16_t frame0;          /* slot k's run is frame frame0 + k (tree_row_note(), in build order); item i lives in slot i mod slots */
-    int16_t pitch, row;
+    int16_t pitch, row;       /* a wrapping list's along its lines: a line's extent down the scroll */
     bool logged;              /* the window's under-fill was named (W58), as virt_clamp() names it once */
+    bool wrap;                /* a wrapping row that scrolls down: `ipl` items a line, every item a slot */
+    uint8_t ipl;              /* items a line, measured with `pitch`; 1 for any other list */
     lumilang_virt_t pub;
 } tree_virt_t;
 static tree_virt_t s_tree_virt[LUMILANG_VIRT_MAX];
