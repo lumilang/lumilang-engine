@@ -7,8 +7,10 @@
 /* ------------------------------------------------------------------------------------------------- reading a node -- */
 
 /* What a state change may move: a record's text, its paint (a picked class), a slider's value, its states. */
-/* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text */
-static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
+/* A record's text read; true where it moved. `was`, where given, takes the size the text it had shows at, measured
+ * only when another text replaces it. */
+/* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text and tree_text_size */
+static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
     if (!lumiv_ok(txt)) return false;
@@ -16,10 +18,11 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool reads = false;
     char tb[LUMILANG_TEXT_MAX];
     const char *shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, sv, txt, tb, sizeof tb, &reads);
-    if (reads || state_binding(txt)) r->flags |= TF_DYN;
+    if (reads || state_binding(txt)) { r->flags |= TF_DYN; r->bound |= TREE_READS_TEXT; }
     if (!shown) shown = "";
     if (tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
     if (r->text && !strcmp(r->text, shown)) return false;
+    if (was) *was = tree_text_size(r);
     size_t len = strlen(shown);
     char *now = lumilang_malloc(len + 1);
     if (!now) return false;
@@ -56,7 +59,7 @@ static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int d
     return value_is(ref) && value_string_reads(c, ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;
 }
 
-enum { TREE_PICKS_RESHAPE = 2 };   /* tree_node_t.picks: a pick read again where it stands that may move a box key; an odd figure is tree_picks_fold()'s */
+enum { TREE_PICKS_RESHAPE = 2, TREE_PICKS_PAINT = 4 };   /* tree_node_t.picks: a pick read again where it stands, one that may move a box key and one that moves paint alone; an odd figure is tree_picks_fold()'s */
 
 /* At the build, a `class` that names a class by a value reading the state. A pick repaint_pick() moves in place, one
  * whose every class states the keys it paints, is read again at every patch (tree_paint, tree_reread); of any other,
@@ -71,7 +74,7 @@ static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->flags |= TF_DYN;
     int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
     if (!keys || unset) return;
-    r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : 0;
+    r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : TREE_PICKS_PAINT;
 }
 
 /* tree_pick_looks()'s walk over the names a class value can give: false, which ends it, at a class that states a `while`. */
@@ -157,8 +160,10 @@ static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->state &= (uint8_t) ~(r->kind == TK_TOGGLE ? TST_DISABLED : TST_DISABLED | TST_CHECKED);   /* controls: a toggle's checked is its value's (tree_toggle_turn()) */
     if (lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis))) r->state |= TST_DISABLED;
     if (lumiv_ok(chk) && (lumiv_is_true(chk) || truthy(c, chk))) r->state |= TST_CHECKED;
-    if (state_binding(dis) || expr_reads(c, dis) || state_binding(chk) || expr_reads(c, chk)) r->flags |= TF_DYN;
-    if (r->kind == TK_TOGGLE) tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node);   /* controls: its value read again, the toggle turned */
+    if (state_binding(dis) || expr_reads(c, dis) || state_binding(chk) || expr_reads(c, chk)) { r->flags |= TF_DYN; r->bound |= TREE_READS_STATES; }
+    if (r->kind != TK_TOGGLE) return was != r->state;
+    r->bound |= TREE_READS_STATES;   /* controls: a toggle's value is read with its states, at every patch */
+    tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node);   /* controls: its value read again, the toggle turned */
     return was != r->state;
 }
 
@@ -168,7 +173,7 @@ static bool tree_hidden(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t hv = P(c, node, LUMIK_HIDDEN);
     bool was = r->flags & TF_HIDDEN, hidden = lumiv_ok(hv) && (lumiv_is_true(hv) || truthy(c, hv));
-    if (state_binding(hv) || expr_reads(c, hv)) r->flags |= TF_DYN;
+    if (state_binding(hv) || expr_reads(c, hv)) { r->flags |= TF_DYN; r->bound |= TREE_READS_HIDDEN; }
     r->flags = (uint8_t) (hidden ? r->flags | TF_HIDDEN : r->flags & ~TF_HIDDEN);
     return was != hidden;
 }
