@@ -92,7 +92,7 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
 {
     scope_read_in(context, record->scope);
     const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
-    snprintf(out, capacity, "%s", given ? given : "");
+    strlcpy(out, given ? given : "", capacity);
     return out;
 }
 
@@ -102,7 +102,7 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
 {
     const char *verb = action_verb(context, NULL, action);
     if (!verb) return NULL;
-    snprintf(out, capacity, "%s", verb);
+    strlcpy(out, verb, capacity);
     return out;
 }
 
