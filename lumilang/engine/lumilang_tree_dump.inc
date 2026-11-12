@@ -56,7 +56,7 @@ static bool tree_dumped(int at) { return tree_shown_up((uint16_t) at); }
 
 /* The rows a dump gives record `at`: one, and for a button with a text the label the objects' button holds. */
 /* @cost O(depth) per record; as tree_dumped */
-static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : s_tree.n[at].kind == TK_BUTTON && s_tree.n[at].text ? 2 : 1; }
+static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : tree_captioned(s_tree.n[at].kind) && s_tree.n[at].text ? 2 : 1; }
 
 /* The dump rows of the records before record `end`, in the order the tree is drawn (tree_after): the row a dump
  * gives `end` itself. */

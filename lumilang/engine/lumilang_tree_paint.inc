@@ -250,7 +250,10 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, box, rc);
     else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
     else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
-    else if (r->kind == TK_ARC) tree_draw_arc(layer, at, box, rc);
+    else if (r->kind == TK_ARC) {
+        tree_draw_arc(layer, at, box, rc);
+        tree_draw_text(layer, r, box, true, rc);   /* controls: its `text`, centred, under its children */
+    }
     else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
     else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);

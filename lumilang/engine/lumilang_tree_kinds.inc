@@ -537,6 +537,7 @@ static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
 /* @cost O(classes + reasons x len) per build; as tree_arc_style and tree_refused */
 static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
+    if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) s_tree.n[at].flags |= TF_TAP;   /* controls: it takes the press: a finger turns it (lumilang_tree_input_value.inc) */
     if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
     tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
     if (!arc || !tree_host_add(at, TK_ARC, arc)) {
