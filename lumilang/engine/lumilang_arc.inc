@@ -209,14 +209,40 @@ static void arc_repaint(lv_obj_t *object, int32_t was_from, int32_t was_to)
 }
 
 /* The ring's track on `axis`: its angles, rotation included; reversed where the value runs back. */
+#if LUMILANG_RECORDS
+/* No object: an arc object and an arc record both turn on it. */
+static void arc_track_in(const arc_shape_t *arc, drag_axis_t *axis)
+#else
 static void arc_track(const lumilang_arc_t *ring, drag_axis_t *axis)
+#endif
 {
+#if !LUMILANG_RECORDS
     const arc_shape_t *arc = &ring->arc;
+#endif
     axis->reverse = arc->mode == ARC_REVERSE;
     axis->min_angle = drag_wrap360((float) (arc->start + arc->rotation));
     axis->max_angle = drag_wrap360((float) (arc->end + arc->rotation));
 }
 
+#if LUMILANG_RECORDS
+static void arc_track(const lumilang_arc_t *ring, drag_axis_t *axis) { arc_track_in(&ring->arc, axis); }
+
+/* A finger `dx`, `dy` px from the centre of a ring of `radius`, as arc_turn() has it: not `landed` yet, it lands on
+ * its angle once past lv_arc's dead centre, then turns by each move, an end holding; `*run` and `*angle` keep the value
+ * running past an end and the last angle between moves. False: nothing lands or turns; else `*value` is what it asks. */
+static bool arc_turn_in(const arc_shape_t *arc, int32_t radius, int32_t dx, int32_t dy, bool landed, float *run, float *angle, int32_t *value)
+{
+    int32_t dead = LV_MAX(radius - arc->width - LV_MAX((radius - arc->width) / 4, arc->width), 1);
+    if ((!landed && dx * dx + dy * dy <= dead * dead) || (dx == 0 && dy == 0)) return false;
+    float at = drag_angle(dx, dy);
+    drag_axis_t axis = { .min = (float) arc->min, .max = (float) arc->max, .kind = DRAG_ANGLE };
+    arc_track_in(arc, &axis);
+    *run = landed ? drag_step(&axis, *run, drag_frac(&axis, drag_turn(*angle, at))) : drag_land(&axis, at);
+    *angle = at;
+    *value = (int32_t) lroundf(drag_written(&axis, false, *run));
+    return true;
+}
+#else
 /* The gesture range of the ring's turn: its track over the arc's range. */
 static drag_axis_t arc_axis(const lumilang_arc_t *ring)
 {
@@ -224,6 +250,7 @@ static drag_axis_t arc_axis(const lumilang_arc_t *ring)
     arc_track(ring, &axis);
     return axis;
 }
+#endif
 
 /* `value` kept in the range, the swept part repainted where it moved (an unset value is set to an end). */
 static void arc_value_put(lv_obj_t *object, int32_t value)
@@ -244,6 +271,11 @@ static void arc_turn(lv_obj_t *object)
     if (lv_obj_has_flag(object, LV_OBJ_FLAG_USER_1)) return;   /* `bind`: the drag has the finger */
     lv_point_t at, centre;
     lv_indev_get_point(pointer, &at);
+#if LUMILANG_RECORDS
+    int32_t radius = arc_centre(object, &centre), value;
+    if (!arc_turn_in(arc, radius, at.x - centre.x, at.y - centre.y, s_arc_turn.object == object, &s_arc_turn.run, &s_arc_turn.angle, &value)) return;
+    s_arc_turn.object = object;
+#else
     int32_t radius = arc_centre(object, &centre), dx = at.x - centre.x, dy = at.y - centre.y;
     bool landing = s_arc_turn.object != object;
     if (landing) {
@@ -259,6 +291,7 @@ static void arc_turn(lv_obj_t *object)
                              : drag_step(&axis, s_arc_turn.run, drag_frac(&axis, drag_turn(s_arc_turn.angle, angle)));
     s_arc_turn.angle = angle;
     int32_t value = (int32_t) lroundf(drag_written(&axis, false, s_arc_turn.run));
+#endif
     if (value == arc->value) return;
     arc_value_put(object, value);
     lv_obj_send_event(object, LV_EVENT_VALUE_CHANGED, NULL);

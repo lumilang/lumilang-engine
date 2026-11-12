@@ -162,6 +162,32 @@ static uint16_t tree_after(uint16_t at)
     return TREE_NONE;
 }
 
+/* layers: a layer that is up is a scrim beside the document's root (no parent; the root is the first record and the
+ * scrims follow it by `next`, in the document's order), its sheet the scrim's one child, the layer's root under that. */
+static bool tree_scrim(const tree_node_t *r) { return r->parent == TREE_NONE && r != s_tree.n; }
+static bool tree_sheet(const tree_node_t *r) { return r->parent != TREE_NONE && tree_scrim(&s_tree.n[r->parent]); }
+
+/* layers: the record a press starts from: the topmost layer's scrim, the root with none up. A layer is modal (SPEC.md
+ * section 11, Layers): nothing under it hears a finger or a key while it is up. */
+/* @cost O(layers) per call; layers <= LUMILANG_MAX_LAYERS */
+static uint16_t tree_modal(void)
+{
+    uint16_t top = 0;
+    while (s_tree.n[top].next != TREE_NONE) top = s_tree.n[top].next;
+    return top;
+}
+
+/* layers: whether the keys reach record `at`: with a layer up only what lies in the topmost one's sheet. */
+/* @cost O(depth + layers) per call; depth <= LUMILANG_MAX_DEPTH, as tree_modal */
+static bool tree_reached(uint16_t at)
+{
+    uint16_t modal = tree_modal();
+    if (!modal) return true;
+    int depth = 0;
+    for (; s_tree.n[at].parent != TREE_NONE; at = s_tree.n[at].parent) depth++;
+    return at == modal && depth > 1;
+}
+
 static tree_t *s_tree_list;                        /* the trees alive, the newest first */
 
 /* A trial is under way (tree_add): a node hidden at the build and all under it are read only for what can refuse the
@@ -263,6 +289,9 @@ static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }
 
+/* controls: the kinds whose `text` is a caption centred on them, a label their object holds (build_text()): a button, an arc. */
+static bool tree_captioned(uint8_t kind) { return kind == TK_BUTTON || kind == TK_ARC; }
+
 /* One more block of `size` bytes, zeroed, in a list beside the records (`list_address` holds its pointer) that doubles
  * as it fills; NULL with no memory for it, the list as it was. */
 static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capacity, size_t size)
@@ -303,6 +332,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_shapes.inc"
 #include "lumilang_tree_toggle.inc"     /* a toggle record: its draw, its turn, its slide and ease */
+#include "lumilang_tree_input_value.inc"   /* a slider record with a `value`, an arc record with a change, under a finger */
 #include "lumilang_tree_input_drag.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_input_scroll.inc"
