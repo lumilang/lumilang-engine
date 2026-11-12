@@ -24,7 +24,7 @@ static void tree_free(void)
 /* @cost O(texts + instr) per layer; as truthy */
 static bool tree_layer_up(ctx_t *c, lumiv_t layer, int count, bool said)
 {
-    lumiv_t hidden = lumiv_get(layer, LUMIK_HIDDEN), id = lumiv_get(layer, LUMIK_ID);
+    lumiv_t hidden = lumiv_get(layer, LUMIK_HIDDEN), id = layer_id(layer);
     scope_read_in(c, layer.s);
     if (lumiv_ok(hidden) && (lumiv_is_true(hidden) || truthy(c, hidden))) return false;
     bool whole = lumiv_is_obj(lumiv_get(layer, LUMIK_ROOT)) && lumiv_is_str(id);
@@ -86,7 +86,7 @@ static bool tree_layers_add(ctx_t *c)
         bool asked;
         if (!tree_scrim_verb(c, layer, &asked) && asked) {
             char name[32];
-            lumiv_text(lumiv_get(layer, LUMIK_ID), name, sizeof name);
+            lumiv_text(layer_id(layer), name, sizeof name);
             LUMILOG(W, 224, "layer '%s': dismiss tap-outside with no on.dismiss verb", name);
             c->rep->ignored_props++;
         }
