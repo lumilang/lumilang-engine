@@ -2,7 +2,7 @@
 /* The records-only build (LUMILANG_RECORDS): a document drawn from LumiLang's own node records, with no lv_obj per node; the
  * one object is the screen. Layout, paint, hit test, scroll, taps, holds, a bound
  * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
- * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle.
+ * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle, input.
  * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -21,7 +21,7 @@
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
-enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE };   /* shapes: line, polygon, arc; controls: toggle */
+enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
@@ -367,6 +367,17 @@ static int tree_virt_item(uint16_t at)
     return frame ? (int) frame->packed - 1 : -1;
 }
 
+/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
+/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
+static bool tree_virt_parked(uint16_t at)
+{
+    uint16_t list = s_tree.n[at].parent;
+    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
+    int slot = 0;
+    for (uint16_t row = v ? s_tree.n[list].first : at; row != at; row = s_tree.n[row].next) slot++;
+    return v && slot >= v->pub.real_n;
+}
+
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER
@@ -376,6 +387,9 @@ static int tree_virt_item(uint16_t at)
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_layout_read.inc"
+#define TREE_REPEAT_SEAMS
+#include "lumilang_tree_repeat.inc"    /* what the layout, paint, hit test and stops ask of a TK_REPEAT */
+#undef TREE_REPEAT_SEAMS
 #include "lumilang_tree_layout.inc"
 #include "lumilang_tree_input_zone.inc"
 #define TREE_REFRESH_AREAS
@@ -388,11 +402,13 @@ static int tree_virt_item(uint16_t at)
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_shapes.inc"
 #include "lumilang_tree_toggle.inc"     /* a toggle record: its draw, its turn, its slide and ease */
+#include "lumilang_tree_field.inc"      /* a text field record and the keyboard over the tree */
 #include "lumilang_tree_input_value.inc"   /* a slider record with a `value`, an arc record with a change, under a finger */
 #include "lumilang_tree_input_drag.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_input_scroll.inc"
 #include "lumilang_tree_paint.inc"
+#include "lumilang_tree_repeat.inc"    /* a TK_REPEAT record: its template, its instances by index */
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_compose.inc"    /* a `cache` record's copy in the cache's store */

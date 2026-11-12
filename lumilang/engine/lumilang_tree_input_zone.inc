@@ -204,7 +204,7 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
     *shift = (lv_point_t) { 0, 0 };
     *under = -1;
     for (uint16_t record = tree_modal(); record != TREE_NONE; record = tree_after(record))   /* as drawn: the last that holds p is the topmost; layers: from the topmost layer's scrim */
-        if (tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);
+        if (!tree_repeat_consider(record, p, floor) && tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);   /* repeat: a TK_REPEAT's candidates are its instances near p */
     if (s_tree_input.full) {
         LUMILOG(W, 203, "tree POC: more than %d targets under one press: the topmost drawn one has it", ARB_MAX);
         s_tree_input.refused++;
