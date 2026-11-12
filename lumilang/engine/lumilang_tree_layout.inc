@@ -899,6 +899,18 @@ static int32_t tree_place_tracks(const tree_node_t *r, const tree_flow_t *f, uin
     return extent_max;
 }
 
+/* A scroller that is a list realised as it scrolls, measured: its window's first row lies where its item's line starts,
+ * and its length is the whole list's (tree_virt_length()); NULL for any other record. */
+/* @cost O(LUMILANG_VIRT_MAX) per call; as tree_virt_of, for a scroller alone */
+static const tree_virt_t *tree_virt_measured(const tree_node_t *r)
+{
+    const tree_virt_t *v = (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) ? tree_virt_of((uint16_t) (r - s_tree.n)) : NULL;
+    return v && v->pitch ? v : NULL;
+}
+
+/* virt_extent()'s line by line: the last item's line start and one row. */
+static int32_t tree_virt_length(const tree_virt_t *v) { return v->pub.items > 0 ? (v->pub.items - 1) * v->pitch + v->row : 0; }
+
 /* lv_flex's placement: the children broken into tracks (one unless `wrap`), the tracks placed across by `align`
  * (start when unstated, and start on a container hugging across its flow) with the gap between them, each child in its
  * track by `align` (centred when unstated, on lv_flex.c's even track), `justify` along the flow; a scroller's offset
@@ -919,8 +931,10 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     track_gap += r->gap;
     bool down = tree_scrolls_across(r);
     int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? r->scroll : 0;
-    int32_t start0 = (f->row ? f->cx : f->cy) - (down ? 0 : shift);
-    tree_extent_keep(r, f, tree_place_tracks(r, f, first, room, start0, track_at - (down ? shift : 0), track_gap, cross));
+    const tree_virt_t *v = tree_virt_measured(r);
+    int32_t start0 = (f->row ? f->cx : f->cy) - (down ? 0 : shift) + (v ? v->pub.real_first * v->pitch : 0);
+    int32_t placed = tree_place_tracks(r, f, first, room, start0, track_at - (down ? shift : 0), track_gap, cross);
+    tree_extent_keep(r, f, v ? tree_virt_length(v) : placed);
 }
 
 /* @cost O(nodes x depth) per layout; nodes = the record's subtree, as tree_place_grid */

@@ -637,12 +637,21 @@ static int tree_cover_repeat(tree_cover_t *cover, lumiv_t node)
 }
 
 /* Whether the node's `each` is a list the objects realise as its viewport scrolls (each_scrolls_along(): a row or a col
- * that scrolls along the line its items form): its rows are no records. */
-static bool tree_cover_listed(ctx_t *c, lumiv_t node, int kind)
+ * that scrolls along the line its items form). */
+static bool tree_list_scrolls(ctx_t *c, lumiv_t node, int kind)
 {
-    if (!lumiv_is_obj(lumiv_get_out(node, LUMIK_EACH))) return false;
     flow_t flow = lumiv_ok(P(c, node, LUMIK_COLUMNS)) ? FLOW_GRID : kind == TK_ROW ? FLOW_ROW : kind == TK_COL ? FLOW_COL : FLOW_NONE;
     return each_scrolls_along(c, node, flow, lumiv_is_true(P(c, node, LUMIK_WRAP)));
+}
+
+/* The name such a list is refused by, NULL for none: one that wraps its items into lines or turns pages, whose window
+ * the records do not keep (tree_virt_add() keeps a line of one item each). */
+static const char *tree_cover_listed(ctx_t *c, lumiv_t node, int kind)
+{
+    lumiv_t each = lumiv_get_out(node, LUMIK_EACH), overflow = lumiv_get(each, LUMIK_OVERFLOW);
+    if (!lumiv_is_obj(each) || !tree_list_scrolls(c, node, kind)) return NULL;
+    if (lumiv_is_true(P(c, node, LUMIK_WRAP))) return "=wrap";
+    return lumiv_is_str(overflow) && lumiv_vocab(overflow) == LUMIVV_PAGE ? "=page" : NULL;
 }
 
 /* An instance is its definition's root read in the instance's scope, as build_instance() has it, and that root may be
@@ -693,7 +702,8 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     cover->control |= tree_cover_pressed(cover, node, kind);
     tree_cover_members(cover, node, kind, TC_NODE, "key");
-    if (tree_cover_listed(c, node, kind)) tree_cover_miss(cover, "key", "each", NULL);
+    const char *listed = tree_cover_listed(c, node, kind);
+    if (listed) tree_cover_miss(cover, "key", "each", listed);
     if (kind == TK_LABEL && !lumiv_ok(lumiv_get(node, LUMIK_TEXT))) tree_cover_miss(cover, "value", "text", "=none");   /* the objects' is a line high */
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
         resolve_node_classes(c, node);
