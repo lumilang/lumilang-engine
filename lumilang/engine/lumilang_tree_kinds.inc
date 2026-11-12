@@ -415,15 +415,23 @@ static bool tree_line_style(ctx_t *c, line_draw_t *line, lumiv_t node)
     return !lv_color_eq(color, line->color) || !lv_color_eq(fill, line->fill_color) || width != line->width;
 }
 
+/* motion: whether a `rotate` reads the state: a `$` binding, or a value or an `expr` naming a key, as rotate_value() tells
+ * the object path to keep a patch entry for it. */
+/* @cost O(len + program) per call; as state_binding and expr_reads */
+static bool tree_turn_reads(const ctx_t *c, lumiv_t turn)
+{
+    return state_binding(turn) || expr_reads(c, turn);
+}
+
 /* Whether a state change moves record `at`'s line: a point expression naming a state key (one naming `tick` runs
- * itself), a `rotate` or a needle's `value` bound to the state, as the object path's patch entries for them. */
-/* @cost O(ptx x xnames) per build; ptx <= 64, xnames <= 8, as line_pt_expr_names */
+ * itself), a `rotate` reading the state or a needle's `value` bound to it, as the object path's patch entries for them. */
+/* @cost O(ptx x xnames + program) per build; ptx <= 64, xnames <= 8, as line_pt_expr_names and tree_turn_reads */
 static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
     unsigned names = 0;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
     if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
-    if (state_binding(P(c, node, LUMIK_ROTATE))) return true;
+    if (tree_turn_reads(c, P(c, node, LUMIK_ROTATE))) return true;
     return line->has_needle && state_binding(lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE));
 }
 
@@ -432,11 +440,11 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
  * feeds the line (tree_turns_eased()). False: no slot could be kept in a part first shown by a patch (ease_track()
  * tracks in a recording build only); the object path builds the document again there (gate_build(): s_ease_missed),
  * and so does the show turned back. */
-/* @cost O(eases) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track */
+/* @cost O(eases + program) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track and tree_turn_reads */
 static bool tree_turn_tracked(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
-    if (!line->turns || !lumiv_eased(turn) || !state_binding(turn)) return true;
+    if (!line->turns || !lumiv_eased(turn) || !tree_turn_reads(c, turn)) return true;
     bool missed = s_ease_missed;
     s_ease_missed = false;
     ease_track(turn.h, ease_of(turn, repeat_i_of(c)), line->rot, false);
@@ -604,7 +612,7 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
     bool parked = lumiv_ok(turn) && lumiv_eased(turn) && !tree_shown_up(at);   /* motion: a hidden part's entries are not read (gate_park()), so its sweep starts as it shows */
-    if (lumiv_ok(turn) && state_binding(turn) && !parked) {
+    if (line->turns && !lumiv_is_num(turn) && !parked) {   /* motion: one reading no state turns to where it stood */
         repeat_scope_t scope = line_scope_enter(line, c);
         float degrees = (float) rotate_value(c, turn, c->repeat_i, c->repeat_total, NULL);
         repeat_scope_swap(c, &scope);
