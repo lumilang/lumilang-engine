@@ -950,16 +950,35 @@ static void tree_root_size(void)
     if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cw = screen_w, .ch = screen_h });   /* a root's box is the screen */
 }
 
+/* layers: each layer's scrim laid out over the panel (its box is the build's), then its sheet moved to its anchor: at the
+ * panel's top where the layout put it, its centre on the panel's (each half rounded down), or its end at the panel's;
+ * what it holds is laid out again from there. */
+/* @cost O(layers x nodes x depth) per layout; layers <= LUMILANG_MAX_LAYERS, as tree_layout */
+static void tree_layers_layout(void)
+{
+    for (uint16_t scrim = s_tree.n[0].next; scrim != TREE_NONE; scrim = s_tree.n[scrim].next) {
+        tree_layout(scrim);
+        const tree_node_t *over = &s_tree.n[scrim];
+        tree_node_t *sheet = &s_tree.n[over->first];
+        if (sheet->justify == LV_FLEX_ALIGN_START) continue;
+        bool centred = sheet->justify == LV_FLEX_ALIGN_CENTER;
+        sheet->x = (int16_t) (centred ? over->w / 2 - sheet->w / 2 : 0);
+        sheet->y = (int16_t) (centred ? over->h / 2 - sheet->h / 2 : over->h - sheet->h);
+        tree_layout(over->first);
+    }
+}
+
 /* Every box worked out from the root's (a document's against the screen; an island's root holds its host's box);
  * once more where a wrapped label's width moved, since a height above it was measured from the width before (LVGL
  * lays out again the same way). A width that follows from such a height is not followed further. */
-/* @cost O(nodes x depth) per layout; as tree_layout, twice at most */
+/* @cost O(nodes x depth) per layout; as tree_layout, twice at most; bounded: the layers' records are the tree's, counted in nodes */
 static void tree_layout_twice(bool root_against_screen)
 {
     s_tree_wrap_moved = false;
     for (int pass = 0; pass < 2; pass++) {
         if (root_against_screen) tree_root_size();
         tree_layout(0);
+        tree_layers_layout();
         if (!s_tree_wrap_moved) break;
     }
 }

@@ -246,6 +246,30 @@ static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks
     return TK_SPACER;
 }
 
+/* One more record at the records' end, blank but for its node, its links and its kind. -1, counted by name: TREE_MAX
+ * records, or no memory. */
+/* @cost O(reasons x len) per record; as tree_refused, where there is no room */
+static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
+{
+    if (s_tree.count >= TREE_MAX) {
+        tree_refused("records");
+        return -1;
+    }
+    if (!tree_record_room()) {
+        tree_refused("memory");
+        return -1;
+    }
+    tree_node_t *r = &s_tree.n[s_tree.count];
+    memset(r, 0, sizeof *r);
+    r->node = node.h;
+    r->scope = node.s;
+    r->parent = parent;
+    r->first = r->next = TREE_NONE;
+    r->kind = (uint8_t) kind;
+    r->value = -1;
+    return s_tree.count++;
+}
+
 /* One record and, depth first, its children's. A node hidden as the build comes to it (never the root) keeps its
  * record unread (TREE_UNBUILT) until it first shows (tree_show), as the object path builds a hidden node at its first
  * show (build_hidden()); the build reads its subtree once in a trial, which the caller closes (tree_trial_close), so
@@ -257,24 +281,10 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
     uint8_t marks = 0;
     int kind = tree_add_kind(c, node, parent, &marks);
-    if (kind < 0) return -1;
-    if (s_tree.count >= TREE_MAX) {
-        tree_refused("records");
-        return -1;
-    }
-    if (!tree_record_room()) {
-        tree_refused("memory");
-        return -1;
-    }
-    uint16_t at = s_tree.count++;
+    int added = kind < 0 ? -1 : tree_record_add(node, parent, kind);
+    if (added < 0) return -1;
+    uint16_t at = (uint16_t) added;
     tree_node_t *r = &s_tree.n[at];
-    memset(r, 0, sizeof *r);
-    r->node = node.h;
-    r->scope = node.s;
-    r->parent = parent;
-    r->first = r->next = TREE_NONE;
-    r->kind = (uint8_t) kind;
-    r->value = -1;
     r->press_kind = marks;
     scope_read_in(c, node.s);
     c->cls_valid = false;

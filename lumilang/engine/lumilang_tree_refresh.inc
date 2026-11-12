@@ -289,7 +289,7 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     lv_area_t screen;
     lv_obj_get_coords(s_tree.root, &screen);
     if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
-    tree_draw(layer, c, 0, band, (tree_recolor_t) { lv_color_black(), 0 });
+    tree_draw_all(layer, c, band);
     if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
     if (tree_layer_draws(d->sys_layer)) lv_obj_refr(layer, d->sys_layer);
     layer->all_tasks_added = true;
