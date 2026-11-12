@@ -237,6 +237,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TRANSITION_PROPERTY, TCK_BOXES | TCK_TEXT, TC_NODE | TC_CLASS | TC_LOOK, TV_ANY },
     /* input */
     { LUMIK_HIT, TCK_DRAWN, TC_NODE, TV_ANY },
+    { LUMIK_HIT_ITEMS, TCK_DRAWN, TC_NODE, TV_ANY },   /* input: a target on 3D items, asked of the scene's own press test (s3_hit()) */
     { LUMIK_ZONE, TCK_DRAWN, TC_NODE, TV_ANY },   /* input: a tappable's stated grab pad (tree_grab_read(), as apply_zone()) */
     { LUMIK_DRAG, TCK_BOXES, TC_NODE, TV_ANY },
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -621,15 +622,11 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
 
 static const tree_cover_key_function s_tree_cover_key = tree_cover_key;
 
-/* kinds: a shapes group: lumilang_shapes.inc builds, lays out and draws it whole from its own keys, so a key without a
- * row is the group's; a camera scene is not hosted, and a key with a row is held to it. */
+/* kinds: a shapes group: lumilang_shapes.inc builds, lays out and draws it whole from its own keys, a camera scene
+ * lumilang_scene3d.inc, so a key without a row is the group's; a key with a row is held to it. */
 /* @cost O(keys x keys x rows) per group; as tree_cover_key for each of the group's keys */
 static int tree_cover_group(tree_cover_t *cover, lumiv_t node)
 {
-    if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {
-        tree_cover_miss(cover, "kind", "scene3d", NULL);
-        return TK_SHAPES;
-    }
     LUMIV_FOREACH(member, node) {
         int key = lumiv_key(member);
         if (key != LUMIK_NONE && key != LUMIK_UNKNOWN && tree_cover_row(key, TK_SHAPES, TC_NODE)) tree_cover_key(cover, member, TK_SHAPES, TC_NODE, "key");
