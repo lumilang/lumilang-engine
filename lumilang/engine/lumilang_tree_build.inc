@@ -87,7 +87,7 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!tree_bound_build(c, r, node)) return false;   /* values: the keys a state change reads again */
     if (r->kind == TK_IMAGE) tree_image(r);
     if (s_tree_trial) return true;
-    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
+    if (r->kind == TK_LABEL || tree_captioned(r->kind)) tree_text(c, r, node);
     if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);
     if (tree_action_fires(lumiv_get(on, LUMIK_TAP))) r->flags |= TF_TAP;     /* values: a `set` to write or a verb to report */

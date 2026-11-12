@@ -132,8 +132,18 @@ static lv_color_t tree_recolored(lv_color_t c, tree_recolor_t rc)
     return rc.opa ? lv_color_mix(rc.color, c, rc.opa) : c;   /* normal_apply_layer_recolor() */
 }
 
-/* Record `at`'s ring into `layer` in `box`: its reading's value on the range as the document gave it (high to low
- * stays so), drawn by arc_draw_in() in its colours under the looks' recolour and fade, the knob in the foreground. */
+/* An arc record's ring with its reading's value on the range as the document gave it (high to low stays so). */
+static arc_shape_t tree_arc_shape(const tree_arc_t *block, const tree_reading_t *reading)
+{
+    arc_shape_t arc = block->shape;
+    arc.min = reading->reversed ? reading->max : reading->min;
+    arc.max = reading->reversed ? reading->min : reading->max;
+    arc.shift = reading->shift;
+    arc.value = block->unset ? ARC_UNSET : reading->value;
+    return arc;
+}
+
+/* Record `at`'s ring into `layer` in `box` (tree_arc_shape()), drawn by arc_draw_in() in its colours under the looks' recolour and fade, the knob in the foreground. */
 /* @cost O(hosts + readings + depth x tracks) per draw; as tree_host_of, tree_reading_of and tlook_fade; the strokes are lv_draw_arc's */
 static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
 {
@@ -141,11 +151,7 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
     const tree_reading_t *reading = tree_reading_of(at);
     const tree_node_t *r = &s_tree.n[at];
     if (!block || !reading) return;
-    arc_shape_t arc = block->shape;
-    arc.min = reading->reversed ? reading->max : reading->min;
-    arc.max = reading->reversed ? reading->min : reading->max;
-    arc.shift = reading->shift;
-    arc.value = block->unset ? ARC_UNSET : reading->value;
+    arc_shape_t arc = tree_arc_shape(block, reading);
     lv_point_t centre;
     int32_t radius = arc_centre_in(box, r->pad[3], r->pad[1], r->pad[0], r->pad[2], &centre);
     if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither (arc_draw()) */

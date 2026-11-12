@@ -255,7 +255,7 @@ static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint
         tree_node_t *record = &s_tree.n[child];
         if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || tree_color_stops(record) || lv_color_eq(record->color, color)) continue;
         record->color = color;
-        if (repaint && (record->kind == TK_LABEL || record->kind == TK_BUTTON)) tree_invalidate(record, 0);
+        if (repaint && (record->kind == TK_LABEL || tree_captioned(record->kind))) tree_invalidate(record, 0);
         tree_tint_below(record, color, repaint);
     }
 }

@@ -439,7 +439,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     }
     r = &s_tree.n[at];
     if (r->bound) moved |= tree_bound_patch(c, r, node, relayout);   /* values: the bound keys read again */
-    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, relayout);
+    if (r->kind == TK_LABEL || tree_captioned(r->kind)) moved |= tree_patch_text(c, r, node, relayout);
     if (r->kind == TK_SLIDER && tree_value(c, r, node))
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */

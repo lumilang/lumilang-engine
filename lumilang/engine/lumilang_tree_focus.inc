@@ -321,7 +321,7 @@ static void tree_focus_show(focus_stop_t stop)
 
 /* ------------------------------------------------------------------------------------------- edit mode (focus) -- */
 
-static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER; }
+static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER || stop.tree->n[stop.record].kind == TK_ARC; }
 
 /* The record's value and range on its bound grid (tree_reading_t), as native_value() and native_range() read an object's. */
 /* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
@@ -354,6 +354,7 @@ static void tree_focus_value_set(focus_stop_t stop, int32_t value)
     const tree_node_t *r = &s_tree.n[stop.record];
     if (reading && reading->value != value) {
         reading->value = tree_clamp(reading->min, value, reading->max);
+        if (r->kind == TK_ARC && tree_host_of(stop.record)) ((tree_arc_t *) tree_host_of(stop.record))->unset = false;   /* controls: it shows a value now */
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h));
     }
     tree_leave(was);

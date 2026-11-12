@@ -263,6 +263,9 @@ static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }
 
+/* controls: the kinds whose `text` is a caption centred on them, a label their object holds (build_text()): a button, an arc. */
+static bool tree_captioned(uint8_t kind) { return kind == TK_BUTTON || kind == TK_ARC; }
+
 /* One more block of `size` bytes, zeroed, in a list beside the records (`list_address` holds its pointer) that doubles
  * as it fills; NULL with no memory for it, the list as it was. */
 static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capacity, size_t size)
@@ -303,7 +306,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_shapes.inc"
 #include "lumilang_tree_toggle.inc"     /* a toggle record: its draw, its turn, its slide and ease */
-#include "lumilang_tree_input_value.inc"   /* a slider record with a `value` under a finger */
+#include "lumilang_tree_input_value.inc"   /* a slider record with a `value`, an arc record with a change, under a finger */
 #include "lumilang_tree_input_drag.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_input_scroll.inc"
