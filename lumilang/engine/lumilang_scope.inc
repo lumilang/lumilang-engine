@@ -41,29 +41,42 @@ static void lumis_memos_drop(lumilang_scopes_t *scopes)
     scopes->memo = NULL;
 }
 
-/* lumis_member()'s finds and lumis_param_in()'s answers for one table (`t`), kept while a build or a refresh reads its params:
- * a repeat's instances read their nodes' params again each. Made on first use, dropped at a build's and a refresh's
- * end (lumis_frame_drop()), so nothing of them stays at rest. */
-typedef struct { const lumilang_scopes_t *t; lumis_find_t e[LUMIS_FINDS]; } lumis_finds_t;
-typedef struct { const lumilang_scopes_t *t; lumis_ref_t e[LUMIS_REFS]; } lumis_refs_t;
-static lumis_finds_t *s_finds;
-static lumis_refs_t *s_refs;
+/* lumis_member()'s finds and lumis_param_in()'s answers for one table (`t`), one block kept while a build or a refresh reads
+ * its params: a repeat's instances read their nodes' params again each. Made on first use, dropped at a build's and a
+ * refresh's end (lumis_frame_drop()), so nothing of it stays at rest. */
+typedef struct { const lumilang_scopes_t *t; uint16_t frees; lumis_find_t find[LUMIS_FINDS]; lumis_ref_t ref[LUMIS_REFS]; } lumis_frame_t;
+static lumis_frame_t *s_frame;
 
 static void lumis_frame_drop(void)
 {
-    free(s_finds);
-    free(s_refs);
-    s_finds = NULL;
-    s_refs = NULL;
+    free(s_frame);
+    s_frame = NULL;
+}
+
+/* The block for table `t`, cleared when it held another table's or a key it may name by pointer went; NULL without
+ * memory: the caller reads as if it missed. */
+static lumis_frame_t *lumis_frame_of(const lumilang_scopes_t *t)
+{
+    if (s_frame && s_frame->t == t && s_frame->frees == s_value_key_frees) return s_frame;
+    if (!s_frame && !(s_frame = lumilang_malloc(sizeof *s_frame))) return NULL;
+    memset(s_frame, 0, sizeof *s_frame);   /* another table's entries name its nodes, a freed key's pointer another key */
+    s_frame->t = t;
+    s_frame->frees = s_value_key_frees;
+    return s_frame;
+}
+
+/* A compile freed: its program is its block's tail (lumis_expr_take()), so only its key references go with the block. */
+/* @cost O(keys) per compile; keys <= VALUE_KEYS (8) */
+static void lumis_expr_free(lumis_expr_t *entry)
+{
+    for (unsigned k = 0; entry->e.valid && k < entry->e.n_names; k++) value_key_drop(value_key_id(&entry->e, k));
+    free(entry);
 }
 
 /* @cost O(compiles + memos) per document; compiles = a table's compiled texts (turntable_house 124, 256 in the largest pattern), memos = the name memo's entries; bounded: each compile and memo freed once */
 static void lumis_free(lumilang_scopes_t **t)
 {
-    for (uint16_t at = 0; *t && at < (*t)->n_u; at++) {
-        value_free(&(*t)->u[at]->e);
-        free((*t)->u[at]);
-    }
+    for (uint16_t at = 0; *t && at < (*t)->n_u; at++) lumis_expr_free((*t)->u[at]);
     if (*t) free((*t)->u);
     lumis_memos_drop(*t);
     free(*t);
@@ -140,9 +153,13 @@ static lumis_expr_t *lumis_expr_take(const lumilang_scopes_t *shared, lumiv_t va
     if (!entry) {
         unsigned length = 0;
         const char *text = lumiv_span(source, &length);
-        if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4) || !(entry = lumilang_malloc(sizeof *entry))) return NULL;
+        if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4)
+            || !(entry = lumilang_malloc(sizeof *entry + VALUE_PROGRAM_MAX + 1u))) return NULL;   /* the program its tail */
         *entry = (lumis_expr_t) { .text = (uint16_t) key, .form = (uint8_t) (key >> 16) };
-        value_compile(text, length, &entry->e, line);
+        value_compile_in(text, length, &entry->e, line, (uint8_t *) (entry + 1));
+        lumis_expr_t *own = lumilang_trim(entry, sizeof *entry + (entry->e.valid ? entry->e.size : 0u));   /* cut to the program */
+        if (own) entry = own;
+        if (entry->e.valid) entry->e.program = (const uint8_t *) (entry + 1);
         memmove(&table->u[at + 1u], &table->u[at], (size_t) (table->n_u - at) * sizeof *table->u);
         table->u[at] = entry;
         table->n_u++;
@@ -184,8 +201,7 @@ static void lumis_trim(lumilang_scopes_t *table)
             table->u[kept++] = entry;
             continue;
         }
-        value_free(&entry->e);
-        free(entry);
+        lumis_expr_free(entry);
     }
     table->n_u = kept;
     void *cut = kept ? lumilang_realloc(table->u, (size_t) ((kept + 3u) / 4u * 4u) * sizeof *table->u) : NULL;
@@ -286,29 +302,29 @@ static lumiv_t lumis_member_scan(const luminode_doc_t *doc, const lumilang_scope
     return given;   /* a null default reads as the null the written-out copy holds */
 }
 
-/* lumis_member_scan() through the finds (s_finds): an instance's params are read by every expression of every repeat
- * instance, so the scan over them runs once per scope and name (by its pointer: a pooled text or a program's key)
- * while a build or a refresh reads, not once per read. Direct-mapped, a later name in the slot replacing the earlier.
+/* lumis_member_scan() through the finds: an instance's params are read by every expression of every repeat instance, so
+ * the scan over them runs once per instance and name (by its pointer: a pooled text or a program's key) while a build
+ * or a refresh reads, not once per read; an unrolled copy reads its instance's. Direct-mapped by the name's length and
+ * end letters, so the probes follow the document and not the heap; a later name in the slot replaces the earlier.
  * @req UI-58 */
-/* @cost O(params) per miss, once per scope and name; params <= 33 (a dial); a hit O(1) */
+/* @cost O(params) per miss, once per instance and name; params <= 33 (a dial); a hit O(1) */
 static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *table, uint16_t at,
                       const char *name, unsigned length, uint16_t *in, bool *bare, bool *declared)
 {
-    if (!s_finds || s_finds->t != table) {   /* another table's finds name its nodes: start again */
-        if (!s_finds && !(s_finds = lumilang_malloc(sizeof *s_finds)))
-            return lumis_member_scan(doc, table->s, at, name, length, in, bare, declared);
-        memset(s_finds, 0, sizeof *s_finds);
-        s_finds->t = table;
+    lumis_frame_t *frame = lumis_frame_of(table);
+    if (!frame) return lumis_member_scan(doc, table->s, at, name, length, in, bare, declared);
+    uint16_t owner = lumis_owner(table->s, at);
+    uint32_t text = length ? (uint32_t) (uint8_t) name[0] << 8 | (uint8_t) name[length - 1] : 0u;
+    uint32_t key = ((uint32_t) owner << 20 ^ length << 16 ^ text) * 2654435761u;   /* the name, not its address (#1710) */
+    lumis_find_t *slot = &frame->find[key >> (32 - LUMIS_FINDS_BITS)];
+    if (slot->name != name || slot->len != length || slot->owner != owner) {
+        bool found_declared;
+        lumiv_t found = lumis_member_scan(doc, table->s, at, name, length, in, bare, &found_declared);
+        *slot = (lumis_find_t) { .name = name, .owner = owner, .h = found.h, .len = (uint16_t) length, .own = *in != at,
+                              .declared = found_declared };   /* the own value is read in the caller, never in `at` */
     }
-    lumis_find_t *slot = &s_finds->e[(((uintptr_t) name >> 2) ^ (uintptr_t) at * 2654435761u) & (LUMIS_FINDS - 1u)];
-    if (slot->name != name || slot->len != length || slot->at != at) {
-        bool found_bare, found_declared;
-        lumiv_t found = lumis_member_scan(doc, table->s, at, name, length, in, &found_bare, &found_declared);
-        *slot = (lumis_find_t) { .name = name, .at = at, .h = found.h, .in = *in, .len = (uint16_t) length, .bare = found_bare,
-                              .declared = found_declared };
-    }
-    *in = slot->in;
-    *bare = slot->bare;
+    *in = slot->own ? table->s[owner].caller : at;
+    *bare = slot->own && table->s[owner].bare;
     *declared = slot->declared;
     return lumiv_of(doc, slot->h);
 }
@@ -731,22 +747,18 @@ static lumiv_t lumis_param_walk(const lumilang_scopes_t *t, lumiv_t v, bool *kep
     return v;
 }
 
-/* The slot of lumis_param_in()'s answers `v` would sit in, the answers made on first use; NULL without room. */
+/* The slot of lumis_param_in()'s answers `v` would sit in; NULL without a block. */
 static lumis_ref_t *lumis_ref_slot(const lumilang_scopes_t *t, lumiv_t v)
 {
-    if (!s_refs || s_refs->t != t) {   /* another table's answers name its nodes: start again */
-        if (!s_refs && !(s_refs = lumilang_malloc(sizeof *s_refs))) return NULL;
-        memset(s_refs, 0, sizeof *s_refs);
-        s_refs->t = t;
-    }
+    lumis_frame_t *frame = lumis_frame_of(t);
     _Static_assert(LUMIS_REFS == 32, "the probe keeps a hash's top 5 bits");
-    return &s_refs->e[((uint32_t) (v.h ^ (uint32_t) v.s << 16) * 2654435761u) >> 27];
+    return frame ? &frame->ref[((uint32_t) (v.h ^ (uint32_t) v.s << 16) * 2654435761u) >> 27] : NULL;
 }
 
 /* The value `v` names when it is `{"param": name}` read in an instance: the instance's own, read in its caller, else
  * the default; none when that is "", so a param can leave a key unstated (a colour a class gives otherwise). Kept by
- * node and scope in the answers (s_refs) while a build or a refresh reads: a repeat's instances read their nodes'
- * params again each. @req UI-58 */
+ * node and scope in the answers while a build or a refresh reads: a repeat's instances read their nodes' params again
+ * each. @req UI-58 */
 /* @cost O(1) per call; bounded: a probe, or lumis_param_walk()'s hops */
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
