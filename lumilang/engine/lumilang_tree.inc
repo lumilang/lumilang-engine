@@ -40,6 +40,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TREE_READS_HIDDEN 0x0800u
 #define TREE_READS_TEXT 0x0400u
 #define TREE_READS_STATES 0x0200u
+/* On tree_node_t.bound: its `class` pick moves in place (tree_picks_read()), with a box key too or with paint alone. */
+#define TREE_PICK_RESHAPE 0x0100u
+#define TREE_PICK_PAINT 0x0080u
 /* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */

@@ -59,22 +59,22 @@ static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int d
     return value_is(ref) && value_string_reads(c, ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;
 }
 
-enum { TREE_PICKS_RESHAPE = 2, TREE_PICKS_PAINT = 4 };   /* tree_node_t.picks: a pick read again where it stands, one that may move a box key and one that moves paint alone; an odd figure is tree_picks_fold()'s */
-
-/* At the build, a `class` that names a class by a value reading the state. A pick repaint_pick() moves in place, one
- * whose every class states the keys it paints, is read again at every patch (tree_paint, tree_reread); of any other,
- * one that can leave a colour unstated (`unset`) among them, the record keeps the fold, and is read again from nothing
- * when a patch finds another (tree_patch_classes). The screen stands in for the widget the verdict asks. */
+/* At the build, a `class` that names a class by a value reading the state: the record keeps the fold. A pick
+ * repaint_pick() moves in place, one whose every class states the keys it paints, is marked (TREE_PICK_RESHAPE where it
+ * may move a box key, else TREE_PICK_PAINT) and read again where it stands (tree_reread, tree_paint); any other, one
+ * that can leave a colour unstated (`unset`) among them, is read again from nothing (tree_pick_reread); either only
+ * when a patch finds another fold (tree_patch_classes). The screen stands in for the widget the verdict asks. */
 /* @cost O(refs x (program + keys) + cls x keys) per node; as tree_picks_fold and repaint_pick */
 static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t ref = patched(c, node, LUMIK_CLASS);
     r->picks = tree_picks_fold(c, ref, 0, 0);
+    r->bound &= (uint16_t) ~(TREE_PICK_RESHAPE | TREE_PICK_PAINT);
     if (!r->picks) return;
     r->flags |= TF_DYN;
     int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
     if (!keys || unset) return;
-    r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : TREE_PICKS_PAINT;
+    r->bound |= keys & REPAINT_RESHAPE ? TREE_PICK_RESHAPE : TREE_PICK_PAINT;
 }
 
 /* tree_pick_looks()'s walk over the names a class value can give: false, which ends it, at a class that states a `while`. */
