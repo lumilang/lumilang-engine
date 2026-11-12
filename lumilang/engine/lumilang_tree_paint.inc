@@ -177,10 +177,11 @@ static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const l
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
     const tree_paint_t *keys = tree_paint_of(record);
-    if (keys && keys->fill) {
-        paint_t faded = *keys->fill;   /* paint_draw() fades by the paint's own opacity: a look's fade goes into a copy */
-        faded.opacity = tlook_fade(record, keys->fill->opacity);
-        paint_draw(layer, &faded, &grown, record->radius);
+    if (keys && keys->fill) {   /* the fill's own opacity under the node's, mixed once: a second mix by a whole 255 drops a level */
+        lv_opa_t opa_was = layer->opa;
+        layer->opa = tlook_layer_opa(layer, record);
+        paint_draw(layer, keys->fill, &grown, record->radius);
+        layer->opa = opa_was;
     }
 #endif
     lv_draw_rect_dsc_t paint;
