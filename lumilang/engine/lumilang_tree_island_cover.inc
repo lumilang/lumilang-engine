@@ -386,7 +386,7 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on, int kind)
         int key = lumiv_key(verb);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
         if (tree_cover_control(kind, key, verb)) continue;
-        int missed = kind == TK_TOGGLE || kind == TK_ARC || kind == TK_INPUT ? 0 : tree_action_miss(key, verb);
+        int missed = kind == TK_TOGGLE || kind == TK_ARC || kind == TK_INPUT || (key == LUMIK_REPEAT && kind != TK_BUTTON) ? 0 : tree_action_miss(key, verb);   /* controls: a run is a button's */
         if (missed < 0) continue;
         const char *name = lumilang_key_name(key), *what = lumilang_key_name(missed);
         snprintf(detail, sizeof detail, ".%s%s%s", name ? name : "other", missed ? "." : lumiv_is_obj(verb) ? "" : "=name", missed ? what ? what : "other" : "");
