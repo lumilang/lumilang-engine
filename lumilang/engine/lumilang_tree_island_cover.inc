@@ -146,6 +146,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MAX_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_GROW, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
+    { LUMIK_EACH, TCK_BOXES, TC_NODE, TV_ANY },   /* built in place, its rows the one template child once per item (tree_add_rows()); a list the objects realise as it scrolls is refused (tree_cover_listed()) */
     { LUMIK_PADDING, TCK_HOSTS | TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_PLAIN },   /* a label: its text object's, around the text */
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -630,6 +631,15 @@ static int tree_cover_repeat(tree_cover_t *cover, lumiv_t node)
     return cover->parent;
 }
 
+/* Whether the node's `each` is a list the objects realise as its viewport scrolls (each_scrolls_along(): a row or a col
+ * that scrolls along the line its items form): its rows are no records. */
+static bool tree_cover_listed(ctx_t *c, lumiv_t node, int kind)
+{
+    if (!lumiv_is_obj(lumiv_get_out(node, LUMIK_EACH))) return false;
+    flow_t flow = lumiv_ok(P(c, node, LUMIK_COLUMNS)) ? FLOW_GRID : kind == TK_ROW ? FLOW_ROW : kind == TK_COL ? FLOW_COL : FLOW_NONE;
+    return each_scrolls_along(c, node, flow, lumiv_is_true(P(c, node, LUMIK_WRAP)));
+}
+
 /* An instance is its definition's root read in the instance's scope, as build_instance() has it, and that root may be
  * an instance again; any other node is itself. A record keeps the node and the scope it was read in, so every later
  * read of it (a patch, a look, a tap's `set`) is in that scope. */
@@ -678,6 +688,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     cover->control |= tree_cover_pressed(cover, node, kind);
     tree_cover_members(cover, node, kind, TC_NODE, "key");
+    if (tree_cover_listed(c, node, kind)) tree_cover_miss(cover, "key", "each", NULL);
     if (kind == TK_LABEL && !lumiv_ok(lumiv_get(node, LUMIK_TEXT))) tree_cover_miss(cover, "value", "text", "=none");   /* the objects' is a line high */
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
         resolve_node_classes(c, node);
