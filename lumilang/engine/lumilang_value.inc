@@ -437,6 +437,23 @@ static value_status_t value_compile(const char *text, size_t length, value_code_
     return VALUE_OK;
 }
 
+/* value_compile() into `program` (VALUE_PROGRAM_MAX + 1 bytes the caller owns: a table entry's tail), no block of its
+ * own; `out` is zeroed on every path. */
+/* @cost O(len + keys) per compile; len <= 255; as value_compile */
+static value_status_t value_compile_in(const char *text, size_t length, value_code_t *out, bool line, uint8_t *program)
+{
+    size_t blank = 0;
+    memset(out, 0, sizeof *out);
+    while (text && blank < length && text[blank] == ' ') blank++;
+    if (!text || blank == length) return VALUE_EMPTY;
+    bool bare = !memchr(text, '{', length);
+    int size = compile_program(text, (unsigned) length, program, false, bare, line);
+    if (size <= 0) return compile_program(text, (unsigned) length, program, true, bare, line) > 0 ? VALUE_NO_MEMORY : VALUE_REFUSED;
+    *out = (value_code_t) { .valid = true, .uses_tick = program[0] >> 7, .size = (uint8_t) size, .n_names = program[0] & 15,
+                            .program = program };
+    return VALUE_OK;
+}
+
 /* Drops `code`'s key references, frees its program and zeroes it: safe twice, and on a zeroed one. */
 /* @cost O(keys) per program; keys <= VALUE_KEYS (8) */
 static void value_free(value_code_t *code)
