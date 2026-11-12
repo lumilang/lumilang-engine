@@ -431,7 +431,7 @@ static void line_frame_ready_cb(lv_event_t *e)
     (void) e;
     pixel_meter_refresh_ready();
     shapes_snap_release();
-    if (s_finds || s_refs) lumis_frame_drop();   /* a refresh's param finds and answers: none is kept at rest */
+    if (s_frame) lumis_frame_drop();   /* a refresh's param finds and answers: none is kept at rest */
 }
 
 /* Hooked once per render (render_tree()), on the display, which outlives every

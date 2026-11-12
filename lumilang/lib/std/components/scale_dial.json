@@ -33,7 +33,8 @@
     "dq": "{abs(q * 1 - round(q * 1)) < 0.001 ? 0 : abs(q * 10 - round(q * 10)) < 0.001 ? 1 : abs(q * 100 - round(q * 100)) < 0.001 ? 2 : abs(q * 1000 - round(q * 1000)) < 0.001 ? 3 : abs(q * 10000 - round(q * 10000)) < 0.001 ? 4 : 5}",
     "dec": "{max(dm, dq) < 5 ? max(dm, dq) : clamp(ceil(1 - log10(abs(q)) - 0.00001), 1, 4)}",
     "lr": "{outer ? tl + 15 : -tl - 15}",
-    "majors": 6
+    "majors": 6,
+    "steps": 5
   },
   "classes": {
     "major": {
@@ -65,7 +66,7 @@
           {
             "type": "repeat",
             "count": {
-              "param": "ticks"
+              "param": "steps"
             },
             "as": "k",
             "children": [
@@ -88,7 +89,7 @@
                     "param": "tint"
                   }
                 },
-                "hidden": "{k == ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
+                "hidden": "{k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
                 "points": [
                   [
                     "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
@@ -268,7 +269,8 @@
       "ticks": 61,
       "major_every": 5,
       "labels": 0,
-      "majors": 0
+      "majors": 0,
+      "steps": 60
     }
   }
 }
