@@ -181,10 +181,44 @@ static bool tree_rows_moved(ctx_t *c, const tree_node_t *r, lumiv_t node)
     return rows != listed;
 }
 
+/* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
+ * the window's most (virt_window()); 0 for an empty one. -1, named: a ninth list on one tree, or one in a hidden part. */
+/* @cost O(reasons x len) per list; as tree_reason_once; bounded: 8 slots looked at first */
+static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed)
+{
+    bool paged;
+    int margin, max = each_params(each, &paged, &margin);
+    tree_virt_t *v = NULL;
+    for (int list = 0; list < LUMILANG_VIRT_MAX && !v; list++)
+        if (!s_tree_virt[list].tree) v = &s_tree_virt[list];
+    if (!v || s_tree_tried.record || s_tree_showing) {   /* a part hidden at the build is tried and dropped, then read anew at its first show */
+        tree_reason_once("key", v ? "each=hidden" : "each=lists");
+        return -1;
+    }
+    if (listed > max) {
+        c->rep->truncated += listed - max;
+        LUMILOG(W, 225, "each: %d item(s) past limit %d were dropped", listed - max, max);
+    }
+    int items = LV_MIN(listed, max);
+    *v = (tree_virt_t) { .tree = s_tree_now, .record = at, .slots = (uint16_t) LV_MIN(items, virt_window(margin)),
+                         .pub = { .items = items, .margin = margin } };
+    return v->slots;
+}
+
+/* How many rows record `at`'s list of `listed` items builds: a list that scrolls along them its window's slots
+ * (tree_virt_add()), any other its room (each_in_place_count() counts and names the rest); -1, named: none can be. */
+/* @cost O(reasons x len) per list; as tree_virt_add and each_in_place_count */
+static int tree_rows_count(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, int listed)
+{
+    if (tree_list_scrolls(c, node, s_tree.n[at].kind)) return tree_virt_add(c, at, each, listed);
+    return each_in_place_count(c, node, listed, each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));   /* the room is the limit at most: one count and one line for both of the objects' */
+}
+
 /* An `each` built in place (build_each_in_place()): record `at`'s one template child once per item of its array, at
  * most the list's room (each_in_place_count() counts and names the rest), each row read in its item's scope and its
- * run of records noted. False, by name: the list is in a row or a repeat instance itself, has not the one template, or
- * a row holds a repeat or a part hidden as the build came to it; or a row refused the build. */
+ * run of records noted; a list realised as it scrolls builds its window's slots (tree_virt_add()). False, by name: the
+ * list is in a row or a repeat instance itself, has not the one template, or a row holds a repeat or a part hidden as
+ * the build came to it; or a row refused the build. */
 /* @cost O(rows x count x nodes x classes x items x keys) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_add_child for each row */
 static bool tree_add_rows(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, uint16_t *last)
 {
@@ -194,9 +228,11 @@ static bool tree_add_rows(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, uin
         return false;
     }
     s_tree.n[at].flags |= TF_DYN;
-    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list */
+    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one builds again (tree_rows_moved()) */
+    int count = tree_rows_count(c, at, node, each, (int) lumiv_len(items));
+    if (count < 0) return false;
     bool added = true;
-    int built = 0, count = each_in_place_count(c, node, (int) lumiv_len(items), each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));   /* the room is the limit at most: one count and one line for both of the objects' */
+    int built = 0;
     LUMIV_FOREACH(item, items) {
         if (built == count || !added) break;
         uint16_t first = s_tree.count, frames = s_tree_shapes.frames;

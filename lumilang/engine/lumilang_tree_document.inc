@@ -114,6 +114,81 @@ static bool tree_layers_moved(ctx_t *c)
     return scrim != TREE_NONE;
 }
 
+/* ------------------------------------------------------------------------------------------- a list's window -- */
+
+/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
+/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
+static bool tree_virt_parked(uint16_t at)
+{
+    uint16_t list = s_tree.n[at].parent;
+    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
+    int slot = 0;
+    for (uint16_t row = v ? s_tree.n[list].first : at; row != at; row = s_tree.n[row].next) slot++;
+    return v && slot >= v->pub.real_n;
+}
+
+/* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured row
+ * (a line of one item each), into its `pub`. False: none is measured. */
+/* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() and virt_clamp() */
+static bool tree_virt_view(tree_virt_t *v)
+{
+    if (!v || !v->pitch) return false;
+    const tree_node_t *r = &s_tree.n[v->record];
+    int32_t before, after;
+    tree_scroll_room(r, &before, &after);
+    lumilang_virt_state_t vt = { .pub = v->pub, .pitch = v->pitch, .items_per_line = 1, .total_lines = v->pub.items, .max = v->slots,
+                              .underfill_logged = v->logged, .viewport = LV_MAX(1, r->extent - before - after) };
+    virt_extent(&vt, v->row);
+    virt_view_t view = v->pub.items > 0 ? virt_view_lines(&vt, LV_ABS(r->scroll)) : (virt_view_t) { 0 };
+    int real_first = LV_MAX(0, view.first - v->pub.margin), real_end = LV_MIN(v->pub.items, view.first + view.n + v->pub.margin);
+    int real_n = virt_clamp(&vt, view.n, LV_MAX(0, real_end - real_first));
+    v->logged = vt.underfill_logged;
+    v->pub = (lumilang_virt_t) { .items = v->pub.items, .margin = v->pub.margin, .real_first = real_first, .real_n = real_n,
+                              .view_first = view.first, .view_n = view.n, .offset = view.offset, .offset_max = view.offset_max };
+    return true;
+}
+
+/* List `v`'s slots past its window hidden, the others shown. True: one came or went. */
+/* @cost O(slots) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
+static bool tree_virt_park(const tree_virt_t *v)
+{
+    bool moved = false;
+    int slot = 0;
+    for (uint16_t row = s_tree.n[v->record].first; row != TREE_NONE; row = s_tree.n[row].next, slot++) {
+        bool parked = slot >= v->pub.real_n, was = s_tree.n[row].flags & TF_HIDDEN;
+        s_tree.n[row].flags = (uint8_t) (parked ? s_tree.n[row].flags | TF_HIDDEN : s_tree.n[row].flags & ~TF_HIDDEN);
+        moved |= was != parked;
+    }
+    return moved;
+}
+
+/* After a build's first layout: each list realised as it scrolls measured from its first row, its window worked out at
+ * its start (slot k holds item k, as built) and the tree laid out again where a slot went. The records its parked slots
+ * hold, which no node counts: a build realises the window alone. */
+/* @cost O(lists x (slots + frames) + nodes x depth) per build; as tree_virt_park and tree_virt_frame over the tree's lists, tree_layout_all once */
+static unsigned tree_virt_settle(void)
+{
+    bool moved = false;
+    unsigned parked = 0;
+    for (int list = 0; list < LUMILANG_VIRT_MAX; list++) {
+        tree_virt_t *v = &s_tree_virt[list];
+        if (v->tree != s_tree_now || s_tree.n[v->record].first == TREE_NONE) continue;
+        const tree_node_t *r = &s_tree.n[v->record], *first = &s_tree.n[r->first];
+        bool row = r->kind == TK_ROW;
+        v->row = (int16_t) LV_MAX(1, (row ? first->w : first->h) + tree_margin_sum(first, row));
+        v->pitch = (int16_t) (v->row + r->gap);
+        v->frame0 = (uint16_t) (tree_virt_frame(r->first) - s_tree.shapes.frame);
+        tree_virt_view(v);
+        moved |= tree_virt_park(v);
+        for (uint16_t slot = r->first; slot != TREE_NONE; slot = s_tree.n[slot].next) {
+            const tree_frame_t *frame = (s_tree.n[slot].flags & TF_HIDDEN) ? tree_virt_frame(slot) : NULL;
+            parked += frame ? (unsigned) (frame->end - frame->first) : 0;
+        }
+    }
+    if (moved) tree_layout_all();
+    return parked;
+}
+
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
@@ -143,8 +218,9 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
         tree_leave(was);
         return NULL;
     }
-    c->rep->nodes += read - 2u * (c->rep->layers - layers);   /* a record not read yet is no node built, as a hidden node's object is none; layers: nor is a layer's scrim or sheet */
     tree_layout_all();
+    read -= tree_virt_settle();   /* a list's slots past its window: no row realised */
+    c->rep->nodes += read - 2u * (c->rep->layers - layers);   /* a record not read yet is no node built, as a hidden node's object is none; layers: nor is a layer's scrim or sheet */
     tree_settle(c);
     c->fs = scope;
     c->cls_valid = false;
@@ -364,6 +440,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
 /* @cost O(texts + instr + nodes x log hosts) per record; as tree_hidden and tree_flows_gate */
 static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
 {
+    if (tree_virt_parked(at)) return true;   /* a list's slot past its window stays hidden */
     if (!tree_hidden(c, &s_tree.n[at], node)) return true;
     *relayout = true;
     if (tree_route_up()) return false;
@@ -456,8 +533,62 @@ static void tree_patch_one(lumiv_t state)
     if (tree_layers_moved(c)) s_bound_refused = true;   /* layers: one came or went: only a build shows or dismisses it */
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);
-    tree_looks_snap(looks);   /* what a first show added is new to the glass */
+    tree_looks_snap(looks, s_tree.n_look);   /* what a first show added is new to the glass */
     if (relayout) tree_relayout();
+}
+
+/* ------------------------------------------------------------------------------------------- a list's window moved -- */
+
+/* List slot `frame` bound to `item`: its frame says the item, every record of its run that reads the state reads it in
+ * that item (tree_patch_record()), its looks stand as new to the glass and no press or focus stays: no state travels. */
+/* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per slot; nodes = the slot's run, as tree_patch_record */
+static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now, bool *relayout)
+{
+    if (frame->packed == 1 + item) return;
+    frame->packed = 1 + item;
+    for (uint16_t at = frame->first; at < frame->end; at++) {
+        tree_node_t *r = &s_tree.n[at];
+        r->state &= (uint8_t) ~(TST_PRESSED | TST_FOCUSED);
+        if (r->flags & TF_DYN) {
+            lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
+            scope_read_in(c, r->scope);
+            repeat_scope_t entered = tree_frame_enter(c, at);
+            tree_patch_record(c, at, node, c->state, now, relayout);
+            repeat_scope_swap(c, &entered);
+        }
+        if (s_tree.n[at].look) tree_looks_snap((uint16_t) (s_tree.n[at].look - 1), s_tree.n[at].look);
+    }
+}
+
+/* List record `list`'s view and window where it is scrolled to (tree_virt_view()): item i of the window in slot i mod
+ * slots, so an item that stays keeps its slot, its looks and its focus; a slot whose item left takes one that came.
+ * The slots linked in the window's order, the rest after it hidden. True: a slot came, went or moved; the caller lays
+ * the list out. */
+/* @cost O(slots x nodes x (classes + len + entries x tracks x entries x sets)) per call; as tree_virt_bind over the slots */
+static bool tree_virt_window(uint16_t list)
+{
+    tree_virt_t *v = tree_virt_of(list);
+    int was_first = v ? v->pub.real_first : 0;
+    if (!tree_virt_view(v) || !v->slots) return false;
+    ctx_t context = tree_ctx();
+    context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* as tree_patch_one() reads */
+    bool relayout = false;
+    uint32_t now = lv_tick_get();
+    int first = v->pub.real_first, shown = v->pub.real_n, slots = v->slots;
+    uint16_t *link = &s_tree.n[list].first, parked = TREE_NONE, *park_end = &parked;
+    for (int step = 0; step < slots; step++) {   /* the window's items in order, from the slot of its first */
+        int slot = (first + step) % slots;
+        tree_frame_t *frame = &s_tree.shapes.frame[v->frame0 + slot];
+        uint16_t **end = step < shown ? &link : &park_end;
+        if (step < shown) tree_virt_bind(&context, frame, first + step, now, &relayout);
+        **end = frame->first;
+        *end = &s_tree.n[frame->first].next;
+    }
+    *park_end = TREE_NONE;
+    *link = parked;
+    tlook_states(now);
+    return tree_virt_park(v) || relayout || was_first != first;
 }
 
 /* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is

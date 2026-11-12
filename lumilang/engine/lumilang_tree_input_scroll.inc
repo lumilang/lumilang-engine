@@ -60,13 +60,15 @@ static void tree_scroll_ends(const tree_node_t *r, int32_t *before, int32_t *aft
     *before = tree_snap_point(r, LV_COORD_MIN, line - 1, 0) == LV_COORD_MAX ? -1 : 1;
 }
 
-/* @cost O(nodes + areas x areas) per move; as tree_layout of the scroller and tree_invalidate */
+/* @cost O(nodes + areas x areas) per move; as tree_layout of the scroller and tree_invalidate, a list's slots bound again first (tree_virt_window()) */
 static void tree_scroll_put(tree_node_t *r, int32_t offset)
 {
     if (offset == r->scroll) return;
     r->scroll = (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX);
-    tree_layout((uint16_t) (r - s_tree.n));
-    tree_invalidate(r, 0);
+    uint16_t at = (uint16_t) (r - s_tree.n);
+    if (tree_virt_of(at)) s_tree_looks.window(at);   /* a list realised as it scrolls: its window's items in its slots */
+    tree_layout(at);
+    tree_invalidate(&s_tree.n[at], 0);
 }
 
 /* @cost O(nodes + areas x areas) per frame; as tree_scroll_put */
