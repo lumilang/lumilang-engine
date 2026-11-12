@@ -48,6 +48,10 @@ typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; 
 #define LUMIS_FINDS 64
 typedef struct { const char *name; uint16_t at, h, in, len; bool bare, declared; } lumis_find_t;
 
+/* A member `h` in scope `s` as lumis_param_in() answered it (itself when it names no param): `rh` in scope `rs`, 0 for none. */
+#define LUMIS_REFS 32
+typedef struct { uint16_t h, s, rh, rs; } lumis_ref_t;
+
 /* One heap block per document: `n` scopes, then their prefixes from byte `text`;
  * `u` the compiles its readers share (grown on use, trimmed after a build: the
  * mutable part). `rewrites`: the document has `components`, so its
@@ -60,7 +64,6 @@ typedef struct lumilang_scopes_s {
     lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
     lumis_expr_t **u;                /* the compiles, n_u of them, by key; each its own block: a line and an eval in flight hold one */
     lumis_memos_t *memo;             /* the name memo, made on first use */
-    lumis_find_t *find;              /* the param finds (LUMIS_FINDS of them), made on first use */
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
