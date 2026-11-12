@@ -171,7 +171,8 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
 static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_paint_read_t *read)
 {
     lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record->bg_opa;
-    if (lumiv_ok(read->opacity) && !read->coloured)
+    if (lumiv_ok(read->opacity) && !read->coloured && record->kind == TK_ARC) box_opacity = LV_OPA_TRANSP;   /* an arc's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
+    else if (lumiv_ok(read->opacity) && !read->coloured)
         record->bg = tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2);
 #if LUMILANG_FILL
     if (read->keys.fill) {
