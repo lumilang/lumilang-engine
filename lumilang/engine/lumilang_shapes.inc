@@ -697,14 +697,21 @@ static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, bo
     sh->box = shape_at_box(c, g, node, w, h, sh->i, sh->total);
 }
 
-/* A polygon's or line's points in its box; true if a pixel moved. */
+/* A line's turn read again, as its points are: inlined into each caller, so the double the value language reads `rotate`
+ * as is cut to a float where math-helpers.json stages that (shapes_update, run_instance_table), not in shape_points(). */
+/* @cost O(instr) per shape; bounded: one expression */
+LUMIV_INLINE void shape_turn_read(ctx_t *c, lumiv_t node, shape_t *sh)
+{
+    lumiv_t rv = lumiv_get(node, LUMIK_ROTATE);
+    if (sh->ld && sh->ld->n >= 2 && lumiv_ok(rv)) sh->ld->rot = (float) rotate_value(c, rv, sh->i, sh->total, NULL);
+}
+
+/* A polygon's or line's points in its box, at the turn the caller read (shape_turn_read()); true if a pixel moved. */
 /* @cost O(ptx x instr) per shape; as line_pt_expr_apply */
-static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
+static bool shape_points(ctx_t *c, shape_t *sh)
 {
     line_draw_t *ld = sh->ld;
     if (!ld || ld->n < 2) return false;
-    lumiv_t rv = lumiv_get(node, LUMIK_ROTATE);
-    if (lumiv_ok(rv)) ld->rot = (float) rotate_value(c, rv, sh->i, sh->total, NULL);
     int32_t w = sh->box.x2 - sh->box.x1 + 1, h = sh->box.y2 - sh->box.y1 + 1;
     if (ld->n_pt_expr) return line_pt_expr_apply(ld, w, h, c->tick, c);
     return line_project(ld, w, h);
@@ -1310,7 +1317,11 @@ static bool shape_eval(ctx_t *c, shapes_t *g, shape_t *sh, bool all, bool dyn, c
     if (sh->paint_dyn) shape_paint_due(c, g, node, sh, all, was.hidden ? NULL : keys);
     bool resized = was.box.x2 - was.box.x1 != sh->box.x2 - sh->box.x1
                 || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
-    bool moved = (all || sh->pts_dyn || resized) && shape_points(c, node, sh);
+    bool moved = false;
+    if (all || sh->pts_dyn || resized) {
+        shape_turn_read(c, node, sh);
+        moved = shape_points(c, sh);
+    }
     repeat_scope_swap(c, &rs);
     shape_bounds(sh);
     return moved || shape_changed(&was, sh, &ink);
@@ -1388,7 +1399,7 @@ static bool run_points_shared(const shapes_t *group, const shapes_rep_t *run, co
  * shape_eval() evaluates an instance's own record. Runs that `known` shares are evaluated at the first instance of a box
  * size; the rest take its floats and only turn and project them. */
 /* @cost O(ptx x instr) per instance; as line_pt_expr_apply */
-static void run_instance_points(ctx_t *context, lumiv_t node, shape_t *placed, const point_runs_t *runs, run_known_t *known)
+static void run_instance_points(ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
 {
     line_draw_t *line = placed->ld;
     float *own = (float *) (line->pt + line->n_alloc);
@@ -1399,7 +1410,7 @@ static void run_instance_points(ctx_t *context, lumiv_t node, shape_t *placed, c
     line->kept.pairs = NULL;
     line->pt_expr = (line_pt_expr_t *) runs->run;   /* read, never released: the stack line is not freed */
     line->n_pt_expr = shared ? 0u : runs->count;   /* shared: shape_points() turns and projects */
-    shape_points(context, node, placed);
+    shape_points(context, placed);
     if (shared || !known || !known->share || known->shared_w >= 0) return;
     memcpy(known->shared, own, 2u * line->n * sizeof *own);
     known->shared_w = w;
@@ -1441,7 +1452,10 @@ static void run_instance_read(ctx_t *context, const shapes_t *group, const shape
     else if (!known || !known->box || !instance) shape_box(context, group, node, placed, false, false);
     run_instance_look(context, group, node, placed, known, held, instance);
     const point_runs_t *runs = known ? known->runs : placed->ld ? record_point_runs(group, record) : NULL;
-    if (runs && !(placed->hidden && instance)) run_instance_points(context, node, placed, runs, known);   /* its turn too, as rotate_value() reads it */
+    if (runs && !(placed->hidden && instance)) {
+        shape_turn_read(context, node, placed);   /* as rotate_value() reads it, before its points */
+        run_instance_points(context, placed, runs, known);
+    }
     else run_instance_turn(context, record, placed, node, instance, known);
 }
 
