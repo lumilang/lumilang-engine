@@ -37,7 +37,7 @@ static bool tree_action_dragged(int verb) { return verb == LUMIK_DRAG || verb ==
 static int tree_action_miss(int verb, lumiv_t action)
 {
     bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = tree_action_dragged(verb);
-    if (!tapped && !dragged) return 0;
+    if (!tapped && !dragged && verb != LUMIK_REPEAT) return 0;   /* controls: a run's `set` and `emit` (tree_repeat()) */
     action = lumiv_val(action);   /* a param's value, as lumiv_get() hands it to the press */
     if (!lumiv_ok(action) || lumiv_is_str(action)) return -1;
     if (!lumiv_is_obj(action)) return 0;
@@ -119,11 +119,11 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
     return out;
 }
 
-/* A tap or a hold on record `r` (`verb` LUMIK_TAP or LUMIK_HOLD), as the objects answer it: its `set` written (on_set()), then
+/* A tap, a hold or a run's step (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT) on record `r`, as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
  * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
- * reading. The one-shot looks of that trigger play. Read in the record's scope and
- * `repeat` instance, as the object path's build reads them; the `set`'s patch may move the records. */
+ * reading. A tap's or a hold's one-shot looks play. Read in the record's scope and `repeat` instance; the `set`'s
+ * patch may move the records. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as set_write, set_reported, lumiev_report and tree_frame_enter */
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
 {
@@ -156,7 +156,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
         lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &want : NULL);
     }
     repeat_scope_swap(context, &frame);
-    if (verb != LUMIK_CHANGE) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+    if (verb == LUMIK_TAP || verb == LUMIK_HOLD) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
 }
 
 /* layers: the verb a tap on a layer's scrim reports: its `on.dismiss`'s where its `dismiss` is `tap-outside`; NULL where
