@@ -151,7 +151,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ALIGN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_SCROLL, TCK_BOXES, TC_NODE, TV_ALONG },
+    { LUMIK_SCROLL, TCK_BOXES, TC_NODE | TC_CLASS, TV_ALONG },   /* input: a class's too, read through P() on both paths */
+    { LUMIK_SCROLL, TCK(TK_SPACER), TC_CLASS, TV_ALONG },   /* input: a spacer holds nothing to scroll (tree_spacing() reads it on a box, a row and a col) */
     { LUMIK_CLASS, TCK_ALL, TC_NODE, TV_CLASS },
     { LUMIK_STYLE, TCK_ALL, TC_NODE, TV_STYLE },
     { LUMIK_WHEN, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZES },
@@ -256,6 +257,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_CACHE, TCK_BOXES | TCK(TK_SHAPES), TC_NODE, TV_PLAIN },   /* the kinds that read it; on any other the object path tells it unread */
     { LUMIK_CLIP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* a class's on any kind; the kinds that host children cut their lines by it */
     { LUMIK_RADIUS, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },   /* an image's corners, cut by the picture's own draw */
+    { LUMIK_BORDER_RADIUS, TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* a class's, the corners its `radius` leaves (tree_image_corner()) */
     { LUMIK_SHADOW_X, TCK_CAST, TC_CLASS, TV_PLAIN },   /* a class's shadow, drawn under the record by shadow_draw() */
     { LUMIK_SHADOW_Y, TCK_CAST, TC_CLASS, TV_PLAIN },
     { LUMIK_SHADOW_BLUR, TCK_CAST, TC_CLASS, TV_PLAIN },
@@ -694,7 +696,6 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     tree_cover_members(cover, node, kind, TC_NODE, "key");
     const char *listed = tree_cover_listed(c, node, kind);
     if (listed) tree_cover_miss(cover, "key", "each", listed);
-    if (kind == TK_LABEL && !lumiv_ok(lumiv_get(node, LUMIK_TEXT))) tree_cover_miss(cover, "value", "text", "=none");   /* the objects' is a line high */
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
         resolve_node_classes(c, node);
         bool own = lumiv_ok(lumiv_get(node, LUMIK_STYLE));   /* the node's `style` is the last class and was read as a member */
