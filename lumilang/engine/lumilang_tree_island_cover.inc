@@ -766,22 +766,6 @@ static void tree_cover_reset(void)
     s_tree_cover.walked = 0;
 }
 
-/* layers: a layer's root that states no width while a child of it states one that fills it (`fill`, a percent). The
- * shipped build's sheet lays such a root out at no width, a sliver of its padding, where a screen gives the same root its
- * child's content; records would draw the latter. Refused by name and not copied (oddity layer-hugs-fill). */
-/* @cost O(children x classes) per layer; as P for each child of the root */
-static bool tree_cover_sheet_hugs(ctx_t *c, lumiv_t top)
-{
-    c->cls_valid = false;
-    if (lumiv_ok(P(c, top, LUMIK_WIDTH))) return false;
-    LUMIV_FOREACH(child, P(c, top, LUMIK_CHILDREN)) {
-        c->cls_valid = false;
-        int16_t spec = lumiv_is_obj(child) ? tree_size_spec(P(c, child, LUMIK_WIDTH), TS_HUG) : TS_HUG;
-        if (spec == TS_FILL || spec <= TS_PCT) return true;
-    }
-    return false;
-}
-
 /* A screen document's count: its reasons from nothing, its top-level keys, then every node. Whether it is covered whole. */
 /* @cost O(nodes x (keys x rows + classes x keys x rows)) per document; as tree_cover_node; bounded: a layer's nodes are the document's, counted in nodes */
 static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
@@ -804,11 +788,7 @@ static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
         lumiv_t top = lumiv_get(layer, LUMIK_ROOT);
         cover.parent = -1;
         cover.control = false;
-        if (lumiv_is_obj(top) && !tree_cover_node(&cover, top)) covered = false;
-        if (lumiv_is_obj(top) && tree_cover_sheet_hugs(c, top)) {
-            tree_reason_once("oddity", "layer-hugs-fill");
-            covered = false;
-        }
+        if (lumiv_is_obj(top) && !tree_cover_node(&cover, top)) covered = false;   /* a root that hugs gives a stretching child its content as floor, as on a screen (DEC-265 2) */
     }
     c->fs = scope;
     c->cls_valid = false;

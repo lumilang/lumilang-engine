@@ -185,7 +185,8 @@ calculator; `columns` states it, with no width, height, millimetre or `when`.
   `justify: "space-between"` is refused (the columns are already even).
 - **Row heights follow `height`.** A definite height (`fill`, `%`, mm, px, or
   cross-axis stretch) gives **equal rows** after the gaps; a hugging grid has
-  rows as tall as their tallest child. **A scrolling grid takes content rows
+  rows as tall as their tallest child. So has a grid stretched by a parent
+  that hugs: its height is its content's. **A scrolling grid takes content rows
   whatever its `height` says**: equal rows would leave nothing to scroll to.
   A row never grows to rescue a too-tall cell: equal rows clip; content rows
   grow and the nearest definite-height ancestor clips.
@@ -223,8 +224,8 @@ about width or height.
 | `"50%"` | a share of the parent's content box: above 0, at most 100, up to two decimals (`"1.5%"`), rounded to a pixel | the same | the same |
 
 A grid cell has its own rule, above. The root's parent is the screen, so a
-root without `"width": "fill", "height": "fill"` hugs, and its stretching
-children are then 0 wide.
+root without `"width": "fill", "height": "fill"` hugs, and a child that
+stretches across it takes its own content, as below; a layer's root alike.
 
 ```json
 { "type": "row", "id": "shares", "width": "fill", "height": "7mm", "gap": "1mm", "children": [
@@ -446,7 +447,8 @@ overflow the col, which stays 100 px). A parent hugs an axis whenever its size t
 such a share too, at every value a patch gives it, built before its name had one or not (its `min` until then). A `col` or `row` that `align`s `center` or `end` and is stretched by its parent takes a `100%` child across it as a share too (sized from the start, then set back): placed by the
 size it had a pass ago, a centred pair settles taller than the sibling that stretches it and an end-aligned one grows without end. In a wrapping row or col
 that hugs, a `%` child - `"fill"` across its lines among them - is its own
-content instead: its lines are what the parent is measured by. lumilangcheck warns on a `%` child of a hugging
+content instead: its lines are what the parent is measured by. A wrapping row stretched across a parent that hugs is as
+tall as all its lines; none is cut. lumilangcheck warns on a `%` child of a hugging
 parent; the panel resolves it this way and counts it (`SEC-22`).
 
 ## 4. Size classes
@@ -1365,6 +1367,8 @@ inside each brace.
 { "type": "arc",   "value": { "$": "setpoint", "min": 5, "max": 30 } }
 ```
 
+A range may run high to low (`min` above `max`). The value maps linearly, `min` at the start of the sweep.
+
 **The language.** Only a document is read so: state, a patch, a theme and globals never are. Outside a brace is text, where
 `\{`, `\}` and `\\` are the letters. Inside a brace is one expression:
 
@@ -1992,7 +1996,9 @@ point:
    left across its axis) leaves the owner its tap; a tap-only owner with no drag
    node under it keeps a press that moves, as a tap. A drag node drawn over a tap
    node keeps every press, and a drag node that holds the tap node is its
-   container's drag, as before.
+   container's drag, as before. A press that begins where no node takes a
+   press (tap, hold, drag or scroll) belongs to nobody: sliding onto a list or
+   a control later starts nothing.
 
 ### An action starts only from an input (`FMT-16`)
 
