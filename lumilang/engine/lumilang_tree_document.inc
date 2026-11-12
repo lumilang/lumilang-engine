@@ -364,7 +364,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
 /* @cost O(texts + instr + nodes x log hosts) per record; as tree_hidden and tree_flows_gate */
 static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
 {
-    if (!tree_hidden(c, &s_tree.n[at], node)) return true;
+    if (!(s_tree.n[at].bound & TREE_READS_HIDDEN) || !tree_hidden(c, &s_tree.n[at], node)) return true;   /* a `hidden` that reads no state stays */
     *relayout = true;
     if (tree_route_up()) return false;
     tree_flows_gate(at);
@@ -420,11 +420,11 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     }
     r = &s_tree.n[at];
     if (r->bound) moved |= tree_bound_patch(c, r, node, relayout);   /* values: the bound keys read again */
-    if (r->kind == TK_LABEL || tree_captioned(r->kind)) moved |= tree_patch_text(c, r, node, relayout);
+    if (r->bound & TREE_READS_TEXT) moved |= tree_patch_text(c, r, node, relayout);   /* a label's or a caption's text that reads the state */
     if (r->kind == TK_SLIDER && tree_value(c, r, node))
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
-    if (tree_states(c, r, node)) moved = true;
+    if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
     if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
     if (r->look) tlook_binds(c, r, now);
