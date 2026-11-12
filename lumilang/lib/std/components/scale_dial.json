@@ -89,7 +89,7 @@
                     "param": "tint"
                   }
                 },
-                "hidden": "{k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
+                "hidden": "{k >= ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
                 "points": [
                   [
                     "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
@@ -117,7 +117,7 @@
                 "style": {
                   "param": "label_style"
                 },
-                "hidden": "{!labels || 0}",
+                "hidden": "{!labels || i * major_every > ticks - 1}",
                 "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
                 "anchor": [
                   50,

@@ -102,7 +102,7 @@
               "param": "label_style"
             },
             "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
-            "hidden": "{!labels || 0}",
+            "hidden": "{!labels || i * major_every > ticks - 1}",
             "anchor": [
               "{flip ? 0 : 100}",
               50
