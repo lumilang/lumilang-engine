@@ -173,7 +173,7 @@ static const tree_looks_hooks_t s_tree_looks = {
 #endif
 };
 static const drag_hooks_t s_drag_hooks = {
-    .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .across = tree_drag_across, .state = tree_drag_state,
+    .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .bind_kind = tree_drag_bind_kind, .ring = tree_drag_ring, .state = tree_drag_state,
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
 };
 #endif
