@@ -83,7 +83,7 @@
           },
           {
             "type": "repeat",
-            "count": 16,
+            "count": 32,
             "children": [
               {
                 "type": "polygon",
@@ -101,31 +101,7 @@
                     3.4
                   ]
                 ],
-                "rotate": "{i * 22.5}",
-                "style": {
-                  "fill-color": {
-                    "param": "shine"
-                  },
-                  "opacity": 3
-                }
-              },
-              {
-                "type": "polygon",
-                "points": [
-                  [
-                    50,
-                    50
-                  ],
-                  [
-                    49.4,
-                    3.4
-                  ],
-                  [
-                    50.6,
-                    3.4
-                  ]
-                ],
-                "rotate": "{i * 22.5 + 11.25}",
+                "rotate": "{i * 11.25}",
                 "style": {
                   "fill-color": {
                     "param": "shine"
@@ -213,7 +189,9 @@
         ],
         "labels": 0,
         "ticks": 121,
+        "steps": 120,
         "major_every": 1,
+        "majors": 0,
         "min": 0,
         "max": 120,
         "from": 270,
