@@ -66,6 +66,23 @@ static struct {
     uint8_t steps;
 } s_repeat;
 
+/* Whether LVGL's repeat at `now` is a step of the run (the records' run asks it too, tree_repeat()). */
+static inline __attribute__((always_inline)) bool repeat_due(uint32_t now)
+{
+    lumilang_display_t display = lumilang_theme_cfg()->display;
+    uint32_t period = display == LUMILANG_DISPLAY_MONO || display == LUMILANG_DISPLAY_GREY ? 3 * LUMILANG_REPEAT_MS : LUMILANG_REPEAT_MS;
+    if (now - s_repeat.at >= period && s_repeat.steps < LUMILANG_REPEAT_MAX) {
+        s_repeat.at = now;
+        s_repeat.steps++;
+        return true;
+    }
+    if (s_repeat.steps == LUMILANG_REPEAT_MAX) {
+        LUMILOG(W, 157, "repeat: a hold stopped after %u steps", (unsigned) LUMILANG_REPEAT_MAX);
+        s_repeat.steps++;
+    }
+    return false;
+}
+
 static void repeat_gate(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -79,18 +96,7 @@ static void repeat_gate(lv_event_t *e)
         if (s_repeat.steps) lv_event_stop_processing(e);   /* the run stepped already */
         return;
     }
-    lumilang_display_t display = lumilang_theme_cfg()->display;
-    uint32_t period = display == LUMILANG_DISPLAY_MONO || display == LUMILANG_DISPLAY_GREY ? 3 * LUMILANG_REPEAT_MS : LUMILANG_REPEAT_MS;
-    if (now - s_repeat.at >= period && s_repeat.steps < LUMILANG_REPEAT_MAX) {
-        s_repeat.at = now;
-        s_repeat.steps++;
-        return;
-    }
-    if (s_repeat.steps == LUMILANG_REPEAT_MAX) {
-        LUMILOG(W, 157, "repeat: a hold stopped after %u steps", (unsigned) LUMILANG_REPEAT_MAX);
-        s_repeat.steps++;
-    }
-    lv_event_stop_processing(e);
+    if (!repeat_due(now)) lv_event_stop_processing(e);
 }
 
 const char *lumilang_node_hold_verb(lv_obj_t *obj)

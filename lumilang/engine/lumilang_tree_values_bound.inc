@@ -243,9 +243,10 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     char line[LUMILANG_TEXT_MAX];
     const char *name;
     unsigned bytes = 0;
+    unsigned length = 0;
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
-    int reads = state_binding(source) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;
+    int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
     if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(record, value, build);
     if (name) tree_block_drop(record);
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
