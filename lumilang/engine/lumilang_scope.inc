@@ -65,13 +65,18 @@ static lumis_frame_t *lumis_frame_of(const lumilang_scopes_t *t)
     return s_frame;
 }
 
+/* A compile freed: its program is its block's tail (lumis_expr_take()), so only its key references go with the block. */
+/* @cost O(keys) per compile; keys <= VALUE_KEYS (8) */
+static void lumis_expr_free(lumis_expr_t *entry)
+{
+    for (unsigned k = 0; entry->e.valid && k < entry->e.n_names; k++) value_key_drop(value_key_id(&entry->e, k));
+    free(entry);
+}
+
 /* @cost O(compiles + memos) per document; compiles = a table's compiled texts (turntable_house 124, 256 in the largest pattern), memos = the name memo's entries; bounded: each compile and memo freed once */
 static void lumis_free(lumilang_scopes_t **t)
 {
-    for (uint16_t at = 0; *t && at < (*t)->n_u; at++) {
-        value_free(&(*t)->u[at]->e);
-        free((*t)->u[at]);
-    }
+    for (uint16_t at = 0; *t && at < (*t)->n_u; at++) lumis_expr_free((*t)->u[at]);
     if (*t) free((*t)->u);
     lumis_memos_drop(*t);
     free(*t);
@@ -148,9 +153,13 @@ static lumis_expr_t *lumis_expr_take(const lumilang_scopes_t *shared, lumiv_t va
     if (!entry) {
         unsigned length = 0;
         const char *text = lumiv_span(source, &length);
-        if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4) || !(entry = lumilang_malloc(sizeof *entry))) return NULL;
+        if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4)
+            || !(entry = lumilang_malloc(sizeof *entry + VALUE_PROGRAM_MAX + 1u))) return NULL;   /* the program its tail */
         *entry = (lumis_expr_t) { .text = (uint16_t) key, .form = (uint8_t) (key >> 16) };
-        value_compile(text, length, &entry->e, line);
+        value_compile_in(text, length, &entry->e, line, (uint8_t *) (entry + 1));
+        lumis_expr_t *own = lumilang_trim(entry, sizeof *entry + (entry->e.valid ? entry->e.size : 0u));   /* cut to the program */
+        if (own) entry = own;
+        if (entry->e.valid) entry->e.program = (const uint8_t *) (entry + 1);
         memmove(&table->u[at + 1u], &table->u[at], (size_t) (table->n_u - at) * sizeof *table->u);
         table->u[at] = entry;
         table->n_u++;
@@ -192,8 +201,7 @@ static void lumis_trim(lumilang_scopes_t *table)
             table->u[kept++] = entry;
             continue;
         }
-        value_free(&entry->e);
-        free(entry);
+        lumis_expr_free(entry);
     }
     table->n_u = kept;
     void *cut = kept ? lumilang_realloc(table->u, (size_t) ((kept + 3u) / 4u * 4u) * sizeof *table->u) : NULL;
