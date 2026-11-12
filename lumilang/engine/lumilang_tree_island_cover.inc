@@ -127,7 +127,6 @@ enum {
     TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
     TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
     TV_FLOW,       /* motion: the one kind a record runs: `flow` on a line or a polygon (apply_flow()), `none` on an arc (tree_arc_lands()) */
-    TV_TURN,       /* motion: a shape's `rotate`: any value, an `ease` on a state binding alone (its slot feeds the record's line, tree_turns_eased()) */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -152,7 +151,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ALIGN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_SCROLL, TCK_BOXES, TC_NODE, TV_ALONG },
+    { LUMIK_SCROLL, TCK_BOXES, TC_NODE | TC_CLASS, TV_ALONG },   /* input: a class's too, read through P() on both paths */
+    { LUMIK_SCROLL, TCK(TK_SPACER), TC_CLASS, TV_ALONG },   /* input: a spacer holds nothing to scroll (tree_spacing() reads it on a box, a row and a col) */
     { LUMIK_CLASS, TCK_ALL, TC_NODE, TV_CLASS },
     { LUMIK_STYLE, TCK_ALL, TC_NODE, TV_STYLE },
     { LUMIK_WHEN, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZES },
@@ -234,7 +234,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
     { LUMIK_NEEDLE, TCK(TK_LINE), TC_NODE, TV_NEEDLE },
     { LUMIK_TICKS, TCK(TK_LINE), TC_NODE, TV_ANY },
-    { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_TURN },
+    { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
     { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
@@ -266,6 +266,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_CACHE, TCK_BOXES | TCK(TK_SHAPES), TC_NODE, TV_PLAIN },   /* the kinds that read it; on any other the object path tells it unread */
     { LUMIK_CLIP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* a class's on any kind; the kinds that host children cut their lines by it */
     { LUMIK_RADIUS, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },   /* an image's corners, cut by the picture's own draw */
+    { LUMIK_BORDER_RADIUS, TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* a class's, the corners its `radius` leaves (tree_image_corner()) */
     { LUMIK_SHADOW_X, TCK_CAST, TC_CLASS, TV_PLAIN },   /* a class's shadow, drawn under the record by shadow_draw() */
     { LUMIK_SHADOW_Y, TCK_CAST, TC_CLASS, TV_PLAIN },
     { LUMIK_SHADOW_BLUR, TCK_CAST, TC_CLASS, TV_PLAIN },
@@ -527,14 +528,6 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
 /* motion: whether a record of `kind` runs this `motion`: `flow` on a line or a polygon, `none` (no value role) on an arc. */
 static bool tree_cover_ambient(lumiv_t motion, int kind) { return tree_motion_is(motion, kind == TK_ARC ? "none" : "flow"); }
 
-/* motion: whether a shape's record takes this `rotate`: any value with no `ease`, an eased one where it is a state
- * binding (its slot feeds the line, tree_turns_eased()); an eased expression stays the objects'. */
-/* @cost O(items) per key; as tree_cover_eased */
-static bool tree_cover_turn(lumiv_t turn)
-{
-    return !tree_cover_eased(turn) || (state_binding(turn) && !lumiv_is_expr_binding(turn));
-}
-
 /* The forms that read the node's place in the flow: a scroll along it, a margin under a row or a col. */
 static bool tree_cover_flow(const tree_cover_t *cover, int form, lumiv_t member, int kind)
 {
@@ -559,7 +552,6 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_NEEDLE: return lumiv_is_obj(member) && !tree_cover_eased(lumiv_get(member, LUMIK_VALUE));
     case TV_BIND: return tree_cover_bind(member);
     case TV_FLOW: return tree_cover_ambient(member, kind);
-    case TV_TURN: return tree_cover_turn(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }
 }
@@ -708,7 +700,6 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     tree_cover_members(cover, node, kind, TC_NODE, "key");
     const char *listed = tree_cover_listed(c, node, kind);
     if (listed) tree_cover_miss(cover, "key", "each", listed);
-    if (kind == TK_LABEL && !lumiv_ok(lumiv_get(node, LUMIK_TEXT))) tree_cover_miss(cover, "value", "text", "=none");   /* the objects' is a line high */
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
         resolve_node_classes(c, node);
         bool own = lumiv_ok(lumiv_get(node, LUMIK_STYLE));   /* the node's `style` is the last class and was read as a member */
