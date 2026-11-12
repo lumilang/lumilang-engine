@@ -2408,8 +2408,8 @@ static bool shadow_recolour(lv_obj_t *widget, const shapes_t *group, const recol
     bool moved = shadow && recolour(colours, &shadow->color);
     return group_shadow_recolour(group, colours) | moved;
 #else
-    (void) widget; (void) group; (void) colours;
-    return false;
+    (void) widget;
+    return group_shadow_recolour(group, colours);   /* false without shadows */
 #endif
 }
 

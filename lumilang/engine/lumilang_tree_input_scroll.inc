@@ -349,13 +349,14 @@ static void tree_scroll_lift(void)
     int32_t travel = thrown + tree_snap_point(r, LV_COORD_MIN, LV_COORD_MAX, thrown);
     int32_t end = travel ? r->scroll - travel : tree_sweep_end(r);
     int32_t target = tree_one_page(r, s_tree_scroll.start, end);
+    target = tree_clamp(0, target, LV_MAX(before + after, 0));   /* a rest position past the content's end: held to the content */
     if (target == end) {
         if (travel) tree_sweep(r, end);
         tree_scrolled(r, false);
         return;
     }
     lv_anim_delete(r, tree_sweep_step);
-    tree_sweep(r, tree_clamp(0, target, LV_MAX(before + after, 0)));
+    tree_sweep(r, target);
 }
 
 /* A bar of a scroller carried past an end stays on its track [low, high], no shorter than `least`
