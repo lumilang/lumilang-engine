@@ -771,6 +771,7 @@ static int tree_cover_repeat(tree_cover_t *cover, lumiv_t node)
         int key = lumiv_key(member);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_TYPE || key == LUMIK_ID || key == LUMIK_CHILDREN || key == LUMIK_BINDING) continue;
         if (key == LUMIK_COUNT && lumiv_is_num(member)) continue;   /* a number repeat_count() reads on both paths */
+        if (key == LUMIK_AS) continue;   /* named in a shapes group only (SPEC Repeat): out here neither path binds it */
         tree_cover_miss(cover, "key", lumilang_key_name(key), "@repeat");
     }
     return cover->parent;
