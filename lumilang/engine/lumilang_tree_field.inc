@@ -7,9 +7,11 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* What a field asks of the focus part, which comes after it; lumilang.c fills the table. @req CI-31 */
+/* What a field, and a tree going with focus on it, ask of the focus part, which comes after them; lumilang.c fills the
+ * table. @req CI-31 */
 typedef struct {
     void (*focus)(focus_stop_t stop);   /* focus_move(): off the group's object, onto the record */
+    void (*lost)(focus_stop_t stop);    /* focus_record_lost(): the focused record's tree is going */
 } tree_field_hooks_t;
 static const tree_field_hooks_t s_tree_field;
 
