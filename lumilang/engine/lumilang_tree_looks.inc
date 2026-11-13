@@ -91,6 +91,8 @@ typedef struct {
     bool native_moving : 1;
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
+    bool scoped : 1;         /* built in a repeat instance: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
+    uint16_t fs;             /* the scope its document's entries were collected in */
     tlook_track_t track[];
 } tlook_t;
 
@@ -469,6 +471,18 @@ static bool tlook_own_state(lv_state_t state) { return (tlook_lv_states(&s_tree.
 /* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
  * the object stands in where a widget is asked for (a value's lookup); `moving` and `pending` keep that file's own
  * lists and first frame out of it. */
+/* A scoped block's repeat instance, ahead of its turn. */
+static repeat_scope_t *tlook_rs(const tlook_t *l)
+{
+    return (repeat_scope_t *) ((char *) l + l->at_own - (l->turns ? sizeof(tlook_turn_t) : 0)) - 1;
+}
+
+/* The scope and instance the open record's document entries were collected in: a press reads a value condition there (look_holds()). */
+static look_scope_t tlook_scope(void)
+{
+    return (look_scope_t) { s_tl_on->fs, s_tl_on->scoped ? *tlook_rs(s_tl_on) : (repeat_scope_t) { 0 } };
+}
+
 static look_node_t tlook_open(tlook_t *l)
 {
     s_tl_on = l;
@@ -564,7 +578,8 @@ static uint8_t tlook_own_names(uint8_t *own_lp)
 /* @cost O(bytes) per node; bytes = the block's size */
 static tlook_t *tlook_block(ctx_t *c, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, size_t *size)
 {
-    size_t shared = __alignof__(look_entry_t), turn = turns ? sizeof(tlook_turn_t) : 0;
+    bool scoped = c->in_repeat || c->repeat_i || c->repeat_total || c->repeat_binding.d || c->repeat_binding.h || c->repeat_binding.s;
+    size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
     size_t at_own = (sizeof(tlook_t) + sizeof(tlook_track_t) * n_tracks + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks
                  + (s_n_scr_entry ? sizeof(uint32_t) : 0);   /* tlook_key() */
@@ -584,6 +599,10 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t n_tracks, uint8_t n_own_tracks, bo
     l->n_own = (uint8_t) s_n_scr_entry;
     l->n_own_sets = (uint16_t) s_n_scr_set;
     l->turns = turns;
+    l->scoped = scoped;
+    l->fs = c->fs;
+    if (scoped) *tlook_rs(l) = (repeat_scope_t) { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding };
+    s_look_record_scope = tlook_scope;
     if (turns) *((tlook_turn_t *) ((char *) l + at_own) - 1) = (tlook_turn_t) { .scale = LV_SCALE_NONE };
     if (s_n_scr_entry) memcpy(tlook_own_entries(l), s_scr_entry, sizeof(look_entry_t) * s_n_scr_entry);
     if (s_n_scr_set) memcpy(tlook_own_sets(l), s_scr_set, sizeof(look_set_t) * s_n_scr_set);
