@@ -256,7 +256,7 @@ static void tree_relayout(void)
 }
 
 /* render_tree()'s build in the records-only build: the document whole from records on `parent`, or NULL with its
- * reasons filed (tree_reasons_text()): a sheet, a key or a kind the refusal table does not hold, a limit. The table is
+ * reasons filed (tree_refusal()): a sheet, a key or a kind the refusal table does not hold, a limit. The table is
  * walked once, before a record is built. A tree left from a document no longer held, or on `parent`, goes first; the
  * same document built again first keeps its looks as the glass shows them (tlook_carry_take). */
 /* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_cover_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
