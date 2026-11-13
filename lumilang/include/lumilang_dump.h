@@ -85,7 +85,7 @@ typedef struct {
     bool keys;                /* the keyboard's sheet: its keys follow (lumilang_keyboard_keys(NULL)) */
     int record;               /* the record's index in its tree, which a meter keys its draw by; -1 none */
     const char *type, *id, *text, *scroll, *snap;   /* `snap`: the axes a scroller snaps along, "" none */
-    const lv_font_t *font;
+    const lv_font_t *font, *text_font;   /* `text_font`: what `text` is drawn in, a caption's for a box that shows one */
     lv_color_t color, ground, ground_far;   /* `ground` at the row's two ends along the ground's ramp */
     int parent, depth;
     int cols, span;   /* a grid's columns, a grid child's span; 0 none */
@@ -103,6 +103,10 @@ typedef struct {
     int item;                 /* a row of such a list: the item it stands for (lumilang_node_item()); -1 none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
+/* The item template of list record `record` drawn under `object`: `emit` once with no row, then once a row, `host` the
+ * object and `of` the list's id; false: no item to lay out. */
+typedef void (*lumilang_dump_emit_fn)(lv_obj_t *host, const char *of, const lumilang_dump_record_t *row);
+extern bool (*lumilang_dump_template_fn)(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
 #endif
 /* Extra fields appended to every non-template node, set by a tool that links one
  * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run or a record, whose widget is `parent`;
