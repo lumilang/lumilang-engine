@@ -915,7 +915,7 @@ static void tree_root_size(void)
     tree_node_t *root = &s_tree.n[0];
     lv_area_t room = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - s_bar_inset - 1 };
     if (tree_contained(&s_tree)) lv_obj_get_content_coords(s_tree.root, &room);
-    int32_t room_width = lv_area_get_width(&room), room_height = lv_area_get_height(&room);
+    int32_t room_width = room.x2 - room.x1 + 1, room_height = room.y2 - room.y1 + 1;
     root->x = (int16_t) room.x1;
     root->y = (int16_t) room.y1;
     root->w = (int16_t) tree_measure(0, true, room_width);

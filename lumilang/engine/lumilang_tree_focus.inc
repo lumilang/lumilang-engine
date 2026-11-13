@@ -159,7 +159,7 @@ static lv_obj_t *tree_focus_root(focus_stop_t stop) { return stop.tree->root; }
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_focus_plain(focus_stop_t stop)
 {
-    if (tree_contained(stop.tree) && lv_obj_has_flag(stop.tree->root, LV_OBJ_FLAG_HIDDEN)) return false;
+    if (tree_contained(stop.tree) && lv_obj_is_hidden(stop.tree->root)) return false;
     const tree_node_t *records = stop.tree->n;
     for (const tree_node_t *r = &records[stop.record]; r; r = r->parent == TREE_NONE ? NULL : &records[r->parent])
         if (!tree_shown(r)) return false;
