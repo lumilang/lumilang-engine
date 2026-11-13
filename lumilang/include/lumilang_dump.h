@@ -35,7 +35,8 @@ const char *lumilang_native_type(lv_obj_t *object);
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
 
 /* A text field and the keyboard's keys, which draw themselves and have no widget each: whether `obj` is a field and
- * what it shows (a password's bullets); the keys of the keyboard's sheet, each one's area and name. @req UI-106 */
+ * what it shows (a password's bullets); the keys of the keyboard's sheet, each one's area and name (in the records-only
+ * build the sheet is no object: NULL asks for its keys). @req UI-106 */
 bool lumilang_input_is(lv_obj_t *widget);
 const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
 int lumilang_keyboard_keys(lv_obj_t *sheet);
@@ -72,15 +73,20 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
  * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
                              const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
-/* The records of a screen drawn without objects, appended after the screen's own row. */
-extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
 
 /* One record as a dump row. `parent` counts the record rows from 0, -1 the object that draws them; `depth` is its depth
  * under that object, from 1; `grounded`: a record over it paints `ground`. */
 typedef struct {
     lv_area_t area;
+    lv_area_t parent_box;     /* its parent row's box, where `parent` >= 0 */
+    bool parent_scrolls;      /* that parent scrolls, so the row may pass its box */
+    bool scrolled;            /* a record above it scrolls, so it may lie off the panel */
+    bool starved;             /* a flex weight along its parent's flow that resolved to 0 px */
+    bool transformed;         /* drawn through a transform layer, its box and 5 px a side */
+    bool keys;                /* the keyboard's sheet: its keys follow (lumilang_keyboard_keys(NULL)) */
+    int record;               /* the record's index in its tree, which a meter keys its draw by; -1 none */
     const char *type, *id, *text, *scroll, *snap;   /* `snap`: the axes a scroller snaps along, "" none */
-    const lv_font_t *font;
+    const lv_font_t *font, *text_font;   /* `text_font`: what `text` is drawn in, a caption's for a box that shows one */
     lv_color_t color, ground, ground_far;   /* `ground` at the row's two ends along the ground's ramp */
     int parent, depth;
     int cols, span;   /* a grid's columns, a grid child's span; 0 none */
@@ -92,19 +98,24 @@ typedef struct {
     bool drag;        /* a drag's record: its finger is the drag's, and a gesture strip keeps away from it */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
     int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
-    const char *tap, *hold;   /* the verbs its tap and its hold report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
+    const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
     const char *note;         /* its node's `note` (lumilang_node_note()); NULL none */
     const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
     int item;                 /* a row of such a list: the item it stands for (lumilang_node_item()); -1 none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
+/* The item template of list record `record` drawn under `object`: `emit` once with no row, then once a row, `host` the
+ * object and `of` the list's id; false: no item to lay out. */
+typedef void (*lumilang_dump_emit_fn)(lv_obj_t *host, const char *of, const lumilang_dump_record_t *row);
+extern bool (*lumilang_dump_template_fn)(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
 #endif
 /* Extra fields appended to every non-template node, set by a tool that links one
- * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run, whose widget is `parent`; `font` is what
- * the node's text is drawn in, NULL with no text; in the records-only build `grab_pad` is the node's press pad in px, -1 for none. */
+ * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run or a record, whose widget is `parent`;
+ * `font` is what the node's text is drawn in, NULL with no text; in the records-only build `record` is a record's row,
+ * NULL for an object's or a run's. */
 #if LUMILANG_RECORDS
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
-                                   const lv_font_t *font, int32_t grab_pad, FILE *out);
+                                   const lv_font_t *font, const lumilang_dump_record_t *record, FILE *out);
 #else
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, FILE *out);
