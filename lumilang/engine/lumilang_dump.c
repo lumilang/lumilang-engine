@@ -39,13 +39,11 @@ static lv_obj_t *text_owner_of(lv_obj_t *obj)
     return NULL;
 }
 
-/* The font a widget's text is drawn in: its text owner's, else its first run's; NULL with neither. */
+/* The font a widget's text is drawn in: its text owner's; NULL with none. */
 static const lv_font_t *text_font_of(lv_obj_t *widget)
 {
     lv_obj_t *owner = text_owner_of(widget);
-    if (owner) return lv_obj_get_style_text_font(owner, LV_PART_MAIN);
-    lumilang_text_run_t first;
-    return lumilang_text_run(widget, 0, &first) ? first.font : NULL;
+    return owner ? lv_obj_get_style_text_font(owner, LV_PART_MAIN) : NULL;
 }
 
 /* POC: the text of the first label among the records `widget` draws as its children, as text_owner_of() finds a child's. */
@@ -58,12 +56,11 @@ static const char *dump_record_text(lv_obj_t *widget)
     return "";
 }
 
-/* Best-effort text for a widget, via text_owner_of(), else its first run; a run's own with `run`. Not inlined: the
+/* Best-effort text for a widget, via text_owner_of(), else its first label record's. Not inlined: the
  * browser meter maps an object's @@W line by its calls, as tree_dump_fields() maps a record's (tools/wasmsim/wasmmeter.py). */
-__attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const lumilang_text_run_t *run)
+__attribute__((noinline)) static const char *widget_text(lv_obj_t *widget)
 {
     static char number[12];
-    if (run) return run->text;
     const char *typed = lumilang_input_text(widget, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
     if (typed) return typed;
     int32_t value;
@@ -73,8 +70,7 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const
         return number;
     }
     lv_obj_t *owner = text_owner_of(widget);
-    lumilang_text_run_t first;
-    if (!owner) return lumilang_text_run(widget, 0, &first) ? first.text : dump_record_text(widget);
+    if (!owner) return dump_record_text(widget);
     return lumilang_text_shown(owner);   /* as drawn: "..." where it is cut */
 }
 
@@ -316,7 +312,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
     fields.live = live;
     fields.position = pos;
     /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
-    const char *text = widget_text(obj, NULL);
+    const char *text = widget_text(obj);
 
     lumilang_json_escape(fields.name, sizeof fields.name, lumilang_obj_id(obj));
     lumilang_json_escape(fields.text, sizeof fields.text, text);
@@ -332,22 +328,6 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
     lumilang_node_hit_json(obj, out);   /* every dump, so uicheck and the MCP grade a shaped node by its shape @req UI-88 */
     /* @lv-obj-del CF1 dump_node_body.arm: lv_obj_get_parent -> lumilang_dump_extra_fn */
     if (lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), NULL, out);
-}
-
-/* A text run's fields, as dump_node_body() writes the text object the run stands for: a label that takes no press,
- * drawn in its own font and colour on the ground under it. */
-static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, FILE *out)
-{
-    node_fields_t fields = { .area = &run->area, .type = "label", .scroll = "", .snap = "", .gesture = "", .enabled = true,
-                        .font = lumilang_font_role(run->font), .foreground = run->color,
-                        .ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color,
-                        .grid = ",\"cols\":0,\"span\":0", .live = ",\"state\":[]", .position = "" };
-    ground_at(host, &run->area, &fields.ground, &fields.ground_far);
-    const char *text = widget_text(host, run);
-    lumilang_json_escape(fields.name, sizeof fields.name, run->id);
-    lumilang_json_escape(fields.text, sizeof fields.text, text);
-    dump_fields(&fields, out);
-    if (lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, NULL, out);
 }
 
 bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */
@@ -401,11 +381,11 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
 
 /* The keyboard's keys, which draw themselves: one target each, a child of the sheet, so a scenario taps `sys_kb.q`
  * and uicheck grades every key; each carries rule 17's note for its size and its gap. @req UI-106 */
-static void dump_key_body(lv_obj_t *sheet, int index, FILE *out)
+static void dump_key_body(int index, FILE *out)
 {
     lv_area_t a;
     char name[32], esc[96];
-    lumilang_keyboard_key(sheet, index, &a, name);
+    lumilang_keyboard_key(NULL, index, &a, name);
     lumilang_json_escape(esc, sizeof esc, name);
     fprintf(out, "\"name\":\"%s\",\"type\":\"key\",\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
             "\"text\":\"\",\"hidden\":false,\"clickable\":true,\"enabled\":true,\"emit\":\"key\",\"emit_change\":\"\","
@@ -430,7 +410,7 @@ static void dump_records(lv_obj_t *obj, int depth)
         }
         for (int key = 0, keys = record.keys ? lumilang_keyboard_keys(NULL) : 0; key < keys; key++) {
             printf("@@W {");
-            dump_key_body(NULL, key, stdout);
+            dump_key_body(key, stdout);
             printf(",\"depth\":%d}\n", depth + record.depth + 1);
         }
     }
@@ -450,17 +430,6 @@ static void dump_node(lv_obj_t *obj, int depth)
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
         dump_node(lv_obj_get_child(obj, i), depth + 1);
-    }
-    lumilang_text_run_t run;
-    for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
-        printf("@@W {");
-        dump_run_body(obj, &run, stdout);
-        printf(",\"depth\":%d}\n", depth + 1);
-    }
-    for (int key = 0, keys = lumilang_keyboard_keys(obj); key < keys; key++) {
-        printf("@@W {");
-        dump_key_body(obj, key, stdout);
-        printf(",\"depth\":%d}\n", depth + 1);
     }
 }
 
@@ -490,19 +459,6 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
     uint32_t k = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < k; i++) {
         dump_node_json(lv_obj_get_child(obj, i), me, n, out);
-    }
-    lumilang_text_run_t run;
-    for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
-        fprintf(out, ",{\"parent\":%d,", me);
-        dump_run_body(obj, &run, out);
-        fputc('}', out);
-        (*n)++;
-    }
-    for (int key = 0, keys = lumilang_keyboard_keys(obj); key < keys; key++) {
-        fprintf(out, ",{\"parent\":%d,", me);
-        dump_key_body(obj, key, out);
-        fputc('}', out);
-        (*n)++;
     }
 }
 
