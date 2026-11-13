@@ -89,7 +89,7 @@ typedef struct {
     bool native_moving : 1;
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
-    bool scoped : 1;         /* built in a repeat instance: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
+    bool scoped : 1;         /* built in a repeat instance with a value condition: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
 } tlook_t;
 
 /* What only native looks (a button's, a slider's) read, after the tlook_t of a block with `native`. */
@@ -590,6 +590,15 @@ static bool tlook_scoped(const ctx_t *c)
     return c->in_repeat || c->repeat_i || c->repeat_total || c->repeat_binding.d || c->repeat_binding.h || c->repeat_binding.s;
 }
 
+/* Whether the scratch entries hold a value condition: only a press's read of one asks for the record's instance (tlook_scope()). */
+/* @cost O(entries) per node; entries <= LOOK_NODE_ENTRIES */
+static bool tlook_scr_binds(void)
+{
+    for (uint16_t i = 0; i < s_n_scr_entry; i++)
+        if (s_scr_entry[i].cond == LC_BIND) return true;
+    return false;
+}
+
 /* Where a block's turn, instance and entries may begin: after its tlook_t, and a native block's tlook_nat_t and tracks. */
 static size_t tlook_head(uint8_t native, uint8_t n_tracks)
 {
@@ -600,7 +609,7 @@ static size_t tlook_head(uint8_t native, uint8_t n_tracks)
 /* @cost O(bytes) per node; bytes = the block's size */
 static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, size_t *size)
 {
-    bool scoped = tlook_scoped(c);
+    bool scoped = tlook_scoped(c) && tlook_scr_binds();
     size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
     size_t at_own = (tlook_head(native, n_tracks) + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks
