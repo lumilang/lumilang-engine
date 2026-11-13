@@ -40,21 +40,30 @@ typedef struct {
     uint8_t phase;
 } look_time_t;
 
-/* One entry of a node. */
+/* One entry of a node; its scope and instance are its node's (look_scope()). */
 typedef struct {
-    lumiv_t en;                      /* re-read after a patch, in its own scope */
-    repeat_scope_t rs;
-    uint16_t fs, ms, min;         /* scope; the entry's own pass; the least it stays once on (`min`) */
+    lumiv_t en;                      /* re-read after a patch, in its node's scope */
+    uint16_t ms, min;             /* the entry's own pass; the least it stays once on (`min`) */
     uint16_t first_set;
-    lv_state_t state;             /* LC_STATE */
-    uint32_t since;               /* when it last came on */
     int16_t repeat;               /* 0: held; N passes; -1 until it drops */
+    union {
+        struct {
+            lv_state_t state;     /* LC_STATE */
+            uint32_t since;       /* LC_STATE, LC_BIND: when it last came on */
+        };
+        uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits (look_last()): no 8-byte alignment */
+    };
     uint8_t cond, dir, n_sets;
     bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
     uint8_t keys;                 /* what its last restate read, as lumip_entry_t's (UI-57) */
-    double last;                  /* a watched change: the value last seen */
     look_time_t tl;
 } look_entry_t;
+
+/* The scope and instance a node's entries are read in: one for all of them, as look_collect() reads one ctx. */
+typedef struct {
+    uint16_t fs;
+    repeat_scope_t rs;
+} look_scope_t;
 
 /* One property a node's looks name: its own look, what is drawn, and a move in flight. */
 typedef struct {
@@ -85,6 +94,9 @@ typedef struct look_node_s {
     bool layered, unlayered, unlayered_was;   /* a look can draw it through a transform layer; that layer did not fit, so it is drawn as it is */
     uint8_t image_align;
     uint32_t layer_need;          /* the layer's pool bytes at the last check */
+#if !LUMILANG_RECORDS
+    look_scope_t scope;           /* a record's is its block's (lumilang_tree_looks.inc tlook_scope()) */
+#endif
 } look_node_t;
 
 static look_node_t *s_looks, *s_moving, *s_pending;
@@ -93,6 +105,7 @@ static look_node_t *s_looks, *s_moving, *s_pending;
 #define LOOK_RECORDS 1
 static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
 static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
+static look_scope_t (*s_look_record_scope)(void);                                /* and its entries' scope; set with its first block */
 #else
 #define LOOK_RECORDS 0
 #endif
@@ -1131,6 +1144,17 @@ static bool look_lookup(void *user, const char *name, unsigned len, value_result
     return value_lookup((void *) &lu->u, name, len, out);
 }
 
+/* The scope and instance a node's entries were collected in. */
+static look_scope_t look_scope(const look_node_t *n)
+{
+#if LUMILANG_RECORDS
+    (void) n;
+    return s_look_record_scope();   /* a records build builds no object */
+#else
+    return n->scope;
+#endif
+}
+
 /* A `while` entry's condition, the value string in its `state`, read now; `c` NULL on an interaction event, where a
  * key of the state reads as absent. @req FMT-29 */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes */
@@ -1138,9 +1162,9 @@ static bool look_holds(const ctx_t *c, const look_node_t *n, const look_entry_t 
 {
     ctx_t at;
     if (!c) {   /* a press: the state as the screen holds it, in the entry's scope and instance */
-        at = screen_ctx(en->fs);
-        repeat_scope_t rs = en->rs;
-        repeat_scope_swap(&at, &rs);
+        look_scope_t scope = look_scope(n);
+        at = screen_ctx(scope.fs);
+        repeat_scope_swap(&at, &scope.rs);
         c = &at;
     }
     lumiv_t st = lumiv_get(en->en, LUMIK_STATE);
@@ -1246,8 +1270,10 @@ static bool look_read_value(const ctx_t *c, lumiv_t binding, double *out)
 /* Whether a watched value moved the way its entry watches: up, down or either; never on a document's first read. */
 static bool look_watch_moved(const look_entry_t *entry, double value)
 {
-    return entry->has_last && value != entry->last && !s_trig_fresh &&
-           (entry->dir == DIR_ANY || (entry->dir == DIR_UP ? value > entry->last : value < entry->last));
+    double last;
+    memcpy(&last, entry->last, sizeof last);
+    return entry->has_last && value != last && !s_trig_fresh &&
+           (entry->dir == DIR_ANY || (entry->dir == DIR_UP ? value > last : value < last));
 }
 
 /* A data condition, or a watched change, read against `c`; true when it turned. */
@@ -1261,7 +1287,7 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
     double v;
     if (!look_read_value(c, en->en, &v)) return false;
     bool turned = look_watch_moved(en, v);
-    en->last = v;
+    memcpy(en->last, &v, sizeof v);
     en->has_last = true;
     if (!turned || en->tl.phase == LE_ON || !look_animates()) return false;
     en->tl = (look_time_t) { .t0 = now, .phase = LE_ON };
@@ -1481,8 +1507,7 @@ static void look_entry(ctx_t *c, look_node_t *n, lumiv_t obj, uint8_t cond)
     if (s_n_scr_entry >= LOOK_NODE_ENTRIES || !lumiv_is_obj(obj) ||
         !trig_grow((void **) &s_scr_entry, &s_cap_scr_entry, s_n_scr_entry, sizeof *s_scr_entry, 4)) return;
     look_entry_t *en = &s_scr_entry[s_n_scr_entry];
-    *en = (look_entry_t) { .en = obj, .fs = c->fs, .cond = cond, .first_set = s_n_scr_set,
-                           .rs = { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding } };
+    *en = (look_entry_t) { .en = obj, .cond = cond, .first_set = s_n_scr_set };
     if (!look_kind(c, en, obj)) return;
     uint16_t in, out;
     uint8_t curve;
@@ -1529,6 +1554,9 @@ static void look_list(ctx_t *c, look_node_t *n, lumiv_t list)
 /* @cost O(classes x items x keys + classes x items x props) per node; classes <= 8, the node's class names, as look_list */
 static void look_collect(ctx_t *c, look_node_t *n, lumiv_t node)
 {
+#if !LUMILANG_RECORDS
+    n->scope = (look_scope_t) { c->fs, { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding } };
+#endif
     for (int i = 0; i < c->n_cls; i++) look_list(c, n, lumiv_get(cls_node(c, i), LUMIK_WHILE));
     look_list(c, n, P(c, node, LUMIK_WHILE));
     lumiv_t on = P(c, node, LUMIK_ON);
@@ -1706,8 +1734,8 @@ static bool look_restore(look_node_t *n)
         for (uint8_t k = 0; k < n->n; k++) {
             n->entry[k].tl = was->entry[k].tl;
             n->entry[k].holds = was->entry[k].holds;
-            n->entry[k].since = was->entry[k].since;
-            n->entry[k].last = was->entry[k].last;
+            if (n->entry[k].cond == LC_CHANGE) memcpy(n->entry[k].last, was->entry[k].last, sizeof n->entry[k].last);
+            else n->entry[k].since = was->entry[k].since;
             n->entry[k].has_last = was->entry[k].has_last;
         }
         size_t sets = look_n_sets(n);
@@ -1808,11 +1836,11 @@ static void look_restate(ctx_t base)
         for (uint8_t k = 0; k < n->n; k++) {
             look_entry_t *en = &n->entry[k];
             if (en->cond != LC_BIND && en->cond != LC_CHANGE) continue;
-            base.fs = en->fs;
-            repeat_scope_t rs = en->rs;
-            repeat_scope_swap(&base, &rs);
+            look_scope_t scope = look_scope(n);
+            base.fs = scope.fs;
+            repeat_scope_swap(&base, &scope.rs);
             any |= look_eval_keyed(n, en, &base, now);
-            repeat_scope_swap(&base, &rs);
+            repeat_scope_swap(&base, &scope.rs);
         }
         if (any) look_changed(n, now);
     }
