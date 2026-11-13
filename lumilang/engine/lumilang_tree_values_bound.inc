@@ -195,34 +195,38 @@ static int tree_block_of(const tree_node_t *record)
     return -1;
 }
 
-/* A record's inline picture let go of: its block released, the list closed up. */
+/* A record's inline picture let go of: its entry taken out of the list, the block released when no other image
+ * shows it. */
 /* @cost O(blocks) per call; as tree_block_of */
 static void tree_block_drop(const tree_node_t *record)
 {
     int at = tree_block_of(record);
     if (at < 0) return;
-    image_block_release(s_tree.blocks[at]);
+    image_block_t *block = s_tree.blocks[at];
     s_tree.blocks[at] = s_tree.blocks[--s_tree.n_blocks];
+    if (!tree_block_in(block, 0, s_tree.n_blocks)) image_block_release(block);
 }
 
-/* An inline `{"data"}` picture as a record's, decoded by image_inline() as the objects decode it (the same data keeps
- * its block). The tree holds the block until it goes. Refused: data the objects draw a placeholder for, and no room. */
-/* @cost O(blocks + len + reasons x len) per read; as tree_block_of and image_inline; a refusal counted as tree_reason_once */
-static int tree_picture_inline(tree_node_t *record, lumiv_t value, bool build)
+/* An inline `{"data"}` picture as a record's, decoded by image_inline_held() as the objects decode it, once a tree:
+ * an image whose data another of the tree's images shows takes that block. The tree holds a block until it goes or
+ * no image shows it. Data the objects refuse shows their placeholder (image_attach()); refused: no room. */
+/* @cost O(blocks + len + reasons x len) per read; as tree_block_of, image_inline_held and tree_placeholder_put */
+static int tree_picture_inline(ctx_t *context, tree_node_t *record, lumiv_t node, lumiv_t value, bool build)
 {
     int at = tree_block_of(record);
     image_block_t *had = at < 0 ? NULL : s_tree.blocks[at];
-    image_block_t *block = image_inline(lumiv_get(value, LUMIK_DATA), had);
+    image_block_t *block = image_inline_held(lumiv_get(value, LUMIK_DATA), s_tree.doc, s_tree.blocks, s_tree.n_blocks);
     if (!block) {
-        if (build) tree_reason_once("value", "src=bad-data");
-        return TB_REFUSED;
+        tree_block_drop(record);
+        return tree_placeholder_put(context, record, node, build);
     }
     if (block == had) return 0;
+    bool shared = tree_block_in(block, 0, s_tree.n_blocks);
     if (had) s_tree.blocks[at] = block;
     else {
         image_block_t **slot = tree_block_add(&s_tree.blocks, &s_tree.n_blocks, &s_tree.cap_blocks, sizeof *slot);
         if (!slot) {
-            free(block);
+            if (!shared) free(block);
             tree_refused("memory");
             return TB_REFUSED;
         }
@@ -231,7 +235,7 @@ static int tree_picture_inline(tree_node_t *record, lumiv_t value, bool build)
     tree_placeholder_drop(record);
     record->pic = &block->dsc;
     record->bound &= (uint16_t) ~TREE_BOUND_HELD;
-    if (had) image_block_release(had);
+    if (had && !tree_block_in(had, 0, s_tree.n_blocks)) image_block_release(had);
     return TB_PAINT;
 }
 
@@ -247,7 +251,7 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
-    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(record, value, build);
+    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
     if (name) tree_block_drop(record);
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     return reads | tree_picture_put(context, record, node, name, bytes, build);
