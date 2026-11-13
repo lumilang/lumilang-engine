@@ -421,6 +421,7 @@ static void virt_scroll_cb(lv_event_t *e)
 /* A virtualised list's state, NULL for any other object: the scroll callback is the tag (see on_tap). */
 static lumilang_virt_state_t *virtual_list_state(lv_obj_t *list)
 {
+    if (!OBJECT_PATH) return NULL;
     return event_user_data(list, virt_scroll_cb);
 }
 
@@ -442,6 +443,7 @@ static void list_resync_hold(void) { s_held_lists.held = true; }
 /* @cost O(LUMILANG_VIRT_MAX) resyncs per focus move; bounded: 8 slots */
 static void list_resync_release(void)
 {
+    if (!OBJECT_PATH) return;
     int count = s_held_lists.count;
     lv_obj_t *lists[LUMILANG_VIRT_MAX];
     memcpy(lists, s_held_lists.lists, sizeof lists);
@@ -602,6 +604,7 @@ static bool gate_has_list(const lumip_entry_t *entries, int count)
 /* @cost O(nodes x (cls x keys + pts x count x instr) + rows x i) per build; nodes = the realised rows' nodes over its lists (<= LUMILANG_VIRT_MAX, 8); bounded: virt_resync()'s rows x template nodes, summed over the lists, is nodes */
 static void settle_virt(void)
 {
+    if (!OBJECT_PATH) return;
     for (int i = 0; i < s_n_virt; i++) {
         virt_resync(s_virt_objs[i], s_virt_states[i]);
     }

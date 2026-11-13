@@ -873,14 +873,14 @@ static void drag_cb(lv_event_t *e)
 
 /* `value` counts steps of 2^-shift of the bound unit; it lands on `bind`'s own step, and a `bind` naming no key writes nothing. */
 /* @cost O(keys + names + globals + fp x names + groups x shapes x ptx x instr) per write; as local_put and local_repaint */
-static inline __attribute__((always_inline)) void bind_write(lumiv_t bind, int32_t value, int shift)   /* FMT-30: its float and double stay in bind_changed */
+static inline __attribute__((always_inline)) void bind_write(lumiv_t bind, int32_t value, int shift)   /* FMT-30: drag_snap() keeps its float; the rest is bits */
 {
     char key[LUMILANG_LOCAL_KEY];
     drag_key_of(lumiv_get(bind, LUMIK__), key, sizeof key);
     if (!key[0]) return;
     drag_axis_t axis;
     drag_axis_read(bind, DRAG_X, 1.0, 1.0, &axis);
-    local_put_num(key, drag_snap(&axis, value / (float) (1 << shift)), false);
+    local_put_num(key, number_to_double(drag_snap(&axis, number_of_steps(value, shift))), false);
     local_repaint(false, false);
 }
 
