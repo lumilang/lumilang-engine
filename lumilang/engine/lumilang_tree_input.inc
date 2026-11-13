@@ -53,7 +53,7 @@ static void tree_repeat(ctx_t *c, tree_node_t *pressed)
         scope_read_in(c, pressed->scope);
         s_tree_run.sent = true;
         s_tree_run.at = now;
-        s_tree_run.runs = pressed->kind == TK_BUTTON && lumiv_ok(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, pressed->node, pressed->scope), LUMIK_ON), LUMIK_REPEAT));
+        s_tree_run.runs = pressed->kind == TK_BUTTON && lumiv_ok(lumiv_get(P(c, lumiv_at_scope(c->doc, pressed->node, pressed->scope), LUMIK_ON), LUMIK_REPEAT));
         return;
     }
     if (now - s_tree_run.at < LV_INDEV_DEF_LONG_PRESS_REP_TIME) return;
@@ -84,7 +84,7 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
     p.x += s_tree_input.shift.x;
     p.y += s_tree_input.shift.y;
     s_tree.scroller = (int16_t) tree_scroller_at(p);
-    s_tree.down = s_tree.last = p;
+    s_tree.down = p;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
     s_tree_run.sent = false;   /* controls: and a run's count from the press, as repeat_gate() hears it */
@@ -114,7 +114,6 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
         lv_indev_wait_release(lv_indev_active());   /* as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
     }
     if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
-    s_tree.last = p;
 }
 
 /* The lift: the drag hears it first, a bound slider's too, which lands on its step there; a scroll comes to rest; if it was
@@ -155,12 +154,21 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     s_tree_input.target = -1;
 }
 
+/* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_scroller_at and tree_hit */
+static void tree_hit_test(lv_event_t *event)
+{
+    lv_hit_test_info_t *info = lv_event_get_param(event);
+    lv_point_t shift;
+    int under;
+    info->res = lumilang_keyboard_open() || tree_scroller_at(*info->point) >= 0 || tree_hit(*info->point, &shift, &under) >= 0;
+}
+
 /* The one object's press event: its phase and the pointer's point, one touch sample (focus: a display with no object
  * world calls tree_touch itself, once per sample, as the indev sends PRESSING for the hold timer). */
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_touch */
 static void tree_press_cb(lv_event_t *e)
 {
-    if (!tree_active() || !s_doc_owned) return;
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
     tree_touch(lv_event_get_code(e), p);
