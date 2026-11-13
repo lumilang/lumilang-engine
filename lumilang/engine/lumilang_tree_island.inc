@@ -180,7 +180,8 @@ static void tree_looks_snap(uint16_t from, uint16_t to)
 }
 
 /* The entered tree's records with no room past them, and its looks started in the scope, `repeat` instance and `each`
- * item each record was built in, as a patch reads them: one on at the build snaps, nothing was on the glass before. */
+ * item each record was built in, as a patch reads them (a look with no document entries reads nothing there and is
+ * passed over): one on at the build snaps, nothing was on the glass before. */
 /* @cost O(nodes + looks x (frames + items + entries x tracks x entries x sets)) per build; as tree_frame_enter, tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_settle(ctx_t *c)
 {
@@ -190,10 +191,13 @@ static void tree_settle(ctx_t *c)
     lumiv_t item = c->scope;
     int item_index = c->scope_idx;
     for (uint16_t at = 0; at < s_tree.count; at++) {
-        if (!s_tree.n[at].look) continue;
-        scope_read_in(c, s_tree.n[at].scope);
+        tree_node_t *r = &s_tree.n[at];
+        if (!r->look) continue;
+        const tlook_t *l = s_tree.look[r->look - 1];
+        if (l->fresh && !l->n_own) continue;
+        scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
-        tlook_binds(c, &s_tree.n[at], now);
+        tlook_binds(c, r, now);
         repeat_scope_swap(c, &frame);
     }
     c->scope = item;
