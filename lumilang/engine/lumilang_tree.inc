@@ -169,9 +169,6 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
 
-/* Whether the record's values read a component param (TREE_READS_PARAM): the one question nested templates ask. */
-static bool tree_reads_param(const tree_node_t *r) { return (r->bound & TREE_READS_PARAM) != 0; }
-
 /* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
  * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
  * order; a part that first shows later has its records at the array's end (tree_show), in their place by these links. */
@@ -394,16 +391,6 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
- * an item's root (mark_item()); -1 for any other. */
-/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
-static int tree_virt_item(uint16_t at)
-{
-    uint16_t list = s_tree.n[at].parent;
-    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
-    return frame ? (int) frame->packed - 1 : -1;
-}
-
 /* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
 /* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
 static bool tree_virt_parked(uint16_t at)
@@ -455,6 +442,10 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
+#if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
+#else
+static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
+#endif
 #include "lumilang_tree_document.inc"
 

@@ -190,6 +190,7 @@ static void cache_tell_base(lv_obj_t *o)
 
 #endif
 #ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
+#if LUMILANG_CACHE_PART   /* only the cache reads it */
 static bool style_paints(lv_obj_t *p)
 {
     const lv_part_t m = LV_PART_MAIN;
@@ -198,6 +199,7 @@ static bool style_paints(lv_obj_t *p)
         || (lv_obj_get_style_shadow_width(p, m) && lv_obj_get_style_shadow_opa(p, m) > LV_OPA_MIN)
         || (lv_obj_get_style_outline_width(p, m) && lv_obj_get_style_outline_opa(p, m) > LV_OPA_MIN);
 }
+#endif
 
 /* Whether `widget` has a draw hook other than `except` (NULL: none excepted). */
 /* @cost O(1) per call; bounded: a widget's event callbacks, a handful */
@@ -236,7 +238,7 @@ static bool composited(lv_obj_t *p)
 }
 
 #endif
-#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
+#if LUMILANG_CACHE_PART   /* what lies under a node, for the cache */
 /* @cost O(siblings) per call; siblings = a parent's children */
 static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_t *a)
 {
@@ -341,10 +343,6 @@ static bool s_cache_heard;          /* a surface or backdrop hears every invalid
 #endif
 #ifndef LUMILANG_LVGL_MOCK
 extern bool (*lv_obj_invalidate_hook)(const lv_obj_t *obj);   /* false drops the invalidation */
-/* The gates built this patch and not yet laid out (lumilang_ink.inc keeps them): what they invalidate is dropped. */
-#define FRESH_MAX 16
-static lv_obj_t *s_fresh[FRESH_MAX];
-static uint8_t s_n_fresh;
 #endif
 #if LUMILANG_CACHE_PART
 
@@ -541,7 +539,7 @@ uint32_t lumilang_backdrop_refused;   /* test-only: copies the cache policy had 
 extern lv_obj_t *(*lv_refr_top_hook)(lv_layer_t *layer, lv_obj_t *top);   /* patches/lvgl/0006 */
 
 #endif
-#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
+#if LUMILANG_CACHE_PART   /* what lies under a node, for the cache */
 static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
 {
     int32_t e = lv_obj_get_ext_draw_size(o);
@@ -775,33 +773,14 @@ static void cache_inval(const lv_obj_t *o)
 #endif
 
 #endif
-#ifndef LUMILANG_LVGL_MOCK
-/* @cost O(fresh x depth) per invalidation while a gate built this patch awaits its layout; fresh <= 16 */
-static bool in_fresh(const lv_obj_t *object)
-{
-    for (; object; object = lv_obj_get_parent(object))
-        for (uint8_t slot = 0; slot < s_n_fresh; slot++)
-            if (s_fresh[slot] == object) return true;
-    return false;
-}
-
-/* patches/lvgl/0003's hook: what a cache hears, and an invalidation inside a fresh gate dropped. */
-/* @cost O(depth x surfs + fresh x depth) per invalidation; as cache_inval and in_fresh */
+#if LUMILANG_CACHE_PART
+/* patches/lvgl/0003's hook: what a cache hears. */
+/* @cost O(depth x surfs) per invalidation; as cache_inval */
+/* @lv-obj-del D3b invalidation_hook.arm,in_fresh: lv_obj_get_parent -> none */
 static bool invalidation_hook(const lv_obj_t *object)
 {
-#if LUMILANG_CACHE_PART
     if (s_cache_heard) cache_inval(object);
-#endif
-    return !s_n_fresh || !in_fresh(object);
-}
-
-static void invalidation_hook_set(void)
-{
-#if LUMILANG_CACHE_PART
-    lv_obj_invalidate_hook = s_cache_heard || s_n_fresh ? invalidation_hook : NULL;
-#else
-    lv_obj_invalidate_hook = s_n_fresh ? invalidation_hook : NULL;
-#endif
+    return true;
 }
 #endif
 #if LUMILANG_CACHE_PART
@@ -811,7 +790,7 @@ static void surf_hooks(void)
     bool any = s_surfs || s_bds;
     lv_obj_redraw_hook = s_surfs ? surf_redraw : NULL;
     s_cache_heard = any;
-    invalidation_hook_set();
+    lv_obj_invalidate_hook = any ? invalidation_hook : NULL;
     lv_refr_top_hook = s_bds ? bd_top : NULL;
 }
 

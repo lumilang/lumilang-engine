@@ -109,16 +109,6 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
     return out;
 }
 
-/* The verb an action reports (action_verb()), copied into `out` so a bound verb's one room may serve the next; NULL none. */
-/* @cost O(keys + bytes) per action; as action_verb */
-static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
-{
-    const char *verb = action_verb(context, NULL, action);
-    if (!verb) return NULL;
-    strlcpy(out, verb, capacity);
-    return out;
-}
-
 /* A tap, a hold or a run's step (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT) on record `r`, as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
  * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
@@ -149,11 +139,12 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     record = &s_tree.n[at];
     if (name && !reported) {
         char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-        double want = !(record->state & TST_CHECKED);
+        int32_t want = !(record->state & TST_CHECKED);
         bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
         const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
         if (reading) want = bound_whole(reading->value, reading->shift);
-        lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &want : NULL);
+        double value = number_to_double(number_of_int(want));   /* FMT-30: exact under 2^24, past it rounded as a value-language number */
+        lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
     }
     repeat_scope_swap(context, &frame);
     if (verb == LUMIK_TAP || verb == LUMIK_HOLD) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */

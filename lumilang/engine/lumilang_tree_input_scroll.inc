@@ -205,6 +205,32 @@ static int32_t tree_view_move(const tree_node_t *a, const tree_node_t *f, int32_
     return far_diff > 0 && after - far_diff >= 0 ? -far_diff : 0;
 }
 
+/* The record scrollers above `record` bring it into view, innermost first, each by scroll_area_into_view()'s move, a sweep
+ * under way ended first: swept, or at once (`now`), each laid out before the next asks. A snapping scroller is left
+ * where it is. The innermost that moved; -1 none. */
+/* @cost O(depth x (nodes + areas x areas)) per call; depth <= LUMILANG_MAX_DEPTH, as tree_sweep and tree_scroll_put */
+static int tree_into_view(const tree_node_t *record, bool now)
+{
+    lv_point_t ahead = { 0, 0 };
+    int moved = -1;
+    for (uint16_t at = record->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
+        tree_node_t *a = &s_tree.n[at];
+        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
+        bool down = tree_scroll_down(a);
+        int32_t move = tree_view_move(a, record, down ? ahead.y : ahead.x);
+        lv_anim_delete(a, tree_sweep_step);
+        if (move && moved < 0) moved = at;
+        if (now) {
+            tree_scroll_put(a, a->scroll - move);
+            continue;
+        }
+        if (down) ahead.y += move;
+        else ahead.x += move;
+        tree_sweep(a, a->scroll - move);
+    }
+    return moved;
+}
+
 /* A pressed button, slider or toggle comes into view, as LVGL's click focus brings its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS,
  * set by button_init(), slider_init() and toggle_init()): lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
  * above the press's record, each swept by scroll_area_into_view()'s move, a sweep under way ended first; a scroller
@@ -213,17 +239,7 @@ static int32_t tree_view_move(const tree_node_t *a, const tree_node_t *f, int32_
 static void tree_press_into_view(int target)
 {
     const tree_node_t *f = target >= 0 ? &s_tree.n[target] : NULL;
-    if (!f || (f->kind != TK_BUTTON && f->kind != TK_SLIDER && f->kind != TK_TOGGLE)) return;
-    lv_point_t ahead = { 0, 0 };
-    for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
-        tree_node_t *a = &s_tree.n[at];
-        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
-        int32_t move = tree_view_move(a, f, tree_scroll_down(a) ? ahead.y : ahead.x);
-        lv_anim_delete(a, tree_sweep_step);
-        if (tree_scroll_down(a)) ahead.y += move;
-        else ahead.x += move;
-        tree_sweep(a, a->scroll - move);
-    }
+    if (f && (f->kind == TK_BUTTON || f->kind == TK_SLIDER || f->kind == TK_TOGGLE)) tree_into_view(f, false);
 }
 
 /* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the
@@ -380,7 +396,7 @@ static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
     if (!tree_scroll_down(r) || !tree_scrolls(r)) return;
     tree_scroll_room(r, &before, &after);
     if (before <= 0 && after <= 0) return;
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = mm_milli_px(1500), least = LV_DPX(10);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = mm_milli_px(1500), least = LV_DPX(10);
     int32_t track = r->h - 2 * space, content = r->h + before + after;
     int32_t length = LV_MIN(LV_MAX(track * r->h / LV_MAX(content, 1), least), r->h), spare = track - length;
     int32_t top = r->y + space, bottom = r->y + r->h - 1 - space;
@@ -405,8 +421,8 @@ static void tree_bar_invalidate(const tree_node_t *r)
 {
     lv_area_t lane;
     tree_area(r, &lane);
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7);
-    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LV_DPX_CALC(LV_DPI_DEF, 5);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7));
+    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     else if (!(r->flags & TF_SCROLL_X)) lane.x1 = lane.x2 + 1 - space - mm_milli_px(1500);
     tree_inv(&lane);
 }
@@ -423,7 +439,7 @@ static void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *r)
 {
     int32_t over = tree_placeholder_over(r);
     if (over <= 0) return;
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = LV_DPX_CALC(LV_DPI_DEF, 5), least = LV_DPX(10);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5)), least = LV_DPX(10);
     int32_t track = r->w - 2 * space - thick;
     int32_t from = space, to = from + LV_MIN(LV_MAX(track * r->w / (r->w + over), least), r->w) - 1;
     tree_bar_hold(space, r->w - 1 - thick - space, least, &from, &to);
