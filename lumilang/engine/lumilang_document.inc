@@ -136,7 +136,13 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 /* Documents rendered into somebody else's container. Keyed by the CONTAINER,
  * because a container is reused across renders where a screen is not. */
 #define LUMILANG_SHEETS 3
-static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
+static struct {
+    lv_obj_t *at;
+    parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
+#if LUMILANG_RECORDS
+    lv_area_t room;   /* the container's content box its records were laid out in */
+#endif
+} s_sheets[LUMILANG_SHEETS];
 
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
@@ -151,8 +157,27 @@ static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 
 /* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
 #if LUMILANG_RECORDS
-/* The context `doc` is read in: the screen's names and state when it is the owned document, the building table and
- * the state it is built from for the one being built (a look or a focus move during a build). */
+/* The parsed set a sheet holds `doc` in, or NULL. */
+/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+static const parsed_t *sheet_holding(const luminode_doc_t *doc)
+{
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot].p;
+    return NULL;
+}
+
+/* The room a sheet's records were laid out in, or NULL before its slot holds it. */
+/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+static lv_area_t *sheet_room(const lv_obj_t *container)
+{
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at == container) return &s_sheets[slot].room;
+    return NULL;
+}
+
+/* The context `doc` is read in: the screen's names and state when it is the owned document, a sheet's when a sheet
+ * holds it, the building table and the state it is built from for the one being built (a look or a focus move during a
+ * build). */
 static ctx_t doc_ctx(const luminode_doc_t *doc, uint16_t fs)
 #else
 static ctx_t screen_ctx(uint16_t fs)
@@ -160,8 +185,9 @@ static ctx_t screen_ctx(uint16_t fs)
 {
 #if LUMILANG_RECORDS
     bool held = doc == s_doc_owned;
-    const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : NULL;
-    return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : NULL,
+    const parsed_t *sheet = held ? NULL : sheet_holding(doc);
+    const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : sheet ? sheet->state : NULL;
+    return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : sheet ? sheet->names : NULL,
                      .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
 #else
     return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
