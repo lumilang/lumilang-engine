@@ -836,15 +836,18 @@ static void look_resume(look_node_t *n, look_entry_t *en, uint32_t now)
 }
 
 #if LUMILANG_RECORDS
-/* Records: an entry that comes on again with no finish of its own running (look_resume()'s test) starts its passes
- * over, its phase counted from the tick its condition turned true, as a fresh build at that state starts it (SPEC
- * section 9, UI-67; DEC-264). */
+/* Records: an entry that comes on again with neither a finish of its own (look_resume()'s test) nor its way back
+ * running starts its passes over, its phase counted from the tick its condition turned true, as a fresh build at that
+ * state starts it (DEC-264); one back on mid-way goes on forward, its count kept (SPEC section 9, UI-67). */
 /* @cost O(tracks + sets) per entry that comes on; tracks and sets <= LP__N */
-static bool look_restarts(look_node_t *n, look_entry_t *en, uint32_t now)
+static bool look_restarts(look_node_t *node, look_entry_t *entry, uint32_t now)
 {
-    for (const look_track_t *t = n->track; t < n->track + n->n_tracks; t++)
-        if (t->tw_fin == (uint8_t) (en - n->entry) + 1 && (t->flags & LT_TWEEN) && now - t->tw_t0 < t->tw_ms) return false;
-    for (uint8_t k = 0; k < en->n_sets; k++) n->set[en->first_set + k].u0 = 0;
+    for (const look_track_t *track = node->track; track < node->track + node->n_tracks; track++)
+        if (track->tw_fin == (uint8_t) (entry - node->entry) + 1 && (track->flags & LT_TWEEN) && now - track->tw_t0 < track->tw_ms) return false;
+    look_set_t *set = node->set + entry->first_set, *end = set + entry->n_sets;
+    for (const look_set_t *pass = set; pass < end; pass++)
+        if (now - entry->tl.t0 < pass->back_ms) return false;   /* look_drop() timed the way back from the entry's tl.t0 */
+    for (; set < end; set++) set->u0 = 0;
     return true;
 }
 #endif
@@ -1018,11 +1021,22 @@ static bool look_layer_live(const look_node_t *n)
     return scr == lv_screen_active() || scr == lv_layer_top() || scr == lv_layer_sys();
 }
 
+/* One transform layer's pool for a `width` x `height` node: its area + `pad` a side at 4 B, cut to the display and,
+ * unless it turns, to a band's rows back through `scale`. A record's layer is counted here too (tlook_layer_need()). */
+static uint32_t look_layer_area(int32_t width, int32_t height, int32_t pad, int32_t scale, bool turns)
+{
+    lv_display_t *display = lv_display_get_default();
+    width = LV_MIN(width, lv_display_get_horizontal_resolution(display)) + 2 * pad;
+    height = LV_MIN(height, lv_display_get_vertical_resolution(display)) + 2 * pad;
+    const lv_draw_buf_t *band = lv_display_get_buf_active(display);
+    if (band && !turns) height = LV_MIN(height, (int32_t) band->header.h * LV_SCALE_NONE / scale + 2 * pad);
+    return (uint32_t) width * (uint32_t) height * 4u;
+}
+
 /* One transform layer's pool: draw area + 5 px a side at 4 B, cut to the display and to a band's rows back through the scale. */
 /* @cost O(tracks) per call; tracks <= LP__N; bounded: line_ext_draw's tree walk runs only for a record's line, which carries no look layer */
 static uint32_t look_layer_bytes(const look_node_t *n)
 {
-    lv_display_t *d = lv_display_get_default();
     /* lv_refr.c layer_get_area: 5 px plus the ext draw area, private in 9.6 - only a line's is nonzero here */
     int32_t pad = 5 + (n->shape ? line_ext_draw(n->shape) : 0), scale = LV_SCALE_NONE;
     bool turns = false;
@@ -1031,11 +1045,22 @@ static uint32_t look_layer_bytes(const look_node_t *n)
         if (t->lp == LP_SCALE && t->drawn.num > 0 && t->drawn.num < scale) scale = t->drawn.num;
         turns |= t->lp == LP_ROTATE;
     }
-    int32_t w = LV_MIN(lv_obj_get_width(n->obj), lv_display_get_horizontal_resolution(d)) + 2 * pad;
-    int32_t h = LV_MIN(lv_obj_get_height(n->obj), lv_display_get_vertical_resolution(d)) + 2 * pad;
-    const lv_draw_buf_t *band = lv_display_get_buf_active(d);
-    if (band && !turns) h = LV_MIN(h, (int32_t) band->header.h * LV_SCALE_NONE / scale + 2 * pad);
-    return (uint32_t) w * (uint32_t) h * 4u;
+    return look_layer_area(lv_obj_get_width(n->obj), lv_obj_get_height(n->obj), pad, scale, turns);
+}
+
+/* Whether the kept layers fit what `pool` has free with `spare` over: the largest beside its scratch, and the two LVGL keeps alive. */
+static bool look_layer_fits(const lv_mem_monitor_t *pool, uint32_t largest, uint32_t peak, uint32_t spare)
+{
+    return !peak || (largest + LOOK_LAYER_RESERVE + spare <= pool->free_biggest_size && peak + LOOK_LAYER_RESERVE + spare <= pool->free_size);
+}
+
+/* The guard's one line a document (SPEC section 5): a layer of `need` that did not fit the pool's largest free block. */
+static void look_layer_said(uint32_t need, uint32_t free_biggest)
+{
+    if (s_layer_said) return;
+    LUMILOG(W, 99, "a look's layer of %u KB does not fit the LVGL pool's %u KB free: drawn untransformed",
+         (unsigned) (need / 1024u), (unsigned) (free_biggest / 1024u));
+    s_layer_said = true;
 }
 
 /* Write each transform track again: its look, or its base while the node is drawn untransformed. */
@@ -1105,16 +1130,12 @@ static void look_layer_drop(const lv_mem_monitor_t *m)
         if (n->layer_need) n->unlayered = false;
     }
     uint32_t largest, peak = look_layer_peak(&largest);
-    while (peak && (largest + LOOK_LAYER_RESERVE > m->free_biggest_size || peak + LOOK_LAYER_RESERVE > m->free_size)) {
+    while (!look_layer_fits(m, largest, peak, 0)) {
         look_node_t *big = NULL;
         for (look_node_t *n = s_looks; n; n = n->next)
             if (n->layer_need && !n->unlayered && (!big || n->layer_need > big->layer_need)) big = n;
         big->unlayered = true;
-        if (!s_layer_said) {
-            LUMILOG(W, 99, "a look's layer of %u KB does not fit the LVGL pool's %u KB free: drawn untransformed",
-                 (unsigned) (big->layer_need / 1024u), (unsigned) (m->free_biggest_size / 1024u));
-            s_layer_said = true;
-        }
+        look_layer_said(big->layer_need, m->free_biggest_size);
         peak = look_layer_peak(&largest);
     }
 }

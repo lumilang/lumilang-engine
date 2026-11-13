@@ -180,14 +180,14 @@ static unsigned tree_virt_settle(void)
 
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, bool box_paint)
+static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t marks)
 {
     tree_t *tree = tree_new(c->doc, parent);
     if (!tree) {
         tree_refused("memory");
         return NULL;
     }
-    tree->box_paint = box_paint;
+    tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
     s_tree_tried.record = 0;
@@ -278,8 +278,8 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         return NULL;
     }
     if (!record) lv_obj_update_layout(parent);   /* a sheet's room is its container's box (tree_root_size) */
-    bool box_paint = false;
-    lv_obj_t *built = tree_cover_document(c, doc, root, &box_paint) ? tree_build(c, parent, root, box_paint) : NULL;
+    uint8_t marks = 0;
+    lv_obj_t *built = tree_cover_document(c, doc, root, &marks) ? tree_build(c, parent, root, marks) : NULL;
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -402,7 +402,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
 {
     tree_node_t *r = &s_tree.n[at], was = *r;
     bool boxed = r->kind <= TK_BUTTON;   /* a line's or a polygon's paint is its line's (tree_line_patch) */
-    if (!boxed && (!TK_SHAPE_KIND(r->kind) || s_tree.box_paint)) return false;   /* paint: one a class paints a box under is built again */
+    if (!boxed && (!TK_SHAPE_KIND(r->kind) || (s_tree.marks & TREE_BOX_PAINT))) return false;   /* paint: one a class paints a box under is built again */
     tree_paint_t keys_was = r->paint ? s_tree.paint[r->paint - 1] : (tree_paint_t) { 0 };
     tree_lay_t lay_was = r->lay ? s_tree.lay[r->lay - 1] : (tree_lay_t) { 0 };
     if (r->lay) s_tree.lay[r->lay - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
