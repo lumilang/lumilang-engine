@@ -356,7 +356,6 @@ static void text_changed(lv_obj_t *object)
 /* @lv-obj-del D2b text_get.arm,runs_measured_in: lv_obj_get_style_text_font lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> none */
 /* @lv-obj-del D2b text_get.arm,runs_restyled: lv_obj_refresh_self_size -> none */
 /* @lv-obj-del D2b text_get.arm,run_set: lv_obj_invalidate_area*2 lv_obj_refresh_self_size -> none */
-/* @lv-obj-del D2b text_get.arm,text_parent: lv_obj_get_parent*2 -> none */
 static const char *text_get(lv_obj_t *handle) { return text_string((lumilang_text_t *) handle); }
 
 static void text_set(lv_obj_t *object, const char *text)
