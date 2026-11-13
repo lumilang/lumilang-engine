@@ -461,7 +461,7 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
     unsigned names = 0;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
     if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
-    return tree_turn_reads(c, P(c, node, LUMIK_ROTATE));
+    return tree_turn_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
 }
 
 /* motion: an eased `rotate` that reads the state keeps a slot for its sweep, as lumip_add_scoped() seeds one for an
@@ -498,11 +498,10 @@ static int32_t tree_route_gap(ctx_t *c, uint16_t at)
 }
 
 /* Record `at`'s line, built as build() builds one on an object: its shape read (points, a turn or a route), its classes laid over it. A routed line keeps its own id and the gap its classes above state; a `motion`
- * flow runs as apply_flow() starts an object's. False: no room, or a `poc-trend`: the document is refused. */
+ * flow runs as apply_flow() starts an object's; a `poc-trend` keeps its samples as build_line_trend() seeds them. False: no room. */
 /* @cost O(pts x (count x instr + xnames x names) + classes + depth x classes) per build; as build_line_shape_in, tree_line_style and tree_route_gap; depth <= LUMILANG_MAX_DEPTH, the parts above a flow that runs */
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
     if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
     bool closed = s_tree.n[at].kind == TK_POLYGON;
     line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
@@ -762,13 +761,17 @@ static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* A state change at record `at`: with `classes`, its classes laid over its line again (a picked class; without, a
  * structural pick holds them as built), its state-bound points and turn read again, each through the object
- * path's own patch code; what moved repaints. */
-/* @cost O(classes + ptx x instr + texts) per patch; as tree_line_style, line_points_patch and rotate_value */
-static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
+ * path's own patch code; with `sample`, a trend's newest reading (patch_line_trend()); what moved repaints. */
+/* @cost O(classes + ptx x instr + texts + trend) per patch; as tree_line_style, line_points_patch, rotate_value and line_trend_push */
+static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes, bool sample)
 {
     line_draw_t *line = tree_line_of(at);
     if (!line) return;
     int moved = 0;
+    if (sample && line->trend_val) {   /* a repeated reading is a sample too: no skip of an unchanged one */
+        bound_range_t range = { line->x->trend_min, line->x->trend_max, line->x->trend_shift };
+        line_trend_push(line, bound_reading(bound(c, lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)), range, range.min));
+    }
     if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
@@ -793,7 +796,7 @@ static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state, 
 {
     tree_node_t *r = &s_tree.n[at];
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
-    if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node, classes);   /* shapes */
+    if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node, classes, true);   /* shapes */
     if (r->kind == TK_ARC && classes) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
     if (r->kind == TK_ARC) tree_arc_read(c, at, node);   /* its value sweeps (the value role) */
     if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node)) tree_reading_moved(r);

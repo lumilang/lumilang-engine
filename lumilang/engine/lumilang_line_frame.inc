@@ -327,7 +327,13 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     /* Recomputed against the box as it is NOW rather than left for the paint:
      * a reader that asks where the trace runs between a patch and the next
      * frame must not be told where it ran before the sample arrived. */
+#if LUMILANG_RECORDS
+    int32_t w, h;
+    line_size(ld, &w, &h);
+    line_trend_points(ld, w, h);   /* as line_settle() places them; a record's line has no object */
+#else
     line_trend_points(ld, lv_obj_get_width(ld->self), lv_obj_get_height(ld->self));   /* as line_settle() places them */
+#endif
     /* Only where the trace ran and runs now: a box's empty rows above and below it paint nothing new. */
     line_repaint(ld, &was, was.n != ld->n || memcmp(was.pt, ld->pt, (size_t) ld->n * sizeof ld->pt[0]), NULL);
 }
