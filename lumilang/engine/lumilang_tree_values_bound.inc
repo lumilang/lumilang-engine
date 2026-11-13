@@ -209,16 +209,16 @@ static void tree_block_drop(const tree_node_t *record)
 
 /* An inline `{"data"}` picture as a record's, decoded by image_inline_held() as the objects decode it, once a tree:
  * an image whose data another of the tree's images shows takes that block. The tree holds a block until it goes or
- * no image shows it. Refused: data the objects draw a placeholder for, and no room. */
-/* @cost O(blocks + len + reasons x len) per read; as tree_block_of and image_inline_held; a refusal counted as tree_reason_once */
-static int tree_picture_inline(tree_node_t *record, lumiv_t value, bool build)
+ * no image shows it. Data the objects refuse shows their placeholder (image_attach()); refused: no room. */
+/* @cost O(blocks + len + reasons x len) per read; as tree_block_of, image_inline_held and tree_placeholder_put */
+static int tree_picture_inline(ctx_t *context, tree_node_t *record, lumiv_t node, lumiv_t value, bool build)
 {
     int at = tree_block_of(record);
     image_block_t *had = at < 0 ? NULL : s_tree.blocks[at];
     image_block_t *block = image_inline_held(lumiv_get(value, LUMIK_DATA), s_tree.doc, s_tree.blocks, s_tree.n_blocks);
     if (!block) {
-        if (build) tree_reason_once("value", "src=bad-data");
-        return TB_REFUSED;
+        tree_block_drop(record);
+        return tree_placeholder_put(context, record, node, build);
     }
     if (block == had) return 0;
     bool shared = tree_block_in(block, 0, s_tree.n_blocks);
@@ -251,7 +251,7 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
-    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(record, value, build);
+    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
     if (name) tree_block_drop(record);
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     return reads | tree_picture_put(context, record, node, name, bytes, build);

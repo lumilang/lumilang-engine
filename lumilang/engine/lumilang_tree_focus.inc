@@ -69,17 +69,17 @@ static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
 
 /* Whether a record is a keypad stop, as focus_join() makes an object one: a tap or a hold it sets, a slider bound with no
- * value (control_bound) and an arc bound so, a slider with `on.change`. */
+ * value (control_bound) and an arc bound so, a slider, an arc or a toggle with `on.change` (a toggle takes the press without). */
 /* @cost O(classes) per record; as P */
 static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 {
-    if (r->flags & (TF_TAP | TF_HOLD)) return true;
-    if (r->kind != TK_SLIDER && r->kind != TK_ARC) return false;   /* an arc: one bound with no value */
+    if ((r->flags & (TF_TAP | TF_HOLD)) && r->kind != TK_TOGGLE) return true;
+    if (r->kind != TK_SLIDER && r->kind != TK_ARC && r->kind != TK_TOGGLE) return false;   /* an arc: one bound with no value */
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
     scope_read_in(c, r->scope);
     c->cls_valid = false;
     if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) return true;
-    return !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
+    return r->kind != TK_TOGGLE && !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
 /* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. */

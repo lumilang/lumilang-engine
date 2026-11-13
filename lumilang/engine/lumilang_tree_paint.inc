@@ -123,22 +123,22 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
 /* @cost O(depth x tracks) per draw; as tlook_fade */
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 {
-    /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF) */
+    /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's) */
     int32_t content = r->extent + r->pad[1] + r->pad[3];
     if (!(r->flags & TF_SCROLL_X) || content <= r->w) return;
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = LV_DPX_CALC(LV_DPI_DEF, 5);
-    int32_t len = LV_MIN(LV_MAX((int32_t) ((int64_t) (r->w - 2 * space) * r->w / content), LV_DPX(10)), r->w);
-    int32_t rem = r->w - 2 * space - len, right = content - r->w - r->scroll;
-    int32_t x = r->x + space + rem - (int32_t) ((int64_t) rem * right / (content - r->w));
-    lv_area_t a = { x, r->y + r->h - space - thick, x + len - 1, r->y + r->h - 1 - space };
-    tree_bar_hold(r->x + space, r->x + r->w - 1 - space, LV_DPX(10), &a.x1, &a.x2);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
+    int32_t length = LV_MIN(LV_MAX((r->w - 2 * space) * r->w / content, LV_DPX(10)), r->w);
+    int32_t room = r->w - 2 * space - length, right = content - r->w - r->scroll;
+    int32_t x = r->x + space + room - lumim_scale_truncated(room, right, content - r->w);
+    lv_area_t bar = { x, r->y + r->h - space - thick, x + length - 1, r->y + r->h - 1 - space };
+    tree_bar_hold(r->x + space, r->x + r->w - 1 - space, LV_DPX(10), &bar.x1, &bar.x2);
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.bg_color = token_by_id(LUMIVV_MUTED);
     paint.bg_opa = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70;
     paint.bg_opa = tlook_fade(r, tree_bar_opacity(r, paint.bg_opa));
     paint.radius = LV_RADIUS_CIRCLE;
-    lv_draw_rect(layer, &paint, &a);
+    lv_draw_rect(layer, &paint, &bar);
 }
 
 /* The box lv_obj_draw() gives the record's object, as lv_obj_init_draw_rect_dsc() fills it: its colour under its
