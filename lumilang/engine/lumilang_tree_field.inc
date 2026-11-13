@@ -130,7 +130,7 @@ static const char *tree_field_shown(uint16_t at)
 static void tree_field_report(ctx_t *c, uint16_t at, const input_field_t *field)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    if (field->verb) input_report(field, tree_field_id(c, at, true, id, sizeof id));
+    if (field->verb) input_report(s_tree.root, field, tree_field_id(c, at, true, id, sizeof id));
 }
 
 /* A tap or a key's act on field record `at`, as input_tapped() answers its object: a segmented field takes the segment

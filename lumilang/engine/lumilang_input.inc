@@ -1102,7 +1102,7 @@ static void input_tapped(lv_event_t *e)
 }
 
 /* What enter reports: the verb with the text, a password's as its length alone wherever it is printed; `o` the field's
- * object (NULL for a record's report), `from` its id. One body for both builds' reports, the last statements of the
+ * object (a record's: its tree's object), `from` its id. One body for both builds' reports, the last statements of the
  * function using it: a macro, so the object path's input_submitted() compiles to the code it had. */
 #define INPUT_REPORT(o, field, from)                                                                                    \
     double number;                                                                                                      \
@@ -1217,11 +1217,12 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
 }
 
 #if LUMILANG_RECORDS
-/* records: what enter or a segment reports from a field record (input_submitted()); `from` its id. */
-/* @cost O(chars) per submit; chars <= LUMILANG_INPUT_CHARS */
-static void input_report(const input_field_t *field, const char *from)
+/* records: what enter or a segment reports from a field record (input_submitted()); `root` its tree's object, which
+ * says whether the document shipped with the host, `from` its id. */
+/* @cost O(chars + depth x sheets) per submit; chars <= LUMILANG_INPUT_CHARS, depth x sheets as built_locally */
+static void input_report(const lv_obj_t *root, const input_field_t *field, const char *from)
 {
-    INPUT_REPORT(NULL, field, from);
+    INPUT_REPORT(root, field, from);
 }
 
 /* records: a field read from its node as build_input() reads one: its kind, lengths, options and placeholder, and the
