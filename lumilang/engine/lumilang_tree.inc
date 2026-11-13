@@ -372,16 +372,6 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
- * an item's root (mark_item()); -1 for any other. */
-/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
-static int tree_virt_item(uint16_t at)
-{
-    uint16_t list = s_tree.n[at].parent;
-    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
-    return frame ? (int) frame->packed - 1 : -1;
-}
-
 /* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
 /* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
 static bool tree_virt_parked(uint16_t at)
@@ -433,6 +423,10 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
+#if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
+#else
+static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
+#endif
 #include "lumilang_tree_document.inc"
 
