@@ -42,18 +42,12 @@ static bool slider_backwards(lv_obj_t *object)
            != (slider_across(object) && lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL);
 }
 
-#if LUMILANG_RECORDS
 /* The knob on a fill, as lv_slider's draw_knob() and position_knob() place it: a disc as thick as the slider (`knob`
  * comes in as the slider's box), centred on the fill's moving end, out by its padding and grown by its transform. No
  * object: a slider object and a slider record both place their knob here. */
+/* @lv-obj-del D1 slider_knob_at.arm: lv_obj_get_height lv_obj_get_width lv_obj_get_style_transform_width lv_obj_get_style_transform_height -> slider_knob_in */
 static lv_area_t slider_knob_in(lv_area_t knob, const lv_area_t *fill, bool backwards, int32_t grow_w, int32_t grow_h)
-#else
-/* The knob on a fill, as lv_slider's draw_knob() and position_knob() place it: a disc as thick as the slider, centred
- * on the fill's moving end, out by its padding and grown by its transform. */
-static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
-#endif
 {
-#if LUMILANG_RECORDS
     if (lv_area_get_width(&knob) >= lv_area_get_height(&knob)) {
         int32_t size = lv_area_get_height(&knob);
         knob.x1 = (backwards ? fill->x1 : fill->x2) - (size >> 1);
@@ -63,29 +57,10 @@ static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
         knob.y1 = (backwards ? fill->y2 : fill->y1) - (size >> 1);
         knob.y2 = knob.y1 + size - 1;
     }
-#else
-    lv_area_t knob = object->coords;
-    bool backwards = slider_backwards(object);
-    if (slider_across(object)) {
-        int32_t size = lv_obj_get_height(object);
-        knob.x1 = (backwards ? fill->x1 : fill->x2) - (size >> 1);
-        knob.x2 = knob.x1 + size - 1;
-    } else {
-        int32_t size = lv_obj_get_width(object);
-        knob.y1 = (backwards ? fill->y2 : fill->y1) - (size >> 1);
-        knob.y2 = knob.y1 + size - 1;
-    }
-#endif
-#if LUMILANG_RECORDS
     lv_area_increase(&knob, slider_knob_pad() + grow_w, slider_knob_pad() + grow_h);
-#else
-    lv_area_increase(&knob, slider_knob_pad() + lv_obj_get_style_transform_width(object, LV_PART_KNOB),
-                     slider_knob_pad() + lv_obj_get_style_transform_height(object, LV_PART_KNOB));
-#endif
     return knob;
 }
 
-#if LUMILANG_RECORDS
 /* slider_knob_in() for a slider object: its box, its direction and its knob's transform. */
 static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
 {
@@ -93,7 +68,6 @@ static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
                           lv_obj_get_style_transform_height(object, LV_PART_KNOB));
 }
 
-#endif
 /* A value moved from `was`: the bar repaints its fill (bar_repaint()); this, the knob where it was and where it is. */
 static void slider_knob_repaint(lv_obj_t *object, int32_t was)
 {
@@ -103,10 +77,11 @@ static void slider_knob_repaint(lv_obj_t *object, int32_t was)
                    lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));
 }
 
-#if LUMILANG_RECORDS
 /* How far along its track a finger at `at` is, and the track's `length`, as lv_slider's update_knob_pos() reads them
  * off `box` less its padding (`pad`: left, right, top, bottom): from the far end when `backwards`. No object: a slider
  * object and a slider record both read the finger here. */
+/* @lv-obj-del D1 slider_value_under.arm: lv_obj_get_style_pad_left lv_obj_get_style_pad_right lv_obj_get_width -> slider_reach_in */
+/* @lv-obj-del D1 slider_value_under.arm: lv_obj_get_style_pad_top lv_obj_get_style_pad_bottom lv_obj_get_height -> slider_reach_in */
 static int32_t slider_reach_in(const lv_area_t *box, const int32_t pad[4], lv_point_t at, bool backwards, int32_t *length)
 {
     if (lv_area_get_width(box) >= lv_area_get_height(box)) {
@@ -134,34 +109,6 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
     int32_t length, reach = slider_reach_in(&object->coords, pad, at, slider_backwards(object), &length);
     return slider_value_at(reach, length, bar->min, bar->max);
 }
-#else
-/* In 64 bits until #4055: a finger far past a short track times a wide range overflows int32. No length counts as one pixel. */
-static inline __attribute__((always_inline)) int32_t slider_value_at(int32_t reach, int32_t length, int32_t min, int32_t max)   /* FMT-30: its int64 stays in slider_follow */
-{
-    int64_t range = (int64_t) max - min;
-    length = LV_MAX(length, 1);
-    int64_t value = (reach * range + length / 2) / length + min;
-    return (int32_t) LV_CLAMP((int64_t) min, value, (int64_t) max);
-}
-
-/* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track. */
-static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
-{
-    lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    int32_t reach, length;
-    bool backwards = slider_backwards(object);
-    if (slider_across(object)) {
-        int32_t left = lv_obj_get_style_pad_left(object, LV_PART_MAIN), right = lv_obj_get_style_pad_right(object, LV_PART_MAIN);
-        length = lv_obj_get_width(object) - left - right;
-        reach = backwards ? object->coords.x2 - right - at.x : at.x - (object->coords.x1 + left);
-    } else {
-        int32_t top = lv_obj_get_style_pad_top(object, LV_PART_MAIN), bottom = lv_obj_get_style_pad_bottom(object, LV_PART_MAIN);
-        length = lv_obj_get_height(object) - top - bottom;
-        reach = backwards ? at.y - (object->coords.y1 + top) : (object->coords.y2 + bottom) - at.y;   /* lv_slider's own + */
-    }
-    return slider_value_at(reach, length, bar->min, bar->max);
-}
-#endif
 
 /* A finger on the slider: nothing until it has moved the scroll limit along the axis (unless `now`), then the value
  * under it, the axis's scroll chain released for as long as it holds. */
