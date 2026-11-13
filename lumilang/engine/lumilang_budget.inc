@@ -571,6 +571,10 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     return own;
 }
 
+/* Records hold no widget in the pool, only the screen, its hooks and one animation per running ease; their blocks are the
+ * heap's, refused whole there (F110). The corpus' largest hold plus 1/8 (984 B wasm32, 1,688 B host). @req CAP-1 @req UI-157 */
+#define LUMILANG_RECORDS_POOL_BYTES LUMILANG_BYTES(1120, 1904)
+
 /* @cost O(subtree + classes + components x classes) per document; the screen's and each layer's subtree walked once by cost_walk(), the rest as cost_ctx_init */
 static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
@@ -586,6 +590,9 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
         bytes += 3 * node_bytes(LUMIVV_BOX)
                + cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
+#if LUMILANG_RECORDS
+    bytes = LUMILANG_RECORDS_POOL_BYTES;   /* the walk still counts the nodes, the depth and the pages */
+#endif
     return bytes;
 }
 
