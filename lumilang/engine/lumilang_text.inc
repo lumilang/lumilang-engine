@@ -18,7 +18,6 @@ static lv_text_align_t text_align_of(lumiv_t value)
     return word == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER : word == LUMIVV_END ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
 }
 
-
 typedef struct {
     lv_obj_t base;
     char *text;               /* lv_malloc'd, never NULL once constructed */
