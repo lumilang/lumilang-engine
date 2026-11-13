@@ -31,7 +31,7 @@ static void tree_unhook(tree_t *tree, bool own)
 {
     lv_event_cb_t hook = s_tree_root_hook;
     while (own && lv_obj_remove_event_cb_with_user_data(tree->root, hook, tree)) {}
-    if (own && lv_obj_has_flag(tree->root, LV_OBJ_FLAG_ADV_HITTEST))   /* as its caller left it: empty and clickable, it swallows every press */
+    if (own && lv_obj_is_adv_hittest(tree->root))   /* as its caller left it: empty and clickable, it swallows every press */
         lv_obj_remove_flag(tree->root, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST));
 }
 
@@ -280,7 +280,7 @@ static const lv_event_cb_t s_tree_root_hook = tree_root_cb;
 static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    if (tree_contained(tree) && !lv_obj_has_flag(parent, LV_OBJ_FLAG_CLICKABLE)) lv_obj_add_flag(parent, LV_OBJ_FLAG_ADV_HITTEST);   /* blank parts let a press through: tree_hit_test() */
+    if (tree_contained(tree) && !lv_obj_is_clickable(parent)) lv_obj_add_flag(parent, LV_OBJ_FLAG_ADV_HITTEST);   /* blank parts let a press through: tree_hit_test() */
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
 #ifndef LUMILANG_LVGL_MOCK
