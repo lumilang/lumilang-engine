@@ -18,35 +18,39 @@ static tree_t *tree_drawing(const lv_obj_t *object)
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
 static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && !r->pic && r->text; }
 
-/* An image's `alt` as tree_draw_alt() draws it, and its caption's box in `*caption`. */
-/* @cost O(len) per image; as tree_label_text */
-static const char *tree_dump_caption_shown(const tree_node_t *r, lv_area_t *caption)
+/* A record's text as it is drawn in `box`, a cut one with its "...", as the objects' label holds it; one buffer for
+ * every row, which is written out before the next is read. */
+/* @cost O(len) per call; as tree_label_text */
+static const char *tree_dump_drawn(const tree_node_t *r, const lv_font_t *font, lv_text_align_t align, lv_area_t box)
 {
-    static char shown[IMAGE_ALT_MAX];
-    lv_area_t box, line_box;
-    tree_area(r, &box);
-    const lv_font_t *font = font_role_v(LUMIVV_CAPTION);
-    int32_t line = lv_font_get_line_height(font), top = box.y1 + lv_area_get_height(&box) / 2 - line / 2;
-    line_box = (lv_area_t) { box.x1, top, box.x2, top + line - 1 };
-    if (caption) *caption = line_box;
+    static char shown[LUMILANG_TEXT_MAX];
     lv_text_attributes_t attributes;
     lv_point_t size = { 0, 0 };
-    snprintf(shown, sizeof shown, "%s", tree_label_text(r, font, LV_TEXT_ALIGN_CENTER, &line_box, &attributes, &size));
+    snprintf(shown, sizeof shown, "%s", tree_label_text(r, font, align, &box, &attributes, &size));
     return shown;
 }
 
-/* A label's text as it is drawn, a cut one with its "...", as the objects' label holds it. */
-/* @cost O(len) per label; as tree_label_text */
+/* An image's `alt` as tree_draw_alt() draws it, and its caption's box in `*caption`. */
+/* @cost O(len) per image; as tree_dump_drawn */
+static const char *tree_dump_caption_shown(const tree_node_t *r, lv_area_t *caption)
+{
+    lv_area_t box;
+    tree_area(r, &box);
+    const lv_font_t *font = font_role_v(LUMIVV_CAPTION);
+    int32_t line = lv_font_get_line_height(font), top = box.y1 + lv_area_get_height(&box) / 2 - line / 2;
+    box = (lv_area_t) { box.x1, top, box.x2, top + line - 1 };
+    if (caption) *caption = box;
+    return tree_dump_drawn(r, font, LV_TEXT_ALIGN_CENTER, box);
+}
+
+/* A label's text as it is drawn. */
+/* @cost O(len) per label; as tree_dump_drawn */
 static const char *tree_dump_shown(const tree_node_t *r)
 {
-    static char shown[LUMILANG_TEXT_MAX];
     lv_area_t box;
     tree_area(r, &box);
     box = (lv_area_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) };
-    lv_text_attributes_t attributes;
-    lv_point_t size = { 0, 0 };
-    snprintf(shown, sizeof shown, "%s", tree_label_text(r, tree_font(r), tree_text_align(r), &box, &attributes, &size));
-    return shown;
+    return tree_dump_drawn(r, tree_font(r), tree_text_align(r), box);
 }
 
 /* A record's first label that shows and has a text: the objects build no label hidden at the build. */
