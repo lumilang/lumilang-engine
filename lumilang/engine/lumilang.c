@@ -414,7 +414,6 @@ static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
     pixel_meter_refresh_start(lv_event_get_target(e));
-    fresh_flush();   /* a gate built outside a patch's layout */
     shapes_snap_release();   /* masks a draw outside a refresh left */
     cache_refresh_start();
     lumilang_route_refresh();
@@ -972,7 +971,6 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
 }
 
 /* A button's or arc's caption whose value shows nothing: hidden, as build_text() leaves it; whether it is. @req DEV-3 */
-/* @cost O(nodes + shapes x pts) per hide; as ink_set_hidden */
 static bool text_sub_hidden(const lumip_entry_t *e, bool hide, int *moved)
 {
     if (hide != lv_obj_has_flag(e->obj, LV_OBJ_FLAG_HIDDEN)) {
@@ -1425,7 +1423,7 @@ static bool gate_fits(const gate_t *g)
 }
 
 /* `g`'s widgets, entries and the picks and looks that name them let go of, as a screen build does; returns where it stood. */
-/* @cost O(nodes + fp + shapes x pts) per gate; nodes = the screen walked once by collect_scroll, the rest as let_go_within, lumip_drop and ink_delete */
+/* @cost O(nodes + fp) per gate; nodes = the screen walked once by collect_scroll, the rest as let_go_within and lumip_drop */
 static int32_t gate_unbuild(lumip_entry_t *t, int i, gate_t *g)
 {
     if (!(g->bits & GATE_UP)) return (int32_t) g->base + (int32_t) gate_built_before(t, i, g->obj);
@@ -1488,7 +1486,7 @@ static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_
 }
 
 /* `o` to sibling index `at`: LVGL invalidates the whole parent, though only `o`'s own pixels change order, and those
- * fresh_add() tells once laid out. @req UI-92 */
+ * fresh_add() invalidates. @req UI-92 */
 static void gate_restack(lv_obj_t *o, int32_t at)
 {
     lv_display_t *d = lv_obj_get_display(o);
@@ -1510,7 +1508,7 @@ static bool gate_is_page(const gate_t *g)
 /* A gate its own `hidden` now hides: its widgets hidden by flag and kept, unread, so showing it again is no build
  * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool.
  * Nor with less than a second reserve free where documents live: what it holds is not charged to the heap (#1809). @req UI-15 @req CAP-1 @req CAP-6 */
-/* @cost O(widgets + shapes x pts) per flip; the ink of the gate's subtree */
+/* @cost O(names + texts + instr) per flip; as entry_holds */
 static bool gate_park(lumip_entry_t *t, int i, ctx_t *c, int *moved)
 {
     gate_t *g = t[i].gate;
@@ -1898,12 +1896,10 @@ static bool same_keys(void)
 
 
 /* Settled now, so a dump straight after describes it; LVGL lays out only what was invalidated. The layers too. */
-/* @cost O(fresh x (nodes + shapes x pts)) per patch; as fresh_flush, fresh <= 16 */
 static void settle_patched(void)
 {
     lv_obj_update_layout(s_tracked_scr);
     if (s_n_layers) lv_obj_update_layout(lv_layer_top());
-    fresh_flush();
 }
 
 /* The same document, a different state: patch what moved rather than build the
@@ -2283,17 +2279,16 @@ static void local_rebuild(void *unused)
     track_screen(scr, &report);
 }
 
-/* After a patch that followed: its layout, the gates it built flushed, the looks read again. */
-/* @cost O(fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per patch; as fresh_flush and trig_restate */
+/* After a patch that followed: its layout, then the looks read again. */
+/* @cost O(looks x node_sets x node_sets) per patch; as trig_restate */
 static void patch_finish(int moved)
 {
     if (moved) lv_obj_update_layout(s_tracked_scr);
-    fresh_flush();
     trig_restate(screen_ctx(0));
 }
 
 /* The patch pass over what local state moved; a gate built in place only with `flips`. */
-/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as fast_patch and patch_finish */
+/* @cost O(fp x names + groups x shapes x ptx x instr + looks x node_sets x node_sets) per local write; as fast_patch and patch_finish */
 static bool patch_local(bool finger, bool flips)
 {
     int moved = 0;
@@ -2313,7 +2308,7 @@ static bool patch_local(bool finger, bool flips)
 }
 
 /* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
-/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_rebuild after patch_local */
+/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + looks x node_sets x node_sets) per local write; as local_rebuild after patch_local */
 static void patch_flip(void *unused)
 {
     (void) unused;
