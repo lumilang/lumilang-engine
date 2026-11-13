@@ -257,6 +257,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
+    { LUMIK_TICKS, TCK(TK_LINE), TC_NODE, TV_ANY },   /* shapes: as written, read by neither path: a sender lowers it to its std instance (lumilang/libdoc.py) */
+    { LUMIK_NEEDLE, TCK(TK_LINE), TC_NODE, TV_ANY },
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
     { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
