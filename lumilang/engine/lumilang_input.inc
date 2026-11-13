@@ -238,7 +238,8 @@ typedef lv_obj_t *input_face_t;
 
 /* A segmented field: every option side by side, the chosen one filled with the accent (outlined on paper). */
 /* @cost O(options) per draw; options <= LUMILANG_CHOICES_MAX */
-static void input_draw_segments(lv_layer_t *layer, input_face_t face, const input_field_t *field, const lv_area_t *area)
+/* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
+static __attribute__((noinline)) void input_draw_segments(lv_layer_t *layer, input_face_t face, const input_field_t *field, const lv_area_t *area)
 {
     const lv_font_t *font = INPUT_FONT(face);
     int chosen = input_chosen(field), count = field->choices->count;
@@ -264,7 +265,8 @@ static void input_draw_segments(lv_layer_t *layer, input_face_t face, const inpu
 
 /* A select's chevron at the end of `area`, which it takes out of the text's room. */
 /* @cost O(rows x w) per chevron; two strokes, rows <= 40 per band, w <= 800 px */
-static void input_draw_chevron(lv_layer_t *layer, lv_area_t *area, lv_color_t colour)
+/* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
+static __attribute__((noinline)) void input_draw_chevron(lv_layer_t *layer, lv_area_t *area, lv_color_t colour)
 {
     int32_t half = LV_MAX(3, mm_milli_px(1200)), mid_y = (area->y1 + area->y2) / 2, mid_x = area->x2 - half;
     int32_t width = LV_MAX(2, mm_milli_px(350));
@@ -527,7 +529,8 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chos
 }
 
 /* @cost O(keys x chars) per draw; keys <= KEYBOARD_MAX_KEYS, chars <= LUMILANG_INPUT_BYTES */
-static void keyboard_draw_keys(lv_layer_t *layer)
+/* Out of line: inlined, its locals would widen tree_draw_all()'s frame at every band. */
+static __attribute__((noinline)) void keyboard_draw_keys(lv_layer_t *layer)
 {
     bool paper = keyboard_epaper();
     const input_field_t *field = keyboard_field();
@@ -558,7 +561,8 @@ static void keyboard_draw_keys(lv_layer_t *layer)
 
 /* The keyboard's top line: a close key at the start, what the field holds, and its count at the end. */
 /* @cost O(options x chars) per draw; as input_shown */
-static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
+/* Out of line: inlined, its locals would widen tree_draw_all()'s frame at every band. */
+static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
 {
     input_field_t *field = keyboard_field();
     if (!field) return;

@@ -776,7 +776,8 @@ static int label_mode_of(lumiv_t overflow, int lines)
 #define AT_UNIT 640
 
 /* A packed `at` as its offset from the centre of a `w` x `h` content box, rounded half away from zero exactly. */
-static void at_offset(uintptr_t pos, int32_t w, int32_t h, int32_t *dx, int32_t *dy)
+/* Out of line: inlined into a shape's paths it costs more than its call. */
+static __attribute__((noinline)) void at_offset(uintptr_t pos, int32_t w, int32_t h, int32_t *dx, int32_t *dy)
 {
     int32_t x = (int32_t) (pos >> 16) - 50 * AT_UNIT, y = (int32_t) (pos & 0xFFFFu) - 50 * AT_UNIT;
     *dx = lumim_scale_rounded(x, w, 100 * AT_UNIT);
@@ -793,7 +794,8 @@ static int16_t to_i16(int32_t v)
 }
 
 /* A bound size in px against a content side `base`. */
-static int32_t size_px(size_val_t s, int32_t base)
+/* Out of line: inlined into a shape's side it costs more than its call. */
+static __attribute__((noinline)) int32_t size_px(size_val_t s, int32_t base)
 {
     return s.pct ? LV_MAX(0, s.px + lumim_scale_rounded(s.pct100, base, 10000)) : s.px;
 }

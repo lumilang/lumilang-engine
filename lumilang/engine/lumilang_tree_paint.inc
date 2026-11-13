@@ -78,7 +78,8 @@ static void tree_ramp_stops(lv_draw_rect_dsc_t *paint, lv_grad_dir_t direction, 
  * the bar object draws with) and a slider's knob (lumilang_slider.inc's slider_knob_in()), in the kinds' default paints:
  * a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
 /* @cost O(readings + depth x tracks) per draw; as tree_reading_of and tlook_fade */
-static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
+/* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
+static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
 {
     const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
     if (!reading) return;
