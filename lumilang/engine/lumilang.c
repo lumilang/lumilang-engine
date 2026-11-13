@@ -173,6 +173,15 @@ static const drag_hooks_t s_drag_hooks = {
 };
 #endif
 
+void lumilang_scroll_hold(bool hold)
+{
+#if LUMILANG_RECORDS
+    s_tree_scroll_held = hold;
+#else
+    (void) hold;   /* objects: the panel takes their LV_OBJ_FLAG_SCROLLABLE off */
+#endif
+}
+
 
 
 /* @cost O(compiles x tmpls + memos) per document; as lumis_free */
@@ -1227,7 +1236,7 @@ static void ease_exec_cb(void *var, int32_t p)
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
 #if LUMILANG_RECORDS
     tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
-    tree_turns_eased(s->binding);   /* motion: the line records whose `rotate` is this binding */
+    tree_turns_eased(s->binding, s->inst);   /* motion: the line records whose `rotate` is this binding, a name's readers */
 #endif
     percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
@@ -2672,7 +2681,6 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
         settle_virt();
         err = mem_verdict(mark, report->nodes);
         if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
-        if (err == LUMILANG_OK) focus_end(parent, false);
     }
     s_building--;
     lumis_trim(p->scopes);
@@ -2707,6 +2715,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
             s_state_building = NULL;
             lv_obj_get_content_coords(parent, &s_sheets[i].room);   /* the room tree_root_size() read */
 #endif
+            focus_end(parent, false);   /* once kept: a sheet's records are stops only while it is held (tree_live()) */
             return LUMILANG_OK;
         }
     }

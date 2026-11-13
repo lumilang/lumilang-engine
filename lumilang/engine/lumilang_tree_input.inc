@@ -77,14 +77,14 @@ static int tree_scroller_at(lv_point_t p)
 
 /* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals + areas x areas) per press; as tree_hit, tree_pressed, tree_press_into_view and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static void tree_on_press(ctx_t *c, lv_point_t p)
+static void tree_on_press(lv_point_t point)
 {
     int under;
-    int hit = tree_hit(p, &s_tree_input.shift, &under);
-    p.x += s_tree_input.shift.x;
-    p.y += s_tree_input.shift.y;
-    s_tree.scroller = (int16_t) tree_scroller_at(p);
-    s_tree.down = p;
+    int hit = tree_hit(point, &s_tree_input.shift, &under);
+    point.x += s_tree_input.shift.x;
+    point.y += s_tree_input.shift.y;
+    s_tree.scroller = (int16_t) tree_scroller_at(point);
+    s_tree.down = point;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
     s_tree_run.sent = false;   /* controls: and a run's count from the press, as repeat_gate() hears it */
@@ -137,7 +137,7 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     ctx_t c = tree_ctx();
     if (code == LV_EVENT_PRESSED) {
         s_tree_pointer = s_tree_now;
-        tree_on_press(&c, p);
+        tree_on_press(p);
         return;
     }
     p.x += s_tree_input.shift.x;

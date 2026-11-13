@@ -527,7 +527,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
     if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);
-    else if (r->look) tlook_binds(c, r, now);
+    else if (r->look && s_ease_mode != EASE_FRAME) tlook_binds(c, r, now);   /* a sweep's frame moves no look: looks read the state at a patch */
     if (moved) tree_invalidate(r, 0);
 }
 
@@ -714,11 +714,30 @@ static void tree_at_eased(ctx_t *c, uint16_t binding)
     if (relayout) tree_relayout();
 }
 
-/* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
- * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
- * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
-/* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, and tree_at_eased */
-static void tree_turns_eased(uint16_t binding)
+/* motion: a frame of the sweep of a `repeat.binding` entry read by name, in slot instance `instance` (ease_key()): each
+ * record of that instance that reads the state reads it again (tree_patch_record()), as ease_feeds() hands a name's
+ * frame to every entry of its instance, so a height, a place or a share reading the name follows the sweep. */
+/* @cost O(nodes x (frames + classes + len)) per frame; as tree_frame_enter and tree_patch_record; bounded: a sweep's frame reads no look there */
+static void tree_names_eased(ctx_t *context, uint16_t instance, bool *relayout)
+{
+    uint32_t now = lv_tick_get();
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        if (!(s_tree.n[at].flags & TF_DYN) || !tree_built(&s_tree.n[at])) continue;
+        lumiv_t node = lumiv_at_scope(context->doc, s_tree.n[at].node, s_tree.n[at].scope);
+        scope_read_in(context, s_tree.n[at].scope);
+        repeat_scope_t frame = tree_frame_enter(context, at);
+        if (context->in_repeat && (uint16_t) ease_key(LUMIS_INDEX(s_tree.n[at].scope), repeat_i_of(context)) == instance)
+            tree_patch_record(context, at, node, context->state, now, relayout);
+        repeat_scope_swap(context, &frame);
+    }
+}
+
+/* motion: a frame of the sweep of the eased binding `binding` in slot instance `instance` (ease_exec_cb()): every line
+ * record whose `rotate` is that binding reads its turn again through the object path's own patch code, in its repeat
+ * instance, as ease_feed() patches an object's LUMIP_VALUE_LINE_ROTATE entry; a line of another instance reads its own
+ * slot and stays. A name's readers (tree_names_eased()) and an eased `at` (tree_at_eased()) move with it. */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts) + trees x nodes x (frames + classes + len) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, tree_names_eased and tree_at_eased */
+static void tree_turns_eased(uint16_t binding, uint16_t instance)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
         if (tree->dead) continue;
@@ -736,7 +755,10 @@ static void tree_turns_eased(uint16_t binding)
             tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
+        bool relayout = false;
+        if (instance & EASE_NAME) tree_names_eased(c, (uint16_t) (instance & ~EASE_NAME), &relayout);
         if (s_tree.eased_at) tree_at_eased(c, binding);   /* layout: an eased `at` */
+        if (relayout) tree_relayout();
         tree_leave(was);
     }
 }
