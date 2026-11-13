@@ -523,8 +523,8 @@ static int32_t tree_height_at(uint16_t at, int32_t width, int32_t room)
     return height;
 }
 
-/* Record `r`'s content box, where its children are placed. */
-static tree_flow_t tree_content_flow(const tree_node_t *r)
+/* Record `r`'s content box, where its children are placed; inlined, as each layout of a box reads it. */
+static inline __attribute__((always_inline)) tree_flow_t tree_content_flow(const tree_node_t *r)
 {
     return (tree_flow_t) { .cx = r->x + tree_inset(r, 3), .cy = r->y + tree_inset(r, 0), .cw = r->w - tree_pad_sum(r, true), .ch = r->h - tree_pad_sum(r, false) };
 }

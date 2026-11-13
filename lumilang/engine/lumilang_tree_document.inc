@@ -214,22 +214,20 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, bool box_p
     return parent;
 }
 
-/* Record `at` moved from `was` (NULL: not known) to its box now: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box. */
+/* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
+ * repaint, each grown by what it draws past its box. Inlined: a relayout runs it for every record that moved. */
 /* @cost O(areas x areas) per record; as tree_inv; areas <= TREE_INV_MAX */
-static void tree_moved_inv(uint16_t at, lv_area_t *was)
+static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
-    lv_area_t now;
-    tree_area(&s_tree.n[at], &now);
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
     reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
-    lv_area_increase(&now, reach, reach);
+    lv_area_increase(now, reach, reach);
     if (was) {
         lv_area_increase(was, reach, reach);
         tree_inv(was);
     }
-    tree_inv(&now);
+    tree_inv(now);
 }
 
 /* The entered tree laid out again; what moved repaints where it was and where it is. */
@@ -251,7 +249,7 @@ static void tree_relayout(void)
             if (length_was[at] != s_tree.n[at].extent) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
-        tree_moved_inv(at, was ? &was[at] : NULL);
+        tree_moved_inv(at, was ? &was[at] : NULL, &now);
         if (!was) break;   /* no room to compare: the root's box, the whole screen */
     }
     free(was);
@@ -661,11 +659,12 @@ static bool tree_virt_window(uint16_t list)
 static void tree_shift(uint16_t at, int32_t dx, int32_t dy)
 {
     tree_node_t *r = &s_tree.n[at];
-    lv_area_t was;
+    lv_area_t was, now;
     tree_area(r, &was);
     r->x = (int16_t) (r->x + dx);
     r->y = (int16_t) (r->y + dy);
-    tree_moved_inv(at, &was);
+    tree_area(r, &now);
+    tree_moved_inv(at, &was, &now);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
         if (tree_shown(&s_tree.n[k])) tree_shift(k, dx, dy);
 }
