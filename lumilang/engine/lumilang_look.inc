@@ -81,7 +81,7 @@ typedef struct look_node_s {
     uint32_t sig;                 /* its looks: each entry's node, condition and properties - a carry matches it too */
     lv_state_t exact;             /* the state the looks are also written under, to beat its selectors */
     uint8_t n, n_tracks;
-    bool image, pivoted, image_fit_saved, image_sized, moving, pending, snap, own_state, in_ctl;   /* own_state: an item's or a sheet's, read when it is built */
+    bool image, arc, pivoted, image_fit_saved, image_sized, moving, pending, snap, own_state, in_ctl;   /* own_state: an item's or a sheet's, read when it is built */
     bool layered, unlayered, unlayered_was;   /* a look can draw it through a transform layer; that layer did not fit, so it is drawn as it is */
     uint8_t image_align;
     uint32_t layer_need;          /* the layer's pool bytes at the last check */
@@ -1467,8 +1467,7 @@ static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, u
 {
     for (uint8_t lp = 0; lp < LP__N; lp++) {
         lumiv_t v = lumiv_get(obj, LOOK_OF[lp].key);
-        bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) &&
-                     ((lp != LP_ARC && lp != LP_TRACK) || arc_is(n->obj));
+        bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) && ((lp != LP_ARC && lp != LP_TRACK) || n->arc);
         if (drawn && !look_set(c, en, lp, v, in, out, curve)) return;
     }
     look_fill_opaque(c, en, in, out, curve);
@@ -1750,7 +1749,7 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     if (c->template_mode) return;   /* the hidden template item a virtual list measures, never seen */
     line_draw_t *ld = line_draw_of(o);
-    look_node_t one = { .obj = o, .shape = ld && ld->projects ? ld : NULL, .image = picture_is(o),
+    look_node_t one = { .obj = o, .shape = ld && ld->projects ? ld : NULL, .image = picture_is(o), .arc = arc_is(o),
                         .control = look_control(o), .key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0,
                         .own_state = !c->record };
     s_n_scr_entry = s_n_scr_set = 0;
