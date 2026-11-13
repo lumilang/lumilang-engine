@@ -1705,7 +1705,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
     WHY_FALLBACK(ok);
 #if LUMILANG_RECORDS
-    if (ok && (ok = tree_patch(c.state))) focus_stops_came();   /* the records that read the state (false: one needs a build), then focus on the stops a first show brought */
+    if (ok && (ok = tree_patch(s_doc_owned, c.state))) focus_stops_came();   /* the records that read the state (false: one needs a build), then focus on the stops a first show brought */
 #endif
     if (!ok) luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
@@ -2753,6 +2753,62 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
     s_loading_local = false;
     return result;
 }
+
+#if LUMILANG_RECORDS
+/* A sheet that will not patch, built again from its retained tree, whose text is long gone; refused, the slot goes. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_into */
+static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
+{
+    parsed_t *sheet = &s_sheets[slot].p;
+    luminode_doc_t *doc = sheet->doc;
+    sheet->doc = NULL;   /* the build takes it; render_into() frees the rest of the old set */
+    lumilang_report_t report;
+    s_loading_local = sheet->local;
+    lumilang_err_t result = lumilang_load_parsed_into(s_sheets[slot].at, doc, sheet->doc_fingerprint, sheet->doc_len, state_json, &report);
+    s_loading_local = false;
+    if (result != LUMILANG_OK) {
+        parsed_free(sheet);
+        s_sheets[slot].at = NULL;
+    }
+    return result;
+}
+
+/* A sheet's new state as server_pass() takes the screen's: the records that read a moved key read again. */
+/* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch, or sheet_rebuild */
+static lumilang_err_t sheet_patch(int slot, const char *state_json)
+{
+    parsed_t *sheet = &s_sheets[slot].p;
+    luminode_doc_t *state, *was = sheet->state;
+    if (!patch_state_read(state_json, &state)) return LUMILANG_ERR_INVALID_SIZE;
+    when_memo_clear();
+    sheet->state = state;   /* doc_ctx() reads a sheet's state from its slot */
+    s_wr_on = s_server_pass = true;
+    s_wr_mask = state && was ? 0 : LUMIP_KEYS_ALL;   /* a sheet writes no local key */
+    s_write_was = was;
+    s_write_now = state && was ? state : NULL;
+    bool patched = tree_patch(sheet->doc, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
+    s_write_now = NULL;
+    s_wr_on = s_server_pass = false;
+    if (patched) {
+        luminode_free(was);   /* only now: write_mask() diffs it */
+        lv_obj_update_layout(s_sheets[slot].at);
+        return LUMILANG_OK;
+    }
+    sheet->state = was;
+    if (state_json == lumilang_state_tree) lumilang_state_give(state);   /* the rebuild takes it next */
+    else luminode_free(state);
+    return sheet_rebuild(slot, state_json);
+}
+
+/* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as sheet_patch, in one of LUMILANG_SHEETS slots */
+lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json)
+{
+    if (!container) return LUMILANG_ERR_INVALID_ARG;
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json);
+    return LUMILANG_ERR_INVALID_STATE;
+}
+#endif
 
 static lv_obj_t *s_overlay;
 
