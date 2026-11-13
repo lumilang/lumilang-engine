@@ -129,20 +129,6 @@ static int32_t entry_wrap(const lumip_entry_t *e, int32_t v)
 
 static void anim_exec_cb(void *var, int32_t v);
 
-/* Where the widget visibly is: a sweep in flight answers from LVGL's own
- * running animation, a settled widget from its getter, and a kind with no
- * getter of its own from the value it last drew. */
-static int32_t entry_live(const lumip_entry_t *e)
-{
-    lv_anim_t *a = lv_anim_get((void *) e, anim_exec_cb);
-    if (a) return a->current_value;
-    switch (e->kind) {
-    case LUMIP_VALUE_ARC: case LUMIP_VALUE_BAR: case LUMIP_VALUE_SLIDER:
-        return native_value(e->obj);
-    default:              return e->anim_target;
-    }
-}
-
 /* @cost O(ptx x instr) per frame; as line_layout */
 static void anim_apply(lumip_entry_t *e, int32_t v)
 {
@@ -187,22 +173,6 @@ static uint32_t follow_period_of(const void *e)   /* an object's entry, or a rec
         return 0;
     }
     return follow_step(&s_follow[slot].last_ms, &s_follow[slot].interval_ms);
-}
-
-/* @cost O(ptx x instr) per patch; as anim_apply, one lv_anim_delete */
-static void anim_retarget(lumip_entry_t *e, int32_t v)
-{
-    int32_t old = entry_wrap(e, entry_live(e));
-    int32_t target = shortest_target(old, v, entry_loop(e, NULL));
-    bool snap = (e->flags & LUMIP_SNAP) || s_local_pass;
-    lumilang_motion_t m = snap ? (lumilang_motion_t) {0, LUMILANG_CURVE_STEP}
-                            : lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display, follow_period_of(e));
-    if (m.ms == 0) {
-        lv_anim_delete(e, anim_exec_cb);
-        anim_apply(e, target);
-        return;
-    }
-    anim_run(e, anim_exec_cb, old, target, m, 0);
 }
 
 /* The var is the entry, not the widget, so LVGL does not stop these when a
