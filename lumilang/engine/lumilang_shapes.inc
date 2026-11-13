@@ -1954,11 +1954,12 @@ static void run_values_kept(run_known_t *known, bool hide, bool pick)
     known->untraced |= (uint8_t) ((hide && !known->hide_traced ? RUN_UNTRACED_HIDE : 0u) | (pick && !known->picked ? RUN_UNTRACED_PICK : 0u));
 }
 
-/* What run_values_open() tries of `run`'s hiding and class pick (RUN_UNTRACED_* bits): neither where a paint or box (with
- * its hiding) reads state or the tick (`reads`), `known` notes it untraced or a run of an item's reads each. */
+/* What run_values_open() tries of `run`'s hiding and class pick (RUN_UNTRACED_* bits): neither where `known` notes it
+ * untraced or a run of an item's reads each; the hiding not where the box reads state or the tick (`reads`) unless
+ * run_flag() found it reads the indexes alone; the pick not where the paint reads them. */
 LUMIV_INLINE uint8_t run_values_wanted(const run_known_t *known, const shapes_rep_t *run, uint8_t reads)
 {
-    bool hide = !known->hide && !known->kept && !(known->untraced & RUN_UNTRACED_HIDE) && !(reads & 3u);   /* the box's reads hold the hiding's */
+    bool hide = !known->hide && !known->kept && !(known->untraced & RUN_UNTRACED_HIDE) && (!(reads & 3u) || known->flag);
     bool pick = known->painted && !known->paint_kept && !(known->untraced & RUN_UNTRACED_PICK) && !(reads >> 2 & 3u);   /* else not the indexes alone */
     return run->rbind ? 0u : (uint8_t) ((hide ? RUN_UNTRACED_HIDE : 0u) | (pick ? RUN_UNTRACED_PICK : 0u));
 }

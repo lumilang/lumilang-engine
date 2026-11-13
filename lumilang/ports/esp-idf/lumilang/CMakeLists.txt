@@ -86,6 +86,24 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
 
+# @req UI-157. Whether an image is the records-only build: PANEL_RECORDS 1 draws a document whole from LumiLang's node records or
+# refuses it, counted (lumilang_records_refused()); 0, every image this repo ships, defines nothing, so its objects stay as they
+# were. The shell's PANEL_RECORDS wins over the image class's (plugin/targets.json `defines`); else 0. A set directory keeps
+# the value it was configured with until CMake runs again, so a records image is built under a set name of its own.
+if(DEFINED ENV{PANEL_RECORDS})
+    set(lumilang_records "$ENV{PANEL_RECORDS}")
+elseif(DEFINED PANEL_RECORDS)
+    set(lumilang_records "${PANEL_RECORDS}")
+else()
+    set(lumilang_records 0)
+endif()
+if(NOT lumilang_records MATCHES "^[01]$")
+    message(FATAL_ERROR "lumilang: PANEL_RECORDS=${lumilang_records} is neither 0 nor 1")
+endif()
+if(lumilang_records)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_RECORDS=1)
+endif()
+
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_EPAPER=${lumilang_epaper})
 if(NOT lumilang_epaper)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_MONO_FACES=0)   # option T: the Hearth cut, no 1-bit face named
