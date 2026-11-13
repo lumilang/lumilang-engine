@@ -126,7 +126,7 @@ static const char *tree_field_shown(uint16_t at)
 }
 
 /* What enter or a segment reports from field record `at` (input_submitted()). */
-/* @cost O(chars + bytes + frames) per report; as input_report and tree_field_id */
+/* @cost O(chars + bytes + frames + depth x sheets) per report; as input_report and tree_field_id */
 static void tree_field_report(ctx_t *c, uint16_t at, const input_field_t *field)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];

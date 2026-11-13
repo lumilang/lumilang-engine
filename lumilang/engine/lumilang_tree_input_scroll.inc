@@ -15,11 +15,6 @@ static struct {
 } s_tree_scroll;
 static bool s_tree_scroll_held;   /* lumilang_scroll_hold(): no scroller takes the press */
 
-void lumilang_scroll_hold(bool hold)
-{
-    s_tree_scroll_held = hold;
-}
-
 /* A record scrolls on the one axis the layout offsets: a row along x or down across its flow, a col or a box along y. */
 static bool tree_scroll_down(const tree_node_t *r) { return !(r->flags & TF_SCROLL_X); }
 static bool tree_scrolls(const tree_node_t *r) { return r->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
@@ -253,7 +248,6 @@ static void tree_press_into_view(int target)
 /* @cost O(depth + children) per move; depth <= LUMILANG_MAX_DEPTH, as tree_is_above and tree_scroll_ends */
 static int tree_scroll_find(void)
 {
-    if (s_tree_scroll_held) return -1;
     bool across = LV_ABS(s_tree_scroll.sum.x) > LV_ABS(s_tree_scroll.sum.y);
     int from = s_tree_input.target;
     if (from < 0 || (s_tree.scroller >= 0 && tree_is_above(from, s_tree.scroller))) from = s_tree.scroller;
@@ -326,7 +320,7 @@ static void tree_scroll_on_move(void)
     if (!s_tree.dragging) {
         s_tree_scroll.sum.x += vect.x;
         s_tree_scroll.sum.y += vect.y;
-        int scroller = tree_scroll_find();
+        int scroller = s_tree_scroll_held ? -1 : tree_scroll_find();
         if (scroller < 0) return;
         tree_scroll_begin(scroller);
     }
