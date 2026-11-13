@@ -186,18 +186,6 @@ static void tree_field_repaint(const input_field_t *field)
     tree_leave(was);
 }
 
-/* @cost O(trees x hosts + chars + bytes + frames) per call; as tree_field_enter and tree_field_report */
-static void tree_field_submitted(input_field_t *field)
-{
-    tree_t *was;
-    int at = tree_field_enter(field, &was);
-    if (at >= 0) {
-        ctx_t c = doc_ctx(s_tree.doc ? s_tree.doc : s_doc_owned, 0);
-        tree_field_report(&c, (uint16_t) at, field);
-    }
-    tree_leave(was);
-}
-
 /* ------------------------------------------------------------------------------------- the keyboard over it -- */
 
 static struct { bool on_sheet, long_heard; uint32_t down_ms; } s_tree_keys;   /* the press the keyboard holds */
