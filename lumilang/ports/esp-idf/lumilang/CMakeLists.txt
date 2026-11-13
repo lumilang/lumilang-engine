@@ -112,6 +112,8 @@ endif()
 # @req LAB-13. The tree dump and TREE's answer, PUBLIC so ctrl_channel.c sees it; lumilangdump reads the dump, so it implies it.
 if(PANEL_TREE_DUMP OR PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=1)
+else()
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=0)
 endif()
 
 # @req UI-96. A mono panel draws D (Terminus-DF, lumilang_fonts.h) by default; PANEL_MONO_FACES=T builds today's cut.
