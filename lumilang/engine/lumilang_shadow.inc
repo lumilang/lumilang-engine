@@ -254,8 +254,8 @@ static int32_t shadow_number(ctx_t *context, lumiv_t value, int key, int32_t fal
     return number < low ? low : high;
 }
 
-/* A shadow nothing is stated of: 40 % black, no offset, no blur. */
-static void shadow_default(shadow_t *shadow)
+/* A shadow nothing is stated of: 40 % black, no offset, no blur; out of line, cheaper than inlined into a shape. */
+static __attribute__((noinline)) void shadow_default(shadow_t *shadow)
 {
     *shadow = (shadow_t) { .opacity = SHADOW_OPACITY_DEFAULT, .color = lv_color_black() };
 }
