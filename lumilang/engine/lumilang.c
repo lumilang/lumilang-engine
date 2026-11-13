@@ -63,11 +63,8 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
-#if !LUMILANG_RECORDS && !defined(LUMILANG_LVGL_MOCK)   /* records are lumilang.h's default; only the fake LVGL's tests still build objects. @req UI-157 */
-#error "LUMILANG_RECORDS 0 is the object build, which no build against the real LVGL has any more"
-#endif
-#if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
-#error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
+#if !LUMILANG_RECORDS   /* records are the only build: the object build is retired (DEC-294). @req UI-157 */
+#error "LUMILANG_RECORDS 0 is the object build, which is retired: records are the only build"
 #endif
 #include "lumilang_caps.h"
 #include "generated/lumilang_tables.h"
