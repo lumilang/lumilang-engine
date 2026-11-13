@@ -132,7 +132,7 @@ enum {
     TV_BIND,       /* a state key with numbers for `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
-    TV_AT,         /* a value with no `ease`: a place (an eased `at` jumps on records), a toggle's value (its eased one is a slot the objects alone track) */
+    TV_AT,         /* a value with no `ease`: a toggle's value (its eased one is a slot the objects alone track) */
     TV_ALONG,      /* input: a scroll on one axis the layout offsets: a row's `x` or `y`, a col's or a box's `y` */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an arc's eased width would jump on records) */
@@ -227,7 +227,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_FILL_GLOW_AT, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FILL_BLUR, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     /* layout */
-    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_AT },
+    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_ANY },   /* an eased one moves with its sweep (tree_at_eased()) */
     { LUMIK_COLUMNS, TCK_BOXES, TC_NODE | TC_CLASS, TV_ANY },
     { LUMIK_SPAN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_RESERVE, TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_ANY },
@@ -244,10 +244,11 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
     { LUMIK_OPACITY, TCK_SHAPE, TC_CLASS, TV_PLAIN },   /* compose: a class's fade of a line or polygon (a node's own `opacity` is unread on objects) */
     { LUMIK_OPACITY, TCK(TK_POLYGON), TC_LOOK, TV_PLAIN },   /* looks: a polygon's fade in a `while` entry, as the objects' look fades it */
-    { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
-    { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
+    { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },   /* looks: a polygon's passes, its fade's and its turn's */
+    { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },
     { LUMIK_FROM, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_DURATION, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
+    { LUMIK_MIN, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* looks: an entry's shortest hold, which look_release() waits out on both paths */
     { LUMIK_TIMING_FUNCTION, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_TRANSITION_PROPERTY, TCK_BOXES | TCK_TEXT, TC_NODE | TC_CLASS | TC_LOOK, TV_ANY },
     /* input */
@@ -259,7 +260,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
-    { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
+    { LUMIK_ROTATE, TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },   /* motion: a look's turn of a picture by its own transform (tree_picture_place()), of a polygon through its points (tlook_own_put()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
     { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
@@ -614,7 +615,7 @@ static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int 
     return true;
 }
 
-/* layout: a value with an `ease`, or a list holding one; records place it where it ends. */
+/* A value with an `ease`, or a list holding one. */
 /* @cost O(items) per key; items <= 4, an `at`'s */
 static bool tree_cover_eased(lumiv_t value)
 {
