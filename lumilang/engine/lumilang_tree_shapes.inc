@@ -244,17 +244,15 @@ typedef struct {
 } tree_add_hooks_t;
 static const tree_add_hooks_t s_tree_add;
 
-/* The trial tree_add() made of a hidden node closed: what the layout checks find in the subtree it read is kept for
- * the build's verdict (s_tree_keeps), then all it added goes but the record and its own layout block, which the
- * checks ask of a child: the records under it, their readings and repeat runs, the icons and inline pictures held.
+/* The trial tree_add() made of a hidden node closed: all it added goes but the record and its own layout block, which
+ * a parent's layout asks of a child: the records under it, their readings and repeat runs, the icons and inline pictures held.
  * The record is unread (TREE_UNBUILT) until it first shows. */
-/* @cost O(nodes x children x depth + nodes x depth x depth + icons + blocks) per hidden node; nodes = its subtree, as tree_layout_keeps */
+/* @cost O(icons + blocks x masks) per hidden node; as image_block_release */
 static void tree_trial_close(void)
 {
     uint16_t at = (uint16_t) (s_tree_tried.record - 1u);
     tree_node_t *r = &s_tree.n[at];
     s_tree_tried.record = 0;
-    s_tree_keeps |= tree_layout_keeps(at);
     for (uint16_t held = s_tree_tried.icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
     tree_blocks_close(s_tree_tried.blocks);
     s_tree.n_icons = s_tree_tried.icons;
@@ -277,7 +275,11 @@ static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint1
     if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) return s_tree_add.repeat(c, child, at, kind, last);
     int added = s_tree_add.add(c, child, at, kind);
     if (added < 0) return false;
-    if (s_tree_tried.record == added + 1) tree_trial_close();
+    if (s_tree_tried.record == added + 1) {
+        uint16_t param = s_tree.n[added].bound & TREE_READS_PARAM;   /* what its `hidden` and the trial read */
+        tree_trial_close();
+        s_tree.n[added].bound |= param;
+    }
     if (*last == TREE_NONE) s_tree.n[at].first = (uint16_t) added;
     else s_tree.n[*last].next = (uint16_t) added;
     *last = (uint16_t) added;

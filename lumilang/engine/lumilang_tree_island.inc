@@ -161,9 +161,13 @@ static void tree_lists_fit(void)
     tree_list_fit(&s_tree.kinds.reading, s_tree.kinds.readings, &s_tree.kinds.readings_cap, sizeof *s_tree.kinds.reading);
     tree_list_fit(&s_tree.icons, s_tree.n_icons, &s_tree.cap_icons, sizeof *s_tree.icons);
     tree_list_fit(&s_tree.blocks, s_tree.n_blocks, &s_tree.cap_blocks, sizeof *s_tree.blocks);
+#if LUMILANG_CACHE_PART   /* an image without the part has no copy record type (lumilang_tree_compose.inc) */
     tree_list_fit(&s_tree.copy, s_tree.copy_count, &s_tree.copy_room, sizeof *s_tree.copy);
+#endif
     tree_list_fit(&s_tree.clip, s_tree.clip_count, &s_tree.clip_room, sizeof *s_tree.clip);
+#if LUMILANG_SHADOW
     tree_list_fit(&s_tree.shadow, s_tree.shadow_count, &s_tree.shadow_room, sizeof *s_tree.shadow);
+#endif
 }
 
 /* The look blocks from `from` to `to` shown where their native looks stand, no move played: they are new to the glass. */
@@ -172,7 +176,7 @@ static void tree_looks_snap(uint16_t from, uint16_t to)
 {
     for (uint16_t at = from; at < to; at++)
         for (uint8_t slot = 0; slot < s_tree.look[at]->n_tracks; slot++) {
-            tlook_track_t *track = &s_tree.look[at]->track[slot];
+            tlook_track_t *track = &tlook_nat(s_tree.look[at])->track[slot];
             track->tween = false;
             track->drawn = track->to;
             tlook_put(&s_tree.n[s_tree.look[at]->rec], track->lp, track->to);

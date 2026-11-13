@@ -180,26 +180,21 @@ static unsigned tree_virt_settle(void)
 
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
+static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, bool box_paint)
 {
     tree_t *tree = tree_new(c->doc, parent);
     if (!tree) {
         tree_refused("memory");
         return NULL;
     }
+    tree->box_paint = box_paint;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
-    s_tree_keeps = 0;
     s_tree_tried.record = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && tree_layers_add(c);
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
-    const char *what = "doc", *kept = built ? tree_layout_kept(s_tree_keeps | tree_layout_keeps(0), &what) : NULL;   /* layout: sizes the objects' own passes leave, in what is read and in what the trials read */
     for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
-    if (kept) {
-        tree_reason_once(what, kept);
-        built = false;
-    }
     c->fs = scope;
     c->cls_valid = false;
     if (!built) {
@@ -217,6 +212,22 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     tree_root_hook(tree, parent);
     tree_leave(was);
     return parent;
+}
+
+/* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
+ * repaint, each grown by what it draws past its box. Inlined: a relayout runs it for every record that moved. */
+/* @cost O(areas x areas) per record; as tree_inv; areas <= TREE_INV_MAX */
+static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
+{
+    tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
+    int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
+    reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
+    lv_area_increase(now, reach, reach);
+    if (was) {
+        lv_area_increase(was, reach, reach);
+        tree_inv(was);
+    }
+    tree_inv(now);
 }
 
 /* The entered tree laid out again; what moved repaints where it was and where it is. */
@@ -238,22 +249,14 @@ static void tree_relayout(void)
             if (length_was[at] != s_tree.n[at].extent) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
-        tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
-        int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
-        reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
-        lv_area_increase(&now, reach, reach);
-        if (was) {
-            lv_area_increase(&was[at], reach, reach);
-            tree_inv(&was[at]);
-        }
-        tree_inv(&now);
+        tree_moved_inv(at, was ? &was[at] : NULL, &now);
         if (!was) break;   /* no room to compare: the root's box, the whole screen */
     }
     free(was);
 }
 
 /* render_tree()'s build in the records-only build: the document whole from records on `parent`, or NULL with its
- * reasons filed (tree_reasons_text()): a sheet, a key or a kind the refusal table does not hold, a limit. The table is
+ * reasons filed (tree_refusal()): a sheet, a key or a kind the refusal table does not hold, a limit. The table is
  * walked once, before a record is built. A tree left from a document no longer held, or on `parent`, goes first; the
  * same document built again first keeps its looks as the glass shows them (tlook_carry_take). */
 /* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_cover_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -270,7 +273,8 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         tree_reason_once("doc", record ? "no-root" : "sheet");
         return NULL;
     }
-    lv_obj_t *built = tree_cover_document(c, doc, root) ? tree_build(c, parent, root) : NULL;
+    bool box_paint = false;
+    lv_obj_t *built = tree_cover_document(c, doc, root, &box_paint) ? tree_build(c, parent, root, box_paint) : NULL;
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -393,7 +397,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
 {
     tree_node_t *r = &s_tree.n[at], was = *r;
     bool boxed = r->kind <= TK_BUTTON;   /* a line's or a polygon's paint is its line's (tree_line_patch) */
-    if (!boxed && !TK_SHAPE_KIND(r->kind)) return false;
+    if (!boxed && (!TK_SHAPE_KIND(r->kind) || s_tree.box_paint)) return false;   /* paint: one a class paints a box under is built again */
     tree_paint_t keys_was = r->paint ? s_tree.paint[r->paint - 1] : (tree_paint_t) { 0 };
     tree_lay_t lay_was = r->lay ? s_tree.lay[r->lay - 1] : (tree_lay_t) { 0 };
     if (r->lay) s_tree.lay[r->lay - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
@@ -422,7 +426,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
     if (tree_route_up() || tree_pick_looks(c, patched(c, node, LUMIK_CLASS), 0) || !tree_reread(c, at, node, relayout, &painted)) return false;   /* motion: a route keeps the elements it found */
     tree_picks_read(c, &s_tree.n[at], node);
     tree_compose_patch(c, at, node);   /* compose: the shadow the classes it has now state */
-    if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true);   /* shapes: its line's classes */
+    if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true, false);   /* shapes: its line's classes */
     if (painted) tree_invalidate(&s_tree.n[at], 0);
     c->cls_valid = false;
     return true;
@@ -481,6 +485,18 @@ static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
 }
 
+/* Record `at` hid or showed at a state change: it repaints (with a line's caps or an arc's edge), its looks read the
+ * state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
+/* @cost O(entries x tracks x entries x sets + areas x areas) per flip; as tlook_binds and tlook_reshown */
+static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t now)
+{
+    tree_node_t *r = &s_tree.n[at];
+    tree_invalidate(r, tree_shape_reach(at));
+    if (!r->look) return;
+    tlook_binds(c, r, now);
+    if (hidden_was) tlook_reshown(s_tree.look[r->look - 1], now);
+}
+
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
  * size or a hidden that moved asks for the tree to be laid out again (`*relayout`). */
 /* @cost O(classes + len + entries x tracks x entries x sets) per record; as tree_paint, tree_text and tlook_binds; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -508,8 +524,8 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
-    if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
-    if (r->look) tlook_binds(c, r, now);
+    if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);
+    else if (r->look) tlook_binds(c, r, now);
     if (moved) tree_invalidate(r, 0);
 }
 
@@ -523,6 +539,8 @@ static bool tree_passed_over(uint16_t at, lumiv_t state)
     const tree_node_t *r = &s_tree.n[at];
     if (!s_wr_on || !r->keys || (r->keys & write_mask())) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
+    const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
+    if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
     LUMILANG_COUNT(s_keys_skipped++);
     if (s_keys_verify) return false;
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
@@ -636,10 +654,69 @@ static bool tree_virt_window(uint16_t list)
     return tree_virt_park(v) || relayout || was_first != first;
 }
 
+/* motion: record `at`, and what it holds, shifted by (dx, dy) where shown; each repaints where it was and where it is. */
+/* @cost O(nodes x areas x areas) per shift; nodes = the record's subtree, as tree_moved_inv on each */
+static void tree_shift(uint16_t at, int32_t dx, int32_t dy)
+{
+    tree_node_t *r = &s_tree.n[at];
+    lv_area_t was, now;
+    tree_area(r, &was);
+    r->x = (int16_t) (r->x + dx);
+    r->y = (int16_t) (r->y + dy);
+    tree_area(r, &now);
+    tree_moved_inv(at, &was, &now);
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
+        if (tree_shown(&s_tree.n[k])) tree_shift(k, dx, dy);
+}
+
+/* motion: record `at`, whose `at` moved, placed in its box's content as tree_place_box() places it, and what it holds
+ * moved with it: an `at` takes it out of its box's flow and measure, so no other box moves (a layout would place every
+ * other record where it stands). False for a root, whose box is the screen, and under a flow or a grid: the tree is
+ * laid out again. */
+/* @cost O(depth + nodes x areas x areas) per move; as tree_shown_up and tree_shift */
+static bool tree_at_move(uint16_t at)
+{
+    tree_node_t *q = &s_tree.n[at];
+    const tree_node_t *p = q->parent == TREE_NONE ? NULL : &s_tree.n[q->parent];
+    if (!p || p->kind == TK_ROW || p->kind == TK_COL) return false;
+    if (!tree_shown_up(at)) return true;   /* not laid out, as tree_layout() passes over it */
+    tree_flow_t f = tree_content_flow(p);
+    int16_t x = q->x, y = q->y;
+    tree_at_place(q, &f);
+    int32_t dx = q->x - x, dy = q->y - y;
+    q->x = x;
+    q->y = y;
+    if (dx || dy) tree_shift(at, dx, dy);
+    return true;
+}
+
+/* motion: a frame of the sweep of eased binding `binding` on a tree where an `at` reads one: each record whose `at`
+ * names that binding reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat
+ * instance, as ease_feed() moves an object's HOLD_AT entry of that binding; what moved goes to its new place. */
+/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos, tree_at_move and tree_relayout; bounded: tree_relayout runs once, after the walk */
+static void tree_at_eased(ctx_t *c, uint16_t binding)
+{
+    bool relayout = false;
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        tree_node_t *r = &s_tree.n[at];
+        if (!tree_built(r) || !r->lay || !(s_tree.lay[r->lay - 1].flags & TL_AT_EASED)) continue;
+        lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
+        scope_read_in(c, r->scope);
+        repeat_scope_t frame = tree_frame_enter(c, at);
+        lumiv_t comp[2];
+        (void) line_pt_comps(P(c, node, LUMIK_AT), comp);
+        bool named = (lumiv_ok(comp[0]) && comp[0].h == binding) || (lumiv_ok(comp[1]) && comp[1].h == binding);   /* else another binding's sweep moves it */
+        bool moved = named && tree_layout_patch(c, r, node);
+        repeat_scope_swap(c, &frame);
+        if (moved && !relayout) relayout = !tree_at_move(at);
+    }
+    if (relayout) tree_relayout();
+}
+
 /* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
  * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
  * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
-/* @cost O(trees x hosts x (frames + ptx x instr + texts)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, and tree_at_eased */
 static void tree_turns_eased(uint16_t binding)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -655,9 +732,10 @@ static void tree_turns_eased(uint16_t binding)
             scope_read_in(c, s_tree.n[at].scope);
             if (P(c, node, LUMIK_ROTATE).h != binding) continue;
             repeat_scope_t frame = tree_frame_enter(c, at);
-            tree_line_patch(c, at, node, false);
+            tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
+        if (s_tree.eased_at) tree_at_eased(c, binding);   /* layout: an eased `at` */
         tree_leave(was);
     }
 }

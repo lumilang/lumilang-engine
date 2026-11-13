@@ -362,6 +362,9 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len);
 /* Find a member of an object by key id. 0 if absent. This is the operation
  * the representation exists for: an integer compare per member, no strcmp. */
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key);
+/* Member `name` (`len` bytes) of object `obj`, 0 if absent: by `key` when it is the format's word spelled exactly
+ * (a word's members carry its id), else LUMIK_UNKNOWN and the members the document names compared as text. */
+uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len);
 
 /* Number of children of an object or array; 0 for a packed one, which has none to walk. */
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h);

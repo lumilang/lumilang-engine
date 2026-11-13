@@ -66,9 +66,6 @@ static const char *TAG = "lumilang";
 #ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused, never built from objects. @req UI-157 */
 #define LUMILANG_RECORDS 0
 #endif
-#if LUMILANG_RECORDS && !LUMILANG_TEST_COUNTERS   /* a board image keeps no test counter: its port config says 0 */
-#error "LUMILANG_RECORDS is a host build until the records-only build ships: its refusals are read through a test counter"
-#endif
 #if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
 #error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
 #endif
@@ -425,13 +422,24 @@ static void line_frame_cb(lv_event_t *e)
     line_dirty_flush();
 }
 
-/* @cost O(held) per refresh; as shapes_snap_release */
+/* Whether a frame follows this refresh: an animation runs, or on a record screen a look's clock (tree_timer_run()). */
+/* @cost O(trees) per call; trees = the record trees alive, one a screen and one a layer */
+static bool frame_follows(void)
+{
+#if LUMILANG_RECORDS
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->timer) return true;
+#endif
+    return lv_anim_count_running() != 0;
+}
+
+/* @cost O(held + trees) per refresh; as shapes_snap_release and frame_follows */
 static void line_frame_ready_cb(lv_event_t *e)
 {
     (void) e;
     pixel_meter_refresh_ready();
     shapes_snap_release();
-    if (s_finds || s_refs) lumis_frame_drop();   /* a refresh's param finds and answers: none is kept at rest */
+    if (s_frame) lumis_frame_refreshed(frame_follows());   /* param finds and answers: kept while one runs on */
 }
 
 /* Hooked once per render (render_tree()), on the display, which outlives every
@@ -478,21 +486,16 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 }
 
 #if LUMILANG_RECORDS
-static uint32_t s_records_refused;   /* documents refused since the start: lumilang_records_debug() */
-
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
 /* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
 static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
     lv_obj_t *built = tree_whole(context, parent, doc, root, screen);
     if (built) return built;
-    s_records_refused++;
-    LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, tree_reasons_text());
+    tree_refusal();
+    LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, s_tree_refusal);
     return NULL;
 }
-
-/* render_harness's @@RECORDS line: the documents refused since the start; the last one's reasons are lumilang_records_reason_debug()'s. */
-uint32_t lumilang_records_debug(void) { return s_records_refused; }
 #endif
 
 /* The parsed document stays the CALLER's: the widgets point into it for their
@@ -2523,7 +2526,9 @@ static void recolour_looks(const recolour_t *r)
             look_track_t *t = &n->track[i];
             if (!LOOK_OF[t->lp].colour) continue;
             recolour(r, &t->base.color);
-            recolour(r, &t->paint.color);
+#if !LUMILANG_RECORDS
+            recolour(r, &t->paint.color);   /* a records build keeps no object paint (look_own_paint()) */
+#endif
             recolour(r, &t->drawn.color);
             recolour(r, &t->tw_from.color);
         }

@@ -247,9 +247,10 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     char line[LUMILANG_TEXT_MAX];
     const char *name;
     unsigned bytes = 0;
+    unsigned length = 0;
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
-    int reads = state_binding(source) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;
+    int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
     if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(record, value, build);
     if (name) tree_block_drop(record);
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
@@ -287,7 +288,7 @@ static const tree_bound_row_t TREE_BOUND[] = {
     { TCK(TK_IMAGE), tree_bound_tint },
 };
 #define TREE_BOUND_ROWS (sizeof TREE_BOUND / sizeof TREE_BOUND[0])
-_Static_assert(TREE_BOUND_ROWS < 8, "a row is one bit of tree_node_t.bound, below TREE_PICK_PAINT and the bits above it");
+_Static_assert(TREE_BOUND_ROWS < 7, "a row is one bit of tree_node_t.bound, below TREE_READS_PARAM and the bits above it");
 
 /* Every bound key of a new record read once, the rows the state moves marked on it. False: one refused the build. */
 /* @cost O(rows x (texts + instr + len + classes)) per node; rows = the bound table's, as its readers */

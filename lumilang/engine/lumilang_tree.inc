@@ -23,6 +23,7 @@
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
+enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -40,6 +41,11 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TREE_READS_HIDDEN 0x0800u
 #define TREE_READS_TEXT 0x0400u
 #define TREE_READS_STATES 0x0200u
+/* On tree_node_t.bound: a value its build read (its `hidden`, its read, its looks' binds) read a component param,
+ * directly or through an expression (s_param_read): the record differs between instances of its definition by more
+ * than its state and place. Without it, every value it holds is its definition's alone. A part first shown after the
+ * build may carry it without reading one: the patch that shows it does not clear apart from its read. */
+#define TREE_READS_PARAM 0x0040u
 /* On tree_node_t.bound: its `class` pick moves in place (tree_picks_read()), with a box key too or with paint alone. */
 #define TREE_PICK_RESHAPE 0x0100u
 #define TREE_PICK_PAINT 0x0080u
@@ -101,8 +107,9 @@ typedef struct tree_s {
     lv_obj_t *root;                    /* the one object: the screen */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
+    bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
-    lv_point_t down, last;
+    lv_point_t down;
     uint32_t down_ms;
     int16_t theme_gap;                 /* the gap a container states none of: the theme's, from the look the object path's containers keep */
     bool dragging, held;               /* held: the hold fired on this press */
@@ -129,9 +136,10 @@ typedef struct tree_s {
     /* kinds: */
     tree_kinds_t kinds;                /* the hosted groups and the bars' and sliders' readings */
     /* looks: */
-    bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
+    uint8_t fades;                     /* TREE_FADES: a record states an `opacity` or a look names one, tlook_fade() walks the ancestors; TREE_SCALES: a look names a box's `scale` as well, tree_draw() asks for a layer */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
+    bool box_paint;                    /* paint: a class of its document paints a box under a picture, a line or a polygon (tree_painted()) */
     tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
@@ -159,6 +167,9 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
+
+/* Whether the record's values read a component param (TREE_READS_PARAM): the one question nested templates ask. */
+static bool tree_reads_param(const tree_node_t *r) { return (r->bound & TREE_READS_PARAM) != 0; }
 
 /* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
  * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
