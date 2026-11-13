@@ -209,7 +209,8 @@ static lv_style_value_t look_mix(uint8_t lp, lv_style_value_t a, lv_style_value_
         v.color = lv_color_mix(b.color, a.color, (uint8_t) (m < 0 ? 0 : m > 255 ? 255 : m));
         return v;
     }
-    v.num = a.num + (int32_t) (((int64_t) b.num - a.num) * p / TRIG_SPAN);
+    int32_t gap = b.num - a.num;   /* hazard: exact while b - a fits int32 (look_value()'s clamps) and |p| < 2^21 (a curve's) */
+    v.num = (int32_t) ((uint32_t) a.num + (uint32_t) (gap / TRIG_SPAN) * (uint32_t) p + (uint32_t) (gap % TRIG_SPAN * p / TRIG_SPAN));
     if (LOOK_OF[lp].prop == LV_STYLE_BG_OPA || LOOK_OF[lp].prop == LV_STYLE_OPA) v.num = v.num < 0 ? 0 : v.num > 255 ? 255 : v.num;
     else if (lp != LP_ROTATE && v.num < 0) v.num = 0;
     return v;
@@ -820,7 +821,8 @@ static void look_resume(look_node_t *n, look_entry_t *en, uint32_t now)
     for (look_track_t *t = n->track; t < end; t++) {
         if (t->tw_fin != (uint8_t) (en - n->entry) + 1 || !(t->flags & LT_TWEEN) || now - t->tw_t0 >= t->tw_ms) continue;
         look_set_t *s = (look_set_t *) look_set_of(n, en, t->lp);
-        s->u0 += (uint32_t) ((int64_t) look_pass_left(s) * trig_curve(t->tw_curve, now - t->tw_t0, t->tw_ms) / TRIG_SPAN);
+        int32_t left = (int32_t) look_pass_left(s), along = trig_curve(t->tw_curve, now - t->tw_t0, t->tw_ms);
+        s->u0 += (uint32_t) left * (uint32_t) (along / TRIG_SPAN) + (uint32_t) (left * (along % TRIG_SPAN) / TRIG_SPAN);
     }
 }
 
