@@ -547,7 +547,6 @@ static inline void lumip_repeat_unpack(int32_t packed, int32_t *i, int32_t *tota
     *binding = (uint16_t) (u >> 16);
 }
 
-#if LUMILANG_RECORDS
 /* The `repeat` instance `packed` names (lumip_repeat_pack()) put into `c`, its binding read in `c`'s scope; none for 0.
  * What repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
 static repeat_scope_t repeat_enter_packed(int32_t packed, ctx_t *c)
@@ -561,7 +560,6 @@ static repeat_scope_t repeat_enter_packed(int32_t packed, ctx_t *c)
     return scope;
 }
 
-#endif
 /* The theme directory is LVGL-free, so a role's curve is a LUMILANG_CURVE_*
  * token. LUMILANG_LV_PATH() pastes it at compile time, for the const
  * descriptors; anim_path_of() below is the same map at runtime. */
@@ -681,8 +679,6 @@ typedef struct gate_s {
 } gate_t;
 _Static_assert(sizeof(void *) != 4 || sizeof(gate_t) == 20, "a gate head is 20 B on a 32-bit target");
 
-static lv_obj_t *gate_parent(const gate_t *g) { return g->bits & GATE_UP ? lv_obj_get_parent(g->obj) : g->obj; }
-static uint16_t *gate_scope(gate_t *g) { return g->bits & GATE_SCOPED ? (uint16_t *) (g->e + g->n) : NULL; }
 static bool lumip_gated(const lumip_entry_t *e) { return e->flags & LUMIP_GATED; }
 
 /* The table being recorded into: the screen's, or a gate's while it builds. */
@@ -821,12 +817,6 @@ LUMILANG_HOT static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
     return name && group_bind_lookup(c, name, glen, out);
 }
 
-/* The kinds whose anim_target packs their repeat instance instead of a sweep. */
-static bool lumip_kind_in_scope(lumip_kind_t k)
-{
-    return k == LUMIP_HEIGHT || k == LUMIP_WIDTH || k == LUMIP_AT || k == LUMIP_VALUE_LINE_ROTATE;
-}
-
 /* @cost O(length) per moved member; a written-out key */
 static void moved_bucket(void *keys, const char *name, unsigned length)
 {
@@ -845,122 +835,7 @@ static uint8_t write_mask(void)
     return s_wr_mask;
 }
 
-/* The kinds patch_one() re-reads through bound()/truthy() in their instance
- * (entry_enter() in lumilang.c); anim_target is theirs to pack it in. */
-static bool lumip_kind_scoped(lumip_kind_t k)
-{
-    return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
-        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_IMAGE || k == LUMIP_INPUT;
-}
-
 /* The gate block being recorded into (gate_swap()): its `n` holds the capacity, its scopes follow it. Blocks are
  * many and open at once while they build, so they grow by little. */
 #define GATE_GROW 4
-static gate_t *s_rec;
-
-/* A recording gate block grown; its scopes moved up past the new capacity. */
-static bool gate_grow(int cap)
-{
-    gate_t *g = lumilang_realloc(s_rec, sizeof *g + (size_t) cap * (sizeof *g->e + sizeof *s_lumip_scope));
-    if (!g) return false;
-    uint16_t *sc = (uint16_t *) (g->e + cap);
-    memmove(sc, g->e + s_cap_fp, (size_t) s_cap_fp * sizeof *sc);
-    memset(sc + s_cap_fp, 0, (size_t) (cap - s_cap_fp) * sizeof *sc);
-    s_rec = g;
-    s_fp = g->e;
-    s_lumip_scope = sc;
-    s_cap_fp = g->n = (uint16_t) cap;
-    return true;
-}
-
-/* Moves every entry, an animation's var: only a recording build, after lumip_anims_stop(). */
-static bool lumip_grow(void)
-{
-    if (s_rec) return gate_grow(s_cap_fp + GATE_GROW);
-    int cap = s_cap_fp + LUMILANG_FAST_GROW;
-    uint16_t *sc = s_lumip_scope ? lumilang_realloc(s_lumip_scope, (size_t) cap * sizeof *sc) : NULL;
-    if (s_lumip_scope && !sc) return false;
-    if (sc) s_lumip_scope = sc;
-    lumip_entry_t *grown = lumilang_realloc(s_fp, (size_t) cap * sizeof *grown);
-    if (!grown) return false;
-    s_fp = grown;
-    s_cap_fp = cap;
-    return true;
-}
-
-/* The scope array, made the first time an entry reads in a component scope. @req UI-58 */
-static bool lumip_scoped(void)
-{
-    if (s_lumip_scope) return true;
-    s_lumip_scope = lumilang_calloc((size_t) s_cap_fp, sizeof *s_lumip_scope);
-    return s_lumip_scope != NULL;
-}
-
-/* Whether one more entry fits: under the cap, in the table (grown when full) and, for a scoped binding, in the scope table. */
-static bool patch_entry_room(lumiv_t binding)
-{
-    return s_lumip_live < LUMILANG_FAST_ENTRIES && (s_n_fp != s_cap_fp || lumip_grow()) && (!binding.s || lumip_scoped());
-}
-
-/* NULL when this build records nothing - do not write past a refusal. */
-/* @cost O(keys) per entry; keys <= 48, as repeat_bound */
-static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
-                          bool built_as)
-{
-    if (!OBJECT_PATH) {
-        lumip_stop_recording();
-        return NULL;
-    }
-    if (!c->record || s_lumip_unpatchable) return NULL;
-    bool scoped = repeat_bound(c, binding);
-    /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */
-    if (scoped && !lumip_kind_scoped(kind) && !lumip_kind_in_scope(kind)) {
-        lumip_stop_recording();
-        return NULL;
-    }
-    if (!patch_entry_room(binding)) {
-        LUMILOG(W, 52, "no room to record past %d bound properties (the cap, or no heap): this document rebuilds",
-             s_lumip_live);
-        lumip_stop_recording();
-        return NULL;
-    }
-    if (s_lumip_scope) s_lumip_scope[s_n_fp] = binding.s;   /* the scope the binding reads in, a param's its caller's */
-    lumip_entry_t *e = &s_fp[s_n_fp++];
-    memset(e, 0, sizeof(*e));
-    e->obj = o;
-    e->binding = binding.h;
-    e->kind = (uint8_t) kind;
-    e->flags = built_as ? LUMIP_BUILT_AS : 0;
-    s_lumip_live++;
-    s_n_cond += kind == LUMIP_COND;
-    if (scoped && lumip_kind_scoped(kind))
-        e->anim_target = lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h);
-    return e;
-}
-
-/* lumip_add() plus the bridge's seed for a bound value; an eased one snaps to
- * its slot, which does the easing. @req UI-28 @req UI-49 */
-/* @cost O(1) per call; bounded: ease slots <= 16 (LUMILANG_EASE_SLOTS) */
-static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
-{
-    lumip_entry_t *e = lumip_add(c, o, val, k, false);
-    if (!e) return;
-    e->anim_target = v;
-    if (lumiv_eased(val) && k != LUMIP_VALUE_LINE_FLOW && k != LUMIP_VALUE_LINE_TREND) {
-        ease_track(val.h, ease_of(val, 0), v, false);
-        e->flags |= LUMIP_SNAP;
-    }
-}
-
-/* `motion: {"kind": "none"}` on a node: its bound value snaps from now on. */
-/* @cost O(fp) per call; fp = patch entries (one per bound property) */
-static void lumip_mark_snap(lv_obj_t *o)
-{
-    for (int i = 0; i < s_n_fp; i++) {
-        if (s_fp[i].obj == o && s_fp[i].kind >= LUMIP_VALUE_ARC
-            && s_fp[i].kind <= LUMIP_VALUE_LINE_TREND) {
-            s_fp[i].flags |= LUMIP_SNAP;
-        }
-    }
-}
 

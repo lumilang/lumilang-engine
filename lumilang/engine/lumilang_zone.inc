@@ -41,18 +41,6 @@ static struct {
     uint8_t  nsup;
 } s_arb;
 
-/* A tap or drag node's stated grab area; the default costs nothing until a
- * press asks zone_pad(). @req UI-64 */
-/* @cost O(1) per call; bounded: one length_of() */
-static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
-{
-    lumiv_t grow = lumiv_get(zone, LUMIK_PAD);
-    if (!lumiv_ok(grow)) return;
-    int32_t px = length_of(c, grow, LUMIK_PAD, "zone", 0);
-    s_arb.stated = (int16_t) LV_MAX(s_arb.stated, px);
-    lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) ((intptr_t) px + 1));
-}
-
 static zone_box_t zone_box(const lv_area_t *a)
 {
     return (zone_box_t) { a->x1, a->y1, a->x2, a->y2 };

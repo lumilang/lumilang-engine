@@ -1221,62 +1221,6 @@ static void look_changed(look_node_t *n, uint32_t now)
     if (!n->pending && look_resolve(n, now)) look_move(n);
 }
 
-/* A checked or disabled node's paint is its base: read again when that state moves, with the node's own paint back under the look while it is read. */
-/* @cost O(tracks + bytes) per base change; bounded: image and shape turns are skipped, so look_put_object reaches only its text term */
-static void look_rebase(look_node_t *n)
-{
-    for (uint8_t i = 0; i < n->n_tracks; i++) {
-        look_track_t *t = &n->track[i];
-        if ((n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) || (n->shape && t->lp == LP_ROTATE)) continue;
-        if ((t->flags & LT_DRAWN) && (t->flags & LT_OWN)) look_style(n->obj, t->lp, look_own_paint(t), LV_STATE_DEFAULT);
-        else if (t->flags & LT_DRAWN) look_unstyle(n->obj, t->lp, LV_STATE_DEFAULT);
-        t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
-        if (t->flags & LT_DRAWN) look_put_object(n, t, t->drawn, false);
-    }
-}
-
-/* LVGL's own state moved on the node or its control: its `state` entries again, and the state its looks are written under. */
-/* @cost O(node_sets x node_sets) per state change; the entries that turn, each a look_want; the write terms as look_put_object; bounded: an entry's sets x node_sets summed over a node's entries is node_sets x node_sets */
-static void look_state_moved(look_node_t *n)
-{
-    uint32_t now = lv_tick_get();
-    lv_state_t exact = lv_obj_get_state(n->obj);
-    bool rebase = (exact ^ n->exact) & ~LOOK_TRANSIENT;
-    if (exact != n->exact && !n->pending) {
-        for (uint8_t i = 0; i < n->n_tracks; i++) {
-            if (n->track[i].flags & LT_EXACT) look_unstyle(n->obj, n->track[i].lp, n->exact);
-            n->track[i].flags &= (uint8_t) ~LT_EXACT;
-        }
-        look_filter(n);
-        n->exact = exact;
-        if (rebase) look_rebase(n);
-        for (uint8_t i = 0; i < n->n_tracks; i++)
-            if (n->track[i].flags & LT_DRAWN) look_put_object(n, &n->track[i], n->track[i].drawn, false);
-    }
-    bool any = rebase && !n->pending, waits = false;   /* a new base: a property at it moves there */
-    for (uint8_t k = 0; k < n->n; k++) {
-        look_entry_t *en = &n->entry[k];
-        if (en->cond == LC_STATE) any |= look_want(n, en, look_state_on(n, en->state), now);
-        else if (en->cond == LC_BIND) any |= look_want(n, en, look_holds(NULL, n, en), now);
-        waits |= look_waits(en);
-    }
-    if (waits) look_move(n);
-    if (any) look_changed(n, now);
-}
-
-/* @cost O(node_sets x node_sets) per state change; as look_state_moved */
-static void look_on_state(lv_event_t *e)
-{
-    look_state_moved(lv_event_get_user_data(e));
-}
-
-/* A control's state moved: every node that reads it, the chain its one handler heads. */
-/* @cost O(chain x node_sets x node_sets) per state change; chain = nodes reading one control, each a look_state_moved */
-static void look_on_control(lv_event_t *e)
-{
-    for (look_node_t *n = lv_event_get_user_data(e); n; n = n->next_ctl) look_state_moved(n);
-}
-
 /* A one-shot's trigger: it plays through, and a trigger mid-play does not restart it; true when it starts now. */
 static bool look_play(look_entry_t *entry, uint32_t now)
 {
@@ -1284,21 +1228,6 @@ static bool look_play(look_entry_t *entry, uint32_t now)
     entry->tl = (look_time_t) { .t0 = now, .phase = LE_ON };
     entry->holds = true;
     return true;
-}
-
-/* @cost O(entries x (tracks x node_sets + backdrops)) per trigger; as look_changed for each entry that plays */
-static void look_on_event(lv_event_t *e)
-{
-    look_node_t *n = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    uint8_t cond = code == LV_EVENT_CLICKED ? LC_TAP : code == LV_EVENT_LONG_PRESSED ? LC_HOLD : LC_CHANGE;
-    uint8_t count = press_answer(e) ? n->n : 0;   /* a one-shot plays beside its action, or not at all */
-    for (uint8_t entry_index = 0; entry_index < count; entry_index++) {
-        look_entry_t *entry = &n->entry[entry_index];
-        if (entry->cond != cond || (cond == LC_CHANGE && is_cond_ref(entry->en))) continue;
-        uint32_t now = lv_tick_get();
-        if (look_play(entry, now)) look_changed(n, now);
-    }
 }
 
 /* The value an on.change watches, as a number: a string by a hash, so any change of it is seen. */
@@ -1336,24 +1265,6 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
     memcpy(en->last, &v, sizeof v);
     en->has_last = true;
     return turned && look_play(en, now);
-}
-
-/* An image's tint, or another look property, patched in place: the node's own look is now `v`. */
-/* @cost O(looks + node_sets + backdrops) per look patch; the write terms as look_frame; bounded: look_frame and look_put_object run on the one node whose widget is `o` */
-static void look_patched(lv_obj_t *o, uint8_t lp, lv_style_value_t v)
-{
-    if (s_trig_building) return;   /* a build's first frame reads every base */
-    for (look_node_t *n = s_looks; n; n = n->next) {
-        look_track_t *t = n->obj == o ? look_track(n, lp) : NULL;
-        if (!t) continue;
-        t->base = v;   /* the patch writes the node's own local paint */
-#if !LUMILANG_RECORDS
-        t->paint = v;
-#endif
-        t->flags |= LT_OWN;
-        if ((t->flags & LT_DRAWN) && look_frame(n, t, lv_tick_get())) look_move(n);
-        else if (t->flags & LT_DRAWN) look_put_object(n, t, t->drawn, false);   /* the patch wrote over the look */
-    }
 }
 
 /* -------------------------------------------------------------- build --- */
@@ -1562,22 +1473,6 @@ static void look_entry(ctx_t *c, look_node_t *n, lumiv_t obj, uint8_t cond)
     else s_n_scr_set = en->first_set;
 }
 
-/* The nearest tappable node, itself or an ancestor: whose `pressed` a look reads, and whose tap plays a motion.
- * A scrolling container is clickable only so LVGL scrolls it: no control, or a press anywhere in a list lights
- * every inert card in it (TOUCH.md 2). */
-static bool look_is_control(lv_obj_t *t)
-{
-    return lv_obj_has_flag(t, LV_OBJ_FLAG_CLICKABLE) && !lv_obj_has_flag(t, LV_OBJ_FLAG_SCROLLABLE);
-}
-
-/* @cost O(depth) per node; depth = the widget's ancestors */
-static lv_obj_t *look_control(lv_obj_t *o)
-{
-    lv_obj_t *t = o;
-    while (t && lv_obj_get_parent(t) && !look_is_control(t)) t = lv_obj_get_parent(t);
-    return t && lv_obj_get_parent(t) ? t : NULL;
-}
-
 static const unsigned char ON_KEY[] = { LUMIK_TAP, LUMIK_HOLD, LUMIK_CHANGE };
 static const uint8_t ON_COND[] = { LC_TAP, LC_HOLD, LC_CHANGE };
 
@@ -1609,16 +1504,6 @@ static void look_collect(ctx_t *c, look_node_t *n, lumiv_t node)
         if (look_moves(lumiv_get(on, ON_KEY[i]))) look_entry(c, n, lumiv_get(on, ON_KEY[i]), ON_COND[i]);
 }
 
-/* @cost O(looks) per call; looks = the nodes on the list walked */
-static void look_unlink(look_node_t **head, look_node_t *n, size_t next_off)
-{
-    for (look_node_t **p = head; *p; p = (look_node_t **) ((char *) *p + next_off)) {
-        if (*p != n) continue;
-        *p = *(look_node_t **) ((char *) n + next_off);
-        return;
-    }
-}
-
 /* A node's sets: contiguous, to its last entry's end. */
 static size_t look_n_sets(const look_node_t *n)
 {
@@ -1631,99 +1516,7 @@ static size_t look_bytes(const look_node_t *n)
     return sizeof *n + n->n * sizeof *n->entry + look_n_sets(n) * sizeof *n->set + n->n_tracks * sizeof *n->track;
 }
 
-/* The node off its control's chain: the handler moves to the next node when it headed it. */
-/* @cost O(chain) per call; chain = nodes reading one control */
-static void look_off_control(look_node_t *n)
-{
-    look_node_t *head = event_user_data(n->control, look_on_control);
-    if (head == n) {
-        lv_obj_remove_event_cb_with_user_data(n->control, look_on_control, n);
-        if (n->next_ctl) lv_obj_add_event_cb(n->control, look_on_control, LV_EVENT_STATE_CHANGED, n->next_ctl);
-        return;
-    }
-    for (look_node_t *p = head; p; p = p->next_ctl) {
-        if (p->next_ctl != n) continue;
-        p->next_ctl = n->next_ctl;
-        return;
-    }
-}
-
-/* The widget goes: its node with it, and the handlers it left on its control. */
-/* @cost O(looks + backdrops + chain) per widget delete; as look_unlink, bd_end and look_off_control */
-static void look_on_delete(lv_event_t *e)
-{
-    look_node_t *n = lv_event_get_user_data(e);
-    if (!s_look_gone) look_carry_add(n);   /* the screen may go before the build that replaces it */
-    look_unlink(&s_looks, n, offsetof(look_node_t, next));
-    look_unlink(&s_moving, n, offsetof(look_node_t, next_moving));
-    look_unlink(&s_pending, n, offsetof(look_node_t, next_pending));
-    bd_end(n->obj, true);   /* a copy kept for its last frame, too */
-    s_look_bytes -= look_bytes(n);
-    if (n->layered) s_layer_dirty = true;
-    if (n->control && n->control != n->obj) lv_obj_remove_event_cb_with_user_data(n->control, look_on_event, n);
-    if (n->in_ctl) look_off_control(n);
-    free(n);
-}
-
-/* The node onto its control's chain: one handler a control, its user data the chain's head. */
-static void look_on_control_join(look_node_t *n)
-{
-    look_node_t *head = event_user_data(n->control, look_on_control);
-    if (head) {
-        n->next_ctl = head->next_ctl;
-        head->next_ctl = n;
-    } else {
-        lv_obj_add_event_cb(n->control, look_on_control, LV_EVENT_STATE_CHANGED, n);
-    }
-    n->in_ctl = true;
-}
-
-static void look_on_resize(lv_event_t *e)
-{
-    (void) e;
-    s_layer_dirty = true;
-}
-
-/* The node's own widget: its delete, its state if it can move, its size if a look can draw it through a layer. */
-static void look_listen_obj(look_node_t *n, bool stateful)
-{
-    lv_obj_add_event_cb(n->obj, look_on_delete, LV_EVENT_DELETE, n);
-    if (stateful) lv_obj_add_event_cb(n->obj, look_on_state, LV_EVENT_STATE_CHANGED, n);   /* none on a widget whose state never moves */
-    if (n->layered) lv_obj_add_event_cb(n->obj, look_on_resize, LV_EVENT_SIZE_CHANGED, NULL);
-}
-
 typedef struct { bool state, tap, hold, change; } look_triggers_t;
-
-/* The triggers a node's entries read: a state, a tap, a hold, a watched value of its own. */
-/* @cost O(entries) per node; entries <= LOOK_NODE_ENTRIES */
-static look_triggers_t look_triggers(const look_node_t *node)
-{
-    look_triggers_t on = { false, false, false, false };
-    for (uint8_t entry = 0; entry < node->n; entry++) {
-        on.state |= node->entry[entry].cond == LC_STATE;
-        on.tap |= node->entry[entry].cond == LC_TAP;
-        on.hold |= node->entry[entry].cond == LC_HOLD;
-        on.change |= node->entry[entry].cond == LC_CHANGE && !is_cond_ref(node->entry[entry].en);
-    }
-    return on;
-}
-
-/* Where a trigger reaches the node: its state, its control's, and its taps. */
-/* @cost O(entries) per node; as look_triggers */
-static void look_listen(look_node_t *n, bool stateful)
-{
-    look_triggers_t on = look_triggers(n);
-    look_listen_obj(n, on.state || stateful);
-    if ((on.tap || on.hold) && !n->control) {
-        lv_obj_add_flag(n->obj, LV_OBJ_FLAG_CLICKABLE);
-        n->control = n->obj;
-    }
-    lv_obj_t *t = n->control ? n->control : n->obj;
-    if (on.tap) lv_obj_add_event_cb(t, look_on_event, LV_EVENT_CLICKED, n);
-    if (on.hold) lv_obj_add_event_cb(t, look_on_event, LV_EVENT_LONG_PRESSED, n);
-    if (on.change) lv_obj_add_event_cb(n->obj, look_on_event, LV_EVENT_VALUE_CHANGED, n);
-    if (on.state && n->control && n->control != n->obj) look_on_control_join(n);
-}
 
 /* A node's looks as a carry matches them: each entry's node, condition and properties (a conditional class swaps these). */
 /* @cost O(node_sets) per node; bounded: each set visited once */
@@ -1736,37 +1529,6 @@ static uint32_t look_sig(const look_node_t *n)
         for (uint8_t j = 0; j < n->entry[k].n_sets; j++) sig = lumim_fnv_word(sig, n->set[n->entry[k].first_set + j].lp);
     }
     return sig;
-}
-
-/* The node's block, its entries, sets and one track per property they name. */
-/* @cost O(node_sets + tracks) per node; as look_sig */
-static look_node_t *look_block(const look_node_t *one)
-{
-    uint8_t lps[LP__N], nt = 0;
-    int8_t track_of[LP__N];
-    memset(track_of, -1, sizeof track_of);
-    for (uint16_t i = 0; i < s_n_scr_set; i++) {
-        uint8_t lp = s_scr_set[i].lp;
-        if (track_of[lp] < 0) {
-            track_of[lp] = (int8_t) nt;
-            lps[nt++] = lp;
-        }
-    }
-    size_t sz = sizeof *one + s_n_scr_entry * sizeof *s_scr_entry + s_n_scr_set * sizeof *s_scr_set + nt * sizeof(look_track_t);
-    look_node_t *n = lumilang_malloc(sz);
-    if (!n) return NULL;
-    *n = *one;
-    n->entry = (look_entry_t *) (n + 1);
-    n->set = (look_set_t *) (n->entry + s_n_scr_entry);
-    n->track = (look_track_t *) (n->set + s_n_scr_set);
-    s_look_bytes += sz;
-    n->n = (uint8_t) s_n_scr_entry;
-    n->n_tracks = nt;
-    memcpy(n->entry, s_scr_entry, s_n_scr_entry * sizeof *s_scr_entry);
-    memcpy(n->set, s_scr_set, s_n_scr_set * sizeof *s_scr_set);
-    for (uint8_t i = 0; i < nt; i++) n->track[i] = (look_track_t) { .owner = -1, .lp = lps[i] };
-    n->sig = look_sig(n);
-    return n;
 }
 
 /* A carried node's entries and tracks, as the screen before the rebuild left them; false: a new node. */
@@ -1815,41 +1577,6 @@ static void look_stand(ctx_t *c, look_node_t *n, look_entry_t *en, uint32_t now)
     }
     if (look_oneshot(en)) en->holds = en->tl.phase == LE_ON;
     else if (en->repeat && en->holds != (en->tl.phase != LE_IDLE)) look_turn(n, en, en->holds, now);
-}
-
-/* Every build of a node, once its styles and actions are on - a screen's, an `each` item's or a sheet's. */
-/* @cost O(classes x items x keys + node_sets x node_sets + depth) per widget build; as look_collect and, for each entry, look_stand; bounded: an entry's sets x node_sets summed over a node's entries is node_sets x node_sets */
-static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    if (c->template_mode) return;   /* the hidden template item a virtual list measures, never seen */
-    line_draw_t *ld = line_draw_of(o);
-    look_node_t one = { .obj = o, .shape = ld && ld->projects ? ld : NULL, .image = picture_is(o), .arc = arc_is(o),
-                        .control = look_control(o), .key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0,
-                        .own_state = !c->record };
-    s_n_scr_entry = s_n_scr_set = 0;
-    look_collect(c, &one, node);
-    look_node_t *n = s_n_scr_entry ? look_block(&one) : NULL;
-    if (!n) return;
-    bool carried = look_restore(n);
-    for (uint8_t i = 0; i < n->n_tracks; i++) n->layered |= look_layer_lp(n, n->track[i].lp);
-    s_layer_dirty |= n->layered;
-    bool stateful = lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) || lv_obj_has_flag(o, LV_OBJ_FLAG_CHECKABLE) ||
-                    lumiv_ok(P(c, node, LUMIK_CHECKED)) || lumiv_ok(P(c, node, LUMIK_DISABLED));
-    look_listen(n, stateful);
-    uint32_t now = lv_tick_get();
-    bool waits = false;
-    for (uint8_t entry_index = 0; entry_index < n->n; entry_index++) {
-        look_stand(c, n, &n->entry[entry_index], now);
-        waits |= look_waits(&n->entry[entry_index]);
-    }
-    if (waits) look_move(n);
-    n->snap = s_trig_fresh || !carried;   /* a node new to the glass is drawn as it stands */
-    n->pending = true;
-    n->next = s_looks;
-    s_looks = n;
-    n->next_pending = s_pending;
-    s_pending = n;
-    trig_run();
 }
 
 /* look_eval() after a patch, as patch_keyed() reads an entry: passed over on a finger's write that moved none of its keys. */

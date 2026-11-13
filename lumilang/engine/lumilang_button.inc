@@ -36,5 +36,3 @@ static const native_kind_t lumilang_button_kind = {
         .name = "button",
     },
 };
-
-static lv_obj_t *button_create(lv_obj_t *parent) { return native_create(&lumilang_button_kind, parent); }

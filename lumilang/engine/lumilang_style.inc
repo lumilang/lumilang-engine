@@ -107,23 +107,6 @@ static bool hairline_wanted(int background_word)
     return background_word != LUMIVV_BG;                  /* the page is not a card */
 }
 
-/* Depth is a tint, and a panel with no `surface-2` has none. The substitute is a
- * hairline, put on HERE because a document that had to know its panel would not
- * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
-static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
-                                  lumiv_t when, int bg_vocab)
-{
-    if (!hairline_wanted(bg_vocab)) return;
-    if (text_is(o)) return;   /* a label node is text, not a card */
-    if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
-#if LUMILANG_FILL
-    if (lumiv_ok(patched_in(c, st, when, LUMIK_FILL_GLOW))) return;   /* a glow is light, not a card */
-#endif
-    lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
-    lv_obj_set_style_border_color(o, token_by_id(LUMIVV_OUTLINE), LV_PART_MAIN);
-    lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-}
-
 /* One list, so the writer below and count_ignored_styles() cannot disagree
  * about what a class may say. lumilang/test_lumilang.py holds them equal. @req UI-19
  */
@@ -184,165 +167,12 @@ static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, 
     *direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
 }
 
-/* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
- * values - rather than the `bg_grad` descriptor LVGL would have to own, which
- * is what holds the cost to two properties on the object. On a `bar` or
- * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
- * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
-static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    lv_color_t to;
-    lv_grad_dir_t direction;
-    apply_gradient_read(c, st, when, &to, &direction);
-    if (direction == LV_GRAD_DIR_NONE) return;
-    lv_style_selector_t part = bar_is(o) ? LV_PART_INDICATOR : LV_PART_MAIN;
-    lv_obj_set_style_bg_grad_color(o, to, part);
-    lv_obj_set_style_bg_grad_dir(o, direction, part);
-}
-
 /* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */
 static lv_opa_t opa_of_percent(int32_t pct)
 {
     return (lv_opa_t) (((pct < 0 ? 0 : pct > 100 ? 100 : pct) * 255 + 50) / 100);
 }
 
-/* A class's box colours: its fill and border colour. */
-static void apply_box_paint(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-{
-    lumiv_t value;
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
-        lv_obj_set_style_bg_color(o, token_of(value), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        hairline_if_no_ladder(c, o, st, when, lumiv_vocab(value));
-    }
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY)))
-        lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(value, 100)), LV_PART_MAIN);
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
-        lv_obj_set_style_border_color(o, token_of(value), LV_PART_MAIN);
-}
-
-/* A class's paint, onto the object's own look; `while` looks move it from
- * there (lumilang_look.inc). A node's text label takes none of the box, which
- * would cover the node's border and focus ring. @req UI-19 */
-static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    lv_style_selector_t sel = LV_PART_MAIN;
-    lumiv_t v;
-    if (!c->text_label) apply_box_paint(c, o, st, when);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
-        lv_obj_set_style_text_color(o, token_of(v), sel);
-    /* An image's only: a label sharing the class would carry a property it never draws. @req UI-60 */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TINT)) && picture_is(o))
-        lv_obj_set_style_image_recolor(o, token_of(v), sel);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
-        lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
-    /* Guarded on the class: the label an `arc` centres takes the same class. @req UI-26 */
-    if (!arc_is(o)) return;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_COLOR)))
-        lv_obj_set_style_arc_color(o, token_of(v), LV_PART_INDICATOR);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TRACK_COLOR)))
-        lv_obj_set_style_arc_color(o, token_of(v), sel);
-}
-
-/* A class's border width, corner radius and gradient; `again` (patch_repaint()): a ramp an inks-only panel drew flat
- * stays flat, unreported twice. length_of(): device pixels or millimetres, never a percentage. #65. */
-/* @cost O(1) per class; bounded: length_of reads one value */
-static void apply_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when, bool again)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-{
-    lumiv_t value;
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
-        lv_obj_set_style_border_width(o, length_of(c, value, LUMIK_BORDER_WIDTH, "style", 0), LV_PART_MAIN);
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
-        lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0), LV_PART_MAIN);
-    if (shadow_states(st)) apply_shadow(c, o, st, when);   /* UI-137: before the fill's callback, which a shadow lies under */
-    if (fill_states(st)) apply_fill(c, o, st, when);   /* UI-134: the node paints its own ramp */
-    else if (!again || !lumilang_theme_inks_only()) apply_grad_style(c, o, st, when);
-}
-
-/* A class's box shape. */
-/* @cost O(1) per class; bounded: length_of reads one value */
-static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-{
-    lumiv_t value;
-    apply_shape_in(c, o, st, when, false);
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_PADDING)))
-        lv_obj_set_style_pad_all(o, length_of(c, value, LUMIK_PADDING, "style", 0), LV_PART_MAIN);
-}
-
-/* Every read goes through patched(), so a class carries its own breakpoints as
- * a node does. The LAYOUT half of a class reaches the object through P()
- * instead. @req UI-19 */
-/* @cost O(roles) per class applied; as scaled_role_v */
-static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
-{
-    lumiv_t when = lumiv_get(st, LUMIK_WHEN);
-    lumiv_t v;
-    apply_paint_in(c, o, st, when);
-    if (!c->text_label) apply_box_shape(c, o, st, when);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FONT))) {
-        const lv_font_t *f = font_role_v(scaled_role_v(lumiv_vocab(v)));
-        if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
-    }
-    apply_arc_style(c, o, st, when);
-    apply_line_style(c, o, st, when);
-}
-
-static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth);
-/* Structural, not a value: a style does not record what the outgoing branch set -
- * unless a class the node always has sets each key again, or repaint_pick() can put
- * it back or finds it held: then one LUMIP_REPAINT entry repaints it in place.
- * ONCE PER BUILT OBJECT, not inside flatten_ref(), which runs under a memo a
- * build evicts and refills. @req UI-8 @req DEV-3 @req UI-92 */
-/* @cost O(cls x keys) per node; as repaint_pick */
-static void record_class_pick(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t ref)
-{
-    uint16_t picks = lumiv_ok(ref) ? class_picks(c, node) : 0;
-    int unset = 0;
-    int keys = picks > 1 ? repaint_pick(c, o, node, ref, &unset) : 0;
-    if (!keys) {
-        record_cond_refs(c, o, ref, 0);
-        return;
-    }
-    lumip_entry_t *e = lumip_add(c, o, node, LUMIP_REPAINT, false);
-    if (e) e->anim_target = (int32_t) ((uint32_t) unset << 24 | (uint32_t) keys << 16 | picks);
-}
-
-/* @cost O(refs x (texts + instr)) per class list; refs = its entries, each visited once, nested at most LUMILANG_NODE_CLASSES deep, truthy as O(texts + instr) */
-static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
-{
-    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return;
-    if (lumiv_is_arr(ref)) {
-        LUMIV_FOREACH(r, ref) record_cond_refs(c, o, r, depth + 1);
-    } else if (value_is(ref) && value_string_reads(c, ref)) {   /* a patch compares the style it picks */
-        lumip_entry_t *e = lumip_add(c, o, ref, LUMIP_COND, true);
-        if (!e) return;
-        if (e->anim_target >> 16) {   /* a repeat.binding takes the half the style goes in */
-            lumip_stop_recording();
-            return;
-        }
-        e->flags |= LUMIP_NAMED;
-        e->anim_target |= (int32_t) ((uint32_t) value_class_sig(c, ref) << 16);
-    }
-}
-
-/* STYLE_CTX_ID's half of a class: not written to the object at all, but into
- * the build context, where the subtree inherits it (build() restores it on the
- * way out). Deliberately not on apply_style_obj()'s (c, o, st, when) chain -
- * that chain is the paint path lumilang/test_lumilang.py holds lumilangcheck's LVGL
- * pool model to. @req UI-37 */
-/* @cost O(keys) per node; a few context keys, a length among them a value string's program of <= 64 instructions */
-static void apply_style_ctx(ctx_t *c, lumiv_t st)
-{
-    lumiv_t when = lumiv_get(st, LUMIK_WHEN), v;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ROUTE_GAP)))
-        c->route_gap = length_of(c, v, LUMIK_ROUTE_GAP, "style", c->route_gap);
-    /* `clip_want` alone - no lv_style_t property, no `o` needed here; build()
-     * reads it back once every class in this node's own `class` list has
-     * applied, and turns it into a flag on `o` (set_clip_flag()). @req
-     * UI-48 */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_CLIP)))
-        c->clip_want = lumiv_is_true(v);
-}
 
 /* apply_styles()'s value for paint key `key`: the last class of `node` stating it, patched for the size classes. */
 /* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES) */
@@ -357,33 +187,6 @@ static lumiv_t class_paint_key(ctx_t *context, lumiv_t node, int key)
         else if (key == LUMIK_COLOR) (void) token_of(value);   /* an overridden hex still makes a theme change rebuild, as under apply_styles() */
     }
     return winner;
-}
-
-/* Application order here so the last class named wins the paint, and in reverse
- * in P() so the same class wins a property. @req UI-8 @req UI-19
- * @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 (apply_style_obj, apply_style_ctx) */
-static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    /* Fresh per node, THIS node's own classes only - apply_style_ctx() may
-     * set it true again below; build() reads it back once this whole call
-     * returns. @req UI-48 */
-    c->clip_want = false;
-    c->base_fill = false;
-    resolve_node_classes(c, node);
-    record_class_pick(c, o, node, c->cls_ref ? lumiv_at_scope(c->doc, c->cls_ref, c->cls_ref_s) : lumiv_none());
-    lumiv_t opa = lumiv_none();
-    for (int i = 0; i < c->n_cls; i++) {
-        lumiv_t st = cls_node(c, i);
-        apply_style_obj(c, o, st);
-        apply_style_ctx(c, st);
-        lumiv_t v = patched(c, st, LUMIK_BACKGROUND_OPACITY);
-        if (lumiv_ok(v)) opa = v;
-        c->base_fill |= lumiv_ok(v) || lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
-    }
-    /* A later class's background-color paints opaque; an earlier opacity still holds. @req UI-54 */
-    if (lumiv_ok(opa) && !c->text_label) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
-    if (!c->text_label) paint_settle(c, o, lumiv_ok(opa) ? opa_of_percent(lumiv_int(opa, 100)) : LV_OPA_COVER);
-    if (!c->text_label) shadow_settle(o);
 }
 
 /* One key already past the `when`/`while` special cases: counted into the mask
@@ -593,7 +396,6 @@ static void batch_end(void)
     batch_rearm(NULL);
 }
 
-static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 
 /* A sheet's container is themed exactly like a screen. */
 /* @cost O(roles) per screen or sheet built; as scaled_role_v */
