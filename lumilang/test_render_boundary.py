@@ -426,7 +426,6 @@ DOUBLE = [
     "panel/test/test_ota_screen.c",  # OTA-14: the same fake-LVGL class, the notice read off the faked tree
     "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
     "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_swipe.c's class, a field tapped and its keyboard read off the faked tree
-    "panel/test/test_lumilang_shift.c",  # UI-106: test_lumilang_input.c's class, the keyboard's capitals read off the faked tree
     "panel/test/test_lumilang_ease.c",  # UI-49: test_lumilang_swipe.c's class, an eased binding's frames read off the faked tree
     "panel/test/test_lumilang_press.c",  # UI-57: test_lumilang_ease.c's class, a drag's lift, tap and cancel read off the faked tree
     "panel/test/test_lumilang_bind.c",  # UI-141: test_lumilang_press.c's class, a bound control's finger and key commit read off the faked tree
