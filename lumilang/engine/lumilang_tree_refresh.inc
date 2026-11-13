@@ -108,7 +108,7 @@ static void tree_inv(const lv_area_t *a)
 }
 
 /* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,
- * and the 2 px its object reserves beyond them (slider_event()): at the low end the knob sits a pixel before the track.
+ * and the 2 px lv_slider reserved beyond them: at the low end the knob sits a pixel before the track.
  * An arc's knob blends 2 px past its box, less its padding (arc_event()'s REFR_EXT_DRAW_SIZE answer). */
 static int32_t tree_knob_draw_reach(const tree_node_t *r)
 {

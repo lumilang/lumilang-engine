@@ -1094,7 +1094,7 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
-/* How an image record's picture is drawn, as picture_describe() describes the image object's: its scales, pivot, turn
+/* How an image record's picture is drawn, as lv_image described its own: its scales, pivot, turn
  * and area. At rest by its fit about its corner (picture_fit()). Freed by a look (tlook_turn_put()) as
  * look_image_place() places the object's: at its fit's scale times the look's about its source's centre, turned, that
  * centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot misses is carried turned and scaled in
