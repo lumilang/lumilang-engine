@@ -2523,7 +2523,9 @@ static void recolour_looks(const recolour_t *r)
             look_track_t *t = &n->track[i];
             if (!LOOK_OF[t->lp].colour) continue;
             recolour(r, &t->base.color);
-            recolour(r, &t->paint.color);
+#if !LUMILANG_RECORDS
+            recolour(r, &t->paint.color);   /* a records build keeps no object paint (look_own_paint()) */
+#endif
             recolour(r, &t->drawn.color);
             recolour(r, &t->tw_from.color);
         }
