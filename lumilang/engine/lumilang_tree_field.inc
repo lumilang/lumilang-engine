@@ -73,7 +73,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
         return false;
     }
     input_read(c, node, field);
-    field->verb = action_verb(c, NULL, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT));
+    field->verb = action_verb(c, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT));
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
     if (input_record_carry(field, tree_field_id(c, at, false, id, sizeof id))) s_tree.n[at].state |= TST_EDITED;
     return true;

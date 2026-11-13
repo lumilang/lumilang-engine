@@ -351,52 +351,6 @@ static void reshape_hook(void) {}
 #endif
 
 /* ------------------------------------------------- one refresh per object -- */
-/* `lv_obj_set_style_*()` also notifies and a build throws each away with the next, so refresh is suppressed and done once per object. */
-/* LVGL 9.4: `style_refr` is one global bool with no getter (lv_obj_style.c:22), so s_batch_depth is this file's own. */
-/* LVGL re-enables it at the end of lv_obj_class_init_obj() and lv_obj_destructor(), so every create and delete re-arms a batch. */
-/* refresh_children_style() only invalidates a descendant: no ext draw size or layer type update there. */
-/* No test sees a missed refresh (an arm with batch_finish() stubbed draws the same): a write of a transform, `opa_layered` or `blend_mode` brings its own pixel test. */
-/* The rule: a batch is a span of style writes with no geometry read inside it. */
-
-static int s_batch_depth;
-
-/* A no-op outside a batch, where LVGL's own state must win. */
-static inline lv_obj_t *batch_rearm(lv_obj_t *o)
-{
-    if (s_batch_depth) lv_obj_enable_style_refresh(false);
-    return o;
-}
-
-static void batch_begin(void)
-{
-    s_batch_depth++;
-    lv_obj_enable_style_refresh(false);
-}
-
-/* THE INVARIANT: a node's style writes all happen BEFORE its children are
- * built - `lv_obj_refresh_style()` walks the whole subtree, so from an ancestor
- * of a finished tree it runs once per level. */
-static void batch_finish(lv_obj_t *o)
-{
-    if (!o) return;
-    lv_obj_enable_style_refresh(true);
-    lv_obj_refresh_style(o, LV_PART_ANY, LV_STYLE_PROP_ANY);
-    batch_rearm(NULL);
-}
-
-/* NO SWEEP OF THE BUILT TREE: the only sweep the public API offers does not
- * call lv_obj_refresh_ext_draw_size() or lv_obj_update_layer_type() on a
- * descendant, which are exactly the two that go wrong when a batch_finish() is
- * missed. The depth counter stops an inner batch un-suppressing an outer one.
- */
-static void batch_end(void)
-{
-    if (s_batch_depth > 0) s_batch_depth--;
-    lv_obj_enable_style_refresh(true);
-    batch_rearm(NULL);
-}
-
-
 /* A sheet's container is themed exactly like a screen. */
 /* @cost O(roles) per screen or sheet built; as scaled_role_v */
 static void style_ground(lv_obj_t *o)

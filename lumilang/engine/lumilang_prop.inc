@@ -95,7 +95,7 @@ static uint16_t class_picks(ctx_t *c, lumiv_t node)
     return picks_of(c, sref, 1, 0);
 }
 
-/* The keys a pick may move in place (LUMIP_REPAINT), as bits: first the paint apply_paint_in() writes, then the box keys
+/* The keys a pick may move in place, as bits: first the paint apply_paint_in() writes, then the box keys
  * apply_shape_in() writes again, then a font, as one bit per ROLE_LADDER_V role and one for any other. */
 static const unsigned char REPAINT_KEY[] = {
     LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_COLOR, LUMIK_TINT, LUMIK_BORDER_COLOR, LUMIK_OPACITY,
@@ -108,7 +108,7 @@ static const unsigned char REPAINT_KEY[] = {
 #define REPAINT_FONT_SHIFT (N_REPAINT_KEY - 1)
 #define REPAINT_FONT_OTHER (1 << (REPAINT_FONT_SHIFT + N_ROLES))   /* not a ladder role: two of them may differ */
 #define REPAINT_FONT_BITS ((REPAINT_FONT_OTHER << 1) - (1 << REPAINT_FONT_SHIFT))
-#define REPAINT_RESHAPE (1 << 7)   /* an LUMIP_REPAINT entry's keys: its classes' box keys written again, its box laid out */
+#define REPAINT_RESHAPE (1 << 7)   /* a repaint's keys: its classes' box keys written again, its box laid out */
 
 /* The REPAINT_KEY bits `st` states; with `only`, -1 if it states any other key. */
 /* @cost O(keys) per class; keys <= 48 */
@@ -449,16 +449,6 @@ static bool lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i, const 
 
 /* ----------------------------------------- a state change, patched in ----- */
 
-/* A state change patches the widgets it moved instead of rebuilding the tree.
- *
- * build() RECORDS, as a side effect of building, every place it resolved a
- * value out of the state; a second traversal mirroring build() would have to
- * agree with it forever, and this cannot drift because build() populates it.
- *
- * A COND entry cannot be patched - a different answer is a different tree - so
- * every COND is re-resolved FIRST: a moved one builds its gate again, or the
- * screen. @req DEV-3 @req UI-15 */
-
 /* Heap, sized to the screen as its build records it and freed with it. A cap
  * or a failed grow turns the whole build's recording off rather than
  * truncating (a partial table would leave widgets stale): the screen rebuilds
@@ -466,69 +456,6 @@ static bool lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i, const 
  * entries live on the screen, every gate's counted; lumilangcheck's
  * FAST_PATCH_ENTRIES matches it (test_lumilangcheck.mjs). @req UI-57 */
 #define LUMILANG_FAST_ENTRIES 256
-#define LUMILANG_FAST_GROW    16
-
-typedef enum {
-    LUMIP_TEXT = 1,    /* a label's own text                                    */
-    LUMIP_TEXT_SUB,    /* the label build() makes for an arc's or button's text */
-    LUMIP_VALUE_ARC, LUMIP_VALUE_BAR, LUMIP_VALUE_SLIDER, LUMIP_VALUE_TOGGLE,
-    LUMIP_VALUE_LINE_FLOW,     /* a `line`'s flow magnitude, @req UI-36         */
-    LUMIP_VALUE_LINE_TREND,    /* a `line`'s newest sample, @req UI-38          */
-    /* a `line`'s `{"expr":...}` points that reference a named binding but
-     * never `tick`: `e->binding` is unused (lumiv_none()) - which of possibly
-     * several names moved is not tracked, the whole line's points are
-     * simply recomputed. A line with any tick-referencing point instead
-     * runs line_pt_expr_run()'s own per-frame anim, which already
-     * recomputes every point of that line, so this kind is never added for
-     * one. @req UI-43 */
-    LUMIP_VALUE_LINE_POINTS,
-    LUMIP_HEIGHT,      /* a bound `height`, @req UI-41                          */
-    LUMIP_WIDTH,       /* a bound `width`, @req UI-55                           */
-    LUMIP_AT,          /* an `at` that reads state: placed again, @req UI-55    */
-    LUMIP_VALUE_LINE_ROTATE,   /* a shape's `rotate` that reads state, @req UI-50 */
-    LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
-    LUMIP_CHECKED,     /* LV_STATE_CHECKED, @req UI-56                          */
-    LUMIP_VERB,        /* structural: a bound `emit` must resolve to the same verb, @req UI-57 */
-    LUMIP_COND,        /* structural: this must resolve the same way again      */
-    LUMIP_SHAPES,      /* a `shapes` group, updated as one, @req UI-59          */
-    LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, or in a repeat its instance and `alt` rides on the widget (alt_carrier), @req UI-60 */
-    LUMIP_TINT,        /* an image's bound or conditional `tint`, @req UI-60 */
-    LUMIP_REPAINT,     /* a node's paint-only class pick, painted again in place; binding: the node, anim_target: its picks, @req UI-92 */
-    LUMIP_INPUT,       /* a text field's bound `value`, shown while nobody types, @req UI-106 */
-    LUMIP_LIST,        /* an `each` whose rows read only their item: kept, or its rows realised again when its array moved; structural when it is no array, @req DEV-3 */
-} lumip_kind_t;
-
-/* A BARE HANDLE, the one place a handle travels without its array, sound
- * because `state_binding()` is true only of a binding IN THE DOCUMENT. Which
- * document is checked first, by `doc_same` and `s_lumip_describes_screen`.
- * @req DEV-3 */
-#define LUMIP_BUILT_AS 1u
-#define LUMIP_SNAP     2u   /* `motion: {"kind": "none"}` - this value never eases */
-#define LUMIP_GATED    4u   /* a COND anchoring a gate (`gate`): its subtree's entries are the gate's, @req UI-15 */
-#define LUMIP_DIRTY    8u   /* a gate whose COND moved: the patch pass builds it again */
-#define LUMIP_NAMED    LUMIP_SNAP   /* a COND: a class value, the style it picked in anim_target's top half, @req UI-59 */
-
-/* Twelve bytes on the target, held there by the CAP-3 ratchet. */
-typedef struct {
-    union {
-        lv_obj_t *obj;           /* unused by a COND */
-        struct gate_s *gate;     /* LUMIP_GATED's */
-    };
-    uint16_t     binding;
-    uint16_t     kind : 5, flags : 4;
-    uint16_t     keys : 7;       /* what its last patch read, as s_rd_keys; 0 unknown: read it again @req UI-57 */
-    /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
-     * unrelated field mid-flight is not read as this value moving again. */
-    /* The lumip_kind_in_scope() kinds repurpose these bytes (UI-51):
-     * their patches never read them (the only reader, entry_live()'s default case, sits
-     * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
-     * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
-     * `i`/`total` and `repeat.binding` instead of growing this struct. 0
-     * unpacks to `i=total=0` and no binding, a plain bound `height`. */
-    int32_t      anim_target;
-} lumip_entry_t;
-_Static_assert(LUMIP_LIST < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
-_Static_assert(sizeof(void *) != 4 || sizeof(lumip_entry_t) == 12, "an entry is 12 B on a 32-bit target");
 
 /* `i` and `total` fit a byte each ($defs/node_repeat caps count at LUMILANG_REPEAT_MAX_COUNT, asserted
  * to fit a uint8_t at its #define); the binding handle takes the top half. @req UI-49 @req UI-51 */
@@ -649,49 +576,6 @@ typedef struct {
     bool hug_w, hug_h, chain;
 } later_t;
 
-/* A subtree its conditions build or remove alone (#1604): what builds it again and the entries it recorded, but
- * the COND anchoring it in its parent's table; 20 B on the target. @req UI-15 */
-#define GATE_FLOW   3u    /* bits: its parent's flow_t */
-#define GATE_HUG_W  4u
-#define GATE_HUG_H  8u
-#define GATE_DRAG   16u   /* inside a `drag` node */
-#define GATE_UP     32u   /* built: `obj` is its root, else the parent it is built into */
-#define GATE_SCOPED 64u   /* a scope per entry follows `e` */
-#define GATE_CHAIN  128u  /* its parent may hold gates (ctx_t kids_chain) */
-/* `park` bits: a gate its own `hidden` hides keeps its widgets under LV_OBJ_FLAG_HIDDEN, unread, till it shows (#1769). */
-#define PARK_OK     1u    /* its anchor is its node's own `hidden`, and its build started no animation */
-#define PARK_ON     2u    /* parked: up, its root hidden by flag, its entries unread */
-/* Set only under LUMILANG_PATCH_WHY: an anchor that is a `hidden`; a flip a COND inside the gate made, a hidden one. */
-#define PARK_HID    4u
-#define PARK_INNER  8u
-#define PARK_INNER_HID 16u
-#define PARK_INNER_REBUILD 32u
-/* A gate build was short of pool or heap: parked gates were torn down, and none parks till the next screen (#1809). */
-static bool s_park_short;
-typedef struct gate_s {
-    lv_obj_t *obj;
-    uint16_t node, fs;    /* the node, and the scope it is read in */
-    uint16_t base;        /* the parent's children before it that no gate builds */
-    uint16_t n, nodes;    /* entries; widgets its build counted */
-    int16_t route_gap;
-    uint8_t depth, bits, park;
-    lumip_entry_t e[];
-} gate_t;
-_Static_assert(sizeof(void *) != 4 || sizeof(gate_t) == 20, "a gate head is 20 B on a 32-bit target");
-
-static bool lumip_gated(const lumip_entry_t *e) { return e->flags & LUMIP_GATED; }
-
-/* The table being recorded into: the screen's, or a gate's while it builds. */
-static lumip_entry_t *s_fp;
-static int  s_n_fp, s_cap_fp;
-/* The scope each entry reads in, beside `s_fp`; only a document with scopes has one. @req UI-58 */
-static uint16_t *s_lumip_scope;
-static int s_n_cond;     /* COND entries in s_fp not yet inside a gate */
-static int s_lumip_live;    /* entries on the screen, every gate's included */
-
-/* The table a pass walks, for lumip_scope_of(). */
-
-typedef struct { const lumip_entry_t *e; const uint16_t *scope; } lumip_walk_t;
 
 /* One slot per eased binding per `repeat` instance, heap-allocated as a build
  * tracks it so a document without `ease` pays nothing; past LUMILANG_EASE_SLOTS
@@ -731,7 +615,7 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
         LUMILOG(D, 47, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
         return;
     }
-    /* Moves every slot, an animation's var: only a recording build, after lumip_anims_stop(). */
+    /* Moves every slot, an animation's var: only a recording build, after eases_stop(). */
     if (s_ease_mode != EASE_TRACK) {
         s_ease_missed = true;   /* a gate built in a patch cannot have it: gate_flip() refuses */
         return;
@@ -764,8 +648,7 @@ static bool s_keys_verify;                       /* test-only: lumilang_keys_deb
 #else
 #define s_keys_verify false                      /* a board image never verifies a skipped entry */
 #endif
-static bool s_lumip_unpatchable;
-static bool s_lumip_describes_screen;
+static bool s_screen_described;   /* the records on the glass are this document's: a patch may move them */
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
@@ -787,13 +670,6 @@ LUMILANG_HOT static bool state_binding(lumiv_t v)
 static bool h_binding(lumiv_t v)
 {
     return state_binding(v) || lumiv_is_expr_binding(v);
-}
-
-/* Not a warning: for a document with a list or a layer this is the normal
- * answer, on every render. */
-static void lumip_stop_recording(void)
-{
-    s_lumip_unpatchable = true;
 }
 
 /* Whether `v` is a `$` naming an entry of this build's repeat.binding. @req UI-51 */

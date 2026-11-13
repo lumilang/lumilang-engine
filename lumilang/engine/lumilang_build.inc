@@ -553,7 +553,7 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
  * scope, as resolve_size() records `height`. @req UI-50 */
 /* @cost O(texts + instr) per node; as rotate_value */
-static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
+static void build_line_rotate(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t rv = P(c, node, LUMIK_ROTATE);
     if (!lumiv_ok(rv)) return;
@@ -569,7 +569,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
  * scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for the
  * classification this function seeds ld->pt_expr[] from. @req UI-29 @req UI-50 */
 /* @cost O(pts x (count x instr + xnames x names)) per line; pts <= 32 */
-static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
+static void build_line_points(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     /* Expanded (literal entries + every `repeat.count`); a second clamp against
@@ -583,7 +583,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
         return;
     }
 
-    build_line_rotate(c, o, node, ld);
+    build_line_rotate(c, node, ld);
     if (ld->packed) {   /* literal pairs: read in place, nothing to classify or seed */
         ld->n = (uint8_t) n;
         return;
@@ -602,7 +602,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->n_pt_expr = line_pt_seed(c, ld, pts, n, n_dyn);
     /* Trigger wiring (UI-43 #6): `tick` beats everything, continuous
      * re-evaluation already covers a state patch or a resize. Otherwise a
-     * real state name gets the existing LUMIP_VALUE_LINE_POINTS patch entry
+     * real state name is read again by a patch
      * and/or a reserved geometry name (`vw`/`vh`/`mm`/`pct`) is re-read by
      * line_layout() - independent, and a single dynamic run may need both
      * (`"vh - level"` with no `tick`). */
@@ -618,7 +618,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
  * frame is a flat line at the current value, not a spike from zero) and
  * registers the one scalar binding that feeds it. @req UI-38 */
 /* @cost O(trend) per node; trend <= 32 */
-static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
+static void build_line_trend(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);
     if (!lumiv_is_obj(trend)) return;
@@ -681,14 +681,10 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
  * its targets), and the line fills its parent outside the flex flow so it
  * never takes a cell. SPEC 5. @req UI-37 */
 /* @cost O(routes) per node; routes = connector lines, a sorted linked-list insert */
-static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
+static void build_line_route(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t r = P(c, node, LUMIK_ROUTE);
-    if (o) {   /* no object: a record's line, which its tree's layout lays over its parent's content (tree_routed()) */
-        lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
-        lv_obj_set_pos(o, 0, 0);
-        lv_obj_set_size(o, lv_pct(100), lv_pct(100));
-    }
+    /* @lv-obj-del BL2 build_line_route.arm: lv_obj_add_flag lv_obj_set_pos lv_obj_set_size -> none */
     if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->x->r_id[0], &ld->x->r_len[0], &ld->x->r_port[0])
             || !route_end(c, lumiv_get(r, LUMIK_TO), &ld->x->r_id[1], &ld->x->r_len[1], &ld->x->r_port[1])) {
         LUMILOG(W, 29, "line: 'route' needs 'from' and 'to' ids; not drawn");
@@ -713,18 +709,18 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
 /* The shape read into `ld`: `points` (a polygon's always), else a needle, ticks, a route or a trend. `o` is NULL for
  * a record's line (lumilang_tree_shapes.inc), which records no patch entry (lumip_add()) and hosts no trend. */
 /* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_points */
-static void build_line_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed, line_draw_t *ld)
+static void build_line_shape_in(ctx_t *c, lumiv_t node, bool closed, line_draw_t *ld)
 {
     if (closed || lumiv_ok(P(c, node, LUMIK_POINTS))) {
-        build_line_points(c, o, node, ld);
+        build_line_points(c, node, ld);
         return;
     }
     if (lumiv_ok(P(c, node, LUMIK_ROTATE))) {
         LUMILOG(W, 32, "line: 'rotate' turns 'points' only; not read here");
         c->rep->ignored_props++;
     }
-    if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
-    else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
+    if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, node, ld);
+    else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, node, ld);
 }
 
 /* The schema's `max-lines` maximum, restated: more lines times a line height overflowed int32 (fuzz #2078). @req SEC-22 */
@@ -990,7 +986,6 @@ static void box_look_made(void)
     s_box.card_bar = lv_obj_get_style_bg_color(probe, LV_PART_SCROLLBAR);
     s_box.card_bar_opa = lv_obj_get_style_bg_opa(probe, LV_PART_SCROLLBAR);
     lv_obj_delete(probe);
-    batch_rearm(NULL);
     lv_style_set_radius(&s_box.look, 0);
     lv_style_set_bg_opa(&s_box.look, LV_OPA_TRANSP);
     lv_style_set_border_width(&s_box.look, 0);

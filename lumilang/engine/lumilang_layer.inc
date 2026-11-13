@@ -26,7 +26,7 @@ static void layers_clear(void)
 {
     s_layers_clearing = true;
     for (int i = 0; i < LUMILANG_MAX_LAYERS; i++) {
-        if (s_layer_objs[i]) { lv_obj_delete(s_layer_objs[i]); batch_rearm(NULL); }
+        if (s_layer_objs[i]) lv_obj_delete(s_layer_objs[i]);
         s_layer_objs[i] = NULL;
     }
     s_layers_clearing = false;

@@ -652,7 +652,7 @@ static void drag_begin(lv_obj_t *object, uint16_t node)
     s_drag.node = node;
     s_drag.claimed = s_drag.yielded = false;
     s_drag.chain[0] = 0;
-    s_drag.live = drag_animates() && s_lumip_describes_screen;
+    s_drag.live = drag_animates() && s_screen_described;
     s_drag.emitted_ms = 0;
     ctx_t c = screen_ctx(0);   /* the keys are composed already */
     drag_pt_t point = drag_point(object);
