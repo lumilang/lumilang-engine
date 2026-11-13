@@ -265,7 +265,7 @@ static void tree_root_cb(lv_event_t *e)
     if (tree_live(tree)) {
         if (tree_contained(tree)) tree_container_follow();
         if (code == LV_EVENT_DRAW_MAIN) tree_draw_cb(e);
-        else if (code == LV_EVENT_HIT_TEST) tree_hit_cb(e);
+        else if (code == LV_EVENT_HIT_TEST) tree_hit_test(e);
         else if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST)
             tree_press_cb(e);
     }
@@ -280,7 +280,7 @@ static const lv_event_cb_t s_tree_root_hook = tree_root_cb;
 static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    if (tree_contained(tree) && !lv_obj_has_flag(parent, LV_OBJ_FLAG_CLICKABLE)) lv_obj_add_flag(parent, LV_OBJ_FLAG_ADV_HITTEST);   /* blank parts let a press through: tree_hit_cb() */
+    if (tree_contained(tree) && !lv_obj_has_flag(parent, LV_OBJ_FLAG_CLICKABLE)) lv_obj_add_flag(parent, LV_OBJ_FLAG_ADV_HITTEST);   /* blank parts let a press through: tree_hit_test() */
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
 #ifndef LUMILANG_LVGL_MOCK

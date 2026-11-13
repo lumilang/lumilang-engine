@@ -915,12 +915,12 @@ static void tree_root_size(void)
     tree_node_t *root = &s_tree.n[0];
     lv_area_t room = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - s_bar_inset - 1 };
     if (tree_contained(&s_tree)) lv_obj_get_content_coords(s_tree.root, &room);
-    int32_t room_w = lv_area_get_width(&room), room_h = lv_area_get_height(&room);
+    int32_t room_width = lv_area_get_width(&room), room_height = lv_area_get_height(&room);
     root->x = (int16_t) room.x1;
     root->y = (int16_t) room.y1;
-    root->w = (int16_t) tree_measure(0, true, room_w);
-    root->h = (int16_t) tree_measure(0, false, room_h);
-    if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cx = room.x1, .cy = room.y1, .cw = room_w, .ch = room_h });
+    root->w = (int16_t) tree_measure(0, true, room_width);
+    root->h = (int16_t) tree_measure(0, false, room_height);
+    if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cx = room.x1, .cy = room.y1, .cw = room_width, .ch = room_height });
 }
 
 /* layers: each layer's scrim laid out over the panel (its box is the build's), then its sheet moved to its anchor: at the
