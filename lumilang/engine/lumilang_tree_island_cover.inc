@@ -496,18 +496,14 @@ static bool tree_cover_bind(lumiv_t bind)
     return true;
 }
 
-/* Whether a `while` entry is on a state the records keep, or on a value; one that is not is counted. */
-/* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_state(tree_cover_t *cover, lumiv_t entry)
+/* Whether a `while` entry is one the looks read: an object on a state the records keep, or on a value. Any other
+ * look_entry() drops on both paths, look_state_of() naming it, so it is no reason to refuse. */
+static bool tree_cover_state(lumiv_t entry)
 {
     lumiv_t state = lumiv_get(entry, LUMIK_STATE);
     int word = lumiv_is_str(state) ? lumiv_vocab(state) : -1;
     bool kept = word == LUMIVV_PRESSED || word == LUMIVV_DISABLED || word == LUMIVV_CHECKED || word == LUMIVV_DRAGGING || word == LUMIVV_FOCUSED || word == LUMIVV_EDITED;
-    if (!lumiv_is_obj(entry) || !(value_is(state) || kept)) {
-        tree_cover_miss(cover, "while", "state", NULL);
-        return false;
-    }
-    return true;
+    return lumiv_is_obj(entry) && (value_is(state) || kept);
 }
 
 /* `while`: each entry on a state the records keep or on a value, each of its keys a TC_LOOK row. */
@@ -516,7 +512,7 @@ static void tree_cover_while(tree_cover_t *cover, lumiv_t list, int kind)
 {
     if (!lumiv_is_arr(list)) { tree_cover_miss(cover, "value", "while", NULL); return; }
     LUMIV_FOREACH(entry, list) {
-        if (!tree_cover_state(cover, entry)) continue;
+        if (!tree_cover_state(entry)) continue;
         LUMIV_FOREACH(member, entry) {
             int key = lumiv_key(member);
             if (key == LUMIK_STATE || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
@@ -633,6 +629,7 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
         return true;
     case TV_STYLE:
         if (lumiv_is_obj(member)) tree_cover_members(cover, member, kind, TC_CLASS, "class");
+        if (lumiv_is_obj(member) && cover->count) count_ignored_style_body(cover->c, member, "(inline)", 8, false, true, NULL);   /* named as report_ignored() names it (`states`, SPEC 10) */
         return lumiv_is_obj(member);
     case TV_ON:
         if (lumiv_is_obj(member)) tree_cover_on(cover, member, kind);
