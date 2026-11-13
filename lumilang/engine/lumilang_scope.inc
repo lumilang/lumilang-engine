@@ -41,11 +41,16 @@ static void lumis_memos_drop(lumilang_scopes_t *scopes)
     scopes->memo = NULL;
 }
 
-/* lumis_member()'s finds and lumis_param_in()'s answers for one table (`t`), one block kept while a build or a refresh reads
- * its params: a repeat's instances read their nodes' params again each. Made on first use, dropped at a build's and a
- * refresh's end (lumis_frame_drop()), so nothing of it stays at rest. */
-typedef struct { const lumilang_scopes_t *t; uint16_t frees; lumis_find_t find[LUMIS_FINDS]; lumis_ref_t ref[LUMIS_REFS]; } lumis_frame_t;
+/* lumis_member()'s finds and lumis_param_in()'s answers for one table (`t`), one block kept while a build or frames read its
+ * params: a repeat's instances read their nodes' params again each, and an animation's frames read them again each.
+ * Made on first use (`read`: asked for since the last refresh), dropped at a build's end and at a refresh's end unless
+ * an animation runs on and that refresh read it (lumis_frame_refreshed()), so nothing of it stays at rest. */
+typedef struct { const lumilang_scopes_t *t; uint16_t frees; bool read; lumis_find_t find[LUMIS_FINDS]; lumis_ref_t ref[LUMIS_REFS]; } lumis_frame_t;
 static lumis_frame_t *s_frame;
+
+/* A param was read (a `{"param": ...}` reference, or a name an expression reads that a definition declares) since
+ * the records' build last cleared it: what tree_node_t's TREE_READS_PARAM is made from. @req UI-58 */
+static bool s_param_read;
 
 static void lumis_frame_drop(void)
 {
@@ -53,15 +58,27 @@ static void lumis_frame_drop(void)
     s_frame = NULL;
 }
 
+/* A refresh's end: the block kept for the next frame while one comes (`more`: an animation runs) and this one read it,
+ * else dropped. */
+static void lumis_frame_refreshed(bool more)
+{
+    if (s_frame && more && s_frame->read) s_frame->read = false;
+    else lumis_frame_drop();
+}
+
 /* The block for table `t`, cleared when it held another table's or a key it may name by pointer went; NULL without
  * memory: the caller reads as if it missed. */
 static lumis_frame_t *lumis_frame_of(const lumilang_scopes_t *t)
 {
-    if (s_frame && s_frame->t == t && s_frame->frees == s_value_key_frees) return s_frame;
+    if (s_frame && s_frame->t == t && s_frame->frees == s_value_key_frees) {
+        s_frame->read = true;
+        return s_frame;
+    }
     if (!s_frame && !(s_frame = lumilang_malloc(sizeof *s_frame))) return NULL;
     memset(s_frame, 0, sizeof *s_frame);   /* another table's entries name its nodes, a freed key's pointer another key */
     s_frame->t = t;
     s_frame->frees = s_value_key_frees;
+    s_frame->read = true;
     return s_frame;
 }
 
@@ -285,6 +302,15 @@ static uint16_t lumis_owner(const lumilang_scope_t *s, uint16_t at)
     return at && s[at].copy ? s[at].caller : at;
 }
 
+/* The key id a member named `name` carries: the format's word spelled exactly, else LUMIK_UNKNOWN (a name the document
+ * gives, held as text). */
+static int lumis_word_key(const char *name, unsigned length)
+{
+    int id = lumilang_key_id(name, length);
+    const char *word = id > LUMIK_UNKNOWN ? lumilang_key_name(id) : NULL;
+    return word && strlen(word) == length && !memcmp(word, name, length) ? id : LUMIK_UNKNOWN;
+}
+
 /* Param `name` of the instance owning scope `at`, and the scope it is read in:
  * the instance's own value in the instance's caller, else the definition's
  * default in `at`, where it reads the instance's other params (never `*bare`). `*declared`: the definition declares it. */
@@ -293,40 +319,79 @@ static lumiv_t lumis_member_scan(const luminode_doc_t *doc, const lumilang_scope
                            const char *name, unsigned length, uint16_t *in, bool *bare, bool *declared)
 {
     uint16_t owner = lumis_owner(scopes, at);
-    lumiv_t own = owner ? lumiv_get_name(lumiv_of(doc, scopes[owner].node), name, length) : lumiv_none();
-    lumiv_t given = lumiv_get_name(lumiv_of(doc, scopes[owner].params), name, length);
-    *declared = lumiv_ok(given);
-    if (lumiv_ok(own)) { *in = scopes[owner].caller; *bare = scopes[owner].bare; return own; }
+    int id = lumis_word_key(name, length);
+    uint16_t own = owner ? luminode_get_named(doc, scopes[owner].node, id, name, length) : 0u;
+    uint16_t given = luminode_get_named(doc, scopes[owner].params, id, name, length);
+    *declared = given != 0u;
+    if (own) { *in = scopes[owner].caller; *bare = scopes[owner].bare; return lumiv_of(doc, own); }
     *in = at;
     *bare = false;   /* a default reads the instance's other params (one naming itself stops at LUMIS_EXPR_DEPTH) */
-    return given;   /* a null default reads as the null the written-out copy holds */
+    return lumiv_of(doc, given);   /* a null default reads as the null the written-out copy holds */
 }
 
-/* lumis_member_scan() through the finds: an instance's params are read by every expression of every repeat instance, so
- * the scan over them runs once per instance and name (by its pointer: a pooled text or a program's key) while a build
- * or a refresh reads, not once per read; an unrolled copy reads its instance's. Direct-mapped by the name's length and
- * end letters, so the probes follow the document and not the heap; a later name in the slot replaces the earlier.
- * @req UI-58 */
-/* @cost O(params) per miss, once per instance and name; params <= 33 (a dial); a hit O(1) */
-static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *table, uint16_t at,
-                      const char *name, unsigned length, uint16_t *in, bool *bare, bool *declared)
+/* Whether find `find` is name `name` (`length` bytes, by its pointer) of instance `owner`, or with `def` of the
+ * definition whose `params` node `owner` is. */
+static bool lumis_find_is(const lumis_find_t *find, const char *name, unsigned length, uint16_t owner, bool def)
+{
+    return find->name == name && find->len == length && find->owner == owner && find->def == def;
+}
+
+/* The place of find (`owner`, `name`, `def`), `*hit` when it is there, else the place it takes: one of two picked by the
+ * name's length and end letters, so probes follow the document and not the heap; the empty one, else the one asked less
+ * lately (`used`). */
+LUMIV_INLINE lumis_find_t *lumis_find_place(lumis_frame_t *frame, uint16_t owner, const char *name, unsigned length, bool def,
+                                   bool *hit)
+{
+    uint32_t text = length ? (uint32_t) (uint8_t) name[0] << 8 | (uint8_t) name[length - 1] : 0u;
+    uint32_t key = ((uint32_t) owner << 20 ^ length << 16 ^ text ^ (uint32_t) def << 31) * 2654435761u;   /* #1710 */
+    unsigned first = key >> (32 - LUMIS_FINDS_BITS), second = key >> (32 - 2 * LUMIS_FINDS_BITS) & (LUMIS_FINDS - 1u);
+    lumis_find_t *slot = &frame->find[first], *other = &frame->find[second != first ? second : first ^ 1u], *swap;
+    if (!lumis_find_is(slot, name, length, owner, def)) swap = slot, slot = other, other = swap;
+    *hit = lumis_find_is(slot, name, length, owner, def);
+    if (!*hit && (!other->name || (slot->name && !other->used))) swap = slot, slot = other, other = swap;
+    slot->used = 1;
+    other->used = 0;
+    return slot;
+}
+
+/* A missed find filled: with `def` the default the definition declares (0: none), else the instance's own value,
+ * looked for by the default's key (a word's id, else LUMIK_UNKNOWN), and the default (`given`) where it gives none. */
+/* @cost O(params) per call; params <= 33 (a dial) */
+static void lumis_find_fill(lumis_find_t *find, const luminode_doc_t *doc, const lumilang_scope_t *scope, uint16_t owner,
+                         const char *name, unsigned length, bool def, uint16_t given)
+{
+    int key = given ? luminode_key(doc, given) : lumis_word_key(name, length);
+    uint16_t h = luminode_get_named(doc, def ? scope->params : scope->node, key, name, length);
+    *find = (lumis_find_t) { .name = name, .owner = def ? scope->params : owner, .h = h ? h : given,
+                          .len = (uint16_t) length, .own = !def && h, .def = def, .used = 1 };
+}
+
+/* lumis_member_scan() through the finds, kept while a build or frames read: whether the definition declares `name` and its
+ * default, once per definition and name (by its pointer: a pooled text or a program's key); the instance's own value
+ * once per instance, and not looked for when the caller asks only for a declared name (`undeclared` false: a state
+ * key an expression reads). @req UI-58 */
+/* @cost O(params) per miss, once per definition or instance and name; params <= 33 (a dial); a hit O(1); bounded: two passes, the definition's find then the instance's */
+static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *table, uint16_t at, const char *name,
+                      unsigned length, uint16_t *in, bool *bare, bool *declared, bool undeclared)
 {
     lumis_frame_t *frame = lumis_frame_of(table);
     if (!frame) return lumis_member_scan(doc, table->s, at, name, length, in, bare, declared);
-    uint16_t owner = lumis_owner(table->s, at);
-    uint32_t text = length ? (uint32_t) (uint8_t) name[0] << 8 | (uint8_t) name[length - 1] : 0u;
-    uint32_t key = ((uint32_t) owner << 20 ^ length << 16 ^ text) * 2654435761u;   /* the name, not its address (#1710) */
-    lumis_find_t *slot = &frame->find[key >> (32 - LUMIS_FINDS_BITS)];
-    if (slot->name != name || slot->len != length || slot->owner != owner) {
-        bool found_declared;
-        lumiv_t found = lumis_member_scan(doc, table->s, at, name, length, in, bare, &found_declared);
-        *slot = (lumis_find_t) { .name = name, .owner = owner, .h = found.h, .len = (uint16_t) length, .own = *in != at,
-                              .declared = found_declared };   /* the own value is read in the caller, never in `at` */
+    uint16_t owner = lumis_owner(table->s, at), given = 0;
+    const lumilang_scope_t *scope = &table->s[owner];
+    lumis_find_t *find;
+    for (bool def = true;; def = false) {   /* the definition's find, then the instance's */
+        bool hit;
+        find = lumis_find_place(frame, def ? scope->params : owner, name, length, def, &hit);
+        if (!hit) lumis_find_fill(find, doc, scope, owner, name, length, def, given);
+        if (!def) break;
+        given = find->h;
+        if (!given && !undeclared) break;
     }
-    *in = slot->own ? table->s[owner].caller : at;
-    *bare = slot->own && table->s[owner].bare;
-    *declared = slot->declared;
-    return lumiv_of(doc, slot->h);
+    bool own = find->own;   /* the own value is read in the caller, never in `at` */
+    *declared = given != 0u;
+    *in = own ? scope->caller : at;
+    *bare = own && scope->bare;
+    return lumiv_of(doc, find->h);
 }
 
 /* Style `ref` names in scope `s`: its component's own first, then the document's `styles`. @req UI-69 */
@@ -703,10 +768,15 @@ static bool lumis_holds(lumiv_t comps, lumiv_t v)
     return false;
 }
 
+/* Whether `v` is `{"param": name}`: an object whose one member, the node after it (luminode.h's preorder), is `param`.
+ * Read off the two nodes in place, as every value a scope reads asks it. */
 static bool lumis_is_param_ref(lumiv_t v)
 {
-    lumiv_t k = lumiv_first(v);
-    return lumiv_is_obj(v) && lumiv_key(k) == LUMIK_PARAM && !lumiv_ok(lumiv_next(k));
+    if (!lumiv_ok(v)) return false;
+    const luminode_t *node = luminode_at(v.d, v.h);
+    if ((luminode_mt(node) & (LUMINODE_TYPE_MASK | LUMINODE_F_PACKED)) != LUMIN_OBJECT || node->pl <= 1u) return false;
+    const luminode_t *member = luminode_at(v.d, (uint16_t) (v.h + 1u));
+    return luminode_ky(member) == LUMIK_PARAM && (luminode_mt(member) & LUMINODE_F_LAST);
 }
 
 /* lumis_is_param_ref() for a level's frame (LEVEL_PART). */
@@ -729,18 +799,20 @@ LUMIV_INLINE bool lumis_placement(int k)
 }
 
 
-/* lumis_param_in()'s walk through the instances' params; `*kept` false when it stopped on a scope the table lacks. */
+/* lumis_param_in()'s walk through the instances' params from `v`, a param reference read in a scope (not bare); `*kept`
+ * false when it stopped on a scope the table lacks. */
 /* @cost O(1) per call; bounded: hops <= 8 (XP_DEPTH) over an instance's <= 11 params */
 static lumiv_t lumis_param_walk(const lumilang_scopes_t *t, lumiv_t v, bool *kept)
 {
-    for (int hop = 0; hop < XP_DEPTH && !(v.s & LUMIS_BARE) && lumis_is_param_ref(v); hop++) {
+    for (int hop = 0; hop < XP_DEPTH; hop++) {
+        if (hop && ((v.s & LUMIS_BARE) || !lumis_is_param_ref(v))) break;
         uint16_t at = LUMIS_INDEX(v.s), in;
         bool bare;
         unsigned n;
         const char *p = at < t->n && lumis_owner(t->s, at) ? lumis_text(lumiv_first(v), &n) : NULL;
         if (!p) { *kept = false; break; }
         bool declared;
-        lumiv_t member = lumis_member(v.d, t, at, p, n, &in, &bare, &declared);
+        lumiv_t member = lumis_member(v.d, t, at, p, n, &in, &bare, &declared, true);
         if (!lumiv_ok(member) || (lumis_text(member, &n) && !n)) return lumiv_none();   /* "": the key it fills stays unstated */
         v = lumiv_at_scope(member.d, member.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
     }
@@ -756,17 +828,18 @@ static lumis_ref_t *lumis_ref_slot(const lumilang_scopes_t *t, lumiv_t v)
 }
 
 /* The value `v` names when it is `{"param": name}` read in an instance: the instance's own, read in its caller, else
- * the default; none when that is "", so a param can leave a key unstated (a colour a class gives otherwise). Kept by
- * node and scope in the answers while a build or a refresh reads: a repeat's instances read their nodes' params again
- * each. @req UI-58 */
+ * the default; none when that is "", so a param can leave a key unstated (a colour a class gives otherwise). A param
+ * reference is kept by node and scope in the answers while a build or frames read: a repeat's instances read their
+ * nodes' params again each; any other value is itself, asked of no block. @req UI-58 */
 /* @cost O(1) per call; bounded: a probe, or lumis_param_walk()'s hops */
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
-    if (!t || (v.s & LUMIS_BARE)) return v;
+    if (!t || (v.s & LUMIS_BARE) || !lumis_is_param_ref(v)) return v;
+    s_param_read = true;
     lumis_ref_t *slot = lumis_ref_slot(t, v);
     if (slot && slot->h == v.h && slot->s == v.s) return slot->rh ? lumiv_at_scope(v.d, slot->rh, slot->rs) : lumiv_none();
     bool kept = true;
-    lumiv_t r = lumis_is_param_ref(v) ? lumis_param_walk(t, v, &kept) : v;
+    lumiv_t r = lumis_param_walk(t, v, &kept);
     if (slot && kept && (lumiv_ok(r) ? r.d == v.d : !r.d)) *slot = (lumis_ref_t) { v.h, v.s, lumiv_ok(r) ? r.h : 0u, r.s };
     return r;
 }
@@ -798,8 +871,9 @@ LUMILANG_HOT static bool lumis_expr_param_at(const lumilang_scopes_t *t, const l
     uint16_t at = LUMIS_INDEX(s), in;
     bool bare, declared;
     if ((s & LUMIS_BARE) || at >= t->n || !lumis_owner(t->s, at)) return false;
-    lumiv_t member = lumis_member(d, t, at, name, len, &in, &bare, &declared);
+    lumiv_t member = lumis_member(d, t, at, name, len, &in, &bare, &declared, false);
     if (!declared) return false;
+    s_param_read = true;
     *out = lumiv_ok(member) ? lumiv_val(lumiv_at_scope(d, member.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)))) : lumiv_none();
     return true;
 }
@@ -811,6 +885,7 @@ static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d
 {
     if (pm && pm->st) {
         if (pm->st == 2) return false;
+        s_param_read = true;
         *out = pm->h ? lumiv_at_scope(d, pm->h, pm->s) : lumiv_none();
         return true;
     }
@@ -887,6 +962,7 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
     static uint8_t depth;
     lumiv_t pv;
     if (depth < LUMIS_EXPR_DEPTH && pm && (pm->st == 3 || pm->st == MEMO_NUMBER)) {   /* a whole number or one read before: no key, no nested read */
+        s_param_read = true;
         *v = pm->st == 3 ? number_of_int(luminode_int(c->doc, pm->h)) : parameter_memo_number(pm);
         *found = true;
         return true;

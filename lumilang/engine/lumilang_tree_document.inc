@@ -214,6 +214,24 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, bool box_p
     return parent;
 }
 
+/* Record `at` moved from `was` (NULL: not known) to its box now: the copies holding it are stale, and both places
+ * repaint, each grown by what it draws past its box. */
+/* @cost O(areas x areas) per record; as tree_inv; areas <= TREE_INV_MAX */
+static void tree_moved_inv(uint16_t at, lv_area_t *was)
+{
+    lv_area_t now;
+    tree_area(&s_tree.n[at], &now);
+    tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
+    int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
+    reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
+    lv_area_increase(&now, reach, reach);
+    if (was) {
+        lv_area_increase(was, reach, reach);
+        tree_inv(was);
+    }
+    tree_inv(&now);
+}
+
 /* The entered tree laid out again; what moved repaints where it was and where it is. */
 /* @cost O(nodes x areas x areas) per relayout; as tree_layout_all, then every record once through tree_inv; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
@@ -233,15 +251,7 @@ static void tree_relayout(void)
             if (length_was[at] != s_tree.n[at].extent) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
-        tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
-        int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
-        reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
-        lv_area_increase(&now, reach, reach);
-        if (was) {
-            lv_area_increase(&was[at], reach, reach);
-            tree_inv(&was[at]);
-        }
-        tree_inv(&now);
+        tree_moved_inv(at, was ? &was[at] : NULL);
         if (!was) break;   /* no room to compare: the root's box, the whole screen */
     }
     free(was);
@@ -646,22 +656,62 @@ static bool tree_virt_window(uint16_t list)
     return tree_virt_park(v) || relayout || was_first != first;
 }
 
-/* motion: a frame of an eased value's sweep on a tree where an `at` reads one: each record whose `at` reads the state
- * reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat instance, as
- * ease_feed() moves an object's HOLD_AT entry; what moved is laid out again. */
-/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos and tree_relayout; bounded: tree_relayout runs once, after the walk */
-static void tree_at_eased(ctx_t *c)
+/* motion: record `at`, and what it holds, shifted by (dx, dy) where shown; each repaints where it was and where it is. */
+/* @cost O(nodes x areas x areas) per shift; nodes = the record's subtree, as tree_moved_inv on each */
+static void tree_shift(uint16_t at, int32_t dx, int32_t dy)
 {
-    bool moved = false;
+    tree_node_t *r = &s_tree.n[at];
+    lv_area_t was;
+    tree_area(r, &was);
+    r->x = (int16_t) (r->x + dx);
+    r->y = (int16_t) (r->y + dy);
+    tree_moved_inv(at, &was);
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
+        if (tree_shown(&s_tree.n[k])) tree_shift(k, dx, dy);
+}
+
+/* motion: record `at`, whose `at` moved, placed in its box's content as tree_place_box() places it, and what it holds
+ * moved with it: an `at` takes it out of its box's flow and measure, so no other box moves (a layout would place every
+ * other record where it stands). False for a root, whose box is the screen, and under a flow or a grid: the tree is
+ * laid out again. */
+/* @cost O(depth + nodes x areas x areas) per move; as tree_shown_up and tree_shift */
+static bool tree_at_move(uint16_t at)
+{
+    tree_node_t *q = &s_tree.n[at];
+    const tree_node_t *p = q->parent == TREE_NONE ? NULL : &s_tree.n[q->parent];
+    if (!p || p->kind == TK_ROW || p->kind == TK_COL) return false;
+    if (!tree_shown_up(at)) return true;   /* not laid out, as tree_layout() passes over it */
+    tree_flow_t f = tree_content_flow(p);
+    int16_t x = q->x, y = q->y;
+    tree_at_place(q, &f);
+    int32_t dx = q->x - x, dy = q->y - y;
+    q->x = x;
+    q->y = y;
+    if (dx || dy) tree_shift(at, dx, dy);
+    return true;
+}
+
+/* motion: a frame of the sweep of eased binding `binding` on a tree where an `at` reads one: each record whose `at`
+ * names that binding reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat
+ * instance, as ease_feed() moves an object's HOLD_AT entry of that binding; what moved goes to its new place. */
+/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos, tree_at_move and tree_relayout; bounded: tree_relayout runs once, after the walk */
+static void tree_at_eased(ctx_t *c, uint16_t binding)
+{
+    bool relayout = false;
     for (uint16_t at = 0; at < s_tree.count; at++) {
-        if (!tree_built(&s_tree.n[at]) || !s_tree.n[at].lay || !(s_tree.lay[s_tree.n[at].lay - 1].flags & TL_AT_READS)) continue;
-        lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
-        scope_read_in(c, s_tree.n[at].scope);
+        tree_node_t *r = &s_tree.n[at];
+        if (!tree_built(r) || !r->lay || !(s_tree.lay[r->lay - 1].flags & TL_AT_EASED)) continue;
+        lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
+        scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
-        moved |= tree_layout_patch(c, &s_tree.n[at], node);
+        lumiv_t comp[2];
+        (void) line_pt_comps(P(c, node, LUMIK_AT), comp);
+        bool named = (lumiv_ok(comp[0]) && comp[0].h == binding) || (lumiv_ok(comp[1]) && comp[1].h == binding);   /* else another binding's sweep moves it */
+        bool moved = named && tree_layout_patch(c, r, node);
         repeat_scope_swap(c, &frame);
+        if (moved && !relayout) relayout = !tree_at_move(at);
     }
-    if (moved) tree_relayout();
+    if (relayout) tree_relayout();
 }
 
 /* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
@@ -686,7 +736,7 @@ static void tree_turns_eased(uint16_t binding)
             tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
-        if (s_tree.eased_at) tree_at_eased(c);   /* layout: an eased `at` */
+        if (s_tree.eased_at) tree_at_eased(c, binding);   /* layout: an eased `at` */
         tree_leave(was);
     }
 }
