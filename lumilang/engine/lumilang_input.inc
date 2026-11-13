@@ -502,7 +502,6 @@ static const char *key_caption(const keyboard_key_t *key, char out[24])
     }
 }
 
-#if !LUMILANG_RECORDS   /* no key_name without an object build */
 /* A key's name in the tree dump: its character, a cycle's text, or its role. */
 static const char *key_name(const keyboard_key_t *key, char out[32])
 {
@@ -515,7 +514,6 @@ static const char *key_name(const keyboard_key_t *key, char out[32])
     else snprintf(out, 32, "sys_kb.%s", ROLES[key->action]);
     return out;
 }
-#endif
 
 static bool keyboard_epaper(void)
 {
@@ -1054,18 +1052,13 @@ static void keyboard_key_role(lumilang_key_role_t role)
 
 /* The keyboard's keys, for the tree dump: how many, and each one's area and name. */
 #if LUMILANG_RECORDS
-int lumilang_keyboard_keys(lv_obj_t *sheet) { (void) sheet; return 0; }   /* no field, so no keyboard sheet */
-
-bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32])
-{
-    (void) sheet; (void) index; (void) area; (void) name;
-    return false;
-}
+int lumilang_keyboard_keys(lv_obj_t *sheet) { return !sheet && KEYBOARD_UP ? s_live->plan.count : 0; }   /* the sheet is a box over the tree */
 #else
 int lumilang_keyboard_keys(lv_obj_t *sheet)
 {
     return sheet && sheet == s_kb.sheet ? s_live->plan.count : 0;
 }
+#endif
 
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32])
 {
@@ -1074,7 +1067,6 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
     key_name(&s_live->plan.keys[index].key, name);
     return true;
 }
-#endif
 
 /* ------------------------------------------------- the field's own events */
 
