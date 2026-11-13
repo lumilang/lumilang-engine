@@ -90,6 +90,7 @@ typedef struct {
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
     bool scoped : 1;         /* built in a repeat instance with a value condition: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
+    bool unlayered : 1;      /* its scale's layer did not fit the pool, so it is drawn untransformed (tlook_layer_guard()) */
 } tlook_t;
 
 /* What only native looks (a button's, a slider's) read, after the tlook_t of a block with `native`. */
@@ -295,7 +296,9 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
 static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
 {
     const look_track_t *t = tlook_own_track(s_tree.look[r->look - 1], LP_SCALE);
-    tree_scale_invalidate(r, LV_MAX(scale, t && (t->flags & LT_DRAWN) ? t->drawn.num : LV_SCALE_NONE));
+    int32_t was = t && (t->flags & LT_DRAWN) ? t->drawn.num : LV_SCALE_NONE;
+    s_layer_dirty |= (scale == LV_SCALE_NONE) != (was == LV_SCALE_NONE);   /* a layer starts or ends: the guard looks again */
+    tree_scale_invalidate(r, LV_MAX(scale, was));
 }
 
 /* @cost O(nodes x tracks + areas x areas) per write; as tree_tint_children, on a text colour only, and tlook_scale_repaint */
@@ -414,6 +417,102 @@ static int32_t tlook_scale_drawn(const tlook_t *l)
     return scale && (scale->flags & LT_DRAWN) ? scale->drawn.num : LV_SCALE_NONE;
 }
 
+/* The scale a record's layer draws at, of LV_SCALE_NONE: none for a picture, which turns and scales by its own
+ * transform, and none while its layer does not fit the pool (tlook_layer_guard()). */
+/* @cost O(tracks) per call; as tlook_scale_drawn */
+static int32_t tlook_layer_scale(const tlook_t *look)
+{
+    return look->turns || look->unlayered ? LV_SCALE_NONE : tlook_scale_drawn(look);
+}
+
+/* The pool a record's layer takes now, as look_layer_bytes() counts an object's; 0 when it draws none. */
+/* @cost O(tracks + depth) per call; as tlook_scale_drawn and tree_shown_up */
+static uint32_t tlook_layer_need(const tlook_t *look)
+{
+    const tree_node_t *record = &s_tree.n[look->rec];
+    int32_t scale = tlook_layer_scale(look);
+    if (scale == LV_SCALE_NONE || scale <= 0 || !tree_shown_up(look->rec)) return 0;
+    return look_layer_area(record->w, record->h, 5, scale, false);
+}
+
+/* A layer's need with the layers of the records it is drawn inside, which LVGL holds meanwhile; 0 with none of its own. */
+/* @cost O(depth x (tracks + depth)) per call; as tlook_layer_need for the record and each record above it */
+static uint32_t tlook_layer_chain(const tlook_t *look)
+{
+    uint32_t sum = tlook_layer_need(look);
+    for (uint16_t at = s_tree.n[look->rec].parent; sum && at != TREE_NONE; at = s_tree.n[at].parent)
+        if (s_tree.n[at].look) sum += tlook_layer_need(s_tree.look[s_tree.n[at].look - 1]);
+    return sum;
+}
+
+/* The peak the layers kept reach, the largest in `largest`: LVGL keeps two layer buffers alive (look_layer_peak()). */
+/* @cost O(looks x depth x (tracks + depth)) per call; as tlook_layer_chain for each look */
+static uint32_t tlook_layer_peak(uint32_t *largest)
+{
+    uint32_t first = 0, second = 0;
+    for (uint16_t index = 0; index < s_tree.n_look; index++) {
+        uint32_t chain = tlook_layer_chain(s_tree.look[index]);
+        if (chain > first) {
+            second = first;
+            first = chain;
+        } else if (chain > second) {
+            second = chain;
+        }
+    }
+    *largest = first;
+    return first + second;
+}
+
+/* @cost O(tracks + areas x areas) per call; as tlook_scale_drawn and tree_scale_invalidate */
+static void tlook_layer_repaint(const tlook_t *look)
+{
+    tree_scale_invalidate(&s_tree.n[look->rec], LV_MAX(tlook_scale_drawn(look), LV_SCALE_NONE));
+}
+
+/* The look whose layer is the largest kept; NULL with none. */
+/* @cost O(looks x (tracks + depth)) per call; as tlook_layer_need for each look */
+static tlook_t *tlook_layer_largest(uint32_t *need)
+{
+    tlook_t *largest = NULL;
+    *need = 0;
+    for (uint16_t index = 0; index < s_tree.n_look; index++) {
+        uint32_t own = tlook_layer_need(s_tree.look[index]);
+        if (own > *need) {
+            largest = s_tree.look[index];
+            *need = own;
+        }
+    }
+    return largest;
+}
+
+/* SPEC section 5's guard on records, as look_layer_guard() keeps objects': once a scale left or reached its identity or
+ * a scaled record was built, one drawn untransformed takes its layer back with LOOK_LAYER_HYST to spare, then the
+ * largest the pool cannot hold beside the others kept is drawn untransformed and logged once; each change repaints. */
+/* @cost O(looks x looks x depth x (tracks + depth)) per scale change; one tlook_layer_peak per record taken back or dropped */
+static void tlook_layer_guard(void)
+{
+    if (!s_layer_dirty || !(s_tree.fades & TREE_SCALES)) return;
+    s_layer_dirty = false;
+    lv_mem_monitor_t pool = { 0 };
+    lv_mem_monitor(&pool);
+    if (!pool.total_size) return;   /* no LVGL pool to ask, as look_layer_guard() */
+    uint32_t largest, peak, need;
+    for (uint16_t index = 0; index < s_tree.n_look; index++) {
+        tlook_t *look = s_tree.look[index];
+        if (!look->unlayered) continue;
+        look->unlayered = false;
+        peak = tlook_layer_peak(&largest);
+        look->unlayered = !look_layer_fits(&pool, largest, peak, LOOK_LAYER_HYST);
+        if (!look->unlayered) tlook_layer_repaint(look);
+    }
+    for (peak = tlook_layer_peak(&largest); !look_layer_fits(&pool, largest, peak, 0); peak = tlook_layer_peak(&largest)) {
+        tlook_t *dropped = tlook_layer_largest(&need);
+        dropped->unlayered = true;
+        look_layer_said(need, pool.free_biggest_size);
+        tlook_layer_repaint(dropped);
+    }
+}
+
 /* lumilang_look.inc's write of a turn or a scale on an image record, as look_put_own() writes them to the image object: a
  * look that moves it frees it of its fit and places it as the fit drew it (look_image_free(), look_image_place()); one
  * that settles gives the fit back, which draws a fitted picture unturned at its fit (picture_fit()) and leaves one
@@ -446,6 +545,11 @@ static void tlook_own_put(look_track_t *t, lv_style_value_t v, bool settled)
     tree_node_t *r = &s_tree.n[s_tl_on->rec];
     if (s_tl_on->turns && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) {
         tlook_turn_put(s_tl_on, r, t, v, settled);
+        return;
+    }
+    if (t->lp == LP_ROTATE && TK_SHAPE_KIND(r->kind)) {   /* shapes: the turn added to the shape's own, through its points */
+        look_node_t shape = { .shape = tree_line_of(s_tl_on->rec) };
+        if (shape.shape) look_put_own(&shape, LP_ROTATE, v, settled);
         return;
     }
 #if LUMILANG_TEST_COUNTERS
@@ -664,9 +768,10 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
             track[i].base.num = l->opa;
             s_tree.fades |= TREE_FADES;
         }
-        if (own_lp[i] < LP_ROTATE || l->turns) continue;   /* an image turns and scales by its own transform (tlook_turn_put) */
+        if (own_lp[i] < LP_ROTATE || l->turns || (own_lp[i] == LP_ROTATE && TK_SHAPE_KIND(r->kind))) continue;   /* an image turns and scales by its own transform (tlook_turn_put), a shape turns through its points */
         if (own_lp[i] == LP_SCALE) {
             s_tree.fades |= TREE_FADES | TREE_SCALES;   /* another record's scale draws through a layer (tree_draw_layered()) */
+            s_layer_dirty = true;   /* a rebuild's carried scale moves no track: the guard reads the new records */
             continue;
         }
         LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
@@ -800,7 +905,7 @@ static bool tlook_native_frames(tlook_t *l, uint32_t now)
 
 /* The heartbeat's looks, and a frame's: every moving block's document looks as look_draw() runs a node's - its
  * timelines, an entry kept on through `min` let go, each property's frame. */
-/* @cost O(looks x entries x tracks x node_sets) per frame; as look_tick, look_release, look_resolve and look_frame; bounded: entries <= LOOK_NODE_ENTRIES */
+/* @cost O(looks x entries x tracks x node_sets + looks x looks x depth x (tracks + depth)) per frame; as look_tick, look_release, look_resolve, look_frame and tlook_layer_guard; bounded: entries <= LOOK_NODE_ENTRIES */
 static bool tlook_tick(uint32_t now)
 {
     bool running = false, native = false;
@@ -820,6 +925,7 @@ static bool tlook_tick(uint32_t now)
     for (uint8_t i = 0; s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on) running |= tlook_swap_frame(&s_tree.swap[i], now);
     s_tree.tl_running = running;
+    tlook_layer_guard();   /* after the frame's looks are written, before a band allocates their layers */
     return running || native;
 }
 
