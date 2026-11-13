@@ -421,7 +421,7 @@ static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_
 }
 
 /* The unknown[] entry of member `node` or the first after it (the table is sorted by node). */
-/* @cost O(log unknowns) per call; binary search */
+/* @cost O(log unknowns) per call; bounded: a binary search, the range halves each pass */
 static const luminode_unknown_t *cls_unknown_from(const luminode_doc_t *d, uint16_t node)
 {
     unsigned low = 0, high = d->n_unknown;
@@ -434,7 +434,7 @@ static const luminode_unknown_t *cls_unknown_from(const luminode_doc_t *d, uint1
 }
 
 /* `ix`'s slots filled from `obj`'s members named outside the format, the first of each name. */
-/* @cost O(classes) per index; one walk of the members beside one of unknown[] */
+/* @cost O(classes) per index; bounded: unknown[] is walked once beside the members, a probe ends in a table at most half full */
 static void cls_ix_fill(cls_ix_t *ix, lumiv_t obj)
 {
     const luminode_unknown_t *u = cls_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */

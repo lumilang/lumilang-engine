@@ -97,6 +97,7 @@ static image_block_t *block_new(size_t bytes)
 }
 
 /* `data` as base64 of an LVGL binary image, its header decoded into `hd`: its text, or NULL (logged). */
+/* @cost O(1) per image; bounded: b64_exact reads only the 16-character header */
 static const char *image_b64(lumiv_t data, unsigned *len, uint8_t *hd)
 {
     const char *b64 = lumiv_is_str(data) ? lumiv_span(data, len) : NULL;
