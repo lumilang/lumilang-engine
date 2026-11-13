@@ -96,6 +96,7 @@ static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *context
         return NULL;
     }
 
+    if (!OBJECT_PATH) return NULL;
     if (s_n_virt >= LUMILANG_VIRT_MAX) {
         LUMILOG(W, 19, "each: no room to virtualise a %dth list on one screen",
                  s_n_virt + 1);
@@ -492,7 +493,7 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
     if (!lumilang_motion_draws(disp, "flow")) return;
     line_flow_init(ld, (uint8_t) cnt, range, reading);
 #if LUMILANG_RECORDS
-    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);   /* no object: a record's line, which its tree patches */
+    if (OBJECT_PATH && o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);   /* no object: a record's line, which its tree patches */
 #else
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);
 #endif
@@ -904,7 +905,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->rot = (float) rotate_value(c, rv, repeat_i_of(c), repeat_total_of(c), &reads);
     if (reads && c->shapes) shapes_track(c, rv, ld->rot);
 #if LUMILANG_RECORDS
-    else if (reads && o) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);   /* no object: a record's line, which its tree patches */
+    else if (OBJECT_PATH && reads && o) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);   /* no object: a record's line, which its tree patches */
 #else
     else if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
 #endif
@@ -997,7 +998,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     for (int32_t index = 0; index < count; index++) ld->trend_val[index] = first_reading;
     ld->n = (uint8_t) count;
 #if LUMILANG_RECORDS
-    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
+    if (OBJECT_PATH && o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
 #else
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
 #endif
@@ -1433,6 +1434,7 @@ static bool s_percent_moved;   /* a patch moved a share: some box is marked 16 *
 
 static void percent_open(bool open)
 {
+    if (!OBJECT_PATH) return;
     s_percent_open = open;
     s_n_percent = 0;
 }
@@ -1552,6 +1554,7 @@ static void percent_pass(lv_obj_t *root)
 /* @cost O(nodes) per build with a share, as percent_pass */
 static void percent_resolve(lv_obj_t *parent, bool layers)
 {
+    if (!OBJECT_PATH) return;
     if (s_n_percent) {
         percent_pass(parent);
         if (layers) percent_pass(lv_layer_top());
@@ -1564,6 +1567,7 @@ static void percent_resolve(lv_obj_t *parent, bool layers)
 /* @cost O(nodes) per patch that moved a share, as percent_pass */
 static void percent_settle(void)
 {
+    if (!OBJECT_PATH) return;
     if (!s_percent_moved) return;
     s_percent_moved = false;
     percent_pass(lv_screen_active());
@@ -1610,6 +1614,7 @@ static bool percent_asked(lv_obj_t *o, int32_t v, bool w, size_val_t *s)
 /* @cost O(objects) per full block; O(1) per put else, as hold_put */
 static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wide, flow_t parent_flow)
 {
+    if (!OBJECT_PATH) return size;
     bool main = parent_flow == FLOW_GRID || parent_flow == (wide ? FLOW_ROW : FLOW_COL);
     lv_obj_t *box = lv_obj_get_parent(widget);
     size_val_t s;
@@ -1966,25 +1971,26 @@ enum { NK_BOX = 0 };
 #define box_look_made() ((void) 0)
 #endif
 
+#define OBJECT_PATH_ONLY(creator) (OBJECT_PATH ? (creator) : NULL)
 /* No lv_line_create(): a shape draws itself onto a plain lv_obj. @req UI-29 */
 static const struct {
     uint8_t t, flags, flow;
     lv_obj_t *(*create)(lv_obj_t *parent);
 } NODE_KINDS[] = {
-    { LUMIVV_ROW, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_ROW, lv_obj_create },
-    { LUMIVV_COL, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_COL, lv_obj_create },
-    { LUMIVV_BOX, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_NONE, lv_obj_create },
-    { LUMIVV_LABEL, 0, FLOW_NONE, text_create },
-    { LUMIVV_BUTTON, NK_CONTAINER | NK_HOSTS, FLOW_NONE, button_create },   /* @req UI-124 */
-    { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, arc_create },   /* @req UI-124 */
-    { LUMIVV_BAR, NK_VALUE, FLOW_NONE, bar_create },   /* @req UI-124 */
-    { LUMIVV_SLIDER, 0, FLOW_NONE, slider_create },   /* @req UI-124 */
-    { LUMIVV_TOGGLE, 0, FLOW_NONE, toggle_create },   /* @req UI-124 */
-    { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
-    { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
-    { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, picture_create },   /* @req UI-60 @req UI-124 */
-    { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_SHAPES, lv_obj_create },
-    { LUMIVV_INPUT, 0, FLOW_NONE, lv_obj_create },   /* @req UI-106 */
+    { LUMIVV_ROW, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_ROW, OBJECT_PATH_ONLY(lv_obj_create) },
+    { LUMIVV_COL, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_COL, OBJECT_PATH_ONLY(lv_obj_create) },
+    { LUMIVV_BOX, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_NONE, OBJECT_PATH_ONLY(lv_obj_create) },
+    { LUMIVV_LABEL, 0, FLOW_NONE, OBJECT_PATH_ONLY(text_create) },
+    { LUMIVV_BUTTON, NK_CONTAINER | NK_HOSTS, FLOW_NONE, OBJECT_PATH_ONLY(button_create) },   /* @req UI-124 */
+    { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, OBJECT_PATH_ONLY(arc_create) },   /* @req UI-124 */
+    { LUMIVV_BAR, NK_VALUE, FLOW_NONE, OBJECT_PATH_ONLY(bar_create) },   /* @req UI-124 */
+    { LUMIVV_SLIDER, 0, FLOW_NONE, OBJECT_PATH_ONLY(slider_create) },   /* @req UI-124 */
+    { LUMIVV_TOGGLE, 0, FLOW_NONE, OBJECT_PATH_ONLY(toggle_create) },   /* @req UI-124 */
+    { LUMIVV_LINE, NK_VALUE, FLOW_NONE, OBJECT_PATH_ONLY(lv_obj_create) },
+    { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, OBJECT_PATH_ONLY(lv_obj_create) },
+    { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, OBJECT_PATH_ONLY(picture_create) },   /* @req UI-60 @req UI-124 */
+    { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_SHAPES, OBJECT_PATH_ONLY(lv_obj_create) },
+    { LUMIVV_INPUT, 0, FLOW_NONE, OBJECT_PATH_ONLY(lv_obj_create) },   /* @req UI-106 */
 };
 
 /* The kind's lv_*_create() and what it decides; NULL for a `type` the schema does
