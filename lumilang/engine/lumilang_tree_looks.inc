@@ -1168,7 +1168,10 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     } else if (turned) {
         moving = look_resolve(n, now);
     }
-    for (uint8_t k = 0; k < n->n; k++) moving |= look_waits(&n->entry[k]);
+    for (uint8_t entry_index = 0; entry_index < n->n; entry_index++) {   /* not look_waits(), as look_release() */
+        const look_entry_t *entry = &n->entry[entry_index];
+        moving |= entry->holds && !entry->wants && !look_oneshot(entry);
+    }
     if (moving) tlook_move(l);
 }
 
