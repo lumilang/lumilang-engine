@@ -4890,12 +4890,13 @@ static __attribute__((noinline)) void run_parts_draw(shapes_t *group, uint16_t s
     uint32_t from = UINT32_MAX, to = 0, count = run_instances(record_run(group, &group->st[group->ord[shape]]));
     for (uint16_t part = 0; part < parts; part++) {
         run[part] = record_run(group, &group->st[group->ord[shape + part]]);
-        paints[part] = run_paints_of(group, run[part]);
-        texts[part] = st_text(&group->st[group->ord[shape + part]]) ? paints[part].table : NULL;
         places[part] = frame_places(frame, run[part]);
         uint32_t first, past;
         run_span(group, frame, run[part], &first, &past);
-        if (first < past) from = LV_MIN(from, first), to = LV_MAX(to, past);
+        if (first >= past) continue;   /* none of it paints this refresh: no place of it meets a band, its paints unread */
+        from = LV_MIN(from, first), to = LV_MAX(to, past);
+        paints[part] = run_paints_of(group, run[part]);
+        texts[part] = st_text(&group->st[group->ord[shape + part]]) ? paints[part].table : NULL;
     }
     int32_t top = layer->_clip_area.y1 - content->y1, bottom = layer->_clip_area.y2 - content->y1;   /* the band, content rows */
     for (uint32_t instance = from; instance < to; instance++)
@@ -4911,11 +4912,12 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
                                                      const lv_area_t *content, held_fill_t *held)
 {
     const struct shapes_frame *frame = group_frame(group);
+    uint32_t from, to, count = run_instances(run);
+    run_span(group, frame, run, &from, &to);
+    if (from >= to) return;   /* none of it paints this refresh */
     run_paints_t paints = run_paints_of(group, run);
     const shapes_run_t *texts = st_text(&group->st[group->ord[shape]]) ? paints.table : NULL;   /* a text run's table */
     const frame_place_t *places = frame_places(frame, run);
-    uint32_t from, to, count = run_instances(run);
-    run_span(group, frame, run, &from, &to);
     if (frame) {   /* a place that paints nothing, or not in this band, skipped unread */
         int32_t top = layer->_clip_area.y1 - content->y1, bottom = layer->_clip_area.y2 - content->y1;
         for (uint32_t instance = from; instance < to; instance++)
