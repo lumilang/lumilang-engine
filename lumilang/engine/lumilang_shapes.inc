@@ -2807,22 +2807,23 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
 
 typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;
 
-static int64_t area_px(const lv_area_t *a)
+static uint32_t area_px(const lv_area_t *a)
 {
-    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+    return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
 }
 
 /* Joined where the union costs little more than the two (a quarter), or when the list is full. */
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 {
-    int best = -1;
-    int64_t best_grow = INT64_MAX;
+    int best = 0;
+    int32_t best_grow = INT32_MAX;
     for (int k = 0; k < d->n; k++) {
         lv_area_t u = d->a[k];
         area_join(&u, r);
-        int64_t sum = area_px(&d->a[k]) + area_px(r), grow = area_px(&u) - sum;
-        if (grow * 4 <= sum) { d->a[k] = u; return; }
+        uint32_t two = area_px(&d->a[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
+        int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
+        if (grow <= sum >> 2) { d->a[k] = u; return; }
         if (grow < best_grow) { best_grow = grow; best = k; }
     }
     if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
