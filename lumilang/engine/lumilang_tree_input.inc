@@ -53,7 +53,7 @@ static void tree_repeat(ctx_t *c, tree_node_t *pressed)
         scope_read_in(c, pressed->scope);
         s_tree_run.sent = true;
         s_tree_run.at = now;
-        s_tree_run.runs = pressed->kind == TK_BUTTON && lumiv_ok(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, pressed->node, pressed->scope), LUMIK_ON), LUMIK_REPEAT));
+        s_tree_run.runs = pressed->kind == TK_BUTTON && lumiv_ok(lumiv_get(P(c, lumiv_at_scope(c->doc, pressed->node, pressed->scope), LUMIK_ON), LUMIK_REPEAT));
         return;
     }
     if (now - s_tree_run.at < LV_INDEV_DEF_LONG_PRESS_REP_TIME) return;
@@ -160,7 +160,6 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_touch */
 static void tree_press_cb(lv_event_t *e)
 {
-    if (!tree_active() || !s_doc_owned) return;
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
     tree_touch(lv_event_get_code(e), p);
