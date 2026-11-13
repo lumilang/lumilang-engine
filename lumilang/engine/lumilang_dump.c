@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#if LUMILANG_TREE_DUMP   /* LAB-13: a chip image only where its build asks (PANEL_TREE_DUMP) */
+
 static const char *widget_type(lv_obj_t *obj)
 {
     if (lumilang_text_is(obj))                        return "label";
@@ -700,3 +702,5 @@ void lumilang_dump_tree(lv_obj_t *root)
     printf("@@TREE_END\n");
     fflush(stdout);
 }
+
+#endif   /* LUMILANG_TREE_DUMP */
