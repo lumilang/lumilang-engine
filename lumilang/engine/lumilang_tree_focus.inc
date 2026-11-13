@@ -277,12 +277,13 @@ static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
     if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, a->scroll + to, LV_MAX(before + after, 0)));
 }
 
-/* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis, at once: each scrolling
- * ancestor moves until the record shows whole (scroll_area_into_view without a snap; a snapping scroller is left where
- * it is). */
-/* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put */
-static void tree_focus_into_view(const tree_node_t *f)
+/* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis: each scrolling ancestor moves
+ * until the record shows whole (scroll_area_into_view without a snap; a snapping scroller is left where it is), at
+ * once, or swept (`animate`), each counting what the sweeps below it are about to move. */
+/* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put and tree_sweep */
+static void tree_focus_into_view(const tree_node_t *f, bool animate)
 {
+    lv_point_t ahead = { 0, 0 };
     for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
         tree_node_t *a = &s_tree.n[at];
         if (!tree_scrolls(a)) continue;
@@ -291,12 +292,18 @@ static void tree_focus_into_view(const tree_node_t *f)
             tree_focus_snap(a, f, down);
             continue;
         }
-        int32_t near_diff = down ? a->y + a->pad[0] - f->y : a->x + a->pad[3] - f->x;
-        int32_t far_diff = down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1]);
+        int32_t *along = down ? &ahead.y : &ahead.x;
+        int32_t near_diff = (down ? a->y + a->pad[0] - f->y : a->x + a->pad[3] - f->x) - *along;
+        int32_t far_diff = (down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1])) + *along;
         int32_t before, after, move = 0;
         tree_scroll_room(a, &before, &after);
         if (near_diff > 0 && before - near_diff >= 0) move = near_diff;
         else if (near_diff <= 0 && far_diff > 0 && after - far_diff >= 0) move = -far_diff;
+        if (animate) {
+            *along += move;
+            tree_sweep(a, a->scroll - move);
+            continue;
+        }
         lv_anim_delete(a, tree_sweep_step);
         if (move) tree_scroll_put(a, a->scroll - move);
     }
@@ -304,8 +311,8 @@ static void tree_focus_into_view(const tree_node_t *f)
 
 /* focus_show()'s sliver: a vertical record scroller also shows the start of the next row, so a list reads as one
  * (lv_obj_scroll_by_bounded, a running sweep's rest replaced). */
-/* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put */
-static void tree_focus_sliver(uint16_t record)
+/* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put and tree_sweep */
+static void tree_focus_sliver(uint16_t record, bool animate)
 {
     for (uint16_t row = record, at = s_tree.n[record].parent; at != TREE_NONE; row = at, at = s_tree.n[at].parent) {
         tree_node_t *a = &s_tree.n[at];
@@ -319,17 +326,17 @@ static void tree_focus_sliver(uint16_t record)
         int32_t cue = LV_MIN(r->h / 3, mm_milli_px(2000)), dy = 0;
         if (row_y2 >= view_y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
         else if (row_y1 <= view_y1 && top > 0) dy = LV_MIN(cue, top);
-        if (dy) tree_scroll_put(a, -tree_clamp(-LV_MAX(before + after, 0), -a->scroll + dy - ahead, 0));
+        if (dy) (animate ? tree_sweep : tree_scroll_put)(a, -tree_clamp(-LV_MAX(before + after, 0), -a->scroll + dy - ahead, 0));
     }
 }
 
-/* focus_show() over records: the record scrolled into view, then the sliver. */
+/* focus_show() over records: the record scrolled into view, then the sliver, both swept where `animate`. */
 /* @cost O(depth x (nodes + areas x areas)) per move; as tree_focus_into_view and tree_focus_sliver */
-static void tree_focus_show(focus_stop_t stop)
+static void tree_focus_show(focus_stop_t stop, bool animate)
 {
     tree_t *was = tree_enter(stop.tree);
-    tree_focus_into_view(&s_tree.n[stop.record]);
-    tree_focus_sliver(stop.record);
+    tree_focus_into_view(&s_tree.n[stop.record], animate);
+    tree_focus_sliver(stop.record, animate);
     tree_leave(was);
 }
 
