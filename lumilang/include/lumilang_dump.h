@@ -13,6 +13,7 @@
 /* @req PLG-21 */
 #include <stdio.h>
 
+#include "lumilang.h"   /* LUMILANG_RECORDS, which the declarations below read */
 #include "lvgl.h"
 
 /* @@PANEL, then @@TREE_BEGIN, one @@W line per widget depth-first,
