@@ -109,7 +109,7 @@ typedef struct tree_s {
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
-    lv_point_t down, last;
+    lv_point_t down;
     uint32_t down_ms;
     int16_t theme_gap;                 /* the gap a container states none of: the theme's, from the look the object path's containers keep */
     bool dragging, held;               /* held: the hold fired on this press */

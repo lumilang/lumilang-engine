@@ -84,7 +84,7 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
     p.x += s_tree_input.shift.x;
     p.y += s_tree_input.shift.y;
     s_tree.scroller = (int16_t) tree_scroller_at(p);
-    s_tree.down = s_tree.last = p;
+    s_tree.down = p;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
     s_tree_run.sent = false;   /* controls: and a run's count from the press, as repeat_gate() hears it */
@@ -114,7 +114,6 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
         lv_indev_wait_release(lv_indev_active());   /* as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
     }
     if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
-    s_tree.last = p;
 }
 
 /* The lift: the drag hears it first, a bound slider's too, which lands on its step there; a scroll comes to rest; if it was
