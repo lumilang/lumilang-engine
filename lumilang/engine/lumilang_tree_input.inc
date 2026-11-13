@@ -157,9 +157,9 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
 
 /* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
 /* @cost O(nodes x depth + cands x cands x depth) per press; as tree_scroller_at and tree_hit */
-static void tree_hit_cb(lv_event_t *e)
+static void tree_hit_test(lv_event_t *event)
 {
-    lv_hit_test_info_t *info = lv_event_get_param(e);
+    lv_hit_test_info_t *info = lv_event_get_param(event);
     lv_point_t shift;
     int under;
     info->res = lumilang_keyboard_open() || tree_scroller_at(*info->point) >= 0 || tree_hit(*info->point, &shift, &under) >= 0;

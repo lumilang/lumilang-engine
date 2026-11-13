@@ -138,7 +138,7 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 #define LUMILANG_SHEETS 3
 static struct {
     lv_obj_t *at;
-    parsed_t p;
+    parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
 #if LUMILANG_RECORDS
     lv_area_t room;   /* the container's content box its records were laid out in */
 #endif
