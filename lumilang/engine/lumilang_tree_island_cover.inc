@@ -818,12 +818,10 @@ static int tree_cover_unknown(tree_cover_t *cover, lumiv_t type)
     return -1;
 }
 
-/* Whether the node takes a press of its own, as its record will. controls: a toggle with no `on.change` is counted: its
- * object is no keypad stop then, its record is one. */
-/* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_pressed(tree_cover_t *cover, lumiv_t node, int kind)
+/* Whether the node takes a press of its own, as its record will. */
+/* @cost O(keys) per node; as lumiv_get */
+static bool tree_cover_pressed(lumiv_t node, int kind)
 {
-    if (kind == TK_TOGGLE && !lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_ON), LUMIK_CHANGE))) tree_cover_miss(cover, "value", "on", "=none@toggle");
     return kind == TK_BUTTON || kind == TK_SLIDER || kind == TK_TOGGLE || kind == TK_INPUT || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
@@ -841,7 +839,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     if (kind < 0) return tree_cover_unknown(cover, type);
     cover->kind = (int8_t) kind;
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
-    cover->control |= tree_cover_pressed(cover, node, kind);
+    cover->control |= tree_cover_pressed(node, kind);
     tree_cover_members(cover, node, kind, TC_NODE, "key");
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
         resolve_node_classes(c, node);
