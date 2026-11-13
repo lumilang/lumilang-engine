@@ -119,19 +119,6 @@ static void fresh_gone_cb(lv_event_t *e)
         if (s_fresh[i] == o) { fresh_drop(i, true); return; }
 }
 
-/* A gate just built: told by its ink once laid out (fresh_flush()); past FRESH_MAX, by its box now. */
-static void fresh_add(lv_obj_t *o)
-{
-    if (s_n_fresh == FRESH_MAX || !lv_obj_add_event_cb(o, fresh_gone_cb, LV_EVENT_DELETE, &s_fresh[0])) {
-        lv_obj_invalidate(o);
-        return;
-    }
-    s_fresh[s_n_fresh++] = o;
-    invalidation_hook_set();
-    lv_display_t *d = lv_obj_get_display(o);
-    if (d) lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);   /* nothing else may wake the paused refresh timer */
-}
-
 /* The fresh gates laid out and invalidated by what they paint. After a patch's layout, and at LV_EVENT_REFR_START. */
 /* @cost O(fresh x (nodes + shapes x pts)) per call; fresh <= 16 */
 static void fresh_flush(void)
@@ -145,49 +132,17 @@ static void fresh_flush(void)
         else ink_tell(lv_obj_get_parent(o), &u);
     }
 }
-
-/* `o` deleted, its parent told what it painted rather than its box. */
-/* @cost O(nodes + shapes x pts) per delete; as node_ink */
-static void ink_delete(lv_obj_t *o)
-{
-    shapes_dirty_t u;
-    lv_obj_t *parent = lv_obj_get_parent(o);
-    if (!parent || !node_ink(o, &u)) {
-        lv_obj_delete(o);
-        return;
-    }
-    lv_display_t *d = lv_obj_get_display(o);
-    bool was = lv_display_is_invalidation_enabled(d);
-    lv_display_enable_invalidation(d, false);
-    lv_obj_delete(o);
-    lv_display_enable_invalidation(d, was);
-    ink_tell(parent, &u);
-    lv_obj_scrollbar_invalidate(parent);
-}
-/* `o` hidden or shown with LVGL's invalidation of its box off: hidden, its ink is told now; shown, once laid out. */
-/* @cost O(nodes + shapes x pts) per hide; as node_ink */
-static void ink_set_hidden(lv_obj_t *o, bool hidden)
-{
-    shapes_dirty_t u;
-    lv_obj_t *parent = lv_obj_get_parent(o);
-    bool told = parent && (!hidden || node_ink(o, &u));
-    lv_display_t *d = lv_obj_get_display(o);
-    bool was = lv_display_is_invalidation_enabled(d);
-    if (told) lv_display_enable_invalidation(d, false);
-    if (hidden) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
-    if (!told) return;
-    lv_display_enable_invalidation(d, was);
-    if (hidden) ink_tell(parent, &u);
-    else fresh_add(o);
-}
 #else
+static void fresh_flush(void) {}
+#endif
+
+/* @lv-obj-del D3 ink_set_hidden.arm: lv_obj_get_parent lv_obj_get_display lv_obj_add_flag lv_obj_remove_flag -> none */
 static void ink_set_hidden(lv_obj_t *o, bool hidden)
 {
     if (hidden) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
+/* @lv-obj-del D3 fresh_add.arm: lv_obj_add_event_cb lv_obj_invalidate lv_obj_get_display -> none */
 static void fresh_add(lv_obj_t *o) { lv_obj_invalidate(o); }
-static void fresh_flush(void) {}
+/* @lv-obj-del D3 ink_delete.arm: lv_obj_get_parent lv_obj_delete*2 lv_obj_get_display lv_obj_scrollbar_invalidate -> none */
 static void ink_delete(lv_obj_t *o) { lv_obj_delete(o); }
-#endif
