@@ -425,13 +425,24 @@ static void line_frame_cb(lv_event_t *e)
     line_dirty_flush();
 }
 
-/* @cost O(held) per refresh; as shapes_snap_release */
+/* Whether a frame follows this refresh: an animation runs, or on a record screen a look's clock (tree_timer_run()). */
+/* @cost O(trees) per call; trees = the record trees alive, one a screen and one a layer */
+static bool frame_follows(void)
+{
+#if LUMILANG_RECORDS
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->timer) return true;
+#endif
+    return lv_anim_count_running() != 0;
+}
+
+/* @cost O(held + trees) per refresh; as shapes_snap_release and frame_follows */
 static void line_frame_ready_cb(lv_event_t *e)
 {
     (void) e;
     pixel_meter_refresh_ready();
     shapes_snap_release();
-    if (s_frame) lumis_frame_refreshed(lv_anim_count_running() != 0);   /* param finds and answers: kept while one runs on */
+    if (s_frame) lumis_frame_refreshed(frame_follows());   /* param finds and answers: kept while one runs on */
 }
 
 /* Hooked once per render (render_tree()), on the display, which outlives every
