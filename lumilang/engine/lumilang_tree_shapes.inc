@@ -266,7 +266,7 @@ static void tree_trial_close(void)
     r->first = TREE_NONE;
     r->pic = NULL;
     r->flags = s_tree_tried.flags;
-    r->bound = (uint16_t) (TREE_UNBUILT | (r->bound & TREE_READS_PARAM));   /* what its `hidden` and the trial read */
+    r->bound = TREE_UNBUILT;
 }
 
 /* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last.
@@ -277,7 +277,11 @@ static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint1
     if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) return s_tree_add.repeat(c, child, at, kind, last);
     int added = s_tree_add.add(c, child, at, kind);
     if (added < 0) return false;
-    if (s_tree_tried.record == added + 1) tree_trial_close();
+    if (s_tree_tried.record == added + 1) {
+        uint16_t param = s_tree.n[added].bound & TREE_READS_PARAM;   /* what its `hidden` and the trial read */
+        tree_trial_close();
+        s_tree.n[added].bound |= param;
+    }
     if (*last == TREE_NONE) s_tree.n[at].first = (uint16_t) added;
     else s_tree.n[*last].next = (uint16_t) added;
     *last = (uint16_t) added;
