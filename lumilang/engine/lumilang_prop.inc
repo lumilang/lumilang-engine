@@ -45,7 +45,7 @@ static bool bound_group(const ctx_t *c, lumiv_t v, double *out);
 /* A watched value: `$` or `expr`, a value string among them. */
 LUMILANG_HOT static bool is_cond_ref(lumiv_t ref)
 {
-    return lumiv_is_obj(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
+    return lumiv_is_bound(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
 }
 
 /* The class `name` names, in the scope it was written in; out of line, not at each caller. */
@@ -406,7 +406,7 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_bool(v)) return lumiv_is_true(v);
-    if (!lumiv_is_obj(v)) return false;
+    if (!lumiv_is_bound(v)) return false;
     if (value_is(v)) return value_flag(c, v);   /* @req FMT-29 */
     if (lumiv_is_expr_binding(v)) {   /* an `expr` object: false while a key it reads is absent */
         float number = 0.0f;
@@ -423,8 +423,7 @@ LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
 /* @cost O(texts + instr) per call; as truthy */
 static bool expr_reads(const ctx_t *c, lumiv_t v)
 {
-    if (value_is(v) || lumiv_is_expr_binding(v)) return value_string_reads(c, v);
-    return false;
+    return lumiv_is_expr_binding(v) && value_string_reads(c, v);
 }
 
 /* A `line`'s tick/resize re-evaluation

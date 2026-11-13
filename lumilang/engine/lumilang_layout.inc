@@ -103,18 +103,10 @@ static bool bound_is_whole(bound_range_t range)
 /* A reading rounded to a whole unit, as a report carries it. */
 static int32_t bound_whole(int32_t steps, uint8_t shift) { return (steps + ((1 << shift) >> 1)) >> shift; }
 
-/* An LUMIVV_MM length in px. Held in the node it is thousandths, read exactly; a span the node could not hold (more
- * than three decimals, or past 4294967 mm) already matched the schema's regex, so it reads digits, cannot fail, and
- * needs no strtod() on a span with no NUL. */
+/* An LUMIVV_MM length in px: the parse holds every one in the node, in thousandths (luminode.c millimetre_thousandths()). */
 static int32_t mm_length_px(lumiv_t v)
 {
-    if (luminode_is_value(v.d, v.h)) return mm_milli_px((uint32_t) luminode_int(v.d, v.h));
-    unsigned length = 0;
-    const char *text = lumiv_span(v, &length);
-    lumilang_decimal_t number;
-    if (!text) return 0;
-    return mm_to_px(lumilang_decimal_parse(text, text + length, &number) ? lumilang_decimal_double(number)
-                                                                      : lumilang_digits_double(text, text + length));
+    return luminode_is_value(v.d, v.h) ? mm_milli_px((uint32_t) luminode_int(v.d, v.h)) : 0;
 }
 
 /* An LVGL *coordinate*, not a pixel count: LVGL decodes those bits for w/h,

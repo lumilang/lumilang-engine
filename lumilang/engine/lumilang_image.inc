@@ -318,7 +318,7 @@ static const lv_image_dsc_t *image_resolve(lumiv_t v, const char *s, unsigned le
         return *blk ? &had->dsc : NULL;
     }
     if (s) return image_icon(s, len, held);
-    if (lumiv_is_obj(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
+    if (lumiv_is_bound(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
     else if (lumiv_ok(v)) kind_refused();
     return *blk ? &(*blk)->dsc : NULL;
 }
@@ -581,7 +581,7 @@ static bool image_may_scale(ctx_t *context, lumiv_t node, lumiv_t width_value, l
     lumiv_t fit = P(context, node, LUMIK_FIT);
     if (!cache_enabled() || (lumiv_ok(fit) && lumiv_vocab(fit) == LUMIVV_NONE)) return false;
     if (width == LV_SIZE_CONTENT && height == LV_SIZE_CONTENT) return false;   /* its picture's own size */
-    if (LV_COORD_IS_SPEC(width) || LV_COORD_IS_SPEC(height) || lumiv_is_obj(width_value) || lumiv_is_obj(height_value)) return true;
+    if (LV_COORD_IS_SPEC(width) || LV_COORD_IS_SPEC(height) || lumiv_is_bound(width_value) || lumiv_is_bound(height_value)) return true;
     return picture && (width != (int32_t) picture->header.w || height != (int32_t) picture->header.h);
 }
 

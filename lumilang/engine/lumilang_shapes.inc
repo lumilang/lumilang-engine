@@ -322,9 +322,9 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
         LUMIV_FOREACH(k, v) shapes_compile(g, k, reads);
         return;
     }
-    if (!lumiv_is_obj(v)) return;
-    lumiv_t src = lumiv_get(v, LUMIK_EXPR);
-    const value_code_t *shared = lumiv_is_str(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
+    if (!lumiv_is_bound(v)) return;
+    lumiv_t src = lumis_expr_src(v);
+    const value_code_t *shared = lumiv_is_str(src) || lumiv_is_program(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
     if (shared) g->tick |= shared->uses_tick;
     *reads |= lumiv_ok(src) || lumiv_ok(lumiv_get(v, LUMIK__));
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
@@ -355,7 +355,7 @@ static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
-    const value_code_t *e = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR)) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
+    const value_code_t *e = lumis_expr_has(v) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
     if (e && names_state(doc, e)) r |= READ_STATE;
     if (e && e->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(doc, k);
@@ -591,7 +591,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
         return full;
     }
     if (lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 10000;   /* hundredths of a percent */
-    if (!lumiv_is_obj(v)) return size_of(v, full);
+    if (!lumiv_is_bound(v)) return size_of(v, full);
     return size_px(size_value(c, v, i, total), full);
 }
 
@@ -599,7 +599,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 /* @cost O(1) per call; bounded: a value's keys */
 static bool value_ticks(const shapes_t *g, lumiv_t v)
 {
-    const value_code_t *e = lumiv_is_obj(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
+    const value_code_t *e = lumiv_is_bound(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
     if (e && e->uses_tick) return true;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS && value_ticks(g, k)) return true;
     return false;
@@ -1850,7 +1850,7 @@ static bool trace_value_names(const ctx_t *context, const value_code_t *code, fl
 static trace_code_t trace_value(struct index_trace *trace, ctx_t *context, lumiv_t value, bool text)
 {
     value_code_t scratch = { 0 };
-    const value_code_t *code = value_is(value) || lumiv_is_expr_binding(value) ? expr_compiled(context, value, &scratch) : NULL;
+    const value_code_t *code = lumiv_is_expr_binding(value) ? expr_compiled(context, value, &scratch) : NULL;
     float named[VALUE_KEYS] = { 0 };
     trace_in_t in = { named, 0u, 0, repeat_total_of(context), true };
     uint16_t used = trace->used;
@@ -1913,7 +1913,7 @@ static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known
 /* @cost O(keys x instr) per call; bounded: a node's keys */
 static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
 {
-    if (!lumiv_is_obj(value) && !lumiv_is_arr(value)) return true;
+    if (!lumiv_is_bound(value) && !lumiv_is_arr(value)) return true;
     if (lumiv_eased(value) || run_class(context, value, as, NULL) != VALUE_SAME) return false;
     LUMIV_FOREACH(part, value) if (!run_same(context, part, as)) return false;
     return true;
@@ -3042,10 +3042,11 @@ static float cyclic_near(ctx_t *context, lumiv_t cyclic, float raw, float was)
 /* @cost O(texts + instr) per binding; as value_number */
 static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
 {
-    lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
+    bool program = lumiv_is_expr_binding(value);
+    lumiv_t number = program ? lumiv_none() : bound(context, value);
     float read = 0.0f;
-    bool ok = lumiv_is_expr_binding(value) ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
-    double raw = lumiv_is_expr_binding(value) ? number_to_double(read) : lumiv_is_num(number) ? lumiv_dbl(number) : 0.0;
+    bool ok = program ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
+    double raw = program ? number_to_double(read) : lumiv_is_num(number) ? lumiv_dbl(number) : 0.0;
     if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
     float now = (float) raw;
     named->raw = named->read ? cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), now, named->raw) : now;
@@ -5981,10 +5982,8 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* Whether expression text `text` names `g.uptime`, `tick` or `progress`. */
 /* @cost O(len) per call; len <= 200 (an expression's text); bounded: one cursor, value_name_end() advances it */
-static bool text_reads_tick(lumiv_t text)
+static bool text_reads_tick(const char *chars, unsigned len)
 {
-    unsigned len = 0;
-    const char *chars = lumiv_is_str(text) ? lumiv_span(text, &len) : NULL;
     for (unsigned at = 0; chars && at < len; at++) {   /* only a name's first letter can start one of the three */
         const char *name = chars + at;
         if ((*name != 't' && *name != 'p' && *name != 'g') || (at && (is_letter(name[-1]) || is_digit(name[-1]) || name[-1] == '.'))) continue;
@@ -6000,8 +5999,11 @@ static bool text_reads_tick(lumiv_t text)
 /* @cost O(nodes + len) per call; nodes = the subtree's, len = its expression text; bounded: one cursor */
 LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 {
-    for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node))
-        if (luminode_key(v.d, node) == LUMIK_EXPR && text_reads_tick(lumiv_val(lumiv_in(v, node)))) return true;
+    for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node)) {
+        unsigned length = 0;
+        const char *text = luminode_program_text(v.d, node, &length);
+        if (text && text_reads_tick(text, length)) return true;
+    }
     return false;
 }
 

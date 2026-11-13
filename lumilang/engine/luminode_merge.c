@@ -46,7 +46,7 @@ static void out_str(out_t *o, const char *s) { out_put(o, s, strlen(s)); }
 static void out_quoted(out_t *o, const char *p, unsigned n)
 {
     out_put(o, "\"", 1);
-    out_put(o, p, n);   /* the span as read: its escapes are still in it */
+    out_put(o, p, n);   /* a string's or a name's span as read: its escapes are still in it */
     out_put(o, "\"", 1);
 }
 
@@ -72,6 +72,24 @@ static void write_string(out_t *o, const luminode_doc_t *d, uint16_t h)
         len = n < 0 ? 0u : (unsigned) n;
     }
     out_quoted(o, s ? s : "", s ? len : 0u);
+}
+
+/* A value program as the JSON string it was read from: its decoded text escaped again, or its raw span as read. */
+static void write_program(out_t *out, const luminode_doc_t *doc, uint16_t handle)
+{
+    const char *text = luminode_program(doc, handle);
+    if (luminode_meta(doc, handle) & LUMINODE_F_ESCAPED) { out_quoted(out, text, (unsigned) strlen(text)); return; }
+    out_put(out, "\"", 1);
+    for (const char *run = text;; text++) {
+        unsigned char character = (unsigned char) *text;
+        if (character >= 0x20 && character != '"' && character != '\\') continue;
+        out_put(out, run, (size_t) (text - run));
+        if (!character) break;
+        char escaped[8];
+        out_put(out, escaped, (size_t) snprintf(escaped, sizeof escaped, character < 0x20 ? "\\u%04x" : "\\%c", character));
+        run = text + 1;
+    }
+    out_put(out, "\"", 1);
 }
 
 /* A packed pair's coordinate: hundredths as `W` or `W.FF`. */
@@ -116,6 +134,7 @@ static void write_value(out_t *o, const luminode_doc_t *d, uint16_t h)
     unsigned len = 0;
     int type = luminode_type(d, h);
     if (type == LUMIN_STRING) write_string(o, d, h);
+    else if (type == LUMIN_PROGRAM) write_program(o, d, h);
     else if (type == LUMIN_ARRAY || type == LUMIN_OBJECT) write_container(o, d, h, type == LUMIN_OBJECT);
     else if (type == LUMIN_NUMBER) {
         const char *s = luminode_span(d, h, &len);

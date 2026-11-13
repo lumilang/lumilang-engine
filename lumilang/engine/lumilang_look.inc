@@ -1434,7 +1434,7 @@ static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, u
     en->n_sets++;
     *s = (look_set_t) { .lp = lp, .ms_in = in, .ms_out = out, .ms_pass = en->ms, .curve = curve, .split = en->split };
     lumiv_t to = v;
-    if (lumiv_is_obj(v)) {
+    if (lumiv_is_bound(v)) {
         to = lumiv_get(v, LUMIK_TO);
         lumiv_t from = lumiv_get(v, LUMIK_FROM), d = lumiv_get(v, LUMIK_DURATION);
         if (lumiv_ok(from)) {
