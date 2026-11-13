@@ -132,7 +132,7 @@ enum {
     TV_BIND,       /* a state key with numbers for `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
-    TV_AT,         /* a value with no `ease`: a place (an eased `at` jumps on records), a toggle's value (its eased one is a slot the objects alone track) */
+    TV_AT,         /* a value with no `ease`: a toggle's value (its eased one is a slot the objects alone track) */
     TV_ALONG,      /* input: a scroll on one axis the layout offsets: a row's `x` or `y`, a col's or a box's `y` */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an arc's eased width would jump on records) */
@@ -226,7 +226,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_FILL_GLOW_AT, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FILL_BLUR, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     /* layout */
-    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_AT },
+    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_ANY },   /* an eased one moves with its sweep (tree_at_eased()) */
     { LUMIK_COLUMNS, TCK_BOXES, TC_NODE | TC_CLASS, TV_ANY },
     { LUMIK_SPAN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_RESERVE, TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_ANY },
@@ -613,7 +613,7 @@ static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int 
     return true;
 }
 
-/* layout: a value with an `ease`, or a list holding one; records place it where it ends. */
+/* A value with an `ease`, or a list holding one. */
 /* @cost O(items) per key; items <= 4, an `at`'s */
 static bool tree_cover_eased(lumiv_t value)
 {
