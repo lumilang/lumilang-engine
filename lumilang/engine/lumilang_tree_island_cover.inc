@@ -632,7 +632,6 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
         return true;
     case TV_STYLE:
         if (lumiv_is_obj(member)) tree_cover_members(cover, member, kind, TC_CLASS, "class");
-        if (lumiv_is_obj(member) && cover->count) count_ignored_style_body(cover->c, member, "(inline)", 8, false, true, NULL);   /* named as report_ignored() names it (`states`, SPEC 10) */
         return lumiv_is_obj(member);
     case TV_ON:
         if (lumiv_is_obj(member)) tree_cover_on(cover, member, kind);
