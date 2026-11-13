@@ -93,7 +93,8 @@ static int32_t tree_label_height(const tree_node_t *r)
     const lv_font_t *font = tree_font(r);
     int32_t line = lv_font_get_line_height(font), lines = tree_text_lines(r);
     if (lines == 1) return line;
-    int32_t given = !tree_wraps_at_box(r) || s_tree.lay[r->lay - 1].wrap_w <= 0 ? LV_COORD_MAX : s_tree.lay[r->lay - 1].wrap_w;
+    int16_t kept = s_tree.lay[r->lay - 1].wrap_w;
+    int32_t given = !tree_wraps_at_box(r) || !kept ? LV_COORD_MAX : LV_MAX(kept, 0);
     lv_text_attributes_t attributes;
     tree_label_attributes(r, &attributes, LV_MIN(given, r->max_w == INT16_MAX ? LV_COORD_MAX : r->max_w));
     lv_point_t size;
@@ -126,13 +127,15 @@ static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 /* Whether a wrapped label's width moved in this layout: the heights measured above it read the width before. */
 static bool s_tree_wrap_moved;
 
-/* The content width a label of more than one line was given, kept for the next measure of its height. */
+/* The content width a label of more than one line was given, kept for the next measure of its height: -1 for none,
+ * since 0 is none yet, and a label laid out with no room wraps at every glyph as the object's does. */
 static void tree_wrap_keep(const tree_node_t *r)
 {
     if (r->kind != TK_LABEL || tree_text_lines(r) == 1 || !tree_wraps_at_box(r)) return;
     int32_t width = r->w - tree_pad_sum(r, true);
-    if (s_tree.lay[r->lay - 1].wrap_w == width) return;
-    s_tree.lay[r->lay - 1].wrap_w = (int16_t) width;
+    int16_t kept = (int16_t) (width > 0 ? width : -1);
+    if (s_tree.lay[r->lay - 1].wrap_w == kept) return;
+    s_tree.lay[r->lay - 1].wrap_w = kept;
     s_tree_wrap_moved = true;
 }
 
@@ -523,6 +526,16 @@ static int32_t tree_height_at(uint16_t at, int32_t width, int32_t room)
     return height;
 }
 
+/* Whether a wrapping row's tracks make it another height at the width this layout gave it than at the width before:
+ * a height above it was measured over that one, so the layout runs once more, as for a wrapped label. */
+/* @cost O(nodes x depth) per call; as tree_measure, for a wrapping row whose width moved */
+static bool tree_tracks_moved(uint16_t at, int16_t before, int32_t room)
+{
+    const tree_node_t *q = &s_tree.n[at];
+    if (q->kind != TK_ROW || !(q->flags & TF_WRAP) || q->w == before) return false;
+    return tree_height_at(at, before, room) != q->h;
+}
+
 /* Record `r`'s content box, where its children are placed. */
 static tree_flow_t tree_content_flow(const tree_node_t *r)
 {
@@ -552,7 +565,9 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
         q->w = (int16_t) tree_measure(k, true, f.cw);
         q->flags = (uint8_t) (q->flags & ~TF_GROW);
         if (flow && q->grow) q->flags |= TF_GROW;
-        q->h = (int16_t) tree_height_at(k, tree_rewraps(q, f.row) ? dealt : q->w, f.ch);
+        bool rewraps = tree_rewraps(q, f.row);
+        q->h = (int16_t) tree_height_at(k, rewraps ? dealt : q->w, f.ch);
+        if (!rewraps && tree_tracks_moved(k, dealt, f.ch)) s_tree_wrap_moved = true;
     }
     return f;
 }
