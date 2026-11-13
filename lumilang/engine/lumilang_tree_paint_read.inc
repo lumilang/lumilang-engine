@@ -174,7 +174,7 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
 static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_paint_read_t *read)
 {
     lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record->bg_opa;
-    if (lumiv_ok(read->opacity) && !read->coloured && record->kind == TK_ARC) box_opacity = LV_OPA_TRANSP;   /* an arc's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
+    if (lumiv_ok(read->opacity) && !read->coloured && (record->kind == TK_ARC || record->kind == TK_LABEL)) box_opacity = LV_OPA_TRANSP;   /* an arc's or a label's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
     else if (lumiv_ok(read->opacity) && !read->coloured)
         record->bg = tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2);
 #if LUMILANG_FILL
@@ -249,10 +249,7 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     }
     resolve_node_classes(context, node);
     for (int class_index = 0; class_index < context->n_cls; class_index++) tree_paint_class(context, cls_node(context, class_index), &read);
-    if (record->kind == TK_LABEL) {   /* a label is text, not a card: no hairline stands in for its depth (UI-11); `background-opacity` on one is no row of the cover */
-        read.keys.flags &= (uint8_t) ~TP_HAIRLINE;
-        read.opacity = lumiv_none();
-    }
+    if (record->kind == TK_LABEL) read.keys.flags &= (uint8_t) ~TP_HAIRLINE;   /* a label is text, not a card: no hairline stands in for its depth (UI-11) */
     lv_opa_t box_opacity = tree_paint_opacity(context, record, &read);
     bool moved = box_opacity != record->bg_opa;
     record->bg_opa = box_opacity;
