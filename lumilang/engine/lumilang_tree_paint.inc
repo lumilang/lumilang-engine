@@ -288,7 +288,7 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
     const tree_node_t *r = &s_tree.n[at];
     if (!r->look || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;
     const tlook_t *l = s_tree.look[r->look - 1];
-    int32_t scale = l->turns ? LV_SCALE_NONE : tlook_scale_drawn(l);
+    int32_t scale = tlook_layer_scale(l);
     if (scale == LV_SCALE_NONE) return false;
     if (scale <= 0) return true;   /* lv_obj_refr() draws nothing scaled to nothing */
     lv_area_t box, reach, area, covered;
