@@ -806,9 +806,8 @@ static bool tlook_tick(uint32_t now)
 
 /* One tree's frame: its looks sampled, what they repaint handed to LVGL's walk. */
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
-static void tlook_frame_one(lv_display_t *display, lv_event_code_t code)
+static void tlook_frame_one(lv_display_t *display)
 {
-    if (code == LV_EVENT_REFR_READY) return;
 #if LUMILANG_TREE_REFR
     if (s_tree.refr_owned && s_tree_looks.refr_whole_screen(display)) return;   /* the owned refresh samples them at its own start */
 #endif
@@ -828,7 +827,7 @@ static void tlook_frame_cb(lv_event_t *e)
         next = tree->next;
         if (!tree_live(tree)) continue;
         tree_t *was = tree_enter(tree);
-        tlook_frame_one(display, code);
+        tlook_frame_one(display);
         tree_leave(was);
     }
 }
@@ -839,7 +838,6 @@ static void tlook_frames(void)
     lv_display_t *display = lv_display_get_default();
     if (!display || display == s_tl_display) return;
     lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_START, NULL);
-    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_READY, NULL);
     lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_DELETE, NULL);
     s_tl_display = display;
 }
