@@ -223,9 +223,8 @@ static bool tree_root_hears(lv_event_code_t code)
 
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
 /* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tlook_carry_going, tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
-static void tree_root_cb(lv_event_t *e)
+static void tree_root_event(tree_t *tree, lv_event_t *e)
 {
-    tree_t *tree = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
 #ifndef LUMILANG_LVGL_MOCK
     if (!tree_root_hears(code)) return;
@@ -255,7 +254,41 @@ static void tree_root_cb(lv_event_t *e)
     tree_leave(was);
 }
 
+/* @cost as tree_root_event */
+static void tree_root_cb(lv_event_t *e) { tree_root_event(lv_event_get_user_data(e), e); }
+
 static const lv_event_cb_t s_tree_root_hook = tree_root_cb;
+
+#ifndef LUMILANG_LVGL_MOCK
+static void tree_screen_event(const lv_obj_class_t *class_p, lv_event_t *e);
+
+/* A screen LumiLang makes for a document: its tree hears it in the class, after the object's own, where a descriptor would
+ * hear it, so the screen keeps no event list (a 12 B descriptor, its 4 B list and a 56 B spec_attr of the pool). */
+static const lv_obj_class_t s_tree_screen_class = {
+    .base_class = &lv_obj_class,
+    .event_cb = tree_screen_event,
+    .instance_size = sizeof(lv_obj_t),
+    .name = "lumilang_screen",
+};
+
+/* @cost O(trees) per event, then as tree_root_event; trees <= 2 */
+static void tree_screen_event(const lv_obj_class_t *class_p, lv_event_t *e)
+{
+    (void) class_p;
+    if (lv_obj_event_base(&s_tree_screen_class, e) != LV_RESULT_OK || e->stop_processing) return;
+    const lv_obj_t *screen = lv_event_get_current_target(e);
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->root == screen) { tree_root_event(tree, e); return; }
+}
+
+/* An empty screen for a document, which its tree hears in its class (tree_root_hook()). */
+static lv_obj_t *tree_screen_new(void)
+{
+    lv_obj_t *screen = lv_obj_class_create_obj(&s_tree_screen_class, NULL);
+    lv_obj_class_init_obj(screen);
+    return screen;
+}
+#endif
 
 /* The entered tree hung on its one object; shown already, it takes the refresh, else when its screen loads. */
 /* @cost O(trees x areas) per build; as tree_refr_take */
@@ -265,7 +298,7 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
 #ifndef LUMILANG_LVGL_MOCK
-    lv_obj_add_event_cb(parent, tree_root_cb, LV_EVENT_ALL, tree);
+    if (lv_obj_get_class(parent) != &s_tree_screen_class) lv_obj_add_event_cb(parent, tree_root_cb, LV_EVENT_ALL, tree);   /* a LumiLang screen hears it in its class */
     lv_obj_t *screen = lv_obj_get_screen(parent);
     if (screen != parent) {   /* the screen is the object: its load and unload reach the one descriptor */
         lv_obj_add_event_cb(screen, tree_root_cb, LV_EVENT_SCREEN_LOADED, tree);
