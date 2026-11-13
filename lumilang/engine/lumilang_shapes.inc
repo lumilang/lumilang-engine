@@ -912,6 +912,7 @@ static void run_pixels_load(const shapes_run_t *table, line_draw_t *line, uint32
         line->pt[point] = (lv_point_precise_t) { head[0] + near[2u * point], head[1] + near[2u * point + 1u] };
 }
 
+#ifndef LUMILANG_LVGL_MOCK   /* as its one caller, run_outside() */
 /* The box instance `instance`'s `points` pixels span, into `span`, read where a table keeps them from `head`
  * (run_pixels_head()). */
 /* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
@@ -929,6 +930,7 @@ static void run_pixels_span(const int16_t *head, uint8_t points, uint32_t instan
     }
     *span = (lv_area_t) { x1 + x, y1 + y, x2 + x, y2 + y };
 }
+#endif
 
 /* run_pixels_same() where both keep pixels. */
 /* @cost O(pts) per instance; as run_pixels_read */
