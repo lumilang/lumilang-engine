@@ -124,21 +124,6 @@ static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
     return horizontal ? size.x : size.y;
 }
 
-/* Whether a wrapped label's width moved in this layout: the heights measured above it read the width before. */
-static bool s_tree_wrap_moved;
-
-/* The content width a label of more than one line was given, kept for the next measure of its height: -1 for none,
- * since 0 is none yet, and a label laid out with no room wraps at every glyph as the object's does. */
-static void tree_wrap_keep(const tree_node_t *r)
-{
-    if (r->kind != TK_LABEL || tree_text_lines(r) == 1 || !tree_wraps_at_box(r)) return;
-    int32_t width = r->w - tree_pad_sum(r, true);
-    int16_t kept = (int16_t) (width > 0 ? width : -1);
-    if (s_tree.lay[r->lay - 1].wrap_w == kept) return;
-    s_tree.lay[r->lay - 1].wrap_w = kept;
-    s_tree_wrap_moved = true;
-}
-
 /* The text a label shows in `box`, its content: its own, or cut with "..." where an ellipsis text is taller than the
  * box (text_dots_in()); *attributes and *size as measured. The draw and the dump read it. */
 /* @cost O(bytes) per call; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
@@ -404,6 +389,9 @@ static bool tree_child_across(const tree_node_t *r, uint16_t k, bool horizontal,
     return true;
 }
 
+/* Whether a wrapping container broke its children into more than one track since tree_measure_kids() asked. */
+static bool s_tree_tracks_broke;
+
 /* A wrapping container's extent across its flow: its children broken into tracks over its length along the flow (a
  * stated length, else the one its parent measured first), each track as tall as its tallest child as tree_counts()
  * counts it, the gap between them (lv_flex's wrap, then lv_obj_refr_size over the laid-out children); -1 when the
@@ -424,6 +412,7 @@ static int32_t tree_measure_tracks(uint16_t at, bool horizontal)
         int32_t main = tree_child_along(k, row) + tree_margin_sum(&s_tree.n[k], row);
         int32_t need = main + (count ? r->gap : 0);
         if (count && used + need > along) {
+            s_tree_tracks_broke = true;
             total += track + (tracks ? r->gap : 0);
             tracks++;
             used = main;
@@ -526,14 +515,46 @@ static int32_t tree_height_at(uint16_t at, int32_t width, int32_t room)
     return height;
 }
 
-/* Whether a wrapping row's tracks make it another height at the width this layout gave it than at the width before:
- * a height above it was measured over that one, so the layout runs once more, as for a wrapped label. */
-/* @cost O(nodes x depth) per call; as tree_measure, for a wrapping row whose width moved */
+/* Where the layout runs once more, as LVGL lays out again: the record above a height this pass measured over a width
+ * that has moved since, whose own height reads none; 0 the whole tree (that reached a root, or two such records), and
+ * TREE_NONE nowhere. */
+static uint16_t s_tree_relayout;
+
+/* Whether a record's height is its content's, as tree_measure() works it out: a stated one or a weight of a col never
+ * is, a percent, a fill or a share only where a wrapping parent or a floor makes it content. */
+/* @cost O(depth) per call; as tree_floored */
+static bool tree_height_reads(uint16_t at)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
+    if (parent && r->grow && tree_flows_along(parent, false)) return false;   /* a col deals a weight its share, counting its minimum */
+    if (!tree_flexible(r->h_spec)) return r->h_spec < 0;
+    size_val_t size;
+    return (parent && (parent->flags & TF_WRAP) && tree_asks(parent, r, false, &size)) || tree_floored(r, false);
+}
+
+/* Asks for the layout once more over record `from`, which measured a height over a moved width, or over the record
+ * above it whose box that height cannot move: up while each record's own height is its content's, the whole tree where
+ * that reaches a root. */
+/* @cost O(depth x depth) per call; as tree_height_reads up the ancestors */
+static void tree_relayout_from(uint16_t from)
+{
+    if (s_tree_relayout == 0) return;
+    while (from != TREE_NONE && s_tree.n[from].parent != TREE_NONE && tree_height_reads(from)) from = s_tree.n[from].parent;
+    if (from == TREE_NONE || s_tree.n[from].parent == TREE_NONE) from = 0;
+    s_tree_relayout = s_tree_relayout == TREE_NONE || s_tree_relayout == from ? from : 0;
+}
+
+/* Whether a wrapping row's tracks make it another height at the width this layout gave it than at the width before,
+ * under a parent whose height reads it: that height was measured over the width before. With no width before it was
+ * one track, so only a row its new width broke into more moved. */
+/* @cost O(nodes x depth) per call; as tree_measure, for a wrapping row whose width moved from one it had */
 static bool tree_tracks_moved(uint16_t at, int16_t before, int32_t room)
 {
     const tree_node_t *q = &s_tree.n[at];
-    if (q->kind != TK_ROW || !(q->flags & TF_WRAP) || q->w == before) return false;
-    return tree_height_at(at, before, room) != q->h;
+    if (q->kind != TK_ROW || q->w == before || q->w_spec >= 0 || !s_tree_relayout) return false;
+    if (before ? tree_height_at(at, before, room) == q->h : !s_tree_tracks_broke) return false;
+    return tree_height_reads(q->parent);
 }
 
 /* Record `r`'s content box, where its children are placed; inlined, as each layout of a box reads it. */
@@ -543,7 +564,8 @@ static inline __attribute__((always_inline)) tree_flow_t tree_content_flow(const
 }
 
 /* Every shown child sized in the content box; a weight that wraps is as high as the width the layout before dealt it
- * makes it (none at first: one track), and tree_rewrapped() asks for the layout again where its share moved. */
+ * makes it (none at first: one track), and tree_rewrapped() asks for the layout again where its share moved; another
+ * wrapping row asks for it where its new width moves its tracks (tree_tracks_moved()). */
 /* @cost O(nodes) per layout; nodes = the record's subtree, each child's subtree measured once per axis; bounded: tree_measure's walk is the subtree's */
 static tree_flow_t tree_measure_kids(tree_node_t *r)
 {
@@ -565,9 +587,14 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
         q->w = (int16_t) tree_measure(k, true, f.cw);
         q->flags = (uint8_t) (q->flags & ~TF_GROW);
         if (flow && q->grow) q->flags |= TF_GROW;
+        if (!(q->flags & TF_WRAP)) {
+            q->h = (int16_t) tree_measure(k, false, f.ch);
+            continue;
+        }
         bool rewraps = tree_rewraps(q, f.row);
+        s_tree_tracks_broke = false;
         q->h = (int16_t) tree_height_at(k, rewraps ? dealt : q->w, f.ch);
-        if (!rewraps && tree_tracks_moved(k, dealt, f.ch)) s_tree_wrap_moved = true;
+        if (!rewraps && tree_tracks_moved(k, dealt, f.ch)) tree_relayout_from(r->parent);
     }
     return f;
 }
@@ -784,7 +811,7 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
 static void tree_rewrapped(const tree_flow_t *f, const tree_track_t *t)
 {
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
-        if (tree_rewraps(&s_tree.n[k], f->row) && tree_measure(k, false, f->ch) != s_tree.n[k].h) s_tree_wrap_moved = true;
+        if (tree_rewraps(&s_tree.n[k], f->row) && s_tree_relayout && tree_measure(k, false, f->ch) != s_tree.n[k].h) tree_relayout_from(s_tree.n[k].parent);
 }
 
 static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t size, int32_t before, int32_t after)
@@ -908,11 +935,27 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     else tree_extent_keep(r, f, placed);
 }
 
+/* The content width a label of more than one line was given, kept for the next measure of its height: -1 for none,
+ * since 0 is none yet, and a label laid out with no room wraps at every glyph as the object's does. Where it moves, the
+ * height its parent measured read the width before, so the layout runs once more above it (its text is long to measure
+ * again: no check that the height moved). */
+/* @cost O(depth x depth) per call; as tree_relayout_from */
+static void tree_wrap_keep(uint16_t at)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (r->kind != TK_LABEL || tree_text_lines(r) == 1 || !tree_wraps_at_box(r)) return;
+    int32_t width = r->w - tree_pad_sum(r, true);
+    int16_t kept = (int16_t) (width > 0 ? width : -1);
+    if (s_tree.lay[r->lay - 1].wrap_w == kept) return;
+    s_tree.lay[r->lay - 1].wrap_w = kept;
+    if (tree_height_reads(at)) tree_relayout_from(r->parent);
+}
+
 /* @cost O(nodes x depth) per layout; nodes = the record's subtree, as tree_place_grid */
 static void tree_layout(uint16_t at)
 {
     tree_node_t *r = &s_tree.n[at];
-    tree_wrap_keep(r);
+    tree_wrap_keep(at);
     if (r->first == TREE_NONE) return;
     tree_flow_t f = tree_measure_kids(r);
     if (tree_grid(r)) tree_place_grid(r, &f);
@@ -953,18 +996,24 @@ static void tree_layers_layout(void)
     }
 }
 
-/* Every box worked out from the root's (a document's against the screen; an island's root holds its host's box);
- * once more where a wrapped label's width moved, since a height above it was measured from the width before (LVGL
- * lays out again the same way). A width that follows from such a height is not followed further. */
+/* Every box worked out from the root's (a document's against the screen; an island's root holds its host's box), then
+ * once more over what tree_relayout_from() asked for, since a height there was measured from a width that has moved
+ * (LVGL lays out again the same way). A width that follows from such a height is not followed further. */
 /* @cost O(nodes x depth) per layout; as tree_layout, twice at most; bounded: the layers' records are the tree's, counted in nodes */
 static void tree_layout_twice(bool root_against_screen)
 {
-    s_tree_wrap_moved = false;
-    for (int pass = 0; pass < 2; pass++) {
+    s_tree_relayout = TREE_NONE;
+    for (int pass = 0;; pass++) {
         if (root_against_screen) tree_root_size();
         tree_layout(0);
         tree_layers_layout();
-        if (!s_tree_wrap_moved) break;
+        uint16_t from = s_tree_relayout;
+        s_tree_relayout = 0;   /* no third pass: what the second moves is not asked for */
+        if (pass || from == TREE_NONE) return;
+        if (from) {
+            tree_layout(from);
+            return;
+        }
     }
 }
 
