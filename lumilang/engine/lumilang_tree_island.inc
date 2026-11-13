@@ -40,12 +40,12 @@ static void tree_drop(tree_t *tree, bool unhook)
 {
     if (tree->dead) return;
     tree_t *was = tree_enter(tree);
+    tree_focus_dropped(tree);   /* focus: off this tree's record, its id read while its records stand */
     tree_refr_own(false);
     tree_kinds_free();
     tree_shapes_free();   /* shapes: the repeat frames */
     tlook_swaps_drop();
     tree_input_free();
-    tree_focus_dropped(tree);   /* focus: off this tree's record */
     for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
         if (s_tree_virt[list].tree == tree) s_tree_virt[list].tree = NULL;   /* its lists' windows */
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
