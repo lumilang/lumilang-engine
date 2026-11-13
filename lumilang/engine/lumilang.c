@@ -173,6 +173,15 @@ static const drag_hooks_t s_drag_hooks = {
 };
 #endif
 
+void lumilang_scroll_hold(bool hold)
+{
+#if LUMILANG_RECORDS
+    s_tree_scroll_held = hold;
+#else
+    (void) hold;   /* objects: the panel takes their LV_OBJ_FLAG_SCROLLABLE off */
+#endif
+}
+
 
 
 /* @cost O(compiles x tmpls + memos) per document; as lumis_free */
@@ -2669,7 +2678,6 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
         settle_virt();
         err = mem_verdict(mark, report->nodes);
         if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
-        if (err == LUMILANG_OK) focus_end(parent, false);
     }
     s_building--;
     lumis_trim(p->scopes);
@@ -2704,6 +2712,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
             s_state_building = NULL;
             lv_obj_get_content_coords(parent, &s_sheets[i].room);   /* the room tree_root_size() read */
 #endif
+            focus_end(parent, false);   /* once kept: a sheet's records are stops only while it is held (tree_live()) */
             return LUMILANG_OK;
         }
     }
