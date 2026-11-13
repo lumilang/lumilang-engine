@@ -75,6 +75,28 @@ static inline uint32_t lumim_scale_floor(uint32_t value, uint32_t multiplier, ui
     return value / divisor * multiplier + value % divisor * multiplier / divisor;
 }
 
+/* trunc(`value` x `multiplier` / `divisor`) as a 64-bit product gives it, in 32 bits, for |`value`| < 2^16, `divisor` > 0
+ * and the result within int32: the multiplier split at the divisor, then the remainder's share in 16 restoring steps. */
+static inline int32_t lumim_scale_truncated(int32_t value, int32_t multiplier, int32_t divisor)   // namecheck: ok lumim_ is this header's prefix
+{
+    uint32_t factor = value < 0 ? 0u - (uint32_t) value : (uint32_t) value, whole = (uint32_t) divisor;
+    uint32_t magnitude = multiplier < 0 ? 0u - (uint32_t) multiplier : (uint32_t) multiplier, rest = magnitude % whole;
+    uint32_t quotient = factor * (magnitude / whole), share = 0, carried = 0;
+    if (rest < 1u << 16) {
+        share = factor * rest / whole;   /* both under 2^16: the product fits */
+    } else {
+        for (int bit = 15; bit >= 0; bit--) {   /* carried < divisor < 2^31, so doubling it and adding rest fit */
+            share <<= 1;
+            carried <<= 1;
+            if (carried >= whole) carried -= whole, share++;
+            if (factor >> bit & 1) carried += rest;
+            if (carried >= whole) carried -= whole, share++;
+        }
+    }
+    quotient += share;
+    return (int32_t) ((value < 0) != (multiplier < 0) ? 0u - quotient : quotient);
+}
+
 /* floor(255 x `part` / `whole`) for `part` < `whole` < 2^31, exactly in 32 bits: 256 x part / whole in eight
  * restoring steps, one less where the remainder fell under `part` (255 x part = 256 x part - part). */
 static inline uint32_t lumim_share_of_255(uint32_t part, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix

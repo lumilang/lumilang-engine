@@ -132,7 +132,7 @@ enum {
     TV_BIND,       /* a state key with numbers for `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
-    TV_AT,         /* a value with no `ease`: a place (an eased `at` jumps on records), a toggle's value (its eased one is a slot the objects alone track) */
+    TV_AT,         /* a value with no `ease`: a toggle's value (its eased one is a slot the objects alone track) */
     TV_ALONG,      /* input: a scroll on one axis the layout offsets: a row's `x` or `y`, a col's or a box's `y` */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an arc's eased width would jump on records) */
@@ -178,6 +178,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TINT, TCK_ALL & ~TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* colours a picture alone (apply_paint_in()): nothing to read on another kind */
     /* values: end */
     { LUMIK_BIND, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_BIND },   /* an arc's: the angle over its ring (tree_drag_ring()) */
+    { LUMIK_BIND, TCK_ALL & ~(TCK(TK_SLIDER) | TCK(TK_ARC)), TC_NODE, TV_ANY },   /* input: ignored and counted (tree_drag_read()) */
     { LUMIK_ON, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC) | TCK(TK_INPUT), TC_NODE, TV_ON },   /* controls: a toggle's and an arc's is its `change`, a field's its `submit` (tree_cover_on()) */
     { LUMIK_WHILE, TCK_DRAWN | TCK(TK_ARC) | TCK(TK_POLYGON), TC_NODE | TC_CLASS, TV_WHILE },   /* an arc's looks move its box's paint and its opacity; a polygon's its opacity, pressed through its control */
     { LUMIK_DISABLED, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* controls: a disabled arc takes no press and no key */
@@ -227,7 +228,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_FILL_GLOW_AT, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FILL_BLUR, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     /* layout */
-    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_AT },
+    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_ANY },   /* an eased one moves with its sweep (tree_at_eased()) */
     { LUMIK_COLUMNS, TCK_BOXES, TC_NODE | TC_CLASS, TV_ANY },
     { LUMIK_SPAN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_RESERVE, TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_ANY },
@@ -321,6 +322,8 @@ static const uint16_t TREE_COVER_DOCUMENT[] = {
     LUMIK_GLOBALS,   /* values: a host's value is read through lumilang_scope.inc as a state name is, and a feed patches as a state does */
     LUMIK_LAYERS,   /* layers: each one that is up as records beside the root (tree_layers_add()) */
     LUMIK_STILL,   /* lumilangcheck's goal (SPEC "still": the checker holds the document to it); neither path draws by it */
+    LUMIK_SHARED,   /* its stamped keys: shared_set() reads them for the set and the report in either build */
+    LUMIK_ON,   /* its swipes: swipes_adopt() keeps them for lumilang_swipe() in either build, no record reads them */
 };
 
 /* ---------------------------------------------------------------------------------------------------- the walk -- */
@@ -612,7 +615,7 @@ static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int 
     return true;
 }
 
-/* layout: a value with an `ease`, or a list holding one; records place it where it ends. */
+/* A value with an `ease`, or a list holding one. */
 /* @cost O(items) per key; items <= 4, an `at`'s */
 static bool tree_cover_eased(lumiv_t value)
 {
@@ -819,12 +822,10 @@ static int tree_cover_unknown(tree_cover_t *cover, lumiv_t type)
     return -1;
 }
 
-/* Whether the node takes a press of its own, as its record will. controls: a toggle with no `on.change` is counted: its
- * object is no keypad stop then, its record is one. */
-/* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_pressed(tree_cover_t *cover, lumiv_t node, int kind)
+/* Whether the node takes a press of its own, as its record will. */
+/* @cost O(keys) per node; as lumiv_get */
+static bool tree_cover_pressed(lumiv_t node, int kind)
 {
-    if (kind == TK_TOGGLE && !lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_ON), LUMIK_CHANGE))) tree_cover_miss(cover, "value", "on", "=none@toggle");
     return kind == TK_BUTTON || kind == TK_SLIDER || kind == TK_TOGGLE || kind == TK_INPUT || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
@@ -842,7 +843,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     if (kind < 0) return tree_cover_unknown(cover, type);
     cover->kind = (int8_t) kind;
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
-    cover->control |= tree_cover_pressed(cover, node, kind);
+    cover->control |= tree_cover_pressed(node, kind);
     tree_cover_members(cover, node, kind, TC_NODE, "key");
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
         resolve_node_classes(c, node);
