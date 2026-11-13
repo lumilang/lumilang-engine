@@ -332,35 +332,6 @@ static void shadow_event(lv_event_t *event)
 
 static shadow_t *shadow_of(lv_obj_t *widget) { return event_user_data(widget, shadow_event); }
 
-static shadow_t *shadow_make(lv_obj_t *widget)
-{
-    shadow_t *shadow = shadow_of(widget);
-    if (shadow) return shadow;
-    shadow = lumilang_calloc(1, sizeof *shadow);
-    if (!shadow) return NULL;
-    shadow_default(shadow);
-    lv_obj_add_event_cb(widget, shadow_event, (lv_event_code_t) ((unsigned) LV_EVENT_ALL | (unsigned) LV_EVENT_PREPROCESS), shadow);
-    return shadow;
-}
-
-/* A widget's class: its shadow keys onto the node's shadow. */
-static void apply_shadow(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-{
-    shadow_t *shadow = shadow_make(o);
-    if (shadow) apply_shadow_keys(c, st, when, shadow);
-}
-
-/* After every class: the room the shadow asks for round the box, and what was drawn there repainted. */
-static void shadow_settle(lv_obj_t *widget)
-{
-    shadow_t *shadow = shadow_of(widget);
-    line_draw_t *line = line_draw_of(widget);
-    if (!shadow) return;
-    if (line) shadow_line_reach(shadow, line);
-    lv_obj_refresh_ext_draw_size(widget);
-    lv_obj_invalidate(widget);
-}
-
 #else   /* no shadow code: an image built without refuses the document first; the mock leaves the shadow out, counted */
 static void shadow_default(shadow_t *shadow) { (void) shadow; }
 static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shadow)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape

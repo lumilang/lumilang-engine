@@ -485,7 +485,6 @@ typedef struct {
 } ctx_t;
 
 /* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
-static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
 
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
@@ -495,7 +494,6 @@ int lumilang_fast_debug(int *eases);
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
-static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);

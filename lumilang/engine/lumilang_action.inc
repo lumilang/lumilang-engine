@@ -56,9 +56,8 @@ static void on_hold(lv_event_t *e)
     on_tap(e);
 }
 
-/* A held node's run (`on.repeat`, UI-108): LVGL's repeat let through every LUMILANG_REPEAT_MS, three times that on
- * e-paper, at most LUMILANG_REPEAT_MAX steps a hold (the cap that bites is logged once); a release after a run is no
- * tap. Registered before the node's tap and repeat listeners, so a stop here stops them. */
+/* A held node's run (`on.repeat`): a step every LUMILANG_REPEAT_MS, three times that on e-paper, at most LUMILANG_REPEAT_MAX a
+ * hold (the cap that bites is logged once); a release after a run is no tap. @req UI-108 */
 #define LUMILANG_REPEAT_MS  200u
 #define LUMILANG_REPEAT_MAX 50u
 static struct {
@@ -81,22 +80,6 @@ static inline __attribute__((always_inline)) bool repeat_due(uint32_t now)
         s_repeat.steps++;
     }
     return false;
-}
-
-static void repeat_gate(lv_event_t *e)
-{
-    lv_event_code_t code = lv_event_get_code(e);
-    uint32_t now = lv_tick_get();
-    if (code == LV_EVENT_PRESSED) {
-        s_repeat.at = now;
-        s_repeat.steps = 0;
-        return;
-    }
-    if (code == LV_EVENT_CLICKED) {
-        if (s_repeat.steps) lv_event_stop_processing(e);   /* the run stepped already */
-        return;
-    }
-    if (!repeat_due(now)) lv_event_stop_processing(e);
 }
 
 const char *lumilang_node_hold_verb(lv_obj_t *obj)
@@ -309,7 +292,7 @@ static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
         own[len] = '\0';
         if (object) lv_obj_add_event_cb(object, free_verb, LV_EVENT_DELETE, own);
         /* The callback keeps this copy: a state that moves the verb rebuilds. */
-        if (context->record && state_binding(emit) && (!object || !lumip_add(context, object, emit, LUMIP_VERB, false))) lumip_stop_recording();
+        if (context->record && state_binding(emit)) lumip_stop_recording();
         return own;
     }
     LUMILOG(W, 9, "emit resolves to no verb");
@@ -389,26 +372,6 @@ static void swipes_adopt(lumiv_t doc, names_t *names, const lumilang_scopes_t *s
         lumiv_t act = lumiv_get(sw, DIRS[i]), set = lumiv_get(act, LUMIK_SET);
         s_swipe[i].verb = scoped_name(&c, lumiv_get(act, LUMIK_EMIT), LUMIS_VERB);
         s_swipe[i].set = lumiv_is_obj(set) ? (uintptr_t) (set.h | (uint32_t) set.s << 16) : 0;
-    }
-}
-
-/* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds
- * read a key: `wrap` once sat in the schema with no renderer reading it. @req FMT-1 */
-/* @cost O(keys) per object; keys <= 48 (schema $defs/style) */
-static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
-{
-    LUMIV_FOREACH(v, obj) {
-        int key = lumiv_key(v);
-        if (key == LUMIK_NONE) continue;
-        bool read = key > LUMIK_UNKNOWN && key < LUMIK__COUNT
-                 && (KNOWN_KINDS[key] & kind) != 0;
-        if (!read) {
-            unsigned klen = 0;
-            const char *ks = luminode_key_span(v.d, v.h, &klen);
-            c->rep->ignored_props++;
-            LUMILOG(W, 12, "'%.*s' on a %s is not read here",
-                     (int) klen, ks ? ks : "", t);
-        }
     }
 }
 

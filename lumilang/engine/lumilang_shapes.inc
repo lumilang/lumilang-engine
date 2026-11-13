@@ -6020,30 +6020,3 @@ static uint16_t shapes_reach_read(ctx_t *c, shapes_t *group, lumiv_t node)
     if (lumiv_ok(reach)) group->reach = (uint16_t) clampi(length_of(c, reach, LUMIK_OVERFLOW, "shapes", 0), 0, INT16_MAX);
     return group->reach;
 }
-
-/* LVGL leaves the group's `overflow` that much room. @req UI-31 */
-static void shapes_reach_callback(lv_event_t *event)
-{
-    const shapes_t *group = lv_event_get_user_data(event);
-    lv_event_set_ext_draw_size(event, group->reach);
-}
-
-/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
-static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    bool dynamic = false;
-    shapes_t *group = shapes_make(c, o, node, &dynamic);
-    if (!group) return;
-    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DELETE, group);
-    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_SIZE_CHANGED, group);
-    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DRAW_MAIN, group);
-    if (dynamic) lumip_add(c, o, node, LUMIP_SHAPES, false);
-    if (shapes_reach_read(c, group, node)) {
-        lv_obj_add_event_cb(o, shapes_reach_callback, LV_EVENT_REFR_EXT_DRAW_SIZE, group);
-        lv_obj_refresh_ext_draw_size(o);
-    }
-    if (group->tick) anim_every_frame(group, shapes_frame_cb);
-    if (!lumiv_is_true(P(c, node, LUMIK_CACHE))) return;
-    if (group->tick) shapes_prefix(group);   /* a moving group: the shapes under its first moving one */
-    else surf_add(o);
-}

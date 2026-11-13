@@ -59,7 +59,6 @@ static double ease_live(uint16_t binding, int32_t inst, double raw)
     return s ? ease_now(s) : raw;
 }
 
-#if LUMILANG_RECORDS
 /* A bound reading on its ease: where its slot stands, a reading that moved its new target (ease_live()). An object's
  * patch entry (bound_value()) and a record's kept reading (lumilang_tree_kinds.inc) both read through here. */
 /* @cost O(eases) per eased value; as ease_live */
@@ -81,7 +80,6 @@ static int32_t ease_slot_reading(uint8_t ease)
 {
     return (int32_t) lround(ease_now(&s_ease[ease - 1]));
 }
-#endif
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
 /* @cost O(eases) per eased name; as ease_find */
