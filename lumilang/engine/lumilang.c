@@ -63,8 +63,8 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
-#ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused, never built from objects. @req UI-157 */
-#define LUMILANG_RECORDS 0
+#if !LUMILANG_RECORDS && !defined(LUMILANG_LVGL_MOCK)   /* records are lumilang.h's default; only the fake LVGL's tests still build objects. @req UI-157 */
+#error "LUMILANG_RECORDS 0 is the object build, which no build against the real LVGL has any more"
 #endif
 #if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
 #error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
