@@ -950,6 +950,22 @@ bool lumilang_back(void)
     return lumilang_keyboard_back() || layers_back();
 }
 
+#if LUMILANG_RECORDS
+/* The shown sheet of record stops nearest the top above index `at`, else `top`: it confines as a sheet of objects does. */
+/* @cost O(trees x depth) per key; as layer_holder over the trees alive */
+static lv_obj_t *record_sheet_top(lv_obj_t *top, int32_t at)
+{
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        lv_obj_t *h = tree_contained(tree) && tree_live(tree) && tree_focus_any(tree) ? layer_holder(tree->root) : NULL;
+        if (h && !is_group_holder(h) && shown(h) && lv_obj_get_index(h) > at) {
+            top = h;
+            at = lv_obj_get_index(h);
+        }
+    }
+    return top;
+}
+#endif
+
 /* The shown sheet nearest the top that holds a member, which confines the keys; the group walked, only while focus is in it. */
 /* @cost O(group * depth) per key; a group of a few dozen */
 #if LUMILANG_RECORDS
@@ -975,13 +991,7 @@ static void scope_update(lv_obj_t *f)
         }
     }
 #if LUMILANG_RECORDS
-    for (const tree_t *tree = s_tree_list; tree; tree = tree->next) {   /* a sheet of record stops confines as one of objects does */
-        lv_obj_t *h = tree_contained(tree) && tree_live(tree) && tree_focus_any(tree) ? layer_holder(tree->root) : NULL;
-        if (h && !is_group_holder(h) && shown(h) && lv_obj_get_index(h) > at) {
-            s_top = h;
-            at = lv_obj_get_index(h);
-        }
-    }
+    s_top = record_sheet_top(s_top, at);
 #endif
 }
 
