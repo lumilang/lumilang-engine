@@ -2150,13 +2150,9 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
     text[length] = '\0';
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK
-#if LUMILANG_RECORDS
+    /* @lv-obj-del D1b run_instance_text.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> group_letter_space */
     lv_text_get_size(&size, text, shape_text_font(group, record->t.role), group_letter_space(group),
                      group_line_space(group), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-#else
-    lv_text_get_size(&size, text, shape_text_font(group, record->t.role), lv_obj_get_style_text_letter_space(group->obj, LV_PART_MAIN),
-                     lv_obj_get_style_text_line_space(group->obj, LV_PART_MAIN), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-#endif
 #else
     (void) record;
 #endif
@@ -3306,15 +3302,10 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
     bool changed = shape_text_keep(group, record, shown ? shown : "", fresh);
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK
-#if LUMILANG_RECORDS
+    /* @lv-obj-del D1b shape_text_read.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> group_letter_space */
     lv_text_get_size(&size, group->text + record->t.text, shape_text_font(group, record->t.role),
                      group_letter_space(group), group_line_space(group),
                      LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-#else
-    lv_text_get_size(&size, group->text + record->t.text, shape_text_font(group, record->t.role),
-                     lv_obj_get_style_text_letter_space(group->obj, LV_PART_MAIN), lv_obj_get_style_text_line_space(group->obj, LV_PART_MAIN),
-                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-#endif
 #endif
     record->x2 = to_i16(record->x1 + size.x - 1);
     record->y2 = to_i16(record->y1 + size.y - 1);
@@ -4797,23 +4788,15 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
     label.text_size = (lv_point_t) { lv_area_get_width(&box), lv_area_get_height(&box) };
     label.flag = LV_TEXT_FLAG_FIT;
     lv_opa_t opa = record->t.opa < LV_OPA_MAX ? LV_OPA_MIX2(layer->opa, record->t.opa) : layer->opa;   /* the object's layer */
-#if LUMILANG_RECORDS
+    /* @lv-obj-del D1b shape_text_draw.arm: lv_obj_get_style_text_opa -> SHAPES_HOSTED */
     label.opa = SHAPES_HOSTED(group) ? LV_OPA_COVER : lv_obj_get_style_text_opa(host, LV_PART_MAIN);
-#else
-    label.opa = lv_obj_get_style_text_opa(host, LV_PART_MAIN);
-#endif
     if (opa < LV_OPA_MAX) label.opa = LV_OPA_MIX2(label.opa, opa);
     if (label.opa <= LV_OPA_MIN) return;
     label.color = lv_color_mix(lv_color_make(layer->recolor.red, layer->recolor.green, layer->recolor.blue), record->t.color, layer->recolor.alpha);
-#if LUMILANG_RECORDS
+    /* @lv-obj-del D1b shape_text_draw.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space lv_obj_get_style_text_decor -> group_letter_space */
     label.letter_space = group_letter_space(group);
     label.line_space = group_line_space(group);
     if (!SHAPES_HOSTED(group)) label.decor = lv_obj_get_style_text_decor(host, LV_PART_MAIN);
-#else
-    label.letter_space = lv_obj_get_style_text_letter_space(host, LV_PART_MAIN);
-    label.line_space = lv_obj_get_style_text_line_space(host, LV_PART_MAIN);
-    label.decor = lv_obj_get_style_text_decor(host, LV_PART_MAIN);
-#endif
     label.font = shape_text_font(group, record->t.role);
     label.align = LV_TEXT_ALIGN_LEFT;
     label.text = text;
