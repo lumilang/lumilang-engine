@@ -1,7 +1,7 @@
 /* @req MEA-8
  *
  * cost_probe.h's counters. Pixels come from the display's own events, pool bytes from lv_mem_monitor(), the
- * engine's counts from lumilang_debug.h, and work units from fuzz_lumilang.py's perf build: there the engine and LVGL
+ * engine's counts from lumilang_debug.h, heap bytes from cmp_heap.c where it is linked, and work units from fuzz_lumilang.py's perf build: there the engine and LVGL
  * are compiled with -fsanitize-coverage=trace-pc and each object's __sanitizer_cov_trace_pc renamed to
  * cost_probe_edge() (libFuzzer defines the original), so every edge executed is one call here.
  */
@@ -12,9 +12,11 @@
 
 #include "lumilang.h"
 #include "lumilang_debug.h"
+#include "../../panel/test/lvglcmp/cmp_heap.h"
 
 const char *const cost_counter_names[COST_COUNTERS] = {
     "invalidated_pixels", "drawn_pixels", "frame_pixels_max", "frames", "work_units", "pool_built", "pool_peak",
+    "heap_built", "heap_peak",
     "pool_estimate", "nodes", "nodes_estimate", "layouts", "state_reads", "point_evals", "number_parses",
     "trig_runs", "class_resolves", "class_probes", "expr_probes", "scope_compiles", "raster_pixels", "raster_calls",
     "raster_kernel_pixels", "screen_pixels",
@@ -22,13 +24,16 @@ const char *const cost_counter_names[COST_COUNTERS] = {
 
 /* lv_mem_core_fuzz.c's; absent where LVGL's own allocator runs, whose high-water mark cannot be reset. */
 void fuzz_pool_peak_reset(void) __attribute__((weak));
+/* cmp_heap.c's, which render_harness links with the allocator wrapped; absent from the fuzz targets. */
+void cmp_heap_read(cmp_heap_t *out) __attribute__((weak));
+void cmp_heap_mark(void) __attribute__((weak));
 /* The sanitizer runtime's; absent outside a sanitizer build. */
 void __sanitizer_symbolize_pc(void *address, const char *format, char *out, size_t size) __attribute__((weak));   // namecheck: ok the sanitizer runtime's name
 
 static uint64_t s_invalidated, s_drawn, s_frame, s_frame_max, s_frames, s_edges;
 static bool s_refreshing;
 static uint64_t s_engine_before[COST_COUNTERS];
-static size_t s_pool_before;
+static size_t s_pool_before, s_heap_before;
 
 /* The engine's cumulative counters, at the indices cost_counter_t gives them. */
 static void engine_counts(uint64_t counts[COST_COUNTERS])
@@ -165,6 +170,12 @@ void cost_probe_begin(void)
     lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
     s_pool_before = monitor.total_size - monitor.free_size;
+    if (cmp_heap_read) {
+        cmp_heap_t heap;
+        cmp_heap_mark();
+        cmp_heap_read(&heap);
+        s_heap_before = heap.live;
+    }
 }
 
 void cost_probe_end(uint64_t counts[COST_COUNTERS])
@@ -185,6 +196,12 @@ void cost_probe_end(uint64_t counts[COST_COUNTERS])
     counts[COST_POOL_BUILT] = used > s_pool_before ? used - s_pool_before : 0;
     if (fuzz_pool_peak_reset && monitor.max_used > s_pool_before)
         counts[COST_POOL_PEAK] = monitor.max_used - s_pool_before;
+    if (cmp_heap_read) {
+        cmp_heap_t heap;
+        cmp_heap_read(&heap);
+        counts[COST_HEAP_BUILT] = heap.live > s_heap_before ? heap.live - s_heap_before : 0;
+        counts[COST_HEAP_PEAK] = heap.peak - s_heap_before;
+    }
     size_t estimate;
     int estimate_nodes;
     lumilang_budget_debug_estimate(&estimate, &estimate_nodes);
