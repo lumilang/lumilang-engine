@@ -318,23 +318,38 @@ static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *
  * A few objects are kept, each for the parse it was built from; one of under 32 classes is walked. @req UI-8 */
 #define CLS_IX_N   4
 #define CLS_IX_MIN 32
-typedef struct { uint32_t serial; uint16_t obj, mask; uint16_t *slot; } cls_ix_t;
+typedef struct { uint32_t serial; uint16_t obj, mask; uint16_t *slot; } cls_ix_t;   /* slot: 1 + the name's unknown[] entry */
 static cls_ix_t s_cls_ix[CLS_IX_N];
 static uint8_t s_cls_ix_next;
 
 /* A pool offset, not an address: the probe count then follows the document, not where the heap put it (#1710). */
 static uint32_t off_hash(uint16_t off) { return (uint32_t) off * 2654435761u; }
 
-/* The first member of `obj` named by the pool string at `off`, as lumiv_get_ref() walks to it: 0 when none. */
+/* The first member of `obj` named by the pool string at `off`, as lumiv_get_ref() walks to it: 0 when none. A slot names
+ * the member's unknown[] entry, which holds its name's offset and its node: a probe is one compare, so its cost no longer
+ * follows where the names sit in the pool. */
 /* @cost O(1) per call; bounded: one probe run, the index is at most half full */
 static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_t off)
 {
     for (uint32_t h = off_hash(off) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
         LUMILANG_COUNT(s_name_probes++);
-        uint16_t o;
-        if (luminode_key_off(d, ix->slot[h], &o) && o == off) return ix->slot[h];
+        const luminode_unknown_t *u = &d->unknown[ix->slot[h] - 1u];
+        if (u->off == off) return u->node;
     }
     return 0;
+}
+
+/* The unknown[] entry of member `node` or the first after it (the table is sorted by node). */
+/* @cost O(log unknowns) per call; binary search */
+static const luminode_unknown_t *cls_unknown_from(const luminode_doc_t *d, uint16_t node)
+{
+    unsigned low = 0, high = d->n_unknown;
+    while (low < high) {
+        unsigned middle = (low + high) / 2u;
+        if (d->unknown[middle].node < node) low = middle + 1u;
+        else high = middle;
+    }
+    return d->unknown + low;
 }
 
 /* `obj`'s index, built on its first lookup; one with no `slot` says the object is small enough to walk. */
@@ -347,12 +362,13 @@ static const cls_ix_t *cls_ix_of(lumiv_t obj)
     while (cap < 2u * n) cap <<= 1;
     cls_ix_t ix = { obj.d->serial, obj.h, (uint16_t) (cap - 1u), NULL };
     if (n >= CLS_IX_MIN && n <= 0x7FFFu && (ix.slot = lumilang_calloc(cap, sizeof(uint16_t)))) {
+        const luminode_unknown_t *u = cls_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */
         for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
-            uint16_t off;
-            if (!luminode_key_off(obj.d, k, &off) || cls_ix_find(&ix, obj.d, off)) continue;   /* a later duplicate: the walk stops at the first */
-            uint32_t h = off_hash(off) >> 16 & ix.mask;
+            while (u < end && u->node < k) u++;
+            if (u == end || u->node != k || luminode_key(obj.d, k) != LUMIK_UNKNOWN || cls_ix_find(&ix, obj.d, u->off)) continue;   /* a later duplicate: the walk stops at the first */
+            uint32_t h = off_hash(u->off) >> 16 & ix.mask;
             while (ix.slot[h]) h = (h + 1u) & ix.mask;
-            ix.slot[h] = k;
+            ix.slot[h] = (uint16_t) (u - obj.d->unknown + 1);
         }
     }
     cls_ix_t *slot = &s_cls_ix[s_cls_ix_next];
