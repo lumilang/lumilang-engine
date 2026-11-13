@@ -837,24 +837,32 @@ static bool tlook_tick(uint32_t now)
 }
 
 #if LUMILANG_TEST_COUNTERS
-/* Test-only (lumilang_looks_debug): every live tree's look blocks, those moving, and their bytes with native moves in flight. */
-/* @cost O(trees x looks) per call; test-only */
+/* Test-only: one live tree's look blocks into the counts; their bytes with native moves in flight. */
+/* @cost O(looks) per call; test-only */
+static size_t tlook_tree_debug(tree_t *tree, int *nodes, int *moving)
+{
+    size_t bytes = 0;
+    tree_t *was = tree_enter(tree);
+    for (uint16_t look_index = 0; look_index < s_tree.n_look; look_index++) {
+        const tlook_t *look = s_tree.look[look_index];
+        *moving += look->moving || look->native_moving;
+        bytes += tlook_size(look->at_own, look->n_own, look->n_own_sets, look->n_own_tracks);
+        if (look->native && tlook_nat(look)->move) bytes += sizeof(tlook_move_t) * look->n_tracks;
+    }
+    *nodes += s_tree.n_look;
+    tree_leave(was);
+    return bytes;
+}
+
+/* Test-only (lumilang_looks_debug): every live tree's look blocks, those moving, and their bytes. */
+/* @cost O(trees x looks) per call; test-only, as tlook_tree_debug */
 static size_t tlook_debug(int *nodes, int *moving)
 {
     size_t bytes = 0;
     *nodes = *moving = 0;
-    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* as tlook_frame_cb: tree_leave() may free the tree */
-        next = tree->next;
-        if (!tree_live(tree)) continue;
-        tree_t *was = tree_enter(tree);
-        for (uint16_t i = 0; i < s_tree.n_look; i++) {
-            const tlook_t *l = s_tree.look[i];
-            *moving += l->moving || l->native_moving;
-            bytes += tlook_size(l->at_own, l->n_own, l->n_own_sets, l->n_own_tracks);
-            if (l->native && tlook_nat(l)->move) bytes += sizeof(tlook_move_t) * l->n_tracks;
-        }
-        *nodes += s_tree.n_look;
-        tree_leave(was);
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
+        next = tree->next;   /* tree_leave() may free the tree */
+        if (tree_live(tree)) bytes += tlook_tree_debug(tree, nodes, moving);
     }
     return bytes;
 }
