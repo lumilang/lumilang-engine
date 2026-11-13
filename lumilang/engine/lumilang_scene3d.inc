@@ -1991,8 +1991,6 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
     }
 }
 
-#define S3_HOLD_MS 1000   /* a copy of what lies under a moving scene is kept this long after its last move */
-
 /* Whether a flow's dots are moving: what lies under the scene is then blitted under each dot's repaint, not drawn. */
 /* @cost O(flows) per call; flows: a handful */
 static bool s3_flowing(const s3_t *g)
@@ -2002,40 +2000,10 @@ static bool s3_flowing(const s3_t *g)
     return false;
 }
 
-#if !defined(LUMILANG_LVGL_MOCK) && !LUMILANG_RECORDS   /* records: no copy of what lies under a scene is kept */
-/* @cost O(flows) per rest; as s3_flowing */
-static void s3_rest(lv_timer_t *t)
-{
-    s3_t *g = lv_timer_get_user_data(t);
-    lv_timer_pause(t);
-    if (!s3_flowing(g)) bd_end(g->obj, true);   /* moving dots keep the copy: they repaint over it every frame */
-}
-#endif
-
-/* The scene turned: what lies under it (a turntable's disc) is drawn once into PSRAM and blitted while it turns, as
- * under a moving look (UI-94). Only when an older sibling of it or of an ancestor draws there: a background alone
- * costs what its copy does. No PSRAM: drawn as ever. */
-/* @cost O(depth x siblings) per turn after a rest; depth <= 14 (LUMILANG_MAX_DEPTH) */
+/* @lv-obj-del D1 s3_rest,s3_hold_under.arm: lv_obj_get_coords lv_obj_get_parent*3 -> none */
 static void s3_hold_under(s3_t *g)
 {
-#if !defined(LUMILANG_LVGL_MOCK) && !LUMILANG_RECORDS
-    if (g->hold && !lv_timer_get_paused(g->hold)) {
-        lv_timer_reset(g->hold);
-        return;
-    }
-    lv_area_t a;
-    lv_obj_get_coords(g->obj, &a);
-    bool under = false;
-    for (lv_obj_t *o = g->obj; !under && lv_obj_get_parent(o); o = lv_obj_get_parent(o))
-        under = lower_sibling_over(lv_obj_get_parent(o), o, &a);
-    if (!under) return;
-    bd_want(g->obj);
-    if (!g->hold) g->hold = lv_timer_create(s3_rest, S3_HOLD_MS, g);
-    lv_timer_reset(g->hold);
-    lv_timer_resume(g->hold);
-#else
     (void) g;
-#endif
 }
 
 /* Every lead's side not yet published written; whether any was. */
@@ -2094,7 +2062,7 @@ static void s3_pub_arm(s3_t *g)
 }
 
 /* What lies under the scene kept as a copy while it turns or its dots move, let go once it rests. */
-/* @cost O(flows) per update; as s3_flowing and s3_hold_under; bounded: s3_hold_under walks the ancestors once a rest */
+/* @cost O(flows) per update; as s3_flowing */
 static void s3_under(s3_t *g, bool turned)
 {
     if (turned || s3_flowing(g)) s3_hold_under(g);   /* a turn repaints the whole scene, step after step */
@@ -2238,11 +2206,8 @@ static void s3_draw_line(const s3_t *g, lv_layer_t *layer, const lv_area_t *cc, 
     }
     if (!ld) return;
     lv_area_t o;
-#if LUMILANG_RECORDS
+    /* @lv-obj-del D1 s3_draw_line.arm: lv_obj_get_coords -> group_coords */
     group_coords(g->host, &o, NULL);
-#else
-    lv_obj_get_coords(g->obj, &o);
-#endif
     line_flow_draw(ld, layer, &o, LV_OPA_COVER);
 }
 
@@ -2433,11 +2398,8 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
 {
 #ifndef LUMILANG_LVGL_MOCK
     lv_area_t cc;
-#if LUMILANG_RECORDS
+    /* @lv-obj-del D1 s3_draw.arm: lv_obj_get_content_coords -> group_coords */
     group_coords(g->host, NULL, &cc);
-#else
-    lv_obj_get_content_coords(g->obj, &cc);
-#endif
     const lv_area_t *clip = &layer->_clip_area;
     for (uint16_t o = 0; o < g->n_ord; o++) {
         const s3_box_t *reach = &g->reach[o];
@@ -2548,12 +2510,8 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 {
     for (const s3_t *g = s_s3; g; g = g->next) {
         lv_area_t cc;
-#if LUMILANG_RECORDS
+        /* @lv-obj-del D1 s3_hit.arm: lv_obj_get_content_coords lv_obj_is_visible -> s3_record_under */
         if (!s3_record_under(g, x, y, &cc)) continue;
-#else
-        lv_obj_get_content_coords(g->obj, &cc);
-        if (x < cc.x1 || x > cc.x2 || y < cc.y1 || y > cc.y2 || !lv_obj_is_visible(g->obj)) continue;
-#endif
         int top = -1;
         hit_pt_t u = { 2 * (x - cc.x1) + 1, 2 * (y - cc.y1) + 1 };
         for (uint16_t o = 0; o < g->n_ord; o++) s3_item_at(g, g->ord[o], u, &top);
