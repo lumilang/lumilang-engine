@@ -63,8 +63,8 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
-#ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused, never built from objects. @req UI-157 */
-#define LUMILANG_RECORDS 0
+#if !LUMILANG_RECORDS && !defined(LUMILANG_LVGL_MOCK)   /* records are lumilang.h's default; only the fake LVGL's tests still build objects. @req UI-157 */
+#error "LUMILANG_RECORDS 0 is the object build, which no build against the real LVGL has any more"
 #endif
 #if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
 #error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
@@ -2034,6 +2034,16 @@ static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
     s_tracked_scr = scr;
 }
 
+/* `screen` loaded and `old` deleted, unless it is `screen`. Loaded first: LVGL answers a deleted active screen with NULL. */
+/* @lv-obj-del L1 replace_beside.arm,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> screen_replace */
+static void screen_replace(lv_obj_t *screen, lv_obj_t *old)
+{
+    bool own_event = old && old != screen && event_list_running(old);
+    if (own_event) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
+    lv_screen_load(screen);
+    if (old && old != screen && !own_event) lv_obj_delete(old);
+}
+
 /* Somebody else's screen: the replacement is built beside it, then swapped in. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static lumilang_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
@@ -2048,18 +2058,15 @@ static lumilang_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, 
      * whatever layers exist when a tracked screen dies, and those are the new
      * document's now. */
     s_tracked_scr = NULL;
-    lv_screen_load(scr);
-    if (old && old != scr) lv_obj_delete(old);
+    screen_replace(scr, old);
     return LUMILANG_OK;
 }
 
-/* Loaded before the old screen goes: LVGL answers a deleted active screen with
- * NULL. Untracked first, so on_screen_deleted() keeps the retained set. */
+/* Untracked first, so on_screen_deleted() keeps the retained set. */
 static void swap_out(lv_obj_t *scr, lv_obj_t *old)
 {
     s_tracked_scr = NULL;
-    lv_screen_load(scr);
-    lv_obj_delete(old);
+    screen_replace(scr, old);
     layers_clear();
 }
 
@@ -2569,8 +2576,7 @@ static bool s_hid_top;   /* lumilang_unload() hid the top layer, so lumilang_res
 void lumilang_unload(void)
 {
     lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
-    lv_screen_load(screen);
-    if (old) lv_obj_delete(old);   /* ours: on_screen_deleted() forgets the document */
+    screen_replace(screen, old);   /* ours: on_screen_deleted() forgets the document */
     if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
     layers_clear();
     hold_compact(0);

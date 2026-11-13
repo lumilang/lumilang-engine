@@ -333,6 +333,28 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     return block;
 }
 
+/* Whether an entry of the tree's inline pictures in [from, to) is `block`: the list holds one entry per image that
+ * shows a picture, and images that show the same data share its block (image_inline_held). */
+/* @cost O(to - from) per call; <= the tree's inline pictures */
+static bool tree_block_in(const image_block_t *block, uint16_t from, uint16_t to)
+{
+    for (uint16_t at = from; at < to; at++)
+        if (s_tree.blocks[at] == block) return true;
+    return false;
+}
+
+/* The tree's inline pictures from entry `from` on let go of (a trial closed, the tree gone): each block released once,
+ * none an image before `from` still shows; the list ends at `from`. */
+/* @cost O(blocks x blocks) per call; blocks = the tree's inline pictures */
+static void tree_blocks_close(uint16_t from)
+{
+    for (uint16_t at = from; at < s_tree.n_blocks; at++) {
+        image_block_t *block = s_tree.blocks[at];
+        if (!tree_block_in(block, 0, from) && !tree_block_in(block, (uint16_t) (at + 1u), s_tree.n_blocks)) image_block_release(block);
+    }
+    s_tree.n_blocks = from;
+}
+
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
 /* A list that scrolls along its items (each_scrolls_along()), as the objects keep one in lumilang_virt_state_t: its rows are
@@ -367,16 +389,6 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     for (uint16_t index = 0; index < s_tree.shapes.frames; index++)
         if (s_tree.shapes.frame[index].first == first && s_tree.shapes.frame[index].packed > 0) return &s_tree.shapes.frame[index];
     return NULL;
-}
-
-/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
- * an item's root (mark_item()); -1 for any other. */
-/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
-static int tree_virt_item(uint16_t at)
-{
-    uint16_t list = s_tree.n[at].parent;
-    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
-    return frame ? (int) frame->packed - 1 : -1;
 }
 
 /* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
@@ -430,6 +442,10 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
+#if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
+#else
+static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
+#endif
 #include "lumilang_tree_document.inc"
 
