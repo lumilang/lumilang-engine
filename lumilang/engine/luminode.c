@@ -276,6 +276,9 @@ struct luminode_stream {
     uint8_t        whole;                /* a text fed whole and shorter than a chunk: its length while the first pool block is cut to it */
     unsigned       node_tab, pool_tab, unk_cap;
     unsigned       blk_chunks, packed;      /* the last pool block's size; pool bytes without padding */
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    uint16_t       gap_off, gap_len;        /* the largest tail an earlier block left: a short string goes there */
+#endif
     slot_t        *slot;
     unsigned       nslot, used;
     char          *s;                    /* a key or string that came in parts */
@@ -426,6 +429,21 @@ static int pool_widen(luminode_stream_t *b)
     return 1;
 }
 
+/* The last block's tail, from the text's end to `end`, kept when it is the largest left (records): a short string goes
+ * there before a new block's bytes. */
+static inline void pool_gap_keep(luminode_stream_t *b, unsigned end)
+{
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    if (end - b->doc->text_len > b->gap_len) {
+        b->gap_off = b->doc->text_len;
+        b->gap_len = (uint16_t) (end - b->doc->text_len);
+    }
+#else
+    (void) b;
+    (void) end;
+#endif
+}
+
 /* A new pool block after the last: twice the last (256 B .. 4 KB), or what
  * `n` needs; a first block only as long as a short whole text (#3139): a string pools in the bytes it is written in,
  * its NUL in a quote's or a delimiter's place. The last block's unused tail is padding. @req CAP-5 */
@@ -446,6 +464,7 @@ static int pool_block(luminode_stream_t *b, unsigned n)
     if (!block) return fail(b, LUMINODE_E_NOMEM);
     for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
     d->pool_chunks = (uint16_t) (k + m);
+    pool_gap_keep(b, k << LUMINODE_POOL_SHIFT);
     d->text_len = (uint16_t) (k << LUMINODE_POOL_SHIFT);
     b->blk_chunks = m;
     return 1;
@@ -456,6 +475,15 @@ static int pool_block(luminode_stream_t *b, unsigned n)
 static int pool_place(luminode_stream_t *b, unsigned n, uint16_t *off)
 {
     luminode_doc_t *d = b->doc;
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    if (n <= b->gap_len) {
+        *off = b->gap_off;
+        b->gap_off = (uint16_t) (b->gap_off + n);
+        b->gap_len = (uint16_t) (b->gap_len - n);
+        b->packed += n;
+        return 1;
+    }
+#endif
     if (d->text_len + n > pool_cap(b) && !pool_block(b, n)) return 0;
     if (d->text_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     *off = d->text_len;

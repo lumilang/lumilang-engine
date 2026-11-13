@@ -254,9 +254,8 @@ static void tree_trial_close(void)
     tree_node_t *r = &s_tree.n[at];
     s_tree_tried.record = 0;
     for (uint16_t held = s_tree_tried.icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
-    for (uint16_t held = s_tree_tried.blocks; held < s_tree.n_blocks; held++) image_block_release(s_tree.blocks[held]);
+    tree_blocks_close(s_tree_tried.blocks);
     s_tree.n_icons = s_tree_tried.icons;
-    s_tree.n_blocks = s_tree_tried.blocks;
     s_tree_kinds.readings = s_tree_tried.readings;
     s_tree_shapes.frames = s_tree_tried.frames;
     s_tree.n_lay = LV_MAX(r->lay, s_tree_tried.lay);
