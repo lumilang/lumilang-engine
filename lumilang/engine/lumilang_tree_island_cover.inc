@@ -18,8 +18,9 @@ static struct {
     tree_reason_t reason[TREE_REASONS];
     uint16_t count, lost;
     uint32_t walked;        /* the nodes of the last screen document the cover walk counted */
-    uint32_t refused;       /* builds a limit refused, since the start */
+    uint32_t refused;       /* documents refused since the start: no test counter, so a board image keeps it */
 } s_tree_cover;
+static char s_tree_refusal[sizeof s_tree_cover.reason[0].name + 24];   /* the last refusal's reasons, as its log line names them */
 
 /* The reason called `what:name` and `detail`, found or added; -1 with the table full. */
 /* @cost O(reasons x len) per call; reasons <= TREE_REASONS, len <= 30 */
@@ -46,22 +47,30 @@ static void tree_reason_once(const char *what, const char *name)
     if (at >= 0) s_tree_cover.reason[at].nodes++;
 }
 
-/* A build a limit refused: counted, and named in the report. */
+/* A build a limit refused, named in the report. */
 /* @cost O(reasons x len) per call; as tree_reason */
 static void tree_refused(const char *name)
 {
     tree_reason_once("limit", name);
-    s_tree_cover.refused++;
 }
 
-/* The last document's reasons as the refusal's log line names them: the first, and how many more. */
-static const char *tree_reasons_text(void)
+/* A document refused: counted, and its reasons kept as the first and how many more, since a refused screen load walks the
+ * document before it again. */
+static void tree_refusal(void)
 {
-    static char text[sizeof s_tree_cover.reason[0].name + 24];
-    if (!s_tree_cover.count) return "no reason filed";
-    if (s_tree_cover.count == 1) return s_tree_cover.reason[0].name;
-    snprintf(text, sizeof text, "%s and %u more", s_tree_cover.reason[0].name, (unsigned) (s_tree_cover.count - 1 + s_tree_cover.lost));
-    return text;
+    s_tree_cover.refused++;
+    if (!s_tree_cover.count)
+        snprintf(s_tree_refusal, sizeof s_tree_refusal, "no reason filed");
+    else if (s_tree_cover.count == 1)
+        snprintf(s_tree_refusal, sizeof s_tree_refusal, "%s", s_tree_cover.reason[0].name);
+    else
+        snprintf(s_tree_refusal, sizeof s_tree_refusal, "%s and %u more", s_tree_cover.reason[0].name, (unsigned) (s_tree_cover.count - 1 + s_tree_cover.lost));
+}
+
+unsigned lumilang_records_refused(const char **reasons)
+{
+    if (reasons) *reasons = s_tree_refusal;
+    return s_tree_cover.refused;
 }
 
 /* render_harness's @@RECORDS line: reason `index` of the last document walked and the nodes that have it; false past the last. */
