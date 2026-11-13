@@ -107,6 +107,10 @@ void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area
 #define DUMP_MAX_VIRT 8
 static lv_obj_t *s_dump_virt[DUMP_MAX_VIRT];
 static int s_dump_n_virt;
+#if LUMILANG_RECORDS
+static struct { lv_obj_t *object; int record; } s_dump_lists[DUMP_MAX_VIRT];   /* the records' lists, as s_dump_virt */
+static int s_dump_list_count;
+#endif
 
 /* The LVGL states a recycling bug would leave on the wrong node - a key that
  * scrolled out and came back still looking pressed, a focus ring left on
@@ -383,6 +387,7 @@ static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool i
 
 #if LUMILANG_RECORDS
 bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */
+bool (*lumilang_dump_template_fn)(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
 
 /* POC: live_fields()'s window of a list realised as it scrolls and the item a row of one stands for, into `out`. */
 static void record_window(const lumilang_dump_record_t *row, char *out, size_t cap)
@@ -427,7 +432,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     lumilang_json_escape(fields.note, sizeof fields.note, row->note);
     dump_fields(&fields, out);
     fputs(",\"record\":true", out);
-    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->font, row, out);
+    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->text_font ? row->text_font : row->font, row, out);
 }
 #endif
 
@@ -455,6 +460,29 @@ static void dump_key_body(lv_obj_t *sheet, int index, FILE *out)
             "an on-screen keyboard key: ten letters across with a 0.8 mm gap is the row people type on, and a press in a gap goes to the nearer key");
 }
 
+#if LUMILANG_RECORDS
+/* The records `obj` draws, a `@@W` line each (with `tmpl`, `@@TW`); a list is noted for its template, the keyboard's
+ * sheet is followed by its keys. */
+static void dump_records(lv_obj_t *obj, int depth, bool tmpl)
+{
+    lumilang_dump_record_t record;
+    for (int index = 0; lumilang_dump_record_fn && lumilang_dump_record_fn(obj, index, &record); index++) {
+        printf("%s {", tmpl ? "@@TW" : "@@W");
+        dump_record_body(obj, &record, tmpl, stdout);
+        printf(",\"depth\":%d}\n", depth + record.depth);
+        if (record.virt && !tmpl && s_dump_list_count < DUMP_MAX_VIRT) {
+            s_dump_lists[s_dump_list_count].object = obj;
+            s_dump_lists[s_dump_list_count++].record = record.record;
+        }
+        for (int key = 0, keys = record.keys && !tmpl ? lumilang_keyboard_keys(NULL) : 0; key < keys; key++) {
+            printf("@@W {");
+            dump_key_body(NULL, key, stdout);
+            printf(",\"depth\":%d}\n", depth + record.depth + 1);
+        }
+    }
+}
+#endif
+
 /* One `@@W` line (with `tmpl`, a template's `@@TW`), then the children in
  * z-order: TREEDUMP.md makes that order the format, so never sort it. */
 static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
@@ -468,17 +496,7 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
     printf(",\"depth\":%d}\n", depth);
 
 #if LUMILANG_RECORDS   /* drawn in the object's own draw, so under its child objects */
-    lumilang_dump_record_t record;
-    for (int index = 0; lumilang_dump_record_fn && lumilang_dump_record_fn(obj, index, &record); index++) {
-        printf("%s {", tmpl ? "@@TW" : "@@W");
-        dump_record_body(obj, &record, tmpl, stdout);
-        printf(",\"depth\":%d}\n", depth + record.depth);
-        for (int key = 0, keys = record.keys && !tmpl ? lumilang_keyboard_keys(NULL) : 0; key < keys; key++) {
-            printf("@@W {");
-            dump_key_body(NULL, key, stdout);
-            printf(",\"depth\":%d}\n", depth + record.depth + 1);
-        }
-    }
+    dump_records(obj, depth, tmpl);
 #endif
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
@@ -622,11 +640,37 @@ void lumilang_dump_panel(void)
     printf("}}\n");
 }
 
+/* A template block's head: `of` names the container; `item` is always 0, a fixed and stated choice rather than whichever
+ * item happened to be realised. @req UI-15 */
+static void dump_template_head(const char *of)
+{
+    char esc_of[64];
+    lumilang_json_escape(esc_of, sizeof esc_of, of);
+    printf("@@TEMPLATE {\"of\":\"%s\",\"item\":0}\n", esc_of);
+}
+
+#if LUMILANG_RECORDS
+/* A list record's template block as an object's: its head (no row), then a `@@TW` line a row, the item's root at 0. */
+static void dump_template_row(lv_obj_t *host, const char *of, const lumilang_dump_record_t *row)
+{
+    if (!row) {
+        dump_template_head(of);
+        return;
+    }
+    printf("@@TW {");
+    dump_record_body(host, row, true, stdout);
+    printf(",\"depth\":%d}\n", row->depth - 1);
+}
+#endif
+
 void lumilang_dump_tree(lv_obj_t *root)
 {
     lumilang_dump_panel();
     printf("@@TREE_BEGIN\n");
     s_dump_n_virt = 0;
+#if LUMILANG_RECORDS
+    s_dump_list_count = 0;
+#endif
     s_layer = "screen";
     if (root) {
         dump_node(root, 0, false);
@@ -640,19 +684,18 @@ void lumilang_dump_tree(lv_obj_t *root)
 
     /* One `@@TEMPLATE`/`@@TW` block per virtualised container the walk just
      * found, after every `@@W` line and still inside `@@TREE_BEGIN`/`_END` -
-     * lumilang/TREEDUMP.md's console-stream example. `of` names the container;
-     * `item` is always 0, a fixed and stated choice rather than whichever
-     * item happened to be realised. @req UI-15 */
+     * lumilang/TREEDUMP.md's console-stream example. */
     for (int i = 0; i < s_dump_n_virt; i++) {
         lv_obj_t *container = s_dump_virt[i];
         lv_obj_t *tmpl_root = lumilang_node_template(container);
         if (!tmpl_root) continue;
-        const char *of = lumilang_obj_id(container);
-        char esc_of[64];
-        lumilang_json_escape(esc_of, sizeof esc_of, of);
-        printf("@@TEMPLATE {\"of\":\"%s\",\"item\":0}\n", esc_of);
+        dump_template_head(lumilang_obj_id(container));
         dump_node(tmpl_root, 0, true);
     }
+#if LUMILANG_RECORDS
+    for (int list = 0; list < s_dump_list_count && lumilang_dump_template_fn; list++)
+        lumilang_dump_template_fn(s_dump_lists[list].object, s_dump_lists[list].record, dump_template_row);
+#endif
 
     printf("@@TREE_END\n");
     fflush(stdout);
