@@ -742,7 +742,7 @@ static void tree_turns_eased(uint16_t binding)
 }
 
 /* The trees on `container` dropped with the objects lumilang.c cleans from it: none reads the document freed next. */
-/* @cost O(trees x (nodes + looks + icons + events)) per call; as tree_drop */
+/* @cost O(trees x (nodes + looks + icons + events + hosts x dyn x ptx)) per call; as tree_drop */
 static void tree_container_drop(const lv_obj_t *container)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
