@@ -433,6 +433,20 @@ static const luminode_unknown_t *cls_unknown_from(const luminode_doc_t *d, uint1
     return d->unknown + low;
 }
 
+/* `ix`'s slots filled from `obj`'s members named outside the format, the first of each name. */
+/* @cost O(classes) per index; one walk of the members beside one of unknown[] */
+static void cls_ix_fill(cls_ix_t *ix, lumiv_t obj)
+{
+    const luminode_unknown_t *u = cls_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */
+    for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
+        while (u < end && u->node < k) u++;
+        if (u == end || u->node != k || luminode_key(obj.d, k) != LUMIK_UNKNOWN || cls_ix_find(ix, obj.d, u->off)) continue;   /* a later duplicate: the walk stops at the first */
+        uint32_t h = off_hash(u->off) >> 16 & ix->mask;
+        while (ix->slot[h]) h = (h + 1u) & ix->mask;
+        ix->slot[h] = (uint16_t) (u - obj.d->unknown + 1);
+    }
+}
+
 /* `obj`'s index, built on its first lookup; one with no `slot` says the object is small enough to walk. */
 /* @cost O(classes) per document; classes = the classes table (voxel 130); bounded: built once, then a 4-slot cache */
 static const cls_ix_t *cls_ix_of(lumiv_t obj)
@@ -442,16 +456,7 @@ static const cls_ix_t *cls_ix_of(lumiv_t obj)
     unsigned n = luminode_type(obj.d, obj.h) == LUMIN_OBJECT ? luminode_len(obj.d, obj.h) : 0, cap = 16;
     while (cap < 2u * n) cap <<= 1;
     cls_ix_t ix = { obj.d->serial, obj.h, (uint16_t) (cap - 1u), NULL };
-    if (n >= CLS_IX_MIN && n <= 0x7FFFu && (ix.slot = lumilang_calloc(cap, sizeof(uint16_t)))) {
-        const luminode_unknown_t *u = cls_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */
-        for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
-            while (u < end && u->node < k) u++;
-            if (u == end || u->node != k || luminode_key(obj.d, k) != LUMIK_UNKNOWN || cls_ix_find(&ix, obj.d, u->off)) continue;   /* a later duplicate: the walk stops at the first */
-            uint32_t h = off_hash(u->off) >> 16 & ix.mask;
-            while (ix.slot[h]) h = (h + 1u) & ix.mask;
-            ix.slot[h] = (uint16_t) (u - obj.d->unknown + 1);
-        }
-    }
+    if (n >= CLS_IX_MIN && n <= 0x7FFFu && (ix.slot = lumilang_calloc(cap, sizeof(uint16_t)))) cls_ix_fill(&ix, obj);
     cls_ix_t *slot = &s_cls_ix[s_cls_ix_next];
     s_cls_ix_next = (uint8_t) ((s_cls_ix_next + 1u) % CLS_IX_N);
     free(slot->slot);
