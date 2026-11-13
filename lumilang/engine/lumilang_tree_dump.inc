@@ -6,6 +6,59 @@
 
 /* --------------------------------------------------------------------------------------------------------- dump -- */
 
+/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
+ * an item's root (mark_item()); -1 for any other. */
+/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
+static int tree_virt_item(uint16_t at)
+{
+    uint16_t list = s_tree.n[at].parent;
+    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
+    return frame ? (int) frame->packed - 1 : -1;
+}
+
+/* What a dump gives field record `at` as its text: what it shows, a password's bullets (lumilang_input_text()). */
+/* @cost O(options x chars) per call; as input_shown */
+static const char *tree_field_shown(uint16_t at)
+{
+    static char shown[LUMILANG_INPUT_BYTES];
+    const input_field_t *field = tree_field_of(at);
+    bool placeholder;
+    return field ? input_shown(field, shown, sizeof shown, &placeholder) : "";
+}
+
+/* The opacity the record's fill covers what is under it with: its fill's, else its own `background-opacity`. */
+static lv_opa_t tree_fill_opacity(const tree_node_t *record)
+{
+#if LUMILANG_FILL
+    const tree_paint_t *paint = tree_paint_of(record);
+    if (paint && paint->fill) return paint->fill->opacity;
+#endif
+    return record->bg_opa;
+}
+
+/* The ground the record gives what lies over it, as lumilang_node_fill_ends() and the dump's ground_stops() read an
+ * object's: its fill's two end stops, else its colour at both ends. False: it does not hide what is under. */
+static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_color_t *far_stop)
+{
+    if (tree_fill_opacity(record) < LV_OPA_80) return false;
+    *near_stop = *far_stop = record->bg;
+#if LUMILANG_FILL
+    const tree_paint_t *paint = tree_paint_of(record);
+    if (paint && paint->fill && paint->fill->recipe.stops > 1) *far_stop = paint->fill->stop[2];
+#endif
+    return true;
+}
+
+/* The verb an action reports (action_verb()), copied into `out` so a bound verb's one room may serve the next; NULL none. */
+/* @cost O(keys + bytes) per action; as action_verb */
+static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
+{
+    const char *verb = action_verb(context, NULL, action);
+    if (!verb) return NULL;
+    strlcpy(out, verb, capacity);
+    return out;
+}
+
 /* The tree that draws in place of `object`'s children, when its entry points may run. */
 /* @cost O(trees) per object; trees = the trees alive */
 static tree_t *tree_drawing(const lv_obj_t *object)
