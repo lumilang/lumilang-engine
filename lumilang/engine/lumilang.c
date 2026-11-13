@@ -1014,7 +1014,7 @@ static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *m
     if ((differs || running) && e->kind == LUMIP_TEXT && value_fades(c, binding) && trig_swap_text(e->obj, shown)) {   /* @req UI-66 */
         (*moved)++;
     } else if (differs) {
-        text_patch(e->obj, shown);
+        text_set(e->obj, shown);
         (*moved)++;
     }
 }
@@ -2362,20 +2362,6 @@ static void recolour_styles(lv_obj_t *o, const recolour_t *r)
     }
 }
 
-/* A run's own colour; one it inherits follows its parent's styles. */
-/* @cost O(runs x tokens) per widget; runs <= TEXT_RUNS_MAX; bounded: tokens are the theme's few colours */
-static bool recolour_runs(lv_obj_t *widget, const recolour_t *colours)
-{
-    bool moved = false;
-#ifndef LUMILANG_LVGL_MOCK
-    text_runs_t *runs = text_runs_of(widget);
-    for (int run_index = 0; runs && run_index < runs->count; run_index++) moved |= (runs->run[run_index].own & RUN_COLOR) && recolour(colours, &runs->run[run_index].color);
-#else
-    (void) widget; (void) colours;
-#endif
-    return moved;
-}
-
 /* A fill's stops and ink, from their tokens' new colours. */
 /* @cost O(1) per widget; bounded: three stops */
 static void paint_recolour(lv_obj_t *widget, const recolour_t *colours)
@@ -2474,7 +2460,7 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
 }
 
 /* What a line or a shapes group paints from its own copy, and every child. */
-/* @cost O(widgets x (shapes + runs x looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
+/* @cost O(widgets x (shapes + looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
@@ -2483,7 +2469,6 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     bool moved = recolour_line(line_draw_of(o), r);
     moved |= shadow_recolour(o, g, r);
     moved |= recolour_group(g, r);
-    moved |= recolour_runs(o, r);
     if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
     if (moved) lv_obj_invalidate(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
