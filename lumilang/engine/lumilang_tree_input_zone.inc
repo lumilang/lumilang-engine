@@ -91,11 +91,16 @@ static tree_grab_t *tree_grab_new(ctx_t *c, tree_node_t *r, int words)
     return grab;
 }
 
-/* `drag` on a box, row or col: the record takes the finger and hears every press inside it (apply_drag()). */
+/* `drag` on a box, row or col: the record takes the finger and hears every press inside it (apply_drag()); a `bind`
+ * that binds nothing (beside `value`, on another kind) is logged and counted as bind_refused() does it; another kind
+ * looks it up only in a document whose cover walk met one (TREE_BIND_IGNORED). */
 /* @cost O(depth) per node; the ancestors asked for a drag */
 static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    bool bound = (r->kind == TK_SLIDER || r->kind == TK_ARC) && control_bound(P(c, node, LUMIK_VALUE), LUMIVV_SLIDER) && lumiv_ok(lumiv_get(node, LUMIK_BIND));   /* a one-part drag with no `drag` object (apply_drag()): along a slider, round an arc's ring */
+    bool binds = r->kind == TK_SLIDER || r->kind == TK_ARC;
+    lumiv_t bind = binds || (s_tree.marks & TREE_BIND_IGNORED) ? lumiv_get(node, LUMIK_BIND) : lumiv_none();
+    bool bound = binds && control_bound(P(c, node, LUMIK_VALUE), LUMIVV_SLIDER) && lumiv_ok(bind);   /* a one-part drag with no `drag` object (apply_drag()): along a slider, round an arc's ring */
+    bind_refused(c, bind, bound);
     if (!lumiv_ok(P(c, node, LUMIK_DRAG)) && !bound) return;
     bool inside = false;
     for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = above->press_kind & TIN_DRAG;

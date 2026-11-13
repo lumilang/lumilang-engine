@@ -38,6 +38,10 @@ void lumilang_focus_group(lv_obj_t *holder);
 bool lumilang_keyboard_open(void);
 bool lumilang_keyboard_back(void);
 
+/* Every record scroller held still (true) until released (false): the bottom strip's stroke is the gesture layer's,
+ * as an object is held by taking its LV_OBJ_FLAG_SCROLLABLE off. @req UI-5 */
+void lumilang_scroll_hold(bool hold);
+
 /* Whether a finger is on the glass: a screen that redraws on a timer waits for it to lift, or the press is lost
  * with the widget it landed on (lumilang/TOUCH.md rule 6). */
 bool lumilang_touch_down(void);
