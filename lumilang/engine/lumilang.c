@@ -747,10 +747,11 @@ const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
 #define WHY_RESET() ((void) 0)
 #endif
 
-/* The records that read the state read it again; false when one needs a build, and then nothing on the glass moved. */
+/* The records that read the state read it again; false when they do not describe the screen or one needs a build, and then nothing on the glass moved. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch */
 static bool fast_patch(luminode_doc_t *state)
 {
+    if (!s_lumip_describes_screen) return false;
     const luminode_doc_t *outer = s_state_patching;
     bool patching = s_patching;
     s_state_patching = state;   /* what a record laid out in here reads (#3091) */
@@ -907,13 +908,6 @@ int lumilang_builds_debug(void)
 }
 #endif
 
-/* Two parses of one state: the parser is deterministic, so equal text gives
- * an equal document, and an equal document is an equal state. */
-static bool same_state(const luminode_doc_t *a, const luminode_doc_t *b)
-{
-    return luminode_same(a, b);
-}
-
 /* Static documents use a compact FNV-1a identity and byte length. This is
  * only a document routing key: state always enters the parsed fast-patch
  * path. A collision can delay a static replacement, so this optimisation is
@@ -941,10 +935,6 @@ static bool same_keys(void)
         s_key_round == s_round;
 }
 
-/* The same document, a different state: patch what moved rather than build the
- * tree again, keeping every widget's `user_data` id valid. An identical state is
- * a skip even for an unpatchable document: a rebuild drops a press in flight.
- * True when `report` is answered. @req DEV-3 */
 /* The state a patch reads, or false with nothing taken when it is over LUMILANG_STATE_MAX_BYTES: parse_state() refuses
  * it then, once. */
 /* @cost O(len) per state; as luminode_parse */
@@ -971,7 +961,7 @@ static bool server_pass(luminode_doc_t *state)
     s_wr_mask = state && s_state_owned ? s_local_keys : LUMIP_KEYS_ALL;
     s_write_was = s_state_owned;
     s_write_now = state && s_state_owned ? state : NULL;
-    bool patched = s_lumip_describes_screen && fast_patch(state);
+    bool patched = fast_patch(state);
     if (patched) {
         luminode_doc_t *was = s_state_owned;
         s_state_owned = state;
@@ -984,16 +974,23 @@ static bool server_pass(luminode_doc_t *state)
     return patched;
 }
 
-/* The state the server sent is the one already patched in, and no shared key waits to be sent. */
+/* The state the server sent is the one already patched in (equal text parses to an equal tree), and no shared key waits to be sent. */
 /* @cost O(keys) per patch; as shared_pending */
 static bool state_unchanged(const luminode_doc_t *state)
 {
-    return state && s_state_owned && same_state(state, s_state_owned) && !shared_pending();
+    return state && s_state_owned && luminode_same(state, s_state_owned) && !shared_pending();
 }
 
+/* The same document, a different state: what moved patched rather than built again. No state before or now, or the
+ * state already up, is a skip even for an unpatchable document: a rebuild drops a press in flight. True when `report`
+ * is answered. @req DEV-3 */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as fast_patch */
-static bool patch_screen(const char *state_json, lumilang_report_t *report)
+static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
 {
+    if (!state_json && !s_state_owned) {
+        *report = s_last_report;
+        return true;
+    }
     bool given = state_json == lumilang_state_tree;
     luminode_doc_t *st;
     if (!patch_state_read(state_json, &st)) {
@@ -1016,17 +1013,6 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
     if (given) lumilang_state_give(st);   /* the rebuild takes it next */
     else luminode_free(st);
     return false;
-}
-
-/* No state before or now is a skip; otherwise patch_screen(). */
-/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as fast_patch */
-static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
-{
-    if (!state_json && !s_state_owned) {
-        *report = s_last_report;
-        return true;
-    }
-    return patch_screen(state_json, report);
 }
 
 /* The retained set as a parsed_t, still owned by the s_* fields. */
@@ -1301,7 +1287,7 @@ static void local_rebuild(void *unused)
 {
     (void) unused;
     lv_obj_t *old = lv_screen_active();
-    if (!s_doc_owned || !old || old != s_tracked_scr) return;
+    if (!retained_up()) return;
     when_memo_clear();
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
@@ -1315,16 +1301,8 @@ static void local_rebuild(void *unused)
     track_screen(scr, &report);
 }
 
-/* After a patch that followed: its layout, then the looks read again. */
-/* @cost O(looks x node_sets x node_sets) per patch; as trig_restate */
-/* @lv-obj-del CF1 patch_finish.arm: lv_obj_update_layout -> trig_restate */
-static void patch_finish(void)
-{
-    trig_restate(screen_ctx(0));
-}
-
 /* The patch pass over what local state moved. */
-/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + looks x node_sets x node_sets) per local write; as fast_patch and patch_finish */
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + looks x node_sets x node_sets) per local write; as fast_patch and trig_restate */
 static bool patch_local(bool finger)
 {
     if (finger && !s_local_keys) return true;   /* a finger's write that moved no key: nothing to read again */
@@ -1332,22 +1310,23 @@ static bool patch_local(bool finger)
     s_local_finger = finger;
     s_wr_on = finger;   /* Only the keys a finger moved need reading in its pass. */
     s_wr_mask = s_local_keys;
-    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned);
-    s_local_pass = s_local_finger = false;   /* cleared before the finish: its layout and looks run outside the pass */
+    bool patched = fast_patch(s_state_owned);
+    s_local_pass = s_local_finger = false;   /* cleared first: the looks read again outside the pass */
     if (patched) {
-        patch_finish();
+        /* @lv-obj-del CF1 patch_finish: lv_obj_update_layout -> trig_restate */
+        trig_restate(screen_ctx(0));
         s_local_keys = 0;
     }
     s_wr_on = false;
     return patched;
 }
 
-/* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
+/* Out of the event that wrote it: the patch pass over every key, else the screen built again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per local write; as patch_local, else local_rebuild's build */
 static void patch_flip(void *unused)
 {
     (void) unused;
-    if (s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active() && !patch_local(false))
+    if (retained_up() && !patch_local(false))
         local_rebuild(NULL);
 }
 
@@ -1859,10 +1838,10 @@ int lumilang_values_apply(void)
     if (!s_g_moved) return 0;
     s_g_moved = false;
     global_refresh();
-    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return 0;
-    if (s_lumip_describes_screen && fast_patch(s_state_owned)) {
+    if (!retained_up()) return 0;
+    if (fast_patch(s_state_owned)) {
         s_g_patches++;
-        patch_finish();
+        trig_restate(screen_ctx(0));
         return 1;
     }
     lv_async_call(local_rebuild, NULL);   /* the retained document built again, not under the host's timer */
