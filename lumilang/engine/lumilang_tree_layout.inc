@@ -523,13 +523,18 @@ static int32_t tree_height_at(uint16_t at, int32_t width, int32_t room)
     return height;
 }
 
+/* Record `r`'s content box, where its children are placed. */
+static tree_flow_t tree_content_flow(const tree_node_t *r)
+{
+    return (tree_flow_t) { .cx = r->x + tree_inset(r, 3), .cy = r->y + tree_inset(r, 0), .cw = r->w - tree_pad_sum(r, true), .ch = r->h - tree_pad_sum(r, false) };
+}
+
 /* Every shown child sized in the content box; a weight that wraps is as high as the width the layout before dealt it
  * makes it (none at first: one track), and tree_rewrapped() asks for the layout again where its share moved. */
 /* @cost O(nodes) per layout; nodes = the record's subtree, each child's subtree measured once per axis; bounded: tree_measure's walk is the subtree's */
 static tree_flow_t tree_measure_kids(tree_node_t *r)
 {
-    tree_flow_t f = { .cx = r->x + tree_inset(r, 3), .cy = r->y + tree_inset(r, 0), .cw = r->w - tree_pad_sum(r, true),
-                      .ch = r->h - tree_pad_sum(r, false) };
+    tree_flow_t f = tree_content_flow(r);
     f.row = r->kind == TK_ROW;
     bool flow = tree_flows_along(r, f.row);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
