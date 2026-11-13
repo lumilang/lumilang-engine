@@ -6,13 +6,9 @@
 #include "lumilang.h"   /* LUMILANG_RECORDS, which the declarations below read */
 #include "lvgl.h"
 
-/* @req LAB-13. Off in a chip image unless its build asks (PANEL_TREE_DUMP): calling a dump function there fails to link. */
+/* @req LAB-13. On unless the build sets it: the esp-idf port sets 0 unless PANEL_TREE_DUMP; a dump call then fails to link. */
 #ifndef LUMILANG_TREE_DUMP
-#ifdef ESP_PLATFORM
-#define LUMILANG_TREE_DUMP 0
-#else
 #define LUMILANG_TREE_DUMP 1
-#endif
 #endif
 
 /* @@PANEL, then @@TREE_BEGIN, one @@W line per widget depth-first,

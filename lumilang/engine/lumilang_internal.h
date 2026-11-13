@@ -710,6 +710,12 @@ static inline lv_event_cb_t event_dsc_cb(const lv_event_dsc_t *d)
 {
     return d->cb;
 }
+
+/* Whether one of the object's own events is being sent now. */
+static inline bool event_list_running(const lv_obj_t *object)
+{
+    return object->spec_attr && object->spec_attr->event_list.is_traversing;
+}
 #else
 static inline uint32_t event_dsc_count(lv_obj_t *obj)
 {
@@ -724,6 +730,12 @@ static inline lv_event_dsc_t *event_dsc_at(lv_obj_t *obj, uint32_t index)
 static inline lv_event_cb_t event_dsc_cb(lv_event_dsc_t *d)
 {
     return lv_event_dsc_get_cb(d);
+}
+
+static inline bool event_list_running(const lv_obj_t *object)
+{
+    (void) object;
+    return false;   /* the fake LVGL sends no event over a kept list */
 }
 #endif
 

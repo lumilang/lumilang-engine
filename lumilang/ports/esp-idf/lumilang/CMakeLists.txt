@@ -112,6 +112,8 @@ endif()
 # @req LAB-13. The tree dump and TREE's answer, PUBLIC so ctrl_channel.c sees it; lumilangdump reads the dump, so it implies it.
 if(PANEL_TREE_DUMP OR PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=1)
+else()
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=0)
 endif()
 
 # @req UI-96. A mono panel draws D (Terminus-DF, lumilang_fonts.h) by default; PANEL_MONO_FACES=T builds today's cut.
@@ -122,4 +124,10 @@ if(DEFINED ENV{PANEL_MONO_FACES})
         message(FATAL_ERROR "lumilang: PANEL_MONO_FACES=$ENV{PANEL_MONO_FACES} is none of ${lumilang_mono_tags}")
     endif()
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_MONO_FACES=${lumilang_mono_index})
+endif()
+
+# @req UI-33. A records image builds no LVGL chart; PUBLIC, so every unit including lvgl.h agrees with LVGL's own objects.
+if(lumilang_records)
+    idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+    target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
 endif()

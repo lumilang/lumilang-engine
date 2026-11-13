@@ -14,7 +14,7 @@
 
 typedef struct {
     lv_color_t bg, grad, border;
-    lv_opa_t bg_opa, border_opa, opa;
+    lv_opa_t bg_opa, pad, opa;   /* pad zero: a border draws opaque under `opa` */
     uint8_t grad_dir;
     uint8_t reads;     /* while `picks` is known, the keys its classes read (SHAPES_KEY_*); not what it paints */
     uint16_t picks;    /* the branches its classes' conditions took (class_picks()), 0 unknown */
@@ -53,7 +53,7 @@ typedef struct {
     union {
         struct { uint8_t rep, bits; } c;   /* what every kind starts with */
         struct { uint8_t rep, bits; uint16_t pts; uint8_t width, opa; lv_color_t color, fill; float rot; } l;   /* packed `points` */
-        struct { uint8_t rep, bits; int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; uint8_t glow; } b;   // namecheck: ok existing names, a light's glow added
+        struct { uint8_t rep, bits; int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, pad, opa; uint8_t glow; } b;   // namecheck: ok existing names, a light's glow added
         /* a `label`: its text at g->text + text, its font role (0: the group's font) and colour; its box hugs the text */
         struct { uint8_t rep, bits; uint16_t text, role; uint8_t cap; lv_color_t color; lv_opa_t opa; } t;
     };
@@ -271,6 +271,7 @@ static int32_t group_line_space(const shapes_t *group)
  * was), so the frame serves a draw clipped inside it. */
 typedef struct { int16_t x1, y1, x2, y2; } area16_t;
 typedef struct { area16_t drawn, box; uint16_t at; } frame_place_t;
+LUMIV_INLINE lv_area_t area_wide(area16_t area) { return (lv_area_t) { area.x1, area.y1, area.x2, area.y2 }; }
 struct shapes_frame { frame_place_t *place; uint16_t *slot; area16_t cut; int16_t px[]; };   /* slot[run]: its first place, then each run's span */
 
 /* The group's cap_bind `binding` slots, right after it in its block; a group with runs keeps after them its frame's
@@ -371,7 +372,6 @@ static void shape_hairline(ctx_t *c, lumiv_t st, lumiv_t when, lumiv_t bg, shape
     if (lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
     p->border_w = 1;
     p->border = c->shapes->outline;
-    p->border_opa = LV_OPA_COVER;
 }
 
 /* @cost O(keys) per shape; keys <= 48 (a style's) */
@@ -466,7 +466,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
     memset(p, 0, sizeof *p);
     p->border = c->shapes->outline;
     p->bg_opa = LV_OPA_TRANSP;
-    p->border_opa = p->opa = LV_OPA_COVER;
+    p->opa = LV_OPA_COVER;
     line_draw_t *ld = sh->ld;
     if (ld) {
         ld->color = ld->fill_color = c->shapes->outline;
@@ -742,7 +742,6 @@ static void record_box_paint(shape_paint_t *paint, const shape_st_t *record)
     paint->bg = record->b.bg;
     paint->border = record->b.border;
     paint->bg_opa = record->b.bg_opa;
-    paint->border_opa = record->b.border_opa;
     paint->opa = record->b.opa;
     paint->border_w = record->b.border_w;
     paint->radius = record->b.radius;
@@ -763,7 +762,7 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
                        .total = rep ? g->rep[rep - 1].total : 0, .rbind = rep ? g->rep[rep - 1].rbind : 0, .rep = rep };
     if (t->flags & ST_BOX) {
         if (t->flags & ST_CLOSED) {   /* a text, drawn by shape_text_draw(); as a shape it paints nothing but takes its box */
-            one->paint = (shape_paint_t) { .bg_opa = LV_OPA_TRANSP, .border_opa = LV_OPA_TRANSP, .opa = t->t.opa };
+            one->paint = (shape_paint_t) { .bg_opa = LV_OPA_TRANSP, .opa = t->t.opa };
             return one;
         }
         record_box_paint(&one->paint, t);
@@ -913,6 +912,7 @@ static void run_pixels_load(const shapes_run_t *table, line_draw_t *line, uint32
         line->pt[point] = (lv_point_precise_t) { head[0] + near[2u * point], head[1] + near[2u * point + 1u] };
 }
 
+#ifndef LUMILANG_LVGL_MOCK   /* as its one caller, run_outside() */
 /* The box instance `instance`'s `points` pixels span, into `span`, read where a table keeps them from `head`
  * (run_pixels_head()). */
 /* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
@@ -930,6 +930,7 @@ static void run_pixels_span(const int16_t *head, uint8_t points, uint32_t instan
     }
     *span = (lv_area_t) { x1 + x, y1 + y, x2 + x, y2 + y };
 }
+#endif
 
 /* run_pixels_same() where both keep pixels. */
 /* @cost O(pts) per instance; as run_pixels_read */
@@ -1316,7 +1317,6 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
         record->b.bg = paint->bg;
         record->b.border = paint->border;
         record->b.bg_opa = paint->bg_opa;
-        record->b.border_opa = paint->border_opa;
         record->b.opa = paint->opa;
         return;
     }
@@ -2807,22 +2807,23 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
 
 typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;
 
-static int64_t area_px(const lv_area_t *a)
+static uint32_t area_px(const lv_area_t *a)
 {
-    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+    return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
 }
 
 /* Joined where the union costs little more than the two (a quarter), or when the list is full. */
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 {
-    int best = -1;
-    int64_t best_grow = INT64_MAX;
+    int best = 0;
+    int32_t best_grow = INT32_MAX;
     for (int k = 0; k < d->n; k++) {
         lv_area_t u = d->a[k];
         area_join(&u, r);
-        int64_t sum = area_px(&d->a[k]) + area_px(r), grow = area_px(&u) - sum;
-        if (grow * 4 <= sum) { d->a[k] = u; return; }
+        uint32_t two = area_px(&d->a[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
+        int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
+        if (grow <= sum >> 2) { d->a[k] = u; return; }
         if (grow < best_grow) { best_grow = grow; best = k; }
     }
     if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
@@ -3936,7 +3937,7 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     }
     d.border_width = p->border_w;
     d.border_color = p->border;
-    d.border_opa = p->border_w ? p->border_opa : LV_OPA_TRANSP;
+    d.border_opa = p->border_w ? LV_OPA_COVER : LV_OPA_TRANSP;
     d.border_side = LV_BORDER_SIDE_FULL;
     /* lv_obj_init_draw_rect_dsc()'s whole-node `opa`, under its ancestors' (the layer's). */
     lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
@@ -4378,7 +4379,7 @@ static bool frame_run(shapes_t *group, struct shapes_frame *frame, ctx_t *contex
     uint32_t count = run_instances(run), next = 1;   /* the rank of the next shown instance past the first */
     bool ranked = (record->flags & ST_BOX) && run_kept(table, count) < count;
     frame_cull_t cull;
-    lv_area_t cut = { frame->cut.x1, frame->cut.y1, frame->cut.x2, frame->cut.y2 };
+    lv_area_t cut = area_wide(frame->cut);
     frame_cull_open(&cull, table, record, &cut, content);
     uint16_t *span = &frame->slot[group->run_count + 2u * RUN_SLOT(run->run)];
     span[0] = span[1] = 0;
@@ -4417,7 +4418,7 @@ static bool frame_wanted(shapes_t *group, const lv_area_t *content, const lv_are
 {
     if (!group->run_count) return false;   /* runs only: no peak elsewhere */
     const struct shapes_frame *held = group_frame(group);
-    lv_area_t was = held ? (lv_area_t) { held->cut.x1, held->cut.y1, held->cut.x2, held->cut.y2 } : (lv_area_t) { 0, 0, -1, -1 };
+    lv_area_t was = held ? area_wide(held->cut) : (lv_area_t) { 0, 0, -1, -1 };
     if (held && (was.x2 < was.x1 || area_within(clip, &was))) return false;   /* this refresh's serves it */
     if (held) shapes_snap_forget(group);   /* a cut one, and a draw past its cut */
     *cut = refresh_area();
@@ -4440,7 +4441,7 @@ static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_are
     if (!frame) return;
     frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
     frame->slot = (uint16_t *) (frame->place + places);
-    frame->cut = (area16_t) { (int16_t) cut.x1, (int16_t) cut.y1, (int16_t) cut.x2, (int16_t) cut.y2 };   /* screen rows and columns */
+    frame->cut = area16(&cut);   /* screen rows and columns */
     ctx_t context;
     shapes_ctx(group, shapes_state(group), &context);
     uint16_t pixels = 0, place = 0;
@@ -4461,14 +4462,14 @@ LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes
                                    const lv_area_t *clip, const run_paints_t *paints)
 {
     if (place->drawn.x2 < place->drawn.x1) return NULL;
-    lv_area_t drawn = { place->drawn.x1, place->drawn.y1, place->drawn.x2, place->drawn.y2 };
+    lv_area_t drawn = area_wide(place->drawn);
     lv_area_t on_screen = area_on_screen(&drawn, content);
     if (!line_area_clip(&on_screen, clip)) return NULL;
     shape_t *placed = shape_load(group, shape, view, line);
     const int16_t *pixels = frame->px + place->at;
     for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++)
         placed->ld->pt[point] = (lv_point_precise_t) { pixels[2u * point], pixels[2u * point + 1u] };
-    placed->box = (lv_area_t) { place->box.x1, place->box.y1, place->box.x2, place->box.y2 };
+    placed->box = area_wide(place->box);
     placed->hidden = false;
     placed->vis = true;
     placed->drawn = drawn;
