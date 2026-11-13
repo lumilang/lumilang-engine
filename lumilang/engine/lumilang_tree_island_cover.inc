@@ -243,10 +243,11 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
     { LUMIK_OPACITY, TCK_SHAPE, TC_CLASS, TV_PLAIN },   /* compose: a class's fade of a line or polygon (a node's own `opacity` is unread on objects) */
     { LUMIK_OPACITY, TCK(TK_POLYGON), TC_LOOK, TV_PLAIN },   /* looks: a polygon's fade in a `while` entry, as the objects' look fades it */
-    { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
-    { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
+    { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },   /* looks: a polygon's passes, its fade's and its turn's */
+    { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },
     { LUMIK_FROM, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_DURATION, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
+    { LUMIK_MIN, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* looks: an entry's shortest hold, which look_release() waits out on both paths */
     { LUMIK_TIMING_FUNCTION, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_TRANSITION_PROPERTY, TCK_BOXES | TCK_TEXT, TC_NODE | TC_CLASS | TC_LOOK, TV_ANY },
     /* input */
@@ -258,7 +259,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
-    { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
+    { LUMIK_ROTATE, TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },   /* motion: a look's turn of a picture by its own transform (tree_picture_place()), of a polygon through its points (tlook_own_put()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
     { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
