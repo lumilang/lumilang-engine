@@ -15,28 +15,63 @@ static tree_t *tree_drawing(const lv_obj_t *object)
     return NULL;
 }
 
-/* A label's text as it is drawn, a cut one with its "...", as the objects' label holds it. */
-/* @cost O(len) per label; as tree_label_text */
-static const char *tree_dump_shown(const tree_node_t *r)
+/* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
+static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && !r->pic && r->text; }
+
+/* A record's text as it is drawn in `box`, a cut one with its "...", as the objects' label holds it; one buffer for
+ * every row, which is written out before the next is read. */
+/* @cost O(len) per call; as tree_label_text */
+static const char *tree_dump_drawn(const tree_node_t *r, const lv_font_t *font, lv_text_align_t align, lv_area_t box)
 {
     static char shown[LUMILANG_TEXT_MAX];
-    lv_area_t box;
-    tree_area(r, &box);
-    box = (lv_area_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) };
     lv_text_attributes_t attributes;
     lv_point_t size = { 0, 0 };
-    snprintf(shown, sizeof shown, "%s", tree_label_text(r, tree_font(r), tree_text_align(r), &box, &attributes, &size));
+    snprintf(shown, sizeof shown, "%s", tree_label_text(r, font, align, &box, &attributes, &size));
     return shown;
 }
 
-/* The text a dump gives a record, as it gives an object: its own, a slider's value, else its first label's that shows
- * (the objects build no label hidden at the build), as that label draws it. */
-/* @cost O(children) per record; children = the record's own; bounded: a field's shown text, options x chars <= LUMILANG_CHOICES_MAX x LUMILANG_INPUT_CHARS */
-static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, char *number, size_t room)
+/* An image's `alt` as tree_draw_alt() draws it, and its caption's box in `*caption`. */
+/* @cost O(len) per image; as tree_dump_drawn */
+static const char *tree_dump_caption_shown(const tree_node_t *r, lv_area_t *caption)
 {
-    (void) c;
-    (void) node;
+    lv_area_t box;
+    tree_area(r, &box);
+    const lv_font_t *font = font_role_v(LUMIVV_CAPTION);
+    int32_t line = lv_font_get_line_height(font), top = box.y1 + lv_area_get_height(&box) / 2 - line / 2;
+    box = (lv_area_t) { box.x1, top, box.x2, top + line - 1 };
+    if (caption) *caption = box;
+    return tree_dump_drawn(r, font, LV_TEXT_ALIGN_CENTER, box);
+}
+
+/* A label's text as it is drawn. */
+/* @cost O(len) per label; as tree_dump_drawn */
+static const char *tree_dump_shown(const tree_node_t *r)
+{
+    lv_area_t box;
+    tree_area(r, &box);
+    box = (lv_area_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) };
+    return tree_dump_drawn(r, tree_font(r), tree_text_align(r), box);
+}
+
+/* A record's first label that shows and has a text: the objects build no label hidden at the build. */
+/* @cost O(children) per record; children = the record's own */
+static const tree_node_t *tree_dump_caption(const tree_node_t *r)
+{
+    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next)
+        if (s_tree.n[child].kind == TK_LABEL && tree_shown(&s_tree.n[child])) return s_tree.n[child].text ? &s_tree.n[child] : NULL;
+    return NULL;
+}
+
+/* The text a dump gives a record, as it gives an object: its own, a slider's value, else its first label's that shows
+ * (the objects build no label hidden at the build), as that label draws it, and that label's font in *font. */
+/* @cost O(children) per record; children = the record's own; bounded: a field's shown text, options x chars <= LUMILANG_CHOICES_MAX x LUMILANG_INPUT_CHARS */
+static const char *tree_dump_text(const tree_node_t *r, char *number, size_t room, const lv_font_t **font)
+{
     if (r->text && r->kind == TK_LABEL) return tree_dump_shown(r);   /* layout: as drawn */
+    if (tree_dump_captioned(r)) {
+        *font = font_role_v(LUMIVV_CAPTION);
+        return tree_dump_caption_shown(r, NULL);
+    }
     if (r->kind == TK_INPUT) return tree_field_shown((uint16_t) (r - s_tree.n));   /* controls: what a field shows */
     if (r->text) return r->text;
     const tree_reading_t *reading = r->kind == TK_SLIDER ? tree_reading_of((uint16_t) (r - s_tree.n)) : NULL;
@@ -44,10 +79,10 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
         snprintf(number, room, "%d", (int) bound_whole(reading->value, reading->shift));
         return number;
     }
-    const tree_node_t *caption = NULL;
-    for (uint16_t child = r->first; child != TREE_NONE && !caption; child = s_tree.n[child].next)
-        if (s_tree.n[child].kind == TK_LABEL && tree_shown(&s_tree.n[child])) caption = &s_tree.n[child];
-    return caption && caption->text ? tree_dump_shown(caption) : "";
+    const tree_node_t *caption = tree_dump_caption(r);
+    if (!caption) return "";
+    *font = tree_font(caption);   /* as text_font_of() reads an object's text owner */
+    return tree_dump_shown(caption);
 }
 
 /* Whether a dump shows record `at`: the objects build nothing for a node hidden as the build comes to it, nor under one
@@ -74,7 +109,11 @@ static uint16_t tree_dump_after(uint16_t at)
 
 /* The rows a dump gives record `at`: one, and for a button with a text the label the objects' button holds. */
 /* @cost O(depth) per record; as tree_dumped */
-static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : tree_captioned(s_tree.n[at].kind) && s_tree.n[at].text ? 2 : 1; }
+static int tree_dump_own(int at)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    return !tree_dumped(at) ? 0 : (tree_captioned(r->kind) && r->text) || tree_dump_captioned(r) ? 2 : 1;
+}
 
 /* The dump rows of the records before record `end` on the screen or (`top`) the top plane, in the order the tree is
  * drawn (tree_dump_record): the row a dump gives `end` itself, a scrim's its layer's hold. */
@@ -165,24 +204,44 @@ static const char *tree_dump_note(ctx_t *c, lumiv_t node)
     return length ? name_of(c, note) : NULL;
 }
 
-/* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
-/* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
-static void tree_dump_fields(int at, lumilang_dump_record_t *row)
+/* The item a template's rows read in (tree_dump_template()), none outside one: the scope a frame gives a slot's rows. */
+static lumiv_t s_dump_item;
+
+/* tree_frame_enter() for a dump row: in a template, item 0's scope and the template's own ids, as virt_template()
+ * builds it. */
+/* @cost O(frames + items) per call; as tree_frame_enter */
+static repeat_scope_t tree_dump_enter(ctx_t *c, uint16_t at)
 {
-    static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12], tap[LUMILANG_TEXT_MAX], hold[LUMILANG_TEXT_MAX];
+    repeat_scope_t frame = tree_frame_enter(c, at);
+    if (lumiv_ok(s_dump_item)) {
+        c->scope = s_dump_item;
+        c->scope_idx = 0;
+        c->template_mode = true;
+    }
+    return frame;
+}
+
+/* Record `at`'s own fields of its dump row; not inlined: wasmmeter.py maps a record's @@W line by its calls. */
+/* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
+static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_record_t *row)
+{
+    static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12], tap[LUMILANG_TEXT_MAX], hold[LUMILANG_TEXT_MAX], change[LUMILANG_TEXT_MAX];
     const tree_node_t *r = &s_tree.n[at];
     ctx_t c = tree_ctx();
     lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
-    repeat_scope_t frame = tree_frame_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
+    repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
     tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
     memset(row, 0, sizeof *row);
+    row->record = at;
     row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);   /* a bound verb reads in the instance's scope */
     row->hold = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_HOLD), hold, sizeof hold);
+    row->change = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_CHANGE), change, sizeof change);
     repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
     row->id = name;
-    row->text = tree_dump_text(&c, r, node, number, sizeof number);
+    row->font = row->text_font = tree_font(r);
+    row->text = tree_dump_text(r, number, sizeof number, &row->text_font);
     static const char *const AXES[] = { "", "x", "y", "xy" };   /* by TF_SCROLL_X | TF_SCROLL_Y */
     row->down_still = (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y);
     row->scroll = AXES[r->flags & (TF_SCROLL_X | TF_SCROLL_Y)];
@@ -195,7 +254,6 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
         row->scroll_max = r->scroll + LV_MAX(after, 0);
         row->scrolling = lv_anim_get((void *) r, tree_sweep_step) != NULL;
     }
-    row->font = tree_font(r);
     row->color = r->kind != TK_IMAGE ? tree_dump_color(r, true) : r->parent == TREE_NONE ? s_tree.color : tree_dump_color(&s_tree.n[r->parent], false);   /* an image's is the text colour around it, its tint apart */
     row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent, false);
     row->hidden = !tree_shown(r);
@@ -249,7 +307,7 @@ static void tree_dump_ground(const tree_node_t *r, lumilang_dump_record_t *row)
         row->depth++;
         if (!row->grounded && tree_dump_grounds(&s_tree.n[up], r, row)) row->grounded = true;   /* paint: a fill's or a ramp's two ends */
     }
-    if (r->kind == TK_BAR || r->kind == TK_SLIDER) {   /* kinds: a bar's or a slider's ground is its track, as tree_draw_reading paints it */
+    if (r->kind == TK_BAR || r->kind == TK_SLIDER || r->kind == TK_TOGGLE) {   /* kinds: a bar's, a slider's or a toggle's ground is its track's base */
         row->grounded = true;
         row->ground = row->ground_far = r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3);
     } else if (tree_dump_grounds(r, r, row)) {   /* a record that paints is its own ground, as an object is */
@@ -265,7 +323,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     lumiv_t txt = P(&c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_TEXT);
     char buffer[LUMILANG_TEXT_MAX];
     bool reads = false;
-    repeat_scope_t frame = tree_frame_enter(&c, (uint16_t) at);
+    repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);
     row->hidden = lumiv_ok(txt) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(txt) ? bound(&c, txt) : txt, txt, buffer, sizeof buffer, &reads);
     repeat_scope_swap(&c, &frame);
     lv_point_t size = tree_text_size(r);
@@ -286,8 +344,17 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->clickable = row->checked = row->pressed = row->focused = row->edited = row->dragging = false;
     row->ring = 0;
     row->enabled = true;
-    row->tap = row->hold = NULL;   /* values: the verbs are the button's */
+    row->tap = row->hold = row->change = NULL;   /* values: the verbs are the button's */
     row->grab_pad = -1;
+    row->cols = row->span = 0;   /* layout: no grid child */
+    if (tree_dump_captioned(r)) {
+        row->text = tree_dump_caption_shown(r, &row->area);   /* kinds: image_placeholder()'s caption, one line, no scroll */
+        row->font = font_role_v(LUMIVV_CAPTION);
+        row->color = token_by_id(LUMIVV_MUTED);
+        row->scroll = "";
+        row->scrollbar = false;
+    }
+    row->text_font = row->font;
 }
 
 /* layers: a scrim's two rows as the objects give them, the hold's (`hold`: the panel less the bar, named by the layer's
@@ -336,8 +403,71 @@ static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
     if (tree_scrim(r)) tree_dump_scrim(r, part == TREE_ROW_HOLD, row);
 }
 
+/* layout: a weight its parent's flow takes that resolved to no box, as flex_grow is read; not TF_GROW, which an
+ * instance of a repeat is measured without. */
+static bool tree_dump_starved(const tree_node_t *r)
+{
+    const tree_node_t *flow = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
+    return flow && r->grow && tree_flows_along(flow, flow->kind == TK_ROW) && (r->w <= 0 || r->h <= 0);
+}
+
+/* layout: what tools/lumilangdump judges a row by, as it reads an object's (a scaled look's layer: tree_draw_layered()). */
+/* @cost O(depth) per row; depth <= LUMILANG_MAX_DEPTH */
+static void tree_dump_layout(const tree_node_t *r, int at, int part, bool top, lumilang_dump_record_t *row)
+{
+    uint16_t up = part == TREE_ROW_HOLD ? TREE_NONE : part == TREE_ROW_LABEL || (top && tree_scrim(r)) ? (uint16_t) at : r->parent;
+    if (up != TREE_NONE) {
+        tree_area(&s_tree.n[up], &row->parent_box);
+        row->parent_scrolls = (s_tree.n[up].flags & (TF_SCROLL_X | TF_SCROLL_Y)) != 0;
+    }
+    for (uint16_t above = up; above != TREE_NONE && !row->scrolled; above = s_tree.n[above].parent)
+        row->scrolled = (s_tree.n[above].flags & (TF_SCROLL_X | TF_SCROLL_Y)) != 0;
+    if (part != TREE_ROW_OWN) return;
+    row->starved = tree_dump_starved(r);
+    const tlook_t *look = r->look ? s_tree.look[r->look - 1] : NULL;
+    row->transformed = look && !look->turns && tlook_scale_drawn(look) != LV_SCALE_NONE;
+}
+
+/* controls: the keyboard's holder (`part` 0) and sheet as keyboard_show()'s objects give them, after `rows` top rows. */
+static bool tree_dump_keyboard(int part, int rows, lumilang_dump_record_t *row)
+{
+    if (part < 0 || part > 1 || !lumilang_keyboard_open()) return false;
+    memset(row, 0, sizeof *row);
+    row->type = "obj";
+    row->id = part ? "sys_kb.sheet" : "sys_kb";
+    row->text = row->scroll = "";
+    row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+    row->clickable = row->enabled = true;
+    row->parent = part ? rows : -1;
+    row->depth = 1 + part;
+    row->grab_pad = row->item = row->record = -1;
+    row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+    if (!part) return true;
+    row->parent_box = row->area;
+    keyboard_sheet_box(&row->area);
+    row->grounded = row->keys = true;
+    row->ground = row->ground_far = token_by_id(LUMIVV_BG);
+    return true;
+}
+
+/* Part `part` of record `at` of the entered tree as a dump row, on the screen or (`top`) the top plane. */
+/* @cost O(nodes x depth + classes) per row; as tree_dump_fields */
+static void tree_dump_fill(int at, int part, bool top, lumilang_dump_record_t *row)
+{
+    tree_dump_fields(at, row);
+    tree_dump_ground(&s_tree.n[at], row);
+    if (part == TREE_ROW_LABEL) {
+        tree_dump_label(&s_tree.n[at], at, row);
+        row->virt = NULL;   /* a row's item is its root's, as the objects mark it */
+        row->item = -1;
+    }
+    if (top) tree_dump_layer(at, part, row);
+    tree_dump_layout(&s_tree.n[at], at, part, top, row);
+}
+
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
- * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there. */
+ * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there,
+ * and after them the keyboard's. */
 /* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
 static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
@@ -347,18 +477,87 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
     tree_t *was = tree_enter(tree);
     int part = TREE_ROW_OWN;
     int at = tree_dump_record(index, top, &part);
+    bool keyboard = false;
     if (at >= 0) {
-        tree_dump_fields(at, row);
-        tree_dump_ground(&s_tree.n[at], row);
-        if (part == TREE_ROW_LABEL) {
-            tree_dump_label(&s_tree.n[at], at, row);
-            row->virt = NULL;   /* a row's item is its root's, as the objects mark it */
-            row->item = -1;
-        }
-        if (top) tree_dump_layer(at, part, row);
+        tree_dump_fill(at, part, top, row);
+    } else if (top) {
+        int rows = tree_dump_rows(-1, true);
+        keyboard = tree_dump_keyboard(index - rows, rows, row);
     }
     tree_leave(was);
-    return at >= 0;
+    return at >= 0 || keyboard;
+}
+
+/* What list record `list` of the entered tree builds its item 0 from: the item, its one child node, the list's id in
+ * `of`, its content box and kind, read in the state as tree_virt_window() reads it, and in `under` the ground its
+ * items are drawn on. False: no item, or no such list. */
+/* @cost O(LUMILANG_VIRT_MAX + keys + depth) per list; as tree_virt_of, the `each`'s binding and tree_dump_ground */
+static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *child, char *of, size_t room, tree_flow_t *box,
+                                lumilang_dump_record_t *under)
+{
+    if (list < 0 || list >= s_tree.count || !tree_virt_of((uint16_t) list)) return false;
+    const tree_node_t *r = &s_tree.n[list];
+    c->state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), c->active);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    scope_read_in(c, r->scope);
+    lumiv_t items = bound(c, lumiv_get_out(node, LUMIK_EACH)), kids = P(c, node, LUMIK_CHILDREN);
+    if (!lumiv_is_arr(items) || !lumiv_len(items) || !lumiv_is_arr(kids) || lumiv_len(kids) != 1) return false;
+    *item = lumiv_at(items, 0);
+    *child = lumiv_at(kids, 0);
+    tree_node_id(c, r, of, room);
+    *box = tree_content_flow(r);
+    box->row = r->kind == TK_ROW;
+    memset(under, 0, sizeof *under);
+    tree_dump_ground(r, under);
+    return true;
+}
+
+/* lumilang_dump.c's template of list record `list` under `object`: its item 0 built as a tree of its own on no object, as
+ * virt_template() builds it in a holder on the screen (no look, no focus stop), laid out at its own origin in the
+ * list's content box, its rows handed to `emit` after its head, then the tree dropped. False: no item, or no build. */
+/* @cost O(nodes x classes x items x keys + nodes x nodes x depth) per list; nodes = item 0's records, as tree_add, tree_layout_twice and tree_dump_fill */
+static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn emit)
+{
+    tree_t *tree = tree_drawing(object == lv_layer_top() ? lv_screen_active() : object);   /* layers: a sheet's list is the screen tree's */
+    if (!tree) return false;
+    tree_t *was = tree_enter(tree);
+    ctx_t c = tree_ctx();
+    char of[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    lumiv_t item = lumiv_none(), child = lumiv_none();
+    tree_flow_t box;
+    lumilang_dump_record_t row, under;
+    bool listed = tree_dump_item_zero(list, &c, &item, &child, of, sizeof of, &box, &under);
+    tree_leave(was);
+    tree_t *scratch = listed ? tree_new(c.doc, NULL) : NULL;
+    if (!scratch) return false;
+    was = tree_enter(scratch);
+    c.scope = item;
+    c.scope_idx = 0;
+    bool built = tree_open(NULL) && tree_add(&c, child, TREE_NONE, box.row ? TK_ROW : TK_COL) >= 0;
+    if (built) {
+        tree_node_t *root = &s_tree.n[0];
+        root->x = root->y = 0;
+        root->w = (int16_t) tree_measure(0, true, box.cw);
+        root->h = (int16_t) tree_measure(0, false, box.ch);
+        tree_layout_twice(false);
+        emit(object, of, NULL);
+        s_dump_item = item;
+        for (uint16_t at = 0; at != TREE_NONE; at = tree_dump_after(at))
+            for (int part = 0, parts = tree_dump_own(at); part < parts; part++) {
+                tree_dump_fill(at, part, false, &row);
+                if (!row.grounded && under.grounded) {   /* paint: on what its items are drawn on, not the holder's screen */
+                    row.grounded = true;
+                    row.ground = under.ground;
+                    row.ground_far = under.ground_far;
+                }
+                emit(object, of, &row);
+            }
+        s_dump_item = lumiv_none();
+    }
+    tree_drop(scratch, false);
+    tree_leave(was);
+    return built;
 }
 
 /* The record the document calls `id`, shown, in any tree alive: its index, that tree in *holder; -1 none. */
@@ -412,4 +611,8 @@ bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
 }
 
 /* The dump asks every object for its records from the first tree built on. */
-static void tree_dump_hooked(void) { lumilang_dump_record_fn = tree_dump_row; }
+static void tree_dump_hooked(void)
+{
+    lumilang_dump_record_fn = tree_dump_row;
+    lumilang_dump_template_fn = tree_dump_template;
+}
