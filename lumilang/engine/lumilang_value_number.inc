@@ -85,6 +85,14 @@ static float number_of_int(int32_t whole)
     return float_build(mantissa, drop, negative);
 }
 
+/* `steps` x 2^-`shift` as a float, as `steps / (float) (1 << shift)` rounds: a reading on its grid, with no helper. */
+/* @cost O(bits) per call; as number_of_int */
+static float number_of_steps(int32_t steps, int shift)
+{
+    uint32_t bits = float_bits(number_of_int(steps));
+    return bits << 1 ? float_of_bits(bits - ((uint32_t) shift << 23)) : 0.0f;   /* exact: 2^0 <= |steps|, shift <= 30 */
+}
+
 /* a x b as 64 bits in two words, from 16-bit halves: four native multiplies, no libgcc. */
 static void multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32_t *low)
 {
@@ -319,6 +327,13 @@ static float number_of_double(double value)
     if (rest > 0x80000000u || (rest == 0x80000000u && (mantissa & 1u))) mantissa++;
     if (mantissa >> 24) mantissa >>= 1, exponent++;
     return float_build(mantissa, exponent - 1023 - 23, negative);
+}
+
+/* Whether `low` is below `high` as the value language holds them (floats): two that one float holds are not. For a range
+ * another part keeps in double (a number field's); no double helper. */
+static bool number_below(double low, double high)
+{
+    return number_order(number_of_double(low)) < number_order(number_of_double(high));
 }
 
 /* -------------------------------------------------------------- functions */
