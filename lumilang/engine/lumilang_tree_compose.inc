@@ -26,7 +26,7 @@ static const tree_compose_hooks_t s_tree_compose;
 /* @cost O(program) per call; as image_radius */
 static int16_t tree_image_corner(ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
-    return record->kind == TK_IMAGE ? (int16_t) image_radius(context, node, record->radius) : record->radius;
+    return record->kind == TK_IMAGE ? (int16_t) image_radius(context, node, record_get_radius(record)) : record_get_radius(record);
 }
 
 #else
@@ -87,12 +87,12 @@ static void tree_copy_moved(void)
 /* Whether the record's own fill hides all that lies under its box: cache_opaque()'s question of a record. */
 static bool tree_copy_covers(const tree_node_t *record)
 {
-    if (record->radius) return false;
+    if (record_get_radius(record)) return false;
 #if LUMILANG_FILL
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill) return paint_covers(paint->fill);
 #endif
-    return record->bg_opa >= LV_OPA_MAX;
+    return record_get_background_opacity(record) >= LV_OPA_MAX;
 }
 
 /* Whether record `above`'s background is one opaque plain colour all over `box`: plain_over()'s question of a record. */
@@ -101,9 +101,9 @@ static bool tree_copy_plain(const tree_node_t *above, const lv_area_t *box)
     const tree_paint_t *paint = tree_paint_of(above);
     lv_area_t inside;
     tree_area(above, &inside);
-    int32_t inset = LV_MAX(above->radius, tree_border_width(above));
+    int32_t inset = LV_MAX(record_get_radius(above), tree_border_width(above));
     lv_area_increase(&inside, -inset, -inset);
-    return above->bg_opa >= LV_OPA_MAX && !(paint && paint->ramp != LV_GRAD_DIR_NONE) && lv_area_is_in(box, &inside, 0);
+    return record_get_background_opacity(above) >= LV_OPA_MAX && !(paint && paint->ramp != LV_GRAD_DIR_NONE) && lv_area_is_in(box, &inside, 0);
 }
 
 /* Whether record `at` paints its box at all, fill, border or focus ring: style_paints()'s question of a record. */
@@ -114,7 +114,7 @@ static bool tree_copy_paints(uint16_t at)
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill) return true;
 #endif
-    return record->bg_opa > LV_OPA_MIN || tree_border_width(record) || tree_focus_ringed(at);
+    return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record) || tree_focus_ringed(at);
 }
 
 /* Whether a shown record before `child` among `parent`'s children draws on `box`: lower_sibling_over()'s question. */
@@ -142,7 +142,7 @@ static bool tree_copy_base(uint16_t at, const lv_area_t *box, lv_color_t *base)
         const tree_node_t *record = &s_tree.n[above];
         if (tlook_darken_of(record).opa || tree_copy_under_sibling(above, at, box)) return false;
         if (tree_copy_plain(record, box)) {
-            *base = record->bg;
+            *base = record_get_background(record);
             return true;
         }
         if (!tree_card(record) || tree_copy_paints(above)) return false;   /* a button's or an arc's object is no plain lv_obj */
@@ -160,7 +160,7 @@ static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, cons
     tree_t *was = tree_enter_of_host(group);
     const tree_node_t *record = tree_host_record(group);
     bool found = record && layer->opa >= LV_OPA_MAX && tlook_fade(record, LV_OPA_COVER) >= LV_OPA_MAX && !tlook_darken_of(record).opa;
-    if (found && tree_copy_plain(record, box)) *base = record->bg;
+    if (found && tree_copy_plain(record, box)) *base = record_get_background(record);
     else if (found) found = !tree_copy_paints((uint16_t) (record - s_tree.n)) && tree_copy_base((uint16_t) (record - s_tree.n), box, base);
     tree_leave(was);
     return found;
@@ -293,11 +293,11 @@ static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **c
 {
     if (parent == TREE_NONE || tree_side_of(s_tree.clip, sizeof s_tree.clip[0], s_tree.clip_count, parent) < 0) return 0;
     const tree_node_t *record = &s_tree.n[parent];
-    if (record->radius > 0) {
+    if (record_get_radius(record) > 0) {
         tree_area(record, box);
         *cut = box;
     }
-    return record->radius;
+    return record_get_radius(record);
 }
 
 /* A record's line moved its points: the copies its record lies in are stale, a record's and an object's over the
@@ -352,7 +352,7 @@ static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *bo
     const lv_color32_t recolor_was = layer->recolor;
     layer->opa = tlook_layer_opa(layer, record);
     layer->recolor = recolor;
-    shadow_draw(layer, shadow, box, tree_line_of(at), record->radius);
+    shadow_draw(layer, shadow, box, tree_line_of(at), record_get_radius(record));
     layer->opa = opacity_was;
     layer->recolor = recolor_was;
 }

@@ -48,7 +48,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_input_free();
     for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
         if (s_tree_virt[list].tree == tree) s_tree_virt[list].tree = NULL;   /* its lists' windows */
-    for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
+    for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(record_get_text(&s_tree.n[at]));
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
     free(s_tree.look);
@@ -193,8 +193,8 @@ static void tree_settle(ctx_t *c)
     int item_index = c->scope_idx;
     for (uint16_t at = 0; at < s_tree.count; at++) {
         tree_node_t *r = &s_tree.n[at];
-        if (!r->look) continue;
-        const tlook_t *l = s_tree.look[r->look - 1];
+        if (!record_get_look(r)) continue;
+        const tlook_t *l = s_tree.look[record_get_look(r) - 1];
         if (l->fresh && !l->n_own) continue;
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
