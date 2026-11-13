@@ -281,20 +281,20 @@ static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
  * until the record shows whole (scroll_area_into_view without a snap; a snapping scroller is left where it is), at
  * once, or swept (`animate`), each counting what the sweeps below it are about to move. */
 /* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put and tree_sweep */
-static void tree_focus_into_view(const tree_node_t *f, bool animate)
+static void tree_focus_into_view(const tree_node_t *focused, bool animate)
 {
     lv_point_t ahead = { 0, 0 };
-    for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
+    for (uint16_t at = focused->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
         tree_node_t *a = &s_tree.n[at];
         if (!tree_scrolls(a)) continue;
         bool down = tree_scroll_down(a);
         if (a->press_kind & TIN_SNAP) {
-            tree_focus_snap(a, f, down);
+            tree_focus_snap(a, focused, down);
             continue;
         }
         int32_t *along = down ? &ahead.y : &ahead.x;
-        int32_t near_diff = (down ? a->y + a->pad[0] - f->y : a->x + a->pad[3] - f->x) - *along;
-        int32_t far_diff = (down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1])) + *along;
+        int32_t near_diff = (down ? a->y + a->pad[0] - focused->y : a->x + a->pad[3] - focused->x) - *along;
+        int32_t far_diff = (down ? focused->y + focused->h - (a->y + a->h - a->pad[2]) : focused->x + focused->w - (a->x + a->w - a->pad[1])) + *along;
         int32_t before, after, move = 0;
         tree_scroll_room(a, &before, &after);
         if (near_diff > 0 && before - near_diff >= 0) move = near_diff;
