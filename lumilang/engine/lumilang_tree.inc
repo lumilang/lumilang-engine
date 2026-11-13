@@ -169,9 +169,6 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
 
-/* Whether the record's values read a component param (TREE_READS_PARAM): the one question nested templates ask. */
-static bool tree_reads_param(const tree_node_t *r) { return (r->bound & TREE_READS_PARAM) != 0; }
-
 /* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
  * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
  * order; a part that first shows later has its records at the array's end (tree_show), in their place by these links. */
