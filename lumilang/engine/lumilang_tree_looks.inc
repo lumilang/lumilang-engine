@@ -467,15 +467,14 @@ static lv_state_t tlook_lv_states(const tree_node_t *r)
 static bool tlook_own_state(lv_state_t state) { return (tlook_lv_states(&s_tree.n[s_tl_on->rec]) & state) != 0; }
 
 /* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
- * the object stands in where a widget is asked for (a value's lookup); `moving` and `pending` keep that file's own
- * lists and first frame out of it. */
+ * the object stands in where a widget is asked for (a value's lookup). */
 static look_node_t tlook_open(tlook_t *l)
 {
     s_tl_on = l;
     s_look_record_put = tlook_own_put;
     s_look_record_state = tlook_own_state;
     return (look_node_t) { .obj = lv_layer_sys(), .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
-                           .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE, .moving = true, .pending = true };
+                           .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
 
 static void tlook_close(void)
@@ -1169,7 +1168,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     } else if (turned) {
         moving = look_resolve(n, now);
     }
-    for (uint8_t k = 0; k < n->n; k++) moving |= n->entry[k].holds && !n->entry[k].wants && !look_oneshot(&n->entry[k]);
+    for (uint8_t k = 0; k < n->n; k++) moving |= look_waits(&n->entry[k]);
     if (moving) tlook_move(l);
 }
 
@@ -1251,7 +1250,7 @@ static void tlook_trigger(const tree_node_t *pressed, uint8_t cond)
         bool played = false;
         for (uint8_t k = 0; k < n.n; k++) {
             if (n.entry[k].cond != cond) continue;
-            look_play(&n, &n.entry[k], now);
+            look_play(&n.entry[k], now);
             played = true;
         }
         if (played) tlook_own_resolve(l, &n, true, now);
