@@ -155,6 +155,16 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     s_tree_input.target = -1;
 }
 
+/* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_scroller_at and tree_hit */
+static void tree_hit_cb(lv_event_t *e)
+{
+    lv_hit_test_info_t *info = lv_event_get_param(e);
+    lv_point_t shift;
+    int under;
+    info->res = lumilang_keyboard_open() || tree_scroller_at(*info->point) >= 0 || tree_hit(*info->point, &shift, &under) >= 0;
+}
+
 /* The one object's press event: its phase and the pointer's point, one touch sample (focus: a display with no object
  * world calls tree_touch itself, once per sample, as the indev sends PRESSING for the hold timer). */
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_touch */
