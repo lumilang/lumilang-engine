@@ -352,6 +352,11 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
     lumilang_json_escape(fields.note, sizeof fields.note, lumilang_node_note(obj));
     fields.hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
     fields.clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+#if LUMILANG_RECORDS
+    lumilang_dump_record_t first;   /* a records host its caller left unclickable passes a press that meets no record */
+    if (fields.clickable && lv_obj_has_flag(obj, LV_OBJ_FLAG_ADV_HITTEST) && lumilang_dump_record_fn && lumilang_dump_record_fn(obj, 0, &first))
+        fields.clickable = false;
+#endif
     fields.enabled = !lv_obj_has_state(obj, LV_STATE_DISABLED);
     /* A knowing claim on a gesture strip (USER_1). @req UI-4 */
     fields.gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
