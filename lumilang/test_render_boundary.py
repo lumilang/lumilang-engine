@@ -419,7 +419,6 @@ DOUBLE = [
     "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_dev3.c's class, a swipe's release read off the faked scroller
     "panel/test/test_lumilang_global.c",  # UI-89: the same rebuild-vs-patch question of a host global
     "panel/test/test_panel_globals.c",  # UI-89: the injector on a fake clock, reading the faked tree
-    "panel/test/test_lumilang_guard.c",  # SEC-20: the same fake-LVGL class, a hostile document's taps on the faked tree
     "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
     "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_dev3.c's class, a field tapped and its keyboard read off the faked tree
     "panel/test/test_lumilang_ease.c",  # UI-49: test_lumilang_dev3.c's class, an eased binding's frames read off the faked tree
