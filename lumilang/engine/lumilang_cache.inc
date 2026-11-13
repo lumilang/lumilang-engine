@@ -341,10 +341,6 @@ static bool s_cache_heard;          /* a surface or backdrop hears every invalid
 #endif
 #ifndef LUMILANG_LVGL_MOCK
 extern bool (*lv_obj_invalidate_hook)(const lv_obj_t *obj);   /* false drops the invalidation */
-/* The gates built this patch and not yet laid out (lumilang_ink.inc keeps them): what they invalidate is dropped. */
-#define FRESH_MAX 16
-static lv_obj_t *s_fresh[FRESH_MAX];
-static uint8_t s_n_fresh;
 #endif
 #if LUMILANG_CACHE_PART
 
@@ -775,33 +771,14 @@ static void cache_inval(const lv_obj_t *o)
 #endif
 
 #endif
-#ifndef LUMILANG_LVGL_MOCK
-/* @cost O(fresh x depth) per invalidation while a gate built this patch awaits its layout; fresh <= 16 */
-static bool in_fresh(const lv_obj_t *object)
-{
-    for (; object; object = lv_obj_get_parent(object))
-        for (uint8_t slot = 0; slot < s_n_fresh; slot++)
-            if (s_fresh[slot] == object) return true;
-    return false;
-}
-
-/* patches/lvgl/0003's hook: what a cache hears, and an invalidation inside a fresh gate dropped. */
-/* @cost O(depth x surfs + fresh x depth) per invalidation; as cache_inval and in_fresh */
+#if LUMILANG_CACHE_PART
+/* patches/lvgl/0003's hook: what a cache hears. */
+/* @cost O(depth x surfs) per invalidation; as cache_inval */
+/* @lv-obj-del D3b invalidation_hook.arm,in_fresh: lv_obj_get_parent -> none */
 static bool invalidation_hook(const lv_obj_t *object)
 {
-#if LUMILANG_CACHE_PART
     if (s_cache_heard) cache_inval(object);
-#endif
-    return !s_n_fresh || !in_fresh(object);
-}
-
-static void invalidation_hook_set(void)
-{
-#if LUMILANG_CACHE_PART
-    lv_obj_invalidate_hook = s_cache_heard || s_n_fresh ? invalidation_hook : NULL;
-#else
-    lv_obj_invalidate_hook = s_n_fresh ? invalidation_hook : NULL;
-#endif
+    return true;
 }
 #endif
 #if LUMILANG_CACHE_PART
@@ -811,7 +788,7 @@ static void surf_hooks(void)
     bool any = s_surfs || s_bds;
     lv_obj_redraw_hook = s_surfs ? surf_redraw : NULL;
     s_cache_heard = any;
-    invalidation_hook_set();
+    lv_obj_invalidate_hook = any ? invalidation_hook : NULL;
     lv_refr_top_hook = s_bds ? bd_top : NULL;
 }
 
