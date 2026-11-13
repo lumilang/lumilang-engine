@@ -138,6 +138,13 @@ static bool stop_on(focus_stop_t stop, lv_obj_t *parent)
     return on == parent || under(on, parent) || (!stop.obj && lv_obj_get_screen(on) == parent);
 }
 
+/* Whether the stop lies inside the group being walked: an object under its holder, a record of a tree it holds. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool stop_in_group(focus_stop_t stop)
+{
+    return stop.obj ? under(stop.obj, s_enter) : stop_holder(stop) == s_enter;
+}
+
 #endif
 /* A stop is a member of the group the keys can reach now: inside the group being walked, else outside every
  * group, in the top shown sheet or on the screen; a group is one stop. */
@@ -152,8 +159,7 @@ static bool is_stop(lv_obj_t *o)
 #if LUMILANG_RECORDS
 {
     if (!stop_ok(stop) || !stop_plain(stop)) return false;
-    if (s_enter && !stop.obj) return stop_holder(stop) == s_enter;
-    if (s_enter) return stop.obj == s_enter ? !s_can_back : under(stop.obj, s_enter);
+    if (s_enter) return stop.obj == s_enter ? !s_can_back : stop_in_group(stop);
     lv_obj_t *h = stop_holder(stop);
     return is_group_holder(h) ? stop.obj == h : h == s_top;
 }
@@ -927,7 +933,7 @@ bool lumilang_focus_back(void)
     }
 #endif
 #if LUMILANG_RECORDS
-    if (s_enter && f.obj && under(f.obj, s_enter)) {
+    if (s_enter && stop_in_group(f)) {
         lv_obj_t *h = s_enter;
         s_enter = NULL;
         focus_move(stop_obj(h));
@@ -977,7 +983,7 @@ static void scope_update(lv_obj_t *f)
 #endif
 {
 #if LUMILANG_RECORDS
-    if (s_enter && !(f.obj == s_enter || (f.obj && under(f.obj, s_enter)))) s_enter = NULL;
+    if (s_enter && !(f.obj == s_enter || stop_in_group(f))) s_enter = NULL;
 #else
     if (s_enter && !(f == s_enter || under(f, s_enter))) s_enter = NULL;
 #endif
