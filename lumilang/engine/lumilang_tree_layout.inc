@@ -256,6 +256,19 @@ static bool tree_share(const tree_node_t *parent, bool horizontal, size_val_t si
     return share_asks(size_whole(size), main, tree_lags(parent, horizontal)) && !(parent->flags & TF_WRAP);
 }
 
+/* percent_of_hug()'s count on a record built and shown: each axis it asks its hugging parent for a share of, or in a
+ * wrapping one for its content, counted in percent_of_content (SEC-22). */
+/* @cost O(depth) per call; as tree_asks and tree_share */
+static void tree_percent_count(const tree_node_t *r)
+{
+    if (r->parent == TREE_NONE || (r->flags & TF_HIDDEN) || !(tree_flexible(r->w_spec) || tree_flexible(r->h_spec))) return;
+    const tree_node_t *parent = &s_tree.n[r->parent];
+    for (int axis = 0; axis < 2; axis++) {
+        size_val_t size;
+        if (tree_asks(parent, r, axis == 0, &size) && ((parent->flags & TF_WRAP) || tree_share(parent, axis == 0, size))) s_guard.percent_of_content++;
+    }
+}
+
 /* floor_axis() on a record: a stretch across the flow of a row or col that hugs there (`fill`, 100%, a container's
  * default) is a part of a size that does not count it, so its own content is its floor, unless a minimum is stated. */
 /* @cost O(depth) per call; as tree_hugs */
