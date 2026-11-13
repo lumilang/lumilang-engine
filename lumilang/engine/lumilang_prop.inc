@@ -630,8 +630,8 @@ static lv_anim_path_cb_t animation_wide_path_of(lumilang_curve_t curve)
 static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
                      lumilang_motion_t m, uint32_t delay_ms)
 {
-    int64_t jump = (int64_t) to - from;
-    bool millions = jump >= 1 << ANIMATION_WIDE_SHIFT || jump <= -(1 << ANIMATION_WIDE_SHIFT);
+    uint32_t jump = to >= from ? (uint32_t) to - (uint32_t) from : (uint32_t) from - (uint32_t) to;
+    bool millions = jump >= 1u << ANIMATION_WIDE_SHIFT;
     lv_anim_path_cb_t wide = millions ? animation_wide_path_of(m.curve) : NULL;
     lv_anim_t a;
     lv_anim_init(&a);
@@ -940,6 +940,10 @@ static bool patch_entry_room(lumiv_t binding)
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
 {
+    if (!OBJECT_PATH) {
+        lumip_stop_recording();
+        return NULL;
+    }
     if (!c->record || s_lumip_unpatchable) return NULL;
     bool scoped = repeat_bound(c, binding);
     /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */

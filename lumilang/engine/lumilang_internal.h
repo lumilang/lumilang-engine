@@ -17,6 +17,9 @@
 #include "lumilang_math.h"
 #include "luminode.h"
 
+/* 0 in a records build: a test on it is constant, so the object path's functions are never emitted there. */
+#define OBJECT_PATH (!LUMILANG_RECORDS)
+
 /* A compiled value (lumilang_value.inc): its program (heap, freed by value_free()), its size and key count. Zero-init
  * safe; of a by-value copy, exactly one may be freed. @req UI-44 @req FMT-29 */
 typedef struct {
@@ -710,6 +713,12 @@ static inline lv_event_cb_t event_dsc_cb(const lv_event_dsc_t *d)
 {
     return d->cb;
 }
+
+/* Whether one of the object's own events is being sent now. */
+static inline bool event_list_running(const lv_obj_t *object)
+{
+    return object->spec_attr && object->spec_attr->event_list.is_traversing;
+}
 #else
 static inline uint32_t event_dsc_count(lv_obj_t *obj)
 {
@@ -724,6 +733,12 @@ static inline lv_event_dsc_t *event_dsc_at(lv_obj_t *obj, uint32_t index)
 static inline lv_event_cb_t event_dsc_cb(lv_event_dsc_t *d)
 {
     return lv_event_dsc_get_cb(d);
+}
+
+static inline bool event_list_running(const lv_obj_t *object)
+{
+    (void) object;
+    return false;   /* the fake LVGL sends no event over a kept list */
 }
 #endif
 

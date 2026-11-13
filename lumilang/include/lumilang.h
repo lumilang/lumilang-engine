@@ -18,6 +18,9 @@
 #include <stdint.h>
 #include "lumilang_port.h"
 #include "lvgl.h"
+#ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused; a unit reads it only after this header. @req UI-157 */
+#define LUMILANG_RECORDS 1
+#endif
 
 /* Bumped by a change that breaks a caller of this header or a group header. */
 #define LUMILANG_API_VERSION 1

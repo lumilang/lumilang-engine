@@ -297,7 +297,7 @@ static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
     if (text && len) {
         if (named.d == context->doc) return scoped_name(context, named, LUMIS_VERB);   /* a document literal */
 #if LUMILANG_RECORDS
-        if (!object) {   /* a record's press reads it as it fires: no object to hang a copy on, one room serves the report */
+        if (!OBJECT_PATH || !object) {   /* a record's press reads it as it fires: no object to hang a copy on, one room serves the report */
             static char room[LUMILANG_TEXT_MAX];
             snprintf(room, sizeof room, "%.*s", (int) len, text);
             return room;

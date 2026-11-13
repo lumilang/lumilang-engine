@@ -147,6 +147,7 @@ static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
 {
     tree_node_t *r = &s_tree.n[at];
+    if (s_reach_hook && !s_tree_trial && !(r->flags & TF_HIDDEN)) reach(node);   /* a split document's screen reached (lumilazy.h) */
     r->color = r->parent == TREE_NONE ? s_tree.color : tree_color_down(&s_tree.n[r->parent]);
     if (r->press_kind & TREE_PLACEHOLDER) return tree_placeholder_read(c, r, node);
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
