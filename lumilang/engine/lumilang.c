@@ -1204,6 +1204,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 /* @cost O(fp x names + groups x shapes x ptx x instr) per frame; bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
 static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved)
 {
+    if (!OBJECT_PATH) return;
     lumip_walk_t was = lumip_walk(t, scope);
     for (int at = 0; at < n; at++) {   /* indexed: `t` is NULL when there are none */
         lumip_entry_t *entry = &t[at];
@@ -1698,9 +1699,9 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
     s_patching = true;
     *moved = 0;
     s_n_dirty = 0;
-    bool ok = lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
+    bool ok = !OBJECT_PATH || (lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
-           && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
+           && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true)));
     WHY_FALLBACK(ok);
 #if LUMILANG_RECORDS
     if (ok && (ok = tree_patch(c.state))) focus_stops_came();   /* the records that read the state (false: one needs a build), then focus on the stops a first show brought */
