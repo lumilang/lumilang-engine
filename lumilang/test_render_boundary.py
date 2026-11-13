@@ -444,6 +444,9 @@ DOUBLE = [
     # Same class as either file alone: the LVGL names here ARE the
     # rebuild-vs-patch assertion, with LVGL faked away.
     "panel/test/lumilang_test_util.h",
+    # UI-157: lumilang_test_util.h's successor on the records build, the board its host tests run on: the real host
+    # LVGL brought up as a port brings it up, the document read back only through lumilang_dump's records.
+    "panel/test/lumilang_records_rig.c",
     "panel/test/lumilangprof/bench_lumilang.c",
 ]
 
