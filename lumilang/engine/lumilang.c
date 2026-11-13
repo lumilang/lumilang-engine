@@ -63,11 +63,8 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
-#if !LUMILANG_RECORDS && !defined(LUMILANG_LVGL_MOCK)   /* records are lumilang.h's default; only the fake LVGL's tests still build objects. @req UI-157 */
-#error "LUMILANG_RECORDS 0 is the object build, which no build against the real LVGL has any more"
-#endif
-#if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
-#error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
+#if !LUMILANG_RECORDS   /* records are the only build: the object build is retired (DEC-294). @req UI-157 */
+#error "LUMILANG_RECORDS 0 is the object build, which is retired: records are the only build"
 #endif
 #include "lumilang_caps.h"
 #include "generated/lumilang_tables.h"
@@ -414,7 +411,6 @@ static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
     pixel_meter_refresh_start(lv_event_get_target(e));
-    fresh_flush();   /* a gate built outside a patch's layout */
     shapes_snap_release();   /* masks a draw outside a refresh left */
     cache_refresh_start();
     lumilang_route_refresh();
@@ -972,7 +968,6 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
 }
 
 /* A button's or arc's caption whose value shows nothing: hidden, as build_text() leaves it; whether it is. @req DEV-3 */
-/* @cost O(nodes + shapes x pts) per hide; as ink_set_hidden */
 static bool text_sub_hidden(const lumip_entry_t *e, bool hide, int *moved)
 {
     if (hide != lv_obj_has_flag(e->obj, LV_OBJ_FLAG_HIDDEN)) {
@@ -1016,7 +1011,7 @@ static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *m
     if ((differs || running) && e->kind == LUMIP_TEXT && value_fades(c, binding) && trig_swap_text(e->obj, shown)) {   /* @req UI-66 */
         (*moved)++;
     } else if (differs) {
-        text_patch(e->obj, shown);
+        text_set(e->obj, shown);
         (*moved)++;
     }
 }
@@ -1206,6 +1201,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 /* @cost O(fp x names + groups x shapes x ptx x instr) per frame; bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
 static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved)
 {
+    if (!OBJECT_PATH) return;
     lumip_walk_t was = lumip_walk(t, scope);
     for (int at = 0; at < n; at++) {   /* indexed: `t` is NULL when there are none */
         lumip_entry_t *entry = &t[at];
@@ -1231,7 +1227,7 @@ static void ease_exec_cb(void *var, int32_t p)
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
 #if LUMILANG_RECORDS
     tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
-    tree_turns_eased(s->binding);   /* motion: the line records whose `rotate` is this binding */
+    tree_turns_eased(s->binding, s->inst);   /* motion: the line records whose `rotate` is this binding, a name's readers */
 #endif
     percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
@@ -1425,7 +1421,7 @@ static bool gate_fits(const gate_t *g)
 }
 
 /* `g`'s widgets, entries and the picks and looks that name them let go of, as a screen build does; returns where it stood. */
-/* @cost O(nodes + fp + shapes x pts) per gate; nodes = the screen walked once by collect_scroll, the rest as let_go_within, lumip_drop and ink_delete */
+/* @cost O(nodes + fp) per gate; nodes = the screen walked once by collect_scroll, the rest as let_go_within and lumip_drop */
 static int32_t gate_unbuild(lumip_entry_t *t, int i, gate_t *g)
 {
     if (!(g->bits & GATE_UP)) return (int32_t) g->base + (int32_t) gate_built_before(t, i, g->obj);
@@ -1488,7 +1484,7 @@ static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_
 }
 
 /* `o` to sibling index `at`: LVGL invalidates the whole parent, though only `o`'s own pixels change order, and those
- * fresh_add() tells once laid out. @req UI-92 */
+ * fresh_add() invalidates. @req UI-92 */
 static void gate_restack(lv_obj_t *o, int32_t at)
 {
     lv_display_t *d = lv_obj_get_display(o);
@@ -1510,7 +1506,7 @@ static bool gate_is_page(const gate_t *g)
 /* A gate its own `hidden` now hides: its widgets hidden by flag and kept, unread, so showing it again is no build
  * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool.
  * Nor with less than a second reserve free where documents live: what it holds is not charged to the heap (#1809). @req UI-15 @req CAP-1 @req CAP-6 */
-/* @cost O(widgets + shapes x pts) per flip; the ink of the gate's subtree */
+/* @cost O(names + texts + instr) per flip; as entry_holds */
 static bool gate_park(lumip_entry_t *t, int i, ctx_t *c, int *moved)
 {
     gate_t *g = t[i].gate;
@@ -1700,9 +1696,9 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
     s_patching = true;
     *moved = 0;
     s_n_dirty = 0;
-    bool ok = lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
+    bool ok = !OBJECT_PATH || (lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
-           && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
+           && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true)));
     WHY_FALLBACK(ok);
 #if LUMILANG_RECORDS
     if (ok && (ok = tree_patch(c.state))) focus_stops_came();   /* the records that read the state (false: one needs a build), then focus on the stops a first show brought */
@@ -1898,12 +1894,10 @@ static bool same_keys(void)
 
 
 /* Settled now, so a dump straight after describes it; LVGL lays out only what was invalidated. The layers too. */
-/* @cost O(fresh x (nodes + shapes x pts)) per patch; as fresh_flush, fresh <= 16 */
 static void settle_patched(void)
 {
     lv_obj_update_layout(s_tracked_scr);
     if (s_n_layers) lv_obj_update_layout(lv_layer_top());
-    fresh_flush();
 }
 
 /* The same document, a different state: patch what moved rather than build the
@@ -2283,17 +2277,16 @@ static void local_rebuild(void *unused)
     track_screen(scr, &report);
 }
 
-/* After a patch that followed: its layout, the gates it built flushed, the looks read again. */
-/* @cost O(fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per patch; as fresh_flush and trig_restate */
+/* After a patch that followed: its layout, then the looks read again. */
+/* @cost O(looks x node_sets x node_sets) per patch; as trig_restate */
 static void patch_finish(int moved)
 {
     if (moved) lv_obj_update_layout(s_tracked_scr);
-    fresh_flush();
     trig_restate(screen_ctx(0));
 }
 
 /* The patch pass over what local state moved; a gate built in place only with `flips`. */
-/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as fast_patch and patch_finish */
+/* @cost O(fp x names + groups x shapes x ptx x instr + looks x node_sets x node_sets) per local write; as fast_patch and patch_finish */
 static bool patch_local(bool finger, bool flips)
 {
     int moved = 0;
@@ -2313,7 +2306,7 @@ static bool patch_local(bool finger, bool flips)
 }
 
 /* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
-/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_rebuild after patch_local */
+/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + looks x node_sets x node_sets) per local write; as local_rebuild after patch_local */
 static void patch_flip(void *unused)
 {
     (void) unused;
@@ -2365,20 +2358,6 @@ static void recolour_styles(lv_obj_t *o, const recolour_t *r)
             }
         }
     }
-}
-
-/* A run's own colour; one it inherits follows its parent's styles. */
-/* @cost O(runs x tokens) per widget; runs <= TEXT_RUNS_MAX; bounded: tokens are the theme's few colours */
-static bool recolour_runs(lv_obj_t *widget, const recolour_t *colours)
-{
-    bool moved = false;
-#ifndef LUMILANG_LVGL_MOCK
-    text_runs_t *runs = text_runs_of(widget);
-    for (int run_index = 0; runs && run_index < runs->count; run_index++) moved |= (runs->run[run_index].own & RUN_COLOR) && recolour(colours, &runs->run[run_index].color);
-#else
-    (void) widget; (void) colours;
-#endif
-    return moved;
 }
 
 /* A fill's stops and ink, from their tokens' new colours. */
@@ -2479,7 +2458,7 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
 }
 
 /* What a line or a shapes group paints from its own copy, and every child. */
-/* @cost O(widgets x (shapes + runs x looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
+/* @cost O(widgets x (shapes + looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
@@ -2488,7 +2467,6 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     bool moved = recolour_line(line_draw_of(o), r);
     moved |= shadow_recolour(o, g, r);
     moved |= recolour_group(g, r);
-    moved |= recolour_runs(o, r);
     if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
     if (moved) lv_obj_invalidate(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
