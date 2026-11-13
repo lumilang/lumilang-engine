@@ -340,6 +340,14 @@ reverse sibling order is how `resolve()` picks between overlapping targets.
 a producer that sorted or emitted breadth-first would break every consumer
 silently. Hence written down.
 
+In the records-only build (`UI-157`) a document's nodes are records its screen
+object draws, not objects. Their rows follow that object's own row and come
+before its child objects, which draw over them; each carries `"record":true`
+and is otherwise the row the object build writes. A layer that is up and the
+keyboard (`sys_kb`, `sys_kb.sheet`, the keys) are rows of the top plane the
+same way. A list realised as it scrolls has no `@@TEMPLATE` block there yet:
+the records keep no item-0 instance to lay out.
+
 ## Keeping the hit model honest
 
 `uicheck.resolve()` is a **model** of `lv_indev_search_obj`: descend, try
