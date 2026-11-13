@@ -68,7 +68,9 @@ typedef struct {
 /* One property a node's looks name: its own look, what is drawn, and a move in flight. */
 typedef struct {
     lv_style_value_t base, drawn, tw_from;
-    lv_style_value_t paint;       /* LT_OWN: the node's own local paint at rest, which a look's write covers */
+#if !LUMILANG_RECORDS
+    lv_style_value_t paint;       /* LT_OWN: the node's own local paint at rest, which a look's write covers; a records build builds no object */
+#endif
     uint32_t tw_t0;
     uint16_t tw_ms;
     int8_t owner;                 /* the entry that has it, -1 none */
@@ -288,6 +290,16 @@ static lv_style_value_t look_rest_prop(lv_obj_t *o, lv_part_t part, lv_style_pro
 #endif
 }
 
+/* A track's own local paint (LT_OWN): a records build builds no object, so its tracks keep none. */
+static lv_style_value_t look_own_paint(const look_track_t *t)
+{
+#if LUMILANG_RECORDS
+    return t->base;
+#else
+    return t->paint;
+#endif
+}
+
 /* The node's own look for `lp` as the glass shows it at rest in its own state - a checked paint when checked - and,
    in `t`, its local paint at rest, which a look's write at rest covers. Read before any look is written. */
 static void look_read_base(look_node_t *n, look_track_t *t)
@@ -302,8 +314,10 @@ static void look_read_base(look_node_t *n, look_track_t *t)
         t->base.num = t->lp == LP_ROTATE ? picture_rotation(n->obj) : LV_SCALE_NONE;   /* a scale is of its fitted size */
         return;
     }
+#if !LUMILANG_RECORDS
     if (lv_obj_get_local_style_prop(n->obj, LOOK_OF[t->lp].prop, &t->paint, LOOK_OF[t->lp].part) == LV_STYLE_RES_FOUND)
         t->flags |= LT_OWN;
+#endif
     t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
 }
 
@@ -577,7 +591,7 @@ static void look_settle(look_node_t *n, look_track_t *t)
 #endif
     bool own_draw = (n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) || (n->shape && t->lp == LP_ROTATE);
     if (own_draw || (t->flags & LT_OWN)) {
-        look_put(n, t, own_draw ? t->base : t->paint, true);
+        look_put(n, t, own_draw ? t->base : look_own_paint(t), true);
         return;
     }
     look_unstyle(n->obj, t->lp, LV_STATE_DEFAULT);
@@ -1187,7 +1201,7 @@ static void look_rebase(look_node_t *n)
     for (uint8_t i = 0; i < n->n_tracks; i++) {
         look_track_t *t = &n->track[i];
         if ((n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) || (n->shape && t->lp == LP_ROTATE)) continue;
-        if ((t->flags & LT_DRAWN) && (t->flags & LT_OWN)) look_style(n->obj, t->lp, t->paint, LV_STATE_DEFAULT);
+        if ((t->flags & LT_DRAWN) && (t->flags & LT_OWN)) look_style(n->obj, t->lp, look_own_paint(t), LV_STATE_DEFAULT);
         else if (t->flags & LT_DRAWN) look_unstyle(n->obj, t->lp, LV_STATE_DEFAULT);
         t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
         if (t->flags & LT_DRAWN) look_put(n, t, t->drawn, false);
@@ -1303,7 +1317,10 @@ static void look_patched(lv_obj_t *o, uint8_t lp, lv_style_value_t v)
     for (look_node_t *n = s_looks; n; n = n->next) {
         look_track_t *t = n->obj == o ? look_track(n, lp) : NULL;
         if (!t) continue;
-        t->base = t->paint = v;   /* the patch writes the node's own local paint */
+        t->base = v;   /* the patch writes the node's own local paint */
+#if !LUMILANG_RECORDS
+        t->paint = v;
+#endif
         t->flags |= LT_OWN;
         if ((t->flags & LT_DRAWN) && look_frame(n, t, lv_tick_get())) look_move(n);
         else if (t->flags & LT_DRAWN) look_put(n, t, t->drawn, false);   /* the patch wrote over the look */
