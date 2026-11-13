@@ -2600,6 +2600,9 @@ bool lumilang_unloaded(void) { return s_unloaded; }
 static void on_sheet_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
+#if LUMILANG_RECORDS
+    tree_container_drop(o);   /* before the document goes: LVGL may call this ahead of the records' own DELETE */
+#endif
     for (int i = 0; i < LUMILANG_SHEETS; i++) {
         if (s_sheets[i].at == o) {
             parsed_free(&s_sheets[i].p);
@@ -2632,6 +2635,9 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
     /* A sheet that fails leaves an empty container, never widgets pointing
      * into a freed document. */
     lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+    tree_container_drop(parent);
+#endif
     style_ground(parent);
     memset(report, 0, sizeof(*report));
     broke_at(report, at);
@@ -2650,6 +2656,9 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, 
         return parent && report && doc ? LUMILANG_ERR_INVALID_STATE : LUMILANG_ERR_INVALID_ARG;
     }
     lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+    tree_container_drop(parent);
+#endif
     style_ground(parent);
     parsed_t p;
     lumilang_err_t err = adopt_doc(doc, fp, len, state_json, &p);
@@ -2681,6 +2690,9 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+        tree_container_drop(parent);
+#endif
         style_ground(parent);
         parsed_free(p);
         return err;
@@ -2704,6 +2716,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
             s_scopes_building = NULL;
 #if LUMILANG_RECORDS
             s_state_building = NULL;
+            lv_obj_get_content_coords(parent, &s_sheets[i].room);   /* the room tree_root_size() read */
 #endif
             return LUMILANG_OK;
         }
@@ -2712,6 +2725,9 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
      * owns - the dangling-id bug above, reintroduced. */
     LUMILOG(E, 8, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+    tree_container_drop(parent);
+#endif
     parsed_free(p);
     return LUMILANG_ERR_NO_MEM;
 }

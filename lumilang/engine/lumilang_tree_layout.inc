@@ -907,17 +907,20 @@ static void tree_layout(uint16_t at)
         if (tree_shown(&s_tree.n[k])) tree_layout(k);
 }
 
-/* A document root's box: its own size against the screen (`fill` is the screen), placed where it floats. */
+/* A document root's box: its own size against its room (`fill` is the room), placed where it floats. The room is the
+ * screen above the bar, or a sheet's container's content box (its slot keeps it: tree_container_follow). */
 /* @cost O(nodes x depth) per layout; as tree_measure */
 static void tree_root_size(void)
 {
     tree_node_t *root = &s_tree.n[0];
-    int32_t screen_w = lv_display_get_horizontal_resolution(NULL), screen_h = lv_display_get_vertical_resolution(NULL) - s_bar_inset;
-    root->x = 0;
-    root->y = 0;
-    root->w = (int16_t) tree_measure(0, true, screen_w);
-    root->h = (int16_t) tree_measure(0, false, screen_h);
-    if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cw = screen_w, .ch = screen_h });   /* a root's box is the screen */
+    lv_area_t room = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - s_bar_inset - 1 };
+    if (tree_contained(&s_tree)) lv_obj_get_content_coords(s_tree.root, &room);
+    int32_t room_w = lv_area_get_width(&room), room_h = lv_area_get_height(&room);
+    root->x = (int16_t) room.x1;
+    root->y = (int16_t) room.y1;
+    root->w = (int16_t) tree_measure(0, true, room_w);
+    root->h = (int16_t) tree_measure(0, false, room_h);
+    if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cx = room.x1, .cy = room.y1, .cw = room_w, .ch = room_h });
 }
 
 /* layers: each layer's scrim laid out over the panel (its box is the build's), then its sheet moved to its anchor: at the

@@ -138,7 +138,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     }
     repeat_scope_t frame = tree_frame_enter(context, at);
     scope_read_in(context, record->scope);
-    lumiv_t node = lumiv_at_scope(s_doc_owned, record->node, record->scope);
+    lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
     lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
     const char *name = action_verb(context, NULL, action);
     bool reported = false;
@@ -153,7 +153,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
         bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
         const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
         if (reading) want = bound_whole(reading->value, reading->shift);
-        lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &want : NULL);
+        lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &want : NULL);
     }
     repeat_scope_swap(context, &frame);
     if (verb == LUMIK_TAP || verb == LUMIK_HOLD) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */

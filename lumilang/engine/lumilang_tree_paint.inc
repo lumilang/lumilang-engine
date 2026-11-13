@@ -384,7 +384,6 @@ static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip)
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw event; as tree_draw */
 static void tree_draw_cb(lv_event_t *e)
 {
-    if (!tree_active() || !s_doc_owned) return;
     lv_layer_t *layer = lv_event_get_layer(e);
     ctx_t c = tree_ctx();
     tree_draw_all(layer, &c, &layer->_clip_area);
