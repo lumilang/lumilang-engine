@@ -2779,7 +2779,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json)
 {
     parsed_t *sheet = &s_sheets[slot].p;
     luminode_doc_t *state, *was = sheet->state;
-    if (!patch_state_read(state_json, &state)) return LUMILANG_ERR_INVALID_SIZE;
+    if (!patch_state_read(state_json, &state)) return sheet_rebuild(slot, state_json);   /* its parse refuses the state, logged and counted (SEC-22) */
     when_memo_clear();
     sheet->state = state;   /* doc_ctx() reads a sheet's state from its slot */
     s_wr_on = s_server_pass = true;
