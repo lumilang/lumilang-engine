@@ -40,32 +40,32 @@ static LV_STYLE_CONST_INIT(s_bar_round, BAR_ROUND);
 static lv_area_t bar_fill_in(const lv_area_t *coords, lv_area_t box, const int32_t pad[4], int32_t value, int32_t min,
                              int32_t max, bool reversed, bool right_to_left, bool *along)
 {
-    int32_t w = lv_area_get_width(&box), h = lv_area_get_height(&box), range = LV_MAX(max - min, 1);
-    bool hor = w >= h;
-    *along = hor;
+    int32_t width = lv_area_get_width(&box), height = lv_area_get_height(&box), range = LV_MAX(max - min, 1);
+    bool horizontal = width >= height;
+    *along = horizontal;
     lv_area_t fill = box;
     fill.x1 += pad[0];
     fill.x2 -= pad[1];
     fill.y1 += pad[2];
     fill.y2 -= pad[3];
-    if (hor && lv_area_get_height(&fill) < BAR_THINNEST) {
-        fill.y1 = coords->y1 + h / 2 - BAR_THINNEST / 2;
+    if (horizontal && lv_area_get_height(&fill) < BAR_THINNEST) {
+        fill.y1 = coords->y1 + height / 2 - BAR_THINNEST / 2;
         fill.y2 = fill.y1 + BAR_THINNEST;
-    } else if (!hor && lv_area_get_width(&fill) < BAR_THINNEST) {
-        fill.x1 = coords->x1 + w / 2 - BAR_THINNEST / 2;
+    } else if (!horizontal && lv_area_get_width(&fill) < BAR_THINNEST) {
+        fill.x1 = coords->x1 + width / 2 - BAR_THINNEST / 2;
         fill.x2 = fill.x1 + BAR_THINNEST;
     }
-    int32_t span = hor ? lv_area_get_width(&fill) : lv_area_get_height(&fill);
-    int32_t reach = (int32_t) (((int64_t) span * (value - min)) / range) - 1;   /* 0 is {x1, x1 - 1}: none */
-    bool rtl = hor && right_to_left;
-    if (reversed != rtl) reach = -reach;
-    int32_t *near = hor ? &fill.x1 : &fill.y2, *far = hor ? &fill.x2 : &fill.y1;
-    if (reversed != rtl) {
+    int32_t span = horizontal ? lv_area_get_width(&fill) : lv_area_get_height(&fill);
+    int32_t reach = lumim_scale_truncated(span, value - min, range) - 1;   /* 0 is {x1, x1 - 1}: none */
+    bool mirrored = horizontal && right_to_left;
+    if (reversed != mirrored) reach = -reach;
+    int32_t *near = horizontal ? &fill.x1 : &fill.y2, *far = horizontal ? &fill.x2 : &fill.y1;
+    if (reversed != mirrored) {
         int32_t *swap = near;
         near = far;
         far = swap;
     }
-    if (hor) *far = *near + reach;
+    if (horizontal) *far = *near + reach;
     else *far = *near - reach;
     return fill;
 }

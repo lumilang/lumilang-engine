@@ -53,7 +53,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
     free(s_tree.look);
     for (uint16_t at = 0; at < s_tree.n_icons; at++) icon_release(s_tree.icons[at]);
-    for (uint16_t at = 0; at < s_tree.n_blocks; at++) image_block_release(s_tree.blocks[at]);
+    tree_blocks_close(0);
     free(s_tree.blocks);
     s_tree.blocks = NULL;
     free(s_tree.icons);
