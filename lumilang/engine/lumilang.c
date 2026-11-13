@@ -2035,6 +2035,7 @@ static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 }
 
 /* `screen` loaded and `old` deleted, unless it is `screen`. Loaded first: LVGL answers a deleted active screen with NULL. */
+/* @lv-obj-del L1 replace_beside.arm,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> screen_replace */
 static void screen_replace(lv_obj_t *screen, lv_obj_t *old)
 {
     bool own_event = old && old != screen && event_list_running(old);
