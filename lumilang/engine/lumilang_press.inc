@@ -4,11 +4,8 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-typedef void (*press_drag_run_t)(lv_obj_t *drag, lv_event_code_t code, void *handle);
-
 static struct {
     lv_event_cb_t drag_callback; /* the handler press_add_drag() registered; NULL until a drag is built */
-    press_drag_run_t drag_run;   /* the body of the drag callback, which a handed-over tap's press runs without an event */
 } s_press;
 
 /* A press listener's tag: a tap, a hold, a `set` or a drag (drag_callback is NULL until a drag is built). */

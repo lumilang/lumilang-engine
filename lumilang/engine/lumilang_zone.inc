@@ -388,32 +388,7 @@ static void zone_suppress(lv_obj_t *o)
 
 /* A press on tap-only `tap` over `target`'s drawn area: `tap`'s press events reach `target`'s drag as a container's child's reach
  * it by bubbling, and the drag's claim silences `tap`'s click and hold (press_answer). @req UI-57 */
-static struct { lv_obj_t *tap, *target; void *handle; } s_handover;   /* handle: the target's document handle */
-
-/* `tap`'s press events, forwarded to the drag under it. Not lv_indev_wait_release(): LVGL would stop sending PRESSING. */
-/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on, for the four press events only */
-static void zone_handover_callback(lv_event_t *event)
-{
-    lv_event_code_t code = lv_event_get_code(event);
-    if (code == LV_EVENT_DELETE) s_handover.tap = NULL;
-    if (s_handover.target && (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST))
-        s_press.drag_run(s_handover.target, code, s_handover.handle);
-}
-
-/* Called from the indev read, before LVGL dispatches the press. */
-static void zone_handover_arm(lv_obj_t *tap, lv_obj_t *target)
-{
-    s_handover.tap = tap;
-    s_handover.target = target;
-    s_handover.handle = lv_event_dsc_get_user_data(event_dsc_of(target, s_press.drag_callback));
-    lv_obj_add_event_cb(tap, zone_handover_callback, LV_EVENT_ALL, NULL);
-}
-
-static void zone_handover_off(void)
-{
-    if (s_handover.tap) lv_obj_remove_event_cb(s_handover.tap, zone_handover_callback);
-    s_handover.tap = s_handover.target = NULL;
-}
+static struct { lv_obj_t *tap, *target; } s_handover;   /* read by the object drag (lumilang_drag.inc) only */
 
 /* The top-level node LVGL found at `point` (a sheet keeps its own), or on the screen; a screen of one child that does not
  * answer gathers the same either way, so it skips LVGL's search. */
@@ -448,20 +423,16 @@ static void zone_gather(lv_point_t p)
     zone_walk(root, &press, clip);
 }
 
-/* A drawn-area owner: the other drawn candidates lose the press until release, and a tap owner arms the handover to a drag
- * drawn under it. @req UI-57 */
-/* @cost O(cands x cands x depth) per press; as zone_pick, zone_is_above */
+/* A drawn-area owner: the other drawn candidates lose the press until release. @req UI-57 */
+/* @cost O(cands x depth) per press; as zone_above */
+/* @lv-obj-del BL2 zone_handover_arm,zone_handover_callback,zone_handover_off: lv_obj_add_event_cb lv_obj_remove_event_cb -> zone_own */
 static void zone_own(const arb_t *own)
 {
     for (int i = 0; i < s_arb.n; i++)
 #if LUMILANG_RECORDS
         if (s_arb.c[i].exact && s_arb.c[i].ref != own->ref && !zone_above(s_arb.c[i].ref, own->ref)) zone_suppress(arb_obj(&s_arb.c[i]));   /* a container's drag hears its child by bubbling */
-    const arb_t *under = own->drag ? NULL : zone_pick(true, 1, arb_obj(own));
-    if (under) zone_handover_arm(arb_obj(own), arb_obj(under));
 #else
         if (s_arb.c[i].exact && s_arb.c[i].o != own->o && !zone_is_above(s_arb.c[i].o, own->o)) zone_suppress(s_arb.c[i].o);   /* a container's drag hears its child by bubbling */
-    const arb_t *under = own->drag ? NULL : zone_pick(true, 1, own->o);
-    if (under) zone_handover_arm(own->o, under->o);
 #endif
 }
 
@@ -514,7 +485,6 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
     bool down = d->state == LV_INDEV_STATE_PRESSED;
     if (down && !s_zone_down) {
         zone_restore();
-        zone_handover_off();
         s_zone_move = zone_shift(d->point);
     }
     if (!down) s_padded_polygon = NULL;
