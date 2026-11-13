@@ -13,6 +13,7 @@ static struct {
     int32_t low, high;   /* a snapping scroller's travel this press: one page either way */
     int32_t start;       /* the offset the scroll began at */
 } s_tree_scroll;
+static bool s_tree_scroll_held;   /* lumilang_scroll_hold(): no scroller takes the press */
 
 /* A record scrolls on the one axis the layout offsets: a row along x or down across its flow, a col or a box along y. */
 static bool tree_scroll_down(const tree_node_t *r) { return !(r->flags & TF_SCROLL_X); }
@@ -205,6 +206,32 @@ static int32_t tree_view_move(const tree_node_t *a, const tree_node_t *f, int32_
     return far_diff > 0 && after - far_diff >= 0 ? -far_diff : 0;
 }
 
+/* The record scrollers above `record` bring it into view, innermost first, each by scroll_area_into_view()'s move, a sweep
+ * under way ended first: swept, or at once (`now`), each laid out before the next asks. A snapping scroller is left
+ * where it is. The innermost that moved; -1 none. */
+/* @cost O(depth x (nodes + areas x areas)) per call; depth <= LUMILANG_MAX_DEPTH, as tree_sweep and tree_scroll_put */
+static int tree_into_view(const tree_node_t *record, bool now)
+{
+    lv_point_t ahead = { 0, 0 };
+    int moved = -1;
+    for (uint16_t at = record->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
+        tree_node_t *a = &s_tree.n[at];
+        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
+        bool down = tree_scroll_down(a);
+        int32_t move = tree_view_move(a, record, down ? ahead.y : ahead.x);
+        lv_anim_delete(a, tree_sweep_step);
+        if (move && moved < 0) moved = at;
+        if (now) {
+            tree_scroll_put(a, a->scroll - move);
+            continue;
+        }
+        if (down) ahead.y += move;
+        else ahead.x += move;
+        tree_sweep(a, a->scroll - move);
+    }
+    return moved;
+}
+
 /* A pressed button, slider or toggle comes into view, as LVGL's click focus brings its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS,
  * set by button_init(), slider_init() and toggle_init()): lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
  * above the press's record, each swept by scroll_area_into_view()'s move, a sweep under way ended first; a scroller
@@ -213,17 +240,7 @@ static int32_t tree_view_move(const tree_node_t *a, const tree_node_t *f, int32_
 static void tree_press_into_view(int target)
 {
     const tree_node_t *f = target >= 0 ? &s_tree.n[target] : NULL;
-    if (!f || (f->kind != TK_BUTTON && f->kind != TK_SLIDER && f->kind != TK_TOGGLE)) return;
-    lv_point_t ahead = { 0, 0 };
-    for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
-        tree_node_t *a = &s_tree.n[at];
-        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
-        int32_t move = tree_view_move(a, f, tree_scroll_down(a) ? ahead.y : ahead.x);
-        lv_anim_delete(a, tree_sweep_step);
-        if (tree_scroll_down(a)) ahead.y += move;
-        else ahead.x += move;
-        tree_sweep(a, a->scroll - move);
-    }
+    if (f && (f->kind == TK_BUTTON || f->kind == TK_SLIDER || f->kind == TK_TOGGLE)) tree_into_view(f, false);
 }
 
 /* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the
@@ -303,7 +320,7 @@ static void tree_scroll_on_move(void)
     if (!s_tree.dragging) {
         s_tree_scroll.sum.x += vect.x;
         s_tree_scroll.sum.y += vect.y;
-        int scroller = tree_scroll_find();
+        int scroller = s_tree_scroll_held ? -1 : tree_scroll_find();
         if (scroller < 0) return;
         tree_scroll_begin(scroller);
     }

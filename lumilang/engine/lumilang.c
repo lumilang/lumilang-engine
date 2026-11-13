@@ -157,6 +157,12 @@ static const drag_hooks_t s_drag_hooks = {
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
 };
 
+void lumilang_scroll_hold(bool hold)
+{
+    s_tree_scroll_held = hold;
+}
+
+
 /* @cost O(compiles x tmpls + memos) per document; as lumis_free */
 static void parsed_free(parsed_t *p)
 {
@@ -733,7 +739,7 @@ static void ease_exec_cb(void *var, int32_t p)
     uint8_t was = s_ease_mode;
     s_ease_mode = EASE_FRAME;
     tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
-    tree_turns_eased(s->binding);   /* motion: the line records whose `rotate` is this binding */
+    tree_turns_eased(s->binding, s->inst);   /* motion: the line records whose `rotate` is this binding, a name's readers */
     s_ease_mode = was;
 }
 
@@ -1536,7 +1542,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
-    bool split = s_theme_literal;
+    bool split = s_theme_literal || LUMILANG_RECORDS;   /* records keep no copy of each colour to recolour: a fresh build at this state draws the theme (DEC-264) */
     for (int i = 0; i < n && !split; i++)
         for (int j = i + 1; j < n && !split; j++) split = from[i] == from[j] && to[i] != to[j];
     if (split && s_doc_owned && s_tracked_scr == lv_screen_active()) {
@@ -1677,7 +1683,6 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
         settle_virt();
         err = mem_verdict(mark, report->nodes);
         if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
-        if (err == LUMILANG_OK) focus_end(parent, false);
     }
     s_building--;
     lumis_trim(p->scopes);
@@ -1706,6 +1711,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
             s_scopes_building = NULL;
             s_state_building = NULL;
             lv_obj_get_content_coords(parent, &s_sheets[i].room);   /* the room tree_root_size() read */
+            focus_end(parent, false);   /* once kept: a sheet's records are stops only while it is held (tree_live()) */
             return LUMILANG_OK;
         }
     }
