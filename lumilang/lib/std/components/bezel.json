@@ -189,6 +189,7 @@
         ],
         "labels": 0,
         "ticks": 121,
+        "steps": 120,
         "major_every": 1,
         "majors": 0,
         "min": 0,

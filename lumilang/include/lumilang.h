@@ -187,6 +187,9 @@ typedef struct {
     unsigned pages_refused;        /* a parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children: its document is refused whole, logged each time (CAP-1) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
+/* The documents the records-only build (PANEL_RECORDS=1, which alone defines it) refused since boot, each also logged; with
+ * `reasons`, the last one's first reason and how many more, as its log line names them (UI task only). @req UI-157 */
+unsigned lumilang_records_refused(const char **reasons);
 
 /* A new state for the document on the glass, with no document text: the
  * renderer patches against the parsed tree it retained from the last

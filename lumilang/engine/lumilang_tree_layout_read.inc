@@ -8,7 +8,7 @@
 
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
-enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8 };
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16 };
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's alignment is held in two bits");
 
@@ -99,6 +99,12 @@ static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (reads) {
         lay->flags |= TL_AT_READS;
         r->flags |= TF_DYN;
+        lumiv_t comp[2];
+        (void) line_pt_comps(at, comp);
+        if (lumiv_eased(comp[0]) || lumiv_eased(comp[1])) {   /* its sweep: tree_at_eased() */
+            lay->flags |= TL_AT_EASED;
+            s_tree.eased_at = true;
+        }
     }
     return true;
 }

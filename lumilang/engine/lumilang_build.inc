@@ -498,6 +498,17 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
 #endif
 }
 
+/* An ambient kind nothing draws here, named and counted (the records' cover names it too, tree_cover_declared()). */
+static inline __attribute__((always_inline)) void motion_declared(ctx_t *c, const char *ks, unsigned klen, lumilang_display_t disp)
+{
+    char kb[24];
+    snprintf(kb, sizeof kb, "%.*s", ks ? (int) klen : 1, ks ? ks : "?");
+    LUMILOG(W, 22, "motion '%s' declared; %s", kb,
+             lumilang_motion_draws(disp, kb) ? "no such kind is rendered yet"
+                                          : "this display draws no ambient kind");
+    c->rep->motion_declared++;
+}
+
 /* `motion: none` opts a value out; any other kind is ambient - drawn only
  * where the class draws it, and counted either way. */
 /* @cost O(fp) per node; fp = patch entries (lumip_mark_snap) */
@@ -519,12 +530,7 @@ static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t 
         apply_flow(c, o, ld, mo, disp);
         return;
     }
-    char kb[24];
-    snprintf(kb, sizeof kb, "%.*s", ks ? (int) klen : 1, ks ? ks : "?");
-    LUMILOG(W, 22, "motion '%s' declared; %s", kb,
-             lumilang_motion_draws(disp, kb) ? "no such kind is rendered yet"
-                                          : "this display draws no ambient kind");
-    c->rep->motion_declared++;
+    motion_declared(c, ks, klen, disp);
 }
 
 /* @cost O(fp) per node; as apply_ambient */

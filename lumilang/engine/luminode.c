@@ -1614,6 +1614,28 @@ uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
     }
 }
 
+/* luminode_get() for a name the document may spell itself: an unknown name compared as text along the sorted unknown
+ * names, which one search finds and the loop walks forward, so a member costs no call. */
+/* @cost O(members + names) per lookup; members <= 48; bounded: the names are walked forward once */
+uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len)
+{
+    if (key != LUMIK_UNKNOWN) return luminode_get(d, obj, key);
+    const luminode_t *n = luminode_nd(d, obj);
+    if ((luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || n->pl <= 1u) return 0;
+    const luminode_unknown_t *named = unknown_from(d, (uint16_t) (obj + 1u)), *end = d->unknown + d->n_unknown;
+    for (unsigned k = obj + 1u;;) {
+        const luminode_t *c = luminode_nd(d, (uint16_t) k);
+        unsigned m = luminode_mt(c);
+        if (luminode_ky(c) == LUMIK_UNKNOWN) {
+            while (named < end && named->node < k) named++;
+            if (named < end && named->node == k && named->len == len && !memcmp(luminode_pool_at(d, named->off), name, len))
+                return (uint16_t) k;
+        }
+        if (m & LUMINODE_F_LAST) return 0;
+        k += luminode_container(m) ? c->pl : m & LUMINODE_F_WIDE ? 2u : 1u;
+    }
+}
+
 uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
 {
     const luminode_t *n = luminode_at(d, h);

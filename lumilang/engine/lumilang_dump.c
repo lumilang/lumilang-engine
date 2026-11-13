@@ -414,7 +414,8 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
 {
     char grid[24], pos[112] = "";
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
-    const int32_t at[2] = { row->scroll_at, row->scroll_at }, left[2] = { row->scroll_max - row->scroll_at, row->scroll_max - row->scroll_at };
+    const int32_t down = !row->down_still, room = row->scroll_max - row->scroll_at;
+    const int32_t at[2] = { row->scroll_at, row->scroll_at * down }, left[2] = { room, room * down };
     if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);   /* scroll_state()'s fields: a record's one axis, or a caption's resting two */
     char live[288] = ",\"state\":[";   /* state_list()'s names in its order, a focused row's ring, a list's window and a row's item */
     const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },

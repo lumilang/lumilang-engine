@@ -8,8 +8,8 @@ document that is no JSON object (a `null` or an array has no `use` to read).
 A `lib/` folder beside the document is read too: a fixture's own library, as
 tools/lumilang-lsp's test reads lib_use's. A resolved document holding a std scale
 definition then has those instances written for the template path by
-tools/std_specialise.mjs (their literal params folded, a dial's `majors` count
-written), as the sender writes them.
+tools/std_specialise.mjs (their literal params folded, a dial's `majors` and
+`steps` counts written), as the sender writes them.
 """
 import json
 from pathlib import Path
