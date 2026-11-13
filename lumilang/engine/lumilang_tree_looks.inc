@@ -73,8 +73,8 @@ typedef struct {
 } tlook_turn_t;
 
 /* One record's looks: one block holds this, a native block's tlook_nat_t and native tracks, a repeat instance's scope, an
- * image's turn, then its document's entries, sets and tracks in lumilang_look.inc's types (tlook_own_entries() and on); its
- * native entries and sets are its kind's table. */
+ * image's turn, then its document's tracks, key, entries and sets in lumilang_look.inc's types (tlook_own_tracks() and on);
+ * its native entries and sets are its kind's table. */
 typedef struct {
     uint16_t rec;
     uint16_t states;         /* the states its document looks last read: tlook_lv_states() sets no bit above 1 << 15 */
@@ -90,6 +90,7 @@ typedef struct {
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
     bool scoped : 1;         /* built in a repeat instance with a value condition: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
+    bool shares : 1;         /* its document entries and sets are one copy's of its component, read by every copy (tlook_share_take()); a copy holds none: n_own_sets 0 */
 } tlook_t;
 
 /* What only native looks (a button's, a slider's) read, after the tlook_t of a block with `native`. */
@@ -273,12 +274,28 @@ static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint
 /* @cost O(nodes x tracks) per call; as tree_tint_below, each text it reaches repainted */
 static void tree_tint_children(const tree_node_t *r, lv_color_t color) { tree_tint_below(r, color, true); }
 
-/* The document's entries, sets and tracks in the record's block, after its native tracks. */
-static look_entry_t *tlook_own_entries(const tlook_t *l) { return (look_entry_t *) ((char *) l + l->at_own); }
-static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlook_own_entries(l) + l->n_own); }
-static look_track_t *tlook_own_tracks(const tlook_t *l) { return (look_track_t *) (tlook_own_sets(l) + l->n_own_sets); }
-/* Last in a block with document entries: the node instance's key a rebuild carries its looks by (look_node()'s); 0 none. */
+/* The document's tracks in the record's block, after its native tracks; then, in a block with document entries, the
+ * node instance's key a rebuild carries its looks by (look_node()'s; 0 none) and its entries and sets, last so that a
+ * copy sharing its component's entries and sets (`shares`) ends at its tlook_share_t where they would begin. */
+#define TLOOK_KEY_ROOM ((sizeof(uint32_t) + __alignof__(look_entry_t) - 1) / __alignof__(look_entry_t) * __alignof__(look_entry_t))
+_Static_assert(__alignof__(look_track_t) <= __alignof__(look_entry_t) && sizeof(look_track_t) % __alignof__(look_entry_t) == 0,
+               "a block's entries follow its tracks and key aligned");
+static look_track_t *tlook_own_tracks(const tlook_t *l) { return (look_track_t *) ((char *) l + l->at_own); }
 static uint32_t *tlook_key(const tlook_t *l) { return (uint32_t *) (tlook_own_tracks(l) + l->n_own_tracks); }
+static look_entry_t *tlook_own_entries(const tlook_t *l) { return (look_entry_t *) ((char *) tlook_key(l) + TLOOK_KEY_ROOM); }
+static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlook_own_entries(l) + l->n_own); }
+
+/* @req UI-157 What a block of shared looks keeps of its own: the definition (the copy whose block holds the entries and sets) the
+ * look index of the copy whose state they hold now, a copy its definition's; then that copy's state while another holds
+ * them, `holds | wants << 1` an entry, then each entry's `keys`. After a definition's sets; where a copy's entries would be. */
+typedef struct {
+    uint16_t link;
+    uint8_t state[];
+} tlook_share_t;
+static tlook_share_t *tlook_share(const tlook_t *l)
+{
+    return l->n_own_sets ? (tlook_share_t *) (tlook_own_sets(l) + l->n_own_sets) : (tlook_share_t *) tlook_own_entries(l);
+}
 
 /* @cost O(tracks) per call; tracks <= LP__N */
 static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
@@ -490,15 +507,41 @@ static look_scope_t tlook_scope(void)
     return (look_scope_t) { s_tl_on->fs, s_tl_on->scoped ? *tlook_rs(s_tl_on) : (repeat_scope_t) { 0 } };
 }
 
-/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
- * the object stands in where a widget is asked for (a value's lookup). */
+/* The definition whose entries and sets a block of shared looks reads, holding that block's state: the copy that held
+ * them keeps its own in its tlook_share_t, and the entries' scopes move to the block's (copies differ by scope alone). */
+/* @cost O(entries) per change of copy; entries <= LOOK_NODE_ENTRIES */
+static tlook_t *tlook_share_take(tlook_t *l)
+{
+    uint16_t self = (uint16_t) (s_tree.n[l->rec].look - 1);
+    tlook_t *definition = l->n_own_sets ? l : s_tree.look[tlook_share(l)->link];
+    tlook_share_t *head = tlook_share(definition);
+    if (head->link == self) return definition;
+    const tlook_t *was = s_tree.look[head->link];
+    uint8_t *keep = tlook_share(was)->state, *give = tlook_share(l)->state, count = definition->n_own;
+    uint16_t moved = (uint16_t) (l->fs - was->fs);
+    look_entry_t *entry = tlook_own_entries(definition);
+    for (uint8_t entry_index = 0; entry_index < count; entry_index++) {
+        keep[entry_index] = (uint8_t) (entry[entry_index].holds | entry[entry_index].wants << 1);
+        keep[count + entry_index] = entry[entry_index].keys;
+        entry[entry_index].holds = give[entry_index] & 1;
+        entry[entry_index].wants = give[entry_index] >> 1 & 1;
+        entry[entry_index].keys = give[count + entry_index];
+        if (entry[entry_index].en.s) entry[entry_index].en.s = (uint16_t) (entry[entry_index].en.s + moved);
+    }
+    head->link = self;
+    return definition;
+}
+
+/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close(). */
+/* @cost O(entries) per open of a copy another copy opened last; entries <= LOOK_NODE_ENTRIES, as tlook_share_take */
 static look_node_t tlook_open(tlook_t *l)
 {
+    const tlook_t *definition = l->shares ? tlook_share_take(l) : l;
     s_tl_on = l;
     s_look_record_put = tlook_own_put;
     s_look_record_state = tlook_own_state;
-    return (look_node_t) { .obj = lv_layer_sys(), .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
-                           .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
+    return (look_node_t) { .obj = lv_layer_sys(), .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .track = tlook_own_tracks(l),
+                           .n = l->n_own, .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
 
 static void tlook_close(void)
@@ -604,15 +647,102 @@ static size_t tlook_head(uint8_t native, uint8_t n_tracks)
     return native ? sizeof(tlook_t) + offsetof(tlook_nat_t, track) + sizeof(tlook_track_t) * n_tracks : sizeof(tlook_t);
 }
 
-/* One zeroed block for that many native tracks, an image's turn, the document's scratch lists and its tracks, the lists copied in; NULL, logged and counted, without memory. */
+/* The look index of the definition an earlier copy of `r`'s component node reads, the nearest copy first; -1 none. */
+/* @cost O(looks) per record of a component with looks; looks = the blocks built before it */
+static int tlook_share_find(const ctx_t *c, const tree_node_t *r)
+{
+    if (!s_n_scr_entry || !c->scopes->s[r->scope].def) return -1;
+    for (int at = s_tree.n_look; at-- > 0;) {
+        const tlook_t *l = s_tree.look[at];
+        const tree_node_t *was = &s_tree.n[l->rec];
+        if (was->node == r->node && was->scope != r->scope) return l->shares && !l->n_own_sets ? tlook_share(l)->link : at;
+    }
+    return -1;
+}
+
+/* Whether only a state moves the scratch entry after the build: a state's or a value's, held, with no `min`. */
+static bool tlook_share_still(const look_entry_t *entry)
+{
+    return (entry->cond == LC_STATE || entry->cond == LC_BIND) && !entry->repeat && !entry->min;
+}
+
+/* Whether scope `mine`, of a block read in `fs`, is scope `kept` of a block read in `held`: the same place from its block's. */
+static bool tlook_share_scope_same(uint16_t mine, uint16_t fs, uint16_t kept, uint16_t held)
+{
+    return mine ? kept && (uint16_t) (mine - fs) == (uint16_t) (kept - held) : !kept;
+}
+
+/* Whether two entries are one but for their state and their scope's place (tlook_share_scope_same()). */
+static bool tlook_share_entry_same(const look_entry_t *mine, uint16_t fs, const look_entry_t *kept, uint16_t held)
+{
+    return mine->cond == kept->cond && mine->en.d == kept->en.d && mine->en.h == kept->en.h && tlook_share_scope_same(mine->en.s, fs, kept->en.s, held)
+        && mine->repeat == kept->repeat && mine->min == kept->min && mine->ms == kept->ms && mine->first_set == kept->first_set
+        && mine->dir == kept->dir && mine->n_sets == kept->n_sets
+        && mine->alternate == kept->alternate && mine->split == kept->split && (mine->cond != LC_STATE || mine->state == kept->state);
+}
+
+/* Whether two sets are one but for what their moves last left (u0, back_ms). */
+static bool tlook_share_set_same(const look_set_t *mine, const look_set_t *kept)
+{
+    return mine->lp == kept->lp && mine->curve == kept->curve && mine->ms_in == kept->ms_in && mine->ms_out == kept->ms_out && mine->ms_pass == kept->ms_pass
+        && mine->from_given == kept->from_given && mine->split == kept->split && look_same(mine->lp, mine->to, kept->to)
+        && (!mine->from_given || look_same(mine->lp, mine->from, kept->from));
+}
+
+/* Whether the scratch entries and sets, read in scope `fs`, are `definition`'s but for their state and scope, and only a
+ * state moves them after the build. */
+/* @cost O(entries + sets) per record of a component with looks; entries <= LOOK_NODE_ENTRIES */
+static bool tlook_share_same(const tlook_t *definition, uint16_t fs)
+{
+    if (definition->n_own != s_n_scr_entry || definition->n_own_sets != s_n_scr_set) return false;
+    const look_entry_t *entry = tlook_own_entries(definition);
+    const look_set_t *set = tlook_own_sets(definition);
+    uint16_t held = definition->shares ? s_tree.look[tlook_share(definition)->link]->fs : definition->fs;   /* the scope its entries are read in now */
+    for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++)
+        if (!tlook_share_still(&s_scr_entry[entry_index]) || !tlook_share_entry_same(&s_scr_entry[entry_index], fs, &entry[entry_index], held)) return false;
+    for (uint16_t set_index = 0; set_index < s_n_scr_set; set_index++)
+        if (!tlook_share_set_same(&s_scr_set[set_index], &set[set_index])) return false;
+    return true;
+}
+
+/* The definition at look index `at` given room for its tlook_share_t at its first copy; false without memory. */
+static bool tlook_share_begin(uint16_t at)
+{
+    tlook_t *definition = s_tree.look[at];
+    if (definition->shares) return true;
+    size_t bytes = (size_t) ((char *) tlook_share(definition) - (char *) definition);
+    tlook_t *grown = lumilang_realloc(definition, bytes + sizeof(tlook_share_t) + 2u * definition->n_own);
+    if (!grown) return false;
+    grown->shares = true;
+    tlook_share(grown)->link = at;
+    s_tree.look[at] = grown;
+    return true;
+}
+
+/* A block's bytes after its tracks: the key, and the scratch entries and sets or, in a copy that shares them, its tlook_share_t. */
+static size_t tlook_own_bytes(bool shares)
+{
+    if (!s_n_scr_entry) return 0;
+    return TLOOK_KEY_ROOM + (shares ? sizeof(tlook_share_t) + 2u * s_n_scr_entry : sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set);
+}
+
+/* The look index of the definition whose entries and sets the record's block will read, given room to be shared; -1: its own. */
+/* @cost O(looks + entries + sets) per record of a component with looks; as tlook_share_find and tlook_share_same */
+static int tlook_share_definition(const ctx_t *c, const tree_node_t *r)
+{
+    int definition = tlook_share_find(c, r);
+    return definition >= 0 && tlook_share_same(s_tree.look[definition], c->fs) && tlook_share_begin((uint16_t) definition) ? definition : -1;
+}
+
+/* One zeroed block for that many native tracks, an image's turn, its document tracks and the scratch lists copied in, or,
+ * for a copy of the definition at look index `definition` (-1 none), its tlook_share_t; NULL, logged and counted, without memory. */
 /* @cost O(bytes) per node; bytes = the block's size */
-static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, size_t *size)
+static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, int definition, size_t *size)
 {
     bool scoped = tlook_scoped(c) && tlook_scr_binds();
     size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
     size_t at_own = (tlook_head(native, n_tracks) + turn + shared - 1) & ~(shared - 1);
-    size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks
-                 + (s_n_scr_entry ? sizeof(uint32_t) : 0);   /* tlook_key() */
+    size_t bytes = at_own + sizeof(look_track_t) * n_own_tracks + tlook_own_bytes(definition >= 0);
     if (s_tree.n_look == s_tree.cap_look) {
         uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
         tlook_t **more = lumilang_realloc(s_tree.look, sizeof *more * cap);
@@ -627,16 +757,22 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t 
     memset(l, 0, bytes);
     l->at_own = (uint16_t) at_own;
     l->n_own = (uint8_t) s_n_scr_entry;
-    l->n_own_sets = (uint16_t) s_n_scr_set;
+    l->n_own_tracks = n_own_tracks;
     l->turns = turns;
     l->scoped = scoped;
     l->fs = c->fs;
     if (scoped) *tlook_rs(l) = (repeat_scope_t) { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding };
     s_look_record_scope = tlook_scope;
     if (turns) *((tlook_turn_t *) ((char *) l + at_own) - 1) = (tlook_turn_t) { .scale = LV_SCALE_NONE };
+    *size = bytes;
+    if (definition >= 0) {
+        l->shares = true;
+        tlook_share(l)->link = (uint16_t) definition;
+        return l;
+    }
+    l->n_own_sets = (uint16_t) s_n_scr_set;
     if (s_n_scr_entry) memcpy(tlook_own_entries(l), s_scr_entry, sizeof(look_entry_t) * s_n_scr_entry);
     if (s_n_scr_set) memcpy(tlook_own_sets(l), s_scr_set, sizeof(look_set_t) * s_n_scr_set);
-    *size = bytes;
     return l;
 }
 
@@ -672,7 +808,6 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
         LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
         c->rep->ignored_props++;
     }
-    l->n_own_tracks = n_own_tracks;
 }
 
 /* The record a press on `r` goes to: itself or its nearest ancestor that takes one; NULL none. */
@@ -684,15 +819,14 @@ static tree_node_t *tlook_control(tree_node_t *r)
     return NULL;
 }
 
-/* A tap or a hold one-shot is heard where the record's press goes, as look_listen() hears an object's on its control; with
- * no such record it takes the press itself. */
+/* A tap or a hold one-shot of the scratch entries is heard where the record's press goes, as look_listen() hears an
+ * object's on its control; with no such record it takes the press itself. */
 /* @cost O(entries + depth) per node; entries <= LOOK_NODE_ENTRIES, as tlook_control */
-static void tlook_listen(const tlook_t *l, tree_node_t *r)
+static void tlook_listen(tree_node_t *r)
 {
     uint8_t takes = 0;
-    const look_entry_t *entry = tlook_own_entries(l);
-    for (uint8_t k = 0; k < l->n_own; k++)
-        takes |= entry[k].cond == LC_TAP ? TF_TAP : entry[k].cond == LC_HOLD ? TF_HOLD : 0;
+    for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++)
+        takes |= s_scr_entry[entry_index].cond == LC_TAP ? TF_TAP : s_scr_entry[entry_index].cond == LC_HOLD ? TF_HOLD : 0;
     tree_node_t *control = tlook_control(r);
     if (takes) (control ? control : r)->flags |= takes;
 }
@@ -871,10 +1005,11 @@ static bool tlook_turns(const tree_node_t *r, const uint8_t *own_lp, uint8_t n_o
 }
 
 /* A block's document looks as lumilang_look.inc's carry keeps a node: entries, sets, tracks, key and signature. */
-/* @cost O(node_sets) per call; as look_sig */
-static look_node_t tlook_carried(const tlook_t *l)
+/* @cost O(node_sets + entries) per call; as look_sig and tlook_share_take */
+static look_node_t tlook_carried(tlook_t *l)
 {
-    look_node_t n = { .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
+    const tlook_t *definition = l->shares ? tlook_share_take(l) : l;
+    look_node_t n = { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .track = tlook_own_tracks(l), .n = l->n_own,
                       .n_tracks = l->n_own_tracks, .key = *tlook_key(l) };
     n.sig = look_sig(&n);
     return n;
@@ -940,9 +1075,11 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool named[TLP__N] = { false };
     uint8_t own_lp[LP__N], n_tracks = tlook_names(native ? &s_tl_kind[native - 1] : NULL, named), n_own_tracks = tlook_own_names(own_lp);
     size_t bytes = 0;
-    tlook_t *l = tlook_block(c, native, n_tracks, n_own_tracks, tlook_turns(r, own_lp, n_own_tracks), &bytes);
+    tlook_t *l = tlook_block(c, native, n_tracks, n_own_tracks, tlook_turns(r, own_lp, n_own_tracks), tlook_share_definition(c, r), &bytes);
     if (!l) return;
     l->rec = (uint16_t) (r - s_tree.n);
+    s_tree.look[s_tree.n_look++] = l;   /* ahead of tlook_restore(): a copy's tlook_share_take() finds itself by r->look */
+    r->look = s_tree.n_look;
     l->native = native;
     l->fresh = true;
     l->opa = opa;
@@ -950,13 +1087,11 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     tlook_native_tracks(l, r, named);
     tlook_own_tracks_make(c, l, r, own_lp, n_own_tracks);
     tlook_restore(l, c, node);
-    tlook_listen(l, r);
+    tlook_listen(r);
     if (l->n_tracks) tlook_transition(c, l, node);
-    s_tree.look[s_tree.n_look++] = l;
-    r->look = s_tree.n_look;
     tlook_frames();   /* a snap owed to a forced frame is handed to it too */
-    for (uint8_t i = 0; i < l->n_own; i++)
-        if (tlook_own_entries(l)[i].cond == LC_BIND || tlook_own_entries(l)[i].cond == LC_CHANGE) r->flags |= TF_DYN;
+    for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++)
+        if (s_scr_entry[entry_index].cond == LC_BIND || s_scr_entry[entry_index].cond == LC_CHANGE) r->flags |= TF_DYN;
 #if LUMILANG_TEST_COUNTERS
     if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOKBYTES rec %u kind %u bytes %u native %u/%u/%u own %u/%u/%u moving +%u\n", l->rec, r->kind, (unsigned) bytes,
                                       native ? TLOOK_KIND_ENTRIES : 0, native ? s_tl_kind[native - 1].n_sets : 0, l->n_tracks, l->n_own, (unsigned) s_n_scr_set,
