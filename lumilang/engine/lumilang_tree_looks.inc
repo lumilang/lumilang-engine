@@ -1329,17 +1329,20 @@ static void tlook_reshown(tlook_t *l, uint32_t now)
 static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
 {
     tlook_t *l = s_tree.look[r->look - 1];
+    s_param_read = false;
     if (!l->fresh) tlook_opacity(c, l, r);
-    if (!l->n_own) return;
-    look_node_t n = tlook_open(l);
-    bool any = false;
-    for (uint8_t k = 0; k < n.n; k++) {
-        look_entry_t *en = &n.entry[k];
-        if (l->fresh) look_stand(c, &n, en, now);
-        else if (en->cond == LC_BIND || en->cond == LC_CHANGE) any |= look_eval(&n, en, c, now);
+    if (l->n_own) {
+        look_node_t n = tlook_open(l);
+        bool any = false;
+        for (uint8_t k = 0; k < n.n; k++) {
+            look_entry_t *en = &n.entry[k];
+            if (l->fresh) look_stand(c, &n, en, now);
+            else if (en->cond == LC_BIND || en->cond == LC_CHANGE) any |= look_eval(&n, en, c, now);
+        }
+        if (!l->fresh) tlook_own_resolve(l, &n, any, now);   /* a fresh block is shown by the tlook_states() that ends the build */
+        tlook_close();
     }
-    if (!l->fresh) tlook_own_resolve(l, &n, any, now);   /* a fresh block is shown by the tlook_states() that ends the build */
-    tlook_close();
+    if (s_param_read) r->bound |= TREE_READS_PARAM;
 }
 
 /* A frame LVGL draws itself (its refresh timer where this file does not own the refresh, a forced lv_refr_now()) is
