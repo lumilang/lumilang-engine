@@ -412,4 +412,3 @@ static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
     }
 }
 
-

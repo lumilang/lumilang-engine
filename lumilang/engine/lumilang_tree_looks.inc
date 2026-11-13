@@ -366,7 +366,6 @@ static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa)
     return all < LV_OPA_MAX ? (lv_opa_t) LV_OPA_MIX2(opa, all) : opa;
 }
 
-
 /* The swap fading the record's text, or NULL. */
 static tswap_t *tlook_swap_of(const tree_node_t *r)
 {
@@ -1118,7 +1117,6 @@ static bool tlook_holds(const tlook_t *l, uint8_t state)
         if (kind->entry[k].state == state && (tlook_nat(l)->holds & (1u << k))) return true;
     return false;
 }
-
 
 /* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lv_refr_now()'s, ahead of a forced
  * frame): every native move's frame; with the last of them over, the animation ends on this pass. */
