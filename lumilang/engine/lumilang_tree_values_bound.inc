@@ -219,13 +219,12 @@ static int tree_picture_link(ctx_t *context, tree_node_t *record, lumiv_t node, 
     return tree_placeholder_put(context, record, node, build);
 }
 
-/* The icon `name` as a record's picture, at once; a name with no icon shows the placeholder (tree_placeholder_put); a
- * link waits for its frames (tree_picture_link()). A build holds a store's icon until the tree goes. Refused: no room
- * to hold one more icon, and at a patch a picture the store holds, which only a build takes under the tree's hold. */
-/* @cost O(len + slots + blocks + reasons x len) per call; as image_icon, tree_picture_link and tree_placeholder_put; a refusal counted as tree_refused */
+/* The icon `name` (no link: tree_picture_link()) as a record's picture, at once; a name with no icon shows the
+ * placeholder (tree_placeholder_put). A build holds a store's icon until the tree goes. Refused: no room to hold one
+ * more icon, and at a patch a picture the store holds, which only a build takes under the tree's hold. */
+/* @cost O(len + reasons x len) per call; as image_icon and tree_placeholder_put; a refusal counted as tree_refused */
 static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, const char *name, unsigned bytes, bool build)
 {
-    if (name && image_is_link(name, bytes)) return tree_picture_link(context, record, node, name, bytes, build);
     lumilang_icon_t held = 0;
     const lv_image_dsc_t *picture = name ? image_icon(name, bytes, &held) : NULL;
     if (!build && picture == record->pic) {
@@ -306,7 +305,7 @@ static int tree_picture_inline(ctx_t *context, tree_node_t *record, lumiv_t node
 
 /* An image's picture, by the name image_src() reads for both paths: a patch fades a static icon through to the next
  * (tree_picture_swap()), else the picture is put at once (tree_picture_put()). */
-/* @cost O(len + swaps + nodes x areas x areas + bytes + reasons x len) per read; len <= LUMILANG_TEXT_MAX, as image_src, tree_picture_swap and tree_picture_put */
+/* @cost O(len + swaps + nodes x areas x areas + bytes + slots + blocks + reasons x len) per read; len <= LUMILANG_TEXT_MAX, as image_src, tree_picture_swap, tree_picture_link and tree_picture_put */
 static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
     char line[LUMILANG_TEXT_MAX];
@@ -316,10 +315,12 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
-    if (!(name && image_is_link(name, bytes))) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
+    bool remote = name && image_is_link(name, bytes);
+    if (!remote) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
     if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
-    if (name && !image_is_link(name, bytes)) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
+    if (name && !remote) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
+    if (remote) return reads | tree_picture_link(context, record, node, name, bytes, build);
     return reads | tree_picture_put(context, record, node, name, bytes, build);
 }
 
