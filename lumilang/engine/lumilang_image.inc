@@ -12,6 +12,9 @@
  * A `frame` came through a slot (PLG-95) and `px` starts with its header. */
 typedef struct {
     lv_image_dsc_t dsc;
+#if LUMILANG_RECORDS
+    uint16_t span;       /* records: 1 + its base64's pool offset in the tree's document (image_inline_held); 0 none */
+#endif
     uint64_t key;
     bool frame;
     atomic_uchar lent;   /* IMAGE_LENT while a fetch writes into it; IMAGE_ORPHAN once no node holds it */
@@ -125,6 +128,56 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     blk->frame = false;
     return blk;
 }
+
+#if LUMILANG_RECORDS
+/* 1 + the pool offset of a base64 string of document `own` (the pool holds each string once: the same offset is the
+ * same text), 0 for one of another document. */
+static uint16_t image_span(lumiv_t data, const luminode_doc_t *own)
+{
+    const luminode_t *string = data.d == own ? luminode_at(data.d, data.h) : NULL;
+    return string && (luminode_mt(string) & LUMINODE_TYPE_MASK) != LUMINODE_STRING_WORD ? (uint16_t) (string->pl + 1u) : 0;
+}
+
+/* As image_inline(), over the blocks a records tree holds: one whose base64 is the same pool string of the tree's
+ * document `own`, else (a state's, a library's) one with the same fingerprint, is the picture, so a tree decodes a
+ * picture once however many of its images show it. NULL holds nothing. */
+/* @cost O(len + held) per image; as image_inline, no fingerprint for a pool string held; held = the tree's inline pictures */
+static image_block_t *image_inline_held(lumiv_t data, const luminode_doc_t *own, image_block_t *const *held, unsigned n)
+{
+    uint8_t hd[IMAGE_HEADER];
+    unsigned len = 0;
+    const char *b64 = lumiv_is_str(data) ? lumiv_span(data, &len) : NULL;
+    if (!b64 || len <= 16 || !b64_exact(b64, 16, hd, sizeof hd)) {
+        LUMILOG(W, 92, "image data is not an LVGL binary image in base64; placeholder");
+        return NULL;
+    }
+    uint16_t span = image_span(data, own);
+    for (unsigned at = 0; span && at < n; at++)
+        if (held[at]->span == span) return held[at];
+    uint64_t key = fingerprint(b64, len);
+    for (unsigned at = 0; at < n; at++)
+        if (held[at]->key == key) return held[at];
+    lv_image_header_t h = header_of(hd);
+    size_t px = image_bytes(&h);
+    image_block_t *blk = px ? block_new(px) : NULL;
+    if (!blk) {
+        LUMILOG(W, 93, "image %ux%u format %u: refused (%u bytes, %u free); placeholder",
+             (unsigned) h.w, (unsigned) h.h, (unsigned) h.cf, (unsigned) px, (unsigned) luminode_mem_free());
+        return NULL;
+    }
+    if (!b64_exact(b64 + 16, len - 16, blk->px, px)) {
+        LUMILOG(W, 94, "image data does not match its %ux%u header; placeholder",
+             (unsigned) h.w, (unsigned) h.h);
+        free(blk);
+        return NULL;
+    }
+    blk->dsc = (lv_image_dsc_t) { .header = h, .data_size = (uint32_t) px, .data = blk->px };
+    blk->key = key;
+    blk->span = span;
+    blk->frame = false;
+    return blk;
+}
+#endif
 
 /* @cost O(slots) per image node; slots = the link images shown, <= the document's nodes */
 static void image_slot_drop(image_slot_t *slot)
