@@ -1853,6 +1853,12 @@ int lumilang_builds_debug(void)
 {
     return s_screen_builds;
 }
+
+/* Test-only (the OS scenarios' document_room): document allocations refused since boot. @req CAP-6 */
+unsigned lumilang_mem_debug_refused(void)
+{
+    return s_mem_refused;
+}
 #endif
 
 /* Two parses of one state: the parser is deterministic, so equal text gives
