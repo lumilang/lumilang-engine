@@ -409,7 +409,6 @@ PORT_NAMES = {
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
-    "panel/test/test_lumilang_action.c",
     "panel/test/test_lumilang_dev3.c",
     "panel/test/test_lumilang_repeat.c",
     # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
