@@ -96,19 +96,22 @@ static image_block_t *block_new(size_t bytes)
     return blk;
 }
 
-/* Checked against its header before anything is allocated; NULL holds nothing. */
-/* @cost O(len) per image; as b64_exact and fingerprint */
-static image_block_t *image_inline(lumiv_t data, image_block_t *have)
+/* `data` as base64 of an LVGL binary image, its header decoded into `hd`: its text, or NULL (logged). */
+static const char *image_b64(lumiv_t data, unsigned *len, uint8_t *hd)
 {
-    uint8_t hd[IMAGE_HEADER];
-    unsigned len = 0;
-    const char *b64 = lumiv_is_str(data) ? lumiv_span(data, &len) : NULL;
-    if (!b64 || len <= 16 || !b64_exact(b64, 16, hd, sizeof hd)) {
+    const char *b64 = lumiv_is_str(data) ? lumiv_span(data, len) : NULL;
+    if (!b64 || *len <= 16 || !b64_exact(b64, 16, hd, IMAGE_HEADER)) {
         LUMILOG(W, 92, "image data is not an LVGL binary image in base64; placeholder");
         return NULL;
     }
-    uint64_t key = fingerprint(b64, len);
-    if (have && have->key == key) return have;
+    return b64;
+}
+
+/* Base64 `b64` (header `hd` read) decoded into a new block keyed `key`, checked against its header before anything is
+ * allocated; NULL (logged) holds nothing. */
+/* @cost O(len) per image; as b64_exact */
+static image_block_t *image_decode(const char *b64, unsigned len, const uint8_t *hd, uint64_t key)
+{
     lv_image_header_t h = header_of(hd);
     size_t px = image_bytes(&h);
     image_block_t *blk = px ? block_new(px) : NULL;
@@ -129,6 +132,19 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     return blk;
 }
 
+/* Checked against its header before anything is allocated; NULL holds nothing. */
+/* @cost O(len) per image; as b64_exact and fingerprint */
+static image_block_t *image_inline(lumiv_t data, image_block_t *have)
+{
+    uint8_t hd[IMAGE_HEADER];
+    unsigned len = 0;
+    const char *b64 = image_b64(data, &len, hd);
+    if (!b64) return NULL;
+    uint64_t key = fingerprint(b64, len);
+    if (have && have->key == key) return have;
+    return image_decode(b64, len, hd, key);
+}
+
 #if LUMILANG_RECORDS
 /* 1 + the pool offset of a base64 string of document `own` (the pool holds each string once: the same offset is the
  * same text), 0 for one of another document. */
@@ -146,35 +162,16 @@ static image_block_t *image_inline_held(lumiv_t data, const luminode_doc_t *own,
 {
     uint8_t hd[IMAGE_HEADER];
     unsigned len = 0;
-    const char *b64 = lumiv_is_str(data) ? lumiv_span(data, &len) : NULL;
-    if (!b64 || len <= 16 || !b64_exact(b64, 16, hd, sizeof hd)) {
-        LUMILOG(W, 92, "image data is not an LVGL binary image in base64; placeholder");
-        return NULL;
-    }
+    const char *b64 = image_b64(data, &len, hd);
+    if (!b64) return NULL;
     uint16_t span = image_span(data, own);
     for (unsigned at = 0; span && at < n; at++)
         if (held[at]->span == span) return held[at];
     uint64_t key = fingerprint(b64, len);
     for (unsigned at = 0; at < n; at++)
         if (held[at]->key == key) return held[at];
-    lv_image_header_t h = header_of(hd);
-    size_t px = image_bytes(&h);
-    image_block_t *blk = px ? block_new(px) : NULL;
-    if (!blk) {
-        LUMILOG(W, 93, "image %ux%u format %u: refused (%u bytes, %u free); placeholder",
-             (unsigned) h.w, (unsigned) h.h, (unsigned) h.cf, (unsigned) px, (unsigned) luminode_mem_free());
-        return NULL;
-    }
-    if (!b64_exact(b64 + 16, len - 16, blk->px, px)) {
-        LUMILOG(W, 94, "image data does not match its %ux%u header; placeholder",
-             (unsigned) h.w, (unsigned) h.h);
-        free(blk);
-        return NULL;
-    }
-    blk->dsc = (lv_image_dsc_t) { .header = h, .data_size = (uint32_t) px, .data = blk->px };
-    blk->key = key;
-    blk->span = span;
-    blk->frame = false;
+    image_block_t *blk = image_decode(b64, len, hd, key);
+    if (blk) blk->span = span;
     return blk;
 }
 #endif
