@@ -254,32 +254,29 @@ static void tree_root_event(tree_t *tree, lv_event_t *e)
     tree_leave(was);
 }
 
-/* @cost as tree_root_event */
+/* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_root_event */
 static void tree_root_cb(lv_event_t *e) { tree_root_event(lv_event_get_user_data(e), e); }
 
 static const lv_event_cb_t s_tree_root_hook = tree_root_cb;
 
 #ifndef LUMILANG_LVGL_MOCK
-static void tree_screen_event(const lv_obj_class_t *class_p, lv_event_t *e);
-
-/* A screen LumiLang makes for a document: its tree hears it in the class, after the object's own, where a descriptor would
+/* A screen LumiLang makes for a document: its tree hears it here, after the object's own class, where a descriptor would
  * hear it, so the screen keeps no event list (a 12 B descriptor, its 4 B list and a 56 B spec_attr of the pool). */
+/* @cost O(trees + nodes x tracks + nodes x depth) per event; as tree_root_event; bounded: trees <= 2, and tree_root_event runs for the one whose root it is */
+static void tree_screen_event(const lv_obj_class_t *class_p, lv_event_t *e)
+{
+    if (lv_obj_event_base(class_p, e) != LV_RESULT_OK || e->stop_processing) return;
+    const lv_obj_t *screen = lv_event_get_current_target(e);
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->root == screen) { tree_root_event(tree, e); return; }
+}
+
 static const lv_obj_class_t s_tree_screen_class = {
     .base_class = &lv_obj_class,
     .event_cb = tree_screen_event,
     .instance_size = sizeof(lv_obj_t),
     .name = "lumilang_screen",
 };
-
-/* @cost O(trees) per event, then as tree_root_event; trees <= 2 */
-static void tree_screen_event(const lv_obj_class_t *class_p, lv_event_t *e)
-{
-    (void) class_p;
-    if (lv_obj_event_base(&s_tree_screen_class, e) != LV_RESULT_OK || e->stop_processing) return;
-    const lv_obj_t *screen = lv_event_get_current_target(e);
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree->root == screen) { tree_root_event(tree, e); return; }
-}
 
 /* An empty screen for a document, which its tree hears in its class (tree_root_hook()). */
 static lv_obj_t *tree_screen_new(void)

@@ -584,14 +584,25 @@ static uint8_t tlook_own_names(uint8_t *own_lp)
     return n_own_tracks;
 }
 
+/* Whether `c` reads in a repeat instance, which a record built there keeps in its block (tlook_rs()). */
+static bool tlook_scoped(const ctx_t *c)
+{
+    return c->in_repeat || c->repeat_i || c->repeat_total || c->repeat_binding.d || c->repeat_binding.h || c->repeat_binding.s;
+}
+
+/* Where a block's turn, instance and entries may begin: after its tlook_t, and a native block's tlook_nat_t and tracks. */
+static size_t tlook_head(uint8_t native, uint8_t n_tracks)
+{
+    return native ? sizeof(tlook_t) + offsetof(tlook_nat_t, track) + sizeof(tlook_track_t) * n_tracks : sizeof(tlook_t);
+}
+
 /* One zeroed block for that many native tracks, an image's turn, the document's scratch lists and its tracks, the lists copied in; NULL, logged and counted, without memory. */
 /* @cost O(bytes) per node; bytes = the block's size */
 static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, size_t *size)
 {
-    bool scoped = c->in_repeat || c->repeat_i || c->repeat_total || c->repeat_binding.d || c->repeat_binding.h || c->repeat_binding.s;
+    bool scoped = tlook_scoped(c);
     size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
-    size_t head = native ? sizeof(tlook_t) + offsetof(tlook_nat_t, track) + sizeof(tlook_track_t) * n_tracks : sizeof(tlook_t);
-    size_t at_own = (head + turn + shared - 1) & ~(shared - 1);
+    size_t at_own = (tlook_head(native, n_tracks) + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks
                  + (s_n_scr_entry ? sizeof(uint32_t) : 0);   /* tlook_key() */
     if (s_tree.n_look == s_tree.cap_look) {
