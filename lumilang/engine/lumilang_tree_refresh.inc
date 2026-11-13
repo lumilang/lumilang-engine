@@ -303,6 +303,7 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
     d->flushing = 1;
     d->flushing_last = last;
     lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
+    PIXEL_METER_FLUSHED(&offset);   /* patch 0020 counts call_flush_cb()'s area, which this flush bypasses */
     lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
     if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
     lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);
