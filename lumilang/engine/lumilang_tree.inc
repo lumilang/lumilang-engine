@@ -336,6 +336,28 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     return block;
 }
 
+/* Whether an entry of the tree's inline pictures in [from, to) is `block`: the list holds one entry per image that
+ * shows a picture, and images that show the same data share its block (image_inline_held). */
+/* @cost O(to - from) per call; <= the tree's inline pictures */
+static bool tree_block_in(const image_block_t *block, uint16_t from, uint16_t to)
+{
+    for (uint16_t at = from; at < to; at++)
+        if (s_tree.blocks[at] == block) return true;
+    return false;
+}
+
+/* The tree's inline pictures from entry `from` on let go of (a trial closed, the tree gone): each block released once,
+ * none an image before `from` still shows; the list ends at `from`. */
+/* @cost O(blocks x blocks) per call; blocks = the tree's inline pictures */
+static void tree_blocks_close(uint16_t from)
+{
+    for (uint16_t at = from; at < s_tree.n_blocks; at++) {
+        image_block_t *block = s_tree.blocks[at];
+        if (!tree_block_in(block, 0, from) && !tree_block_in(block, (uint16_t) (at + 1u), s_tree.n_blocks)) image_block_release(block);
+    }
+    s_tree.n_blocks = from;
+}
+
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
 /* A list that scrolls along its items (each_scrolls_along()), as the objects keep one in lumilang_virt_state_t: its rows are
