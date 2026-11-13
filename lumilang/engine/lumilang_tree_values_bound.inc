@@ -151,17 +151,81 @@ static void tree_placeholder_drop(tree_node_t *record)
     record->bg_opa = LV_OPA_TRANSP;
 }
 
-/* The icon `name` as a record's picture, at once; a name with no icon shows the placeholder (tree_placeholder_put). A
- * build holds a store's icon until the tree goes. Refused: a link, whose frames the host delivers to its object's
- * slot; no room to hold one more icon; and at a patch a picture the store holds, which only a build takes under the
- * tree's hold. */
-/* @cost O(len + reasons x len) per call; as image_icon and tree_placeholder_put; a refusal counted as tree_refused */
-static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, const char *name, unsigned bytes, bool build)
+/* ------------------------------------------------------------------------------------------ links (PLG-95) -- */
+
+/* The block of the picture `record` shows, inline or a link's frame: its index in the entered tree's list, -1 for none. */
+/* @cost O(blocks) per call; blocks <= the document's image nodes */
+static int tree_block_of(const tree_node_t *record)
 {
-    if (name && image_is_link(name, bytes)) {
-        if (build) tree_reason_once("value", "src=link");
+    for (int at = 0; record->pic && at < s_tree.n_blocks; at++)
+        if (&s_tree.blocks[at]->dsc == record->pic) return at;
+    return -1;
+}
+
+/* The slot of image record `at` of the entered tree, NULL none. */
+/* @cost O(slots) per call; slots = the link pictures shown, <= the nodes */
+static image_slot_t *tree_slot_of(uint16_t at)
+{
+    image_slot_t *slot = s_slots;
+    while (slot && (slot->obj != s_tree.root || slot->record != at)) slot = slot->next;
+    return slot;
+}
+
+/* Record `at`'s slot names link `src`, as image_slot_set() names an object's: the same link keeps it, another takes
+ * its id, `src` NULL drops it. False: no memory for it. */
+/* @cost O(slots + length) per call; as tree_slot_of and image_slot_drop */
+static bool tree_slot_set(uint16_t at, const char *src, unsigned length)
+{
+    image_slot_t *had = tree_slot_of(at);
+    if (had && src && strlen(had->src) == length && !memcmp(had->src, src, length)) return true;
+    uint32_t id = had ? had->id : 0;
+    if (had) image_slot_drop(had);
+    if (!src) return true;
+    image_slot_t *slot = lumilang_malloc(sizeof *slot + length + 1);
+    if (!slot) return false;
+    *slot = (image_slot_t) { .next = s_slots, .obj = s_tree.root, .id = id ? id : ++s_slot_ids, .record = at };
+    memcpy(slot->src, src, length);
+    slot->src[length] = '\0';
+    s_slots = slot;
+    return true;
+}
+
+/* Every slot of the entered tree let go of with its records, as an object's goes with it (image_slot_free()). */
+/* @cost O(slots) per drop; as tree_slot_of */
+static void tree_slots_drop(void)
+{
+    for (image_slot_t **at = &s_slots; *at;) {
+        image_slot_t *slot = *at;
+        if (slot->obj != s_tree.root) {
+            at = &slot->next;
+            continue;
+        }
+        *at = slot->next;
+        free(slot);
+    }
+}
+
+/* A link's picture (image_resolve()): the last frame its slot was given, else the placeholder until one comes; the host
+ * fetches into the slot (lumilang_image_want()). Refused: no memory for the slot. */
+/* @cost O(slots + len + blocks + reasons x len) per call; as tree_slot_set, tree_block_of and tree_placeholder_put; a refusal counted as tree_refused */
+static int tree_picture_link(ctx_t *context, tree_node_t *record, lumiv_t node, const char *name, unsigned bytes, bool build)
+{
+    if (!tree_slot_set((uint16_t) (record - s_tree.n), name, bytes)) {
+        tree_refused("memory");
         return TB_REFUSED;
     }
+    int at = tree_block_of(record);
+    if (at >= 0 && s_tree.blocks[at]->frame) return 0;   /* a rotated link keeps its frame */
+    return tree_placeholder_put(context, record, node, build);
+}
+
+/* The icon `name` as a record's picture, at once; a name with no icon shows the placeholder (tree_placeholder_put); a
+ * link waits for its frames (tree_picture_link()). A build holds a store's icon until the tree goes. Refused: no room
+ * to hold one more icon, and at a patch a picture the store holds, which only a build takes under the tree's hold. */
+/* @cost O(len + slots + blocks + reasons x len) per call; as image_icon, tree_picture_link and tree_placeholder_put; a refusal counted as tree_refused */
+static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, const char *name, unsigned bytes, bool build)
+{
+    if (name && image_is_link(name, bytes)) return tree_picture_link(context, record, node, name, bytes, build);
     lumilang_icon_t held = 0;
     const lv_image_dsc_t *picture = name ? image_icon(name, bytes, &held) : NULL;
     if (!build && picture == record->pic) {
@@ -186,15 +250,6 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
     return TB_PAINT;
 }
 
-/* The block of the inline picture `record` shows: its index in the entered tree's list, -1 for none. */
-/* @cost O(blocks) per call; blocks <= the document's image nodes */
-static int tree_block_of(const tree_node_t *record)
-{
-    for (int at = 0; record->pic && at < s_tree.n_blocks; at++)
-        if (&s_tree.blocks[at]->dsc == record->pic) return at;
-    return -1;
-}
-
 /* A record's inline picture let go of: its entry taken out of the list, the block released when no other image
  * shows it. */
 /* @cost O(blocks) per call; as tree_block_of */
@@ -205,6 +260,25 @@ static void tree_block_drop(const tree_node_t *record)
     image_block_t *block = s_tree.blocks[at];
     s_tree.blocks[at] = s_tree.blocks[--s_tree.n_blocks];
     if (!tree_block_in(block, 0, s_tree.n_blocks)) image_block_release(block);
+}
+
+/* `block` as the picture of `record`, in place of the block at `at` (-1: none), released unless another record shares
+ * it; false: no room in the list, nothing taken. */
+/* @cost O(blocks) per call; as tree_block_add and tree_block_in */
+static bool tree_block_put(tree_node_t *record, int at, image_block_t *block)
+{
+    image_block_t *had = at < 0 ? NULL : s_tree.blocks[at];
+    if (had) s_tree.blocks[at] = block;
+    else {
+        image_block_t **slot = tree_block_add(&s_tree.blocks, &s_tree.n_blocks, &s_tree.cap_blocks, sizeof *slot);
+        if (!slot) return false;
+        *slot = block;
+    }
+    tree_placeholder_drop(record);
+    record->pic = &block->dsc;
+    record->bound &= (uint16_t) ~TREE_BOUND_HELD;
+    if (had && !tree_block_in(had, 0, s_tree.n_blocks)) image_block_release(had);
+    return true;
 }
 
 /* An inline `{"data"}` picture as a record's, decoded by image_inline_held() as the objects decode it, once a tree:
@@ -222,20 +296,11 @@ static int tree_picture_inline(ctx_t *context, tree_node_t *record, lumiv_t node
     }
     if (block == had) return 0;
     bool shared = tree_block_in(block, 0, s_tree.n_blocks);
-    if (had) s_tree.blocks[at] = block;
-    else {
-        image_block_t **slot = tree_block_add(&s_tree.blocks, &s_tree.n_blocks, &s_tree.cap_blocks, sizeof *slot);
-        if (!slot) {
-            if (!shared) free(block);
-            tree_refused("memory");
-            return TB_REFUSED;
-        }
-        *slot = block;
+    if (!tree_block_put(record, at, block)) {
+        if (!shared) free(block);
+        tree_refused("memory");
+        return TB_REFUSED;
     }
-    tree_placeholder_drop(record);
-    record->pic = &block->dsc;
-    record->bound &= (uint16_t) ~TREE_BOUND_HELD;
-    if (had && !tree_block_in(had, 0, s_tree.n_blocks)) image_block_release(had);
     return TB_PAINT;
 }
 
@@ -251,10 +316,81 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
+    if (!(name && image_is_link(name, bytes))) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
     if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
-    if (name) tree_block_drop(record);
+    if (name && !image_is_link(name, bytes)) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     return reads | tree_picture_put(context, record, node, name, bytes, build);
+}
+
+/* ------------------------------------------------------------------------------------- delivery (PLG-95) -- */
+
+/* Slot `entry`'s tree entered (`*was` what was) and the frame it shows in `*frame` (NULL none); false, nothing
+ * entered, when the tree is gone. */
+/* @cost O(trees + blocks) per call; as tree_block_of */
+static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block_t **frame)
+{
+    tree_t *tree = s_tree_list;
+    while (entry && tree && (tree->root != entry->obj || tree->dead || entry->record >= tree->count)) tree = tree->next;
+    if (!entry || !tree) return false;
+    *was = tree_enter(tree);
+    int at = tree_block_of(&s_tree.n[entry->record]);
+    *frame = at >= 0 && s_tree.blocks[at]->frame ? s_tree.blocks[at] : NULL;
+    return true;
+}
+
+/* @cost O(slots + trees) per call; as tree_slot_enter, the host asks index by index */
+bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
+{
+    image_slot_t *slot = s_slots;
+    while (slot && index--) slot = slot->next;
+    image_block_t *frame;
+    tree_t *was;
+    if (!tree_slot_enter(slot, &was, &frame)) return false;
+    const tree_node_t *record = &s_tree.n[slot->record];
+    *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) record->w, .h = (uint16_t) record->h,
+                                 .full = record->w >= lv_display_get_horizontal_resolution(NULL)
+                                         && record->h >= lv_display_get_vertical_resolution(NULL) };
+    tree_leave(was);
+    return true;
+}
+
+/* @cost O(slots + trees + blocks) per frame; as tree_slot_enter */
+void *lumilang_image_lend(uint32_t slot, size_t *bytes)
+{
+    image_block_t *frame;
+    tree_t *was;
+    if (!tree_slot_enter(slot_of(slot), &was, &frame)) return NULL;
+    tree_leave(was);
+    return image_frame_lend(frame, bytes);
+}
+
+/* A frame for a link record: shown, or written in place and redrawn, or dropped to the plain placeholder if it lies. */
+/* @cost O(slots + trees + blocks + areas x areas) per frame; as tree_slot_enter, tree_block_put and tree_invalidate */
+bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
+{
+    image_slot_t *entry = slot_of(slot);
+    image_block_t *blk = block_of(image), *frame = NULL;
+    tree_t *was = NULL;
+    tree_node_t *record = tree_slot_enter(entry, &was, &frame) ? &s_tree.n[entry->record] : NULL;
+    bool same = false, shown = false;
+    if (record && blk && blk == frame) {
+        if (image_frame_back(blk, bytes, &same) && !same) {
+            tree_block_drop(record);
+            record->pic = NULL;
+            record->bg = token_by_id(LUMIVV_SURFACE_2);
+            record->bg_opa = LV_OPA_COVER;
+        }
+        shown = same;
+    } else if (image_frame_take(record ? entry : NULL, slot, blk, image, bytes)) {
+        shown = tree_block_put(record, tree_block_of(record), blk);
+        if (!shown) lumilang_image_abandon(image);
+    }
+    if (record) {
+        tree_invalidate(record, 0);
+        tree_leave(was);
+    }
+    return shown;
 }
 
 /* An image's tint as the objects set it: the node's own (tint_read(), tint_set()'s read) over its last class's, the
