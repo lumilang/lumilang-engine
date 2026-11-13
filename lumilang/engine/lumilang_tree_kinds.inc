@@ -16,7 +16,7 @@ typedef struct {
 } tree_host_t;
 
 /* What only a bar or a slider record has, outside the record: its value and range on the bound grid (steps of
- * 2^-shift of the document's unit), as lumilang_bar_t keeps them: min <= max, `reversed` a range given high to low. In
+ * 2^-shift of the document's unit): min <= max, `reversed` a range given high to low. In
  * record order. */
 typedef struct {
     uint16_t record;
@@ -275,8 +275,7 @@ static void tree_reading_moved(tree_node_t *r)
 }
 
 /* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
- * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range as
- * bar_value_set() holds an object's (ease_feed() patches their entries through bound_value()). */
+ * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range. */
 /* @cost O(hosts x binds + eases + readings x areas x areas) per frame; binds <= 8, as group_feeds, ease_find and tree_reading_moved; readings <= TREE_MAX */
 static void tree_kinds_eased(uint16_t binding, uint16_t scope)
 {
@@ -337,8 +336,8 @@ static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node,
 }
 
 /* `value` read into a kept reading, as apply_bound_value() and the patch of the object path read it: the range on its
- * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range as bar_range_set() and
- * bar_value_set() hold it. True when what the record draws moved. */
+ * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range. True when what the record
+ * draws moved. */
 /* @cost O(names + len + eases) per read; as bound, bound_range_of and ease_reading */
 static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value, bool sweeps)
 {
