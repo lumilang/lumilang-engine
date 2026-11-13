@@ -173,8 +173,10 @@ static names_t *names_new(size_t cap)
     if (cap == 0) return NULL;
     n = lumilang_calloc(1, sizeof *n);
     if (!n) return NULL;
+#if !LUMILANG_RECORDS   /* records write their names at a press, few or none in a build: the room is taken at the first (names_append) */
     n->buf = lumilang_malloc(cap);
     if (!n->buf) { free(n); return NULL; }
+#endif
     n->cap = cap;
     return n;
 }
@@ -200,6 +202,9 @@ static const char *names_find(const names_t *n, const char *s)
 static const char *names_append(names_t *n, const char *s)
 {
     size_t w = strlen(s);
+#if LUMILANG_RECORDS
+    if (n && !n->buf && w < n->cap) n->buf = lumilang_malloc(n->cap);   /* the arena's whole room at its first name, never moved */
+#endif
     if (!n || !n->buf || w >= n->cap - n->at) return NULL;
     memcpy(n->buf + n->at, s, w + 1);
     return names_take(n, w);
