@@ -674,16 +674,16 @@ static void tlook_swap_end(tswap_t *swap)
     s_tree.n_swap--;
 }
 
-/* A swap's frame at `now` by trig_swap_frame(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
+/* A swap's frame at `now` by swap_fade_at(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
 /* @cost O(nodes x areas x areas + bytes) per frame; as tlook_swap_land */
 static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
 {
-    trig_slot_t slot = { .ms = swap->ms, .curve = swap->curve, .base = { .num = LV_OPA_COVER }, .swapped = swap->swapped };
-    lv_style_value_t shows = slot.base;
-    bool done = trig_swap_frame(&slot, now - swap->t0, &shows) == TP_DONE;
-    if (slot.swapped && !swap->swapped) tlook_swap_land(swap);
-    swap->swapped = slot.swapped;
-    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) shows.num;
+    int32_t share = TRIG_SPAN;
+    uint32_t elapsed = now - swap->t0;
+    bool done = swap_fade_at(swap->ms, swap->curve, elapsed, &share) == TP_DONE, landed = done || elapsed >= swap->ms / 2u;
+    if (landed && !swap->swapped) tlook_swap_land(swap);
+    swap->swapped |= landed;
+    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) (LV_OPA_COVER * share / TRIG_SPAN);
     if (opa != swap->opa) {
         swap->opa = opa;
         tree_invalidate(&s_tree.n[swap->rec], 0);
