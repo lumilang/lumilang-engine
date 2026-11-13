@@ -25,6 +25,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2 };   /* tree_t.marks: what the cover walk found in the document */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -140,7 +141,7 @@ typedef struct tree_s {
     uint8_t fades;                     /* TREE_FADES: a record states an `opacity` or a look names one, tlook_fade() walks the ancestors; TREE_SCALES: a look names a box's `scale` as well, tree_draw() asks for a layer */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
-    bool box_paint;                    /* paint: a class of its document paints a box under a picture, a line or a polygon (tree_painted()) */
+    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()) */
     tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
@@ -168,9 +169,6 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
-
-/* Whether the record's values read a component param (TREE_READS_PARAM): the one question nested templates ask. */
-static bool tree_reads_param(const tree_node_t *r) { return (r->bound & TREE_READS_PARAM) != 0; }
 
 /* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
  * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
@@ -394,16 +392,6 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
- * an item's root (mark_item()); -1 for any other. */
-/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
-static int tree_virt_item(uint16_t at)
-{
-    uint16_t list = s_tree.n[at].parent;
-    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
-    return frame ? (int) frame->packed - 1 : -1;
-}
-
 /* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
 /* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
 static bool tree_virt_parked(uint16_t at)
@@ -455,6 +443,10 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
+#if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
+#else
+static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
+#endif
 #include "lumilang_tree_document.inc"
 

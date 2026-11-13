@@ -115,22 +115,12 @@ static void tree_draw_field(lv_layer_t *layer, uint16_t at, const lv_area_t *box
     input_draw_at(layer, field, content, tree_font(r), tree_recolored(r->color, recolor), field == s_kb.typing);
 }
 
-/* What a dump gives field record `at` as its text: what it shows, a password's bullets (lumilang_input_text()). */
-/* @cost O(options x chars) per call; as input_shown */
-static const char *tree_field_shown(uint16_t at)
-{
-    static char shown[LUMILANG_INPUT_BYTES];
-    const input_field_t *field = tree_field_of(at);
-    bool placeholder;
-    return field ? input_shown(field, shown, sizeof shown, &placeholder) : "";
-}
-
 /* What enter or a segment reports from field record `at` (input_submitted()). */
-/* @cost O(chars + bytes + frames) per report; as input_report and tree_field_id */
+/* @cost O(chars + bytes + frames + depth x sheets) per report; as input_report and tree_field_id */
 static void tree_field_report(ctx_t *c, uint16_t at, const input_field_t *field)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    if (field->verb) input_report(field, tree_field_id(c, at, true, id, sizeof id));
+    if (field->verb) input_report(s_tree.root, field, tree_field_id(c, at, true, id, sizeof id));
 }
 
 /* A tap or a key's act on field record `at`, as input_tapped() answers its object: a segmented field takes the segment

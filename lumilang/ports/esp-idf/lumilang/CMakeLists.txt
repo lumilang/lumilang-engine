@@ -86,22 +86,18 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
 
-# @req UI-157. Whether an image is the records-only build: PANEL_RECORDS 1 draws a document whole from LumiLang's node records or
-# refuses it, counted (lumilang_records_refused()); 0, every image this repo ships, defines nothing, so its objects stay as they
-# were. The shell's PANEL_RECORDS wins over the image class's (plugin/targets.json `defines`); else 0. A set directory keeps
-# the value it was configured with until CMake runs again, so a records image is built under a set name of its own.
+# @req UI-157. Every image is the records-only build (lumilang.h's default): a document drawn whole from LumiLang's node records or
+# refused, counted (lumilang_records_refused()). PANEL_RECORDS, the shell's over the image class's (plugin/targets.json
+# `defines`), may state 1; 0 asks for the object build, which is gone.
 if(DEFINED ENV{PANEL_RECORDS})
     set(lumilang_records "$ENV{PANEL_RECORDS}")
 elseif(DEFINED PANEL_RECORDS)
     set(lumilang_records "${PANEL_RECORDS}")
 else()
-    set(lumilang_records 0)
+    set(lumilang_records 1)
 endif()
-if(NOT lumilang_records MATCHES "^[01]$")
-    message(FATAL_ERROR "lumilang: PANEL_RECORDS=${lumilang_records} is neither 0 nor 1")
-endif()
-if(lumilang_records)
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_RECORDS=1)
+if(NOT lumilang_records STREQUAL "1")
+    message(FATAL_ERROR "lumilang: PANEL_RECORDS=${lumilang_records}: every image is the records-only build (1), the object build (0) is gone")
 endif()
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_EPAPER=${lumilang_epaper})
@@ -112,6 +108,12 @@ endif()
 # tools/lumilangdump's seams (UI-65), only where plugc passes -DPANEL_DEBUG_DUMP=ON: never a production image.
 if(PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_DEBUG_HOOKS=1)
+endif()
+# @req LAB-13. The tree dump and TREE's answer, PUBLIC so ctrl_channel.c sees it; lumilangdump reads the dump, so it implies it.
+if(PANEL_TREE_DUMP OR PANEL_DEBUG_DUMP)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=1)
+else()
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=0)
 endif()
 
 # @req UI-96. A mono panel draws D (Terminus-DF, lumilang_fonts.h) by default; PANEL_MONO_FACES=T builds today's cut.

@@ -32,29 +32,6 @@ static tree_paint_t *tree_paint_make(tree_node_t *record)
     return block;
 }
 
-/* The opacity the record's fill covers what is under it with: its fill's, else its own `background-opacity`. */
-static lv_opa_t tree_fill_opacity(const tree_node_t *record)
-{
-#if LUMILANG_FILL
-    const tree_paint_t *paint = tree_paint_of(record);
-    if (paint && paint->fill) return paint->fill->opacity;
-#endif
-    return record->bg_opa;
-}
-
-/* The ground the record gives what lies over it, as lumilang_node_fill_ends() and the dump's ground_stops() read an
- * object's: its fill's two end stops, else its colour at both ends. False: it does not hide what is under. */
-static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_color_t *far_stop)
-{
-    if (tree_fill_opacity(record) < LV_OPA_80) return false;
-    *near_stop = *far_stop = record->bg;
-#if LUMILANG_FILL
-    const tree_paint_t *paint = tree_paint_of(record);
-    if (paint && paint->fill && paint->fill->recipe.stops > 1) *far_stop = paint->fill->stop[2];
-#endif
-    return true;
-}
-
 /* The kinds whose box paints a border, a ramp or a fill a class states: a card (box, row, col, spacer), a button, a
  * label, whose box is its text's, and an arc, whose box lies behind its ring (SPEC.md section 5: a class paints the node
  * it is on); an image, a line and a polygon where a class of the document paints their box (TV_KIND_PAINT), as any object
@@ -63,7 +40,7 @@ static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPA
 static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
 static bool tree_painted(const tree_node_t *record)
 {
-    return tree_boxed(record) || record->kind == TK_LABEL || record->kind == TK_ARC || (s_tree.box_paint && (record->kind == TK_IMAGE || record->kind == TK_LINE || record->kind == TK_POLYGON));
+    return tree_boxed(record) || record->kind == TK_LABEL || record->kind == TK_ARC || ((s_tree.marks & TREE_BOX_PAINT) && (record->kind == TK_IMAGE || record->kind == TK_LINE || record->kind == TK_POLYGON));
 }
 
 /* Whether the record's object has a text colour of its own where the node states none: a card, a shapes group and a

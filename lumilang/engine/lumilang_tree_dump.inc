@@ -6,6 +6,59 @@
 
 /* --------------------------------------------------------------------------------------------------------- dump -- */
 
+/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
+ * an item's root (mark_item()); -1 for any other. */
+/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
+static int tree_virt_item(uint16_t at)
+{
+    uint16_t list = s_tree.n[at].parent;
+    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
+    return frame ? (int) frame->packed - 1 : -1;
+}
+
+/* What a dump gives field record `at` as its text: what it shows, a password's bullets (lumilang_input_text()). */
+/* @cost O(options x chars) per call; as input_shown */
+static const char *tree_field_shown(uint16_t at)
+{
+    static char shown[LUMILANG_INPUT_BYTES];
+    const input_field_t *field = tree_field_of(at);
+    bool placeholder;
+    return field ? input_shown(field, shown, sizeof shown, &placeholder) : "";
+}
+
+/* The opacity the record's fill covers what is under it with: its fill's, else its own `background-opacity`. */
+static lv_opa_t tree_fill_opacity(const tree_node_t *record)
+{
+#if LUMILANG_FILL
+    const tree_paint_t *paint = tree_paint_of(record);
+    if (paint && paint->fill) return paint->fill->opacity;
+#endif
+    return record->bg_opa;
+}
+
+/* The ground the record gives what lies over it, as lumilang_node_fill_ends() and the dump's ground_stops() read an
+ * object's: its fill's two end stops, else its colour at both ends. False: it does not hide what is under. */
+static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_color_t *far_stop)
+{
+    if (tree_fill_opacity(record) < LV_OPA_80) return false;
+    *near_stop = *far_stop = record->bg;
+#if LUMILANG_FILL
+    const tree_paint_t *paint = tree_paint_of(record);
+    if (paint && paint->fill && paint->fill->recipe.stops > 1) *far_stop = paint->fill->stop[2];
+#endif
+    return true;
+}
+
+/* The verb an action reports (action_verb()), copied into `out` so a bound verb's one room may serve the next; NULL none. */
+/* @cost O(keys + bytes) per action; as action_verb */
+static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
+{
+    const char *verb = action_verb(context, NULL, action);
+    if (!verb) return NULL;
+    strlcpy(out, verb, capacity);
+    return out;
+}
+
 /* The tree that draws in place of `object`'s children, when its entry points may run. */
 /* @cost O(trees) per object; trees = the trees alive */
 static tree_t *tree_drawing(const lv_obj_t *object)
@@ -228,7 +281,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12], tap[LUMILANG_TEXT_MAX], hold[LUMILANG_TEXT_MAX], change[LUMILANG_TEXT_MAX];
     const tree_node_t *r = &s_tree.n[at];
     ctx_t c = tree_ctx();
-    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    lumiv_t node = lumiv_at_scope(c.doc, r->node, r->scope);
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
     tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
     memset(row, 0, sizeof *row);
@@ -320,11 +373,11 @@ static void tree_dump_ground(const tree_node_t *r, lumilang_dump_record_t *row)
 static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t *row)
 {
     ctx_t c = tree_ctx();   /* values: a text that is no string leaves the objects' caption hidden (build_text()) */
-    lumiv_t txt = P(&c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_TEXT);
+    lumiv_t text = P(&c, lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_TEXT);
     char buffer[LUMILANG_TEXT_MAX];
     bool reads = false;
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);
-    row->hidden = lumiv_ok(txt) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(txt) ? bound(&c, txt) : txt, txt, buffer, sizeof buffer, &reads);
+    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(text) ? bound(&c, text) : text, text, buffer, sizeof buffer, &reads);
     repeat_scope_swap(&c, &frame);
     lv_point_t size = tree_text_size(r);
     row->area.x1 = r->x + r->w / 2 - size.x / 2;
@@ -369,7 +422,7 @@ static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_recor
     row->depth = hold ? 1 : 2;
     ctx_t c = tree_ctx();
     scope_read_in(&c, r->scope);
-    lumiv_t layer = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    lumiv_t layer = lumiv_at_scope(c.doc, r->node, r->scope);
     if (hold) {
         const char *given = node_id_of(&c, layer);
         strlcpy(name, given ? given : "", sizeof name);
@@ -425,7 +478,7 @@ static void tree_dump_layout(const tree_node_t *r, int at, int part, bool top, l
     if (part != TREE_ROW_OWN) return;
     row->starved = tree_dump_starved(r);
     const tlook_t *look = r->look ? s_tree.look[r->look - 1] : NULL;
-    row->transformed = look && !look->turns && tlook_scale_drawn(look) != LV_SCALE_NONE;
+    row->transformed = look && tlook_layer_scale(look) != LV_SCALE_NONE;
 }
 
 /* controls: the keyboard's holder (`part` 0) and sheet as keyboard_show()'s objects give them, after `rows` top rows. */
@@ -499,7 +552,7 @@ static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *chil
     const tree_node_t *r = &s_tree.n[list];
     c->state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), c->active);
-    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
     scope_read_in(c, r->scope);
     lumiv_t items = bound(c, lumiv_get_out(node, LUMIK_EACH)), kids = P(c, node, LUMIK_CHILDREN);
     if (!lumiv_is_arr(items) || !lumiv_len(items) || !lumiv_is_arr(kids) || lumiv_len(kids) != 1) return false;
@@ -606,6 +659,77 @@ bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
     if (at < 0) return false;
     tree_t *was = tree_enter(tree);
     tree_pressed((int16_t) (down ? at : -1));
+    tree_leave(was);
+    return true;
+}
+
+/* Record `at`'s id and tap verb as its dump row spells them; a NULL `verb` skips the verb. */
+/* @cost O(nodes x depth + classes + children) per call; as tree_dump_fields */
+static void tree_debug_names(int at, char *id, size_t id_room, char *verb, size_t verb_room)
+{
+    lumilang_dump_record_t row;
+    tree_dump_fields(at, &row);
+    snprintf(id, id_room, "%s", row.id);
+    if (verb) snprintf(verb, verb_room, "%s", row.tap ? row.tap : "");
+}
+
+/* A test's finger read back: the record holding the pointer's press, its id and tap verb, or the keyboard's row while it
+ * is up (it takes every press: tree_keyboard_press()); false: nothing holds it. */
+/* @cost O(nodes x depth + classes + children) per call; as tree_debug_names */
+bool lumilang_tree_pressed_debug(char *id, size_t id_room, char *verb, size_t verb_room)
+{
+    lumilang_dump_record_t keyboard;
+    if (tree_dump_keyboard(s_tree_keys.on_sheet, 0, &keyboard)) {
+        snprintf(id, id_room, "%s", keyboard.id);
+        snprintf(verb, verb_room, "%s", "");
+        return true;
+    }
+    if (!s_tree_pointer || s_tree_input.target < 0) return false;
+    tree_t *was = tree_enter(s_tree_pointer);
+    tree_debug_names(s_tree_input.target, id, id_room, verb, verb_room);
+    tree_leave(was);
+    return true;
+}
+
+/* The record scroller the pointer's press is scrolling, its id; false: none. */
+/* @cost O(nodes x depth + classes + children) per call; as tree_debug_names */
+bool lumilang_tree_scrolling_debug(char *id, size_t id_room)
+{
+    if (!s_tree_pointer) return false;
+    tree_t *was = tree_enter(s_tree_pointer);
+    int scroller = s_tree.dragging ? s_tree.scroller : -1;
+    if (scroller >= 0) tree_debug_names(scroller, id, id_room, NULL, 0);
+    tree_leave(was);
+    return scroller >= 0;
+}
+
+/* The record the keypad's focus is on, its id; false: none (an object of the group may hold it). */
+/* @cost O(nodes x depth + classes + children) per call; as tree_debug_names */
+bool lumilang_tree_focused_debug(char *id, size_t id_room)
+{
+    focus_stop_t stop = tree_focus_focused();
+    if (!stop.tree) return false;
+    tree_t *was = tree_enter(stop.tree);
+    tree_debug_names(stop.record, id, id_room, NULL, 0);
+    tree_leave(was);
+    return true;
+}
+
+/* A test's scroll_to: the record the document calls `id` moved into view at once; its box, the part of it its ancestors
+ * leave in `seen` (x2 < x1: none) and the innermost scroller that moved ("" none); false: no such record. */
+/* @cost O(trees x nodes x (depth + len) + depth x (nodes + areas x areas)) per call; as tree_find_record and tree_into_view */
+bool lumilang_tree_reveal_debug(const char *id, size_t length, lv_area_t *box, lv_area_t *seen, char *scrolled, size_t scrolled_room)
+{
+    tree_t *tree;
+    int at = tree_find_record(id, length, &tree);
+    if (at < 0) return false;
+    tree_t *was = tree_enter(tree);
+    int moved = tree_into_view(&s_tree.n[at], true);
+    lv_area_t reach;
+    tree_area(&s_tree.n[at], box);
+    if (!tree_press_box(&s_tree.n[at], &reach, seen)) *seen = (lv_area_t) { 0, 0, -1, -1 };
+    scrolled[0] = 0;
+    if (moved >= 0) tree_debug_names(moved, scrolled, scrolled_room, NULL, 0);
     tree_leave(was);
     return true;
 }
