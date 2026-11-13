@@ -1231,7 +1231,7 @@ static void ease_exec_cb(void *var, int32_t p)
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
 #if LUMILANG_RECORDS
     tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
-    tree_turns_eased(s->binding);   /* motion: the line records whose `rotate` is this binding */
+    tree_turns_eased(s->binding, s->inst);   /* motion: the line records whose `rotate` is this binding, a name's readers */
 #endif
     percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
