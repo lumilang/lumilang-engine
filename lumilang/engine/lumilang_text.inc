@@ -580,21 +580,6 @@ static void text_runs_event(lv_event_t *event)
 
 static text_runs_t *text_runs_of(lv_obj_t *host) { return host ? event_user_data(host, text_runs_event) : NULL; }
 
-#ifndef LUMILANG_LVGL_MOCK   /* its caller, build_run(), is part of the run build the mock leaves out */
-/* `count` runs on `host`, filled by lumilang_build.inc's build_runs(); NULL with no pool, and the parent keeps its objects. */
-static text_runs_t *text_runs_create(lv_obj_t *host, int count, bool row)
-{
-    text_runs_t *runs = lv_malloc_zeroed(sizeof *runs + (size_t) count * sizeof runs->run[0]);
-    if (!runs) return NULL;
-    runs->host = host;
-    runs->row = row;
-    runs_measured_in(runs);
-    if (lv_obj_add_event_cb(host, text_runs_event, LV_EVENT_ALL, runs)) return runs;
-    lv_free(runs);   /* no pool for the callback either: the texts are built as objects */
-    return NULL;
-}
-#endif
-
 /* `text` copied into the buffer `*held` owns, grown or shrunk to fit; false, and `*held` as it was, without memory. */
 static bool text_keep(char **held, const char *text)
 {
