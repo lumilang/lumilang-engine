@@ -55,7 +55,7 @@ typedef struct {
     };
     uint8_t cond, dir, n_sets;
     bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
-    uint8_t keys;                 /* what its last restate read, as lumip_entry_t's (UI-57) */
+    uint8_t keys;                 /* the key buckets its last restate read (s_rd_keys, UI-57) */
     look_time_t tl;
 } look_entry_t;
 

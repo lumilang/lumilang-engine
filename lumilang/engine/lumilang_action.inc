@@ -261,39 +261,19 @@ static const char *scoped_name(ctx_t *c, lumiv_t v, lumis_kind_t kind)
     return sp && lumis_compose(c->scopes, s, kind, sp, n, full, sizeof full) >= 0 ? names_keep(c->names, full) : NULL;
 }
 
-/* TWO LIFETIMES, which is why the object is a parameter: a literal `emit` or a
- * `nav` is the document's and goes in its arena, a BOUND `emit` is copied and
- * hung on the widget - which is what makes it survive a virtualised list.
- * @req UI-15 */
-static void free_verb(lv_event_t *e)
-{
-    free(lv_event_get_user_data(e));
-}
-
-/* The verb an `emit` names: a document literal as its scoped name, a bound one copied and hung on `object`. */
+/* The verb an `emit` names: a document literal as its scoped name, a bound one in a room the next bound verb reuses. */
 /* @cost O(keys + bytes) per node; as bound, scoped_name */
-static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
+static const char *emit_verb(ctx_t *context, lumiv_t emit)
 {
     lumiv_t named = bound(context, emit);
     unsigned len = 0;
     const char *text = lumiv_is_str(named) ? lumiv_span(named, &len) : NULL;
     if (text && len) {
         if (named.d == context->doc) return scoped_name(context, named, LUMIS_VERB);   /* a document literal */
-#if LUMILANG_RECORDS
-        if (!OBJECT_PATH || !object) {   /* a record's press reads it as it fires: no object to hang a copy on, one room serves the report */
-            static char room[LUMILANG_TEXT_MAX];
-            snprintf(room, sizeof room, "%.*s", (int) len, text);
-            return room;
-        }
-#endif
-        char *own = lumilang_malloc((size_t) len + 1);      /* the state, or an item */
-        if (!own) return NULL;
-        memcpy(own, text, len);
-        own[len] = '\0';
-        if (object) lv_obj_add_event_cb(object, free_verb, LV_EVENT_DELETE, own);
-        /* The callback keeps this copy: a state that moves the verb rebuilds. */
-        if (context->record && state_binding(emit)) lumip_stop_recording();
-        return own;
+        /* @lv-obj-del BL2 emit_verb.arm: lv_obj_add_event_cb -> room */
+        static char room[LUMILANG_TEXT_MAX];   /* a record's press reads it as it fires; one room serves the report */
+        snprintf(room, sizeof room, "%.*s", (int) len, text);
+        return room;
     }
     LUMILOG(W, 9, "emit resolves to no verb");
     context->rep->ignored_props++;
@@ -301,11 +281,11 @@ static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
 }
 
 /* @cost O(keys + bytes) per node; as emit_verb, names_printf */
-static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+static const char *object_verb(ctx_t *c, lumiv_t act)
 {
     if (!lumiv_is_obj(act)) return NULL;
     lumiv_t emit = lumiv_get(act, LUMIK_EMIT);
-    if (lumiv_ok(emit)) return emit_verb(c, o, emit);
+    if (lumiv_ok(emit)) return emit_verb(c, emit);
     lumiv_t nav = lumiv_get(act, LUMIK_NAV);
     if (lumiv_is_str(nav)) {
         unsigned len = 0;
@@ -323,10 +303,10 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 
 /* A string in place of the action object is `{"emit": string}`. */
 /* @cost O(keys + bytes) per node; as object_verb, scoped_name */
-static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+static const char *action_verb(ctx_t *c, lumiv_t act)
 {
     unsigned len = 0;
-    if (!lumiv_is_str(act)) return object_verb(c, o, act);
+    if (!lumiv_is_str(act)) return object_verb(c, act);
     return lumiv_span(act, &len) && len ? scoped_name(c, act, LUMIS_VERB) : NULL;
 }
 

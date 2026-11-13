@@ -86,7 +86,6 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
 }
 
 #define LUMILANG_VIRT_MAX 8
-static int s_n_virt;
 
 /* The item's logical index in the DELETE callback's user data - one word, no
  * allocation, freed with the object. Never on a template node. */
@@ -194,7 +193,3 @@ lv_obj_t *lumilang_node_template(lv_obj_t *obj)
 typedef struct { lumiv_t items; later_t at; int cap; } list_place_t;
 
 /* ------------------------------------------------------------------ gates -- */
-/* A subtree holding a COND no gate below took is a gate, unless it is the root or sits in a grid, repeat or arc, or in a box
- * its children size where one of them, or of a box above it so sized, can stretch (hosts_gates()). @req UI-15 */
-/* hid: build_hidden()'s COND is its first entry, the node built with `runs` animations running */
-typedef struct { int at, conds, nodes; uint16_t kids, runs; gate_t *prev; bool swapped, hid; } gate_mark_t;

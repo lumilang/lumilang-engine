@@ -434,13 +434,12 @@ static void lvgl_hooks(void)
 }
 
 /* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases and patch recording. */
-/* @cost O(fp + eases) per build; as lumip_anims_stop */
+/* @cost O(eases) per build; as eases_stop */
 static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool record)
 {
     memset(report, 0, sizeof(*report));
     report->depth = parsed->depth;
     icons_on_ui_task();
-    s_n_virt = 0;
     /* The memo still holds the handle it answered for the PREVIOUS render's
      * document, and a handle means nothing against another node array. Not "the
      * previous document is gone by now" - under the non-restorable ordering it
@@ -449,11 +448,7 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
     pixel_meter_begin();
     lvgl_hooks();
     box_look_made();
-    /* Screen path only: a sheet drawn over the screen must keep its fast path. */
-    if (record) {
-        lumip_anims_stop();
-        s_lumip_unpatchable = false;
-    }
+    if (record) eases_stop();   /* a sheet drawn over the screen keeps the screen's */
 }
 
     /* @lv-obj-del BL1 add_transition,alt_carrier,apply_actions,apply_ambient: lv_obj_add_event_cb*58 lv_obj_add_flag*22 lv_obj_add_state*5 -> records_root */
@@ -572,16 +567,13 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_all(&c, c.styles);
 
-    batch_begin();
-
     /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
      * the flow lays out inside it. @req UI-4 */
     lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
-    /* The parent has no children yet, so this is its batch_finish() and costs a
-     * childless refresh rather than a walk of the finished tree. */
-    batch_finish(parent);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
+    /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
+    /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
@@ -592,10 +584,6 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* @req DEV-5 */
     lumilang_err_t refused = built_verdict(built, report->nodes, mark);
     if (refused != LUMILANG_OK) {
-        /* The refusal path still closes the batch: what build() managed before
-         * giving up must not be handed back with refreshing switched off.
-         * @req DEV-9 */
-        batch_end();
         look_stop();
         return refused;
     }
@@ -610,7 +598,6 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         LUMILOG(W, 5, "layers on a document rendered into a sheet are not built");
         report->ignored_props++;
     }
-    batch_end();
     /* Every held look on at once off the committed styles, so a dump or still frame straight after shows it - a sheet's too. @req UI-66 */
     look_first_frames(lv_tick_get());
     look_stop();
@@ -618,10 +605,10 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 }
 
 /* Where the screen is gone or unbuildable; on_screen_deleted() carries the argument for why each of these is safe to let go. */
-/* @cost O(fp + eases + keys + compiles x tmpls + memos) per document; as lumip_anims_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
+/* @cost O(eases + keys + compiles x tmpls + memos) per document; as eases_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
 static void forget_document(void)
 {
-    lumip_anims_stop();
+    eases_stop();
     trig_forget();
     drag_stop();
 #if PANEL_PYTHON
@@ -638,7 +625,7 @@ static void forget_document(void)
     s_node_count = 0;
     s_doc_fingerprint = 0;
     s_doc_len = 0;
-    s_lumip_describes_screen = false;
+    s_screen_described = false;
     memset(s_swipe, 0, sizeof(s_swipe));
 }
 
@@ -698,17 +685,14 @@ void (*lumilang_built_hook)(void) = NULL;
  * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
  * leaves those dangling, and it reads fine until something else allocates in
  * between: `espsim tree` reported names like "$E?$E?tle". */
-/* @cost O(fp) per screen build; as lumip_fit */
+/* @cost O(trees) per screen build; as tree_covers_delete */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
 
-    /* Worth something only once the tree it describes is the tree on the glass.
-     * A build that gave up halfway never reaches this line. */
-    s_lumip_describes_screen = !s_lumip_unpatchable;
-    lumip_fit();
+    s_screen_described = true;   /* a build that gave up halfway never gets here */
 
     s_last_report = *report;
     s_have_last_report = true;
@@ -724,7 +708,7 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 #endif
 }
 
-/* @cost O(compiles x tmpls + memos + bytes + fp) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
+/* @cost O(compiles x tmpls + memos + bytes) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
 static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
 {
     /* Tree and names move across together: ONE LIFETIME, see parsed_t. */
@@ -815,7 +799,7 @@ const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch */
 static bool fast_patch(luminode_doc_t *state)
 {
-    if (!s_lumip_describes_screen) return false;
+    if (!s_screen_described) return false;
     const luminode_doc_t *outer = s_state_patching;
     bool patching = s_patching;
     s_state_patching = state;   /* what a record laid out in here reads (#3091) */
@@ -932,12 +916,12 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
     return false;
 }
 
-/* Test-only (test_lumilang_templates): the screen's recorded bound properties, -1
- * when it rebuilds on every change, and its ease slots. */
+/* Test-only (test_lumilang_templates): 0 while a patch may move the screen's records, -1 when it builds again on every
+ * change, and its ease slots. */
 int lumilang_fast_debug(int *eases)
 {
     *eases = s_n_ease;
-    return s_lumip_describes_screen ? s_lumip_live : -1;
+    return s_screen_described ? 0 : -1;
 }
 
 /* Test-only (test_lumilang_algo): the tick the first running look's timeline started at, and whether a build is open; -1 with none. @req UI-66 */
@@ -1073,7 +1057,7 @@ static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
         *report = s_last_report;
         return true;
     }
-    WHY_SCREEN(s_lumip_describes_screen ? "patch" : "undescribed");
+    WHY_SCREEN(s_screen_described ? "patch" : "undescribed");
     if (given) lumilang_state_give(st);   /* the rebuild takes it next */
     else luminode_free(st);
     return false;

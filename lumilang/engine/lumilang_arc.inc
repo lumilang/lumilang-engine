@@ -333,8 +333,6 @@ static void arc_event(lv_obj_t *object, lv_event_t *event)
 static int32_t arc_value(lv_obj_t *object) { return arc_of(object)->value; }
 static int32_t arc_min(lv_obj_t *object) { return arc_of(object)->min; }
 static int32_t arc_max(lv_obj_t *object) { return arc_of(object)->max; }
-static int32_t arc_track_start(lv_obj_t *object) { return arc_of(object)->start; }
-static int32_t arc_track_end(lv_obj_t *object) { return arc_of(object)->end; }
 
 static void arc_value_set(lv_obj_t *object, int32_t value)
 {
@@ -379,16 +377,3 @@ static const native_kind_t lumilang_arc_kind = {
 static bool arc_is(const lv_obj_t *object) { return native_is(object, &lumilang_arc_kind); }
 
 /* ---- what a document says of an arc ---- */
-
-/* An arc's min and the span its value wraps over, read at both ends of an animation. */
-static void arc_range(lv_obj_t *object, int32_t *min, int32_t *range)
-{
-    *min = arc_min(object);
-    *range = arc_max(object) - *min;
-}
-
-/* A ring (apply_arc_sweep()'s 0..360): only a ring wraps, a partial arc's short way round crosses its gap. */
-static bool arc_is_full_circle(lv_obj_t *object)
-{
-    return arc_track_end(object) - arc_track_start(object) == 360;
-}
