@@ -58,12 +58,12 @@ static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
  * it shows against is its own, its nearest ancestor record's, else what the tree's object shows against. Shrinks the
  * caller's `box` to the band (ring_band_in()): call it after the record's last use of the box. */
 /* @cost O(depth) per draw of the focused record; depth <= LUMILANG_MAX_DEPTH */
-static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
+static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
 {
     if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO || !tree_focus_ringed(at)) return;
-    const tree_node_t *r = &s_tree.n[at], *painted = r;
+    const tree_node_t *record = &s_tree.n[at], *painted = record;
     while (painted && painted->bg_opa < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
-    ring_band_in(layer, box, tree_focus_radius(at), ring_width(r->state & TST_EDITED), painted ? painted->bg : ring_fill(s_tree.root));
+    ring_band_in(layer, box, tree_focus_radius(at), ring_width(record->state & TST_EDITED), painted ? painted->bg : ring_fill(s_tree.root));
 }
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
