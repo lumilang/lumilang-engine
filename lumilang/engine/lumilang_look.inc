@@ -89,13 +89,8 @@ typedef struct look_node_s {
 
 static look_node_t *s_looks, *s_moving, *s_pending;
 #if LUMILANG_RECORDS
-#if LUMILANG_RECORDS
-#define LOOK_RECORDS 1
 static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
 static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
-#else
-#define LOOK_RECORDS 0
-#endif
 #endif
 static bool s_layer_said, s_layer_dirty;
 static size_t s_look_bytes;                   /* every node's block: the looks' heap */
@@ -540,43 +535,52 @@ static void look_pivot_centre(look_node_t *node, uint8_t property)
 
 /* A look on the glass: at rest, and under the node's current state too, so no state selector (a native button's pressed surface) hides it. */
 /* @cost O(ptx x instr + depth x surfs + looks + slots + bytes + tracks) per write; as look_put_own, look_style and look_filter */
-static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool settled)
+static void look_put_object(look_node_t *node, look_track_t *track, lv_style_value_t value, bool settled)
 {
-#if LUMILANG_RECORDS
-#if LOOK_RECORDS
-    if (s_look_record_put) { s_look_record_put(t, v, settled); return; }
-#endif
-#endif
-    uint8_t lp = t->lp;
-    v = look_layer_value(n, t, v);
-    if (look_put_own(n, lp, v, settled)) return;
-    look_pivot_centre(n, lp);
-    look_style(n->obj, lp, v, LV_STATE_DEFAULT);
-    if ((t->flags & LT_EXACT) && (settled || n->exact == LV_STATE_DEFAULT)) look_unstyle(n->obj, lp, n->exact);
-    if (!settled && n->exact != LV_STATE_DEFAULT) look_style(n->obj, lp, v, n->exact);
-    uint8_t was = t->flags;
-    t->flags = (uint8_t) (settled || n->exact == LV_STATE_DEFAULT ? t->flags & ~LT_EXACT : t->flags | LT_EXACT);
-    if (LOOK_OF[lp].colour && (was ^ t->flags) & LT_EXACT) look_filter(n);
+    uint8_t property = track->lp;
+    value = look_layer_value(node, track, value);
+    if (look_put_own(node, property, value, settled)) return;
+    look_pivot_centre(node, property);
+    look_style(node->obj, property, value, LV_STATE_DEFAULT);
+    if ((track->flags & LT_EXACT) && (settled || node->exact == LV_STATE_DEFAULT)) look_unstyle(node->obj, property, node->exact);
+    if (!settled && node->exact != LV_STATE_DEFAULT) look_style(node->obj, property, value, node->exact);
+    uint8_t was = track->flags;
+    track->flags = (uint8_t) (settled || node->exact == LV_STATE_DEFAULT ? track->flags & ~LT_EXACT : track->flags | LT_EXACT);
+    if (LOOK_OF[property].colour && (was ^ track->flags) & LT_EXACT) look_filter(node);
 }
 
 /* A look gone: the node as it was - its own local paint back, else the look's writes off it; an image's or shape's own turn and scale back. */
-/* @cost O(ptx x instr + depth x surfs + looks + slots + bytes) per call; as look_put */
-static void look_settle(look_node_t *n, look_track_t *t)
+/* @cost O(ptx x instr + depth x surfs + looks + slots + bytes) per call; as look_put_object */
+static void look_settle_object(look_node_t *node, look_track_t *track)
 {
-#if LUMILANG_RECORDS
-#if LOOK_RECORDS
-    if (s_look_record_put) { s_look_record_put(t, t->base, true); return; }
-#endif
-#endif
-    bool own_draw = (n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) || (n->shape && t->lp == LP_ROTATE);
-    if (own_draw || (t->flags & LT_OWN)) {
-        look_put(n, t, own_draw ? t->base : t->paint, true);
+    bool own_draw = (node->image && (track->lp == LP_ROTATE || track->lp == LP_SCALE)) || (node->shape && track->lp == LP_ROTATE);
+    if (own_draw || (track->flags & LT_OWN)) {
+        look_put_object(node, track, own_draw ? track->base : track->paint, true);
         return;
     }
-    look_unstyle(n->obj, t->lp, LV_STATE_DEFAULT);
-    if (t->flags & LT_EXACT) look_unstyle(n->obj, t->lp, n->exact);
-    t->flags &= (uint8_t) ~LT_EXACT;
-    if (LOOK_OF[t->lp].colour) look_filter(n);
+    look_unstyle(node->obj, track->lp, LV_STATE_DEFAULT);
+    if (track->flags & LT_EXACT) look_unstyle(node->obj, track->lp, node->exact);
+    track->flags &= (uint8_t) ~LT_EXACT;
+    if (LOOK_OF[track->lp].colour) look_filter(node);
+}
+
+/* A look's frame written: to the record whose looks run, else to the node's object. */
+/* @cost O(ptx x instr + depth x surfs + looks + slots + bytes + tracks) per write; as look_put_object */
+static void look_put(look_node_t *node, look_track_t *track, lv_style_value_t value, bool settled)
+{
+#if LUMILANG_RECORDS
+    if (s_look_record_put) { s_look_record_put(track, value, settled); return; }
+#endif
+    look_put_object(node, track, value, settled);
+}
+
+/* @cost O(ptx x instr + depth x surfs + looks + slots + bytes) per call; as look_settle_object */
+static void look_settle(look_node_t *node, look_track_t *track)
+{
+#if LUMILANG_RECORDS
+    if (s_look_record_put) { s_look_record_put(track, track->base, true); return; }
+#endif
+    look_settle_object(node, track);
 }
 
 /* What `t` shows at `now` under its owner, a move included; `*moving` whether it will move again. */
@@ -802,7 +806,7 @@ static void look_resume(look_node_t *n, look_entry_t *en, uint32_t now)
     }
 }
 
-#if LOOK_RECORDS
+#if LUMILANG_RECORDS
 /* Records: an entry that comes on again with no finish of its own running (look_resume()'s test) starts its passes
  * over, its phase counted from the tick its condition turned true, as a fresh build at that state starts it (SPEC
  * section 9, UI-67; DEC-264). */
@@ -828,7 +832,7 @@ static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
     if (on && t->phase == LE_IDLE) {
         if (en->repeat < 0) look_resume(n, en, now);
         uint32_t hi = look_entry_span(n, en), u = t->u0;
-#if LOOK_RECORDS
+#if LUMILANG_RECORDS
         if (look_restarts(n, en, now)) u = 0;
 #endif
         *t = (look_time_t) { .t0 = now, .u0 = en->repeat > 0 && u >= hi ? hi : u, .phase = LE_ON };
@@ -1006,11 +1010,11 @@ static uint32_t look_layer_bytes(const look_node_t *n)
 }
 
 /* Write each transform track again: its look, or its base while the node is drawn untransformed. */
-/* @cost O(tracks) per call; bounded: look_layer_lp admits only transforms look_put_own leaves to a style, which look_put writes in O(1) */
+/* @cost O(tracks) per call; bounded: look_layer_lp admits only transforms look_put_own leaves to a style, which look_put_object writes in O(1) */
 static void look_layer_reput(look_node_t *n)
 {
     for (look_track_t *t = n->track; t < n->track + n->n_tracks; t++)
-        if ((t->flags & LT_DRAWN) && look_layer_lp(n, t->lp)) look_put(n, t, t->drawn, !(t->flags & LT_EXACT));
+        if ((t->flags & LT_DRAWN) && look_layer_lp(n, t->lp)) look_put_object(n, t, t->drawn, !(t->flags & LT_EXACT));
 }
 
 /* A layer's need with the layered nodes it is drawn inside: LVGL holds a parent's layer while a child's is drawn. */
@@ -1106,9 +1110,7 @@ static void look_layer_guard(void)
 static bool look_state_on(const look_node_t *n, lv_state_t st)
 {
 #if LUMILANG_RECORDS
-#if LOOK_RECORDS
     if (s_look_record_state) return s_look_record_state(st);
-#endif
 #endif
     return lv_obj_has_state(n->obj, st) || (n->control && lv_obj_has_state(n->control, st));
 }
@@ -1159,7 +1161,7 @@ static void look_changed(look_node_t *n, uint32_t now)
 }
 
 /* A checked or disabled node's paint is its base: read again when that state moves, with the node's own paint back under the look while it is read. */
-/* @cost O(tracks + bytes) per base change; bounded: image and shape turns are skipped, so look_put reaches only its text term */
+/* @cost O(tracks + bytes) per base change; bounded: image and shape turns are skipped, so look_put_object reaches only its text term */
 static void look_rebase(look_node_t *n)
 {
     for (uint8_t i = 0; i < n->n_tracks; i++) {
@@ -1168,12 +1170,12 @@ static void look_rebase(look_node_t *n)
         if ((t->flags & LT_DRAWN) && (t->flags & LT_OWN)) look_style(n->obj, t->lp, t->paint, LV_STATE_DEFAULT);
         else if (t->flags & LT_DRAWN) look_unstyle(n->obj, t->lp, LV_STATE_DEFAULT);
         t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
-        if (t->flags & LT_DRAWN) look_put(n, t, t->drawn, false);
+        if (t->flags & LT_DRAWN) look_put_object(n, t, t->drawn, false);
     }
 }
 
 /* LVGL's own state moved on the node or its control: its `state` entries again, and the state its looks are written under. */
-/* @cost O(node_sets x node_sets) per state change; the entries that turn, each a look_want; the write terms as look_put; bounded: an entry's sets x node_sets summed over a node's entries is node_sets x node_sets */
+/* @cost O(node_sets x node_sets) per state change; the entries that turn, each a look_want; the write terms as look_put_object; bounded: an entry's sets x node_sets summed over a node's entries is node_sets x node_sets */
 static void look_state_moved(look_node_t *n)
 {
     uint32_t now = lv_tick_get();
@@ -1188,7 +1190,7 @@ static void look_state_moved(look_node_t *n)
         n->exact = exact;
         if (rebase) look_rebase(n);
         for (uint8_t i = 0; i < n->n_tracks; i++)
-            if (n->track[i].flags & LT_DRAWN) look_put(n, &n->track[i], n->track[i].drawn, false);
+            if (n->track[i].flags & LT_DRAWN) look_put_object(n, &n->track[i], n->track[i].drawn, false);
     }
     bool any = rebase && !n->pending, waits = false;   /* a new base: a property at it moves there */
     for (uint8_t k = 0; k < n->n; k++) {
@@ -1274,7 +1276,7 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
 }
 
 /* An image's tint, or another look property, patched in place: the node's own look is now `v`. */
-/* @cost O(looks + node_sets + backdrops) per look patch; the write terms as look_frame; bounded: look_frame and look_put run on the one node whose widget is `o` */
+/* @cost O(looks + node_sets + backdrops) per look patch; the write terms as look_frame; bounded: look_frame and look_put_object run on the one node whose widget is `o` */
 static void look_patched(lv_obj_t *o, uint8_t lp, lv_style_value_t v)
 {
     if (s_trig_building) return;   /* a build's first frame reads every base */
@@ -1284,7 +1286,7 @@ static void look_patched(lv_obj_t *o, uint8_t lp, lv_style_value_t v)
         t->base = t->paint = v;   /* the patch writes the node's own local paint */
         t->flags |= LT_OWN;
         if ((t->flags & LT_DRAWN) && look_frame(n, t, lv_tick_get())) look_move(n);
-        else if (t->flags & LT_DRAWN) look_put(n, t, t->drawn, false);   /* the patch wrote over the look */
+        else if (t->flags & LT_DRAWN) look_put_object(n, t, t->drawn, false);   /* the patch wrote over the look */
     }
 }
 
@@ -1886,10 +1888,10 @@ static void look_forget(void)
 }
 
 /* A retheme recoloured the looks: each drawn one written again, at rest and under its node's state. @req UI-66 */
-/* @cost O(looks x tracks + looks x looks + looks x ptx x instr) per retheme; bounded: look_put's other write terms reach only the rotate and scale tracks */
+/* @cost O(looks x tracks + looks x looks + looks x ptx x instr) per retheme; bounded: look_put_object's other write terms reach only the rotate and scale tracks */
 static void look_rewrite(void)
 {
     for (look_node_t *n = s_looks; n; n = n->next)
         for (uint8_t i = 0; i < n->n_tracks; i++)
-            if (n->track[i].flags & LT_DRAWN) look_put(n, &n->track[i], n->track[i].drawn, false);
+            if (n->track[i].flags & LT_DRAWN) look_put_object(n, &n->track[i], n->track[i].drawn, false);
 }
