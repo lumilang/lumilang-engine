@@ -301,6 +301,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     /* looks: a box's scale, its subtree drawn through a transform layer (tree_draw_layered()); last, where a lookup
      * that finds its row earlier never reaches it */
     { LUMIK_SCALE, TCK_BOXES, TC_LOOK, TV_ANY },
+    { LUMIK_BACKGROUND_OPACITY, TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_PLAIN },   /* paint: a label's text box, as apply_styles() fades it */
 };
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
