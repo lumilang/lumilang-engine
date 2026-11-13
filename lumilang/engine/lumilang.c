@@ -142,7 +142,6 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_layer.inc"
 #if !LUMILANG_RECORDS
 #include "lumilang_focus.inc"
-void lumilang_scroll_hold(bool hold) { (void) hold; }   /* objects: the panel takes their LV_OBJ_FLAG_SCROLLABLE off */
 #endif
 #include "lumilang_budget.inc"
 #if LUMILANG_RECORDS
@@ -176,6 +175,15 @@ static const drag_hooks_t s_drag_hooks = {
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
 };
 #endif
+
+void lumilang_scroll_hold(bool hold)
+{
+#if LUMILANG_RECORDS
+    s_tree_scroll_held = hold;
+#else
+    (void) hold;   /* objects: the panel takes their LV_OBJ_FLAG_SCROLLABLE off */
+#endif
+}
 
 
 
