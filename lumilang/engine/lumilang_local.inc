@@ -164,11 +164,11 @@ static bool local_due(const local_t *l, uint32_t now)
     return !l->held && l->moved && now - l->wrote >= LUMILANG_SETTLE_MS;
 }
 
-/* The patch pass over what local state moved (patch_local() in lumilang.c); a gate built in place only with `flips`. */
+/* The patch pass over what local state moved (patch_local() in lumilang.c). */
 /* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_local */
-static bool local_patch(bool finger, bool flips) { return s_patch_hooks.local_patch(finger, flips); }
+static bool local_patch(bool finger) { return s_patch_hooks.local_patch(finger); }
 
-/* Out of the event that wrote it: the gates the write flipped built in place, else the screen (patch_flip() in lumilang.c). */
+/* Out of the event that wrote it: the screen built again (patch_flip() in lumilang.c). */
 /* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_flip */
 static void local_flip(void *unused) { s_patch_hooks.local_flip(unused); }
 
@@ -180,7 +180,7 @@ static void local_flip(void *unused) { s_patch_hooks.local_flip(unused); }
 static void local_repaint(bool live, bool finger)
 {
     if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
-    if (!local_patch(finger, live) && !live) lv_async_call(local_flip, NULL);
+    if (!local_patch(finger) && !live) lv_async_call(local_flip, NULL);
 }
 
 /* A released key waits on a server that has moved: the settle timer has work. */

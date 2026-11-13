@@ -210,7 +210,6 @@ RENDERER = [
     "lumilang/engine/lumilang_build.inc",
     "lumilang/engine/lumilang_shapes.inc",
     "lumilang/engine/lumilang_scene3d.inc",
-    "lumilang/engine/lumilang_ink.inc",
     "lumilang/engine/lumilang_image_bin.inc",
     "lumilang/engine/lumilang_bar.inc",
     "lumilang/include/lumilang_icons.h",
