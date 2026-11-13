@@ -172,7 +172,7 @@ static void tree_looks_snap(uint16_t from, uint16_t to)
 {
     for (uint16_t at = from; at < to; at++)
         for (uint8_t slot = 0; slot < s_tree.look[at]->n_tracks; slot++) {
-            tlook_track_t *track = &s_tree.look[at]->track[slot];
+            tlook_track_t *track = &tlook_nat(s_tree.look[at])->track[slot];
             track->tween = false;
             track->drawn = track->to;
             tlook_put(&s_tree.n[s_tree.look[at]->rec], track->lp, track->to);

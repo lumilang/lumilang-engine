@@ -18,7 +18,7 @@ static tree_recolor_t tlook_darken_of(const tree_node_t *r)
     const tlook_t *l = s_tree.look[r->look - 1];
     if (!l->n_tracks || tlook_filtered(l)) return rc;
     for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (l->track[i].lp == TLP_DARKEN) { rc.color = l->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, l->track[i].drawn.num, 255); }
+        if (tlook_nat(l)->track[i].lp == TLP_DARKEN) { rc.color = tlook_nat(l)->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, tlook_nat(l)->track[i].drawn.num, 255); }
     return rc;
 }
 
