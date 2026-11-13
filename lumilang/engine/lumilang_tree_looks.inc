@@ -604,6 +604,13 @@ static size_t tlook_head(uint8_t native, uint8_t n_tracks)
     return native ? sizeof(tlook_t) + offsetof(tlook_nat_t, track) + sizeof(tlook_track_t) * n_tracks : sizeof(tlook_t);
 }
 
+/* A block's bytes: its head and turn up to `at_own`, then its document's entries, sets, tracks and key. */
+static size_t tlook_size(size_t at_own, unsigned n_own, unsigned n_own_sets, unsigned n_own_tracks)
+{
+    return at_own + sizeof(look_entry_t) * n_own + sizeof(look_set_t) * n_own_sets + sizeof(look_track_t) * n_own_tracks
+         + (n_own ? sizeof(uint32_t) : 0);   /* tlook_key() */
+}
+
 /* One zeroed block for that many native tracks, an image's turn, the document's scratch lists and its tracks, the lists copied in; NULL, logged and counted, without memory. */
 /* @cost O(bytes) per node; bytes = the block's size */
 static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, size_t *size)
@@ -611,8 +618,7 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t 
     bool scoped = tlook_scoped(c) && tlook_scr_binds();
     size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
     size_t at_own = (tlook_head(native, n_tracks) + turn + shared - 1) & ~(shared - 1);
-    size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks
-                 + (s_n_scr_entry ? sizeof(uint32_t) : 0);   /* tlook_key() */
+    size_t bytes = tlook_size(at_own, s_n_scr_entry, s_n_scr_set, n_own_tracks);
     if (s_tree.n_look == s_tree.cap_look) {
         uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
         tlook_t **more = lumilang_realloc(s_tree.look, sizeof *more * cap);
@@ -804,8 +810,12 @@ static bool tlook_native_frames(tlook_t *l, uint32_t now)
 static bool tlook_tick(uint32_t now)
 {
     bool running = false, native = false;
+#if LUMILANG_TEST_COUNTERS
+    uint32_t visits_before = s_look_visits;
+#endif
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
+        LUMILANG_COUNT(s_look_visits += (unsigned) (l->moving | (l->native_moving & !s_tl_native)));
         if (l->native_moving && !s_tl_native) native |= tlook_native_frames(l, now);
         if (!l->moving) continue;
         bool moving = false, ended = false;
@@ -820,8 +830,35 @@ static bool tlook_tick(uint32_t now)
     for (uint8_t i = 0; s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on) running |= tlook_swap_frame(&s_tree.swap[i], now);
     s_tree.tl_running = running;
+#if LUMILANG_TEST_COUNTERS
+    s_look_frames += s_look_visits != visits_before;   /* a frame that ran a look, as look_draw() counts one */
+#endif
     return running || native;
 }
+
+#if LUMILANG_TEST_COUNTERS
+/* Test-only (lumilang_looks_debug): every live tree's look blocks, those moving, and their bytes with native moves in flight. */
+/* @cost O(trees x looks) per call; test-only */
+static size_t tlook_debug(int *nodes, int *moving)
+{
+    size_t bytes = 0;
+    *nodes = *moving = 0;
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* as tlook_frame_cb: tree_leave() may free the tree */
+        next = tree->next;
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        for (uint16_t i = 0; i < s_tree.n_look; i++) {
+            const tlook_t *l = s_tree.look[i];
+            *moving += l->moving || l->native_moving;
+            bytes += tlook_size(l->at_own, l->n_own, l->n_own_sets, l->n_own_tracks);
+            if (l->native && tlook_nat(l)->move) bytes += sizeof(tlook_move_t) * l->n_tracks;
+        }
+        *nodes += s_tree.n_look;
+        tree_leave(was);
+    }
+    return bytes;
+}
+#endif
 
 /* One tree's frame: its looks sampled, what they repaint handed to LVGL's walk. */
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */

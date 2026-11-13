@@ -1838,17 +1838,14 @@ int32_t lumilang_trig_debug(bool *building)
 }
 
 #if LUMILANG_TEST_COUNTERS
-/* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
-/* @cost O(looks) per call; test-only, looks = nodes with a look */
+/* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
+/* @cost O(trees x looks) per call; test-only, as tlook_debug */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
 {
-    *nodes = *moving = 0;
     *carried = s_n_carry;
-    for (look_node_t *n = s_looks; n; n = n->next) (*nodes)++;
-    for (look_node_t *n = s_moving; n; n = n->next_moving) (*moving)++;
     *frames = s_look_frames;
     *visits = s_look_visits;
-    return s_look_bytes;
+    return tlook_debug(nodes, moving);
 }
 
 /* Test-only (render_harness --builds): how many times a screen was built, so a test can say a change was patched. @req UI-66 */
