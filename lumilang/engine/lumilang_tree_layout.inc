@@ -203,8 +203,8 @@ static bool tree_hugs(const tree_node_t *r, bool horizontal)
 {
     int16_t spec = horizontal ? r->w_spec : r->h_spec;
     if (spec >= 0) return false;
-    const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
-    return hugs_axis(spec == TS_HUG ? LV_SIZE_CONTENT : lv_pct(100), tree_layout_sizes(r, horizontal), parent && tree_hugs(parent, horizontal));
+    if (spec == TS_HUG && !tree_layout_sizes(r, horizontal)) return true;
+    return r->parent != TREE_NONE && tree_hugs(&s_tree.n[r->parent], horizontal);
 }
 
 /* percent_asked() on a record: its size on one axis as a percent of its parent's side, written, carried as a fraction,
@@ -258,14 +258,15 @@ static bool tree_share(const tree_node_t *parent, bool horizontal, size_val_t si
 
 /* percent_of_hug()'s count on a record built and shown: each axis it asks its hugging parent for a share of, or in a
  * wrapping one for its content, counted in percent_of_content (SEC-22). */
-/* @cost O(depth) per call; as tree_asks and tree_share */
+/* @cost O(depth) per call; as tree_hugs and tree_share */
 static void tree_percent_count(const tree_node_t *record)
 {
-    if (record->parent == TREE_NONE || (record->flags & TF_HIDDEN) || !(tree_flexible(record->w_spec) || tree_flexible(record->h_spec))) return;
+    if (record->parent == TREE_NONE || (record->flags & TF_HIDDEN)) return;
     const tree_node_t *parent = &s_tree.n[record->parent];
     for (int axis = 0; axis < 2; axis++) {
         size_val_t size;
-        if (tree_asks(parent, record, axis == 0, &size) && ((parent->flags & TF_WRAP) || tree_share(parent, axis == 0, size))) s_guard.percent_of_content++;
+        bool counts = tree_percent(parent, record, axis == 0, &size) && ((parent->flags & TF_WRAP) || tree_share(parent, axis == 0, size));
+        s_guard.percent_of_content += counts && tree_hugs(parent, axis == 0);   /* the walk up last: a fill across a parent placing from its start is no share */
     }
 }
 
