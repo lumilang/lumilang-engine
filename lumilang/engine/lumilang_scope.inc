@@ -819,7 +819,6 @@ LUMIV_INLINE bool lumis_placement(int k)
         || k == LUMIK_AT || k == LUMIK_HIDDEN || k == LUMIK_WHEN;
 }
 
-
 /* lumis_param_in()'s walk through the instances' params from `v`, a param reference read in a scope (not bare); `*kept`
  * false when it stopped on a scope the table lacks. */
 /* @cost O(1) per call; bounded: hops <= 8 (XP_DEPTH) over an instance's <= 11 params */
