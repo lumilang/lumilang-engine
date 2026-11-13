@@ -331,7 +331,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)
         return tree_read(c, at, node, pkind) && tree_children(c, at, node) ? at : -1;
     if (s_tree_showing) {   /* under a part first shown: the build's trial read it */
-        r->bound = TREE_UNBUILT;
+        r->bound = (uint16_t) (TREE_UNBUILT | (s_param_read ? TREE_READS_PARAM : 0u));   /* what its `hidden` read */
         return at;
     }
     s_tree_tried.record = (uint16_t) (at + 1u);

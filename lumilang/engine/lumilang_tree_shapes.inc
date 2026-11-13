@@ -266,7 +266,7 @@ static void tree_trial_close(void)
     r->first = TREE_NONE;
     r->pic = NULL;
     r->flags = s_tree_tried.flags;
-    r->bound = TREE_UNBUILT;
+    r->bound = (uint16_t) (TREE_UNBUILT | (r->bound & TREE_READS_PARAM));   /* what its `hidden` and the trial read */
 }
 
 /* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last.
