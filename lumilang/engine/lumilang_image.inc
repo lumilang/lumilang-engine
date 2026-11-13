@@ -231,47 +231,11 @@ static void icon_hold(lv_obj_t *o, lumilang_icon_t h)
     if (h) lv_obj_add_event_cb(o, icon_hold_free, LV_EVENT_DELETE, (void *) (uintptr_t) h);
 }
 
-/* Whether `o` shows such an icon: a picture, and neither a block nor a hold behind it. */
-static bool image_shows_static(lv_obj_t *o)
-{
-    return picture_source(o) && !event_user_data(o, image_block_free) && !event_user_data(o, icon_hold_free);
-}
-
 /* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
 static const lv_image_dsc_t *trig_swap_pic(const char *str, unsigned len)
 {
     bool fades = str && !image_is_link(str, len) && !s_local_pass && trig_state_motion().ms > 1;
     return fades ? image_icon_static(str, len) : NULL;
-}
-
-/* An image's bound `src` on a patch: a fade-through from the static icon on glass to another, retargeted by every later patch - to a new one it lands instead, to anything else it stops and the caller cuts. False: cut. */
-/* @cost O(slots + memories) per patch; as trig_swap_of and trig_mem */
-static bool trig_swap_image(lv_obj_t *o, const char *str, unsigned len)
-{
-    trig_slot_t *s = trig_swap_of(o);
-    trig_mem_t *m = s ? slot_mem(s) : NULL;
-    bool running = m && m->phase == TM_PLAY;
-    const lv_image_dsc_t *pic = trig_swap_pic(str, len);
-    if (!pic) {
-        if (running) trig_settle(s, m);
-        return false;
-    }
-    if (running) {
-        s->swap_pic = pic;
-        if (s->swapped) picture_set_source(o, pic);
-        return true;
-    }
-    if (!image_shows_static(o) || picture_source(o) == pic) return false;
-    if (!s) {
-        m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true);
-        s = trig_swap_slot(o, m);
-        if (!s) return false;
-    }
-    s->swap_pic = pic;
-    s->swapped = false;
-    m->flags |= MEM_SEEN;
-    trig_start(s, m, lv_tick_get());
-    return true;
 }
 
 /* An icon by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
@@ -610,10 +574,3 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
     else if (e) lv_obj_add_event_cb(o, alt_carrier, LV_EVENT_DELETE, (void *) (uintptr_t) altv.h);   /* anim_target: its instance */
 }
 
-/* 1 if the picture changed. */
-/* @cost O(slots + len) per patch; as image_show */
-static int image_patch(lv_obj_t *img, lumiv_t now, const char *s, unsigned len, lumiv_t alt)
-{
-    const void *was = picture_source(img);
-    return image_show(img, now, s, len, alt) != was;
-}
