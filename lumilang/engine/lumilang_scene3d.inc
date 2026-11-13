@@ -2704,7 +2704,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
 #endif
     s_scene_retheme = s3_retheme;
 #if LUMILANG_RECORDS
-    if (!object) {   /* records: the record being built hosts its group, and the tree draws, patches and frees it */
+    if (!OBJECT_PATH || !object) {   /* records: the record being built hosts its group, and the tree draws, patches and frees it */
         if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {
             s3_free(scene);
             tree_refused("memory");
