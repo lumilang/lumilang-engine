@@ -1,7 +1,8 @@
 #pragma once
 /* The records-only build (LUMILANG_RECORDS): a document drawn from LumiLang's own node records, with no lv_obj per node; the
- * one object is the screen. Layout, paint, hit test, scroll, taps, holds, a bound
- * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
+ * one object is the screen, or the container a sheet is drawn into. Layout, paint, hit test, scroll, taps, holds, a
+ * bound slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this
+ * part's.
  * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle, input.
  * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
@@ -104,12 +105,12 @@ typedef struct {
 typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
-    lv_obj_t *root;                    /* the one object: the screen */
+    lv_obj_t *root;                    /* the one object: the screen, or a sheet's container */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
-    lv_point_t down, last;
+    lv_point_t down;
     uint32_t down_ms;
     int16_t theme_gap;                 /* the gap a container states none of: the theme's, from the look the object path's containers keep */
     bool dragging, held;               /* held: the hold fired on this press */
@@ -222,8 +223,11 @@ static struct { uint16_t record, lay, readings, frames, icons, blocks; uint8_t f
 
 static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
 
-/* Whether a tree's entry points may run: alive, and the document its records read is the one held. */
-static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && tree->doc == s_doc_owned; }
+/* Whether a tree's entry points may run: alive, and the document its records read is held: the screen's, a sheet's. */
+static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
+
+/* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
+static bool tree_contained(const tree_t *tree) { return tree->root && tree->root->parent; }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)

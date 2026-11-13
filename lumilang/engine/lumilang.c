@@ -169,7 +169,7 @@ static const tree_looks_hooks_t s_tree_looks = {
 #endif
 };
 static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
-static const tree_field_hooks_t s_tree_field = { .focus = focus_move };
+static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost };
 static const drag_hooks_t s_drag_hooks = {
     .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .bind_kind = tree_drag_bind_kind, .ring = tree_drag_ring, .state = tree_drag_state,
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
@@ -2526,7 +2526,9 @@ static void recolour_looks(const recolour_t *r)
             look_track_t *t = &n->track[i];
             if (!LOOK_OF[t->lp].colour) continue;
             recolour(r, &t->base.color);
-            recolour(r, &t->paint.color);
+#if !LUMILANG_RECORDS
+            recolour(r, &t->paint.color);   /* a records build keeps no object paint (look_own_paint()) */
+#endif
             recolour(r, &t->drawn.color);
             recolour(r, &t->tw_from.color);
         }
@@ -2600,6 +2602,9 @@ bool lumilang_unloaded(void) { return s_unloaded; }
 static void on_sheet_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
+#if LUMILANG_RECORDS
+    tree_container_drop(o);   /* before the document goes: LVGL may call this ahead of the records' own DELETE */
+#endif
     for (int i = 0; i < LUMILANG_SHEETS; i++) {
         if (s_sheets[i].at == o) {
             parsed_free(&s_sheets[i].p);
@@ -2632,6 +2637,9 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
     /* A sheet that fails leaves an empty container, never widgets pointing
      * into a freed document. */
     lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+    tree_container_drop(parent);
+#endif
     style_ground(parent);
     memset(report, 0, sizeof(*report));
     broke_at(report, at);
@@ -2650,6 +2658,9 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, 
         return parent && report && doc ? LUMILANG_ERR_INVALID_STATE : LUMILANG_ERR_INVALID_ARG;
     }
     lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+    tree_container_drop(parent);
+#endif
     style_ground(parent);
     parsed_t p;
     lumilang_err_t err = adopt_doc(doc, fp, len, state_json, &p);
@@ -2681,6 +2692,9 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+        tree_container_drop(parent);
+#endif
         style_ground(parent);
         parsed_free(p);
         return err;
@@ -2704,6 +2718,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
             s_scopes_building = NULL;
 #if LUMILANG_RECORDS
             s_state_building = NULL;
+            lv_obj_get_content_coords(parent, &s_sheets[i].room);   /* the room tree_root_size() read */
 #endif
             return LUMILANG_OK;
         }
@@ -2712,6 +2727,9 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
      * owns - the dangling-id bug above, reintroduced. */
     LUMILOG(E, 8, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
+#if LUMILANG_RECORDS
+    tree_container_drop(parent);
+#endif
     parsed_free(p);
     return LUMILANG_ERR_NO_MEM;
 }

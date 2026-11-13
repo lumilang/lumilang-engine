@@ -122,7 +122,7 @@ static int32_t tlook_grow_of(const tree_node_t *r)
     if (!r->look) return 0;
     const tlook_t *l = s_tree.look[r->look - 1];
     for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (l->track[i].lp == TLP_GROW) return l->track[i].drawn.num;
+        if (tlook_nat(l)->track[i].lp == TLP_GROW) return tlook_nat(l)->track[i].drawn.num;
     return 0;
 }
 
@@ -530,7 +530,7 @@ static void tree_refr_own(bool own)
 /* @cost O(looks x entries x tracks x entries x sets) per frame; as tlook_tick; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_timer_cb(lv_timer_t *timer)
 {
-    bool moving = tree_active() && s_doc_owned && tlook_tick(lv_tick_get());
+    bool moving = tlook_tick(lv_tick_get());   /* tree_beat_cb() entered a live tree */
     if (moving || s_tree.timer != timer) return;   /* not this one: the tree went under the tick, and its clock with it */
     lv_timer_delete(timer);
     s_tree.timer = NULL;
