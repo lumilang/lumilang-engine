@@ -17,8 +17,10 @@ static const char *widget_type(lv_obj_t *obj)
     const char *native = lumilang_native_type(obj);   /* its LumiLang type @req UI-124 */
     if (native) return native;
     if (lumilang_image_is(obj))                       return "image";   /* @req UI-124 */
+#if LV_USE_CHART
     if (lv_obj_check_type(obj, &lv_chart_class))  return "chart";
-    if (lumilang_input_is(obj))                       return "input";   /* @req UI-106 */
+#endif
+    if (lumilang_input_is(obj))                      return "input";   /* @req UI-106 */
     return "obj";
 }
 

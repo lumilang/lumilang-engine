@@ -123,3 +123,9 @@ if(DEFINED ENV{PANEL_MONO_FACES})
     endif()
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_MONO_FACES=${lumilang_mono_index})
 endif()
+
+# @req UI-33. A records image builds no LVGL chart; PUBLIC, so every unit including lvgl.h agrees with LVGL's own objects.
+if(lumilang_records)
+    idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+    target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
+endif()
