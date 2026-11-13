@@ -117,10 +117,20 @@ static bool tree_focus_came(void)
 
 static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }
 
-/* Whether a tree's stops are on the list: alive, with records, on the screen focus_end named. */
+/* Whether a tree's stops are on the list: alive, with records, on the screen focus_end named, or a sheet's held. */
 static bool tree_focus_holds(const tree_t *tree)
 {
+    if (tree_contained(tree)) return tree_live(tree);
     return !tree->dead && tree->n && s_tree_focus.screen && lv_obj_get_screen(tree->root) == s_tree_focus.screen;
+}
+
+/* Whether the tree holds a stop: a sheet of them confines focus as a sheet of objects does (scope_update). */
+/* @cost O(nodes) per call; nodes <= TREE_MAX */
+static bool tree_focus_any(const tree_t *tree)
+{
+    for (uint16_t at = 0; at < tree->count; at++)
+        if (tree->n[at].press_kind & TIN_STOP) return true;
+    return false;
 }
 
 /* @cost O(trees x nodes) per call; trees = the trees alive, nodes <= TREE_MAX each */
@@ -145,10 +155,11 @@ static focus_stop_t tree_focus_at(uint32_t index)
 
 static lv_obj_t *tree_focus_root(focus_stop_t stop) { return stop.tree->root; }
 
-/* plain(): shown with every record above it, and not disabled. */
+/* plain(): shown with every record above it and its sheet's container, and not disabled. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_focus_plain(focus_stop_t stop)
 {
+    if (tree_contained(stop.tree) && lv_obj_has_flag(stop.tree->root, LV_OBJ_FLAG_HIDDEN)) return false;
     const tree_node_t *records = stop.tree->n;
     for (const tree_node_t *r = &records[stop.record]; r; r = r->parent == TREE_NONE ? NULL : &records[r->parent])
         if (!tree_shown(r)) return false;
@@ -223,10 +234,12 @@ static void tree_focus_repaint(void)
     if (on.tree) tree_focus_state(on, 0, false);
 }
 
-/* A tree going: focus off its record. */
+/* A tree going: focus off its record, given back as a deleted object's is (a sheet closed: to its opener). */
 static void tree_focus_dropped(const tree_t *tree)
 {
-    if (s_tree_focus.tree == tree) s_tree_focus.tree = NULL;
+    if (s_tree_focus.tree != tree) return;
+    s_tree_field.lost(tree_focus_focused());
+    s_tree_focus.tree = NULL;
 }
 
 /* The screen whose trees hold stops, at a screen's build; focus off a record of any other (focus_prune's drop). */

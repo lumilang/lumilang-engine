@@ -96,9 +96,13 @@ static lv_obj_t *layer_holder(lv_obj_t *o)
 }
 
 #if LUMILANG_RECORDS
-/* A record lives on a screen, never in a sheet: its holder is none. */
+/* A record's holder is its sheet's container on the top layer; on a screen it has none. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
-static lv_obj_t *stop_holder(focus_stop_t stop) { return stop.obj ? layer_holder(stop.obj) : NULL; }
+static lv_obj_t *stop_holder(focus_stop_t stop)
+{
+    if (stop.obj) return layer_holder(stop.obj);
+    return stop.tree && tree_contained(stop.tree) ? layer_holder(stop.tree->root) : NULL;
+}
 
 #endif
 /* The navigation bar's holder (and the edge pill's): the one focus group the system draws. */
@@ -130,8 +134,8 @@ static bool stop_plain(focus_stop_t stop) { return stop.obj ? plain(stop.obj) : 
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool stop_on(focus_stop_t stop, lv_obj_t *parent)
 {
-    if (stop.obj) return stop.obj == parent || under(stop.obj, parent);
-    return lv_obj_get_screen(tree_focus_root(stop)) == parent;
+    lv_obj_t *on = stop.obj ? stop.obj : tree_focus_root(stop);
+    return on == parent || under(on, parent) || (!stop.obj && lv_obj_get_screen(on) == parent);
 }
 
 #endif
@@ -148,7 +152,8 @@ static bool is_stop(lv_obj_t *o)
 #if LUMILANG_RECORDS
 {
     if (!stop_ok(stop) || !stop_plain(stop)) return false;
-    if (s_enter) return stop.obj && (stop.obj == s_enter ? !s_can_back : under(stop.obj, s_enter));
+    if (s_enter && !stop.obj) return stop_holder(stop) == s_enter;
+    if (s_enter) return stop.obj == s_enter ? !s_can_back : under(stop.obj, s_enter);
     lv_obj_t *h = stop_holder(stop);
     return is_group_holder(h) ? stop.obj == h : h == s_top;
 }
@@ -620,6 +625,24 @@ static void focus_on(lv_obj_t *o)
     focus_move(o);
 }
 
+#if LUMILANG_RECORDS
+/* The focused record's tree is going (its sheet closed or drawn again): as on_focused_deleted() for an object. */
+/* @cost O(depth) per loss; as stop_holder */
+static void focus_record_lost(focus_stop_t stop)
+{
+    if (!s_focus || s_lost.valid || !stop.tree) return;   /* a finger's field takes focus on a board with no keys too */
+    char composed[FOCUS_ID_MAX];
+    s_lost.valid = true;
+    s_lost.holder = stop_holder(stop);
+    s_lost.layer = s_lost.holder && !is_group_holder(s_lost.holder);
+    strlcpy(s_lost.id, tree_focus_id(stop, composed, sizeof composed), sizeof s_lost.id);
+    if (!s_lost.queued) {
+        s_lost.queued = true;
+        lv_async_call(focus_return, NULL);
+    }
+}
+#endif
+
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
  * focus goes to the node of the same id, else a closed sheet's opener, once the deletion is over. */
 /* @cost O(looks x entries x tracks x node_sets) per loss; as stop_by_id and focus_on */
@@ -951,6 +974,15 @@ static void scope_update(lv_obj_t *f)
             at = lv_obj_get_index(h);
         }
     }
+#if LUMILANG_RECORDS
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next) {   /* a sheet of record stops confines as one of objects does */
+        lv_obj_t *h = tree_contained(tree) && tree_live(tree) && tree_focus_any(tree) ? layer_holder(tree->root) : NULL;
+        if (h && !is_group_holder(h) && shown(h) && lv_obj_get_index(h) > at) {
+            s_top = h;
+            at = lv_obj_get_index(h);
+        }
+    }
+#endif
 }
 
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
