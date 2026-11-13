@@ -509,14 +509,6 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
     }
 }
 
-/* class_picks() of `node`, from the resolution a size read already made in this instance if it did; what it read is
- * then not traced again, so only a build, which traces nothing, reads it so. */
-/* @cost O(cls) per call, as class_picks(); bounded: none when the size read resolved it */
-static uint16_t held_picks(ctx_t *context, lumiv_t node)
-{
-    return classes_held(context, node) ? context->cls_picks : class_picks(context, node);
-}
-
 /* shape_paint() of a repeat's instance through the group's looks, `picks` being class_picks() of `node` (0 unknown):
  * a class is resolved once per template and branches, not once per instance. */
 /* @cost O(looks) per hit, looks <= SHAPES_LOOKS; a miss as shape_paint; bounded: looks <= 8 */
@@ -1479,26 +1471,26 @@ static bool class_is_conditional(lumiv_t ref, int depth)
  * of instance 1 (`one`) and the first of the second outer index (`far`). `flag`: the hiding reads only the indexes, one
  * expression run answers it; `fast`: nothing else varies, an instance is not opened. @req UI-59 */
 enum { TURN_EACH, TURN_SAME, TURN_LINEAR };
+enum { RUN_UNTRACED_HIDE = 1, RUN_UNTRACED_PICK = 2 };   /* run_known_t's `untraced`, the kind byte's top two bits */
 typedef struct {
     bool box, hide, fast, cached, painted, kept;   /* painted: the class holds a condition; kept: the hiding is the held table's */
     bool points_kept, paint_kept; /* the held table's pixels and turns, its paints: what moved reaches neither */
     bool share;                   /* the point runs read nothing of an instance's own: run_points_shared() */
     uint8_t turn, index, total;   /* `code`'s names that are the index and the count */
+    uint8_t untraced;             /* RUN_UNTRACED_*: what a trace refused at the table's first layout, never tried again */
     point_runs_t *runs;           /* the template's point runs, each instance's pixels its own (RV_PIXELS); NULL: none */
     int32_t shared_w, shared_h;   /* the box size `shared` was evaluated at; -1: not yet */
-    float shared[2u * RUN_PIXEL_POINTS];   /* with `share`: the first instance's evaluated floats, the rest's too */
+    float *shared;                /* with `share`: the first instance's evaluated floats, the rest's too (the tabulate's room) */
     const value_code_t *flag;          /* the hiding's code, when it reads only the indexes */
     value_code_t code;            /* where `flag` is not kept for the document; freed with value_free() */
     float one, far, step;
     char *text;                   /* a text run's scratch for an instance's text, LUMILANG_TEXT_MAX bytes; NULL: not a text run */
+    struct index_trace *trace;    /* the hiding, class pick and point runs as an index trace, for this layout; NULL: none */
+    bool traced, valued;          /* trace_open() tried; run_values_open() tried */
+    bool pick_same, same_read;    /* the classes pick alike on every instance; `same` read: class_picks() of them */
+    bool picked, hide_traced;     /* run_picks() gives the classes (pick_same or a traced pick); the trace holds the hiding */
+    uint16_t same;
 } run_known_t;
-
-/* `placed`'s paint as its class's conditions take it in this instance. */
-/* @cost O(cls) per instance; as class_picks() */
-static void run_instance_paint(ctx_t *context, const shapes_t *group, lumiv_t node, shape_t *placed)
-{
-    shape_paint_looked(context, (shapes_t *) group, node, placed, held_picks(context, node));
-}
 
 /* Whether `run`'s point runs read nothing an instance has of its own: no `binding` and no name its outer index (the
  * names ctx_lookup_in() answers per instance), so instances of one box size evaluate them alike. */
@@ -1518,12 +1510,550 @@ static bool run_points_shared(const shapes_t *group, const shapes_rep_t *run, co
     return true;
 }
 
+/* An index trace: a run's point expressions, hiding and class value walked once, names but the run's index read once;
+ * what the index does not reach is folded to a literal by the evaluator, the rest kept as the program's own ops. An
+ * instance runs that residual program through value_run_named(): the same operations on the same floats. A text, a
+ * unit, the clock or a side effect refuses it. */
+#define TRACE_CODE 384u      /* the residual programs' bytes, every coordinate's and value's */
+#define RUN_TRACE_MIN 8u     /* the fewest instances whose points are traced: under it the trace costs more than it saves */
+#define TRACE_LITERAL 5u     /* a literal's most bytes: OP_NUMBER + 4 and its float's */
+typedef struct { uint16_t at; uint8_t size; } trace_code_t;   /* a residual program: code[at], `size` bytes; 0 none */
+typedef struct { uint8_t point, coord; trace_code_t program; } trace_coord_t;   /* the line point and axis it puts */
+struct index_trace {
+    int32_t w, h;                  /* the box its names were read at */
+    uint16_t used;                 /* code bytes taken */
+    uint8_t coords, texts;         /* the point coordinates traced; the text literals met, slot k the k-th */
+    bool points;                   /* the point runs are traced */
+    trace_code_t hide, pick;       /* the hiding's and the class value's programs, size 0 where not traced */
+    trace_coord_t coord[2u * RUN_PIXEL_POINTS];
+    uint16_t picks_known;          /* a bit a slot of `picks`: read */
+    uint16_t picks[VALUE_TEXTS];   /* class_picks() as each text literal the class pick gives it */
+    uint8_t code[TRACE_CODE];
+};
+
+/* A stack slot of a trace: a constant's bits (a text literal's VALUE_TAG + its slot), or a value the index reaches,
+ * written at code[start] on to the next such slot's start or the end. */
+typedef struct { uint32_t bits; uint16_t start; bool dynamic, text; } trace_slot_t;
+
+/* How many stack values operation `op` takes, 0 where a trace takes no such operation. */
+static unsigned trace_arity(uint8_t op)
+{
+    if ((op >= OP_NEGATE && op <= OP_RAND) || op == OP_HAS || op == OP_NOT) return 1u;
+    if (op == OP_PICK || op == OP_CLAMP) return 3u;
+    return (op >= OP_OR && op <= OP_WRAP) ? 2u : 0u;   /* or, and, the comparisons and number_binary()'s */
+}
+
+/* `bits` as the shortest literal value_evaluate() reads back to them (its float's top bytes), into `out` at `at`; past it. */
+/* @cost O(1) per literal; bounded: <= 4 bytes */
+static unsigned trace_literal(uint8_t *out, unsigned at, uint32_t bits)
+{
+    unsigned bytes = 4u;
+    while (bytes && !(bits >> (32u - 8u * bytes) & 0xFFu)) bytes--;
+    out[at++] = (uint8_t) (OP_NUMBER + bytes);
+    for (unsigned k = 0; k < bytes; k++) out[at++] = (uint8_t) (bits >> (24u - 8u * k));
+    return at;
+}
+
+/* A program of `size` bytes at `program` (program[0] unread) as value_run_named() takes one: one name, its id unread. */
+static inline value_code_t trace_code_of(const uint8_t *program, unsigned size)
+{
+    return (value_code_t) { .valid = true, .size = (uint8_t) (size + 2u), .n_names = 1u, .program = program };
+}
+
+/* value_run_named() of a trace's valid `code` for the instance `i` over its one name's number: value_evaluate() run here,
+ * so value_run_named() keeps the callers -Os inlines it into (every line's points). */
+/* @cost O(program) per run; as value_evaluate */
+static float trace_evaluate(const value_code_t *code, int32_t i, const float *named)
+{
+    value_context_t c;
+    value_result_t out;
+    c.index = i, c.total = 0, c.uptime = 0, c.lookup = NULL, c.named = named;
+    value_evaluate(code, &c, &out);
+    return out.number;
+}
+
+/* Operation `op` of value_evaluate() on the constants `bits`, as it computes it: a pick, `or`, `and` or `not` by the
+ * truth of a number, the rest run by the evaluator itself as a program of literals. */
+/* @cost O(1) per operation; bounded: one evaluation of <= 3 literals and an op */
+static uint32_t trace_fold(uint8_t op, unsigned arity, const uint32_t *bits)
+{
+    if (op == OP_PICK) return value_truthy(NULL, bits[0]) ? bits[1] : bits[2];
+    if (op == OP_OR || op == OP_AND) return value_truthy(NULL, bits[0]) == (op == OP_OR) ? bits[0] : bits[1];
+    if (op == OP_NOT || op == OP_HAS) return float_bits((op == OP_HAS || !value_truthy(NULL, bits[0])) ? 1.0f : 0.0f);
+    uint8_t program[1u + 3u * TRACE_LITERAL + 3u] = { 0 };
+    unsigned at = 1;
+    for (unsigned k = 0; k < arity; k++) at = trace_literal(program, at, bits[k]);
+    program[at++] = op;
+    value_code_t code = trace_code_of(program, at);
+    float named[1] = { 0.0f };
+    return float_bits(trace_evaluate(&code, 0, named));
+}
+
+/* Constant `bits` of `trace` written as a literal at code[at] (a text literal as its slot, a number), the code after it
+ * moved on; false past the room. */
+/* @cost O(code) per literal; code <= TRACE_CODE */
+static bool trace_insert(struct index_trace *trace, unsigned at, uint32_t bits, bool text)
+{
+    uint8_t literal[TRACE_LITERAL];
+    unsigned bytes = trace_literal(literal, 0, text ? float_bits(number_of_int((int32_t) VALUE_TEXT_INDEX(bits))) : bits);
+    if (trace->used + bytes > TRACE_CODE) return false;
+    memmove(trace->code + at + bytes, trace->code + at, trace->used - at);
+    memcpy(trace->code + at, literal, bytes);
+    trace->used = (uint16_t) (trace->used + bytes);
+    return true;
+}
+
+/* Whether operation `op` reads the `arity` slots at `args` (a text only as a pick's branch, both branches alike): their
+ * bits into `bits`, how many are values the index reaches into *dynamic. */
+/* @cost O(arity) per operation; arity <= 3 */
+static bool trace_operands(uint8_t op, unsigned arity, const trace_slot_t *args, uint32_t *bits, unsigned *dynamic)
+{
+    bool text = op == OP_PICK && args[1].text;
+    for (unsigned at = 0; at < arity; at++) {
+        if (args[at].text != (op == OP_PICK && at && text)) return false;
+        *dynamic += args[at].dynamic;
+        bits[at] = args[at].bits;
+    }
+    return true;
+}
+
+/* Operation `op` over the `arity` slots at `args`: computed where all are constants, or a pick whose constant branches
+ * give one value either way (its condition's code, the last written, dropped: value_evaluate() computes the same); else
+ * written after its operands' code, each constant put as a literal before the next value's code, from the last so no
+ * place moves. False past the room or where it would read a text. */
+/* @cost O(arity x code) per operation; arity <= 3, code <= TRACE_CODE */
+static bool trace_operation(struct index_trace *trace, uint8_t op, unsigned arity, trace_slot_t *args)
+{
+    bool text = op == OP_PICK && args[1].text;
+    uint32_t bits[3] = { 0 };
+    unsigned dynamic = 0;
+    if (!trace_operands(op, arity, args, bits, &dynamic)) return false;
+    if (!dynamic || (op == OP_PICK && dynamic == 1u && args[0].dynamic && bits[1] == bits[2])) {
+        if (dynamic) trace->used = args[0].start;
+        args[0] = (trace_slot_t) { dynamic ? bits[1] : trace_fold(op, arity, bits), 0u, false, text };
+        return text || !value_is_tag(args[0].bits);
+    }
+    unsigned place = trace->used;
+    for (unsigned at = arity; at-- > 0;) {
+        if (args[at].dynamic) place = args[at].start;
+        else if (!trace_insert(trace, place, args[at].bits, args[at].text)) return false;
+    }
+    if (trace->used >= TRACE_CODE) return false;
+    trace->code[trace->used++] = op;
+    args[0] = (trace_slot_t) { 0u, (uint16_t) place, true, text };
+    return true;
+}
+
+/* What a trace reads for a program's names and indexes: `named` its names' numbers, those in `dynamic` (a bit a name) the
+ * index; `index` and `total` what OP_INDEX and OP_TOTAL read (the point's). `values`: a value's, whose OP_INDEX is the
+ * instance's own `i` and which may pick between text literals. */
+typedef struct { const float *named; uint8_t dynamic; int32_t index, total; bool values; } trace_in_t;
+
+/* The text literal at *pc of `program` (after its OP_BEGIN: one OP_RUN or none, then OP_END) as a constant of its own
+ * slot, *pc past it; false for a template that puts a value, a literal past a class name's room or past VALUE_TEXTS. */
+/* @cost O(1) per literal; bounded: a literal's length is skipped, not read */
+static bool trace_text(struct index_trace *trace, const uint8_t *program, unsigned *pc, trace_slot_t *slot)
+{
+    unsigned length = program[*pc] == OP_RUN ? program[*pc + 1u] : 0u;
+    if (length) *pc += 2u + length;
+    if (program[*pc] != OP_END || length >= 47u || trace->texts >= VALUE_TEXTS) return false;   /* value_class()'s 48 B line */
+    (*pc)++;
+    *slot = (trace_slot_t) { VALUE_TAG + trace->texts++, 0u, false, true };
+    return true;
+}
+
+/* The value op `op` pushes from `program` at *pc (a literal, a name or an index), as value_evaluate() pushes it, into
+ * `slot`, *pc past it: the index written as its name (key 0) or OP_INDEX; false where `op` pushes none of these or the
+ * trace is full. */
+/* @cost O(1) per value; bounded: a literal's <= 4 bytes */
+static bool trace_leaf(struct index_trace *trace, uint8_t op, const uint8_t *program, unsigned *pc, const trace_in_t *in, trace_slot_t *slot)
+{
+    uint32_t bits = 0;
+    if (op == OP_BEGIN && in->values) return trace_text(trace, program, pc, slot);
+    bool index = op == OP_KEY && (in->dynamic >> program[*pc] & 1u), own = op == OP_INDEX && in->values;
+    if (index || own) {
+        *pc += index;
+        if (trace->used + 2u > TRACE_CODE) return false;
+        *slot = (trace_slot_t) { 0u, trace->used, true, false };
+        trace->code[trace->used++] = op;
+        if (index) trace->code[trace->used++] = 0u;
+        return true;
+    }
+    if (op <= OP_NUMBER + 4) {
+        for (unsigned k = 0; k < op; k++) bits |= (uint32_t) program[(*pc)++] << (24 - 8 * k);
+    } else if (op == OP_KEY) {
+        bits = float_bits(in->named[program[(*pc)++]]);
+    } else if (op == OP_INDEX || op == OP_TOTAL) {
+        bits = float_bits(number_of_int(op == OP_INDEX ? in->index : in->total));   /* (float) of it, exactly: <= 2^24 */
+    } else {
+        return false;
+    }
+    *slot = (trace_slot_t) { bits, 0u, false, false };
+    return true;
+}
+
+/* Program `code` traced into `trace` over what `in` reads: its residual program into `out`, `*text` whether its result is
+ * a text (a literal's slot then); false where it is not traced (a text, a unit, the clock or a side effect:
+ * value_evaluate() runs it). As value_evaluate() walks it. */
+/* @cost O(program x code) per expression; program <= VALUE_PROGRAM_MAX (255), code <= TRACE_CODE; bounded: an operation's
+ * literals move the code once each, arity <= 3 */
+static bool trace_program(struct index_trace *trace, const value_code_t *code, const trace_in_t *in, trace_code_t *out, bool *text)
+{
+    trace_slot_t stack[VALUE_STACK + 1];
+    unsigned top = 0, end = code->valid ? value_code_end(code) : 0u, base = trace->used;
+    if (base + 1u >= TRACE_CODE) return false;
+    trace->code[trace->used++] = 0u;   /* program[0], which value_evaluate() does not read */
+    stack[0] = (trace_slot_t) { 0u, 0u, false, false };   /* value_evaluate()'s stack[0] = 0; value_run_named(): 0 */
+    for (unsigned pc = 1; pc < end;) {
+        uint8_t op = code->program[pc++];
+        unsigned arity = trace_arity(op);
+        if (!arity) {
+            if (top >= VALUE_STACK || !trace_leaf(trace, op, code->program, &pc, in, &stack[top])) return false;
+            top++;
+            continue;
+        }
+        if (top < arity) return false;
+        top -= arity;
+        if (!trace_operation(trace, op, arity, &stack[top])) return false;
+        top++;
+    }
+    if (top > 1u || (!stack[0].dynamic && !trace_insert(trace, trace->used, stack[0].bits, stack[0].text))) return false;
+    if (trace->used - base > UINT8_MAX - 2u) return false;   /* value_code_t's size */
+    *out = (trace_code_t) { (uint16_t) base, (uint8_t) (trace->used - base) };
+    *text = stack[0].text;
+    return true;
+}
+
+/* `program`'s result for the index `index` (a name's number, as ctx_lookup_in() answers it) and `i`, as value_run_named()
+ * runs it. */
+/* @cost O(program) per run; program <= 255 bytes */
+static float trace_result(const struct index_trace *trace, trace_code_t program, float index, int32_t i)
+{
+    value_code_t code = trace_code_of(trace->code + program.at, program.size);
+    float named[1] = { index };
+    return trace_evaluate(&code, i, named);
+}
+
+/* Every coordinate `trace` holds for the index `index`, put on `line` as line_expression_points() puts them. */
+/* @cost O(coords x program) per instance; coords <= 2 x RUN_PIXEL_POINTS */
+static void trace_run(const struct index_trace *trace, float index, line_draw_t *line)
+{
+    for (uint8_t at = 0; at < trace->coords; at++)
+        line_pt_put(line, trace->coord[at].point, trace->coord[at].coord, trace_result(trace, trace->coord[at].program, index, 0));
+}
+
+/* Which of `code`'s names are the index of the run whose `as` is `as`: read apart per instance, so a trace keeps them;
+ * `progress` (the tick) refuses the trace (UINT8_MAX). A box name is checked first, as point_name_number() does. */
+/* @cost O(xnames) per expression; xnames <= 8 (VALUE_KEYS) */
+static uint8_t trace_dynamic(const shapes_t *group, uint16_t as, const value_code_t *code)
+{
+    uint8_t dynamic = 0;
+    for (uint8_t k = 0; k < code->n_names; k++) {
+        unsigned length = 0;
+        bool total = false;
+        const char *name = value_key(code, k, &length);
+        int reserved = pt_expr_reserved(name, length);
+        if (reserved == PT_PROGRESS) return UINT8_MAX;
+        if (reserved < 0 && outer_name(group->doc, as, name, length, &total) && !total) dynamic |= (uint8_t) (1u << k);
+    }
+    return dynamic;
+}
+
+/* Point run `entry` of `line` traced into `trace` at `trace`'s box in `context`, each point it puts, its names read as
+ * line_pt_expr_apply() reads them (`names` its memo); false where it is not traced. */
+/* @cost O(count x program x code + xnames) per run; count <= 2 x RUN_PIXEL_POINTS */
+static bool trace_entry(struct index_trace *trace, const shapes_t *group, ctx_t *context, const line_draw_t *line,
+                        const line_pt_expr_t *entry, pt_names_t *names)
+{
+    const value_code_t *code = &entry->compile->e;
+    uint8_t count = entry->count ? entry->count : 1u, dynamic = trace_dynamic(group, context->outer_as, code);
+    if (dynamic == UINT8_MAX || trace->coords + count > 2u * RUN_PIXEL_POINTS) return false;
+    pt_expr_lookup_ctx_t lc = { .box_w = trace->w, .box_h = trace->h, .axis = entry->coord, .tick = context->tick,
+                                .period_ms = entry->period_ms, .context = context, .binding = line->repeat_binding,
+                                .repeat_i = line->repeat_i, .tx = code };
+    float named[VALUE_KEYS] = { 0 };
+    if (code->valid && code->n_names && s_xr) point_names_read(code, &lc, names, named);
+    else if (code->valid && code->n_names) point_names_read_outermost(code, &lc, names, named);
+    for (uint8_t point = 0; point < count; point++) {
+        trace_coord_t *put = &trace->coord[trace->coords++];
+        trace_in_t in = { named, dynamic, count == 1 ? entry->pt_idx : point, count == 1 ? line->n : count, false };
+        bool text = false;
+        put->point = (uint8_t) (entry->pt_idx + point);
+        put->coord = entry->coord;
+        if (!trace_program(trace, code, &in, &put->program, &text) || text) return false;
+    }
+    return true;
+}
+
+/* `runs` traced for instances of `placed`'s box in `context` (its instance's) after the values `trace` holds, into a new
+ * trace where it is NULL; the points refused where one is not traced, the run then read by the evaluator. NULL where
+ * nothing is traced. */
+/* @cost O(ptx x (program x code + xnames)) per layout; ptx <= 2 x RUN_PIXEL_POINTS; bounded: trace_entry's points count among the ptx */
+static __attribute__((noinline)) struct index_trace *trace_open(const shapes_t *group, ctx_t *context, const shape_t *placed,
+                                                                const point_runs_t *runs, struct index_trace *trace)
+{
+    if (!trace && (trace = lumilang_malloc(sizeof *trace)) != NULL) *trace = (struct index_trace) { .used = 0 };
+    if (!trace) return NULL;
+    uint16_t used = trace->used;
+    trace->w = placed->box.x2 - placed->box.x1 + 1;
+    trace->h = placed->box.y2 - placed->box.y1 + 1;
+    trace->points = true;
+    pt_names_t names = { .n = 0 };
+    for (uint8_t k = 0; trace->points && k < runs->count; k++) trace->points = trace_entry(trace, group, context, placed->ld, &runs->run[k], &names);
+    if (trace->points) return trace;
+    trace->used = used;
+    trace->coords = 0;
+    if (trace->hide.size || trace->pick.size) return trace;
+    free(trace);
+    return NULL;
+}
+
+/* Instance `placed`'s points from `known`'s trace of `runs` (opened at the first instance read), its index the one
+ * `context` gives; false where the run is not traced or this instance's box is not the trace's. */
+/* @cost O(coords x program) per instance; as trace_run; bounded: trace_open runs once a layout */
+static bool run_trace_points(const shapes_t *group, ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
+{
+    if (!known->traced) {
+        known->traced = true;
+        const shapes_rep_t *run = &group->rep[placed->rep - 1];
+        if (!run->rbind && RUN_KIND(run->run) == RUN_FLAT && run->total >= RUN_TRACE_MIN && context)
+            known->trace = trace_open(group, context, placed, runs, known->trace);
+    }
+    const struct index_trace *trace = known->trace;
+    if (!trace || !trace->points || trace->w != placed->box.x2 - placed->box.x1 + 1 || trace->h != placed->box.y2 - placed->box.y1 + 1)
+        return false;
+    trace_run(trace, number_of_int((int32_t) context->outer_i), placed->ld);
+    return true;
+}
+
+/* `code`'s names as a value trace reads them in `context`: a name ctx_lookup_in() answers as the run's index read per
+ * instance (a bit each in `*dynamic`), as its count the count into `named`; false where it reads any other. */
+/* @cost O(xnames) per value; xnames <= 8 (VALUE_KEYS); bounded: number_of_int's 32 bits */
+static bool trace_value_names(const ctx_t *context, const value_code_t *code, float *named, uint8_t *dynamic)
+{
+    for (uint8_t k = 0; k < code->n_names; k++) {
+        unsigned length = 0;
+        bool total = false;
+        const char *name = value_key(code, k, &length);
+        if (length == 1u && (*name == 'w' || *name == 'h')) return false;   /* value_lookup() answers a group's size first */
+        if (!outer_name(context->doc, context->outer_as, name, length, &total)) return false;
+        if (total) named[k] = number_of_int((int32_t) context->outer_total);
+        else *dynamic |= (uint8_t) (1u << k);
+    }
+    return true;
+}
+
+/* Value `value` of a run instance (its hiding, or the class value its classes pick by) traced into `trace` where it reads
+ * only the run's indexes, as value_read() reads it in `context`: its residual program, a text literal's slot where
+ * `text`; size 0 where it is not traced. */
+/* @cost O(program x code + xnames) per value; program <= VALUE_PROGRAM_MAX (255), xnames <= 8 (VALUE_KEYS) */
+static trace_code_t trace_value(struct index_trace *trace, ctx_t *context, lumiv_t value, bool text)
+{
+    value_code_t scratch = { 0 };
+    const value_code_t *code = value_is(value) || lumiv_is_expr_binding(value) ? expr_compiled(context, value, &scratch) : NULL;
+    float named[VALUE_KEYS] = { 0 };
+    trace_in_t in = { named, 0u, 0, repeat_total_of(context), true };
+    uint16_t used = trace->used;
+    uint8_t texts = trace->texts;
+    trace_code_t program = { 0u, 0u };
+    bool is_text = false, ok = code && code->valid && !code->uses_tick && trace_value_names(context, code, named, &in.dynamic);
+    if (!ok || !trace_program(trace, code, &in, &program, &is_text) || is_text != text) {
+        trace->used = used;
+        trace->texts = texts;
+        program = (trace_code_t) { 0u, 0u };
+    }
+    value_free(&scratch);
+    return program;
+}
+
+/* The class value `reference` (a node's `class`, as class_picks() reads it) picks by: the one value among its entries,
+ * the names beside it being the same in each instance; lumiv_none() where it has none, more or a list in a list. */
+/* @cost O(refs) per call; refs <= LUMILANG_NODE_CLASSES (8) */
+static lumiv_t run_pick_value(lumiv_t reference)
+{
+    lumiv_t one = lumiv_none();
+    reference = lumiv_val(reference);
+    if (value_is(reference)) return reference;
+    LUMIV_FOREACH(item, lumiv_is_arr(reference) ? reference : lumiv_none()) {
+        lumiv_t entry = lumiv_val(item);
+        if (lumiv_is_arr(entry) || (value_is(entry) && lumiv_ok(one))) return lumiv_none();
+        if (value_is(entry)) one = entry;
+    }
+    return one;
+}
+
+/* How the `expr` of `v` varies with the run's instances, VALUE_SAME when it has none; `as` names the outer index. With
+ * `known`: the code (`scratch` kept for it, if it must be) and the names that are the indexes, if it reads nothing else. */
+/* @cost O(instr) per call; instr <= 64 */
+static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known_t *known)
+{
+    if (!lumiv_is_expr_binding(value)) return VALUE_SAME;
+    value_code_t scratch = { 0 };
+    const value_code_t *code = expr_compiled(context, value, &scratch);
+    uint8_t index = 0, total = 0;
+    for (uint8_t at = 0; code && at < code->n_names; at++) {
+        unsigned length;
+        bool is_total;
+        const char *name = value_key(code, at, &length);
+        if (outer_name(context->doc, as, name, length, &is_total)) *(is_total ? &total : &index) |= (uint8_t) (1u << at);
+    }
+    int kind = code ? value_index_class(code, index, total) : VALUE_VARIES;
+    if (known && code && !code->uses_tick && (uint8_t) (index | total) == (uint8_t) ((1u << code->n_names) - 1u)) {
+        known->code = scratch;
+        known->flag = code == &scratch ? &known->code : code;
+        known->index = index;
+        known->total = total;
+        return kind;
+    }
+    value_free(&scratch);
+    return kind;
+}
+
+/* `value`, of a node, with its `$`, `expr` and ease the same on every instance (a run with no `binding` of its own). */
+/* @cost O(keys x instr) per call; bounded: a node's keys */
+static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
+{
+    if (!lumiv_is_obj(value) && !lumiv_is_arr(value)) return true;
+    if (lumiv_eased(value) || run_class(context, value, as, NULL) != VALUE_SAME) return false;
+    LUMIV_FOREACH(part, value) if (!run_same(context, part, as)) return false;
+    return true;
+}
+
+/* Run `node`'s classes as one layout reads them in `context`: alike on every instance (`known`'s pick_same), else the
+ * class value they pick by (run_pick_value()). */
+/* @cost O(keys x instr + refs) per layout; as run_same */
+static lumiv_t run_pick_classes(ctx_t *context, lumiv_t node, const shapes_rep_t *run, run_known_t *known)
+{
+    lumiv_t reference = lumiv_ok(context->styles) || context->scopes->rewrites ? patched(context, node, LUMIK_CLASS) : lumiv_none();
+    known->pick_same = run_same(context, reference, run->as);
+    return known->pick_same ? lumiv_none() : run_pick_value(reference);
+}
+
+/* A value trace of `node`'s hiding where `hide` and of the class value `pick` where it is one, in `context`; NULL where
+ * neither is traced. */
+/* @cost O(program x code + xnames) per layout; two values */
+static struct index_trace *trace_values(ctx_t *context, lumiv_t node, bool hide, lumiv_t pick)
+{
+    struct index_trace *trace = lumilang_malloc(sizeof *trace);
+    if (!trace) return NULL;
+    *trace = (struct index_trace) { .used = 0 };
+    if (hide) trace->hide = trace_value(trace, context, lumiv_get(node, LUMIK_HIDDEN), false);
+    if (lumiv_ok(pick)) trace->pick = trace_value(trace, context, pick, true);
+    if (trace->hide.size || trace->pick.size) return trace;
+    free(trace);
+    return NULL;
+}
+
+/* What `known` keeps of the traces run_values_open() made: the hiding traced, the classes given by run_picks(), and what
+ * a trace it tried refused (`untraced`, kept in the table's kind byte by run_kind(): never tried again). */
+static void run_values_kept(run_known_t *known, bool hide, bool pick)
+{
+    const struct index_trace *trace = known->trace;
+    known->hide_traced = trace && trace->hide.size;
+    known->picked = known->pick_same || (trace && trace->pick.size);
+    known->untraced |= (uint8_t) ((hide && !known->hide_traced ? RUN_UNTRACED_HIDE : 0u) | (pick && !known->picked ? RUN_UNTRACED_PICK : 0u));
+}
+
+/* What run_values_open() tries of `run`'s hiding and class pick (RUN_UNTRACED_* bits): neither where a paint or box (with
+ * its hiding) reads state or the tick (`reads`), `known` notes it untraced or a run of an item's reads each. */
+LUMIV_INLINE uint8_t run_values_wanted(const run_known_t *known, const shapes_rep_t *run, uint8_t reads)
+{
+    bool hide = !known->hide && !known->kept && !(known->untraced & RUN_UNTRACED_HIDE) && !(reads & 3u);   /* the box's reads hold the hiding's */
+    bool pick = known->painted && !known->paint_kept && !(known->untraced & RUN_UNTRACED_PICK) && !(reads >> 2 & 3u);   /* else not the indexes alone */
+    return run->rbind ? 0u : (uint8_t) ((hide ? RUN_UNTRACED_HIDE : 0u) | (pick ? RUN_UNTRACED_PICK : 0u));
+}
+
+/* What of run `node`'s hiding and class pick is read once a layout, in instance `context`: classes alike on every
+ * instance, and the hiding and class value traced (trace_value()) where each reads only the indexes, so an instance
+ * runs their residual programs, not the reads; what run_values_wanted() leaves is read as before. */
+/* @cost O(program x code + xnames + refs) per layout; two values; none once the kind byte has both untraced */
+static __attribute__((noinline)) void run_values_open(ctx_t *context, const shapes_t *group, lumiv_t node, const shape_t *placed,
+                                                      run_known_t *known, uint8_t reads)
+{
+    known->valued = true;
+    const shapes_rep_t *run = &group->rep[placed->rep - 1];
+    uint8_t wanted = run_values_wanted(known, run, reads);
+    bool hide = wanted & RUN_UNTRACED_HIDE, pick = wanted & RUN_UNTRACED_PICK;
+    if (!wanted || !context->in_repeat || lumiv_ok(context->repeat_binding)) return;
+    lumiv_t pick_value = pick ? run_pick_classes(context, node, run, known) : lumiv_none();
+    if (hide || lumiv_ok(pick_value)) known->trace = trace_values(context, node, hide, pick_value);
+    run_values_kept(known, hide, pick);
+}
+
+/* `known`'s traced hiding (number_nonzero() of it) or class pick (a literal's slot) for the instance `context` holds. */
+/* @cost O(program) per call; program <= 255 bytes */
+static float run_value_at(const ctx_t *context, const run_known_t *known, trace_code_t program)
+{
+    return trace_result(known->trace, program, number_of_int((int32_t) context->outer_i), repeat_i_of(context));
+}
+
+/* truthy() of instance `node`'s hiding, from `known`'s trace where it holds it. */
+/* @cost O(program) per instance; as run_value_at, else as truthy */
+static bool run_hidden_read(const ctx_t *context, lumiv_t node, const run_known_t *known)
+{
+    if (known && known->hide_traced) return number_nonzero(run_value_at(context, known, known->trace->hide));
+    lumiv_t hidden = lumiv_get(node, LUMIK_HIDDEN);
+    return lumiv_ok(hidden) && truthy(context, hidden);
+}
+
+/* The text literal slot a class value's residual program gives as its number (number_of_int() of the slot), from its
+ * bits: no float conversion; VALUE_TEXTS for none. */
+static unsigned trace_slot_of(float number)
+{
+    uint32_t bits = float_bits(number);
+    int shift = 150 - (int) (bits >> 23);   /* 127 + 23 less the exponent */
+    if (!bits) return 0u;
+    return shift > 0 && shift < 24 ? ((bits & 0x7FFFFFu) | 0x800000u) >> shift : VALUE_TEXTS;
+}
+
+/* class_picks() of run instance `node` where `known` has them (`picked`): read once where its classes are alike on every
+ * instance, or once for each text literal its class value's trace picks, the rest as the first read. */
+/* @cost O(program) per instance; as run_value_at; bounded: class_picks() once a literal */
+static uint16_t run_picks(ctx_t *context, lumiv_t node, run_known_t *known)
+{
+    if (known->pick_same) {
+        if (!known->same_read) known->same = class_picks(context, node), known->same_read = true;
+        return known->same;
+    }
+    struct index_trace *trace = known->trace;
+    unsigned slot = trace_slot_of(run_value_at(context, known, trace->pick));
+    if (slot >= VALUE_TEXTS) return class_picks(context, node);
+    if (!(trace->picks_known >> slot & 1u)) {
+        trace->picks[slot] = class_picks(context, node);
+        trace->picks_known |= (uint16_t) (1u << slot);
+    }
+    return trace->picks[slot];
+}
+
+/* class_picks() of `node`, from the resolution a size read already made in this instance if it did; what it read is
+ * then not traced again, so only a build, which traces nothing, reads it so. */
+/* @cost O(cls) per call, as class_picks(); bounded: none when the size read resolved it */
+static uint16_t held_picks(ctx_t *context, lumiv_t node)
+{
+    return classes_held(context, node) ? context->cls_picks : class_picks(context, node);
+}
+
+/* `placed`'s paint as its class's conditions take it in this instance: held_picks()'s, a run's as run_picks() has it. */
+/* @cost O(cls) per instance; as class_picks(); bounded: none when the size read resolved it or `known` holds it */
+static void run_instance_paint(ctx_t *context, const shapes_t *group, lumiv_t node, shape_t *placed, run_known_t *known)
+{
+    uint16_t picks = classes_held(context, node) ? context->cls_picks : known && known->picked ? run_picks(context, node, known) : class_picks(context, node);
+    shape_paint_looked(context, (shapes_t *) group, node, placed, picks);
+}
+
+/* Whether `known`'s trace puts instance `placed`'s points (run_trace_points()), tried while it may: none once refused. */
+/* @cost O(coords x program) per instance; as run_trace_points */
+LUMIV_INLINE bool run_points_traced(const shapes_t *group, ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
+{
+    return known && !known->share && (known->trace || !known->traced) && run_trace_points(group, context, placed, runs, known);
+}
+
 /* Instance `placed` of a run whose template's points read: the template's floats copied onto the stack line (room for
  * RUN_PIXEL_POINTS, shape_records_points()), then every run evaluated in the instance at its box and projected, as
  * shape_eval() evaluates an instance's own record. Runs that `known` shares are evaluated at the first instance of a box
  * size; the rest take its floats and only turn and project them. */
 /* @cost O(ptx x instr) per instance; as line_pt_expr_apply */
-static void run_instance_points(ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
+static void run_instance_points(const shapes_t *group, ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
 {
     line_draw_t *line = placed->ld;
     float *own = (float *) (line->pt + line->n_alloc);
@@ -1533,7 +2063,8 @@ static void run_instance_points(ctx_t *context, shape_t *placed, const point_run
     line->kept.none = NULL;   /* line_src() is now `own` */
     line->kept.pairs = NULL;
     line->pt_expr = (line_pt_expr_t *) runs->run;   /* read, never released: the stack line is not freed */
-    line->n_pt_expr = shared ? 0u : runs->count;   /* shared: shape_points() turns and projects */
+    bool traced = !shared && run_points_traced(group, context, placed, runs, known);
+    line->n_pt_expr = shared || traced ? 0u : runs->count;   /* shared or traced: shape_points() turns and projects */
     shape_points(context, placed);
     if (shared || !known || !known->share || known->shared_w >= 0) return;
     memcpy(known->shared, own, 2u * line->n * sizeof *own);
@@ -1554,14 +2085,14 @@ static void run_instance_turn(ctx_t *context, const shape_st_t *record, shape_t 
 /* `placed`'s paint in instance `instance`: the `held` table's where what moved reaches no paint (`known`'s paint_kept),
  * else read where its class holds a condition. */
 /* @cost O(cls) per instance; as class_picks() */
-static void run_instance_look(ctx_t *context, const shapes_t *group, lumiv_t node, shape_t *placed, const run_known_t *known,
+static void run_instance_look(ctx_t *context, const shapes_t *group, lumiv_t node, shape_t *placed, run_known_t *known,
                               const shapes_run_t *held, uint32_t instance)
 {
     if (held && known && known->paint_kept) {
         const shapes_look_t *look = run_look_at(held, instance);
         if (look) run_look_apply(placed, look);   /* else the record's, which shape_load() gave */
     } else if (known ? known->painted : class_is_conditional(lumiv_get(node, LUMIK_CLASS), 0)) {
-        run_instance_paint(context, group, node, placed);
+        run_instance_paint(context, group, node, placed, known);
     }
 }
 
@@ -1578,7 +2109,7 @@ static void run_instance_read(ctx_t *context, const shapes_t *group, const shape
     const point_runs_t *runs = known ? known->runs : placed->ld ? record_point_runs(group, record) : NULL;
     if (runs && !(placed->hidden && instance)) {
         shape_turn_read(context, node, placed);   /* as rotate_value() reads it, before its points */
-        run_instance_points(context, placed, runs, known);
+        run_instance_points(group, context, placed, runs, known);
     }
     else run_instance_turn(context, record, placed, node, instance, known);
 }
@@ -1641,7 +2172,7 @@ static inline bool run_held_whole(const shapes_run_t *held, const run_known_t *k
  * run_instance_look() takes it. */
 /* @cost O(pts + cls) per instance; pts <= RUN_PIXEL_POINTS, as run_instance_look */
 static void run_instance_kept(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node,
-                              const run_known_t *known, const shapes_run_t *held, uint32_t instance)
+                              run_known_t *known, const shapes_run_t *held, uint32_t instance)
 {
     placed->box = run_box(held, record, instance);
     if (placed->ld) placed->ld->rot = run_turn(held, record, instance);
@@ -1649,12 +2180,36 @@ static void run_instance_kept(ctx_t *context, const shapes_t *group, const shape
     run_instance_look(context, group, node, placed, known, held, instance);
 }
 
-/* truthy() of instance `node`'s hiding, read only where an instance reads it. */
-/* @cost O(instr) per instance; as truthy */
-static bool run_hidden_read(const ctx_t *context, lumiv_t node)
+/* repeat_scope_swap() for a run's instance `placed`, inlined: two calls fewer an instance of every tabulate. */
+LUMIV_INLINE repeat_scope_t run_scope_enter(ctx_t *context, const shapes_t *group, const shape_t *placed)
 {
-    lumiv_t hidden = lumiv_get(node, LUMIK_HIDDEN);
-    return lumiv_ok(hidden) && truthy(context, hidden);
+    repeat_scope_t was = { context->in_repeat, context->repeat_i, context->repeat_total, context->repeat_binding };
+    context->in_repeat = placed->total > 0;
+    context->repeat_i = placed->i;
+    context->repeat_total = placed->total;
+    context->repeat_binding = lumiv_at_scope(group->doc, placed->rbind, group->scope);
+    return was;
+}
+
+/* The caller's repeat scope put back after run_scope_enter(). */
+LUMIV_INLINE void run_scope_leave(ctx_t *context, const repeat_scope_t *was)
+{
+    context->in_repeat = was->in, context->repeat_i = was->i, context->repeat_total = was->total, context->repeat_binding = was->binding;
+}
+
+/* Instance `placed`'s hiding: the `held` table's where `known` keeps it, else read (the first instance opening the run's
+ * traces, run_values_open()), else the record's. */
+/* @cost O(instr) per instance; as truthy; bounded: run_values_open() runs once a layout, at the first instance */
+LUMIV_INLINE void run_instance_hidden(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node,
+                                   uint32_t instance, run_known_t *known, const shapes_run_t *held)
+{
+    if (known && known->kept) {
+        placed->hidden = run_hidden(held, instance);   /* a kept hiding's run traces nothing: its paint is kept or reads state */
+    } else if (!known || !known->hide || !instance) {
+        if (!instance && known && !known->valued && run_values_wanted(known, &group->rep[placed->rep - 1], record->reads))
+            run_values_open(context, group, node, placed, known, record->reads);
+        placed->hidden = run_hidden_read(context, node, known);
+    }
 }
 
 /* What a run's table keeps of instance `instance`: its hiding, box and turn as shape_eval() reads them, and its pixels;
@@ -1667,10 +2222,8 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
     shape_t *placed = run_open(context, group, shape, instance, view, line);
     const shape_st_t *record = &group->st[group->ord[shape]];
     lumiv_t node = lumiv_at_scope(group->doc, placed->node, group->scope);
-    repeat_scope_t scope = { placed->total > 0, placed->i, placed->total, lumiv_at_scope(group->doc, placed->rbind, group->scope) };
-    repeat_scope_swap(context, &scope);
-    if (known && known->kept) placed->hidden = run_hidden(held, instance);
-    else if (!known || !known->hide || !instance) placed->hidden = run_hidden_read(context, node);   /* else the record's */
+    repeat_scope_t scope = run_scope_enter(context, group, placed);
+    run_instance_hidden(context, group, record, placed, node, instance, known, held);
     if (run_held_whole(held, known)) {   /* no points of its own read: place, turn and pixels kept */
         run_instance_kept(context, group, record, placed, node, known, held, instance);
     } else if (st_text(record)) {   /* a text: its text and its box the text's size on `at`, no paint or turn of its own */
@@ -1678,45 +2231,8 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
     } else {
         run_instance_read(context, group, record, placed, node, instance, known, held);
     }
-    repeat_scope_swap(context, &scope);
+    run_scope_leave(context, &scope);
     return placed;
-}
-
-/* How the `expr` of `v` varies with the run's instances, VALUE_SAME when it has none; `as` names the outer index. With
- * `known`: the code (`scratch` kept for it, if it must be) and the names that are the indexes, if it reads nothing else. */
-/* @cost O(instr) per call; instr <= 64 */
-static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known_t *known)
-{
-    if (!lumiv_is_expr_binding(value)) return VALUE_SAME;
-    value_code_t scratch = { 0 };
-    const value_code_t *code = expr_compiled(context, value, &scratch);
-    uint8_t index = 0, total = 0;
-    for (uint8_t at = 0; code && at < code->n_names; at++) {
-        unsigned length;
-        bool is_total;
-        const char *name = value_key(code, at, &length);
-        if (outer_name(context->doc, as, name, length, &is_total)) *(is_total ? &total : &index) |= (uint8_t) (1u << at);
-    }
-    int kind = code ? value_index_class(code, index, total) : VALUE_VARIES;
-    if (known && code && !code->uses_tick && (uint8_t) (index | total) == (uint8_t) ((1u << code->n_names) - 1u)) {
-        known->code = scratch;
-        known->flag = code == &scratch ? &known->code : code;
-        known->index = index;
-        known->total = total;
-        return kind;
-    }
-    value_free(&scratch);
-    return kind;
-}
-
-/* `value`, of a node, with its `$`, `expr` and ease the same on every instance (a run with no `binding` of its own). */
-/* @cost O(keys x instr) per call; bounded: a node's keys */
-static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
-{
-    if (!lumiv_is_obj(value) && !lumiv_is_arr(value)) return true;
-    if (lumiv_eased(value) || run_class(context, value, as, NULL) != VALUE_SAME) return false;
-    LUMIV_FOREACH(part, value) if (!run_same(context, part, as)) return false;
-    return true;
 }
 
 /* Whether `v`, a flag, is an `expr` and nothing else, reading only the indexes: truthy() is its value, not 0. Sets
@@ -1823,10 +2339,10 @@ static void run_classify(ctx_t *context, shapes_t *group, uint16_t shape, run_kn
     if (!known->hide) run_flag(context, hid, run->as, known);   /* last: the code is kept to the end */
 }
 
-/* run_known_t's classification as the table byte: set when decided, then the box, hiding, flag and turn. */
+/* run_known_t's classification as the table byte: set when decided, then the box, hiding, flag, turn and untraced. */
 static uint8_t run_kind(const run_known_t *known, bool box)
 {
-    return (uint8_t) (1u | box << 1 | known->hide << 2 | (known->flag != NULL) << 3 | known->turn << 4);
+    return (uint8_t) (1u | box << 1 | known->hide << 2 | (known->flag != NULL) << 3 | known->turn << 4 | known->untraced << 6);
 }
 
 /* What run `shape` takes alike on its instances, from the document once and then from `was`, its table; a run with a
@@ -1849,7 +2365,7 @@ static void run_known(ctx_t *context, shapes_t *group, uint16_t shape, uint32_t 
         known->cached = true;
     }
     if (known->turn != TURN_LINEAR) return;
-    run_known_t probe = { .box = true, .hide = true };   /* only the turn of an instance is read */
+    run_known_t probe = { .box = true, .hide = true, .valued = true };   /* only the turn of an instance is read */
     known->step = was->turn_step;
     if (known->cached) return;
     known->one = run_instance_table(context, group, shape, 1, view, line, NULL, &probe)->ld->rot;
@@ -2225,6 +2741,17 @@ static inline void run_read_period(run_read_t *read, const shape_st_t *record, c
     read->period = held && known->paint_kept ? held->period : 0u;
 }
 
+/* What a tabulate holds to its end, freed: only what it holds (most runs hold one block or none). */
+/* @cost O(xnames) per layout; as value_free */
+LUMIV_INLINE void run_tabulate_free(run_read_t *read, run_known_t *known)
+{
+    if (known->code.valid) value_free(&known->code);   /* the hiding's scratch code, where run_class() kept one */
+    if (read->texts) free(read->texts);   /* a text run's */
+    if (read->pixels) free(read->pixels);   /* a reading line run's */
+    if (known->text) free(known->text);
+    if (known->trace) free(known->trace);
+}
+
 /* Every instance of run `shape` read with its indexes into the table `made` (instance 0 into the run's record, the places'
  * origin), so a band reads no expression; RV_LOOSE where a box's size is not the record's, a place leaves int16 or memory
  * is short. `held`: its table while its box holds still; a part `due` (READ_*, what moved) does not reach keeps it. @req UI-59 */
@@ -2242,6 +2769,9 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     read.even = read.turns = true;
     read.unplaced = st_text(record) && !(record->c.bits & ST_STILL);   /* as run_unplaced() */
     run_known_t known = run_known_open(group, record, held, due);
+    known.untraced = (uint8_t) (was.kind >> 6);   /* what the first layout's traces refused; 0 for a new table */
+    float shared[2u * RUN_PIXEL_POINTS];   /* written by the first instance before it is read: run_known_t holds no copy */
+    known.shared = shared;
     run_read_period(&read, record, held, &known);
     if (!run_text_open(record, &read, &known, count) || !run_pixels_open(record, &read, &known, count)) {
         free(per);   /* read per frame */
@@ -2266,13 +2796,10 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
         }
         if (!per) break;
     }
-    value_free(&known.code);
     made.kind = held ? was.kind : run_kind(&known, classified_box);
     made.parts = was.parts;
     if (per && run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
-    free(read.texts);
-    free(read.pixels);
-    free(known.text);
+    run_tabulate_free(&read, &known);
 }
 
 /* ------------------------------------------------------- invalidation --- */
@@ -4347,7 +4874,7 @@ static __attribute__((noinline)) void run_text_loose(shapes_t *group, uint16_t s
     ctx_t context;
     shape_t view;
     shape_ld_t line;
-    run_known_t probe = { .text = text };
+    run_known_t probe = { .text = text, .valued = true };   /* one instance: nothing traced */
     text[0] = '\0';   /* a hidden instance reads none */
     shapes_ctx(group, shapes_state(group), &context);
     shape_t *placed = run_instance_table(&context, group, shape, instance, &view, &line, NULL, &probe);
