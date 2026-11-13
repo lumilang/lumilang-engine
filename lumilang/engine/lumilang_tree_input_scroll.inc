@@ -13,6 +13,7 @@ static struct {
     int32_t low, high;   /* a snapping scroller's travel this press: one page either way */
     int32_t start;       /* the offset the scroll began at */
 } s_tree_scroll;
+static bool s_tree_scroll_held;   /* lumilang_scroll_hold(): no scroller takes the press */
 
 /* A record scrolls on the one axis the layout offsets: a row along x or down across its flow, a col or a box along y. */
 static bool tree_scroll_down(const tree_node_t *r) { return !(r->flags & TF_SCROLL_X); }
@@ -319,7 +320,7 @@ static void tree_scroll_on_move(void)
     if (!s_tree.dragging) {
         s_tree_scroll.sum.x += vect.x;
         s_tree_scroll.sum.y += vect.y;
-        int scroller = tree_scroll_find();
+        int scroller = s_tree_scroll_held ? -1 : tree_scroll_find();
         if (scroller < 0) return;
         tree_scroll_begin(scroller);
     }
