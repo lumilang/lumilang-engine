@@ -478,7 +478,7 @@ static void tree_dump_layout(const tree_node_t *r, int at, int part, bool top, l
     if (part != TREE_ROW_OWN) return;
     row->starved = tree_dump_starved(r);
     const tlook_t *look = r->look ? s_tree.look[r->look - 1] : NULL;
-    row->transformed = look && !look->turns && tlook_scale_drawn(look) != LV_SCALE_NONE;
+    row->transformed = look && tlook_layer_scale(look) != LV_SCALE_NONE;
 }
 
 /* controls: the keyboard's holder (`part` 0) and sheet as keyboard_show()'s objects give them, after `rows` top rows. */
