@@ -60,7 +60,7 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TS_FILL (-2)
 #define TS_PCT (-1000)
 
-/* One drawn node: 76 B on a 32-bit target, text, icon and looks outside it. */
+/* One drawn node: 84 B on a 32-bit target (wasm32), text, icon and looks outside it. */
 typedef struct {
     uint16_t node, scope;              /* the document node and the scope it is read in */
     uint16_t parent, first, next;      /* record indexes; TREE_NONE: none */
@@ -166,6 +166,61 @@ static tree_t *s_tree_now = &s_tree_none;
 #define s_tree (*s_tree_now)
 
 static bool tree_active(void) { return s_tree.n != NULL; }
+
+/* sparse records: a record's fields outside its header are read and written through these alone, so where they live can
+ * change; macros while a field sits in the record, so its reads compile as before. @req UI-159 */
+#define record_get_justify(record) ((record)->justify)
+#define record_set_justify(record, value) ((record)->justify = (value))
+#define record_get_align(record) ((record)->align)
+#define record_set_align(record, value) ((record)->align = (value))
+#define record_get_min_width(record) ((record)->min_w)
+#define record_set_min_width(record, value) ((record)->min_w = (value))
+#define record_get_min_height(record) ((record)->min_h)
+#define record_set_min_height(record, value) ((record)->min_h = (value))
+#define record_get_max_width(record) ((record)->max_w)
+#define record_set_max_width(record, value) ((record)->max_w = (value))
+#define record_get_max_height(record) ((record)->max_h)
+#define record_set_max_height(record, value) ((record)->max_h = (value))
+#define record_get_padding(record, side) ((record)->pad[side])
+#define record_set_padding(record, side, value) ((record)->pad[side] = (value))
+#define record_get_gap(record) ((record)->gap)
+#define record_set_gap(record, value) ((record)->gap = (value))
+#define record_get_scroll(record) ((record)->scroll)
+#define record_set_scroll(record, value) ((record)->scroll = (value))
+#define record_get_extent(record) ((record)->extent)
+#define record_set_extent(record, value) ((record)->extent = (value))
+#define record_get_radius(record) ((record)->radius)
+#define record_set_radius(record, value) ((record)->radius = (value))
+#define record_get_background(record) ((record)->bg)
+#define record_set_background(record, value) ((record)->bg = (value))
+#define record_get_color(record) ((record)->color)
+#define record_set_color(record, value) ((record)->color = (value))
+#define record_get_background_opacity(record) ((record)->bg_opa)
+#define record_set_background_opacity(record, value) ((record)->bg_opa = (value))
+#define record_get_grow(record) ((record)->grow)
+#define record_set_grow(record, value) ((record)->grow = (value))
+#define record_get_keys(record) ((record)->keys)
+#define record_set_keys(record, value) ((record)->keys = (value))
+#define record_get_font(record) ((record)->font)
+#define record_set_font(record, value) ((record)->font = (value))
+#define record_get_look(record) ((record)->look)
+#define record_set_look(record, value) ((record)->look = (value))
+#define record_get_value(record) ((record)->value)
+#define record_set_value(record, steps) ((record)->value = (steps))
+#define record_get_picks(record) ((record)->picks)
+#define record_set_picks(record, value) ((record)->picks = (value))
+#define record_get_text(record) ((record)->text)
+#define record_set_text(record, value) ((record)->text = (value))
+#define record_get_picture(record) ((record)->pic)
+#define record_set_picture(record, value) ((record)->pic = (value))
+#define record_get_layout(record) ((record)->lay)
+#define record_set_layout(record, value) ((record)->lay = (value))
+#define record_get_press_kind(record) ((record)->press_kind)
+#define record_set_press_kind(record, value) ((record)->press_kind = (value))
+#define record_get_zone(record) ((record)->zone)
+#define record_set_zone(record, value) ((record)->zone = (value))
+#define record_get_paint(record) ((record)->paint)
+#define record_set_paint(record, value) ((record)->paint = (value))
 
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
@@ -273,7 +328,7 @@ static int32_t tree_slop(void) { return mm_milli_px(2000); }   /* SCROLL_LIMIT_M
 static const lv_font_t *tree_font(const tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (r->font) return font_role_v(scaled_role_v(r->font));
+        if (record_get_font(r)) return font_role_v(scaled_role_v(record_get_font(r)));
     return s_tree.font;
 }
 
