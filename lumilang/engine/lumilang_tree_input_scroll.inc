@@ -380,7 +380,7 @@ static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
     if (!tree_scroll_down(r) || !tree_scrolls(r)) return;
     tree_scroll_room(r, &before, &after);
     if (before <= 0 && after <= 0) return;
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = mm_milli_px(1500), least = LV_DPX(10);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = mm_milli_px(1500), least = LV_DPX(10);
     int32_t track = r->h - 2 * space, content = r->h + before + after;
     int32_t length = LV_MIN(LV_MAX(track * r->h / LV_MAX(content, 1), least), r->h), spare = track - length;
     int32_t top = r->y + space, bottom = r->y + r->h - 1 - space;
@@ -405,8 +405,8 @@ static void tree_bar_invalidate(const tree_node_t *r)
 {
     lv_area_t lane;
     tree_area(r, &lane);
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7);
-    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LV_DPX_CALC(LV_DPI_DEF, 5);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7));
+    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     else if (!(r->flags & TF_SCROLL_X)) lane.x1 = lane.x2 + 1 - space - mm_milli_px(1500);
     tree_inv(&lane);
 }
@@ -423,7 +423,7 @@ static void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *r)
 {
     int32_t over = tree_placeholder_over(r);
     if (over <= 0) return;
-    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = LV_DPX_CALC(LV_DPI_DEF, 5), least = LV_DPX(10);
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5)), least = LV_DPX(10);
     int32_t track = r->w - 2 * space - thick;
     int32_t from = space, to = from + LV_MIN(LV_MAX(track * r->w / (r->w + over), least), r->w) - 1;
     tree_bar_hold(space, r->w - 1 - thick - space, least, &from, &to);

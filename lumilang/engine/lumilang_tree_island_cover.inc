@@ -321,6 +321,8 @@ static const uint16_t TREE_COVER_DOCUMENT[] = {
     LUMIK_GLOBALS,   /* values: a host's value is read through lumilang_scope.inc as a state name is, and a feed patches as a state does */
     LUMIK_LAYERS,   /* layers: each one that is up as records beside the root (tree_layers_add()) */
     LUMIK_STILL,   /* lumilangcheck's goal (SPEC "still": the checker holds the document to it); neither path draws by it */
+    LUMIK_SHARED,   /* its stamped keys: shared_set() reads them for the set and the report in either build */
+    LUMIK_ON,   /* its swipes: swipes_adopt() keeps them for lumilang_swipe() in either build, no record reads them */
 };
 
 /* ---------------------------------------------------------------------------------------------------- the walk -- */
