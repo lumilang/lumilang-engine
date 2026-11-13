@@ -51,7 +51,7 @@ typedef struct {
             lv_state_t state;     /* LC_STATE */
             uint32_t since;       /* LC_STATE, LC_BIND: when it last came on */
         };
-        uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits (look_last()): no 8-byte alignment */
+        uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits copied in and out: no 8-byte alignment */
     };
     uint8_t cond, dir, n_sets;
     bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
