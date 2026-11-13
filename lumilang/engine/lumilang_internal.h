@@ -17,6 +17,9 @@
 #include "lumilang_math.h"
 #include "luminode.h"
 
+/* 0 in a records build: a test on it is constant, so the object path's functions are never emitted there. */
+#define OBJECT_PATH (!LUMILANG_RECORDS)
+
 /* A compiled value (lumilang_value.inc): its program (heap, freed by value_free()), its size and key count. Zero-init
  * safe; of a by-value copy, exactly one may be freed. @req UI-44 @req FMT-29 */
 typedef struct {
