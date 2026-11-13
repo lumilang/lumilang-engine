@@ -868,7 +868,7 @@ static bool look_want(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
 /* @cost O(sets x node_sets) per entry per frame; as look_turn */
 static bool look_release(look_node_t *n, look_entry_t *en, uint32_t now, bool *waits)
 {
-    if (!look_waits(en)) return false;
+    if (!en->holds || en->wants || look_oneshot(en)) return false;   /* not look_waits(): -Os calls that out of line, once per entry per frame */
     if (now - en->since < look_min_ms(n, en)) return *waits = true, false;
     look_turn(n, en, false, now);
     return true;
@@ -1740,7 +1740,8 @@ static void look_stand(ctx_t *c, look_node_t *n, look_entry_t *en, uint32_t now)
         bool on = en->cond == LC_STATE ? look_state_on(n, en->state) : look_holds(c, n, en);
         if (on && !en->holds) en->since = now;
         en->wants = on;
-        if (!en->holds || on || now - en->since >= look_min_ms(n, en)) en->holds = on;   /* else a carried press still inside `min` waits */
+        bool carried = en->holds && !on && now - en->since < look_min_ms(n, en);   /* a press carried across the rebuild, still inside `min` */
+        if (!carried) en->holds = on;
     } else if (en->cond == LC_CHANGE) {
         (void) look_eval(n, en, c, now);
     }
