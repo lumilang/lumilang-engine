@@ -190,6 +190,7 @@ static void cache_tell_base(lv_obj_t *o)
 
 #endif
 #ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
+#if LUMILANG_CACHE_PART   /* only the cache reads it */
 static bool style_paints(lv_obj_t *p)
 {
     const lv_part_t m = LV_PART_MAIN;
@@ -198,6 +199,7 @@ static bool style_paints(lv_obj_t *p)
         || (lv_obj_get_style_shadow_width(p, m) && lv_obj_get_style_shadow_opa(p, m) > LV_OPA_MIN)
         || (lv_obj_get_style_outline_width(p, m) && lv_obj_get_style_outline_opa(p, m) > LV_OPA_MIN);
 }
+#endif
 
 /* Whether `widget` has a draw hook other than `except` (NULL: none excepted). */
 /* @cost O(1) per call; bounded: a widget's event callbacks, a handful */
@@ -236,7 +238,7 @@ static bool composited(lv_obj_t *p)
 }
 
 #endif
-#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
+#if LUMILANG_CACHE_PART   /* what lies under a node, for the cache */
 /* @cost O(siblings) per call; siblings = a parent's children */
 static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_t *a)
 {
@@ -537,7 +539,7 @@ uint32_t lumilang_backdrop_refused;   /* test-only: copies the cache policy had 
 extern lv_obj_t *(*lv_refr_top_hook)(lv_layer_t *layer, lv_obj_t *top);   /* patches/lvgl/0006 */
 
 #endif
-#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
+#if LUMILANG_CACHE_PART   /* what lies under a node, for the cache */
 static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
 {
     int32_t e = lv_obj_get_ext_draw_size(o);
