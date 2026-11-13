@@ -379,24 +379,14 @@ static bool text_still(lv_obj_t *object, int32_t *width)
     return ((lumilang_text_t *) object)->dots_at == TEXT_DOTS_NONE;
 }
 
-#if LUMILANG_RECORDS
-/* The records-only build makes no text object and no keyboard: a record carries its text (lumilang_tree_dump.inc). */
-bool lumilang_text_is(lv_obj_t *object) { (void) object; return false; }
-#else
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }
-#endif
 
 /* @cost O(bytes) per dumped text; as text_settle */
 const char *lumilang_text_shown(lv_obj_t *object)
 {
-#if LUMILANG_RECORDS
-    (void) object;
-    return NULL;
-#else
     if (!text_is(object)) return NULL;
     text_settle(object);
     return text_shown((lumilang_text_t *) object);
-#endif
 }
 
 /* No build makes a text run any more: a row or col's texts are label records. */
