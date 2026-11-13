@@ -52,7 +52,8 @@ static const char *number_text_of(const ctx_t *context, lumiv_t value, lumiv_t b
 static const char *label_text(const ctx_t *context, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
     if (value_is(binding)) {   /* @req FMT-29 */
-        if (s_drag.obj && lumiv_is_num(value) && drag_readout(context, binding, value, line, capacity)) return line;   /* a lone key */
+        lumiv_t key = s_drag.obj ? bound(context, binding) : lumiv_none();   /* a lone key reads its snapped drag */
+        if (lumiv_is_num(key) && drag_readout(context, binding, key, line, capacity)) return line;
         return value_text(context, binding, line, capacity, reads);
     }
     if (lumiv_is_str(value)) return lumiv_text(value, line, capacity);

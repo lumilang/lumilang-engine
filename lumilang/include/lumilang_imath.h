@@ -153,7 +153,7 @@ static inline const char *lumilang_decimal_read(const char *text, const char *en
     return text;
 }
 
-/* lumilang_decimal_read() as a yes or no; false is where the caller walks the digits in double (lumilang_digits_double()). */
+/* lumilang_decimal_read() as a yes or no. */
 static inline bool lumilang_decimal_parse(const char *text, const char *end, lumilang_decimal_t *out)
 {
     return lumilang_decimal_read(text, end, out) != NULL;

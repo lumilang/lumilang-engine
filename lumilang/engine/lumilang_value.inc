@@ -422,14 +422,13 @@ static bool value_blank(const char *text, size_t length)
 }
 
 /* `text` compiled into `program` (VALUE_PROGRAM_MAX + 1 bytes the caller owns: a table entry's tail, or value_compile()'s
- * block): a bare expression, or a value string when it holds a brace; `line`: a line's point, its units read. `out` is
- * zeroed on every path. */
+ * block): a bare expression (`bare`: a kept `expr`), else a value string; `line`: a line's point, its units read. `out`
+ * is zeroed on every path. */
 /* @cost O(len + keys) per compile; len <= 255; bounded: a program is at most VALUE_PROGRAM_MAX (255) bytes */
-static value_status_t value_compile_in(const char *text, size_t length, value_code_t *out, bool line, uint8_t *program)
+static value_status_t value_compile_in(const char *text, size_t length, value_code_t *out, bool line, uint8_t *program, bool bare)
 {
     memset(out, 0, sizeof *out);
     if (value_blank(text, length)) return VALUE_EMPTY;
-    bool bare = !memchr(text, '{', length);
     int size = compile_program(text, (unsigned) length, program, false, bare, line);
     if (size <= 0)   /* a check that interns nothing tells a refused text from a key the table had no room for */
         return compile_program(text, (unsigned) length, program, true, bare, line) > 0 ? VALUE_NO_MEMORY : VALUE_REFUSED;
@@ -438,7 +437,7 @@ static value_status_t value_compile_in(const char *text, size_t length, value_co
     return VALUE_OK;
 }
 
-/* value_compile_in() into a block of its own, cut to the program. */
+/* value_compile_in() into a block of its own, cut to the program; a text with no brace is a bare expression. */
 /* @cost O(len + keys) per compile; as value_compile_in, made once */
 static value_status_t value_compile(const char *text, size_t length, value_code_t *out, bool line)
 {
@@ -446,7 +445,7 @@ static value_status_t value_compile(const char *text, size_t length, value_code_
     if (value_blank(text, length)) return VALUE_EMPTY;
     uint8_t *program = lumilang_malloc(VALUE_PROGRAM_MAX + 1);   /* the program's room on the heap, not the asking task's stack (DEV-21) */
     if (!program) return VALUE_NO_MEMORY;
-    value_status_t status = value_compile_in(text, length, out, line, program);
+    value_status_t status = value_compile_in(text, length, out, line, program, !memchr(text, '{', length));
     if (status != VALUE_OK) {
         free(program);
         return status;

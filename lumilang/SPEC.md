@@ -500,9 +500,8 @@ A reference may be **conditional on state**, in the comparison form a
 "class": ["row", "{on == 1 ? 'lit' : 'dim'}"]
 ```
 
-`then` and `else` are style references (a name, a list, another condition);
-either may be omitted. Evaluated at render; a state update re-evaluates.
-`expr` in place of `$` tests an expression (§6), `"{level > i ? 'lit' : 'dim'}"`; `i` and `total` read the enclosing `repeat`.
+The value names the class. Evaluated at render; a state update re-evaluates.
+`i` and `total` read the enclosing `repeat`: `"{level > i ? 'lit' : 'dim'}"`.
 
 A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
@@ -1132,7 +1131,7 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 | `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
-| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -2008,7 +2007,7 @@ with anything its writes start.
 
 - **Only an input runs an action.** `set`, `emit` and `nav` sit on `tap`, `hold`, `repeat`, `submit`,
   `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
-  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (`$` or `expr`) move paint only; an
+  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (a `$`) move paint only; an
   action beside a watched change is refused.
 - **Every iteration is capped before it runs.** A `repeat` count is a literal 0-255, an `each` its `limit`,
   components never recurse, and a held `repeat` runs at the device's rate, at most 50 steps, while the

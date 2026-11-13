@@ -474,9 +474,9 @@ static bool template_reads_item_only(lumiv_t row)
     uint16_t end = (uint16_t) (row.h + luminode_at(doc, row.h)->pl);
     for (uint16_t node = row.h; node < end; node = luminode_step(doc, node)) {
         int key = luminode_key(doc, node);
-        unsigned length = 0;
-        const char *text = key == LUMIK__ || key == LUMIK_EXPR ? luminode_span(doc, node, &length) : NULL;
-        if ((key == LUMIK_EXPR && !value_reads_item_only(text, length)) || key == LUMIK_PARAM || (key == LUMIK__ && (!length || text[0] != '.'))
+        unsigned length = 0, name_length = 0;
+        const char *program = luminode_program_text(doc, node, &length), *name = key == LUMIK__ ? luminode_span(doc, node, &name_length) : NULL;
+        if ((program && !value_reads_item_only(program, length)) || key == LUMIK_PARAM || (key == LUMIK__ && (!name_length || name[0] != '.'))
             || (key == LUMIK_TYPE && luminode_vocab(doc, node) == LUMIVV_FREE)
             || (key == LUMIK_SRC && luminode_type(doc, node) == LUMIN_OBJECT)) return false;
     }
@@ -656,7 +656,7 @@ static bool stretches_into(ctx_t *c, lumiv_t k, int key)
     lumiv_t v = P(c, k, key);
     bool leaf = lumiv_vocab(P(c, k, LUMIK_TYPE)) != LUMIVV_FREE && !lumiv_ok(lumiv_get(k, LUMIK_CHILDREN));
     if (!lumiv_ok(v)) return !leaf;
-    if (!lumiv_is_str(v)) return lumiv_is_obj(v);
+    if (!lumiv_is_str(v)) return lumiv_is_bound(v);
     unsigned len = 0;
     const char *t = lumiv_span(v, &len);
     return (len && t[len - 1] == '%') || (len == 4 && !memcmp(t, "fill", 4)) || (!leaf && len == 3 && !memcmp(t, "hug", 3));
@@ -718,7 +718,7 @@ static bool conds_below(lumiv_t node)
 {
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
         lumiv_t cls = lumiv_get(k, LUMIK_CLASS);
-        if (lumiv_is_obj(lumiv_get(k, LUMIK_HIDDEN)) || (lumiv_ok(cls) && !lumiv_is_str(cls)) || conds_below(k)) return true;
+        if (lumiv_is_bound(lumiv_get(k, LUMIK_HIDDEN)) || (lumiv_ok(cls) && !lumiv_is_str(cls)) || conds_below(k)) return true;
     }
     return false;
 }
