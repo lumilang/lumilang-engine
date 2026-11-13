@@ -1583,7 +1583,7 @@ static void percent_dirty(lv_obj_t *box)
 /* @cost O(depth) per changed entry */
 static void percent_content_moved(lv_obj_t *widget)
 {
-    for (lv_obj_t *box = text_parent(widget); box; box = lv_obj_get_parent(box)) {
+    for (lv_obj_t *box = lv_obj_get_parent(widget); box; box = lv_obj_get_parent(box)) {
         if ((uintptr_t) event_user_data(box, pct_box_carrier) & 12u) {
             percent_dirty(box);
             return;
