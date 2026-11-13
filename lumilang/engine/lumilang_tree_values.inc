@@ -109,16 +109,6 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
     return out;
 }
 
-/* The verb an action reports (action_verb()), copied into `out` so a bound verb's one room may serve the next; NULL none. */
-/* @cost O(keys + bytes) per action; as action_verb */
-static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
-{
-    const char *verb = action_verb(context, NULL, action);
-    if (!verb) return NULL;
-    strlcpy(out, verb, capacity);
-    return out;
-}
-
 /* A tap, a hold or a run's step (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT) on record `r`, as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
  * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
