@@ -37,7 +37,6 @@
 #include "core/lv_refr_private.h"   /* the display refreshing and its invalid areas: lumilang_shapes.inc refresh_area() */
 #include "display/lv_display_private.h"
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
-#include "misc/lv_event_private.h"   /* an event's stop_processing: lumilang_tree_island.inc tree_screen_event() */
 #include "indev/lv_indev_private.h"   /* a pointer's scroll limit, which a slider's drag waits out: lumilang_slider.inc */
 #include "core/lv_obj_class_private.h"   /* lumilang_text_class: lumilang_text.inc */
 #include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_text.inc */
@@ -2083,11 +2082,7 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
     if (old) collect_scroll(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
-#if LUMILANG_RECORDS
-    lv_obj_t *scr = tree_screen_new();
-#else
     lv_obj_t *scr = lv_obj_create(NULL);
-#endif
     style_ground(scr);
     budget_screen(scr, pool.free_size);
     return scr;
