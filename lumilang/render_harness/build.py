@@ -143,8 +143,8 @@ if __name__ == "__main__":
     ap.add_argument("--epaper", type=int, choices=(0, 1), default=None,
                     help="build render_harness-epaperN, an image built for colour glass alone (0) or with e-paper (1)")
     ap.add_argument("--records", type=int, choices=(0, 1), default=None,
-                    help="build render_harness-recordsN, the object build (0) or the records-only build, which draws a "
-                         "document whole from LumiLang's node records or refuses it (1)")
+                    help="build render_harness-records1, the records-only build every build is, under a name of its "
+                         "own; 0, the object build, is refused (lumilang.c)")
     ap.add_argument("--trace", action="store_true",
                     help="build render_harness-trace, whose --probe also counts the keys the renderer reads")
     ap.add_argument("--no-pixel-meter", action="store_true",

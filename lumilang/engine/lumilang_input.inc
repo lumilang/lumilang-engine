@@ -1169,7 +1169,7 @@ static void input_number_options(ctx_t *c, lumiv_t node, input_field_t *field)
     field->min = lumiv_is_num(least) ? lumiv_dbl(least) : 0;
     field->max = lumiv_is_num(most) ? lumiv_dbl(most) : 100;
     field->decimals = (uint8_t) clampi(lumiv_int(P(c, node, LUMIK_DECIMALS), 0), 0, 3);
-    if (field->min < field->max) return;
+    if (number_below(field->min, field->max)) return;
     LUMILOG(W, 156, "input: a number field's min is not below its max; it takes 0 to 100");
     field->min = 0;
     field->max = 100;
