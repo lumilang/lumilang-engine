@@ -759,14 +759,13 @@ static void pool_hold(size_t limit)
 }
 
 #if LUMILANG_RECORDS
-uint32_t lumilang_records_debug(void);
 bool lumilang_records_reason_debug(unsigned index, const char **name, unsigned *nodes);
 
 /* @@RECORDS, one line on stderr for a script after every load: the documents the records-only build refused since the
  * start and, when this load was one of them, its reasons, each with the nodes that have it. @req UI-157 */
 static void records_report(unsigned refused_before)
 {
-    unsigned refused = (unsigned) lumilang_records_debug(), nodes = 0;
+    unsigned refused = lumilang_records_refused(NULL), nodes = 0;
     const char *name = NULL;
     fprintf(stderr, "@@RECORDS {\"refused\":%u,\"reasons\":[", refused);
     for (unsigned index = 0; refused > refused_before && lumilang_records_reason_debug(index, &name, &nodes); index++)
@@ -782,7 +781,7 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     lv_mem_monitor_t pool_before;
     lv_mem_monitor(&pool_before);
 #if LUMILANG_RECORDS
-    unsigned refused_before = (unsigned) lumilang_records_debug();
+    unsigned refused_before = lumilang_records_refused(NULL);
 #endif
     if (s_keys) keypad_open();
     esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
