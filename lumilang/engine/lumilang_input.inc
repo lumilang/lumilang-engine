@@ -1280,17 +1280,6 @@ static void build_input(ctx_t *c, lv_obj_t *o, lumiv_t node)
     input_carry_over(o, field);
 }
 
-/* A bound value that moved, patched in place. */
-/* @cost O(chars) per patch; chars <= LUMILANG_INPUT_CHARS */
-static void input_patch(lumip_entry_t *e, lumiv_t now, int *moved)
-{
-    input_field_t *field = input_of(e->obj);
-    if (field && input_value(field, now)) {
-        lv_obj_invalidate(e->obj);
-        (*moved)++;
-    }
-}
-
 #if LUMILANG_RECORDS
 /* records: a field record's block going with its tree (a rebuild, another document), as input_deleted() has an
  * object's: the one the keys type into is kept as the draft the field of the same id built next takes, its keyboard
