@@ -478,9 +478,6 @@ _Static_assert((LV_STATE_PRESSED | LV_STATE_CHECKED | LV_STATE_DISABLED | LV_STA
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, as tlook_lv_states */
 static bool tlook_own_state(lv_state_t state) { return (tlook_lv_states(&s_tree.n[s_tl_on->rec]) & state) != 0; }
 
-/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
- * the object stands in where a widget is asked for (a value's lookup); `moving` and `pending` keep that file's own
- * lists and first frame out of it. */
 /* A scoped block's repeat instance, ahead of its turn. */
 static repeat_scope_t *tlook_rs(const tlook_t *l)
 {
@@ -493,13 +490,15 @@ static look_scope_t tlook_scope(void)
     return (look_scope_t) { s_tl_on->fs, s_tl_on->scoped ? *tlook_rs(s_tl_on) : (repeat_scope_t) { 0 } };
 }
 
+/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
+ * the object stands in where a widget is asked for (a value's lookup). */
 static look_node_t tlook_open(tlook_t *l)
 {
     s_tl_on = l;
     s_look_record_put = tlook_own_put;
     s_look_record_state = tlook_own_state;
     return (look_node_t) { .obj = lv_layer_sys(), .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
-                           .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE, .moving = true, .pending = true };
+                           .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
 
 static void tlook_close(void)
@@ -725,16 +724,16 @@ static void tlook_swap_end(tswap_t *swap)
     s_tree.n_swap--;
 }
 
-/* A swap's frame at `now` by trig_swap_frame(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
+/* A swap's frame at `now` by swap_fade_at(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
 /* @cost O(nodes x areas x areas + bytes) per frame; as tlook_swap_land */
 static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
 {
-    trig_slot_t slot = { .ms = swap->ms, .curve = swap->curve, .base = { .num = LV_OPA_COVER }, .swapped = swap->swapped };
-    lv_style_value_t shows = slot.base;
-    bool done = trig_swap_frame(&slot, now - swap->t0, &shows) == TP_DONE;
-    if (slot.swapped && !swap->swapped) tlook_swap_land(swap);
-    swap->swapped = slot.swapped;
-    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) shows.num;
+    int32_t share = TRIG_SPAN;
+    uint32_t elapsed = now - swap->t0;
+    bool done = swap_fade_at(swap->ms, swap->curve, elapsed, &share) == TP_DONE, landed = done || elapsed >= swap->ms / 2u;
+    if (landed && !swap->swapped) tlook_swap_land(swap);
+    swap->swapped |= landed;
+    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) (LV_OPA_COVER * share / TRIG_SPAN);
     if (opa != swap->opa) {
         swap->opa = opa;
         tree_invalidate(&s_tree.n[swap->rec], 0);
@@ -1218,7 +1217,10 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     } else if (turned) {
         moving = look_resolve(n, now);
     }
-    for (uint8_t k = 0; k < n->n; k++) moving |= n->entry[k].holds && !n->entry[k].wants && !look_oneshot(&n->entry[k]);
+    for (uint8_t entry_index = 0; entry_index < n->n; entry_index++) {   /* not look_waits(), as look_release() */
+        const look_entry_t *entry = &n->entry[entry_index];
+        moving |= entry->holds && !entry->wants && !look_oneshot(entry);
+    }
     if (moving) tlook_move(l);
 }
 
@@ -1300,7 +1302,7 @@ static void tlook_trigger(const tree_node_t *pressed, uint8_t cond)
         bool played = false;
         for (uint8_t k = 0; k < n.n; k++) {
             if (n.entry[k].cond != cond) continue;
-            look_play(&n, &n.entry[k], now);
+            look_play(&n.entry[k], now);
             played = true;
         }
         if (played) tlook_own_resolve(l, &n, true, now);

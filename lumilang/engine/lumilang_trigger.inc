@@ -110,7 +110,15 @@ static void trig_land(trig_slot_t *s)
     else if (s->swap_text) text_set(s->obj, s->swap_text);
 }
 
-/* A swap `e` ms in: out to nothing by the midpoint, the content lands, back in by the end. */
+/* A swap of `ms`, `elapsed` ms in: its content's opacity of TRIG_SPAN, out by the midpoint where it lands, back in by the end. */
+static int swap_fade_at(uint32_t ms, uint8_t curve, uint32_t elapsed, int32_t *share)
+{
+    uint32_t half = ms / 2;
+    if (elapsed >= ms) return TP_DONE;
+    *share = elapsed < half ? TRIG_SPAN - trig_curve(curve, elapsed, half) : trig_curve(curve, elapsed - half, half);
+    return TP_MOVING;
+}
+
 static int32_t look_scale_of(lv_obj_t *o);
 static void look_image_scale(lv_obj_t *o, int32_t scale);
 
@@ -131,20 +139,20 @@ static int32_t trig_dip_of(lv_obj_t *o)
     return LV_SCALE_NONE;
 }
 
+/* A swap's frame on its object: swap_fade_at()'s, the content landed and an image dipped. */
 /* @cost O(looks + slots) per frame; as trig_dip, which only an image's swap calls */
 static int trig_swap_frame(trig_slot_t *s, uint32_t e, lv_style_value_t *v)
 {
-    uint32_t half = s->ms / 2;
     bool image = s->swap_pic != NULL;
-    if (e >= s->ms) {
+    int32_t share;
+    if (swap_fade_at(s->ms, s->curve, e, &share) == TP_DONE) {
         trig_land(s);
         if (image) trig_dip(s, LV_SCALE_NONE);
         return TP_DONE;
     }
-    int32_t p = e < half ? TRIG_SPAN - trig_curve(s->curve, e, half) : trig_curve(s->curve, e - half, half);
-    if (e >= half) trig_land(s);
-    v->num = s->base.num * p / TRIG_SPAN;
-    if (image) trig_dip(s, LV_SCALE_NONE - TRIG_SWAP_DIP + TRIG_SWAP_DIP * p / TRIG_SPAN);
+    if (e >= s->ms / 2u) trig_land(s);
+    v->num = s->base.num * share / TRIG_SPAN;
+    if (image) trig_dip(s, LV_SCALE_NONE - TRIG_SWAP_DIP + TRIG_SWAP_DIP * share / TRIG_SPAN);
     return TP_MOVING;
 }
 
