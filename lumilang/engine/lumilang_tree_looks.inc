@@ -910,7 +910,7 @@ static void tlook_carry_going(tree_t *tree)
 {
     if (s_look_gone || tree->dead) return;
     for (const tree_t *other = s_tree_list; other; other = other->next)
-        if (other != tree && !other->dead) return;
+        if (other != tree && !other->dead && !tree_contained(other)) return;
     tlook_carry_tree(tree);
 }
 
