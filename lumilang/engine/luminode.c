@@ -429,6 +429,21 @@ static int pool_widen(luminode_stream_t *b)
     return 1;
 }
 
+/* The last block's tail, from the text's end to `end`, kept when it is the largest left (records): a short string goes
+ * there before a new block's bytes. */
+static inline void pool_gap_keep(luminode_stream_t *b, unsigned end)
+{
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    if (end - b->doc->text_len > b->gap_len) {
+        b->gap_off = b->doc->text_len;
+        b->gap_len = (uint16_t) (end - b->doc->text_len);
+    }
+#else
+    (void) b;
+    (void) end;
+#endif
+}
+
 /* A new pool block after the last: twice the last (256 B .. 4 KB), or what
  * `n` needs; a first block only as long as a short whole text (#3139): a string pools in the bytes it is written in,
  * its NUL in a quote's or a delimiter's place. The last block's unused tail is padding. @req CAP-5 */
@@ -449,12 +464,7 @@ static int pool_block(luminode_stream_t *b, unsigned n)
     if (!block) return fail(b, LUMINODE_E_NOMEM);
     for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
     d->pool_chunks = (uint16_t) (k + m);
-#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
-    if ((k << LUMINODE_POOL_SHIFT) - d->text_len > b->gap_len) {
-        b->gap_off = d->text_len;
-        b->gap_len = (uint16_t) ((k << LUMINODE_POOL_SHIFT) - d->text_len);
-    }
-#endif
+    pool_gap_keep(b, k << LUMINODE_POOL_SHIFT);
     d->text_len = (uint16_t) (k << LUMINODE_POOL_SHIFT);
     b->blk_chunks = m;
     return 1;
