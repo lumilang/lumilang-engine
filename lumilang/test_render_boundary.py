@@ -408,7 +408,6 @@ PORT_NAMES = {
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
-    "panel/test/test_lumilang_action.c",
     "panel/test/test_lumilang_dev3.c",
     "panel/test/test_lumilang_repeat.c",
     # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
@@ -420,12 +419,6 @@ DOUBLE = [
     "panel/test/test_panel_globals.c",  # UI-89: the injector on a fake clock, reading the faked tree
     "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
     "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_dev3.c's class, a field tapped and its keyboard read off the faked tree
-    # DEV-49: test_lumilang_action.c's class again. lumilang.render()/lumilang.document() from a dev Python session are asked
-    # "is the document I rendered on the tree, and only it" - the probe is the same lv_obj_get_user_data() walked over
-    # lv_obj_get_child() that lumilang_dump.c and every checker above it use to find a widget, over panel/test's faked
-    # LVGL. There is nothing to migrate it to: asking lumilang for the answer is what lumilang.document() already does: the
-    # LVGL names are how the test reaches the widget to check against it.
-    "plugin/test/test_cap_python_dev_render.c",
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
