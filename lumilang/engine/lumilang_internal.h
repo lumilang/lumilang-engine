@@ -505,7 +505,7 @@ static lumiv_t lumis_state(lumiv_t state, const struct lumilang_scopes_s *t, uin
 /* What a name of a compiled expression read in one scope resolved to (kept in the shared table, see lumilang_scope.inc):
  * `st` 0 not yet, 1 a param at `h`/`s` (3: a whole number there), 2 no param; `sh` the key it read in read epoch `ep`
  * (lumis_read_epoch()), in the state document or, with `inl`, in the device keys' document. */
-typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1, bk : 3; } lumis_pm_t;   /* bk: key_bucket(), KEY_NO_BUCKET unknown */
+typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1, bk : 5; } lumis_pm_t;   /* bk: key_bucket(), KEY_NO_BUCKET unknown */
 _Static_assert(sizeof(lumis_pm_t) == 12, "a memo slot is 12 B");
 
 /* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
@@ -605,16 +605,16 @@ LUMIV_INLINE lumiv_t lumis_memo_node(const lumis_pm_t *memo, lumiv_t state, cons
 }
 
 /* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything, a global among them); noted while
- * s_rd_on, so a finger's write passes over entries that read none of the keys it wrote. @req UI-57 */
-#define KEY_BUCKETS 7u
-#define KEY_NO_BUCKET 7u
-#define LUMIP_KEYS_ALL 0x7Fu
+ * s_rd_on, so a write passes over entries that read none of the keys it wrote. @req UI-57 */
+#define KEY_BUCKETS 31u
+#define KEY_NO_BUCKET 31u
+#define LUMIP_KEYS_ALL 0x7FFFFFFFu
 static bool s_rd_on;
-static uint8_t s_rd_keys;
-/* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 1, or all for a key made or dropped. */
-static uint8_t s_local_keys;
+static uint32_t s_rd_keys;
+/* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 0, or all for a key made or dropped. */
+static uint32_t s_local_keys;
 
-static inline void rd_bucket(uint8_t bk) { s_rd_keys |= (uint8_t) (bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL); }
+LUMIV_INLINE void rd_bucket(uint8_t bk) { s_rd_keys |= bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL; }
 
 /* The shapes group whose shape is being read: every state key it reads is noted (lumilang_shapes.inc). @req UI-59 */
 static struct shapes_s *s_tr_g;

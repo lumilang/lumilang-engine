@@ -60,6 +60,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.blocks = NULL;
     free(s_tree.icons);
     free(s_tree.lay);
+    free(s_tree.key_sets);
     tree_paint_free();   /* paint: the paint blocks and their fills */
     tree_compose_free();   /* compose: the `cache` records' surfaces, the `clip` records */
     if (s_tree.root) tree_unhook(tree, unhook);
@@ -68,6 +69,8 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.icons = NULL;
     s_tree.lay = NULL;
     s_tree.n_lay = s_tree.cap_lay = 0;
+    s_tree.key_sets = NULL;
+    s_tree.n_key_sets = s_tree.cap_key_sets = 0;
     s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = s_tree.n_blocks = s_tree.cap_blocks = 0;
     s_tree.n_inv = s_tree.n_sync = 0;
     s_tree.press = s_tree.scroller = -1;
@@ -158,6 +161,7 @@ static void tree_lists_fit(void)
     tree_list_fit(&s_tree.kinds.host, s_tree.kinds.count, &s_tree.kinds.cap, sizeof *s_tree.kinds.host);
     tree_list_fit(&s_tree.kinds.reading, s_tree.kinds.readings, &s_tree.kinds.readings_cap, sizeof *s_tree.kinds.reading);
     tree_list_fit(&s_tree.icons, s_tree.n_icons, &s_tree.cap_icons, sizeof *s_tree.icons);
+    tree_list_fit(&s_tree.key_sets, s_tree.n_key_sets, &s_tree.cap_key_sets, sizeof *s_tree.key_sets);
     tree_list_fit(&s_tree.blocks, s_tree.n_blocks, &s_tree.cap_blocks, sizeof *s_tree.blocks);
 #if LUMILANG_CACHE_PART   /* an image without the part has no copy record type (lumilang_tree_compose.inc) */
     tree_list_fit(&s_tree.copy, s_tree.copy_count, &s_tree.copy_room, sizeof *s_tree.copy);
@@ -199,7 +203,7 @@ static void tree_settle(ctx_t *c)
         if (l->fresh && !l->n_own) continue;
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
-        uint16_t noted = tree_keys_open();   /* a look's binds join what its record's build read */
+        uint32_t noted = tree_keys_open();   /* a look's binds join what its record's build read */
         tlook_binds(c, r, now);
         tree_keys_close(at, noted);
         repeat_scope_swap(c, &frame);

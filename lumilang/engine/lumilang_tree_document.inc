@@ -549,7 +549,8 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 static bool tree_passed_over(uint16_t at, lumiv_t state)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!s_wr_on || !record_get_keys(r) || (record_get_keys(r) & write_mask())) return false;
+    uint32_t keys = s_wr_on ? record_get_keys(r) : 0u;
+    if (!keys || (keys & write_mask())) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
     const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
     if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
@@ -574,7 +575,7 @@ static void tree_patch_one(lumiv_t state)
     uint16_t records = s_tree.count, looks = s_tree.n_look;
     for (uint16_t at = 0; at < records; at++) {
         if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
-        uint16_t noted = tree_keys_open();
+        uint32_t noted = tree_keys_open();
         bool hidden = s_tree.n[at].flags & TF_HIDDEN;
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);

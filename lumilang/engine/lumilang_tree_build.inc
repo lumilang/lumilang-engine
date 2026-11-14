@@ -323,11 +323,26 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
     return s_tree.count++;
 }
 
+/* Record `record`'s key buckets, kept once in the tree's key sets, which records that read alike share; every bucket
+ * past TREE_KEYS_ALL - 1 sets or with no memory. */
+/* @cost O(key sets) per call; key sets < TREE_KEYS_ALL */
+static void record_set_keys(tree_node_t *record, uint32_t keys)
+{
+    uint16_t slot = 0;
+    while (slot < s_tree.n_key_sets && s_tree.key_sets[slot] != keys) slot++;
+    if (keys && keys != LUMIP_KEYS_ALL && slot == s_tree.n_key_sets) {
+        uint32_t *kept = slot < TREE_KEYS_ALL - 1u ? tree_block_add(&s_tree.key_sets, &s_tree.n_key_sets, &s_tree.cap_key_sets, sizeof *kept) : NULL;
+        if (kept) *kept = keys;
+        else keys = LUMIP_KEYS_ALL;
+    }
+    record->keys = (uint8_t) (keys == LUMIP_KEYS_ALL ? TREE_KEYS_ALL : keys ? slot + 1u : 0u);
+}
+
 /* The key buckets a record's build or patch reads are noted from here (s_rd_on) until tree_keys_close(); what was
  * being noted comes back for it. @req DEV-3 */
-static uint16_t tree_keys_open(void)
+LUMIV_INLINE uint32_t tree_keys_open(void)
 {
-    uint16_t outer = (uint16_t) ((s_rd_on ? 0x100u : 0u) | s_rd_keys);
+    uint32_t outer = (s_rd_on ? ~LUMIP_KEYS_ALL : 0u) | s_rd_keys;
     s_rd_on = true;
     s_rd_keys = 0;
     return outer;
@@ -335,16 +350,18 @@ static uint16_t tree_keys_open(void)
 
 /* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
  * keys it read before), and the noting goes on as it was (`outer`): a child's reads stay the child's. */
-static void tree_keys_close(uint16_t at, uint16_t outer)
+/* @cost O(key sets) per call; as record_set_keys */
+LUMIV_INLINE void tree_keys_close(uint16_t at, uint32_t outer)
 {
-    record_set_keys(&s_tree.n[at], (uint8_t) (record_get_keys(&s_tree.n[at]) | s_rd_keys));
-    s_rd_keys = (uint8_t) outer;
-    s_rd_on = (outer & 0x100u) != 0;
+    uint32_t was = record_get_keys(&s_tree.n[at]);
+    if ((was | s_rd_keys) != was) record_set_keys(&s_tree.n[at], was | s_rd_keys);
+    s_rd_keys = outer & LUMIP_KEYS_ALL;
+    s_rd_on = (outer & ~LUMIP_KEYS_ALL) != 0;
 }
 
 /* tree_add() past record `at`'s place: its `hidden`, its read and its children's. */
 /* @cost O(nodes x classes x items x keys) per build; as tree_add */
-static int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16_t parent, int parent_kind)
+LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16_t parent, int parent_kind)
 {
     tree_node_t *r = &s_tree.n[at];
     scope_read_in(context, node.s);
@@ -384,7 +401,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     int added = kind < 0 ? -1 : tree_record_add(node, parent, kind);
     if (added < 0) return -1;
     record_set_press_kind(&s_tree.n[added], marks);
-    uint16_t noted = tree_keys_open();   /* what its build reads: the first patch passes over what it does not move */
+    uint32_t noted = tree_keys_open();   /* what its build reads: the first patch passes over what it does not move */
     int built = tree_add_read(c, (uint16_t) added, node, parent, pkind);
     tree_keys_close((uint16_t) added, noted);
     return built;
