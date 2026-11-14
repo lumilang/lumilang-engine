@@ -144,8 +144,8 @@ static void tree_invalidate(const tree_node_t *r, int32_t grow)
 }
 
 /* looks: `area` as record `r`'s transform layer draws it at `scale` (of LV_SCALE_NONE), or with `back` the part of
- * the record the layer must hold to cover it: lv_obj_get_transformed_area() about the box's centre, where a look's
- * pivot of 50 % lies (transform_point_array(), look_pivot_centre()). */
+ * the record the layer must hold to cover it: its corners scaled about the box's centre, as
+ * lv_obj_get_transformed_area() scales an object's, where a look's pivot of 50 % lies (lv_point_array_transform()). */
 static void tree_scaled_area(const tree_node_t *r, int32_t scale, bool back, lv_area_t *area)
 {
     lv_point_t pivot = { r->x + r->w / 2, r->y + r->h / 2 };
