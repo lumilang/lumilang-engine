@@ -959,7 +959,7 @@ static bool s3_side_covered(const s3_t *g, uint16_t self, int axis, bool upper)
     const s3_item_t *a = &g->item[self];
     int across = (axis + 1) % 3, along = (axis + 2) % 3;
     int16_t plane = upper ? a->hi[axis] : a->lo[axis], rect[S3_COVERERS][4];
-    int64_t covered = 0, area = (int64_t) (a->hi[across] - a->lo[across]) * (a->hi[along] - a->lo[along]);
+    uint32_t covered = 0, area = (uint32_t) (a->hi[across] - a->lo[across]) * (uint32_t) (a->hi[along] - a->lo[along]);   /* sides < 2^16 */
     uint8_t count = 0;
     for (uint16_t o = 0; o < g->n_ord; o++) {
         const s3_item_t *b = &g->item[g->ord[o]];
@@ -969,10 +969,12 @@ static bool s3_side_covered(const s3_t *g, uint16_t self, int axis, bool upper)
         r[2] = LV_MAX(b->lo[along], a->lo[along]); r[3] = LV_MIN(b->hi[along], a->hi[along]);
         if (r[1] - r[0] <= S3_TOUCH || r[3] - r[2] <= S3_TOUCH) continue;   /* beside it, or touching an edge */
         if (s3_rect_overlaps(rect, count, r) || ++count == S3_COVERERS) return false;
-        covered += (int64_t) (r[1] - r[0]) * (r[3] - r[2]);
+        uint32_t piece = (uint32_t) (r[1] - r[0]) * (uint32_t) (r[3] - r[2]);
+        covered = covered + piece < covered ? UINT32_MAX : covered + piece;   /* past 2^32 it covers any area */
     }
     /* every gap a corner's rounding leaves is under S3_TOUCH wide: allow that much along the whole perimeter */
-    return count && covered + (int64_t) S3_TOUCH * 2 * ((a->hi[across] - a->lo[across]) + (a->hi[along] - a->lo[along])) >= area;
+    uint32_t seam = S3_TOUCH * 2 * (uint32_t) ((a->hi[across] - a->lo[across]) + (a->hi[along] - a->lo[along]));
+    return count && (area <= seam || covered >= area - seam);
 }
 
 /* Every top-level block's sides wholly against other blocks are open: touching cuboids draw with no seam. */
@@ -1070,22 +1072,58 @@ static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
     return fixed_turn_steps_double(scene_number_float(c, g->angle));
 }
 
-/* World (x, y, z)'s point at turn (cosine, sine), Q8 px from `base`, unrounded: the camera's `position` from the scene's origin, then a label's corners. */
-/* 64-bit: a far `position` or vertex times a wide layout's scale passes int32 (A-crafted F6, fuzz #2037) */
-static __attribute__((noinline)) void scene_point(const s3_t *scene, const int32_t world[3], int32_t cosine, int32_t sine, const int64_t base[2], int64_t out[2])
+#define S3_HELD 0x3FFFFFFF   /* Q8 px a point is held to: past it s3_project() clamps it off the glass and scene_text_map() refuses it */   // namecheck: ok S3_HELD: this file's s3_ prefix
+
+/* Whether |`value`| <= `bound`, INT32_MIN included. */
+static inline bool s3_within(int32_t value, uint32_t bound)   // namecheck: ok s3_within: this file's s3_ prefix
 {
-    int64_t right = ((int64_t) world[0] * cosine + (int64_t) world[1] * sine) >> 15, depth = ((int64_t) world[1] * cosine - (int64_t) world[0] * sine) >> 15;
-    out[0] = base[0] + ((right * scene->kx) >> S3_FX);
-    out[1] = base[1] + ((depth * scene->kd - (int64_t) world[2] * scene->kz) >> S3_FX);
+    return (uint32_t) value + bound <= 2 * bound;
+}
+
+/* `base` + (two-word `high`:`low` >> S3_FX, floored) into `out`: Q8 px as two words, the high one first. */
+static void s3_wide_add(uint32_t out[2], const uint32_t base[2], uint32_t high, uint32_t low)   // namecheck: ok s3_wide_add: this file's s3_ prefix
+{
+    uint32_t shifted = high << (32 - S3_FX) | low >> S3_FX;
+    out[1] = base[1] + shifted;
+    out[0] = base[0] + (uint32_t) ((int32_t) high >> S3_FX) + (out[1] < shifted);
+}
+
+/* Two-word Q8 px `value` held to +-S3_HELD. */
+static int32_t s3_held(const uint32_t value[2])   // namecheck: ok s3_held: this file's s3_ prefix
+{
+    int32_t low = (int32_t) value[1];
+    if ((int32_t) value[0] == low >> 31 && s3_within(low, S3_HELD)) return low;
+    return (int32_t) value[0] < 0 ? -S3_HELD : S3_HELD;
+}
+
+/* World (x, y, z)'s point at turn (cosine, sine), Q8 px from `base`, unrounded: x then y, two words each (s3_wide_add()):
+ * the camera's `position` from the scene's origin, then a label's corners. */
+/* two words: a vertex times a wide layout's scale passes int32 (A-crafted F6, fuzz #2037) */
+static __attribute__((noinline)) void scene_point(const s3_t *scene, const int32_t world[3], int32_t cosine, int32_t sine, const uint32_t base[4], uint32_t out[4])
+{
+    int32_t right = (world[0] * cosine + world[1] * sine) >> 15, depth = (world[1] * cosine - world[0] * sine) >> 15;   /* int16 world (s3_q8) by a Q15 turn */
+    uint32_t high, low;
+    fixed_multiply_signed(right, scene->kx, &high, &low);
+    s3_wide_add(&out[0], &base[0], high, low);
+    fixed_cross_wide(depth, scene->kd, world[2], scene->kz, &high, &low);
+    s3_wide_add(&out[2], &base[2], high, low);
+}
+
+/* The camera's `position` from the scene's origin at turn (cosine, sine), as scene_point() gives it. */
+static void s3_origin(const s3_t *g, int32_t cosine, int32_t sine, uint32_t origin[4])   // namecheck: ok s3_origin, g: this file's s3_ prefix and its own parameter names
+{
+    const uint32_t base[4] = { (uint32_t) (g->ox >> 31), (uint32_t) g->ox, (uint32_t) (g->oy >> 31), (uint32_t) g->oy };
+    scene_point(g, g->shift, cosine, sine, base, origin);
 }
 
 /* Every vertex's pixel at turn (cs, sn); a shadow's moved along the light by its height. */
 /* @cost O(verts) per update; verts <= 4096; bounded: the inner loop walks one item's own vertices */
 static void s3_project(s3_t *g, int32_t cs, int32_t sn)
 {
-    int64_t origin[2];
-    scene_point(g, g->shift, cs, sn, (const int64_t[2]) { g->ox, g->oy }, origin);
-    const int64_t origin_x = origin[0], origin_y = origin[1];
+    uint32_t origin[4];
+    s3_origin(g, cs, sn, origin);
+    const int32_t origin_x = s3_held(&origin[0]), origin_y = s3_held(&origin[2]);
+    bool narrow = s3_within(origin_x, 1u << 29) && s3_within(origin_y, 1u << 29) && s3_within(g->kx, 16383) && s3_within(g->kd, 16383) && s3_within(g->kz, 16383);
     for (uint16_t k = 0; k < g->n_item; k++) {
         const s3_item_t *it = &g->item[k];
         bool cast = it->kind == S3_CAST;
@@ -1097,7 +1135,19 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
                 d += (z * g->sd) >> S3_FX;
                 z = 0;
             }
-            int64_t px = origin_x + (((int64_t) u * g->kx) >> S3_FX), py = origin_y + (((int64_t) d * g->kd - (int64_t) z * g->kz) >> S3_FX);
+            int32_t px, py;
+            if (narrow && s3_within(u, 65535) && s3_within(d, 65535)) {   /* |u|, |d| < 2^16, |z| <= 2^15, scales < 2^14: products in int32 */
+                px = origin_x + ((u * g->kx) >> S3_FX);
+                py = origin_y + ((d * g->kd - z * g->kz) >> S3_FX);
+            } else {
+                uint32_t high, low, at[2];
+                fixed_multiply_signed(u, g->kx, &high, &low);
+                s3_wide_add(at, &origin[0], high, low);
+                px = s3_held(at);
+                fixed_cross_wide(d, g->kd, z, g->kz, &high, &low);
+                s3_wide_add(at, &origin[2], high, low);
+                py = s3_held(at);
+            }
             px = (px + S3_ONE / 2) >> S3_FX;
             py = (py + S3_ONE / 2) >> S3_FX;
             g->sv[i] = (s3_pt_t) { (int16_t) LV_MAX(INT16_MIN, LV_MIN(px, INT16_MAX)), (int16_t) LV_MAX(INT16_MIN, LV_MIN(py, INT16_MAX)) };   /* off any glass */
@@ -1203,13 +1253,13 @@ static void s3_frame_faces(s3_t *g, const s3_item_t *it, const s3_face_t *pf, in
 /* @cost O(1) per call; bounded: one 32-bit square root */
 static LUMIM_LEAN uint32_t scene_text_length(const int16_t *from, const int16_t *to)
 {
-    uint64_t sum = 0;
+    uint32_t sum = 0;
     for (int axis = 0; axis < 3; axis++) {
         int32_t step = to[axis] - from[axis];
-        uint32_t span = (uint32_t) (step < 0 ? -step : step);
-        sum += (uint64_t) span * span;
+        uint32_t span = (uint32_t) (step < 0 ? -step : step), square = span * span;   /* span < 2^16 */
+        sum = sum + square < sum ? UINT32_MAX : sum + square;
     }
-    return lumim_isqrt(sum > UINT32_MAX ? UINT32_MAX : (uint32_t) sum);
+    return lumim_isqrt(sum);
 }
 
 /* (`edge` x `factor` x `sign` / `length`, truncated as C divides) >> 8 in 32 bits, for |`edge`| <= 2^21 and 0 < `length`
@@ -1263,26 +1313,28 @@ static LUMIM_LEAN bool scene_text_invert(scene_text_t *x)
  * origin, across, up) and its two side lengths; false, and the text not drawn, where a corner, the area or the inverse
  * is out of range. */
 /* @cost O(1) per text; bounded: eight scene_text_share()s and scene_text_invert()'s four inverses */
-static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t length[2], int64_t point[3][2])
+static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t length[2], int32_t point[3][2])
 {
     uint32_t pad = LV_MIN(length[0], length[1]) >> 4;   /* a margin of 1/16 of the shorter side kept clear all round */
     uint32_t inner = (length[0] - 2 * pad) << SCENE_TEXT_FRACTION;                    /* across, Q16 world */
     uint32_t scale = ((length[1] - 2 * pad) << SCENE_TEXT_FRACTION) / (uint32_t) x->ink;   /* world per font px, Q16 */
     scale = LV_MIN(scale, inner / (uint32_t) x->width);                        /* shrunk to its width */
     uint32_t slack = inner - (uint32_t) x->width * scale;
-    uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (uint32_t) ((uint64_t) slack * (uint32_t) (x->align - LV_TEXT_ALIGN_LEFT) / 2);   /* none, half, all of the slack */
+    unsigned side_of = (unsigned) (x->align - LV_TEXT_ALIGN_LEFT);   /* 0, 1, 2: none, half, all of the slack */
+    uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (side_of ? slack >> (2 - side_of) : 0);
     uint32_t up = (length[1] << (SCENE_TEXT_FRACTION - 1)) + ((uint32_t) x->ink * scale >> 1);   /* the ink's top from the bottom */
     const uint32_t place[2] = { lead, up };
     for (int axis = 0; axis < 2; axis++) {   /* Q8 px x (Q16 world / 1/256-unit world) = Q24 px; >> 8 = Q16 */
-        int64_t anchor = point[0][axis] * 256;
+        int32_t shares = 0;   /* a place is at most its side's length (Q16): each share within +-2^29 */
         for (int side = 0; side < 2; side++) {
-            int64_t edge = point[side + 1][axis] - point[0][axis];
+            int32_t edge = point[side + 1][axis] - point[0][axis];   /* held points (s3_held()): within int32 */
             if (edge > SCENE_TEXT_EDGE_MAX || edge < -SCENE_TEXT_EDGE_MAX) return false;
-            x->map[side][axis] = scene_text_share((int32_t) edge, side ? -1 : 1, scale, length[side]);
-            anchor += scene_text_share((int32_t) edge, 1, place[side], length[side]);
+            x->map[side][axis] = scene_text_share(edge, side ? -1 : 1, scale, length[side]);
+            shares += scene_text_share(edge, 1, place[side], length[side]);
         }
-        if (anchor != (int32_t) anchor) return false;   /* a corner past 32768 px */
-        x->anchor[axis] = (int32_t) anchor;
+        int32_t whole = point[0][axis] + (shares >> 8);   /* the anchor point[0] x 256 + shares, in steps of 256 */
+        if (whole < -(1 << 23) || whole >= 1 << 23) return false;   /* a corner past 32768 px */
+        x->anchor[axis] = (int32_t) ((uint32_t) whole << 8 | ((uint32_t) shares & 255u));
     }
     return scene_text_invert(x);
 }
@@ -1303,11 +1355,14 @@ static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it
     const s3_pt_t *first = &scene->sv[corner[0]], *second = &scene->sv[corner[1]], *fourth = &scene->sv[corner[3]];
     bool flip = (int32_t) ((uint32_t) (second->x - first->x) * (uint32_t) (fourth->y - first->y) - (uint32_t) (second->y - first->y) * (uint32_t) (fourth->x - first->x)) > 0;
     const uint16_t vertex[3] = { corner[flip], corner[!flip], corner[flip ? 2 : 3] };   /* its origin, across, up */
-    int64_t origin[2], point[3][2];   /* Q8 px */
-    scene_point(scene, scene->shift, cosine, sine, (const int64_t[2]) { scene->ox, scene->oy }, origin);
+    uint32_t origin[4], wide[4];   /* Q8 px, two words an axis */
+    int32_t point[3][2];
+    s3_origin(scene, cosine, sine, origin);
     for (int entry = 0; entry < 3; entry++) {
         const int32_t world[3] = { scene->wv[vertex[entry]][0], scene->wv[vertex[entry]][1], scene->wv[vertex[entry]][2] };
-        scene_point(scene, world, cosine, sine, origin, point[entry]);
+        scene_point(scene, world, cosine, sine, origin, wide);
+        point[entry][0] = s3_held(&wide[0]);
+        point[entry][1] = s3_held(&wide[2]);
     }
     uint32_t length[2] = { scene_text_length(scene->wv[vertex[0]], scene->wv[vertex[1]]), scene_text_length(scene->wv[vertex[0]], scene->wv[vertex[2]]) };
     if (!length[0] || !length[1]) return;
@@ -1342,12 +1397,12 @@ static int s3_plane_side(const s3_t *g, const s3_item_t *a, const s3_item_t *b, 
     if (a->kind != S3_FACE || !a->nf) return 0;
     const s3_face_t *f = &g->face[a->f0];
     const int16_t *o = g->wv[g->idx[f->i0]];
-    int64_t facing = (int64_t) f->nx * v[0] + (int64_t) f->ny * v[1] + (int64_t) f->nz * v[2];
+    int32_t facing = f->nx * v[0] + f->ny * v[1] + f->nz * v[2];   /* a Q14 unit normal (s3_normal()): |nx| + |ny| + |nz| < 28,400 */
     unsigned sides = 0;
     for (uint16_t i = b->v0; facing && i < b->v0 + b->nv; i++) {
         const int16_t *w = g->wv[i];
-        int64_t d = (int64_t) f->nx * (w[0] - o[0]) + (int64_t) f->ny * (w[1] - o[1]) + (int64_t) f->nz * (w[2] - o[2]);
-        sides |= d > S3_TOUCH * SCENE_NORMAL_ONE ? 1u : d < -S3_TOUCH * SCENE_NORMAL_ONE ? 2u : 0u;
+        int32_t distance = f->nx * (w[0] - o[0]) + f->ny * (w[1] - o[1]) + f->nz * (w[2] - o[2]);
+        sides |= distance > S3_TOUCH * SCENE_NORMAL_ONE ? 1u : distance < -S3_TOUCH * SCENE_NORMAL_ONE ? 2u : 0u;
     }
     return sides == 1 || sides == 2 ? ((sides == 1) == (facing > 0) ? 1 : -1) : 0;
 }
@@ -1380,18 +1435,24 @@ static int s3_box_order(const s3_item_t *a, const s3_item_t *b, const int32_t v[
     return best;
 }
 
-/* Item `k`'s and its decals' screen points projected on the normal of edge (start, end): their least and greatest. */
-/* @cost O(kids x pts) per call; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 32 */
-static void s3_span(const s3_t *g, uint16_t k, s3_pt_t start, s3_pt_t end, int64_t *least, int64_t *greatest)
+/* Whether two-word `first` (the high word first) is below `second`. */
+static bool s3_wide_below(const uint32_t first[2], const uint32_t second[2])   // namecheck: ok s3_wide_below: this file's s3_ prefix
 {
-    *least = INT64_MAX;
-    *greatest = INT64_MIN;
+    return (int32_t) first[0] < (int32_t) second[0] || (first[0] == second[0] && first[1] < second[1]);
+}
+
+/* Item `k`'s and its decals' screen points projected on the normal of edge (start, end): their least and greatest, two words each. */
+/* @cost O(kids x pts) per call; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 32 */
+static void s3_span(const s3_t *g, uint16_t k, s3_pt_t start, s3_pt_t end, uint32_t least[2], uint32_t greatest[2])   // namecheck: ok s3_span, g, k: this file's s3_ prefix and its own parameter names
+{
+    least[0] = INT32_MAX, least[1] = UINT32_MAX;
+    greatest[0] = (uint32_t) INT32_MIN, greatest[1] = 0;
     for (uint16_t part = k; part <= k + g->item[k].kids; part++)
         for (uint16_t point = g->item[part].v0; point < g->item[part].v0 + g->item[part].nv; point++) {
-            int64_t offset = (int64_t) (end.y - start.y) * (g->sv[point].x - start.x)
-                           - (int64_t) (end.x - start.x) * (g->sv[point].y - start.y);
-            *least = LV_MIN(*least, offset);
-            *greatest = LV_MAX(*greatest, offset);
+            uint32_t offset[2];
+            fixed_cross_wide(end.y - start.y, g->sv[point].x - start.x, end.x - start.x, g->sv[point].y - start.y, &offset[0], &offset[1]);
+            if (s3_wide_below(offset, least)) memcpy(least, offset, sizeof offset);
+            if (s3_wide_below(greatest, offset)) memcpy(greatest, offset, sizeof offset);
         }
 }
 
@@ -1407,10 +1468,10 @@ static bool s3_faces_apart(const s3_t *g, const s3_item_t *a, const s3_item_t *b
         for (uint8_t edge = 0; edge < face->n; edge++) {
             s3_pt_t start = g->sv[g->idx[face->i0 + edge]], end = g->sv[g->idx[face->i0 + (edge + 1) % face->n]];
             if (start.x == end.x && start.y == end.y) continue;
-            int64_t a_least, a_greatest, b_least, b_greatest;
-            s3_span(g, (uint16_t) (a - g->item), start, end, &a_least, &a_greatest);
-            s3_span(g, (uint16_t) (b - g->item), start, end, &b_least, &b_greatest);
-            if (a_greatest < b_least || b_greatest < a_least) return true;
+            uint32_t a_least[2], a_greatest[2], b_least[2], b_greatest[2];
+            s3_span(g, (uint16_t) (a - g->item), start, end, a_least, a_greatest);
+            s3_span(g, (uint16_t) (b - g->item), start, end, b_least, b_greatest);
+            if (s3_wide_below(a_greatest, b_least) || s3_wide_below(b_greatest, a_least)) return true;
         }
     }
     return false;
@@ -1445,9 +1506,6 @@ static bool s3_farther(const s3_t *g, uint16_t a, uint16_t b)
     int32_t da = g->item[a].depth, db = g->item[b].depth;
     return da < db || (da == db && a < b);
 }
-
-/* s3_farther() as one number: `a` is farther than `b` when its key is smaller. */
-static int64_t s3_depth_key(const s3_t *scene, uint16_t item) { return (int64_t) scene->item[item].depth * 65536 + item; }
 
 /* The pixels item `k` and its decals may cover, as a box. */
 /* @cost O(kids x pts) per item; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 32 */
@@ -1486,7 +1544,7 @@ static lv_area_t s3_screen_of(const s3_t *g, uint16_t k)
  * (`after`): of two whose pixels may overlap, the one a separating plane puts on the viewer's side, else the nearer
  * centroid, draws last. */
 /* @cost O(run^2 x pts) per run; run <= 32 (S3_RUN), pts <= 32; bounded: s3_sep per overlapping pair */
-static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const int32_t v[3], const int64_t *key,
+static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const int32_t v[3], const uint8_t *rank,   // namecheck: ok s3_constraints, g, a, n, v: this file's s3_ prefix and its own parameter names
                                    uint32_t *before, uint32_t *after)
 {
     lv_area_t box[S3_RUN];
@@ -1497,7 +1555,7 @@ static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const 
             const s3_item_t *p = &g->item[g->ord[a + i]], *q = &g->item[g->ord[a + j]];
             int r = s3_sep(g, p, q, v);
             if (r == S3_APART) continue;
-            if (!r) r = key[i] < key[j] ? 1 : -1;   /* no plane between them: the farther centroid first */
+            if (!r) r = rank[i] < rank[j] ? 1 : -1;   /* no plane between them: the farther centroid first */
             if (r > 0) {
                 before[j] |= 1u << i;
                 after[i] |= 1u << j;
@@ -1508,23 +1566,21 @@ static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const 
         }
 }
 
-/* Run [a, b) of `ord` back to front, as s3_constraints() orders it: each pick the farthest (smallest `key`) whose `before`
+/* Run [a, b) of `ord` back to front, as s3_constraints() orders it: each pick the farthest (lowest `rank`) whose `before`
  * are all placed, in a cycle the farthest left. Ranks by key make each pick a bit scan, not a pass over the run. */
 /* @cost O(run^2) per run; run <= 32 (S3_RUN); bounded: the constraints' pairs, then one insertion sort of the keys */
 static void s3_order_run(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3])
 {
     uint16_t n = (uint16_t) (b - a), out[S3_RUN];
     uint32_t before[S3_RUN] = { 0 }, after[S3_RUN] = { 0 }, placed = 0, ready = 0;   /* ready: by rank */
-    int64_t key[S3_RUN] = { 0 };
-    uint8_t by_rank[S3_RUN], rank[S3_RUN];
+    uint8_t by_rank[S3_RUN], rank[S3_RUN] = { 0 };   /* hazard: an -O2 chip build cannot see each slot set below */
     for (uint16_t slot = 0; slot < n; slot++) {
-        key[slot] = s3_depth_key(g, g->ord[a + slot]);
         uint16_t at = slot;   /* a window is near depth order already: the insertion moves few */
-        for (; at > 0 && key[by_rank[at - 1]] > key[slot]; at--) by_rank[at] = by_rank[at - 1];
+        for (; at > 0 && s3_farther(g, g->ord[a + slot], g->ord[a + by_rank[at - 1]]); at--) by_rank[at] = by_rank[at - 1];
         by_rank[at] = (uint8_t) slot;
     }
     for (uint16_t at = 0; at < n; at++) rank[by_rank[at]] = (uint8_t) at;
-    s3_constraints(g, a, n, v, key, before, after);
+    s3_constraints(g, a, n, v, rank, before, after);
     for (uint16_t slot = 0; slot < n; slot++)
         if (!before[slot]) ready |= 1u << rank[slot];
     uint32_t left = n >= 32 ? ~0u : (1u << n) - 1;   /* unplaced, by rank */
@@ -1566,11 +1622,12 @@ static void s3_depth_sort(s3_t *g, uint16_t a, uint16_t b)
 static bool s3_sorted(const s3_item_t *it) { return it->kind == S3_SOLID || it->kind == S3_FACE || it->kind == S3_BILL; }
 
 /* How deep item `k` reaches along the view `v` (Q15): its world box's extent toward the camera, in `depth`'s units. */
-static int64_t s3_reach(const s3_t *g, uint16_t k, const int32_t v[3])
+static uint32_t s3_reach(const s3_t *g, uint16_t k, const int32_t v[3])   // namecheck: ok s3_reach, g, k, v: this file's s3_ prefix and its own parameter names
 {
     const s3_item_t *it = &g->item[k];
-    int64_t reach = 0;
-    for (int axis = 0; axis < 3; axis++) reach += (int64_t) LV_ABS(v[axis]) * (it->hi[axis] - it->lo[axis]);
+    if (it->hi[0] < it->lo[0]) return 0;   /* no corner: its box is empty (s3_bounds()) */
+    uint32_t reach = 0;   /* |v| near 2^15 (SCENE_TOWARD_CAMERA), sides < 2^16: under 2^15 x sqrt(3) x 2^16 < 2^32 */
+    for (int axis = 0; axis < 3; axis++) reach += (uint32_t) LV_ABS(v[axis]) * (uint32_t) (it->hi[axis] - it->lo[axis]);
     return reach;
 }
 
@@ -1581,11 +1638,10 @@ static int64_t s3_reach(const s3_t *g, uint16_t k, const int32_t v[3])
 static S3_ONCE uint16_t s3_take_deep(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3], uint16_t *deep)
 {
     uint32_t depth_span = (uint32_t) g->item[g->ord[b - 1]].depth - (uint32_t) g->item[g->ord[a]].depth;   /* sorted: >= 0 */
-    int64_t span = lumim_scale_floor(depth_span, S3_STRIDE, (uint32_t) (b - a));
-    int64_t reach[S3_DEEP];
+    uint32_t span = lumim_scale_floor(depth_span, S3_STRIDE, (uint32_t) (b - a)), reach[S3_DEEP];
     uint16_t count = 0;
     for (uint16_t position = a; position < b; position++) {
-        int64_t own = s3_reach(g, g->ord[position], v);
+        uint32_t own = s3_reach(g, g->ord[position], v);
         if (own <= span || (count == S3_DEEP && own <= reach[S3_DEEP - 1])) continue;
         uint16_t slot = count < S3_DEEP ? count++ : S3_DEEP - 1;
         while (slot > 0 && reach[slot - 1] < own) { reach[slot] = reach[slot - 1]; deep[slot] = deep[slot - 1]; slot--; }
@@ -1656,7 +1712,7 @@ static S3_ONCE bool s3_lift_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, ui
 static S3_ONCE void s3_place_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, const int32_t v[3])
 {
     const lv_area_t own = s3_screen_of(g, k);
-    int64_t broken = 0, fewest = 0;
+    uint32_t broken[2] = { 0, 0 }, fewest[2] = { 0, 0 };   /* two words, the high one first: up to 4096 weights under 2^33 */
     uint16_t at = a, after_last = a;   /* just after the last item it must follow */
     for (uint16_t position = a; position < b; position++) {
         lv_area_t overlap = own, other = s3_screen_of(g, g->ord[position]);
@@ -1664,9 +1720,11 @@ static S3_ONCE void s3_place_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, c
         int r = s3_sep(g, &g->item[g->ord[position]], &g->item[k], v);
         if (r != 1 && r != -1) continue;   /* no plane says: the windows' order stands */
         if (r == 1) after_last = (uint16_t) (position + 1);
-        int64_t weight = (int64_t) lv_area_get_width(&overlap) * lv_area_get_height(&overlap);
-        broken += r == 1 ? -weight : weight;   /* past an item it must follow, less broken; past one it must precede, more */
-        if (broken < fewest) { fewest = broken; at = (uint16_t) (position + 1); }
+        uint32_t high, low;   /* the overlap's area */
+        fixed_multiply_wide((uint32_t) lv_area_get_width(&overlap), (uint32_t) lv_area_get_height(&overlap), &high, &low);
+        if (r == 1) broken[0] -= high + (broken[1] < low), broken[1] -= low;   /* past an item it must follow, less broken */
+        else broken[1] += low, broken[0] += high + (broken[1] < low);          /* past one it must precede, more */
+        if (s3_wide_below(broken, fewest)) { memcpy(fewest, broken, sizeof broken); at = (uint16_t) (position + 1); }
     }
     if (s3_lift_deep(g, a, b, k, after_last, v)) return;
     memmove(&g->ord[at + 1], &g->ord[at], (size_t) (b - at) * sizeof g->ord[0]);
@@ -1899,8 +1957,11 @@ static void s3_layout(s3_t *g)
 {
     g->kx = (int32_t) lroundf(g->lay_w * g->scale[0] / 100.0f * S3_ONE);
     int32_t ky = (int32_t) lroundf(g->lay_h * g->scale[1] / 100.0f * S3_ONE);
-    g->kd = (int32_t) (((int64_t) ky * g->sp) >> 15);
-    g->kz = (int32_t) (((int64_t) ky * g->cp) >> 15);
+    uint32_t high, low;
+    fixed_multiply_signed(ky, g->sp, &high, &low);
+    g->kd = fixed_wide_floor(high, low, 15);
+    fixed_multiply_signed(ky, g->cp, &high, &low);
+    g->kz = fixed_wide_floor(high, low, 15);
     g->ox = (int32_t) lroundf(g->lay_w * g->at[0] / 100.0f * S3_ONE);
     g->oy = (int32_t) lroundf(g->lay_h * g->at[1] / 100.0f * S3_ONE);
     for (uint16_t k = 0; k < g->n_item; k++) {
@@ -2289,6 +2350,16 @@ typedef struct {
     bool plain;
 } scene_ink_t;
 
+/* (`first` x `dx` + `second` x `dy`) >> SCENE_TEXT_FRACTION, floored, as its low 32 bits: a row's first texel, Q16. */
+static int32_t scene_text_row(int32_t first, int32_t dx, int32_t second, int32_t dy)
+{
+    uint32_t high, low, second_high, second_low;
+    fixed_multiply_signed(first, dx, &high, &low);
+    fixed_multiply_signed(second, dy, &second_high, &second_low);
+    low += second_low;
+    return fixed_wide_floor(high + second_high + (low < second_low), low, SCENE_TEXT_FRACTION);
+}
+
 /* One pixel's alpha at texel (along, down), Q16: the mean of 4 taps at RAST_FULL, else the centre's own texel. */
 /* @cost O(1) per pixel; 4 texel reads at RAST_FULL, one else */
 static inline uint32_t scene_ink_alpha(const scene_bitmap_t *tx, uint8_t taps, uint8_t mode, const int32_t tap_along[4], const int32_t tap_down[4], int32_t along, int32_t down)
@@ -2340,7 +2411,7 @@ static void scene_text_glyph(scene_ink_t *ink, const lv_font_glyph_dsc_t *glyph,
     const int32_t down_low = -ink->reach, down_high = (glyph->box_h << SCENE_TEXT_FRACTION) + ink->reach;
     const int32_t dy = (int32_t) (((uint32_t) box.y1 << SCENE_TEXT_FRACTION) + (1u << (SCENE_TEXT_FRACTION - 1)) - (uint32_t) at[1]);
     const int32_t dx = (int32_t) (((uint32_t) box.x1 << SCENE_TEXT_FRACTION) + (1u << (SCENE_TEXT_FRACTION - 1)) - (uint32_t) at[0]);
-    int32_t row_along = (int32_t) (((int64_t) x->inverse[0] * dx + (int64_t) x->inverse[1] * dy) >> SCENE_TEXT_FRACTION), row_down = (int32_t) (((int64_t) x->inverse[2] * dx + (int64_t) x->inverse[3] * dy) >> SCENE_TEXT_FRACTION);
+    int32_t row_along = scene_text_row(x->inverse[0], dx, x->inverse[1], dy), row_down = scene_text_row(x->inverse[2], dx, x->inverse[3], dy);
     for (int32_t y = box.y1; y <= box.y2; y++, row_along += x->inverse[1], row_down += x->inverse[3]) {   /* a row down adds inverse[1], inverse[3] whole */
         int32_t along = row_along, down = row_down;
         if (ink->plain) rast_row_at(target, y);
