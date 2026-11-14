@@ -199,17 +199,17 @@ static bool tree_holds_candidate(const tree_candidate_t *holder, bool exact, int
 static const tree_candidate_t *tree_pick(lv_point_t p, bool exact, int drag, const tree_node_t *except)
 {
     const tree_candidate_t *best = NULL;
-    int64_t best_d2 = 0;
+    int64_t best_squared_distance = 0;
     for (int index = 0; index < s_tree_input.n_candidates; index++) {
         const tree_candidate_t *candidate = &s_tree_input.candidate[index];
-        const tree_node_t *r = candidate->record;
+        const tree_node_t *record = candidate->record;
         if (candidate->exact != exact || (drag >= 0 && candidate->drag != (drag == 1))) continue;
-        if (except && (r == except || tree_is_above(tree_candidate_record(candidate), (int) (except - s_tree.n)))) continue;
+        if (except && (record == except || tree_is_above(tree_candidate_record(candidate), (int) (except - s_tree.n)))) continue;
         if (tree_holds_candidate(candidate, exact, drag)) continue;
-        int64_t d2 = zone_d2((zone_box_t) { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 }, p.x, p.y);
-        if (!best || d2 <= best_d2) {
+        int64_t squared_distance = zone_d2((zone_box_t) { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 }, p.x, p.y);
+        if (!best || squared_distance <= best_squared_distance) {
             best = candidate;
-            best_d2 = d2;
+            best_squared_distance = squared_distance;
         }
     }
     return best;
