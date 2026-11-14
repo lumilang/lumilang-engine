@@ -590,9 +590,7 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
         bytes += 3 * node_bytes(LUMIVV_BOX)
                + cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
-#if LUMILANG_RECORDS
     bytes = LUMILANG_RECORDS_POOL_BYTES;   /* the walk still counts the nodes, the depth and the pages */
-#endif
     return bytes;
 }
 
@@ -707,7 +705,6 @@ static lumilang_err_t budget_check(const parsed_t *p, const lv_obj_t *parent)
 /* LVGL's software radius masks grow with the screen and no widget charge covers them: the circle cache keeps
  * radius*6+6 B per radius drawn (kept between refreshes, patches/lvgl/0007), and computing one takes (radius+1)*16 B
  * in one block. Radii exist only after the layout, so the laid-out tree is read (#3358). @req CAP-1 */
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock draws nothing: no mask, no cache */
 #define MASK_RADII LV_DRAW_SW_CIRCLE_CACHE_SIZE
 typedef struct { int32_t radius[MASK_RADII]; int count; } mask_radii_t;
 
@@ -809,9 +806,6 @@ static size_t mask_bytes(lv_obj_t *screen)
     }
     return bytes;
 }
-#else
-static size_t mask_bytes(lv_obj_t *screen) { (void) screen; return 0; }
-#endif
 
 /* The laid-out tree under `screen` refused when its masks would cut into LUMILANG_POOL_RESERVE; a radius a later state
  * patch grows is not seen. @req CAP-1 */

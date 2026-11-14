@@ -90,9 +90,7 @@ typedef struct {
 /* The document being built (s_doc_building, lumilang_internal.h) and its table, until adopted: a group laid out before
  * then reads through it. */
 static const lumilang_scopes_t *s_scopes_building;
-#if LUMILANG_RECORDS
 static const luminode_doc_t *s_state_building;   /* the state it is built from: a look an event turns mid-build reads it */
-#endif
 
 /* A verb bound from an each item points into the state, so the state lives as
  * long as the widgets that can emit it. */
@@ -134,13 +132,11 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 
 /* Documents rendered into somebody else's container. Keyed by the CONTAINER,
  * because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS 3
+#define LUMILANG_SHEETS 4   /* the FPS graph (UI-33) holds one while it is on; the other sheets keep theirs */
 static struct {
     lv_obj_t *at;
     parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
-#if LUMILANG_RECORDS
     lv_area_t room;   /* the container's content box its records were laid out in */
-#endif
 } s_sheets[LUMILANG_SHEETS];
 
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
@@ -155,7 +151,6 @@ static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 }
 
 /* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
-#if LUMILANG_RECORDS
 /* The parsed set a sheet holds `doc` in, or NULL. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
 static const parsed_t *sheet_holding(const luminode_doc_t *doc)
@@ -178,23 +173,13 @@ static lv_area_t *sheet_room(const lv_obj_t *container)
  * holds it, the building table and the state it is built from for the one being built (a look or a focus move during a
  * build). */
 static ctx_t doc_ctx(const luminode_doc_t *doc, uint16_t fs)
-#else
-static ctx_t screen_ctx(uint16_t fs)
-#endif
 {
-#if LUMILANG_RECORDS
     bool held = doc == s_doc_owned;
     const parsed_t *sheet = held ? NULL : sheet_holding(doc);
     const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : sheet ? sheet->state : NULL;
     return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : sheet ? sheet->names : NULL,
                      .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
-#else
-    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
-                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
-#endif
 }
-#if LUMILANG_RECORDS
 
 /* The screen's document: the owned one, else the one being built. */
 static ctx_t screen_ctx(uint16_t fs) { return doc_ctx(s_doc_owned ? s_doc_owned : s_doc_building, fs); }
-#endif

@@ -67,17 +67,6 @@ static uint32_t scroll_key(lv_obj_t *o, uint32_t up, uint32_t at)
     return lumim_fnv(lumim_fnv(up, &at, sizeof at), &cls, sizeof cls);
 }
 
-/* A list item's `key`, else `id`, in state; 0 for none. */
-/* @cost O(keys) per call; bounded: an item's keys */
-static uint32_t virt_key_at(lumiv_t item)
-{
-    lumiv_t k = lumiv_get_name(item, "key", 3);
-    if (!lumiv_ok(k)) k = lumiv_get_name(item, "id", 2);
-    unsigned len = 0;
-    const char *s = lumiv_span(k, &len);
-    return s && len ? lumim_fnv(LUMIM_FNV0 ^ 0x5a, s, len) | 2u : 0;
-}
-
 static bool scrolls_x(lv_obj_t *o)
 {
     lv_dir_t d = lv_obj_get_scroll_dir(o);
@@ -113,17 +102,6 @@ static lv_obj_t *first_in_view(lv_obj_t *o, bool x, uint32_t *at, int32_t *off)
     return best;
 }
 
-/* A list's item in view is its own logical one, not what its window's coordinates say (#186). */
-/* @cost O(items) per call; items = the list's, lumiv_at walks view_first siblings */
-static void keep_virt(const lumilang_virt_state_t *vt, scroll_pos_t *k)
-{
-    int32_t px = vt->scroll_x ? k->x : k->y;
-    k->idx = vt->pub.view_first;
-    k->off = vt->pub.paged ? 0 : px - k->idx / vt->items_per_line * vt->pitch;
-    uint32_t s = k->idx < vt->pub.items ? virt_key_at(lumiv_at(vt->arr, (unsigned) k->idx)) : 0;
-    k->item = s ? s : KEY_BY_INDEX;
-}
-
 /* @cost O(children + items) per scroller; as first_in_view, keep_virt */
 static void keep_one(lv_obj_t *o, uint32_t key)
 {
@@ -132,46 +110,15 @@ static void keep_one(lv_obj_t *o, uint32_t key)
     if (!x && !y && lv_obj_get_scroll_bottom(o) <= 0 && lv_obj_get_scroll_right(o) <= 0) return;
     scroll_pos_t *k = &s_keep[s_n_keep++];
     *k = (scroll_pos_t) { .box = key, .idx = -1, .x = x, .y = y };
-    const lumilang_virt_state_t *list = virtual_list_state(o);
-    if (list) {
-        if (list->measured && list->pub.items > 0) keep_virt(list, k);
-        return;
-    }
     uint32_t at = 0;
     lv_obj_t *ch = first_in_view(o, scrolls_x(o), &at, &k->off);
     if (ch) k->item = scroll_key(ch, key, at);
-}
-
-/* Where a list's kept item sits now: by its key, else the index it had (negative: none). */
-/* @cost O(items x keys) per call; items = the list's, keys as virt_key_at */
-static int list_anchor_index(const lumilang_virt_state_t *list, const scroll_pos_t *keep)
-{
-    int position = 0;
-    if (keep->item != KEY_BY_INDEX)
-        LUMIV_FOREACH(item, list->arr) {
-            if (virt_key_at(item) == keep->item) return position;
-            position++;
-        }
-    return keep->idx;
-}
-
-/* Where a list's kept item starts now; false before the list measured, or when the item is gone. */
-/* @cost O(items x keys) per call; as list_anchor_index */
-static bool list_anchor_px(const lumilang_virt_state_t *list, const scroll_pos_t *keep, int32_t *px)
-{
-    int index = list_anchor_index(list, keep);
-    if (index < 0 || index >= list->pub.items || !list->measured) return false;
-    *px = list->pub.paged ? (list->page_items ? index / list->page_items : 0) * list->viewport
-                          : index / list->items_per_line * list->pitch + keep->off;
-    return true;
 }
 
 /* Where the kept item starts now, as this container's scroll offset. */
 /* @cost O(children + items x keys) per scroller; items = the list's, keys as virt_key_at */
 static bool anchor_px(lv_obj_t *o, const scroll_pos_t *k, bool x, int32_t *px)
 {
-    const lumilang_virt_state_t *list = virtual_list_state(o);
-    if (list) return list_anchor_px(list, k, px);
     lv_area_t view, a;
     lv_obj_get_content_coords(o, &view);
     uint32_t n = lv_obj_get_child_count(o);
