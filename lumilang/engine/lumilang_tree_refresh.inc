@@ -112,7 +112,7 @@ static void tree_inv(const lv_area_t *a)
  * An arc's knob blends 2 px past its box, less its padding (arc_event()'s REFR_EXT_DRAW_SIZE answer). */
 static int32_t tree_knob_draw_reach(const tree_node_t *r)
 {
-    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(record_get_padding(r, 0), record_get_padding(r, 1)), LV_MAX(record_get_padding(r, 2), record_get_padding(r, 3))), 0);
+    if (r->kind == TK_ARC) return LV_MAX(2 - record_get_padding(r), 0);
     return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 + 2 : 0;
 }
 
@@ -152,8 +152,8 @@ static void tree_invalidate(const tree_node_t *record, int32_t grow)
 }
 
 /* looks: `area` as record `r`'s transform layer draws it at `scale` (of LV_SCALE_NONE), or with `back` the part of
- * the record the layer must hold to cover it: lv_obj_get_transformed_area() about the box's centre, where a look's
- * pivot of 50 % lies (transform_point_array(), look_pivot_centre()). */
+ * the record the layer must hold to cover it: its corners scaled about the box's centre, as
+ * lv_obj_get_transformed_area() scales an object's, where a look's pivot of 50 % lies (lv_point_array_transform()). */
 static void tree_scaled_area(const tree_node_t *r, int32_t scale, bool back, lv_area_t *area)
 {
     lv_point_t pivot = { r->x + r->w / 2, r->y + r->h / 2 };

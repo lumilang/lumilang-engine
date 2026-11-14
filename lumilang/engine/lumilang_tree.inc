@@ -73,7 +73,7 @@ typedef struct {
     int16_t w_spec, h_spec;            /* TS_* or px */
     int16_t min_w, min_h, max_w, max_h;   /* a floor and a ceiling on a worked-out size; 0 and INT16_MAX unstated */
     int16_t x, y, w, h;                /* the box on the screen, scroll applied */
-    int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_padding) */
+    int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_side_padding) */
     uint8_t border;                    /* the border width that applies: `border-width`, or the no-ladder hairline's */
     uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
     int16_t radius;
@@ -193,7 +193,8 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 /* The scrollbar lane apply_scroll() adds to a scroller's padding (2.5 mm at the panel's dpi): right for y, bottom for x. */
 static int16_t s_scroll_lane;
 #define record_lane_flag(side) ((side) == 1 ? TF_SCROLL_Y : (side) == 2 ? TF_SCROLL_X : 0)
-#define record_get_padding(record, side) ((record)->padding + (((record)->flags & record_lane_flag(side)) ? s_scroll_lane : 0))
+#define record_get_padding(record) ((record)->padding)   /* no lane: only where the kind cannot scroll (tree_spacing) */
+#define record_get_side_padding(record, side) (record_get_padding(record) + (((record)->flags & record_lane_flag(side)) ? s_scroll_lane : 0))
 #define record_set_padding(record, value) ((record)->padding = (value))
 #define record_get_gap(record) ((record)->gap)
 #define record_set_gap(record, value) ((record)->gap = (value))
@@ -239,17 +240,20 @@ static int16_t s_scroll_lane;
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
 
-/* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
- * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
+/* The record after `at` in the order the tree is drawn and dumped in: its first child (unless `into` is false), else the
+ * next of its parent's children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
  * order; a part that first shows later has its records at the array's end (tree_show), in their place by these links. */
 /* @cost O(depth) per step; depth <= LUMILANG_MAX_DEPTH, the climb from a last child */
-static uint16_t tree_after(uint16_t at)
+static uint16_t tree_step(uint16_t at, bool into)
 {
-    if (s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
+    if (into && s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
     for (; at != TREE_NONE; at = s_tree.n[at].parent)
         if (s_tree.n[at].next != TREE_NONE) return s_tree.n[at].next;
     return TREE_NONE;
 }
+
+/* @cost O(depth) per step; as tree_step */
+static uint16_t tree_after(uint16_t at) { return tree_step(at, true); }
 
 /* layers: a layer that is up is a scrim beside the document's root (no parent; the root is the first record and the
  * scrims follow it by `next`, in the document's order), its sheet the scrim's one child, the layer's root under that. */

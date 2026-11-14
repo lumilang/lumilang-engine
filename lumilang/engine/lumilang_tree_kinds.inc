@@ -139,7 +139,8 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
     lv_area_t box = { 0, 0, -1, -1 };
     if (r) tree_area(r, &box);
     if (outer) *outer = box;
-    if (content) *content = r ? (lv_area_t) { box.x1 + record_get_padding(r, 3), box.y1 + record_get_padding(r, 0), box.x2 - record_get_padding(r, 1), box.y2 - record_get_padding(r, 2) } : box;
+    int32_t padding = r ? record_get_padding(r) : 0;
+    if (content) *content = (lv_area_t) { box.x1 + padding, box.y1 + padding, box.x2 - padding, box.y2 - padding };
 }
 
 /* lv_obj_invalidate_area() of a hosted group: the area cut by its record's box and every ancestor's, nothing while one
@@ -396,7 +397,7 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value, false);
     if (state_binding(value) && lumiv_eased(value) && !s_tree_trial) {
-        ease_track(value.h, ease_of(value, 0), have->value, false);
+        ease_keep(value.h, ease_of(value, 0), have->value, 0, false);
         have->ease = ease_slot_of(value);
     }
     return true;
@@ -464,11 +465,10 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
     return tree_turn_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
 }
 
-/* motion: an eased `rotate` that reads the state keeps a slot for its sweep, as lumip_add_scoped() seeds one for an
- * object's line: a patch then reads the turn through it (rotate_value(): ease_live()) and each frame of the sweep
- * feeds the line (tree_turns_eased()). False: no slot could be kept in a part first shown by a patch (ease_track()
- * tracks in a recording build only); the object path builds the document again there (gate_build(): s_ease_missed),
- * and so does the show turned back. */
+/* motion: an eased `rotate` that reads the state keeps a slot for its sweep: a patch then reads the turn through it
+ * (rotate_value(): ease_live()) and each frame of the sweep feeds the line (tree_turns_eased()). False: no slot could
+ * be kept in a part first shown by a patch (ease_track() tracks in a recording build only); tree_show() refuses that
+ * part ("ease") and the document is built again. */
 /* @cost O(eases + program) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track and tree_turn_reads */
 static bool tree_turn_tracked(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
@@ -665,7 +665,7 @@ static void tree_arc_moved(uint16_t at, const arc_shape_t *was, const arc_shape_
     lv_area_t reach, moved[4];
     lv_point_t centre;
     tree_area(r, &reach);
-    int32_t radius = arc_centre_in(&reach, record_get_padding(r, 3), record_get_padding(r, 1), record_get_padding(r, 0), record_get_padding(r, 2), &centre), grow = tree_knob_draw_reach(r);
+    int32_t padding = record_get_padding(r), radius = arc_centre_in(&reach, padding, padding, padding, padding, &centre), grow = tree_knob_draw_reach(r);
     lv_area_increase(&reach, grow, grow);
     s_tree_compose.copy_touch(at);   /* compose: the copies holding it are stale */
     int n = 0;
