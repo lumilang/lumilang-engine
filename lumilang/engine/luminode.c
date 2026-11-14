@@ -561,7 +561,7 @@ static uint16_t value_begin(luminode_stream_t *b)
 static bool is_wide(unsigned type, uint32_t v)
 {
     if ((type & LUMINODE_TYPE_MASK) == LUMIN_INT) return (int32_t) v != (int16_t) v;
-    return (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_HEX) && v > 0xFFFFu;
+    return v > 0xFFFFu && (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_HEX);
 }
 
 /* The value of node `h`, the last made; a wide one takes the next node too. */
@@ -1318,7 +1318,7 @@ static void drop_unknown(luminode_doc_t *d, unsigned *u, unsigned *uw, unsigned 
 static unsigned drop_span(const luminode_doc_t *doc, unsigned old_node)
 {
     const luminode_t *node = luminode_nd(doc, (uint16_t) old_node);
-    return luminode_container(luminode_mt(node)) ? node->pl : luminode_mt(node) & LUMINODE_F_WIDE ? 2u : 1u;
+    return luminode_container(luminode_mt(node)) ? node->pl : 1u + luminode_mt(node) / LUMINODE_F_WIDE;
 }
 
 /* `copy` nodes from old node `old_node` kept as new node `new_node` (moved once something has gone), and the member of
@@ -1495,7 +1495,7 @@ static const char *name_at(const luminode_doc_t *doc, const luminode_t *node, ui
 static uint16_t member_after(const luminode_t *node, uint16_t handle)
 {
     unsigned meta = luminode_mt(node);
-    return meta & LUMINODE_F_LAST ? 0u : (uint16_t) (handle + (luminode_container(meta) ? node->pl : meta & LUMINODE_F_WIDE ? 2u : 1u));
+    return meta & LUMINODE_F_LAST ? 0u : (uint16_t) (handle + (luminode_container(meta) ? node->pl : 1u + meta / LUMINODE_F_WIDE));
 }
 
 /* luminode_same_value() of two same-named members, a leaf compared in place: half its cost on a state's members. */
@@ -1616,6 +1616,8 @@ uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *p
     return 0;
 }
 
+_Static_assert(LUMINODE_F_WIDE == 0x80u, "a leaf steps 1 + meta / LUMINODE_F_WIDE: the wide bit is the meta byte's top bit");
+
 /* One loop over the members' nodes, no call a member: most lookups find their key, or miss, within two or three. */
 /* @cost O(members) per lookup; members <= 48 */
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
@@ -1627,7 +1629,7 @@ uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
         unsigned m = luminode_mt(c);
         if ((int) luminode_ky(c) == key) return (uint16_t) k;
         if (m & LUMINODE_F_LAST) return 0;
-        k += luminode_container(m) ? c->pl : m & LUMINODE_F_WIDE ? 2u : 1u;
+        k += luminode_container(m) ? c->pl : 1u + m / LUMINODE_F_WIDE;
     }
 }
 
@@ -1649,7 +1651,7 @@ uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, cons
                 return (uint16_t) k;
         }
         if (m & LUMINODE_F_LAST) return 0;
-        k += luminode_container(m) ? c->pl : m & LUMINODE_F_WIDE ? 2u : 1u;
+        k += luminode_container(m) ? c->pl : 1u + m / LUMINODE_F_WIDE;
     }
 }
 

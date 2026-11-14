@@ -303,7 +303,7 @@ __attribute__((noinline)) static bool sizes_held(lumiv_t style)
     for (int key = LUMIK_WIDTH;; key = LUMIK_HEIGHT) {
         lumiv_t size = lumiv_get(style, key);
         unsigned length = 0;
-        const char *text = lumis_expr_text(size, &length);
+        const char *text = lumiv_is_bound(size) ? lumis_expr_text(size, &length) : NULL;
         if (text && memchr(text, '%', length)) return true;   /* "50 % 3" too: never less */
         if (lumiv_vocab(size) == LUMIVV_PCT && luminode_int(size.d, size.h) % 100) return true;
         if (key == LUMIK_HEIGHT) return false;
@@ -413,8 +413,9 @@ static lumiv_t page_hidden(lumiv_t node)
 /* @cost O(len) per call; len <= 200 (a `hidden` expression's text) */
 static bool page_of(lumiv_t node, page_t *pg)
 {
+    lumiv_t hidden = page_hidden(node);
     unsigned len = 0;
-    const char *s = lumis_expr_text(page_hidden(node), &len);
+    const char *s = lumiv_is_bound(hidden) ? lumis_expr_text(hidden, &len) : NULL;
     if (!s) return false;
     const char *end = s + len;
     if (len > 1 && *s == '{' && end[-1] == '}') s++, end--;   /* a value string: its one expression @req FMT-29 */

@@ -110,12 +110,15 @@ static lumiv_t lumis_expr_src(lumiv_t value)
     return type == LUMIN_OBJECT ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none();
 }
 
-/* Whether `value` has a program text: a value program, or an `expr` string. */
-static bool lumis_expr_has(lumiv_t value)
+/* Whether lumis_expr_src()'s `source` is a text a program compiles from: an `expr` string or a value program. */
+static bool lumis_expr_source_is_text(lumiv_t source)
 {
-    lumiv_t source = lumis_expr_src(value);
-    return lumiv_is_str(source) || lumiv_is_program(source);
+    int type = lumiv_type(source);
+    return type == LUMIN_STRING || type == LUMIN_PROGRAM;
 }
+
+/* Whether `value` has a program text: a value program, or an `expr` string. */
+static bool lumis_expr_has(lumiv_t value) { return lumis_expr_source_is_text(lumis_expr_src(value)); }
 
 /* The text of lumis_expr_src(`value`), NOT NUL-terminated for an `expr` string; NULL with `*length` 0 when it has none. */
 static const char *lumis_expr_text(lumiv_t value, unsigned *length)
@@ -184,7 +187,7 @@ LUMILANG_HOT static lumis_expr_t *lumis_expr_lookup(const lumilang_scopes_t *tab
 static lumis_expr_t *lumis_expr_take(const lumilang_scopes_t *shared, lumiv_t value, bool line, bool keep)
 {
     lumiv_t source = lumis_expr_src(value);
-    if (!shared || !(lumiv_is_str(source) || lumiv_is_program(source))) return NULL;
+    if (!shared || !lumis_expr_source_is_text(source)) return NULL;
     lumilang_scopes_t *table = (lumilang_scopes_t *) shared;   /* its compiles come and go, its scopes stay */
     uint16_t at;
     uint32_t key;
@@ -214,7 +217,7 @@ static const value_code_t *lumis_expr_find(const lumilang_scopes_t *table, lumiv
     lumiv_t source = lumis_expr_src(value);
     uint16_t at;
     uint32_t key;
-    const lumis_expr_t *entry = table && (lumiv_is_str(source) || lumiv_is_program(source)) ? lumis_expr_lookup(table, source, false, &at, &key) : NULL;
+    const lumis_expr_t *entry = table && lumis_expr_source_is_text(source) ? lumis_expr_lookup(table, source, false, &at, &key) : NULL;
     return entry ? &entry->e : NULL;
 }
 
@@ -941,9 +944,10 @@ static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d
 /* @cost O(len + params) per call; len <= 255, params <= 11 */
 static const char *binding_key(lumiv_t v, unsigned *len)
 {
-    lumiv_t key;
+    lumiv_t key = lumiv_get(v, LUMIK__);
     *len = 0;
-    if (!lumiv_is_program(v)) return lumiv_is_str(key = lumiv_get(v, LUMIK__)) ? lumiv_span(key, len) : NULL;
+    if (lumiv_is_str(key)) return lumiv_span(key, len);
+    if (!lumiv_is_program(v)) return NULL;
     unsigned n = 0;
     const char *k = lumis_expr_text(v, &n);
     const lumilang_scopes_t *t;
