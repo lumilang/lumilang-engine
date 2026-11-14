@@ -1,7 +1,6 @@
 #pragma once
-/* The object an `image` node becomes: a plain object that sizes, fits, turns and scales a picture in memory as
- * lv_image did and draws it with lv_draw_image, from lumilang_cache.inc's scaled copy where one is kept. A part of
- * lumilang.c. @req UI-124 @req UI-60 */
+/* A picture's fit, place, turn and scale as lv_image had them, which image records are drawn by; and the setters a
+ * look still calls on an image object. A part of lumilang.c. @req UI-124 @req UI-60 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -17,8 +16,6 @@ typedef struct {
     uint8_t align;             /* lv_image_align_t */
     bool scaled;               /* its draws are kept scaled (scaled_watch()) */
 } lumilang_image_t;
-
-_Static_assert(offsetof(lumilang_image_t, source) == sizeof(lv_obj_t), "lvmock's lv_image_get_src() reads the source that follows the lv_obj_t");
 
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 
@@ -243,158 +240,4 @@ static void picture_set_source(lv_obj_t *object, const lv_image_dsc_t *source)
     lv_obj_invalidate(object);
 }
 
-/* The draw descriptor lv_image drew `object` with, and in `drawn` the area it drew into. */
-static void picture_describe(lv_obj_t *object, lv_layer_t *layer, lv_draw_image_dsc_t *draw, lv_area_t *drawn)
-{
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    lv_draw_image_dsc_init(draw);
-    draw->base.layer = layer;
-    lv_obj_init_draw_image_dsc(object, LV_PART_MAIN, draw);
-    picture_pivot(object, &draw->pivot);
-    draw->scale_x = image->scale_x;
-    draw->scale_y = image->scale_y;
-    draw->rotation = image->rotation;
-    draw->antialias = PICTURE_ANTIALIAS;
-    draw->blend_mode = LV_BLEND_MODE_NORMAL;
-    draw->src = image->source;
-    draw->clip_radius = lv_obj_get_style_radius(object, LV_PART_MAIN);
-    picture_place(&object->coords, image->width, image->height, (lv_image_align_t) image->align, image->scale_x,
-                  image->offset, &draw->image_area);
-    *drawn = draw->image_area;
-}
-
-/* Whether `image` is a picture drawn unturned and at a scale other than 1. */
-static bool picture_scaled(const lumilang_image_t *image)
-{
-    if (!image->scaled || !image->source || image->rotation || !image->width || !image->height) return false;
-    return image->scale_x && image->scale_y && (image->scale_x != LV_SCALE_NONE || image->scale_y != LV_SCALE_NONE);
-}
-
-/* The picture lumilang_cache.inc may keep scaled: unturned, scaled, uncompressed A8, RGB565 or RGB565A8; no style read. */
-static const lv_image_dsc_t *picture_cache_source(const lumilang_image_t *image)
-{
-    if (!picture_scaled(image)) return NULL;
-    const lv_image_dsc_t *source = image->source;
-    lv_color_format_t format = source->header.cf;
-    if (!source->data || (source->header.flags & LV_IMAGE_FLAGS_COMPRESSED)) return NULL;
-    return format == LV_COLOR_FORMAT_A8 || format == LV_COLOR_FORMAT_RGB565 || format == LV_COLOR_FORMAT_RGB565A8
-               ? source : NULL;
-}
-
-/* @cost O(pictures + width x height) per draw; as scaled_copy */
-static void picture_draw(lv_obj_t *object, lv_layer_t *layer)
-{
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    if (!image->width || !image->height || !image->scale_x || !image->scale_y || !image->source) return;
-    lv_draw_image_dsc_t draw;
-    lv_area_t drawn;
-    picture_describe(object, layer, &draw, &drawn);
-    const lv_image_dsc_t *source = s_surf_filling || !cache_enabled() ? NULL : picture_cache_source(image);
-    lv_area_t copy;
-    if (source && scaled_copy(object, &draw, image->width, image->height, &copy)) drawn = copy;
-    lv_draw_image(layer, &draw, &drawn);
-}
-
-/* lv_image's answer: its picture covers the area only opaque, unturned, and within its box as scaled. */
-static void picture_cover(lv_obj_t *object, lv_cover_check_info_t *info)
-{
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    if (info->res == LV_COVER_RES_MASKED) return;
-    if (!image->source || lv_color_format_has_alpha(image->source->header.cf) || image->rotation
-        || lv_obj_get_style_image_opa(object, LV_PART_MAIN) != LV_OPA_COVER) {
-        info->res = LV_COVER_RES_NOT_COVER;
-        return;
-    }
-    lv_area_t area = object->coords;
-    if (image->scale_x != LV_SCALE_NONE || image->scale_y != LV_SCALE_NONE) {
-        picture_box_area(object, &area);
-        lv_area_move(&area, object->coords.x1, object->coords.y1);
-    }
-    if (!lv_area_is_in(info->area, &area, 0)) info->res = LV_COVER_RES_NOT_COVER;
-}
-
-/* As lv_image: hit where it is drawn when transformed at its picture's own size, else anywhere in its click area. */
-static void picture_hit(lv_obj_t *object, lv_hit_test_info_t *info)
-{
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    lv_area_t area;
-    if (image->width == lv_obj_get_width(object) && image->height == lv_obj_get_height(object) && picture_transformed(image)) {
-        picture_box_area(object, &area);
-        lv_area_move(&area, object->coords.x1, object->coords.y1);
-    } else {
-        lv_obj_get_click_area(object, &area);
-    }
-    info->res = lv_area_is_point_on(&area, info->point, 0);
-}
-
-static void picture_init(const lv_obj_class_t *object_class, lv_obj_t *object)
-{
-    (void) object_class;
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    image->width = lv_obj_get_width(object);
-    image->height = lv_obj_get_height(object);
-    image->scale_x = image->scale_y = LV_SCALE_NONE;
-    image->pivot = (lv_point_t) { LV_PCT(50), LV_PCT(50) };
-    image->align = LV_IMAGE_ALIGN_CENTER;
-    lv_obj_set_clickable(object, false);
-    lv_obj_set_adv_hittest(object, true);
-}
-
-/* @cost O(pictures) per deleted image; as scaled_forget */
-static void picture_release(const lv_obj_class_t *object_class, lv_obj_t *object)
-{
-    (void) object_class;
-    if (((lumilang_image_t *) object)->scaled) scaled_forget(object);
-}
-
-/* @cost O(pictures + width x height) per event; as picture_draw */
-static void picture_event(const lv_obj_class_t *object_class, lv_event_t *event)
-{
-    if (lv_obj_event_base(object_class, event) != LV_RESULT_OK) return;
-    lv_event_code_t code = lv_event_get_code(event);
-    lv_obj_t *object = lv_event_get_current_target(event);
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    if (code == LV_EVENT_STYLE_CHANGED) {
-        lv_obj_refresh_ext_draw_size(object);
-    } else if (code == LV_EVENT_REFR_EXT_DRAW_SIZE && picture_transformed(image)) {
-        int32_t *size = lv_event_get_param(event);
-        lv_area_t area;
-        picture_box_area(object, &area);
-        int32_t reach = picture_box_reach(&area, lv_obj_get_width(object), lv_obj_get_height(object));
-        *size = LV_MAX(*size, reach);
-    } else if (code == LV_EVENT_SIZE_CHANGED && picture_fitted(image)) {
-        picture_fit(object);
-        if (picture_transformed(image)) lv_obj_refresh_ext_draw_size(object);
-    } else if (code == LV_EVENT_HIT_TEST) {
-        picture_hit(object, lv_event_get_param(event));
-    } else if (code == LV_EVENT_GET_SELF_SIZE) {
-        lv_point_t *size = lv_event_get_param(event);
-        *size = (lv_point_t) { image->width, image->height };
-    } else if (code == LV_EVENT_COVER_CHECK) {
-        picture_cover(object, lv_event_get_param(event));
-    } else if (code == LV_EVENT_DRAW_MAIN) {
-        picture_draw(object, lv_event_get_layer(event));
-    }
-}
-
-static const lv_obj_class_t lumilang_image_class = {
-    .base_class = &lv_obj_class,
-    .constructor_cb = picture_init,
-    .destructor_cb = picture_release,
-    .event_cb = picture_event,
-    .width_def = LV_SIZE_CONTENT,
-    .height_def = LV_SIZE_CONTENT,
-    .instance_size = sizeof(lumilang_image_t),
-    .name = "lumilang_image",
-};
-
-static int32_t picture_scale(lv_obj_t *object) { return ((lumilang_image_t *) object)->scale_x; }
-
-#if LUMILANG_RECORDS
 bool lumilang_image_is(lv_obj_t *object) { (void) object; return false; }   /* a picture is a record here */
-#else
-bool lumilang_image_is(lv_obj_t *object) { return picture_is(object); }
-#endif
-void lumilang_image_set_rotation(lv_obj_t *image, int32_t rotation) { picture_set_rotation(image, rotation); }
-void lumilang_image_set_scale(lv_obj_t *image, int32_t scale) { picture_set_scale(image, scale); }
-int32_t lumilang_image_get_scale(lv_obj_t *image) { return picture_scale(image); }
