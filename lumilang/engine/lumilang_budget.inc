@@ -779,14 +779,6 @@ static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
     part_radii(radii, widget, LV_PART_MAIN, half);
     part_radii(radii, widget, LV_PART_INDICATOR, half);
     part_radii(radii, widget, LV_PART_KNOB, half);
-    if (arc_is(widget)) {
-        /* lumilang_arc.inc strokes track and swept part on one ring, rounded, and its knob is a disc as wide as the stroke */
-        lv_point_t centre;
-        int32_t radius = arc_centre(widget, &centre), width = arc_of(widget)->width;
-        radius_note(radii, radius);
-        radius_note(radii, radius - width);
-        radius_note(radii, width / 2);
-    }
     const shapes_t *group = shapes_of(widget);
     if (group) shapes_radii(radii, group);
     return LV_OBJ_TREE_WALK_NEXT;

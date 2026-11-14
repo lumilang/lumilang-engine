@@ -1,6 +1,6 @@
-/* The native object base: an arc, the one kind LumiLang still makes as an object, is a class made from one kind record,
- * routed through one event handler, read and set through one value interface and repainted by one helper; and the
- * eases and press look every control record shares. A part of lumilang.c. @req UI-124 */
+/* The native object base: a class made from one kind record, routed through one event handler and read and set through
+ * one value interface; no kind is made any more (an arc is a record), so it answers for no object until lumilang_focus.inc's
+ * object stops go; and the eases and press look every control record shares. A part of lumilang.c. @req UI-124 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -31,25 +31,7 @@ static void native_event(const lv_obj_class_t *object_class, lv_event_t *event)
     else if (kind->event) kind->event(object, event);
 }
 
-static bool native_is(const lv_obj_t *object, const native_kind_t *kind)
-{
-    return object && lv_obj_check_type(object, &kind->object_class);
-}
-
-/* What moved from `was` to `now`, each grown by `edge`: one area where the two meet, else each on its own. */
-static void native_repaint(lv_obj_t *object, lv_area_t was, lv_area_t now, int32_t edge)
-{
-    lv_area_increase(&was, edge, edge);
-    lv_area_increase(&now, edge, edge);
-    if (lv_area_is_on(&was, &now)) {
-        lv_area_join(&was, &was, &now);
-        lv_obj_invalidate_area(object, &was);
-        return;
-    }
-    lv_obj_invalidate_area(object, &was);
-    lv_obj_invalidate_area(object, &now);
-}
-
+/* @lv-obj-del FA1 native_is: lv_obj_check_type -> native_kind_of */
 static const native_kind_t *native_kind_of(const lv_obj_t *object)
 {
     const lv_obj_class_t *object_class = object ? lv_obj_get_class(object) : NULL;
@@ -73,7 +55,7 @@ static bool native_holds_value(const lv_obj_t *object)
     return kind && kind->value;
 }
 
-/* A value a key edits: a kind with a value whose class says editable (an arc). */
+/* A value a key edits: a kind with a value whose class says editable. */
 static bool native_editable(lv_obj_t *object)
 {
     return native_holds_value(object) && lv_obj_is_editable(object);
