@@ -2880,6 +2880,11 @@ LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const area16_t *r)
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
+LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t *cc)
+{
+    return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 };
+}
+
 LUMIV_INLINE lv_area_t area16_on_screen(area16_t a, const lv_area_t *cc) { return (lv_area_t) { a.x1 + cc->x1, a.y1 + cc->y1, a.x2 + cc->x1, a.y2 + cc->y1 }; }
 
 /* The box `g` is laid out in and drawn from, on the screen: its content box. */
