@@ -288,9 +288,13 @@ static tree_t *s_tree_list;                        /* the trees alive, the newes
  * places); no text, paint, press, look, hosted group, line or copy is made. */
 static bool s_tree_trial;
 
-/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, and how far the
- * lists it adds to had come: all past these goes when it closes. */
-static struct { uint16_t record, lay, readings, frames, icons, blocks; uint8_t flags; } s_tree_tried;
+/* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
+typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
+
+/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, how far the lists it
+ * adds to had come (all past these goes when it closes), and the records it read and let go of already, which count
+ * against TREE_MAX as if held. */
+static struct { uint16_t record, frames, dropped; uint8_t flags; tree_mark_t mark; } s_tree_tried;
 
 static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
 
@@ -298,7 +302,16 @@ static bool s_tree_showing;   /* a part is being added at its first show: the re
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
 
 /* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
-static bool tree_contained(const tree_t *tree) { return tree->root && tree->root->parent; }
+static bool tree_contained(const tree_t *tree) { return tree->root && (tree->root->parent || tree->root == s_layers.plane); }
+
+/* The tree that draws in place of `object`'s children, when its entry points may run. */
+/* @cost O(trees) per object; trees = the trees alive */
+static tree_t *tree_drawing(const lv_obj_t *object)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->root == object && tree_live(tree)) return tree;
+    return NULL;
+}
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)

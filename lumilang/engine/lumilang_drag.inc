@@ -170,19 +170,6 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
     *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_milli_px(3000) / unit));
 }
 
-/* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
-/* @cost O(trees) per call; as s_drag_hooks.area for a record screen, O(1) for an object */
-static drag_box_t drag_area_of(lv_obj_t *o)
-{
-#if LUMILANG_RECORDS
-    if (s_drag_hooks.hosts(o)) return s_drag_hooks.area();
-#endif
-    lv_area_t c, b;
-    lv_obj_get_content_coords(o, &c);
-    lv_obj_get_coords(o, &b);
-    return drag_area((drag_box_t) { c.x1, c.y1, c.x2, c.y2 }, (drag_box_t) { b.x1, b.y1, b.x2, b.y2 });
-}
-
 /* A flag key composed in its scope into `out`, "" when absent or too long. */
 static void drag_key_of(lumiv_t v, char *out, size_t cap)
 {
@@ -251,7 +238,8 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
     lumiv_t cfg = lumiv_get(node, LUMIK_DRAG);
     lumiv_t mode = lumiv_get(cfg, LUMIK_MODE);
     s_drag.relative = lumiv_is_str(mode) && lumiv_vocab(mode) == LUMIVV_RELATIVE;
-    drag_box_t box = drag_area_of(o);
+    /* @lv-obj-del DR1 drag_area_of: lv_obj_get_content_coords lv_obj_get_coords -> s_drag_hooks.area */
+    drag_box_t box = s_drag_hooks.area();
     double w = LV_MAX(box.x2 - box.x1 + 1, 1), h = LV_MAX(box.y2 - box.y1 + 1, 1);
     double inner, outer;
     drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
@@ -291,19 +279,7 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* @cost O(trees) per call; as s_drag_hooks.point_at for a record screen, O(1) for an object */
-static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
-{
-#if LUMILANG_RECORDS
-    if (s_drag_hooks.hosts(o)) return s_drag_hooks.point_at(p);
-#endif
-    lv_area_t box;
-    lv_obj_get_coords(o, &box);
-    int32_t side = LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
-    return drag_coordinates(drag_area_of(o), p.x, p.y, s_drag.parts, side, s_drag.parts & DRAG_PART(DRAG_ANGLE) ? zone_pad(o) : 0);
-}
-
-/* @cost O(trees) per call; as drag_point_at */
+/* @cost O(trees) per call; as s_drag_hooks.point_at */
 static drag_pt_t drag_point(lv_obj_t *o)
 {
     lv_point_t p = { 0, 0 };
@@ -312,7 +288,8 @@ static drag_pt_t drag_point(lv_obj_t *o)
 #if LUMILANG_RECORDS
     s_drag_hooks.shift(o, &p);
 #endif
-    return drag_point_at(o, p);
+    /* @lv-obj-del DR1 drag_point_at,zone_pad: lv_obj_get_coords lv_obj_get_width lv_obj_get_height -> s_drag_hooks.point_at */
+    return s_drag_hooks.point_at(p);
 }
 
 /* One part's new value at this point. */
@@ -630,7 +607,7 @@ static void drag_claim(void)
     drag_state(true);
     s_drag.wrote |= s_drag.live;
     if (s_drag.relative) {
-        drag_pt_t f0 = s_drag.centred ? f : drag_point_at(s_drag.obj, (lv_point_t) { s_drag.px0, s_drag.py0 });
+        drag_pt_t f0 = s_drag.centred ? f : s_drag_hooks.point_at((lv_point_t) { s_drag.px0, s_drag.py0 });
         drag_anchor(&f0);
     }
     drag_track();

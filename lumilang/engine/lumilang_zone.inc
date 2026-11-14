@@ -1,5 +1,5 @@
 #pragma once
-/* A widget's pressable area: the 7 mm grab floor, an object's grab pad, and the pointer read that flips a held widget at the
+/* A widget's pressable area: the 7 mm grab floor and the pointer read that flips a held widget at the
  * lift. Records pick a press's node themselves (lumilang_tree_input_zone.inc). A part of lumilang.c. @req UI-64 @req UI-65 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -20,12 +20,6 @@ static int32_t zone_floor(void)
 {
     if (!s_zone_floor) s_zone_floor = (int16_t) mm_milli_px(7000);
     return s_zone_floor;
-}
-
-/* An object's pad in px: enough to grow its shorter side to 7 mm; no object carries a stated pad or a shape. */
-static int32_t zone_pad(lv_obj_t *o)
-{
-    return zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), zone_floor());
 }
 
 /* No object answers a press (a record's pad is tree_grab_pad), so an object row has none. @req UI-65 */
