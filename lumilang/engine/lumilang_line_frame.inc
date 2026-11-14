@@ -41,16 +41,16 @@ static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
 }
 
 #endif
-/* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
-static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+/* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), placed at box corner (x, y). */
+static void line_paint_box(const line_draw_t *ld, int32_t x, int32_t y, lv_area_t *b, bool fill_edge)
 {
     int32_t m = fill_edge ? 2 : LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
     if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
     m = LV_MAX(m, ld->shadow_reach);
-    b->x1 += box->x1 - m;
-    b->x2 += box->x1 + m;
-    b->y1 += box->y1 - m;
-    b->y2 += box->y1 + m;
+    b->x1 += x - m;
+    b->x2 += x + m;
+    b->y1 += y - m;
+    b->y2 += y + m;
 }
 
 /* This frame's moved lines, as a few areas: each is a render pass, and one area round lines far apart redraws what lies
@@ -175,12 +175,12 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     }
 #if LUMILANG_RECORDS
     line_box(ld, &box);
-    line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
+    line_paint_box(ld, box.x1, box.y1, &a, narrow && ld->closed && !ld->stroke);
     if (!line_seen(ld, &a)) return;
     line_backdrop_touched(ld, &a);
 #else
     lv_obj_get_coords(ld->self, &box);
-    line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
+    line_paint_box(ld, box.x1, box.y1, &a, narrow && ld->closed && !ld->stroke);
     if (!lv_obj_area_is_visible(ld->self, &a)) return;
     bd_touch(ld->self, &a);
 #endif
