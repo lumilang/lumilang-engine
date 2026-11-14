@@ -37,7 +37,8 @@ static bool value_parameter(const value_user_t *user, lumiv_t parameter, value_r
     return *out = (value_result_t) { .chars = chars, .length = (uint16_t) n, .is_text = 1 }, true;
 }
 
-/* A shapes group's laid-out size while a shape's `at` is read in it (shape_at_box()); -1 otherwise. @req UI-31 */
+/* A shapes group's laid-out size while its `binding` (shapes_bindings()) or a shape's `at` (shape_at_box()) is read;
+ * -1 otherwise. @req UI-31 */
 static int32_t s_group_width = -1, s_group_height = -1;
 
 /* `name` through the scope lookup (params, repeat entries, state): true when it answered a number into `*out`; else
@@ -85,7 +86,7 @@ static bool value_lookup_text(lumiv_t node, value_result_t *out)
 static bool value_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
     const value_user_t *u = user;
-    if (s_group_width >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* a shape's `at` in its group: its size, px */
+    if (s_group_width >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* the group's size, px */
         out->is_text = 0;
         return out->number = (float) (*name == 'w' ? s_group_width : s_group_height), true;
     }

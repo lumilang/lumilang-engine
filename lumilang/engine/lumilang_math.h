@@ -1,5 +1,5 @@
 /* Trig in degrees from one table (5.1e-5), for the value language's float kernels (UI-42) and the double a dial or a
- * look computes in; a drag's atan2, sqrt, log2 and exp2 in Q16 and its angle in degrees x 2^24. Not libm: an
+ * look computes in; a drag's atan2 and sqrt in Q16 and its angle in degrees x 2^24. Not libm: an
  * esp32c3 has no FPU, an esp32s3 single precision only, and integers give the same bits on every target. A packed line
  * point's percent of a box, a document's decimal, libm's rounding and remainder in integers.
  * @req UI-42 */
@@ -158,10 +158,13 @@ LUMIM_CALL double fx_sin_d(double a)
 }
 
 /* ------------------------------------------------------ fixed point --- */
-/* `value` / 2^`shift` rounded to nearest, ties to even; shift 1..62, |value| <= 2^62 (an arithmetic >> floors). */
-LUMIM_FN inline int64_t q16_shift_round(int64_t value, unsigned shift)
+/* a x b as 64 bits in two words, from 16-bit halves: four native multiplies, no libgcc. */
+LUMIM_FN void fixed_multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32_t *low)
 {
-    return (value + (((int64_t) 1 << (shift - 1)) - 1) + ((value >> shift) & 1)) >> shift;
+    uint32_t al = a & 0xFFFFu, ah = a >> 16, bl = b & 0xFFFFu, bh = b >> 16;
+    uint32_t ll = al * bl, lh = al * bh, hl = ah * bl, mid = (ll >> 16) + (lh & 0xFFFFu) + (hl & 0xFFFFu);
+    *high = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
+    *low = mid << 16 | (ll & 0xFFFFu);
 }
 
 /* `value` on a grid of 2^-shift (Q16 at 16), rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN
@@ -278,24 +281,6 @@ LUMIM_FN uint64_t integer_square_root_64(uint64_t value)
     return root + (value > root);   /* value is now the remainder: above root, sqrt is past root + 1/2 */
 }
 
-/* log2 of a positive Q16 `raw`, x 2^32: the exponent, then 32 bits by squaring a 32-bit mantissa; within 2^-26. */
-LUMIM_CALL int64_t fixed_log_base_two_q32(uint64_t raw)
-{
-    int top = 63 - __builtin_clzll(raw);
-    uint32_t mantissa = (uint32_t) (top >= 31 ? raw >> (top - 31) : raw << (31 - top));   /* [1, 2) in Q31 */
-    int64_t result = (int64_t) (top - 16) * ((int64_t) 1 << 32);
-    for (int bit = 31; bit >= 0; bit--) {
-        uint64_t square = (uint64_t) mantissa * mantissa;   /* [1, 4) in Q62 */
-        if (square >> 63) {
-            mantissa = (uint32_t) (square >> 32);
-            result += (int64_t) 1 << bit;
-        } else {
-            mantissa = (uint32_t) (square >> 31);
-        }
-    }
-    return result;
-}
-
 /* 2^(2^-k) x 2^30, k = 1..30; the value language's pow reads the first 24. */
 static const uint32_t FIXED_EXPONENT_STEPS[30] = {
     1518500250, 1276901417, 1170923762, 1121280436, 1097253708, 1085434106, 1079572136, 1076653033, 1075196443,
@@ -303,19 +288,6 @@ static const uint32_t FIXED_EXPONENT_STEPS[30] = {
     1073743244, 1073742534, 1073742179, 1073742001, 1073741913, 1073741868, 1073741846, 1073741835, 1073741830,
     1073741827, 1073741825, 1073741825,
 };
-
-/* 2^(`exponent` / 2^32) as Q16, within 2^-24 relative; `exponent` below 46 x 2^32, 0 under the grid. */
-LUMIM_CALL int64_t fixed_power_of_two_q16(int64_t exponent)
-{
-    int32_t whole = (int32_t) (exponent >> 32);
-    uint32_t fraction = (uint32_t) exponent;
-    uint64_t power = (uint64_t) 1 << 30;   /* 2^fraction in Q30, a factor per bit */
-    for (int bit = 0; bit < 30; bit++)
-        if (fraction >> (31 - bit) & 1) power = power * FIXED_EXPONENT_STEPS[bit] >> 30;
-    int shift = whole + 16 - 30;
-    if (shift >= 0) return (int64_t) (power << shift);
-    return shift < -40 ? 0 : q16_shift_round((int64_t) power, (unsigned) -shift);
-}
 
 /* ------------------------------------------------ percent of a length --- */
 /* Whether a tie rounds one pixel below half-up, as the double chain hundredths / 100.0 * length / 100.0 placed it: the

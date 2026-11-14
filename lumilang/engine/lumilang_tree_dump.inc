@@ -59,15 +59,6 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
     return out;
 }
 
-/* The tree that draws in place of `object`'s children, when its entry points may run. */
-/* @cost O(trees) per object; trees = the trees alive */
-static tree_t *tree_drawing(const lv_obj_t *object)
-{
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree->root == object && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
 static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && (record_get_press_kind(r) & TREE_IMAGE_CAPTION); }
 
