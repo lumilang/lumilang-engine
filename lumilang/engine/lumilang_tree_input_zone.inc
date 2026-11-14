@@ -310,14 +310,3 @@ static int tree_topmost_at(lv_point_t point, uint8_t flags, uint8_t kinds)
     }
     return found;
 }
-
-/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing and tree_topmost_at */
-bool lumilang_strip_claimed(int32_t x, int32_t y)
-{
-    tree_t *tree = tree_drawing(lv_screen_active());
-    if (!tree) return false;
-    tree_t *was = tree_enter(tree);
-    bool claimed = tree_topmost_at((lv_point_t) { x, y }, 0, TIN_DRAG | TIN_CLAIM) >= 0;
-    tree_leave(was);
-    return claimed;
-}

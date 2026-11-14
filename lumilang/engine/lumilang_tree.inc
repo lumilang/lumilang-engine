@@ -156,6 +156,7 @@ typedef struct tree_s {
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
+    int16_t page_shift;                /* px the screen's records lie to the side of their layout (lumilang_screen_shift()) */
     /* paint: */
     struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
     uint16_t n_paint, cap_paint;
