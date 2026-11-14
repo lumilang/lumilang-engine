@@ -330,7 +330,6 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
     fields.gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
     fields.drag = lumilang_node_is_drag(obj);
     dump_fields(&fields, out);
-    lumilang_node_hit_json(obj, out);   /* every dump, so uicheck and the MCP grade a shaped node by its shape @req UI-88 */
     /* @lv-obj-del CF1 dump_node_body.arm: lv_obj_get_parent -> lumilang_dump_extra_fn */
     if (lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), NULL, out);
 }

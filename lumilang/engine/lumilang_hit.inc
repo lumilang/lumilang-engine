@@ -6,64 +6,7 @@
 
 #include "lumilang_hit_math.h"
 
-static lv_obj_t *s_padded_polygon;   /* the polygon the pad redirect chose for this press (lumilang_zone.inc) */
-static int32_t s_padded_polygon_pixels;   /* and the pad it was handed */
-
 #define HIT_WORDS_MAX (1 + HIT_MAX_PIECES * (1 + 2 * HIT_MAX_VERTS))
-
-/* LVGL asks whether a point is on this node; the blob is the user data. HIT_TEST never bubbles, so it is the node's own. */
-static void hit_cb(lv_event_t *e)
-{
-    lv_obj_t *o = lv_event_get_current_target_obj(e);
-    lv_hit_test_info_t *info = lv_event_get_param(e);
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    info->res = hit_test(lv_event_get_user_data(e), lv_area_get_width(&a), lv_area_get_height(&a), info->point->x - a.x1, info->point->y - a.y1);
-}
-
-/* A polygon that takes a press is touchable where it is drawn (UI-88): its own laid-out points, even-odd, and the pad
- * around the outline when the pad redirect chose it for this press. Points and the pixel are doubled, so a pixel is its centre. */
-/* @cost O(pts) per press; pts <= LUMILANG_LINE_MAX_POINTS */
-static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
-{
-    const line_draw_t *ld = line_draw_of(o);
-    hit_pt_t p[LUMILANG_LINE_MAX_POINTS];
-    int n = ld ? LV_MIN(ld->n, LUMILANG_LINE_MAX_POINTS) : 0;
-    for (int k = 0; k < n; k++) p[k] = (hit_pt_t) { 2 * (int32_t) ld->pt[k].x, 2 * (int32_t) ld->pt[k].y };
-    return n >= 3 && hit_outline(p, n, (hit_pt_t) { 2 * x + 1, 2 * y + 1 }, 2 * pad);
-}
-
-/* @cost O(pts) per hit test; as polygon_covers */
-static void polygon_hit_cb(lv_event_t *e)
-{
-    lv_obj_t *o = lv_event_get_current_target_obj(e);
-    lv_hit_test_info_t *info = lv_event_get_param(e);
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    info->res = polygon_covers(o, info->point->x - a.x1, info->point->y - a.y1, o == s_padded_polygon ? s_padded_polygon_pixels : 0);
-}
-
-static bool hit_is_polygon(lv_obj_t *o)
-{
-    return event_dsc_of(o, polygon_hit_cb) != NULL;
-}
-
-/* The pad redirect chose `polygon` for this press: its pad ring, `pad` px, is now part of the click area. */
-static void polygon_pad_for(lv_obj_t *polygon, int32_t pad)
-{
-    s_padded_polygon = polygon;
-    s_padded_polygon_pixels = pad;
-    lv_obj_set_ext_click_area(polygon, pad);
-}
-
-#if !LUMILANG_RECORDS   /* no hit_blob_of without an object build */
-/* A node's blob, if it has one: the proof it is shaped. */
-static const int16_t *hit_blob_of(lv_obj_t *o)
-{
-    lv_event_dsc_t *d = event_dsc_of(o, hit_cb);
-    return d ? lv_event_dsc_get_user_data(d) : NULL;
-}
-#endif
 
 /* A number in percent as box units, rounded the way lumilangcheck rounds. */
 static bool hit_units(lumiv_t v, int32_t *out)
@@ -146,17 +89,6 @@ static int hit_compile(lumiv_t hit, int16_t *w, hit_fault_t *f)
     return at;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
-/* A target on 3D items (`hit-items`: an id or a list): the press lands where one shows. @req UI-104 */
-/* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
-static void s3_hit_cb(lv_event_t *e)
-{
-    lv_hit_test_info_t *info = lv_event_get_param(e);
-    info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
-}
-
-#endif
-
 /* A hit shape refused: logged and counted once, the node keeps its box. */
 static void hit_refused(ctx_t *context, int code, int piece)
 {
@@ -166,6 +98,7 @@ static void hit_refused(ctx_t *context, int code, int piece)
 
 /* `node`'s `hit` in words[HIT_WORDS_MAX]: the words it took, or 0 with the refusal already logged and counted. */
 /* @cost O(pieces x pts^2) per node build; as hit_compile */
+/* @lv-obj-del A4a hit_cb,polygon_hit_cb,polygon_pad_for: lv_obj_get_coords*2 lv_obj_set_ext_click_area -> hit_words_of */
 /* @lv-obj-del PI3 apply_hit,hit_items_attach: lv_obj_add_flag*3 lv_obj_add_event_cb*5 -> hit_words_of */
 static int hit_words_of(ctx_t *context, bool answers, lumiv_t node, lumiv_t drag_zone, int16_t *words)
 {
