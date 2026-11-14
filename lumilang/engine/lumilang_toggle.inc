@@ -187,6 +187,3 @@ static const native_kind_t lumilang_toggle_kind = {
     .draw = toggle_draw,
     .event = toggle_event,
 };
-
-static bool toggle_is(const lv_obj_t *object) { return native_is(object, &lumilang_toggle_kind); }
-static lv_obj_t *toggle_create(lv_obj_t *parent) { return native_create(&lumilang_toggle_kind, parent); }
