@@ -548,8 +548,8 @@ static void tlook_own_put(look_track_t *t, lv_style_value_t v, bool settled)
         return;
     }
     if (t->lp == LP_ROTATE && TK_SHAPE_KIND(r->kind)) {   /* shapes: the turn added to the shape's own, through its points */
-        look_node_t shape = { .shape = tree_line_of(s_tl_on->rec) };
-        if (shape.shape) look_put_own(&shape, LP_ROTATE, v);
+        line_draw_t *shape = tree_line_of(s_tl_on->rec);
+        if (shape) look_turn_shape(shape, v);
         return;
     }
 #if LUMILANG_TEST_COUNTERS
@@ -560,7 +560,7 @@ static void tlook_own_put(look_track_t *t, lv_style_value_t v, bool settled)
 }
 
 /* The states a record's looks read: its own, and those of the record its press goes to (itself, or its nearest
- * ancestor that takes one), as look_state_on() reads a widget and its control. */
+ * ancestor that takes one). */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static lv_state_t tlook_lv_states(const tree_node_t *r)
 {
@@ -580,6 +580,7 @@ _Static_assert((LV_STATE_PRESSED | LV_STATE_CHECKED | LV_STATE_DISABLED | LV_STA
                "tlook_t.states keeps every state tlook_lv_states() reads");
 
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, as tlook_lv_states */
+/* @lv-obj-del PI2 look_state_on: lv_obj_has_state*2 -> tlook_own_state */
 static bool tlook_own_state(lv_state_t state) { return (tlook_lv_states(&s_tree.n[s_tl_on->rec]) & state) != 0; }
 
 /* A scoped block's repeat instance, ahead of its turn. */
@@ -594,14 +595,13 @@ static look_scope_t tlook_scope(void)
     return (look_scope_t) { s_tl_on->fs, s_tl_on->scoped ? *tlook_rs(s_tl_on) : (repeat_scope_t) { 0 } };
 }
 
-/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
- * the object stands in where a widget is asked for (a value's lookup). */
+/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close(). */
 static look_node_t tlook_open(tlook_t *l)
 {
     s_tl_on = l;
     s_look_record_put = tlook_own_put;
     s_look_record_state = tlook_own_state;
-    return (look_node_t) { .obj = lv_layer_sys(), .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
+    return (look_node_t) { .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
                            .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
 

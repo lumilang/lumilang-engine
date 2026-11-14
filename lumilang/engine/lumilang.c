@@ -978,7 +978,6 @@ size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t 
 {
     *nodes = *moving = 0;
     *carried = s_n_carry;
-    for (look_node_t *n = s_moving; n; n = n->next_moving) (*moving)++;
     *frames = s_look_frames;
     *visits = s_look_visits;
     return s_look_bytes;
