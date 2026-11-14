@@ -154,9 +154,45 @@ static const drag_hooks_t s_drag_hooks = {
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
 };
 
+/* @lv-obj-del GS1 pin_scrollables,unpin_scrollables: lv_obj_has_flag*2 lv_obj_remove_flag*2 lv_obj_add_flag*2 -> lumilang_scroll_hold */
+/* @lv-obj-del GS1 pin_scrollables,unpin_scrollables: lv_obj_get_child_count*2 lv_obj_get_child*2 -> lumilang_scroll_hold */
 void lumilang_scroll_hold(bool hold)
 {
     s_tree_scroll_held = hold;
+}
+
+/* @lv-obj-del GS1 any_at: lv_obj_get_coords lv_obj_get_child_count lv_obj_get_child -> lumilang_claims_at */
+/* @lv-obj-del GS1 scrolls_sideways: lv_obj_has_flag lv_obj_get_scroll_dir lv_obj_get_scroll_left lv_obj_get_scroll_right -> lumilang_claims_at */
+/* @cost O(trees + children + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_topmost_at and tree_scroll_ends */
+unsigned lumilang_claims_at(int32_t x, int32_t y)
+{
+    tree_t *tree = tree_drawing(lv_screen_active());
+    if (!tree) return 0;
+    tree_t *was = tree_enter(tree);
+    int at = tree_topmost_at((lv_point_t) { x, y }, TF_SCROLL_X, TIN_DRAG | TIN_CLAIM);
+    unsigned claims = 0;
+    if (at >= 0 && (record_get_press_kind(&s_tree.n[at]) & (TIN_DRAG | TIN_CLAIM))) {
+        claims = LUMILANG_CLAIM_STRIP;
+    } else if (at >= 0) {
+        int32_t before, after;
+        tree_scroll_ends(&s_tree.n[at], &before, &after);
+        claims = before > 0 || after > 0 ? LUMILANG_CLAIM_SIDEWAYS : 0;
+    }
+    tree_leave(was);
+    return claims;
+}
+
+/* @lv-obj-del GS1 slide: lv_obj_get_child_count lv_obj_get_child lv_obj_set_style_translate_x -> lumilang_screen_shift */
+/* @cost O(trees + nodes x areas x areas) per call; as tree_drawing and tree_shift */
+void lumilang_screen_shift(int32_t dx)
+{
+    tree_t *tree = tree_drawing(lv_screen_active());
+    if (!tree || !tree->count) return;
+    tree_t *was = tree_enter(tree);
+    dx = tree_clamp(INT16_MIN, dx, INT16_MAX);
+    if (dx != s_tree.page_shift) tree_shift(0, dx - s_tree.page_shift, 0);
+    s_tree.page_shift = (int16_t) dx;
+    tree_leave(was);
 }
 
 /* @cost O(compiles x tmpls + memos) per document; as lumis_free */
