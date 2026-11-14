@@ -15,7 +15,7 @@ static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     tree_scroll_read(c, r, node);
     tree_drag_read(c, r, node);
-    tree_claim_read(c, r, node);
+    if (s_tree.marks & TREE_STRIP_CLAIM) tree_claim_read(c, r, node);
     tree_grab_read(c, r, node);
 }
 
