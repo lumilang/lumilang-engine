@@ -4465,7 +4465,7 @@ static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_are
     if (!frame) return;
     frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
     frame->slot = (uint16_t *) (frame->place + places);
-    frame->cut = area16(&cut);   /* screen rows and columns */
+    frame->cut = area16_clamped(cut.x1, cut.y1, cut.x2, cut.y2);   /* screen rows and columns */
     ctx_t context;
     shapes_ctx(group, shapes_state(group), &context);
     uint16_t pixels = 0, place = 0;
