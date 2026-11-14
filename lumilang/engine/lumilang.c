@@ -653,10 +653,7 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
     s_theme_literal = false;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
     if (err != LUMILANG_OK) return err;
-    /* Layout first: scrolling to an offset means nothing until the content has
-     * a height. */
     lv_obj_update_layout(scr);
-    if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
     if (err != LUMILANG_OK) layers_clear();
@@ -1201,15 +1198,12 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty themed screen; `old`'s scroll offsets kept for restore_scroll() and the records' tree_scroll_restore(). */
+/* An empty themed screen; `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
     s_n_keep = 0;
-    if (old) {
-        collect_scroll(old);
-        tree_scroll_keep(old);
-    }
+    if (old) tree_scroll_keep(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
