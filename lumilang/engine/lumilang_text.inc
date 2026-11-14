@@ -279,7 +279,6 @@ static const lv_obj_class_t lumilang_text_class = {
     .name = "lumilang_text",
 };
 
-#if LUMILANG_RECORDS   /* as its callers, the records' flex layout (lumilang_tree_layout.inc) */
 /* lv_flex.c's place_content(). */
 static void runs_place(lv_flex_align_t place, int32_t max_size, int32_t content_size, int32_t count, int32_t *start, int32_t *gap)
 {
@@ -293,9 +292,7 @@ static void runs_place(lv_flex_align_t place, int32_t max_size, int32_t content_
     default: *gap = 0; break;
     }
 }
-#endif
 
-#ifndef LUMILANG_LVGL_MOCK   /* as its one caller, lumilang_shapes.inc's shape text draw */
 /* `label` drawn into `box` with the layer clipped to `clip`, its text's alignment taken from its bidi direction. */
 /* @cost O(bytes) per draw; as lv_draw_label */
 static void draw_label_clipped(lv_layer_t *layer, lv_draw_label_dsc_t *label, const lv_area_t *box, const lv_area_t *clip)
@@ -306,7 +303,6 @@ static void draw_label_clipped(lv_layer_t *layer, lv_draw_label_dsc_t *label, co
     lv_draw_label(layer, label, box);
     layer->_clip_area = clip_was;
 }
-#endif
 
 /* `text` copied into the buffer `*held` owns, grown or shrunk to fit; false, and `*held` as it was, without memory. */
 static bool text_keep(char **held, const char *text)
@@ -368,14 +364,6 @@ static void text_mode_set(lv_obj_t *object, int mode)
     lumilang_text_t *text_object = (lumilang_text_t *) object;
     text_object->mode = (uint8_t) mode;
     text_changed(object);
-}
-
-/* Whether a text sits still - no "..." cut into it - and the width its text measured. */
-/* @cost O(bytes) per call; as text_settle */
-static bool text_still(lv_obj_t *object, int32_t *width)
-{
-    *width = text_settle(object).x;
-    return ((lumilang_text_t *) object)->dots_at == TEXT_DOTS_NONE;
 }
 
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }

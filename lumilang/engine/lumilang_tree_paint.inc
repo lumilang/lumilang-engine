@@ -13,7 +13,7 @@
 static tree_recolor_t tlook_darken_of(const tree_node_t *record)
 {
     tree_recolor_t darken = { 0 };
-    if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: s_native_disabled on a toggle */
+    if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: a disabled toggle greyed, half over */
     if (!record_get_look(record)) return darken;
     const tlook_t *look = s_tree.look[record_get_look(record) - 1];
     if (!look->n_tracks || tlook_filtered(look)) return darken;
@@ -90,7 +90,7 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     paint.bg_color = tree_recolored(record_get_background_opacity(r) > LV_OPA_MIN ? record_get_background(r) : token_by_id(LUMIVV_SURFACE_3), rc);
     paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = track_radius;
-    if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed((uint16_t) (r - s_tree.n))) {   /* controls: the outline that shows a key editing it where no ring does (native_look_made()'s `edited`, which the ring's style outranks) */
+    if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed((uint16_t) (r - s_tree.n))) {   /* controls: the outline that shows a key editing it where no ring does (the ring outranks it) */
         paint.outline_color = tree_recolored(lv_palette_main(LV_PALETTE_RED), rc);
         paint.outline_width = LUMILANG_PX(lv_dpx(3));
         paint.outline_opa = tlook_fade(r, LV_OPA_50);
@@ -105,18 +105,17 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     paint.outline_opa = LV_OPA_TRANSP;
     paint.border_width = 0;
     tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
-    static const int32_t no_padding[4] = { 0, 0, 0, 0 };
     bool along;
-    lv_area_t fill = bar_fill_in(box, *box, no_padding, reading->value, reading->min, reading->max, reading->reversed, false, &along);
+    lv_area_t fill = bar_fill_in(box, reading->value, reading->min, reading->max, reading->reversed, &along);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
     paint.radius = LV_RADIUS_CIRCLE;
     if (reading->ramp) tree_ramp_stops(&paint, (lv_grad_dir_t) reading->ramp, reading->ramp_to, rc);
     if ((along ? lv_area_get_width(&fill) : lv_area_get_height(&fill)) > 1)
-        bar_draw_in(layer, &paint, &fill, box, box, along, track_radius);
+        bar_draw_in(layer, &paint, &fill, box, along, track_radius);
     if (r->kind != TK_SLIDER) return;
     paint.bg_grad.dir = LV_GRAD_DIR_NONE;
     int32_t grow = tlook_grow_of(r);   /* looks: the press look's, on the knob alone */
-    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, grow, grow);
+    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, grow);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_FG), rc);
     lv_draw_rect(layer, &paint, &knob);
 }
@@ -125,7 +124,7 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 {
     /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's) */
-    int32_t content = record_get_extent(r) + record_get_padding(r, 1) + record_get_padding(r, 3);
+    int32_t content = record_get_extent(r) + record_get_side_padding(r, 1) + record_get_side_padding(r, 3);
     if (!(r->flags & TF_SCROLL_X) || content <= r->w) return;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     int32_t length = LV_MIN(LV_MAX((r->w - 2 * space) * r->w / content, LV_DPX(10)), r->w);
@@ -201,10 +200,19 @@ static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record,
     lv_draw_rect(layer, &paint, &grown);
 }
 
-/* An image record's picture, fitted in its box as the image object's is (picture_fit(), picture_describe()): scaled
+/* An image record's picture, fitted in its box as lv_image fitted its own: scaled
  * about its corner and placed by its fit, or turned and scaled as a look has it (tree_picture_place()), in the
  * record's tint. */
 /* @cost O(depth x tracks) per draw; as tlook_fade and tlook_fade_text */
+/* @lv-obj-del WG1 lumilang_image_get_scale,lumilang_image_set_rotation: lv_obj_event_base lv_obj_get_click_area lv_obj_get_height*3 -> tree_draw_image */
+/* @lv-obj-del WG1 lumilang_image_set_scale,picture_cache_source,picture_cover: lv_obj_get_style_image_opa lv_obj_get_style_radius -> tree_draw_image */
+/* @lv-obj-del WG1 picture_describe,picture_draw,picture_event,picture_hit: lv_obj_get_width*3 lv_obj_init_draw_image_dsc -> tree_draw_image */
+/* @lv-obj-del WG1 picture_init,picture_release,picture_scale,picture_scaled: lv_obj_refresh_ext_draw_size*2 lv_obj_set_adv_hittest -> tree_draw_image */
+/* @lv-obj-del WG1 picture_scaled: lv_obj_set_clickable -> tree_draw_image */
+/* @lv-obj-del PI1 picture_align,picture_box_area,picture_fit,picture_fitted: lv_obj_get_display lv_obj_get_height*2 lv_obj_get_width*2 -> tree_draw_image */
+/* @lv-obj-del PI1 picture_forget_source,picture_invalidate_box,picture_pivot: lv_obj_invalidate*5 lv_obj_invalidate_area -> tree_draw_image */
+/* @lv-obj-del PI1 picture_rotation,picture_scale_to,picture_set_align: lv_obj_refresh_ext_draw_size*2 lv_obj_refresh_self_size*2 -> tree_draw_image */
+/* @lv-obj-del PI1 picture_set_offset_x,picture_set_offset_y,picture_set_pivot: lv_obj_update_layout*4 -> tree_draw_image */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;
@@ -216,7 +224,7 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     image.recolor = tree_recolored(record_get_color(r), rc);
     image.opa = tlook_fade_text(r, image.opa);   /* values: a swap's while its picture fades through */
     image.antialias = PICTURE_ANTIALIAS;
-    image.clip_radius = record_get_radius(r);   /* compose: the corners cut round, as picture_describe() takes the object's radius */
+    image.clip_radius = record_get_radius(r);   /* compose: the corners cut round by the record's radius */
     lv_draw_image(layer, &image, &image.image_area);
 }
 
