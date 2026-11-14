@@ -83,10 +83,7 @@ static int scan_dim(const char *p, unsigned len, unsigned cls)
  * count is the datum, taken from the schema's own regex.
  *
  * It runs only after the word lookup has MISSED, so it is not on the path
- * every "fill" and "14mm" walks. No document in this tree uses one - zero
- * across every *.lumi.json - and it stays accepted because FMT-2 says the
- * format is what a person can write, and narrowing the public schema is a
- * separate decision from how it is parsed. */
+ * every "fill" and "14mm" walks; the colours documents write come here. */
 static int scan_hex(const char *p, unsigned len)
 {
     unsigned i;

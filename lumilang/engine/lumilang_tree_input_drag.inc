@@ -57,7 +57,7 @@ static void tree_drag_state(bool on)
 }
 
 /* What the drag maps over: the record's content box, inside its padding and its border as lv_obj_get_content_coords()
- * gives an object's, the whole box on an axis they empty (drag_area_of()). */
+ * gives an object's, the whole box on an axis they empty (drag_area()). */
 
 static drag_box_t tree_drag_area_in(void)
 {
