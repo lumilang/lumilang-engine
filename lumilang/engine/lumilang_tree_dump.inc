@@ -734,6 +734,42 @@ bool lumilang_tree_reveal_debug(const char *id, size_t length, lv_area_t *box, l
     return true;
 }
 
+/* A test's scroller by name: the record the document calls `id` if it scrolls, for lumilang_tree_scroll_debug(); NULL none. */
+/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
+void *lumilang_tree_scroller_debug(const char *id, size_t length)
+{
+    tree_t *tree;
+    int at = tree_find_record(id, length, &tree);
+    return at >= 0 && tree_scrolls(&tree->n[at]) ? &tree->n[at] : NULL;
+}
+
+/* LVGL's scroll_to on a record scroller: put at `offset` px along its axis at once, held to its content; returns its
+ * last offset, its list's window in *window if asked (NULL none). */
+/* @cost O(nodes + areas x areas) per call; as tree_scroll_put */
+int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window)
+{
+    tree_t *was = tree_enter_of(scroller);
+    tree_node_t *record = scroller;
+    int32_t before, after;
+    tree_scroll_room(record, &before, &after);
+    int32_t end = LV_MAX(0, before + after);
+    tree_scroll_put(record, tree_clamp(0, offset, end));
+    const tree_virt_t *list = tree_virt_of((uint16_t) (record - s_tree.n));
+    if (window) *window = list ? &list->pub : NULL;
+    tree_leave(was);
+    return end;
+}
+
+/* The records of every tree alive. */
+/* @cost O(trees) per call */
+uint32_t lumilang_tree_records_debug(void)
+{
+    uint32_t records = 0;
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree_live(tree)) records += tree->count;
+    return records;
+}
+
 /* The dump asks every object for its records from the first tree built on. */
 static void tree_dump_hooked(void)
 {
