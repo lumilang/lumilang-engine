@@ -61,7 +61,7 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TS_FILL (-2)
 #define TS_PCT (-1000)
 
-/* One drawn node: 72 B on a 32-bit target (wasm32), text, icon and looks outside it. */
+/* One drawn node: 68 B on a 32-bit target (wasm32), 72 B on a 64-bit host, looks and blocks outside it. */
 typedef struct {
     uint16_t node, scope;              /* the document node and the scope it is read in */
     uint16_t parent, first, next;      /* record indexes; TREE_NONE: none */
@@ -77,7 +77,7 @@ typedef struct {
     lv_opa_t bg_opa;
     uint8_t state;                     /* TST_* */
     uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
-    uint16_t font;                     /* a role's vocabulary id; 0: the parent's */
+    uint8_t font;                      /* a role's vocabulary id (LUMIVV__COUNT <= 255, luminode.c); 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     uint16_t picks;                    /* the branches its `class` took where a value picks one by the state (class_picks()), in the room ahead of the pointers; 0: none does */
     union {                            /* by kind, never two at once */
@@ -96,6 +96,7 @@ typedef struct {
     /* values: */
     uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD, TREE_UNBUILT, TREE_SHOW_REFUSED, TREE_RUNS */
 } tree_node_t;
+_Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record is 68 B on a 32-bit target and 72 B on a 64-bit host (UI-159)");
 
 #define TREE_KINDS_TYPES
 #include "lumilang_tree_kinds.inc"      /* its types, which the tree's state holds */
@@ -211,7 +212,7 @@ static int16_t s_scroll_lane;
 #define record_get_keys(record) ((record)->keys)
 #define record_set_keys(record, value) ((record)->keys = (value))
 #define record_get_font(record) ((record)->font)
-#define record_set_font(record, value) ((record)->font = (value))
+#define record_set_font(record, value) ((record)->font = (uint8_t) (value))
 #define record_get_look(record) ((record)->look)
 #define record_set_look(record, value) ((record)->look = (value))
 #define record_get_value(record) ((record)->slot.value)
