@@ -115,8 +115,7 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 /* `touch-action: none` claims the node's gesture strip back as a drag does, counted once a node; read only in a
  * document whose cover walk met the key (TREE_STRIP_CLAIM, tree_input_read()). @req UI-4 */
-/* Out of line: inlined into tree_read(), it pushes look_collect() out of line there on every build. */
-static __attribute__((noinline)) void tree_claim_read(ctx_t *context, tree_node_t *record, lumiv_t node)
+static void tree_claim_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (record_get_press_kind(record) & TIN_DRAG) return;
     lumiv_t touch = P(context, node, LUMIK_TOUCH_ACTION);
