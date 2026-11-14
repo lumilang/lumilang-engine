@@ -162,7 +162,6 @@ void lumilang_scroll_hold(bool hold)
     s_tree_scroll_held = hold;
 }
 
-
 /* @cost O(compiles x tmpls + memos) per document; as lumis_free */
 static void parsed_free(parsed_t *p)
 {
@@ -435,13 +434,12 @@ static void lvgl_hooks(void)
 }
 
 /* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases and patch recording. */
-/* @cost O(fp + eases) per build; as lumip_anims_stop */
+/* @cost O(eases) per build; as eases_stop */
 static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool record)
 {
     memset(report, 0, sizeof(*report));
     report->depth = parsed->depth;
     icons_on_ui_task();
-    s_n_virt = 0;
     /* The memo still holds the handle it answered for the PREVIOUS render's
      * document, and a handle means nothing against another node array. Not "the
      * previous document is gone by now" - under the non-restorable ordering it
@@ -450,13 +448,75 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
     pixel_meter_begin();
     lvgl_hooks();
     box_look_made();
-    /* Screen path only: a sheet drawn over the screen must keep its fast path. */
-    if (record) {
-        lumip_anims_stop();
-        s_lumip_unpatchable = false;
-    }
+    if (record) eases_stop();   /* a sheet drawn over the screen keeps the screen's */
 }
 
+    /* @lv-obj-del BL1 add_transition,alt_carrier,apply_actions,apply_ambient: lv_obj_add_event_cb*58 lv_obj_add_flag*22 lv_obj_add_state*5 -> records_root */
+    /* @lv-obj-del BL1 apply_arc_style,apply_arc_sweep,apply_at,apply_cell,apply_checked: lv_obj_add_style lv_obj_align*5 lv_obj_center*6 -> records_root */
+    /* @lv-obj-del BL1 apply_disabled,apply_gesture,apply_grad_style,apply_grow,apply_id: lv_obj_check_type lv_obj_class_create_obj*2 -> records_root */
+    /* @lv-obj-del BL1 apply_kind_part_styles,apply_layout,apply_line_style,apply_margin: lv_obj_class_init_obj*3 lv_obj_clean -> records_root */
+    /* @lv-obj-del BL1 apply_min_max,apply_motion,apply_note,apply_paint_in,apply_scroll: lv_obj_create*9 lv_obj_delete lv_obj_get_child*9 -> records_root */
+    /* @lv-obj-del BL1 apply_scroll_threshold,apply_set,apply_size,apply_spacing: lv_obj_get_child_count*10 lv_obj_get_content_coords*2 -> records_root */
+    /* @lv-obj-del BL1 apply_state_flag,apply_style_ctx,apply_style_obj,apply_styles: lv_obj_get_content_height*6 lv_obj_get_content_width*6 -> records_root */
+    /* @lv-obj-del BL1 apply_transition,apply_zone,arc_create,arc_knob_set,arc_mode_set: lv_obj_get_coords*3 lv_obj_get_display*2 -> records_root */
+    /* @lv-obj-del BL1 arc_rotation_set,arc_track_set,arc_width_set,at_place,bar_create: lv_obj_get_group lv_obj_get_height*2 -> records_root */
+    /* @lv-obj-del BL1 bar_is,bind_changed,bind_hook,box_child_placed,box_create: lv_obj_get_index lv_obj_get_local_style_prop*2 -> records_root */
+    /* @lv-obj-del BL1 box_look_hold,box_resized,build_children,build_children_inner: lv_obj_get_parent*9 lv_obj_get_screen -> records_root */
+    /* @lv-obj-del BL1 build_copies,build_each,build_each_in_place,build_hidden: lv_obj_get_scroll_dir*3 lv_obj_get_scroll_end*2 -> records_root */
+    /* @lv-obj-del BL1 build_input,build_instance,build_label_text,build_layer: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 -> records_root */
+    /* @lv-obj-del BL1 build_layers,build_line_shape,build_node,build_placeholder: lv_obj_get_scrollbar_area lv_obj_get_state -> records_root */
+    /* @lv-obj-del BL1 build_repeat,build_runs,build_self,build_text,button_create: lv_obj_get_style_border_width -> records_root */
+    /* @lv-obj-del BL1 button_pressed_styles,button_release_motion,carried,carrier_put: lv_obj_get_style_flex_track_place -> records_root */
+    /* @lv-obj-del BL1 child_stretches_into,conds_below,container_defaults,count_ignored: lv_obj_get_style_grid_cell_x_align -> records_root */
+    /* @lv-obj-del BL1 create_node_obj,each_list,flex_places,floor_axis,floor_bound: lv_obj_get_style_grid_cell_y_align -> records_root */
+    /* @lv-obj-del BL1 floor_carrier,floor_stretch,focus_join,focus_note,focus_note_sheet: lv_obj_get_style_height*4 lv_obj_get_style_layout -> records_root */
+    /* @lv-obj-del BL1 lumip_add,lumip_add_in_scope,lumip_add_scoped,lumip_add_value,lumip_grow: lv_obj_get_style_margin_bottom lv_obj_get_style_margin_left -> records_root */
+    /* @lv-obj-del BL1 lumip_kind_in_scope,lumip_kind_scoped,lumip_mark_snap,lumip_scoped: lv_obj_get_style_margin_right lv_obj_get_style_margin_top -> records_root */
+    /* @lv-obj-del BL1 free_transition,fresh_unscrollable,gate_anchor,gate_built_before: lv_obj_get_style_min_height -> records_root */
+    /* @lv-obj-del BL1 gate_close,gate_close_swapped,gate_fit,gate_flat,gate_grow: lv_obj_get_style_min_width lv_obj_get_style_opa -> records_root */
+    /* @lv-obj-del BL1 gate_hand_back,gate_has_list,gate_head,gate_open,gate_parent: lv_obj_get_style_pad_bottom*2 -> records_root */
+    /* @lv-obj-del BL1 gate_parks,gate_scope,gate_swap,gate_take,gate_unswap,grid_enter: lv_obj_get_style_pad_left*2 -> records_root */
+    /* @lv-obj-del BL1 hairline_if_no_ladder,held_put,hold_drop,hold_get,hold_put: lv_obj_get_style_pad_right*2 lv_obj_get_style_pad_row -> records_root */
+    /* @lv-obj-del BL1 hosts_gates,hug_of,hug_size,hugs_axis_of,icon_hold,icon_hold_free: lv_obj_get_style_pad_top*2 -> records_root */
+    /* @lv-obj-del BL1 image_attach,image_block_free,image_build,image_fit,image_inline: lv_obj_get_style_text_color -> records_root */
+    /* @lv-obj-del BL1 image_may_scale,image_placeholder,image_resolve,image_show: lv_obj_get_style_text_font*3 -> records_root */
+    /* @lv-obj-del BL1 image_slot_free,image_slot_set,image_tint: lv_obj_get_style_text_letter_space -> records_root */
+    /* @lv-obj-del BL1 input_carry_over,input_deleted,input_draw,input_of: lv_obj_get_style_text_line_space lv_obj_get_style_width*4 -> records_root */
+    /* @lv-obj-del BL1 input_segment_tapped,input_submitted,input_tapped,is_shape: lv_obj_get_user_data lv_obj_get_width*2 lv_obj_has_class -> records_root */
+    /* @lv-obj-del BL1 keep_virt,keyboard_draw,keyboard_pressed,keyboard_scrim_tapped: lv_obj_has_flag*8 lv_obj_has_state -> records_root */
+    /* @lv-obj-del BL1 keyboard_show,kids_chain_of,kind_size_default,label_chrome: lv_obj_invalidate*10 lv_obj_refresh_ext_draw_size*3 -> records_root */
+    /* @lv-obj-del BL1 label_max_lines,label_reserve,lagging_place,later_build,later_of: lv_obj_remove_event_cb*5 -> records_root */
+    /* @lv-obj-del BL1 layer_dismiss,layer_hold,layer_scrim,layer_sheet: lv_obj_remove_event_cb_with_user_data*2 lv_obj_remove_flag*14 -> records_root */
+    /* @lv-obj-del BL1 line_draw_delete_cb,line_draw_init,list_anchor_index,list_anchor_px: lv_obj_remove_state lv_obj_remove_style_all*4 -> records_root */
+    /* @lv-obj-del BL1 list_place_record,list_place_tag,list_record,list_resync_hold: lv_obj_scroll_to_x lv_obj_scroll_to_y lv_obj_send_event -> records_root */
+    /* @lv-obj-del BL1 list_resync_release,look_block,look_control,look_is_control: lv_obj_set_flex_align lv_obj_set_flex_flow -> records_root */
+    /* @lv-obj-del BL1 look_listen,look_listen_obj,look_node,look_off_control: lv_obj_set_flex_grow*2 lv_obj_set_grid_cell*2 -> records_root */
+    /* @lv-obj-del BL1 look_on_control,look_on_control_join,look_on_delete,look_on_event: lv_obj_set_grid_dsc_array lv_obj_set_height*2 -> records_root */
+    /* @lv-obj-del BL1 look_on_resize,look_on_state,look_patched,look_rebase: lv_obj_set_pos*6 lv_obj_set_scroll_dir lv_obj_set_scroll_snap_x -> records_root */
+    /* @lv-obj-del BL1 look_state_moved,look_triggers,look_unlink,mark_item,min_axis: lv_obj_set_scroll_snap_y lv_obj_set_scrollable -> records_root */
+    /* @lv-obj-del BL1 native_create,no_card,on_layer_deleted,page_offset: lv_obj_set_scrollbar_mode lv_obj_set_size*12 -> records_root */
+    /* @lv-obj-del BL1 paint_delete_callback,paint_make,patch_entry_room,pct_box_carrier: lv_obj_set_style_arc_color*4 -> records_root */
+    /* @lv-obj-del BL1 percent_asked,percent_box,percent_box_of,percent_dirty: lv_obj_set_style_bg_color*18 lv_obj_set_style_bg_grad_color -> records_root */
+    /* @lv-obj-del BL1 percent_flags,percent_hide,percent_mark,percent_measure: lv_obj_set_style_bg_grad_dir lv_obj_set_style_bg_opa*17 -> records_root */
+    /* @lv-obj-del BL1 percent_of_hug,percent_open,percent_pass,percent_place: lv_obj_set_style_border_color*5 lv_obj_set_style_border_opa -> records_root */
+    /* @lv-obj-del BL1 percent_resolve,percent_unresolved,picture_create,picture_is: lv_obj_set_style_border_side -> records_root */
+    /* @lv-obj-del BL1 picture_source,press_add_drag,press_refused,record_class_pick: lv_obj_set_style_border_width*10 -> records_root */
+    /* @lv-obj-del BL1 record_cond_refs,repeat_gate,report_ignored,resolve_size: lv_obj_set_style_flex_cross_place -> records_root */
+    /* @lv-obj-del BL1 reveal_exec,reveal_start,runs_host_ok,runs_now,scaled_watch: lv_obj_set_style_flex_track_place lv_obj_set_style_height -> records_root */
+    /* @lv-obj-del BL1 set_clip_flag,settle_virt,shadow_make,shapes_build: lv_obj_set_style_image_recolor*3 lv_obj_set_style_max_height*3 -> records_root */
+    /* @lv-obj-del BL1 shapes_reach_callback,share_hidden,share_in,share_of,size_default: lv_obj_set_style_max_width -> records_root */
+    /* @lv-obj-del BL1 size_in_box,size_pack,size_place,size_place_px,size_put,size_unpack: lv_obj_set_style_min_height*2 -> records_root */
+    /* @lv-obj-del BL1 snap_drag_event,snap_one_page,spacer_defaults,stretches_into: lv_obj_set_style_min_width*3 lv_obj_set_style_opa*3 -> records_root */
+    /* @lv-obj-del BL1 surf_deleted,template_reads_item_only,template_writes,tint_set: lv_obj_set_style_pad_all*5 lv_obj_set_style_pad_bottom -> records_root */
+    /* @lv-obj-del BL1 toggle_create,toggle_is,value_reads_item_only,virt_blank: lv_obj_set_style_pad_column lv_obj_set_style_pad_right -> records_root */
+    /* @lv-obj-del BL1 virt_build_item,virt_ctx,virt_free_cb,virt_holder,virt_item_size: lv_obj_set_style_pad_row lv_obj_set_style_radius*5 -> records_root */
+    /* @lv-obj-del BL1 virt_key_at,virt_measure,virt_rebuild,virt_resync,virt_scroll_cb: lv_obj_set_style_shadow_width*4 -> records_root */
+    /* @lv-obj-del BL1 virt_sizer,virt_template,virtual_list_state,wrap_carrier: lv_obj_set_style_text_align*2 lv_obj_set_style_text_color*5 -> records_root */
+    /* @lv-obj-del BL1 wrap_carrier: lv_obj_set_style_text_font*3 lv_obj_set_style_transition*2 lv_obj_set_style_width lv_obj_set_user_data*6 -> records_root */
+    /* @lv-obj-del BL1 wrap_carrier: lv_obj_set_width*2 lv_obj_update_layout*6 -> records_root */
+/* @lv-obj-del D2 runs_host_ok: lv_obj_has_flag lv_obj_get_child_count -> records_root */
+/* @lv-obj-del D2 build_runs,build_run: lv_obj_get_style_text_line_space lv_obj_get_style_text_letter_space -> records_root */
+/* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
 /* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
 static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
@@ -492,7 +552,6 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         return fit;
     }
     if (record) trig_begin(p->doc_fingerprint);
-    percent_open(true);
     unsigned mark = s_mem_refused;
 
     global_before_build(lumis_globals(p->scopes), p->doc_fingerprint, record);
@@ -508,18 +567,13 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_all(&c, c.styles);
 
-    /* Nothing in this span reads computed geometry: the `each` branch only
-     * REGISTERS a container, and settle_virt() realises it after this. */
-    batch_begin();
-
     /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
      * the flow lays out inside it. @req UI-4 */
     lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
-    /* The parent has no children yet, so this is its batch_finish() and costs a
-     * childless refresh rather than a walk of the finished tree. */
-    batch_finish(parent);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
+    /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
+    /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
@@ -530,12 +584,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* @req DEV-5 */
     lumilang_err_t refused = built_verdict(built, report->nodes, mark);
     if (refused != LUMILANG_OK) {
-        /* The refusal path still closes the batch: what build() managed before
-         * giving up must not be handed back with refreshing switched off.
-         * @req DEV-9 */
-        batch_end();
         look_stop();
-        percent_open(false);   /* their widgets go with the refusal */
         return refused;
     }
     if (with_layers) {
@@ -543,15 +592,12 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
          * document on the glass WITH its overlays - a modal taken away by a
          * render that never happened is the half-state DEV-9 is about. */
         layers_clear();
-        build_layers(&c, doc, disp_w, disp_h);
     } else if (lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) {
         /* A sheet is already on the top layer; a layer over a sheet is a stack
          * nothing here would order. */
         LUMILOG(W, 5, "layers on a document rendered into a sheet are not built");
         report->ignored_props++;
     }
-    batch_end();
-    percent_resolve(parent, with_layers);   /* before any layout LVGL runs on its own: no size it is given asks for itself */
     /* Every held look on at once off the committed styles, so a dump or still frame straight after shows it - a sheet's too. @req UI-66 */
     look_first_frames(lv_tick_get());
     look_stop();
@@ -559,10 +605,10 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 }
 
 /* Where the screen is gone or unbuildable; on_screen_deleted() carries the argument for why each of these is safe to let go. */
-/* @cost O(fp + eases + keys + compiles x tmpls + memos) per document; as lumip_anims_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
+/* @cost O(eases + keys + compiles x tmpls + memos) per document; as eases_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
 static void forget_document(void)
 {
-    lumip_anims_stop();
+    eases_stop();
     trig_forget();
     drag_stop();
 #if PANEL_PYTHON
@@ -579,7 +625,7 @@ static void forget_document(void)
     s_node_count = 0;
     s_doc_fingerprint = 0;
     s_doc_len = 0;
-    s_lumip_describes_screen = false;
+    s_screen_described = false;
     memset(s_swipe, 0, sizeof(s_swipe));
 }
 
@@ -610,7 +656,6 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
     /* Layout first: scrolling to an offset means nothing until the content has
      * a height. */
     lv_obj_update_layout(scr);
-    settle_virt();
     if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
@@ -640,17 +685,14 @@ void (*lumilang_built_hook)(void) = NULL;
  * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
  * leaves those dangling, and it reads fine until something else allocates in
  * between: `espsim tree` reported names like "$E?$E?tle". */
-/* @cost O(fp) per screen build; as lumip_fit */
+/* @cost O(trees) per screen build; as tree_covers_delete */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
 
-    /* Worth something only once the tree it describes is the tree on the glass.
-     * A build that gave up halfway never reaches this line. */
-    s_lumip_describes_screen = !s_lumip_unpatchable;
-    lumip_fit();
+    s_screen_described = true;   /* a build that gave up halfway never gets here */
 
     s_last_report = *report;
     s_have_last_report = true;
@@ -666,7 +708,7 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 #endif
 }
 
-/* @cost O(compiles x tmpls + memos + bytes + fp) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
+/* @cost O(compiles x tmpls + memos + bytes) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
 static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
 {
     /* Tree and names move across together: ONE LIFETIME, see parsed_t. */
@@ -757,7 +799,7 @@ const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch */
 static bool fast_patch(luminode_doc_t *state)
 {
-    if (!s_lumip_describes_screen) return false;
+    if (!s_screen_described) return false;
     const luminode_doc_t *outer = s_state_patching;
     bool patching = s_patching;
     s_state_patching = state;   /* what a record laid out in here reads (#3091) */
@@ -924,12 +966,12 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
     return false;
 }
 
-/* Test-only (test_lumilang_templates): the screen's recorded bound properties, -1
- * when it rebuilds on every change, and its ease slots. */
+/* Test-only (test_lumilang_templates): 0 while a patch may move the screen's records, -1 when it builds again on every
+ * change, and its ease slots. */
 int lumilang_fast_debug(int *eases)
 {
     *eases = s_n_ease;
-    return s_lumip_describes_screen ? s_lumip_live : -1;
+    return s_screen_described ? 0 : -1;
 }
 
 /* Test-only (test_lumilang_algo): the tick the first running look's timeline started at, and whether a build is open; -1 with none. @req UI-66 */
@@ -1065,7 +1107,7 @@ static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
         *report = s_last_report;
         return true;
     }
-    WHY_SCREEN(s_lumip_describes_screen ? "patch" : "undescribed");
+    WHY_SCREEN(s_screen_described ? "patch" : "undescribed");
     if (given) lumilang_state_give(st);   /* the rebuild takes it next */
     else luminode_free(st);
     return false;
@@ -1727,10 +1769,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     s_building++;
     lumilang_err_t err = render_tree(parent, p, report, false, false);
     if (err == LUMILANG_OK) {
-        /* A virtualised container's own box has to be a real number before its
-         * window can be realised. */
         lv_obj_update_layout(parent);
-        settle_virt();
         err = mem_verdict(mark, report->nodes);
         if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
     }
