@@ -395,10 +395,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
 static bool tree_paints_self(uint16_t at)
 {
     const tree_node_t *record = &s_tree.n[at];
-#if LUMILANG_FILL
-    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
-#endif
-    return (record->kind > TK_SPACER && record->kind != TK_SHAPES) || record_get_look(record) || record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record)
+    return (record->kind > TK_SPACER && record->kind != TK_SHAPES) || record_get_look(record) || tree_box_paints(record)
         || (record_get_press_kind(record) & TREE_PLACEHOLDER) || (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || tree_shadow_reach(at)
         || tree_focus_ringed(at);
 }
