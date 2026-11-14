@@ -2880,7 +2880,7 @@ LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const area16_t *r)
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
-LUMIV_INLINE lv_area_t area16_on_screen(const area16_t *a, const lv_area_t *cc) { return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 }; }
+LUMIV_INLINE lv_area_t area16_on_screen(area16_t a, const lv_area_t *cc) { return (lv_area_t) { a.x1 + cc->x1, a.y1 + cc->y1, a.x2 + cc->x1, a.y2 + cc->y1 }; }
 
 /* The box `g` is laid out in and drawn from, on the screen: its content box. */
 /* @cost O(hosts) per call; as group_coords */
@@ -2920,7 +2920,7 @@ static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
     lv_area_t cc;
     shapes_kept_box(g, &cc);
     for (int k = 0; k < d->n; k++) {
-        lv_area_t a = area16_on_screen(&d->a[k], &cc);
+        lv_area_t a = area16_on_screen(d->a[k], &cc);
 #if LUMILANG_RECORDS
         group_invalidate(g, &a);
 #else
@@ -3981,7 +3981,7 @@ static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, cons
 /* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
 LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
-    lv_area_t a = area16_on_screen(&sh->box, cc);
+    lv_area_t a = area16_on_screen(sh->box, cc);
 #if LUMILANG_LIGHTS
     if (!sh->ld && sh->paint.light.glow) {
         shape_draw_light(layer, &sh->paint, &a);
@@ -4160,7 +4160,7 @@ LUMILANG_HOT static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *on
     shape_t *sh = shape_load(g, k, one, b);
     if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);   /* a record: its pixels, in this call's stack */
     if (!sh->vis) return NULL;
-    lv_area_t abs = area16_on_screen(&sh->drawn, cc);
+    lv_area_t abs = area16_on_screen(sh->drawn, cc);
     return line_area_clip(&abs, clip) ? sh : NULL;
 }
 
@@ -4472,7 +4472,7 @@ LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes
                                    const lv_area_t *clip, const run_paints_t *paints)
 {
     if (place->drawn.x2 < place->drawn.x1) return NULL;
-    lv_area_t on_screen = area16_on_screen(&place->drawn, content);
+    lv_area_t on_screen = area16_on_screen(place->drawn, content);
     if (!line_area_clip(&on_screen, clip)) return NULL;
     shape_t *placed = shape_load(group, shape, view, line);
     const int16_t *pixels = frame->px + place->at;
@@ -4603,7 +4603,7 @@ static __attribute__((noinline)) bool held_join(held_fill_t *h, const line_draw_
 static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     const line_draw_t *ld = sh->ld;
-    lv_area_t a = area16_on_screen(&sh->box, cc);
+    lv_area_t a = area16_on_screen(sh->box, cc);
     bool fill = ld && ld->closed && !ld->stroke && ld->n >= 3;
     for (uint8_t i = 0; fill && i < ld->n; i++) fill = fits16((lv_point_precise_t) { ld->pt[i].x + a.x1, ld->pt[i].y + a.y1 });
     if (fill && h->n && lv_color_eq(h->color, ld->fill_color) && h->opa == sh->paint.opa && held_join(h, ld, &a, snap))
@@ -4652,7 +4652,7 @@ LUMILANG_HOT static shape_t *run_in(const shapes_t *group, const struct shapes_f
         shapes_ctx(group, shapes_state(group), &context);
         placed = run_instance(&context, group, shape, instance, view, line);
     }
-    lv_area_t on_screen = area16_on_screen(&placed->drawn, content);
+    lv_area_t on_screen = area16_on_screen(placed->drawn, content);
     return placed->vis && line_area_clip(&on_screen, clip) ? placed : NULL;
 }
 
@@ -4830,7 +4830,7 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
 static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t *layer, const lv_area_t *content)
 {
 #if LUMILANG_SHADOW
-    lv_area_t box = area16_on_screen(&shape->box, content);
+    lv_area_t box = area16_on_screen(shape->box, content);
     const shadow_t *table = group_shadows(group);
     if (!table) return;
     shadow_t shadow = table[shape->paint.shadow - 1];
@@ -4850,7 +4850,7 @@ LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, 
     if (!placed->ld && placed->paint.radius == SHAPE_PATH_RADIUS) {
         held_draw(held, layer);   /* what lies under it first */
         const path_entry_t *path = path_of(group, placed->node);
-        lv_area_t box = area16_on_screen(&placed->box, content);
+        lv_area_t box = area16_on_screen(placed->box, content);
         if (path) path_fill(layer, path, &box, placed->paint.bg, LV_OPA_MIX2(placed->paint.bg_opa, placed->paint.opa));
         LUMILANG_COUNT(lumilang_shapes_drawn++);
         return;
