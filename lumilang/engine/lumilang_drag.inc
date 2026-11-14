@@ -24,7 +24,7 @@ typedef struct {
     bool        early;      /* `start: press`: the parts write from touch-down; the slop decides only the scroll hand-off */
     bool        wrote;      /* the press drew something: putting it back needs a repaint */
     bool        yielded;    /* moved across its axis: the press is the scroll's or nobody's, and still no tap's */
-    uint8_t     chain[2];   /* while claimed: the scroll-chain flags taken off the node and off a tap over it */
+    uint8_t     chain;      /* while claimed: the scroll-chain flags taken off the node; bit 2 marks it pinned */
     uint8_t     release;    /* DRAG_KEEP .. DRAG_FLING */
     uint8_t     parts;      /* DRAG_PART of each part's kind: what a pointer read must give */
     bool        spring_back, flinging;   /* a sweep in flight: puts the press's values back / reports where it lands */
@@ -87,18 +87,14 @@ static void chain_give(lv_obj_t *o, uint8_t had)
 }
 
 /* A claimed drag holds the stroke to the lift: LVGL looks for a scroll on every move, from the summed travel, so a
- * finger drifting across the axis later would hand it over. The walk starts at the pressed node: the drag, its child
- * (which reaches the drag) or a tap over it. `pressed` alone claims nothing. @req UI-57 */
+ * finger drifting across the axis later would hand it over. `pressed` alone claims nothing. @req UI-57 */
 static void drag_pin(bool on)
 {
-    lv_obj_t *tap = s_drag.obj == s_handover.target ? s_handover.tap : NULL;
     if (on && s_drag.n) {
-        s_drag.chain[0] = (uint8_t) (chain_take(s_drag.obj) | 4);
-        s_drag.chain[1] = tap ? chain_take(tap) : 0;
-    } else if (!on && s_drag.chain[0]) {
-        chain_give(s_drag.obj, s_drag.chain[0]);
-        if (tap) chain_give(tap, s_drag.chain[1]);
-        s_drag.chain[0] = 0;
+        s_drag.chain = (uint8_t) (chain_take(s_drag.obj) | 4);
+    } else if (!on && s_drag.chain) {
+        chain_give(s_drag.obj, s_drag.chain);
+        s_drag.chain = 0;
     }
 }
 static lumilang_drag_probe_t s_drag_probe;   /* @req UI-90 */
@@ -611,7 +607,7 @@ static void drag_own_press(void)
 {
     s_drag.claimed = true;
     press_claim(true);
-    if (!s_drag.chain[0]) drag_pin(true);
+    if (!s_drag.chain) drag_pin(true);
 }
 
 /* A 1-D drag moved across its axis gives the press up, to the page scroll or to nothing; it hears the lift, so a
@@ -655,7 +651,7 @@ static void drag_begin(lv_obj_t *object, uint16_t node)
     s_drag.obj = object;
     s_drag.node = node;
     s_drag.claimed = s_drag.yielded = false;
-    s_drag.chain[0] = 0;
+    s_drag.chain = 0;
     s_drag.live = drag_animates() && s_screen_described;
     s_drag.emitted_ms = 0;
     ctx_t c = screen_ctx(0);   /* the keys are composed already */
@@ -852,7 +848,6 @@ static lv_event_code_t drag_scroll_lost(lv_event_code_t code)
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; its worst branch is drag_release; the patch term as local_patch */
 static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
 {
-    if (code == LV_EVENT_DELETE && o == s_handover.target) s_handover.target = NULL;
     if (code == LV_EVENT_PRESSED) {
         drag_press(o, (uint16_t) (uintptr_t) ud, (uint16_t) ((uintptr_t) ud >> 16));
         return;
