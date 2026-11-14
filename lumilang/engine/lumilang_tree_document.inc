@@ -559,25 +559,6 @@ static bool tree_passed_over(uint16_t at, lumiv_t state)
     return true;
 }
 
-/* The key buckets a record's patch reads are noted from here (s_rd_on) until tree_keys_close(); what was being noted
- * comes back for it. */
-static uint16_t tree_keys_open(void)
-{
-    uint16_t outer = (uint16_t) ((s_rd_on ? 0x100u : 0u) | s_rd_keys);
-    s_rd_on = true;
-    s_rd_keys = 0;
-    return outer;
-}
-
-/* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
- * keys it read before), and the noting goes on as it was (`outer`). */
-static void tree_keys_close(uint16_t at, uint16_t outer)
-{
-    record_set_keys(&s_tree.n[at], (uint8_t) (record_get_keys(&s_tree.n[at]) | s_rd_keys));
-    s_rd_keys |= (uint8_t) outer;
-    s_rd_on = (outer & 0x100u) != 0;
-}
-
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
  * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
  * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. What
