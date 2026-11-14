@@ -564,8 +564,9 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     count_ignored_all(&c, c.styles);
 
     /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
-     * the flow lays out inside it. @req UI-4 */
-    lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
+     * the flow lays out inside it; the layers share the glass, and tree_root_size() stops each but the bar's above the
+     * bar. @req UI-4 @req UI-162 */
+    lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
@@ -1934,15 +1935,6 @@ lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count)
     return LUMILANG_OK;
 }
 
-/* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
-static int layer_named(const char *name)
-{
-    for (int layer = 0; name && layer < s_layers.count; layer++)
-        if (!strcmp(s_layers.name[layer], name)) return layer;
-    LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
-    return -1;
-}
-
 /* A press on the system layer goes to the topmost layer whose records take it, else through to the top layer and the
  * app; the layers are drawn bottom to top over what lies beneath them, from the one that covers the glass (layer_cover());
  * the display going takes every one with it. */
@@ -2000,7 +1992,10 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     }
     s_layers.into = s_layers.slot[layer];
     s_layers.slot[layer] = 0;   /* not held up while it builds: sheet_clear() drops its old trees */
+    s_layers.loading = (uint8_t) (layer + 1);
+    s_layers.glass = (uint8_t) (s_bar_inset ? s_layers.glass & ~(1u << layer) : s_layers.glass | 1u << layer);
     lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
+    s_layers.loading = 0;
     if (result == LUMILANG_OK) s_layers.slot[layer] = s_layers.into;
     else lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.into = 0;
