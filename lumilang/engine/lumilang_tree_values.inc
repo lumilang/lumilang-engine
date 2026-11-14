@@ -202,4 +202,73 @@ static bool tree_scrim_tap(ctx_t *context, const tree_node_t *scrim)
     return verb != NULL;
 }
 
+/* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows
+ * of the screen: the dump's flat list is the screen's, on either build; the console's top plane has them. */
+/* @cost O(depth) per step; as tree_after */
+static uint16_t tree_dump_after(uint16_t at)
+{
+    at = tree_after(at);
+    return at != TREE_NONE && tree_scrim(&s_tree.n[at]) ? TREE_NONE : at;
+}
+
+/* The first record of the entered tree as it is drawn that the document calls `id` (a repeated record's instance by its
+ * id_N): `shown` and before the layers, as the dump lists it, else any built, as a route anchors; TREE_NONE none. */
+/* @cost O(nodes x (depth + frames + len)) per lookup; nodes <= TREE_MAX, as tree_after, tree_frame_enter and tree_node_id */
+static uint16_t tree_named(const char *id, size_t length, bool shown)
+{
+    ctx_t c = tree_ctx();
+    for (uint16_t at = 0; at != TREE_NONE; at = shown ? tree_dump_after(at) : tree_after(at)) {
+        if (shown ? !tree_shown_up(at) : !tree_built(&s_tree.n[at])) continue;
+        char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+        repeat_scope_t frame = tree_frame_enter(&c, at);
+        const char *given = tree_node_id(&c, &s_tree.n[at], composed, sizeof composed);
+        repeat_scope_swap(&c, &frame);
+        if (strlen(given) == length && !memcmp(given, id, length)) return at;
+    }
+    return TREE_NONE;
+}
+
+/* The record the document calls `id`, shown, in any tree alive: its index, its tree left entered (*was to leave); -1
+ * none, nothing entered. */
+/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_named */
+static int tree_find_record(const char *id, size_t length, tree_t **was)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (!tree_live(tree)) continue;
+        *was = tree_enter(tree);
+        uint16_t at = tree_named(id, length, true);
+        if (at != TREE_NONE) return at;
+        tree_leave(*was);
+    }
+    return -1;
+}
+
+/* Record `record` brought into view at once (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px held to its content;
+ * its box and the part of it its ancestors leave in *seen (x2 < x1: none). The innermost scroller that moved; -1 none. */
+/* @cost O(depth x (nodes + areas x areas)) per call; as tree_into_view and tree_scroll_to */
+static int tree_reveal(tree_node_t *record, int32_t scroll, lv_area_t *box, lv_area_t *seen)
+{
+    int moved = -1;
+    if (scroll == LUMILANG_INTO_VIEW) {
+        moved = tree_into_view(record, true);
+    } else if (tree_scrolls(record)) {
+        tree_scroll_to(record, scroll);
+    }
+    lv_area_t reach;
+    tree_area(record, box);
+    if (!tree_press_box(record, &reach, seen)) *seen = (lv_area_t) { 0, 0, -1, -1 };
+    return moved;
+}
+
+/* @cost O(trees x nodes x (depth + len) + depth x (nodes + areas x areas)) per call; as tree_find_record and tree_reveal */
+bool lumilang_node_reveal(const char *id, int32_t scroll, lv_area_t *box, lv_area_t *seen)
+{
+    tree_t *was;
+    int at = tree_find_record(id, strlen(id), &was);
+    if (at < 0) return false;
+    tree_reveal(&s_tree.n[at], scroll, box, seen);
+    tree_leave(was);
+    return true;
+}
+
 #endif
