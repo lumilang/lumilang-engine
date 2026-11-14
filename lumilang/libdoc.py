@@ -38,7 +38,7 @@ def _names_library(doc, text):
     return "use" in root or any(kind in text for kind in _LOWERED)
 
 
-def _own_lib(doc):
+def _own_library(doc):
     """The `lib/` folder beside `doc` when it has one other than lumilang/lib/; else None."""
     own = Path(doc).resolve().parent / "lib"
     return own if own.is_dir() and own != LIB else None
@@ -49,8 +49,8 @@ def resolved_text(doc):
     own = Path(doc).read_text()
     if not _names_library(doc, own):
         return own
-    lib = [arg for folder in (LIB if LIB.is_dir() else None, _own_lib(doc)) if folder for arg in ("--lib", str(folder))]
-    return _node("lumilang-format", ["--stdin", "json"], _node("lumilanglib", ["resolve", str(doc), *lib]))
+    libraries = [word for folder in (LIB if LIB.is_dir() else None, _own_library(doc)) if folder for word in ("--lib", str(folder))]
+    return _node("lumilang-format", ["--stdin", "json"], _node("lumilanglib", ["resolve", str(doc), *libraries]))
 
 
 def resolved_path(doc, into):
@@ -84,7 +84,7 @@ def resolved_paths(docs, into):
     """`resolved_path()` of each of `docs`, the ones with a `use` resolved by one node start instead of two each."""
     docs = [Path(doc) for doc in docs]
     uses = [doc for doc in docs if _names_library(doc, doc.read_text())]
-    batch = [doc for doc in uses if not _own_lib(doc)]
+    batch = [doc for doc in uses if not _own_library(doc)]
     for doc in set(uses) - set(batch):   # one with its own library, alone
         resolved_path(doc, into)
     if batch:
