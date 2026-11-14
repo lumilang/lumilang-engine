@@ -124,7 +124,7 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 {
     /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's) */
-    int32_t content = record_get_extent(r) + record_get_padding(r, 1) + record_get_padding(r, 3);
+    int32_t content = record_get_extent(r) + record_get_side_padding(r, 1) + record_get_side_padding(r, 3);
     if (!(r->flags & TF_SCROLL_X) || content <= r->w) return;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     int32_t length = LV_MIN(LV_MAX((r->w - 2 * space) * r->w / content, LV_DPX(10)), r->w);
