@@ -288,11 +288,15 @@ static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlo
 
 /* @req UI-74 What a block of shared looks keeps of its own: the definition (the copy whose block holds the entries and sets) the
  * look index of the copy whose state they hold now, a copy its definition's; then that copy's state while another holds
- * them, `holds | wants << 1` an entry, then each entry's `keys`. After a definition's sets; where a copy's entries would be. */
+ * them, TLOOK_STATE_BYTES an entry. After a definition's sets; where a copy's entries would be. */
 typedef struct {
     uint16_t link;
     uint8_t state[];
 } tlook_share_t;
+/* An entry's state a copy keeps: the byte of its flags (holds, wants; alternate and split are its component's) and `keys`. */
+#define TLOOK_STATE_AT (offsetof(look_entry_t, keys) - 1u)
+#define TLOOK_STATE_BYTES 2u
+_Static_assert(offsetof(look_entry_t, keys) == offsetof(look_entry_t, n_sets) + 2u, "an entry's flags are the byte before keys");
 static tlook_share_t *tlook_share(const tlook_t *l)
 {
     return l->n_own_sets ? (tlook_share_t *) (tlook_own_sets(l) + l->n_own_sets) : (tlook_share_t *) tlook_own_entries(l);
@@ -620,15 +624,13 @@ static tlook_t *tlook_share_take(tlook_t *l)
     tlook_share_t *head = tlook_share(definition);
     if (head->link == self) return definition;
     const tlook_t *was = s_tree.look[head->link];
-    uint8_t *keep = tlook_share(was)->state, *give = tlook_share(l)->state, count = definition->n_own;
+    uint8_t *keep = tlook_share(was)->state, *give = tlook_share(l)->state;
     uint16_t moved = (uint16_t) (l->fs - was->fs);
     look_entry_t *entry = tlook_own_entries(definition);
-    for (uint8_t entry_index = 0; entry_index < count; entry_index++) {
-        keep[entry_index] = (uint8_t) (entry[entry_index].holds | entry[entry_index].wants << 1);
-        keep[count + entry_index] = entry[entry_index].keys;
-        entry[entry_index].holds = give[entry_index] & 1;
-        entry[entry_index].wants = give[entry_index] >> 1 & 1;
-        entry[entry_index].keys = give[count + entry_index];
+    for (uint8_t entry_index = 0; entry_index < definition->n_own; entry_index++) {
+        uint8_t *state = (uint8_t *) &entry[entry_index] + TLOOK_STATE_AT;
+        memcpy(keep + entry_index * TLOOK_STATE_BYTES, state, TLOOK_STATE_BYTES);
+        memcpy(state, give + entry_index * TLOOK_STATE_BYTES, TLOOK_STATE_BYTES);
         if (entry[entry_index].en.s) entry[entry_index].en.s = (uint16_t) (entry[entry_index].en.s + moved);
     }
     head->link = self;
@@ -763,49 +765,39 @@ static int tlook_share_find(const ctx_t *c, const tree_node_t *r)
     return -1;
 }
 
-/* Whether only a state moves the scratch entry after the build: a state's or a value's, held, with no `min`. */
-static bool tlook_share_still(const look_entry_t *entry)
+/* Whether the scratch entries and sets, read in scope `fs`, are byte for byte `definition`'s once a copy's own parts (its
+ * state, its scope's place, what moves last left) are taken from the definition, and only a state moves them: each entry
+ * a state's or a value's, held, with no `min`. Both are built zeroed (look_entry(), look_set()), so padding compares. */
+/* @cost O(sets) per record of a component with looks; sets = s_n_scr_set, the node's document sets */
+static bool scratch_sets_same(const look_set_t *set)
 {
-    return (entry->cond == LC_STATE || entry->cond == LC_BIND) && !entry->repeat && !entry->min;
+    for (uint16_t set_index = 0; set_index < s_n_scr_set; set_index++) {
+        look_set_t probe = s_scr_set[set_index];
+        probe.u0 = set[set_index].u0;
+        probe.back_ms = set[set_index].back_ms;
+        if (memcmp(&probe, &set[set_index], sizeof probe)) return false;
+    }
+    return true;
 }
 
-/* Whether scope `mine`, of a block read in `fs`, is scope `kept` of a block read in `held`: the same place from its block's. */
-static bool tlook_share_scope_same(uint16_t mine, uint16_t fs, uint16_t kept, uint16_t held)
-{
-    return mine ? kept && (uint16_t) (mine - fs) == (uint16_t) (kept - held) : !kept;
-}
-
-/* Whether two entries are one but for their state and their scope's place (tlook_share_scope_same()). */
-static bool tlook_share_entry_same(const look_entry_t *mine, uint16_t fs, const look_entry_t *kept, uint16_t held)
-{
-    return mine->cond == kept->cond && mine->en.d == kept->en.d && mine->en.h == kept->en.h && tlook_share_scope_same(mine->en.s, fs, kept->en.s, held)
-        && mine->repeat == kept->repeat && mine->min == kept->min && mine->ms == kept->ms && mine->first_set == kept->first_set
-        && mine->dir == kept->dir && mine->n_sets == kept->n_sets
-        && mine->alternate == kept->alternate && mine->split == kept->split && (mine->cond != LC_STATE || mine->state == kept->state);
-}
-
-/* Whether two sets are one but for what their moves last left (u0, back_ms). */
-static bool tlook_share_set_same(const look_set_t *mine, const look_set_t *kept)
-{
-    return mine->lp == kept->lp && mine->curve == kept->curve && mine->ms_in == kept->ms_in && mine->ms_out == kept->ms_out && mine->ms_pass == kept->ms_pass
-        && mine->from_given == kept->from_given && mine->split == kept->split && look_same(mine->lp, mine->to, kept->to)
-        && (!mine->from_given || look_same(mine->lp, mine->from, kept->from));
-}
-
-/* Whether the scratch entries and sets, read in scope `fs`, are `definition`'s but for their state and scope, and only a
- * state moves them after the build. */
 /* @cost O(entries + sets) per record of a component with looks; entries <= LOOK_NODE_ENTRIES */
 static bool tlook_share_same(const tlook_t *definition, uint16_t fs)
 {
     if (definition->n_own != s_n_scr_entry || definition->n_own_sets != s_n_scr_set) return false;
     const look_entry_t *entry = tlook_own_entries(definition);
-    const look_set_t *set = tlook_own_sets(definition);
     uint16_t held = definition->shares ? s_tree.look[tlook_share(definition)->link]->fs : definition->fs;   /* the scope its entries are read in now */
-    for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++)
-        if (!tlook_share_still(&s_scr_entry[entry_index]) || !tlook_share_entry_same(&s_scr_entry[entry_index], fs, &entry[entry_index], held)) return false;
-    for (uint16_t set_index = 0; set_index < s_n_scr_set; set_index++)
-        if (!tlook_share_set_same(&s_scr_set[set_index], &set[set_index])) return false;
-    return true;
+    for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++) {
+        look_entry_t probe = s_scr_entry[entry_index];
+        const look_entry_t *kept = &entry[entry_index];
+        if ((probe.cond != LC_STATE && probe.cond != LC_BIND) || probe.repeat || probe.min || !probe.en.s != !kept->en.s
+            || probe.alternate != kept->alternate || probe.split != kept->split) return false;
+        if (probe.en.s) probe.en.s = (uint16_t) (probe.en.s - fs + held);
+        probe.since = kept->since;
+        probe.tl = kept->tl;
+        memcpy((uint8_t *) &probe + TLOOK_STATE_AT, (const uint8_t *) kept + TLOOK_STATE_AT, TLOOK_STATE_BYTES);
+        if (memcmp(&probe, kept, sizeof probe)) return false;
+    }
+    return scratch_sets_same(tlook_own_sets(definition));
 }
 
 /* The definition at look index `at` given room for its tlook_share_t at its first copy; false without memory. */
@@ -814,7 +806,7 @@ static bool tlook_share_begin(uint16_t at)
     tlook_t *definition = s_tree.look[at];
     if (definition->shares) return true;
     size_t bytes = (size_t) ((char *) tlook_share(definition) - (char *) definition);
-    tlook_t *grown = lumilang_realloc(definition, bytes + sizeof(tlook_share_t) + 2u * definition->n_own);
+    tlook_t *grown = lumilang_realloc(definition, bytes + sizeof(tlook_share_t) + TLOOK_STATE_BYTES * definition->n_own);
     if (!grown) return false;
     grown->shares = true;
     tlook_share(grown)->link = at;
@@ -826,7 +818,7 @@ static bool tlook_share_begin(uint16_t at)
 static size_t tlook_own_bytes(bool shares)
 {
     if (!s_n_scr_entry) return 0;
-    return TLOOK_KEY_ROOM + (shares ? sizeof(tlook_share_t) + 2u * s_n_scr_entry : sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set);
+    return TLOOK_KEY_ROOM + (shares ? sizeof(tlook_share_t) + TLOOK_STATE_BYTES * s_n_scr_entry : sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set);
 }
 
 /* The look index of the definition whose entries and sets the record's block will read, given room to be shared; -1: its own. */
