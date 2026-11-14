@@ -541,7 +541,7 @@ LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
 /* What the parts below ask of lumilang.c's patch pass and of an ease: lumilang.c fills the table, so none of them calls up. @req CI-31 */
 typedef struct {
     bool (*local_patch)(bool finger);   /* patch_local() */
-    void (*local_flip)(void *unused);               /* patch_flip() */
+    void (*local_flip)(void *sheet);                /* patch_flip(): the screen, or a sheet's slot */
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
     double (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
 #if LUMILANG_RECORDS
