@@ -2102,6 +2102,12 @@ bool lumilang_display_size(int *width, int *height)
     return true;
 }
 
+void lumilang_redraw(void)
+{
+    int width, height;
+    if (lumilang_display_size(&width, &height)) lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
+}
+
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
 lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
                                           const char *state_json, lumilang_report_t *report)
