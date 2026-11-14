@@ -2142,7 +2142,7 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
     char own[LUMILANG_TEXT_MAX];
     if (!text) text = own;
     lumiv_t value = P(context, node, LUMIK_TEXT);
-    const char *shown = lumiv_ok(value) ? label_text(context, lumiv_is_obj(value) ? bound(context, value) : value, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
+    const char *shown = lumiv_ok(value) ? node_text(context, LUMIVV_LABEL, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
     size_t length = shown ? strnlen(shown, UINT8_MAX) : 0u;
     if (shown != text) memmove(text, shown ? shown : "", length);
     text[length] = '\0';
@@ -3296,7 +3296,7 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
     shape_text_paint(context, group, node, record);
     lumiv_t text = P(context, node, LUMIK_TEXT);
     char scratch[LUMILANG_TEXT_MAX];
-    const char *shown = lumiv_ok(text) ? label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch, NULL) : NULL;
+    const char *shown = lumiv_ok(text) ? node_text(context, LUMIVV_LABEL, text, scratch, sizeof scratch, NULL) : NULL;
     bool changed = shape_text_keep(group, record, shown ? shown : "", fresh);
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK

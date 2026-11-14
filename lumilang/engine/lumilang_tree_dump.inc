@@ -377,7 +377,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     char buffer[LUMILANG_TEXT_MAX];
     bool reads = false;
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);
-    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(text) ? bound(&c, text) : text, text, buffer, sizeof buffer, &reads);
+    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, text, buffer, sizeof buffer, &reads);
     repeat_scope_swap(&c, &frame);
     lv_point_t size = tree_text_size(r);
     row->area.x1 = r->x + r->w / 2 - size.x / 2;
