@@ -498,12 +498,7 @@ static float number_arctangent(float up, float across)
     } else if (has_up) {
         int top = up_exponent > across_exponent ? up_exponent : across_exponent, gap_up = top - up_exponent, gap_across = top - across_exponent;
         int32_t vx = gap_across < 29 ? (int32_t) ((across_mantissa << 4) >> gap_across) : 0;   /* the larger in [2^27, 2^28) */
-        int32_t vy = gap_up < 29 ? (int32_t) ((up_mantissa << 4) >> gap_up) : 0;
-        for (int step = 0; step < 28; step++) {   /* turn the vector onto the x axis; the gain keeps vx below 2^31 */
-            int32_t dx = vx >> step, dy = vy >> step;
-            if (vy >= 0) vx += dy, vy -= dx, angle += FIXED_ARCTANGENT_STEPS[step];
-            else vx -= dy, vy += dx, angle -= FIXED_ARCTANGENT_STEPS[step];
-        }
+        angle = fixed_vector_angle_q24(vx, gap_up < 29 ? (int32_t) ((up_mantissa << 4) >> gap_up) : 0);
     }
     float degrees = (float) angle * (1.0f / 16777216.0f);
     if (across < 0.0f) degrees = 180.0f - degrees;
