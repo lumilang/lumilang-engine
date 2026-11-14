@@ -546,7 +546,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * @req CAP-1 */
     lumilang_err_t fit = budget_check(p, parent);
     if (fit != LUMILANG_OK) {
-        if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
+        if (record) look_stop();   /* the collect scratch goes; the carry stays with the screen that stays */
         look_stop();
         return fit;
     }

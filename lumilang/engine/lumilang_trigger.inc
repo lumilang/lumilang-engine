@@ -1,50 +1,17 @@
 #pragma once
-/* The fade-through of an image's bound source and a label's picked text, the clock every look runs on, and the build hooks of lumilang_look.inc: one timer over a table, each frame from the tick a play started, so a rebuild neither restarts nor jumps it. A part of lumilang.c. @req UI-66 */
+/* The curves every look and swap runs on, a node instance's key, and the build hooks of lumilang_look.inc: a rebuild of the same document keeps what its looks reached. A part of lumilang.c. @req UI-66 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 #define TRIG_SPAN 1024
-#define TRIG_PICK 7           /* the memory slot an image's swapped source takes */
-#define TRIG_SWAP_DIP 26      /* an image dips to 90% of its scale at a swap's midpoint, of 256 */
 
 enum { DIR_ANY, DIR_UP, DIR_DOWN };
-enum { TM_IDLE, TM_PLAY };
-enum { MEM_SEEN = 1 };
 enum { TP_MOVING, TP_DONE };
 
-/* What survives a rebuild, per swapped source. */
-typedef struct {
-    uint32_t key;
-    lv_obj_t *obj;        /* the object the last build made for it: a patch finds it by that */
-    uint32_t t0;          /* when the swap started */
-    uint8_t phase, flags;
-} trig_mem_t;
-
-/* One swap in flight on its one object, freed with the widgets. */
-typedef struct {
-    lv_obj_t *obj;
-    uint16_t mem, ms;
-    lv_style_prop_t prop;         /* text or image opacity: the object's own, no layer */
-    lv_style_value_t base, drawn;
-    int32_t dip;                  /* an image's scale in the fade, of LV_SCALE_NONE: a `scale` look is drawn times it */
-    uint8_t curve;
-    bool have_base, have_drawn, swapped;
-    const void *swap_pic; /* a swap lands this static icon, or ... */
-    char *swap_text;      /* ... this text, owned */
-} trig_slot_t;
-
-static trig_slot_t *s_trig;   /* read by index: a slot moves as the table grows */
-static uint16_t s_n_trig, s_cap_trig;
-static trig_mem_t *s_trig_mem;
-static uint16_t s_n_trig_mem, s_cap_trig_mem;
-static lv_timer_t *s_trig_timer;
 static uint64_t s_trig_doc;
 static bool s_trig_known;   /* s_trig_doc names the document the memory is for */
 static bool s_trig_fresh;   /* the document's first build: nothing changed yet */
-static bool s_trig_building;
-
-/* lumilang_look.inc's, on the same clock. */
 
 /* A node instance's key, the same across a rebuild: its node, scope, item and every enclosing repeat instance. */
 static uint32_t node_key(const ctx_t *c, lumiv_t node, unsigned slot)
@@ -107,33 +74,12 @@ static void trig_restate(void)
     luminode_names_release();   /* the state's name index, kept by fast_patch() for the looks */
 }
 
-/* The widgets go: their slots with them. The memory stays for the next build. */
-/* @cost O(slots) per screen build; each slot's text freed once */
-static void trig_stop(void)
-{
-    for (uint16_t i = 0; i < s_n_trig; i++) free(s_trig[i].swap_text);
-    free(s_trig);
-    s_trig = NULL;
-    s_n_trig = s_cap_trig = 0;
-    look_stop();
-    if (s_trig_timer) lv_timer_pause(s_trig_timer);
-}
-
-/* Before a screen build, with no slot alive: a new document starts fresh; the same one keeps what the last build reached. */
-/* @cost O(slots + memories + looks + carry) per screen build; as trig_stop and look_begin */
+/* Before a screen build: a new document starts fresh; the same one keeps what the last build reached. */
+/* @cost O(looks + carry) per screen build; as look_stop and look_begin */
 static void trig_begin(uint64_t doc)
 {
-    trig_stop();
-    s_trig_building = true;
+    look_stop();
     s_trig_fresh = !s_trig_known || doc != s_trig_doc;
-    uint16_t n = 0;
-    for (uint16_t i = 0; !s_trig_fresh && i < s_n_trig_mem; i++)
-        if (s_trig_mem[i].flags & MEM_SEEN) s_trig_mem[n++] = s_trig_mem[i];
-    s_n_trig_mem = n;
-    for (uint16_t i = 0; i < s_n_trig_mem; i++) {
-        s_trig_mem[i].flags &= (uint8_t) ~MEM_SEEN;
-        s_trig_mem[i].obj = NULL;   /* the widgets it named are going */
-    }
     look_begin(s_trig_fresh);
     s_trig_doc = doc;
     s_trig_known = true;
@@ -142,16 +88,11 @@ static void trig_begin(uint64_t doc)
 static void trig_end(void)
 {
     s_trig_fresh = false;
-    s_trig_building = false;
 }
 
-/* @cost O(slots + carry) per document; as trig_stop and look_forget */
+/* @cost O(carry) per document; as look_forget */
 static void trig_forget(void)
 {
-    trig_stop();
-    free(s_trig_mem);
-    s_trig_mem = NULL;
-    s_n_trig_mem = s_cap_trig_mem = 0;
     look_forget();
     s_trig_known = false;
 }
