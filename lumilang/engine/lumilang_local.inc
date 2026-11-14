@@ -168,9 +168,9 @@ static bool local_due(const local_t *l, uint32_t now)
 /* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_local */
 static bool local_patch(bool finger) { return s_patch_hooks.local_patch(finger); }
 
-/* Out of the event that wrote it: the screen built again (patch_flip() in lumilang.c). */
+/* Out of the event that wrote it: the screen built again, or the sheet whose slot it is given (patch_flip() in lumilang.c). */
 /* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_flip */
-static void local_flip(void *unused) { s_patch_hooks.local_flip(unused); }
+static void local_flip(void *sheet) { s_patch_hooks.local_flip(sheet); }
 
 /* Redraw what local state moved: the patch pass, a held finger's gates built
  * in place, or the rest deferred out of the event. A finger's value snaps (an
