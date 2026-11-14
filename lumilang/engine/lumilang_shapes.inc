@@ -3747,22 +3747,6 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 
 static lumiv_t shapes_state(const shapes_t *g);
 
-/* Refreshes a group's copy outlives its last move: 1.5 s, so a reading patched each second eases over a copy kept. */
-#define LUMILANG_SHAPES_BD_LINGER 45
-
-/* A group an ease moves keeps a copy of what lies under it, as a moving look does (UI-94): each frame of the move blits
- * that and draws the group, not every layer under it again; dropped LUMILANG_SHAPES_BD_LINGER refreshes after its last
- * move. */
-/* @cost O(backdrops) per call; as bd_want */
-static void shapes_backdrop(const shapes_t *g)
-{
-#if LUMILANG_RECORDS
-    if (SHAPES_HOSTED(g)) return;   /* a record screen keeps no copy of what lies under a group */
-#endif
-    bd_want(g->obj);
-    bd_linger(g->obj, LUMILANG_SHAPES_BD_LINGER);
-}
-
 /* @cost O(groups x shapes x ptx x instr) per frame; groups pended this frame, shapes <= 1024 each */
 static void shapes_flush_pending(void)
 {
@@ -3771,7 +3755,7 @@ static void shapes_flush_pending(void)
         s_shapes_frame = g->tick;
         s_shapes_pending = g->next;
         g->pending = false;
-        if (shapes_update(g, shapes_state(g), false, !g->child_eased, false) && !g->tick) shapes_backdrop(g);
+        shapes_update(g, shapes_state(g), false, !g->child_eased, false);
         g->child_eased = false;
     }
     s_shapes_frame = false;
@@ -5031,49 +5015,30 @@ static void shapes_cache_stale(shapes_t *g)
 
 static void shapes_cache_drop(shapes_t *g) { cache_px_drop(&g->cache); }
 
-#if LUMILANG_RECORDS
-/* The one colour under the group's box `at`, as cache_base() finds it from its object; a hosted group's from its
- * record (lumilang_tree_compose.inc), which is drawn into `layer`. */
-/* @cost O(trees x hosts + depth x siblings x tracks) per call; as cache_base and s_group_hooks.base */
-static bool group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *at, lv_color_t *base)
-{
-    if (SHAPES_HOSTED(group)) return s_group_hooks.base(group, layer, at, base);
-    return cache_base(group->obj, NULL, at, base);
-}
-
-/* Told once: the group keeps no prefix and draws directly from now on, by its object's id or its record's. `bytes`:
- * the room its copy found none of; 0: nothing plain lies under it. */
+/* Told once: the group keeps no prefix and draws directly from now on, by its record's id. `bytes`: the room its
+ * copy found none of; 0: nothing plain lies under it. */
 /* @cost O(trees x hosts + bytes) per refusal; bytes = the id's; as s_group_hooks.name */
 static void group_cache_refused(const shapes_t *group, size_t bytes)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    const char *name = SHAPES_HOSTED(group) ? s_group_hooks.name(group, id, sizeof id) : cache_name(group->obj);
+    const char *name = s_group_hooks.name(group, id, sizeof id);
     if (bytes) cache_tell_room(name, bytes);
     else cache_tell_base(name);
 }
 
-#endif
 /* Shapes [0, pre) drawn over `base` into the cache. */
 /* @cost O(w x h + shapes x pts x rows x w) per fill; bounded: each draw_range call draws one shape of the prefix */
 static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base, const lv_area_t *cc)
 {
     uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
     if (!cache_px_get(&g->cache, w, h)) {
-#if LUMILANG_RECORDS
         group_cache_refused(g, (size_t) lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565) * h);
-#else
-        cache_tell_room(g->obj, (size_t) lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565) * h);
-#endif
         g->pre = 0;   /* no PSRAM, or none left: this group draws directly from now on */
         return false;
     }
     cache_px_clear(g->cache, base);
     lv_layer_t layer;
-#if LUMILANG_RECORDS
     cache_layer_open(&layer, g->cache, at, group_display(g));
-#else
-    cache_layer_open(&layer, g->cache, at, g->obj);
-#endif
     uint32_t *mov = g->mov;
     g->mov = NULL;   /* the cache outlives a rest's repaint: drawn at full quality */
     for (uint16_t k = 0, parts; k < g->pre; k = (uint16_t) (k + parts)) {   /* a template's parts in one range: instance-major */
@@ -5095,23 +5060,14 @@ static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
     if (!g->pre) return 0;
     lv_area_t at;
     lv_color_t base;
-#if LUMILANG_RECORDS
+    /* @lv-obj-del CA1 shapes_cached.arm: lv_obj_get_coords -> group_coords */
     group_coords(g, &at, NULL);
-    if (!group_base(g, layer, &at, &base)) {
+    if (!s_group_hooks.base(g, layer, &at, &base)) {
         group_cache_refused(g, 0);
         g->pre = 0;
         shapes_cache_drop(g);
         return 0;
     }
-#else
-    lv_obj_get_coords(g->obj, &at);
-    if (!cache_base(g->obj, NULL, &at, &base)) {
-        cache_tell_base(g->obj);
-        g->pre = 0;
-        shapes_cache_drop(g);
-        return 0;
-    }
-#endif
     const cache_px_t *k = g->cache;
     bool fresh = k && k->ok && k->buf.header.w == (uint32_t) lv_area_get_width(&at)
                  && k->buf.header.h == (uint32_t) lv_area_get_height(&at) && lv_color_eq(base, k->base);
@@ -5171,10 +5127,7 @@ static void shapes_cb(lv_event_t *e)
 {
     shapes_t *g = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) {
-        if (g) bd_end(g->obj, true);   /* a lingering copy names this object: it goes with it */
-        shapes_free(g);
-    }
+    if (code == LV_EVENT_DELETE) shapes_free(g);
     else if (!g) return;
     else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
     else if (code == LV_EVENT_DRAW_MAIN) {

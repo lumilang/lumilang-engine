@@ -98,9 +98,7 @@ static void line_dirty_add(const lv_area_t *a)
 /* @cost O(areas) per frame; areas <= 4 (LINE_DIRTY) */
 static void line_dirty_flush(void)
 {
-    s_inval_owned = true;   /* each line was told to a backdrop with its own area */
     for (uint8_t i = 0; i < s_n_line_dirty; i++) lv_obj_invalidate_area(lv_screen_active(), &s_line_dirty[i]);
-    s_inval_owned = false;
     s_n_line_dirty = 0;
 }
 
@@ -160,25 +158,17 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 }
 
 #if LUMILANG_RECORDS
-/* A record's line has no object: the copies its record lies in hear of it, nothing hides it and no backdrop lies under it. */
-/* @cost O(depth x surfs + trees x hosts) per repaint; as cache_touch, a record's as s_line_hooks.touch */
-static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); else s_line_hooks.touch(ld); }
+/* A record's line has no object: nothing hides it. */
 static bool line_seen(const line_draw_t *ld, lv_area_t *area) { return !ld->self || lv_obj_area_is_visible(ld->self, area); }
-/* @cost O(backdrops x (depth + siblings)) per repaint; as bd_touch */
-static void line_backdrop_touched(const line_draw_t *ld, const lv_area_t *area) { if (ld->self) bd_touch(ld->self, area); }
 #endif
 
 /* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
-/* @cost O(pts + depth x surfs) per frame; pts <= 32, depth and surfs as cache_touch */
+/* @cost O(pts + trees x hosts) per frame; pts <= 32, the copies its record lies in as s_line_hooks.touch */
 static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
     if (moved) (*moved)++;
-#if LUMILANG_RECORDS
-    line_touched(ld);
-#else
-    cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
-#endif
+    s_line_hooks.touch(ld);
     lv_area_t box, a = { 0, 0, -1, -1 };
     bool narrow = line_moved_box(ld, was, &a);
     if (narrow && a.x2 < a.x1) return;
@@ -186,21 +176,12 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
         a = line_bounds(ld);
         area_join(&a, &was->bounds);
     }
-#if LUMILANG_RECORDS
+    /* @lv-obj-del CA1 line_repaint.arm: lv_obj_get_coords lv_obj_area_is_visible -> line_box */
     line_box(ld, &box);
     line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
     if (!line_seen(ld, &a)) return;
-    line_backdrop_touched(ld, &a);
-#else
-    lv_obj_get_coords(ld->self, &box);
-    line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
-    if (!lv_obj_area_is_visible(ld->self, &a)) return;
-    bd_touch(ld->self, &a);
-#endif
     /* Marked now as well, so a patch's own refresh draws it before the frame hook flushes the list. */
-    s_inval_owned = true;
     if (!s_n_line_dirty) lv_obj_invalidate_area(lv_screen_active(), &a);
-    s_inval_owned = false;
     line_dirty_add(&a);
 }
 

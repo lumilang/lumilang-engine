@@ -102,9 +102,16 @@ static void tree_inv_add(const lv_area_t *area)
 /* @cost O(areas x areas) per call; as tree_inv_add */
 static void tree_inv(const lv_area_t *a)
 {
-    cache_hear_repaint(s_tree.root, a);   /* compose: the surfaces and backdrops the tree's object lies in */
     if (s_tree.refr_owned) tree_inv_add(a);
     else lv_inv_area(NULL, a);
+}
+
+/* The ground the tree's object lays under its records, style_ground()'s: its colour, its box, and its opacity returned. */
+static lv_opa_t tree_ground(lv_color_t *colour, lv_area_t *box)
+{
+    *colour = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
+    lv_obj_get_coords(s_tree.root, box);
+    return lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
 }
 
 /* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,
@@ -350,10 +357,8 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
         if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
         lv_draw_rect_dsc_t ground;
         lv_draw_rect_dsc_init(&ground);
-        ground.bg_color = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
-        ground.bg_opa = lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
         lv_area_t screen;
-        lv_obj_get_coords(s_tree.root, &screen);
+        ground.bg_opa = tree_ground(&ground.bg_color, &screen);
         if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
     }
     tree_draw_all(layer, c, band);
