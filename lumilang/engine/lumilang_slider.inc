@@ -236,8 +236,6 @@ static const native_kind_t lumilang_slider_kind = {   /* the bar's track and fil
     .range_set = bar_range_set,
 };
 
-static lv_obj_t *slider_create(lv_obj_t *parent) { return native_create(&lumilang_slider_kind, parent); }
-
 #else
 
 static lv_obj_t *slider_create(lv_obj_t *parent) { return lv_slider_create(parent); }
