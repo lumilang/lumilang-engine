@@ -162,6 +162,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_GROW, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
     { LUMIK_EACH, TCK_BOXES, TC_NODE, TV_ANY },   /* built in place, its rows the one template child once per item (tree_add_rows()); a list the objects realise as it scrolls keeps its window (tree_virt_add()) */
+    { LUMIK_EACH, TCK(TK_ARC), TC_NODE, TV_UNREAD },   /* shapes: an arc's children are built once and centred (tree_children()) */
     { LUMIK_PADDING, TCK_HOSTS | TCK(TK_LABEL) | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* a label: its text object's, around the text; an arc: its ring inside it (arc_centre_in()) */
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
