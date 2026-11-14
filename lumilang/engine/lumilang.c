@@ -1386,7 +1386,6 @@ static void patch_flip(void *unused)
         local_rebuild(NULL);
 }
 
-static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb, .ease_name = ease_name };
 
 /* ------------------------------------------------------------- retheme --- */
 
@@ -1812,13 +1811,39 @@ static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
     return result;
 }
 
+/* A sheet's state that needs a build, kept for it after the press that wrote it: the press still walks its records. */
+static struct { luminode_doc_t *state; const luminode_doc_t *doc; int slot; } s_sheet_later;
+
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as sheet_rebuild */
+static void sheet_build_due(void *unused)
+{
+    (void) unused;
+    luminode_doc_t *state = s_sheet_later.state;
+    s_sheet_later.state = NULL;
+    if (!state) return;
+    lumilang_state_give(state);
+    if (s_sheets[s_sheet_later.slot].at && s_sheets[s_sheet_later.slot].p.doc == s_sheet_later.doc) sheet_rebuild(s_sheet_later.slot, lumilang_state_tree);
+    else lumilang_state_give(NULL);   /* the sheet went or holds another document */
+}
+
+/* @cost O(1) per call */
+static lumilang_err_t sheet_build_later(int slot, luminode_doc_t *state)
+{
+    luminode_free(s_sheet_later.state);
+    s_sheet_later.state = state;
+    s_sheet_later.doc = s_sheets[slot].p.doc;
+    s_sheet_later.slot = slot;
+    lv_async_call(sheet_build_due, NULL);
+    return LUMILANG_OK;
+}
+
 /* A sheet's new state as server_pass() takes the screen's: the records that read a moved key read again. */
 /* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch, or sheet_rebuild */
-static lumilang_err_t sheet_patch(int slot, const char *state_json)
+static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
 {
     parsed_t *sheet = &s_sheets[slot].p;
     luminode_doc_t *state, *was = sheet->state;
-    if (!patch_state_read(state_json, &state)) return sheet_rebuild(slot, state_json);   /* its parse refuses the state, logged and counted (SEC-22) */
+    if (!patch_state_read(state_json, &state)) return later ? sheet_build_later(slot, given_state()) : sheet_rebuild(slot, state_json);   /* its parse refuses the state, logged and counted (SEC-22) */
     when_memo_clear();
     sheet->state = state;   /* doc_ctx() reads a sheet's state from its slot */
     s_wr_on = s_server_pass = true;
@@ -1834,6 +1859,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json)
         return LUMILANG_OK;
     }
     sheet->state = was;
+    if (later) return sheet_build_later(slot, state);
     if (state_json == lumilang_state_tree) lumilang_state_give(state);   /* the rebuild takes it next */
     else luminode_free(state);
     return sheet_rebuild(slot, state_json);
@@ -1844,10 +1870,38 @@ lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json)
 {
     if (!container) return LUMILANG_ERR_INVALID_ARG;
     for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json);
+        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json, false);
     return LUMILANG_ERR_INVALID_STATE;
 }
+
+/* A sheet's tap or submit `set` (tree_set()): each key written into the sheet's own state, every expression read
+ * before any key moves (FMT-16), then the sheet patched; the screen's local keys are not touched. */
+/* @cost O(keys x instr + state + trees x nodes x (classes + len + entries x tracks x entries x sets)) per action; keys <= LUMILANG_LOCAL_MAX, as set_keys, luminode_merge and sheet_patch */
+static void sheet_set(const ctx_t *context, lumiv_t set)
+{
+    int slot = 0;
+    while (slot < LUMILANG_SHEETS && !(s_sheets[slot].at && s_sheets[slot].p.doc == context->doc)) slot++;
+    if (slot == LUMILANG_SHEETS || s_unloaded) return;
+    char text[LUMILANG_LOCAL_MAX * (LUMILANG_LOCAL_KEY + LUMILANG_LOCAL_VAL + 4) + 2];   /* every member at its longest: snprintf never cuts one */
+    ctx_t reading = doc_ctx(context->doc, set.s);   /* in the set's scope, as set_write() reads the screen's */
+    size_t length = set_keys(&reading, set, text, sizeof text - 1);
+    if (!length) return;
+    text[0] = '{';   /* over the first member's comma */
+    text[length++] = '}';
+    luminode_doc_t *written = luminode_parse(text, length, NULL), *was = s_sheets[slot].p.state;
+    luminode_doc_t *state = written && was ? luminode_merge(was, written, false, NULL) : written;
+    if (state != written) luminode_free(written);
+    if (!state) return;   /* no room for the state: the parser and the merge log it */
+    lumilang_state_give(state);
+    sheet_patch(slot, lumilang_state_tree, true);
+}
 #endif
+
+static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb, .ease_name = ease_name,
+#if LUMILANG_RECORDS
+                                             .sheet_set = sheet_set,
+#endif
+};
 
 static lv_obj_t *s_overlay;
 

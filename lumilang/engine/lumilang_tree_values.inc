@@ -124,6 +124,19 @@ static void tree_fire_report(ctx_t *context, uint16_t at, lumiv_t node, int verb
     lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
 }
 
+/* A tap's or a submit's `set` written where its document keeps state: the screen's local keys (set_write()), or a
+ * sheet's own state (sheet_set()). True: `name` reported what it wrote. */
+/* @cost O(keys + fp x names + groups x shapes x ptx x instr + depth x sheets) per call; as set_write and set_reported, or sheet_set through s_patch_hooks, whose patch is stated as set_write's local_patch is */
+static bool tree_set(const ctx_t *context, lumiv_t set, const char *name)
+{
+    if (context->doc != s_doc_owned) {
+        s_patch_hooks.sheet_set(context, set);
+        return false;
+    }
+    set_write(set.h, set.s);
+    return name && set_reported(set.h, set.s, name);
+}
+
 /* A tap, a hold, a run's step or a field's enter (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT, LUMIK_SUBMIT) on record `r`, as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
  * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
@@ -146,11 +159,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
     lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
     const char *name = verb == LUMIK_SUBMIT ? NULL : action_verb(context, NULL, action);   /* controls: enter reported the field's verb */
-    bool reported = false;
-    if (lumiv_ok(set)) {
-        set_write(set.h, set.s);
-        reported = name && set_reported(set.h, set.s, name);
-    }
+    bool reported = lumiv_ok(set) && tree_set(context, set, name);
     if (name && !reported) tree_fire_report(context, at, node, verb, name);
     record = &s_tree.n[at];
     repeat_scope_swap(context, &frame);
