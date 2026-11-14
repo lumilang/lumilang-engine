@@ -26,11 +26,13 @@ static struct {
     uint8_t n_candidates;
     bool full;
     int16_t top;               /* the last record drawn whose area holds the press, also past the cap; -1 none */
+    int16_t scroller;          /* the last scroller drawn that the press lands on; -1 none */
+    bool claimed;              /* a drag or `touch-action: none` the press lands on claimed its gesture strip back */
     int16_t target, host;      /* the record that owns the press; the drag record the drag part's one gesture runs on; -1 none */
     bool hears;                /* this press goes to the drag on `host` too */
     lv_point_t shift;          /* a grab pad's win moves the press into the box, until the lift */
     uint32_t refused;          /* what a cap turned away: grab blocks, presses past TREE_CANDIDATES */
-} s_tree_input = { .top = -1, .target = -1, .host = -1 };
+} s_tree_input = { .top = -1, .scroller = -1, .target = -1, .host = -1 };
 
 /* The tree the pointer pressed last: the drag part's gesture, its sweeps and timers, read it from outside every tree. */
 static tree_t *s_tree_pointer;
@@ -198,7 +200,8 @@ static bool tree_press_near(const tree_node_t *r, lv_point_t p, int32_t reach)
 
 /* @lv-obj-del A4a zone_walk,zone_consider: lv_obj_get_coords lv_obj_area_is_visible*5 -> tree_consider */
 /* @lv-obj-del A4a zone_hidden,zone_child_count,zone_child: lv_obj_has_flag lv_obj_get_child_count lv_obj_get_child -> tree_consider */
-/* The record joins the candidates if its drawn area or its grab pad holds p. */
+/* The record joins the candidates if it answers a press and its drawn area or its grab pad holds p; a scroller or a
+ * strip claim that p lands on is noted. */
 /* @cost O(depth + pieces x vertices) per record; as tree_press_box and hit_test */
 static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
 {
@@ -209,7 +212,9 @@ static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
     zone_box_t visible = { seen.x1, seen.y1, seen.x2, seen.y2 };
     bool shaped = grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS));
     bool exact = tree_lands(r, visible, p);
-    if (!exact && (shaped || !zone_holds(visible, tree_grab_pad(r, floor), p.x, p.y))) return;
+    if (exact && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y))) s_tree_input.scroller = (int16_t) at;
+    s_tree_input.claimed |= exact && (record_get_press_kind(r) & (TIN_DRAG | TIN_CLAIM));
+    if (!tree_answers(r) || (!exact && (shaped || !zone_holds(visible, tree_grab_pad(r, floor), p.x, p.y)))) return;
     if (exact) s_tree_input.top = (int16_t) at;
     if (s_tree_input.n_candidates == TREE_CANDIDATES) s_tree_input.full = true;
     else s_tree_input.candidate[s_tree_input.n_candidates++] = (tree_candidate_t) { r, exact, (record_get_press_kind(r) & TIN_DRAG) || r->kind == TK_SLIDER };
@@ -251,6 +256,21 @@ static const tree_candidate_t *tree_pick(lv_point_t p, bool exact, int drag, con
     return best;
 }
 
+/* The records near `point` as candidates, the topmost scroller it lands on and whether a strip claim holds it. */
+/* @cost O(nodes x (depth + pieces x vertices)) per press; as tree_consider over the records near point */
+static void tree_gather(lv_point_t point)
+{
+    int32_t floor = mm_milli_px(7000), reach = tree_press_reach(floor);
+    s_tree_input.n_candidates = 0;
+    s_tree_input.full = s_tree_input.claimed = false;
+    s_tree_input.top = s_tree_input.scroller = -1;
+    for (uint16_t record = tree_modal(); record != TREE_NONE;) {   /* as drawn: the last that holds point is the topmost; layers: from the topmost layer's scrim */
+        bool near = tree_press_near(&s_tree.n[record], point, reach);
+        if (near && !tree_repeat_consider(record, point, floor)) tree_consider(record, point, floor);   /* repeat: a TK_REPEAT's candidates are its instances near point */
+        record = tree_step(record, near);
+    }
+}
+
 /* @lv-obj-del A4a zone_root_at,zone_gather,zone_pad_win: lv_obj_get_child_count lv_obj_get_parent*6 lv_obj_get_coords -> tree_hit */
 /* @lv-obj-del A4a zone_own,zone_suppress: lv_obj_has_flag lv_obj_remove_flag lv_obj_add_event_cb -> tree_hit */
 /* @lv-obj-del A4a zone_restore: lv_obj_remove_event_cb lv_obj_add_flag -> tree_hit */
@@ -258,20 +278,12 @@ static const tree_candidate_t *tree_pick(lv_point_t p, bool exact, int drag, con
 /* The record a press at `p` goes to. Drawn areas first: the nearest centre among the topmost one's kind
  * (tap or drag) owns it; else the nearest grab pad, the press moved into its box by *shift. *under: the drag drawn
  * under a tap owner, which a moving press is handed to; -1 none. Past TREE_CANDIDATES the topmost drawn area has it. */
-/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_consider over the records near p, then tree_pick; @req UI-114 */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_gather, then tree_pick; @req UI-114 */
 static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
 {
-    int32_t floor = mm_milli_px(7000), reach = tree_press_reach(floor);
-    s_tree_input.n_candidates = 0;
-    s_tree_input.full = false;
-    s_tree_input.top = -1;
+    tree_gather(p);
     *shift = (lv_point_t) { 0, 0 };
     *under = -1;
-    for (uint16_t record = tree_modal(); record != TREE_NONE;) {   /* as drawn: the last that holds p is the topmost; layers: from the topmost layer's scrim */
-        bool near = tree_press_near(&s_tree.n[record], p, reach);
-        if (near && !tree_repeat_consider(record, p, floor) && tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);   /* repeat: a TK_REPEAT's candidates are its instances near p */
-        record = tree_step(record, near);
-    }
     if (s_tree_input.full) {
         LUMILOG(W, 203, "tree POC: more than %d targets under one press: the topmost drawn one has it", TREE_CANDIDATES);
         s_tree_input.refused++;
@@ -291,22 +303,4 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
         if (drag) *under = tree_candidate_record(drag);
     }
     return tree_candidate_record(own);
-}
-
-/* The topmost record a press at `point` lands on (tree_lands()) whose flags hold `flags` or whose press_kind holds
- * `kinds`: a scroller, or a gesture strip claimed back; -1 none. */
-/* @cost O(nodes x (depth + pieces x vertices)) per call; as tree_press_box and tree_lands over the records near point */
-static int tree_topmost_at(lv_point_t point, uint8_t flags, uint8_t kinds)
-{
-    int found = -1;
-    for (uint16_t at = tree_modal(); at != TREE_NONE;) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
-        const tree_node_t *record = &s_tree.n[at];
-        bool near = tree_press_near(record, point, 0);   /* no pad or knob reach: only what the record draws takes it */
-        lv_area_t area, seen;
-        if (near && ((record->flags & flags) || (record_get_press_kind(record) & kinds)) && tree_press_box(record, &area, &seen)
-            && tree_lands(record, (zone_box_t) { seen.x1, seen.y1, seen.x2, seen.y2 }, point))
-            found = at;
-        at = tree_step(at, near);
-    }
-    return found;
 }
