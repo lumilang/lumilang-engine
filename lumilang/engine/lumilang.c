@@ -597,8 +597,6 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         LUMILOG(W, 5, "layers on a document rendered into a sheet are not built");
         report->ignored_props++;
     }
-    /* Every held look on at once off the committed styles, so a dump or still frame straight after shows it - a sheet's too. @req UI-66 */
-    look_first_frames(lv_tick_get());
     look_stop();
     return LUMILANG_OK;
 }
@@ -973,17 +971,6 @@ int lumilang_fast_debug(int *eases)
     return s_screen_described ? 0 : -1;
 }
 
-/* Test-only (test_lumilang_algo): the tick the first running look's timeline started at, and whether a build is open; -1 with none. @req UI-66 */
-/* @cost O(looks x entries) per call; test-only, entries = one look node's */
-int32_t lumilang_trig_debug(bool *building)
-{
-    *building = s_trig_building;
-    for (look_node_t *n = s_looks; n; n = n->next)
-        for (uint8_t k = 0; k < n->n; k++)
-            if (n->entry[k].tl.phase == LE_ON) return (int32_t) n->entry[k].tl.t0;
-    return -1;
-}
-
 #if LUMILANG_TEST_COUNTERS
 /* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
 /* @cost O(looks) per call; test-only, looks = nodes with a look */
@@ -991,7 +978,6 @@ size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t 
 {
     *nodes = *moving = 0;
     *carried = s_n_carry;
-    for (look_node_t *n = s_looks; n; n = n->next) (*nodes)++;
     for (look_node_t *n = s_moving; n; n = n->next_moving) (*moving)++;
     *frames = s_look_frames;
     *visits = s_look_visits;
@@ -1062,7 +1048,7 @@ static bool server_pass(luminode_doc_t *state)
     if (patched) {
         luminode_doc_t *was = s_state_owned;
         s_state_owned = state;
-        trig_restate(screen_ctx(0));
+        trig_restate();
         luminode_free(was);   /* only now: a look's write_mask() may still diff it */
         s_local_keys = 0;
     }
@@ -1399,7 +1385,7 @@ static void local_rebuild(void *unused)
 }
 
 /* The patch pass over what local state moved. */
-/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + looks x node_sets x node_sets) per local write; as fast_patch and trig_restate */
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per local write; as fast_patch */
 static bool patch_local(bool finger)
 {
     if (finger && !s_local_keys) return true;   /* a finger's write that moved no key: nothing to read again */
@@ -1411,7 +1397,7 @@ static bool patch_local(bool finger)
     s_local_pass = s_local_finger = false;   /* cleared first: the looks read again outside the pass */
     if (patched) {
         /* @lv-obj-del CF1 patch_finish: lv_obj_update_layout -> trig_restate */
-        trig_restate(screen_ctx(0));
+        trig_restate();
         s_local_keys = 0;
     }
     s_wr_on = false;
@@ -1605,30 +1591,7 @@ static void recolour_records(const recolour_t *r)
     }
 }
 
-/* A look's colours - what it moves to, from, and what it drew - as the glass's. @req UI-66 */
-/* @cost O(looks x (entries x sets + tracks) x tokens) per retheme; bounded: recolour() walks the theme's few tokens */
-static void recolour_looks(const recolour_t *r)
-{
-    for (look_node_t *n = s_looks; n; n = n->next) {
-        for (uint16_t i = 0; i < n->n; i++) {
-            for (uint8_t k = 0; k < n->entry[i].n_sets; k++) {
-                look_set_t *s = &n->set[n->entry[i].first_set + k];
-                if (!LOOK_OF[s->lp].colour) continue;
-                recolour(r, &s->to.color);
-                recolour(r, &s->from.color);
-            }
-        }
-        for (uint8_t i = 0; i < n->n_tracks; i++) {
-            look_track_t *t = &n->track[i];
-            if (!LOOK_OF[t->lp].colour) continue;
-            recolour(r, &t->base.color);
-            recolour(r, &t->drawn.color);
-            recolour(r, &t->tw_from.color);
-        }
-    }
-}
-
-/* @cost O(tokens^2 + widgets x (shapes + runs x looks) + looks x (entries x sets + tracks)) per retheme; tokens = n, widgets as recolour_tree, the look terms as recolour_looks and look_rewrite; bounded: recolour() walks the theme's few tokens, recolour_records as recolour_tree */
+/* @cost O(tokens^2 + widgets x (shapes + runs x looks)) per retheme; tokens = n, widgets as recolour_tree; bounded: recolour() walks the theme's few tokens, recolour_records as recolour_tree */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
@@ -1646,8 +1609,6 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
     recolour_tree(lv_layer_top(), &r);
     recolour_tree(lv_layer_sys(), &r);
     recolour_records(&r);
-    recolour_looks(&r);
-    look_rewrite();   /* after the tree's styles: a look under a disabled or checked+pressed selector the tree does not rescan */
     lv_refr_now(NULL);
     return false;
 }
@@ -1991,7 +1952,7 @@ int lumilang_values_apply(void)
     if (!retained_up()) return 0;
     if (fast_patch(s_state_owned)) {
         s_g_patches++;
-        trig_restate(screen_ctx(0));
+        trig_restate();
         return 1;
     }
     lv_async_call(local_rebuild, NULL);   /* the retained document built again, not under the host's timer */

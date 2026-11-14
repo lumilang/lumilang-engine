@@ -209,6 +209,10 @@ static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record,
 /* @lv-obj-del WG1 picture_describe,picture_draw,picture_event,picture_hit: lv_obj_get_width*3 lv_obj_init_draw_image_dsc -> tree_draw_image */
 /* @lv-obj-del WG1 picture_init,picture_release,picture_scale,picture_scaled: lv_obj_refresh_ext_draw_size*2 lv_obj_set_adv_hittest -> tree_draw_image */
 /* @lv-obj-del WG1 picture_scaled: lv_obj_set_clickable -> tree_draw_image */
+/* @lv-obj-del PI1 picture_align,picture_box_area,picture_fit,picture_fitted: lv_obj_get_display lv_obj_get_height*2 lv_obj_get_width*2 -> tree_draw_image */
+/* @lv-obj-del PI1 picture_forget_source,picture_invalidate_box,picture_pivot: lv_obj_invalidate*5 lv_obj_invalidate_area -> tree_draw_image */
+/* @lv-obj-del PI1 picture_rotation,picture_scale_to,picture_set_align: lv_obj_refresh_ext_draw_size*2 lv_obj_refresh_self_size*2 -> tree_draw_image */
+/* @lv-obj-del PI1 picture_set_offset_x,picture_set_offset_y,picture_set_pivot: lv_obj_update_layout*4 -> tree_draw_image */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;
