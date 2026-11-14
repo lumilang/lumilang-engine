@@ -202,10 +202,10 @@ static void paint_draw_callback(lv_event_t *event)
 
 static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
 
-#if LUMILANG_CACHE_PART
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
 
+#if LUMILANG_CACHE_PART
 /* Whether the fill covers every pixel of its square box: then what lies under it never shows. A glow never does, so as
  * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
 static bool paint_opaque(lv_obj_t *widget)
