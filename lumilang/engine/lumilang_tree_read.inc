@@ -24,21 +24,21 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
     }
     if (!shown) shown = "";
     if (lumiv_ok(txt) && tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
-    if (r->text && !strcmp(r->text, shown)) return false;
+    if (record_get_text(r) && !strcmp(record_get_text(r), shown)) return false;
     if (was) *was = tree_text_size(r);
     size_t len = strlen(shown);
     char *now = lumilang_malloc(len + 1);
     if (!now) return false;
     memcpy(now, shown, len + 1);
-    free(r->text);
-    r->text = now;
+    free(record_get_text(r));
+    record_set_text(r, now);
     return true;
 }
 
 /* refresh: a record's paint against what it showed; a held look laid back over a patched base shows what it showed. */
 static bool tree_paint_differs(const tree_node_t *r, lv_color_t bg, lv_color_t color, lv_opa_t bg_opa, uint16_t font, int16_t radius)
 {
-    return !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
+    return !lv_color_eq(bg, record_get_background(r)) || !lv_color_eq(color, record_get_color(r)) || bg_opa != record_get_background_opacity(r) || font != record_get_font(r) || radius != record_get_radius(r);
 }
 
 /* A record's `font` where a class or the node states one: all a trial reads of a node's paint, for the width a label reserves. */
@@ -46,7 +46,7 @@ static bool tree_paint_differs(const tree_node_t *r, lv_color_t bg, lv_color_t c
 static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t stated = tree_key(c, node, LUMIK_FONT);
-    if (lumiv_ok(stated)) r->font = (uint16_t) lumiv_vocab(stated);
+    if (lumiv_ok(stated)) record_set_font(r, lumiv_vocab(stated));
 }
 
 /* The classes a record's `class` names by a value that reads the state, folded into one figure as the object path
@@ -71,9 +71,9 @@ static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int d
 static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t ref = patched(c, node, LUMIK_CLASS);
-    r->picks = tree_picks_fold(c, ref, 0, 0);
+    record_set_picks(r, tree_picks_fold(c, ref, 0, 0));
     r->bound &= (uint16_t) ~(TREE_PICK_RESHAPE | TREE_PICK_PAINT);
-    if (!r->picks) return;
+    if (!record_get_picks(r)) return;
     r->flags |= TF_DYN;
     int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
     if (!keys || unset) return;
@@ -105,24 +105,24 @@ static bool tree_pick_looks(ctx_t *c, lumiv_t ref, int depth)
 /* @cost O(classes + nodes x tracks) per read; as tree_key and tree_tint_children; bounded: the subtree walk runs only when the colour moved */
 static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    lv_color_t bg = r->bg, color = r->color;
-    lv_opa_t bg_opa = r->bg_opa;
-    uint16_t font = r->font;
-    int16_t radius = r->radius;
+    lv_color_t bg = record_get_background(r), color = record_get_color(r);
+    lv_opa_t bg_opa = record_get_background_opacity(r);
+    uint16_t font = record_get_font(r);
+    int16_t radius = record_get_radius(r);
     c->cls_valid = false;   /* a picked class reads the state */
     lumiv_t v;
     bool filled = lumiv_ok(v = tree_key(c, node, LUMIK_BACKGROUND_COLOR));
-    if (filled) { r->bg = token_of(v); r->bg_opa = LV_OPA_COVER; }
-    if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { r->color = token_of(v); r->state |= TST_OWN_COLOR; }
-    else if (tree_color_stops(r)) r->color = s_tree.color;
-    else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = tree_color_down(&s_tree.n[r->parent]);   /* inherited, as LVGL's text colour is */
+    if (filled) { record_set_background(r, token_of(v)); record_set_background_opacity(r, LV_OPA_COVER); }
+    if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { record_set_color(r, token_of(v)); r->state |= TST_OWN_COLOR; }
+    else if (tree_color_stops(r)) record_set_color(r, s_tree.color);
+    else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) record_set_color(r, tree_color_down(&s_tree.n[r->parent]));   /* inherited, as LVGL's text colour is */
     tree_font_read(c, r, node);
-    r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);
-    r->radius = tree_image_corner(c, r, node);   /* compose: an image's `radius`, as image_fit() sets it */
+    record_set_radius(r, tree_length(c, node, LUMIK_BORDER_RADIUS));
+    record_set_radius(r, tree_image_corner(c, r, node));   /* compose: an image's `radius`, as image_fit() sets it */
     bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */
-    bool moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
-    if (!lv_color_eq(color, r->color)) tree_tint_children(r, tree_color_down(r));
-    if (r->look) tlook_rebase(r, filled);   /* the record's own look is the base a look moves from */
+    bool moved = !lv_color_eq(bg, record_get_background(r)) || !lv_color_eq(color, record_get_color(r)) || bg_opa != record_get_background_opacity(r) || font != record_get_font(r) || radius != record_get_radius(r);
+    if (!lv_color_eq(color, record_get_color(r))) tree_tint_children(r, tree_color_down(r));
+    if (record_get_look(r)) tlook_rebase(r, filled);   /* the record's own look is the base a look moves from */
     moved &= tree_paint_differs(r, bg, color, bg_opa, font, radius);   /* refresh: asked again once the look lies over its base */
     return moved | keys_moved;   /* paint: both bools, no branch */
 }
@@ -149,8 +149,8 @@ static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
     int32_t now = bound_reading(bound(c, bind), range, min);
     now = tree_clamp(min, now, max);
     int16_t steps = (int16_t) ((now - min + step / 2) / step);
-    if (steps == r->value) return false;
-    r->value = steps;
+    if (steps == record_get_value(r)) return false;
+    record_set_value(r, steps);
     return true;
 }
 
