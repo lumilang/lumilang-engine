@@ -390,32 +390,27 @@ static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *fro
     }
 }
 
-/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one: the default theme's pad 7, apply_scroll()'s 1.5 mm width. */
-static TREE_LEAF void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *record)
+/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one: the default theme's pad 7, apply_scroll()'s 1.5 mm width; false: none. */
+static bool tree_scrollbar_down(const tree_node_t *record, lv_area_t *bar)
 {
     int32_t before, after;
-    if (!tree_scroll_down(record) || !tree_scrolls(record)) return;
+    if (!tree_scroll_down(record) || !tree_scrolls(record)) return false;
     tree_scroll_room(record, &before, &after);
-    if (before <= 0 && after <= 0) return;
+    if (before <= 0 && after <= 0) return false;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = mm_milli_px(1500), least = LV_DPX(10);
     int32_t track = record->h - 2 * space, content = record->h + before + after;
     int32_t length = LV_MIN(LV_MAX(track * record->h / LV_MAX(content, 1), least), record->h), spare = track - length;
     int32_t top = record->y + space, bottom = record->y + record->h - 1 - space;
-    lv_area_t bar = { record->x + record->w - space - thick, top, record->x + record->w - 1 - space, bottom - 1 };
+    *bar = (lv_area_t) { record->x + record->w - space - thick, top, record->x + record->w - 1 - space, bottom - 1 };
     if (before + after > 0) {
-        bar.y1 = top + spare - spare * after / (before + after);
-        bar.y2 = bar.y1 + length - 1;
-        tree_bar_hold(top, bottom, least, &bar.y1, &bar.y2);
+        bar->y1 = top + spare - spare * after / (before + after);
+        bar->y2 = bar->y1 + length - 1;
+        tree_bar_hold(top, bottom, least, &bar->y1, &bar->y2);
     }
-    lv_draw_rect_dsc_t paint;
-    lv_draw_rect_dsc_init(&paint);
-    paint.bg_color = token_by_id(LUMIVV_MUTED);
-    paint.bg_opa = tree_bar_opacity(record, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
-    paint.radius = LV_RADIUS_CIRCLE;
-    lv_draw_rect(layer, &paint, &bar);
+    return true;
 }
 
-/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_draw_scrollbar_down()) repaints: its content's length
+/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_scrollbar_down()) repaints: its content's length
  * moved, as lv_obj_scrollbar_invalidate() repaints an object's; one that scrolls both ways repaints whole. */
 /* @cost O(areas x areas) per call; as tree_inv */
 static void tree_bar_invalidate(const tree_node_t *r)
