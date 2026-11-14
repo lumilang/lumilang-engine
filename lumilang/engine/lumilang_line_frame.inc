@@ -41,12 +41,18 @@ static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
 }
 
 #endif
-/* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
-static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+/* How far a line paints past its points: stroke, cap and flow dot (a fill's edge alone: its coverage pixel). */
+LUMIV_INLINE int32_t line_paint_reach(const line_draw_t *ld, bool fill_edge)
 {
     int32_t m = fill_edge ? 2 : LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
     if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
-    m = LV_MAX(m, ld->shadow_reach);
+    return LV_MAX(m, ld->shadow_reach);
+}
+
+/* Line-local bounds grown by line_paint_reach(), in screen pixels. */
+static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+{
+    int32_t m = line_paint_reach(ld, fill_edge);
     b->x1 += box->x1 - m;
     b->x2 += box->x1 + m;
     b->y1 += box->y1 - m;
