@@ -33,6 +33,17 @@ licence reasons (LIC-1). An old "SPEC.md section 13" citation means
 `GAPS.md`'s "Proved on one document, then over-generalised" section is the
 worked example.
 
+Every vocabulary proposal is judged against FMT-16 first: of loops, state
+and mutation, a construct combines at most two; logic that needs all three
+goes to Python (PLG-102, PLG-103) (2026-10-21). The core is not frozen
+(2026-10-22): an argument for format stability goes to the owner as an open
+question. Keys and values are kebab-case only, with no second spelling on the
+panel or the send path; the MCP and the language server alone know old
+names and auto-fix them and CSS habits, one applied-fixes note per rewrite,
+rather than refusing (DEC-211, 2026-10-22). An issue about a LumiLang limitation
+states a measurable goal: a pixel golden, CPU per frame, flash and RAM per
+chip (2026-10-22).
+
 ## A valid form a model writes wrongly is a teaching gap
 
 When models keep writing a form the checker accepts (an icon name drawn as
@@ -128,7 +139,12 @@ measures a fix on every example, pattern and stress document; method: skill `com
   `NOTES.md`. `examples/INDEX.md` lists them; `examples/check_examples.py`
   runs the representative set's `--check` (`--all`: every one) through one
   `examples/lumilangcheck_server.mjs`, and refuses if the index drifts from
-  the directories on disk.
+  the directories on disk. A new capability ships its reference examples
+  here, rendered on round and rectangular boards, or its PR is not done
+  (2026-10-22). An example may exceed a board's limits on purpose: keep it
+  whole, record per board what breaks with figures, refuse with a log line,
+  never crash, one issue per limit hit (2026-10-02). The `generate.py`
+  drawing kits are not refactored or deduplicated (2026-10-10).
 
 ## Every drag in the examples reaches both ends (CI-44)
 

@@ -27,11 +27,10 @@ static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t
 
 /* One `set` expression read against the state as it is now; false when it does not resolve to a finite number. */
 /* @cost O(program) per expression; as value_number */
-static bool set_value(lumiv_t value, uint16_t fs, double *number)
+static bool set_value(const ctx_t *context, lumiv_t value, double *number)
 {
-    ctx_t context = screen_ctx(fs);
     float read = 0.0f;
-    bool known = value_number(&context, value, 0, 0, &read, NULL);
+    bool known = value_number(context, value, 0, 0, &read, NULL);
     *number = number_to_double(read);
     if (known && *number > -1e9 && *number < 1e9)   /* to 4 decimals: the Q16 step 299.4 - 300 lands on prints as -0.6 */
         *number = (*number < 0 ? -floor(-*number * 10000.0 + 0.5) : floor(*number * 10000.0 + 0.5)) / 10000.0;   /* llround() without its libm member */
@@ -50,13 +49,13 @@ uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
 
 /* Each expression of `set` read into s_set_before, all against the state before the action. */
 /* @cost O(keys x instr) per action; keys <= LUMILANG_LOCAL_MAX, instr <= 64 (set_value() evaluates each) */
-static void set_read_before(lumiv_t set, uint16_t fs)
+static void set_read_before(const ctx_t *context, lumiv_t set)
 {
     s_set_before.known = 0;
     int index = 0;
     LUMIV_FOREACH(value, set) {
         if (index == LUMILANG_LOCAL_MAX) break;
-        if (lumiv_is_expr_binding(value) && set_value(value, fs, &s_set_before.number[index]))
+        if (lumiv_is_expr_binding(value) && set_value(context, value, &s_set_before.number[index]))
             s_set_before.known |= (uint16_t) (1u << index);
         index++;
     }
@@ -71,14 +70,14 @@ static bool set_text(lumiv_t value, int index, char *out, size_t cap)
     return true;
 }
 
-/* Each key of the screen document's `set` at `h`, scope `fs`, written locally from the state before the action, the
- * screen redrawn. @req FMT-16 */
-/* @cost O(keys + fp x names + groups x shapes x ptx x instr) per action; keys <= LUMILANG_LOCAL_MAX, past them dropped; then local_repaint()'s patch, as local_patch */
-static lumiv_t set_write(uint16_t h, uint16_t fs)
+/* Each key of `set`, composed in `context`'s scopes, with its value as read before the action: written to the screen's
+ * local keys, or appended to `json` as `,"key":value` when one is given. The length appended. @req FMT-16 */
+/* @cost O(keys x instr + keys x locals) per action; keys <= LUMILANG_LOCAL_MAX, past them dropped; as set_read_before and local_put */
+static size_t set_keys(const ctx_t *context, lumiv_t set, char *json, size_t cap)
 {
-    lumiv_t set = lumiv_at_scope(s_doc_owned, h, fs);
-    set_read_before(set, fs);
+    set_read_before(context, set);
     char text[LUMILANG_LOCAL_VAL], key[LUMILANG_LOCAL_KEY];
+    size_t length = 0;
     int index = 0;
     LUMIV_FOREACH(value, set) {
         unsigned key_length = 0;
@@ -88,14 +87,27 @@ static lumiv_t set_write(uint16_t h, uint16_t fs)
                  LUMILANG_LOCAL_MAX);
             continue;
         }
-        if (name && set_key(fs, name, key_length, key, sizeof key) && set_text(value, index, text, sizeof text)) {
+        if (!name || lumis_compose(context->scopes, LUMIS_INDEX(set.s), LUMIS_KEY, name, key_length, key, sizeof key) < 0
+            || !set_text(value, index, text, sizeof text))
+            LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
+                 (int) key_length, name ? name : "");
+        else if (json) length += (size_t) snprintf(json + length, cap - length, ",\"%s\":%s", key, text);
+        else {
             bool wrote = local_put(key, (unsigned) strlen(key), text, false);
             LUMILANG_COUNT(s_set_writes += wrote);
         }
-        else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
-                  (int) key_length, name ? name : "");
         index++;
     }
+    return length;
+}
+
+/* Each key of the screen document's `set` at `h`, scope `fs`, written locally, the screen redrawn. @req FMT-16 */
+/* @cost O(keys x instr + keys x locals + fp x names + groups x shapes x ptx x instr) per action; as set_keys, then local_repaint()'s patch, as local_patch */
+static lumiv_t set_write(uint16_t h, uint16_t fs)
+{
+    lumiv_t set = lumiv_at_scope(s_doc_owned, h, fs);
+    ctx_t context = screen_ctx(fs);
+    set_keys(&context, set, NULL, 0);
     local_repaint(false, false);
     return set;
 }

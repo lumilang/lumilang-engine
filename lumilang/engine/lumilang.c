@@ -1419,17 +1419,6 @@ static bool patch_local(bool finger)
     return patched;
 }
 
-/* Out of the event that wrote it: the patch pass over every key, else the screen built again. */
-/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per local write; as patch_local, else local_rebuild's build */
-static void patch_flip(void *unused)
-{
-    (void) unused;
-    if (retained_up() && !patch_local(false))
-        local_rebuild(NULL);
-}
-
-static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb, .ease_name = ease_name };
-
 /* ------------------------------------------------------------- retheme --- */
 
 typedef struct { const uint32_t *from, *to; int n; } recolour_t;
@@ -1673,17 +1662,23 @@ static void sheet_clear(lv_obj_t *parent, bool ground)
     if (ground) style_ground(parent);
 }
 
-/* @cost O(compiles x tmpls + memos) per deleted sheet; bounded: LUMILANG_SHEETS slots, only the one holding it frees, as parsed_free */
+/* Sheet slot `slot` let go: its parsed set, a state its set left waiting and its container. */
+/* @cost O(compiles x tmpls + memos) per slot; as parsed_free */
+static void sheet_drop(int slot)
+{
+    parsed_free(&s_sheets[slot].p);
+    luminode_free(s_sheets[slot].later);
+    s_sheets[slot].later = NULL;
+    s_sheets[slot].at = NULL;
+}
+
+/* @cost O(compiles x tmpls + memos) per deleted sheet; bounded: LUMILANG_SHEETS slots, only the one holding it frees, as sheet_drop */
 static void on_sheet_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
     tree_container_drop(o);   /* before the document goes: LVGL may call this ahead of the records' own DELETE */
-    for (int i = 0; i < LUMILANG_SHEETS; i++) {
-        if (s_sheets[i].at == o) {
-            parsed_free(&s_sheets[i].p);
-            s_sheets[i].at = NULL;
-        }
-    }
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at == o) sheet_drop(slot);
 }
 
 static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report);
@@ -1766,10 +1761,10 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
                  * containers that no longer exist. */
                 lv_obj_add_event_cb(parent, on_sheet_deleted, LV_EVENT_DELETE, NULL);
             }
-            s_sheets[i].at = parent;
             /* The whole parsed set: a sheet's widgets point into its text and
              * its name arena exactly as a screen's do. */
-            parsed_free(&s_sheets[i].p);
+            sheet_drop(i);   /* a state the old document's set left waiting goes with it */
+            s_sheets[i].at = parent;
             s_sheets[i].p = *p;
             s_doc_building = NULL;   /* kept as a sheet: found there */
             s_scopes_building = NULL;
@@ -1819,38 +1814,41 @@ static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
     s_loading_local = sheet->local;
     lumilang_err_t result = lumilang_load_parsed_into(s_sheets[slot].at, doc, sheet->doc_fingerprint, sheet->doc_len, state_json, &report);
     s_loading_local = false;
-    if (result != LUMILANG_OK) {
-        parsed_free(sheet);
-        s_sheets[slot].at = NULL;
-    }
+    if (result != LUMILANG_OK) sheet_drop(slot);
     return result;
 }
 
-/* A sheet's new state as server_pass() takes the screen's: the records that read a moved key read again. */
+/* A sheet's new state as server_pass() takes the screen's: the records that read a moved key read again. One only a
+ * build takes is built at once, or with `later` after the event (patch_flip()), from the state given. */
 /* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch, or sheet_rebuild */
-static lumilang_err_t sheet_patch(int slot, const char *state_json)
+static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
 {
     parsed_t *sheet = &s_sheets[slot].p;
     luminode_doc_t *state, *was = sheet->state;
-    if (!patch_state_read(state_json, &state)) return sheet_rebuild(slot, state_json);   /* its parse refuses the state, logged and counted (SEC-22) */
-    when_memo_clear();
-    sheet->state = state;   /* doc_ctx() reads a sheet's state from its slot */
-    s_wr_on = s_server_pass = true;
-    s_wr_mask = state && was ? 0 : LUMIP_KEYS_ALL;   /* a sheet writes no local key */
-    s_write_was = was;
-    s_write_now = state && was ? state : NULL;
-    bool patched = tree_patch(sheet->doc, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
-    s_write_now = NULL;
-    s_wr_on = s_server_pass = false;
-    if (patched) {
-        luminode_free(was);   /* only now: write_mask() diffs it */
-        lv_obj_update_layout(s_sheets[slot].at);
-        return LUMILANG_OK;
+    if (patch_state_read(state_json, &state)) {   /* else its parse refuses the state, logged and counted (SEC-22) */
+        when_memo_clear();
+        sheet->state = state;   /* doc_ctx() reads a sheet's state from its slot */
+        s_wr_on = s_server_pass = true;
+        s_wr_mask = state && was ? 0 : LUMIP_KEYS_ALL;   /* a sheet writes no local key */
+        s_write_was = was;
+        s_write_now = state && was ? state : NULL;
+        bool patched = tree_patch(sheet->doc, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
+        s_write_now = NULL;
+        s_wr_on = s_server_pass = false;
+        if (patched) {
+            luminode_free(was);   /* only now: write_mask() diffs it */
+            lv_obj_update_layout(s_sheets[slot].at);
+            return LUMILANG_OK;
+        }
+        sheet->state = was;   /* records the failed patch left may point into it: the build frees it */
+        if (state_json == lumilang_state_tree) lumilang_state_give(state);   /* the build takes it next */
+        else luminode_free(state);
     }
-    sheet->state = was;
-    if (state_json == lumilang_state_tree) lumilang_state_give(state);   /* the rebuild takes it next */
-    else luminode_free(state);
-    return sheet_rebuild(slot, state_json);
+    if (!later) return sheet_rebuild(slot, state_json);
+    luminode_free(s_sheets[slot].later);
+    s_sheets[slot].later = given_state();
+    lv_async_call(local_flip, &s_sheets[slot]);
+    return LUMILANG_OK;
 }
 
 /* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as sheet_patch, in one of LUMILANG_SHEETS slots */
@@ -1858,10 +1856,90 @@ lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json)
 {
     if (!container) return LUMILANG_ERR_INVALID_ARG;
     for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json);
+        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json, false);
     return LUMILANG_ERR_INVALID_STATE;
 }
+
+/* A sheet's `set` composed in its scopes and parsed. Out of line: its text leaves the LVGL task's stack before
+ * sheet_patch() runs. */
+/* @cost O(keys x instr) per action; keys <= LUMILANG_LOCAL_MAX, as set_keys */
+static __attribute__((noinline)) luminode_doc_t *sheet_written(const ctx_t *context, lumiv_t set)
+{
+    char text[LUMILANG_LOCAL_MAX * (LUMILANG_LOCAL_KEY + LUMILANG_LOCAL_VAL + 4) + 2];   /* every member at its longest: snprintf never cuts one */
+    ctx_t reading = doc_ctx(context->doc, set.s);   /* in the set's scope, as set_write() reads the screen's */
+    size_t length = set_keys(&reading, set, text, sizeof text - 1);
+    if (!length) return NULL;
+    text[0] = '{';   /* over the first member's comma */
+    text[length++] = '}';
+    return luminode_parse(text, length, NULL);
+}
+
+/* An `emit` beside a sheet's `set` reports each number it wrote, from its key, as set_reported() does the screen's;
+ * false when it wrote none. @req UI-57 */
+/* @cost O(keys x depth x sheets) per action; keys <= LUMILANG_LOCAL_MAX, as lumiev_report */
+static bool sheet_reported(const luminode_doc_t *written, const char *verb)
+{
+    bool any = false;
+    LUMIV_FOREACH(member, verb ? lumiv_of(written, luminode_root(written)) : lumiv_none()) {
+        unsigned span = 0;
+        const char *name = luminode_key_span(member.d, member.h, &span);
+        char key[LUMILANG_LOCAL_KEY + 1];
+        if (!lumiv_is_num(member) || !name || span >= sizeof key) continue;
+        memcpy(key, name, span);
+        key[span] = '\0';
+        double number = lumiv_dbl(member);
+        lumiev_report(NULL, verb, key, &number);
+        any = true;
+    }
+    return any;
+}
+
+/* A sheet's tap or submit `set` (tree_set()): each key written into the sheet's own state, every expression read
+ * before any key moves (FMT-16), then the sheet patched; the screen's local keys are not touched. True: `verb`
+ * reported what it wrote. */
+/* @cost O(keys x instr + state + trees x nodes x (classes + len + entries x tracks x entries x sets)) per action; keys <= LUMILANG_LOCAL_MAX, as sheet_written, luminode_merge, sheet_reported and sheet_patch */
+static bool sheet_set(const ctx_t *context, lumiv_t set, const char *verb)
+{
+    int slot = 0;
+    while (slot < LUMILANG_SHEETS && !(s_sheets[slot].at && s_sheets[slot].p.doc == context->doc)) slot++;
+    if (slot == LUMILANG_SHEETS || s_unloaded) return false;
+    luminode_doc_t *written = sheet_written(context, set), *was = s_sheets[slot].p.state;
+    luminode_doc_t *state = written && was ? luminode_merge(was, written, false, NULL) : written;
+    bool reported = state && sheet_reported(written, verb);
+    if (state != written) luminode_free(written);
+    if (!state) return false;   /* no room for the state: the parser and the merge log it */
+    lumilang_state_give(state);
+    sheet_patch(slot, lumilang_state_tree, true);
+    return reported;
+}
 #endif
+
+/* Out of the event that wrote it: a sheet's slot built with the state its set left waiting; NULL, the patch pass over
+ * every key, else the screen built again. */
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per local write; as patch_local, else local_rebuild's build or sheet_rebuild */
+static void patch_flip(void *sheet)
+{
+#if LUMILANG_RECORDS
+    struct sheet_slot *slot = sheet;
+    if (slot) {
+        luminode_doc_t *state = slot->later;
+        slot->later = NULL;
+        if (state) {
+            lumilang_state_give(state);
+            sheet_rebuild((int) (slot - s_sheets), lumilang_state_tree);
+        }
+        return;
+    }
+#endif
+    if (retained_up() && !patch_local(false))
+        local_rebuild(NULL);
+}
+
+static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb, .ease_name = ease_name,
+#if LUMILANG_RECORDS
+                                             .sheet_set = sheet_set,
+#endif
+};
 
 static lv_obj_t *s_overlay;
 
