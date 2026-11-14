@@ -1177,17 +1177,6 @@ static void grid_wrap_refused(ctx_t *c, lumiv_t node)
     c->rep->ignored_props++;
 }
 
-/* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
- * or 100% would let the first child consume the row. */
-/* Whether a size leaves this node hugging its content: content, or a percent, share
- * or grid cell of a parent that hugs. A stated length is never hugging, `grow` or not:
- * its children stretch into that length. A minimum or maximum only bounds a hugging size. */
-static bool hugs_axis(int32_t size, bool shares, bool parent_hugs)
-{
-    if (LV_COORD_IS_SPEC(size) && size != LV_SIZE_CONTENT) return parent_hugs;   /* a percent */
-    return size == LV_SIZE_CONTENT && (parent_hugs || !shares);
-}
-
 /* Only of a parent that hugs the axis; a stated minimum is the floor instead. */
 static bool floor_stretches(bool whole, bool min_stated) { return whole && !min_stated; }
 

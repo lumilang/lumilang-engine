@@ -196,7 +196,7 @@ static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
     return tree_clamp(r->min_h, size, max);
 }
 
-/* Whether a record hugs its content on an axis, hugs_axis() up the tree: a stated length never does, content does
+/* Whether a record hugs its content on an axis, up the tree: a stated length never does, content does
  * unless it takes a share of a flow or a grid's cell, a percent, a fill, a share or a cell does when its parent does. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors */
 static bool tree_hugs(const tree_node_t *r, bool horizontal)
