@@ -157,7 +157,7 @@ static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
     lumiv_t value = P(c, node, LUMIK_VALUE);
     s_tree.n[at].flags |= TF_TAP;
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
-    s_tree.n[at].radius = LV_RADIUS_CIRCLE;
+    record_set_radius(&s_tree.n[at], LV_RADIUS_CIRCLE);
     if (s_tree_trial) return true;
     tree_toggle_t *toggle = lumilang_calloc(1, sizeof *toggle);
     if (!toggle || !tree_host_add(at, TK_TOGGLE, toggle)) {
@@ -176,6 +176,6 @@ static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
 static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);
-    s_tree.n[at].radius = LV_RADIUS_CIRCLE;
+    record_set_radius(&s_tree.n[at], LV_RADIUS_CIRCLE);
     if (tree_toggle_of(at) && state_binding(value)) tree_toggle_turn(at, tree_toggle_reading(c, value));   /* none yet: the build's own read comes (tree_toggle_build()) */
 }
