@@ -42,9 +42,15 @@ bool lumilang_keyboard_back(void);
  * as an object is held by taking its LV_OBJ_FLAG_SCROLLABLE off. @req UI-5 */
 void lumilang_scroll_hold(bool hold);
 
-/* Whether a node the screen's document draws at (`x`, `y`) claimed its gesture strip back: a drag, or
- * `touch-action: none`; a shaped one claims its shape. Asked on a press in a strip. @req UI-4 @req UI-88 */
-bool lumilang_strip_claimed(int32_t x, int32_t y);
+/* What owns a press at (`x`, `y`) on the screen's document, from the topmost node there that is either: LUMILANG_CLAIM_STRIP,
+ * one that claimed its gesture strip back (a drag, or `touch-action: none`; a shaped one its shape); LUMILANG_CLAIM_SIDEWAYS,
+ * a scroller that scrolls sideways and has room to; 0, neither. Asked once a press. @req UI-4 @req UI-88 @req UI-98 */
+enum { LUMILANG_CLAIM_STRIP = 1, LUMILANG_CLAIM_SIDEWAYS = 2 };
+unsigned lumilang_claims_at(int32_t x, int32_t y);
+
+/* The screen's document drawn and pressed `dx` px to the side of where it was laid out, 0 back in place: a page drag
+ * following the finger. @req UI-98 */
+void lumilang_screen_shift(int32_t dx);
 
 /* Whether a finger is on the glass: a screen that redraws on a timer waits for it to lift, or the press is lost
  * with the widget it landed on (lumilang/TOUCH.md rule 6). */
