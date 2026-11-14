@@ -595,6 +595,25 @@ _Static_assert(sizeof(ease_slot_t) == 20, "the shift sits in last_ms's spare byt
 #define EASE_NAME 0x8000u
 static ease_slot_t *s_ease;
 static uint8_t s_n_ease;
+/* A walk every EASE_HELD ms or more holds each slot's gap at EASE_HELD at most, so its 24 bits never wrap; a held gap
+ * still reads as no follow period (follow_step()). */
+#define EASE_HELD 0x400000u
+static uint32_t s_ease_walked;
+
+/* The tick, once every slot's gap is held. */
+/* @cost O(eases) per walk, once in EASE_HELD ms (70 min); eases <= 16 (LUMILANG_EASE_SLOTS) */
+static uint32_t ease_tick(void)
+{
+    uint32_t now = lv_tick_get(), since = now - s_ease_walked;
+    if (since < EASE_HELD) return now;
+    s_ease_walked = now;
+    for (int slot = 0; slot < s_n_ease; slot++) {   /* from 3 x EASE_HELD on, every gap is longer than EASE_HELD */
+        ease_slot_t *s = &s_ease[slot];
+        if (since > EASE_TICKS - EASE_HELD || ((now - s->last_ms) & EASE_TICKS) > EASE_HELD)
+            s->last_ms = (now - EASE_HELD) & EASE_TICKS;
+    }
+    return now;
+}
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
 enum { EASE_READ, EASE_TRACK, EASE_OFF, EASE_FRAME };
 static uint8_t s_ease_mode;
@@ -630,7 +649,7 @@ static void ease_keep(uint16_t binding, int32_t inst, int32_t steps, int shift, 
     }
     s_ease = grown;
     s_ease[s_n_ease++] = (ease_slot_t) {
-        .from = steps, .to = steps, .last_ms = lv_tick_get() & EASE_TICKS, .binding = binding, .p = EASE_SPAN,
+        .from = steps, .to = steps, .last_ms = ease_tick() & EASE_TICKS, .binding = binding, .p = EASE_SPAN,
         .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)), .shift = (int8_t) shift };
 }
 
