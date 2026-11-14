@@ -1150,7 +1150,7 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
 /* @cost O(1) per call; as tree_picture_place */
 static int32_t tree_fit_reach(const tree_node_t *r)
 {
-    if (r->kind != TK_IMAGE || !record_get_picture(r)) return 0;
+    if (r->kind != TK_IMAGE || !tree_picture_of(r)) return 0;
     lv_draw_image_dsc_t draw;
     lv_area_t scaled;
     if (tree_turn_of(r)) {
@@ -1170,7 +1170,7 @@ static int32_t tree_fit_reach(const tree_node_t *r)
  * record no look turns or scales. */
 static bool tree_turned_area(const tree_node_t *r, lv_area_t *area)
 {
-    if (r->kind != TK_IMAGE || !record_get_picture(r) || !tree_turn_of(r)) return false;
+    if (r->kind != TK_IMAGE || !tree_picture_of(r) || !tree_turn_of(r)) return false;
     lv_draw_image_dsc_t draw;
     tree_picture_place(r, &draw);
     const lv_area_t *placed = &draw.image_area;

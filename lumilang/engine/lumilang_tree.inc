@@ -51,6 +51,7 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.bound: its `class` pick moves in place (tree_picks_read()), with a box key too or with paint alone. */
 #define TREE_PICK_RESHAPE 0x0100u
 #define TREE_PICK_PAINT 0x0080u
+#define TREE_IMAGE_CAPTION 0x10u   /* tree_node_t.press_kind, above the TIN_* bits: an image's slot holds its caption, its `alt`, not a picture */
 /* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */
@@ -60,7 +61,7 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TS_FILL (-2)
 #define TS_PCT (-1000)
 
-/* One drawn node: 80 B on a 32-bit target (wasm32), text, icon and looks outside it. */
+/* One drawn node: 72 B on a 32-bit target (wasm32), text, icon and looks outside it. */
 typedef struct {
     uint16_t node, scope;              /* the document node and the scope it is read in */
     uint16_t parent, first, next;      /* record indexes; TREE_NONE: none */
@@ -71,7 +72,6 @@ typedef struct {
     int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_padding) */
     uint8_t border;                    /* the border width that applies: `border-width`, or the no-ladder hairline's */
     uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
-    int16_t scroll, extent;            /* a scroller's offset along its axis and its content's length */
     int16_t radius;
     lv_color_t bg, color;
     lv_opa_t bg_opa;
@@ -79,10 +79,13 @@ typedef struct {
     uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
     uint16_t font;                     /* a role's vocabulary id; 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
-    int16_t value;                     /* a slider's value in steps from min */
     uint16_t picks;                    /* the branches its `class` took where a value picks one by the state (class_picks()), in the room ahead of the pointers; 0: none does */
-    char *text;                        /* lumilang_malloc'd; a label's or a button's */
-    const lv_image_dsc_t *pic;
+    union {                            /* by kind, never two at once */
+        char *text;                    /* lumilang_malloc'd: a label's, a button's, an arc's, an image's caption (TREE_IMAGE_CAPTION) */
+        const lv_image_dsc_t *picture; /* an image's */
+        struct { int16_t scroll, extent; } scroller;   /* a box's, a row's or a col's offset along its axis, its content's length */
+        int16_t value;                 /* a slider's value in steps from min */
+    } slot;
     /* layout: */
     uint16_t lay;                      /* 1 + the record's layout block (`at`, a percent's hundredths); 0 none */
     /* input: */
@@ -189,10 +192,10 @@ static int16_t s_scroll_lane;
 #define record_set_padding(record, value) ((record)->padding = (value))
 #define record_get_gap(record) ((record)->gap)
 #define record_set_gap(record, value) ((record)->gap = (value))
-#define record_get_scroll(record) ((record)->scroll)
-#define record_set_scroll(record, value) ((record)->scroll = (value))
-#define record_get_extent(record) ((record)->extent)
-#define record_set_extent(record, value) ((record)->extent = (value))
+#define record_get_scroll(record) ((record)->slot.scroller.scroll)
+#define record_set_scroll(record, value) ((record)->slot.scroller.scroll = (value))
+#define record_get_extent(record) ((record)->slot.scroller.extent)
+#define record_set_extent(record, value) ((record)->slot.scroller.extent = (value))
 #define record_get_radius(record) ((record)->radius)
 #define record_set_radius(record, value) ((record)->radius = (value))
 #define record_get_background(record) ((record)->bg)
@@ -211,14 +214,14 @@ static int16_t s_scroll_lane;
 #define record_set_font(record, value) ((record)->font = (value))
 #define record_get_look(record) ((record)->look)
 #define record_set_look(record, value) ((record)->look = (value))
-#define record_get_value(record) ((record)->value)
-#define record_set_value(record, steps) ((record)->value = (steps))
+#define record_get_value(record) ((record)->slot.value)
+#define record_set_value(record, steps) ((record)->slot.value = (steps))
 #define record_get_picks(record) ((record)->picks)
 #define record_set_picks(record, value) ((record)->picks = (value))
-#define record_get_text(record) ((record)->text)
-#define record_set_text(record, value) ((record)->text = (value))
-#define record_get_picture(record) ((record)->pic)
-#define record_set_picture(record, value) ((record)->pic = (value))
+#define record_get_text(record) ((record)->slot.text)
+#define record_set_text(record, value) ((record)->slot.text = (value))
+#define record_get_picture(record) ((record)->slot.picture)
+#define record_set_picture(record, value) ((record)->slot.picture = (value))
 #define record_get_layout(record) ((record)->lay)
 #define record_set_layout(record, value) ((record)->lay = (value))
 #define record_get_press_kind(record) ((record)->press_kind)
@@ -375,6 +378,21 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 
 /* controls: the kinds whose `text` is a caption centred on them, a label their object holds (build_text()): a button, an arc. */
 static bool tree_captioned(uint8_t kind) { return kind == TK_BUTTON || kind == TK_ARC; }
+
+/* Whether the record's slot holds a text it owns: a label's, a captioned kind's, an image's caption. */
+static bool tree_holds_text(const tree_node_t *record) { return record->kind == TK_LABEL || tree_captioned(record->kind) || (record_get_press_kind(record) & TREE_IMAGE_CAPTION); }
+
+/* The picture an image shows: none while its slot holds its caption. */
+static const lv_image_dsc_t *tree_picture_of(const tree_node_t *record) { return (record_get_press_kind(record) & TREE_IMAGE_CAPTION) ? NULL : record_get_picture(record); }
+
+/* An image's caption let go of, its slot then empty. */
+static void tree_caption_free(tree_node_t *record)
+{
+    if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) return;
+    free(record_get_text(record));
+    record_set_text(record, NULL);
+    record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) & ~TREE_IMAGE_CAPTION));
+}
 
 /* One more block of `size` bytes, zeroed, in a list beside the records (`list_address` holds its pointer) that doubles
  * as it fills; NULL with no memory for it, the list as it was. */

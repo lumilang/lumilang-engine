@@ -95,7 +95,7 @@ static bool tree_picture_swap(ctx_t *context, tree_node_t *record, const char *n
         return false;
     }
     if (!swap) {
-        if (!record_get_picture(record) || (record->bound & TREE_BOUND_HELD) || record_get_picture(record) == target) return false;
+        if (!tree_picture_of(record) || (record->bound & TREE_BOUND_HELD) || record_get_picture(record) == target) return false;
         swap = tlook_swap_start(record);
         if (!swap) {
             LUMILOG(W, 220, "tree POC: more than %u fades at once; a picture is set without its fade", TREE_LOOK_SWAPS);
@@ -122,7 +122,7 @@ static bool tree_icon_hold(lumilang_icon_t held)
 /* @cost O(len + reasons x len) per call; len <= IMAGE_ALT_MAX; a refusal counted as tree_refused */
 static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
-    record_set_picture(record, NULL);
+    if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) record_set_picture(record, NULL);
     if (s_tree_trial) return 0;   /* a trial makes no text: its picture's size is all it asks */
     char alt[IMAGE_ALT_MAX];
     lumiv_text(P(context, node, LUMIK_ALT), alt, sizeof alt);
@@ -133,8 +133,9 @@ static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t nod
         return TB_REFUSED;
     }
     memcpy(text, alt, length + 1);
-    free(record_get_text(record));
+    tree_caption_free(record);
     record_set_text(record, text);
+    record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TREE_IMAGE_CAPTION));
     record->bound &= (uint16_t) ~TREE_BOUND_HELD;
     record_set_background(record, token_by_id(LUMIVV_SURFACE_2));
     record_set_background_opacity(record, LV_OPA_COVER);
@@ -145,9 +146,8 @@ static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t nod
 /* A picture arrived where the placeholder stood: its caption and fill go, as image_attach() cleans the object. */
 static void tree_placeholder_drop(tree_node_t *record)
 {
-    if (!record_get_text(record)) return;
-    free(record_get_text(record));
-    record_set_text(record, NULL);
+    if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) return;
+    tree_caption_free(record);
     record_set_background_opacity(record, LV_OPA_TRANSP);
 }
 
@@ -157,8 +157,9 @@ static void tree_placeholder_drop(tree_node_t *record)
 /* @cost O(blocks) per call; blocks <= the document's image nodes */
 static int tree_block_of(const tree_node_t *record)
 {
-    for (int at = 0; record_get_picture(record) && at < s_tree.n_blocks; at++)
-        if (&s_tree.blocks[at]->dsc == record_get_picture(record)) return at;
+    const lv_image_dsc_t *picture = tree_picture_of(record);
+    for (int at = 0; picture && at < s_tree.n_blocks; at++)
+        if (&s_tree.blocks[at]->dsc == picture) return at;
     return -1;
 }
 
@@ -227,7 +228,7 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
 {
     lumilang_icon_t held = 0;
     const lv_image_dsc_t *picture = name ? image_icon(name, bytes, &held) : NULL;
-    if (!build && picture == record_get_picture(record)) {
+    if (!build && picture == tree_picture_of(record)) {
         if (held) icon_release(held);
         return 0;
     }
