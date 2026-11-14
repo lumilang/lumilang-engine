@@ -693,27 +693,8 @@ static int s_n_cond;     /* COND entries in s_fp not yet inside a gate */
 static int s_lumip_live;    /* entries on the screen, every gate's included */
 
 /* The table a pass walks, for lumip_scope_of(). */
-static const lumip_entry_t *s_walk_e;
-static const uint16_t *s_walk_scope;
-
-static uint16_t lumip_scope_of(const lumip_entry_t *e) { return s_walk_scope ? s_walk_scope[e - s_walk_e] : 0; }
 
 typedef struct { const lumip_entry_t *e; const uint16_t *scope; } lumip_walk_t;
-
-/* `t` the table lumip_scope_of() reads until lumip_walk_end() puts the one before back. */
-static lumip_walk_t lumip_walk(const lumip_entry_t *t, const uint16_t *scope)
-{
-    lumip_walk_t was = { s_walk_e, s_walk_scope };
-    s_walk_e = t;
-    s_walk_scope = scope;
-    return was;
-}
-
-static void lumip_walk_end(lumip_walk_t was)
-{
-    s_walk_e = was.e;
-    s_walk_scope = was.scope;
-}
 
 /* One slot per eased binding per `repeat` instance, heap-allocated as a build
  * tracks it so a document without `ease` pays nothing; past LUMILANG_EASE_SLOTS
@@ -845,13 +826,6 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
     return k == LUMIP_HEIGHT || k == LUMIP_WIDTH || k == LUMIP_AT || k == LUMIP_VALUE_LINE_ROTATE;
 }
 
-/* A finger-held widget is put back, a list re-pointed at the new state, a trend takes its per-patch sample. */
-static bool kind_read_by_server(lumip_kind_t kind)
-{
-    return kind == LUMIP_VALUE_SLIDER || kind == LUMIP_VALUE_TOGGLE || kind == LUMIP_CHECKED || kind == LUMIP_INPUT || kind == LUMIP_LIST
-           || kind == LUMIP_VALUE_LINE_TREND;
-}
-
 /* @cost O(length) per moved member; a written-out key */
 static void moved_bucket(void *keys, const char *name, unsigned length)
 {
@@ -868,13 +842,6 @@ static uint8_t write_mask(void)
         s_write_now = NULL;
     }
     return s_wr_mask;
-}
-
-/* The kinds whose patch can change a widget's own measured size. */
-static bool kind_resizes_widget(lumip_kind_t kind)
-{
-    return kind == LUMIP_TEXT || kind == LUMIP_TEXT_SUB || kind == LUMIP_HEIGHT || kind == LUMIP_WIDTH || kind == LUMIP_IMAGE
-        || kind == LUMIP_INPUT;
 }
 
 /* The kinds patch_one() re-reads through bound()/truthy() in their instance

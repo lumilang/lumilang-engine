@@ -12,7 +12,6 @@
 
 #include "luminode.h"
 
-
 /* JSON out through a small buffer to a sink, never whole. */
 typedef struct {
     luminode_sink_fn sink;

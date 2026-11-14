@@ -6,7 +6,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-
 typedef struct {
     lv_obj_t base;
     const lv_image_dsc_t *source;
@@ -403,7 +402,6 @@ static int32_t picture_scale(lv_obj_t *object) { return ((lumilang_image_t *) ob
 
 /* A node image_may_scale() passed: its draws at a scale are kept scaled. @req UI-94 */
 static void scaled_watch(lv_obj_t *object) { ((lumilang_image_t *) object)->scaled = true; }
-
 
 #if LUMILANG_RECORDS
 bool lumilang_image_is(lv_obj_t *object) { (void) object; return false; }   /* a picture is a record here */

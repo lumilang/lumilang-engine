@@ -3,7 +3,7 @@
  * harness, so no second copy of the format can drift. @req PLG-21 */
 #include <stdio.h>
 
-#include "lumilang.h"   /* LUMILANG_RECORDS, which the declarations below read */
+#include "lumilang.h"
 #include "lvgl.h"
 
 /* @req LAB-13. On unless the build sets it: the esp-idf port sets 0 unless PANEL_TREE_DUMP; a dump call then fails to link. */
@@ -63,7 +63,6 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out);
  * node by id asks this after the widgets, as it asks the keyboard for a key. */
 lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area);
 
-#if LUMILANG_RECORDS
 /* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
  * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
@@ -103,15 +102,9 @@ extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dum
  * object and `of` the list's id; false: no item to lay out. */
 typedef void (*lumilang_dump_emit_fn)(lv_obj_t *host, const char *of, const lumilang_dump_record_t *row);
 extern bool (*lumilang_dump_template_fn)(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
-#endif
 /* Extra fields appended to every non-template node, set by a tool that links one
  * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run or a record, whose widget is `parent`;
  * `font` is what the node's text is drawn in, NULL with no text; in the records-only build `record` is a record's row,
  * NULL for an object's or a run's. */
-#if LUMILANG_RECORDS
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, const lumilang_dump_record_t *record, FILE *out);
-#else
-extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
-                                   const lv_font_t *font, FILE *out);
-#endif
