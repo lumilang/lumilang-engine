@@ -2693,19 +2693,11 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
     s_scene_hit = s3_hit;   /* the press path (lumilang_hit.inc) asks scenes only once one exists */
 #endif
     s_scene_retheme = s3_retheme;
-#if LUMILANG_RECORDS
-    if (!OBJECT_PATH || !object) {   /* records: the record being built hosts its group, and the tree draws, patches and frees it */
-        if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {
-            s3_free(scene);
-            tree_refused("memory");
-        }
-        return;
+    /* @lv-obj-del BL1 s3_build.arm: lv_obj_add_event_cb*3 -> tree_host_add */
+    if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {   /* the record hosts its group; the tree frees it */
+        s3_free(scene);
+        tree_refused("memory");
     }
-#endif
-    lv_obj_add_event_cb(object, s3_cb, LV_EVENT_DELETE, scene);
-    lv_obj_add_event_cb(object, s3_cb, LV_EVENT_SIZE_CHANGED, scene);
-    lv_obj_add_event_cb(object, s3_cb, LV_EVENT_DRAW_MAIN, scene);
-    lumip_add(context, object, node, LUMIP_SHAPES, false);
 }
 
 #if LUMILANG_RECORDS

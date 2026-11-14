@@ -53,7 +53,7 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
 /* @cost O(keys + bytes) per action; as action_verb */
 static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
 {
-    const char *verb = action_verb(context, NULL, action);
+    const char *verb = action_verb(context, action);
     if (!verb) return NULL;
     strlcpy(out, verb, capacity);
     return out;
