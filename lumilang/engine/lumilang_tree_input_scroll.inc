@@ -24,15 +24,15 @@ static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(
 static void tree_scroll_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t snap = P(c, node, LUMIK_SCROLL_SNAP);
-    if ((r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) r->press_kind |= TIN_SNAP;
+    if ((r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TIN_SNAP));
 }
 
 /* The content out of sight before and after the view: lv_obj_get_scroll_left() and _right(), or _top() and _bottom(). */
 static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *after)
 {
     int32_t view = (tree_scroll_down(r) ? r->h : r->w) - tree_pad_sum(r, !tree_scroll_down(r));   /* less the border too: the layout's content box */
-    *before = r->scroll;
-    *after = r->extent - r->scroll - view;
+    *before = record_get_scroll(r);
+    *after = record_get_extent(r) - record_get_scroll(r) - view;
 }
 
 /* A snapping scroller's rest positions in turn, each from its content's start: a paged list's page starts, a view
@@ -45,7 +45,7 @@ static tree_rests_t tree_rests(const tree_node_t *r)
     const tree_virt_t *v = tree_virt_measured(r);
     lumilang_virt_state_t vt = { 0 };
     if (v && v->pub.paged) vt = tree_virt_state(v, r);
-    return (tree_rests_t) { r, r->first, 0, LV_MAX(vt.page_count, v && v->pub.paged), vt.viewport, tree_scroll_line(r) - r->scroll };
+    return (tree_rests_t) { r, r->first, 0, LV_MAX(vt.page_count, v && v->pub.paged), vt.viewport, tree_scroll_line(r) - record_get_scroll(r) };
 }
 
 /* @cost O(children) per walk, a call each; children <= TREE_MAX, the scroller's own, or its pages <= 64 (LUMILANG_EACH_LIMIT_MAX) */
@@ -84,7 +84,7 @@ static int32_t tree_snap_point(const tree_node_t *r, int32_t min, int32_t max, i
 static void tree_scroll_ends(const tree_node_t *r, int32_t *before, int32_t *after)
 {
     tree_scroll_room(r, before, after);
-    if (!(r->press_kind & TIN_SNAP)) return;
+    if (!(record_get_press_kind(r) & TIN_SNAP)) return;
     int32_t line = tree_scroll_line(r);
     *after = tree_snap_point(r, line + 1, LV_COORD_MAX, 0) == LV_COORD_MAX ? -1 : 1;
     *before = tree_snap_point(r, LV_COORD_MIN, line - 1, 0) == LV_COORD_MAX ? -1 : 1;
@@ -93,8 +93,8 @@ static void tree_scroll_ends(const tree_node_t *r, int32_t *before, int32_t *aft
 /* @cost O(nodes + areas x areas) per move; as tree_layout of the scroller and tree_invalidate, a list's slots bound again first (tree_virt_window()) */
 static void tree_scroll_put(tree_node_t *r, int32_t offset)
 {
-    if (offset == r->scroll) return;
-    r->scroll = (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX);
+    if (offset == record_get_scroll(r)) return;
+    record_set_scroll(r, (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX));
     uint16_t at = (uint16_t) (r - s_tree.n);
     if (tree_virt_of(at)) s_tree_looks.window(at);   /* a list realised as it scrolls: its window's items in its slots */
     tree_layout(at);
@@ -168,7 +168,7 @@ static void tree_sweep_gone(lv_anim_t *sweep)
 static int32_t tree_sweep_end(tree_node_t *r)
 {
     lv_anim_t *sweep = lv_anim_get(r, tree_sweep_step);
-    return sweep ? -sweep->end_value : r->scroll;
+    return sweep ? -sweep->end_value : record_get_scroll(r);
 }
 
 /* The offset swept to `to` as lv_obj_scroll_by() animates one: half the display a second, 200 to 400 ms, easing out;
@@ -176,14 +176,14 @@ static int32_t tree_sweep_end(tree_node_t *r)
 /* @cost O(nodes + areas x areas) per sweep; its first step, as tree_scroll_put, and tree_scrolled */
 static void tree_sweep(tree_node_t *r, int32_t to)
 {
-    if (to == r->scroll) return;
+    if (to == record_get_scroll(r)) return;
     lv_display_t *display = lv_obj_get_display(s_tree.root);
     int32_t side = tree_scroll_down(r) ? lv_display_get_vertical_resolution(display) : lv_display_get_horizontal_resolution(display);
     lv_anim_t sweep;
     lv_anim_init(&sweep);
     lv_anim_set_var(&sweep, r);
     lv_anim_set_duration(&sweep, lv_anim_speed_clamped((uint32_t) side >> 1, 200, 400));
-    lv_anim_set_values(&sweep, -r->scroll, -to);
+    lv_anim_set_values(&sweep, -record_get_scroll(r), -to);
     lv_anim_set_exec_cb(&sweep, tree_sweep_step);
     lv_anim_set_path_cb(&sweep, lv_anim_path_ease_out);
     lv_anim_set_deleted_cb(&sweep, tree_sweep_gone);
@@ -216,24 +216,24 @@ static int tree_into_view(const tree_node_t *record, bool now)
     int moved = -1;
     for (uint16_t at = record->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
         tree_node_t *a = &s_tree.n[at];
-        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
+        if (!tree_scrolls(a) || (record_get_press_kind(a) & TIN_SNAP)) continue;
         bool down = tree_scroll_down(a);
         int32_t move = tree_view_move(a, record, down ? ahead.y : ahead.x);
         lv_anim_delete(a, tree_sweep_step);
         if (move && moved < 0) moved = at;
         if (now) {
-            tree_scroll_put(a, a->scroll - move);
+            tree_scroll_put(a, record_get_scroll(a) - move);
             continue;
         }
         if (down) ahead.y += move;
         else ahead.x += move;
-        tree_sweep(a, a->scroll - move);
+        tree_sweep(a, record_get_scroll(a) - move);
     }
     return moved;
 }
 
-/* A pressed button, slider or toggle comes into view, as LVGL's click focus brings its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS,
- * set by button_init(), slider_init() and toggle_init()): lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
+/* A pressed button, slider or toggle comes into view, as LVGL's click focus brought its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS):
+ * lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
  * above the press's record, each swept by scroll_area_into_view()'s move, a sweep under way ended first; a scroller
  * further up counts what those below it are about to move. A snapping scroller is left where it is. */
 /* @cost O(depth x (nodes + areas x areas)) per press; depth <= LUMILANG_MAX_DEPTH, as tree_sweep */
@@ -268,7 +268,7 @@ static int tree_scroll_find(void)
 static void tree_scroll_begin(int scroller)
 {
     tree_node_t *r = &s_tree.n[scroller];
-    bool snaps = r->press_kind & TIN_SNAP;
+    bool snaps = record_get_press_kind(r) & TIN_SNAP;
     int32_t edge = tree_scroll_down(r) ? r->y : r->x, past = tree_scroll_down(r) ? 1 : 0;
     s_tree_scroll.sum = (lv_point_t) { 0, 0 };
     s_tree_scroll.low = snaps ? tree_snap_point(r, edge + past, LV_COORD_MAX, 0) : LV_COORD_MIN;
@@ -303,7 +303,7 @@ static void tree_scroll_move(lv_point_t vect)
     if (diff && room <= 0) diff = 0;
     else if (diff && room - diff < 0) diff = room;
     diff = tree_scroll_limit(taken, diff);
-    tree_scroll_put(r, r->scroll - diff);
+    tree_scroll_put(r, record_get_scroll(r) - diff);
     if (down) s_tree_scroll.sum.y += diff;
     else s_tree_scroll.sum.x += diff;
 }
@@ -355,16 +355,16 @@ static void tree_scroll_lift(void)
     bool down = tree_scroll_down(r);
     int32_t before, after;
     tree_scroll_room(r, &before, &after);
-    if (!(r->press_kind & TIN_SNAP)) {
+    if (!(record_get_press_kind(r) & TIN_SNAP)) {
         if (before < 0 && after > 0) tree_sweep(r, 0);
-        else if (after < 0 && before > 0) tree_sweep(r, r->scroll + after);
+        else if (after < 0 && before > 0) tree_sweep(r, record_get_scroll(r) + after);
         tree_scrolled(r, false);
         return;
     }
     int32_t thrown = lv_indev_scroll_throw_predict(lv_indev_active(), down ? LV_DIR_VER : LV_DIR_HOR);
     thrown = tree_scroll_limit(down ? s_tree_scroll.sum.y : s_tree_scroll.sum.x, thrown);
     int32_t travel = thrown + tree_snap_point(r, LV_COORD_MIN, LV_COORD_MAX, thrown);
-    int32_t end = travel ? r->scroll - travel : tree_sweep_end(r);
+    int32_t end = travel ? record_get_scroll(r) - travel : tree_sweep_end(r);
     int32_t target = tree_one_page(r, s_tree_scroll.start, end);
     target = tree_clamp(0, target, LV_MAX(before + after, 0));   /* a rest position past the content's end: held to the content */
     if (target == end) {
