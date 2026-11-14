@@ -70,16 +70,6 @@ static bool trig_grow(void **arr, uint16_t *cap, uint16_t n, size_t each, uint16
     return true;
 }
 
-/* @cost O(memories) per call; memories = s_n_trig_mem, one per picked content of the document */
-static trig_mem_t *trig_mem(uint32_t key, bool make)
-{
-    for (uint16_t i = 0; i < s_n_trig_mem; i++)
-        if (s_trig_mem[i].key == key) return &s_trig_mem[i];
-    if (!make || !trig_grow((void **) &s_trig_mem, &s_cap_trig_mem, s_n_trig_mem, sizeof *s_trig_mem, 8)) return NULL;
-    s_trig_mem[s_n_trig_mem] = (trig_mem_t) { .key = key };
-    return &s_trig_mem[s_n_trig_mem++];
-}
-
 static trig_mem_t *slot_mem(const trig_slot_t *s) { return &s_trig_mem[s->mem]; }
 
 /* Where along from -> to a curve is `t` ms into a pass of `ms`, through LVGL's own paths. */
@@ -233,88 +223,6 @@ static void trig_run(void)
     }
     if (!s_trig_timer) s_trig_timer = lv_timer_create(trig_tick_cb, LV_DEF_REFR_PERIOD, NULL);
     else lv_timer_resume(s_trig_timer);
-}
-
-/* A swap starting now. Outside a build it is drawn now, so a finger sees its first frame; inside one the first frame draws it, once the styles are on. */
-/* @cost O(looks + slots) per swap start; as trig_apply */
-static void trig_start(trig_slot_t *s, trig_mem_t *m, uint32_t now)
-{
-    m->phase = TM_PLAY;
-    m->t0 = now;
-    if (!s_trig_building) trig_apply(s, m, now);
-    trig_run();
-}
-
-/* A slot for this object and memory entry; the table grows by doubling, so a page with one swap holds two. */
-static trig_slot_t *trig_slot(lv_obj_t *o, trig_mem_t *m)
-{
-    if (!m || !trig_grow((void **) &s_trig, &s_cap_trig, s_n_trig, sizeof *s_trig, 2)) return NULL;
-    trig_slot_t *s = &s_trig[s_n_trig++];
-    *s = (trig_slot_t) { .obj = o, .mem = (uint16_t) (m - s_trig_mem) };
-    return s;
-}
-
-/* A swap on image `o`; the caller sets the icon it lands. */
-static trig_slot_t *trig_swap_slot(lv_obj_t *o, trig_mem_t *m)
-{
-    lumilang_motion_t fm = trig_state_motion();
-    trig_slot_t *s = trig_slot(o, m);
-    if (!s) return NULL;
-    s->ms = (uint16_t) fm.ms;
-    s->curve = (uint8_t) fm.curve;
-    s->prop = LV_STYLE_IMAGE_OPA;
-    return s;
-}
-
-/* `o` is going: its swaps go, and its memory lets go of it as trig_begin() does, keeping its phase. */
-/* @cost O(slots + memories) per widget deleted; slots = s_n_trig, memories = s_n_trig_mem */
-static void trig_let_go(const lv_obj_t *o)
-{
-    for (uint16_t i = s_n_trig; i-- > 0;) {
-        if (s_trig[i].obj != o) continue;
-        free(s_trig[i].swap_text);
-        s_trig[i] = s_trig[--s_n_trig];
-    }
-    for (uint16_t i = 0; i < s_n_trig_mem; i++) if (s_trig_mem[i].obj == o) s_trig_mem[i].obj = NULL;
-}
-
-/* A swap already on `o`, or NULL. */
-/* @cost O(slots) per call; slots = s_n_trig */
-static trig_slot_t *trig_swap_of(lv_obj_t *o)
-{
-    for (uint16_t i = 0; i < s_n_trig; i++)
-        if (s_trig[i].obj == o) return &s_trig[i];
-    return NULL;
-}
-
-/* A label's picked text on a patch: faded through to `text`, retargeted by a later patch; false: the caller sets it. @req UI-66 */
-/* @cost O(slots + memories + len) per patch; as trig_swap_of and trig_mem */
-static bool trig_swap_text(lv_obj_t *o, const char *text)
-{
-    trig_slot_t *s = trig_swap_of(o);
-    trig_mem_t *m = s ? slot_mem(s) : NULL;
-    size_t n = strlen(text) + 1;
-    char *own = !s_local_pass && trig_state_motion().ms > 1 ? lumilang_malloc(n) : NULL;
-    if (!own) {
-        if (m && m->phase == TM_PLAY) trig_settle(s, m);
-        return false;
-    }
-    memcpy(own, text, n);
-    if (!s && (!(m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true)) || !(s = trig_swap_slot(o, m)))) {
-        free(own);
-        return false;
-    }
-    s->prop = LV_STYLE_TEXT_OPA;
-    free(s->swap_text);
-    s->swap_text = own;
-    if (m->phase == TM_PLAY) {   /* retargeted: past the midpoint it shows at once */
-        if (s->swapped) text_set(o, own);
-        return true;
-    }
-    s->swapped = false;
-    m->flags |= MEM_SEEN;
-    trig_start(s, m, lv_tick_get());
-    return true;
 }
 
 /* The looks, lumilang_look.inc, after this part's clock. */
