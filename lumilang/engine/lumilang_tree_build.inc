@@ -280,7 +280,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     if (!tree_container(&s_tree.n[at]) || kind == TK_SPACER) return true;
     uint16_t last = TREE_NONE;
     lumiv_t each = lumiv_get_out(node, LUMIK_EACH);
-    if (lumiv_is_obj(each)) return tree_add_rows(c, at, node, each, 0, &last);
+    if (lumiv_is_obj(each) && kind != TK_ARC) return tree_add_rows(c, at, node, each, 0, &last);   /* shapes: an arc's `each` is read by neither path */
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
         if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
     return true;
