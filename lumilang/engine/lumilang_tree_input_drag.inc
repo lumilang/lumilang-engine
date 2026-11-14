@@ -114,7 +114,7 @@ static void tree_drag_send(lv_event_code_t code)
 static int tree_drag_of(int target, int under)
 {
     for (const tree_node_t *r = target >= 0 ? &s_tree.n[target] : NULL; r; r = tree_parent(r))
-        if (r->press_kind & TIN_DRAG) return (int) (r - s_tree.n);
+        if (record_get_press_kind(r) & TIN_DRAG) return (int) (r - s_tree.n);
     return under;
 }
 

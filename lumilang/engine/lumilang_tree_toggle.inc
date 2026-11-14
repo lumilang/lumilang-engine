@@ -43,7 +43,8 @@ static tval_t tree_toggle_track(const tree_toggle_t *toggle, bool checked)
 /* A toggle record as toggle_draw() and lv_obj_draw() draw its object: the round track on the third surface, the
  * track's fill over it, the knob (`muted`, on the accent's ink once checked) where toggle_knob_in() puts it. */
 /* @cost O(hosts + readings + depth x tracks) per draw; as tree_toggle_of, tree_draw_ring and tlook_fade */
-static void tree_draw_toggle(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t recolor)
+/* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
+static __attribute__((noinline)) void tree_draw_toggle(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t recolor)
 {
     const tree_node_t *record = &s_tree.n[at];
     tree_toggle_t *toggle = tree_toggle_of(at);
@@ -155,7 +156,7 @@ static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
     lumiv_t value = P(c, node, LUMIK_VALUE);
     s_tree.n[at].flags |= TF_TAP;
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
-    s_tree.n[at].radius = LV_RADIUS_CIRCLE;
+    record_set_radius(&s_tree.n[at], LV_RADIUS_CIRCLE);
     if (s_tree_trial) return true;
     tree_toggle_t *toggle = lumilang_calloc(1, sizeof *toggle);
     if (!toggle || !tree_host_add(at, TK_TOGGLE, toggle)) {
@@ -174,6 +175,6 @@ static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
 static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);
-    s_tree.n[at].radius = LV_RADIUS_CIRCLE;
+    record_set_radius(&s_tree.n[at], LV_RADIUS_CIRCLE);
     if (tree_toggle_of(at) && state_binding(value)) tree_toggle_turn(at, tree_toggle_reading(c, value));   /* none yet: the build's own read comes (tree_toggle_build()) */
 }

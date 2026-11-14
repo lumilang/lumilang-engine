@@ -34,7 +34,6 @@ void lumilang_obj_set_id(lv_obj_t *o, const char *id)
 
 typedef struct { hold_t *to; uint32_t live; } hold_move_t;
 
-#ifndef LUMILANG_LVGL_MOCK
 /* @cost O(1) per object */
 static lv_obj_tree_walk_res_t hold_move(lv_obj_t *o, void *user)
 {
@@ -59,19 +58,10 @@ static void hold_walk(hold_move_t *move)
     }
 }
 
-#endif
-
 /* The live records moved to a block half as large again; a failed allocation is refused by lumilang_mem(). */
 /* @cost O(objects) per call; two walks, only when the block fills or the document goes */
 static bool hold_compact(uint32_t least)
 {
-#ifdef LUMILANG_LVGL_MOCK   /* no display to walk: one block, as large as any suite needs */
-    enum { MOCK_RECORDS = 4096 };
-    if (least && s_hold) return false;
-    if (least) s_hold = lumilang_malloc(MOCK_RECORDS * sizeof *s_hold);
-    s_hold_cap = s_hold ? MOCK_RECORDS : 0;
-    return s_hold != NULL;
-#else
     hold_move_t move = {0};
     hold_walk(&move);
     uint32_t cap = LV_MAX(move.live + move.live / 2, least);
@@ -83,28 +73,5 @@ static bool hold_compact(uint32_t least)
     s_hold = to;
     s_hold_used = move.live;
     s_hold_cap = cap;
-    return true;
-#endif
-}
-
-/* A failed allocation leaves `o` as it was placed: a build is refused for it (lumilang_mem()). */
-/* @cost O(objects) per full block; O(1) per put else */
-static void hold_put(lv_obj_t *o, int slot, uint32_t v)
-{
-    hold_t *h = hold_of(o);
-    if (!h) {
-        if (s_hold_used == s_hold_cap && !hold_compact(8)) return;
-        h = &s_hold[s_hold_used++];
-        *h = (hold_t) { lv_obj_get_user_data(o), { HOLD_NONE, HOLD_NONE, HOLD_NONE } };
-        lv_obj_set_user_data(o, h);
-    }
-    h->v[slot] = v;
-}
-
-static bool hold_get(const lv_obj_t *o, int slot, uint32_t *v)
-{
-    hold_t *h = hold_of(o);
-    if (!h || h->v[slot] == HOLD_NONE) return false;
-    *v = h->v[slot];
     return true;
 }

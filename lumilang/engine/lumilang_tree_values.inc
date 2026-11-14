@@ -157,7 +157,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     scope_read_in(context, record->scope);
     lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
     lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
-    const char *name = verb == LUMIK_SUBMIT ? NULL : action_verb(context, NULL, action);   /* controls: enter reported the field's verb */
+    const char *name = verb == LUMIK_SUBMIT ? NULL : action_verb(context, action);   /* controls: enter reported the field's verb */
     bool reported = lumiv_ok(set) && tree_set(context, set, name);
     if (name && !reported) tree_fire_report(context, at, node, verb, name);
     record = &s_tree.n[at];
@@ -186,7 +186,7 @@ static const char *tree_scrim_verb(ctx_t *context, lumiv_t layer, bool *asked)
 {
     lumiv_t dismiss = lumiv_get(layer, LUMIK_DISMISS);
     *asked = lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_TAP_OUTSIDE;
-    return *asked ? action_verb(context, NULL, lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS)) : NULL;
+    return *asked ? action_verb(context, lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS)) : NULL;
 }
 
 /* layers: a tap on a layer's scrim, or Back while it is the topmost (UI-111): the layer's `on.dismiss` verb reported from
