@@ -260,6 +260,25 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     layer->opa = opa_was;
 }
 
+/* The shown groups of the tree on `root` laid out after the build's trim, which drops their compiles. @req UI-160 */
+/* @cost O(trees + hosts x shapes x ptx x instr) per build; as shapes_layout */
+static void tree_groups_layout(const lv_obj_t *root)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (tree->dead || tree->root != root) continue;
+        tree_t *was = tree_enter(tree);
+        s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
+        for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
+            if (host->kind != TK_SHAPES || !tree_shown_up(host->record)) continue;
+            shapes_t *group = host->group;
+            lumiv_t node = lumiv_at_scope(group->doc, group->node, group->scope);
+            if (!lumiv_ok(lumiv_get(node, LUMIK_CAMERA))) shapes_layout(group);   /* a scene lays out as it draws */
+        }
+        s_tree_kinds.drawing = false;
+        tree_leave(was);
+    }
+}
+
 /* A state change, read by record `at`'s group: what moved repaints, as the group's patch entry has it. */
 /* @cost O(log hosts + shapes x ptx x instr) per patch; as group_patch */
 static void tree_group_patch(uint16_t at, lumiv_t state)
