@@ -8,12 +8,14 @@
 
 /* -------------------------------------------------------------------------------------------------------- input -- */
 
-/* What a record's press does beyond a tap or a hold, read at the build: a drag, a hit shape, 3D items, a grab pad, a snap. */
+/* What a record's press does beyond a tap or a hold, read at the build: a drag, a hit shape, 3D items, a grab pad, a snap,
+ * a gesture strip claimed back. */
 /* @cost O(depth + pieces x pts^2) per node; as tree_drag_read and tree_grab_read */
 static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     tree_scroll_read(c, r, node);
     tree_drag_read(c, r, node);
+    if (s_tree.marks & TREE_STRIP_CLAIM) tree_claim_read(c, r, node);
     tree_grab_read(c, r, node);
 }
 
@@ -61,21 +63,6 @@ static void tree_repeat(ctx_t *c, tree_node_t *pressed)
     if (s_tree_run.runs && !(pressed->state & TST_DISABLED) && repeat_due(now)) tree_fire(c, pressed, LUMIK_REPEAT);
 }
 
-/* The topmost scroller whose box holds `p`; -1 none. */
-/* @cost O(nodes x depth) per press; as tree_press_box over the records near p */
-static int tree_scroller_at(lv_point_t p)
-{
-    int found = -1;
-    for (uint16_t record = tree_modal(); record != TREE_NONE;) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
-        const tree_node_t *r = &s_tree.n[record];
-        bool near = tree_press_near(r, p, 0);   /* a scroller is no slider: no knob reach */
-        lv_area_t area, seen;
-        if (near && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && tree_press_box(r, &area, &seen) && lv_area_is_point_on(&seen, &p, 0)) found = record;
-        record = tree_step(record, near);
-    }
-    return found;
-}
-
 /* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals + areas x areas) per press; as tree_hit, tree_pressed, tree_press_into_view and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_press(lv_point_t point)
@@ -84,7 +71,7 @@ static void tree_on_press(lv_point_t point)
     int hit = tree_hit(point, &s_tree_input.shift, &under);
     point.x += s_tree_input.shift.x;
     point.y += s_tree_input.shift.y;
-    s_tree.scroller = (int16_t) tree_scroller_at(point);
+    s_tree.scroller = (int16_t) tree_topmost_at(point, TF_SCROLL_X | TF_SCROLL_Y, 0);
     s_tree.down = point;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
@@ -156,12 +143,12 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
 }
 
 /* Whether the entered tree takes a press at `point`: a scroller there, or a record that answers it. */
-/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_scroller_at and tree_hit */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_topmost_at and tree_hit */
 static bool tree_takes_point(lv_point_t point)
 {
     lv_point_t shift;
     int under;
-    return tree_scroller_at(point) >= 0 || tree_hit(point, &shift, &under) >= 0;
+    return tree_topmost_at(point, TF_SCROLL_X | TF_SCROLL_Y, 0) >= 0 || tree_hit(point, &shift, &under) >= 0;
 }
 
 /* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */

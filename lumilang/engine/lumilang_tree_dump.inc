@@ -193,12 +193,13 @@ static int tree_dump_record(int index, bool top, int *part)
     return -1;
 }
 
-/* What a press does with the record, as the dump tells it of an object: a drag's node (clickable, a gesture strip's
- * exclusion), clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad as
- * lumilang_node_grab_area() gives it. */
+/* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
+ * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
+ * as lumilang_node_grab_area() gives it. */
 static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
     row->drag = (record_get_press_kind(r) & TIN_DRAG) != 0;
+    row->strip_claimed = (record_get_press_kind(r) & (TIN_DRAG | TIN_CLAIM)) != 0;
     row->clickable = tree_takes_press(r) || row->drag || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     ctx_t c = tree_ctx();   /* values: a tap or a hold the document gave that names no verb and writes no `set` takes no press, as apply_actions() leaves it */
     lumiv_t on = P(&c, node, LUMIK_ON), tap = lumiv_get(on, LUMIK_TAP), hold = lumiv_get(on, LUMIK_HOLD);
