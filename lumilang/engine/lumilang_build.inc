@@ -1177,8 +1177,6 @@ static void grid_wrap_refused(ctx_t *c, lumiv_t node)
     c->rep->ignored_props++;
 }
 
-/* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
- * or 100% would let the first child consume the row. */
 /* Only of a parent that hugs the axis; a stated minimum is the floor instead. */
 static bool floor_stretches(bool whole, bool min_stated) { return whole && !min_stated; }
 
