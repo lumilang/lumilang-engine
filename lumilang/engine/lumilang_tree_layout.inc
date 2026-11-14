@@ -51,7 +51,7 @@ static bool tree_layout_sizes(const tree_node_t *r, bool horizontal)
 static int32_t tree_border_width(const tree_node_t *record) { return record_get_border(record); }
 
 /* What a side takes off the content box: the padding and the border, as LVGL's space of a side. */
-static int32_t tree_inset(const tree_node_t *r, int side) { return record_get_padding(r, side) + tree_border_width(r); }
+static int32_t tree_inset(const tree_node_t *record, int side) { return record_get_side_padding(record, side) + tree_border_width(record); }
 static int32_t tree_pad_sum(const tree_node_t *r, bool horizontal) { return horizontal ? tree_inset(r, 1) + tree_inset(r, 3) : tree_inset(r, 0) + tree_inset(r, 2); }
 
 /* Whether a label's width is its text's: stated as content and given by no flow's share or grid's cell (the text
@@ -132,7 +132,7 @@ static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, 
     if (mode != LUMIVV_ELLIPSIS || one_line || text_whole(record_get_text(r), font, height, *size)) return record_get_text(r);
     text_box_t text_box = { record_get_text(r), font, width, height, align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : align };
     lv_text_attributes_t cut = *attributes;   /* text_dots_in() changes the flags it measures with; the draw keeps these */
-    return text_cut(record_get_text(r), text_dots_in(&text_box, &cut, (lv_point_t) { record_get_padding(r, 3), record_get_padding(r, 0) }));
+    return text_cut(record_get_text(r), text_dots_in(&text_box, &cut, (lv_point_t) { record_get_padding(r), record_get_padding(r) }));
 }
 
 /* A record's text in `box` as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis
@@ -164,7 +164,8 @@ static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
 static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *outer)
 {
     if (r->kind != TK_LABEL) return false;
-    lv_area_t content = { outer->x1 + tree_inset(r, 3), outer->y1 + tree_inset(r, 0), outer->x2 - tree_inset(r, 1), outer->y2 - tree_inset(r, 2) };
+    int32_t inset = record_get_padding(r) + tree_border_width(r);
+    lv_area_t content = { outer->x1 + inset, outer->y1 + inset, outer->x2 - inset, outer->y2 - inset };
     tree_label_draw(layer, r, label, &content);
     return true;
 }
@@ -186,7 +187,7 @@ static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
 {
     if (horizontal) return tree_clamp(record_get_min_width(r), size, record_get_max_width(r));
     int32_t max = record_get_max_height(r), lines = r->kind == TK_LABEL ? tree_text_lines(r) : 0;
-    if (lines) max = LV_MIN(max, lines * lv_font_get_line_height(tree_font(r)) + tree_pad_sum(r, false));   /* label_max_lines(): its lines' height, whatever it states */
+    if (lines) max = LV_MIN(max, lines * lv_font_get_line_height(tree_font(r)) + 2 * (record_get_padding(r) + tree_border_width(r)));   /* label_max_lines(): its lines' height, whatever it states */
     return tree_clamp(record_get_min_height(r), size, max);
 }
 
@@ -448,7 +449,7 @@ static int32_t tree_measure_tracks(uint16_t at, bool horizontal)
 static int32_t tree_content(uint16_t at, bool horizontal)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (r->kind == TK_LABEL) return tree_text_extent(r, horizontal) + tree_pad_sum(r, horizontal);
+    if (r->kind == TK_LABEL) return tree_text_extent(r, horizontal) + 2 * (record_get_padding(r) + tree_border_width(r));
     if (tree_grid(r)) return tree_grid_content(at, horizontal) + tree_pad_sum(r, horizontal);
     if ((r->flags & TF_WRAP) && !tree_flows_along(r, horizontal)) {
         int32_t tracks = tree_measure_tracks(at, horizontal);
