@@ -66,13 +66,22 @@ static uint32_t line_area_px(const lv_area_t *a)
 }
 
 /* `a`'s part on the screen joined to the area it costs least to grow, where the join draws no more than the two apart;
- * else kept apart while there is room, else joined to the cheapest anyway. A part off the screen is never drawn, so it
- * is neither kept nor counted, and every count stays in 32 bits. */
+ * else kept apart while there is room, else joined to the cheapest anyway. A frame's first area is kept whole and the
+ * screen read only when a second is weighed against it: a part off the screen is never counted, so every count stays
+ * in 32 bits. */
 /* @cost O(1) per call; bounded: LINE_DIRTY areas */
 static void line_dirty_add(const lv_area_t *a)
 {
+    if (!s_n_line_dirty) {
+        s_line_dirty[s_n_line_dirty++] = *a;
+        return;
+    }
     lv_area_t seen = *a, screen = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
     if (!line_area_clip(&seen, &screen)) return;
+    if (s_n_line_dirty == 1 && !line_area_clip(&s_line_dirty[0], &screen)) {   /* the first, kept whole, was off it */
+        s_line_dirty[0] = seen;
+        return;
+    }
     int best = -1;
     int32_t grow = INT32_MAX;
     for (int i = 0; i < s_n_line_dirty; i++) {
