@@ -71,7 +71,7 @@ static void tree_on_press(lv_point_t point)
     int hit = tree_hit(point, &s_tree_input.shift, &under);
     point.x += s_tree_input.shift.x;
     point.y += s_tree_input.shift.y;
-    s_tree.scroller = (int16_t) tree_topmost_at(point, TF_SCROLL_X | TF_SCROLL_Y, 0);
+    s_tree.scroller = s_tree_input.scroller;   /* tree_hit()'s walk, at the finger */
     s_tree.down = point;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
@@ -143,13 +143,13 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
 }
 
 /* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
-/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_topmost_at and tree_hit */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_hit */
 static void tree_hit_test(lv_event_t *event)
 {
     lv_hit_test_info_t *info = lv_event_get_param(event);
     lv_point_t shift;
     int under;
-    info->res = lumilang_keyboard_open() || tree_topmost_at(*info->point, TF_SCROLL_X | TF_SCROLL_Y, 0) >= 0 || tree_hit(*info->point, &shift, &under) >= 0;
+    info->res = lumilang_keyboard_open() || tree_hit(*info->point, &shift, &under) >= 0 || s_tree_input.scroller >= 0;
 }
 
 /* The one object's press event: its phase and the pointer's point, one touch sample (focus: a display with no object
