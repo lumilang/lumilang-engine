@@ -1471,8 +1471,6 @@ bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off)
     return u != NULL;
 }
 
-
-
 static bool name_is(const luminode_doc_t *d, uint16_t k, const char *pre, unsigned plen, const char *name, unsigned len)
 {
     unsigned kl = 0;
