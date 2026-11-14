@@ -76,6 +76,16 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_leave(was);
 }
 
+/* The live tree of the document up in `layer`, or NULL. */
+/* @cost O(trees) per call; trees = the trees alive */
+static tree_t *layer_tree(int layer)
+{
+    int slot = s_layers.slot[layer] - 1;
+    for (tree_t *tree = slot < 0 ? NULL : s_tree_list; tree; tree = tree->next)
+        if (tree->doc == s_sheets[slot].p.doc && tree_live(tree)) return tree;
+    return NULL;
+}
+
 /* The display's refresh taken by `tree`, the screen now shown: every other tree hands it back first. */
 /* @cost O(trees x areas) per call; as tree_refr_own over the trees alive */
 static void tree_refr_take(tree_t *tree)
@@ -283,6 +293,7 @@ static void tree_root_on(tree_t *tree, lv_event_t *event)
     tree_leave(was);
 }
 
+/* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_root_on */
 static void tree_root_event(lv_event_t *event) { tree_root_on(lv_event_get_user_data(event), event); }
 
 #ifndef LUMILANG_LVGL_MOCK
@@ -299,6 +310,7 @@ static void tree_sheet_on(tree_t *tree, lv_event_t *event)
     tree_root_on(tree, event);
 }
 
+/* @cost O(nodes x depth) per event; as tree_sheet_on */
 static void tree_sheet_event(lv_event_t *event) { tree_sheet_on(lv_event_get_user_data(event), event); }
 #endif
 
