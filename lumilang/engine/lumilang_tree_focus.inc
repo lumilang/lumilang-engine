@@ -33,6 +33,34 @@ static int32_t tree_focus_radius(uint16_t at)
     return reading && reading->own_radius ? record_get_radius(r) : LV_RADIUS_CIRCLE;
 }
 
+/* Whether a record draws anything of its own: a leaf, or a container with a fill. */
+static bool tree_paints(const tree_node_t *r) { return (r->kind > TK_SPACER && r->kind != TK_REPEAT) || record_get_background_opacity(r) > LV_OPA_MIN; }
+
+/* The box record `at` shows on the glass: its own, or for a container that paints nothing (a layer's root that only
+ * places the bar), what the shown records under it paint; false when they paint nothing. */
+/* @cost O(nodes x depth) per call; nodes <= TREE_MAX, depth <= LUMILANG_MAX_DEPTH */
+static bool tree_face(uint16_t at, lv_area_t *box)
+{
+    tree_area(&s_tree.n[at], box);
+    if (tree_paints(&s_tree.n[at])) return true;
+    bool any = false;
+    for (uint16_t under = 0; under < s_tree.count; under++) {
+        const tree_node_t *r = &s_tree.n[under];
+        uint16_t up = r->parent;
+        bool counts = under != at && tree_shown(r) && tree_paints(r);
+        for (; counts && up != at && up != TREE_NONE; up = s_tree.n[up].parent)
+            counts = tree_shown(&s_tree.n[up]) && !tree_paints(&s_tree.n[up]);   /* a painting record above holds it */
+        if (!counts || up != at) continue;
+        lv_area_t part;
+        tree_area(r, &part);
+        if (any) lv_area_join(box, box, &part);
+        else *box = part;
+        any = true;
+    }
+    return any;
+}
+
+/* @lv-obj-del NB1 focus_ring,ring_paint: lv_obj_add_style*2 lv_obj_add_event_cb lv_obj_report_style_change*2 -> tree_draw_ring */
 /* The focus ring on record `at`, as the ring style draws it on an object: `fg` (recoloured as its fill is), inside the
  * box its press look grew (outline_pad is minus the width), 1.2 mm while edited; over the record's own fill and under
  * what its kind draws, so on a bar or a slider after its track (`on_track`), where the object's outline follows its bg. */
@@ -50,11 +78,14 @@ static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     ring.outline_pad = -ring.outline_width;
     ring.outline_color = fg;
     lv_area_t grown = *box;
+    if (!tree_paints(r)) tree_face(at, &grown);   /* a group's ring: round what its layer shows */
     lv_area_increase(&grown, grow, grow);
     lv_draw_rect(layer, &ring, &grown);
 }
 
-/* On 1-bit glass, the paper band inside the ring (ring_band_draw's DRAW_POST), after the record's children: the fill
+/* @lv-obj-del NB1 ring_band_draw: lv_obj_has_state lv_obj_get_style_outline_width lv_obj_get_style_outline_opa -> tree_draw_ring_band */
+/* @lv-obj-del NB1 ring_band_draw: lv_obj_get_style_radius lv_obj_get_coords -> tree_draw_ring_band */
+/* On 1-bit glass, the paper band inside the ring, after the record's children: the fill
  * it shows against is its own, its nearest ancestor record's, else what the tree's object shows against. Shrinks the
  * caller's `box` to the band (ring_band_in()): call it after the record's last use of the box. */
 /* @cost O(depth) per draw of the focused record; depth <= LUMILANG_MAX_DEPTH */
@@ -183,7 +214,13 @@ static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
     return count;
 }
 
-static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { tree_area(&stop.tree->n[stop.record], area); }
+/* @cost O(nodes x depth) per call; as tree_face */
+static void tree_focus_coords(focus_stop_t stop, lv_area_t *area)
+{
+    tree_t *was = tree_enter(stop.tree);
+    tree_face(stop.record, area);
+    tree_leave(was);
+}
 
 /* The object scrollers above a tree move for its stops: none, a whole document's tree is its screen. */
 static lv_obj_t *tree_focus_host(focus_stop_t stop) { (void) stop; return NULL; }
@@ -226,7 +263,7 @@ static void tree_focus_take(focus_stop_t stop, bool key)
     if (stop.tree) tree_focus_state(stop, TST_FOCUSED, true);
 }
 
-/* The ring's look changed (shown, hidden, a held key): the focused record repaints, as ring_paint() restyles an object. */
+/* The ring's look changed (shown, hidden, a held key): the focused record repaints. */
 /* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_state */
 static void tree_focus_repaint(void)
 {

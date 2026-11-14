@@ -6,15 +6,14 @@
 
 /* ------------------------------------------------------------------------------------------- build, patch, free -- */
 
-/* Every tree goes but those of a document being built beside the held one: the held document's records are about to
- * lose what they read. */
+/* The held document's trees go: their records are about to lose what they read. A layer's or a sheet's tree reads the
+ * document its slot holds, so it stays up over a screen swap until its layer closes or its container goes (UI-162). */
 /* @cost O(trees x (nodes + looks + icons + events + hosts x dyn x ptx)) per free; as tree_drop; nodes <= TREE_MAX */
 static void tree_free(void)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->doc == s_doc_building && s_doc_building != s_doc_owned) continue;
-        tree_drop(tree, true);
+        if (tree->doc == s_doc_owned) tree_drop(tree, true);
     }
 }
 

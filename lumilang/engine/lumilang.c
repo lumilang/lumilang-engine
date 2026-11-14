@@ -564,8 +564,9 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     count_ignored_all(&c, c.styles);
 
     /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
-     * the flow lays out inside it. @req UI-4 */
-    lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
+     * the flow lays out inside it; the layers share the glass, and tree_root_size() stops each but the bar's above the
+     * bar. @req UI-4 @req UI-162 */
+    lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
@@ -954,15 +955,6 @@ bool lumilang_line_debug_flow(const char *id, int permille, int32_t *x, int32_t 
     return flows;
 }
 #endif
-
-/* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
- * resumed session keeps a flow continuous rather than inferring it from
- * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
-bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
-{
-    (void) line; (void) phase_ms; (void) loop_ms;
-    return false;
-}
 
 /* Test-only (test_lumilang_templates): 0 while a patch may move the screen's records, -1 when it builds again on every
  * change, and its ease slots. */
@@ -1943,17 +1935,9 @@ lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count)
     return LUMILANG_OK;
 }
 
-/* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
-static int layer_named(const char *name)
-{
-    for (int layer = 0; name && layer < s_layers.count; layer++)
-        if (!strcmp(s_layers.name[layer], name)) return layer;
-    LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
-    return -1;
-}
-
 /* A press on the system layer goes to the topmost layer whose records take it, else through to the top layer and the
- * app; the layers are drawn bottom to top over what lies beneath them; the display going takes every one with it. */
+ * app; the layers are drawn bottom to top over what lies beneath them, from the one that covers the glass (layer_cover());
+ * the display going takes every one with it. */
 /* @cost O(layers x (trees + nodes x tracks + shapes x pts x rows x w + nodes x depth + cands x cands x depth)) per event; layers <= LUMILANG_LAYERS, as tree_sheet_on */
 static void layer_plane_event(lv_event_t *event)
 {
@@ -1971,11 +1955,14 @@ static void layer_plane_event(lv_event_t *event)
             s_layers.pressed = info->res ? (uint8_t) (layer + 1) : 0;
             if (tree) tree_leave(was);
         }
-    } else if (code == LV_EVENT_DRAW_MAIN || s_layers.pressed) {
-        for (int layer = 0; layer < s_layers.count; layer++) {
-            tree_t *tree = code == LV_EVENT_DRAW_MAIN || layer + 1 == s_layers.pressed ? layer_tree(layer) : NULL;
+    } else if (code == LV_EVENT_DRAW_MAIN) {
+        for (int layer = LV_MAX(layer_cover(), 0); layer < s_layers.count; layer++) {
+            tree_t *tree = layer_tree(layer);
             if (tree) tree_sheet_on(tree, event);
         }
+    } else if (s_layers.pressed) {
+        tree_t *tree = layer_tree(s_layers.pressed - 1);
+        if (tree) tree_sheet_on(tree, event);
     }
 }
 
@@ -2005,7 +1992,10 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     }
     s_layers.into = s_layers.slot[layer];
     s_layers.slot[layer] = 0;   /* not held up while it builds: sheet_clear() drops its old trees */
+    s_layers.loading = (uint8_t) (layer + 1);
+    s_layers.glass = (uint8_t) (s_bar_inset ? s_layers.glass & ~(1u << layer) : s_layers.glass | 1u << layer);
     lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
+    s_layers.loading = 0;
     if (result == LUMILANG_OK) s_layers.slot[layer] = s_layers.into;
     else lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.into = 0;
