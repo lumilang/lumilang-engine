@@ -499,7 +499,8 @@ static int64_t press_and_release(int64_t now)
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
 
-static bool s_keys;   /* a --key was asked for: focus starts before the build */
+static bool s_keys;   /* a --key or --focus was asked for: focus starts before the build */
+static bool s_focus_animated;   /* a --focus was asked for: focus starts animated, as on a keypad board's LCD */
 
 static void touch_parse(const char *spec, lv_event_code_t code)
 {
@@ -511,7 +512,8 @@ static void touch_parse(const char *spec, lv_event_code_t code)
         rest = comma ? comma + 1 : NULL;
     }
     if (rest && *rest) fprintf(stderr, "render_harness: more than %d touches and keys; '%s' and after not sent\n", MAX_TOUCHES, rest);
-    s_keys |= code == LV_EVENT_KEY;
+    s_keys |= code == LV_EVENT_KEY || code == LV_EVENT_FOCUSED;
+    s_focus_animated |= code == LV_EVENT_FOCUSED;
 }
 
 #if !LUMILANG_RECORDS   /* a record is found by lumilang_tree_find_debug() */
@@ -591,15 +593,20 @@ static void keypad_open(void)
         s_keypad = lv_indev_create();
         lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
         lv_indev_set_read_cb(s_keypad, keypad_read);
-        lumilang_focus_start(s_keypad, false, true);
+        lumilang_focus_start(s_keypad, s_focus_animated, true);
     }
     lv_indev_set_display(s_keypad, s_disp);
+}
+
+static bool touch_named(const struct touch *touch, const char *name)
+{
+    return strlen(name) == touch->len && !strncmp(name, touch->id, touch->len);
 }
 
 static int64_t key_one(int64_t now, const struct touch *key)
 {
     for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
-        if (strlen(s_key_roles[role]) == key->len && !strncmp(s_key_roles[role], key->id, key->len)) {
+        if (touch_named(key, s_key_roles[role])) {
             s_key_pending = role;
             lv_indev_read(s_keypad);
             if (s_key_down) {
@@ -610,6 +617,18 @@ static int64_t key_one(int64_t now, const struct touch *key)
         }
     }
     fprintf(stderr, "render_harness: no key role '%.*s'\n", (int) key->len, key->id);
+    return now;
+}
+
+/* --focus ACTION@MS[,...]: what the panel's own code asks of the focus ring at that tick: show and hide (a key, a touch),
+ * hold and release (a key held), idles (a touch screen's ten idle seconds), group (a navigation bar's holder, here the top layer). */
+static int64_t focus_one(int64_t now, const struct touch *action)
+{
+    if (touch_named(action, "show") || touch_named(action, "hide")) lumilang_focus_ring(touch_named(action, "show"));
+    else if (touch_named(action, "hold") || touch_named(action, "release")) lumilang_focus_hold(touch_named(action, "hold"));
+    else if (touch_named(action, "idles")) lumilang_focus_ring_idles(true);
+    else if (touch_named(action, "group")) lumilang_focus_group(lv_layer_top());   /* the top layer stands in for the bar's holder */
+    else fprintf(stderr, "render_harness: no focus action '%.*s'\n", (int) action->len, action->id);
     return now;
 }
 
@@ -640,6 +659,7 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
 static int64_t touch_one(int64_t now, const struct touch *t)
 {
     if (t->code == LV_EVENT_KEY) return key_one(now, t);
+    if (t->code == LV_EVENT_FOCUSED) return focus_one(now, t);
     if (!touch_point(t, &s_pointer_at)) {
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
         return now;
@@ -917,6 +937,7 @@ static void usage(void)
         "                      [--move ID@MS[,...]]  (the finger, still down, moves there at MS: a drag, swipe or scroll)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
+        "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles group; focus starts animated)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
@@ -1427,7 +1448,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     static const struct { const char *name; lv_event_code_t code; } touches[] = {
         { "--tap", LV_EVENT_CLICKED }, { "--hold", LV_EVENT_LONG_PRESSED }, { "--down", LV_EVENT_PRESSED },
-        { "--move", LV_EVENT_PRESSING }, { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY },
+        { "--move", LV_EVENT_PRESSING }, { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY }, { "--focus", LV_EVENT_FOCUSED },
     };
     for (size_t flag = 0; flag < sizeof touches / sizeof touches[0]; flag++) {
         if (!strcmp(a, touches[flag].name) && i + 1 < argc) {
