@@ -3000,7 +3000,8 @@ static void shapes_rest(shapes_t *g, bool repaint)
             s_mov[i] = s_mov[--s_n_mov];
             break;
         }
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     if (repaint) shapes_painted(g, true, &d);
     free(g->mov);
     g->mov = NULL;
