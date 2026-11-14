@@ -162,6 +162,12 @@ typedef struct {
 
 const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
 
+/* Records by the document's ids, for the harnesses' --scroll and --sweep (lumilang_tree_dump.inc): a scroller, NULL none;
+ * that scroller put at `offset` px held to its content, its last offset returned; the records of the trees alive. */
+void *lumilang_tree_scroller_debug(const char *id, size_t length);
+int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
+uint32_t lumilang_tree_records_debug(void);
+
 /* A node that paints its own fill (UI-134): its near and far stop, for the ground a label over it is graded on. */
 bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop);
 
