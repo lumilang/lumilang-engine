@@ -339,7 +339,7 @@ static lv_obj_t *stop_toward(lv_obj_t *f, lumilang_key_role_t r)
 #if LUMILANG_RECORDS
 /* Focus shows its node whole, and the start of the next row so a list reads as one: LVGL's minimal scroll, then
  * a sliver more. A list it scrolled rebuilds its rows after, which may delete `focused` (on_focused_deleted() sees it).
- * A record's scrollers move at once. @cost O(depth x areas x areas) per move; depth <= LUMILANG_MAX_DEPTH, as tree_focus_show */
+ * A record's scrollers move as an object's do. @cost O(depth x areas x areas) per move; depth <= LUMILANG_MAX_DEPTH, as tree_focus_show */
 static void focus_show(focus_stop_t stop)
 #else
 /* Focus shows its node whole, and the start of the next row so a list reads as one: LVGL's minimal scroll, then
@@ -351,7 +351,7 @@ static void focus_show(lv_obj_t *focused)
     lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
 #if LUMILANG_RECORDS
     if (!stop.obj) {
-        tree_focus_show(stop);
+        tree_focus_show(stop, s_focus_anim);
         lv_obj_t *host = tree_focus_host(stop);
         if (host) lv_obj_scroll_to_view_recursive(host, anim);   /* an island: the object scrollers above it */
         return;

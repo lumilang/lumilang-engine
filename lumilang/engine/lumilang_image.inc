@@ -28,8 +28,13 @@ typedef struct image_slot {
     struct image_slot *next;
     lv_obj_t *obj;
     uint32_t id;
+#if LUMILANG_RECORDS
+    uint16_t record;   /* the image record of the tree whose root is `obj` */
+#endif
     char src[];
 } image_slot_t;
+static image_slot_t *s_slots;
+static uint32_t s_slot_ids;
 
 /* No node draws it any more: freed now, or by the fetch writing into it when that ends. UI task. */
 /* @cost O(masks) per release; as image_dropped */
@@ -156,6 +161,15 @@ static image_block_t *image_inline_held(lumiv_t data, const luminode_doc_t *own,
 }
 #endif
 
+/* @cost O(slots) per image node; slots = the link images shown, <= the document's nodes */
+static void image_slot_drop(image_slot_t *slot)
+{
+    image_slot_t **at = &s_slots;
+    while (*at && *at != slot) at = &(*at)->next;
+    if (*at) *at = slot->next;
+    free(slot);
+}
+
 /* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
 static const lv_image_dsc_t *trig_swap_pic(const char *str, unsigned len)
 {
@@ -175,13 +189,10 @@ static const lv_image_dsc_t *image_icon(const char *want, unsigned len, lumilang
 
 /* ---------------------------------------------------- delivery (PLG-95) --- */
 
+#if !LUMILANG_RECORDS   /* records: lumilang_tree_values_bound.inc */
 /* @cost O(slots) per call; as image_slot_drop, the host asks index by index */
 bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
 {
-#if LUMILANG_RECORDS
-    (void) i; (void) out;
-    return false;   /* a picture is a record here and fetches nothing: no slot */
-#else
     image_slot_t *slot = s_slots;
     while (slot && i--) slot = slot->next;
     if (!slot) return false;
@@ -190,8 +201,8 @@ bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
                                  .full = w >= lv_display_get_horizontal_resolution(NULL)
                                          && h >= lv_display_get_vertical_resolution(NULL) };
     return true;
-#endif
 }
+#endif
 
 void *lumilang_image_begin(size_t bytes)
 {
@@ -204,7 +215,6 @@ static image_block_t *block_of(void *image)
     return image ? (image_block_t *) ((uint8_t *) image - offsetof(image_block_t, px)) : NULL;
 }
 
-#if !LUMILANG_RECORDS   /* the object path's slot_of, unused without an object build */
 /* @cost O(slots) per call; as image_slot_drop */
 static image_slot_t *slot_of(uint32_t slot)
 {
@@ -212,7 +222,6 @@ static image_slot_t *slot_of(uint32_t slot)
     while (s && s->id != slot) s = s->next;
     return s;
 }
-#endif
 
 #if !LUMILANG_RECORDS   /* the object path's shown_of, unused without an object build */
 static image_block_t *shown_of(const image_slot_t *s)
@@ -221,21 +230,22 @@ static image_block_t *shown_of(const image_slot_t *s)
 }
 #endif
 
-/* @cost O(slots) per frame; as slot_of */
-void *lumilang_image_lend(uint32_t slot, size_t *bytes)
+/* `blk`, a shown frame, lent to a fetch that writes the next one in place; NULL when it is no frame. */
+static void *image_frame_lend(image_block_t *blk, size_t *bytes)
 {
-#if LUMILANG_RECORDS
-    (void) slot; (void) bytes;
-    return NULL;   /* no slot, so no frame to write in place */
-#else
-    image_slot_t *s = slot_of(slot);
-    image_block_t *blk = shown_of(s);
     if (!blk || !blk->frame) return NULL;
     atomic_fetch_or(&blk->lent, IMAGE_LENT);
     *bytes = IMAGE_HEADER + blk->dsc.data_size;
     return blk->px;
-#endif
 }
+
+#if !LUMILANG_RECORDS   /* records: lumilang_tree_values_bound.inc */
+/* @cost O(slots) per frame; as slot_of */
+void *lumilang_image_lend(uint32_t slot, size_t *bytes)
+{
+    return image_frame_lend(shown_of(slot_of(slot)), bytes);
+}
+#endif
 
 void lumilang_image_abandon(void *image)
 {
@@ -244,52 +254,59 @@ void lumilang_image_abandon(void *image)
     else if (blk) image_block_return(blk);
 }
 
-#if !LUMILANG_RECORDS   /* no image_put_in_place without an object build */
-/* A lent frame written in place: redrawn once whole, or dropped to the placeholder if it lies. */
+/* A lent frame written in place and given back: false when no node held it any more (freed); `*same` whether it is
+ * still the picture it was, redrawn once whole, else its holder drops to the placeholder. */
 /* @cost O(masks) per fetched frame; as image_dropped */
-static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes)
+static bool image_frame_back(image_block_t *blk, size_t bytes, bool *same)
 {
     if (!image_block_return(blk)) return false;
     lv_image_header_t h = header_of(blk->px);
-    bool same = !memcmp(&h, &blk->dsc.header, sizeof h) && bytes == IMAGE_HEADER + blk->dsc.data_size;
+    *same = !memcmp(&h, &blk->dsc.header, sizeof h) && bytes == IMAGE_HEADER + blk->dsc.data_size;
     image_dropped(&blk->dsc);
-    if (same) lv_obj_invalidate(s->obj);
-    else image_attach(s->obj, NULL, blk, NULL, lumiv_none());
-    return same;
+    return true;
 }
-#endif
 
-#if LUMILANG_RECORDS
-/* No object takes a live frame here: no slot is ever set (image_slot_set), so every frame is the refused one, given back
- * without the log line of a slot that does not exist. */
-bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
+/* A fetched frame for slot `entry` taken as a picture once its header agrees with its size; refused, logged and given
+ * back otherwise, and when a node lent it and has since let it go. */
+static bool image_frame_take(const image_slot_t *entry, uint32_t slot, image_block_t *blk, void *image, size_t bytes)
 {
-    (void) slot; (void) bytes;
-    lumilang_image_abandon(image);
-    return false;
-}
-#else
-/* @cost O(slots) per frame; as slot_of */
-bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
-{
-    image_slot_t *s = slot_of(slot);
-    image_block_t *blk = block_of(image);
-    if (blk && blk == shown_of(s)) return image_put_in_place(s, blk, bytes);
     if (blk && atomic_load(&blk->lent) & IMAGE_LENT) {   /* lent by a node that has since let it go */
         lumilang_image_abandon(image);
         return false;
     }
     lv_image_header_t h = blk && bytes > IMAGE_HEADER ? header_of(blk->px) : (lv_image_header_t) { 0 };
     size_t px = blk && bytes > IMAGE_HEADER ? image_bytes(&h) : 0;
-    if (!s || !px || px != bytes - IMAGE_HEADER) {
+    if (!entry || !px || px != bytes - IMAGE_HEADER) {
         LUMILOG(W, 97, "frame of %u bytes for slot %u refused: %s", (unsigned) bytes, (unsigned) slot,
-             s ? "its header disagrees" : "no such slot");
+             entry ? "its header disagrees" : "no such slot");
         lumilang_image_abandon(image);
         return false;
     }
     blk->dsc = (lv_image_dsc_t) { .header = h, .data_size = (uint32_t) px, .data = blk->px + IMAGE_HEADER };
     blk->key = 0;
     blk->frame = true;
+    return true;
+}
+
+#if !LUMILANG_RECORDS   /* records: lumilang_tree_values_bound.inc */
+/* A lent frame written in place: redrawn once whole, or dropped to the placeholder if it lies. */
+/* @cost O(masks) per fetched frame; as image_dropped */
+static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes)
+{
+    bool same;
+    if (!image_frame_back(blk, bytes, &same)) return false;
+    if (same) lv_obj_invalidate(s->obj);
+    else image_attach(s->obj, NULL, blk, NULL, lumiv_none());
+    return same;
+}
+
+/* @cost O(slots) per frame; as slot_of; bounded: the areas loop loopscan adds is the records' lumilang_image_put's (tree_invalidate) */
+bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
+{
+    image_slot_t *s = slot_of(slot);
+    image_block_t *blk = block_of(image);
+    if (blk && blk == shown_of(s)) return image_put_in_place(s, blk, bytes);
+    if (!image_frame_take(s, slot, blk, image, bytes)) return false;
     image_attach(s->obj, &blk->dsc, shown_of(s), blk, lumiv_none());
     return true;
 }
