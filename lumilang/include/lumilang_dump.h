@@ -83,7 +83,8 @@ typedef struct {
     bool hidden, clickable, enabled, checked, pressed, grounded;
     bool focused, edited, dragging;   /* the keypad's focus is on it, its value is being edited, a drag has it */
     int ring;         /* the focus ring's width while it shows, as an object's row has it; 0 none */
-    bool drag;        /* a drag's record: its finger is the drag's, and a gesture strip keeps away from it */
+    bool drag;        /* a drag's record: its finger is the drag's */
+    bool strip_claimed;   /* a drag or `touch-action: none`: a gesture strip keeps away from it (UI-4) */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
     int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
     const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
