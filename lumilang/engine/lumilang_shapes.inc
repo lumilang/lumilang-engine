@@ -5000,7 +5000,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
         if (sh) shape_drawn(g, k, NULL, 0, sh, layer, cc, &held);
-        else if (!shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
+        else if (held.n && !shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
