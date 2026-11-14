@@ -101,6 +101,17 @@ static void tree_scroll_put(tree_node_t *r, int32_t offset)
     tree_invalidate(&s_tree.n[at], 0);
 }
 
+/* Scroller `r` put at `offset` px along its axis at once, held to its content (LVGL's scroll_to); the farthest it goes. */
+/* @cost O(nodes + areas x areas) per move; as tree_scroll_put */
+static int32_t tree_scroll_held(tree_node_t *r, int32_t offset)
+{
+    int32_t before, after;
+    tree_scroll_room(r, &before, &after);
+    int32_t end = LV_MAX(0, before + after);
+    tree_scroll_put(r, tree_clamp(0, offset, end));
+    return end;
+}
+
 /* @cost O(nodes + areas x areas) per frame; as tree_scroll_put */
 /* LVGL's animation timer runs a sweep or a fade outside every tree: the one holding the record is entered. */
 static void tree_sweep_step(void *record, int32_t value)

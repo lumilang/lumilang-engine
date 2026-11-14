@@ -708,17 +708,13 @@ void *lumilang_tree_scroller_debug(const char *id, size_t length)
     return scrolls ? record : NULL;
 }
 
-/* LVGL's scroll_to on a record scroller: put at `offset` px along its axis at once, held to its content; returns its
- * last offset, its list's window in *window if asked (NULL none). */
-/* @cost O(nodes + areas x areas) per call; as tree_scroll_put */
+/* tree_scroll_held() for a test: the farthest the scroller goes, its list's window in *window if asked (NULL none). */
+/* @cost O(nodes + areas x areas) per call; as tree_scroll_held */
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window)
 {
     tree_t *was = tree_enter_of(scroller);
     tree_node_t *record = scroller;
-    int32_t before, after;
-    tree_scroll_room(record, &before, &after);
-    int32_t end = LV_MAX(0, before + after);
-    tree_scroll_put(record, tree_clamp(0, offset, end));
+    int32_t end = tree_scroll_held(record, offset);
     const tree_virt_t *list = tree_virt_of((uint16_t) (record - s_tree.n));
     if (window) *window = list ? &list->pub : NULL;
     tree_leave(was);
