@@ -116,14 +116,14 @@ static int32_t ease_slot_reading(uint8_t ease)
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
 /* @cost O(eases) per eased name; as ease_find */
-__attribute__((noinline)) static float ease_name(uint16_t entry, int32_t inst, lumiv_t el)   /* FMT-30: its double stays here */
+__attribute__((noinline)) static float ease_name(uint16_t entry, int32_t inst, lumiv_t el)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(entry, inst);
     if (s && s_ease_mode == EASE_FRAME && s->p != EASE_SPAN) return ease_float(s);
-    double raw = lumiv_dbl(el);
-    if (s) return ease_value(s, number_of_double(raw));
-    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);   /* a slot kept now rests on `raw` */
-    return number_of_double(raw);
+    float target = lumiv_number(el);
+    if (s) return ease_value(s, target);
+    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, number_to_double(target), true);   /* a slot kept now rests on it */
+    return target;
 }
 
 /* @req UI-35 `follow` - a value retargeted at a steady period (a seconds
