@@ -112,29 +112,6 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_ZONE] = K_BOX | K_ROW | K_SPACER | K_LABEL | K_BUTTON | K_ARC | K_BAR | K_SLIDER | K_TOGGLE | K_SCALE | K_LINE | K_POLYGON | K_IMAGE | K_INPUT,
 };
 
-static unsigned kind_of(int voc)
-{
-    switch (voc) {
-    case LUMIVV_BOX: return K_BOX;
-    case LUMIVV_ROW: case LUMIVV_COL: return K_ROW;
-    case LUMIVV_SPACER: return K_SPACER;
-    case LUMIVV_LABEL: return K_LABEL;
-    case LUMIVV_BUTTON: return K_BUTTON;
-    case LUMIVV_ARC: return K_ARC;
-    case LUMIVV_BAR: return K_BAR;
-    case LUMIVV_SLIDER: return K_SLIDER;
-    case LUMIVV_TOGGLE: return K_TOGGLE;
-    case LUMIVV_SCALE: return K_SCALE;
-    case LUMIVV_LINE: return K_LINE;
-    case LUMIVV_POLYGON: return K_POLYGON;
-    case LUMIVV_IMAGE: return K_IMAGE;
-    case LUMIVV_REPEAT: return K_REPEAT;
-    case LUMIVV_SHAPES: return K_SHAPES;
-    case LUMIVV_INPUT: return K_INPUT;
-    default: return 0;
-    }
-}
-
 /* A class's layout keys, one-based: $defs/patch minus type, class, hidden, padding. */
 static const unsigned char CLASS_IDX1[LUMIK__COUNT] = {
     [LUMIK_WIDTH] = 1,

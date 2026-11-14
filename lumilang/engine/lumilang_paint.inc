@@ -215,11 +215,6 @@ static bool paint_opaque(lv_obj_t *widget)
 }
 #endif
 
-static void paint_delete_callback(lv_event_t *event)
-{
-    free(lv_event_get_user_data(event));
-}
-
 /* ----------------------------------------------------- the node's keys --- */
 
 /* Whether a class body states any of the fill's keys; a light's focus is one, so a class of its own still places it. */
@@ -254,18 +249,6 @@ static paint_t *paint_new(void)
     paint->stop[0] = paint->stop[1] = paint->stop[2] = token_by_id(LUMIVV_BG);
     paint->ink = token_by_id(LUMIVV_OUTLINE);
     paint->opacity = LV_OPA_COVER;
-    return paint;
-}
-
-/* The node's fill, made at its first class that states one and drawn before the node's own box. */
-static paint_t *paint_make(lv_obj_t *widget)
-{
-    paint_t *paint = paint_of(widget);
-    if (paint) return paint;
-    paint = paint_new();
-    if (!paint) return NULL;
-    lv_obj_add_event_cb(widget, paint_draw_callback, LV_EVENT_DRAW_MAIN_BEGIN, paint);
-    lv_obj_add_event_cb(widget, paint_delete_callback, LV_EVENT_DELETE, paint);
     return paint;
 }
 
@@ -392,13 +375,6 @@ static void apply_fill_to(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)   
     apply_fill_marks(c, paint, st, when);
 }
 
-/* A class's fill keys onto the node's paint. */
-static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-{
-    paint_t *paint = paint_make(o);
-    if (paint) apply_fill_to(c, paint, st, when);
-}
-
 /* After every class: the fill keeps the node's `background-opacity`; a third stop on two inks is named. */
 static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 {
@@ -407,16 +383,6 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
         LUMILOG(W, 168, "fill: this panel has two inks; the middle stop is dropped");
         context->rep->ignored_props++;
     }
-}
-
-/* After every class: LVGL's own background would draw over the paint's edge and opacity, so the node has none. */
-static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity)
-{
-    paint_t *paint = paint_of(widget);
-    if (!paint) return;
-    paint_settle_in(context, paint, opacity);
-    lv_obj_set_style_bg_opa(widget, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(widget, paint->stop[0], LV_PART_MAIN);
 }
 
 /* The ground a node's fill gives text over it: its two end stops; false when it is not a fill that hides what is under. */
