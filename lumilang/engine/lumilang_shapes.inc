@@ -2881,6 +2881,7 @@ LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 }
 
 /* A shape's area added to `d`: the list is what LVGL invalidates, in its areas. */
+/* @cost O(areas) per call; as dirty_add */
 static void dirty_add_narrow(shapes_dirty_t *d, const area16_t *r)
 {
     lv_area_t area = area_wide(*r);
