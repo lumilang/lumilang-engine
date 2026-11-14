@@ -538,7 +538,7 @@ typedef struct {
     bool (*local_patch)(bool finger);   /* patch_local() */
     void (*local_flip)(void *unused);               /* patch_flip() */
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
-    double (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
+    float (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
 } patch_hooks_t;
 static const patch_hooks_t s_patch_hooks;   /* defined in lumilang.c, once its functions are */
 #if PANEL_PYTHON
