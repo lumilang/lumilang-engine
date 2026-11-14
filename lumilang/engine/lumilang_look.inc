@@ -1492,7 +1492,8 @@ static void look_list(ctx_t *c, look_node_t *n, lumiv_t list)
 
 /* The node's classes' entries, in `class` order, then its own `while`, then its `on` motions. */
 /* @cost O(classes x items x keys + classes x items x props) per node; classes <= 8, the node's class names, as look_list */
-static void look_collect(ctx_t *c, look_node_t *n, lumiv_t node)
+/* Always inline: in a grown tree_read() the compiler puts it out of line, a call per node on every build. */
+static inline __attribute__((always_inline)) void look_collect(ctx_t *c, look_node_t *n, lumiv_t node)
 {
 #if !LUMILANG_RECORDS
     n->scope = (look_scope_t) { c->fs, { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding } };
