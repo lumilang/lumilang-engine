@@ -323,6 +323,53 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
     return s_tree.count++;
 }
 
+/* The key buckets a record's build or patch reads are noted from here (s_rd_on) until tree_keys_close(); what was
+ * being noted comes back for it. @req DEV-3 */
+static uint16_t tree_keys_open(void)
+{
+    uint16_t outer = (uint16_t) ((s_rd_on ? 0x100u : 0u) | s_rd_keys);
+    s_rd_on = true;
+    s_rd_keys = 0;
+    return outer;
+}
+
+/* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
+ * keys it read before), and the noting goes on as it was (`outer`): a child's reads stay the child's. */
+static void tree_keys_close(uint16_t at, uint16_t outer)
+{
+    record_set_keys(&s_tree.n[at], (uint8_t) (record_get_keys(&s_tree.n[at]) | s_rd_keys));
+    s_rd_keys = (uint8_t) outer;
+    s_rd_on = (outer & 0x100u) != 0;
+}
+
+/* tree_add() past record `at`'s place: its `hidden`, its read and its children's. */
+/* @cost O(nodes x classes x items x keys) per build; as tree_add */
+static int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16_t parent, int parent_kind)
+{
+    tree_node_t *r = &s_tree.n[at];
+    scope_read_in(context, node.s);
+    context->cls_valid = false;
+    s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
+    if (!tree_hidden(context, r, node) || parent == TREE_NONE || s_tree_trial)
+        return tree_read(context, at, node, parent_kind) && tree_children(context, at, node) ? at : -1;
+    if (s_tree_showing) {   /* under a part first shown: the build's trial read it */
+        r->bound = (uint16_t) (TREE_UNBUILT | (s_param_read ? TREE_READS_PARAM : 0u));   /* what its `hidden` read */
+        return at;
+    }
+    s_tree_tried.record = (uint16_t) (at + 1u);
+    s_tree_tried.flags = r->flags;
+    s_tree_tried.lay = s_tree.n_lay;
+    s_tree_tried.readings = s_tree.kinds.readings;
+    s_tree_tried.frames = s_tree.shapes.frames;
+    s_tree_tried.icons = s_tree.n_icons;
+    s_tree_tried.blocks = s_tree.n_blocks;
+    s_tree_trial = true;
+    bool read = tree_read(context, at, node, parent_kind) && tree_children(context, at, node);
+    s_tree_trial = false;
+    if (!read) s_tree_tried.record = 0;   /* nothing to close: the build is turned back */
+    return read ? at : -1;
+}
+
 /* One record and, depth first, its children's. A node hidden as the build comes to it (never the root) keeps its
  * record unread (TREE_UNBUILT) until it first shows (tree_show), as the object path builds a hidden node at its first
  * show (build_hidden()); the build reads its subtree once in a trial, which the caller closes (tree_trial_close), so
@@ -336,30 +383,11 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     int kind = tree_add_kind(c, node, parent, &marks);
     int added = kind < 0 ? -1 : tree_record_add(node, parent, kind);
     if (added < 0) return -1;
-    uint16_t at = (uint16_t) added;
-    tree_node_t *r = &s_tree.n[at];
-    record_set_press_kind(r, marks);
-    scope_read_in(c, node.s);
-    c->cls_valid = false;
-    s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
-    if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)
-        return tree_read(c, at, node, pkind) && tree_children(c, at, node) ? at : -1;
-    if (s_tree_showing) {   /* under a part first shown: the build's trial read it */
-        r->bound = (uint16_t) (TREE_UNBUILT | (s_param_read ? TREE_READS_PARAM : 0u));   /* what its `hidden` read */
-        return at;
-    }
-    s_tree_tried.record = (uint16_t) (at + 1u);
-    s_tree_tried.flags = r->flags;
-    s_tree_tried.lay = s_tree.n_lay;
-    s_tree_tried.readings = s_tree.kinds.readings;
-    s_tree_tried.frames = s_tree.shapes.frames;
-    s_tree_tried.icons = s_tree.n_icons;
-    s_tree_tried.blocks = s_tree.n_blocks;
-    s_tree_trial = true;
-    bool read = tree_read(c, at, node, pkind) && tree_children(c, at, node);
-    s_tree_trial = false;
-    if (!read) s_tree_tried.record = 0;   /* nothing to close: the build is turned back */
-    return read ? at : -1;
+    record_set_press_kind(&s_tree.n[added], marks);
+    uint16_t noted = tree_keys_open();   /* what its build reads: the first patch passes over what it does not move */
+    int built = tree_add_read(c, (uint16_t) added, node, parent, pkind);
+    tree_keys_close((uint16_t) added, noted);
+    return built;
 }
 
 static const tree_add_hooks_t s_tree_add = { .add = tree_add, .repeat = tree_add_repeat };

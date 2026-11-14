@@ -199,7 +199,9 @@ static void tree_settle(ctx_t *c)
         if (l->fresh && !l->n_own) continue;
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
+        uint16_t noted = tree_keys_open();   /* a look's binds join what its record's build read */
         tlook_binds(c, r, now);
+        tree_keys_close(at, noted);
         repeat_scope_swap(c, &frame);
     }
     c->scope = item;
