@@ -3427,10 +3427,12 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     if (now.vis) dirty_add(dirty, &now.drawn);
 }
 
-/* Whether shape `k` of `g` is a text record: only a group holding one looks. */
-static inline bool shape_is_text(const shapes_t *g, uint16_t k)
+/* Shape `k` of `g` if it is a text record, else NULL: only a group holding one looks. */
+static inline const shape_st_t *shape_text_record(const shapes_t *g, uint16_t k)
 {
-    return g->kinds && !(g->ord[k] & ORD_DYN) && st_text(&g->st[g->ord[k]]) && !record_run(g, &g->st[g->ord[k]]);
+    if (!g->kinds || (g->ord[k] & ORD_DYN)) return NULL;
+    const shape_st_t *record = &g->st[g->ord[k]];
+    return st_text(record) && !record_run(g, record) ? record : NULL;
 }
 
 /* Instance `instance`'s paint in `table` of `count`, or its `record`'s where the table names none. */
@@ -3626,7 +3628,7 @@ static bool shape_update_kept(ctx_t *context, shapes_t *group, uint16_t shape, b
         run_update(context, group, shape, all, frame, named, dirty);
         return true;
     }
-    if (!shape_is_text(group, shape)) return false;
+    if (!shape_text_record(group, shape)) return false;
     shape_text_update(context, group, shape, all, frame, named, dirty);
     return true;
 }
@@ -5002,9 +5004,10 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
     held_fill_t held = { .n = 0 };
     shapes_frame(g, cc, &layer->_clip_area);   /* once a refresh */
     for (uint16_t k = from; k < to; k++) {
-        if (shape_is_text(g, k)) {
+        const shape_st_t *text = shape_text_record(g, k);
+        if (text) {
             held_draw(&held, layer);   /* what lies under it first */
-            shape_text_draw(g, &g->st[g->ord[k]], g->text ? g->text + g->st[g->ord[k]].t.text : NULL, true, layer, cc);
+            shape_text_draw(g, text, g->text ? g->text + text->t.text : NULL, true, layer, cc);
             continue;
         }
         const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
