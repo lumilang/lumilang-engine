@@ -389,10 +389,8 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
 static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
 {
     if (loop_ms == ld->x->flow_loop_ms) return;
-    uint32_t phase = ld->x->flow_loop_ms
-        ? (uint32_t) (((uint64_t) ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2)
-                       / ld->x->flow_loop_ms)
-        : 0;
+    _Static_assert(LUMILANG_FLOW_LOOP_MS_MIN <= 46340 && LUMILANG_FLOW_LOOP_MS_MAX <= 46340, "a phase under two loops times a loop must fit uint32");
+    uint32_t phase = ld->x->flow_loop_ms ? (ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2) / ld->x->flow_loop_ms : 0;
     ld->x->flow_loop_ms = loop_ms;
     ld->x->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
     lv_anim_delete(ld, line_flow_anim_exec_cb);
@@ -425,8 +423,8 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms) { line_flow_retime(
 static uint32_t line_flow_loop_for(line_draw_t *ld, int32_t v)
 {
     int32_t span = ld->x->flow_max - ld->x->flow_min;
-    int32_t m = span > 0 ? (int32_t) (((int64_t) (v - ld->x->flow_min) * 1000) / span) : 1000;
-    ld->x->flow_mag = (uint16_t) (m < 0 ? 0 : m > 1000 ? 1000 : m);
+    int32_t m = span <= 0 || v >= ld->x->flow_max ? 1000 : v <= ld->x->flow_min ? 0 : lumim_scale_truncated(1000, v - ld->x->flow_min, span);
+    ld->x->flow_mag = (uint16_t) m;
     return ld->x->flow_mag == 0 ? 0
          : lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, ld->x->flow_mag);
 }

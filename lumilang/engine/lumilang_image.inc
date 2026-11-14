@@ -12,9 +12,7 @@
  * A `frame` came through a slot (PLG-95) and `px` starts with its header. */
 typedef struct {
     lv_image_dsc_t dsc;
-#if LUMILANG_RECORDS
     uint16_t span;       /* records: 1 + its base64's pool offset in the tree's document (image_inline_held); 0 none */
-#endif
     uint64_t key;
     bool frame;
     atomic_uchar lent;   /* IMAGE_LENT while a fetch writes into it; IMAGE_ORPHAN once no node holds it */
@@ -26,11 +24,9 @@ typedef struct {
 /* An image node whose `src` is a link: a plugin fetches it into the slot. @req PLG-95 */
 typedef struct image_slot {
     struct image_slot *next;
-    lv_obj_t *obj;
+    struct tree_s *tree;   /* the tree whose image record `record` is: layers share their root object */
     uint32_t id;
-#if LUMILANG_RECORDS
-    uint16_t record;   /* the image record of the tree whose root is `obj` */
-#endif
+    uint16_t record;
     char src[];
 } image_slot_t;
 static image_slot_t *s_slots;
@@ -130,7 +126,6 @@ static image_block_t *image_decode(const char *b64, unsigned len, const uint8_t 
     return blk;
 }
 
-#if LUMILANG_RECORDS
 /* 1 + the pool offset of a base64 string of document `own` (the pool holds each string once: the same offset is the
  * same text), 0 for one of another document. */
 static uint16_t image_span(lumiv_t data, const luminode_doc_t *own)
@@ -159,7 +154,6 @@ static image_block_t *image_inline_held(lumiv_t data, const luminode_doc_t *own,
     if (blk) blk->span = span;
     return blk;
 }
-#endif
 
 /* @cost O(slots) per image node; slots = the link images shown, <= the document's nodes */
 static void image_slot_drop(image_slot_t *slot)
@@ -189,21 +183,6 @@ static const lv_image_dsc_t *image_icon(const char *want, unsigned len, lumilang
 
 /* ---------------------------------------------------- delivery (PLG-95) --- */
 
-#if !LUMILANG_RECORDS   /* records: lumilang_tree_values_bound.inc */
-/* @cost O(slots) per call; as image_slot_drop, the host asks index by index */
-bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
-{
-    image_slot_t *slot = s_slots;
-    while (slot && i--) slot = slot->next;
-    if (!slot) return false;
-    int32_t w = lv_obj_get_width(slot->obj), h = lv_obj_get_height(slot->obj);
-    *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) w, .h = (uint16_t) h,
-                                 .full = w >= lv_display_get_horizontal_resolution(NULL)
-                                         && h >= lv_display_get_vertical_resolution(NULL) };
-    return true;
-}
-#endif
-
 void *lumilang_image_begin(size_t bytes)
 {
     image_block_t *blk = bytes > IMAGE_HEADER ? block_new(bytes) : NULL;
@@ -223,13 +202,6 @@ static image_slot_t *slot_of(uint32_t slot)
     return s;
 }
 
-#if !LUMILANG_RECORDS   /* the object path's shown_of, unused without an object build */
-static image_block_t *shown_of(const image_slot_t *s)
-{
-    return s ? event_user_data(s->obj, image_block_free) : NULL;
-}
-#endif
-
 /* `blk`, a shown frame, lent to a fetch that writes the next one in place; NULL when it is no frame. */
 static void *image_frame_lend(image_block_t *blk, size_t *bytes)
 {
@@ -238,14 +210,6 @@ static void *image_frame_lend(image_block_t *blk, size_t *bytes)
     *bytes = IMAGE_HEADER + blk->dsc.data_size;
     return blk->px;
 }
-
-#if !LUMILANG_RECORDS   /* records: lumilang_tree_values_bound.inc */
-/* @cost O(slots) per frame; as slot_of */
-void *lumilang_image_lend(uint32_t slot, size_t *bytes)
-{
-    return image_frame_lend(shown_of(slot_of(slot)), bytes);
-}
-#endif
 
 void lumilang_image_abandon(void *image)
 {
@@ -287,30 +251,6 @@ static bool image_frame_take(const image_slot_t *entry, uint32_t slot, image_blo
     blk->frame = true;
     return true;
 }
-
-#if !LUMILANG_RECORDS   /* records: lumilang_tree_values_bound.inc */
-/* A lent frame written in place: redrawn once whole, or dropped to the placeholder if it lies. */
-/* @cost O(masks) per fetched frame; as image_dropped */
-static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes)
-{
-    bool same;
-    if (!image_frame_back(blk, bytes, &same)) return false;
-    if (same) lv_obj_invalidate(s->obj);
-    else image_attach(s->obj, NULL, blk, NULL, lumiv_none());
-    return same;
-}
-
-/* @cost O(slots) per frame; as slot_of; bounded: the areas loop loopscan adds is the records' lumilang_image_put's (tree_invalidate) */
-bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
-{
-    image_slot_t *s = slot_of(slot);
-    image_block_t *blk = block_of(image);
-    if (blk && blk == shown_of(s)) return image_put_in_place(s, blk, bytes);
-    if (!image_frame_take(s, slot, blk, image, bytes)) return false;
-    image_attach(s->obj, &blk->dsc, shown_of(s), blk, lumiv_none());
-    return true;
-}
-#endif
 
 /* What `src` names now: a binding's value, or itself; `*s` its text (a value string's in `line`), NULL for none. */
 /* @cost O(keys + prog) per call; as bound and value_name */

@@ -282,8 +282,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ARC_WIDTH, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_UNEASED },   /* shapes: a value string read by length_of(), as the object */
     { LUMIK_ARC_KNOB, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ARC_MODE, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
+    { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
     { LUMIK_FROM, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TO, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     /* A ring's keys in a class shared with another kind: an arc's object alone reads them (apply_arc_style(), apply_paint_in()). */
@@ -355,10 +355,13 @@ typedef struct {
     int8_t parent;      /* its parent's TK_*, -1 none */
     int8_t found[6];    /* the reasons of the node being read, each once */
     uint8_t n_found;
+    uint8_t depth;      /* tree_cover_key()s open, at most TREE_COVER_DEPTH */
     uint8_t marks;      /* TREE_BOX_PAINT: a class paints a box under a picture, a line or a polygon (TV_KIND_PAINT); TREE_BIND_IGNORED: a TV_IGNORED `bind` */
     lumiv_t node;          /* the node being read, its instance's root */
     tree_cover_index_t *index;   /* the table's rows by key (tree_cover_row()) */
 } tree_cover_t;
+/* stack: a node's key, a class's key under its `style` or a picked `class`, a `while` entry's key; stackbound holds a level */
+#define TREE_COVER_DEPTH 3u
 
 /* @cost O(reasons x len) per miss; as tree_reason */
 static void tree_cover_miss(tree_cover_t *cover, const char *what, const char *name, const char *detail)
@@ -398,7 +401,7 @@ static const tree_cover_key_t *tree_cover_row(tree_cover_index_t *index, int key
     return named ? named : first;
 }
 
-static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_obj(value) && !lumiv_is_arr(value); }
+static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_bound(value) && !lumiv_is_arr(value); }
 
 static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && !value_is(value); }
 
@@ -761,7 +764,7 @@ static void tree_cover_motion(tree_cover_t *cover, lumiv_t on, int kind)
 }
 
 /* One member of a node, a class or a `while` entry against its row. */
-/* @cost O(rows + keys x rows) per key; as tree_cover_row, the form's own read and tree_cover_motion; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS */
+/* @cost O(rows + keys x rows) per key; as tree_cover_row, the form's own read and tree_cover_motion; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS; depth <= TREE_COVER_DEPTH */
 static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what)
 {
     int key = lumiv_key(member);
@@ -769,6 +772,7 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
         cover->unread |= key == LUMIK_UNKNOWN;
         return;
     }
+    if (cover->depth >= TREE_COVER_DEPTH) { tree_cover_miss(cover, "limit", "nesting", NULL); return; }
     const tree_cover_key_t *row = tree_cover_row(cover->index, key, kind, where);
     const char *name = lumilang_key_name(key);
     char detail[12];
@@ -780,7 +784,10 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
         tree_cover_miss(cover, what, name, detail);
         return;
     }
-    if (!tree_cover_form(cover, row, member, kind, where, what)) tree_cover_miss(cover, "value", name, NULL);
+    cover->depth++;
+    bool formed = tree_cover_form(cover, row, member, kind, where, what);
+    cover->depth--;
+    if (!formed) tree_cover_miss(cover, "value", name, NULL);
     else if (key == LUMIK_ON && lumiv_is_obj(member)) tree_cover_motion(cover, member, kind);   /* looks */
 }
 
