@@ -3050,12 +3050,14 @@ static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
     named->read = true;
 }
 
-/* The group's named values, once per update, each through its own `ease`; the ones that moved, a bit each. */
+/* The group's named values, once per update, each through its own `ease`, reading its laid-out size as `w` and `h`;
+ * the ones that moved, a bit each. @req UI-31 */
 /* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
 static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 {
     uint8_t moved = 0;
     context->group_own = true;
+    s_group_width = group->layout_width, s_group_height = group->layout_height;   /* -1 until the first layout */
     for (uint8_t index = 0; index < group->n_bind; index++) {
         shapes_bind_t *named = &group_bind(group)[index];
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
@@ -3072,6 +3074,7 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
         if (now != named->v) moved |= bind_bit(index);
         named->v = now;
     }
+    s_group_width = -1;
     context->group_own = false;
     return moved;
 }
