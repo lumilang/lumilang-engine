@@ -271,7 +271,7 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
     if (whole && record && !s_trig_fresh) tlook_carry_take();
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->root == parent || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree, true);
+        if ((tree->root == parent && parent != s_layers.plane) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree, true);
     }
     tree_cover_reset();
     if (!whole) {

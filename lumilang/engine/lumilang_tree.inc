@@ -294,7 +294,7 @@ static bool s_tree_showing;   /* a part is being added at its first show: the re
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
 
 /* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
-static bool tree_contained(const tree_t *tree) { return tree->root && tree->root->parent; }
+static bool tree_contained(const tree_t *tree) { return tree->root && (tree->root->parent || tree->root == s_layers.plane); }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)

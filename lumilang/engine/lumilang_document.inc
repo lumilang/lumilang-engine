@@ -140,6 +140,16 @@ static struct sheet_slot {
     lv_area_t room;   /* the container's content box its records were laid out in */
 } s_sheets[LUMILANG_SHEETS];
 
+/* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
+ * whose records LVGL's system layer draws and presses through layer_plane_event(), with no object of their own. */
+#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
+static struct {
+    const char *name[LUMILANG_LAYERS], *label[LUMILANG_LAYERS];   /* label: what the tree dump calls the document up */
+    uint8_t slot[LUMILANG_LAYERS];   /* its sheet slot plus one; 0: none up */
+    uint8_t count, pressed, into;   /* pressed: the layer a press went to plus one; into: render_into()'s slot plus one */
+    lv_obj_t *plane;   /* the system layer while a slot is on it; NULL with none */
+} s_layers;
+
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
@@ -161,12 +171,12 @@ static const parsed_t *sheet_holding(const luminode_doc_t *doc)
     return NULL;
 }
 
-/* The room a sheet's records were laid out in, or NULL before its slot holds it. */
+/* The room the sheet holding `doc` was laid out in, or NULL before its slot holds it: layers share one container. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
-static lv_area_t *sheet_room(const lv_obj_t *container)
+static lv_area_t *sheet_room(const luminode_doc_t *doc)
 {
     for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at == container) return &s_sheets[slot].room;
+        if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot].room;
     return NULL;
 }
 
