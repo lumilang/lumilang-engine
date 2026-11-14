@@ -121,12 +121,9 @@ __attribute__((noinline)) static float ease_name(uint16_t entry, int32_t inst, l
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(entry, inst);
     if (s && s_ease_mode == EASE_FRAME && s->p != EASE_SPAN) return ease_float(s);
     double raw = lumiv_dbl(el);
-    if (!s && s_ease_mode == EASE_TRACK) {
-        ease_track(entry, inst, raw, true);
-        s = ease_find(entry, inst);
-    }
-    float target = number_of_double(raw);
-    return s ? ease_value(s, target) : target;
+    if (s) return ease_value(s, number_of_double(raw));
+    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);   /* a slot kept now rests on `raw` */
+    return number_of_double(raw);
 }
 
 /* @req UI-35 `follow` - a value retargeted at a steady period (a seconds
