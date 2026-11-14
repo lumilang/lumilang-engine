@@ -322,7 +322,6 @@ static void focus_return(void *unused);
 static void on_focused_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
-    if (o == s_edit.on.obj) s_edit.on = stop_obj(NULL);
     if (o != s_cur) return;
     s_cur = NULL;
     if (s_lost.valid) return;                       /* LVGL hands focus on to rows that are deleted next: the first one counts */
@@ -553,63 +552,36 @@ void lumilang_focus_group(lv_obj_t *holder)
 
 /* ------------------------------------------------------------ edit mode */
 
-/* A stop's value, range and edited state: an object's through its native kind, a record's through its tree. */
-static bool stop_editable(focus_stop_t stop) { return stop.obj ? native_editable(stop.obj) : tree_focus_editable(stop); }
-/* @cost O(readings) per call; as tree_focus_value; bounded: a binary search */
-static int32_t stop_value(focus_stop_t stop) { return stop.obj ? native_value(stop.obj) : tree_focus_value(stop); }
-
-/* @cost O(readings) per call; as tree_focus_range; bounded: a binary search */
-static void stop_range(focus_stop_t stop, int32_t *min, int32_t *max)
-{
-    if (stop.obj) native_range(stop.obj, min, max);
-    else tree_focus_range(stop, min, max);
-}
-
-/* @cost O(readings + areas x areas) per call; as tree_focus_value_set */
-static void stop_value_set(focus_stop_t stop, int32_t value)
-{
-    if (stop.obj) native_value_set(stop.obj, value);
-    else tree_focus_value_set(stop, value);
-}
-
-/* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_edited */
-static void stop_edited(focus_stop_t stop, bool on)
-{
-    if (!stop.obj) tree_focus_edited(stop, on);
-    else if (on) lv_obj_add_state(stop.obj, LV_STATE_EDITED);
-    else lv_obj_remove_state(stop.obj, LV_STATE_EDITED);
-}
-
 /* @req UI-100: a step is a twentieth of the range. */
-/* @cost O(readings) per act; as stop_range; bounded: a binary search */
+/* @cost O(readings) per act; as tree_focus_range; bounded: a binary search */
 static int32_t edit_step_of(focus_stop_t stop)
 {
     int32_t min, max;
-    stop_range(stop, &min, &max);
+    tree_focus_range(stop, &min, &max);
     return LV_MAX(1, (max - min) / 20);
 }
 
-/* @cost O(looks x entries x tracks x node_sets) per act; as stop_edited */
+/* @cost O(looks x entries x tracks x node_sets) per act; as tree_focus_edited */
 /* @lv-obj-del FO1 edit_enter.arm: lv_obj_add_state -> edit_enter */
 static void edit_enter(focus_stop_t stop)
 {
     s_edit.on = stop;
-    s_edit.entry = stop_value(stop);
+    s_edit.entry = tree_focus_value(stop);
     s_edit.step = edit_step_of(stop);
-    stop_edited(stop, true);
+    tree_focus_edited(stop, true);
 }
 
 /* Commit tells the document the one value; cancel puts the entry value back and tells it nothing. */
-/* @cost O(looks x entries x tracks x node_sets) per end; as stop_edited */
+/* @cost O(looks x entries x tracks x node_sets) per end; as tree_focus_edited */
 /* @lv-obj-del FO1 edit_end.arm: lv_obj_remove_state lv_obj_send_event -> edit_end */
 static void edit_end(bool commit)
 {
     focus_stop_t on = s_edit.on;
     s_edit.on = stop_obj(NULL);
-    stop_edited(on, false);
-    if (!commit) stop_value_set(on, s_edit.entry);
-    else if (stop_value(on) != s_edit.entry && on.obj) lv_obj_send_event(on.obj, LV_EVENT_VALUE_CHANGED, NULL);
-    else if (stop_value(on) != s_edit.entry) tree_focus_commit(on);
+    /* @lv-obj-del FE1 stop_edited,edit_end.arm: lv_obj_add_state lv_obj_remove_state lv_obj_send_event -> tree_focus_edited */
+    tree_focus_edited(on, false);
+    if (!commit) tree_focus_value_set(on, s_edit.entry);
+    else if (tree_focus_value(on) != s_edit.entry) tree_focus_commit(on);
 }
 
 /* @cost O(looks x entries x tracks x node_sets) per cancel; as edit_end */
@@ -626,17 +598,17 @@ static int edit_dir(lumilang_key_role_t r)
     return r == LUMILANG_KEY_PREV || r == LUMILANG_KEY_JUMP_PREV || r == LUMILANG_KEY_DOWN || r == LUMILANG_KEY_LEFT ? -1 : 0;
 }
 
-/* @cost O(readings + areas x areas) per key; as stop_value_set */
+/* @cost O(readings + areas x areas) per key; as tree_focus_value_set */
 static void edit_key(lumilang_key_role_t r)
 {
     int dir = edit_dir(r);
     if (!dir) return;
-    int32_t min, max, v = stop_value(s_edit.on);
-    stop_range(s_edit.on, &min, &max);
+    int32_t min, max, v = tree_focus_value(s_edit.on);
+    tree_focus_range(s_edit.on, &min, &max);
     int32_t to = v + dir * s_edit.step * (r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_JUMP_PREV ? 5 : 1);
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
-    stop_value_set(s_edit.on, to);
+    tree_focus_value_set(s_edit.on, to);
 }
 
 /* ------------------------------------------------------------------ keys */
@@ -710,7 +682,8 @@ static uint32_t act_on(focus_stop_t f)
         if (stop_ok(to) && !stop_is(to, f)) focus_move(to);
         return 0;
     }
-    if (stop_editable(f)) {
+    /* @lv-obj-del FE1 native_editable: lv_obj_is_editable -> tree_focus_editable */
+    if (!f.obj && tree_focus_editable(f)) {   /* edit mode is a record's: the group holds only the bar's holders */
         edit_enter(f);
         return 0;
     }

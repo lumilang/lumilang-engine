@@ -73,13 +73,5 @@ static bool native_holds_value(const lv_obj_t *object)
     return kind && kind->value;
 }
 
-/* A value a key edits: a kind with a value whose class says editable (an arc). */
-static bool native_editable(lv_obj_t *object)
-{
-    return native_holds_value(object) && lv_obj_is_editable(object);
-}
-
-/* The three below take only an object native_holds_value() said yes to. */
+/* Only for an object native_holds_value() said yes to. */
 static int32_t native_value(lv_obj_t *object) { return native_kind_of(object)->value(object); }
-static void native_value_set(lv_obj_t *object, int32_t value) { native_kind_of(object)->value_set(object, value); }
-static void native_range(lv_obj_t *object, int32_t *min, int32_t *max) { native_kind_of(object)->range(object, min, max); }
