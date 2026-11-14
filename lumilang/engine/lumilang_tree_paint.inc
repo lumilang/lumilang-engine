@@ -256,8 +256,10 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     }
     else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
     else if (r->kind == TK_INPUT) tree_draw_field(layer, at, box, rc);
-    else if (r->kind == TK_IMAGE && record_get_picture(r)) tree_draw_image(layer, r, rc);
-    else if (r->kind == TK_IMAGE && record_get_text(r)) tree_draw_alt(layer, r, box, rc);
+    else if (r->kind == TK_IMAGE && record_get_picture(r)) {   /* its picture, or its caption in the same slot */
+        if (record_get_press_kind(r) & TREE_IMAGE_CAPTION) tree_draw_alt(layer, r, box, rc);
+        else tree_draw_image(layer, r, rc);
+    }
 }
 
 /* How far record `at` draws: its box grown by its press look, a slider's knob, a line's or an arc's edge and a fitted

@@ -69,7 +69,7 @@ static tree_t *tree_drawing(const lv_obj_t *object)
 }
 
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
-static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && !record_get_picture(r) && record_get_text(r); }
+static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && (record_get_press_kind(r) & TREE_IMAGE_CAPTION); }
 
 /* A record's text as it is drawn in `box`, a cut one with its "...", as the objects' label holds it; one buffer for
  * every row, which is written out before the next is read. */
@@ -120,13 +120,13 @@ static const tree_node_t *tree_dump_caption(const tree_node_t *r)
 /* @cost O(children) per record; children = the record's own; bounded: a field's shown text, options x chars <= LUMILANG_CHOICES_MAX x LUMILANG_INPUT_CHARS */
 static const char *tree_dump_text(const tree_node_t *r, char *number, size_t room, const lv_font_t **font)
 {
-    if (record_get_text(r) && r->kind == TK_LABEL) return tree_dump_shown(r);   /* layout: as drawn */
+    if (r->kind == TK_LABEL && record_get_text(r)) return tree_dump_shown(r);   /* layout: as drawn */
     if (tree_dump_captioned(r)) {
         *font = font_role_v(LUMIVV_CAPTION);
         return tree_dump_caption_shown(r, NULL);
     }
     if (r->kind == TK_INPUT) return tree_field_shown((uint16_t) (r - s_tree.n));   /* controls: what a field shows */
-    if (record_get_text(r)) return record_get_text(r);
+    if (tree_captioned(r->kind) && record_get_text(r)) return record_get_text(r);
     const tree_reading_t *reading = r->kind == TK_SLIDER ? tree_reading_of((uint16_t) (r - s_tree.n)) : NULL;
     if (reading) {   /* the whole number lumilang_node_value() gives an object's slider */
         snprintf(number, room, "%d", (int) bound_whole(reading->value, reading->shift));

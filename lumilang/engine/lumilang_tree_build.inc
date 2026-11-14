@@ -11,8 +11,9 @@
  * arrives moves no sibling (size_default()). Its picture and tint are the bound table's (lumilang_tree_values_bound.inc). */
 static void tree_image(tree_node_t *r)
 {
-    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(record_get_picture(r) ? PIC_SIDE(record_get_picture(r), w) : IMAGE_SIDE);
-    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(record_get_picture(r) ? PIC_SIDE(record_get_picture(r), h) : IMAGE_SIDE);
+    const lv_image_dsc_t *picture = tree_picture_of(r);
+    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, w) : IMAGE_SIDE);
+    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, h) : IMAGE_SIDE);
 }
 
 /* A stated bound on a size, else `dflt`, held to int16. */
@@ -306,7 +307,6 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
     r->parent = parent;
     r->first = r->next = TREE_NONE;
     r->kind = (uint8_t) kind;
-    record_set_value(r, -1);
     return s_tree.count++;
 }
 

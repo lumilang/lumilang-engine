@@ -48,7 +48,8 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_input_free();
     for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
         if (s_tree_virt[list].tree == tree) s_tree_virt[list].tree = NULL;   /* its lists' windows */
-    for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(record_get_text(&s_tree.n[at]));
+    for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++)
+        if (tree_holds_text(&s_tree.n[at])) free(record_get_text(&s_tree.n[at]));
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
     free(s_tree.look);

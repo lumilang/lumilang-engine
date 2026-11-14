@@ -807,6 +807,7 @@ static void tlook_swap_land(tswap_t *swap)
 {
     tree_node_t *r = &s_tree.n[swap->rec];
     if (swap->pic) {   /* values: a picture lands in the box its first one fixed */
+        tree_caption_free(r);   /* a placeholder that came during the fade */
         record_set_picture(r, swap->pic);
         swap->pic = NULL;
         tree_invalidate(r, 0);
