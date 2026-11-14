@@ -160,6 +160,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     }
     if (!tree_kind_read(c, r, node)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
+    arc_look_rebase(&s_tree.n[at], false);   /* looks: an arc's strokes exist only now */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
     bool read = tree_layout_read(c, &s_tree.n[at], node, pkind);
     if (s_param_read) s_tree.n[at].bound |= TREE_READS_PARAM;
@@ -280,7 +281,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     if (!tree_container(&s_tree.n[at]) || kind == TK_SPACER) return true;
     uint16_t last = TREE_NONE;
     lumiv_t each = lumiv_get_out(node, LUMIK_EACH);
-    if (lumiv_is_obj(each)) return tree_add_rows(c, at, node, each, 0, &last);
+    if (lumiv_is_obj(each) && kind != TK_ARC) return tree_add_rows(c, at, node, each, 0, &last);   /* shapes: an arc's `each` is read by neither path */
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
         if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
     return true;
@@ -301,11 +302,11 @@ static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks
 }
 
 /* One more record at the records' end, blank but for its node, its links and its kind. -1, counted by name: TREE_MAX
- * records, or no memory. */
+ * records (a trial's let go of among them), or no memory. */
 /* @cost O(reasons x len) per record; as tree_refused, where there is no room */
 static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
 {
-    if (s_tree.count >= TREE_MAX) {
+    if ((uint32_t) s_tree.count + s_tree_tried.dropped >= TREE_MAX) {
         tree_refused("records");
         return -1;
     }
@@ -350,11 +351,8 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     }
     s_tree_tried.record = (uint16_t) (at + 1u);
     s_tree_tried.flags = r->flags;
-    s_tree_tried.lay = s_tree.n_lay;
-    s_tree_tried.readings = s_tree.kinds.readings;
     s_tree_tried.frames = s_tree.shapes.frames;
-    s_tree_tried.icons = s_tree.n_icons;
-    s_tree_tried.blocks = s_tree.n_blocks;
+    s_tree_tried.mark = tree_mark();
     s_tree_trial = true;
     bool read = tree_read(c, at, node, pkind) && tree_children(c, at, node);
     s_tree_trial = false;
