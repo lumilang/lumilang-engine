@@ -4568,14 +4568,19 @@ static void shapes_snap_forget(shapes_t *g)
 typedef struct { int16_t x, y; } held_pt_t;
 typedef struct { held_pt_t pt[LUMILANG_LINE_MAX_POINTS]; uint32_t snap; lv_color_t color; lv_opa_t opa; uint8_t n; } held_fill_t;
 
-/* @cost O(rows x w) per draw; as line_fill_abs */
-static void held_draw(held_fill_t *h, lv_layer_t *layer)
+/* @cost O(rows x w) per draw; as line_fill_abs. Out of line: its points stay off the draws' stack. */
+static __attribute__((noinline)) void held_fill_draw(held_fill_t *h, lv_layer_t *layer)
 {
-    if (h->n < 3) return;
     lv_point_precise_t p[LUMILANG_LINE_MAX_POINTS];
     for (uint8_t i = 0; i < h->n; i++) p[i] = (lv_point_precise_t) { h->pt[i].x, h->pt[i].y };
     line_fill_abs(layer, p, h->n, h->color, h->opa, NULL, h->snap);
     h->n = 0;
+}
+
+/* What is held drawn, tested here at each caller: most find nothing held. */
+static inline void held_draw(held_fill_t *h, lv_layer_t *layer)
+{
+    if (h->n >= 3) held_fill_draw(h, layer);
 }
 
 /* Point `i` of `ld` placed at `a`. */
@@ -5063,7 +5068,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
         if (sh) shape_drawn(g, k, NULL, 0, sh, layer, cc, &held);
-        else if (!shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
+        else if (held.n && !shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
