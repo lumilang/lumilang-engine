@@ -19,13 +19,6 @@ static inline bool zone_holds(zone_box_t b, int32_t pad, int32_t x, int32_t y)
     return x >= b.x1 - pad && x <= b.x2 + pad && y >= b.y1 - pad && y <= b.y2 + pad;
 }
 
-/* The part two boxes share in *out; false when they share none. */
-static inline bool zone_meet(zone_box_t a, zone_box_t b, zone_box_t *out)
-{
-    *out = (zone_box_t) { a.x1 > b.x1 ? a.x1 : b.x1, a.y1 > b.y1 ? a.y1 : b.y1, a.x2 < b.x2 ? a.x2 : b.x2, a.y2 < b.y2 ? a.y2 : b.y2 };
-    return out->x1 <= out->x2 && out->y1 <= out->y2;
-}
-
 /* `v` held within +-INT16_MAX, so two squares of it sum in 32 bits. */
 static inline int32_t zone_cap(int32_t v)
 {

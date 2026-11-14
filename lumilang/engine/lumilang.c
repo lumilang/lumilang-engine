@@ -1473,20 +1473,6 @@ static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colou
 #endif
 }
 
-/* A node's shadow colour and its shapes group's, from their tokens' new colours. */
-/* @cost O(SHAPES_SHADOWS + groups) per widget; as group_shadow_recolour */
-static bool shadow_recolour(lv_obj_t *widget, const shapes_t *group, const recolour_t *colours)
-{
-#if LUMILANG_SHADOW
-    shadow_t *shadow = shadow_of(widget);
-    bool moved = shadow && recolour(colours, &shadow->color);
-    return group_shadow_recolour(group, colours) | moved;
-#else
-    (void) widget;
-    return group_shadow_recolour(group, colours);   /* false without shadows */
-#endif
-}
-
 /* The paints a shapes group's runs keep for their instances. */
 /* @cost O(runs x looks x colours) per group; runs <= 63, looks <= RUN_LOOKS; bounded: five colours a look, recolour() walks the theme's few tokens */
 static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
@@ -1539,24 +1525,19 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
     return moved;
 }
 
-/* What a line or a shapes group paints from its own copy, and every child. */
-/* @cost O(widgets x (shapes + looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
+/* An object's styles and fill, and every child's: the panel's own objects; a record recolours in recolour_records(). */
+/* @cost O(widgets) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
     paint_recolour(o, r);
-    shapes_t *g = shapes_of(o);
-    bool moved = recolour_line(line_draw_of(o), r);
-    moved |= shadow_recolour(o, g, r);
-    moved |= recolour_group(g, r);
-    if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
-    if (moved) lv_obj_invalidate(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
 }
 
-/* What the records' hosts paint from their own copies, as recolour_tree() finds them on objects: a group's shapes and
+/* What the records' hosts paint from their own copies: a group's shapes and
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
 /* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
+/* @lv-obj-del DC1 recolour_tree.arm: lv_obj_invalidate -> recolour_records */
 static void recolour_records(const recolour_t *r)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
