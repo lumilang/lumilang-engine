@@ -65,26 +65,39 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
 static lv_area_t s_line_dirty[LINE_DIRTY];
 static uint8_t s_n_line_dirty;
 
-static int64_t line_area_px(const lv_area_t *a)
+/* The pixels of `a`, a part of the screen (lumim_area_px()). */
+static uint32_t line_area_px(const lv_area_t *a)
 {
-    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+    return lumim_area_px((uint32_t) (a->x2 - a->x1 + 1), (uint32_t) (a->y2 - a->y1 + 1));
 }
 
-/* `a` joined to the area it costs least to grow, where the join draws no more than the two apart; else kept apart while
- * there is room, else joined to the cheapest anyway. */
+/* `a`'s part on the screen joined to the area it costs least to grow, where the join draws no more than the two apart;
+ * else kept apart while there is room, else joined to the cheapest anyway. A frame's first area is kept whole and the
+ * screen read only when a second is weighed against it: a part off the screen is never counted, so every count stays
+ * in 32 bits. */
 /* @cost O(1) per call; bounded: LINE_DIRTY areas */
 static void line_dirty_add(const lv_area_t *a)
 {
+    if (!s_n_line_dirty) {
+        s_line_dirty[s_n_line_dirty++] = *a;
+        return;
+    }
+    lv_area_t seen = *a, screen = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+    if (!line_area_clip(&seen, &screen)) return;
+    if (s_n_line_dirty == 1 && !line_area_clip(&s_line_dirty[0], &screen)) {   /* the first, kept whole, was off it */
+        s_line_dirty[0] = seen;
+        return;
+    }
     int best = -1;
-    int64_t grow = INT64_MAX;
+    int32_t grow = INT32_MAX;
     for (int i = 0; i < s_n_line_dirty; i++) {
         lv_area_t u = s_line_dirty[i];
-        area_join(&u, a);
-        int64_t g = line_area_px(&u) - line_area_px(&s_line_dirty[i]) - line_area_px(a);
+        area_join(&u, &seen);
+        int32_t g = (int32_t) (line_area_px(&u) - line_area_px(&s_line_dirty[i])) - (int32_t) line_area_px(&seen);   /* u holds both: no wrap */
         if (g < grow) { grow = g; best = i; }
     }
-    if (best >= 0 && (grow <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], a);
-    else s_line_dirty[s_n_line_dirty++] = *a;
+    if (best >= 0 && (grow <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], &seen);
+    else s_line_dirty[s_n_line_dirty++] = seen;
 }
 
 /* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */

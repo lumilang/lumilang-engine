@@ -168,7 +168,7 @@ static int tree_block_of(const tree_node_t *record)
 static image_slot_t *tree_slot_of(uint16_t at)
 {
     image_slot_t *slot = s_slots;
-    while (slot && (slot->obj != s_tree.root || slot->record != at)) slot = slot->next;
+    while (slot && (slot->tree != s_tree_now || slot->record != at)) slot = slot->next;
     return slot;
 }
 
@@ -184,7 +184,7 @@ static bool tree_slot_set(uint16_t at, const char *src, unsigned length)
     if (!src) return true;
     image_slot_t *slot = lumilang_malloc(sizeof *slot + length + 1);
     if (!slot) return false;
-    *slot = (image_slot_t) { .next = s_slots, .obj = s_tree.root, .id = id ? id : ++s_slot_ids, .record = at };
+    *slot = (image_slot_t) { .next = s_slots, .tree = s_tree_now, .id = id ? id : ++s_slot_ids, .record = at };
     memcpy(slot->src, src, length);
     slot->src[length] = '\0';
     s_slots = slot;
@@ -197,7 +197,7 @@ static void tree_slots_drop(void)
 {
     for (image_slot_t **at = &s_slots; *at;) {
         image_slot_t *slot = *at;
-        if (slot->obj != s_tree.root) {
+        if (slot->tree != s_tree_now) {
             at = &slot->next;
             continue;
         }
@@ -318,7 +318,10 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
     bool remote = name && image_is_link(name, bytes);
     if (!remote) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
-    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
+    if (!name && lumiv_ok(value)) {
+        if (lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
+        kind_refused();   /* a number or a flag names no picture: the placeholder, counted (UI-142) */
+    }
     if (name && !remote) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     if (remote) return reads | tree_picture_link(context, record, node, name, bytes, build);
@@ -327,21 +330,21 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
 
 /* ------------------------------------------------------------------------------------- delivery (PLG-95) -- */
 
+/* @lv-obj-del IS1 lumilang_image_want.arm: lv_obj_get_width lv_obj_get_height -> tree_slot_enter */
 /* Slot `entry`'s tree entered (`*was` what was) and the frame it shows in `*frame` (NULL none); false, nothing
  * entered, when the tree is gone. */
-/* @cost O(trees + blocks) per call; as tree_block_of */
+/* @cost O(blocks) per call; as tree_block_of */
 static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block_t **frame)
 {
-    tree_t *tree = s_tree_list;
-    while (entry && tree && (tree->root != entry->obj || tree->dead || entry->record >= tree->count)) tree = tree->next;
-    if (!entry || !tree) return false;
+    tree_t *tree = entry ? entry->tree : NULL;   /* a slot goes with its tree's records (tree_slots_drop()) */
+    if (!tree || tree->dead || entry->record >= tree->count) return false;
     *was = tree_enter(tree);
     int at = tree_block_of(&s_tree.n[entry->record]);
     *frame = at >= 0 && s_tree.blocks[at]->frame ? s_tree.blocks[at] : NULL;
     return true;
 }
 
-/* @cost O(slots + trees) per call; as tree_slot_enter, the host asks index by index */
+/* @cost O(slots + blocks) per call; as tree_slot_enter, the host asks index by index */
 bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
 {
     image_slot_t *slot = s_slots;
@@ -357,7 +360,7 @@ bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
     return true;
 }
 
-/* @cost O(slots + trees + blocks) per frame; as tree_slot_enter */
+/* @cost O(slots + blocks) per frame; as tree_slot_enter */
 void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 {
     image_block_t *frame;
@@ -368,7 +371,7 @@ void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 }
 
 /* A frame for a link record: shown, or written in place and redrawn, or dropped to the plain placeholder if it lies. */
-/* @cost O(slots + trees + blocks + areas x areas) per frame; as tree_slot_enter, tree_block_put and tree_invalidate */
+/* @cost O(slots + blocks + areas x areas) per frame; as tree_slot_enter, tree_block_put and tree_invalidate */
 bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
     image_slot_t *entry = slot_of(slot);
@@ -395,9 +398,9 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     return shown;
 }
 
-/* An image's tint as the objects set it: the node's own (tint_read(), tint_set()'s read) over its last class's, the
- * foreground where neither states one. An own tint whose value is absent keeps the class's, with none LVGL's default
- * recolour, and at a patch the last colour. A look over the tint goes back over the new one. */
+/* An image's tint: the node's own (tint_read()) over its last class's, the foreground where neither states one. An own
+ * tint whose value is absent keeps the class's, with none LVGL's default recolour, and at a patch the last colour. A
+ * look over the tint goes back over the new one. @req UI-60 @lumilang-cap tint_state */
 /* @cost O(texts + instr + classes + nodes x tracks) per read; as tint_read, class_paint_key and tlook_rebase_field */
 static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {

@@ -33,6 +33,17 @@ licence reasons (LIC-1). An old "SPEC.md section 13" citation means
 `GAPS.md`'s "Proved on one document, then over-generalised" section is the
 worked example.
 
+Every vocabulary proposal is judged against FMT-16 first: of loops, state
+and mutation, a construct combines at most two; logic that needs all three
+goes to Python (PLG-102, PLG-103) (2026-10-21). The core is not frozen
+(2026-10-22): an argument for format stability goes to the owner as an open
+question. Keys and values are kebab-case only, with no second spelling on the
+panel or the send path; the MCP and the language server alone know old
+names and auto-fix them and CSS habits, one applied-fixes note per rewrite,
+rather than refusing (DEC-211, 2026-10-22). An issue about a LumiLang limitation
+states a measurable goal: a pixel golden, CPU per frame, flash and RAM per
+chip (2026-10-22).
+
 ## A valid form a model writes wrongly is a teaching gap
 
 When models keep writing a form the checker accepts (an icon name drawn as
@@ -75,6 +86,8 @@ measures a fix on every example, pattern and stress document; method: skill `com
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
   checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
+- lumilang-tools' `specialise.js` — resolve's last step, what every sender gets: std scale instances written out and folded, a single-use one folded into its definition.
+- `tools/scale_components.py lumilang/lib/std/components` (`--help`) — writes the std scale, ticks and hand components lower.js lowers to.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
@@ -102,7 +115,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once (the records-only build, UI-157; `--records 1` the same as `render_harness-records1`), then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
-  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 16 keys and touches); `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
+  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 24 keys and touches); `--focus ACTION@MS` makes the panel's ring calls (show, hide, hold, release, idles, group), focus started animated; `--move X:Y@MS` moves a finger `--down` put there; `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
@@ -128,7 +141,12 @@ measures a fix on every example, pattern and stress document; method: skill `com
   `NOTES.md`. `examples/INDEX.md` lists them; `examples/check_examples.py`
   runs the representative set's `--check` (`--all`: every one) through one
   `examples/lumilangcheck_server.mjs`, and refuses if the index drifts from
-  the directories on disk.
+  the directories on disk. A new capability ships its reference examples
+  here, rendered on round and rectangular boards, or its PR is not done
+  (2026-10-22). An example may exceed a board's limits on purpose: keep it
+  whole, record per board what breaks with figures, refuse with a log line,
+  never crash, one issue per limit hit (2026-10-02). The `generate.py`
+  drawing kits are not refactored or deduplicated (2026-10-10).
 
 ## Every drag in the examples reaches both ends (CI-44)
 
