@@ -269,7 +269,7 @@ static void tree_groups_layout(const lv_obj_t *root)
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
-            if (host->kind != TK_SHAPES || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws */
+            if (host->kind != TK_SHAPES || host->group->tick || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws, a tick's shapes again at each frame */
             lv_area_t seen = glass;
             if (tree_cut_up(&s_tree.n[host->record], &seen)) shapes_layout(host->group);
         }
