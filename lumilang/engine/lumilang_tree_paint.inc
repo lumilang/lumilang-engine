@@ -141,6 +141,8 @@ static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
     lv_draw_rect(layer, &paint, &bar);
 }
 
+#define TREE_UNFILLED ((1u << TK_SLIDER) | (1u << TK_BAR) | (1u << TK_TOGGLE) | (1u << TK_INPUT))   /* kinds that draw their box as a track */
+
 /* The box lv_obj_draw() gives the record's object, as lv_obj_init_draw_rect_dsc() fills it: its colour under its
  * `background-opacity`, its ramp, its radius and its border, each faded by its looks and under the recolour. A card's
  * border (box, row, col, spacer) is drawn after its children (the theme's border_post): the first draw keeps the
@@ -171,7 +173,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 /* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
 static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE || record->kind == TK_INPUT) return;   /* controls: a field draws its box with its edge */
+    if ((1u << record->kind) & TREE_UNFILLED) return;   /* controls: a field draws its box with its edge */
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
