@@ -261,10 +261,13 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     layer->opa = opa_was;
 }
 
-/* The shown groups of the tree on `root` laid out after the build's trim, which drops their compiles. @req UI-160 */
-/* @cost O(trees + hosts x shapes x ptx x instr) per build; as shapes_layout */
+/* The shown groups of the tree on `root` laid out before the build's memory verdict, so a short layout refuses the
+ * document whole. @req UI-160 @req DEV-24 */
+/* @cost O(trees + hosts x shapes x ptx x instr) per build; as shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 static void tree_groups_layout(const lv_obj_t *root)
 {
+    uint8_t building = s_building;
+    s_building = 0;   /* what the layout compiles a patch reads again: kept past the build's trim (lumis_trim()) */
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
         if (tree->dead || tree->root != root) continue;
         tree_t *was = tree_enter(tree);
@@ -278,6 +281,7 @@ static void tree_groups_layout(const lv_obj_t *root)
         s_tree_kinds.drawing = false;
         tree_leave(was);
     }
+    s_building = building;
 }
 
 /* A state change, read by record `at`'s group: what moved repaints, as the group's patch entry has it. */
