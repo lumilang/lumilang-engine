@@ -538,7 +538,7 @@ typedef struct {
     bool (*local_patch)(bool finger);   /* patch_local() */
     void (*local_flip)(void *sheet);                /* patch_flip(): the screen, or a sheet's slot */
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
-    double (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
+    float (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
 #if LUMILANG_RECORDS
     bool (*sheet_set)(const ctx_t *context, lumiv_t set, const char *verb);   /* sheet_set(): a sheet's tap or submit `set`; true: `verb` reported it */
 #endif
