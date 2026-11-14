@@ -477,6 +477,7 @@ static void tree_refr_start_cb(lv_event_t *e)
     lv_display_t *d = lv_event_get_target(e);
     tree_t *was = tree_enter(lv_event_get_user_data(e));   /* the tree that took the refresh; LVGL calls outside every tree */
     tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
+    line_dirty_flush();   /* lines a patch moved, before the areas are collected: after them they cost a second refresh */
     if (s_tree.refr_owned && tree_refr_whole_screen(d)) {
         tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */
         tree_refresh(d);

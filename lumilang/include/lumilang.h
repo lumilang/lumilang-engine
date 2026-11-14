@@ -201,6 +201,9 @@ unsigned lumilang_records_refused(const char **reasons);
  * redraws with this. LUMILANG_ERR_INVALID_STATE when the screen up is not one a
  * lumilang_load() built, or is a local one (lumilang_load_local()); `report` as lumilang_load(). @req DEV-3 */
 lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report);
+/* As lumilang_patch(), for the document lumilang_load_into() keeps in `container`, a local one included: the host owns the
+ * container. LUMILANG_ERR_INVALID_STATE when no sheet is kept there. Records-only build (LUMILANG_RECORDS). @req DEV-3 */
+lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json);
 
 /* Which document the screen up was built from, as a number that changes with
  * the document text; 0 when the screen up is not one lumilang_load() built.
