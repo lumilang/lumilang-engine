@@ -16,7 +16,7 @@ typedef struct {
 } tree_host_t;
 
 /* What only a bar or a slider record has, outside the record: its value and range on the bound grid (steps of
- * 2^-shift of the document's unit), as lumilang_bar_t keeps them: min <= max, `reversed` a range given high to low. In
+ * 2^-shift of the document's unit): min <= max, `reversed` a range given high to low. In
  * record order. */
 typedef struct {
     uint16_t record;
@@ -139,7 +139,7 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
     lv_area_t box = { 0, 0, -1, -1 };
     if (r) tree_area(r, &box);
     if (outer) *outer = box;
-    if (content) *content = r ? (lv_area_t) { box.x1 + r->pad[3], box.y1 + r->pad[0], box.x2 - r->pad[1], box.y2 - r->pad[2] } : box;
+    if (content) *content = r ? (lv_area_t) { box.x1 + record_get_padding(r, 3), box.y1 + record_get_padding(r, 0), box.x2 - record_get_padding(r, 1), box.y2 - record_get_padding(r, 2) } : box;
 }
 
 /* lv_obj_invalidate_area() of a hosted group: the area cut by its record's box and every ancestor's, nothing while one
@@ -173,7 +173,7 @@ static const lv_font_t *tree_group_font_in(const shapes_t *group)
 static lv_color_t tree_group_color_in(const shapes_t *group)
 {
     const tree_node_t *r = tree_host_record(group);
-    return r ? r->color : s_tree.color;
+    return r ? record_get_color(r) : s_tree.color;
 }
 
 /* @cost O(trees x hosts) per call; as tree_enter_of_group, then tree_group_coords_in in the group's tree */
@@ -276,8 +276,7 @@ static void tree_reading_moved(tree_node_t *r)
 }
 
 /* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
- * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range as
- * bar_value_set() holds an object's (ease_feed() patches their entries through bound_value()). */
+ * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range. */
 /* @cost O(hosts x binds + eases + readings x areas x areas) per frame; binds <= 8, as group_feeds, ease_find and tree_reading_moved; readings <= TREE_MAX */
 static void tree_kinds_eased(uint16_t binding, uint16_t scope)
 {
@@ -338,8 +337,8 @@ static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node,
 }
 
 /* `value` read into a kept reading, as apply_bound_value() and the patch of the object path read it: the range on its
- * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range as bar_range_set() and
- * bar_value_set() hold it. True when what the record draws moved. */
+ * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range. True when what the record
+ * draws moved. */
 /* @cost O(names + len + eases) per read; as bound, bound_range_of and ease_reading */
 static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value, bool sweeps)
 {
@@ -527,7 +526,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
         s_tree.n[up].bound |= TREE_RUNS;   /* an animation started under each part above: none of them is parked */
     if (state_binding(lumiv_get(motion, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
     tree_line_style(c, line, node);
-    s_tree.n[at].color = s_box.theme_text;   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
+    record_set_color(&s_tree.n[at], s_box.theme_text);   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
     s_tree.n[at].state |= TST_OWN_COLOR;
     if (tree_line_dynamic(c, line, node)) s_tree.n[at].flags |= TF_DYN;
     return true;
@@ -666,7 +665,7 @@ static void tree_arc_moved(uint16_t at, const arc_shape_t *was, const arc_shape_
     lv_area_t reach, moved[4];
     lv_point_t centre;
     tree_area(r, &reach);
-    int32_t radius = arc_centre_in(&reach, r->pad[3], r->pad[1], r->pad[0], r->pad[2], &centre), grow = tree_knob_draw_reach(r);
+    int32_t radius = arc_centre_in(&reach, record_get_padding(r, 3), record_get_padding(r, 1), record_get_padding(r, 0), record_get_padding(r, 2), &centre), grow = tree_knob_draw_reach(r);
     lv_area_increase(&reach, grow, grow);
     s_tree_compose.copy_touch(at);   /* compose: the copies holding it are stale */
     int n = 0;

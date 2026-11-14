@@ -101,7 +101,6 @@ LUMILANG_HOT_END
 #include "lumilang_slider.inc"
 #include "lumilang_text.inc"
 #include "lumilang_toggle.inc"
-#include "lumilang_button.inc"
 #include "lumilang_image_object.inc"
 #include "lumilang_motion.inc"
 #include "lumilang_style.inc"
