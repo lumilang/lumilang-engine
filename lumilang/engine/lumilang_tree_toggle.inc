@@ -43,7 +43,8 @@ static tval_t tree_toggle_track(const tree_toggle_t *toggle, bool checked)
 /* A toggle record as toggle_draw() and lv_obj_draw() draw its object: the round track on the third surface, the
  * track's fill over it, the knob (`muted`, on the accent's ink once checked) where toggle_knob_in() puts it. */
 /* @cost O(hosts + readings + depth x tracks) per draw; as tree_toggle_of, tree_draw_ring and tlook_fade */
-static void tree_draw_toggle(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t recolor)
+/* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
+static __attribute__((noinline)) void tree_draw_toggle(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t recolor)
 {
     const tree_node_t *record = &s_tree.n[at];
     tree_toggle_t *toggle = tree_toggle_of(at);
