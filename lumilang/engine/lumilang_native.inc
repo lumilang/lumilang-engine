@@ -83,10 +83,3 @@ static bool native_editable(lv_obj_t *object)
 static int32_t native_value(lv_obj_t *object) { return native_kind_of(object)->value(object); }
 static void native_value_set(lv_obj_t *object, int32_t value) { native_kind_of(object)->value_set(object, value); }
 static void native_range(lv_obj_t *object, int32_t *min, int32_t *max) { native_kind_of(object)->range(object, min, max); }
-
-/* The LumiLang type of a native object, as the tree dump names it: none, every control is a record. */
-const char *lumilang_native_type(lv_obj_t *object)
-{
-    (void) object;
-    return NULL;
-}

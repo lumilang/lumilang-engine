@@ -165,10 +165,6 @@ const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
 /* A node that paints its own fill (UI-134): its near and far stop, for the ground a label over it is graded on. */
 bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop);
 
-/* The logical item a realised item's root is showing, or -1 for a node that
- * is not one - never the slot it was built in. @req UI-15 */
-int lumilang_node_item(lv_obj_t *obj);
-
 /* One item's template, laid out once at its own origin (item 0, always) -
  * NULL for a container that is not virtualised, or has nothing bound. The
  * tree dump's `@@TEMPLATE`/`@@TW` block. @req UI-15 */
