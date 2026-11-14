@@ -350,38 +350,24 @@ static bool load(const char *doc, const char *state)
 }
 
 typedef struct {
-    lv_obj_t *widgets[TARGETS_MAX];
+    lv_area_t areas[TARGETS_MAX];
     int count;
 } targets_t;
 
-/* Every visible clickable widget under `widget`, depth first: what `#N` counts. */
-static void targets_collect(lv_obj_t *widget, targets_t *targets)
+/* Every shown clickable record row `host` draws, as the dump lists them: what `#N` counts. */
+static void targets_collect(lv_obj_t *host, targets_t *targets)
 {
-    if (!widget || lv_obj_has_flag(widget, LV_OBJ_FLAG_HIDDEN)) return;
-    if (lv_obj_has_flag(widget, LV_OBJ_FLAG_CLICKABLE) && targets->count < TARGETS_MAX)
-        targets->widgets[targets->count++] = widget;
-    for (uint32_t child = 0; child < lv_obj_get_child_count(widget); child++)
-        targets_collect(lv_obj_get_child(widget, (int32_t) child), targets);
-}
-
-static lv_obj_t *widget_named(lv_obj_t *widget, const char *name, size_t length)
-{
-    const char *id = widget ? lumilang_obj_id(widget) : NULL;
-    if (id && !strncmp(id, name, length) && !id[length]) return widget;
-    for (uint32_t child = 0; widget && child < lv_obj_get_child_count(widget); child++) {
-        lv_obj_t *found = widget_named(lv_obj_get_child(widget, (int32_t) child), name, length);
-        if (found) return found;
-    }
-    return NULL;
+    lumilang_dump_record_t row;
+    /* @lv-obj-del FZ1 targets_collect.arm: lv_obj_has_flag*2 lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_record_fn */
+    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_record_fn && lumilang_dump_record_fn(host, index, &row); index++)
+        if (row.clickable && !row.hidden) targets->areas[targets->count++] = row.area;
 }
 
 static int32_t clamped(int32_t value, int32_t limit) { return value < 0 ? 0 : value >= limit ? limit - 1 : value; }
 
-static lv_point_t centre_of(lv_obj_t *widget)
+static lv_point_t centre_of(const lv_area_t *area)
 {
-    lv_area_t area;
-    lv_obj_get_coords(widget, &area);
-    return (lv_point_t) { clamped((area.x1 + area.x2) / 2, WIDTH), clamped((area.y1 + area.y2) / 2, HEIGHT) };
+    return (lv_point_t) { clamped((area->x1 + area->x2) / 2, WIDTH), clamped((area->y1 + area->y2) / 2, HEIGHT) };
 }
 
 /* Where a target token points, read past it; false when it names nothing on the glass. */
@@ -396,20 +382,22 @@ static bool aim(const char **text, lv_point_t *point)
         *point = (lv_point_t) { (int32_t) ((x + 1000) % 1000 * WIDTH / 1000), (int32_t) ((y + 1000) % 1000 * HEIGHT / 1000) };
         return true;
     }
-    lv_obj_t *widget = NULL;
+    lv_area_t area = { 0 };
+    bool found = false;
     if (*start == '#') {
         static targets_t targets;
         targets.count = 0;
         targets_collect(lv_screen_active(), &targets);
         targets_collect(lv_layer_top(), &targets);
         unsigned long index = (unsigned long) strtol(start + 1, NULL, 10);
-        if (targets.count) widget = targets.widgets[index % (unsigned) targets.count];
+        found = targets.count > 0;
+        if (found) area = targets.areas[index % (unsigned) targets.count];
     } else if (length) {
-        widget = widget_named(lv_screen_active(), start, length);
-        if (!widget) widget = widget_named(lv_layer_top(), start, length);
+        /* @lv-obj-del FZ1 widget_named,centre_of.arm: lv_obj_get_child_count lv_obj_get_child lv_obj_get_coords -> lumilang_tree_find_debug */
+        found = lumilang_tree_find_debug(start, length, &area);
     }
-    if (widget) *point = centre_of(widget);
-    return widget != NULL;
+    if (found) *point = centre_of(&area);
+    return found;
 }
 
 static void finger(lv_point_t point, bool down)
@@ -516,16 +504,15 @@ static void turn(const char *text)
 static void type(const char *text)
 {
     for (size_t at = 0; text[at] && at < 32; at++) {
-        lv_obj_t *sheet = widget_named(lv_layer_top(), "sys_kb.sheet", strlen("sys_kb.sheet"));
-        int keys = lumilang_keyboard_keys(sheet);
+        int keys = lumilang_keyboard_keys(NULL);   /* the records' keyboard is no object: NULL asks for its keys */
         if (!keys) return;
         int chosen = (unsigned char) text[at] % keys;
         lv_area_t area;
         char name[32];
         for (int index = 0; index < keys; index++)
-            if (lumilang_keyboard_key(sheet, index, &area, name) && name[0] == text[at] && !name[1]) chosen = index;
-        if (!lumilang_keyboard_key(sheet, chosen, &area, name)) return;
-        tap_at((lv_point_t) { clamped((area.x1 + area.x2) / 2, WIDTH), clamped((area.y1 + area.y2) / 2, HEIGHT) });
+            if (lumilang_keyboard_key(NULL, index, &area, name) && name[0] == text[at] && !name[1]) chosen = index;
+        if (!lumilang_keyboard_key(NULL, chosen, &area, name)) return;
+        tap_at(centre_of(&area));
         refresh();   /* the next key's place: a page or a shift redraws the sheet */
     }
 }
