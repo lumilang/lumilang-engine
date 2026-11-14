@@ -169,6 +169,15 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
     }
 }
 
+/* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
+static bool tree_box_paints(const tree_node_t *record)
+{
+#if LUMILANG_FILL
+    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
+#endif
+    return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
+}
+
 /* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
  * from the paint kernel where a class states a fill key (paint_draw, as the object's DRAW_MAIN_BEGIN), then LVGL's
  * rectangle: its colour or ramp, and its border unless that comes after the children. A label's is its text object's
@@ -365,7 +374,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
-    tree_draw_fill(layer, r, &box, grow, rc);
+    if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, grow, rc);
     tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     if (tree_container(r)) {
