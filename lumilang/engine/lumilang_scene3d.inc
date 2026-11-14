@@ -1953,19 +1953,17 @@ static void s3_side(s3_t *g, s3_item_t *it)
     g->pub_due |= !it->pub_ok || it->pub != it->left;
 }
 
-/* `box`, which paints, clamped to int16 (a point off any glass is clamped there already, a margin may pass it) and joined to
- * `reach`. */
-static area16_t s3_reach_add(area16_t *reach, const lv_area_t *box)
+/* `box` clamped to int16: a point off any glass is clamped there already, a margin may pass it. */
+static area16_t s3_area16(const lv_area_t *box)
 {
-    int32_t x1 = LV_MAX(box->x1, INT16_MIN), y1 = LV_MAX(box->y1, INT16_MIN);
-    int32_t x2 = LV_MIN(box->x2, INT16_MAX), y2 = LV_MIN(box->y2, INT16_MAX);
-    area16_t drawn = { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
-    if (reach->x2 >= reach->x1) {
-        x1 = LV_MIN(x1, reach->x1); y1 = LV_MIN(y1, reach->y1);
-        x2 = LV_MAX(x2, reach->x2); y2 = LV_MAX(y2, reach->y2);
-    }
-    *reach = (area16_t) { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
-    return drawn;
+    return (area16_t) { (int16_t) LV_MAX(box->x1, INT16_MIN), (int16_t) LV_MAX(box->y1, INT16_MIN), (int16_t) LV_MIN(box->x2, INT16_MAX),
+                        (int16_t) LV_MIN(box->y2, INT16_MAX) };
+}
+
+/* `box` joined to `reach`. */
+static void s3_reach_add(area16_t *reach, const area16_t *box)
+{
+    *reach = reach->x2 >= reach->x1 ? area16_join(reach, box) : *box;
 }
 
 /* Every item framed in draw order; what changed added to `dirty`, and each top item's reach. */
@@ -1982,13 +1980,14 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
             lv_area_t box;
             if (it->lead) s3_side(g, it);
             s3_item_frame(g, k, k != top && hid, cs, sn, &sig, &box);
-            area16_t drawn = box.x2 >= box.x1 ? s3_reach_add(&g->reach[o], &box) : (area16_t) { 0, 0, -1, -1 };
+            area16_t drawn = s3_area16(&box);
             if (!all && (sig != it->sig || memcmp(&drawn, &it->drawn, sizeof drawn))) {
                 if (it->drawn.x2 >= it->drawn.x1) dirty_add(dirty, &it->drawn);
                 if (drawn.x2 >= drawn.x1) dirty_add(dirty, &drawn);
             }
             it->sig = sig;
             it->drawn = drawn;
+            if (drawn.x2 >= drawn.x1) s3_reach_add(&g->reach[o], &drawn);
         }
     }
 }
@@ -2340,7 +2339,7 @@ static __attribute__((noinline)) void scene_text_draw(s3_t *scene, lv_layer_t *l
     const scene_text_t *x = &scene->texts[it->bill];
     const s3_item_t *owner = &scene->item[it->parent];
     if (!in || !x->drawn || !(scene->face[owner->f0 + it->on].flags & S3F_VIS)) return;
-    lv_area_t clip = area16_on_screen(&it->drawn, content);
+    lv_area_t clip = area16_on_screen(it->drawn, content);
     scene_ink_t ink = { .text = x, .mode = s3_whole(scene) };
     struct rast_pend pending = { 0 };
     if (!line_area_clip(&clip, &layer->_clip_area) || !scene_ink_open(&ink, layer, &clip, content, &pending)) return;
@@ -2366,7 +2365,7 @@ static bool scene_draw_own(s3_t *scene, lv_layer_t *layer, const lv_area_t *cont
         return false;
     }
     if (item->kind == S3_BILL) {
-        lv_area_t box = area16_on_screen(&item->drawn, content);
+        lv_area_t box = area16_on_screen(item->drawn, content);
         if (in) shape_draw_box(layer, &scene->bill[item->bill].paint, &box);
         return true;
     }
@@ -2384,7 +2383,7 @@ static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16
 {
     const s3_item_t *it = &g->item[k];
     if (it->hidden || it->drawn.x2 < it->drawn.x1) return;
-    lv_area_t a = area16_on_screen(&it->drawn, cc);
+    lv_area_t a = area16_on_screen(it->drawn, cc);
     bool in = line_area_clip(&a, &layer->_clip_area);
     if (!scene_draw_own(g, layer, cc, it, in)) return;
     for (uint8_t fi = 0; fi < it->nf; fi++) {
