@@ -669,10 +669,14 @@ static bool tree_cover_eased(lumiv_t value)
 static bool tree_cover_style(tree_cover_t *cover, lumiv_t style, int kind)
 {
     if (!lumiv_is_obj(style)) return false;
+    if (!LUMILANG_IGNORED_COUNT) {
+        tree_cover_members(cover, style, kind, TC_CLASS, "class");
+        return true;
+    }
     bool missed = cover->missed;
     cover->missed = cover->unread = false;
     tree_cover_members(cover, style, kind, TC_CLASS, "class");
-    if (LUMILANG_IGNORED_COUNT && cover->count && (cover->unread || cover->missed)) count_ignored_style_body(cover->c, style, "(inline)", 8, false, true, NULL);
+    if (cover->count && (cover->unread || cover->missed)) count_ignored_style_body(cover->c, style, "(inline)", 8, false, true, NULL);
     cover->missed |= missed;
     return true;
 }
