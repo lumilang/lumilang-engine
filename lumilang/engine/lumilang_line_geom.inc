@@ -117,7 +117,7 @@ typedef struct line_draw_s {
      * owner, no other lifetime (#739/#742). */
     line_pt_expr_t *pt_expr;
     uint8_t n_pt_expr;
-    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_settle()) */
+    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_line_reach()) */
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
      * instance's slot. @req UI-51 */
@@ -137,7 +137,7 @@ typedef struct line_draw_s {
      * tick-having line never also gets one of those. */
     bool pt_expr_tick;
     /* true: some pt_expr entry names a reserved geometry identifier
-     * (`vw`/`vh`/`mm`/`pct`), so line_layout() re-reads the runs, not only
+     * (`vw`/`vh`/`mm`/`pct`), so line_settle() re-reads the runs, not only
      * re-projects them. @req UI-43 */
     bool pt_expr_resize;
     /* The box pt[] was last laid out against; -1 until the first. @req UI-50 */
@@ -180,14 +180,8 @@ static inline void line_packed_pair(const line_draw_t *line, unsigned index, uin
 /* The shorter side, which a polar point's radius and a clip's corner (line_fill_clip_build()) are clamped by. */
 static inline int32_t box_short_side(int32_t w, int32_t h) { return w < h ? w : h; }
 
-/* A plain lv_obj clips a custom draw to its own declared box unless told
- * otherwise, and a rounded stroke cap paints up to half its width outside
- * the point it is centred on - why lv_scale.c's own tick ring answers
- * LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick labels).
- * Registered on the SAME callback as the draw itself, the way lv_scale's
- * handler dispatches on lv_event_get_code(). 8 covers the round caps; a
- * flow's particle is sized from the stroke, so line_draw_cb() answers with
- * whichever is larger. @req UI-29 */
+/* How far past its points a line paints: a round cap reaches half its width past the point it is centred on, and 8 px
+ * covers it; a flow's particle is sized from the stroke, so line_ext_draw() answers with whichever is larger. @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 8
 
 /* 2D vector length - the one place this formula is written, so a future
