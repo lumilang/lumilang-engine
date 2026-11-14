@@ -736,7 +736,9 @@ static uint32_t write_mask(void)
 {
     if (s_write_now) {
         uint32_t keys = 0;
-        s_wr_mask |= luminode_members_moved(s_write_was, s_write_now, moved_bucket, &keys) && keys ? keys : LUMIP_KEYS_ALL;
+        uint16_t first = luminode_first(s_write_now, luminode_root(s_write_now));
+        bool one = first && !luminode_next(s_write_now, first);   /* its one member moved: no diff can pass over what reads it */
+        s_wr_mask |= !one && luminode_members_moved(s_write_was, s_write_now, moved_bucket, &keys) && keys ? keys : LUMIP_KEYS_ALL;
         s_write_now = NULL;
     }
     return s_wr_mask;
