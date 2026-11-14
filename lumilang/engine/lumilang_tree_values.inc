@@ -245,16 +245,14 @@ static int tree_find_record(const char *id, size_t length, tree_t **was)
 
 /* Record `record` brought into view at once (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px held to its content;
  * its box and the part of it its ancestors leave in *seen (x2 < x1: none). The innermost scroller that moved; -1 none. */
-/* @cost O(depth x (nodes + areas x areas)) per call; as tree_into_view and tree_scroll_put */
+/* @cost O(depth x (nodes + areas x areas)) per call; as tree_into_view and tree_scroll_held */
 static int tree_reveal(tree_node_t *record, int32_t scroll, lv_area_t *box, lv_area_t *seen)
 {
     int moved = -1;
     if (scroll == LUMILANG_INTO_VIEW) {
         moved = tree_into_view(record, true);
     } else if (tree_scrolls(record)) {
-        int32_t before, after;
-        tree_scroll_room(record, &before, &after);
-        tree_scroll_put(record, tree_clamp(0, scroll, LV_MAX(0, before + after)));
+        tree_scroll_held(record, scroll);
     }
     lv_area_t reach;
     tree_area(record, box);
