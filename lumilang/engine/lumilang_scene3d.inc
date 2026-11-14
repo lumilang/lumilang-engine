@@ -346,7 +346,7 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     }
     lumiv_t given = lumiv_get(node, LUMIK_TEXT);
     char buffer[LUMILANG_TEXT_MAX];
-    const char *text = label_text(context, lumiv_is_obj(given) ? bound(context, given) : given, given, buffer, sizeof buffer, NULL);
+    const char *text = node_text(context, LUMIVV_LABEL, given, buffer, sizeof buffer, NULL);
     if (!text) text = "";
     size_t length = strlen(text);
     if (length >= SCENE_TEXT_MAX) {
@@ -380,7 +380,7 @@ static void scene_text_new(s3_t *scene, ctx_t *context, lumiv_t node, s3_item_t 
         return;
     }
     it->bill = scene->text_count++;
-    it->dyn_class = lumiv_is_obj(lumiv_get(node, LUMIK_TEXT));   /* a bound text is read again each update, as a conditional class is */
+    it->dyn_class = lumiv_is_bound(lumiv_get(node, LUMIK_TEXT));   /* a bound text is read again each update, as a conditional class is */
     scene_text_read(scene, context, it, node);
 }
 
@@ -799,7 +799,7 @@ static void s3_bill(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
     it->kind = S3_BILL;
     it->bill = g->n_bill++;
     for (int axis = 0; axis < 3; axis++) scene_corner_read(g, c, it, lumiv_at(at, (unsigned) axis), it->v0, axis);
-    it->dyn_size = lumiv_is_obj(lumiv_get(k, LUMIK_WIDTH)) || lumiv_is_obj(lumiv_get(k, LUMIK_HEIGHT));
+    it->dyn_size = lumiv_is_bound(lumiv_get(k, LUMIK_WIDTH)) || lumiv_is_bound(lumiv_get(k, LUMIK_HEIGHT));
     it->nv = 1;
     it->cx = g->wv[it->v0][0]; it->cy = g->wv[it->v0][1]; it->cz = g->wv[it->v0][2];
 }
@@ -915,7 +915,7 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
     }
     g->n_vert = (uint16_t) (g->n_vert + it->nv);
     lumiv_t h = lumiv_get(k, LUMIK_HIDDEN);
-    it->dyn_hidden = lumiv_is_obj(h);
+    it->dyn_hidden = lumiv_is_bound(h);
     it->dyn_class |= class_is_conditional(lumiv_get(k, LUMIK_CLASS), 0);
     it->hidden = truthy(c, h);
     it->name = it->lead ? scoped_name(c, P(c, lumiv_get(k, LUMIK_SIDE), LUMIK_SET), LUMIS_KEY) : name_of(c, P(c, k, LUMIK_ID));

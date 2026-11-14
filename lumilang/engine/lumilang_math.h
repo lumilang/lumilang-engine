@@ -343,28 +343,6 @@ static inline __attribute__((always_inline, unused)) int32_t fixed_percent_pixel
 
 /* ---------------------------------------------------- decimal numbers --- */
 
-/* The leading `D*[.D*]` of [text, end) as whole + frac / 10^digits in double: what lumilang_decimal_parse() refuses. */
-/* @cost O(len) per call; len <= 200 (an expression's source) */
-LUMIM_FN double lumilang_digits_double(const char *text, const char *end)
-{
-    double whole = 0, frac = 0, scale = 1;
-    for (; text < end && *text >= '0' && *text <= '9'; text++) whole = whole * 10 + (*text - '0');
-    if (text < end && *text == '.') {
-        for (text++; text < end && *text >= '0' && *text <= '9'; text++) {
-            frac = frac * 10 + (*text - '0');
-            scale *= 10;
-        }
-    }
-    return whole + frac / scale;
-}
-
-/* lumilang_digits_double() of the same digits, bit for bit: whole and frac are exact below 2^31 either way. */
-LUMIM_FN double lumilang_decimal_double(lumilang_decimal_t number)
-{
-    uint32_t unscaled = (uint32_t) number.unscaled, power = LUMILANG_POWERS_OF_TEN[number.scale];
-    return (double) (unscaled / power) + (double) (unscaled % power) / (double) power;
-}
-
 /* The double nearest the decimal, as a correct strtod() reads its text: both terms are exact doubles (under 2^31 and
  * 10^9), so IEEE's one division rounds the quotient once (Clinger's fast path). */
 LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negative)

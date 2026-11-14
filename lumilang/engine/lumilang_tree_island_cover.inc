@@ -401,7 +401,7 @@ static const tree_cover_key_t *tree_cover_row(tree_cover_index_t *index, int key
     return named ? named : first;
 }
 
-static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_obj(value) && !lumiv_is_arr(value); }
+static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_bound(value) && !lumiv_is_arr(value); }
 
 static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && !value_is(value); }
 
