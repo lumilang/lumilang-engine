@@ -186,9 +186,9 @@ static inline float drag_snap(const drag_axis_t *a, float v)
 #define DRAG_FLING_TAU_MS 325
 /* The fastest fling, in ranges a second: 2.5 carries a part at most 0.81 of its range on. */
 #define DRAG_FLING_RANGES_PER_S 2.5f
-/* log2(e) / tau x 2^40, and the half-life tau ln(2) x 2^24: the decay and the length in integers, folded by the compiler. */
-#define DRAG_FLING_DECAY_Q40 ((int64_t) (1.4426950408889634 * 1099511627776.0 / DRAG_FLING_TAU_MS + 0.5))
-#define DRAG_FLING_HALF_LIFE_Q24 ((int64_t) (DRAG_FLING_TAU_MS * 0.6931471805599453 * 16777216.0 + 0.5))
+/* log2(e) / tau x 2^40 less 2^32 (it lies between 2^32 and 2^33), and the half-life tau ln(2) x 2^24: folded by the compiler. */
+#define DRAG_FLING_DECAY_Q40_LOW ((uint32_t) (1.4426950408889634 * 1099511627776.0 / DRAG_FLING_TAU_MS + 0.5 - 4294967296.0))
+#define DRAG_FLING_HALF_LIFE_Q24 ((uint32_t) (DRAG_FLING_TAU_MS * 0.6931471805599453 * 16777216.0 + 0.5))
 
 /* The speed a fling starts at, capped (value units a millisecond). */
 static inline float drag_fling_speed(const drag_axis_t *a, float vel)
@@ -206,11 +206,26 @@ static inline float drag_fling_target(const drag_axis_t *a, float v, float vel)
     return a->wrap ? t : drag_clamp(t, a->min, a->max);
 }
 
-/* e^(-elapsed/tau) x 2^30 for `elapsed` ms (0 or more), as 2^(14 - elapsed log2(e)/tau) in Q16: within 2^-24 relative; 0 past 64 tau. */
-static inline int64_t drag_fling_decay_q30(int32_t elapsed)
+/* e^(-elapsed/tau) x 2^30 for `elapsed` ms (0 or more), within 2^-24 relative; 0 past 64 tau. The exponent elapsed log2(e)/tau
+ * is rounded to 2^-32 once, ties to even, and 2^-exponent comes from 30 bits of it, all in 32-bit words. */
+static inline uint32_t drag_fling_decay_q30(int32_t elapsed)
 {
     if (elapsed > 64 * DRAG_FLING_TAU_MS) return 0;
-    return fixed_power_of_two_q16(((int64_t) 14 << 32) - q16_shift_round(DRAG_FLING_DECAY_Q40 * (int64_t) elapsed, 8));
+    uint32_t high, low;
+    fixed_multiply_wide((uint32_t) elapsed, DRAG_FLING_DECAY_Q40_LOW, &high, &low);
+    high += (uint32_t) elapsed;   /* the 2^32 part of the factor: elapsed x 2^40 log2(e)/tau in high:low */
+    uint32_t whole = high >> 8, fraction = high << 24 | low >> 8, rest = low & 0xFFu;
+    if (rest > 0x80u || (rest == 0x80u && (fraction & 1u))) whole += !++fraction;
+    int32_t shift = (int32_t) whole + (fraction != 0);   /* 2^-exponent = 2^-shift x 2^(1 - fraction / 2^32), shift >= 0 */
+    uint32_t power = 1u << 30, steps = 0u - fraction;   /* 2^steps in Q30, a factor per bit */
+    for (int bit = 0; bit < 30; bit++)
+        if (steps >> (31 - bit) & 1u) {
+            fixed_multiply_wide(power, FIXED_EXPONENT_STEPS[bit], &high, &low);
+            power = high << 2 | low >> 30;
+        }
+    if (shift == 0) return power;
+    if (shift > 31) return 0;
+    return (power + (1u << (shift - 1)) - 1u + (power >> shift & 1u)) >> shift;   /* ties to even */
 }
 
 /* The fling `elapsed` ms into its `length`: the friction decay 1 - e^(-t/tau), rescaled to reach `to` exactly at `length`,
@@ -220,19 +235,34 @@ static inline float drag_fling_at(float start, float to, int32_t elapsed, int32_
 {
     if (!(elapsed < length)) return to;
     if (elapsed <= 0) return start;
-    int64_t one = (int64_t) 1 << 30, gone = one - drag_fling_decay_q30(elapsed), whole = one - drag_fling_decay_q30(length);
-    int32_t fraction = (int32_t) q16_divide_round(gone << 30, whole);   /* 0 .. 2^30: elapsed < length */
+    uint32_t gone = (1u << 30) - drag_fling_decay_q30(elapsed), whole = (1u << 30) - drag_fling_decay_q30(length);
+    uint32_t fraction = gone / whole, rest = gone % whole;   /* gone x 2^30 / whole, rounded to even: 0 .. 2^30 */
+    for (int bit = 0; bit < 30; bit++) {   /* rest < whole <= 2^30: doubling it fits */
+        rest <<= 1;
+        fraction <<= 1;
+        if (rest >= whole) rest -= whole, fraction |= 1u;
+    }
+    fraction += rest > whole - rest || (rest == whole - rest && (fraction & 1u));
     return start + (to - start) * ((float) fraction * 0x1p-30f);
 }
 
-/* log2 of a positive finite float x 2^32, from its bits: its mantissa's log2 (within 2^-26), then its exponent. */
-static inline int64_t drag_log_base_two_q32(float value)
+/* log2 of a positive finite float: its whole part returned, 32 bits of fraction in `fraction` by squaring its mantissa (within 2^-26). */
+static inline int32_t drag_log_base_two(float value, uint32_t *fraction)
 {
     uint32_t bits;
     memcpy(&bits, &value, sizeof bits);
     int32_t exponent = (int32_t) (bits >> 23 & 0xFF);
     uint32_t mantissa = (bits & 0x7FFFFFu) | (exponent ? 0x800000u : 0);   /* a subnormal has no leading 1 */
-    return fixed_log_base_two_q32(mantissa) + (int64_t) ((exponent ? exponent : 1) - 127 - 23 + 16) * ((int64_t) 1 << 32);
+    int32_t top = 31 - __builtin_clz(mantissa);
+    mantissa <<= 31 - top;   /* [1, 2) in Q31 */
+    *fraction = 0;
+    for (int bit = 31; bit >= 0; bit--) {
+        uint32_t high, low;
+        fixed_multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
+        if (high >> 31) mantissa = high, *fraction |= 1u << bit;
+        else mantissa = high << 1 | low >> 31;
+    }
+    return top + (exponent ? exponent : 1) - 150;
 }
 
 /* How long it runs: until what is left is a fiftieth of a step (a thousandth of the range when continuous),
@@ -244,10 +274,13 @@ static inline int32_t drag_fling_ms(const drag_axis_t *axis, float start, float 
     float tolerance = axis->step > 0.0f ? axis->step / 50.0f : (axis->max - axis->min) / 1000.0f;
     if (!(distance > tolerance) || !(tolerance > 0.0f)) return 0;
     if (!(distance <= FLT_MAX)) return 5 * DRAG_FLING_TAU_MS;
-    int64_t ratio = drag_log_base_two_q32(distance) - drag_log_base_two_q32(tolerance);   /* log2(distance / tolerance) x 2^32 */
-    if (ratio > (int64_t) 8 << 32) ratio = (int64_t) 8 << 32;   /* past 5 tau's 7.21: held by the clamp below */
-    int64_t ms = (ratio >> 8) * DRAG_FLING_HALF_LIFE_Q24 >> 48;
-    return ms < DRAG_FLING_TAU_MS ? DRAG_FLING_TAU_MS : ms > 5 * DRAG_FLING_TAU_MS ? 5 * DRAG_FLING_TAU_MS : (int32_t) ms;
+    uint32_t far, near, high, low;   /* log2(distance / tolerance): `whole` and 32 bits of fraction */
+    int32_t whole = drag_log_base_two(distance, &far) - drag_log_base_two(tolerance, &near) - (far < near);
+    if (whole < 0) return DRAG_FLING_TAU_MS;
+    if (whole >= 8) whole = 8, far = near;   /* past 5 tau's 7.21: held by the clamp below */
+    fixed_multiply_wide((uint32_t) whole << 24 | (far - near) >> 8, DRAG_FLING_HALF_LIFE_Q24, &high, &low);
+    int32_t ms = (int32_t) (high >> 16);   /* the ratio in Q24 times the half-life in Q24, floored to whole ms */
+    return ms < DRAG_FLING_TAU_MS ? DRAG_FLING_TAU_MS : ms > 5 * DRAG_FLING_TAU_MS ? 5 * DRAG_FLING_TAU_MS : ms;
 }
 
 /* Where an ease from `live` to a snapped `to` should aim, so a wrapping part

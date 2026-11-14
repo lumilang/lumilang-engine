@@ -244,22 +244,37 @@ typedef struct {
 } tree_add_hooks_t;
 static const tree_add_hooks_t s_tree_add;
 
+/* How far the lists a subtree's read adds to had come. */
+static tree_mark_t tree_mark(void)
+{
+    return (tree_mark_t) { s_tree.count, s_tree.n_lay, s_tree_kinds.readings, s_tree.n_icons, s_tree.n_blocks };
+}
+
+/* All a trial read past `mark` let go of: the records, their layout blocks and readings, the icons and inline pictures
+ * held. */
+/* @cost O(icons + blocks x masks) per cut; as image_block_release */
+static void tree_trial_cut(const tree_mark_t *mark)
+{
+    for (uint16_t held = mark->icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
+    tree_blocks_close(mark->blocks);
+    s_tree.n_icons = mark->icons;
+    s_tree_kinds.readings = mark->readings;
+    s_tree.n_lay = mark->lay;
+    s_tree.count = mark->count;
+}
+
 /* The trial tree_add() made of a hidden node closed: all it added goes but the record and its own layout block, which
  * a parent's layout asks of a child: the records under it, their readings and repeat runs, the icons and inline pictures held.
  * The record is unread (TREE_UNBUILT) until it first shows. */
-/* @cost O(icons + blocks x masks) per hidden node; as image_block_release */
+/* @cost O(icons + blocks x masks) per hidden node; as tree_trial_cut */
 static void tree_trial_close(void)
 {
-    uint16_t at = (uint16_t) (s_tree_tried.record - 1u);
-    tree_node_t *r = &s_tree.n[at];
-    s_tree_tried.record = 0;
-    for (uint16_t held = s_tree_tried.icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
-    tree_blocks_close(s_tree_tried.blocks);
-    s_tree.n_icons = s_tree_tried.icons;
-    s_tree_kinds.readings = s_tree_tried.readings;
+    tree_node_t *r = &s_tree.n[s_tree_tried.record - 1u];
+    tree_mark_t mark = s_tree_tried.mark;   /* its count is the record's own end: the trial began past it */
+    mark.lay = (uint16_t) LV_MAX(record_get_layout(r), mark.lay);
+    s_tree_tried.record = s_tree_tried.dropped = 0;
+    tree_trial_cut(&mark);
     s_tree_shapes.frames = s_tree_tried.frames;
-    s_tree.n_lay = LV_MAX(record_get_layout(r), s_tree_tried.lay);
-    s_tree.count = (uint16_t) (at + 1u);
     r->first = TREE_NONE;
     record_set_picture(r, NULL);
     r->flags = s_tree_tried.flags;
@@ -267,14 +282,21 @@ static void tree_trial_close(void)
     s_tree.unbuilt = true;
 }
 
-/* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last.
- * False: it refused the build. */
-/* @cost O(count x nodes x classes x items x keys) per child; as tree_add, tree_add_repeat and tree_trial_close */
+/* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last; in
+ * a trial read and let go of at once, so a trial holds its subtree's depth in records and not its size. False: it
+ * refused the build. */
+/* @cost O(count x nodes x classes x items x keys) per child; as tree_add, tree_add_repeat, tree_trial_cut and tree_trial_close */
 static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint16_t *last)
 {
     if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) return s_tree_add.repeat(c, child, at, kind, last);
+    tree_mark_t mark = tree_mark();
     int added = s_tree_add.add(c, child, at, kind);
     if (added < 0) return false;
+    if (s_tree_trial) {   /* its repeat runs stay to the close: a row's check counts them */
+        s_tree_tried.dropped = (uint16_t) (s_tree_tried.dropped + s_tree.count - mark.count);
+        tree_trial_cut(&mark);
+        return true;
+    }
     if (s_tree_tried.record == added + 1) {
         uint16_t param = s_tree.n[added].bound & TREE_READS_PARAM;   /* what its `hidden` and the trial read */
         tree_trial_close();
