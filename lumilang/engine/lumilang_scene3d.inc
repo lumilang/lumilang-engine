@@ -1212,9 +1212,62 @@ static LUMIM_LEAN uint32_t scene_text_length(const int16_t *from, const int16_t 
     return lumim_isqrt(sum > UINT32_MAX ? UINT32_MAX : (uint32_t) sum);
 }
 
+/* (`edge` x `factor` x `sign` / `length`, truncated as C divides) >> 8 in 32 bits, for |`edge`| <= 2^21 and 0 < `length`
+ * < 2^16: floor over 256 x `length`, and a negative one a step further down where the dropped part reaches `length`. */
+static LUMIM_LEAN int32_t scene_text_share(int32_t edge, int sign, uint32_t factor, uint32_t length)
+{
+    uint32_t magnitude = edge < 0 ? 0u - (uint32_t) edge : (uint32_t) edge, whole = length << 8;
+    uint32_t quotient = lumim_scale_magnitude(magnitude, factor, whole);
+    uint32_t dropped = magnitude * factor - whole * quotient;   /* under 2^24, so exact modulo 2^32 */
+    return (edge < 0) != (sign < 0) ? -(int32_t) (quotient + (dropped >= length)) : (int32_t) quotient;
+}
+
+/* trunc(`numerator` x 2^32 / the two-word |area| `high`:`low`) modulo 2^32, restoring one bit a step; false where it
+ * reaches 2^32 (|`numerator`| >= |area|). */
+/* @cost O(32) per call: one restoring step per quotient bit */
+static LUMIM_LEAN bool scene_text_inverse(int32_t numerator, bool negative, uint32_t high, uint32_t low, int32_t *out)
+{
+    uint32_t rest_high = 0, rest_low = numerator < 0 ? 0u - (uint32_t) numerator : (uint32_t) numerator, quotient = 0;
+    if (!high && rest_low >= low) return false;
+    for (int bit = 0; bit < 32; bit++) {   /* rest < area < 2^60, so doubling it fits two words */
+        rest_high = rest_high << 1 | rest_low >> 31;
+        rest_low <<= 1;
+        quotient <<= 1;
+        if (rest_high > high || (rest_high == high && rest_low >= low)) {
+            rest_high -= high + (rest_low < low);
+            rest_low -= low;
+            quotient |= 1;
+        }
+    }
+    *out = (int32_t) ((numerator < 0) != negative ? 0u - quotient : quotient);
+    return true;
+}
+
+/* The inverse of a text's map, Q16 texels per px, over its area taken in two words; false where the area or an entry is
+ * out of range. */
+/* @cost O(1) per text; bounded: four scene_text_inverse()s */
+static LUMIM_LEAN bool scene_text_invert(scene_text_t *x)
+{
+    uint32_t high[2], low[2];   /* map[0][0] x map[1][1] and map[0][1] x map[1][0] as signed two-word products, Q32 px^2 per texel^2 */
+    for (int term = 0; term < 2; term++) {
+        int32_t a = x->map[0][term], b = x->map[1][!term];
+        fixed_multiply_wide(a < 0 ? 0u - (uint32_t) a : (uint32_t) a, b < 0 ? 0u - (uint32_t) b : (uint32_t) b, &high[term], &low[term]);
+        if ((a < 0) != (b < 0)) high[term] = ~high[term] + !low[term], low[term] = 0u - low[term];
+    }
+    uint32_t area_high = high[0] - high[1] - (low[0] < low[1]), area_low = low[0] - low[1];
+    bool negative = area_high >> 31;
+    if (negative) area_high = ~area_high + !area_low, area_low = 0u - area_low;
+    if (!area_high && area_low < SCENE_TEXT_AREA_MIN) return false;
+    const int32_t numerator[4] = { x->map[1][1], -x->map[1][0], -x->map[0][1], x->map[0][0] };
+    for (int entry = 0; entry < 4; entry++)
+        if (!scene_text_inverse(numerator[entry], negative, area_high, area_low, &x->inverse[entry])) return false;
+    return true;
+}
+
 /* A text's map from its texels to the screen, its anchor and the inverse of the map, from three screen points (its
- * origin, across, up) and its two side lengths; false, and the text not drawn, where a corner or the area is out of range. */
-/* @cost O(1) per text; bounded: eight 64-bit divisions and four for the inverse */
+ * origin, across, up) and its two side lengths; false, and the text not drawn, where a corner, the area or the inverse
+ * is out of range. */
+/* @cost O(1) per text; bounded: eight scene_text_share()s and scene_text_invert()'s four inverses */
 static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t length[2], int64_t point[3][2])
 {
     uint32_t pad = LV_MIN(length[0], length[1]) >> 4;   /* a margin of 1/16 of the shorter side kept clear all round */
@@ -1224,29 +1277,25 @@ static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t le
     uint32_t slack = inner - (uint32_t) x->width * scale;
     uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (uint32_t) ((uint64_t) slack * (uint32_t) (x->align - LV_TEXT_ALIGN_LEFT) / 2);   /* none, half, all of the slack */
     uint32_t up = (length[1] << (SCENE_TEXT_FRACTION - 1)) + ((uint32_t) x->ink * scale >> 1);   /* the ink's top from the bottom */
-    const int64_t per_edge[2] = { scale, -(int64_t) scale }, place[2] = { lead, up };
+    const uint32_t place[2] = { lead, up };
     for (int axis = 0; axis < 2; axis++) {   /* Q8 px x (Q16 world / 1/256-unit world) = Q24 px; >> 8 = Q16 */
         int64_t anchor = point[0][axis] * 256;
         for (int side = 0; side < 2; side++) {
             int64_t edge = point[side + 1][axis] - point[0][axis];
             if (edge > SCENE_TEXT_EDGE_MAX || edge < -SCENE_TEXT_EDGE_MAX) return false;
-            x->map[side][axis] = (int32_t) ((edge * per_edge[side] / length[side]) >> 8);
-            anchor += (edge * place[side] / length[side]) >> 8;
+            x->map[side][axis] = scene_text_share((int32_t) edge, side ? -1 : 1, scale, length[side]);
+            anchor += scene_text_share((int32_t) edge, 1, place[side], length[side]);
         }
         if (anchor != (int32_t) anchor) return false;   /* a corner past 32768 px */
         x->anchor[axis] = (int32_t) anchor;
     }
-    int64_t area_scale = (int64_t) x->map[0][0] * x->map[1][1] - (int64_t) x->map[0][1] * x->map[1][0];   /* Q32 px^2 per texel^2 */
-    if ((area_scale < 0 ? -area_scale : area_scale) < SCENE_TEXT_AREA_MIN) return false;
-    const int64_t numerator[4] = { x->map[1][1], -(int64_t) x->map[1][0], -(int64_t) x->map[0][1], x->map[0][0] };
-    for (int entry = 0; entry < 4; entry++) x->inverse[entry] = (int32_t) (numerator[entry] * ((int64_t) 1 << 32) / area_scale);   /* Q16 texels per px */
-    return true;
+    return scene_text_invert(x);
 }
 
 /* A lying label's map and box. Laid out as tall as its face's quad, shrunk to fit its width and aligned across, its
  * pixel (u, v) lands at anchor + map[0] u + map[1] v: exact, the scene being orthographic. Corner 0 to 1 reads a viewer's
  * left to right on a box's faces and 1 to 0 on a roof's, so the screen turn of corners (0, 1, 3) picks the corners. */
-/* @cost O(1) per text; bounded: three points, and scene_text_map's twelve 64-bit divisions */
+/* @cost O(1) per text; bounded: three points, and scene_text_map's eight shares and four inverses */
 static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it, const s3_face_t *parent_face, int32_t cosine, int32_t sine, uint32_t *signature, lv_area_t *box)
 {
     scene_text_t *x = &scene->texts[it->bill];
