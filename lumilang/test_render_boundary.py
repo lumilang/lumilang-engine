@@ -531,8 +531,6 @@ ALLOW = {
         "the board-settings test's picture (HW-73, HW-106) is a lumilang document, but it measures its lines with "
         "lv_text_get_size() to pick the fonts that fit its band and asks the input devices whether keys exist; "
         "migrates once lumilang.h can say how high a text sets in a role"),
-    "panel/main/net_console.c": (MIGRATE,
-        "draws the on-glass console overlay directly on lv_layer_top()"),
 
     # The host tiers. plugin/host/board/ is the port and is above; these
     # are the tiers that drive a built tree from outside it.
@@ -586,7 +584,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 17
+EXPECTED_MIGRATE = 15
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
