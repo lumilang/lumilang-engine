@@ -47,14 +47,8 @@ static bool tree_layout_sizes(const tree_node_t *r, bool horizontal)
     return parent && ((tree_flows_along(parent, horizontal) && record_get_grow(r)) || tree_stretched(r, horizontal));
 }
 
-/* The border a record's box has on every side, as LVGL draws it and its layout counts it: `border-width`, or the
- * no-ladder hairline (hairline_if_no_ladder()'s 1 px border, which takes room in the box like any border). */
-static int32_t tree_border_width(const tree_node_t *r)
-{
-    const tree_paint_t *paint = tree_paint_of(r);
-    if (paint && (paint->flags & TP_HAIRLINE)) return LUMILANG_PX(1);
-    return record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1].border : 0;
-}
+/* The border a record's box has on every side, as LVGL draws it and its layout counts it (tree_border_read). */
+static int32_t tree_border_width(const tree_node_t *record) { return record_get_border(record); }
 
 /* What a side takes off the content box: the padding and the border, as LVGL's space of a side. */
 static int32_t tree_inset(const tree_node_t *r, int side) { return record_get_padding(r, side) + tree_border_width(r); }

@@ -22,6 +22,7 @@ typedef struct tree_paint {
 } tree_paint_t;
 
 static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record_get_paint(record) ? &s_tree.paint[record_get_paint(record) - 1] : NULL; }
+static bool tree_hairline(const tree_node_t *record) { const tree_paint_t *paint = tree_paint_of(record); return paint && (paint->flags & TP_HAIRLINE); }
 
 /* The record's block, made at its first use; NULL with no room for one. */
 static tree_paint_t *tree_paint_make(tree_node_t *record)

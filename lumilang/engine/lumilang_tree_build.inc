@@ -128,11 +128,11 @@ static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     record_set_radius(r, s_box.card_radius);
     bool cell = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]);
     uint8_t place = cell ? tree_lay(&s_tree.n[r->parent])->place : 0;   /* read ahead of the blocks moving */
-    if (s_box.card_border || cell) {
+    record_set_border(r, s_box.card_border);
+    if (cell) {
         tree_lay_t *lay = tree_lay_make(r);
         if (!lay) return false;
-        lay->border = s_box.card_border;
-        if (cell) lay->cell = (uint8_t) (1 | (place & 3) << 4 | (place >> 2) << 6);   /* DEC-265 1: its own cell, the card that states its size placed in it (SPEC section 3, Grid) */
+        lay->cell = (uint8_t) (1 | (place & 3) << 4 | (place >> 2) << 6);   /* DEC-265 1: its own cell, the card that states its size placed in it (SPEC section 3, Grid) */
     }
     if (s_tree_trial) return true;
     unsigned length = 0;

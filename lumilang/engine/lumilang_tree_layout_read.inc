@@ -18,7 +18,6 @@ typedef struct tree_lay {
     int16_t pct100[2];    /* width, height: a written percent in hundredths where it is not a whole one; 0: none */
     int16_t px[2];        /* values: the px a bound size adds to its percent ("50% - 8"); 0 on a written one */
     uint8_t flags;        /* TL_* */
-    uint8_t border;       /* `border-width`: what LVGL takes off a box's content on every side beside its padding */
     uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
     uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
     uint8_t place;        /* a grid's `justify` and `align` as its children's alignment in a cell: x | y << 2 */
@@ -124,18 +123,25 @@ static bool tree_percent_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     return true;
 }
 
-/* `border-width`, which insets a record's content, and `text-align` on a label, which places its text in a box
- * wider than it. False: no room for its block. */
+/* The border width that applies on every side, which insets the content: `border-width`, or the no-ladder hairline
+ * (hairline_if_no_ladder()'s 1 px border) the record's paint carries, read after its paint. */
+/* @cost O(classes) per node; as tree_length */
+static void tree_border_read(ctx_t *context, tree_node_t *record, lumiv_t node)
+{
+    int32_t border = tree_length(context, node, LUMIK_BORDER_WIDTH);   /* read under a hairline too: a width from a param marks the record */
+    record_set_border(record, (uint8_t) (tree_hairline(record) ? LUMILANG_PX(1) : tree_clamp(0, border, UINT8_MAX)));
+}
+
+/* The border, and `text-align` on a label, which places its text in a box wider than it. False: no room for its block. */
 /* @cost O(classes) per node; as tree_length */
 static bool tree_box_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    int32_t border = tree_length(c, node, LUMIK_BORDER_WIDTH);
+    tree_border_read(c, r, node);
     lumiv_t align = r->kind == TK_LABEL ? P(c, node, LUMIK_TEXT_ALIGN) : lumiv_none();
-    if (border <= 0 && !lumiv_is_str(align)) return true;
+    if (!lumiv_is_str(align)) return true;
     tree_lay_t *lay = tree_lay_make(r);
     if (!lay) return false;
-    lay->border = (uint8_t) tree_clamp(0, border, UINT8_MAX);
-    if (lumiv_is_str(align)) lay->text_align = (uint8_t) text_align_of(align);
+    lay->text_align = (uint8_t) text_align_of(align);
     return true;
 }
 
@@ -174,7 +180,7 @@ static void tree_reserve_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (r->kind != TK_LABEL) return;
     char scratch[LUMILANG_TEXT_MAX];
     int32_t width = reserve_width(c, node, P(c, node, LUMIK_TEXT), tree_font(r), 0, scratch, sizeof scratch);
-    int32_t chrome = record_get_padding(r, 1) + record_get_padding(r, 3) + 2 * (record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1].border : 0);
+    int32_t chrome = record_get_padding(r, 1) + record_get_padding(r, 3) + 2 * record_get_border(r);
     if (width >= 0) record_set_min_width(r, (int16_t) tree_clamp(0, width + chrome, INT16_MAX));
 }
 
