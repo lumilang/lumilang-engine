@@ -163,20 +163,19 @@ void lumilang_scroll_hold(bool hold)
 
 /* @lv-obj-del GS1 any_at: lv_obj_get_coords lv_obj_get_child_count lv_obj_get_child -> lumilang_claims_at */
 /* @lv-obj-del GS1 scrolls_sideways: lv_obj_has_flag lv_obj_get_scroll_dir lv_obj_get_scroll_left lv_obj_get_scroll_right -> lumilang_claims_at */
-/* @cost O(trees + children + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_topmost_at and tree_scroll_ends */
+/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_gather and tree_scroll_ends */
 unsigned lumilang_claims_at(int32_t x, int32_t y)
 {
     tree_t *tree = tree_drawing(lv_screen_active());
     if (!tree) return 0;
     tree_t *was = tree_enter(tree);
-    int at = tree_topmost_at((lv_point_t) { x, y }, TF_SCROLL_X, TIN_DRAG | TIN_CLAIM);
-    unsigned claims = 0;
-    if (at >= 0 && (record_get_press_kind(&s_tree.n[at]) & (TIN_DRAG | TIN_CLAIM))) {
-        claims = LUMILANG_CLAIM_STRIP;
-    } else if (at >= 0) {
+    tree_gather((lv_point_t) { x, y });
+    unsigned claims = s_tree_input.claimed ? LUMILANG_CLAIM_STRIP : 0;
+    const tree_node_t *scroller = s_tree_input.scroller >= 0 ? &s_tree.n[s_tree_input.scroller] : NULL;
+    if (!claims && scroller && (scroller->flags & TF_SCROLL_X)) {
         int32_t before, after;
-        tree_scroll_ends(&s_tree.n[at], &before, &after);
-        claims = before > 0 || after > 0 ? LUMILANG_CLAIM_SIDEWAYS : 0;
+        tree_scroll_ends(scroller, &before, &after);
+        if (before > 0 || after > 0) claims = LUMILANG_CLAIM_SIDEWAYS;
     }
     tree_leave(was);
     return claims;
