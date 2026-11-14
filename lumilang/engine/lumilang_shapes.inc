@@ -3987,10 +3987,10 @@ static bool shapes_resized(lv_obj_t *o, int32_t *lay_w, int32_t *lay_h)
 static bool shapes_layout(shapes_t *g)
 {
     lv_area_t box, coords;
-    shapes_box(g, &box);
 #if LUMILANG_RECORDS
-    group_coords(g, &coords, NULL);
+    group_coords(g, &coords, &box);
 #else
+    shapes_box(g, &box);
     lv_obj_get_coords(g->obj, &coords);
 #endif
     g->inset_x = (int16_t) (box.x1 - coords.x1);
