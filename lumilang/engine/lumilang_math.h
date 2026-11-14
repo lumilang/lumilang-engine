@@ -211,13 +211,18 @@ LUMIM_FN int fixed_cross_sign(int32_t first, int32_t second, int32_t third, int3
     return (int32_t) high < 0 ? -1 : (high | low) != 0;
 }
 
+/* A signed two-word value >> shift, floored, as its low 32 bits; shift 1..32. */
+LUMIM_FN int32_t fixed_wide_floor(uint32_t high, uint32_t low, unsigned shift)
+{
+    return (int32_t) (shift == 32 ? high : high << (32 - shift) | low >> shift);
+}
+
 /* A signed two-word value / 2^shift rounded half up, as (value + 2^(shift - 1)) >> shift; shift 1..32, the result in 32 bits. */
 LUMIM_FN int32_t fixed_wide_round(uint32_t high, uint32_t low, unsigned shift)
 {
     uint32_t half = 1u << (shift - 1);
     low += half;
-    high += low < half;
-    return (int32_t) (shift == 32 ? high : high << (32 - shift) | low >> shift);
+    return fixed_wide_floor(high + (low < half), low, shift);
 }
 
 /* `first` x `second` / 2^shift rounded half up, exact; shift 1..32, the result in 32 bits. */
