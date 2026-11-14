@@ -40,7 +40,10 @@ static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_
 static lumilang_motion_t ease_motion(ease_slot_t *s)
 {
     lumiv_t b = lumiv_at_scope(s_doc_owned, s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* the slot's scope */
-    return ease_motion_of(lumiv_get(b, LUMIK_EASE), &s->last_ms, &s->interval_ms);
+    uint32_t now = lv_tick_get(), last = now - ((now - s->last_ms) & EASE_TICKS);   /* hazard: a gap of 2^24 ms or more reads 2^24 ms short */
+    lumilang_motion_t m = ease_motion_of(lumiv_get(b, LUMIK_EASE), &last, &s->interval_ms);
+    s->last_ms = last & EASE_TICKS;
+    return m;
 }
 
 /* `s` toward `to` from `from`, both steps x 2^-`shift`: from where the value is now, not where the last sweep was headed;

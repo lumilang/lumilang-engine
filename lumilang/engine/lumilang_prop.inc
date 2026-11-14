@@ -582,14 +582,16 @@ typedef struct {
  * it snaps. @req UI-49 */
 #define LUMILANG_EASE_SLOTS 16
 #define EASE_SPAN 1024
+#define EASE_TICKS 0xFFFFFFu
 typedef struct {
     int32_t  from, to;   /* steps x 2^-shift of the reader's unit (fixed_sweep()) */
-    uint32_t last_ms;
+    uint32_t last_ms : 24;   /* the tick's low 24 bits (EASE_TICKS), read back by ease_motion() */
+    int8_t   shift;      /* 0: a whole-number reader's (ease_whole()); else the finest both ends keep (ease_live()) */
     uint16_t binding, interval_ms;
     int16_t  p;          /* 0..EASE_SPAN along the curve; overshoot passes the end */
     uint16_t inst;       /* ease_key(); EASE_NAME: a `repeat.binding` entry, read by name in expressions */
-    int8_t   shift;      /* 0: a whole-number reader's (ease_whole()); else the finest both ends keep (ease_live()) */
 } ease_slot_t;
+_Static_assert(sizeof(ease_slot_t) == 20, "the shift sits in last_ms's spare byte");
 #define EASE_NAME 0x8000u
 static ease_slot_t *s_ease;
 static uint8_t s_n_ease;
@@ -628,7 +630,7 @@ static void ease_keep(uint16_t binding, int32_t inst, int32_t steps, int shift, 
     }
     s_ease = grown;
     s_ease[s_n_ease++] = (ease_slot_t) {
-        .from = steps, .to = steps, .last_ms = lv_tick_get(), .binding = binding, .p = EASE_SPAN,
+        .from = steps, .to = steps, .last_ms = lv_tick_get() & EASE_TICKS, .binding = binding, .p = EASE_SPAN,
         .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)), .shift = (int8_t) shift };
 }
 
