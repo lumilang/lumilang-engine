@@ -652,7 +652,7 @@ static void drag_begin(lv_obj_t *object, uint16_t node)
     s_drag.node = node;
     s_drag.claimed = s_drag.yielded = false;
     s_drag.chain[0] = 0;
-    s_drag.live = drag_animates() && s_lumip_describes_screen;
+    s_drag.live = drag_animates() && s_screen_described;
     s_drag.emitted_ms = 0;
     ctx_t c = screen_ctx(0);   /* the keys are composed already */
     drag_pt_t point = drag_point(object);
@@ -884,17 +884,6 @@ static inline __attribute__((always_inline)) void bind_write(lumiv_t bind, int32
     local_repaint(false, false);
 }
 
-/* A key's edit reached the control: its bound key follows, on its step. The finger never comes here. @req UI-57 */
-/* @cost O(keys + names + globals + fp x names + groups x shapes x ptx x instr) per commit; as bind_write */
-static void bind_changed(lv_event_t *event)
-{
-    if (!s_doc_owned) return;
-    uintptr_t handles = (uintptr_t) lv_event_get_user_data(event);
-    lumiv_t bind = lumiv_get(lumiv_at_scope(s_doc_owned, (uint16_t) handles, (uint16_t) (handles >> 16)), LUMIK_BIND);
-    lv_obj_t *object = lv_event_get_target_obj(event);
-    bind_write(bind, native_value(object), native_shift(object));
-}
-
 /* `bind` on a node that is no slider or arc, or beside `value`: counted and logged. @req UI-141 */
 static bool bind_refused(ctx_t *context, lumiv_t bind, int bound_type)
 {
@@ -902,45 +891,6 @@ static bool bind_refused(ctx_t *context, lumiv_t bind, int bound_type)
     LUMILOG(W, 188, "'bind' on a node that is no slider or arc, or beside 'value': not bound");
     context->rep->ignored_props++;
     return true;
-}
-
-/* A bound control hears its key commits; true for an arc, whose ring is polar. */
-static bool bind_hook(lv_obj_t *object, int bound_type, void *handles)
-{
-    if (bound_type) lv_obj_add_event_cb(object, bind_changed, LV_EVENT_VALUE_CHANGED, handles);
-    return bound_type == LUMIVV_ARC;
-}
-
-/* `drag` on a box, row or col: the node takes the finger, keeps it when the
- * finger leaves (PRESS_LOCK), claims the side and bottom gesture strips over
- * its rectangle and stops a parent scrolling along its axes. Refused where
- * the patch pass cannot follow it or the handle is another document's: an
- * `each` item, a layer, a sheet. Returns the enclosing drag flag for the
- * caller to restore after the children. @req UI-57 */
-/* @cost O(1) per call; bounded: one drag_config(), at most 2 parts and the lengths each reads */
-static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node, int bound_type)   // namecheck: ok the apply_* parts' own ctx and object
-{
-    bool outer = c->in_drag;
-    if (outer) lv_obj_add_flag(o, LV_OBJ_FLAG_EVENT_BUBBLE | LV_OBJ_FLAG_PRESS_LOCK);
-    lumiv_t config = P(c, node, LUMIK_DRAG), bind = lumiv_get(node, LUMIK_BIND);
-    if (!lumiv_ok(config) && !lumiv_ok(bind)) return outer;   /* `bind`: a one-part drag with no `drag` object */
-    if (!c->record || lumiv_ok(c->scope) || c->template_mode || outer) {
-        LUMILOG(W, 65, "'drag' in a list item, a layer, a sheet or another drag: not a drag");
-        c->rep->ignored_props++;
-        return outer;
-    }
-    if (bind_refused(c, bind, bound_type)) return outer;
-    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_USER_1);
-    apply_zone(c, o, lumiv_get(config, LUMIK_ZONE));
-    bool has_x = lumiv_ok(lumiv_get(config, LUMIK_X)), has_y = lumiv_ok(lumiv_get(config, LUMIK_Y));
-    void *handles = (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16);
-    bool polar = lumiv_ok(lumiv_get(config, LUMIK_ANGLE)) || lumiv_ok(lumiv_get(config, LUMIK_RADIUS)) || bind_hook(o, bound_type, handles);   /* `pressed` alone: the page still scrolls under it */
-    if (has_x || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
-    if (has_y || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    press_add_drag(o, handles, drag_cb, drag_on);
-    ++c->rep->excluded;
-    c->in_drag = true;
-    return outer;
 }
 
 bool lumilang_node_is_drag(lv_obj_t *obj)
@@ -966,26 +916,4 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
     return snprintf(out, cap, "%s %s %s", s_drag.n ? s_drag.key[0] : "-", s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
 #endif
-}
-
-/* A label bound to a key the finger is dragging reads the value a release
- * would report, snapped, while the positions bound to it move smoothly. @req UI-57 */
-/* @cost O(parts x key) per bound label read; parts <= 2, key < LUMILANG_LOCAL_KEY */
-__attribute__((noinline)) static bool drag_readout(const ctx_t *c, lumiv_t binding, lumiv_t value, char *buf, size_t cap)   /* FMT-30: its double stays here */
-{
-    unsigned len = 0;
-    char full[LUMILANG_LOCAL_KEY];
-    const char *k = state_binding(binding) ? binding_key(binding, &len) : NULL;
-    if (k && lumis_compose(c->scopes, lumiv_scope(binding), LUMIS_KEY, k, len, full, sizeof full) < 0) return false;   /* no drag holds a key that long */
-    if (k) {
-        k = full;
-        len = (unsigned) strlen(full);
-    }
-    for (int i = 0; k && s_drag.obj && !s_drag.yielded && i < s_drag.n; i++) {
-        const drag_axis_t *a = &s_drag.axis[i];
-        if (!(a->step > 0.0) || strlen(s_drag.key[i]) != len || memcmp(s_drag.key[i], k, len)) continue;
-        snprintf(buf, cap, "%.6g", drag_snap(a, lumiv_dbl(value)));
-        return true;
-    }
-    return false;
 }

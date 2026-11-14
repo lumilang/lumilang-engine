@@ -27,11 +27,7 @@ static int32_t held_count(lumiv_t value, int32_t fallback, int32_t high)
  * (lv_anim multiplies a step span by 1024 in int32) and under 2^29 for an end, at most Q16. lvmock keeps whole numbers. @req UI-30 @req SEC-22 */
 #define BOUND_STEPS_BITS 18
 #define BOUND_END_STEPS ((1 << 29) - 1)   /* an end in steps, under which wrap_into_range() adds two spans in int32 */
-#ifdef LUMILANG_LVGL_MOCK
-#define BOUND_SHIFT_MAX 0
-#else
 #define BOUND_SHIFT_MAX 16
-#endif
 
 /* A bound value's range on its grid: `shift`, and the ends in steps. */
 typedef struct {
@@ -133,13 +129,6 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
         }
     }
     return dflt;
-}
-
-static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
-                         int32_t *w, int32_t *h)
-{
-    if (!lumiv_ok(wv)) *w = dw;
-    if (!lumiv_ok(hv)) *h = dh;
 }
 
 /* A LENGTH: pixels or millimetres. Every caller whose destination is a raw
@@ -342,152 +331,4 @@ static lv_grid_align_t grid_cell_align(lumiv_t size, lv_grid_align_t stated)
  * EDGE GESTURE and cannot, being well under GEST_CLAIM_MM: the strip belongs to
  * ONE recogniser, gest_scroll_allowed(). @req UI-5 */
 #define SCROLL_LIMIT_MILLI 2000   /* thousandths of a millimetre */
-
-/* @cost O(devices) per scroll node; devices: LVGL's input devices, a handful */
-static void apply_scroll_threshold(void)
-{
-    int32_t px = mm_milli_px(SCROLL_LIMIT_MILLI);
-    if (px < 1)   px = 1;
-    if (px > 255) px = 255;                 /* LVGL keeps it in a uint8_t */
-    lv_indev_t *indev = NULL;
-    while ((indev = lv_indev_get_next(indev)) != NULL) {
-        if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
-            lv_indev_set_scroll_limit(indev, (uint8_t) px);
-        }
-    }
-}
-
-/* One pointer drags one scroller at a time, so one record serves every carousel. */
-static struct { bool armed; lv_point_t start; } s_snap_drag;
-
-/* The scroll offset at which `child` is a START snap's rest position; false if it is no page. */
-static bool page_offset(lv_obj_t *scroller, lv_obj_t *child, bool horizontal, int32_t *offset)
-{
-    if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN) || lv_obj_has_flag(child, LV_OBJ_FLAG_FLOATING) ||
-        !lv_obj_has_flag(child, LV_OBJ_FLAG_SNAPPABLE)) return false;
-    lv_area_t box, at;
-    lv_obj_get_coords(scroller, &box);
-    lv_obj_get_coords(child, &at);
-    *offset = horizontal
-        ? lv_obj_get_scroll_x(scroller) + at.x1 - box.x1 - lv_obj_get_style_pad_left(scroller, LV_PART_MAIN)
-        : lv_obj_get_scroll_y(scroller) + at.y1 - box.y1 - lv_obj_get_style_pad_top(scroller, LV_PART_MAIN);
-    return true;
-}
-
-/* `target`, held to the page nearest `start` and its two neighbours.
- * @cost O(children) per swipe; children are the pages */
-static int32_t snap_one_page(lv_obj_t *scroller, bool horizontal, int32_t start, int32_t target)
-{
-    uint32_t count = lv_obj_get_child_count(scroller);
-    int32_t page = start, nearest = INT32_MAX, below = INT32_MIN, above = INT32_MAX, offset;
-    for (uint32_t index = 0; index < count; index++) {
-        if (page_offset(scroller, lv_obj_get_child(scroller, (int32_t) index), horizontal, &offset) &&
-            LV_ABS(offset - start) < nearest) {
-            nearest = LV_ABS(offset - start);
-            page = offset;
-        }
-    }
-    for (uint32_t index = 0; index < count; index++) {
-        if (!page_offset(scroller, lv_obj_get_child(scroller, (int32_t) index), horizontal, &offset)) continue;
-        if (offset < page && offset > below) below = offset;
-        if (offset > page && offset < above) above = offset;
-    }
-    if (target < below) return below;
-    if (target > above) return above;
-    return target;
-}
-
-/* LVGL snaps where the release speed predicts and SCROLL_ONE leaves x unbounded (#1460). @req UI-5
- * @cost O(children) per swipe end, in snap_one_page */
-static void snap_drag_event(lv_event_t *event)
-{
-    lv_obj_t *scroller = lv_event_get_current_target_obj(event);
-    lv_indev_t *indev = lv_indev_active();
-    bool dragging = indev && lv_indev_get_scroll_obj(indev) == scroller;
-    if (lv_event_get_code(event) == LV_EVENT_SCROLL_BEGIN) {
-        /* A rebuild mid-drag restores the position and begins again: the press's first begin wins. */
-        if (dragging && !lv_event_get_param(event) && !s_snap_drag.armed) {
-            s_snap_drag.armed = true;
-            lv_obj_get_scroll_end(scroller, &s_snap_drag.start);
-        }
-        return;
-    }
-    /* Only the throw handler's SCROLL_END carries the indev; an animation's carries NULL. */
-    if (!s_snap_drag.armed) return;
-    if (!lv_event_get_param(event)) {
-        if (!dragging) s_snap_drag.armed = false;   /* a drag LVGL reset never reaches its throw */
-        return;
-    }
-    s_snap_drag.armed = false;
-    lv_point_t end;
-    lv_obj_get_scroll_end(scroller, &end);
-    if (lv_obj_get_scroll_dir(scroller) & LV_DIR_HOR) {   /* apply_scroll() snaps every axis it scrolls */
-        int32_t x = snap_one_page(scroller, true, s_snap_drag.start.x, end.x);
-        if (x != end.x) lv_obj_scroll_to_x(scroller, x, LV_ANIM_ON);
-    }
-    if (lv_obj_get_scroll_dir(scroller) & LV_DIR_VER) {
-        int32_t y = snap_one_page(scroller, false, s_snap_drag.start.y, end.y);
-        if (y != end.y) lv_obj_scroll_to_y(scroller, y, LV_ANIM_ON);
-    }
-}
-
-/* Opt-in per node, and what a node gets is fixed; UI-5's `need` is why. The
- * scrollbar's lane is RESERVED out of the padding, and momentum, elastic and
- * chaining go together - without that there is no settled state to screenshot.
- * @req UI-5 @req UI-9 */
-/* @cost O(devices) per scroll node; as apply_scroll_threshold */
-static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    lumiv_t v = P(c, node, LUMIK_SCROLL);
-    if (!lumiv_is_str(v)) return;
-    lv_dir_t dir = 0;
-    switch (lumiv_vocab(v)) {
-    case LUMIVV_X:  dir = LV_DIR_HOR; break;
-    case LUMIVV_Y:  dir = LV_DIR_VER; break;
-    case LUMIVV_BOTH: dir = LV_DIR_HOR | LV_DIR_VER; break;
-    default: break;
-    }
-    if (!dir) return;                       /* "none", and anything unknown */
-
-    /* CLICKABLE: LVGL scrolls only a pressed object's ancestors, so a press on plain content scrolled nothing. */
-    lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_scroll_dir(o, dir);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_MOMENTUM |
-                          LV_OBJ_FLAG_SCROLL_ELASTIC |
-                          LV_OBJ_FLAG_SCROLL_CHAIN);
-
-    int32_t bar = mm_milli_px(1500), clear = mm_milli_px(1000);
-    lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_AUTO);
-    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_MUTED), LV_PART_SCROLLBAR);
-    /* @req UI-96. A 1-bit panel has no 70 %: there the bar is solid. */
-    lv_obj_set_style_bg_opa(o, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70,
-                            LV_PART_SCROLLBAR);
-    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
-    if (dir & LV_DIR_VER) {
-        lv_obj_set_style_width(o, bar, LV_PART_SCROLLBAR);
-        lv_obj_set_style_pad_right(o,
-            lv_obj_get_style_pad_right(o, LV_PART_MAIN) + bar + clear,
-            LV_PART_MAIN);
-    }
-    if (dir & LV_DIR_HOR) {
-        lv_obj_set_style_height(o, bar, LV_PART_SCROLLBAR);
-        lv_obj_set_style_pad_bottom(o,
-            lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) + bar + clear,
-            LV_PART_MAIN);
-    }
-
-    /* The set of rest positions becomes the set of children: finite, stated,
-     * screenshot-able. START not CENTER, because a page starts at the top. */
-    lumiv_t snap = P(c, node, LUMIK_SCROLL_SNAP);
-    if (lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) {
-        if (dir & LV_DIR_VER) lv_obj_set_scroll_snap_y(o, LV_SCROLL_SNAP_START);
-        if (dir & LV_DIR_HOR) lv_obj_set_scroll_snap_x(o, LV_SCROLL_SNAP_START);
-        lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_ONE);
-        lv_obj_add_event_cb(o, snap_drag_event, LV_EVENT_SCROLL_BEGIN, NULL);
-        lv_obj_add_event_cb(o, snap_drag_event, LV_EVENT_SCROLL_END, NULL);
-    }
-
-    apply_scroll_threshold();
-}
-
 

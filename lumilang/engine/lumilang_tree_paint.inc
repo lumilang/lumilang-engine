@@ -10,16 +10,16 @@
 /* The darken a record's looks put over it and its children (a native button's press and disabled looks), none while
  * its own colour looks hide it. */
 /* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
-static tree_recolor_t tlook_darken_of(const tree_node_t *r)
+static tree_recolor_t tlook_darken_of(const tree_node_t *record)
 {
-    tree_recolor_t rc = { lv_color_black(), 0 };
-    if (r->kind == TK_TOGGLE && (r->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: s_native_disabled on a toggle */
-    if (!r->look) return rc;
-    const tlook_t *l = s_tree.look[r->look - 1];
-    if (!l->n_tracks || tlook_filtered(l)) return rc;
-    for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (tlook_nat(l)->track[i].lp == TLP_DARKEN) { rc.color = tlook_nat(l)->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, tlook_nat(l)->track[i].drawn.num, 255); }
-    return rc;
+    tree_recolor_t darken = { 0 };
+    if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: s_native_disabled on a toggle */
+    if (!record->look) return darken;
+    const tlook_t *look = s_tree.look[record->look - 1];
+    if (!look->n_tracks || tlook_filtered(look)) return darken;
+    for (uint8_t track = 0; track < look->n_tracks; track++)
+        if (tlook_nat(look)->track[track].lp == TLP_DARKEN) { darken.color = tlook_nat(look)->track[track].drawn.color; darken.opa = (lv_opa_t) tree_clamp(0, tlook_nat(look)->track[track].drawn.num, 255); }
+    return darken;
 }
 
 /* A child's recolour under its parent's: LVGL stacks a child layer's recolor over the parent's (lv_color_over32). */
@@ -78,7 +78,8 @@ static void tree_ramp_stops(lv_draw_rect_dsc_t *paint, lv_grad_dir_t direction, 
  * the bar object draws with) and a slider's knob (lumilang_slider.inc's slider_knob_in()), in the kinds' default paints:
  * a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
 /* @cost O(readings + depth x tracks) per draw; as tree_reading_of and tlook_fade */
-static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
+/* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
+static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
 {
     const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
     if (!reading) return;
@@ -288,7 +289,7 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
     const tree_node_t *r = &s_tree.n[at];
     if (!r->look || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;
     const tlook_t *l = s_tree.look[r->look - 1];
-    int32_t scale = l->turns ? LV_SCALE_NONE : tlook_scale_drawn(l);
+    int32_t scale = tlook_layer_scale(l);
     if (scale == LV_SCALE_NONE) return false;
     if (scale <= 0) return true;   /* lv_obj_refr() draws nothing scaled to nothing */
     lv_area_t box, reach, area, covered;
@@ -376,7 +377,7 @@ static ctx_t tree_ctx(void)
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as tree_draw; bounded: the loop is the root and at most LUMILANG_MAX_LAYERS scrims, whose records are counted in nodes */
 static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip)
 {
-    for (uint16_t top = 0; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { lv_color_black(), 0 });
+    for (uint16_t top = 0; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { 0 });
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
 

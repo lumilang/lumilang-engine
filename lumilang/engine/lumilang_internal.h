@@ -17,9 +17,6 @@
 #include "lumilang_math.h"
 #include "luminode.h"
 
-/* 0 in a records build: a test on it is constant, so the object path's functions are never emitted there. */
-#define OBJECT_PATH (!LUMILANG_RECORDS)
-
 /* A compiled value (lumilang_value.inc): its program (heap, freed by value_free()), its size and key count. Zero-init
  * safe; of a by-value copy, exactly one may be freed. @req UI-44 @req FMT-29 */
 typedef struct {
@@ -50,9 +47,9 @@ extern int lumilang_density_d;
 #define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, text, ##__VA_ARGS__)
 #endif
 
-/* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): lvmock has no draw buffers or image draw, and an image
- * with no external RAM (LUMILANG_CACHE 0) never enables a cache policy. */
-#if defined(LUMILANG_LVGL_MOCK) || !LUMILANG_CACHE
+/* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): an image with no external RAM (LUMILANG_CACHE 0) never
+ * enables a cache policy. */
+#if !LUMILANG_CACHE
 #define LUMILANG_CACHE_PART 0
 #else
 #define LUMILANG_CACHE_PART 1
@@ -98,7 +95,7 @@ static bool s_grown;
 
 /* A document AND an index into it: a handle indexes one particular node array,
  * so the array travels with it or document and state handles are silently
- * interchangeable. `lumip_entry_t.binding` is the one bare index. `s`: the
+ * interchangeable. `s`: the
  * component scope it is read in (lumilang_scope.inc), 0 the document; a member
  * inherits it, and one that is `{"param": ...}` reads as the value it names.
  * @req FMT-2 @req CAP-3 @req UI-58 */
@@ -485,7 +482,6 @@ typedef struct {
 } ctx_t;
 
 /* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
-static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
 
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
@@ -495,13 +491,11 @@ int lumilang_fast_debug(int *eases);
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
-static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
 /* lumilang_scene3d.inc's retheme, set once a scene is built: whether `o` is a scene, its paint then resolved again. */
 static bool (*s_scene_retheme)(lv_obj_t *o);
-static bool s3_patch(lv_obj_t *o, lumiv_t state, int *moved);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
 static void shapes_snap_forget(struct shapes_s *g);
 
@@ -541,7 +535,7 @@ LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
 #define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
 /* What the parts below ask of lumilang.c's patch pass and of an ease: lumilang.c fills the table, so none of them calls up. @req CI-31 */
 typedef struct {
-    bool (*local_patch)(bool finger, bool flips);   /* patch_local() */
+    bool (*local_patch)(bool finger);   /* patch_local() */
     void (*local_flip)(void *unused);               /* patch_flip() */
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
     double (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
@@ -698,7 +692,7 @@ static inline double line_pt_clamp_pct(double pct)
 }
 
 /* An object's event descriptors as lv_obj_get_event_count()/lv_obj_get_event_dsc() count them, read in place on LVGL. */
-#ifndef LUMILANG_LVGL_MOCK
+/* @lv-obj-del CF1 event_dsc_count.arm,event_dsc_at.arm: lv_obj_get_event_count lv_obj_get_event_dsc -> none */
 static inline uint32_t event_dsc_count(const lv_obj_t *obj)
 {
     return obj && obj->spec_attr ? obj->spec_attr->event_list.array.size : 0;
@@ -719,28 +713,6 @@ static inline bool event_list_running(const lv_obj_t *object)
 {
     return object->spec_attr && object->spec_attr->event_list.is_traversing;
 }
-#else
-static inline uint32_t event_dsc_count(lv_obj_t *obj)
-{
-    return obj ? lv_obj_get_event_count(obj) : 0;
-}
-
-static inline lv_event_dsc_t *event_dsc_at(lv_obj_t *obj, uint32_t index)
-{
-    return lv_obj_get_event_dsc(obj, index);
-}
-
-static inline lv_event_cb_t event_dsc_cb(lv_event_dsc_t *d)
-{
-    return lv_event_dsc_get_cb(d);
-}
-
-static inline bool event_list_running(const lv_obj_t *object)
-{
-    (void) object;
-    return false;   /* the fake LVGL sends no event over a kept list */
-}
-#endif
 
 /* THE CALLBACK POINTER IS THE TAG: LVGL publishes no getter for an event
  * descriptor's filter, so which FUNCTION is registered is the only way to read
