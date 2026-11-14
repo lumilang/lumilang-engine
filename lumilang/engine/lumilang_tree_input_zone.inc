@@ -6,7 +6,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-enum { TIN_DRAG = 1, TIN_ITEMS = 2, TIN_SNAP = 4, TIN_STOP = 8, TIN_CLAIM = 16 };   /* tree_node_t.press_kind: a drag node, a target on 3D items, a scroller that snaps to a child, a keypad stop, `touch-action: none` (a drag claims its gesture strip back too) */
+enum { TIN_DRAG = 1, TIN_ITEMS = 2, TIN_SNAP = 4, TIN_STOP = 8, TIN_CLAIM = 32 };   /* tree_node_t.press_kind: a drag node, a target on 3D items, a scroller that snaps to a child, a keypad stop, `touch-action: none` (a drag claims its gesture strip back too); 0x10 is TREE_IMAGE_CAPTION */
 
 #define TREE_GRABS_MAX 255u    /* tree_node_t.zone is a byte */
 
@@ -34,8 +34,8 @@ static tree_t *s_tree_pointer;
 
 static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
 
-static bool tree_answers(const tree_node_t *r) { return tree_takes_press(r) || (r->press_kind & TIN_DRAG); }
-static const tree_grab_t *tree_grab(const tree_node_t *r) { return r->zone ? s_tree.grab[r->zone - 1] : NULL; }
+static bool tree_answers(const tree_node_t *r) { return tree_takes_press(r) || (record_get_press_kind(r) & TIN_DRAG); }
+static const tree_grab_t *tree_grab(const tree_node_t *r) { return record_get_zone(r) ? s_tree.grab[record_get_zone(r) - 1] : NULL; }
 static const tree_node_t *tree_parent(const tree_node_t *r) { return r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]; }
 
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
@@ -87,7 +87,7 @@ static tree_grab_t *tree_grab_new(ctx_t *c, tree_node_t *r, int words)
     }
     *grab = (tree_grab_t) { .pad = -1, .words = (uint8_t) words, .items = lumiv_none() };
     s_tree.grab[s_tree.n_grab++] = grab;
-    r->zone = (uint8_t) s_tree.n_grab;
+    record_set_zone(r, (uint8_t) s_tree.n_grab);
     return grab;
 }
 
@@ -103,13 +103,13 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     bind_refused(c, bind, bound);
     if (!lumiv_ok(P(c, node, LUMIK_DRAG)) && !bound) return;
     bool inside = false;
-    for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = above->press_kind & TIN_DRAG;
+    for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = record_get_press_kind(above) & TIN_DRAG;
     if ((r->kind > TK_COL && !bound) || inside) {
         LUMILOG(W, 197, "tree POC: 'drag' on a node that is no box, row or col, or in another drag: not a drag");
         c->rep->ignored_props++;
         return;
     }
-    r->press_kind |= TIN_DRAG;
+    record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TIN_DRAG));
     ++c->rep->excluded;
 }
 
@@ -117,10 +117,10 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
  * key is looked up only in a document whose cover walk met one (TREE_STRIP_CLAIM). @req UI-4 */
 static void tree_claim_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    bool asked = (s_tree.marks & TREE_STRIP_CLAIM) && !(record->press_kind & TIN_DRAG);
+    bool asked = (s_tree.marks & TREE_STRIP_CLAIM) && !(record_get_press_kind(record) & TIN_DRAG);
     lumiv_t touch = asked ? P(context, node, LUMIK_TOUCH_ACTION) : lumiv_none();
     if (!lumiv_is_str(touch) || lumiv_vocab(touch) != LUMIVV_NONE) return;
-    record->press_kind |= TIN_CLAIM;
+    record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TIN_CLAIM));
     ++context->rep->excluded;
 }
 
@@ -138,7 +138,7 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t items = lumiv_get(node, LUMIK_HIT_ITEMS), hit = lumiv_get(node, LUMIK_HIT);
     lumiv_t zone = P(c, node, LUMIK_ZONE), drag_zone = lumiv_get(lumiv_get(node, LUMIK_DRAG), LUMIK_ZONE);
-    lumiv_t pad = lumiv_ok(lumiv_get(zone, LUMIK_PAD)) ? lumiv_get(zone, LUMIK_PAD) : (r->press_kind & TIN_DRAG) ? lumiv_get(drag_zone, LUMIK_PAD) : lumiv_none();
+    lumiv_t pad = lumiv_ok(lumiv_get(zone, LUMIK_PAD)) ? lumiv_get(zone, LUMIK_PAD) : (record_get_press_kind(r) & TIN_DRAG) ? lumiv_get(drag_zone, LUMIK_PAD) : lumiv_none();
     bool on_items = (lumiv_is_str(items) || lumiv_is_arr(items)) && tree_answers(r);
     int16_t words[HIT_WORDS_MAX];
     int count = lumiv_ok(hit) && !on_items ? tree_hit_words(c, r, node, drag_zone, words) : 0;
@@ -149,7 +149,7 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (lumiv_ok(pad)) grab->pad = (int16_t) tree_clamp(0, length_of(c, pad, LUMIK_PAD, "zone", 0), INT16_MAX);
     if (on_items) {
         grab->items = items;
-        r->press_kind |= TIN_ITEMS;
+        record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TIN_ITEMS));
     }
 }
 
@@ -159,7 +159,7 @@ static int32_t tree_knob_reach(const tree_node_t *r) { return r->kind == TK_SLID
 static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
 {
     const tree_grab_t *grab = tree_grab(r);
-    if (grab && (grab->words || (r->press_kind & TIN_ITEMS))) return 0;
+    if (grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS))) return 0;
     if (grab && grab->pad >= 0) return grab->pad;
     if (r->kind == TK_TOGGLE) return 0;   /* controls: its object has no press listener of LumiLang's (press_answers()): its drawn area alone takes the press */
     return zone_pad_auto(r->w, r->h + 2 * tree_knob_reach(r), floor);
@@ -187,7 +187,7 @@ static bool tree_lands(const tree_node_t *record, zone_box_t visible, lv_point_t
 {
     const tree_grab_t *grab = tree_grab(record);
     if (!zone_holds(visible, 0, point.x, point.y)) return false;
-    if (record->press_kind & TIN_ITEMS) return s_scene_hit && s_scene_hit(grab->items, point.x, point.y);
+    if (record_get_press_kind(record) & TIN_ITEMS) return s_scene_hit && s_scene_hit(grab->items, point.x, point.y);
     return !grab || !grab->words || hit_test(grab->blob, record->w, record->h, point.x - record->x, point.y - record->y);
 }
 
@@ -200,12 +200,12 @@ static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
     lv_area_t area, seen;
     if (!tree_press_box(r, &area, &seen)) return;
     zone_box_t visible = { seen.x1, seen.y1, seen.x2, seen.y2 };
-    bool shaped = grab && (grab->words || (r->press_kind & TIN_ITEMS));
+    bool shaped = grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS));
     bool exact = tree_lands(r, visible, p);
     if (!exact && (shaped || !zone_holds(visible, tree_grab_pad(r, floor), p.x, p.y))) return;
     if (exact) s_tree_input.top = (int16_t) at;
     if (s_tree_input.n_candidates == ARB_MAX) s_tree_input.full = true;
-    else s_tree_input.candidate[s_tree_input.n_candidates++] = (arb_t) { r, exact, (r->press_kind & TIN_DRAG) || r->kind == TK_SLIDER };
+    else s_tree_input.candidate[s_tree_input.n_candidates++] = (arb_t) { r, exact, (record_get_press_kind(r) & TIN_DRAG) || r->kind == TK_SLIDER };
 }
 
 /* The records' candidates of this press, arbitrated by lumilang_zone.inc's one rule (arb_pick). */
@@ -234,7 +234,7 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
         s_tree_input.refused++;
         return s_tree_input.top;
     }
-    const arb_t *own = s_tree_input.top >= 0 ? tree_pick(p, true, (s_tree.n[s_tree_input.top].press_kind & TIN_DRAG) || s_tree.n[s_tree_input.top].kind == TK_SLIDER, NULL)
+    const arb_t *own = s_tree_input.top >= 0 ? tree_pick(p, true, (record_get_press_kind(&s_tree.n[s_tree_input.top]) & TIN_DRAG) || s_tree.n[s_tree_input.top].kind == TK_SLIDER, NULL)
                                              : tree_pick(p, false, -1, NULL);
     if (!own) return -1;
     if (s_tree_input.top < 0) {
@@ -259,7 +259,7 @@ static int tree_topmost_at(lv_point_t point, uint8_t flags, uint8_t kinds)
     for (uint16_t at = tree_modal(); at != TREE_NONE; at = tree_after(at)) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
         const tree_node_t *record = &s_tree.n[at];
         lv_area_t area, seen;
-        if (((record->flags & flags) || (record->press_kind & kinds)) && tree_press_box(record, &area, &seen)
+        if (((record->flags & flags) || (record_get_press_kind(record) & kinds)) && tree_press_box(record, &area, &seen)
             && tree_lands(record, (zone_box_t) { seen.x1, seen.y1, seen.x2, seen.y2 }, point))
             found = at;
     }
