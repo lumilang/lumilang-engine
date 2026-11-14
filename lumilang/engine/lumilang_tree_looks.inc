@@ -240,10 +240,10 @@ static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
 {
     lv_style_value_t v = { .num = 0 };
     switch (lp) {
-    case LP_BG: v.color = r->bg; break;
-    case LP_TEXT: case LP_TINT: v.color = r->color; break;
-    case LP_BG_OPA: v.num = r->bg_opa; break;
-    case LP_RADIUS: v.num = r->radius; break;
+    case LP_BG: v.color = record_get_background(r); break;
+    case LP_TEXT: case LP_TINT: v.color = record_get_color(r); break;
+    case LP_BG_OPA: v.num = record_get_background_opacity(r); break;
+    case LP_RADIUS: v.num = record_get_radius(r); break;
     case LP_BORDER: v.color = tree_border_color(r); break;   /* paint */
     case LP_OPA: v.num = LV_OPA_COVER; break;
     case LP_SCALE: v.num = LV_SCALE_NONE; break;
@@ -265,8 +265,8 @@ static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint
 {
     for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
         tree_node_t *record = &s_tree.n[child];
-        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || tree_color_stops(record) || lv_color_eq(record->color, color)) continue;
-        record->color = color;
+        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || tree_color_stops(record) || lv_color_eq(record_get_color(record), color)) continue;
+        record_set_color(record, color);
         if (repaint && (record->kind == TK_LABEL || tree_captioned(record->kind))) tree_invalidate(record, 0);
         tree_tint_below(record, color, repaint);
     }
@@ -296,7 +296,7 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
 /* @cost O(tracks + areas x areas) per write; as tlook_own_track and tree_scale_invalidate */
 static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
 {
-    const look_track_t *t = tlook_own_track(s_tree.look[r->look - 1], LP_SCALE);
+    const look_track_t *t = tlook_own_track(s_tree.look[record_get_look(r) - 1], LP_SCALE);
     int32_t was = t && (t->flags & LT_DRAWN) ? t->drawn.num : LV_SCALE_NONE;
     s_layer_dirty |= (scale == LV_SCALE_NONE) != (was == LV_SCALE_NONE);   /* a layer starts or ends: the guard looks again */
     tree_scale_invalidate(r, LV_MAX(scale, was));
@@ -306,11 +306,11 @@ static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
 static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
 {
     switch (lp) {
-    case LP_BG: r->bg = v.color; break;
-    case LP_BG_OPA: r->bg_opa = (lv_opa_t) tree_clamp(0, v.num, 255); break;
-    case LP_TEXT: if (r->kind != TK_IMAGE) { r->color = v.color; tree_tint_children(r, v.color); } break;
-    case LP_TINT: r->color = v.color; break;
-    case LP_RADIUS: r->radius = (int16_t) v.num; break;
+    case LP_BG: record_set_background(r, v.color); break;
+    case LP_BG_OPA: record_set_background_opacity(r, (lv_opa_t) tree_clamp(0, v.num, 255)); break;
+    case LP_TEXT: if (r->kind != TK_IMAGE) { record_set_color(r, v.color); tree_tint_children(r, v.color); } break;
+    case LP_TINT: record_set_color(r, v.color); break;
+    case LP_RADIUS: record_set_radius(r, (int16_t) v.num); break;
     case LP_BORDER: tree_border_set(r, v.color); break;   /* paint */
     case LP_SCALE: tlook_scale_repaint(r, v.num); break;   /* a box's; a picture's is its turn's (tlook_turn_put()) */
     default: break;   /* opacity is read off the track at draw, as a box's scale is (tree_draw_layered()) */
@@ -336,8 +336,8 @@ static tlook_t *s_tl_on;   /* the block whose document looks lumilang_look.inc i
 static int32_t tlook_opa_from(const tree_node_t *record, int32_t top)
 {
     int32_t all = record->parent == TREE_NONE ? top : tlook_opa_from(&s_tree.n[record->parent], top);
-    if (!record->look) return all;
-    const tlook_t *l = s_tree.look[record->look - 1];
+    if (!record_get_look(record)) return all;
+    const tlook_t *l = s_tree.look[record_get_look(record) - 1];
     const look_track_t *t = tlook_own_track(l, LP_OPA);
     int32_t own = t && (t->flags & LT_DRAWN) ? t->drawn.num : l->opa;
     return own < LV_OPA_MAX ? LV_OPA_MIX2(all, own) : all;
@@ -383,8 +383,8 @@ static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
     const tswap_t *swap = tlook_swap_of(r);
     if (swap) opa = swap->opa;
     opa = tlook_fade(r, opa);
-    if (!s_tree.fades || r->kind != TK_BUTTON || !r->look) return opa;
-    lv_opa_t stated = s_tree.look[r->look - 1]->opa;
+    if (!s_tree.fades || r->kind != TK_BUTTON || !record_get_look(r)) return opa;
+    lv_opa_t stated = s_tree.look[record_get_look(r) - 1]->opa;
     return stated < LV_OPA_MAX ? (lv_opa_t) LV_OPA_MIX2(opa, stated) : opa;
 }
 
@@ -441,7 +441,7 @@ static uint32_t tlook_layer_chain(const tlook_t *look)
 {
     uint32_t sum = tlook_layer_need(look);
     for (uint16_t at = s_tree.n[look->rec].parent; sum && at != TREE_NONE; at = s_tree.n[at].parent)
-        if (s_tree.n[at].look) sum += tlook_layer_need(s_tree.look[s_tree.n[at].look - 1]);
+        if (record_get_look(&s_tree.n[at])) sum += tlook_layer_need(s_tree.look[record_get_look(&s_tree.n[at]) - 1]);
     return sum;
 }
 
@@ -620,7 +620,7 @@ static void tlook_put(tree_node_t *r, uint8_t lp, tval_t v)
     uint8_t own = lp == TLP_BG ? LP_BG : lp == TLP_TEXT ? LP_TEXT : LP_BG_OPA;
     lv_style_value_t value = { .num = v.num };
     if (TLOOK_COLOUR[lp]) value.color = v.color;
-    look_track_t *over = r->look ? tlook_own_track(s_tree.look[r->look - 1], own) : NULL;
+    look_track_t *over = record_get_look(r) ? tlook_own_track(s_tree.look[record_get_look(r) - 1], own) : NULL;
     if (over) over->base = value;
     if (over && (over->flags & LT_DRAWN)) return;
     if (lp == TLP_TEXT && (r->state & TST_OWN_COLOR)) tree_tint_children(r, v.color);   /* a button that states a `color`: its caption keeps it, as the object's label does, and what is under it inherits the button's */
@@ -647,7 +647,7 @@ static void tlook_transition(ctx_t *c, tlook_t *l, lumiv_t node)
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
 static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    if (r->kind == TK_BUTTON && r->bg_opa <= LV_OPA_MIN) r->bg = token_by_id(LUMIVV_SURFACE_2);   /* the colour a checked fill fades in from, as the object's */
+    if (r->kind == TK_BUTTON && record_get_background_opacity(r) <= LV_OPA_MIN) record_set_background(r, token_by_id(LUMIVV_SURFACE_2));   /* the colour a checked fill fades in from, as the object's */
     if (r->kind == TK_BUTTON) tlook_native();
     if (r->kind == TK_SLIDER) tlook_native_slider();
     resolve_node_classes(c, node);
@@ -661,7 +661,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     look_node_t one = { .image = r->kind == TK_IMAGE };
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
-    if (s_n_scr_entry && !colored && tree_card(r)) r->bg = tree_card_look(LV_STYLE_BG_COLOR).color;   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
+    if (s_n_scr_entry && !colored && tree_card(r)) record_set_background(r, tree_card_look(LV_STYLE_BG_COLOR).color);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
     return r->kind == TK_SLIDER ? 2 : r->kind == TK_BUTTON;
 }
@@ -753,7 +753,7 @@ static void tlook_native_tracks(tlook_t *l, const tree_node_t *r, const bool *na
         tlook_track_t *t = &tlook_nat(l)->track[l->n_tracks++];
         t->lp = lp;
         t->owner = -1;
-        t->base = t->drawn = t->to = lp == TLP_BG ? tlook_val(r->bg, 0) : lp == TLP_TEXT ? tlook_val(r->color, 0) : tlook_val(lv_color_black(), lp == TLP_BG_OPA ? r->bg_opa : 0);
+        t->base = t->drawn = t->to = lp == TLP_BG ? tlook_val(record_get_background(r), 0) : lp == TLP_TEXT ? tlook_val(record_get_color(r), 0) : tlook_val(lv_color_black(), lp == TLP_BG_OPA ? record_get_background_opacity(r) : 0);
     }
 }
 
@@ -808,14 +808,15 @@ static void tlook_swap_land(tswap_t *swap)
 {
     tree_node_t *r = &s_tree.n[swap->rec];
     if (swap->pic) {   /* values: a picture lands in the box its first one fixed */
-        r->pic = swap->pic;
+        tree_caption_free(r);   /* a placeholder that came during the fade */
+        record_set_picture(r, swap->pic);
         swap->pic = NULL;
         tree_invalidate(r, 0);
     }
     if (!swap->text) return;
     lv_point_t was = tree_text_size(r);
-    free(r->text);
-    r->text = swap->text;
+    free(record_get_text(r));
+    record_set_text(r, swap->text);
     swap->text = NULL;
     lv_point_t size = tree_text_size(r);
     if (was.x != size.x || was.y != size.y) s_tree_looks.relayout();
@@ -1071,7 +1072,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     tlook_listen(l, r);
     if (l->n_tracks) tlook_transition(c, l, node);
     s_tree.look[s_tree.n_look++] = l;
-    r->look = s_tree.n_look;
+    record_set_look(r, s_tree.n_look);
     tlook_frames();   /* a snap owed to a forced frame is handed to it too */
     for (uint8_t i = 0; i < l->n_own; i++)
         if (tlook_own_entries(l)[i].cond == LC_BIND || tlook_own_entries(l)[i].cond == LC_CHANGE) r->flags |= TF_DYN;
@@ -1290,7 +1291,7 @@ static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp, bool fill
 /* @cost O(tracks x tracks + nodes x tracks) per call; tracks <= LP__N, as tlook_rebase_field; bounded: the subtree walk runs on a text colour under a look */
 static void tlook_rebase(tree_node_t *r, bool filled)
 {
-    tlook_t *l = s_tree.look[r->look - 1];
+    tlook_t *l = s_tree.look[record_get_look(r) - 1];
     static const uint8_t FIELD[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_RADIUS, LP_BORDER };
     for (uint8_t f = 0; f < sizeof FIELD; f++)
         if (tlook_fielded(r, FIELD[f])) tlook_rebase_field(r, l, FIELD[f], filled);
@@ -1447,7 +1448,7 @@ static void tlook_reshown(tlook_t *l, uint32_t now)
 /* @cost O(entries x tracks x node_sets + texts + instr) per record; as look_stand, look_eval and look_resolve; bounded: entries <= LOOK_NODE_ENTRIES */
 static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
 {
-    tlook_t *l = s_tree.look[r->look - 1];
+    tlook_t *l = s_tree.look[record_get_look(r) - 1];
     s_param_read = false;
     if (!l->fresh) tlook_opacity(c, l, r);
     if (l->n_own) {
@@ -1513,7 +1514,7 @@ static tswap_t *tlook_swap_start(const tree_node_t *r)
 static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *shown)
 {
     tswap_t *swap = tlook_swap_of(r);
-    if (!r->text || r->kind != TK_LABEL || (!swap && !strcmp(r->text, shown)) || !value_fades(c, txt)) return false;
+    if (!record_get_text(r) || r->kind != TK_LABEL || (!swap && !strcmp(record_get_text(r), shown)) || !value_fades(c, txt)) return false;
     char *own = tlook_swap_copy(shown);
     if (own && !swap && !(swap = tlook_swap_start(r))) {
         LUMILOG(W, 200, "tree POC: more than %u texts fading at once; this one is set without its fade", TREE_LOOK_SWAPS);
