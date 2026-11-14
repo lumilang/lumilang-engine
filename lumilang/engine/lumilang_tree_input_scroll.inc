@@ -241,8 +241,8 @@ static int tree_into_view(const tree_node_t *record, bool now)
     return moved;
 }
 
-/* A pressed button, slider or toggle comes into view, as LVGL's click focus brings its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS,
- * set by button_init(), slider_init() and toggle_init()): lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
+/* A pressed button, slider or toggle comes into view, as LVGL's click focus brought its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS):
+ * lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
  * above the press's record, each swept by scroll_area_into_view()'s move, a sweep under way ended first; a scroller
  * further up counts what those below it are about to move. A snapping scroller is left where it is. */
 /* @cost O(depth x (nodes + areas x areas)) per press; depth <= LUMILANG_MAX_DEPTH, as tree_sweep */
