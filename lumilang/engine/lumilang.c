@@ -955,15 +955,6 @@ bool lumilang_line_debug_flow(const char *id, int permille, int32_t *x, int32_t 
 }
 #endif
 
-/* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
- * resumed session keeps a flow continuous rather than inferring it from
- * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
-bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
-{
-    (void) line; (void) phase_ms; (void) loop_ms;
-    return false;
-}
-
 /* Test-only (test_lumilang_templates): 0 while a patch may move the screen's records, -1 when it builds again on every
  * change, and its ease slots. */
 int lumilang_fast_debug(int *eases)
