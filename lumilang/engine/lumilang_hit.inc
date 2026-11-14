@@ -56,11 +56,6 @@ static void polygon_pad_for(lv_obj_t *polygon, int32_t pad)
     lv_obj_set_ext_click_area(polygon, pad);
 }
 
-static void hit_free_cb(lv_event_t *e)
-{
-    lv_free(lv_event_get_user_data(e));
-}
-
 #if !LUMILANG_RECORDS   /* no hit_blob_of without an object build */
 /* A node's blob, if it has one: the proof it is shaped. */
 static const int16_t *hit_blob_of(lv_obj_t *o)
@@ -160,19 +155,9 @@ static void s3_hit_cb(lv_event_t *e)
     info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
 }
 
-/* `hit-items`: pressed where a named 3D item shows; false when the node states none or does not answer a press. */
-static bool hit_items_attach(lv_obj_t *object, lumiv_t node)
-{
-    lumiv_t items = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(items) || lumiv_is_arr(items)) && press_answers(object) ? lv_malloc(sizeof *keep) : NULL;
-    if (!keep) return false;
-    *keep = items;
-    lv_obj_add_flag(object, LV_OBJ_FLAG_ADV_HITTEST);
-    lv_obj_add_event_cb(object, s3_hit_cb, LV_EVENT_HIT_TEST, keep);
-    lv_obj_add_event_cb(object, hit_free_cb, LV_EVENT_DELETE, keep);
-    return true;
-}
 #endif
 
+/* @lv-obj-del PI3 apply_hit: lv_obj_add_flag*3 lv_obj_add_event_cb*5 -> tree_grab (a record keeps its hit words in its grab block) */
 /* A hit shape refused: logged and counted once, the node keeps its box. */
 static void hit_refused(ctx_t *context, int code, int piece)
 {
@@ -194,31 +179,3 @@ static int hit_words_of(ctx_t *context, bool answers, lumiv_t node, lumiv_t drag
     return 0;
 }
 
-/* @cost O(pieces x pts^2) per node build; as hit_compile */
-/* Forced into build_self(): the inliner leaves it out of line when this part precedes the build part, 0.3 KB of xtensa text. */
-static inline __attribute__((always_inline)) void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)   // namecheck: ok the signature's own parameter names
-{
-    lumiv_t hit = lumiv_get(node, LUMIK_HIT);
-#ifndef LUMILANG_LVGL_MOCK
-    if (hit_items_attach(o, node)) return;
-#endif
-    if (!lumiv_ok(hit)) {
-        if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_POLYGON && press_answers(o) && line_draw_of(o)) {
-            lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
-            lv_obj_add_event_cb(o, polygon_hit_cb, LV_EVENT_HIT_TEST, NULL);
-        }
-        return;
-    }
-    int16_t words[HIT_WORDS_MAX];
-    int count = hit_words_of(c, press_answers(o), node, lumiv_get(lumiv_get(node, LUMIK_DRAG), LUMIK_ZONE), words);
-    if (!count) return;
-    int16_t *blob = lv_malloc((size_t) count * 2);
-    if (!blob) {
-        hit_refused(c, 7, 0);
-        return;
-    }
-    memcpy(blob, words, (size_t) count * 2);
-    lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
-    lv_obj_add_event_cb(o, hit_cb, LV_EVENT_HIT_TEST, blob);
-    lv_obj_add_event_cb(o, hit_free_cb, LV_EVENT_DELETE, blob);
-}
