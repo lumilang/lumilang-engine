@@ -131,9 +131,6 @@ bool lumilang_node_is_drag(lv_obj_t *obj);
 /* A press target's box grows by `*pad` px; false if the node takes no press (read by tools/lumilangdump). @req UI-65 */
 bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad);
 
-/* A shaped node's hit pieces as `,"hit":[...]` in box units (1/100 %); nothing for a node with none (read by tools/lumilangdump). @req UI-88 */
-void lumilang_node_hit_json(lv_obj_t *obj, FILE *out);
-
 /* The node's stated exemption, or NULL for a node that carries none.
  *
  * `TOUCH.md` rule 17 makes a per-node `note` the only sanctioned way to record

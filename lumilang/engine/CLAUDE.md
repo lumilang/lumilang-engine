@@ -118,8 +118,8 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - the LVGL callbacks a verb becomes; emit and value callbacks; swipes
   - the names arena ids, notes and verbs are copied into
 - `lumilang_press.inc` — which nodes answer a press (a drag's, a hold's, a tap's, a `set`) and the handler every drag node carries; not the claim a drag makes (`lumilang_claim.inc`), the drag, the tap or the grab area.
-- `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it; not a grab pad (a shaped node takes none).
-- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect, a tap's press handed to the drag under it, the dump's `hit` and `pad`; not the drag itself.
+- `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into the words a record's grab holds; not a grab pad (a shaped node takes none) or which record a press lands on (`lumilang_tree_input_zone.inc`).
+- `lumilang_zone.inc` — the 7 mm grab floor, an object's grab pad for the dump, and the pointer read that flips a held widget at the lift; not which record a press lands on (`lumilang_tree_input_zone.inc`) or the drag itself.
 - `lumilang_drag.inc` — the drag gesture and `bind`, a control's one-part drag: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
@@ -163,7 +163,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_tree_values_bound.inc` — records: the keys a record reads again on a state change (`src`, `tint`, `width`, `height`): one table row per key with the reader the build and the patch share, and the patch that says what moved; not the object path's bindings, which are `lumilang_prop.inc`'s.
 - `lumilang_tree_route.inc` — records: what `lumilang_route.inc`'s glue asks for a routed line with no object: its ends found among the records by id and kept as handles, a handle's box and id, the line's box, the object its tree is drawn on, its repaint; not the router or its glue.
 - `lumilang_tree_input_seam.inc` — records: the table of what the drag gesture asks a record screen (its area, its press point, its states), which `lumilang.c` fills; not their code.
-- `lumilang_tree_input_zone.inc` — records: which record a press lands on: hit shapes, pads, nested targets, a drag's grab area; not what the press then does.
+- `lumilang_tree_input_zone.inc` — records: which record a press lands on: hit shapes, pads, nested targets, a drag's grab area, the nearest centre among them and a tap's press handed to the drag under it; not what the press then does.
 - `lumilang_tree_input_drag.inc` — records: a record hosted on the one drag gesture (`lumilang_drag.inc`): its press, its states, its end; not the gesture's arithmetic.
 - `lumilang_tree_input_scroll.inc` — records: a scroller under a moving press: which one and when, one page per press, the sweep after the lift, a col's scrollbar, a bar's opacity while scrolled; not the offset's layout.
 - `lumilang_tree_input.inc` — records: the one object's press events turned into a record's tap, hold, drag (a bound slider's too) and scroll; not what a press sets (`lumilang_set.inc`).
