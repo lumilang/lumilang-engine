@@ -61,7 +61,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
     record_set_background(r, token_by_id(LUMIVV_SURFACE_2));
     record_set_background_opacity(r, LV_OPA_COVER);
     record_set_radius(r, (int16_t) mm_milli_px(1000));
-    for (int side = 0; side < 4; side++) record_set_padding(r, side, (int16_t) mm_milli_px(1500));
+    record_set_padding(r, (int16_t) mm_milli_px(1500));
     record_set_font(r, LUMIVV_BODY);
     record_set_color(r, token_by_id(LUMIVV_FG));
     if (state_binding(P(c, node, LUMIK_VALUE))) r->flags |= TF_DYN;
