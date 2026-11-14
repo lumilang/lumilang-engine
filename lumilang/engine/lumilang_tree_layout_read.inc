@@ -180,7 +180,7 @@ static void tree_reserve_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (r->kind != TK_LABEL) return;
     char scratch[LUMILANG_TEXT_MAX];
     int32_t width = reserve_width(c, node, P(c, node, LUMIK_TEXT), tree_font(r), 0, scratch, sizeof scratch);
-    int32_t chrome = record_get_padding(r, 1) + record_get_padding(r, 3) + 2 * record_get_border(r);
+    int32_t chrome = 2 * (record_get_padding(r) + record_get_border(r));
     if (width >= 0) record_set_min_width(r, (int16_t) tree_clamp(0, width + chrome, INT16_MAX));
 }
 

@@ -14,4 +14,3 @@ built-past-change:gate_flip:tree-moved:hide-unparkable #3167 a gate its hidden a
 built-past-change:gate_flip:tree-moved:inner-hidden #3090 a hidden in a box its children size rebuilds the gate above it
 screen-rebuilt:value:route #3168 a gate flip on a screen with a route rebuilds the whole screen
 screen-rebuilt:value:ease #3180 showing a gate that holds an eased binding rebuilds the whole screen
-invalidated-past-change:lv_obj_refresh_style<look_prop #1799 a style look repaints the widget's box and its children

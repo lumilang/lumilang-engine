@@ -366,14 +366,6 @@ static void text_mode_set(lv_obj_t *object, int mode)
     text_changed(object);
 }
 
-/* Whether a text sits still - no "..." cut into it - and the width its text measured. */
-/* @cost O(bytes) per call; as text_settle */
-static bool text_still(lv_obj_t *object, int32_t *width)
-{
-    *width = text_settle(object).x;
-    return ((lumilang_text_t *) object)->dots_at == TEXT_DOTS_NONE;
-}
-
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }
 
 /* @cost O(bytes) per dumped text; as text_settle */
