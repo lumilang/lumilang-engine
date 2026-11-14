@@ -110,7 +110,7 @@ static tlook_nat_t *tlook_nat(const tlook_t *l) { return (tlook_nat_t *) (l + 1)
 typedef struct {
     void (*relayout)(void);                                   /* tree_relayout() */
     void (*timer_run)(void);                                  /* tree_timer_run() */
-    bool (*window)(uint16_t list);                            /* tree_virt_window(): a scrolled list's slots bound to its window */
+    bool (*window)(ctx_t *reading, uint16_t list);            /* tree_virt_window(): a scrolled list's slots bound to its window, read in `reading` (NULL: tree_ctx()) */
 #if LUMILANG_TREE_REFR
     bool (*refr_whole_screen)(const lv_display_t *d);         /* tree_refr_whole_screen() */
 #endif
