@@ -204,7 +204,6 @@ static void picture_set_align(lv_obj_t *object, lv_image_align_t align)
 
 static lv_image_align_t picture_align(lv_obj_t *object) { return (lv_image_align_t) ((lumilang_image_t *) object)->align; }
 static int32_t picture_rotation(lv_obj_t *object) { return ((lumilang_image_t *) object)->rotation; }
-static const void *picture_source(lv_obj_t *object) { return ((lumilang_image_t *) object)->source; }
 
 static int32_t picture_source_width(lv_obj_t *object)
 {
@@ -389,19 +388,7 @@ static const lv_obj_class_t lumilang_image_class = {
     .name = "lumilang_image",
 };
 
-static bool picture_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lumilang_image_class); }
-
-static lv_obj_t *picture_create(lv_obj_t *parent)
-{
-    lv_obj_t *object = lv_obj_class_create_obj(&lumilang_image_class, parent);
-    lv_obj_class_init_obj(object);
-    return object;
-}
-
 static int32_t picture_scale(lv_obj_t *object) { return ((lumilang_image_t *) object)->scale_x; }
-
-/* A node image_may_scale() passed: its draws at a scale are kept scaled. @req UI-94 */
-static void scaled_watch(lv_obj_t *object) { ((lumilang_image_t *) object)->scaled = true; }
 
 #if LUMILANG_RECORDS
 bool lumilang_image_is(lv_obj_t *object) { (void) object; return false; }   /* a picture is a record here */

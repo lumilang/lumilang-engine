@@ -196,7 +196,7 @@ static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
     return tree_clamp(r->min_h, size, max);
 }
 
-/* Whether a record hugs its content on an axis, hugs_axis() up the tree: a stated length never does, content does
+/* Whether a record hugs its content on an axis, as the object build read it, up the tree: a stated length never does, content does
  * unless it takes a share of a flow or a grid's cell, a percent, a fill, a share or a cell does when its parent does. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors */
 static bool tree_hugs(const tree_node_t *r, bool horizontal)
@@ -317,7 +317,10 @@ static int32_t tree_track_start(const int32_t *size, int index, int32_t gap) { r
 typedef int32_t (*tree_measure_function)(uint16_t at, bool horizontal, int32_t room);
 static const tree_measure_function s_tree_measure;
 
-/* A grid's rows: every shown child given its cell in turn by grid_place(), as the objects' build gives it; content
+/* Whether a flow or a grid places the record: shown, and no routed line (motion). */
+static bool tree_placed(const tree_node_t *r) { return tree_shown(r) && !tree_routed(r); }
+
+/* A grid's rows: every placed child given its cell in turn by grid_place(), as the objects' build gives it; content
  * rows as high as their tallest child, FR rows sharing `room`, a grid whose height is its content's content rows too
  * (DEC-265 4b). With `room` < 0 the grid is being measured: content rows whatever it states, a percent child counting
  * nothing. The row count. */
@@ -331,7 +334,7 @@ static int tree_grid_rows(uint16_t at, int32_t room, int32_t *height)
     memset(height, 0, sizeof(int32_t) * LUMILANG_GRID_MAX_ROWS);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         const tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q)) continue;
+        if (!tree_placed(q)) continue;
         grid_place(&row, &column, tree_span(q, grid->columns), grid->columns, &placed_row, &placed_column);
         if (!content || placed_row >= LUMILANG_GRID_MAX_ROWS || (room < 0 && tree_flexible(q->h_spec))) continue;
         height[placed_row] = LV_MAX(height[placed_row], s_tree_measure(k, false, LV_MAX(room, 0)));
@@ -341,9 +344,9 @@ static int tree_grid_rows(uint16_t at, int32_t room, int32_t *height)
     return rows;
 }
 
-/* A grid's content: down, its content rows and the gaps; along, its columns each as wide as the widest child that
- * states a width, and the gaps (LVGL finds a grid's content width by passes over its own guess; a grid as wide as its
- * content is not built as records, so this is only a stretching grid's floor). */
+/* A grid's content: down, its content rows and the gaps; along, its equal columns each as wide as the widest placed
+ * child spread over its span, and the gaps (SPEC section 3: columns divide the content box evenly; a node that hugs is
+ * exactly its content, a stretched child its own). */
 /* @cost O(nodes x depth) per measure; as tree_grid_rows */
 static int32_t tree_grid_content(uint16_t at, bool horizontal)
 {
@@ -357,7 +360,9 @@ static int32_t tree_grid_content(uint16_t at, bool horizontal)
     int32_t widest = 0;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         const tree_node_t *q = &s_tree.n[k];
-        if (tree_shown(q) && !tree_stretched(q, true) && !tree_flexible(q->w_spec)) widest = LV_MAX(widest, s_tree_measure(k, true, 0));
+        if (!tree_placed(q)) continue;
+        int span = tree_span(q, columns);
+        widest = LV_MAX(widest, (s_tree_measure(k, true, 0) + tree_margin_sum(q, true) - (span - 1) * r->gap + span - 1) / span);
     }
     return columns * widest + (columns - 1) * r->gap;
 }
@@ -649,8 +654,6 @@ static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
     }
 }
 
-/* Whether a flow or a grid places the record: shown, and no routed line (motion). */
-static bool tree_placed(const tree_node_t *r) { return tree_shown(r) && !tree_routed(r); }
 
 /* The next shown child after `k` its flow places, or TREE_NONE. */
 /* @cost O(children) per call; bounded: skips hidden children and routed lines only */
