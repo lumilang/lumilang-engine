@@ -1874,26 +1874,57 @@ lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json)
     return LUMILANG_ERR_INVALID_STATE;
 }
 
-/* A sheet's tap or submit `set` (tree_set()): each key written into the sheet's own state, every expression read
- * before any key moves (FMT-16), then the sheet patched; the screen's local keys are not touched. */
-/* @cost O(keys x instr + state + trees x nodes x (classes + len + entries x tracks x entries x sets)) per action; keys <= LUMILANG_LOCAL_MAX, as set_keys, luminode_merge and sheet_patch */
-static void sheet_set(const ctx_t *context, lumiv_t set)
+/* A sheet's `set` composed in its scopes and parsed. Out of line: its text leaves the LVGL task's stack before
+ * sheet_patch() runs. */
+/* @cost O(keys x instr) per action; keys <= LUMILANG_LOCAL_MAX, as set_keys */
+static __attribute__((noinline)) luminode_doc_t *sheet_written(const ctx_t *context, lumiv_t set)
 {
-    int slot = 0;
-    while (slot < LUMILANG_SHEETS && !(s_sheets[slot].at && s_sheets[slot].p.doc == context->doc)) slot++;
-    if (slot == LUMILANG_SHEETS || s_unloaded) return;
     char text[LUMILANG_LOCAL_MAX * (LUMILANG_LOCAL_KEY + LUMILANG_LOCAL_VAL + 4) + 2];   /* every member at its longest: snprintf never cuts one */
     ctx_t reading = doc_ctx(context->doc, set.s);   /* in the set's scope, as set_write() reads the screen's */
     size_t length = set_keys(&reading, set, text, sizeof text - 1);
-    if (!length) return;
+    if (!length) return NULL;
     text[0] = '{';   /* over the first member's comma */
     text[length++] = '}';
-    luminode_doc_t *written = luminode_parse(text, length, NULL), *was = s_sheets[slot].p.state;
+    return luminode_parse(text, length, NULL);
+}
+
+/* An `emit` beside a sheet's `set` reports each number it wrote, from its key, as set_reported() does the screen's;
+ * false when it wrote none. @req UI-57 */
+/* @cost O(keys x depth x sheets) per action; keys <= LUMILANG_LOCAL_MAX, as lumiev_report */
+static bool sheet_reported(const luminode_doc_t *written, const char *verb)
+{
+    bool any = false;
+    LUMIV_FOREACH(member, verb ? lumiv_of(written, luminode_root(written)) : lumiv_none()) {
+        unsigned span = 0;
+        const char *name = luminode_key_span(member.d, member.h, &span);
+        char key[LUMILANG_LOCAL_KEY + 1];
+        if (!lumiv_is_num(member) || !name || span >= sizeof key) continue;
+        memcpy(key, name, span);
+        key[span] = '\0';
+        double number = lumiv_dbl(member);
+        lumiev_report(NULL, verb, key, &number);
+        any = true;
+    }
+    return any;
+}
+
+/* A sheet's tap or submit `set` (tree_set()): each key written into the sheet's own state, every expression read
+ * before any key moves (FMT-16), then the sheet patched; the screen's local keys are not touched. True: `verb`
+ * reported what it wrote. */
+/* @cost O(keys x instr + state + trees x nodes x (classes + len + entries x tracks x entries x sets)) per action; keys <= LUMILANG_LOCAL_MAX, as sheet_written, luminode_merge, sheet_reported and sheet_patch */
+static bool sheet_set(const ctx_t *context, lumiv_t set, const char *verb)
+{
+    int slot = 0;
+    while (slot < LUMILANG_SHEETS && !(s_sheets[slot].at && s_sheets[slot].p.doc == context->doc)) slot++;
+    if (slot == LUMILANG_SHEETS || s_unloaded) return false;
+    luminode_doc_t *written = sheet_written(context, set), *was = s_sheets[slot].p.state;
     luminode_doc_t *state = written && was ? luminode_merge(was, written, false, NULL) : written;
+    bool reported = state && sheet_reported(written, verb);
     if (state != written) luminode_free(written);
-    if (!state) return;   /* no room for the state: the parser and the merge log it */
+    if (!state) return false;   /* no room for the state: the parser and the merge log it */
     lumilang_state_give(state);
     sheet_patch(slot, lumilang_state_tree, true);
+    return reported;
 }
 #endif
 

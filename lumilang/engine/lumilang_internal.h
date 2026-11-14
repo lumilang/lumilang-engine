@@ -545,7 +545,7 @@ typedef struct {
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
     double (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
 #if LUMILANG_RECORDS
-    void (*sheet_set)(const ctx_t *context, lumiv_t set);   /* sheet_set(): a sheet's tap or submit `set` */
+    bool (*sheet_set)(const ctx_t *context, lumiv_t set, const char *verb);   /* sheet_set(): a sheet's tap or submit `set`; true: `verb` reported it */
 #endif
 } patch_hooks_t;
 static const patch_hooks_t s_patch_hooks;   /* defined in lumilang.c, once its functions are */

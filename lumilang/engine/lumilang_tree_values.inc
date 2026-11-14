@@ -130,8 +130,7 @@ static void tree_fire_report(ctx_t *context, uint16_t at, lumiv_t node, int verb
 static bool tree_set(const ctx_t *context, lumiv_t set, const char *name)
 {
     if (context->doc != s_doc_owned) {
-        s_patch_hooks.sheet_set(context, set);
-        return false;
+        return s_patch_hooks.sheet_set(context, set, name);
     }
     set_write(set.h, set.s);
     return name && set_reported(set.h, set.s, name);
