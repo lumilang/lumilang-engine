@@ -238,7 +238,12 @@ static lv_color_t tree_border_color(const tree_node_t *r)
     return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_style_prop_get_default(LV_STYLE_BORDER_COLOR).color;
 }
 
+/* Arc record `record`'s hosted block, which keeps its lit and unlit strokes; NULL for any other record. */
+/* @cost O(hosts) per call; as tree_host_of */
+static tree_arc_t *arc_block_of(const tree_node_t *record) { return record->kind == TK_ARC ? tree_host_of((uint16_t) (record - s_tree.n)) : NULL; }
+
 /* A property of the record's own paint, as a look's value; a property with no field (opacity, scale) at its identity. */
+/* @cost O(hosts) per call; as arc_block_of */
 static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
 {
     lv_style_value_t v = { .num = 0 };
@@ -250,15 +255,21 @@ static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
     case LP_BORDER: v.color = tree_border_color(r); break;   /* paint */
     case LP_OPA: v.num = LV_OPA_COVER; break;
     case LP_SCALE: v.num = LV_SCALE_NONE; break;
+    case LP_ARC: case LP_TRACK: {
+        const tree_arc_t *arc = arc_block_of(r);
+        if (arc) v.color = lp == LP_ARC ? arc->sweep : arc->track;
+        break;
+    }
     default: break;
     }
     return v;
 }
 
-/* Whether the record keeps `lp` in a field of its own: a text colour on an image is not drawn. */
+/* Whether the record keeps `lp` in a field of its own: a text colour on an image is not drawn, strokes only an arc has. */
 static bool tlook_fielded(const tree_node_t *r, uint8_t lp)
 {
     if (lp == LP_TEXT) return r->kind != TK_IMAGE;
+    if (lp == LP_ARC || lp == LP_TRACK) return r->kind == TK_ARC;
     return lp == LP_BG || lp == LP_BG_OPA || lp == LP_RADIUS || lp == LP_TINT || lp == LP_BORDER;
 }
 
@@ -336,6 +347,11 @@ static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
     case LP_RADIUS: record_set_radius(r, (int16_t) v.num); break;
     case LP_BORDER: tree_border_set(r, v.color); break;   /* paint */
     case LP_SCALE: tlook_scale_repaint(r, v.num); break;   /* a box's; a picture's is its turn's (tlook_turn_put()) */
+    case LP_ARC: case LP_TRACK: {
+        tree_arc_t *arc = arc_block_of(r);
+        if (arc) *(lp == LP_ARC ? &arc->sweep : &arc->track) = v.color;
+        break;
+    }
     default: break;   /* opacity is read off the track at draw, as a box's scale is (tree_draw_layered()) */
     }
 }
@@ -706,7 +722,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
         colored |= lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
         c->base_fill |= lumiv_ok(patched(c, st, LUMIK_BACKGROUND_OPACITY)) || colored;
     }
-    look_node_t one = { .image = r->kind == TK_IMAGE };
+    look_node_t one = { .image = r->kind == TK_IMAGE, .arc = r->kind == TK_ARC };
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
     if (s_n_scr_entry && !colored && tree_card(r)) record_set_background(r, tree_card_look(LV_STYLE_BG_COLOR).color);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
@@ -889,7 +905,7 @@ static void tlook_native_tracks(tlook_t *l, const tree_node_t *r, const bool *na
 }
 
 /* A document track for each property in `own_lp`, at the record's own paint; one a record cannot draw is logged and counted. */
-/* @cost O(tracks) per node; tracks <= LP__N */
+/* @cost O(tracks) per node; tracks <= LP__N; bounded: tlook_field() looks up an arc's block only, one search of the hosts */
 static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const uint8_t *own_lp, uint8_t n_own_tracks)
 {
     look_track_t *track = tlook_own_tracks(l);
@@ -1422,9 +1438,16 @@ static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp, bool fill
 static void tlook_rebase(tree_node_t *r, bool filled)
 {
     tlook_t *l = s_tree.look[record_get_look(r) - 1];
-    static const uint8_t FIELD[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_RADIUS, LP_BORDER };
+    static const uint8_t FIELD[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_RADIUS, LP_BORDER, LP_ARC, LP_TRACK };
     for (uint8_t f = 0; f < sizeof FIELD; f++)
         if (tlook_fielded(r, FIELD[f])) tlook_rebase_field(r, l, FIELD[f], filled);
+}
+
+/* An arc record's looks take its strokes as their base once they exist and after a class pick restyled them (not `held`). */
+/* @cost O(tracks x tracks + nodes x tracks) per arc build or class pick; as tlook_rebase */
+static void arc_look_rebase(tree_node_t *record, bool held)
+{
+    if (record->kind == TK_ARC && !held && record_get_look(record)) tlook_rebase(record, false);
 }
 
 /* A native state turned at `now`. */
