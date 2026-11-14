@@ -252,9 +252,6 @@ static lv_style_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t 
 /* The states a touch passes through; checked and disabled are the node's own, and stay. */
 #define LOOK_TRANSIENT (LV_STATE_PRESSED | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY | LV_STATE_HOVERED | LV_STATE_EDITED | LV_STATE_SCROLLED)
 
-/* The node's own look for `lp` as the glass shows it at rest in its own state - a checked paint when checked - and,
-   in `t`, its local paint at rest, which a look's write at rest covers. Read before any look is written. */
-
 /* A look's turn of a shape, drawn through its points. */
 /* @cost O(ptx x instr + depth x surfs) per write; as line_layout and line_repaint */
 static void look_turn_shape(line_draw_t *shape, lv_style_value_t v)
@@ -611,14 +608,12 @@ static void look_layer_said(uint32_t need, uint32_t free_biggest)
 
 static const lv_state_t STATE_LV[] = { LV_STATE_PRESSED, LV_STATE_CHECKED, LV_STATE_DISABLED, LV_STATE_FOCUSED,
                                        LUMILANG_STATE_DRAGGING, LV_STATE_EDITED };
-typedef struct { value_user_t u; const look_node_t *n; } look_user_t;
 static const char LOOK_NAMES[] = "pressed checked disabled focused dragging edited ";
 
 /* An interaction state as a read-only name (STATE_LV's order), else the context's key; none without a context. */
 /* @cost O(1) per lookup; bounded: six names, then as value_lookup */
 static bool look_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
-    const look_user_t *lu = user;
     const char *f = LOOK_NAMES;
     unsigned k = 0;
     for (const char *sp; (sp = strchr(f, ' ')); f = sp + 1, k++) {
@@ -626,13 +621,13 @@ static bool look_lookup(void *user, const char *name, unsigned len, value_result
         *out = (value_result_t) { .number = s_look_record_state(STATE_LV[k]) ? 1.0f : 0.0f };
         return true;
     }
-    return value_lookup((void *) &lu->u, name, len, out);
+    return value_lookup(user, name, len, out);
 }
 
 /* A `while` entry's condition, the value string in its `state`, read now; `c` NULL on an interaction event, where a
  * key of the state reads as absent. @req FMT-29 */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes */
-static bool look_holds(const ctx_t *c, const look_node_t *n, const look_entry_t *en)
+static bool look_holds(const ctx_t *c, const look_entry_t *en)
 {
     ctx_t at;
     if (!c) {   /* a press: the state as the screen holds it, in the entry's scope and instance */
@@ -644,8 +639,8 @@ static bool look_holds(const ctx_t *c, const look_node_t *n, const look_entry_t 
     lumiv_t st = lumiv_get(en->en, LUMIK_STATE);
     value_context_t x;
     value_result_t r;
-    look_user_t lu = { { c, st.s, NULL }, n };
-    return value_read(c, st, repeat_i_of(c), repeat_total_of(c), &x, &r, NULL, look_lookup, &lu) && (r.is_text ? r.length != 0 : number_nonzero(r.number));
+    value_user_t user = { c, st.s, NULL };
+    return value_read(c, st, repeat_i_of(c), repeat_total_of(c), &x, &r, NULL, look_lookup, &user) && (r.is_text ? r.length != 0 : number_nonzero(r.number));
 }
 
 /* A one-shot's trigger: it plays through, and a trigger mid-play does not restart it; true when it starts now. */
@@ -683,7 +678,7 @@ static bool look_watch_moved(const look_entry_t *entry, double value)
 static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
 {
     if (en->cond == LC_BIND) {
-        return look_want(n, en, look_holds(c, n, en), now);
+        return look_want(n, en, look_holds(c, en), now);
     }
     if (en->cond != LC_CHANGE || !en->repeat || !is_cond_ref(en->en)) return false;
     double v;
@@ -991,7 +986,7 @@ static bool look_restore(look_node_t *n)
 static void look_stand(ctx_t *c, look_node_t *n, look_entry_t *en, uint32_t now)
 {
     if (en->cond == LC_STATE || en->cond == LC_BIND) {
-        bool on = en->cond == LC_STATE ? s_look_record_state(en->state) : look_holds(c, n, en);
+        bool on = en->cond == LC_STATE ? s_look_record_state(en->state) : look_holds(c, en);
         if (on && !en->holds) en->since = now;
         en->wants = on;
         bool carried = en->holds && !on && now - en->since < look_min_ms(n, en);   /* a press carried across the rebuild, still inside `min` */
