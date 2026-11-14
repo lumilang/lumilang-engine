@@ -1248,13 +1248,8 @@ static LUMIM_LEAN bool scene_text_inverse(int32_t numerator, bool negative, uint
 /* @cost O(1) per text; bounded: four scene_text_inverse()s */
 static LUMIM_LEAN bool scene_text_invert(scene_text_t *x)
 {
-    uint32_t high[2], low[2];   /* map[0][0] x map[1][1] and map[0][1] x map[1][0] as signed two-word products, Q32 px^2 per texel^2 */
-    for (int term = 0; term < 2; term++) {
-        int32_t a = x->map[0][term], b = x->map[1][!term];
-        fixed_multiply_wide(a < 0 ? 0u - (uint32_t) a : (uint32_t) a, b < 0 ? 0u - (uint32_t) b : (uint32_t) b, &high[term], &low[term]);
-        if ((a < 0) != (b < 0)) high[term] = ~high[term] + !low[term], low[term] = 0u - low[term];
-    }
-    uint32_t area_high = high[0] - high[1] - (low[0] < low[1]), area_low = low[0] - low[1];
+    uint32_t area_high, area_low;   /* map[0][0] x map[1][1] - map[0][1] x map[1][0], Q32 px^2 per texel^2 */
+    fixed_cross_wide(x->map[0][0], x->map[1][1], x->map[0][1], x->map[1][0], &area_high, &area_low);
     bool negative = area_high >> 31;
     if (negative) area_high = ~area_high + !area_low, area_low = 0u - area_low;
     if (!area_high && area_low < SCENE_TEXT_AREA_MIN) return false;
