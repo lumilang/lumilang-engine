@@ -588,11 +588,9 @@ typedef struct {
     uint16_t binding, interval_ms;
     int16_t  p;          /* 0..EASE_SPAN along the curve; overshoot passes the end */
     uint16_t inst;       /* ease_key(); EASE_NAME: a `repeat.binding` entry, read by name in expressions */
-    int8_t   shift, finest;   /* finest: EASE_GRID a turn or a size, 0 a reading, EASE_ANY an `at`, a name, a group's binding */
+    int8_t   shift;      /* 0: a whole-number reader's (ease_whole()); else the finest both ends keep (ease_live()) */
 } ease_slot_t;
 #define EASE_NAME 0x8000u
-#define EASE_GRID 12    /* 1/4096 */
-#define EASE_ANY 127
 static ease_slot_t *s_ease;
 static uint8_t s_n_ease;
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
@@ -611,7 +609,7 @@ static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
 }
 
 /* @cost O(eases) per tracked binding; as ease_find */
-static void ease_keep(uint16_t binding, int32_t inst, int32_t steps, int shift, int finest, bool name)
+static void ease_keep(uint16_t binding, int32_t inst, int32_t steps, int shift, bool name)
 {
     if (ease_find(binding, inst)) return;
     if (s_n_ease >= LUMILANG_EASE_SLOTS) {
@@ -631,16 +629,16 @@ static void ease_keep(uint16_t binding, int32_t inst, int32_t steps, int shift, 
     s_ease = grown;
     s_ease[s_n_ease++] = (ease_slot_t) {
         .from = steps, .to = steps, .last_ms = lv_tick_get(), .binding = binding, .p = EASE_SPAN,
-        .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)), .shift = (int8_t) shift, .finest = (int8_t) finest };
+        .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)), .shift = (int8_t) shift };
 }
 
-/* A reader in double: `v` as steps at the finest shift, at most `finest`, its range keeps. */
+/* A reader in double: `v` as steps at the finest shift its value keeps. */
 /* @cost O(eases) per tracked binding; as ease_keep */
-static void ease_track(uint16_t binding, int32_t inst, double v, int finest, bool name)
+static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
 {
     float value = number_of_double(v);
-    int shift = fixed_sweep_shift(value, finest);
-    ease_keep(binding, inst, number_scaled(value, 1, shift), shift, finest, name);
+    int shift = fixed_sweep_shift(value);
+    ease_keep(binding, inst, number_scaled(value, 1, shift), shift, name);
 }
 
 /* A patch for a value the device wrote itself (a drag, a `set`): what it moves lands now, past any role. @req UI-57 */

@@ -5,17 +5,24 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* Where `s` stands, in steps x 2^-(shift - `drop`). */
-static int32_t ease_now(const ease_slot_t *s, int drop)
+/* Where `s` stands, in steps x 2^-shift. */
+static int32_t ease_now(const ease_slot_t *s)
 {
-    return fixed_sweep(s->from, s->to, s->p, drop);
+    return fixed_sweep(s->from, s->to, s->p);
+}
+
+/* Where `s` stands as a value number. */
+/* @cost O(bits) per call; as number_of_steps */
+static float ease_float(const ease_slot_t *s)
+{
+    return number_of_steps(ease_now(s), s->shift);
 }
 
 /* Where `s` stands, for a reader still in double. */
-/* @cost O(bits) per call; bits <= 32, as number_of_int */
+/* @cost O(bits) per call; as ease_float */
 static double ease_double(const ease_slot_t *s)
 {
-    return number_to_double(number_of_steps(ease_now(s, 0), s->shift));   /* hazard: under 2^-126 it is 0 */
+    return number_to_double(ease_float(s));
 }
 
 /* An `ease` object's curve, the value role's when it names none. */
@@ -50,45 +57,36 @@ static void ease_go(ease_slot_t *s, int32_t from, int32_t to, int shift)
     lv_anim_delete(s, s_patch_hooks.ease_frame);
     lumilang_motion_t m = s_local_finger ? (lumilang_motion_t) { 0 } : ease_motion(s);
     s->shift = (int8_t) shift;
-    s->from = m.ms ? from : to;
+    s->from = from;
     s->to = to;
     s->p = m.ms ? 0 : EASE_SPAN;
     if (m.ms) anim_run(s, s_patch_hooks.ease_frame, 0, EASE_SPAN, m, 0);
 }
 
-/* `steps` x 2^-shift as steps x 2^-(shift + `by`), rounded as fixed_sweep(). */
-static int32_t ease_rescale(int32_t steps, int by)
-{
-    if (by >= 0) return steps ? (int32_t) ((uint32_t) steps << by) : 0;   /* hazard: in range by the caller's shift */
-    if (by < -21) steps >>= -by - 21, by = -21;   /* hazard: floored first, so one step off at most */
-    return fixed_sweep(steps, steps, 0, -by);
-}
-
-/* A reader in double on its ease: a target that moved starts a sweep, at the finest shift it and the start both keep. */
+/* A reader in double on its ease: a target that moved starts a sweep from where the value stands, at the finest shift
+ * both keep. */
 /* @cost O(eases) per eased value; as ease_find */
 static double ease_live(uint16_t binding, int32_t inst, double raw)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
     if (!s) return raw;
     float target = number_of_double(raw);
-    int shift = fixed_sweep_shift(target, s->finest);
-    if (shift < s->shift || number_scaled(target, 1, s->shift) != s->to) {
-        int32_t now = ease_now(s, 0);
-        shift = LV_MIN(shift, s->shift + fixed_sweep_shift(number_of_int(now), EASE_ANY));
-        ease_go(s, ease_rescale(now, shift - s->shift), number_scaled(target, 1, shift), shift);
+    if (number_scaled(target, 1, s->shift) != s->to) {   /* a target past the slot's 2^29 steps reads 2^29 + 64 or more */
+        float now = ease_float(s);
+        int shift = LV_MIN(fixed_sweep_shift(target), fixed_sweep_shift(now));
+        ease_go(s, number_scaled(now, 1, shift), number_scaled(target, 1, shift), shift);
     }
     return ease_double(s);
 }
 
-/* A whole-number reader on its ease (a reading on its own grid, a size in px or hundredths): where it stands, rounded. */
+/* A whole-number reader on its ease (a reading on its own grid, a size in px or hundredths): where it stands. */
 /* @cost O(eases) per eased value; as ease_find */
 static int32_t ease_whole(uint16_t binding, int32_t inst, int32_t raw)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
     if (!s) return raw;
-    int32_t to = (int32_t) ((uint32_t) raw << s->shift);   /* hazard: SPEC holds a reading (shift 0) and a size (12) in range */
-    if (to != s->to) ease_go(s, ease_now(s, 0), to, s->shift);
-    return ease_now(s, s->shift);
+    if (raw != s->to) ease_go(s, ease_now(s), raw, 0);   /* hazard: its slot is kept at shift 0 (ease_keep() from an int32) */
+    return ease_now(s);
 }
 
 /* A bound reading on its ease: where its slot stands, a reading that moved its new target (ease_live()). An object's
@@ -110,7 +108,7 @@ static uint8_t ease_slot_of(lumiv_t value)
 /* Where slot `ease - 1` stands as a reading: what one of its frames hands a record. */
 static int32_t ease_slot_reading(uint8_t ease)
 {
-    return ease_now(&s_ease[ease - 1], s_ease[ease - 1].shift);
+    return ease_now(&s_ease[ease - 1]);
 }
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
@@ -122,7 +120,7 @@ __attribute__((noinline)) static double ease_name(uint16_t entry, int32_t inst, 
         if (s) return ease_double(s);
     }
     double raw = lumiv_dbl(el);
-    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, EASE_ANY, true);
+    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);
     return ease_live(entry, inst, raw);
 }
 
