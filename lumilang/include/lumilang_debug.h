@@ -21,7 +21,7 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
  * session keeps it continuous rather than inferring it from pixels. False
  * for a node that is not a line or has no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
-#if LUMILANG_TEST_COUNTERS
+#if LUMILANG_TEST_HOOKS
 /* Test-only, records: line `id`'s points as its draw takes them, in its own box, at most `cap` x,y pairs into `xy`;
  * how many it holds, -1 for no line of that name. */
 int lumilang_line_debug_points(const char *id, int32_t *xy, int cap);
