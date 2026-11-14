@@ -65,9 +65,9 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
 static lv_area_t s_line_dirty[LINE_DIRTY];
 static uint8_t s_n_line_dirty;
 
-static int64_t line_area_px(const lv_area_t *a)
+static uint32_t line_area_px(const lv_area_t *area)
 {
-    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+    return (uint32_t) (area->x2 - area->x1 + 1) * (uint32_t) (area->y2 - area->y1 + 1);   /* wraps past 2^32 px, off any glass: a join still covers both */
 }
 
 /* `a` joined to the area it costs least to grow, where the join draws no more than the two apart; else kept apart while
@@ -76,14 +76,14 @@ static int64_t line_area_px(const lv_area_t *a)
 static void line_dirty_add(const lv_area_t *a)
 {
     int best = -1;
-    int64_t grow = INT64_MAX;
+    int32_t best_growth = INT32_MAX;
     for (int i = 0; i < s_n_line_dirty; i++) {
         lv_area_t u = s_line_dirty[i];
         area_join(&u, a);
-        int64_t g = line_area_px(&u) - line_area_px(&s_line_dirty[i]) - line_area_px(a);
-        if (g < grow) { grow = g; best = i; }
+        int32_t growth = (int32_t) (line_area_px(&u) - line_area_px(&s_line_dirty[i]) - line_area_px(a));   /* exact below 2^31 px */
+        if (growth < best_growth) { best_growth = growth; best = i; }
     }
-    if (best >= 0 && (grow <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], a);
+    if (best >= 0 && (best_growth <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], a);
     else s_line_dirty[s_n_line_dirty++] = *a;
 }
 
