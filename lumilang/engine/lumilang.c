@@ -1953,7 +1953,8 @@ static int layer_named(const char *name)
 }
 
 /* A press on the system layer goes to the topmost layer whose records take it, else through to the top layer and the
- * app; the layers are drawn bottom to top over what lies beneath them; the display going takes every one with it. */
+ * app; the layers are drawn bottom to top over what lies beneath them, from the one that covers the glass (layer_cover());
+ * the display going takes every one with it. */
 /* @cost O(layers x (trees + nodes x tracks + shapes x pts x rows x w + nodes x depth + cands x cands x depth)) per event; layers <= LUMILANG_LAYERS, as tree_sheet_on */
 static void layer_plane_event(lv_event_t *event)
 {
@@ -1971,11 +1972,14 @@ static void layer_plane_event(lv_event_t *event)
             s_layers.pressed = info->res ? (uint8_t) (layer + 1) : 0;
             if (tree) tree_leave(was);
         }
-    } else if (code == LV_EVENT_DRAW_MAIN || s_layers.pressed) {
-        for (int layer = 0; layer < s_layers.count; layer++) {
-            tree_t *tree = code == LV_EVENT_DRAW_MAIN || layer + 1 == s_layers.pressed ? layer_tree(layer) : NULL;
+    } else if (code == LV_EVENT_DRAW_MAIN) {
+        for (int layer = LV_MAX(layer_cover(), 0); layer < s_layers.count; layer++) {
+            tree_t *tree = layer_tree(layer);
             if (tree) tree_sheet_on(tree, event);
         }
+    } else if (s_layers.pressed) {
+        tree_t *tree = layer_tree(s_layers.pressed - 1);
+        if (tree) tree_sheet_on(tree, event);
     }
 }
 

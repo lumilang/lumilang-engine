@@ -174,6 +174,34 @@ static void tree_scale_invalidate(const tree_node_t *r, int32_t scale)
 #else
 /* -------------------------------------------------------------------------------------------------- refresh loop -- */
 
+/* The live tree of the document up in `layer`, or NULL. */
+/* @cost O(trees) per call; trees = the trees alive */
+static tree_t *layer_tree(int layer)
+{
+    int slot = s_layers.slot[layer] - 1;
+    for (tree_t *tree = slot < 0 ? NULL : s_tree_list; tree; tree = tree->next)
+        if (tree->doc == s_sheets[slot].p.doc && tree_live(tree)) return tree;
+    return NULL;
+}
+
+/* layers: the topmost layer whose root fills the whole glass opaquely, under which nothing shows and nothing is drawn
+ * (UI-22); -1 with none. A tree that fades or scales anything never covers: its root may show the glass through. */
+/* @cost O(layers x trees) per call; layers <= LUMILANG_LAYERS, as layer_tree */
+static int layer_cover(void)
+{
+    for (int layer = s_layers.count - 1; layer >= 0; layer--) {
+        tree_t *tree = layer_tree(layer), *was = tree ? tree_enter(tree) : NULL;
+        if (!tree) continue;
+        const tree_node_t *root = s_tree.n;
+        lv_area_t box;
+        tree_area(root, &box);
+        bool covers = !s_tree.fades && tree_shown(root) && tree_fill_covers(root) && lv_area_is_in(&s_sheets[s_layers.slot[layer] - 1].room, &box, 0);   /* a layer's room is the glass */
+        tree_leave(was);
+        if (covers) return layer;
+    }
+    return -1;
+}
+
 #if LUMILANG_TREE_REFR
 _Static_assert(TREE_INV_MAX <= LV_INV_BUF_SIZE, "the joined areas are shown in the display's own list while they are drawn");
 
@@ -311,22 +339,25 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
 }
 
 /* One band of an area drawn into the display's buffer and flushed, for a screen of records: LVGL's bottom layer where
- * the screen does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them. */
-/* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw, and LVGL's walk of what its three layers hold */
+ * the screen does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them; under
+ * a layer that covers the glass, that layer and those above it alone. */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw, layer_cover, and LVGL's walk of what its three layers hold */
 static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last)
 {
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
-    if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
-    lv_draw_rect_dsc_t ground;
-    lv_draw_rect_dsc_init(&ground);
-    ground.bg_color = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
-    ground.bg_opa = lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
-    lv_area_t screen;
-    lv_obj_get_coords(s_tree.root, &screen);
-    if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
-    tree_draw_all(layer, c, band);
-    if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
+    if (layer_cover() < 0) {
+        if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
+        lv_draw_rect_dsc_t ground;
+        lv_draw_rect_dsc_init(&ground);
+        ground.bg_color = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
+        ground.bg_opa = lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
+        lv_area_t screen;
+        lv_obj_get_coords(s_tree.root, &screen);
+        if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
+        tree_draw_all(layer, c, band);
+        if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
+    }
     if (tree_layer_draws(d->sys_layer)) lv_obj_refr(layer, d->sys_layer);
     layer->all_tasks_added = true;
     while (layer->draw_task_head) {
