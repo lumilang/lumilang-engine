@@ -318,7 +318,10 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
     bool remote = name && image_is_link(name, bytes);
     if (!remote) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
-    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
+    if (!name && lumiv_ok(value)) {
+        if (lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
+        kind_refused();   /* a number or a flag names no picture: the placeholder, counted (UI-142) */
+    }
     if (name && !remote) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     if (remote) return reads | tree_picture_link(context, record, node, name, bytes, build);
