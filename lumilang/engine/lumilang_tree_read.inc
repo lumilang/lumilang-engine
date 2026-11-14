@@ -17,9 +17,8 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
     char tb[LUMILANG_TEXT_MAX];
     const char *shown = NULL;
     if (lumiv_ok(txt)) {
-        lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
         bool reads = false;
-        shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, sv, txt, tb, sizeof tb, &reads);
+        shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, txt, tb, sizeof tb, &reads);
         if (reads || state_binding(txt)) { r->flags |= TF_DYN; r->bound |= TREE_READS_TEXT; }
     }
     if (!shown) shown = "";

@@ -1,7 +1,7 @@
 /* living_room is operated through render.wasm's resident instance, the docs page's own path, its state re-sent every frame as a
  * server would: a tap on a lamp reports light.toggle from that lamp, a drag down or up on a blind reports cover.set from the blind
  * once, on the lift, with a value above or below where it stood, and a tap on a blind reports nothing. A drag that starts on a lamp
- * in front of the door is the door's and no lamp is toggled; where two lamps' areas overlap the nearer centre is tapped. The picture follows the state.
+ * in front of the door is the door's and no lamp is toggled, as is one that starts on the door and crosses a lamp; where two lamps' areas overlap the nearer centre is tapped. The picture follows the state.
  *
  *   node lumilang/examples/living_room/test_taps.mjs [render.wasm]
  */
@@ -117,6 +117,17 @@ for (const id of ["blind_w", "blind_d"]) {
     settle(START);
     const wobble = drag([x, y], [x + 1, y + 2], START, 2);
     check(one(wobble, "light.toggle", lamp), `a press on ${lamp} that moves 2 px is still its tap (${JSON.stringify(wobble)})`);
+  }
+  /* A drag that starts on the door clear of a lamp and crosses that lamp stays the door's: no light.toggle. */
+  for (const lamp of ["lamp1", "lamp2"]) {
+    const [x] = centre(lamp), door = w.blind_d, below = w[lamp].y + w[lamp].h + 30, past = w[lamp].y - 20;
+    check(x > door.x && x < door.x + door.w && below < door.y + door.h, `${lamp}: the crossing drag starts on blind_d, 30 px below ${lamp}`);
+    const high = { ...START, blind_d: 80 };
+    settle(high);
+    const across = drag([x, below], [x, past], high, 16);
+    check(one(across, "cover.set", "blind_d") && across[0].value < 80,
+      `a drag up that starts on blind_d below ${lamp} and crosses it reports cover.set from blind_d once, no light.toggle (${JSON.stringify(across)})`);
+    settle(START);
   }
   const [x3, y3] = centre("lamp3");
   const away = drag([x3, y3], [x3, y3 + 40], START);
