@@ -107,7 +107,6 @@ LUMILANG_HOT_END
 #include "lumilang_report.inc"
 #include "lumilang_set.inc"
 #include "lumilang_action.inc"
-#include "lumilang_press.inc"
 #include "lumilang_hit.inc"
 #include "lumilang_zone.inc"
 #include "lumilang_drag.inc"
@@ -896,25 +895,43 @@ size_t lumilang_names_debug_cap(void) { return s_names_owned ? s_names_owned->ca
 
 int lumilang_scope_debug_compiles(void) { return s_scopes_owned ? s_scopes_owned->n_u : 0; }
 
-/* @cost O(ptx x instr + pts) per call; test-only, as line_settle and line_flow_point */
-bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
-{
-    (void) line; (void) permille; (void) x; (void) y;
-    return false;   /* a flowing line is object-built only */
-}
-
-#if LUMILANG_TEST_HOOKS   /* as a second caller the reader un-inlines the flow helpers: never in the render harness */
-/* Test-only: the line the document calls `id`, in any tree alive, entered (*was to leave) and settled as its draw takes it. */
-/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as tree_find_record and line_settle */
-static line_draw_t *line_debug_named(const char *id, tree_t **was)
+#if LUMILANG_TREE_DUMP
+/* Test and tool builds: the line the document calls `id`, in any tree alive, entered (*was to leave). */
+/* @cost O(trees x nodes x (depth + len)) per call; as tree_find_record */
+static line_draw_t *line_named(const char *id, tree_t **was)
 {
     tree_t *holder;
     int at = id ? tree_find_record(id, strlen(id), &holder) : -1;
     if (at < 0) return NULL;
     *was = tree_enter(holder);
     line_draw_t *line = tree_line_of((uint16_t) at);
+    if (!line) tree_leave(*was);
+    return line;
+}
+
+/* @cost O(trees x nodes x (depth + len)) per call; as line_named */
+bool lumilang_line_debug_state(const char *id, uint32_t *phase_ms, uint32_t *loop_ms)
+{
+    tree_t *was;
+    const line_draw_t *line = line_named(id, &was);
+    if (!line) return false;
+    bool flows = line->flow_active;
+    if (flows) {
+        *phase_ms = line->x->flow_phase_ms;
+        *loop_ms = line->x->flow_loop_ms;
+    }
+    tree_leave(was);
+    return flows;
+}
+#endif
+
+#if LUMILANG_TEST_HOOKS   /* as a second caller the reader un-inlines the flow helpers: never in the render harness */
+/* Test-only: line_named's line, settled as its draw takes it. */
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as line_named and line_settle */
+static line_draw_t *line_debug_named(const char *id, tree_t **was)
+{
+    line_draw_t *line = line_named(id, was);
     if (line) line_settle(line);
-    else tree_leave(*was);
     return line;
 }
 
@@ -1946,6 +1963,13 @@ lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, con
     lumilang_err_t result = lumilang_load_into_local(s_overlay, doc_json, state_json, report);
     if (result != LUMILANG_OK) lumilang_overlay_close();
     return result;
+}
+
+lumilang_err_t lumilang_overlay_patch(const char *state_json)
+{
+    if (s_overlay) return lumilang_patch_into(s_overlay, state_json);
+    LUMILOG(W, 227, "overlay state not patched: no overlay is up");
+    return LUMILANG_ERR_INVALID_STATE;
 }
 
 void lumilang_overlay_close(void)
