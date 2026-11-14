@@ -517,7 +517,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
         scope_read_in(c, node.s);
         c->cls_valid = false;
     }
-    build_line_shape_in(c, NULL, node, closed, line);
+    build_line_shape_in(c, node, closed, line);
     c->route_gap = gap_outer;
     if (!tree_turn_tracked(c, line, node)) return false;
     lumiv_t motion = P(c, node, LUMIK_MOTION);
