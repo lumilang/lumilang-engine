@@ -171,6 +171,22 @@ LUMIM_CALL double fx_sin_d(double a)
 }
 
 /* ------------------------------------------------------ fixed point --- */
+/* `height` x `offset` / `range`, toward zero as C divides, for |offset| <= |range| <= 2^30 (a reading from its bound range's
+ * start, ends under 2^29); a range of 0 reads as 1. In 32 bits: `height`'s bits from the top, the remainder under |range|. */
+/* @cost O(bits) per call; bits <= 31, `height`'s */
+LUMIM_FN int32_t scaled_toward_zero(int32_t height, int32_t offset, int32_t range)
+{
+    uint32_t length = height < 0 ? 0u - (uint32_t) height : (uint32_t) height;
+    uint32_t part = offset < 0 ? 0u - (uint32_t) offset : (uint32_t) offset;
+    uint32_t whole = range < 0 ? 0u - (uint32_t) range : range ? (uint32_t) range : 1u, quotient = 0, rest = 0;
+    for (int bit = length ? 31 - __builtin_clz(length) : -1; bit >= 0; bit--) {
+        quotient <<= 1;
+        rest = (rest << 1) + (length >> bit & 1u ? part : 0u);   /* under 3 x 2^30 */
+        while (rest >= whole) rest -= whole, quotient++;
+    }
+    return ((height < 0) ^ (offset < 0) ^ (range < 0)) ? -(int32_t) quotient : (int32_t) quotient;
+}
+
 /* `value` / 2^`shift` rounded to nearest, ties to even; shift 1..62, |value| <= 2^62 (an arithmetic >> floors). */
 LUMIM_FN inline int64_t q16_shift_round(int64_t value, unsigned shift)
 {
