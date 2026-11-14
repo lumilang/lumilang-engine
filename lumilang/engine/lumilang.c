@@ -652,7 +652,8 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
      * a height. */
     lv_obj_update_layout(scr);
     if (s_n_keep) restore_scroll(scr);
-    /* The layers and the realised windows count too; the layers are this document's. */
+    if (s_mem_refused == mark) tree_groups_layout(scr);   /* never a group half built */
+    /* The layers, the realised windows and the groups' layout count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
     if (err != LUMILANG_OK) layers_clear();
     else focus_end(scr, true);   /* after the windows: a list's rows are stops too */
@@ -667,7 +668,6 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
     lumilang_err_t err = build_screen_reads(scr, p, report);
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK) tree_groups_layout(scr);
     luminode_names_release();
     return err;
 }
@@ -1728,12 +1728,12 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     lumilang_err_t err = render_tree(parent, p, report, false, false);
     if (err == LUMILANG_OK) {
         lv_obj_update_layout(parent);
+        if (s_mem_refused == mark) tree_groups_layout(parent);   /* never a group half built */
         err = mem_verdict(mark, report->nodes);
         if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
     }
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK) tree_groups_layout(parent);
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         sheet_clear(parent, true);
