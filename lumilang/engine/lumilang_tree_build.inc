@@ -11,8 +11,9 @@
  * arrives moves no sibling (size_default()). Its picture and tint are the bound table's (lumilang_tree_values_bound.inc). */
 static void tree_image(tree_node_t *r)
 {
-    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, w) : IMAGE_SIDE);
-    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, h) : IMAGE_SIDE);
+    const lv_image_dsc_t *picture = tree_picture_of(r);
+    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, w) : IMAGE_SIDE);
+    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, h) : IMAGE_SIDE);
 }
 
 /* A stated bound on a size, else `dflt`, held to int16. */
@@ -25,10 +26,10 @@ static int16_t tree_bound(lumiv_t v, int32_t dflt)
 /* `min_*` and `max_*`: a floor and a ceiling on a worked-out size. */
 static void tree_bounds(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    r->min_w = tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0);
-    r->min_h = tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0);
-    r->max_w = tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX);
-    r->max_h = tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX);
+    record_set_min_width(r, tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0));
+    record_set_min_height(r, tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0));
+    record_set_max_width(r, tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX));
+    record_set_max_height(r, tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX));
 }
 
 /* `grow` as a flex weight along the parent's flow; `fill` along it is a weight of 1, as is a spacer's. */
@@ -37,8 +38,8 @@ static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     lumiv_t grow = P(c, node, LUMIK_GROW);
     bool fills = (pkind == TK_ROW ? r->w_spec : r->h_spec) == TS_FILL;
     int32_t weight = lumiv_ok(grow) ? lumiv_int(grow, 0) : fills;
-    r->grow = (uint8_t) tree_clamp(0, weight, 255);
-    if (r->kind == TK_SPACER && fills) r->grow = 1;
+    record_set_grow(r, (uint8_t) tree_clamp(0, weight, 255));
+    if (r->kind == TK_SPACER && fills) record_set_grow(r, 1);
 }
 
 /* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs, a spacer
@@ -66,17 +67,16 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool r
 /* @cost O(classes) per node; as tree_length */
 static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    int16_t pad = tree_length(c, node, LUMIK_PADDING);
-    for (int side = 0; side < 4; side++) r->pad[side] = pad;
-    r->gap = lumiv_ok(tree_key(c, node, LUMIK_GAP)) ? tree_length(c, node, LUMIK_GAP) : s_tree.theme_gap;
-    r->justify = tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START);
-    r->align = tree_place(P(c, node, LUMIK_ALIGN), 0xFF);   /* 0xFF: unstated, items centre in a track at the start */
+    record_set_padding(r, (int16_t) tree_length(c, node, LUMIK_PADDING));
+    record_set_gap(r, lumiv_ok(tree_key(c, node, LUMIK_GAP)) ? tree_length(c, node, LUMIK_GAP) : s_tree.theme_gap);
+    record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START));
+    record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
     if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
     int voc = lumiv_vocab(scroll);
-    int16_t lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
-    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_X; r->pad[2] += lane; }
-    if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_Y; r->pad[1] += lane; }
+    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_X;
+    if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_Y;
+    if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
 }
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks;
@@ -119,19 +119,20 @@ static bool tree_record_room(void)
 static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     r->w_spec = r->h_spec = (int16_t) LUMILANG_PX(24);
-    r->max_w = r->max_h = INT16_MAX;
-    r->justify = LV_FLEX_ALIGN_START;
-    r->align = 0xFF;
-    r->bg = token_by_id(LUMIVV_DANGER);
-    r->bg_opa = LV_OPA_COVER;
-    r->radius = s_box.card_radius;
+    record_set_max_width(r, INT16_MAX);
+    record_set_max_height(r, INT16_MAX);
+    record_set_justify(r, LV_FLEX_ALIGN_START);
+    record_set_align(r, 0xFF);
+    record_set_background(r, token_by_id(LUMIVV_DANGER));
+    record_set_background_opacity(r, LV_OPA_COVER);
+    record_set_radius(r, s_box.card_radius);
     bool cell = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]);
     uint8_t place = cell ? tree_lay(&s_tree.n[r->parent])->place : 0;   /* read ahead of the blocks moving */
-    if (s_box.card_border || cell) {
+    record_set_border(r, s_box.card_border);
+    if (cell) {
         tree_lay_t *lay = tree_lay_make(r);
         if (!lay) return false;
-        lay->border = s_box.card_border;
-        if (cell) lay->cell = (uint8_t) (1 | (place & 3) << 4 | (place >> 2) << 6);   /* DEC-265 1: its own cell, the card that states its size placed in it (SPEC section 3, Grid) */
+        lay->cell = (uint8_t) (1 | (place & 3) << 4 | (place >> 2) << 6);   /* DEC-265 1: its own cell, the card that states its size placed in it (SPEC section 3, Grid) */
     }
     if (s_tree_trial) return true;
     unsigned length = 0;
@@ -148,8 +149,8 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
 {
     tree_node_t *r = &s_tree.n[at];
     if (s_reach_hook && !s_tree_trial && !(r->flags & TF_HIDDEN)) reach(node);   /* a split document's screen reached (lumilazy.h) */
-    r->color = r->parent == TREE_NONE ? s_tree.color : tree_color_down(&s_tree.n[r->parent]);
-    if (r->press_kind & TREE_PLACEHOLDER) return tree_placeholder_read(c, r, node);
+    record_set_color(r, r->parent == TREE_NONE ? s_tree.color : tree_color_down(&s_tree.n[r->parent]));
+    if (record_get_press_kind(r) & TREE_PLACEHOLDER) return tree_placeholder_read(c, r, node);
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);
     if (s_tree_trial) tree_font_read(c, r, node);
@@ -306,7 +307,6 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
     r->parent = parent;
     r->first = r->next = TREE_NONE;
     r->kind = (uint8_t) kind;
-    r->value = -1;
     return s_tree.count++;
 }
 
@@ -325,7 +325,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     if (added < 0) return -1;
     uint16_t at = (uint16_t) added;
     tree_node_t *r = &s_tree.n[at];
-    r->press_kind = marks;
+    record_set_press_kind(r, marks);
     scope_read_in(c, node.s);
     c->cls_valid = false;
     s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
