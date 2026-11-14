@@ -819,7 +819,8 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 static bool tree_passed_over(uint16_t at, lumiv_t state)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!s_wr_on || !record_get_keys(r) || (record_get_keys(r) & write_mask())) return false;
+    uint32_t keys = s_wr_on ? record_get_keys(r) : 0u;
+    if (!keys || (keys & write_mask())) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
     const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
     if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
@@ -827,25 +828,6 @@ static bool tree_passed_over(uint16_t at, lumiv_t state)
     if (s_keys_verify) return false;
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
     return true;
-}
-
-/* The key buckets a record's patch reads are noted from here (s_rd_on) until tree_keys_close(); what was being noted
- * comes back for it. */
-static uint16_t tree_keys_open(void)
-{
-    uint16_t outer = (uint16_t) ((s_rd_on ? 0x100u : 0u) | s_rd_keys);
-    s_rd_on = true;
-    s_rd_keys = 0;
-    return outer;
-}
-
-/* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
- * keys it read before), and the noting goes on as it was (`outer`). */
-static void tree_keys_close(uint16_t at, uint16_t outer)
-{
-    record_set_keys(&s_tree.n[at], (uint8_t) (record_get_keys(&s_tree.n[at]) | s_rd_keys));
-    s_rd_keys |= (uint8_t) outer;
-    s_rd_on = (outer & 0x100u) != 0;
 }
 
 /* List `at`, realised as it scrolls, patched in place: its length read anew, and the item that led its view in `was`
@@ -888,7 +870,7 @@ static void tree_patch_one(lumiv_t state)
     uint16_t records = s_tree.count, looks = s_tree.n_look;
     for (uint16_t at = 0; at < records; at++) {
         if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
-        uint16_t noted = tree_keys_open();
+        uint32_t noted = tree_keys_open();
         bool hidden = s_tree.n[at].flags & TF_HIDDEN;
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
