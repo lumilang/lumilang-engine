@@ -749,12 +749,12 @@ void *lumilang_tree_scroller_debug(const char *id, size_t length)
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window)
 {
     tree_t *was = tree_enter_of(scroller);
-    tree_node_t *r = scroller;
+    tree_node_t *record = scroller;
     int32_t before, after;
-    tree_scroll_room(r, &before, &after);
+    tree_scroll_room(record, &before, &after);
     int32_t end = LV_MAX(0, before + after);
-    tree_scroll_put(r, tree_clamp(0, offset, end));
-    const tree_virt_t *list = tree_virt_of((uint16_t) (r - s_tree.n));
+    tree_scroll_put(record, tree_clamp(0, offset, end));
+    const tree_virt_t *list = tree_virt_of((uint16_t) (record - s_tree.n));
     if (window) *window = list ? &list->pub : NULL;
     tree_leave(was);
     return end;
