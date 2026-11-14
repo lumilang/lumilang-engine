@@ -865,6 +865,56 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
     return false;   /* a flowing line is object-built only */
 }
 
+#if LUMILANG_TEST_COUNTERS
+/* Test-only: the line the document calls `id`, in any tree alive, entered (*was to leave) and settled as its draw takes it. */
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as tree_find_record and line_settle */
+static line_draw_t *line_debug_named(const char *id, tree_t **was)
+{
+    tree_t *holder;
+    int at = id ? tree_find_record(id, strlen(id), &holder) : -1;
+    if (at < 0) return NULL;
+    *was = tree_enter(holder);
+    line_draw_t *line = tree_line_of((uint16_t) at);
+    if (line) line_settle(line);
+    else tree_leave(*was);
+    return line;
+}
+
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as line_debug_named */
+int lumilang_line_debug_points(const char *id, int32_t *xy, int cap)
+{
+    tree_t *was;
+    line_draw_t *line = line_debug_named(id, &was);
+    if (!line) return -1;
+    int count = line->n;
+    for (int index = 0; index < count && index < cap; index++) {
+        xy[2 * index] = (int32_t) line->pt[index].x;
+        xy[2 * index + 1] = (int32_t) line->pt[index].y;
+    }
+    tree_leave(was);
+    return count;
+}
+
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as line_debug_named, flow_path_measure and flow_path_point */
+bool lumilang_line_debug_flow(const char *id, int permille, int32_t *x, int32_t *y)
+{
+    tree_t *was;
+    line_draw_t *line = line_debug_named(id, &was);
+    if (!line) return false;
+    bool flows = line->n >= 2 && line->x->flow_kept;
+    if (flows) {
+        const flow_kept_t *path = flow_path_measure(line);
+        lv_point_precise_t point = line->pt[0];
+        double length = flow_path_length(path);
+        if (length > 0) flow_path_point(line, path, permille * length / 1000, &point);
+        *x = (int32_t) point.x;
+        *y = (int32_t) point.y;
+    }
+    tree_leave(was);
+    return flows;
+}
+#endif
+
 /* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
  * resumed session keeps a flow continuous rather than inferring it from
  * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
