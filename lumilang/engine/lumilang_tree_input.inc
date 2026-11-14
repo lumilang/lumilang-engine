@@ -42,7 +42,7 @@ static struct {
     bool sent, runs;      /* the long press came; the pressed record states a run */
 } s_tree_run;
 
-/* A held button's run, as LVGL's long press repeat reaches repeat_gate(): a repeat LV_INDEV_DEF_LONG_PRESS_REP_TIME
+/* A held button's run: a repeat LV_INDEV_DEF_LONG_PRESS_REP_TIME
  * after the long press and after each one since, a step where repeat_due() lets it through. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr) per move; as tree_fire */
 static void tree_repeat(ctx_t *c, tree_node_t *pressed)

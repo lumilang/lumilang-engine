@@ -17,9 +17,6 @@
 #include "lumilang_math.h"
 #include "luminode.h"
 
-/* 0 in a records build: a test on it is constant, so the object path's functions are never emitted there. */
-#define OBJECT_PATH (!LUMILANG_RECORDS)
-
 /* A compiled value (lumilang_value.inc): its program (heap, freed by value_free()), its size and key count. Zero-init
  * safe; of a by-value copy, exactly one may be freed. @req UI-44 @req FMT-29 */
 typedef struct {
@@ -98,7 +95,7 @@ static bool s_grown;
 
 /* A document AND an index into it: a handle indexes one particular node array,
  * so the array travels with it or document and state handles are silently
- * interchangeable. `lumip_entry_t.binding` is the one bare index. `s`: the
+ * interchangeable. `s`: the
  * component scope it is read in (lumilang_scope.inc), 0 the document; a member
  * inherits it, and one that is `{"param": ...}` reads as the value it names.
  * @req FMT-2 @req CAP-3 @req UI-58 */
@@ -485,7 +482,6 @@ typedef struct {
 } ctx_t;
 
 /* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
-static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
 
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
@@ -495,7 +491,6 @@ int lumilang_fast_debug(int *eases);
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
-static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
