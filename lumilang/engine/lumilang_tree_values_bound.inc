@@ -395,9 +395,9 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     return shown;
 }
 
-/* An image's tint as the objects set it: the node's own (tint_read(), tint_set()'s read) over its last class's, the
- * foreground where neither states one. An own tint whose value is absent keeps the class's, with none LVGL's default
- * recolour, and at a patch the last colour. A look over the tint goes back over the new one. */
+/* An image's tint: the node's own (tint_read()) over its last class's, the foreground where neither states one. An own
+ * tint whose value is absent keeps the class's, with none LVGL's default recolour, and at a patch the last colour. A
+ * look over the tint goes back over the new one. @req UI-60 @lumilang-cap tint_state */
 /* @cost O(texts + instr + classes + nodes x tracks) per read; as tint_read, class_paint_key and tlook_rebase_field */
 static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
