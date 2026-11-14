@@ -1396,7 +1396,7 @@ static void tlook_states(uint32_t now)
             for (uint8_t k = 0; k < n.n && !l->fresh; k++) {   /* as look_state_moved() reads them; a fresh block's stood in tlook_binds() */
                 look_entry_t *en = &n.entry[k];
                 if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
-                else if (en->cond == LC_BIND) any |= look_want(&n, en, look_holds(NULL, &n, en), now);
+                else if (en->cond == LC_BIND) any |= look_want(&n, en, look_holds(NULL, en), now);
             }
             tlook_own_resolve(l, &n, any, now);
             tlook_close();
