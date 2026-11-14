@@ -160,6 +160,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     }
     if (!tree_kind_read(c, r, node)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
+    arc_look_rebase(&s_tree.n[at], false);   /* looks: an arc's strokes exist only now */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
     bool read = tree_layout_read(c, &s_tree.n[at], node, pkind);
     if (s_param_read) s_tree.n[at].bound |= TREE_READS_PARAM;
@@ -175,18 +176,20 @@ static bool tree_run_built(uint16_t first)
     return true;
 }
 
-/* Whether a list in place has other rows now than its record holds: the items of its array, held to the list's room
- * (each_room()), against its children, one a row. False for a record that is no list, or not read yet. */
+/* How a list's rows moved: the items of its array, held to the list's room (each_room()), against its children, one a
+ * row. 1: more, in place, which a patch reads in (tree_rows_more); -1: fewer, or a list realised as it scrolls, which
+ * only a build takes; 0: the same, or a record that is no list, or not read yet. */
 /* @cost O(children) per patch of a container that reads the state; children = the list's rows, <= 64 */
-static bool tree_rows_moved(ctx_t *c, const tree_node_t *r, lumiv_t node)
+static int tree_rows_moved(ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
-    lumiv_t each = r->kind <= TK_COL && tree_built(r) ? lumiv_get_out(node, LUMIK_EACH) : lumiv_none();
-    if (!lumiv_is_obj(each)) return false;
-    lumiv_t items = bound(c, each);
+    lumiv_t each = record->kind <= TK_COL && tree_built(record) ? lumiv_get_out(node, LUMIK_EACH) : lumiv_none();
+    if (!lumiv_is_obj(each)) return 0;
+    lumiv_t items = bound(context, each);
     int rows = 0, listed = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
-    listed = LV_MIN(listed, each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));
-    for (uint16_t row = r->first; row != TREE_NONE; row = s_tree.n[row].next) rows++;
-    return rows != listed;
+    listed = LV_MIN(listed, each_room(each, lumiv_is_true(P(context, node, LUMIK_WRAP))));
+    for (uint16_t row = record->first; row != TREE_NONE; row = s_tree.n[row].next) rows++;
+    if (rows == listed) return 0;
+    return rows < listed && !tree_virt_of((uint16_t) (record - s_tree.n)) ? 1 : -1;
 }
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
@@ -223,40 +226,51 @@ static int tree_rows_count(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, in
     return each_in_place_count(c, node, listed, each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));   /* the room is the limit at most: one count and one line for both of the objects' */
 }
 
-/* An `each` built in place (build_each_in_place()): record `at`'s one template child once per item of its array, at
- * most the list's room (each_in_place_count() counts and names the rest), each row read in its item's scope and its
- * run of records noted; a list realised as it scrolls builds its window's slots (tree_virt_add()). False, by name: the
- * list is in a row or a repeat instance itself, has not the one template, or a row holds a repeat or a part hidden as
- * the build came to it; or a row refused the build. */
+/* An `each` built in place (build_each_in_place()): record `at`'s one template child once per item of its array from
+ * item `from`, at most the list's room (each_in_place_count() counts and names the rest), each row read in its item's
+ * scope and its run of records noted; a list realised as it scrolls builds its window's slots (tree_virt_add()). False,
+ * by name: the list is in a row or a repeat instance, has not the one template, or a row holds a repeat or a part
+ * hidden at the build, or refused it. */
 /* @cost O(rows x count x nodes x classes x items x keys) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_add_child for each row */
-static bool tree_add_rows(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, uint16_t *last)
+static bool tree_add_rows(ctx_t *context, uint16_t at, lumiv_t node, lumiv_t each, int from, uint16_t *last)
 {
-    lumiv_t kids = P(c, node, LUMIK_CHILDREN), items = bound(c, each);
-    if (c->scope.d || c->in_repeat || !lumiv_is_arr(kids) || lumiv_len(kids) != 1) {
+    lumiv_t kids = P(context, node, LUMIK_CHILDREN), items = bound(context, each);
+    if (context->scope.d || context->in_repeat || !lumiv_is_arr(kids) || lumiv_len(kids) != 1) {
         tree_reason_once("key", "each=nested");
         return false;
     }
     s_tree.n[at].flags |= TF_DYN;
-    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one builds again (tree_rows_moved()) */
-    int count = tree_rows_count(c, at, node, each, (int) lumiv_len(items));
-    if (count < 0) return false;
+    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one reads its rows in (tree_rows_moved()) */
+    int count = tree_rows_count(context, at, node, each, (int) lumiv_len(items));
+    if (count < from) return false;
     bool added = true;
-    int built = 0;
-    LUMIV_FOREACH(item, items) {
+    int built = from;
+    for (lumiv_t item = lumiv_at(items, (unsigned) from); lumiv_ok(item); item = lumiv_next(item)) {
         if (built == count || !added) break;
         uint16_t first = s_tree.count, frames = s_tree_shapes.frames;
-        c->scope = item;
-        c->scope_idx = built;
-        added = tree_add_child(c, lumiv_at(kids, 0), at, s_tree.n[at].kind, last);
+        context->scope = item;
+        context->scope_idx = built;
+        added = tree_add_child(context, lumiv_at(kids, 0), at, s_tree.n[at].kind, last);
         if (added && (s_tree_shapes.frames != frames || !tree_run_built(first) || !tree_row_note(first, s_tree.count, built))) {
             tree_reason_once("key", "each=nested");
             added = false;
         }
         built++;
     }
-    c->scope = lumiv_none();
-    c->scope_idx = 0;
+    context->scope = lumiv_none();
+    context->scope_idx = 0;
     return added;
+}
+
+/* Record `at`'s list in place, whose array grew: the build's rows for the items past its last (SPEC section 6, Lists:
+ * a length change is a state update). */
+/* @cost O(children + rows x count x nodes x classes x items x keys) per list; as tree_add_rows */
+static bool tree_rows_more(ctx_t *context, uint16_t at, lumiv_t node)
+{
+    int rows = 0;
+    uint16_t last = TREE_NONE;
+    for (uint16_t row = s_tree.n[at].first; row != TREE_NONE; row = s_tree.n[row].next, rows++) last = row;
+    return tree_add_rows(context, at, node, lumiv_get_out(node, LUMIK_EACH), rows, &last);
 }
 
 /* Record `at`'s children added as records, depth first, at the records' end. False: one refused the build. */
@@ -267,7 +281,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     if (!tree_container(&s_tree.n[at]) || kind == TK_SPACER) return true;
     uint16_t last = TREE_NONE;
     lumiv_t each = lumiv_get_out(node, LUMIK_EACH);
-    if (lumiv_is_obj(each)) return tree_add_rows(c, at, node, each, &last);
+    if (lumiv_is_obj(each) && kind != TK_ARC) return tree_add_rows(c, at, node, each, 0, &last);   /* shapes: an arc's `each` is read by neither path */
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
         if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
     return true;

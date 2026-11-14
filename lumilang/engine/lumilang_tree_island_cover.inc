@@ -141,6 +141,7 @@ enum {
     TV_DECLARED,   /* motion: on a box, a row or a col an ambient kind nothing draws there (tree_cover_declared()) */
     TV_KIND_PAINT, /* paint: plain, a class's on a kind a card's box paint is drawn under; the document's records of it read it */
     TV_IGNORED,    /* input: whatever the schema takes, ignored; the walk marks the document so its records count it */
+    TV_UNREAD,     /* read by neither path: named in the log and counted at the walk (tree_cover_unread()) */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -161,6 +162,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_GROW, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
     { LUMIK_EACH, TCK_BOXES, TC_NODE, TV_ANY },   /* built in place, its rows the one template child once per item (tree_add_rows()); a list the objects realise as it scrolls keeps its window (tree_virt_add()) */
+    { LUMIK_EACH, TCK(TK_ARC), TC_NODE, TV_UNREAD },   /* shapes: an arc's children are built once and centred (tree_children()) */
     { LUMIK_PADDING, TCK_HOSTS | TCK(TK_LABEL) | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* a label: its text object's, around the text; an arc: its ring inside it (arc_centre_in()) */
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -260,6 +262,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
+    { LUMIK_TICKS, TCK(TK_LINE), TC_NODE, TV_UNREAD },   /* shapes: as written; a sender lowers it to its std instance (lumilang/libdoc.py) */
+    { LUMIK_NEEDLE, TCK(TK_LINE), TC_NODE, TV_UNREAD },
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
     { LUMIK_ROTATE, TCK(TK_IMAGE) | TCK(TK_POLYGON), TC_LOOK, TV_ANY },   /* motion: a look's turn of a picture by its own transform (tree_picture_place()), of a polygon through its points (tlook_own_put()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
@@ -278,8 +282,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ARC_WIDTH, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_UNEASED },   /* shapes: a value string read by length_of(), as the object */
     { LUMIK_ARC_KNOB, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ARC_MODE, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
+    { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
     { LUMIK_FROM, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TO, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     /* A ring's keys in a class shared with another kind: an arc's object alone reads them (apply_arc_style(), apply_paint_in()). */
@@ -397,7 +401,7 @@ static const tree_cover_key_t *tree_cover_row(tree_cover_index_t *index, int key
     return named ? named : first;
 }
 
-static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_obj(value) && !lumiv_is_arr(value); }
+static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_bound(value) && !lumiv_is_arr(value); }
 
 static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && !value_is(value); }
 
@@ -628,8 +632,17 @@ static bool tree_cover_eased(lumiv_t value)
     return false;
 }
 
-/* A form that holds keys of its own, each read against the table in its turn, or one that marks the document. False:
- * the value is not of that form. */
+/* A key the table takes and neither path reads: named in the log and counted at the walk, drawn as nothing. @req FMT-2 */
+static bool tree_cover_unread(const tree_cover_t *cover, int key, int kind)
+{
+    if (!cover->count) return true;
+    LUMILOG(W, 226, "'%s' on a %s is not read here", lumilang_key_name(key), TREE_KIND[kind].name);
+    cover->c->rep->ignored_props++;
+    return true;
+}
+
+/* A form that holds keys of its own, each read against the table in its turn, or one that marks the document or
+ * counts its key. False: the value is not of that form. */
 /* @cost O(classes x keys x rows) per key; as tree_cover_picked, tree_cover_members, tree_cover_on, tree_cover_while and tree_cover_sizes */
 static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, lumiv_t member, int kind, int where, const char *what)
 {
@@ -651,6 +664,7 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
         return where != TC_LOOK;
     case TV_SIZES: return tree_cover_sizes(cover, member, kind, where, what);
     case TV_IGNORED: cover->marks |= TREE_BIND_IGNORED; return true;
+    case TV_UNREAD: return tree_cover_unread(cover, row->key, kind);
     default: return true;
     }
 }

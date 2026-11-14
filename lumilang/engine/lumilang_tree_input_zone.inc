@@ -1,7 +1,6 @@
-/* POC, not for merge. The record path, a press's target: what a record's press reads beyond its box (a drag, a hit
- * shape, 3D items, a stated grab pad), the candidates under a finger and lumilang_zone.inc's rules among them, over
- * records. The arithmetic is the object path's own (lumilang_zone_math.h, lumilang_hit_math.h, hit_compile()). Included by
- * lumilang_tree_input.inc. */
+/* The record path, a press's target: what a record's press reads beyond its box (a drag, a hit shape, 3D items, a
+ * stated grab pad), the candidates under a finger and the one rule among them. The arithmetic is lumilang_zone_math.h's,
+ * lumilang_hit_math.h's and hit_compile()'s. Included by lumilang_tree_input.inc. @req UI-57 @req UI-64 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -18,8 +17,12 @@ typedef struct tree_grab_s {
     int16_t blob[];
 } tree_grab_t;
 
+#define TREE_CANDIDATES 12
+/* A record whose area holds the press: `exact` its drawn box or hit shape, else only its grab pad. */
+typedef struct { const tree_node_t *record; bool exact, drag; } tree_candidate_t;
+
 static struct {
-    arb_t candidate[ARB_MAX];  /* lumilang_zone.inc's candidate, its ref a record (tree_node_t *); past ARB_MAX a press goes by draw order */
+    tree_candidate_t candidate[TREE_CANDIDATES];  /* past TREE_CANDIDATES a press goes by draw order */
     uint8_t n_candidates;
     bool full;
     int16_t top;               /* the last record drawn whose area holds the press, also past the cap; -1 none */
@@ -46,22 +49,7 @@ static bool tree_is_above(int ancestor, int record)
     return false;
 }
 
-/* How the records answer the one arbitration (arb_pick, lumilang_zone.inc): a candidate's ref is its tree_node_t. */
-static uint16_t tree_candidate_record(const arb_t *candidate) { return (uint16_t) ((const tree_node_t *) candidate->ref - s_tree.n); }
-
-/* @cost O(depth) per call; as tree_is_above */
-static bool tree_above(const void *ancestor, const void *ref)
-{
-    return tree_is_above((int) ((const tree_node_t *) ancestor - s_tree.n), (int) ((const tree_node_t *) ref - s_tree.n));
-}
-
-static zone_box_t tree_box_of(const void *ref)
-{
-    const tree_node_t *record = ref;
-    return (zone_box_t) { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 };
-}
-
-static const arb_world_t TREE_RECORDS = { tree_above, tree_box_of };
+static uint16_t tree_candidate_record(const tree_candidate_t *candidate) { return (uint16_t) (candidate->record - s_tree.n); }
 
 /* A grab block of `words` shape words for the record; NULL, logged and counted, past the cap or out of memory. */
 /* @cost O(grabs) per block; the pointer table doubled as it fills */
@@ -113,14 +101,14 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     ++c->rep->excluded;
 }
 
-/* A record's `hit` as words; 0, logged and counted, where apply_hit() refuses it: no press answered, a zone stated. */
+/* A record's `hit` as words; 0, logged and counted, where hit_words_of() refuses it: no press answered, a zone stated. */
 /* @cost O(pieces x pts^2) per node; as hit_compile */
 static int tree_hit_words(ctx_t *c, const tree_node_t *r, lumiv_t node, lumiv_t drag_zone, int16_t *words)
 {
     return hit_words_of(c, tree_answers(r), node, drag_zone, words);
 }
 
-/* `hit`, `hit-items` and `zone.pad` as apply_hit() and apply_zone() take them: a shape only on a record that answers
+/* `hit`, `hit-items` and `zone.pad` of a record: a shape only on a record that answers
  * a press and states no zone; 3D items in place of a shape; refused, the record keeps its box. */
 /* @cost O(pieces x pts^2) per node; as hit_compile */
 static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -144,13 +132,13 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static int32_t tree_knob_reach(const tree_node_t *r) { return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) : 0; }   /* a slider's knob stands out of its bar */
 
-/* A target's pad in px (zone_pad_of()): none around a shape, the stated one, else enough to grow its shorter side to 7 mm. */
+/* A target's pad in px: none around a shape, the stated one, else enough to grow its shorter side to 7 mm. */
 static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
 {
     const tree_grab_t *grab = tree_grab(r);
     if (grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS))) return 0;
     if (grab && grab->pad >= 0) return grab->pad;
-    if (r->kind == TK_TOGGLE) return 0;   /* controls: its object has no press listener of LumiLang's (press_answers()): its drawn area alone takes the press */
+    if (r->kind == TK_TOGGLE) return 0;   /* a control: its drawn area alone takes the press */
     return zone_pad_auto(r->w, r->h + 2 * tree_knob_reach(r), floor);
 }
 
@@ -170,7 +158,26 @@ static bool tree_press_box(const tree_node_t *r, lv_area_t *area, lv_area_t *see
     return true;
 }
 
-/* The record joins the candidates if its drawn area or its grab pad holds p (zone_consider()). */
+/* The farthest a press may lie outside a target's box and reach it: the auto pad's most, the largest stated one, a knob. */
+/* @cost O(grabs) per press; grabs <= TREE_GRABS_MAX */
+static int32_t tree_press_reach(int32_t floor)
+{
+    int32_t reach = (floor + 1) / 2;
+    for (uint16_t grab = 0; grab < s_tree.n_grab; grab++)
+        if (s_tree.grab[grab]->pad > reach) reach = s_tree.grab[grab]->pad;
+    return reach + LUMILANG_PX(lv_dpx(6));   /* tree_knob_reach's */
+}
+
+/* Whether a press at p may land on `r` or under it: tree_press_box clips by every ancestor, so not if `r` is hidden or
+ * its box grown by `reach` misses p. @req UI-114 */
+static bool tree_press_near(const tree_node_t *r, lv_point_t p, int32_t reach)
+{
+    return tree_shown(r) && zone_holds((zone_box_t) { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 }, reach, p.x, p.y);
+}
+
+/* @lv-obj-del A4a zone_walk,zone_consider: lv_obj_get_coords lv_obj_area_is_visible*5 -> tree_consider */
+/* @lv-obj-del A4a zone_hidden,zone_child_count,zone_child: lv_obj_has_flag lv_obj_get_child_count lv_obj_get_child -> tree_consider */
+/* The record joins the candidates if its drawn area or its grab pad holds p. */
 /* @cost O(depth + pieces x vertices) per record; as tree_press_box and hit_test */
 static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
 {
@@ -185,47 +192,83 @@ static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
     else if (exact && shaped) exact = hit_test(grab->blob, r->w, r->h, p.x - r->x, p.y - r->y);
     if (!exact && (shaped || !zone_holds(visible, tree_grab_pad(r, floor), p.x, p.y))) return;
     if (exact) s_tree_input.top = (int16_t) at;
-    if (s_tree_input.n_candidates == ARB_MAX) s_tree_input.full = true;
-    else s_tree_input.candidate[s_tree_input.n_candidates++] = (arb_t) { r, exact, (record_get_press_kind(r) & TIN_DRAG) || r->kind == TK_SLIDER };
+    if (s_tree_input.n_candidates == TREE_CANDIDATES) s_tree_input.full = true;
+    else s_tree_input.candidate[s_tree_input.n_candidates++] = (tree_candidate_t) { r, exact, (record_get_press_kind(r) & TIN_DRAG) || r->kind == TK_SLIDER };
 }
 
-/* The records' candidates of this press, arbitrated by lumilang_zone.inc's one rule (arb_pick). */
-/* @cost O(cands x cands x depth) per press; as arb_pick */
-static const arb_t *tree_pick(lv_point_t p, bool exact, int drag, const tree_node_t *except)
+/* Candidate `holder` holds another one of its kind (`drag` -1: any) with this `exact`: the inner one competes, not `holder`. */
+/* @cost O(cands x depth) per candidate; cands <= TREE_CANDIDATES, depth as tree_is_above */
+static bool tree_holds_candidate(const tree_candidate_t *holder, bool exact, int drag)
 {
-    return arb_pick(s_tree_input.candidate, s_tree_input.n_candidates, &TREE_RECORDS, p.x, p.y, exact, drag, except);
+    for (int other = 0; other < s_tree_input.n_candidates; other++) {
+        const tree_candidate_t *held = &s_tree_input.candidate[other];
+        if (held != holder && held->exact == exact && (drag < 0 || held->drag == holder->drag)
+            && tree_is_above(tree_candidate_record(holder), tree_candidate_record(held))) return true;
+    }
+    return false;
 }
 
-/* The record a press at `p` goes to (zone_shift()). Drawn areas first: the nearest centre among the topmost one's kind
+/* @lv-obj-del A4a zone_pick,zone_is_above,zone_box_of: lv_obj_get_coords*2 lv_obj_get_parent*2 -> tree_pick */
+/* The candidate that gets a press at p among those with this `exact` and `drag` (-1: any), skipping `except` and its
+ * ancestors and any that holds another such candidate: nearest centre (the box's, also for a shaped node), a tie to the
+ * one drawn above. @req UI-57 */
+/* @cost O(cands x cands x depth) per press; as tree_holds_candidate */
+static const tree_candidate_t *tree_pick(lv_point_t p, bool exact, int drag, const tree_node_t *except)
+{
+    const tree_candidate_t *best = NULL;
+    int64_t best_squared_distance = 0;
+    for (int index = 0; index < s_tree_input.n_candidates; index++) {
+        const tree_candidate_t *candidate = &s_tree_input.candidate[index];
+        const tree_node_t *record = candidate->record;
+        if (candidate->exact != exact || (drag >= 0 && candidate->drag != (drag == 1))) continue;
+        if (except && (record == except || tree_is_above(tree_candidate_record(candidate), (int) (except - s_tree.n)))) continue;
+        if (tree_holds_candidate(candidate, exact, drag)) continue;
+        int64_t squared_distance = zone_d2((zone_box_t) { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 }, p.x, p.y);
+        if (!best || squared_distance <= best_squared_distance) {
+            best = candidate;
+            best_squared_distance = squared_distance;
+        }
+    }
+    return best;
+}
+
+/* @lv-obj-del A4a zone_root_at,zone_gather,zone_pad_win: lv_obj_get_child_count lv_obj_get_parent*6 lv_obj_get_coords -> tree_hit */
+/* @lv-obj-del A4a zone_own,zone_suppress: lv_obj_has_flag lv_obj_remove_flag lv_obj_add_event_cb -> tree_hit */
+/* @lv-obj-del A4a zone_restore: lv_obj_remove_event_cb lv_obj_add_flag -> tree_hit */
+/* @lv-obj-del BL2 zone_handover_arm,zone_handover_callback,zone_handover_off: lv_obj_add_event_cb lv_obj_remove_event_cb -> tree_hit */
+/* The record a press at `p` goes to. Drawn areas first: the nearest centre among the topmost one's kind
  * (tap or drag) owns it; else the nearest grab pad, the press moved into its box by *shift. *under: the drag drawn
- * under a tap owner, which a moving press is handed to; -1 none. Past ARB_MAX the topmost drawn area has it. */
-/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_consider over every record, then arb_pick */
+ * under a tap owner, which a moving press is handed to; -1 none. Past TREE_CANDIDATES the topmost drawn area has it. */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_consider over the records near p, then tree_pick; @req UI-114 */
 static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
 {
-    int32_t floor = mm_milli_px(7000);
+    int32_t floor = mm_milli_px(7000), reach = tree_press_reach(floor);
     s_tree_input.n_candidates = 0;
     s_tree_input.full = false;
     s_tree_input.top = -1;
     *shift = (lv_point_t) { 0, 0 };
     *under = -1;
-    for (uint16_t record = tree_modal(); record != TREE_NONE; record = tree_after(record))   /* as drawn: the last that holds p is the topmost; layers: from the topmost layer's scrim */
-        if (!tree_repeat_consider(record, p, floor) && tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);   /* repeat: a TK_REPEAT's candidates are its instances near p */
+    for (uint16_t record = tree_modal(); record != TREE_NONE;) {   /* as drawn: the last that holds p is the topmost; layers: from the topmost layer's scrim */
+        bool near = tree_press_near(&s_tree.n[record], p, reach);
+        if (near && !tree_repeat_consider(record, p, floor) && tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);   /* repeat: a TK_REPEAT's candidates are its instances near p */
+        record = tree_step(record, near);
+    }
     if (s_tree_input.full) {
-        LUMILOG(W, 203, "tree POC: more than %d targets under one press: the topmost drawn one has it", ARB_MAX);
+        LUMILOG(W, 203, "tree POC: more than %d targets under one press: the topmost drawn one has it", TREE_CANDIDATES);
         s_tree_input.refused++;
         return s_tree_input.top;
     }
-    const arb_t *own = s_tree_input.top >= 0 ? tree_pick(p, true, (record_get_press_kind(&s_tree.n[s_tree_input.top]) & TIN_DRAG) || s_tree.n[s_tree_input.top].kind == TK_SLIDER, NULL)
-                                             : tree_pick(p, false, -1, NULL);
+    const tree_candidate_t *own = s_tree_input.top >= 0 ? tree_pick(p, true, (record_get_press_kind(&s_tree.n[s_tree_input.top]) & TIN_DRAG) || s_tree.n[s_tree_input.top].kind == TK_SLIDER, NULL)
+                                                        : tree_pick(p, false, -1, NULL);
     if (!own) return -1;
     if (s_tree_input.top < 0) {
         lv_area_t area, seen;
-        tree_press_box(own->ref, &area, &seen);
+        tree_press_box(own->record, &area, &seen);
         int32_t x = p.x, y = p.y;
         zone_clamp((zone_box_t) { area.x1, area.y1, area.x2, area.y2 }, &x, &y);
         *shift = (lv_point_t) { x - p.x, y - p.y };
     } else if (!own->drag) {
-        const arb_t *drag = tree_pick(p, true, 1, own->ref);
+        const tree_candidate_t *drag = tree_pick(p, true, 1, own->record);
         if (drag) *under = tree_candidate_record(drag);
     }
     return tree_candidate_record(own);
