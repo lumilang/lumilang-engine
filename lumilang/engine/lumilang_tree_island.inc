@@ -70,7 +70,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.lay = NULL;
     s_tree.n_lay = s_tree.cap_lay = 0;
     s_tree.key_sets = NULL;
-    s_tree.n_key_sets = s_tree.cap_key_sets = 0;
+    s_tree.key_set_count = s_tree.key_set_room = 0;
     s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = s_tree.n_blocks = s_tree.cap_blocks = 0;
     s_tree.n_inv = s_tree.n_sync = 0;
     s_tree.press = s_tree.scroller = -1;
@@ -161,7 +161,7 @@ static void tree_lists_fit(void)
     tree_list_fit(&s_tree.kinds.host, s_tree.kinds.count, &s_tree.kinds.cap, sizeof *s_tree.kinds.host);
     tree_list_fit(&s_tree.kinds.reading, s_tree.kinds.readings, &s_tree.kinds.readings_cap, sizeof *s_tree.kinds.reading);
     tree_list_fit(&s_tree.icons, s_tree.n_icons, &s_tree.cap_icons, sizeof *s_tree.icons);
-    tree_list_fit(&s_tree.key_sets, s_tree.n_key_sets, &s_tree.cap_key_sets, sizeof *s_tree.key_sets);
+    tree_list_fit(&s_tree.key_sets, s_tree.key_set_count, &s_tree.key_set_room, sizeof *s_tree.key_sets);
     tree_list_fit(&s_tree.blocks, s_tree.n_blocks, &s_tree.cap_blocks, sizeof *s_tree.blocks);
 #if LUMILANG_CACHE_PART   /* an image without the part has no copy record type (lumilang_tree_compose.inc) */
     tree_list_fit(&s_tree.copy, s_tree.copy_count, &s_tree.copy_room, sizeof *s_tree.copy);

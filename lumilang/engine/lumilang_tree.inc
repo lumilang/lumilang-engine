@@ -76,7 +76,7 @@ typedef struct {
     lv_color_t bg, color;
     lv_opa_t bg_opa;
     uint8_t state;                     /* TST_* */
-    uint8_t keys;                      /* 1 + its slot in tree_t.key_sets, the key buckets its build and patches read (s_rd_keys); 0 unknown: read again; TREE_KEYS_ALL every bucket */
+    uint8_t keys;                      /* the key buckets its build and patches read (s_rd_keys): 0 unknown, read again; 1 + the one bucket; TREE_KEYS_SLOT + its slot in tree_t.key_sets; 255 every bucket */
     uint8_t font;                      /* a role's vocabulary id (LUMIVV__COUNT <= 255, luminode.c); 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     uint16_t picks;                    /* the branches its `class` took where a value picks one by the state (class_picks()), in the room ahead of the pointers; 0: none does */
@@ -164,8 +164,8 @@ typedef struct tree_s {
     struct tree_shadow *shadow;        /* the records whose classes state a shadow key, in record order */
     uint16_t shadow_count, shadow_room;
     /* patch: */
-    uint32_t *key_sets;                /* the distinct key-bucket masks its records read, by tree_node_t.keys - 1 */
-    uint16_t n_key_sets, cap_key_sets;
+    uint32_t *key_sets;                /* the key buckets of each record that reads several, at its tree_node_t.keys - TREE_KEYS_SLOT */
+    uint16_t key_set_count, key_set_room;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -213,10 +213,11 @@ static int16_t s_scroll_lane;
 #define record_set_border(record, value) ((record)->border = (value))
 #define record_get_grow(record) ((record)->grow)
 #define record_set_grow(record, value) ((record)->grow = (value))
-#define TREE_KEYS_ALL 255u
+#define TREE_KEYS_SLOT 32u
 static inline uint32_t record_get_keys(const tree_node_t *record)
 {
-    return record->keys == TREE_KEYS_ALL ? LUMIP_KEYS_ALL : record->keys ? s_tree.key_sets[record->keys - 1] : 0u;
+    if (record->keys == UINT8_MAX) return LUMIP_KEYS_ALL;
+    return record->keys < TREE_KEYS_SLOT ? (1u << record->keys) >> 1 : s_tree.key_sets[record->keys - TREE_KEYS_SLOT];
 }
 #define record_get_font(record) ((record)->font)
 #define record_set_font(record, value) ((record)->font = (uint8_t) (value))
