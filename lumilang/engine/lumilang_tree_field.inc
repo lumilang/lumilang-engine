@@ -73,7 +73,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
         return false;
     }
     input_read(c, node, field);
-    field->verb = action_verb(c, NULL, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT));
+    field->verb = action_verb(c, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT));
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
     if (input_record_carry(field, tree_field_id(c, at, false, id, sizeof id))) s_tree.n[at].state |= TST_EDITED;
     return true;
@@ -116,11 +116,11 @@ static void tree_draw_field(lv_layer_t *layer, uint16_t at, const lv_area_t *box
 }
 
 /* What enter or a segment reports from field record `at` (input_submitted()). */
-/* @cost O(chars + bytes + frames) per report; as input_report and tree_field_id */
+/* @cost O(chars + bytes + frames + depth x sheets) per report; as input_report and tree_field_id */
 static void tree_field_report(ctx_t *c, uint16_t at, const input_field_t *field)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    if (field->verb) input_report(field, tree_field_id(c, at, true, id, sizeof id));
+    if (field->verb) input_report(s_tree.root, field, tree_field_id(c, at, true, id, sizeof id));
 }
 
 /* A tap or a key's act on field record `at`, as input_tapped() answers its object: a segmented field takes the segment
@@ -183,18 +183,6 @@ static void tree_field_repaint(const input_field_t *field)
     tree_t *was;
     int at = tree_field_enter(field, &was);
     if (at >= 0) tree_invalidate(&s_tree.n[at], 0);
-    tree_leave(was);
-}
-
-/* @cost O(trees x hosts + chars + bytes + frames) per call; as tree_field_enter and tree_field_report */
-static void tree_field_submitted(input_field_t *field)
-{
-    tree_t *was;
-    int at = tree_field_enter(field, &was);
-    if (at >= 0) {
-        ctx_t c = doc_ctx(s_tree.doc ? s_tree.doc : s_doc_owned, 0);
-        tree_field_report(&c, (uint16_t) at, field);
-    }
     tree_leave(was);
 }
 
