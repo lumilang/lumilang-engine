@@ -45,6 +45,8 @@ extern lv_font_t lumilang_icon_24;
 extern lv_font_t lumilang_icon_fill_24;
 
 void lumilang_fonts_ready(void);
+/* The face of rung `rung` of the role ladder, 0 caption to 5 display, as a document's role draws in it. */
+const lv_font_t *lumilang_font_rung(int rung);
 
 /* @req UI-96. The faces a mono panel draws text with: D (1), the default, is 1 bpp Terminus-DF text with
  * Spleen digits; T (0) cuts Hearth's coverage at 96/255. LUMILANG_MONO_ALL (harness.py's host builds)
