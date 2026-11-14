@@ -93,15 +93,6 @@ static float number_of_steps(int32_t steps, int shift)
     return bits << 1 ? float_of_bits(bits - ((uint32_t) shift << 23)) : 0.0f;   /* exact: 2^0 <= |steps|, shift <= 30 */
 }
 
-/* a x b as 64 bits in two words, from 16-bit halves: four native multiplies, no libgcc. */
-static void multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32_t *low)
-{
-    uint32_t al = a & 0xFFFFu, ah = a >> 16, bl = b & 0xFFFFu, bh = b >> 16;
-    uint32_t ll = al * bl, lh = al * bh, hl = ah * bl, mid = (ll >> 16) + (lh & 0xFFFFu) + (hl & 0xFFFFu);
-    *high = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
-    *low = mid << 16 | (ll & 0xFFFFu);
-}
-
 /* What 100% is: 1 (a plain fraction), except while a size is read against its parent's content box. @req UI-55 */
 static float s_percent_full = 1.0f;
 
@@ -429,7 +420,7 @@ static float number_log2(float value)
     mantissa <<= 8;   /* [1, 2) in Q31 */
     for (int bit = 23; bit >= 0; bit--) {
         uint32_t high, low;
-        multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
+        fixed_multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
         if (high >> 31) mantissa = high, fraction |= 1u << bit;
         else mantissa = high << 1 | low >> 31;
     }
@@ -448,7 +439,7 @@ static float number_power_of_two(float power)
     for (int bit = 0; bit < 24; bit++) {
         if (!(fraction >> (23 - bit) & 1u)) continue;
         uint32_t high, low;
-        multiply_wide(result, FIXED_EXPONENT_STEPS[bit], &high, &low);
+        fixed_multiply_wide(result, FIXED_EXPONENT_STEPS[bit], &high, &low);
         result = high << 2 | low >> 30;
     }
     result = (result + 64u) >> 7;   /* Q30 to 24 bits */

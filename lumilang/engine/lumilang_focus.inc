@@ -199,15 +199,17 @@ static focus_stop_t stop_from(focus_stop_t f, int dir, int want, bool wrap)
     return to;
 }
 
-/* The weight of the stop at `to` from the one at `from` toward `role`: 13 * major^2 + minor^2 between the rectangles, -1 outside that half-plane. */
-static int64_t stop_score(const lv_area_t *from, const lv_area_t *to, lumilang_key_role_t role)
+/* The weight of the stop at `to` from the one at `from` toward `role`: 13 * major^2 + minor^2 between the rectangles, each held
+ * at 16383 px so the sum fits 32 bits; UINT32_MAX outside that half-plane. */
+static uint32_t stop_score(const lv_area_t *from, const lv_area_t *to, lumilang_key_role_t role)
 {
     int32_t major = role == LUMILANG_KEY_RIGHT ? to->x1 - from->x2 : role == LUMILANG_KEY_LEFT ? from->x1 - to->x2
                   : role == LUMILANG_KEY_DOWN ? to->y1 - from->y2 : from->y1 - to->y2;
-    if (major < 0) return -1;
+    if (major < 0) return UINT32_MAX;
     bool across = role == LUMILANG_KEY_LEFT || role == LUMILANG_KEY_RIGHT;
     int32_t minor = across ? (to->y1 + to->y2 - from->y1 - from->y2) / 2 : (to->x1 + to->x2 - from->x1 - from->x2) / 2;
-    return 13 * (int64_t) major * major + (int64_t) minor * minor;
+    uint32_t along = (uint32_t) LV_MIN(major, 16383), aside = (uint32_t) LV_MIN(LV_ABS(minor), 16383);
+    return 13 * along * along + aside * aside;
 }
 
 /* Android's FocusFinder weighting: the nearest stop in the half-plane of `r`, 13 * major^2 + minor^2
@@ -218,13 +220,13 @@ static focus_stop_t stop_toward(focus_stop_t f, lumilang_key_role_t r)
     lv_area_t a, b;
     stop_coords(f, &a);
     focus_stop_t best = stop_obj(NULL);
-    int64_t best_score = 0;
+    uint32_t best_score = 0;
     for (uint32_t i = 0, n = stops_count(); i < n; i++) {
         focus_stop_t o = stop_at(i);
         if (stop_is(o, f) || !is_stop(o)) continue;
         stop_coords(o, &b);
-        int64_t score = stop_score(&a, &b, r);
-        if (score < 0 || (stop_ok(best) && score >= best_score)) continue;
+        uint32_t score = stop_score(&a, &b, r);
+        if (score == UINT32_MAX || (stop_ok(best) && score >= best_score)) continue;
         best = o;
         best_score = score;
     }
