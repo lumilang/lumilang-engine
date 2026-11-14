@@ -194,7 +194,10 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
-    for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
+    for (uint16_t at = 0; built && at < s_tree.count; at++) {
+        read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
+        if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
+    }
     c->fs = scope;
     c->cls_valid = false;
     if (!built) {

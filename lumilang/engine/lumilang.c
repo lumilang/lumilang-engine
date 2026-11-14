@@ -479,7 +479,7 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
     /* @lv-obj-del BL1 hosts_gates,hug_of,hug_size,hugs_axis_of,icon_hold,icon_hold_free: lv_obj_get_style_pad_top*2 -> records_root */
     /* @lv-obj-del BL1 image_attach,image_block_free,image_build,image_fit,image_inline: lv_obj_get_style_text_color -> records_root */
     /* @lv-obj-del BL1 image_may_scale,image_placeholder,image_resolve,image_show: lv_obj_get_style_text_font*3 -> records_root */
-    /* @lv-obj-del BL1 image_slot_drop,image_slot_free,image_slot_set,image_tint: lv_obj_get_style_text_letter_space -> records_root */
+    /* @lv-obj-del BL1 image_slot_free,image_slot_set,image_tint: lv_obj_get_style_text_letter_space -> records_root */
     /* @lv-obj-del BL1 input_carry_over,input_deleted,input_draw,input_of: lv_obj_get_style_text_line_space lv_obj_get_style_width*4 -> records_root */
     /* @lv-obj-del BL1 input_segment_tapped,input_submitted,input_tapped,is_shape: lv_obj_get_user_data lv_obj_get_width*2 lv_obj_has_class -> records_root */
     /* @lv-obj-del BL1 keep_virt,keyboard_draw,keyboard_pressed,keyboard_scrim_tapped: lv_obj_has_flag*8 lv_obj_has_state -> records_root */
