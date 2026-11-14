@@ -754,7 +754,7 @@ static int32_t reserve_width(ctx_t *c, lumiv_t node, lumiv_t text, const lv_font
     if (!lumiv_is_str(reserve) && !ends) return -1;
     int32_t width = 0;
     for (int end_index = 0; end_index < (ends ? 2 : 1); end_index++) {
-        if (ends) number_node_text(end_index ? high : low, step_decimals(text), scratch, capacity);
+        if (ends) number_text_at(lumiv_number(end_index ? high : low), step_decimals(text), scratch, capacity);
         else lumiv_text(reserve, scratch, capacity);
         lv_point_t size;
         lv_text_get_size(&size, scratch, font, letter_space, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -1177,8 +1177,6 @@ static void grid_wrap_refused(ctx_t *c, lumiv_t node)
     c->rep->ignored_props++;
 }
 
-/* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
- * or 100% would let the first child consume the row. */
 /* Only of a parent that hugs the axis; a stated minimum is the floor instead. */
 static bool floor_stretches(bool whole, bool min_stated) { return whole && !min_stated; }
 
