@@ -112,7 +112,7 @@ static void tree_inv(const lv_area_t *a)
  * An arc's knob blends 2 px past its box, less its padding (arc_event()'s REFR_EXT_DRAW_SIZE answer). */
 static int32_t tree_knob_draw_reach(const tree_node_t *r)
 {
-    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(record_get_padding(r, 0), record_get_padding(r, 1)), LV_MAX(record_get_padding(r, 2), record_get_padding(r, 3))), 0);
+    if (r->kind == TK_ARC) return LV_MAX(2 - record_get_padding(r), 0);
     return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 + 2 : 0;
 }
 
@@ -128,24 +128,32 @@ static int32_t tlook_grow_of(const tree_node_t *r)
 
 /* A record's box grown by what its press look may add, a slider's knob past its track, and by `grow`; a turned
  * picture's area joined, as grown. */
-/* @cost O(tracks + areas x areas) per call; as tlook_grow_of and tree_inv */
-static void tree_invalidate(const tree_node_t *r, int32_t grow)
+/* @cost O(tracks) per call; as tlook_grow_of */
+static void tree_paint_area(const tree_node_t *record, int32_t grow, lv_area_t *area)
 {
-    lv_area_t a, turned;
-    tree_area(r, &a);
-    turned = a;
-    grow += tlook_grow_of(r) + tree_knob_draw_reach(r);
-    if (tree_turned_area(r, &turned)) lv_area_increase(&turned, grow, grow);
-    grow = LV_MAX(grow, s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
-    lv_area_increase(&a, grow, grow);
-    lv_area_join(&a, &a, &turned);   /* motion: where a turned picture draws */
-    s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
-    tree_inv(&a);
+    lv_area_t turned;
+    tree_area(record, area);
+    turned = *area;
+    grow += tlook_grow_of(record) + tree_knob_draw_reach(record);
+    if (tree_turned_area(record, &turned)) lv_area_increase(&turned, grow, grow);
+    grow = LV_MAX(grow, s_tree_compose.shadow_reach((uint16_t) (record - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
+    lv_area_increase(area, grow, grow);
+    lv_area_join(area, area, &turned);   /* motion: where a turned picture draws */
+}
+
+/* A record's paint area repainted, the copies holding it stale. */
+/* @cost O(tracks + areas x areas) per call; as tree_paint_area and tree_inv */
+static void tree_invalidate(const tree_node_t *record, int32_t grow)
+{
+    lv_area_t area;
+    tree_paint_area(record, grow, &area);
+    s_tree_compose.copy_touch((uint16_t) (record - s_tree.n));   /* compose: the copies holding it are stale */
+    tree_inv(&area);
 }
 
 /* looks: `area` as record `r`'s transform layer draws it at `scale` (of LV_SCALE_NONE), or with `back` the part of
- * the record the layer must hold to cover it: lv_obj_get_transformed_area() about the box's centre, where a look's
- * pivot of 50 % lies (transform_point_array(), look_pivot_centre()). */
+ * the record the layer must hold to cover it: its corners scaled about the box's centre, as
+ * lv_obj_get_transformed_area() scales an object's, where a look's pivot of 50 % lies (lv_point_array_transform()). */
 static void tree_scaled_area(const tree_node_t *r, int32_t scale, bool back, lv_area_t *area)
 {
     lv_point_t pivot = { r->x + r->w / 2, r->y + r->h / 2 };
@@ -303,6 +311,7 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
     d->flushing = 1;
     d->flushing_last = last;
     lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
+    PIXEL_METER_FLUSHED(&offset);   /* patch 0020 counts call_flush_cb()'s area, which this flush bypasses */
     lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
     if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
     lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);
@@ -310,21 +319,43 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
         d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
 }
 
-/* One band of an area drawn into the display's buffer and flushed, for a screen of records: LVGL's bottom layer where
- * the screen does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them. */
+/* Whether the root record's own fill hides all of `area`: opaque, unfaded and unscaled, its rounded corners outside. */
+/* @cost O(depth x tracks) per call; as tlook_fade */
+static bool tree_root_hides(const lv_area_t *area)
+{
+    const tree_node_t *r = s_tree.n;
+    if (!s_tree.count || ((1u << r->kind) & (TREE_UNFILLED | 1u << TK_REPEAT)) || !tree_shown(r)) return false;
+    bool opaque = record_get_background_opacity(r) >= LV_OPA_MAX;
+#if LUMILANG_FILL
+    const tree_paint_t *keys = opaque ? NULL : tree_paint_of(r);
+    opaque = opaque || (keys && keys->fill && paint_covers(keys->fill));
+#endif
+    if (!opaque || ((s_tree.fades & TREE_SCALES) && record_get_look(r)) || tlook_fade(r, LV_OPA_COVER) < LV_OPA_MAX) return false;
+    lv_area_t box;
+    tree_area(r, &box);
+    int32_t grow = tlook_grow_of(r);
+    lv_area_increase(&box, grow, grow);
+    return lv_area_is_in(area, &box, record_get_radius(r));
+}
+
+/* One band of an area drawn into the display's buffer and flushed, for a screen of records: unless the root record's
+ * fill hides the area (`hidden`), LVGL's bottom layer where the screen does not cover it and the screen's own ground; the
+ * records, then LVGL's top and system layers over them. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw, and LVGL's walk of what its three layers hold */
-static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last)
+static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, bool hidden)
 {
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
-    if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
-    lv_draw_rect_dsc_t ground;
-    lv_draw_rect_dsc_init(&ground);
-    ground.bg_color = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
-    ground.bg_opa = lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
-    lv_area_t screen;
-    lv_obj_get_coords(s_tree.root, &screen);
-    if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
+    if (!hidden) {
+        if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
+        lv_draw_rect_dsc_t ground;
+        lv_draw_rect_dsc_init(&ground);
+        ground.bg_color = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
+        ground.bg_opa = lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
+        lv_area_t screen;
+        lv_obj_get_coords(s_tree.root, &screen);
+        if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
+    }
     tree_draw_all(layer, c, band);
     if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
     if (tree_layer_draws(d->sys_layer)) lv_obj_refr(layer, d->sys_layer);
@@ -397,11 +428,12 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 /* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band */
 static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, bool last)
 {
-    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last); return; }
+    bool hidden = tree_root_hides(area);   /* once an area: the root's fill over all of it hides it in every band */
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last, hidden); return; }
     int32_t rows = tree_max_rows(d, area), y_off = 0;   /* before the first band: the port sees the areas of its rounding */
     for (int32_t y = area->y1; y <= area->y2; y += rows) {
         lv_area_t band = { area->x1, y, area->x2, LV_MIN(y + rows - 1, area->y2) };
-        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2);
+        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2, hidden);
         y_off += lv_area_get_height(&band);
     }
 }

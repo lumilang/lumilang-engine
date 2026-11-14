@@ -92,7 +92,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         HERE / "dither.c",
         HERE / "render_harness.c",
         ROOT / "lumilang" / "fuzz" / "cost_probe.c",   # --counters (MEA-8)
-    ] + harness.theme_sources() + list(extra_srcs)   # a caller's own additions, e.g. an internal tool
+    ] + harness.theme_sources() + list(extra_srcs) + ([] if sanitize else [ROOT / "panel" / "test" / "lvglcmp" / "cmp_heap.c"])   # a caller's own additions, e.g. an internal tool
     if epaper == 0:   # the 1-bit faces left out as lumilang/ports/esp-idf leaves them, the Hearth cut named instead
         srcs = [source for source in srcs if not source.name.startswith("mono_d_")]
         parts_flags.append("-DLUMILANG_MONO_FACES=0")
@@ -120,7 +120,9 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
 
     units = [(s, s.stem, per_src.get(s, [])) for s in srcs]
     objs, built = harness.compile_all(units, flags, BUILD / f"obj{suffix}", "render_harness")
-    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}", "-ldl"] + san)   # -ldl: --split's libcrypto, zlib
+    # --counters' heap_built/heap_peak: every byte the engine holds, counted; never under ASan, whose redzones a header would hide
+    counted = [] if sanitize else ["-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=strdup"]
+    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}", "-ldl"] + san + counted)   # -ldl: --split's libcrypto, zlib
     print(f"render_harness{suffix}: {len(objs)} objects, {built} compiled -> "
          f"{exe.relative_to(ROOT)}")
     return 0

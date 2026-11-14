@@ -62,15 +62,16 @@ static void tree_repeat(ctx_t *c, tree_node_t *pressed)
 }
 
 /* The topmost scroller whose box holds `p`; -1 none. */
-/* @cost O(nodes x depth) per press; as tree_press_box */
+/* @cost O(nodes x depth) per press; as tree_press_box over the records near p */
 static int tree_scroller_at(lv_point_t p)
 {
     int found = -1;
-    for (uint16_t record = tree_modal(); record != TREE_NONE; record = tree_after(record)) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
+    for (uint16_t record = tree_modal(); record != TREE_NONE;) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
         const tree_node_t *r = &s_tree.n[record];
+        bool near = tree_press_near(r, p, 0);   /* a scroller is no slider: no knob reach */
         lv_area_t area, seen;
-        if (!(r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || !tree_press_box(r, &area, &seen)) continue;
-        if (lv_area_is_point_on(&seen, &p, 0)) found = record;
+        if (near && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && tree_press_box(r, &area, &seen) && lv_area_is_point_on(&seen, &p, 0)) found = record;
+        record = tree_step(record, near);
     }
     return found;
 }
@@ -154,14 +155,21 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     s_tree_input.target = -1;
 }
 
-/* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
+/* Whether the entered tree takes a press at `point`: a scroller there, or a record that answers it. */
 /* @cost O(nodes x depth + cands x cands x depth) per press; as tree_scroller_at and tree_hit */
+static bool tree_takes_point(lv_point_t point)
+{
+    lv_point_t shift;
+    int under;
+    return tree_scroller_at(point) >= 0 || tree_hit(point, &shift, &under) >= 0;
+}
+
+/* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_takes_point */
 static void tree_hit_test(lv_event_t *event)
 {
     lv_hit_test_info_t *info = lv_event_get_param(event);
-    lv_point_t shift;
-    int under;
-    info->res = lumilang_keyboard_open() || tree_scroller_at(*info->point) >= 0 || tree_hit(*info->point, &shift, &under) >= 0;
+    info->res = lumilang_keyboard_open() || tree_takes_point(*info->point);
 }
 
 /* The one object's press event: its phase and the pointer's point, one touch sample (focus: a display with no object

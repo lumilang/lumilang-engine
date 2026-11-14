@@ -13,14 +13,13 @@ static const char *node_id(lv_obj_t *obj)
 
 /* A node with `checked` reports the value it asks for, !checked, and
  * leaves the flip to the server's next state. @req UI-56 */
-/* @cost O(keys x depth x sheets) per tap; as set_report, keys <= LUMILANG_LOCAL_MAX written; a plain tap is as lumiev_report */
+/* @cost O(depth x sheets) per tap; as lumiev_report */
 static void on_tap(lv_event_t *e)
 {
     bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
     if (!press_answer(e)) return;
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (set_report(obj, lv_event_get_code(e), emit)) return;
     bool asks = clicked && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
     double want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
     lumiev_report(obj, emit ? emit : "", node_id(obj), asks ? &want : NULL);
