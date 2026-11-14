@@ -22,6 +22,7 @@ static uint8_t s_pixel_meter_kind = LUMILANG_PX_POLY;    /* what lumilang_poly_r
 #define PIXEL_METER_KIND(kind) (s_pixel_meter_kind = (uint8_t) (kind))
 #define PIXEL_METER_HINT(kind) (lv_pixel_meter_hint = (uint8_t) ((kind) + 1))
 #define PIXEL_METER_UNHINT() (lv_pixel_meter_hint = 0)
+#define PIXEL_METER_FLUSHED(area) (lv_pixel_meter_flushed += (uint64_t) lv_area_get_size(area))   /* a flush lv_refr.c did not send */
 #define pixel_meter_begin() lumilang_pixel_meter_reset()
 
 void lumilang_pixel_meter_reset(void)
@@ -153,6 +154,7 @@ size_t lumilang_pixel_meter_json(const lumilang_pixel_meter_t *meter, char *out,
 #define PIXEL_METER_KIND(kind) ((void) 0)
 #define PIXEL_METER_HINT(kind) ((void) 0)
 #define PIXEL_METER_UNHINT() ((void) 0)
+#define PIXEL_METER_FLUSHED(area) ((void) 0)
 #define pixel_meter_refresh_start(display) ((void) 0)
 #define pixel_meter_refresh_ready() ((void) 0)
 #define pixel_meter_begin() ((void) 0)
