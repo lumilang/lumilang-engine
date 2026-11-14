@@ -52,12 +52,6 @@ static bool image_block_return(image_block_t *blk)
     return false;
 }
 
-/* @cost O(masks) per delete; as image_block_release */
-static void image_block_free(lv_event_t *e)
-{
-    image_block_release(lv_event_get_user_data(e));
-}
-
 static int b64_val(unsigned char ch)
 {
     if (ch >= 'A' && ch <= 'Z') return ch - 'A';
@@ -136,19 +130,6 @@ static image_block_t *image_decode(const char *b64, unsigned len, const uint8_t 
     return blk;
 }
 
-/* Checked against its header before anything is allocated; NULL holds nothing. */
-/* @cost O(len) per image; as b64_exact and fingerprint */
-static image_block_t *image_inline(lumiv_t data, image_block_t *have)
-{
-    uint8_t hd[IMAGE_HEADER];
-    unsigned len = 0;
-    const char *b64 = image_b64(data, &len, hd);
-    if (!b64) return NULL;
-    uint64_t key = fingerprint(b64, len);
-    if (have && have->key == key) return have;
-    return image_decode(b64, len, hd, key);
-}
-
 #if LUMILANG_RECORDS
 /* 1 + the pool offset of a base64 string of document `own` (the pool holds each string once: the same offset is the
  * same text), 0 for one of another document. */
@@ -189,51 +170,6 @@ static void image_slot_drop(image_slot_t *slot)
     free(slot);
 }
 
-/* @cost O(slots) per deleted image node; as image_slot_drop */
-static void image_slot_free(lv_event_t *e)
-{
-    image_slot_drop(lv_event_get_user_data(e));
-}
-
-/* `o`'s slot now names `src`, or has none when `src` is not a link. */
-/* @cost O(slots) per image build; as image_slot_drop */
-static void image_slot_set(lv_obj_t *o, const char *src, unsigned len)
-{
-    image_slot_t *had = event_user_data(o, image_slot_free);
-    bool link = src && image_is_link(src, len);
-    if (had && link && strlen(had->src) == len && !memcmp(had->src, src, len)) return;
-    image_slot_t *slot = link ? lumilang_malloc(sizeof *slot + len + 1) : NULL;
-    uint32_t id = had ? had->id : ++s_slot_ids;
-    if (had) {
-        lv_obj_remove_event_cb(o, image_slot_free);
-        image_slot_drop(had);
-    }
-    if (!slot) return;
-    *slot = (image_slot_t) { .next = s_slots, .obj = o, .id = id };
-    memcpy(slot->src, src, len);
-    slot->src[len] = '\0';
-    s_slots = slot;
-    lv_obj_add_event_cb(o, image_slot_free, LV_EVENT_DELETE, slot);
-}
-
-/* The icon store's hold on what `o` shows, let go of with the widget. */
-static void icon_hold_free(lv_event_t *e)
-{
-    icon_release((lumilang_icon_t) (uintptr_t) lv_event_get_user_data(e));
-}
-
-/* `o` holds `h` from now on, and lets go of what it held before. */
-static void icon_hold(lv_obj_t *o, lumilang_icon_t h)
-{
-    lumilang_icon_t was = (lumilang_icon_t) (uintptr_t) event_user_data(o, icon_hold_free);
-    if (was == h) return;
-    if (was) {
-        lv_obj_remove_event_cb(o, icon_hold_free);
-        icon_release(was);
-    }
-    if (h) lv_obj_add_event_cb(o, icon_hold_free, LV_EVENT_DELETE, (void *) (uintptr_t) h);
-}
-
 /* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
 static const lv_image_dsc_t *trig_swap_pic(const char *str, unsigned len)
 {
@@ -249,83 +185,6 @@ static const lv_image_dsc_t *image_icon(const char *want, unsigned len, lumilang
     if (len < 7 || memcmp(want, "sha256:", 7))
         LUMILOG(W, 95, "image '%.*s' is not in the icon store; placeholder", (int) len, want);
     return NULL;
-}
-
-/* `alt` on the panel's surface, in the box the picture will take. */
-static void image_placeholder(lv_obj_t *o, lumiv_t altv)
-{
-    char alt[IMAGE_ALT_MAX];
-    lumiv_text(altv, alt, sizeof alt);
-    LUMILOG(D, 96, "image '%s' has no picture yet; placeholder", alt);
-    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_2), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_t *caption = batch_rearm(text_create(o));
-    text_set(caption, alt);
-    lv_obj_remove_flag(caption, LV_OBJ_FLAG_SCROLLABLE);
-    text_mode_set(caption, LUMIVV_ELLIPSIS);
-    const lv_font_t *font = font_role_v(LUMIVV_CAPTION);
-    lv_obj_set_size(caption, lv_pct(100), lv_font_get_line_height(font));   /* one line, cut with dots */
-    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_set_style_text_color(caption, token_by_id(LUMIVV_MUTED), LV_PART_MAIN);
-    lv_obj_set_style_text_font(caption, font, LV_PART_MAIN);
-    lv_obj_center(caption);
-    batch_finish(caption);
-}
-
-/* A picture for `v` (an icon's name, a link or `{"data"}`); `*blk` is set when
- * it is held: inline, or the last frame a link's slot was given; `*held` for a held icon. */
-/* @cost O(len) per image; as image_inline */
-static const lv_image_dsc_t *image_resolve(lumiv_t v, const char *s, unsigned len, image_block_t *had, image_block_t **blk,
-                                           lumilang_icon_t *held)
-{
-    *blk = NULL;
-    *held = 0;
-    if (s && image_is_link(s, len)) {
-        *blk = had && had->frame ? had : NULL;   /* a rotated link keeps its frame */
-        return *blk ? &had->dsc : NULL;
-    }
-    if (s) return image_icon(s, len, held);
-    if (lumiv_is_bound(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
-    else if (lumiv_ok(v)) kind_refused();
-    return *blk ? &(*blk)->dsc : NULL;
-}
-
-/* `pic` on `o` in place of what it showed; the old block is freed only once LVGL lets go of it. */
-/* @cost O(masks) per picture shown; as image_block_release */
-static void image_attach(lv_obj_t *o, const lv_image_dsc_t *pic, image_block_t *had, image_block_t *blk,
-                         lumiv_t altv)
-{
-    const void *shown = picture_source(o);
-    bool was_placeholder = lv_obj_get_child_count(o) > 0;
-    if (pic || shown) picture_set_source(o, pic);
-    if (blk != had) {
-        if (had) lv_obj_remove_event_cb(o, image_block_free);
-        if (blk) lv_obj_add_event_cb(o, image_block_free, LV_EVENT_DELETE, blk);
-    }
-    if (pic && was_placeholder) {
-        lv_obj_clean(o);
-        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
-    } else if (!pic && !was_placeholder) {
-        image_placeholder(o, altv);
-    }
-    if (had && had != blk) image_block_release(had);
-}
-
-/* NULL when it drew the placeholder. */
-/* @cost O(slots + len) per image; as image_slot_set, image_resolve */
-static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, const char *s, unsigned len, lumiv_t altv)
-{
-    image_block_t *had = event_user_data(o, image_block_free), *blk;
-    image_slot_set(o, s, len);
-    lumilang_icon_t held;
-    const lv_image_dsc_t *pic = image_resolve(v, s, len, had, &blk, &held);
-    if (pic && pic == picture_source(o)) {
-        icon_release(held);   /* `o` holds it already */
-        return pic;
-    }
-    image_attach(o, pic, had, blk, altv);
-    icon_hold(o, held);
-    return pic;
 }
 
 /* ---------------------------------------------------- delivery (PLG-95) --- */
@@ -483,15 +342,6 @@ static int32_t image_radius(ctx_t *context, lumiv_t node, int32_t otherwise)
     return radius ? radius : otherwise;
 }
 
-/* Before the source: LVGL lays the screen out when both are set. */
-/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
-static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
-{
-    picture_set_align(img, image_fit_of(P(c, node, LUMIK_FIT)));
-    int32_t radius = image_radius(c, node, 0);
-    if (radius) lv_obj_set_style_radius(img, radius, LV_PART_MAIN);
-}
-
 /* False for an absent value, and `*now` is then not written. */
 /* @cost O(texts + instr) per call; as value_name and bound */
 static bool tint_read(const ctx_t *context, lumiv_t tint, lv_color_t *now)
@@ -504,79 +354,10 @@ static bool tint_read(const ctx_t *context, lumiv_t tint, lv_color_t *now)
     return true;
 }
 
-/* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
-/* @cost O(texts + instr) per call; as tint_read */
-static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
-{
-    lv_style_value_t was;
-    lv_color_t now;
-    if (!tint_read(c, tint, &now)) return 0;
-    if (lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &was, LV_PART_MAIN) == LV_STYLE_RES_FOUND &&
-        lv_color_eq(was.color, now))
-        return 0;
-    lv_obj_set_style_image_recolor(o, now, LV_PART_MAIN);
-    look_patched(o, LP_TINT, (lv_style_value_t) { .color = now });   /* @req UI-66: a look over the tint stays on it */
-    return 1;
-}
-
-/* After the classes, so the node's own `tint` beats theirs; a state read is patched.
- * @req UI-60 @lumilang-cap tint_state */
-/* @cost O(texts + instr) per node; as expr_reads, tint_set and lumip_add */
-static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    lumiv_t tint = P(c, node, LUMIK_TINT);
-    if (!lumiv_ok(tint)) return false;
-    if (state_binding(tint) || expr_reads(c, tint)) lumip_add(c, o, tint, LUMIP_TINT, false);
-    tint_set(c, o, tint);
-    return true;
-}
-
 /* A picture's side in document px: a 2x icon (LUMILANG_DENSITY) covers half its pixels. */
 #if LUMILANG_DENSITY
 #define PIC_SIDE(pic, f) ((int32_t) (pic)->header.f / ((pic)->header.flags & LV_IMAGE_FLAGS_USER1 ? 2 : 1))
 #else
 #define PIC_SIDE(pic, f) (int32_t) (pic)->header.f
 #endif
-
-/* A repeat's bound image: its `alt` handle, its entry's anim_target being its instance. @req UI-60 */
-static void alt_carrier(lv_event_t *e) { (void) e; }
-
-/* Whether LVGL may draw this image at a scale, so its draws are worth a scaled copy's two event handlers (LVGL pool):
- * not with the cache policy off or `fit: none`, nor in a box of fixed pixels its picture's own size
- * (one still coming arrives converted to its box). A box that grows or is clamped later is missed: LVGL scales it.
- * @req UI-94 */
-static bool image_may_scale(ctx_t *context, lumiv_t node, lumiv_t width_value, lumiv_t height_value,
-                            const lv_image_dsc_t *picture, int32_t width, int32_t height)
-{
-    lumiv_t fit = P(context, node, LUMIK_FIT);
-    if (!cache_enabled() || (lumiv_ok(fit) && lumiv_vocab(fit) == LUMIVV_NONE)) return false;
-    if (width == LV_SIZE_CONTENT && height == LV_SIZE_CONTENT) return false;   /* its picture's own size */
-    if (LV_COORD_IS_SPEC(width) || LV_COORD_IS_SPEC(height) || lumiv_is_bound(width_value) || lumiv_is_bound(height_value)) return true;
-    return picture && (width != (int32_t) picture->header.w || height != (int32_t) picture->header.h);
-}
-
-/* @cost O(slots + len + texts + instr) per image build; as image_show, image_tint */
-static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
-{
-    lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC);
-    /* After the classes (apply_size()): `fg` where neither they nor the node set a tint. Opacity stays 0: A8 only. */
-    lv_style_value_t had;
-    if (!image_tint(c, o, node) &&
-        lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &had, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
-        lv_obj_set_style_image_recolor(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
-    image_fit(c, o, node);
-    char line[LUMILANG_TEXT_MAX];
-    const char *s;
-    unsigned len;
-    lumiv_t v = image_src(c, src, line, sizeof line, &s, &len);
-    const lv_image_dsc_t *pic = image_show(o, v, s, len, altv);
-    if (!pic) c->rep->image_placeholders++;
-    /* Fixed now, so an arrival moves no sibling. */
-    size_default(wv, hv, LUMILANG_PX(pic ? PIC_SIDE(pic, w) : IMAGE_SIDE),
-                 LUMILANG_PX(pic ? PIC_SIDE(pic, h) : IMAGE_SIDE), w, h);
-    if (image_may_scale(c, node, wv, hv, pic, *w, *h)) scaled_watch(o);   /* @req UI-94 */
-    lumip_entry_t *e = state_binding(src) || (value_is(src) && expr_reads(c, src)) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
-    if (e && !repeat_bound(c, src)) e->anim_target = altv.h;
-    else if (e) lv_obj_add_event_cb(o, alt_carrier, LV_EVENT_DELETE, (void *) (uintptr_t) altv.h);   /* anim_target: its instance */
-}
 
