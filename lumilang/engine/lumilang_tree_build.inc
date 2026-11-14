@@ -187,7 +187,7 @@ static int tree_rows_moved(ctx_t *context, const tree_node_t *record, lumiv_t no
     listed = LV_MIN(listed, each_room(each, lumiv_is_true(P(context, node, LUMIK_WRAP))));
     for (uint16_t row = record->first; row != TREE_NONE; row = s_tree.n[row].next) rows++;
     if (rows == listed) return 0;
-    return rows < listed && !tree_list_scrolls(context, node, record->kind) ? 1 : -1;
+    return rows < listed && !tree_virt_of((uint16_t) (record - s_tree.n)) ? 1 : -1;
 }
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
