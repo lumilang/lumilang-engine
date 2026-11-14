@@ -13,7 +13,7 @@ static lv_point_t tree_text_size(const tree_node_t *r)
     attributes.max_width = LV_COORD_MAX;
     attributes.text_flags = LV_TEXT_FLAG_FIT;
     lv_point_t size;
-    lv_text_get_size_attributes(&size, r->text ? r->text : "", tree_font(r), &attributes);
+    lv_text_get_size_attributes(&size, record_get_text(r) ? record_get_text(r) : "", tree_font(r), &attributes);
     return size;
 }
 
@@ -44,20 +44,14 @@ static bool tree_flows_along(const tree_node_t *r, bool horizontal) { return (r-
 static bool tree_layout_sizes(const tree_node_t *r, bool horizontal)
 {
     const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
-    return parent && ((tree_flows_along(parent, horizontal) && r->grow) || tree_stretched(r, horizontal));
+    return parent && ((tree_flows_along(parent, horizontal) && record_get_grow(r)) || tree_stretched(r, horizontal));
 }
 
-/* The border a record's box has on every side, as LVGL draws it and its layout counts it: `border-width`, or the
- * no-ladder hairline (hairline_if_no_ladder()'s 1 px border, which takes room in the box like any border). */
-static int32_t tree_border_width(const tree_node_t *r)
-{
-    const tree_paint_t *paint = tree_paint_of(r);
-    if (paint && (paint->flags & TP_HAIRLINE)) return LUMILANG_PX(1);
-    return r->lay ? s_tree.lay[r->lay - 1].border : 0;
-}
+/* The border a record's box has on every side, as LVGL draws it and its layout counts it (tree_border_read). */
+static int32_t tree_border_width(const tree_node_t *record) { return record_get_border(record); }
 
 /* What a side takes off the content box: the padding and the border, as LVGL's space of a side. */
-static int32_t tree_inset(const tree_node_t *r, int side) { return r->pad[side] + tree_border_width(r); }
+static int32_t tree_inset(const tree_node_t *r, int side) { return record_get_padding(r, side) + tree_border_width(r); }
 static int32_t tree_pad_sum(const tree_node_t *r, bool horizontal) { return horizontal ? tree_inset(r, 1) + tree_inset(r, 3) : tree_inset(r, 0) + tree_inset(r, 2); }
 
 /* Whether a label's width is its text's: stated as content and given by no flow's share or grid's cell (the text
@@ -73,7 +67,7 @@ static void tree_label_attributes(const tree_node_t *r, lv_text_attributes_t *at
 {
     *attributes = (lv_text_attributes_t) { 0 };
     attributes->max_width = max_width;
-    if (tree_text_hugs(r) && r->max_w == INT16_MAX) attributes->text_flags = LV_TEXT_FLAG_FIT;
+    if (tree_text_hugs(r) && record_get_max_width(r) == INT16_MAX) attributes->text_flags = LV_TEXT_FLAG_FIT;
     if (tree_text_mode(r) == LUMIVV_CLIP) attributes->text_flags |= LV_TEXT_FLAG_EXPAND;
 }
 
@@ -93,12 +87,12 @@ static int32_t tree_label_height(const tree_node_t *r)
     const lv_font_t *font = tree_font(r);
     int32_t line = lv_font_get_line_height(font), lines = tree_text_lines(r);
     if (lines == 1) return line;
-    int16_t kept = s_tree.lay[r->lay - 1].wrap_w;
+    int16_t kept = s_tree.lay[record_get_layout(r) - 1].wrap_w;
     int32_t given = !tree_wraps_at_box(r) || !kept ? LV_COORD_MAX : LV_MAX(kept, 0);
     lv_text_attributes_t attributes;
-    tree_label_attributes(r, &attributes, LV_MIN(given, r->max_w == INT16_MAX ? LV_COORD_MAX : r->max_w));
+    tree_label_attributes(r, &attributes, LV_MIN(given, record_get_max_width(r) == INT16_MAX ? LV_COORD_MAX : record_get_max_width(r)));
     lv_point_t size;
-    lv_text_get_size_attributes(&size, r->text, font, &attributes);
+    lv_text_get_size_attributes(&size, record_get_text(r), font, &attributes);
     return lines ? LV_MIN(size.y, lines * line) : size.y;
 }
 
@@ -107,18 +101,18 @@ static int32_t tree_label_height(const tree_node_t *r)
 /* @cost O(bytes + depth) per call; as tree_text_size */
 static int32_t tree_label_width(const tree_node_t *r)
 {
-    if (!tree_text_hugs(r) || r->max_w == INT16_MAX) return tree_text_size(r).x;
+    if (!tree_text_hugs(r) || record_get_max_width(r) == INT16_MAX) return tree_text_size(r).x;
     lv_text_attributes_t attributes;
-    tree_label_attributes(r, &attributes, r->max_w);
+    tree_label_attributes(r, &attributes, record_get_max_width(r));
     lv_point_t size;
-    lv_text_get_size_attributes(&size, r->text, tree_font(r), &attributes);
+    lv_text_get_size_attributes(&size, record_get_text(r), tree_font(r), &attributes);
     return size.x;
 }
 
 /* @cost O(bytes + depth) per call; as tree_text_size */
 static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 {
-    if (!r->text || (r->kind != TK_LABEL && r->kind != TK_BUTTON)) return 0;
+    if (!record_get_text(r) || (r->kind != TK_LABEL && r->kind != TK_BUTTON)) return 0;
     if (r->kind == TK_LABEL) return horizontal ? tree_label_width(r) : tree_label_height(r);
     lv_point_t size = tree_text_size(r);
     return horizontal ? size.x : size.y;
@@ -133,12 +127,12 @@ static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, 
     int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
     int mode = tree_text_mode(r);
     tree_label_attributes(r, attributes, width);
-    bool one_line = (attributes->text_flags & LV_TEXT_FLAG_FIT) && !strchr(r->text, '\n');   /* never cut: not measured */
-    if (mode != LUMIVV_WRAP && !one_line) lv_text_get_size_attributes(size, r->text, font, attributes);
-    if (mode != LUMIVV_ELLIPSIS || one_line || text_whole(r->text, font, height, *size)) return r->text;
-    text_box_t text_box = { r->text, font, width, height, align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : align };
+    bool one_line = (attributes->text_flags & LV_TEXT_FLAG_FIT) && !strchr(record_get_text(r), '\n');   /* never cut: not measured */
+    if (mode != LUMIVV_WRAP && !one_line) lv_text_get_size_attributes(size, record_get_text(r), font, attributes);
+    if (mode != LUMIVV_ELLIPSIS || one_line || text_whole(record_get_text(r), font, height, *size)) return record_get_text(r);
+    text_box_t text_box = { record_get_text(r), font, width, height, align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : align };
     lv_text_attributes_t cut = *attributes;   /* text_dots_in() changes the flags it measures with; the draw keeps these */
-    return text_cut(r->text, text_dots_in(&text_box, &cut, (lv_point_t) { r->pad[3], r->pad[0] }));
+    return text_cut(record_get_text(r), text_dots_in(&text_box, &cut, (lv_point_t) { record_get_padding(r, 3), record_get_padding(r, 0) }));
 }
 
 /* A record's text in `box` as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis
@@ -152,7 +146,7 @@ static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
     lv_text_attributes_t attributes;
     const char *shown = tree_label_text(r, label->font, label->align, box, &attributes, &label->text_size);
     label->flag = attributes.text_flags;
-    if (shown != r->text) {
+    if (shown != record_get_text(r)) {
         label->text = shown;
         label->text_static = 0;
         label->text_local = 1;   /* the draw task outlives the next cut text */
@@ -190,13 +184,13 @@ static bool tree_shown_up(uint16_t at)
 /* @cost O(depth) per call; as tree_font, for a label's line height */
 static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
 {
-    if (horizontal) return tree_clamp(r->min_w, size, r->max_w);
-    int32_t max = r->max_h, lines = r->kind == TK_LABEL ? tree_text_lines(r) : 0;
+    if (horizontal) return tree_clamp(record_get_min_width(r), size, record_get_max_width(r));
+    int32_t max = record_get_max_height(r), lines = r->kind == TK_LABEL ? tree_text_lines(r) : 0;
     if (lines) max = LV_MIN(max, lines * lv_font_get_line_height(tree_font(r)) + tree_pad_sum(r, false));   /* label_max_lines(): its lines' height, whatever it states */
-    return tree_clamp(r->min_h, size, max);
+    return tree_clamp(record_get_min_height(r), size, max);
 }
 
-/* Whether a record hugs its content on an axis, as the object build read it, up the tree: a stated length never does, content does
+/* Whether a record hugs its content on an axis, up the tree: a stated length never does, content does
  * unless it takes a share of a flow or a grid's cell, a percent, a fill, a share or a cell does when its parent does. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors */
 static bool tree_hugs(const tree_node_t *r, bool horizontal)
@@ -214,7 +208,7 @@ static bool tree_percent(const tree_node_t *parent, const tree_node_t *r, bool h
     int16_t spec = horizontal ? r->w_spec : r->h_spec;
     bool fills = spec == TS_FILL && !tree_flows_along(parent, horizontal);
     if (!fills && spec > TS_PCT) return false;
-    int16_t fraction = r->lay ? s_tree.lay[r->lay - 1].pct100[horizontal ? 0 : 1] : 0;
+    int16_t fraction = record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1].pct100[horizontal ? 0 : 1] : 0;
     *size = (size_val_t) { 0, fraction ? fraction : fills ? 10000 : to_i16((TS_PCT - spec) * 100), true };
     return true;
 }
@@ -244,7 +238,7 @@ static bool tree_content_sized(const tree_node_t *r, bool horizontal)
 static bool tree_lags(const tree_node_t *box, bool horizontal)
 {
     bool flows = (box->kind == TK_ROW || box->kind == TK_COL) && !tree_grid(box);
-    return flows && box->align != 0xFF && box->align != LV_FLEX_ALIGN_START && !tree_content_sized(box, horizontal);
+    return flows && record_get_align(box) != 0xFF && record_get_align(box) != LV_FLEX_ALIGN_START && !tree_content_sized(box, horizontal);
 }
 
 /* share_of() on a record that asks its hugging parent for `size`: a share, worked out of the parent's side once that
@@ -280,13 +274,13 @@ static bool tree_floored(const tree_node_t *r, bool horizontal)
     bool flows = (parent->kind == TK_ROW || parent->kind == TK_COL) && !tree_grid(parent);   /* a grid stretches by its cells */
     size_val_t size;
     if (!flows || tree_flows_along(parent, horizontal) || (parent->flags & TF_WRAP) || !tree_asks(parent, r, horizontal, &size)) return false;
-    return floor_stretches(size_whole(size), horizontal ? r->min_w : r->min_h);
+    return floor_stretches(size_whole(size), horizontal ? record_get_min_width(r) : record_get_min_height(r));
 }
 
 /* A grid child's span, held to the grid's columns; 1 for a record with no cell read. */
 static int tree_span(const tree_node_t *q, int columns)
 {
-    int span = q->lay ? s_tree.lay[q->lay - 1].cell & 15 : 1;
+    int span = record_get_layout(q) ? s_tree.lay[record_get_layout(q) - 1].cell & 15 : 1;
     return tree_clamp(1, span, columns);
 }
 
@@ -340,7 +334,7 @@ static int tree_grid_rows(uint16_t at, int32_t room, int32_t *height)
         height[placed_row] = LV_MAX(height[placed_row], s_tree_measure(k, false, LV_MAX(room, 0)));
     }
     int rows = tree_clamp(1, column ? row + 1 : row, LUMILANG_GRID_MAX_ROWS);
-    if (!content) tree_equal_tracks(room, r->gap, rows, height);
+    if (!content) tree_equal_tracks(room, record_get_gap(r), rows, height);
     return rows;
 }
 
@@ -354,7 +348,7 @@ static int32_t tree_grid_content(uint16_t at, bool horizontal)
     int32_t height[LUMILANG_GRID_MAX_ROWS];
     if (!horizontal) {
         int rows = tree_grid_rows(at, -1, height);
-        return tree_tracks_span(height, 0, rows, r->gap);
+        return tree_tracks_span(height, 0, rows, record_get_gap(r));
     }
     int columns = tree_lay(r)->columns;
     int32_t widest = 0;
@@ -364,7 +358,7 @@ static int32_t tree_grid_content(uint16_t at, bool horizontal)
         int span = tree_span(q, columns);
         widest = LV_MAX(widest, (s_tree_measure(k, true, 0) + tree_margin_sum(q, true) - (span - 1) * r->gap + span - 1) / span);
     }
-    return columns * widest + (columns - 1) * r->gap;
+    return columns * widest + (columns - 1) * record_get_gap(r);
 }
 
 /* How a child counts in its parent's content on one axis: not at all (hidden, placed by `at`, a share of a parent that
@@ -377,7 +371,7 @@ typedef enum { TREE_COUNTS_NOT, TREE_COUNTS_MEASURE, TREE_COUNTS_CONTENT, TREE_C
 static tree_counts_t tree_counts(const tree_node_t *r, const tree_node_t *q, bool horizontal)
 {
     if (!tree_shown(q) || tree_floats(q) || tree_routed(q)) return TREE_COUNTS_NOT;
-    if (tree_flows_along(r, horizontal) && q->grow) return TREE_COUNTS_MINIMUM;   /* a weight takes what is left: lv_flex counts its minimum */
+    if (tree_flows_along(r, horizontal) && record_get_grow(q)) return TREE_COUNTS_MINIMUM;   /* a weight takes what is left: lv_flex counts its minimum */
     if (!tree_flexible(horizontal ? q->w_spec : q->h_spec)) return TREE_COUNTS_MEASURE;
     size_val_t size;
     bool asks = tree_asks(r, q, horizontal, &size);
@@ -392,7 +386,7 @@ static tree_counts_t tree_counts(const tree_node_t *r, const tree_node_t *q, boo
 static int32_t tree_child_along(uint16_t k, bool horizontal)
 {
     const tree_node_t *q = &s_tree.n[k];
-    if (q->grow) return horizontal ? q->min_w : q->min_h;
+    if (record_get_grow(q)) return horizontal ? record_get_min_width(q) : record_get_min_height(q);
     return tree_flexible(horizontal ? q->w_spec : q->h_spec) ? 0 : s_tree_measure(k, horizontal, 0);
 }
 
@@ -404,7 +398,7 @@ static bool tree_child_across(const tree_node_t *r, uint16_t k, bool horizontal,
     const tree_node_t *q = &s_tree.n[k];
     tree_counts_t counts = tree_counts(r, q, horizontal);
     if (counts == TREE_COUNTS_NOT) return false;
-    *extent = (counts == TREE_COUNTS_MINIMUM ? (horizontal ? q->min_w : q->min_h) : s_tree_measure(k, horizontal, 0)) + tree_margin_sum(q, horizontal);
+    *extent = (counts == TREE_COUNTS_MINIMUM ? (horizontal ? record_get_min_width(q) : record_get_min_height(q)) : s_tree_measure(k, horizontal, 0)) + tree_margin_sum(q, horizontal);
     return true;
 }
 
@@ -429,10 +423,10 @@ static int32_t tree_measure_tracks(uint16_t at, bool horizontal)
         int32_t cross;
         if (!tree_child_across(r, k, horizontal, &cross)) continue;
         int32_t main = tree_child_along(k, row) + tree_margin_sum(&s_tree.n[k], row);
-        int32_t need = main + (count ? r->gap : 0);
+        int32_t need = main + (count ? record_get_gap(r) : 0);
         if (count && used + need > along) {
             s_tree_tracks_broke = true;
-            total += track + (tracks ? r->gap : 0);
+            total += track + (tracks ? record_get_gap(r) : 0);
             tracks++;
             used = main;
             track = cross;
@@ -443,7 +437,7 @@ static int32_t tree_measure_tracks(uint16_t at, bool horizontal)
         track = LV_MAX(track, cross);
         count++;
     }
-    if (count) { total += track + (tracks ? r->gap : 0); }
+    if (count) { total += track + (tracks ? record_get_gap(r) : 0); }
     return total;
 }
 
@@ -468,12 +462,12 @@ static int32_t tree_content(uint16_t at, bool horizontal)
         int32_t size = tree_margin_sum(q, horizontal);
         if (counts == TREE_COUNTS_MEASURE) size += s_tree_measure(k, horizontal, 0);
         else if (counts == TREE_COUNTS_CONTENT) size += tree_content(k, horizontal);
-        else size += horizontal ? q->min_w : q->min_h;
+        else size += horizontal ? record_get_min_width(q) : record_get_min_height(q);
         along += size;
         across = LV_MAX(across, size);
         count++;
     }
-    if (count > 1) along += (count - 1) * r->gap;
+    if (count > 1) along += (count - 1) * record_get_gap(r);
     return (tree_flows_along(r, horizontal) ? along : across) + tree_pad_sum(r, horizontal);
 }
 
@@ -546,7 +540,7 @@ static bool tree_height_reads(uint16_t at)
 {
     const tree_node_t *r = &s_tree.n[at];
     const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
-    if (parent && r->grow && tree_flows_along(parent, false)) return false;   /* a col deals a weight its share, counting its minimum */
+    if (parent && record_get_grow(r) && tree_flows_along(parent, false)) return false;   /* a col deals a weight its share, counting its minimum */
     if (!tree_flexible(r->h_spec)) return r->h_spec < 0;
     size_val_t size;
     return (parent && (parent->flags & TF_WRAP) && tree_asks(parent, r, false, &size)) || tree_floored(r, false);
@@ -605,7 +599,7 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
         int16_t dealt = q->w;
         q->w = (int16_t) tree_measure(k, true, f.cw);
         q->flags = (uint8_t) (q->flags & ~TF_GROW);
-        if (flow && q->grow) q->flags |= TF_GROW;
+        if (flow && record_get_grow(q)) q->flags |= TF_GROW;
         if (!(q->flags & TF_WRAP)) {
             q->h = (int16_t) tree_measure(k, false, f.ch);
             continue;
@@ -706,7 +700,7 @@ static int32_t tree_reach_down(const tree_node_t *r, const tree_flow_t *f)
     int32_t reach = 0;
     for (uint16_t k = tree_first_shown(r); k != TREE_NONE; k = tree_next_shown(k)) {
         const tree_node_t *q = &s_tree.n[k];
-        if (!tree_floats(q)) reach = LV_MAX(reach, q->y + q->h + tree_margin(q, 2) - (f->cy - r->scroll));
+        if (!tree_floats(q)) reach = LV_MAX(reach, q->y + q->h + tree_margin(q, 2) - (f->cy - record_get_scroll(r)));
     }
     return reach;
 }
@@ -716,8 +710,8 @@ static int32_t tree_reach_down(const tree_node_t *r, const tree_flow_t *f)
 /* @cost O(children) per layout; as tree_reach_down */
 static void tree_extent_keep(tree_node_t *r, const tree_flow_t *f, int32_t longest)
 {
-    if (tree_scrolls_across(r)) r->extent = (int16_t) tree_reach_down(r, f);
-    else if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) r->extent = (int16_t) longest;
+    if (tree_scrolls_across(r)) record_set_extent(r, (int16_t) tree_reach_down(r, f));
+    else if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) record_set_extent(r, (int16_t) longest);
 }
 
 /* lv_grid's placement: equal columns over the content's width, each shown child in the cell grid_place() gives it,
@@ -729,34 +723,34 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
 {
     int columns = tree_lay(r)->columns;
     int32_t width[LUMILANG_GRID_MAX_COLS], height[LUMILANG_GRID_MAX_ROWS];
-    tree_equal_tracks(f->cw, r->gap, columns, width);
+    tree_equal_tracks(f->cw, record_get_gap(r), columns, width);
     tree_cells_t widths = { 0 }, cells = { 0 };
     for (uint16_t k = tree_cell_walk(r, TREE_NONE, columns, &widths); k != TREE_NONE; k = tree_cell_walk(r, k, columns, &widths)) {
         tree_node_t *q = &s_tree.n[k];   /* widths first: a height may follow from one */
         if (tree_cell_fit(q, true) == LV_GRID_ALIGN_STRETCH)
-            q->w = (int16_t) (tree_tracks_span(width, widths.placed_column, widths.span, r->gap) - tree_margin_sum(q, true));
+            q->w = (int16_t) (tree_tracks_span(width, widths.placed_column, widths.span, record_get_gap(r)) - tree_margin_sum(q, true));
     }
     int rows = tree_grid_rows((uint16_t) (r - s_tree.n), f->ch, height);
     bool scrolls = r->flags & TF_SCROLL_Y;
-    int32_t top = f->cy - (scrolls ? r->scroll : 0);
+    int32_t top = f->cy - (scrolls ? record_get_scroll(r) : 0);
     for (uint16_t k = tree_cell_walk(r, TREE_NONE, columns, &cells); k != TREE_NONE; k = tree_cell_walk(r, k, columns, &cells)) {
         tree_node_t *q = &s_tree.n[k];
         int placed_row = LV_MIN(cells.placed_row, rows - 1);
-        int32_t cell_w = tree_tracks_span(width, cells.placed_column, cells.span, r->gap), cell_h = height[placed_row];
+        int32_t cell_w = tree_tracks_span(width, cells.placed_column, cells.span, record_get_gap(r)), cell_h = height[placed_row];
         q->h = (int16_t) (tree_cell_fit(q, false) == LV_GRID_ALIGN_STRETCH ? cell_h - tree_margin_sum(q, false) : tree_measure(k, false, f->ch));
-        q->x = (int16_t) (f->cx + tree_track_start(width, cells.placed_column, r->gap)
+        q->x = (int16_t) (f->cx + tree_track_start(width, cells.placed_column, record_get_gap(r))
                           + tree_cell_offset(tree_cell_fit(q, true), cell_w, q->w, tree_margin(q, 3), tree_margin(q, 1)));
-        q->y = (int16_t) (top + tree_track_start(height, placed_row, r->gap)
+        q->y = (int16_t) (top + tree_track_start(height, placed_row, record_get_gap(r))
                           + tree_cell_offset(tree_cell_fit(q, false), cell_h, q->h, tree_margin(q, 0), tree_margin(q, 2)));
     }
-    if (scrolls) r->extent = (int16_t) tree_reach_down(r, f);
+    if (scrolls) record_set_extent(r, (int16_t) tree_reach_down(r, f));
 }
 
 /* lv_flex's one-item fallback in a wrapping flow: a weight whose minimum alone is past the room is a track of its own,
  * at no length and with no share. Both passes over the tracks answer the same: the weight and the minimum stay. */
 static bool tree_track_alone(tree_node_t *q, bool row, int32_t room)
 {
-    if (!q->grow || (row ? q->min_w : q->min_h) <= room) return false;
+    if (!record_get_grow(q) || (row ? record_get_min_width(q) : record_get_min_height(q)) <= room) return false;
     q->flags = (uint8_t) (q->flags & ~TF_GROW);
     if (row) q->w = 0;
     else q->h = 0;
@@ -772,13 +766,13 @@ static tree_track_t tree_track(const tree_node_t *r, const tree_flow_t *f, uint1
     bool wrap = r->flags & TF_WRAP;
     for (uint16_t k = first; k != TREE_NONE; k = tree_next_shown(k)) {
         tree_node_t *q = &s_tree.n[k];
-        int32_t min = f->row ? q->min_w : q->min_h;
+        int32_t min = f->row ? record_get_min_width(q) : record_get_min_height(q);
         bool alone = wrap && !t.n && tree_track_alone(q, f->row, room);
         int32_t size = (q->flags & TF_GROW) ? min : f->row ? q->w : q->h;
-        int32_t need = size + tree_margin_sum(q, f->row) + (t.n ? r->gap : 0);
+        int32_t need = size + tree_margin_sum(q, f->row) + (t.n ? record_get_gap(r) : 0);
         if (wrap && t.n && t.fixed + need > room) { t.end = k; break; }
         t.fixed += need;
-        if (q->flags & TF_GROW) t.grow += q->grow;
+        if (q->flags & TF_GROW) t.grow += record_get_grow(q);
         t.cross = LV_MAX(t.cross, (f->row ? q->h : q->w) + tree_margin_sum(q, !f->row));
         t.n++;
         if (alone) { t.end = tree_next_shown(k); break; }
@@ -796,18 +790,18 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
     int32_t fixed = t->fixed;
     if (!t->grow) return fixed;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
-        if (s_tree.n[k].flags & TF_GROW) fixed -= f->row ? s_tree.n[k].min_w : s_tree.n[k].min_h;   /* the minimum counted in fixed */
+        if (s_tree.n[k].flags & TF_GROW) fixed -= f->row ? record_get_min_width(&s_tree.n[k]) : record_get_min_height(&s_tree.n[k]);   /* the minimum counted in fixed */
     bool whole = !lv_display_get_antialiasing(lv_display_get_default());
     for (bool held_one = true; held_one;) {
         held_one = false;
         int32_t left = room - fixed, weights = 0;
         for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
-            if (s_tree.n[k].flags & TF_GROW) weights += s_tree.n[k].grow;
+            if (s_tree.n[k].flags & TF_GROW) weights += record_get_grow(&s_tree.n[k]);
         int32_t whole_left = left, whole_weights = weights;
         for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k)) {
             tree_node_t *q = &s_tree.n[k];
             if (!(q->flags & TF_GROW)) continue;
-            int32_t share = whole ? whole_left * q->grow / whole_weights : tree_round_closest(left * q->grow, weights);
+            int32_t share = whole ? whole_left * record_get_grow(q) / whole_weights : tree_round_closest(left * record_get_grow(q), weights);
             int32_t size = tree_bounded(q, f->row, share);
             if (size != share) {   /* fixed at its bound: no longer a share of the next pass */
                 q->flags = (uint8_t) (q->flags & ~TF_GROW);
@@ -815,7 +809,7 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
                 held_one = true;
             }
             if (f->row) q->w = (int16_t) size; else q->h = (int16_t) size;
-            weights -= q->grow;
+            weights -= record_get_grow(q);
             left -= size;
         }
     }
@@ -844,8 +838,8 @@ static int32_t tree_place_track(const tree_node_t *r, const tree_flow_t *f, cons
                                 int32_t track_at, lv_flex_align_t cross)
 {
     int32_t gap = 0;
-    runs_place((lv_flex_align_t) r->justify, f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
-    gap += r->gap;
+    runs_place((lv_flex_align_t) record_get_justify(r), f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
+    gap += record_get_gap(r);
     int32_t from = start;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k)) {
         tree_node_t *q = &s_tree.n[k];
@@ -866,7 +860,7 @@ static int32_t tree_tracks_total(const tree_node_t *r, const tree_flow_t *f, uin
     int32_t total = 0;
     for (uint16_t head = first; head != TREE_NONE;) {
         tree_track_t t = tree_track(r, f, head, room);
-        total += t.cross + (*count ? r->gap : 0);
+        total += t.cross + (*count ? record_get_gap(r) : 0);
         (*count)++;
         head = t.end;
     }
@@ -932,8 +926,8 @@ __attribute__((noinline)) static int32_t tree_virt_place(const tree_virt_t *v, c
 static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
 {
     int32_t room = f->row ? f->cw : f->ch, cross_room = f->row ? f->ch : f->cw;
-    bool unstated = r->align == 0xFF;
-    lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) r->align;
+    bool unstated = record_get_align(r) == 0xFF;
+    lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) record_get_align(r);
     bool hugs_across = (f->row ? r->h_spec : r->w_spec) == TS_HUG && !tree_layout_sizes(r, !f->row);   /* as lv_flex reads w_layout */
     lv_flex_align_t tracks_place = unstated || hugs_across ? LV_FLEX_ALIGN_START : cross;
     int32_t count = 0;
@@ -941,14 +935,14 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     int32_t total = tree_tracks_total(r, f, first, room, &count);
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
     runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
-    track_gap += r->gap;
+    track_gap += record_get_gap(r);
     bool down = tree_scrolls_across(r);
-    int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? r->scroll : 0;
+    int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? record_get_scroll(r) : 0;
     const tree_virt_t *v = tree_virt_measured(r);
     int32_t lead = 0, length = v ? tree_virt_place(v, r, &lead) : 0;   /* lead: the window's first line, down a wrapping list's lines */
     int32_t start0 = (f->row ? f->cx : f->cy) - (down ? 0 : shift - lead);
     int32_t placed = tree_place_tracks(r, f, first, room, start0, track_at - (down ? shift - lead : 0), track_gap, cross);
-    if (v) r->extent = (int16_t) length;   /* the whole list's, not its window's reach */
+    if (v) record_set_extent(r, (int16_t) length);   /* the whole list's, not its window's reach */
     else tree_extent_keep(r, f, placed);
 }
 
@@ -963,8 +957,8 @@ static void tree_wrap_keep(uint16_t at)
     if (r->kind != TK_LABEL || tree_text_lines(r) == 1 || !tree_wraps_at_box(r)) return;
     int32_t width = r->w - tree_pad_sum(r, true);
     int16_t kept = (int16_t) (width > 0 ? width : -1);
-    if (s_tree.lay[r->lay - 1].wrap_w == kept) return;
-    s_tree.lay[r->lay - 1].wrap_w = kept;
+    if (s_tree.lay[record_get_layout(r) - 1].wrap_w == kept) return;
+    s_tree.lay[record_get_layout(r) - 1].wrap_w = kept;
     if (tree_height_reads(at)) tree_relayout_from(r->parent);
 }
 
@@ -1008,8 +1002,8 @@ static void tree_layers_layout(void)
         tree_layout(scrim);
         const tree_node_t *over = &s_tree.n[scrim];
         tree_node_t *sheet = &s_tree.n[over->first];
-        if (sheet->justify == LV_FLEX_ALIGN_START) continue;
-        bool centred = sheet->justify == LV_FLEX_ALIGN_CENTER;
+        if (record_get_justify(sheet) == LV_FLEX_ALIGN_START) continue;
+        bool centred = record_get_justify(sheet) == LV_FLEX_ALIGN_CENTER;
         sheet->x = (int16_t) (centred ? over->w / 2 - sheet->w / 2 : 0);
         sheet->y = (int16_t) (centred ? over->h / 2 - sheet->h / 2 : over->h - sheet->h);
         tree_layout(over->first);
@@ -1048,7 +1042,7 @@ static void tree_area(const tree_node_t *r, lv_area_t *a)
 /* An image record's scales in its box by its fit, as picture_fit() sets the image object's. */
 static void tree_fit_scales(const tree_node_t *r, int32_t *scale_x, int32_t *scale_y)
 {
-    picture_fit_scales(r->w, r->h, LV_MAX((int32_t) r->pic->header.w, 1), LV_MAX((int32_t) r->pic->header.h, 1), tree_fit(r), scale_x, scale_y);
+    picture_fit_scales(r->w, r->h, LV_MAX((int32_t) record_get_picture(r)->header.w, 1), LV_MAX((int32_t) record_get_picture(r)->header.h, 1), tree_fit(r), scale_x, scale_y);
 }
 
 /* ---- motion: a picture its looks turn or scale ---- */
@@ -1057,7 +1051,7 @@ static void tree_fit_scales(const tree_node_t *r, int32_t *scale_x, int32_t *sca
  * for a record no look turns or scales. */
 static const tlook_turn_t *tree_turn_of(const tree_node_t *r)
 {
-    const tlook_t *l = r->kind == TK_IMAGE && r->look ? s_tree.look[r->look - 1] : NULL;
+    const tlook_t *l = r->kind == TK_IMAGE && record_get_look(r) ? s_tree.look[record_get_look(r) - 1] : NULL;
     return l && l->turns ? (const tlook_turn_t *) ((const char *) l + l->at_own) - 1 : NULL;
 }
 
@@ -1111,7 +1105,7 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
-/* How an image record's picture is drawn, as picture_describe() describes the image object's: its scales, pivot, turn
+/* How an image record's picture is drawn, as lv_image described its own: its scales, pivot, turn
  * and area. At rest by its fit about its corner (picture_fit()). Freed by a look (tlook_turn_put()) as
  * look_image_place() places the object's: at its fit's scale times the look's about its source's centre, turned, that
  * centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot misses is carried turned and scaled in
@@ -1121,7 +1115,7 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
 {
     const tlook_turn_t *turn = tree_turn_of(r);
     lv_image_align_t fit = tree_fit(r);
-    int32_t picture_width = LV_MAX((int32_t) r->pic->header.w, 1), picture_height = LV_MAX((int32_t) r->pic->header.h, 1);
+    int32_t picture_width = LV_MAX((int32_t) record_get_picture(r)->header.w, 1), picture_height = LV_MAX((int32_t) record_get_picture(r)->header.h, 1);
     lv_area_t box;
     tree_area(r, &box);
     tree_fit_scales(r, &draw->scale_x, &draw->scale_y);
@@ -1159,7 +1153,7 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
 /* @cost O(1) per call; as tree_picture_place */
 static int32_t tree_fit_reach(const tree_node_t *r)
 {
-    if (r->kind != TK_IMAGE || !r->pic) return 0;
+    if (r->kind != TK_IMAGE || !tree_picture_of(r)) return 0;
     lv_draw_image_dsc_t draw;
     lv_area_t scaled;
     if (tree_turn_of(r)) {
@@ -1179,7 +1173,7 @@ static int32_t tree_fit_reach(const tree_node_t *r)
  * record no look turns or scales. */
 static bool tree_turned_area(const tree_node_t *r, lv_area_t *area)
 {
-    if (r->kind != TK_IMAGE || !r->pic || !tree_turn_of(r)) return false;
+    if (r->kind != TK_IMAGE || !tree_picture_of(r) || !tree_turn_of(r)) return false;
     lv_draw_image_dsc_t draw;
     tree_picture_place(r, &draw);
     const lv_area_t *placed = &draw.image_area;
