@@ -46,7 +46,7 @@ static bool tree_paint_differs(const tree_node_t *r, lv_color_t bg, lv_color_t c
 static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t stated = tree_key(c, node, LUMIK_FONT);
-    if (lumiv_ok(stated)) record_set_font(r, (uint16_t) lumiv_vocab(stated));
+    if (lumiv_ok(stated)) record_set_font(r, lumiv_vocab(stated));
 }
 
 /* The classes a record's `class` names by a value that reads the state, folded into one figure as the object path
