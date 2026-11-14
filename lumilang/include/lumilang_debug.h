@@ -12,15 +12,16 @@
  * builds only (LUMILANG_DEBUG_HOOKS, beside tools/lumilangdump): a shipped image has neither. @req WEB-22 */
 extern void (*lumilang_built_hook)(void);
 #endif
-/* Where a `flow` dot sits at `permille` of the way along a line's path, by
- * length, in the line's own box. False for a node that is not a line.
- * @req UI-36 */
-bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y);
 /* The flow's own timing state (its lv_anim_t's current position and the
  * loop it is currently running), for a caller checking that a resumed
  * session keeps it continuous rather than inferring it from pixels. False
  * for a node that is not a line or has no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
+#if LUMILANG_TREE_DUMP
+/* Records: line `id`'s flow as its dots are drawn, the phase on the LVGL tick (it runs on past loop_ms, which a reader
+ * takes modulo) and the loop's period; false for no flowing line of that name. @req UI-36 */
+bool lumilang_line_debug_state(const char *id, uint32_t *phase_ms, uint32_t *loop_ms);
+#endif
 #if LUMILANG_TEST_HOOKS
 /* Test-only, records: line `id`'s points as its draw takes them, in its own box, at most `cap` x,y pairs into `xy`;
  * how many it holds, -1 for no line of that name. */
