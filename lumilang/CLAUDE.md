@@ -86,7 +86,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
   checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
-- `tools/std_specialise.mjs` (`--help`) — what `libdoc.py` runs after resolve: std scale instances written out and folded.
+- lumilang-tools' `specialise.js` — resolve's last step, what every sender gets: std scale instances written out and folded, a single-use one folded into its definition.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
