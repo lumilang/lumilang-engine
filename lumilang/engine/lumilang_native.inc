@@ -31,13 +31,6 @@ static void native_event(const lv_obj_class_t *object_class, lv_event_t *event)
     else if (kind->event) kind->event(object, event);
 }
 
-static lv_obj_t *native_create(const native_kind_t *kind, lv_obj_t *parent)
-{
-    lv_obj_t *object = lv_obj_class_create_obj(&kind->object_class, parent);
-    lv_obj_class_init_obj(object);
-    return object;
-}
-
 static bool native_is(const lv_obj_t *object, const native_kind_t *kind)
 {
     return object && lv_obj_check_type(object, &kind->object_class);
@@ -91,7 +84,6 @@ static bool native_editable(lv_obj_t *object)
 static int32_t native_value(lv_obj_t *object) { return native_kind_of(object)->value(object); }
 static void native_value_set(lv_obj_t *object, int32_t value) { native_kind_of(object)->value_set(object, value); }
 static void native_range(lv_obj_t *object, int32_t *min, int32_t *max) { native_kind_of(object)->range(object, min, max); }
-static void native_range_set(lv_obj_t *object, bound_range_t range) { native_kind_of(object)->range_set(object, range); }
 
 #endif
 
