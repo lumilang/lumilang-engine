@@ -101,20 +101,45 @@ static void lumis_free(lumilang_scopes_t **t)
     lumis_frame_drop();   /* finds and answers name a table's nodes */
 }
 
-/* An `{"expr": ...}`'s source as written, before any scope. */
-static lumiv_t lumis_expr_src(lumiv_t value) { return lumiv_ok(value) ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none(); }
+/* The text a value's program is compiled from, before any scope: the value itself when it is a value program, else an
+ * `{"expr": ...}`'s member. */
+static lumiv_t lumis_expr_src(lumiv_t value)
+{
+    int type = lumiv_type(value);
+    if (type == LUMIN_PROGRAM) return value;
+    return type == LUMIN_OBJECT ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none();
+}
+
+/* Whether lumis_expr_src()'s `source` is a text a program compiles from: an `expr` string or a value program. */
+static bool lumis_expr_source_is_text(lumiv_t source)
+{
+    int type = lumiv_type(source);
+    return type == LUMIN_STRING || type == LUMIN_PROGRAM;
+}
+
+/* Whether `value` has a program text: a value program, or an `expr` string. */
+static bool lumis_expr_has(lumiv_t value) { return lumis_expr_source_is_text(lumis_expr_src(value)); }
+
+/* The text of lumis_expr_src(`value`), NOT NUL-terminated for an `expr` string; NULL with `*length` 0 when it has none. */
+static const char *lumis_expr_text(lumiv_t value, unsigned *length)
+{
+    lumiv_t source = lumis_expr_src(value);
+    const char *program = lumiv_ok(source) ? luminode_program(source.d, source.h) : NULL;
+    if (!program) return lumiv_span(source, length);
+    *length = (unsigned) strlen(program);
+    return program;
+}
 
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_expr_probes;   /* test-only: compiles a lookup compared, lumilang_expr_debug_probes() */
 #endif
 
-/* The key `value`'s compile is found by: its text's pool offset, as luminode interns equal strings, or the node of a text held
- * in place; with a line's units apart. */
-static uint32_t lumis_expr_key(lumiv_t value, lumiv_t source, bool line)
+/* The key a compile of `source` (an `expr` text or a value program, both pooled) is found by: its text's pool offset, as
+ * luminode interns equal strings; a kept `expr` and a line's units apart. */
+static uint32_t lumis_expr_key(lumiv_t source, bool line)
 {
-    bool pooled = (luminode_meta(source.d, source.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;
-    uint32_t form = (pooled ? 0u : LUMIS_FORM_NODE) | (line ? LUMIS_FORM_LINE : 0u);
-    return (pooled ? luminode_at(source.d, source.h)->pl : value.h) | form << 16;
+    uint32_t form = (line ? LUMIS_FORM_LINE : 0u) | (lumiv_is_program(source) ? 0u : LUMIS_FORM_BARE);
+    return luminode_at(source.d, source.h)->pl | form << 16;
 }
 
 static uint32_t lumis_entry_key(const lumis_expr_t *entry) { return entry->text | (uint32_t) entry->form << 16; }
@@ -148,9 +173,9 @@ static bool lumis_grow(void **arr, uint16_t n, size_t size, uint16_t step)
 /* The compile of `value`'s `expr` (`line`: with a line's units) the table holds, else NULL; `*at` and `*key` where it
  * goes. */
 /* @cost O(log compiles) per call; binary search */
-LUMILANG_HOT static lumis_expr_t *lumis_expr_lookup(const lumilang_scopes_t *table, lumiv_t value, lumiv_t source, bool line, uint16_t *at, uint32_t *key)
+LUMILANG_HOT static lumis_expr_t *lumis_expr_lookup(const lumilang_scopes_t *table, lumiv_t source, bool line, uint16_t *at, uint32_t *key)
 {
-    *key = lumis_expr_key(value, source, line);
+    *key = lumis_expr_key(source, line);
     *at = lumis_expr_at(table, *key);
     return *at < table->n_u && lumis_entry_key(table->u[*at]) == *key ? table->u[*at] : NULL;
 }
@@ -162,18 +187,18 @@ LUMILANG_HOT static lumis_expr_t *lumis_expr_lookup(const lumilang_scopes_t *tab
 static lumis_expr_t *lumis_expr_take(const lumilang_scopes_t *shared, lumiv_t value, bool line, bool keep)
 {
     lumiv_t source = lumis_expr_src(value);
-    if (!shared || !lumiv_is_str(source)) return NULL;
+    if (!shared || !lumis_expr_source_is_text(source)) return NULL;
     lumilang_scopes_t *table = (lumilang_scopes_t *) shared;   /* its compiles come and go, its scopes stay */
     uint16_t at;
     uint32_t key;
-    lumis_expr_t *entry = lumis_expr_lookup(table, value, source, line, &at, &key);
+    lumis_expr_t *entry = lumis_expr_lookup(table, source, line, &at, &key);
     if (!entry) {
         unsigned length = 0;
-        const char *text = lumiv_span(source, &length);
+        const char *text = lumis_expr_text(value, &length);
         if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4)
             || !(entry = lumilang_malloc(sizeof *entry + VALUE_PROGRAM_MAX + 1u))) return NULL;   /* the program its tail */
         *entry = (lumis_expr_t) { .text = (uint16_t) key, .form = (uint8_t) (key >> 16) };
-        value_compile_in(text, length, &entry->e, line, (uint8_t *) (entry + 1));
+        value_compile_in(text, length, &entry->e, line, (uint8_t *) (entry + 1), entry->form & LUMIS_FORM_BARE);
         lumis_expr_t *own = lumilang_trim(entry, sizeof *entry + (entry->e.valid ? entry->e.size : 0u));   /* cut to the program */
         if (own) entry = own;
         if (entry->e.valid) entry->e.program = (const uint8_t *) (entry + 1);
@@ -192,7 +217,7 @@ static const value_code_t *lumis_expr_find(const lumilang_scopes_t *table, lumiv
     lumiv_t source = lumis_expr_src(value);
     uint16_t at;
     uint32_t key;
-    const lumis_expr_t *entry = table && lumiv_is_str(source) ? lumis_expr_lookup(table, value, source, false, &at, &key) : NULL;
+    const lumis_expr_t *entry = table && lumis_expr_source_is_text(source) ? lumis_expr_lookup(table, source, false, &at, &key) : NULL;
     return entry ? &entry->e : NULL;
 }
 
@@ -925,8 +950,9 @@ static const char *binding_key(lumiv_t v, unsigned *len)
     lumiv_t key = lumiv_get(v, LUMIK__);
     *len = 0;
     if (lumiv_is_str(key)) return lumiv_span(key, len);
+    if (!lumiv_is_program(v)) return NULL;
     unsigned n = 0;
-    const char *k = lumiv_span(lumis_expr_src(v), &n);
+    const char *k = lumis_expr_text(v, &n);
     const lumilang_scopes_t *t;
     if (n < 3 || *k++ != '{' || k[n -= 2] != '}' || !is_letter(*k) || value_name_end(k, k + n) != k + n
         || word_index("i total g.uptime has ", k, n) >= 0 || ((t = lumis_table_of(v.d)) && lumis_expr_param_at(t, v.d, v.s, k, n, &key)))
@@ -1013,7 +1039,7 @@ static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t
     const lumis_expr_t *hit = lumis_expr_take(c->scopes, v, false, c->shapes || !s_building || c->doc != s_doc_building);
     if (hit) return hit->e.valid ? &hit->e : NULL;
     unsigned len = 0;
-    const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
+    const char *src = lumis_expr_text(v, &len);
     if (value_compile(src, len, scratch, false) == VALUE_OK) return scratch;
     value_free(scratch);
     return NULL;
@@ -1491,7 +1517,7 @@ static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, valu
     const value_code_t *code = expr_compiled(c, v, &scratch);
     if (!code) {
         unsigned len = 0;
-        const char *src = lumiv_span(lumis_expr_src(v), &len);
+        const char *src = lumis_expr_text(v, &len);
         s_refused++;
         if (!(s_refused & (s_refused - 1))) LUMILOG(W, 190, "a value that does not compile shows as written: %.*s", (int) len, src);
         *out = (value_result_t) { .chars = src, .length = (uint16_t) len, .is_text = 1 };
