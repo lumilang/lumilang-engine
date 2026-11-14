@@ -210,7 +210,6 @@ RENDERER = [
     "lumilang/engine/lumilang_build.inc",
     "lumilang/engine/lumilang_shapes.inc",
     "lumilang/engine/lumilang_scene3d.inc",
-    "lumilang/engine/lumilang_ink.inc",
     "lumilang/engine/lumilang_image_bin.inc",
     "lumilang/engine/lumilang_bar.inc",
     "lumilang/include/lumilang_icons.h",
@@ -409,41 +408,22 @@ PORT_NAMES = {
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
-    "panel/test/test_lumilang_action.c",
     "panel/test/test_lumilang_dev3.c",
     "panel/test/test_lumilang_repeat.c",
     # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
-    "panel/test/test_lumilang_swipe.c",  # UI-53: test_lumilang_dev3.c's class, a swipe's set read back off the faked tree
-    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_swipe.c's class, a swipe's release read off the faked scroller
-    "panel/test/test_lumilang_global.c",  # UI-89: the same rebuild-vs-patch question of a host global
-    "panel/test/test_panel_globals.c",  # UI-89: the injector on a fake clock, reading the faked tree
-    "panel/test/test_lumilang_oom.c",  # DEV-24: test_lumilang_algo.c's class, a build refused for memory
-    "panel/test/test_lumilang_stamp.c",  # PRO-7: the same fake-LVGL class, a tap and a patch on a shared key
-    "panel/test/test_lumilang_guard.c",  # SEC-20: the same fake-LVGL class, a hostile document's taps on the faked tree
-    "panel/test/test_ota_screen.c",  # OTA-14: the same fake-LVGL class, the notice read off the faked tree
-    "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
-    "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_swipe.c's class, a field tapped and its keyboard read off the faked tree
-    "panel/test/test_lumilang_shift.c",  # UI-106: test_lumilang_input.c's class, the keyboard's capitals read off the faked tree
-    "panel/test/test_lumilang_value_v5.c",  # FMT-29: test_lumilang_algo.c's class, a value string read off the faked tree
-    "panel/test/test_lumilang_ease.c",  # UI-49: test_lumilang_swipe.c's class, an eased binding's frames read off the faked tree
-    "panel/test/test_lumilang_press.c",  # UI-57: test_lumilang_ease.c's class, a drag's lift, tap and cancel read off the faked tree
-    "panel/test/test_lumilang_bind.c",  # UI-141: test_lumilang_press.c's class, a bound control's finger and key commit read off the faked tree
-    "panel/test/test_lumilang_fling.c",  # UI-91: test_lumilang_ease.c's class, a flung release read off the faked tree
-    # DEV-49: test_lumilang_action.c's class again. lumilang.render()/lumilang.document() from a dev Python session are asked
-    # "is the document I rendered on the tree, and only it" - the probe is the same lv_obj_get_user_data() walked over
-    # lv_obj_get_child() that lumilang_dump.c and every checker above it use to find a widget, over panel/test's faked
-    # LVGL. There is nothing to migrate it to: asking lumilang for the answer is what lumilang.document() already does: the
-    # LVGL names are how the test reaches the widget to check against it.
-    "plugin/test/test_cap_python_dev_render.c",
+    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_dev3.c's class, a swipe's release read off the faked scroller
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
     # Same class as either file alone: the LVGL names here ARE the
     # rebuild-vs-patch assertion, with LVGL faked away.
     "panel/test/lumilang_test_util.h",
+    # UI-157: lumilang_test_util.h's successor on the records build, the board its host tests run on: the real host
+    # LVGL brought up as a port brings it up, the document read back only through lumilang_dump's records.
+    "panel/test/lumilang_records_rig.c",
     "panel/test/lumilangprof/bench_lumilang.c",
 ]
 

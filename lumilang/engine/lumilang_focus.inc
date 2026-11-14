@@ -138,6 +138,13 @@ static bool stop_on(focus_stop_t stop, lv_obj_t *parent)
     return on == parent || under(on, parent) || (!stop.obj && lv_obj_get_screen(on) == parent);
 }
 
+/* Whether the stop lies inside the group being walked: an object under its holder, a record of a tree it holds. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool stop_in_group(focus_stop_t stop)
+{
+    return stop.obj ? under(stop.obj, s_enter) : stop_holder(stop) == s_enter;
+}
+
 #endif
 /* A stop is a member of the group the keys can reach now: inside the group being walked, else outside every
  * group, in the top shown sheet or on the screen; a group is one stop. */
@@ -152,8 +159,7 @@ static bool is_stop(lv_obj_t *o)
 #if LUMILANG_RECORDS
 {
     if (!stop_ok(stop) || !stop_plain(stop)) return false;
-    if (s_enter && !stop.obj) return stop_holder(stop) == s_enter;
-    if (s_enter) return stop.obj == s_enter ? !s_can_back : under(stop.obj, s_enter);
+    if (s_enter) return stop.obj == s_enter ? !s_can_back : stop_in_group(stop);
     lv_obj_t *h = stop_holder(stop);
     return is_group_holder(h) ? stop.obj == h : h == s_top;
 }
@@ -333,7 +339,7 @@ static lv_obj_t *stop_toward(lv_obj_t *f, lumilang_key_role_t r)
 #if LUMILANG_RECORDS
 /* Focus shows its node whole, and the start of the next row so a list reads as one: LVGL's minimal scroll, then
  * a sliver more. A list it scrolled rebuilds its rows after, which may delete `focused` (on_focused_deleted() sees it).
- * A record's scrollers move at once. @cost O(depth x areas x areas) per move; depth <= LUMILANG_MAX_DEPTH, as tree_focus_show */
+ * A record's scrollers move as an object's do. @cost O(depth x areas x areas) per move; depth <= LUMILANG_MAX_DEPTH, as tree_focus_show */
 static void focus_show(focus_stop_t stop)
 #else
 /* Focus shows its node whole, and the start of the next row so a list reads as one: LVGL's minimal scroll, then
@@ -345,14 +351,13 @@ static void focus_show(lv_obj_t *focused)
     lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
 #if LUMILANG_RECORDS
     if (!stop.obj) {
-        tree_focus_show(stop);
+        tree_focus_show(stop, s_focus_anim);
         lv_obj_t *host = tree_focus_host(stop);
         if (host) lv_obj_scroll_to_view_recursive(host, anim);   /* an island: the object scrollers above it */
         return;
     }
     lv_obj_t *focused_obj = stop.obj;
 #endif
-    list_resync_hold();                             /* LVGL's scroll reads `focused` after each level @req UI-100 */
 #if LUMILANG_RECORDS
     lv_obj_scroll_to_view_recursive(focused_obj, anim);
     lv_obj_t *row = focused_obj, *a;
@@ -377,7 +382,6 @@ static void focus_show(lv_obj_t *focused)
         else if (r.y1 <= v.y1 && top > 0) dy = LV_MIN(cue, top);
         if (dy) lv_obj_scroll_by_bounded(a, 0, dy - ahead, anim);
     }
-    list_resync_release();
 }
 
 static struct { bool due, moving; } s_show;   /* focus moved and is not shown yet; a move of this file's is under way */
@@ -927,7 +931,7 @@ bool lumilang_focus_back(void)
     }
 #endif
 #if LUMILANG_RECORDS
-    if (s_enter && f.obj && under(f.obj, s_enter)) {
+    if (s_enter && stop_in_group(f)) {
         lv_obj_t *h = s_enter;
         s_enter = NULL;
         focus_move(stop_obj(h));
@@ -977,7 +981,7 @@ static void scope_update(lv_obj_t *f)
 #endif
 {
 #if LUMILANG_RECORDS
-    if (s_enter && !(f.obj == s_enter || (f.obj && under(f.obj, s_enter)))) s_enter = NULL;
+    if (s_enter && !(f.obj == s_enter || stop_in_group(f))) s_enter = NULL;
 #else
     if (s_enter && !(f == s_enter || under(f, s_enter))) s_enter = NULL;
 #endif
@@ -1178,41 +1182,6 @@ static void focus_want(lv_obj_t *parent, uint64_t fp, bool record)
     if (record ? lumilang_doc_id() == fp && (was.onscreen || was.layer) : was.holder == parent) {
         strlcpy(s_fb.want, was.id, sizeof s_fb.want);
     }
-}
-
-/* Notes `stop`, a stop of a sheet, as the top sheet's first and, where focus was in a sheet, as the one it was on. */
-/* @cost O(depth) per stop of a sheet built; depth <= LUMILANG_MAX_DEPTH, layer_holder's walk */
-static void focus_note_sheet(lv_obj_t *stop, const char *id)
-{
-    if (!s_fb.lay_first || layer_holder(s_fb.lay_first) != layer_holder(stop)) {   /* a later sheet is on top of the one before: it confines */
-        s_fb.lay_first = stop;
-        s_fb.lay_match = NULL;
-    }
-    if (s_fb.was_layer && !s_fb.lay_match && !strcmp(id, s_fb.want)) s_fb.lay_match = stop;
-}
-
-/* Notes `o` as a candidate to take focus back. */
-/* @cost O(depth) per node built; depth <= LUMILANG_MAX_DEPTH */
-static void focus_note(lv_obj_t *o)
-{
-    lv_obj_t *h = layer_holder(o);
-    const char *id = node_id(o);
-#if !LUMILANG_RECORDS
-    if (!s_fb.first) s_fb.first = o;
-    if (!s_fb.match && s_fb.want[0] && !strcmp(id, s_fb.want)) s_fb.match = o;
-#endif
-    if (h && !is_group_holder(h)) focus_note_sheet(o, id);
-    if (!s_fb.op_match && !strcmp(id, s_opener)) s_fb.op_match = o;
-}
-
-/* @cost O(group) per node built; a group of a few dozen */
-static void focus_join(ctx_t *c, lv_obj_t *o)
-{
-    if (!s_focus || c->template_mode || lv_obj_get_group(o)) return;
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_ON_FOCUS);   /* focus_show() scrolls: LVGL's own reads `o` after a list rebuild @req UI-100 */
-    lv_group_add_obj(s_focus, o);
-    focus_ring(o);
-    if (s_fb.placing) focus_note(o);
 }
 
 static void focus_prune(lv_obj_t *parent);

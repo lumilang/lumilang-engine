@@ -2031,7 +2031,7 @@ static void s3_publish(void *arg)
 {
     s3_t *g = arg;
     /* out of any event already: a label that changes side is built in place, and only what reads a side is read */
-    if (s3_publish_keys(g) && !local_patch(true, true)) local_flip(NULL);
+    if (s3_publish_keys(g) && !local_patch(true)) local_flip(NULL);
 }
 
 /* At the build, before the labels that read them: each lead's side from the turn alone (the screen's scale and origin
@@ -2601,16 +2601,6 @@ static bool s3_retheme(lv_obj_t *o)
     return true;
 }
 
-/* A patch: the scene re-read at once (it eases nothing of its own). */
-/* @cost O(items x (cls + faces) + verts) per patch; as s3_update */
-static bool s3_patch(lv_obj_t *o, lumiv_t state, int *moved)
-{
-    s3_t *g = s3_of(o);
-    if (!g) return false;
-    if (s3_update(g, state, false) && moved) (*moved)++;
-    return true;
-}
-
 /* The scene, its host and its arrays in one block, sized to what its children count to (S3N_*); NULL past a limit. */
 static s3_t *s3_new(const unsigned n[S3N_ALL])
 {
@@ -2703,19 +2693,11 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
     s_scene_hit = s3_hit;   /* the press path (lumilang_hit.inc) asks scenes only once one exists */
 #endif
     s_scene_retheme = s3_retheme;
-#if LUMILANG_RECORDS
-    if (!OBJECT_PATH || !object) {   /* records: the record being built hosts its group, and the tree draws, patches and frees it */
-        if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {
-            s3_free(scene);
-            tree_refused("memory");
-        }
-        return;
+    /* @lv-obj-del BL1 s3_build.arm: lv_obj_add_event_cb*3 -> tree_host_add */
+    if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {   /* the record hosts its group; the tree frees it */
+        s3_free(scene);
+        tree_refused("memory");
     }
-#endif
-    lv_obj_add_event_cb(object, s3_cb, LV_EVENT_DELETE, scene);
-    lv_obj_add_event_cb(object, s3_cb, LV_EVENT_SIZE_CHANGED, scene);
-    lv_obj_add_event_cb(object, s3_cb, LV_EVENT_DRAW_MAIN, scene);
-    lumip_add(context, object, node, LUMIP_SHAPES, false);
 }
 
 #if LUMILANG_RECORDS

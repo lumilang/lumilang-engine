@@ -180,21 +180,24 @@ static unsigned tree_virt_settle(void)
 
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, bool box_paint)
+static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t marks)
 {
     tree_t *tree = tree_new(c->doc, parent);
     if (!tree) {
         tree_refused("memory");
         return NULL;
     }
-    tree->box_paint = box_paint;
+    tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
     s_tree_tried.record = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
-    for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
+    for (uint16_t at = 0; built && at < s_tree.count; at++) {
+        read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
+        if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
+    }
     c->fs = scope;
     c->cls_valid = false;
     if (!built) {
@@ -275,8 +278,8 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         return NULL;
     }
     if (!record) lv_obj_update_layout(parent);   /* a sheet's room is its container's box (tree_root_size) */
-    bool box_paint = false;
-    lv_obj_t *built = tree_cover_document(c, doc, root, &box_paint) ? tree_build(c, parent, root, box_paint) : NULL;
+    uint8_t marks = 0;
+    lv_obj_t *built = tree_cover_document(c, doc, root, &marks) ? tree_build(c, parent, root, marks) : NULL;
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -358,7 +361,6 @@ static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayo
     return true;
 }
 
-
 /* Whether what the layout reads of `r` differs from `was` and its layout block from `lay_was`. */
 static bool tree_box_differs(const tree_node_t *r, const tree_node_t *was, const tree_lay_t *lay_was)
 {
@@ -399,7 +401,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
 {
     tree_node_t *r = &s_tree.n[at], was = *r;
     bool boxed = r->kind <= TK_BUTTON;   /* a line's or a polygon's paint is its line's (tree_line_patch) */
-    if (!boxed && (!TK_SHAPE_KIND(r->kind) || s_tree.box_paint)) return false;   /* paint: one a class paints a box under is built again */
+    if (!boxed && (!TK_SHAPE_KIND(r->kind) || (s_tree.marks & TREE_BOX_PAINT))) return false;   /* paint: one a class paints a box under is built again */
     tree_paint_t keys_was = r->paint ? s_tree.paint[r->paint - 1] : (tree_paint_t) { 0 };
     tree_lay_t lay_was = r->lay ? s_tree.lay[r->lay - 1] : (tree_lay_t) { 0 };
     if (r->lay) s_tree.lay[r->lay - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
@@ -791,16 +793,16 @@ static bool tree_layers_back(void)
     return went;
 }
 
-/* A state change: every tree of the screen's document patched in its turn; a sheet keeps the state it was built with.
+/* A state change: every tree of `doc` (the screen's, or a sheet's: lumilang_patch_into()) patched in its turn.
  * False: a record met a value only a build can take (values), or a first show was turned back, and the caller builds
  * the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
-static bool tree_patch(lumiv_t state)
+static bool tree_patch(const luminode_doc_t *doc, lumiv_t state)
 {
     s_bound_refused = false;
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (!tree_live(tree) || tree->doc != s_doc_owned) continue;
+        if (!tree_live(tree) || tree->doc != doc) continue;
         tree_t *was = tree_enter(tree);
         tree_patch_one(state);
         tree_leave(was);
