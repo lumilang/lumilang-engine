@@ -365,12 +365,12 @@ static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayo
 /* Whether what the layout reads of `r` differs from `was` and its layout block from `lay_was`. */
 static bool tree_box_differs(const tree_node_t *r, const tree_node_t *was, const tree_lay_t *lay_was)
 {
-    if (memcmp(&r->w_spec, &was->w_spec, 6 * sizeof r->w_spec) || memcmp(r->pad, was->pad, 5 * sizeof r->pad[0] + 2)) return true;   /* the sizes and their bounds; the padding, gap, border and grow */
+    if (memcmp(&r->w_spec, &was->w_spec, 6 * sizeof r->w_spec) || memcmp(&r->padding, &was->padding, 2 * sizeof r->padding + 2)) return true;   /* the sizes and their bounds; the padding, gap, border and grow */
     if (record_get_justify(r) != record_get_justify(was) || record_get_align(r) != record_get_align(was) || record_get_font(r) != record_get_font(was)) return true;
-    if (((r->flags ^ was->flags) & TF_WRAP) || record_get_layout(r) != record_get_layout(was)) return true;
+    if (((r->flags ^ was->flags) & (TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y)) || record_get_layout(r) != record_get_layout(was)) return true;   /* a lane comes or goes with its scroll */
     return record_get_layout(r) && memcmp(&s_tree.lay[record_get_layout(r) - 1], lay_was, sizeof *lay_was) != 0;
 }
-_Static_assert(offsetof(tree_node_t, max_h) == offsetof(tree_node_t, w_spec) + 5 * sizeof(int16_t) && offsetof(tree_node_t, grow) == offsetof(tree_node_t, pad) + 5 * sizeof(int16_t) + 1,
+_Static_assert(offsetof(tree_node_t, max_h) == offsetof(tree_node_t, w_spec) + 5 * sizeof(int16_t) && offsetof(tree_node_t, grow) == offsetof(tree_node_t, padding) + 2 * sizeof(int16_t) + 1,
                "tree_box_differs compares these fields as two spans: a field moved out of either needs its own compare");
 
 /* Whether what `r` paints differs from `was` and its paint block from `keys_was`; a fill's recipe is read in place and
@@ -409,7 +409,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     tree_lay_t lay_was = record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1] : (tree_lay_t) { 0 };
     if (record_get_layout(r)) s_tree.lay[record_get_layout(r) - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
     int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
-    r->flags &= (uint8_t) ~TF_WRAP;
+    r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y);   /* a scroll a patch takes away takes its lane with it, as in a build */
     c->cls_valid = false;
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);

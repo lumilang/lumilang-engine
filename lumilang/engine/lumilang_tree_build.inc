@@ -66,17 +66,16 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool r
 /* @cost O(classes) per node; as tree_length */
 static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    int16_t pad = tree_length(c, node, LUMIK_PADDING);
-    for (int side = 0; side < 4; side++) record_set_padding(r, side, pad);
+    record_set_padding(r, (int16_t) tree_length(c, node, LUMIK_PADDING));
     record_set_gap(r, lumiv_ok(tree_key(c, node, LUMIK_GAP)) ? tree_length(c, node, LUMIK_GAP) : s_tree.theme_gap);
     record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START));
     record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
     if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
     int voc = lumiv_vocab(scroll);
-    int16_t lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
-    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_X; record_set_padding(r, 2, (int16_t) (record_get_padding(r, 2) + lane)); }
-    if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_Y; record_set_padding(r, 1, (int16_t) (record_get_padding(r, 1) + lane)); }
+    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_X;
+    if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_Y;
+    if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
 }
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks;
