@@ -2099,7 +2099,8 @@ static void s3_settle_cb(lv_timer_t *t)
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_settles++;
 #endif
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     for (uint16_t k = 0; k < g->n_item; k++) {   /* what drew faces: lines and boxes drew as ever */
         const s3_item_t *it = &g->item[k];
         if (it->kind == S3_LINE || it->kind == S3_BILL || it->hidden || it->drawn.x2 < it->drawn.x1) continue;
@@ -2165,7 +2166,8 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     if (moved || all) s3_flow_pts(g);
     s3_under(g, turned);
     if (turned) s3_turned(g);
-    shapes_dirty_t dirty = { .n = 0 };
+    shapes_dirty_t dirty;
+    dirty.n = 0;
     s3_frame_all(g, all, cs, sn, &dirty);
     if (g->pub_due) s3_pub_arm(g);
     if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */

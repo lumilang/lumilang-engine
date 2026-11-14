@@ -2855,7 +2855,7 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
 
 /* ------------------------------------------------------- invalidation --- */
 
-typedef struct { area16_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;
+typedef struct { area16_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
 
 static uint32_t area_px(const area16_t *a)
 {
@@ -2962,7 +2962,8 @@ static void shapes_rest(shapes_t *g, bool repaint)
             s_mov[i] = s_mov[--s_n_mov];
             break;
         }
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     for (uint16_t k = 0; repaint && k < g->n; k++) {
         if (!shape_coarse(g, k)) continue;
         shape_t one;
@@ -3743,7 +3744,8 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     g->pre_moved = false;
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
     if (!moved) return 0;
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     s_shapes_moved = false;
     for (uint16_t k = 0; k < g->n; k++)
         if (!keyed || shape_keyed(g, k, moved, g->fickle ? 0xFF : names)) shape_update(&c, g, k, all, frame, named, keyed ? &moved : NULL, &d);
