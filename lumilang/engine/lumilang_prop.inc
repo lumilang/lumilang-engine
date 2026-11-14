@@ -45,7 +45,7 @@ static bool bound_group(const ctx_t *c, lumiv_t v, double *out);
 /* A watched value: `$` or `expr`, a value string among them. */
 LUMILANG_HOT static bool is_cond_ref(lumiv_t ref)
 {
-    return lumiv_is_obj(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
+    return lumiv_is_bound(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
 }
 
 /* The class `name` names, in the scope it was written in; out of line, not at each caller. */
@@ -406,7 +406,7 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_bool(v)) return lumiv_is_true(v);
-    if (!lumiv_is_obj(v)) return false;
+    if (!lumiv_is_bound(v)) return false;
     if (value_is(v)) return value_flag(c, v);   /* @req FMT-29 */
     if (lumiv_is_expr_binding(v)) {   /* an `expr` object: false while a key it reads is absent */
         float number = 0.0f;
@@ -423,8 +423,7 @@ LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
 /* @cost O(texts + instr) per call; as truthy */
 static bool expr_reads(const ctx_t *c, lumiv_t v)
 {
-    if (value_is(v) || lumiv_is_expr_binding(v)) return value_string_reads(c, v);
-    return false;
+    return lumiv_is_expr_binding(v) && value_string_reads(c, v);
 }
 
 /* A `line`'s tick/resize re-evaluation
@@ -582,16 +581,38 @@ typedef struct {
  * it snaps. @req UI-49 */
 #define LUMILANG_EASE_SLOTS 16
 #define EASE_SPAN 1024
+#define EASE_TICKS 0xFFFFFFu
 typedef struct {
-    float    from, to;
-    uint32_t last_ms;
+    int32_t  from, to;   /* steps x 2^-shift of the reader's unit (fixed_sweep()) */
+    uint32_t last_ms : 24;   /* the tick's low 24 bits (EASE_TICKS), read back by ease_motion() */
+    int8_t   shift;      /* 0: a whole-number reader's (ease_whole()); else the finest both ends keep (ease_live()) */
     uint16_t binding, interval_ms;
     int16_t  p;          /* 0..EASE_SPAN along the curve; overshoot passes the end */
     uint16_t inst;       /* ease_key(); EASE_NAME: a `repeat.binding` entry, read by name in expressions */
 } ease_slot_t;
+_Static_assert(sizeof(ease_slot_t) == 20, "the shift sits in last_ms's spare byte");
 #define EASE_NAME 0x8000u
 static ease_slot_t *s_ease;
 static uint8_t s_n_ease;
+/* A walk every EASE_HELD ms or more holds each slot's gap at EASE_HELD at most, so its 24 bits never wrap; a held gap
+ * still reads as no follow period (follow_step()). */
+#define EASE_HELD 0x400000u
+static uint32_t s_ease_walked;
+
+/* The tick, once every slot's gap is held. */
+/* @cost O(eases) per walk, once in EASE_HELD ms (70 min); eases <= 16 (LUMILANG_EASE_SLOTS) */
+static uint32_t ease_tick(void)
+{
+    uint32_t now = lv_tick_get(), since = now - s_ease_walked;
+    if (since < EASE_HELD) return now;
+    s_ease_walked = now;
+    for (int slot = 0; slot < s_n_ease; slot++) {   /* from 3 x EASE_HELD on, every gap is longer than EASE_HELD */
+        ease_slot_t *s = &s_ease[slot];
+        if (since > EASE_TICKS - EASE_HELD || ((now - s->last_ms) & EASE_TICKS) > EASE_HELD)
+            s->last_ms = (now - EASE_HELD) & EASE_TICKS;
+    }
+    return now;
+}
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
 enum { EASE_READ, EASE_TRACK, EASE_OFF, EASE_FRAME };
 static uint8_t s_ease_mode;
@@ -608,7 +629,7 @@ static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
 }
 
 /* @cost O(eases) per tracked binding; as ease_find */
-static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
+static void ease_keep(uint16_t binding, int32_t inst, int32_t steps, int shift, bool name)
 {
     if (ease_find(binding, inst)) return;
     if (s_n_ease >= LUMILANG_EASE_SLOTS) {
@@ -627,8 +648,17 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
     }
     s_ease = grown;
     s_ease[s_n_ease++] = (ease_slot_t) {
-        .from = (float) v, .to = (float) v, .last_ms = lv_tick_get(),
-        .binding = binding, .p = EASE_SPAN, .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)) };
+        .from = steps, .to = steps, .last_ms = ease_tick() & EASE_TICKS, .binding = binding, .p = EASE_SPAN,
+        .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)), .shift = (int8_t) shift };
+}
+
+/* A reader in double: `v` as steps at the finest shift its value keeps. */
+/* @cost O(eases) per tracked binding; as ease_keep */
+static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
+{
+    float value = number_of_double(v);
+    int shift = fixed_sweep_shift(value);
+    ease_keep(binding, inst, number_scaled(value, 1, shift), shift, name);
 }
 
 /* A patch for a value the device wrote itself (a drag, a `set`): what it moves lands now, past any role. @req UI-57 */

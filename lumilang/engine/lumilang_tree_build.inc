@@ -160,6 +160,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     }
     if (!tree_kind_read(c, r, node)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
+    arc_look_rebase(&s_tree.n[at], false);   /* looks: an arc's strokes exist only now */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
     bool read = tree_layout_read(c, &s_tree.n[at], node, pkind);
     if (s_param_read) s_tree.n[at].bound |= TREE_READS_PARAM;
@@ -280,7 +281,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     if (!tree_container(&s_tree.n[at]) || kind == TK_SPACER) return true;
     uint16_t last = TREE_NONE;
     lumiv_t each = lumiv_get_out(node, LUMIK_EACH);
-    if (lumiv_is_obj(each)) return tree_add_rows(c, at, node, each, 0, &last);
+    if (lumiv_is_obj(each) && kind != TK_ARC) return tree_add_rows(c, at, node, each, 0, &last);   /* shapes: an arc's `each` is read by neither path */
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
         if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
     return true;

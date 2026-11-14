@@ -21,6 +21,7 @@
 #define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
+#define TREE_LEAF __attribute__((noinline))   /* off tree_draw()'s frame, which recurses a record level each */
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
@@ -56,6 +57,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */
 #define TREE_PLACEHOLDER 0x80u
+/* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
+ * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
+#define TREE_JUST_SHOWN 0x40u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
@@ -236,17 +240,20 @@ static int16_t s_scroll_lane;
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
 
-/* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
- * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
+/* The record after `at` in the order the tree is drawn and dumped in: its first child (unless `into` is false), else the
+ * next of its parent's children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
  * order; a part that first shows later has its records at the array's end (tree_show), in their place by these links. */
 /* @cost O(depth) per step; depth <= LUMILANG_MAX_DEPTH, the climb from a last child */
-static uint16_t tree_after(uint16_t at)
+static uint16_t tree_step(uint16_t at, bool into)
 {
-    if (s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
+    if (into && s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
     for (; at != TREE_NONE; at = s_tree.n[at].parent)
         if (s_tree.n[at].next != TREE_NONE) return s_tree.n[at].next;
     return TREE_NONE;
 }
+
+/* @cost O(depth) per step; as tree_step */
+static uint16_t tree_after(uint16_t at) { return tree_step(at, true); }
 
 /* layers: a layer that is up is a scrim beside the document's root (no parent; the root is the first record and the
  * scrims follow it by `next`, in the document's order), its sheet the scrim's one child, the layer's root under that. */
