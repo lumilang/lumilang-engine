@@ -140,7 +140,7 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
  *  - `lv_screen_active()` does not change across such a render, and neither
  *    do the widget pointers. A press in flight is not lost, and a scrolled
  *    list stays where the person left it without going through
- *    collect_scroll/restore_scroll at all.
+ *    tree_scroll_keep() at all.
  *  - `*report` is the report of the screen that is up - the same value
  *    lumilang_last_report() returns. It describes a build that did not
  *    happen and is still correct: the fallbacks above are precisely the
@@ -173,6 +173,9 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
  * The holder takes no press: a press the document's widgets do not take reaches the screen beneath.
  * @req UI-118 @req UI-20 */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
+/* As lumilang_patch(), for the document lumilang_overlay_load() put up: its state, not loaded again. LUMILANG_ERR_INVALID_STATE,
+ * logged, when no overlay is up. @req UI-20 */
+lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
