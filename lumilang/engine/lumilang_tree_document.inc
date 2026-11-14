@@ -775,13 +775,14 @@ static void tree_turns_eased(uint16_t binding, uint16_t instance)
     }
 }
 
-/* The trees on `container` dropped with the objects lumilang.c cleans from it: none reads the document freed next. */
-/* @cost O(trees x (nodes + looks + icons + events + hosts x dyn x ptx)) per call; as tree_drop */
+/* The trees on `container` dropped with the objects lumilang.c cleans from it: none reads the document freed next. On the
+ * system layer, those of the documents no layer holds up. */
+/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per call; as layer_holds and tree_drop */
 static void tree_container_drop(const lv_obj_t *container)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->root == container) tree_drop(tree, true);
+        if (tree->root == container && !(container == s_layers.plane && layer_holds(tree->doc))) tree_drop(tree, true);
     }
 }
 

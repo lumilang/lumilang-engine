@@ -168,10 +168,9 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
                                   lumilang_report_t *report);
 
 /* The host's own parts as documents in layers LumiLang keeps over everything on the glass, with no object of their own.
- * `names` (literals) are given once at start, bottom to top. A layer's document is local, its room the whole glass,
- * and a press none of its widgets takes reaches the layer below. A refused load leaves none up; close takes it off the
- * glass at once and frees it after the event. A call naming no layer is refused and logged. The tree dump names each
- * document by its layer. @req UI-162 */
+ * `names`, a table that outlives them, is given once at start, bottom to top. A layer's document is local, its room the
+ * whole glass; a press its widgets do not take reaches the layer below. A refused load leaves none up; close takes it
+ * off the glass at once and frees it after the event. A name that is no layer is refused and logged. @req UI-162 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
 /* As lumilang_patch(), for the document up in layer `name`: its state, not loaded again. LUMILANG_ERR_INVALID_STATE, logged,

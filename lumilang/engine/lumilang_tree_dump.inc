@@ -518,8 +518,6 @@ static void tree_dump_fill(int at, int part, bool top, lumilang_dump_record_t *r
     tree_dump_layout(&s_tree.n[at], at, part, top, row);
 }
 
-static tree_t *layer_tree(int layer);
-
 /* Row `index` of the host's layers (lumilang_layers_name()) under the top layer's object, after its `base` rows, bottom to
  * top: each layer up as a hold row named by its label, as the keyboard's holder is given, then its document's rows. */
 /* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record and tree_dump_fill */
@@ -558,8 +556,8 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
 
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
  * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there,
- * and after them the keyboard's. */
-/* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
+ * after them the keyboard's, then the host's layers (tree_dump_layers()). */
+/* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record, tree_dump_fields and tree_dump_layers */
 static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
     bool top = object == lv_layer_top();

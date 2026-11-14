@@ -1654,13 +1654,13 @@ bool lumilang_unloaded(void) { return s_unloaded; }
 
 /* @lv-obj-del CF1 lumilang_load_into.arm,lumilang_load_parsed_into.arm,render_into.arm: lv_obj_clean*3 -> sheet_clear */
 /* A sheet's container emptied of its widgets and records; with `ground`, painted as an empty one. */
-/* @cost O(trees x (nodes + looks + icons + events + hosts x dyn x ptx)) per clear; as tree_container_drop */
+/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per clear; as tree_container_drop */
 static void sheet_clear(lv_obj_t *parent, bool ground)
 {
-    if (parent == s_layers.plane) return;   /* layers: layer_load() drops what one held */
-    lv_obj_clean(parent);
+    bool layers = parent == s_layers.plane;   /* the system layer: its objects are LVGL's, and other layers stay up */
+    if (!layers) lv_obj_clean(parent);
     tree_container_drop(parent);
-    if (ground) style_ground(parent);
+    if (ground && !layers) style_ground(parent);
 }
 
 /* Sheet slot `slot` let go: its parsed set, a state its set left waiting and its container. */
@@ -1903,16 +1903,15 @@ static bool sheet_reported(const luminode_doc_t *written, const char *verb)
 /* @cost O(keys x instr + state + trees x nodes x (classes + len + entries x tracks x entries x sets)) per action; keys <= LUMILANG_LOCAL_MAX, as sheet_written, luminode_merge, sheet_reported and sheet_patch */
 static bool sheet_set(const ctx_t *context, lumiv_t set, const char *verb)
 {
-    int slot = 0;
-    while (slot < LUMILANG_SHEETS && !(s_sheets[slot].at && s_sheets[slot].p.doc == context->doc)) slot++;
-    if (slot == LUMILANG_SHEETS || s_unloaded) return false;
-    luminode_doc_t *written = sheet_written(context, set), *was = s_sheets[slot].p.state;
+    struct sheet_slot *sheet = sheet_of(context->doc);
+    if (!sheet || s_unloaded) return false;
+    luminode_doc_t *written = sheet_written(context, set), *was = sheet->p.state;
     luminode_doc_t *state = written && was ? luminode_merge(was, written, false, NULL) : written;
     bool reported = state && sheet_reported(written, verb);
     if (state != written) luminode_free(written);
     if (!state) return false;   /* no room for the state: the parser and the merge log it */
     lumilang_state_give(state);
-    sheet_patch(slot, lumilang_state_tree, true);
+    sheet_patch((int) (sheet - s_sheets), lumilang_state_tree, true);
     return reported;
 }
 #endif
@@ -1945,13 +1944,14 @@ static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_
 };
 
 /* @req UI-162 */
+/* @cost O(1) per call */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count)
 {
-    if (s_layers.count || !names || !count || count > LUMILANG_LAYERS) {
-        LUMILOG(W, 229, "layers not named: %u given, %u named already, %d is the bound", count, s_layers.count, LUMILANG_LAYERS);
+    if (s_layers.count || !names || count > LUMILANG_LAYERS) {
+        LUMILOG(W, 229, "layers not named: %u given, %d is the bound, and they are named once", count, LUMILANG_LAYERS);
         return LUMILANG_ERR_INVALID_ARG;
     }
-    for (unsigned layer = 0; layer < count; layer++) s_layers.name[layer] = names[layer];
+    s_layers.name = names;
     s_layers.count = (uint8_t) count;
     return LUMILANG_OK;
 }
@@ -1965,16 +1965,6 @@ static int layer_named(const char *name)
     return -1;
 }
 
-/* The live tree of the document up in `layer`, or NULL. */
-/* @cost O(trees) per call; as tree_live over the trees alive */
-static tree_t *layer_tree(int layer)
-{
-    int slot = s_layers.slot[layer] - 1;
-    for (tree_t *tree = slot < 0 ? NULL : s_tree_list; tree; tree = tree->next)
-        if (tree->doc == s_sheets[slot].p.doc && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* A press on the system layer goes to the topmost layer whose records take it, else through to the top layer and the
  * app; the layers are drawn bottom to top over what lies beneath them; the display going takes every one with it. */
 /* @cost O(layers x (trees + nodes x tracks + shapes x pts x rows x w + nodes x depth + cands x cands x depth)) per event; layers <= LUMILANG_LAYERS, as tree_sheet_on */
@@ -1982,9 +1972,9 @@ static void layer_plane_event(lv_event_t *event)
 {
     lv_event_code_t code = lv_event_get_code(event);
     if (code == LV_EVENT_DELETE) {
-        on_sheet_deleted(event);
         memset(s_layers.slot, 0, sizeof s_layers.slot);
-        s_layers.plane = NULL;
+        s_layers.plane = NULL;   /* first: tree_container_drop() then drops every tree on it */
+        on_sheet_deleted(event);
     } else if (code == LV_EVENT_HIT_TEST) {
         lv_hit_test_info_t *info = lv_event_get_param(event);
         info->res = false;
@@ -1994,103 +1984,56 @@ static void layer_plane_event(lv_event_t *event)
             s_layers.pressed = info->res ? (uint8_t) (layer + 1) : 0;
             if (tree) tree_leave(was);
         }
-    } else if (code == LV_EVENT_DRAW_MAIN) {
-        for (int layer = 0; layer < s_layers.count; layer++)
-            if (layer_tree(layer)) tree_sheet_on(layer_tree(layer), event);
-    } else if (s_layers.pressed && layer_tree(s_layers.pressed - 1)) {
-        tree_sheet_on(layer_tree(s_layers.pressed - 1), event);
-    }
-}
-
-/* The system layer hooked while a slot is on it (`up`: before a load), so an idle frame walks nothing more. */
-/* @cost O(slots) per call; slots <= LUMILANG_SHEETS */
-static void layer_plane_hook(bool up)
-{
-    lv_obj_flag_t flags = (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_PRESS_LOCK);
-    lv_obj_t *plane = s_layers.plane;
-    if (up && !plane && (plane = lv_layer_sys())) {
-        lv_obj_add_event_cb(plane, layer_plane_event, LV_EVENT_ALL, NULL);
-        lv_obj_add_flag(plane, flags);
-        s_layers.plane = plane;
-    }
-    bool held = false;
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++) held |= plane && s_sheets[slot].at == plane;
-    if (up || held || !plane) return;
-    lv_obj_remove_event_cb(plane, layer_plane_event);
-    lv_obj_remove_flag(plane, flags);
-    s_layers.plane = NULL;
-}
-
-/* The glass drawn again where a layer came or went: its document's room is the whole glass. */
-static void layer_repaint(void)
-{
-    lv_area_t glass = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
-    lv_inv_area(NULL, &glass);
-}
-
-/* Out of the event that closed a layer: the slot still holding `doc` and no layer's, its trees and its document freed. */
-/* @cost O(slots x trees x (nodes + looks + icons + events + hosts x dyn x ptx) + compiles x tmpls + memos) per close; as tree_drop and sheet_drop */
-static void layer_free(void *doc)
-{
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++) {
-        bool owned = false;
-        for (int layer = 0; layer < s_layers.count; layer++) owned |= s_layers.slot[layer] == slot + 1;
-        if (owned || !s_layers.plane || s_sheets[slot].at != s_layers.plane || s_sheets[slot].p.doc != doc) continue;
-        for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
-            next = tree->next;
-            if (tree->doc == doc) tree_drop(tree, true);
+    } else if (code == LV_EVENT_DRAW_MAIN || s_layers.pressed) {
+        for (int layer = 0; layer < s_layers.count; layer++) {
+            tree_t *tree = code == LV_EVENT_DRAW_MAIN || layer + 1 == s_layers.pressed ? layer_tree(layer) : NULL;
+            if (tree) tree_sheet_on(tree, event);
         }
-        sheet_drop(slot);
     }
-    layer_plane_hook(false);
 }
 
-/* @lv-obj-del LY1 lumilang_overlay_close.arm: lv_obj_delete_async -> layer_detach */
-/* `layer` given up at once, not drawn or pressed again; its slot freed after the event that asked. */
-static void layer_detach(int layer)
+/* Out of the event that closed a layer, or after a refused load: what the system layer holds that no layer holds up. */
+/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as tree_container_drop and sheet_drop */
+static void layer_free(void *unused)
 {
-    int slot = s_layers.slot[layer] - 1;
-    if (slot < 0) return;
-    s_layers.slot[layer] = 0;
-    lv_async_call(layer_free, s_sheets[slot].p.doc);
-    layer_repaint();
+    (void) unused;
+    if (!s_layers.plane) return;   /* its display went, and every layer with it */
+    tree_container_drop(s_layers.plane);
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at == s_layers.plane && !layer_holds(s_sheets[slot].p.doc)) sheet_drop(slot);
 }
 
-/* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size -> layer_load */
+/* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size lv_obj_remove_flag -> layer_load */
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_set_user_data lv_obj_move_to_index lv_obj_get_child_count -> layer_load */
 /* `doc_json` built in `layer` as lumilang_load_into_local() builds a sheet, replacing the one up; refused, none is up. */
-/* @cost O(trees x (nodes + looks + icons + events + hosts x dyn x ptx) + len + nodes x (cls x keys + pts x count x instr)) per build; as tree_drop and lumilang_load_into */
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
 static lumilang_err_t layer_load(int layer, const char *label, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
-    if (layer < 0 || !label || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
-    layer_plane_hook(true);
-    if (!s_layers.plane) {
-        memset(report, 0, sizeof(*report));
-        return LUMILANG_ERR_INVALID_STATE;
-    }
-    int slot = s_layers.slot[layer] - 1;
-    for (tree_t *tree = s_tree_list, *next; slot >= 0 && tree; tree = next) {
-        next = tree->next;
-        if (tree->doc == s_sheets[slot].p.doc) tree_drop(tree, true);   /* as sheet_clear() empties a sheet's container */
+    if (layer < 0 || !label || !doc_json) return LUMILANG_ERR_INVALID_ARG;
+    lv_obj_t *plane = s_layers.plane;
+    if (!plane && (plane = lv_layer_sys())) {
+        lv_obj_add_event_cb(plane, layer_plane_event, LV_EVENT_ALL, NULL);
+        lv_obj_add_flag(plane, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_PRESS_LOCK));
+        s_layers.plane = plane;
     }
     s_layers.into = s_layers.slot[layer];
-    lumilang_err_t result = lumilang_load_into_local(s_layers.plane, doc_json, state_json, report);
+    s_layers.slot[layer] = 0;   /* not held up while it builds: sheet_clear() drops its old trees */
+    lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
     if (result == LUMILANG_OK) s_layers.slot[layer] = s_layers.into;
-    else layer_detach(layer);
-    s_layers.label[layer] = label;
+    else lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.into = 0;
-    layer_repaint();
-    layer_plane_hook(false);
+    s_layers.label[layer] = label;
+    if (plane) lv_obj_invalidate(plane);   /* the layer's room is the whole glass */
     return result;
 }
 
-/* @cost O(layers x len) per build, and as layer_load */
+/* @cost O(layers x len + len + nodes x (cls x keys + pts x count x instr)) per build; as layer_named and layer_load */
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
     return layer_load(layer_named(name), name, doc_json, state_json, report);
 }
 
-/* @cost O(layers x len) per patch, and as sheet_patch */
+/* @cost O(layers x len + len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as layer_named and sheet_patch */
 lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json)
 {
     int layer = layer_named(name);
@@ -2099,22 +2042,29 @@ lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json)
     return LUMILANG_ERR_INVALID_STATE;
 }
 
+/* @lv-obj-del LY1 lumilang_overlay_close.arm: lv_obj_delete_async -> lumilang_layer_close */
+/* Off the glass and not pressed at once; its document freed after the event that asked. */
 /* @cost O(layers x len) per close */
 void lumilang_layer_close(const char *name)
 {
     int layer = layer_named(name);
-    if (layer >= 0) layer_detach(layer);
+    if (layer < 0 || !s_layers.slot[layer]) return;
+    s_layers.slot[layer] = 0;
+    lv_async_call(layer_free, NULL);
+    lv_obj_invalidate(s_layers.plane);
 }
 
 /* The display test's and the board check's document: the layer `sys_overlay`, the dump naming it `name`. */
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as layer_load */
+/* @cost O(layers x len + len + nodes x (cls x keys + pts x count x instr)) per build; as layer_load */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
     return layer_load(layer_named("sys_overlay"), name, doc_json, state_json, report);
 }
 
+/* @cost O(layers x len + len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as lumilang_layer_patch */
 lumilang_err_t lumilang_overlay_patch(const char *state_json) { return lumilang_layer_patch("sys_overlay", state_json); }
 
+/* @cost O(layers x len) per close; as lumilang_layer_close */
 void lumilang_overlay_close(void) { lumilang_layer_close("sys_overlay"); }
 
 bool lumilang_display_size(int *width, int *height)
