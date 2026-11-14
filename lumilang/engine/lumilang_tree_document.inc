@@ -191,7 +191,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
-    s_tree_tried.record = 0;
+    s_tree_tried.record = s_tree_tried.dropped = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
