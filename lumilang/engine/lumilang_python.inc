@@ -146,7 +146,7 @@ static char *python_doc_text(const luminode_doc_t *tree, size_t room)
 /* lumilang_load(), as a pushed document takes, held stricter than a push: a node type or a property the renderer does not
  * know refuses the document too (the panel carries no lumilangcheck; this is the part of it the renderer can tell), and
  * the screen before it is put back. A document that does not parse is refused before the glass is touched (DEV-9). */
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per lumilang.render(); as lumilang_load, twice when the screen before is put back */
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + len + nodes x (cls x keys + pts x count x instr)) per lumilang.render(); as lumilang_load, twice when the screen before is put back*/
 static bool python_dev_load(const char *document, const char *state, char *why, size_t room)
 {
     char *before = lumilang_doc_id() ? python_doc_text(s_doc_owned, CAP_PYTHON_DEV_DOC_MAX) : NULL;

@@ -71,7 +71,6 @@ typedef struct lumilang_scopes_s {
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
-
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
  * adopt_doc(), because lumilang_load() has to know before it has given anything
