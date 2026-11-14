@@ -904,7 +904,7 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
     return false;   /* a flowing line is object-built only */
 }
 
-#if LUMILANG_TEST_COUNTERS
+#if LUMILANG_TEST_HOOKS   /* as a second caller the reader un-inlines the flow helpers: never in the render harness */
 /* Test-only: the line the document calls `id`, in any tree alive, entered (*was to leave) and settled as its draw takes it. */
 /* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as tree_find_record and line_settle */
 static line_draw_t *line_debug_named(const char *id, tree_t **was)
