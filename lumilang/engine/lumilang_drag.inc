@@ -896,13 +896,13 @@ static bool bind_refused(ctx_t *context, lumiv_t bind, int bound_type)
 /* A number bound to a key the finger drags reads what a release would land on, snapped, while what it moves moves
  * smoothly. @req UI-57 */
 /* @cost O(parts x key) per bound number read while a drag is on; parts <= 2, key < LUMILANG_LOCAL_KEY */
-static bool drag_readout(const ctx_t *context, lumiv_t binding, float value, float *snapped)
+static bool drag_readout(lumiv_t binding, float value, float *snapped)
 {
     if (!s_drag.obj || s_drag.yielded || !s_drag.n || !state_binding(binding)) return false;
     unsigned length = 0;
     char full[LUMILANG_LOCAL_KEY];
     const char *key = binding_key(binding, &length);
-    if (!key || lumis_compose(context->scopes, lumiv_scope(binding), LUMIS_KEY, key, length, full, sizeof full) < 0) return false;   /* no drag holds a key that long */
+    if (!key || !set_key(binding.s, key, length, full, sizeof full)) return false;   /* no drag holds a key that long */
     length = (unsigned) strlen(full);
     for (int part = 0; part < s_drag.n; part++) {
         if (strlen(s_drag.key[part]) != length || memcmp(s_drag.key[part], full, length)) continue;

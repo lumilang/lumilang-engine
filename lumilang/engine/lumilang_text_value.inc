@@ -37,7 +37,7 @@ static void number_text_at(float number, int decimals, char *out, size_t capacit
 static const char *label_text(const ctx_t *context, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
     float number = lumiv_is_num(value) ? lumiv_number(value) : 0.0f;
-    bool dragged = lumiv_is_num(value) && drag_readout(context, binding, number, &number);
+    bool dragged = lumiv_is_num(value) && drag_readout(binding, number, &number);
     if (value_is(binding) && !dragged) return value_text(context, binding, line, capacity, reads);
     if (lumiv_is_str(value)) return lumiv_text(value, line, capacity);
     if (!lumiv_is_num(value)) return NULL;
