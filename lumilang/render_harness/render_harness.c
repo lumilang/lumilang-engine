@@ -217,7 +217,6 @@ static bool s_builds;   /* --builds: say on stderr how many times the screen was
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
 static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
-bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box);   /* a record's box by its id: it has no object to find */
 bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* a record held or let go as --press holds an object */
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
