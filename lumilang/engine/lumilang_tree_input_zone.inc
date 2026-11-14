@@ -147,10 +147,13 @@ static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_cut_up(const tree_node_t *r, lv_area_t *cut)
 {
-    for (lv_area_t box; r; r = tree_parent(r)) {
+    for (; r; r = tree_parent(r)) {
         if (!tree_shown(r)) return false;
-        tree_area(r, &box);
-        if (!lv_area_intersect(cut, cut, &box)) return false;
+        cut->x1 = LV_MAX(cut->x1, r->x);
+        cut->y1 = LV_MAX(cut->y1, r->y);
+        cut->x2 = LV_MIN(cut->x2, r->x + r->w - 1);
+        cut->y2 = LV_MIN(cut->y2, r->y + r->h - 1);
+        if (cut->x1 > cut->x2 || cut->y1 > cut->y2) return false;
     }
     return true;
 }
