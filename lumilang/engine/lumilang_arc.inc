@@ -12,7 +12,7 @@ enum { ARC_NORMAL, ARC_SYMMETRICAL, ARC_REVERSE };   /* lv_arc_mode_t's order */
 /* The ring without its object: its value and range, its track and its look. */
 typedef struct {
     int32_t value, min, max;        /* in steps of 2^-shift of the document's unit (lumilang_layout.inc) */
-    uint8_t shift;                  /* where lumilang_bar_t keeps it: native_shift() reads either */
+    uint8_t shift;                  /* native_shift() reads it */
     int16_t start, end, rotation;   /* the track, degrees clockwise from three o'clock, and the turn of all of it */
     int16_t width;                  /* the track's and the swept part's stroke */
     uint8_t mode;                   /* ARC_NORMAL, ARC_REVERSE or ARC_SYMMETRICAL */
@@ -25,6 +25,9 @@ typedef struct {
 } lumilang_arc_t;
 
 static arc_shape_t *arc_of(lv_obj_t *object) { return &((lumilang_arc_t *) object)->arc; }
+
+/* The grid of the one control object with a value, an arc, for a report in the document's unit. */
+static uint8_t native_shift(lv_obj_t *object) { return arc_of(object)->shift; }
 
 /* lv_arc's defaults: 0..100 with no value yet, a track from 135 to 45, lv_theme_default's arc_indic width, a knob. */
 static void arc_shape_init(arc_shape_t *arc)
