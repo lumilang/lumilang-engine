@@ -844,7 +844,7 @@ static bool value_string(const luminode_stream_t *stream, const char *text, unsi
 {
     if (!stream->document || stream->depth < 2 || (stream->have_key && stream->key_id == LUMIK_EXPR)) return false;
     unsigned top = stream->st[1].vkey;   /* the root member it is under */
-    return (top - LUMIK_CLASSES <= LUMIK_ON - LUMIK_CLASSES || top == LUMIK_COMPONENTS) && memchr(text, '{', length);
+    return memchr(text, '{', length) && (top - LUMIK_CLASSES <= LUMIK_ON - LUMIK_CLASSES || top == LUMIK_COMPONENTS);
 }
 _Static_assert(LUMIK_CLASSES + 1 == LUMIK_ROOT && LUMIK_ROOT + 1 == LUMIK_LAYERS && LUMIK_LAYERS + 1 == LUMIK_ON, "value_string() reads one range");
 
@@ -860,8 +860,9 @@ static void on_string(luminode_stream_t *b, const char *p, unsigned n)
     if (!text_ok(b, p, n)) return;
     if (value_string(b, p, n)) {
         char text[256];   /* decoded, so the compile reads it from the pool as it is: no escape left to undo */
-        int m = memchr(p, '\\', n) ? decode(p, n, text, sizeof text) : -1;
-        program_set(b, value_begin(b), m >= 0 ? text : p, m >= 0 ? (unsigned) m : n, m < 0 && memchr(p, '\\', n) ? LUMINODE_F_ESCAPED : 0u);
+        bool escaped = memchr(p, '\\', n) != NULL;
+        int m = escaped ? decode(p, n, text, sizeof text) : -1;
+        program_set(b, value_begin(b), m >= 0 ? text : p, m >= 0 ? (unsigned) m : n, escaped && m < 0 ? LUMINODE_F_ESCAPED : 0u);
         return;
     }
     uint16_t h = value_begin(b), off;
