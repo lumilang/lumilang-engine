@@ -190,7 +190,7 @@ static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
     return tree_clamp(record_get_min_height(r), size, max);
 }
 
-/* Whether a record hugs its content on an axis, as the object build read it, up the tree: a stated length never does, content does
+/* Whether a record hugs its content on an axis, up the tree: a stated length never does, content does
  * unless it takes a share of a flow or a grid's cell, a percent, a fill, a share or a cell does when its parent does. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors */
 static bool tree_hugs(const tree_node_t *r, bool horizontal)
@@ -1105,7 +1105,7 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
-/* How an image record's picture is drawn, as picture_describe() describes the image object's: its scales, pivot, turn
+/* How an image record's picture is drawn, as lv_image described its own: its scales, pivot, turn
  * and area. At rest by its fit about its corner (picture_fit()). Freed by a look (tlook_turn_put()) as
  * look_image_place() places the object's: at its fit's scale times the look's about its source's centre, turned, that
  * centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot misses is carried turned and scaled in
