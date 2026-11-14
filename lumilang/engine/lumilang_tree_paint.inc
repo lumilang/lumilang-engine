@@ -356,6 +356,17 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
     return true;
 }
 
+/* What record `at` draws over its children: a scroller's bar, a placeholder's bars, a card's border after them and the
+ * ring's paper band; each out-of-line leaf is called only for a record that has one. Inlined: no frame of its own. */
+static inline __attribute__((always_inline)) void tree_draw_over(lv_layer_t *layer, uint16_t at, lv_area_t *box, int32_t grow, tree_recolor_t rc)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (tree_container(r) && tree_scrolls(r)) tree_draw_scrollbar(layer, r);
+    if (tree_container(r) && (record_get_press_kind(r) & TREE_PLACEHOLDER)) tree_draw_placeholder_bars(layer, r);
+    if (tree_border_width(r)) tree_draw_border_after(layer, r, box, grow, rc);
+    if (tree_focus_ringed(at)) tree_draw_ring_band(layer, at, box);   /* focus: the ring's paper band on 1-bit glass */
+}
+
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_kind */
@@ -384,11 +395,8 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         if (lv_area_intersect(&kids, &box, clip))
             for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, rc);
         layer->_clip_area = here;
-        if (tree_scrolls(r)) tree_draw_scrollbar(layer, r);
-        if (record_get_press_kind(r) & TREE_PLACEHOLDER) tree_draw_placeholder_bars(layer, r);
     }
-    if (tree_border_width(r)) tree_draw_border_after(layer, r, &box, grow, rc);
-    if (tree_focus_ringed(at)) tree_draw_ring_band(layer, at, &box);   /* focus: the ring's paper band on 1-bit glass */
+    tree_draw_over(layer, at, &box, grow, rc);
     layer->_clip_area = clip_was;
 }
 
