@@ -758,7 +758,7 @@ static size_t tlook_head(uint8_t native, uint8_t n_tracks)
 /* @cost O(looks) per record of a component with looks; looks = the blocks built before it */
 static int tlook_share_find(const ctx_t *c, const tree_node_t *r)
 {
-    if (!s_n_scr_entry || !c->scopes->s[r->scope].def) return -1;
+    if (!s_n_scr_entry || !scope_has_definition(c, r->scope)) return -1;
     for (int at = s_tree.n_look; at-- > 0;) {
         const tlook_t *l = s_tree.look[at];
         const tree_node_t *was = &s_tree.n[l->rec];
