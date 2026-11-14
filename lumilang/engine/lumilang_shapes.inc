@@ -355,7 +355,7 @@ static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
-    const value_code_t *e = lumis_expr_has(v) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
+    const value_code_t *e = lumiv_is_bound(v) && lumis_expr_has(v) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
     if (e && names_state(doc, e)) r |= READ_STATE;
     if (e && e->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(doc, k);
@@ -6000,6 +6000,8 @@ static bool text_reads_tick(const char *chars, unsigned len)
 LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 {
     for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node)) {
+        const luminode_t *at = luminode_at(v.d, node);
+        if ((luminode_mt(at) & LUMINODE_TYPE_MASK) != LUMIN_PROGRAM && luminode_ky(at) != LUMIK_EXPR) continue;
         unsigned length = 0;
         const char *text = luminode_program_text(v.d, node, &length);
         if (text && text_reads_tick(text, length)) return true;

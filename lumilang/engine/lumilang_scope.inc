@@ -105,8 +105,9 @@ static void lumis_free(lumilang_scopes_t **t)
  * `{"expr": ...}`'s member. */
 static lumiv_t lumis_expr_src(lumiv_t value)
 {
-    if (lumiv_is_program(value)) return value;
-    return lumiv_ok(value) ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none();
+    int type = lumiv_type(value);
+    if (type == LUMIN_PROGRAM) return value;
+    return type == LUMIN_OBJECT ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none();
 }
 
 /* Whether `value` has a program text: a value program, or an `expr` string. */
