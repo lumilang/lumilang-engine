@@ -608,12 +608,13 @@ LUMIV_INLINE lumiv_t lumis_memo_node(const lumis_pm_t *memo, lumiv_t state, cons
 }
 
 /* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything, a global among them); noted while
- * s_rd_on, so a write passes over entries that read none of the keys it wrote. @req UI-57 */
+ * keys_noting(), so a write passes over entries that read none of the keys it wrote. @req UI-57 */
 #define KEY_BUCKETS 31u
 #define KEY_NO_BUCKET 31u
 #define LUMIP_KEYS_ALL 0x7FFFFFFFu
-static bool s_rd_on;
+#define KEYS_NOTING 0x80000000u   /* s_rd_keys' top bit, over the buckets: noting is on */
 static uint32_t s_rd_keys;
+static inline bool keys_noting(void) { return s_rd_keys & KEYS_NOTING; }
 /* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 0, or all for a key made or dropped. */
 static uint32_t s_local_keys;
 
