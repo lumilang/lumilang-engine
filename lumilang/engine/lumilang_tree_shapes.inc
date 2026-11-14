@@ -155,7 +155,7 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
     if (!block || !reading) return;
     arc_shape_t arc = tree_arc_shape(block, reading);
     lv_point_t centre;
-    int32_t radius = arc_centre_in(box, r->pad[3], r->pad[1], r->pad[0], r->pad[2], &centre);
+    int32_t radius = arc_centre_in(box, record_get_padding(r, 3), record_get_padding(r, 1), record_get_padding(r, 0), record_get_padding(r, 2), &centre);
     if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither (arc_draw()) */
     lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
     lv_color_t color[3] = { tree_recolored(block->track, rc), tree_recolored(block->sweep, rc), tree_recolored(token_by_id(LUMIVV_FG), rc) };
@@ -258,10 +258,10 @@ static void tree_trial_close(void)
     s_tree.n_icons = s_tree_tried.icons;
     s_tree_kinds.readings = s_tree_tried.readings;
     s_tree_shapes.frames = s_tree_tried.frames;
-    s_tree.n_lay = LV_MAX(r->lay, s_tree_tried.lay);
+    s_tree.n_lay = LV_MAX(record_get_layout(r), s_tree_tried.lay);
     s_tree.count = (uint16_t) (at + 1u);
     r->first = TREE_NONE;
-    r->pic = NULL;
+    record_set_picture(r, NULL);
     r->flags = s_tree_tried.flags;
     r->bound = TREE_UNBUILT;
     s_tree.unbuilt = true;

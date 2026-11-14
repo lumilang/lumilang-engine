@@ -21,14 +21,15 @@ typedef struct tree_paint {
 #endif
 } tree_paint_t;
 
-static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record->paint ? &s_tree.paint[record->paint - 1] : NULL; }
+static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record_get_paint(record) ? &s_tree.paint[record_get_paint(record) - 1] : NULL; }
+static bool tree_hairline(const tree_node_t *record) { const tree_paint_t *paint = tree_paint_of(record); return paint && (paint->flags & TP_HAIRLINE); }
 
 /* The record's block, made at its first use; NULL with no room for one. */
 static tree_paint_t *tree_paint_make(tree_node_t *record)
 {
-    if (record->paint) return &s_tree.paint[record->paint - 1];
+    if (record_get_paint(record)) return &s_tree.paint[record_get_paint(record) - 1];
     tree_paint_t *block = tree_block_add(&s_tree.paint, &s_tree.n_paint, &s_tree.cap_paint, sizeof *block);
-    if (block) record->paint = s_tree.n_paint;
+    if (block) record_set_paint(record, s_tree.n_paint);
     return block;
 }
 
@@ -52,7 +53,7 @@ static bool tree_color_stops(const tree_node_t *record) { return tree_boxed(reco
 static lv_color_t tree_color_down(const tree_node_t *record)
 {
     bool checked = record->kind == TK_BUTTON && (record->state & (TST_OWN_COLOR | TST_CHECKED)) == (TST_OWN_COLOR | TST_CHECKED);
-    return checked ? lv_color_white() : record->color;
+    return checked ? lv_color_white() : record_get_color(record);
 }
 
 /* A property of the card look every box, row, col and spacer object starts from (box_look_made()): one of BOX_CARD_PROPS, else
@@ -150,14 +151,14 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
  * draws no LVGL fill under it (paint_settle). The record's `bg_opa`. */
 static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_paint_read_t *read)
 {
-    lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record->bg_opa;
+    lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record_get_background_opacity(record);
     if (lumiv_ok(read->opacity) && !read->coloured && (record->kind == TK_ARC || record->kind == TK_LABEL)) box_opacity = LV_OPA_TRANSP;   /* an arc's or a label's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
     else if (lumiv_ok(read->opacity) && !read->coloured)
-        record->bg = tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2);
+        record_set_background(record, tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2));
 #if LUMILANG_FILL
     if (read->keys.fill) {
         paint_settle_in(context, read->keys.fill, lumiv_ok(read->opacity) ? box_opacity : LV_OPA_COVER);
-        record->bg = read->keys.fill->stop[0];
+        record_set_background(record, read->keys.fill->stop[0]);
         box_opacity = LV_OPA_TRANSP;
     }
 #endif
@@ -171,7 +172,7 @@ static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const
 #if LUMILANG_FILL
     stated |= now->fill != NULL;
 #endif
-    if (!stated && !record->paint) return moved;
+    if (!stated && !record_get_paint(record)) return moved;
     tree_paint_t *block = tree_paint_make(record);
     if (!block) {
 #if LUMILANG_FILL
@@ -191,7 +192,7 @@ static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const
 static bool tree_reading_hairline(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (record->kind != TK_SLIDER && record->kind != TK_BAR) return false;
-    tree_paint_t was = record->paint ? s_tree.paint[record->paint - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE }, now = was;
+    tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE }, now = was;
     now.flags &= (uint8_t) ~TP_HAIRLINE;
     resolve_node_classes(context, node);
     for (int class_index = 0; class_index < context->n_cls; class_index++) {
@@ -212,7 +213,7 @@ static bool tree_reading_hairline(ctx_t *context, tree_node_t *record, lumiv_t n
 static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (!tree_painted(record)) return tree_reading_hairline(context, record, node);
-    tree_paint_t was = record->paint ? s_tree.paint[record->paint - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
+    tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
     tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL
     read.keys.fill = was.fill;
@@ -228,8 +229,8 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     for (int class_index = 0; class_index < context->n_cls; class_index++) tree_paint_class(context, cls_node(context, class_index), &read);
     if (record->kind == TK_LABEL) read.keys.flags &= (uint8_t) ~TP_HAIRLINE;   /* a label is text, not a card: no hairline stands in for its depth (UI-11) */
     lv_opa_t box_opacity = tree_paint_opacity(context, record, &read);
-    bool moved = box_opacity != record->bg_opa;
-    record->bg_opa = box_opacity;
+    bool moved = box_opacity != record_get_background_opacity(record);
+    record_set_background_opacity(record, box_opacity);
 #if LUMILANG_FILL
     moved |= read.keys.fill && (!was.fill || tree_fill_differs(&fill_was, read.keys.fill));
 #endif
