@@ -587,25 +587,28 @@ static void rast_release(void)
 /* @cost O(pts) per fill; pts <= 32 */
 static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n)
 {
-    int64_t a2 = 0;
+    uint32_t high = 0, low = 0;   /* twice the signed area: n terms under 2^39 each */
     for (uint8_t i = 0; i < n; i++) {
         const rast_pt_t *p = &pt[i], *q = &pt[(i + 1) % n];
-        a2 += (int64_t) p->x * q->y - (int64_t) q->x * p->y;
+        uint32_t term_high, term_low;
+        fixed_cross_wide(p->x, q->y, q->x, p->y, &term_high, &term_low);
+        low += term_low;
+        high += term_high + (low < term_low);
     }
-    return a2 > 0 ? -1 : 1;
+    return (int32_t) high > 0 || (!high && low) ? -1 : 1;
 }
 
 /* Whether every turn of the outline goes the same way: then a row meets it in one span. */
 /* @cost O(pts) per fill; pts <= 32 */
 static bool rast_convex(const rast_pt_t *pt, uint8_t n)
 {
-    int64_t s = 0;
+    int turned = 0;
     for (uint8_t i = 0; i < n; i++) {
         rast_pt_t a = pt[i], b = pt[(i + 1) % n], c = pt[(i + 2) % n];
-        int64_t cr = (int64_t) (b.x - a.x) * (c.y - b.y) - (int64_t) (b.y - a.y) * (c.x - b.x);
-        if (!cr) continue;
-        if (s && (cr > 0) != (s > 0)) return false;
-        s = cr;
+        int turn = fixed_cross_sign(b.x - a.x, c.y - b.y, b.y - a.y, c.x - b.x);
+        if (!turn) continue;
+        if (turned && turn != turned) return false;
+        turned = turn;
     }
     return true;
 }
