@@ -295,11 +295,14 @@ static inline float drag_ease_target(const drag_axis_t *a, float live, float to)
     return to;
 }
 
-/* A finger `dx`, `dy` half px from a knob's centre (any common scale for an angle): its angle in degrees, 0 at three o'clock, clockwise, [0, 360). */
+/* A finger `dx`, `dy` half px from a knob's centre (any common scale for an angle): its angle in degrees, 0 at three o'clock, clockwise, [0, 360).
+ * Past 2^32 its degrees x 2^24 are kept halved with the dropped bit in the last (round to odd), so the float is rounded once. */
 static inline float drag_angle(int32_t dx, int32_t dy)
 {
-    int64_t degrees = fixed_arctangent_two_q24(dy, dx);
-    return fixed_to_float(degrees < 0 ? degrees + ((int64_t) 360 << 24) : degrees, 24);
+    int32_t angle = fixed_arctangent_q24(dy < 0 ? 0u - (uint32_t) dy : (uint32_t) dy, dx < 0 ? 0u - (uint32_t) dx : (uint32_t) dx);
+    int32_t side = (dx < 0) == (dy < 0) ? angle : -angle;   /* off the axis, or off the half turn when dx < 0 */
+    uint32_t halves = ((dx < 0 ? 90u : side < 0 ? 180u : 0u) << 24) + (uint32_t) (side >> 1), odd = (uint32_t) side & 1u;
+    return halves < 1u << 25 ? (float) (2 * halves + odd) * 0x1p-24f : (float) (halves | odd) * 0x1p-23f;
 }
 
 /* A finger `dx`, `dy` half px (each under 2^30) out, in integers and then rounded once to float: its `radius` (50 = the
