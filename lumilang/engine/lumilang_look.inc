@@ -108,7 +108,6 @@ static bool (*s_look_record_state)(lv_state_t state);                           
 static look_scope_t (*s_look_record_scope)(void);                                /* and its entries' scope; set with its first block */
 #endif
 static bool s_layer_said, s_layer_dirty;
-static size_t s_look_bytes;                   /* every node's block: the looks' heap */
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_look_frames, s_look_visits;   /* test-only: frames drawn, and the nodes they visited */
 #endif
