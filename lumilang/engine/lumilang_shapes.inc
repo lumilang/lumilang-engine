@@ -265,7 +265,6 @@ static int32_t group_line_space(const shapes_t *group)
 
 #endif
 
-
 /* A run's instance as this refresh placed it: what it paints in the group's content box (x2 < x1: nothing), its box,
  * and its pixels at px[at]. `cut`: the screen area outside which instances were noted empty, not placed (x2 < x1: none
  * was), so the frame serves a draw clipped inside it. */
@@ -312,7 +311,6 @@ static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 /* ---------------------------------------------------------- the walk --- */
 
 static bool is_repeat(lumiv_t v) { return lumiv_vocab(lumiv_get(v, LUMIK_TYPE)) == LUMIVV_REPEAT; }
-
 
 /* Every `expr` under `v`, compiled once for the group's updates; `points` stay the line's. */
 /* @cost O(texts + len) per expression; texts as expr_compiled, len <= 200 */
@@ -3087,7 +3085,6 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 
 /* ------------------------------------------------- what a patch moved --- */
 
-
 /* A hash of a state value: its kind and content, a container's members in order. */
 /* @cost O(keys) per call; keys = the group's read keys hashed */
 static uint32_t shapes_sig(lumiv_t v, uint32_t h)
@@ -3728,17 +3725,6 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 
 /* @cost O(shapes x ptx x instr) per patch; as group_patch */
 #endif
-/* @cost O(shapes x (ptx x instr)) per patch; as group_patch */
-static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
-{
-    shapes_t *g = shapes_of(o);
-#if LUMILANG_RECORDS
-    if (g) group_patch(g, state, moved);
-#else
-    if (g && s_ease_mode == EASE_FRAME) shapes_pend(g);
-    else if (g && shapes_update(g, state, false, false, true) && moved) (*moved)++;
-#endif
-}
 
 static lumiv_t shapes_state(const shapes_t *g);
 
@@ -3784,17 +3770,8 @@ static void shapes_unpend(shapes_t *g)
 
 /* An ease slot inside the group's subtree, in its scope, moves it; one that is not a named value moves every shape. */
 /* @cost O(binds) per call; binds <= 8 */
-#if LUMILANG_RECORDS
-/* @cost O(binds) per call; binds <= 8 */
 static bool group_feeds(shapes_t *g, uint16_t binding, uint16_t scope)
-#else
-/* @cost O(binds) per call; binds <= 8 */
-static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
-#endif
 {
-#if !LUMILANG_RECORDS
-    shapes_t *g = shapes_of(o);
-#endif
     if (!g || binding <= g->node || binding >= g->end || scope != LUMIS_INDEX(g->scope)) return false;
     bool named = false;
     for (uint8_t k = 0; k < g->n_bind; k++) named |= group_bind(g)[k].h == binding;
@@ -3802,14 +3779,6 @@ static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
     return true;
 }
 
-#if LUMILANG_RECORDS
-/* @cost O(binds) per call; as group_feeds */
-static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
-{
-    return group_feeds(shapes_of(o), binding, scope);
-}
-
-#endif
 /* A patch frees the state the build read: the screen's group reads the committed one. */
 static lumiv_t shapes_state(const shapes_t *g)
 {
@@ -3822,9 +3791,7 @@ static void shapes_frame_cb(void *var, int32_t v)
     shapes_pend(var);
 }
 
-
 /* ------------------------------------------------------- stated defaults --- */
-
 
 static void drop_bit(uint8_t *bits, uint16_t h) { bits[h >> 3] |= (uint8_t) (1u << (h & 7u)); }
 
@@ -5736,7 +5703,6 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     shape_seed_eases(c, at, sides, sh);
     shape_store(c, g, sh, node);
 }
-
 
 /* How many children `repeat` has, the first in `*first`, when it takes a `binding` only if `bound` and none of its names
  * eases (an eased name has a slot an instance); else 0. */

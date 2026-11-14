@@ -490,4 +490,3 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
     apply_scroll_threshold();
 }
 
-

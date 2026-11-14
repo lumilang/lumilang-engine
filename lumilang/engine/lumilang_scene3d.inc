@@ -2031,7 +2031,7 @@ static void s3_publish(void *arg)
 {
     s3_t *g = arg;
     /* out of any event already: a label that changes side is built in place, and only what reads a side is read */
-    if (s3_publish_keys(g) && !local_patch(true, true)) local_flip(NULL);
+    if (s3_publish_keys(g) && !local_patch(true)) local_flip(NULL);
 }
 
 /* At the build, before the labels that read them: each lead's side from the turn alone (the screen's scale and origin
@@ -2598,16 +2598,6 @@ static bool s3_retheme(lv_obj_t *o)
     g->ramp_full = false;
     g->host->outline = token_by_id(LUMIVV_OUTLINE);
     s3_update(g, s3_state(g), true);
-    return true;
-}
-
-/* A patch: the scene re-read at once (it eases nothing of its own). */
-/* @cost O(items x (cls + faces) + verts) per patch; as s3_update */
-static bool s3_patch(lv_obj_t *o, lumiv_t state, int *moved)
-{
-    s3_t *g = s3_of(o);
-    if (!g) return false;
-    if (s3_update(g, state, false) && moved) (*moved)++;
     return true;
 }
 
