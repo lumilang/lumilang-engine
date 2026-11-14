@@ -1072,9 +1072,12 @@ static bool tlook_tick(uint32_t now)
 #endif
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
-        LUMILANG_COUNT(s_look_visits += (unsigned) (l->moving | (l->native_moving & !s_tl_native)));
-        if (l->native_moving && !s_tl_native) native |= tlook_native_frames(l, now);
+        if (l->native_moving && !s_tl_native) {
+            native |= tlook_native_frames(l, now);
+            LUMILANG_COUNT(s_look_visits += !l->moving);   /* a look that moves counts once, below */
+        }
         if (!l->moving) continue;
+        LUMILANG_COUNT(s_look_visits++);
         bool moving = false, ended = false;
         look_node_t n = tlook_open(l);
         for (uint8_t k = 0; k < n.n; k++) ended |= look_tick(&n, &n.entry[k], now) | look_release(&n, &n.entry[k], now, &moving);
