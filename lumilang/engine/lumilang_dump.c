@@ -367,7 +367,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     if (row->focused) written += (size_t) snprintf(live + written, sizeof live - written, "],\"ring\":%d", row->ring);
     else written += (size_t) snprintf(live + written, sizeof live - written, "]");
     record_window(row, live + written, sizeof live - written);
-    node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = row->snap ? row->snap : "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
+    node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = row->snap ? row->snap : "", .gesture = row->strip_claimed ? "exclude" : "", .enabled = row->enabled,
                         .tap = row->tap, .hold = row->hold, .change = row->change,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
                         .ground = row->ground, .ground_far = row->ground_far, .grid = in_template ? "" : grid, .drag = row->drag,

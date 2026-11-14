@@ -141,6 +141,7 @@ enum {
     TV_DECLARED,   /* motion: on a box, a row or a col an ambient kind nothing draws there (tree_cover_declared()) */
     TV_KIND_PAINT, /* paint: plain, a class's on a kind a card's box paint is drawn under; the document's records of it read it */
     TV_IGNORED,    /* input: whatever the schema takes, ignored; the walk marks the document so its records count it */
+    TV_CLAIM,      /* input: plain; the walk marks the document so its records read the claim (tree_claim_read()) */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -257,6 +258,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_HIT_ITEMS, TCK_DRAWN, TC_NODE, TV_ANY },   /* input: a target on 3D items, asked of the scene's own press test (s3_hit()) */
     { LUMIK_ZONE, TCK_DRAWN, TC_NODE, TV_ANY },   /* input: a tappable's stated grab pad (tree_grab_read(), as apply_zone()) */
     { LUMIK_DRAG, TCK_BOXES, TC_NODE, TV_ANY },
+    { LUMIK_TOUCH_ACTION, TCK_ALL, TC_NODE, TV_CLAIM },   /* input: a gesture strip claimed back (tree_claim_read(), as apply_gesture()) */
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
@@ -351,7 +353,7 @@ typedef struct {
     int8_t parent;      /* its parent's TK_*, -1 none */
     int8_t found[6];    /* the reasons of the node being read, each once */
     uint8_t n_found;
-    uint8_t marks;      /* TREE_BOX_PAINT: a class paints a box under a picture, a line or a polygon (TV_KIND_PAINT); TREE_BIND_IGNORED: a TV_IGNORED `bind` */
+    uint8_t marks;      /* TREE_BOX_PAINT: a class paints a box under a picture, a line or a polygon (TV_KIND_PAINT); TREE_BIND_IGNORED: a TV_IGNORED `bind`; TREE_STRIP_CLAIM: a TV_CLAIM key */
     lumiv_t node;          /* the node being read, its instance's root */
     tree_cover_index_t *index;   /* the table's rows by key (tree_cover_row()) */
 } tree_cover_t;
@@ -648,6 +650,7 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
         return where != TC_LOOK;
     case TV_SIZES: return tree_cover_sizes(cover, member, kind, where, what);
     case TV_IGNORED: cover->marks |= TREE_BIND_IGNORED; return true;
+    case TV_CLAIM: cover->marks |= TREE_STRIP_CLAIM; return tree_cover_plain(member);
     default: return true;
     }
 }
@@ -932,7 +935,7 @@ static void tree_cover_reset(void)
 }
 
 /* A screen document's count: its reasons from nothing, its top-level keys, then every node. Whether it is covered whole;
- * `*marks`: what its records read of the walk (TREE_BOX_PAINT, TREE_BIND_IGNORED). */
+ * `*marks`: what its records read of the walk (TREE_BOX_PAINT, TREE_BIND_IGNORED, TREE_STRIP_CLAIM). */
 /* @cost O(nodes x (keys x rows + classes x keys x rows)) per document; as tree_cover_node; bounded: a layer's nodes are the document's, counted in nodes */
 static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root, uint8_t *marks)
 {
