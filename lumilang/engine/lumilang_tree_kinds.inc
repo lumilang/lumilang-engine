@@ -521,7 +521,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
     c->route_gap = gap_outer;
     if (!tree_turn_tracked(c, line, node)) return false;
     lumiv_t motion = P(c, node, LUMIK_MOTION);
-    if (lumiv_is_obj(motion)) apply_flow(c, NULL, line, motion, lumilang_theme_cfg()->display);   /* motion: the cover took a flow alone (TV_FLOW) */
+    if (lumiv_is_obj(motion)) apply_flow(c, line, motion, lumilang_theme_cfg()->display);   /* motion: the cover took a flow alone (TV_FLOW) */
     for (uint16_t up = at; line->flow_active && line->x->flow_loop_ms && up != TREE_NONE; up = s_tree.n[up].parent)
         s_tree.n[up].bound |= TREE_RUNS;   /* an animation started under each part above: none of them is parked */
     if (state_binding(lumiv_get(motion, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
