@@ -109,7 +109,21 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
     return out;
 }
 
-/* A tap, a hold or a run's step (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT) on record `r`, as the objects answer it: its `set` written (on_set()), then
+/* tree_fire()'s verb `name` reported from record `at`, `node` its node: a node with `checked` asks for the flipped state. */
+/* @cost O(bytes + depth x sheets) per report; as tree_node_id and lumiev_report */
+static void tree_fire_report(ctx_t *context, uint16_t at, lumiv_t node, int verb, const char *name)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    int32_t want = !(record->state & TST_CHECKED);
+    bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
+    const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
+    if (reading) want = bound_whole(reading->value, reading->shift);
+    double value = number_to_double(number_of_int(want));   /* FMT-30: exact under 2^24, past it rounded as a value-language number */
+    lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
+}
+
+/* A tap, a hold, a run's step or a field's enter (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT, LUMIK_SUBMIT) on record `r`, as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
  * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
  * reading. A tap's or a hold's one-shot looks play. Read in the record's scope and `repeat` instance; the `set`'s
@@ -118,7 +132,7 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
 {
     uint16_t at = (uint16_t) (record - s_tree.n);
-    if (record->kind == TK_INPUT) {   /* controls: a field opens the keyboard, a segmented one takes and reports its option (input_tapped()) */
+    if (record->kind == TK_INPUT && verb != LUMIK_SUBMIT) {   /* controls: a field opens the keyboard, a segmented one takes and reports its option (input_tapped()) */
         tree_field_tap(context, at);
         return;
     }
@@ -130,24 +144,30 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     scope_read_in(context, record->scope);
     lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
     lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
-    const char *name = action_verb(context, NULL, action);
+    const char *name = verb == LUMIK_SUBMIT ? NULL : action_verb(context, NULL, action);   /* controls: enter reported the field's verb */
     bool reported = false;
     if (lumiv_ok(set)) {
         set_write(set.h, set.s);
         reported = name && set_reported(set.h, set.s, name);
     }
+    if (name && !reported) tree_fire_report(context, at, node, verb, name);
     record = &s_tree.n[at];
-    if (name && !reported) {
-        char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-        int32_t want = !(record->state & TST_CHECKED);
-        bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
-        const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
-        if (reading) want = bound_whole(reading->value, reading->shift);
-        double value = number_to_double(number_of_int(want));   /* FMT-30: exact under 2^24, past it rounded as a value-language number */
-        lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
-    }
     repeat_scope_swap(context, &frame);
     if (verb == LUMIK_TAP || verb == LUMIK_HOLD) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+}
+
+/* Enter on `field`: the report first, then its `set`, which may rebuild the screen (input_submitted(), on_set()). @req UI-106 */
+/* @cost O(trees x hosts + chars + bytes + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as tree_field_enter, tree_field_report and tree_fire */
+static void tree_field_submitted(input_field_t *field)
+{
+    tree_t *was;
+    int at = tree_field_enter(field, &was);
+    if (at >= 0) {
+        ctx_t c = doc_ctx(s_tree.doc ? s_tree.doc : s_doc_owned, 0);
+        tree_field_report(&c, (uint16_t) at, field);
+        tree_fire(&c, &s_tree.n[at], LUMIK_SUBMIT);
+    }
+    tree_leave(was);
 }
 
 /* layers: the verb a tap on a layer's scrim reports: its `on.dismiss`'s where its `dismiss` is `tap-outside`; NULL where

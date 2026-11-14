@@ -427,12 +427,12 @@ static bool tree_cover_change(int verb, lumiv_t action)
     return lumiv_is_obj(action) || lumiv_is_str(action);
 }
 
-/* Whether a control's `on` verb is one its kind reports: a toggle's, a slider's and an arc's `change`, a field's
- * `submit` too, which input_report() reports by name. */
-/* @cost O(keys) per verb; keys <= 4 */
+/* Whether a control's `on` verb is one its kind reports: a toggle's, a slider's and an arc's `change`; a field's
+ * `submit`, which input_report() reports by name and whose `set` is written as a tap's (tree_field_submitted()). */
+/* @cost O(keys x looks) per verb; as tree_action_miss */
 static bool tree_cover_control(int kind, int key, lumiv_t verb)
 {
-    if (kind == TK_INPUT && key == LUMIK_SUBMIT) key = LUMIK_CHANGE;
+    if (kind == TK_INPUT && key == LUMIK_SUBMIT) return tree_action_miss(LUMIK_TAP, verb) < 0;
     return (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT) && tree_cover_change(key, verb);
 }
 
