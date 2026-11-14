@@ -253,8 +253,3 @@ static void line_style_classes(ctx_t *c, line_draw_t *line, lumiv_t node)
 }
 
 #endif
-static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    line_draw_t *ld = line_draw_of(o);
-    if (ld) apply_line_style_ld(c, ld, st, when);
-}

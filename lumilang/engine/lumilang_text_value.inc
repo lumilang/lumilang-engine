@@ -22,39 +22,25 @@ static int step_decimals(lumiv_t binding)
     return negative || !step.unscaled ? -1 : decimals > 6 ? 6 : decimals;
 }
 
-/* A number node's text at `decimals` (-1: up to four, trailing zeros dropped), as a value string shows it. */
+/* A number's text at `decimals` (-1: up to four, trailing zeros dropped), as a value string shows it. */
 /* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
-static void number_node_text(lumiv_t value, int decimals, char *out, size_t capacity)
+static void number_text_at(float number, int decimals, char *out, size_t capacity)
 {
     char digits[72];
-    unsigned length = value_number_text(lumiv_number(value), decimals, 0, digits);
+    unsigned length = value_number_text(number, decimals, 0, digits);
     snprintf(out, capacity, "%.*s", (int) length, digits);
 }
 
-/* A number at its binding's `step`; a dragged value reads snapped while the finger is down. @req UI-57 */
-/* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
-static const char *number_text_of(const ctx_t *context, lumiv_t value, lumiv_t binding, char *number, size_t capacity)
-{
-    int decimals = step_decimals(binding);
-    if (!drag_readout(context, binding, value, number, capacity)) {
-        number_node_text(value, decimals, number, capacity);
-    } else if (decimals >= 0) {
-        char digits[72];
-        unsigned length = value_number_text(number_of_text(number, (unsigned) strlen(number)), decimals, 0, digits);
-        snprintf(number, capacity, "%.*s", (int) length, digits);
-    }
-    return number;
-}
-
-/* A label's bound text: a string as it is, a number at its binding's `step` -
- * a dragged value reads snapped while the finger is down. @req UI-7 @req UI-57 */
-/* @cost O(1) per node; bounded: a node's keys */
+/* A label's bound text: a value string's result, a string as it is, a number at its binding's `step`; a number the
+ * finger drags reads snapped, as a release lands it. @req UI-7 @req UI-57 @req FMT-29 */
+/* @cost O(1) per node; bounded: a node's keys, and drag_readout's two parts */
 static const char *label_text(const ctx_t *context, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
-    if (value_is(binding)) {   /* @req FMT-29 */
-        if (s_drag.obj && lumiv_is_num(value) && drag_readout(context, binding, value, line, capacity)) return line;   /* a lone key */
-        return value_text(context, binding, line, capacity, reads);
-    }
+    float number = lumiv_is_num(value) ? lumiv_number(value) : 0.0f;
+    bool dragged = lumiv_is_num(value) && drag_readout(binding, number, &number);
+    if (value_is(binding) && !dragged) return value_text(context, binding, line, capacity, reads);
     if (lumiv_is_str(value)) return lumiv_text(value, line, capacity);
-    return lumiv_is_num(value) ? number_text_of(context, value, binding, line, capacity) : NULL;
+    if (!lumiv_is_num(value)) return NULL;
+    number_text_at(number, step_decimals(binding), line, capacity);
+    return line;
 }
