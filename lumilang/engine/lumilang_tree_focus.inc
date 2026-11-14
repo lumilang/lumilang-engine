@@ -267,7 +267,7 @@ static void tree_focus_act(focus_stop_t stop)
 
 /* A stop `f` in snapping scroller `a` (`scroll-snap: child`): out of view along the flow (`down`), it rests with its start
  * at the view's start, as scroll_area_into_view() rests a START snap; in view it stays. */
-/* @cost O(children + nodes + areas x areas) per move; as tree_sweep_end, tree_scroll_room and tree_scroll_put */
+/* @cost O(children + nodes + areas x areas) per move; as tree_sweep_end and tree_scroll_to */
 static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
 {
     int32_t ahead = tree_sweep_end(a) - record_get_scroll(a);
