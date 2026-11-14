@@ -101,13 +101,15 @@ static void tree_scroll_put(tree_node_t *r, int32_t offset)
     tree_invalidate(&s_tree.n[at], 0);
 }
 
-/* `offset` held to the scroller's range, as LVGL holds an object's scroll. */
+/* `offset` held to the scroller's range, as LVGL holds an object's scroll; the farthest it goes. */
 /* @cost O(nodes + areas x areas) per move; as tree_scroll_put */
-static void tree_scroll_to(tree_node_t *scroller, int32_t offset)
+static int32_t tree_scroll_to(tree_node_t *scroller, int32_t offset)
 {
     int32_t before, after;
     tree_scroll_room(scroller, &before, &after);
-    tree_scroll_put(scroller, tree_clamp(0, offset, LV_MAX(before + after, 0)));
+    int32_t end = LV_MAX(before + after, 0);
+    tree_scroll_put(scroller, tree_clamp(0, offset, end));
+    return end;
 }
 
 /* @cost O(nodes + areas x areas) per frame; as tree_scroll_put */

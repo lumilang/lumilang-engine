@@ -293,37 +293,28 @@ static const int32_t FIXED_ARCTANGENT_STEPS[28] = {
     469367, 234684, 117342, 58671, 29335, 14668, 7334, 3667, 1833, 917, 458, 229, 115, 57, 29, 14, 7,
 };
 
-/* The angle of (y, x) in degrees x 2^24, in (-180, 180]; 0 at the origin. `y` and `x` share any scale. CORDIC over
- * 29 significant bits: within 2e-6 degrees, no division. */
-LUMIM_CALL int64_t fixed_arctangent_two_q24(int64_t y, int64_t x)
+/* The vector (`across`, `up`), across > 0, the larger under 2^29, turned onto the x axis: its angle in degrees x 2^24,
+ * [0, 90] give or take a last step. CORDIC, 28 vectoring steps, no division; the gain keeps `across` below 2^31. */
+/* @cost O(28) per call; bounded: one vectoring step a pass */
+LUMIM_CALL int32_t fixed_vector_angle_q24(int32_t across, int32_t up)
 {
-    uint64_t up = y < 0 ? 0 - (uint64_t) y : (uint64_t) y, across = x < 0 ? 0 - (uint64_t) x : (uint64_t) x;
-    if (!up && !across) return 0;
-    int64_t degrees;
-    if (!up) {
-        degrees = 0;
-    } else if (!across) {
-        degrees = (int64_t) 90 << 24;
-    } else {
-        int shift = 63 - __builtin_clzll(up > across ? up : across) - 28;   /* the larger in [2^28, 2^29) */
-        int32_t vector_x = (int32_t) (shift > 0 ? across >> shift : across << -shift);
-        int32_t vector_y = (int32_t) (shift > 0 ? up >> shift : up << -shift), angle = 0;
-        for (int step = 0; step < 28; step++) {   /* turn the vector onto the x axis; the gain keeps vector_x below 2^31 */
-            int32_t dx = vector_x >> step, dy = vector_y >> step;
-            if (vector_y >= 0) {
-                vector_x += dy;
-                vector_y -= dx;
-                angle += FIXED_ARCTANGENT_STEPS[step];
-            } else {
-                vector_x -= dy;
-                vector_y += dx;
-                angle -= FIXED_ARCTANGENT_STEPS[step];
-            }
-        }
-        degrees = angle;
+    int32_t angle = 0;
+    for (int step = 0; step < 28; step++) {
+        int32_t dx = across >> step, dy = up >> step;
+        if (up >= 0) across += dy, up -= dx, angle += FIXED_ARCTANGENT_STEPS[step];
+        else across -= dy, up += dx, angle -= FIXED_ARCTANGENT_STEPS[step];
     }
-    if (x < 0) degrees = ((int64_t) 180 << 24) - degrees;
-    return y < 0 ? -degrees : degrees;
+    return angle;
+}
+
+/* The angle of (`up`, `across`), two magnitudes of one scale, in degrees x 2^24 as fixed_vector_angle_q24() gives it, over the
+ * larger's 29 top bits: within 2e-6 degrees; 0 at the origin. */
+LUMIM_FN int32_t fixed_arctangent_q24(uint32_t up, uint32_t across)
+{
+    if (!up) return 0;
+    if (!across) return 90 << 24;
+    int shift = 31 - __builtin_clz(up > across ? up : across) - 28;   /* the larger in [2^28, 2^29) */
+    return fixed_vector_angle_q24((int32_t) (shift > 0 ? across >> shift : across << -shift), (int32_t) (shift > 0 ? up >> shift : up << -shift));
 }
 
 /* round(sqrt(value)), bit by bit: no division. */
