@@ -358,7 +358,6 @@ static void focus_show(lv_obj_t *focused)
     }
     lv_obj_t *focused_obj = stop.obj;
 #endif
-    list_resync_hold();                             /* LVGL's scroll reads `focused` after each level @req UI-100 */
 #if LUMILANG_RECORDS
     lv_obj_scroll_to_view_recursive(focused_obj, anim);
     lv_obj_t *row = focused_obj, *a;
@@ -383,7 +382,6 @@ static void focus_show(lv_obj_t *focused)
         else if (r.y1 <= v.y1 && top > 0) dy = LV_MIN(cue, top);
         if (dy) lv_obj_scroll_by_bounded(a, 0, dy - ahead, anim);
     }
-    list_resync_release();
 }
 
 static struct { bool due, moving; } s_show;   /* focus moved and is not shown yet; a move of this file's is under way */
@@ -1184,41 +1182,6 @@ static void focus_want(lv_obj_t *parent, uint64_t fp, bool record)
     if (record ? lumilang_doc_id() == fp && (was.onscreen || was.layer) : was.holder == parent) {
         strlcpy(s_fb.want, was.id, sizeof s_fb.want);
     }
-}
-
-/* Notes `stop`, a stop of a sheet, as the top sheet's first and, where focus was in a sheet, as the one it was on. */
-/* @cost O(depth) per stop of a sheet built; depth <= LUMILANG_MAX_DEPTH, layer_holder's walk */
-static void focus_note_sheet(lv_obj_t *stop, const char *id)
-{
-    if (!s_fb.lay_first || layer_holder(s_fb.lay_first) != layer_holder(stop)) {   /* a later sheet is on top of the one before: it confines */
-        s_fb.lay_first = stop;
-        s_fb.lay_match = NULL;
-    }
-    if (s_fb.was_layer && !s_fb.lay_match && !strcmp(id, s_fb.want)) s_fb.lay_match = stop;
-}
-
-/* Notes `o` as a candidate to take focus back. */
-/* @cost O(depth) per node built; depth <= LUMILANG_MAX_DEPTH */
-static void focus_note(lv_obj_t *o)
-{
-    lv_obj_t *h = layer_holder(o);
-    const char *id = node_id(o);
-#if !LUMILANG_RECORDS
-    if (!s_fb.first) s_fb.first = o;
-    if (!s_fb.match && s_fb.want[0] && !strcmp(id, s_fb.want)) s_fb.match = o;
-#endif
-    if (h && !is_group_holder(h)) focus_note_sheet(o, id);
-    if (!s_fb.op_match && !strcmp(id, s_opener)) s_fb.op_match = o;
-}
-
-/* @cost O(group) per node built; a group of a few dozen */
-static void focus_join(ctx_t *c, lv_obj_t *o)
-{
-    if (!s_focus || c->template_mode || lv_obj_get_group(o)) return;
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_ON_FOCUS);   /* focus_show() scrolls: LVGL's own reads `o` after a list rebuild @req UI-100 */
-    lv_group_add_obj(s_focus, o);
-    focus_ring(o);
-    if (s_fb.placing) focus_note(o);
 }
 
 static void focus_prune(lv_obj_t *parent);
