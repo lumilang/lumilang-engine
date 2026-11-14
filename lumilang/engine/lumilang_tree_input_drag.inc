@@ -27,7 +27,7 @@ static unsigned char tree_drag_bind_kind(void)
     return kind;
 }
 
-/* A bound arc record's ring on its drag part: its track's angles, as arc_track() reads an arc object's. */
+/* A bound arc record's ring on its drag part: its track's angles, as arc_track_in() reads them. */
 /* @cost O(trees + hosts + readings) per call; as tree_leave, tree_host_of and tree_reading_of */
 static void tree_drag_ring(drag_axis_t *axis)
 {
