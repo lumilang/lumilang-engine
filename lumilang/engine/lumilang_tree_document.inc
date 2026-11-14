@@ -306,17 +306,14 @@ static bool tree_show_read(ctx_t *c, uint16_t at, lumiv_t node)
     return read && tree_children(c, at, node);
 }
 
-/* Record `at`, hidden since the build, shows for the first time: read as the build would have (tree_show_read) in the
- * scope and repeat instance `patch` holds, with the size classes a later build has on the object path (gate_build());
- * then the records are fitted, its looks stand and its stops are marked. False: a limit, a picture or an eased value
- * turned it back, counted by name; the record stays hidden on this tree, the patch fails and the document is built again. */
+/* Record `at`, hidden since the build, shows for the first time (`grown`: its list in place reads its new rows,
+ * tree_rows_more): read as the build would have (tree_show_read) in the scope and repeat instance `patch` holds, with
+ * the size classes a later build has on the object path (gate_build()); then the records are fitted, its looks stand
+ * and its stops are marked. False: a limit, a picture or an eased value turned it back, counted by name; the record
+ * stays hidden on this tree, the patch fails and the document is built again. */
 /* @cost O(nodes x classes x items x keys + records x anims + looks x entries x tracks x entries x sets) per show; nodes = the record's subtree, records = the tree's, as tree_show_read, tlook_binds and tree_scrolls_moved; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t now)
+static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t now, bool grown)
 {
-    if (s_tree.n[at].bound & TREE_SHOW_REFUSED) {
-        s_tree.n[at].flags |= TF_HIDDEN;
-        return false;
-    }
     ctx_t context = *patch, *c = &context;
     c->record = true;   /* a tree is a screen's */
     c->cls_valid = false;
@@ -327,7 +324,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     s_tree_showing = true;
     s_tree.n[at].bound &= (uint16_t) ~TREE_UNBUILT;
     s_ease_missed = false;
-    bool shown = tree_show_read(c, at, node);
+    bool shown = grown ? tree_rows_more(c, at, node) : tree_show_read(c, at, node);
     if (shown && s_ease_missed) {   /* kinds: an eased value's slot is made by a build alone (gate_build()'s "ease") */
         tree_refused("ease");
         shown = false;
@@ -336,13 +333,16 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     s_tree_showing = false;
     tree_records_fit();
     if (s_tree.n != was) tree_scrolls_moved(was, records);
-    if (shown && s_mem_refused != refused) tree_refused("memory");
-    if (!shown || s_mem_refused != refused) {
+    if (s_mem_refused != refused) {
+        if (shown) tree_refused("memory");
+        shown = false;
+    }
+    if (!shown) {
         s_tree.n[at].flags |= TF_HIDDEN;
         s_tree.n[at].bound |= TREE_UNBUILT | TREE_SHOW_REFUSED;
         return false;
     }
-    if (record_get_look(&s_tree.n[at])) tlook_binds(c, &s_tree.n[at], now);
+    if (record_get_look(&s_tree.n[at]) && !grown) tlook_binds(c, &s_tree.n[at], now);
     for (uint16_t added = records; added < s_tree.count; added++)
         if (record_get_look(&s_tree.n[added])) tlook_binds(c, &s_tree.n[added], now);
     tree_focus_shown(c, at, records);   /* focus: the stops among what came */
@@ -455,13 +455,16 @@ static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayou
 }
 
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
- * (tree_show), read from the classes it has now, and the tree is laid out again. False: that show was turned back. */
+ * (tree_show), read from the classes it has now, and the tree is laid out again; a `grown` list's new rows likewise.
+ * False: that show was turned back. */
 /* @cost O(texts + instr + nodes x classes x items x keys + records x anims) per record; as tree_hidden and tree_show; bounded: tree_show's looks are the shown subtree's */
-static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now, bool *relayout)
+static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32_t now, bool *relayout, bool grown)
 {
-    if (!tree_hidden(c, &s_tree.n[at], node)) return true;
+    if (!grown && !tree_hidden(context, &s_tree.n[at], node)) return true;
     *relayout = true;
-    return !tree_route_up() && tree_show(c, at, node, now);   /* motion: with a route up only a build routes again */
+    if (!(s_tree.n[at].bound & TREE_SHOW_REFUSED)) return !tree_route_up() && tree_show(context, at, node, now, grown);   /* motion: with a route up only a build routes again */
+    s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
+    return false;
 }
 
 /* A state change at record `at`, what it reads of its classes. With no pick, or a pick held to the figure the record
@@ -595,9 +598,11 @@ static void tree_patch_one(lumiv_t state)
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
-        if (tree_rows_moved(c, &s_tree.n[at], node)) s_bound_refused = true;   /* a list in place whose rows came or went: only a build adds them */
-        else if (tree_built(&s_tree.n[at])) tree_patch_record(c, at, node, state, now, &relayout);
-        else if (!tree_patch_unbuilt(c, at, node, now, &relayout)) s_bound_refused = true;
+        int moved = tree_rows_moved(c, &s_tree.n[at], node);
+        bool built = tree_built(&s_tree.n[at]);
+        if (moved < 0) s_bound_refused = true;   /* a list that shrank or scrolls: only a build takes it */
+        else if (built) tree_patch_record(c, at, node, state, now, &relayout);
+        if (moved >= 0 && (moved || !built) && !tree_patch_unbuilt(c, at, node, now, &relayout, moved > 0)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
         tree_keys_close(at, noted);
         woke |= hidden != (bool) (s_tree.n[at].flags & TF_HIDDEN);
