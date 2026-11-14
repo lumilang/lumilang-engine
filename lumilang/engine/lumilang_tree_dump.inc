@@ -59,15 +59,6 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
     return out;
 }
 
-/* The tree that draws in place of `object`'s children, when its entry points may run. */
-/* @cost O(trees) per object; trees = the trees alive */
-static tree_t *tree_drawing(const lv_obj_t *object)
-{
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree->root == object && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
 static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && (record_get_press_kind(r) & TREE_IMAGE_CAPTION); }
 
@@ -661,6 +652,21 @@ bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
     tree_pressed((int16_t) (down ? at : -1));
     tree_leave(was);
     return true;
+}
+
+/* A test's scroll by name (--scroll ID=PX): the record scroller the document calls `id` put at `px`, held to its range;
+ * false: no such scroller. */
+/* @cost O(trees x nodes x (depth + len) + nodes + areas x areas) per call; as tree_find_record and tree_scroll_to */
+bool lumilang_tree_scroll_debug(const char *id, size_t length, int32_t px)
+{
+    tree_t *tree;
+    int at = tree_find_record(id, length, &tree);
+    if (at < 0) return false;
+    tree_t *was = tree_enter(tree);
+    bool scrolls = tree_scrolls(&s_tree.n[at]);
+    if (scrolls) tree_scroll_to(&s_tree.n[at], px);
+    tree_leave(was);
+    return scrolls;
 }
 
 /* Record `at`'s id and tap verb as its dump row spells them; a NULL `verb` skips the verb. */

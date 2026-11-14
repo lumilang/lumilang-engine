@@ -292,6 +292,15 @@ static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tr
 /* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
 static bool tree_contained(const tree_t *tree) { return tree->root && tree->root->parent; }
 
+/* The tree that draws in place of `object`'s children, when its entry points may run. */
+/* @cost O(trees) per object; trees = the trees alive */
+static tree_t *tree_drawing(const lv_obj_t *object)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->root == object && tree_live(tree)) return tree;
+    return NULL;
+}
+
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
 {
