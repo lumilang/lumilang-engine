@@ -232,37 +232,28 @@ static const int32_t FIXED_ARCTANGENT_STEPS[28] = {
     469367, 234684, 117342, 58671, 29335, 14668, 7334, 3667, 1833, 917, 458, 229, 115, 57, 29, 14, 7,
 };
 
-/* The angle of (y, x) in degrees x 2^24, in (-180, 180]; 0 at the origin. `y` and `x` share any scale. CORDIC over
- * 29 significant bits: within 2e-6 degrees, no division. */
-LUMIM_CALL int64_t fixed_arctangent_two_q24(int64_t y, int64_t x)
+/* The vector (`across`, `up`), across > 0, the larger under 2^29, turned onto the x axis: its angle in degrees x 2^24,
+ * [0, 90] give or take a last step. CORDIC, 28 vectoring steps, no division; the gain keeps `across` below 2^31. */
+/* @cost O(28) per call; bounded: one vectoring step a pass */
+LUMIM_CALL int32_t fixed_vector_angle_q24(int32_t across, int32_t up)
 {
-    uint64_t up = y < 0 ? 0 - (uint64_t) y : (uint64_t) y, across = x < 0 ? 0 - (uint64_t) x : (uint64_t) x;
-    if (!up && !across) return 0;
-    int64_t degrees;
-    if (!up) {
-        degrees = 0;
-    } else if (!across) {
-        degrees = (int64_t) 90 << 24;
-    } else {
-        int shift = 63 - __builtin_clzll(up > across ? up : across) - 28;   /* the larger in [2^28, 2^29) */
-        int32_t vector_x = (int32_t) (shift > 0 ? across >> shift : across << -shift);
-        int32_t vector_y = (int32_t) (shift > 0 ? up >> shift : up << -shift), angle = 0;
-        for (int step = 0; step < 28; step++) {   /* turn the vector onto the x axis; the gain keeps vector_x below 2^31 */
-            int32_t dx = vector_x >> step, dy = vector_y >> step;
-            if (vector_y >= 0) {
-                vector_x += dy;
-                vector_y -= dx;
-                angle += FIXED_ARCTANGENT_STEPS[step];
-            } else {
-                vector_x -= dy;
-                vector_y += dx;
-                angle -= FIXED_ARCTANGENT_STEPS[step];
-            }
-        }
-        degrees = angle;
+    int32_t angle = 0;
+    for (int step = 0; step < 28; step++) {
+        int32_t dx = across >> step, dy = up >> step;
+        if (up >= 0) across += dy, up -= dx, angle += FIXED_ARCTANGENT_STEPS[step];
+        else across -= dy, up += dx, angle -= FIXED_ARCTANGENT_STEPS[step];
     }
-    if (x < 0) degrees = ((int64_t) 180 << 24) - degrees;
-    return y < 0 ? -degrees : degrees;
+    return angle;
+}
+
+/* The angle of (`up`, `across`), two magnitudes of one scale, in degrees x 2^24 as fixed_vector_angle_q24() gives it, over the
+ * larger's 29 top bits: within 2e-6 degrees; 0 at the origin. */
+LUMIM_FN int32_t fixed_arctangent_q24(uint32_t up, uint32_t across)
+{
+    if (!up) return 0;
+    if (!across) return 90 << 24;
+    int shift = 31 - __builtin_clz(up > across ? up : across) - 28;   /* the larger in [2^28, 2^29) */
+    return fixed_vector_angle_q24((int32_t) (shift > 0 ? across >> shift : across << -shift), (int32_t) (shift > 0 ? up >> shift : up << -shift));
 }
 
 /* round(sqrt(value)), bit by bit: no division. */
@@ -315,28 +306,6 @@ static inline __attribute__((always_inline, unused)) int32_t fixed_percent_pixel
 
 /* ---------------------------------------------------- decimal numbers --- */
 
-/* The leading `D*[.D*]` of [text, end) as whole + frac / 10^digits in double: what lumilang_decimal_parse() refuses. */
-/* @cost O(len) per call; len <= 200 (an expression's source) */
-LUMIM_FN double lumilang_digits_double(const char *text, const char *end)
-{
-    double whole = 0, frac = 0, scale = 1;
-    for (; text < end && *text >= '0' && *text <= '9'; text++) whole = whole * 10 + (*text - '0');
-    if (text < end && *text == '.') {
-        for (text++; text < end && *text >= '0' && *text <= '9'; text++) {
-            frac = frac * 10 + (*text - '0');
-            scale *= 10;
-        }
-    }
-    return whole + frac / scale;
-}
-
-/* lumilang_digits_double() of the same digits, bit for bit: whole and frac are exact below 2^31 either way. */
-LUMIM_FN double lumilang_decimal_double(lumilang_decimal_t number)
-{
-    uint32_t unscaled = (uint32_t) number.unscaled, power = LUMILANG_POWERS_OF_TEN[number.scale];
-    return (double) (unscaled / power) + (double) (unscaled % power) / (double) power;
-}
-
 /* The double nearest the decimal, as a correct strtod() reads its text: both terms are exact doubles (under 2^31 and
  * 10^9), so IEEE's one division rounds the quotient once (Clinger's fast path). */
 LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negative)
@@ -344,6 +313,25 @@ LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negativ
     double value = (double) (uint32_t) number.unscaled;
     if (number.scale) value /= (double) LUMILANG_POWERS_OF_TEN[number.scale];
     return negative ? -value : value;
+}
+
+/* An ease's sweep, from + (to - from) x p / 1024 rounded half away from zero (lround() of the exact value); |from|,
+ * |to| <= 2^29 and 0 <= p <= 1300 (an overshoot's peak) keep every step in int32. @req UI-49 */
+LUMIM_FN int32_t fixed_sweep(int32_t from, int32_t to, int32_t p)
+{
+    int32_t span = to - from, part = (span & 1023) * p;
+    int32_t whole = from + (span >> 10) * p + (part >> 10), below = part & 1023;   /* hazard: >> of a negative floors (gcc's arithmetic shift) */
+    return whole + (below > 512 || (below == 512 && whole >= 0));
+}
+
+/* The finest shift, at most 127 (an int8), at which `value` x 2^shift stays within +-2^29 (fixed_sweep()'s range), from
+ * the float's exponent with no floating-point operation; 127 for 0. */
+LUMIM_FN int fixed_sweep_shift(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int exponent = (int) (bits >> 23 & 0xFFu), fit = 155 - exponent + !(bits & 0x7FFFFFu);   /* a power of two reaches 2^29 */
+    return exponent && fit < 127 ? fit : 127;
 }
 
 #endif

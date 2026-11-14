@@ -29,11 +29,11 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's uint8_t fit is asserted once, at its #define (lumilang_internal.h) */
 
-/* An `expr` compiled once per distinct text of the document - its pool offset `text`, as luminode interns equal strings,
- * or with LUMIS_FORM_NODE the node of a text held in place - and read by every node, instance and line point with that
- * text; sorted by text and form. `keep`: read after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
+/* An `expr` or value program compiled once per distinct text of the document - its pool offset `text`, as luminode interns
+ * equal strings - and read by every node, instance and line point with that text; sorted by text and form. `keep`: read
+ * after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
 #define LUMIS_FORM_LINE 1u   /* compiled with a line's units (lumilang_line_expr.inc) */
-#define LUMIS_FORM_NODE 2u   /* `text` is a node handle */
+#define LUMIS_FORM_BARE 2u   /* a kept `expr`, one expression: a program's equal text is pooled at the same offset */
 typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis_expr_t;
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
@@ -140,34 +140,59 @@ static struct sheet_slot {
     lv_area_t room;   /* the container's content box its records were laid out in */
 } s_sheets[LUMILANG_SHEETS];
 
+/* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
+ * whose records LVGL's system layer draws and presses through layer_plane_event(), with no object of their own. */
+#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
+static struct {
+    const char *const *name;   /* the host's table, which outlives every layer */
+    const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
+    uint8_t slot[LUMILANG_LAYERS];   /* its sheet slot plus one; 0: none up */
+    uint8_t count, pressed, into;   /* pressed: the layer a press went to plus one; into: render_into()'s slot plus one */
+    lv_obj_t *plane;   /* the system layer, hooked from the first load until its display goes */
+} s_layers;
+
+/* The sheet slot holding `doc`, or NULL. */
+/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
+{
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
+    return NULL;
+}
+
+/* Whether a layer holds `doc` up; a closed layer's document waits for layer_free(). */
+/* @cost O(layers) per call; layers <= LUMILANG_LAYERS */
+static bool layer_holds(const luminode_doc_t *doc)
+{
+    for (int layer = 0; layer < s_layers.count; layer++)
+        if (s_layers.slot[layer] && s_sheets[s_layers.slot[layer] - 1].p.doc == doc) return true;
+    return false;
+}
+
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 {
     if (doc == s_doc_owned) return s_scopes_owned;
     if (doc == s_doc_building) return s_scopes_building;
-    for (int i = 0; i < LUMILANG_SHEETS; i++)
-        if (s_sheets[i].at && s_sheets[i].p.doc == doc) return s_sheets[i].p.scopes;
-    return NULL;
+    const struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? sheet->p.scopes : NULL;
 }
 
-/* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
 /* The parsed set a sheet holds `doc` in, or NULL. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
 static const parsed_t *sheet_holding(const luminode_doc_t *doc)
 {
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot].p;
-    return NULL;
+    const struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? &sheet->p : NULL;
 }
 
-/* The room a sheet's records were laid out in, or NULL before its slot holds it. */
+/* The room the sheet holding `doc` was laid out in, or NULL before its slot holds it: layers share one container. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
-static lv_area_t *sheet_room(const lv_obj_t *container)
+static lv_area_t *sheet_room(const luminode_doc_t *doc)
 {
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at == container) return &s_sheets[slot].room;
-    return NULL;
+    struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? &sheet->room : NULL;
 }
 
 /* The context `doc` is read in: the screen's names and state when it is the owned document, a sheet's when a sheet

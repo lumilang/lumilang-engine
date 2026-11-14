@@ -85,12 +85,15 @@ static float number_of_int(int32_t whole)
     return float_build(mantissa, drop, negative);
 }
 
-/* `steps` x 2^-`shift` as a float, as `steps / (float) (1 << shift)` rounds: a reading on its grid, with no helper. */
+/* `steps` x 2^-`shift` as a float, as `steps / (float) (1 << shift)` rounds: a reading on its grid or a slot's sweep
+ * (shift -99..127), with no helper; held past +-3.4e38 and 0 under 2^-126, as float_build(). */
 /* @cost O(bits) per call; as number_of_int */
 static float number_of_steps(int32_t steps, int shift)
 {
     uint32_t bits = float_bits(number_of_int(steps));
-    return bits << 1 ? float_of_bits(bits - ((uint32_t) shift << 23)) : 0.0f;   /* exact: 2^0 <= |steps|, shift <= 30 */
+    int biased = (int) (bits >> 23 & 0xFFu) - shift;
+    if (!(bits << 1) || biased <= 0) return 0.0f;
+    return biased < 255 ? float_of_bits(bits - ((uint32_t) shift << 23)) : number_held(bits >> 31);
 }
 
 /* What 100% is: 1 (a plain fraction), except while a size is read against its parent's content box. @req UI-55 */
@@ -498,12 +501,7 @@ static float number_arctangent(float up, float across)
     } else if (has_up) {
         int top = up_exponent > across_exponent ? up_exponent : across_exponent, gap_up = top - up_exponent, gap_across = top - across_exponent;
         int32_t vx = gap_across < 29 ? (int32_t) ((across_mantissa << 4) >> gap_across) : 0;   /* the larger in [2^27, 2^28) */
-        int32_t vy = gap_up < 29 ? (int32_t) ((up_mantissa << 4) >> gap_up) : 0;
-        for (int step = 0; step < 28; step++) {   /* turn the vector onto the x axis; the gain keeps vx below 2^31 */
-            int32_t dx = vx >> step, dy = vy >> step;
-            if (vy >= 0) vx += dy, vy -= dx, angle += FIXED_ARCTANGENT_STEPS[step];
-            else vx -= dy, vy += dx, angle -= FIXED_ARCTANGENT_STEPS[step];
-        }
+        angle = fixed_vector_angle_q24(vx, gap_up < 29 ? (int32_t) ((up_mantissa << 4) >> gap_up) : 0);
     }
     float degrees = (float) angle * (1.0f / 16777216.0f);
     if (across < 0.0f) degrees = 180.0f - degrees;

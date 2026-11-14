@@ -29,6 +29,9 @@ from lumilangvalues import calc, pick, read  # noqa: E402
 
 EPOCH = 4294966296   # 1000 ms short of the 32-bit millisecond wrap
 ROW_Y = (30, 95)     # inside the first and second `each` items (8 mm tall, 2 mm apart, 3 mm in)
+# rows that come between two steps: a records build patches a verb or a `hidden` flip in place, and only a build adds rows
+ROWS = {"type": "col", "id": "rows", "gap": "1mm", "each": {"$": "rows"},
+        "children": [{"type": "box", "width": "2mm", "height": "2mm", "style": {"background-color": "surface-2"}}]}
 
 
 def list_doc(look):
@@ -136,19 +139,19 @@ def keypad_doc():
     return {"lumilang": 1, "id": "keys", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "3mm",
                                                "gap": "1mm", "children": [
         {"type": "row", "width": "fill", "height": "6mm", "gap": "1mm", "children": [{"type": "repeat", "count": 3, "children": [key]}]},
-        {"type": "button", "text": "b", "on": {"tap": {"emit": {"$": "verb"}}}}]}}
+        {"type": "button", "text": "b", "on": {"tap": {"emit": {"$": "verb"}}}}, ROWS]}}
 
 
 def check_keys(r):
     """Keys by instance: a key's motion carried across a rebuild lands on that key, not its siblings."""
-    rb = r.state("k-rb", [{"verb": "b.x"}, {"verb": "b.y"}])   # a bound verb that moves: no patch follows it
-    same = r.state("k-same", [{"verb": "b.x"}, {"verb": "b.x"}])
+    rb = r.state("k-rb", [{"verb": "b.x", "rows": [{}]}, {"verb": "b.y", "rows": [{}, {}]}])   # a row comes: built again
+    same = r.state("k-same", [{"verb": "b.x", "rows": [{}]}, {"verb": "b.x", "rows": [{}]}])
     a = r.png(keypad_doc(), "--state", rb, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     b = r.png(keypad_doc(), "--state", same, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     if not (a and b):
         return
     if (r.builds(keypad_doc(), "--state", rb, "--step-ms", 150, "--tick", 300) or 0) < 2:
-        fail("keys: the text change did build the screen again (the check would prove nothing)")
+        fail("keys: the verb change with a row more did build the screen again (the check would prove nothing)")
     pa, pb = tw.read_png(a)[2], tw.read_png(b)[2]
     keys = [(30 + 41 * i, 30) for i in range(3)]
     got = [tuple(pa[y][x * 3:x * 3 + 3]) for x, y in keys]
@@ -338,14 +341,14 @@ def check_track_order(run):
 def check_carried_tracks(run, fills):
     """A node carried across the rebuild that turns its look on moves every property in from where it was, the later named as the first."""
     look = [{"state": read("on"), "background-color": "danger", "border-color": "danger", "duration": 400, "timing-function": "linear"}]
-    document = box_doc(look, children=[{"type": "label", "text": "x", "hidden": read("gone")}])
+    document = box_doc(look, children=[{"type": "label", "text": "x", "hidden": read("gone")}, ROWS])
     document["root"]["children"][0]["style"]["border-width"] = "1mm"
     edge = (19, 40)   # inside the box's left border
-    rest = run.px(document, "--state", run.state("ct0", {"on": 0, "gone": 0}), "--tick", 0, at=edge)
-    rebuilt = run.state("ct", [{"on": 0, "gone": 0}, {"on": 1, "gone": 1}])
+    rest = run.px(document, "--state", run.state("ct0", {"on": 0, "gone": 0, "rows": [{}]}), "--tick", 0, at=edge)
+    rebuilt = run.state("ct", [{"on": 0, "gone": 0, "rows": [{}]}, {"on": 1, "gone": 1, "rows": [{}, {}]}])   # a row comes: built again
     border = run.px(document, "--state", rebuilt, "--step-ms", 100, "--tick", 300, at=edge)
     if (run.builds(document, "--state", rebuilt, "--step-ms", 100, "--tick", 300) or 0) < 2:
-        fail("carried tracks: the `hidden` flip did build again (the check below would prove nothing)")
+        fail("carried tracks: the `hidden` flip with a row more did build again (the check below would prove nothing)")
     if not rest or not border or abs(frac(border, rest, fills["danger"]) - 0.5) > 0.12:
         fail(f"carried tracks: built again as its look turns on, the border is half way at 200 of 400 ms, not snapped: {border} from {rest}")
 
