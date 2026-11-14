@@ -779,7 +779,7 @@ static bool fast_patch(luminode_doc_t *state)
     /* @lv-obj-del CF1 input_patch,list_restate: lv_obj_has_flag*3 lv_obj_has_state*3 lv_obj_invalidate*2 lv_obj_move_to_index -> tree_patch */
     /* @lv-obj-del CF1 list_restate: lv_obj_remove_flag lv_obj_remove_local_style_prop lv_obj_set_state*2 lv_obj_set_style_bg_opa*2 -> tree_patch */
     /* @lv-obj-del CF1 list_restate: lv_obj_set_style_text_color lv_obj_update_layout*3 -> tree_patch */
-    bool ok = tree_patch(state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
+    bool ok = tree_patch(s_doc_owned, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
     if (ok) focus_stops_came();   /* the stops a first show brought */
     else luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
     s_state_patching = outer;
@@ -864,6 +864,56 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
     (void) line; (void) permille; (void) x; (void) y;
     return false;   /* a flowing line is object-built only */
 }
+
+#if LUMILANG_TEST_COUNTERS
+/* Test-only: the line the document calls `id`, in any tree alive, entered (*was to leave) and settled as its draw takes it. */
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as tree_find_record and line_settle */
+static line_draw_t *line_debug_named(const char *id, tree_t **was)
+{
+    tree_t *holder;
+    int at = id ? tree_find_record(id, strlen(id), &holder) : -1;
+    if (at < 0) return NULL;
+    *was = tree_enter(holder);
+    line_draw_t *line = tree_line_of((uint16_t) at);
+    if (line) line_settle(line);
+    else tree_leave(*was);
+    return line;
+}
+
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as line_debug_named */
+int lumilang_line_debug_points(const char *id, int32_t *xy, int cap)
+{
+    tree_t *was;
+    line_draw_t *line = line_debug_named(id, &was);
+    if (!line) return -1;
+    int count = line->n;
+    for (int index = 0; index < count && index < cap; index++) {
+        xy[2 * index] = (int32_t) line->pt[index].x;
+        xy[2 * index + 1] = (int32_t) line->pt[index].y;
+    }
+    tree_leave(was);
+    return count;
+}
+
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as line_debug_named, flow_path_measure and flow_path_point */
+bool lumilang_line_debug_flow(const char *id, int permille, int32_t *x, int32_t *y)
+{
+    tree_t *was;
+    line_draw_t *line = line_debug_named(id, &was);
+    if (!line) return false;
+    bool flows = line->n >= 2 && line->x->flow_kept;
+    if (flows) {
+        const flow_kept_t *path = flow_path_measure(line);
+        lv_point_precise_t point = line->pt[0];
+        double length = flow_path_length(path);
+        if (length > 0) flow_path_point(line, path, permille * length / 1000, &point);
+        *x = (int32_t) point.x;
+        *y = (int32_t) point.y;
+    }
+    tree_leave(was);
+    return flows;
+}
+#endif
 
 /* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
  * resumed session keeps a flow continuous rather than inferring it from
@@ -1742,6 +1792,62 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
     s_loading_local = false;
     return result;
 }
+
+#if LUMILANG_RECORDS
+/* A sheet that will not patch, built again from its retained tree, whose text is long gone; refused, the slot goes. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_into */
+static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
+{
+    parsed_t *sheet = &s_sheets[slot].p;
+    luminode_doc_t *doc = sheet->doc;
+    sheet->doc = NULL;   /* the build takes it; render_into() frees the rest of the old set */
+    lumilang_report_t report;
+    s_loading_local = sheet->local;
+    lumilang_err_t result = lumilang_load_parsed_into(s_sheets[slot].at, doc, sheet->doc_fingerprint, sheet->doc_len, state_json, &report);
+    s_loading_local = false;
+    if (result != LUMILANG_OK) {
+        parsed_free(sheet);
+        s_sheets[slot].at = NULL;
+    }
+    return result;
+}
+
+/* A sheet's new state as server_pass() takes the screen's: the records that read a moved key read again. */
+/* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch, or sheet_rebuild */
+static lumilang_err_t sheet_patch(int slot, const char *state_json)
+{
+    parsed_t *sheet = &s_sheets[slot].p;
+    luminode_doc_t *state, *was = sheet->state;
+    if (!patch_state_read(state_json, &state)) return sheet_rebuild(slot, state_json);   /* its parse refuses the state, logged and counted (SEC-22) */
+    when_memo_clear();
+    sheet->state = state;   /* doc_ctx() reads a sheet's state from its slot */
+    s_wr_on = s_server_pass = true;
+    s_wr_mask = state && was ? 0 : LUMIP_KEYS_ALL;   /* a sheet writes no local key */
+    s_write_was = was;
+    s_write_now = state && was ? state : NULL;
+    bool patched = tree_patch(sheet->doc, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
+    s_write_now = NULL;
+    s_wr_on = s_server_pass = false;
+    if (patched) {
+        luminode_free(was);   /* only now: write_mask() diffs it */
+        lv_obj_update_layout(s_sheets[slot].at);
+        return LUMILANG_OK;
+    }
+    sheet->state = was;
+    if (state_json == lumilang_state_tree) lumilang_state_give(state);   /* the rebuild takes it next */
+    else luminode_free(state);
+    return sheet_rebuild(slot, state_json);
+}
+
+/* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as sheet_patch, in one of LUMILANG_SHEETS slots */
+lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json)
+{
+    if (!container) return LUMILANG_ERR_INVALID_ARG;
+    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json);
+    return LUMILANG_ERR_INVALID_STATE;
+}
+#endif
 
 static lv_obj_t *s_overlay;
 
