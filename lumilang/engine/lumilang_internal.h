@@ -617,7 +617,7 @@ static uint32_t s_rd_keys;
 /* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 0, or all for a key made or dropped. */
 static uint32_t s_local_keys;
 
-LUMIV_INLINE void rd_bucket(uint8_t bk) { s_rd_keys |= bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL; }
+static inline void rd_bucket(uint8_t bk) { s_rd_keys |= bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL; }
 
 /* The shapes group whose shape is being read: every state key it reads is noted (lumilang_shapes.inc). @req UI-59 */
 static struct shapes_s *s_tr_g;

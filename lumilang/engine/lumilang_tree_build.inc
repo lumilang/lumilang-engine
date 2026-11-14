@@ -349,7 +349,7 @@ LUMIV_INLINE uint32_t tree_keys_open(void)
 
 /* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
  * keys it read before), and the noting goes on as it was (`outer`): a child's reads stay the child's. */
-LUMIV_INLINE void tree_keys_close(uint16_t at, uint32_t outer)
+static void tree_keys_close(uint16_t at, uint32_t outer)
 {
     uint32_t was = record_get_keys(&s_tree.n[at]);
     if ((was | s_rd_keys) != was) record_set_keys(&s_tree.n[at], was | s_rd_keys);
