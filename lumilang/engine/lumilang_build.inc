@@ -349,8 +349,8 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
 /* @cost O(log compiles + len) per coordinate; len <= 200, compiled once a document */
 static lumis_expr_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
 {
-    const lumilang_scopes_t *table = lumiv_is_obj(coord) ? lumis_table_of(coord.d) : NULL;   /* none: not a document's point */
-    if (!table || !lumiv_is_str(lumiv_get(coord, LUMIK_EXPR))) return NULL;
+    const lumilang_scopes_t *table = lumiv_is_bound(coord) ? lumis_table_of(coord.d) : NULL;   /* none: not a document's point */
+    if (!table || !lumis_expr_has(coord)) return NULL;
     lumis_expr_t *entry = lumis_expr_take(table, coord, true, false);
     if (entry && entry->e.valid) return entry;
     if (report) {
@@ -737,9 +737,10 @@ static int label_lines_of(lumiv_t written)
 }
 
 /* What a node's text shows: a label's whole bound text, a button's or an arc's only a string or a value string. */
-/* @cost O(1) per node; as label_text */
-static const char *node_text(const ctx_t *context, int type, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
+/* @cost O(keys) per node; as bound and label_text */
+static const char *node_text(const ctx_t *context, int type, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
+    lumiv_t value = lumiv_is_bound(binding) ? bound(context, binding) : binding;   /* a value program of one key too, which a drag snaps */
     bool shows = type == LUMIVV_LABEL || lumiv_is_str(value) || value_is(binding);   /* a value string on any text @req FMT-29 */
     return shows ? label_text(context, value, binding, line, capacity, reads) : NULL;
 }
@@ -868,7 +869,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     lumiv_t a = lumiv_get(v, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
     size_val_t s = { min, 0, false };
-    if (value_is(v) || lumiv_is_expr_binding(v)) {
+    if (lumiv_is_expr_binding(v)) {
         if (!value_size(c, v, i, total, &s)) s = (size_val_t) { min, 0, false };
     } else {
         lumiv_t n = bound(c, v);

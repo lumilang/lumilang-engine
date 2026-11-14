@@ -75,6 +75,8 @@ uint32_t lumilang_layout_debug_count(void);
 /* Test-only: what budget_check() charged the document on screen before building it, every page when all fit (CAP-1).
  * @req MEA-8 */
 void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes);
+/* Test-only: allocations refused where documents live since boot, each refusing its build whole (CAP-6, DEV-24). */
+unsigned lumilang_mem_debug_refused(void);
 
 /* Test-only: the bytes this document's names arena was sized for (CAP-5); 0 when it has none. */
 size_t lumilang_names_debug_cap(void);

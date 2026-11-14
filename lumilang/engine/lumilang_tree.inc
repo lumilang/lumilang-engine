@@ -21,6 +21,7 @@
 #define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
+#define TREE_LEAF __attribute__((noinline))   /* off tree_draw()'s frame, which recurses a record level each */
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
@@ -56,6 +57,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */
 #define TREE_PLACEHOLDER 0x80u
+/* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
+ * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
+#define TREE_JUST_SHOWN 0x40u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
@@ -284,9 +288,13 @@ static tree_t *s_tree_list;                        /* the trees alive, the newes
  * places); no text, paint, press, look, hosted group, line or copy is made. */
 static bool s_tree_trial;
 
-/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, and how far the
- * lists it adds to had come: all past these goes when it closes. */
-static struct { uint16_t record, lay, readings, frames, icons, blocks; uint8_t flags; } s_tree_tried;
+/* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
+typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
+
+/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, how far the lists it
+ * adds to had come (all past these goes when it closes), and the records it read and let go of already, which count
+ * against TREE_MAX as if held. */
+static struct { uint16_t record, frames, dropped; uint8_t flags; tree_mark_t mark; } s_tree_tried;
 
 static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
 
@@ -295,6 +303,15 @@ static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tr
 
 /* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
 static bool tree_contained(const tree_t *tree) { return tree->root && tree->root->parent; }
+
+/* The tree that draws in place of `object`'s children, when its entry points may run. */
+/* @cost O(trees) per object; trees = the trees alive */
+static tree_t *tree_drawing(const lv_obj_t *object)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->root == object && tree_live(tree)) return tree;
+    return NULL;
+}
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
