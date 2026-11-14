@@ -505,7 +505,7 @@ calculator's `=`. Neither is a bug in the chrome; its sameness is its value
 target whose centre a `sys_*` widget takes is an error (`TOUCH-22`), one
 partly under it is advice, what the bar pushed below the fold is ordinary
 clipping. A document that only passes in `gesture` mode is not finished. The
-chrome is itself a LumiLang document under the top-layer holder `sys_nav`,
+chrome is itself a LumiLang document in the system layer `sys_nav`,
 graded by the same checker: 7 mm targets, 2 mm gaps.
 
 ## 23. Four layers can claim a stroke, and a claim is never partial

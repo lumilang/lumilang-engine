@@ -147,9 +147,29 @@ static struct {
     const char *const *name;   /* the host's table, which outlives every layer */
     const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
     uint8_t slot[LUMILANG_LAYERS];   /* its sheet slot plus one; 0: none up */
-    uint8_t count, pressed, into;   /* pressed: the layer a press went to plus one; into: render_into()'s slot plus one */
+    uint8_t count, pressed, into, loading;   /* plus one each: the layer a press went to, render_into()'s slot, the layer building */
+    uint8_t glass;   /* a bit a layer: loaded while the bar inset was 0 (the bar's own), its room the whole glass */
     lv_obj_t *plane;   /* the system layer, hooked from the first load until its display goes */
 } s_layers;
+
+/* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
+static int layer_named(const char *name)
+{
+    for (int layer = 0; name && layer < s_layers.count; layer++)
+        if (!strcmp(s_layers.name[layer], name)) return layer;
+    LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
+    return -1;
+}
+
+/* Whether `doc`, a layer's document, keeps the whole glass rather than stopping above the bar; while a layer builds, its own. */
+/* @cost O(layers) per call; layers <= LUMILANG_LAYERS */
+static bool layer_on_glass(const luminode_doc_t *doc)
+{
+    if (s_layers.loading) return s_layers.glass >> (s_layers.loading - 1) & 1;
+    for (int layer = 0; layer < s_layers.count; layer++)
+        if (s_layers.slot[layer] && s_sheets[s_layers.slot[layer] - 1].p.doc == doc) return s_layers.glass >> layer & 1;
+    return false;
+}
 
 /* The sheet slot holding `doc`, or NULL. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */

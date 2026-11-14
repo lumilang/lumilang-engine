@@ -518,7 +518,9 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
             row->parent = -1;
             row->depth = 1;
             row->grab_pad = row->item = row->record = -1;
-            row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+            tree_t *was = tree_enter(tree);
+            tree_face(0, &row->area);   /* what the layer shows, not the glass it may place it on */
+            tree_leave(was);
             return true;
         }
         tree_t *was = tree_enter(tree);

@@ -9,38 +9,14 @@
 
 /* @req HW-33 @req UI-101. The keypad's focus ring, `fg`, opaque, drawn inside the node's own box so no clip cuts it:
  * 0.6 mm and at least 2 px (whole pixels: no grey on e-paper), 1.2 mm while a slider is edited or a key is held.
- * On 1-bit glass a `bg` band of the same width sits inside it on a node whose fill is not paper (ring_band_draw). */
+ * On 1-bit glass a `bg` band of the same width sits inside it on a node whose fill is not paper (tree_draw_ring_band). */
 #define RING_PAPER_GAP 64   /* brightness steps (0..255) a fill must be from paper before the ring needs its band */
-static lv_style_t s_ring, s_ring_edit;
-static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
+static bool s_ring_seen = true, s_ring_hold;
 
 static int32_t ring_width(bool edited)
 {
     int32_t width = mm_milli_px(edited || s_ring_hold ? 1200 : 600);
     return width < 2 ? 2 : width;
-}
-
-static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
-{
-    lv_style_set_outline_width(st, w);
-    lv_style_set_outline_pad(st, -w);
-    lv_style_set_outline_opa(st, s_ring_seen ? LV_OPA_COVER : LV_OPA_TRANSP);
-    lv_style_set_outline_color(st, c);
-}
-
-static void ring_values(void)
-{
-    lv_color_t foreground = token_by_id(LUMIVV_FG);   /* the theme of the document being built */
-    ring_set(&s_ring, ring_width(false), foreground);
-    ring_set(&s_ring_edit, ring_width(true), foreground);
-}
-
-/* Restyles every node wearing the ring: for a change after the build, not once per node. */
-static void ring_paint(void)
-{
-    ring_values();
-    lv_obj_report_style_change(&s_ring);
-    lv_obj_report_style_change(&s_ring_edit);
 }
 
 /* The fill a focused node shows against: its own or its nearest opaque ancestor's, else the page.
@@ -69,35 +45,6 @@ static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int3
     box->x2 -= width;
     box->y2 -= width;
     lv_draw_rect(layer, &band, box);
-}
-
-/* Draws inside the node's own box, so the state change dirties no more than the ring did.
- * @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
-static void ring_band_draw(lv_event_t *event)
-{
-    lv_obj_t *node = lv_event_get_target_obj(event);
-    int32_t width = lv_obj_get_style_outline_width(node, LV_PART_MAIN);
-    if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || width <= 0 || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
-    lv_color_t paper = token_by_id(LUMIVV_BG);
-    if (LV_ABS((int) lv_color_brightness(ring_fill(node)) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
-    int32_t radius = lv_obj_get_style_radius(node, LV_PART_MAIN);
-    lv_area_t box;
-    lv_obj_get_coords(node, &box);
-    ring_band_in(lv_event_get_layer(event), &box, radius, width, paper);
-}
-
-static void focus_ring(lv_obj_t *o)
-{
-    if (!s_ring_ready) {
-        s_ring_ready = true;
-        lv_style_init(&s_ring);
-        lv_style_init(&s_ring_edit);
-    }
-    ring_values();
-    /* FOCUS_KEY too: the theme's blue ring sits there, and a more specific selector is what outranks it. */
-    lv_obj_add_style(o, &s_ring, LV_PART_MAIN | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
-    lv_obj_add_style(o, &s_ring_edit, LV_PART_MAIN | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
-    if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) lv_obj_add_event_cb(o, ring_band_draw, LV_EVENT_DRAW_POST, NULL);
 }
 
 static bool hairline_wanted(int background_word)
