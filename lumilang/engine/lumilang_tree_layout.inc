@@ -978,13 +978,15 @@ static void tree_layout(uint16_t at)
 }
 
 /* A document root's box: its own size against its room (`fill` is the room), placed where it floats. The room is the
- * screen above the bar, or a sheet's container's content box (its slot keeps it: tree_container_follow). */
-/* @cost O(nodes x depth) per layout; as tree_measure */
+ * screen above the bar, or a sheet's container's content box (its slot keeps it: tree_container_follow), for a layer
+ * above the bar unless it keeps the glass (layer_on_glass()). */
+/* @cost O(nodes x depth) per layout; as tree_measure and layer_on_glass */
 static void tree_root_size(void)
 {
     tree_node_t *root = &s_tree.n[0];
     lv_area_t room = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - s_bar_inset - 1 };
     if (tree_contained(&s_tree)) lv_obj_get_content_coords(s_tree.root, &room);
+    if (s_tree.root == s_layers.plane && !layer_on_glass(s_tree.doc)) room.y2 -= s_bar_inset;
     int32_t room_width = room.x2 - room.x1 + 1, room_height = room.y2 - room.y1 + 1;
     root->x = (int16_t) room.x1;
     root->y = (int16_t) room.y1;
