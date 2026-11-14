@@ -97,16 +97,17 @@ static const char *tree_bound_miss(lumiv_t value)
 /* ------------------------------------------------------------------------------------------------ id and verbs -- */
 
 /* The id a dump row and a report give record `r`: the one the objects' node carries (node_id_of(): the node's,
- * composed in its scope; an instance root's is the instance's); "" with none. */
+ * composed in its scope; an instance root's is the instance's); "" with none. Copied into `out`; the answer is the
+ * arena's own name where nothing is composed, else `out`. */
 /* @cost O(bytes) per call; as node_id_of */
 static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char *out, size_t capacity)
 {
     scope_read_in(context, record->scope);
     const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
     const char *part = tree_scrim(record) ? ".scrim" : tree_sheet(record) ? ".sheet" : NULL;   /* layers: named after their layer, as a report and a test's finger name them */
-    strlcpy(out, given ? given : "", part ? LV_MIN(capacity, LUMILANG_LAYER_ID_KEEP + 1u) : capacity);
+    size_t whole = strlcpy(out, given ? given : "", part ? LV_MIN(capacity, LUMILANG_LAYER_ID_KEEP + 1u) : capacity);
     if (part) strlcat(out, part, capacity);
-    return out;
+    return part || !given || whole >= capacity ? out : given;   /* the arena's name lives as long as the document */
 }
 
 /* tree_fire()'s verb `name` reported from record `at`, `node` its node: a node with `checked` asks for the flipped state. */
