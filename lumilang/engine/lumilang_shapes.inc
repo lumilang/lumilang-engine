@@ -48,12 +48,6 @@ LUMIV_INLINE area16_t area16(const lv_area_t *area)
 
 LUMIV_INLINE lv_area_t area_wide(area16_t area) { return (lv_area_t) { area.x1, area.y1, area.x2, area.y2 }; }
 
-/* `a` grown to hold `b`, as area_join(). */
-LUMIV_INLINE area16_t area16_join(const area16_t *a, const area16_t *b)
-{
-    return (area16_t) { LV_MIN(a->x1, b->x1), LV_MIN(a->y1, b->y1), LV_MAX(a->x2, b->x2), LV_MAX(a->y2, b->y2) };
-}
-
 static bool fits16_area(const lv_area_t *area)
 {
     return area->x1 >= INT16_MIN && area->y1 >= INT16_MIN && area->x2 <= INT16_MAX && area->y2 <= INT16_MAX;
@@ -354,9 +348,9 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
         LUMIV_FOREACH(k, v) shapes_compile(g, k, reads);
         return;
     }
-    if (!lumiv_is_obj(v)) return;
-    lumiv_t src = lumiv_get(v, LUMIK_EXPR);
-    const value_code_t *shared = lumiv_is_str(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
+    if (!lumiv_is_bound(v)) return;
+    lumiv_t src = lumis_expr_src(v);
+    const value_code_t *shared = lumis_expr_source_is_text(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
     if (shared) g->tick |= shared->uses_tick;
     *reads |= lumiv_ok(src) || lumiv_ok(lumiv_get(v, LUMIK__));
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
@@ -387,9 +381,9 @@ static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
-    const value_code_t *e = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR)) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
-    if (e && names_state(doc, e)) r |= READ_STATE;
-    if (e && e->uses_tick) r |= READ_TICK;
+    const value_code_t *code = lumiv_is_bound(v) && lumis_expr_has(v) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
+    if (code && names_state(doc, code)) r |= READ_STATE;
+    if (code && code->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(doc, k);
     return r;
 }
@@ -623,7 +617,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
         return full;
     }
     if (lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 10000;   /* hundredths of a percent */
-    if (!lumiv_is_obj(v)) return size_of(v, full);
+    if (!lumiv_is_bound(v)) return size_of(v, full);
     return size_px(size_value(c, v, i, total), full);
 }
 
@@ -631,8 +625,8 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 /* @cost O(1) per call; bounded: a value's keys */
 static bool value_ticks(const shapes_t *g, lumiv_t v)
 {
-    const value_code_t *e = lumiv_is_obj(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
-    if (e && e->uses_tick) return true;
+    const value_code_t *code = lumiv_is_bound(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
+    if (code && code->uses_tick) return true;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS && value_ticks(g, k)) return true;
     return false;
 }
@@ -749,7 +743,7 @@ static bool shape_points(ctx_t *c, shape_t *sh)
 static __attribute__((noinline)) area16_t shape_shadow_drawn(const shape_t *sh, lv_area_t drawn)
 {
     shadow_area(sh->paint.shadow_x, sh->paint.shadow_y, sh->paint.shadow_grow, &drawn, sh->ld && !sh->ld->closed ? sh->ld->width / 2 : 0);
-    return area16(&drawn);
+    return area16_clamped(drawn.x1, drawn.y1, drawn.x2, drawn.y2);
 }
 #endif
 
@@ -1906,7 +1900,7 @@ static bool trace_value_names(const ctx_t *context, const value_code_t *code, fl
 static trace_code_t trace_value(struct index_trace *trace, ctx_t *context, lumiv_t value, bool text)
 {
     value_code_t scratch = { 0 };
-    const value_code_t *code = value_is(value) || lumiv_is_expr_binding(value) ? expr_compiled(context, value, &scratch) : NULL;
+    const value_code_t *code = lumiv_is_expr_binding(value) ? expr_compiled(context, value, &scratch) : NULL;
     float named[VALUE_KEYS] = { 0 };
     trace_in_t in = { named, 0u, 0, repeat_total_of(context), true };
     uint16_t used = trace->used;
@@ -1969,7 +1963,7 @@ static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known
 /* @cost O(keys x instr) per call; bounded: a node's keys */
 static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
 {
-    if (!lumiv_is_obj(value) && !lumiv_is_arr(value)) return true;
+    if (!lumiv_is_bound(value) && !lumiv_is_arr(value)) return true;
     if (lumiv_eased(value) || run_class(context, value, as, NULL) != VALUE_SAME) return false;
     LUMIV_FOREACH(part, value) if (!run_same(context, part, as)) return false;
     return true;
@@ -2200,7 +2194,7 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
     char own[LUMILANG_TEXT_MAX];
     if (!text) text = own;
     lumiv_t value = P(context, node, LUMIK_TEXT);
-    const char *shown = lumiv_ok(value) ? label_text(context, lumiv_is_obj(value) ? bound(context, value) : value, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
+    const char *shown = lumiv_ok(value) ? node_text(context, LUMIVV_LABEL, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
     size_t length = shown ? strnlen(shown, UINT8_MAX) : 0u;
     if (shown != text) memmove(text, shown ? shown : "", length);
     text[length] = '\0';
@@ -2861,28 +2855,44 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
 
 /* ------------------------------------------------------- invalidation --- */
 
-typedef struct { area16_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
+typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
 
-static uint32_t area_px(const area16_t *a)
+static uint32_t area_px(const lv_area_t *a)
 {
     return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
 }
 
-/* Joined where the union costs little more than the two (a quarter), or when the list is full. */
-/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
-LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const area16_t *r)
+/* `r` into a list of `capacity` areas: joined where the union costs little more than the two (a quarter), or where it
+ * grows least when the list is full. */
+/* @cost O(areas) per call; areas <= capacity, 8 at most (TREE_INK_AREAS) */
+LUMILANG_HOT static void areas_add(lv_area_t *areas, int *count, int capacity, const lv_area_t *r)
 {
     int best = 0;
     int32_t best_grow = INT32_MAX;
-    for (int k = 0; k < d->n; k++) {
-        area16_t u = area16_join(&d->a[k], r);
-        uint32_t two = area_px(&d->a[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
+    for (int k = 0; k < *count; k++) {
+        lv_area_t u = areas[k];
+        area_join(&u, r);
+        uint32_t two = area_px(&areas[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
         int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
-        if (grow <= sum >> 2) { d->a[k] = u; return; }
+        if (grow <= sum >> 2) { areas[k] = u; return; }
         if (grow < best_grow) { best_grow = grow; best = k; }
     }
-    if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
-    else d->a[best] = area16_join(&d->a[best], r);
+    if (*count < capacity) areas[(*count)++] = *r;
+    else area_join(&areas[best], r);
+}
+
+/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
+LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+{
+    areas_add(d->a, &d->n, LUMILANG_SHAPES_DIRTY, r);
+}
+
+/* A shape's area added to `d`: the list is what LVGL invalidates, in its areas. */
+/* @cost O(areas) per call; as dirty_add */
+static void dirty_add_narrow(shapes_dirty_t *d, const area16_t *r)
+{
+    lv_area_t area = area_wide(*r);
+    dirty_add(d, &area);
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
@@ -2931,7 +2941,7 @@ static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
     lv_area_t cc;
     shapes_kept_box(g, &cc);
     for (int k = 0; k < d->n; k++) {
-        lv_area_t a = area16_on_screen(d->a[k], &cc);
+        lv_area_t a = area_on_screen(&d->a[k], &cc);
 #if LUMILANG_RECORDS
         group_invalidate(g, &a);
 #else
@@ -2958,6 +2968,28 @@ static bool shape_coarse(const shapes_t *g, uint16_t k)
     return g->mov && (g->mov[1 + k / 32] >> (k % 32) & 1u);
 }
 
+/* What `g`'s shapes paint, into `dirty`, with `coarse` only those drawn coarse; a run read per frame, the whole group. */
+/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
+static void shapes_painted(const shapes_t *g, bool coarse, shapes_dirty_t *dirty)
+{
+    for (uint16_t shape_index = 0; shape_index < g->n; shape_index++) {
+        if (coarse && !shape_coarse(g, shape_index)) continue;
+        uint16_t order = g->ord[shape_index];
+        const shapes_rep_t *run = g->run_count && !(order & ORD_DYN) ? record_run(g, &g->st[order]) : NULL;
+        for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */
+            shape_t one;
+            shape_ld_t loaded;
+            shape_t *shape = shape_load(g, shape_index, &one, &loaded);
+            if (run && !run_place(g, run, &g->st[order], shape, instance)) {   /* read per frame: not known here */
+                dirty_add(dirty, &(lv_area_t) { 0, 0, g->layout_width - 1, g->layout_height - 1 });
+                break;
+            }
+            if (!run && !(order & ORD_DYN)) record_place(g, order, shape);
+            if (shape->vis) dirty_add_narrow(dirty, &shape->drawn);
+        }
+    }
+}
+
 /* `g` at rest: with `repaint`, what its coarse shapes cover is drawn again. */
 /* @cost O(shapes x pts) per rest; shapes <= 1024, only the coarse ones placed */
 static void shapes_rest(shapes_t *g, bool repaint)
@@ -2970,14 +3002,7 @@ static void shapes_rest(shapes_t *g, bool repaint)
         }
     shapes_dirty_t d;
     d.n = 0;
-    for (uint16_t k = 0; repaint && k < g->n; k++) {
-        if (!shape_coarse(g, k)) continue;
-        shape_t one;
-        shape_ld_t b;
-        shape_t *sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
-        if (sh->vis) dirty_add(&d, &sh->drawn);
-    }
+    if (repaint) shapes_painted(g, true, &d);
     free(g->mov);
     g->mov = NULL;
     dirty_flush(g, &d);
@@ -3104,22 +3129,25 @@ static float cyclic_near(ctx_t *context, lumiv_t cyclic, float raw, float was)
 /* @cost O(texts + instr) per binding; as value_number */
 static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
 {
-    lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
+    bool program = lumiv_is_expr_binding(value);
+    lumiv_t number = program ? lumiv_none() : bound(context, value);
     float read = 0.0f;
-    bool ok = lumiv_is_expr_binding(value) ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
-    double raw = lumiv_is_expr_binding(value) ? number_to_double(read) : lumiv_is_num(number) ? lumiv_dbl(number) : 0.0;
+    bool ok = program ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
+    double raw = program ? number_to_double(read) : lumiv_is_num(number) ? lumiv_dbl(number) : 0.0;
     if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
     float now = (float) raw;
     named->raw = named->read ? cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), now, named->raw) : now;
     named->read = true;
 }
 
-/* The group's named values, once per update, each through its own `ease`; the ones that moved, a bit each. */
+/* The group's named values, once per update, each through its own `ease`, reading its laid-out size as `w` and `h`;
+ * the ones that moved, a bit each. @req UI-31 */
 /* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
 static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 {
     uint8_t moved = 0;
     context->group_own = true;
+    s_group_width = group->layout_width, s_group_height = group->layout_height;   /* -1 until the first layout */
     for (uint8_t index = 0; index < group->n_bind; index++) {
         shapes_bind_t *named = &group_bind(group)[index];
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
@@ -3136,6 +3164,7 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
         if (now != named->v) moved |= bind_bit(index);
         named->v = now;
     }
+    s_group_width = -1;
     context->group_own = false;
     return moved;
 }
@@ -3295,10 +3324,7 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
     if (r < 0) return false;
     int32_t reach = LV_MAX(r, sh->paint.border_w) + 1;
     lv_area_t e[4];
-    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) {
-        area16_t strip = { (int16_t) e[i].x1, (int16_t) e[i].y1, (int16_t) e[i].x2, (int16_t) e[i].y2 };   /* past +-32767 px only off glass (area16()) */
-        dirty_add(d, &strip);
-    }
+    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
     return true;
 }
 
@@ -3307,8 +3333,8 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
 static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const area16_t *before, const shape_paint_t *paint)
 {
     if (had && sh->vis && box_reshaped(d, sh, before, paint)) return;
-    if (had) dirty_add(d, before);
-    if (sh->vis) dirty_add(d, &sh->drawn);
+    if (had) dirty_add_narrow(d, before);
+    if (sh->vis) dirty_add_narrow(d, &sh->drawn);
 }
 
 /* ------------------------------------------------------------ texts --- */
@@ -3363,7 +3389,7 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
     shape_text_paint(context, group, node, record);
     lumiv_t text = P(context, node, LUMIK_TEXT);
     char scratch[LUMILANG_TEXT_MAX];
-    const char *shown = lumiv_ok(text) ? label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch, NULL) : NULL;
+    const char *shown = lumiv_ok(text) ? node_text(context, LUMIVV_LABEL, text, scratch, sizeof scratch, NULL) : NULL;
     bool changed = shape_text_keep(group, record, shown ? shown : "", fresh);
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK
@@ -3429,8 +3455,8 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     moved |= memcmp(&before, &now.drawn, sizeof before) != 0;
     shapes_cache_moved(group, k, moved, all);
     if (!moved || all) return;
-    if (had) dirty_add(dirty, &before);
-    if (now.vis) dirty_add(dirty, &now.drawn);
+    if (had) dirty_add_narrow(dirty, &before);
+    if (now.vis) dirty_add_narrow(dirty, &now.drawn);
 }
 
 /* Shape `k` of `g` if it is a text record, else NULL: only a group holding one looks. */
@@ -3493,8 +3519,8 @@ static bool run_repaint_text(const shape_st_t *was, const shapes_run_t *before, 
     bool same = !memcmp(&left, &took, sizeof left) && !strcmp(run_text_at(before, count, instance), run_text_at(now, count, instance))
              && was->t.role == record->t.role && lv_color_eq(was->t.color, record->t.color) && was->t.opa == record->t.opa;
     if (run_unseen(hidden_was, hidden_now, same)) return false;   /* nothing painted changes */
-    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add(dirty, &left);
-    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add(dirty, &took);
+    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add_narrow(dirty, &left);
+    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add_narrow(dirty, &took);
     return true;
 }
 
@@ -3573,7 +3599,7 @@ static bool run_dirty(const shapes_t *group, uint16_t shape, const shape_st_t *w
                       const shapes_run_t *now, shapes_dirty_t *dirty)
 {
     if ((before->varies | now->varies) & RV_LOOSE) {
-        dirty_add(dirty, &(area16_t) { 0, 0, (int16_t) (group->layout_width - 1), (int16_t) (group->layout_height - 1) });
+        dirty_add(dirty, &(lv_area_t) { 0, 0, group->layout_width - 1, group->layout_height - 1 });
         return true;
     }
     bool moved = false;
@@ -4465,7 +4491,7 @@ static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_are
     if (!frame) return;
     frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
     frame->slot = (uint16_t *) (frame->place + places);
-    frame->cut = area16(&cut);   /* screen rows and columns */
+    frame->cut = area16_clamped(cut.x1, cut.y1, cut.x2, cut.y2);   /* screen rows and columns */
     ctx_t context;
     shapes_ctx(group, shapes_state(group), &context);
     uint16_t pixels = 0, place = 0;
@@ -5005,6 +5031,11 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
     for (uint32_t instance = from; instance < to; instance++) run_draw_one(group, shape, run, texts, frame, places, &paints, count, instance, layer, content, held);
 }
 
+static bool shape_hidden(const shapes_t *g, uint16_t k)
+{
+    return g->ord[k] & ORD_DYN ? g->dyn[g->ord[k] & ~ORD_DYN].hidden : (g->st[g->ord[k]].flags & ST_HIDDEN);
+}
+
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw; bounded: a run's instances count among the 1024 */
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
@@ -5032,6 +5063,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
         if (sh) shape_drawn(g, k, NULL, 0, sh, layer, cc, &held);
+        else if (!shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
@@ -5648,7 +5680,7 @@ static void shape_seed_eases(const ctx_t *c, lumiv_t at, const lumiv_t sides[2],
     for (int k = 0; k < 2; k++) {
         if (!lumiv_is_obj(sides[k]) || !lumiv_eased(sides[k])) continue;
         size_val_t s = size_value(c, sides[k], sh->i, sh->total);
-        shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
+        if (s_ease_mode == EASE_TRACK) ease_keep(sides[k].h, ease_of(sides[k], repeat_i_of(c)), s.pct ? s.pct100 : s.px, 0, false);
     }
 }
 
@@ -6005,16 +6037,14 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     return g;
 }
 
-/* Whether expression text `text` names `g.uptime`, `tick` or `progress`. */
+/* Whether expression text `chars` names `g.uptime`, `tick` or `progress`. */
 /* @cost O(len) per call; len <= 200 (an expression's text); bounded: one cursor, value_name_end() advances it */
-static bool text_reads_tick(lumiv_t text)
+static bool text_reads_tick(const char *chars, unsigned count)
 {
-    unsigned len = 0;
-    const char *chars = lumiv_is_str(text) ? lumiv_span(text, &len) : NULL;
-    for (unsigned at = 0; chars && at < len; at++) {   /* only a name's first letter can start one of the three */
+    for (unsigned at = 0; chars && at < count; at++) {   /* only a name's first letter can start one of the three */
         const char *name = chars + at;
         if ((*name != 't' && *name != 'p' && *name != 'g') || (at && (is_letter(name[-1]) || is_digit(name[-1]) || name[-1] == '.'))) continue;
-        unsigned length = (unsigned) (value_name_end(name, chars + len) - name);
+        unsigned length = (unsigned) (value_name_end(name, chars + count) - name);
         if ((length == 4 && !memcmp(name, "tick", 4)) || (length == 8 && (!memcmp(name, "progress", 8) || !memcmp(name, "g.uptime", 8))))
             return true;
         at += length - 1;
@@ -6022,12 +6052,17 @@ static bool text_reads_tick(lumiv_t text)
     return false;
 }
 
-/* Whether any `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
+/* Whether any value program or `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
 /* @cost O(nodes + len) per call; nodes = the subtree's, len = its expression text; bounded: one cursor */
 LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 {
-    for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node))
-        if (luminode_key(v.d, node) == LUMIK_EXPR && text_reads_tick(lumiv_val(lumiv_in(v, node)))) return true;
+    for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node)) {
+        const luminode_t *at = luminode_at(v.d, node);
+        if ((luminode_mt(at) & LUMINODE_TYPE_MASK) != LUMIN_PROGRAM && luminode_ky(at) != LUMIK_EXPR) continue;
+        unsigned length = 0;
+        const char *text = luminode_program_text(v.d, node, &length);
+        if (text && text_reads_tick(text, length)) return true;
+    }
     return false;
 }
 

@@ -345,7 +345,7 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     }
     lumiv_t given = lumiv_get(node, LUMIK_TEXT);
     char buffer[LUMILANG_TEXT_MAX];
-    const char *text = label_text(context, lumiv_is_obj(given) ? bound(context, given) : given, given, buffer, sizeof buffer, NULL);
+    const char *text = node_text(context, LUMIVV_LABEL, given, buffer, sizeof buffer, NULL);
     if (!text) text = "";
     size_t length = strlen(text);
     if (length >= SCENE_TEXT_MAX) {
@@ -379,7 +379,7 @@ static void scene_text_new(s3_t *scene, ctx_t *context, lumiv_t node, s3_item_t 
         return;
     }
     it->bill = scene->text_count++;
-    it->dyn_class = lumiv_is_obj(lumiv_get(node, LUMIK_TEXT));   /* a bound text is read again each update, as a conditional class is */
+    it->dyn_class = lumiv_is_bound(lumiv_get(node, LUMIK_TEXT));   /* a bound text is read again each update, as a conditional class is */
     scene_text_read(scene, context, it, node);
 }
 
@@ -798,7 +798,7 @@ static void s3_bill(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
     it->kind = S3_BILL;
     it->bill = g->n_bill++;
     for (int axis = 0; axis < 3; axis++) scene_corner_read(g, c, it, lumiv_at(at, (unsigned) axis), it->v0, axis);
-    it->dyn_size = lumiv_is_obj(lumiv_get(k, LUMIK_WIDTH)) || lumiv_is_obj(lumiv_get(k, LUMIK_HEIGHT));
+    it->dyn_size = lumiv_is_bound(lumiv_get(k, LUMIK_WIDTH)) || lumiv_is_bound(lumiv_get(k, LUMIK_HEIGHT));
     it->nv = 1;
     it->cx = g->wv[it->v0][0]; it->cy = g->wv[it->v0][1]; it->cz = g->wv[it->v0][2];
 }
@@ -914,7 +914,7 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
     }
     g->n_vert = (uint16_t) (g->n_vert + it->nv);
     lumiv_t h = lumiv_get(k, LUMIK_HIDDEN);
-    it->dyn_hidden = lumiv_is_obj(h);
+    it->dyn_hidden = lumiv_is_bound(h);
     it->dyn_class |= class_is_conditional(lumiv_get(k, LUMIK_CLASS), 0);
     it->hidden = truthy(c, h);
     it->name = it->lead ? scoped_name(c, P(c, lumiv_get(k, LUMIK_SIDE), LUMIK_SET), LUMIS_KEY) : name_of(c, P(c, k, LUMIK_ID));
@@ -1979,11 +1979,9 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
             lv_area_t box;
             if (it->lead) s3_side(g, it);
             s3_item_frame(g, k, k != top && hid, cs, sn, &sig, &box);
-            const lv_area_t *was_box = &it->drawn;   /* sides compared inline: a 16-byte memcmp is a libc call per item */
-            if (!all && (sig != it->sig || box.x1 != was_box->x1 || box.y1 != was_box->y1 || box.x2 != was_box->x2 || box.y2 != was_box->y2)) {
-                area16_t was = area16(was_box), now = area16(&box);
-                if (it->drawn.x2 >= it->drawn.x1) dirty_add(dirty, &was);
-                if (box.x2 >= box.x1) dirty_add(dirty, &now);
+            if (!all && (sig != it->sig || memcmp(&box, &it->drawn, sizeof box))) {
+                if (it->drawn.x2 >= it->drawn.x1) dirty_add(dirty, &it->drawn);
+                if (box.x2 >= box.x1) dirty_add(dirty, &box);
             }
             it->sig = sig;
             it->drawn = box;
@@ -2104,9 +2102,7 @@ static void s3_settle_cb(lv_timer_t *t)
     d.n = 0;
     for (uint16_t k = 0; k < g->n_item; k++) {   /* what drew faces: lines and boxes drew as ever */
         const s3_item_t *it = &g->item[k];
-        if (it->kind == S3_LINE || it->kind == S3_BILL || it->hidden || it->drawn.x2 < it->drawn.x1) continue;
-        area16_t drawn = area16(&it->drawn);
-        dirty_add(&d, &drawn);
+        if (it->kind != S3_LINE && it->kind != S3_BILL && !it->hidden && it->drawn.x2 >= it->drawn.x1) dirty_add(&d, &it->drawn);
     }
     dirty_flush(g->host, &d);
 }
@@ -2733,6 +2729,13 @@ static bool scene_record_patch(shapes_t *group, lumiv_t state)
     s3_t *scene = scene_of_group(group);
     if (scene) s3_update(scene, state, false);
     return scene != NULL;
+}
+
+/* records: whether a scene draws `group`, whose shapes are then not what it paints. */
+/* @cost O(scenes) per call; as scene_of_group */
+static bool scene_record_owns(const shapes_t *group)
+{
+    return scene_of_group(group) != NULL;
 }
 
 /* records: a hosted scene freed with its tree, as its object's DELETE frees it. */

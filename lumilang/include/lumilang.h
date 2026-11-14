@@ -140,7 +140,7 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
  *  - `lv_screen_active()` does not change across such a render, and neither
  *    do the widget pointers. A press in flight is not lost, and a scrolled
  *    list stays where the person left it without going through
- *    collect_scroll/restore_scroll at all.
+ *    tree_scroll_keep() at all.
  *  - `*report` is the report of the screen that is up - the same value
  *    lumilang_last_report() returns. It describes a build that did not
  *    happen and is still correct: the fallbacks above are precisely the
@@ -167,12 +167,19 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
                                   lumilang_report_t *report);
 
-/* The host's own document over everything on the glass, the navigation bar and a sheet included, in one holder lumilang
- * keeps in front on the top layer; `name` (a literal) names it in the tree dump. As lumilang_load_into_local(): events are
- * local, a load replaces the one up, and a refused load leaves none up. Close deletes it after the event that asked.
- * The holder takes no press: a press the document's widgets do not take reaches the screen beneath.
- * @req UI-118 @req UI-20 */
+/* The host's own parts as documents in layers LumiLang keeps over everything on the glass, with no object of their own.
+ * `names`, a table that outlives them, is given once at start, bottom to top. A layer's document is local, its room the
+ * whole glass; a press its widgets do not take reaches the layer below. A refused load leaves none up; close takes it
+ * off the glass at once and frees it after the event. A name that is no layer is refused and logged. @req UI-162 */
+lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
+lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
+/* As lumilang_patch(), for the document up in layer `name`: its state, not loaded again. LUMILANG_ERR_INVALID_STATE, logged,
+ * when none is up there. @req UI-162 */
+lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json);
+void lumilang_layer_close(const char *name);
+/* The layer `sys_overlay`, the tree dump naming its document `name` (a literal). @req UI-118 @req UI-20 */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
+lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
