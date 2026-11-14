@@ -494,8 +494,8 @@ static int64_t press_and_release(int64_t now)
     return now;
 }
 
-/* --tap / --hold / --down / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
-#define MAX_TOUCHES 16
+/* --tap / --hold / --down / --move / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
+#define MAX_TOUCHES 24   /* input2's longest case: a long press, 23 touches */
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
 
@@ -648,7 +648,7 @@ static int64_t touch_one(int64_t now, const struct touch *t)
     s_pointer_touched = true;
     s_pointer_down = t->code != LV_EVENT_RELEASED;
     lv_indev_read(s_pointer);
-    if (t->code == LV_EVENT_PRESSED || t->code == LV_EVENT_RELEASED) return now;   /* --down: the finger stays, the frame drawn under it; --up: lifted */
+    if (t->code != LV_EVENT_CLICKED && t->code != LV_EVENT_LONG_PRESSED) return now;   /* --down, --move: the finger stays; --up: lifted */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
         lv_indev_read(s_pointer);
@@ -914,6 +914,7 @@ static void usage(void)
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
+        "                      [--move ID@MS[,...]]  (the finger, still down, moves there at MS: a drag, swipe or scroll)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
@@ -1426,7 +1427,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     static const struct { const char *name; lv_event_code_t code; } touches[] = {
         { "--tap", LV_EVENT_CLICKED }, { "--hold", LV_EVENT_LONG_PRESSED }, { "--down", LV_EVENT_PRESSED },
-        { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY },
+        { "--move", LV_EVENT_PRESSING }, { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY },
     };
     for (size_t flag = 0; flag < sizeof touches / sizeof touches[0]; flag++) {
         if (!strcmp(a, touches[flag].name) && i + 1 < argc) {

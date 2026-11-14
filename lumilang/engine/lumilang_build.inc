@@ -206,7 +206,7 @@ static bool transition_read(ctx_t *context, lumiv_t property_name, lumiv_t durat
  * to `min`, which bound_value() (lumilang.c) already does for every other bound
  * magnitude and which now means rest; it used to fall to `max`. */
 /* @cost O(names) per node; names = state names */
-static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
+static void apply_flow(ctx_t *c, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
 {
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
     cnt = clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
@@ -754,7 +754,7 @@ static int32_t reserve_width(ctx_t *c, lumiv_t node, lumiv_t text, const lv_font
     if (!lumiv_is_str(reserve) && !ends) return -1;
     int32_t width = 0;
     for (int end_index = 0; end_index < (ends ? 2 : 1); end_index++) {
-        if (ends) number_node_text(end_index ? high : low, step_decimals(text), scratch, capacity);
+        if (ends) number_text_at(lumiv_number(end_index ? high : low), step_decimals(text), scratch, capacity);
         else lumiv_text(reserve, scratch, capacity);
         lv_point_t size;
         lv_text_get_size(&size, scratch, font, letter_space, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -1175,17 +1175,6 @@ static void grid_wrap_refused(ctx_t *c, lumiv_t node)
     if (!lumiv_ok(P(c, node, LUMIK_WRAP))) return;
     LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
     c->rep->ignored_props++;
-}
-
-/* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
- * or 100% would let the first child consume the row. */
-/* Whether a size leaves this node hugging its content: content, or a percent, share
- * or grid cell of a parent that hugs. A stated length is never hugging, `grow` or not:
- * its children stretch into that length. A minimum or maximum only bounds a hugging size. */
-static bool hugs_axis(int32_t size, bool shares, bool parent_hugs)
-{
-    if (LV_COORD_IS_SPEC(size) && size != LV_SIZE_CONTENT) return parent_hugs;   /* a percent */
-    return size == LV_SIZE_CONTENT && (parent_hugs || !shares);
 }
 
 /* Only of a parent that hugs the axis; a stated minimum is the floor instead. */

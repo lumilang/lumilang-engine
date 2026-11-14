@@ -1,6 +1,6 @@
-/* The native object base: every kind LumiLang draws itself (arc, bar, slider, toggle, button) is a class made from one
- * kind record, routed through one event handler, read and set through one value interface, repainted by one helper,
- * and given its press look and eases from one table. A part of lumilang.c. @req UI-124 */
+/* The native object base: an arc, the one kind LumiLang still makes as an object, is a class made from one kind record,
+ * routed through one event handler, read and set through one value interface and repainted by one helper; and the
+ * eases and press look every control record shares. A part of lumilang.c. @req UI-124 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -66,139 +66,27 @@ static int32_t native_value_map(int32_t value, int32_t in_min, int32_t in_max, i
     return (int32_t) (((int64_t) value - in_min) * ((int64_t) out_max - out_min) / ((int64_t) in_max - in_min) + out_min);
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* the kinds' own value interface and repaint; lvmock's bar, slider and arc are its widgets, read by class */
-
+/* @lv-obj-del WG1 native_look_made,native_range_set: lv_obj_check_type*12 lv_obj_is_editable lv_obj_report_style_change -> native_holds_value */
 static bool native_holds_value(const lv_obj_t *object)
 {
     const native_kind_t *kind = native_kind_of(object);
     return kind && kind->value;
 }
 
-/* A value a key edits: a kind with a value whose class says editable (arc, slider). */
+/* A value a key edits: a kind with a value whose class says editable (an arc). */
 static bool native_editable(lv_obj_t *object)
 {
     return native_holds_value(object) && lv_obj_is_editable(object);
 }
 
-/* The four below take only an object native_holds_value() said yes to. */
+/* The three below take only an object native_holds_value() said yes to. */
 static int32_t native_value(lv_obj_t *object) { return native_kind_of(object)->value(object); }
 static void native_value_set(lv_obj_t *object, int32_t value) { native_kind_of(object)->value_set(object, value); }
 static void native_range(lv_obj_t *object, int32_t *min, int32_t *max) { native_kind_of(object)->range(object, min, max); }
 
-#endif
-
-static const lv_style_prop_t NATIVE_EASED[] = {   /* what the eases move */
-    LV_STYLE_BG_OPA, LV_STYLE_BG_COLOR, LV_STYLE_TRANSFORM_WIDTH, LV_STYLE_TRANSFORM_HEIGHT, LV_STYLE_TRANSLATE_Y,
-    LV_STYLE_TRANSLATE_X, LV_STYLE_TRANSFORM_ROTATION, LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
-    LV_STYLE_RECOLOR_OPA, LV_STYLE_RECOLOR, 0,
-};
-static const lv_style_transition_dsc_t NATIVE_EASE = {
-    .props = NATIVE_EASED, .path_xcb = lv_anim_path_linear, .time = NATIVE_EASE_MS,
-};
-static const lv_style_transition_dsc_t NATIVE_EASE_BACK = {
-    .props = NATIVE_EASED, .path_xcb = lv_anim_path_linear, .time = NATIVE_EASE_MS, .delay = NATIVE_EASE_BACK_DELAY,
-};
-
-static const lv_style_const_prop_t NATIVE_BACK[] = { LV_STYLE_CONST_TRANSITION(&NATIVE_EASE_BACK), LV_STYLE_CONST_PROPS_END };
-static const lv_style_const_prop_t NATIVE_PRESSED[] = {
-    LV_STYLE_CONST_RECOLOR(LV_COLOR_MAKE(0, 0, 0)), LV_STYLE_CONST_RECOLOR_OPA(NATIVE_DARKEN), LV_STYLE_CONST_PROPS_END,
-};
-static const lv_style_const_prop_t NATIVE_DISABLED[] = {   /* grey lightened twice, half over */
-    LV_STYLE_CONST_RECOLOR(LV_COLOR_MAKE(0xE0, 0xE0, 0xE0)), LV_STYLE_CONST_RECOLOR_OPA(LV_OPA_50), LV_STYLE_CONST_PROPS_END,
-};
-static LV_STYLE_CONST_INIT(s_native_back, NATIVE_BACK);
-static LV_STYLE_CONST_INIT(s_native_pressed, NATIVE_PRESSED);
-static LV_STYLE_CONST_INIT(s_native_disabled, NATIVE_DISABLED);
-
-static struct {
-    lv_style_t grow;     /* grown by 3 dpx and eased in, while pressed */
-    lv_style_t edited;   /* the red outline while a key edits a value */
-    int32_t key;         /* the scale they were made at: lv_dpx(100) x lumilang_density() */
-} s_native_look;
-
-/* The look's lengths at this display's dpi, doubled where the host draws at density 2 (density_theme.c's twin). */
-static void native_look_made(void)
-{
-    int32_t key = lv_dpx(100) * lumilang_density();
-    if (s_native_look.key == key) return;
-    bool again = s_native_look.key != 0;
-    s_native_look.key = key;
-    if (again) {
-        lv_style_reset(&s_native_look.grow);
-        lv_style_reset(&s_native_look.edited);
-    }
-    lv_style_init(&s_native_look.grow);
-    lv_style_set_transform_width(&s_native_look.grow, LUMILANG_PX(lv_dpx(3)));
-    lv_style_set_transform_height(&s_native_look.grow, LUMILANG_PX(lv_dpx(3)));
-    lv_style_set_transition(&s_native_look.grow, &NATIVE_EASE);
-    lv_style_init(&s_native_look.edited);
-    lv_style_set_outline_color(&s_native_look.edited, lv_palette_main(LV_PALETTE_RED));
-    lv_style_set_outline_width(&s_native_look.edited, LUMILANG_PX(lv_dpx(3)));
-    lv_style_set_outline_opa(&s_native_look.edited, LV_OPA_50);
-    if (again) lv_obj_report_style_change(NULL);
-}
-
-#ifndef LUMILANG_LVGL_MOCK
-
-/* The LumiLang type of a native object, as the tree dump names it; NULL for any other. */
+/* The LumiLang type of a native object, as the tree dump names it: none, every control is a record. */
 const char *lumilang_native_type(lv_obj_t *object)
 {
-#if LUMILANG_RECORDS
     (void) object;
-    return NULL;   /* a slider, a bar or a scale is a record here */
-#else
-    const native_kind_t *kind = native_kind_of(object);
-    return kind ? kind->object_class.name : NULL;
-#endif
+    return NULL;
 }
-
-#else
-
-static bool native_holds_value(const lv_obj_t *object)
-{
-    if (native_kind_of(object)) return native_kind_of(object)->value;
-    return object && (lv_obj_check_type(object, &lv_slider_class) || lv_obj_check_type(object, &lv_arc_class) ||
-                      lv_obj_check_type(object, &lv_bar_class));
-}
-
-static bool native_editable(lv_obj_t *object)
-{
-    if (native_kind_of(object)) return native_kind_of(object)->value && lv_obj_is_editable(object);
-    return object && (lv_obj_check_type(object, &lv_slider_class) || lv_obj_check_type(object, &lv_arc_class));
-}
-
-static int32_t native_value(lv_obj_t *object)
-{
-    if (native_kind_of(object)) return native_kind_of(object)->value(object);
-    if (lv_obj_check_type(object, &lv_slider_class)) return lv_slider_get_value(object);
-    return lv_obj_check_type(object, &lv_arc_class) ? lv_arc_get_value(object) : lv_bar_get_value(object);
-}
-
-static void native_value_set(lv_obj_t *object, int32_t value)
-{
-    if (native_kind_of(object)) native_kind_of(object)->value_set(object, value);
-    else if (lv_obj_check_type(object, &lv_slider_class)) lv_slider_set_value(object, value, LV_ANIM_OFF);
-    else if (lv_obj_check_type(object, &lv_arc_class)) lv_arc_set_value(object, value);
-    else lv_bar_set_value(object, value, LV_ANIM_OFF);
-}
-
-static void native_range(lv_obj_t *object, int32_t *min, int32_t *max)
-{
-    if (native_kind_of(object)) {
-        native_kind_of(object)->range(object, min, max);
-        return;
-    }
-    bool slider = lv_obj_check_type(object, &lv_slider_class);
-    *min = slider ? lv_slider_get_min_value(object) : lv_arc_get_min_value(object);
-    *max = slider ? lv_slider_get_max_value(object) : lv_arc_get_max_value(object);
-}
-
-static void native_range_set(lv_obj_t *object, bound_range_t range)
-{
-    if (native_kind_of(object)) native_kind_of(object)->range_set(object, range);
-    else if (lv_obj_check_type(object, &lv_slider_class)) lv_slider_set_range(object, range.min, range.max);
-    else if (lv_obj_check_type(object, &lv_arc_class)) lv_arc_set_range(object, range.min, range.max);
-    else lv_bar_set_range(object, range.min, range.max);
-}
-
-#endif

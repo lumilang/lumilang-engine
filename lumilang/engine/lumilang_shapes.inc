@@ -5511,7 +5511,7 @@ static void line_template_record(ctx_t *context, const shapes_t *group, lumiv_t 
 /* `line` built from `template` as build_line_points() and shape_points_fix() build it: the same points and runs, with
  * each expression evaluated once and nothing classified, looked up or named. False, nothing done, with no memory. */
 /* @cost O(ptx x instr) per line; ptx <= 2 x LINE_TEMPLATE_POINTS, instr <= 64 */
-static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line, const line_template_t *template)
+static bool line_template_apply(ctx_t *context, lumiv_t node, line_draw_t *line, const line_template_t *template)
 {
     uint8_t kept = 0;   /* the runs a patch evaluates stay with the line */
     for (uint8_t run = 0; run < template->runs; run++) kept += !(template->fixed >> run & 1u);
@@ -5599,7 +5599,7 @@ static void shape_seed_eases(const ctx_t *c, lumiv_t at, const lumiv_t sides[2],
 static __attribute__((noinline)) void shape_line_points(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line)
 {
     line_template_t *template = line_template_find(node.h);
-    if (template && template->usable && line_template_apply(context, group, node, line, template)) return;
+    if (template && template->usable && line_template_apply(context, node, line, template)) return;
     int refused = context->rep->ignored_props;
     build_line_points(context, node, line);
     if (!template) line_template_record(context, group, node, line, context->rep->ignored_props == refused);

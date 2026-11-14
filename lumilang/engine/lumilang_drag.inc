@@ -43,7 +43,7 @@ typedef struct {
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_VAL];   /* `pressed`, composed, "" none; and what it replaced */
     char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_VAL];   /* `past`, the same */
-    float       prev[4];             /* the last sample's coordinates, by DRAG_X..DRAG_RADIUS */
+    float       previous[4];         /* the last sample's coordinates in the node's box as it now stands, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
     double      emitted[2];
@@ -331,8 +331,8 @@ static double drag_value_at(int k, const drag_pt_t *f)
 {
     const drag_axis_t *a = &s_drag.axis[k];
     float c = f->c[a->kind], v = (float) s_drag.run[k];
-    if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.prev[a->kind]) : drag_absolute(a, c);
-    float turn = drag_turn(s_drag.prev[DRAG_ANGLE], c);
+    if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.previous[a->kind]) : drag_absolute(a, c);
+    float turn = drag_turn(s_drag.previous[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
                            drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
                                       lv_display_get_vertical_resolution(NULL)));
@@ -372,7 +372,7 @@ static void drag_write(bool held)
 static void drag_anchor(const drag_pt_t *f)
 {
     s_drag.dead = drag_in_centre(f->c[DRAG_RADIUS]);
-    memcpy(s_drag.prev, f->c, sizeof s_drag.prev);
+    memcpy(s_drag.previous, f->c, sizeof s_drag.previous);
     s_drag.py_prev = f->py;
 }
 
@@ -460,6 +460,10 @@ static void drag_track(void)
     if (s_drag_probe) s_drag_probe(false, false);
     drag_write(true);
     if (s_drag_probe) s_drag_probe(true, moved);
+    if (s_drag.relative && s_drag.obj) {   /* the write may move the node under the finger, or a gate it flips delete it */
+        f = drag_point(s_drag.obj);
+        drag_anchor(&f);
+    }
     uint32_t now = lv_tick_get();
     if (now - s_drag.emitted_ms < 250) return;
     lumiv_t node = drag_node();
@@ -663,7 +667,7 @@ static void drag_begin(lv_obj_t *object, uint16_t node)
     s_drag.crossed = s_drag.past_on = false;
     s_drag.hist_n = 0;
     if (s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
-    s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
+    s_drag.dead = true;   /* the first sample anchors: previous is read only after it */
     s_drag.wrote = false;
 }
 
@@ -891,6 +895,25 @@ static bool bind_refused(ctx_t *context, lumiv_t bind, int bound_type)
     LUMILOG(W, 188, "'bind' on a node that is no slider or arc, or beside 'value': not bound");
     context->rep->ignored_props++;
     return true;
+}
+
+/* A number bound to a key the finger drags reads what a release would land on, snapped, while what it moves moves
+ * smoothly. @req UI-57 */
+/* @cost O(parts x key) per bound number read while a drag is on; parts <= 2, key < LUMILANG_LOCAL_KEY */
+static bool drag_readout(lumiv_t binding, float value, float *snapped)
+{
+    if (!s_drag.obj || s_drag.yielded || !s_drag.n || !state_binding(binding)) return false;
+    unsigned length = 0;
+    char full[LUMILANG_LOCAL_KEY];
+    const char *key = binding_key(binding, &length);
+    if (!key || !set_key(binding.s, key, length, full, sizeof full)) return false;   /* no drag holds a key that long */
+    length = (unsigned) strlen(full);
+    for (int part = 0; part < s_drag.n; part++) {
+        if (strlen(s_drag.key[part]) != length || memcmp(s_drag.key[part], full, length)) continue;
+        *snapped = drag_snap(&s_drag.axis[part], value);
+        return true;
+    }
+    return false;
 }
 
 bool lumilang_node_is_drag(lv_obj_t *obj)

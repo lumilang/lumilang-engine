@@ -28,9 +28,9 @@ static bool tree_focus_ringed(uint16_t at)
 static int32_t tree_focus_radius(uint16_t at)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (r->kind != TK_SLIDER && r->kind != TK_BAR) return r->radius;
+    if (r->kind != TK_SLIDER && r->kind != TK_BAR) return record_get_radius(r);
     const tree_reading_t *reading = tree_reading_of(at);
-    return reading && reading->own_radius ? r->radius : LV_RADIUS_CIRCLE;
+    return reading && reading->own_radius ? record_get_radius(r) : LV_RADIUS_CIRCLE;
 }
 
 /* The focus ring on record `at`, as the ring style draws it on an object: `fg` (recoloured as its fill is), inside the
@@ -62,8 +62,8 @@ static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
 {
     if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO || !tree_focus_ringed(at)) return;
     const tree_node_t *r = &s_tree.n[at], *painted = r;
-    while (painted && painted->bg_opa < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
-    ring_band_in(layer, box, tree_focus_radius(at), ring_width(r->state & TST_EDITED), painted ? painted->bg : ring_fill(s_tree.root));
+    while (painted && record_get_background_opacity(painted) < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
+    ring_band_in(layer, box, tree_focus_radius(at), ring_width(r->state & TST_EDITED), painted ? record_get_background(painted) : ring_fill(s_tree.root));
 }
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
@@ -87,7 +87,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 static void tree_focus_stop(ctx_t *c, uint16_t at)
 {
     if (tree_repeat_stops(c, at)) return;   /* repeat: a TK_REPEAT's stops are (record, k), k-major */
-    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at]) && tree_reached(at)) s_tree.n[at].press_kind |= TIN_STOP;   /* layers: only what the keys reach */
+    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at]) && tree_reached(at)) record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TIN_STOP));   /* layers: only what the keys reach */
 }
 
 /* The entered tree's stops marked from record `from` on. */
@@ -103,8 +103,8 @@ static void tree_focus_shown(ctx_t *c, uint16_t at, uint16_t from)
 {
     tree_focus_stop(c, at);
     tree_focus_stops(c, from);
-    s_tree_focus.came |= (s_tree.n[at].press_kind & TIN_STOP) != 0;
-    for (uint16_t added = from; added < s_tree.count; added++) s_tree_focus.came |= (s_tree.n[added].press_kind & TIN_STOP) != 0;
+    s_tree_focus.came |= (record_get_press_kind(&s_tree.n[at]) & TIN_STOP) != 0;
+    for (uint16_t added = from; added < s_tree.count; added++) s_tree_focus.came |= (record_get_press_kind(&s_tree.n[added]) & TIN_STOP) != 0;
 }
 
 /* Whether a first show marked a stop since this was last asked. */
@@ -129,7 +129,7 @@ static bool tree_focus_holds(const tree_t *tree)
 static bool tree_focus_any(const tree_t *tree)
 {
     for (uint16_t at = 0; at < tree->count; at++)
-        if (tree->n[at].press_kind & TIN_STOP) return true;
+        if (record_get_press_kind(&tree->n[at]) & TIN_STOP) return true;
     return false;
 }
 
@@ -139,7 +139,7 @@ static uint32_t tree_focus_count(void)
     uint32_t count = 0;
     for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
         for (uint16_t at = 0; tree_focus_holds(tree) && at < tree->count; at++)
-            if (tree->n[at].press_kind & TIN_STOP) count++;
+            if (record_get_press_kind(&tree->n[at]) & TIN_STOP) count++;
     return count;
 }
 
@@ -149,7 +149,7 @@ static focus_stop_t tree_focus_at(uint32_t index)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next)
         for (uint16_t at = 0; tree_focus_holds(tree) && at < tree->count; at++)
-            if ((tree->n[at].press_kind & TIN_STOP) && !index--) return (focus_stop_t) { NULL, tree, at };
+            if ((record_get_press_kind(&tree->n[at]) & TIN_STOP) && !index--) return (focus_stop_t) { NULL, tree, at };
     return tree_focus_none();
 }
 
@@ -270,11 +270,11 @@ static void tree_focus_act(focus_stop_t stop)
 /* @cost O(children + nodes + areas x areas) per move; as tree_sweep_end, tree_scroll_room and tree_scroll_put */
 static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
 {
-    int32_t before, after, ahead = tree_sweep_end(a) - a->scroll;
+    int32_t before, after, ahead = tree_sweep_end(a) - record_get_scroll(a);
     tree_scroll_room(a, &before, &after);
-    int32_t to = (down ? f->y - (a->y + a->pad[0]) : f->x - (a->x + a->pad[3])) - ahead;
-    int32_t past = (down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1])) - ahead;
-    if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, a->scroll + to, LV_MAX(before + after, 0)));
+    int32_t to = (down ? f->y - (a->y + record_get_side_padding(a, 0)) : f->x - (a->x + record_get_side_padding(a, 3))) - ahead;
+    int32_t past = (down ? f->y + f->h - (a->y + a->h - record_get_side_padding(a, 2)) : f->x + f->w - (a->x + a->w - record_get_side_padding(a, 1))) - ahead;
+    if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, record_get_scroll(a) + to, LV_MAX(before + after, 0)));
 }
 
 /* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis: each scrolling ancestor moves
@@ -288,24 +288,24 @@ static void tree_focus_into_view(const tree_node_t *focused, bool animate)
         tree_node_t *a = &s_tree.n[at];
         if (!tree_scrolls(a)) continue;
         bool down = tree_scroll_down(a);
-        if (a->press_kind & TIN_SNAP) {
+        if (record_get_press_kind(a) & TIN_SNAP) {
             tree_focus_snap(a, focused, down);
             continue;
         }
         int32_t *along = down ? &ahead.y : &ahead.x;
-        int32_t near_diff = (down ? a->y + a->pad[0] - focused->y : a->x + a->pad[3] - focused->x) - *along;
-        int32_t far_diff = (down ? focused->y + focused->h - (a->y + a->h - a->pad[2]) : focused->x + focused->w - (a->x + a->w - a->pad[1])) + *along;
+        int32_t near_diff = (down ? a->y + record_get_side_padding(a, 0) - focused->y : a->x + record_get_side_padding(a, 3) - focused->x) - *along;
+        int32_t far_diff = (down ? focused->y + focused->h - (a->y + a->h - record_get_side_padding(a, 2)) : focused->x + focused->w - (a->x + a->w - record_get_side_padding(a, 1))) + *along;
         int32_t before, after, move = 0;
         tree_scroll_room(a, &before, &after);
         if (near_diff > 0 && before - near_diff >= 0) move = near_diff;
         else if (near_diff <= 0 && far_diff > 0 && after - far_diff >= 0) move = -far_diff;
         if (animate) {
             *along += move;
-            tree_sweep(a, a->scroll - move);
+            tree_sweep(a, record_get_scroll(a) - move);
             continue;
         }
         lv_anim_delete(a, tree_sweep_step);
-        if (move) tree_scroll_put(a, a->scroll - move);
+        if (move) tree_scroll_put(a, record_get_scroll(a) - move);
     }
 }
 
@@ -320,13 +320,13 @@ static void tree_focus_sliver(uint16_t record, bool animate)
         const tree_node_t *r = &s_tree.n[row];
         int32_t before, after;
         tree_scroll_room(a, &before, &after);
-        int32_t ahead = tree_sweep_end(a) - a->scroll;
+        int32_t ahead = tree_sweep_end(a) - record_get_scroll(a);
         int32_t bottom = after - ahead, top = before + ahead;
-        int32_t row_y1 = r->y - ahead, row_y2 = r->y + r->h - 1 - ahead, view_y1 = a->y + a->pad[0], view_y2 = a->y + a->h - 1 - a->pad[2];
+        int32_t row_y1 = r->y - ahead, row_y2 = r->y + r->h - 1 - ahead, view_y1 = a->y + record_get_side_padding(a, 0), view_y2 = a->y + a->h - 1 - record_get_side_padding(a, 2);
         int32_t cue = LV_MIN(r->h / 3, mm_milli_px(2000)), dy = 0;
         if (row_y2 >= view_y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
         else if (row_y1 <= view_y1 && top > 0) dy = LV_MIN(cue, top);
-        if (dy) (animate ? tree_sweep : tree_scroll_put)(a, -tree_clamp(-LV_MAX(before + after, 0), -a->scroll + dy - ahead, 0));
+        if (dy) (animate ? tree_sweep : tree_scroll_put)(a, -tree_clamp(-LV_MAX(before + after, 0), -record_get_scroll(a) + dy - ahead, 0));
     }
 }
 
