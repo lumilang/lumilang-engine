@@ -18,13 +18,6 @@ static float ease_float(const ease_slot_t *s)
     return number_of_steps(ease_now(s), s->shift);
 }
 
-/* Where `s` stands, for a reader still in double. */
-/* @cost O(bits) per call; as ease_float */
-static double ease_double(const ease_slot_t *s)
-{
-    return number_to_double(ease_float(s));
-}
-
 /* An `ease` object's curve, the value role's when it names none. */
 static lumilang_curve_t ease_curve_of(lumiv_t spec)
 {
@@ -63,20 +56,25 @@ static void ease_go(ease_slot_t *s, int32_t from, int32_t to, int shift)
     if (m.ms) anim_run(s, s_patch_hooks.ease_frame, 0, EASE_SPAN, m, 0);
 }
 
-/* A reader in double on its ease: a target that moved starts a sweep from where the value stands, at the finest shift
- * both keep. */
-/* @cost O(eases) per eased value; as ease_find */
-static double ease_live(uint16_t binding, int32_t inst, double raw)
+/* A value number on slot `s`: a target that moved starts a sweep from where the value stands, at the finest shift both
+ * keep; where it stands, the target once it rests. */
+/* @cost O(bits) per call; as ease_float */
+static float ease_value(ease_slot_t *s, float target)
 {
-    ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
-    if (!s) return raw;
-    float target = number_of_double(raw);
     if (number_scaled(target, 1, s->shift) != s->to) {   /* a target past the slot's 2^29 steps reads 2^29 + 64 or more */
         float now = ease_float(s);
         int shift = LV_MIN(fixed_sweep_shift(target), fixed_sweep_shift(now));
         ease_go(s, number_scaled(now, 1, shift), number_scaled(target, 1, shift), shift);
     }
-    return ease_double(s);
+    return s->p == EASE_SPAN ? target : ease_float(s);   /* at rest: the target itself, off the sweep's grid too */
+}
+
+/* A reader in double on its ease (ease_value()). */
+/* @cost O(eases) per eased value; as ease_find */
+static double ease_live(uint16_t binding, int32_t inst, double raw)
+{
+    ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
+    return s ? number_to_double(ease_value(s, number_of_double(raw))) : raw;
 }
 
 /* A whole-number reader on its ease (a reading on its own grid, a size in px or hundredths): where it stands. */
@@ -113,15 +111,17 @@ static int32_t ease_slot_reading(uint8_t ease)
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
 /* @cost O(eases) per eased name; as ease_find */
-__attribute__((noinline)) static double ease_name(uint16_t entry, int32_t inst, lumiv_t el)   /* FMT-30: its double stays here */
+__attribute__((noinline)) static float ease_name(uint16_t entry, int32_t inst, lumiv_t el)   /* FMT-30: its double stays here */
 {
-    if (s_ease_mode == EASE_FRAME) {
-        const ease_slot_t *s = ease_find(entry, inst);
-        if (s) return ease_double(s);
-    }
+    ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(entry, inst);
+    if (s && s_ease_mode == EASE_FRAME && s->p != EASE_SPAN) return ease_float(s);
     double raw = lumiv_dbl(el);
-    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);
-    return ease_live(entry, inst, raw);
+    if (!s && s_ease_mode == EASE_TRACK) {
+        ease_track(entry, inst, raw, true);
+        s = ease_find(entry, inst);
+    }
+    float target = number_of_double(raw);
+    return s ? ease_value(s, target) : target;
 }
 
 /* @req UI-35 `follow` - a value retargeted at a steady period (a seconds
