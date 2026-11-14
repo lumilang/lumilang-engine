@@ -188,7 +188,7 @@ static void tree_copy_ground(uint16_t at, const lv_area_t *box, const lv_area_t 
     bool boxed = !memcmp(box, reach, sizeof *box);
     bool layered = tlook_fade(record, LV_OPA_COVER) < LV_OPA_MAX || tlook_darken_of(record).opa;
     ground->own = boxed && tree_copy_covers(record);
-    ground->base = lv_color_black();
+    ground->base = (lv_color_t) { 0 };
     ground->found = boxed && !layered && (ground->own || tree_copy_base(at, box, &ground->base));
 }
 
@@ -203,7 +203,7 @@ static struct {
 static void tree_copy_draw(lv_layer_t *layer, lv_obj_t *object)
 {
     (void) object;
-    tree_draw(layer, s_tree_copy.context, s_tree_copy.record, s_tree_copy.box, (tree_recolor_t) { lv_color_black(), 0 });
+    tree_draw(layer, s_tree_copy.context, s_tree_copy.record, s_tree_copy.box, (tree_recolor_t) { 0 });
 }
 
 /* tree_draw()'s question: record `at` drawn from its copy over `box`, made now if it is due (surf_show, the object
