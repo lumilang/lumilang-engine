@@ -108,19 +108,19 @@ static void tree_inv(const lv_area_t *a)
 }
 
 /* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,
- * and the 2 px its object reserves beyond them (slider_event()): at the low end the knob sits a pixel before the track.
+ * and the 2 px lv_slider reserved beyond them: at the low end the knob sits a pixel before the track.
  * An arc's knob blends 2 px past its box, less its padding (arc_event()'s REFR_EXT_DRAW_SIZE answer). */
 static int32_t tree_knob_draw_reach(const tree_node_t *r)
 {
-    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(r->pad[0], r->pad[1]), LV_MAX(r->pad[2], r->pad[3])), 0);
+    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(record_get_padding(r, 0), record_get_padding(r, 1)), LV_MAX(record_get_padding(r, 2), record_get_padding(r, 3))), 0);
     return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 + 2 : 0;
 }
 
 /* @cost O(tracks) per call; tracks <= TLP__N */
 static int32_t tlook_grow_of(const tree_node_t *r)
 {
-    if (!r->look) return 0;
-    const tlook_t *l = s_tree.look[r->look - 1];
+    if (!record_get_look(r)) return 0;
+    const tlook_t *l = s_tree.look[record_get_look(r) - 1];
     for (uint8_t i = 0; i < l->n_tracks; i++)
         if (tlook_nat(l)->track[i].lp == TLP_GROW) return tlook_nat(l)->track[i].drawn.num;
     return 0;
@@ -477,6 +477,7 @@ static void tree_refr_start_cb(lv_event_t *e)
     lv_display_t *d = lv_event_get_target(e);
     tree_t *was = tree_enter(lv_event_get_user_data(e));   /* the tree that took the refresh; LVGL calls outside every tree */
     tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
+    line_dirty_flush();   /* lines a patch moved, before the areas are collected: after them they cost a second refresh */
     if (s_tree.refr_owned && tree_refr_whole_screen(d)) {
         tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */
         tree_refresh(d);

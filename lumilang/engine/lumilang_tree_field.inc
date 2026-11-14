@@ -43,10 +43,10 @@ static void tree_field_content(const tree_node_t *r, lv_area_t *content)
 {
     int32_t edge = tree_field_edge(r);
     tree_area(r, content);
-    content->x1 += r->pad[3] + edge;
-    content->y1 += r->pad[0] + edge;
-    content->x2 -= r->pad[1] + edge;
-    content->y2 -= r->pad[2] + edge;
+    content->x1 += record_get_padding(r, 3) + edge;
+    content->y1 += record_get_padding(r, 0) + edge;
+    content->x2 -= record_get_padding(r, 1) + edge;
+    content->y2 -= record_get_padding(r, 2) + edge;
 }
 
 /* Record `at`'s field, kept beside it as build_input() keeps an object's, read by lumilang_input.inc's own readers; the
@@ -58,12 +58,12 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     tree_node_t *r = &s_tree.n[at];
     r->flags |= TF_TAP;
-    r->bg = token_by_id(LUMIVV_SURFACE_2);
-    r->bg_opa = LV_OPA_COVER;
-    r->radius = (int16_t) mm_milli_px(1000);
-    for (int side = 0; side < 4; side++) r->pad[side] = (int16_t) mm_milli_px(1500);
-    r->font = LUMIVV_BODY;
-    r->color = token_by_id(LUMIVV_FG);
+    record_set_background(r, token_by_id(LUMIVV_SURFACE_2));
+    record_set_background_opacity(r, LV_OPA_COVER);
+    record_set_radius(r, (int16_t) mm_milli_px(1000));
+    record_set_padding(r, (int16_t) mm_milli_px(1500));
+    record_set_font(r, LUMIVV_BODY);
+    record_set_color(r, token_by_id(LUMIVV_FG));
     if (state_binding(P(c, node, LUMIK_VALUE))) r->flags |= TF_DYN;
     if (s_tree_trial) return true;
     input_field_t *field = lumilang_calloc(1, sizeof *field);
@@ -73,7 +73,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
         return false;
     }
     input_read(c, node, field);
-    field->verb = action_verb(c, NULL, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT));
+    field->verb = action_verb(c, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT));
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
     if (input_record_carry(field, tree_field_id(c, at, false, id, sizeof id))) s_tree.n[at].state |= TST_EDITED;
     return true;
@@ -97,9 +97,9 @@ static void tree_draw_field(lv_layer_t *layer, uint16_t at, const lv_area_t *box
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.base.layer = layer;
-    paint.radius = r->radius;
-    paint.bg_color = tree_recolored(r->bg, recolor);
-    paint.bg_opa = tlook_fade(r, r->bg_opa);
+    paint.radius = record_get_radius(r);
+    paint.bg_color = tree_recolored(record_get_background(r), recolor);
+    paint.bg_opa = tlook_fade(r, record_get_background_opacity(r));
     paint.border_color = tree_recolored(token_by_id((r->state & TST_EDITED) ? LUMIVV_ACCENT : LUMIVV_OUTLINE), recolor);
     paint.border_width = tree_field_edge(r);
     paint.border_post = true;   /* the fill first, as lv_draw_rect() sizes it under its edge */
@@ -112,7 +112,7 @@ static void tree_draw_field(lv_layer_t *layer, uint16_t at, const lv_area_t *box
     if (!field) return;
     lv_area_t content;
     tree_field_content(r, &content);
-    input_draw_at(layer, field, content, tree_font(r), tree_recolored(r->color, recolor), field == s_kb.typing);
+    input_draw_at(layer, field, content, tree_font(r), tree_recolored(record_get_color(r), recolor), field == s_kb.typing);
 }
 
 /* What enter or a segment reports from field record `at` (input_submitted()). */

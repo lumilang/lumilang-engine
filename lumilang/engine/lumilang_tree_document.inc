@@ -49,9 +49,10 @@ static int tree_layer_part(lumiv_t layer, uint16_t parent, int16_t w, int16_t h)
     r->flags = TF_TAP;
     r->w_spec = w;
     r->h_spec = h;
-    r->max_w = r->max_h = INT16_MAX;
-    r->align = 0xFF;
-    r->color = s_tree.color;
+    record_set_max_width(r, INT16_MAX);
+    record_set_max_height(r, INT16_MAX);
+    record_set_align(r, 0xFF);
+    record_set_color(r, s_tree.color);
     return at;
 }
 
@@ -76,11 +77,11 @@ static bool tree_layers_add(ctx_t *c)
         tree_node_t *over = &s_tree.n[scrim];
         over->w = width;
         over->h = height;
-        over->bg = token_by_id(LUMIVV_BG);
-        over->bg_opa = LV_OPA_60;
+        record_set_background(over, token_by_id(LUMIVV_BG));
+        record_set_background_opacity(over, LV_OPA_60);
         over->first = (uint16_t) sheet;
-        s_tree.n[sheet].max_h = height;
-        s_tree.n[sheet].justify = (uint8_t) (anchor == LUMIVV_BOTTOM ? LV_FLEX_ALIGN_END : edge ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER);   /* its anchor, for tree_layers_layout() */
+        record_set_max_height(&s_tree.n[sheet], height);
+        record_set_justify(&s_tree.n[sheet], (uint8_t) (anchor == LUMIVV_BOTTOM ? LV_FLEX_ALIGN_END : edge ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER));   /* its anchor, for tree_layers_layout() */
         s_tree.n[beside].next = (uint16_t) scrim;
         beside = (uint16_t) scrim;
         bool asked;
@@ -124,7 +125,7 @@ static bool tree_virt_view(tree_virt_t *v)
     if (!v || !v->pitch) return false;
     const tree_node_t *r = &s_tree.n[v->record];
     lumilang_virt_state_t vt = tree_virt_state(v, r);
-    int32_t px = LV_ABS(r->scroll);
+    int32_t px = LV_ABS(record_get_scroll(r));
     virt_view_t view = v->pub.items > 0 ? (v->pub.paged ? virt_view_pages(&vt, px) : virt_view_lines(&vt, px)) : (virt_view_t) { 0 };
     int real_first = LV_MAX(0, view.first - v->pub.margin), real_end = LV_MIN(v->pub.items, view.first + view.n + v->pub.margin);
     real_first -= real_first % vt.items_per_line;   /* the window starts on a line */
@@ -164,8 +165,8 @@ static unsigned tree_virt_settle(void)
         bool row = r->kind == TK_ROW;
         int32_t along = LV_MAX(1, (row ? first->w : first->h) + tree_margin_sum(first, row));
         v->row = (int16_t) (v->wrap ? LV_MAX(1, first->h + tree_margin_sum(first, false)) : along);   /* a wrapping list: its line's height */
-        v->ipl = (uint8_t) (v->wrap ? LV_CLAMP(1, (r->w - tree_pad_sum(r, true) + r->gap) / (along + r->gap), 255) : 1);
-        v->pitch = (int16_t) (v->row + r->gap);
+        v->ipl = (uint8_t) (v->wrap ? LV_CLAMP(1, (r->w - tree_pad_sum(r, true) + record_get_gap(r)) / (along + record_get_gap(r)), 255) : 1);
+        v->pitch = (int16_t) (v->row + record_get_gap(r));
         v->frame0 = (uint16_t) (tree_virt_frame(r->first) - s_tree.shapes.frame);
         tree_virt_view(v);
         moved |= tree_virt_park(v);
@@ -195,7 +196,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
-        read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
+        read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
         if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
     }
     c->fs = scope;
@@ -241,7 +242,7 @@ static void tree_relayout(void)
     int16_t *length_was = was ? (int16_t *) (was + s_tree.count) : NULL;   /* behind the areas: each scroller's content length */
     for (uint16_t at = 0; was && at < s_tree.count; at++) {
         tree_area(&s_tree.n[at], &was[at]);
-        length_was[at] = s_tree.n[at].extent;
+        length_was[at] = record_get_extent(&s_tree.n[at]);
     }
     tree_layout_all();
     if (!was) tree_copy_moved();   /* compose: nothing to compare, every copy is stale */
@@ -249,7 +250,7 @@ static void tree_relayout(void)
         lv_area_t now;
         tree_area(&s_tree.n[at], &now);
         if (was && !memcmp(&was[at], &now, sizeof now)) {
-            if (length_was[at] != s_tree.n[at].extent) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
+            if (length_was[at] != record_get_extent(&s_tree.n[at])) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
         tree_moved_inv(at, was ? &was[at] : NULL, &now);
@@ -341,9 +342,9 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
         s_tree.n[at].bound |= TREE_UNBUILT | TREE_SHOW_REFUSED;
         return false;
     }
-    if (s_tree.n[at].look) tlook_binds(c, &s_tree.n[at], now);
+    if (record_get_look(&s_tree.n[at])) tlook_binds(c, &s_tree.n[at], now);
     for (uint16_t added = records; added < s_tree.count; added++)
-        if (s_tree.n[added].look) tlook_binds(c, &s_tree.n[added], now);
+        if (record_get_look(&s_tree.n[added])) tlook_binds(c, &s_tree.n[added], now);
     tree_focus_shown(c, at, records);   /* focus: the stops among what came */
     return true;
 }
@@ -364,22 +365,24 @@ static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayo
 /* Whether what the layout reads of `r` differs from `was` and its layout block from `lay_was`. */
 static bool tree_box_differs(const tree_node_t *r, const tree_node_t *was, const tree_lay_t *lay_was)
 {
-    if (memcmp(&r->w_spec, &was->w_spec, 6 * sizeof r->w_spec) || memcmp(r->pad, was->pad, 5 * sizeof r->pad[0])) return true;   /* the sizes and their bounds; the padding and the gap */
-    if (r->justify != was->justify || r->align != was->align || r->grow != was->grow || r->font != was->font) return true;
-    if (((r->flags ^ was->flags) & TF_WRAP) || r->lay != was->lay) return true;
-    return r->lay && memcmp(&s_tree.lay[r->lay - 1], lay_was, sizeof *lay_was) != 0;
+    if (memcmp(&r->w_spec, &was->w_spec, 6 * sizeof r->w_spec) || memcmp(&r->padding, &was->padding, 2 * sizeof r->padding + 2)) return true;   /* the sizes and their bounds; the padding, gap, border and grow */
+    if (record_get_justify(r) != record_get_justify(was) || record_get_align(r) != record_get_align(was) || record_get_font(r) != record_get_font(was)) return true;
+    if (((r->flags ^ was->flags) & (TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y)) || record_get_layout(r) != record_get_layout(was)) return true;   /* a lane comes or goes with its scroll */
+    return record_get_layout(r) && memcmp(&s_tree.lay[record_get_layout(r) - 1], lay_was, sizeof *lay_was) != 0;
 }
+_Static_assert(offsetof(tree_node_t, max_h) == offsetof(tree_node_t, w_spec) + 5 * sizeof(int16_t) && offsetof(tree_node_t, grow) == offsetof(tree_node_t, padding) + 2 * sizeof(int16_t) + 1,
+               "tree_box_differs compares these fields as two spans: a field moved out of either needs its own compare");
 
 /* Whether what `r` paints differs from `was` and its paint block from `keys_was`; a fill's recipe is read in place and
  * is not compared: it counts as moved. */
 static bool tree_keys_differ(const tree_node_t *r, const tree_node_t *was, const tree_paint_t *keys_was)
 {
-    if (tree_paint_differs(r, was->bg, was->color, was->bg_opa, was->font, was->radius) || r->paint != was->paint) return true;
-    if (!r->paint) return false;
+    if (tree_paint_differs(r, record_get_background(was), record_get_color(was), record_get_background_opacity(was), record_get_font(was), record_get_radius(was)) || record_get_paint(r) != record_get_paint(was)) return true;
+    if (!record_get_paint(r)) return false;
 #if LUMILANG_FILL
-    if (s_tree.paint[r->paint - 1].fill) return true;
+    if (s_tree.paint[record_get_paint(r) - 1].fill) return true;
 #endif
-    return memcmp(&s_tree.paint[r->paint - 1], keys_was, sizeof *keys_was) != 0;
+    return memcmp(&s_tree.paint[record_get_paint(r) - 1], keys_was, sizeof *keys_was) != 0;
 }
 
 /* A box's, a label's or a button's paint read from nothing, as a build reads it into a new record. */
@@ -387,8 +390,8 @@ static bool tree_keys_differ(const tree_node_t *r, const tree_node_t *was, const
 static void tree_repaint(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     r->state &= (uint8_t) ~TST_OWN_COLOR;
-    r->bg_opa = LV_OPA_TRANSP;
-    r->font = 0;
+    record_set_background_opacity(r, LV_OPA_TRANSP);
+    record_set_font(r, 0);
     tree_paint(c, r, node);
 }
 
@@ -402,11 +405,11 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     tree_node_t *r = &s_tree.n[at], was = *r;
     bool boxed = r->kind <= TK_BUTTON;   /* a line's or a polygon's paint is its line's (tree_line_patch) */
     if (!boxed && (!TK_SHAPE_KIND(r->kind) || (s_tree.marks & TREE_BOX_PAINT))) return false;   /* paint: one a class paints a box under is built again */
-    tree_paint_t keys_was = r->paint ? s_tree.paint[r->paint - 1] : (tree_paint_t) { 0 };
-    tree_lay_t lay_was = r->lay ? s_tree.lay[r->lay - 1] : (tree_lay_t) { 0 };
-    if (r->lay) s_tree.lay[r->lay - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
+    tree_paint_t keys_was = record_get_paint(r) ? s_tree.paint[record_get_paint(r) - 1] : (tree_paint_t) { 0 };
+    tree_lay_t lay_was = record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1] : (tree_lay_t) { 0 };
+    if (record_get_layout(r)) s_tree.lay[record_get_layout(r) - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
     int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
-    r->flags &= (uint8_t) ~TF_WRAP;
+    r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y);   /* a scroll a patch takes away takes its lane with it, as in a build */
     c->cls_valid = false;
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);
@@ -469,13 +472,15 @@ static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now
 static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, bool *held, bool *moved)
 {
     tree_node_t *r = &s_tree.n[at];
-    uint16_t fold = r->picks ? tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) : 0;
-    *held = fold == r->picks || !(r->bound & (TREE_PICK_RESHAPE | TREE_PICK_PAINT));
-    if (fold == r->picks) return true;
+    uint16_t fold = record_get_picks(r) ? tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) : 0;
+    *held = fold == record_get_picks(r) || !(r->bound & (TREE_PICK_RESHAPE | TREE_PICK_PAINT));
+    if (fold == record_get_picks(r)) return true;
     if (*held) return tree_pick_reread(c, at, node, relayout);
-    r->picks = fold;
+    record_set_picks(r, fold);
     if (r->bound & TREE_PICK_RESHAPE) return tree_reread(c, at, node, relayout, moved);
+    bool hairline_was = tree_hairline(r);
     *moved = tree_paint(c, r, node);
+    if (tree_hairline(r) != hairline_was) tree_border_read(c, r, node);   /* a paint that brings or drops the hairline moves the border */
     return true;
 }
 
@@ -496,9 +501,9 @@ static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t
 {
     tree_node_t *r = &s_tree.n[at];
     tree_invalidate(r, tree_shape_reach(at));
-    if (!r->look) return;
+    if (!record_get_look(r)) return;
     tlook_binds(c, r, now);
-    if (hidden_was) tlook_reshown(s_tree.look[r->look - 1], now);
+    if (hidden_was) tlook_reshown(s_tree.look[record_get_look(r) - 1], now);
 }
 
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
@@ -512,7 +517,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
         s_bound_refused = true;
         return;
     }
-    if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
+    if (record_get_press_kind(r) & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
         return;
     }
@@ -529,7 +534,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
     if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);
-    else if (r->look && s_ease_mode != EASE_FRAME) tlook_binds(c, r, now);   /* a sweep's frame moves no look: looks read the state at a patch */
+    else if (record_get_look(r) && s_ease_mode != EASE_FRAME) tlook_binds(c, r, now);   /* a sweep's frame moves no look: looks read the state at a patch */
     if (moved) tree_invalidate(r, 0);
 }
 
@@ -541,7 +546,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 static bool tree_passed_over(uint16_t at, lumiv_t state)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!s_wr_on || !r->keys || (r->keys & write_mask())) return false;
+    if (!s_wr_on || !record_get_keys(r) || (record_get_keys(r) & write_mask())) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
     const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
     if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
@@ -565,7 +570,7 @@ static uint16_t tree_keys_open(void)
  * keys it read before), and the noting goes on as it was (`outer`). */
 static void tree_keys_close(uint16_t at, uint16_t outer)
 {
-    s_tree.n[at].keys |= s_rd_keys;
+    record_set_keys(&s_tree.n[at], (uint8_t) (record_get_keys(&s_tree.n[at]) | s_rd_keys));
     s_rd_keys |= (uint8_t) outer;
     s_rd_on = (outer & 0x100u) != 0;
 }
@@ -623,7 +628,7 @@ static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now
             tree_patch_record(c, at, node, c->state, now, relayout);
             repeat_scope_swap(c, &entered);
         }
-        if (s_tree.n[at].look) tree_looks_snap((uint16_t) (s_tree.n[at].look - 1), s_tree.n[at].look);
+        if (record_get_look(&s_tree.n[at])) tree_looks_snap((uint16_t) (record_get_look(&s_tree.n[at]) - 1), record_get_look(&s_tree.n[at]));
     }
 }
 
@@ -702,7 +707,7 @@ static void tree_at_eased(ctx_t *c, uint16_t binding)
     bool relayout = false;
     for (uint16_t at = 0; at < s_tree.count; at++) {
         tree_node_t *r = &s_tree.n[at];
-        if (!tree_built(r) || !r->lay || !(s_tree.lay[r->lay - 1].flags & TL_AT_EASED)) continue;
+        if (!tree_built(r) || !record_get_layout(r) || !(s_tree.lay[record_get_layout(r) - 1].flags & TL_AT_EASED)) continue;
         lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
@@ -793,16 +798,16 @@ static bool tree_layers_back(void)
     return went;
 }
 
-/* A state change: every tree of the screen's document patched in its turn; a sheet keeps the state it was built with.
+/* A state change: every tree of `doc` (the screen's, or a sheet's: lumilang_patch_into()) patched in its turn.
  * False: a record met a value only a build can take (values), or a first show was turned back, and the caller builds
  * the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
-static bool tree_patch(lumiv_t state)
+static bool tree_patch(const luminode_doc_t *doc, lumiv_t state)
 {
     s_bound_refused = false;
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (!tree_live(tree) || tree->doc != s_doc_owned) continue;
+        if (!tree_live(tree) || tree->doc != doc) continue;
         tree_t *was = tree_enter(tree);
         tree_patch_one(state);
         tree_leave(was);

@@ -12,7 +12,7 @@ enum { ARC_NORMAL, ARC_SYMMETRICAL, ARC_REVERSE };   /* lv_arc_mode_t's order */
 /* The ring without its object: its value and range, its track and its look. */
 typedef struct {
     int32_t value, min, max;        /* in steps of 2^-shift of the document's unit (lumilang_layout.inc) */
-    uint8_t shift;                  /* where lumilang_bar_t keeps it: native_shift() reads either */
+    uint8_t shift;                  /* native_shift() reads it */
     int16_t start, end, rotation;   /* the track, degrees clockwise from three o'clock, and the turn of all of it */
     int16_t width;                  /* the track's and the swept part's stroke */
     uint8_t mode;                   /* ARC_NORMAL, ARC_REVERSE or ARC_SYMMETRICAL */
@@ -25,6 +25,9 @@ typedef struct {
 } lumilang_arc_t;
 
 static arc_shape_t *arc_of(lv_obj_t *object) { return &((lumilang_arc_t *) object)->arc; }
+
+/* The grid of the one control object with a value, an arc, for a report in the document's unit. */
+static uint8_t native_shift(lv_obj_t *object) { return arc_of(object)->shift; }
 
 /* lv_arc's defaults: 0..100 with no value yet, a track from 135 to 45, lv_theme_default's arc_indic width, a knob. */
 static void arc_shape_init(arc_shape_t *arc)
@@ -333,8 +336,6 @@ static void arc_event(lv_obj_t *object, lv_event_t *event)
 static int32_t arc_value(lv_obj_t *object) { return arc_of(object)->value; }
 static int32_t arc_min(lv_obj_t *object) { return arc_of(object)->min; }
 static int32_t arc_max(lv_obj_t *object) { return arc_of(object)->max; }
-static int32_t arc_track_start(lv_obj_t *object) { return arc_of(object)->start; }
-static int32_t arc_track_end(lv_obj_t *object) { return arc_of(object)->end; }
 
 static void arc_value_set(lv_obj_t *object, int32_t value)
 {
@@ -377,89 +378,5 @@ static const native_kind_t lumilang_arc_kind = {
 };
 
 static bool arc_is(const lv_obj_t *object) { return native_is(object, &lumilang_arc_kind); }
-static lv_obj_t *arc_create(lv_obj_t *parent) { return native_create(&lumilang_arc_kind, parent); }
-
-/* The track, `start` to `end`; 0 to 360 is the whole ring. */
-static void arc_track_set(lv_obj_t *object, int32_t start, int32_t end)
-{
-    arc_shape_t *arc = arc_of(object);
-    arc->start = (int16_t) arc_angle_norm(start);
-    arc->end = (int16_t) arc_angle_norm(end);
-    lv_obj_invalidate(object);
-}
-
-static void arc_rotation_set(lv_obj_t *object, int32_t rotation)
-{
-    arc_of(object)->rotation = (int16_t) (((rotation % 360) + 360) % 360);
-    lv_obj_invalidate(object);
-}
-
-/* As lv_arc_set_mode(): the value is set again, so an unset one takes the low end. */
-static void arc_mode_set(lv_obj_t *object, int mode)
-{
-    arc_shape_t *arc = arc_of(object);
-    arc->mode = (uint8_t) mode;
-    arc->value = LV_CLAMP(arc->min, arc->value, arc->max);
-    lv_obj_invalidate(object);
-}
-
-static void arc_width_set(lv_obj_t *object, int32_t width)
-{
-    arc_of(object)->width = (int16_t) LV_CLAMP(0, width, INT16_MAX);
-    lv_obj_refresh_ext_draw_size(object);
-    lv_obj_invalidate(object);
-}
-
-static void arc_knob_set(lv_obj_t *object, bool shown)
-{
-    arc_of(object)->knob = shown;
-    lv_obj_invalidate(object);
-}
 
 /* ---- what a document says of an arc ---- */
-
-/* ONE SWEEP, not two independent ends: `from` == `to` is the whole ring, a 0..360 track turned to where the document
- * said it starts. The other end is read back off the arc, so one class can state `from` and a later one `to`. @req UI-26 */
-static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    lumiv_t from = patched_in(c, st, when, LUMIK_FROM);
-    lumiv_t to   = patched_in(c, st, when, LUMIK_TO);
-    if (!lumiv_ok(from) && !lumiv_ok(to)) return;
-    int start = lumiv_is_num(from) ? lumiv_int(from, 0) : (int) arc_track_start(o);
-    int end   = lumiv_is_num(to)   ? lumiv_int(to, 0)   : (int) arc_track_end(o);
-    if (start == end) {
-        arc_track_set(o, 0, 360);
-        arc_rotation_set(o, start);
-    } else {
-        arc_track_set(o, start, end);
-    }
-}
-
-/* GUARDED ON THE KIND: apply_styles() runs the same class over the label an `arc` carrying `text` centres. @req UI-26 */
-/* @cost O(keys) per node; the arc's style keys, a width among them a value string's program of <= 64 instructions */
-static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    if (!arc_is(o)) return;
-    lumiv_t v;
-    /* arc-color/track-color: apply_paint_in(), which states share. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) arc_width_set(o, length_of(c, v, LUMIK_ARC_WIDTH, "style", 0));
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB))) arc_knob_set(o, lumiv_is_true(v));
-    apply_arc_sweep(c, o, st, when);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_MODE))) {
-        int m = lumiv_vocab(v);
-        arc_mode_set(o, m == LUMIVV_REVERSE ? ARC_REVERSE : m == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
-    }
-}
-
-/* An arc's min and the span its value wraps over, read at both ends of an animation. */
-static void arc_range(lv_obj_t *object, int32_t *min, int32_t *range)
-{
-    *min = arc_min(object);
-    *range = arc_max(object) - *min;
-}
-
-/* A ring (apply_arc_sweep()'s 0..360): only a ring wraps, a partial arc's short way round crosses its gap. */
-static bool arc_is_full_circle(lv_obj_t *object)
-{
-    return arc_track_end(object) - arc_track_start(object) == 360;
-}
