@@ -10,16 +10,16 @@
 /* The darken a record's looks put over it and its children (a native button's press and disabled looks), none while
  * its own colour looks hide it. */
 /* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
-static tree_recolor_t tlook_darken_of(const tree_node_t *r)
+static tree_recolor_t tlook_darken_of(const tree_node_t *record)
 {
-    tree_recolor_t rc = { 0 };
-    if (r->kind == TK_TOGGLE && (r->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: s_native_disabled on a toggle */
-    if (!r->look) return rc;
-    const tlook_t *l = s_tree.look[r->look - 1];
-    if (!l->n_tracks || tlook_filtered(l)) return rc;
-    for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (tlook_nat(l)->track[i].lp == TLP_DARKEN) { rc.color = tlook_nat(l)->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, tlook_nat(l)->track[i].drawn.num, 255); }
-    return rc;
+    tree_recolor_t darken = { 0 };
+    if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: s_native_disabled on a toggle */
+    if (!record->look) return darken;
+    const tlook_t *look = s_tree.look[record->look - 1];
+    if (!look->n_tracks || tlook_filtered(look)) return darken;
+    for (uint8_t track = 0; track < look->n_tracks; track++)
+        if (tlook_nat(look)->track[track].lp == TLP_DARKEN) { darken.color = tlook_nat(look)->track[track].drawn.color; darken.opa = (lv_opa_t) tree_clamp(0, tlook_nat(look)->track[track].drawn.num, 255); }
+    return darken;
 }
 
 /* A child's recolour under its parent's: LVGL stacks a child layer's recolor over the parent's (lv_color_over32). */
