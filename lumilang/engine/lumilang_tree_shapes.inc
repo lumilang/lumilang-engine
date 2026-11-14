@@ -155,7 +155,7 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
     if (!block || !reading) return;
     arc_shape_t arc = tree_arc_shape(block, reading);
     lv_point_t centre;
-    int32_t radius = arc_centre_in(box, record_get_padding(r, 3), record_get_padding(r, 1), record_get_padding(r, 0), record_get_padding(r, 2), &centre);
+    int32_t padding = record_get_padding(r), radius = arc_centre_in(box, padding, padding, padding, padding, &centre);
     if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither (arc_draw()) */
     lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
     lv_color_t color[3] = { tree_recolored(block->track, rc), tree_recolored(block->sweep, rc), tree_recolored(token_by_id(LUMIVV_FG), rc) };
