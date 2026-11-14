@@ -793,16 +793,16 @@ static bool tree_layers_back(void)
     return went;
 }
 
-/* A state change: every tree of the screen's document patched in its turn; a sheet keeps the state it was built with.
+/* A state change: every tree of `doc` (the screen's, or a sheet's: lumilang_patch_into()) patched in its turn.
  * False: a record met a value only a build can take (values), or a first show was turned back, and the caller builds
  * the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
-static bool tree_patch(lumiv_t state)
+static bool tree_patch(const luminode_doc_t *doc, lumiv_t state)
 {
     s_bound_refused = false;
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (!tree_live(tree) || tree->doc != s_doc_owned) continue;
+        if (!tree_live(tree) || tree->doc != doc) continue;
         tree_t *was = tree_enter(tree);
         tree_patch_one(state);
         tree_leave(was);
