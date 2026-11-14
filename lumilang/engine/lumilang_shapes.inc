@@ -2902,6 +2902,28 @@ static bool shape_coarse(const shapes_t *g, uint16_t k)
     return g->mov && (g->mov[1 + k / 32] >> (k % 32) & 1u);
 }
 
+/* What `g`'s shapes paint, into `dirty`, with `coarse` only those drawn coarse; a run read per frame, the whole group. */
+/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
+static void shapes_painted(const shapes_t *g, bool coarse, shapes_dirty_t *dirty)
+{
+    for (uint16_t shape_index = 0; shape_index < g->n; shape_index++) {
+        if (coarse && !shape_coarse(g, shape_index)) continue;
+        uint16_t order = g->ord[shape_index];
+        const shapes_rep_t *run = g->run_count && !(order & ORD_DYN) ? record_run(g, &g->st[order]) : NULL;
+        for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */
+            shape_t one;
+            shape_ld_t loaded;
+            shape_t *shape = shape_load(g, shape_index, &one, &loaded);
+            if (run && !run_place(g, run, &g->st[order], shape, instance)) {   /* read per frame: not known here */
+                dirty_add(dirty, &(lv_area_t) { 0, 0, g->layout_width - 1, g->layout_height - 1 });
+                break;
+            }
+            if (!run && !(order & ORD_DYN)) record_place(g, order, shape);
+            if (shape->vis) dirty_add(dirty, &shape->drawn);
+        }
+    }
+}
+
 /* `g` at rest: with `repaint`, what its coarse shapes cover is drawn again. */
 /* @cost O(shapes x pts) per rest; shapes <= 1024, only the coarse ones placed */
 static void shapes_rest(shapes_t *g, bool repaint)
@@ -2913,14 +2935,7 @@ static void shapes_rest(shapes_t *g, bool repaint)
             break;
         }
     shapes_dirty_t d = { .n = 0 };
-    for (uint16_t k = 0; repaint && k < g->n; k++) {
-        if (!shape_coarse(g, k)) continue;
-        shape_t one;
-        shape_ld_t b;
-        shape_t *sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
-        if (sh->vis) dirty_add(&d, &sh->drawn);
-    }
+    if (repaint) shapes_painted(g, true, &d);
     free(g->mov);
     g->mov = NULL;
     dirty_flush(g, &d);
@@ -3993,32 +4008,6 @@ static bool shapes_layout(shapes_t *g)
 #endif
     return true;
 }
-
-#if LUMILANG_RECORDS
-/* What a laid-out group's shapes paint inside `within`, on the screen, as up to four areas; false before its first layout. */
-/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
-/* Out of line: its shape_t and points would otherwise ride every level of tree_ink()'s recursion. */
-static __attribute__((noinline)) bool shapes_ink(const shapes_t *group, const lv_area_t *within, shapes_dirty_t *dirty)
-{
-    if (group->layout_width < 0) return false;
-    lv_area_t content;
-    shapes_kept_box(group, &content);
-    for (uint16_t shape_index = 0; shape_index < group->n; shape_index++) {
-        uint16_t order = group->ord[shape_index];
-        const shapes_rep_t *run = group->run_count && !(order & ORD_DYN) ? record_run(group, &group->st[order]) : NULL;
-        for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */
-            shape_t one;
-            shape_ld_t loaded;
-            shape_t *shape = shape_load(group, shape_index, &one, &loaded);
-            if (run && !run_place(group, run, &group->st[order], shape, instance)) return false;   /* read per frame: not known */
-            if (!run && !(order & ORD_DYN)) record_place(group, order, shape);
-            lv_area_t area;
-            if (shape->vis && (area = area_on_screen(&shape->drawn, &content), line_area_clip(&area, within))) dirty_add(dirty, &area);
-        }
-    }
-    return true;
-}
-#endif
 
 /* ------------------------------------------------- the static layer --- */
 

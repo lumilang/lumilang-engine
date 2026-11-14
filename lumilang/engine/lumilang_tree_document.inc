@@ -237,15 +237,20 @@ static bool tree_paints_self(uint16_t at)
 #define TREE_INK_AREAS 8
 typedef struct { lv_area_t area[TREE_INK_AREAS]; int count; } tree_ink_t;
 
-/* A group's shapes inside `within`, added to `ink`; false: not known (a scene's items, no layout). */
-/* @cost O(scenes + shapes x pts x instr) per call; as shapes_layout and shapes_ink */
+/* A group's shapes inside `within`, added to `ink`; false: a scene's items. */
+/* @cost O(scenes + shapes x pts x instr) per call; as shapes_layout and shapes_painted */
 static TREE_LEAF bool tree_group_ink(shapes_t *group, const lv_area_t *within, tree_ink_t *ink)
 {
     shapes_dirty_t drawn = { .n = 0 };
+    lv_area_t content;
     if (s_tree_scene.owns(group)) return false;
     shapes_layout(group);   /* shown before it ever drew: laid out as its draw would, which repaints its shapes */
-    if (!shapes_ink(group, within, &drawn)) return false;
-    for (int area_index = 0; area_index < drawn.n; area_index++) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &drawn.a[area_index]);
+    shapes_painted(group, false, &drawn);
+    shapes_kept_box(group, &content);
+    for (int area_index = 0; area_index < drawn.n; area_index++) {
+        lv_area_t area = area_on_screen(&drawn.a[area_index], &content);
+        if (line_area_clip(&area, within)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &area);
+    }
     return true;
 }
 
