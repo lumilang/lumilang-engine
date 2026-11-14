@@ -60,7 +60,7 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TS_FILL (-2)
 #define TS_PCT (-1000)
 
-/* One drawn node: 84 B on a 32-bit target (wasm32), text, icon and looks outside it. */
+/* One drawn node: 88 B on a 32-bit target (wasm32), text, icon and looks outside it. */
 typedef struct {
     uint16_t node, scope;              /* the document node and the scope it is read in */
     uint16_t parent, first, next;      /* record indexes; TREE_NONE: none */
@@ -69,11 +69,12 @@ typedef struct {
     int16_t min_w, min_h, max_w, max_h;   /* a floor and a ceiling on a worked-out size; 0 and INT16_MAX unstated */
     int16_t x, y, w, h;                /* the box on the screen, scroll applied */
     int16_t pad[4], gap;               /* top, right, bottom, left */
+    uint8_t border;                    /* the border width that applies: `border-width`, or the no-ladder hairline's */
+    uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
     int16_t scroll, extent;            /* a scroller's offset along its axis and its content's length */
     int16_t radius;
     lv_color_t bg, color;
     lv_opa_t bg_opa;
-    uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
     uint8_t state;                     /* TST_* */
     uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
     uint16_t font;                     /* a role's vocabulary id; 0: the parent's */
@@ -167,8 +168,8 @@ static tree_t *s_tree_now = &s_tree_none;
 
 static bool tree_active(void) { return s_tree.n != NULL; }
 
-/* sparse records: a record's fields outside its header are read and written through these alone, so where they live can
- * change; macros while a field sits in the record, so its reads compile as before. @req UI-159 */
+/* A record's fields outside its header are read and written through these alone, so where one sits changes in one
+ * place; macros, so each read compiles to one load. @req UI-159 */
 #define record_get_justify(record) ((record)->justify)
 #define record_set_justify(record, value) ((record)->justify = (value))
 #define record_get_align(record) ((record)->align)
@@ -197,6 +198,8 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 #define record_set_color(record, value) ((record)->color = (value))
 #define record_get_background_opacity(record) ((record)->bg_opa)
 #define record_set_background_opacity(record, value) ((record)->bg_opa = (value))
+#define record_get_border(record) ((record)->border)
+#define record_set_border(record, value) ((record)->border = (value))
 #define record_get_grow(record) ((record)->grow)
 #define record_set_grow(record, value) ((record)->grow = (value))
 #define record_get_keys(record) ((record)->keys)

@@ -365,12 +365,12 @@ static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayo
 /* Whether what the layout reads of `r` differs from `was` and its layout block from `lay_was`. */
 static bool tree_box_differs(const tree_node_t *r, const tree_node_t *was, const tree_lay_t *lay_was)
 {
-    if (memcmp(&r->w_spec, &was->w_spec, 6 * sizeof r->w_spec) || memcmp(r->pad, was->pad, 5 * sizeof r->pad[0])) return true;   /* the sizes and their bounds; the padding and the gap */
-    if (record_get_justify(r) != record_get_justify(was) || record_get_align(r) != record_get_align(was) || record_get_grow(r) != record_get_grow(was) || record_get_font(r) != record_get_font(was)) return true;
+    if (memcmp(&r->w_spec, &was->w_spec, 6 * sizeof r->w_spec) || memcmp(r->pad, was->pad, 5 * sizeof r->pad[0] + 2)) return true;   /* the sizes and their bounds; the padding, gap, border and grow */
+    if (record_get_justify(r) != record_get_justify(was) || record_get_align(r) != record_get_align(was) || record_get_font(r) != record_get_font(was)) return true;
     if (((r->flags ^ was->flags) & TF_WRAP) || record_get_layout(r) != record_get_layout(was)) return true;
     return record_get_layout(r) && memcmp(&s_tree.lay[record_get_layout(r) - 1], lay_was, sizeof *lay_was) != 0;
 }
-_Static_assert(offsetof(tree_node_t, max_h) == offsetof(tree_node_t, w_spec) + 5 * sizeof(int16_t) && offsetof(tree_node_t, gap) == offsetof(tree_node_t, pad) + 4 * sizeof(int16_t),
+_Static_assert(offsetof(tree_node_t, max_h) == offsetof(tree_node_t, w_spec) + 5 * sizeof(int16_t) && offsetof(tree_node_t, grow) == offsetof(tree_node_t, pad) + 5 * sizeof(int16_t) + 1,
                "tree_box_differs compares these fields as two spans: a field moved out of either needs its own compare");
 
 /* Whether what `r` paints differs from `was` and its paint block from `keys_was`; a fill's recipe is read in place and
@@ -478,7 +478,9 @@ static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayo
     if (*held) return tree_pick_reread(c, at, node, relayout);
     record_set_picks(r, fold);
     if (r->bound & TREE_PICK_RESHAPE) return tree_reread(c, at, node, relayout, moved);
+    bool hairline_was = tree_hairline(r);
     *moved = tree_paint(c, r, node);
+    if (tree_hairline(r) != hairline_was) tree_border_read(c, r, node);   /* a paint that brings or drops the hairline moves the border */
     return true;
 }
 
