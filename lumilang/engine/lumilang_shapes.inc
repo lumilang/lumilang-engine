@@ -5761,15 +5761,26 @@ static bool run_reads_boxes(lumiv_t repeat, lumiv_t inner)
     return fits;
 }
 
-/* Whether `leaf` is a kind a run draws: a line, polygon or box, a path (a box drawn from its one outline, its `d` read once
- * a node by path_keep()), or a label whose paint is its record's (no class condition) and whose `instances` texts stay
- * within a table's 16-bit starts. */
-/* @cost O(refs) per run; as class_is_conditional */
+/* Whether `leaf`'s points are more than a run's template holds (RUN_PIXEL_POINTS) while one of them reads. */
+/* @cost O(pts) per run; pts <= 32 (LUMILANG_LINE_MAX_POINTS); bounded: a point's two coordinates */
+static bool run_points_past(lumiv_t leaf)
+{
+    lumiv_t points = lumiv_get(leaf, LUMIK_POINTS);
+    if (lumiv_len(points) <= RUN_PIXEL_POINTS) return false;
+    LUMIV_FOREACH(point, points) LUMIV_FOREACH(coordinate, point) if (!lumiv_is_num(coordinate)) return true;
+    return false;
+}
+
+/* Whether `leaf` is a kind a run draws: a line or polygon whose points a template holds, a box, a path (a box drawn from
+ * its one outline, its `d` read once a node by path_keep()), or a label whose paint is its record's (no class condition)
+ * and whose `instances` texts stay within a table's 16-bit starts. */
+/* @cost O(refs + pts) per run; as class_is_conditional and run_points_past */
 static bool run_leaf_kind(lumiv_t leaf, int instances)
 {
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
     if (type == LUMIVV_LABEL) return !class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) && instances <= (int) RUN_TEXTS_MAX;
-    return type == LUMIVV_LINE || type == LUMIVV_POLYGON || type == LUMIVV_BOX || type == LUMIVV_PATH;
+    if (type == LUMIVV_LINE || type == LUMIVV_POLYGON) return !run_points_past(leaf);
+    return type == LUMIVV_BOX || type == LUMIVV_PATH;
 }
 
 /* The parts of a top-level `repeat`, its lines, polygons, boxes and labels, when each can be one template record (a
