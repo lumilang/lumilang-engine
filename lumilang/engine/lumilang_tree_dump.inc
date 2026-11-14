@@ -59,15 +59,6 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
     return out;
 }
 
-/* The tree that draws in place of `object`'s children, when its entry points may run. */
-/* @cost O(trees) per object; trees = the trees alive */
-static tree_t *tree_drawing(const lv_obj_t *object)
-{
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree->root == object && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
 static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && (record_get_press_kind(r) & TREE_IMAGE_CAPTION); }
 
@@ -518,27 +509,69 @@ static void tree_dump_fill(int at, int part, bool top, lumilang_dump_record_t *r
     tree_dump_layout(&s_tree.n[at], at, part, top, row);
 }
 
+/* Row `index` of the host's layers (lumilang_layers_name()) under the top layer's object, after its `base` rows, bottom to
+ * top: each layer up as a hold row named by its label, as the keyboard's holder is given, then its document's rows. */
+/* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record and tree_dump_fill */
+static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
+{
+    for (int layer = 0; layer < s_layers.count && index >= 0; layer++) {
+        tree_t *tree = layer_tree(layer);
+        if (!tree) continue;
+        if (!index) {
+            memset(row, 0, sizeof *row);
+            row->type = "obj";
+            row->id = s_layers.label[layer];
+            row->text = row->scroll = "";
+            row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+            row->enabled = true;
+            row->parent = -1;
+            row->depth = 1;
+            row->grab_pad = row->item = row->record = -1;
+            row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+            return true;
+        }
+        tree_t *was = tree_enter(tree);
+        int part = TREE_ROW_OWN, rows = tree_dump_rows(-1, false), at = tree_dump_record(index - 1, false, &part);
+        if (at >= 0) {
+            tree_dump_fill(at, part, false, row);
+            row->parent = row->parent < 0 ? base : base + 1 + row->parent;
+            row->depth++;
+        }
+        tree_leave(was);
+        if (at >= 0) return true;
+        index -= rows + 1;
+        base += rows + 1;
+    }
+    return false;
+}
+
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
  * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there,
- * and after them the keyboard's. */
-/* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
+ * after them the keyboard's, then the host's layers (tree_dump_layers()). */
+/* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record, tree_dump_fields and tree_dump_layers */
 static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
     bool top = object == lv_layer_top();
     tree_t *tree = tree_drawing(top ? lv_screen_active() : object);
-    if (!tree || index < 0) return false;
+    if (index < 0) return false;
+    if (!tree) return top && tree_dump_layers(index, 0, row);
     tree_t *was = tree_enter(tree);
     int part = TREE_ROW_OWN;
     int at = tree_dump_record(index, top, &part);
-    bool keyboard = false;
+    bool more = false;
     if (at >= 0) {
         tree_dump_fill(at, part, top, row);
     } else if (top) {
         int rows = tree_dump_rows(-1, true);
-        keyboard = tree_dump_keyboard(index - rows, rows, row);
+        more = tree_dump_keyboard(index - rows, rows, row);
+        rows += lumilang_keyboard_open() ? 2 : 0;
+        if (!more) {
+            tree_leave(was);
+            return tree_dump_layers(index - rows, rows, row);
+        }
     }
     tree_leave(was);
-    return at >= 0 || keyboard;
+    return at >= 0 || more;
 }
 
 /* What list record `list` of the entered tree builds its item 0 from: the item, its one child node, the list's id in

@@ -96,9 +96,18 @@ static void tree_scroll_put(tree_node_t *r, int32_t offset)
     if (offset == record_get_scroll(r)) return;
     record_set_scroll(r, (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX));
     uint16_t at = (uint16_t) (r - s_tree.n);
-    if (tree_virt_of(at)) s_tree_looks.window(at);   /* a list realised as it scrolls: its window's items in its slots */
+    if (tree_virt_of(at)) s_tree_looks.window(NULL, at);   /* a list realised as it scrolls: its window's items in its slots */
     tree_layout(at);
     tree_invalidate(&s_tree.n[at], 0);
+}
+
+/* `offset` held to the scroller's range, as LVGL holds an object's scroll. */
+/* @cost O(nodes + areas x areas) per move; as tree_scroll_put */
+static void tree_scroll_to(tree_node_t *scroller, int32_t offset)
+{
+    int32_t before, after;
+    tree_scroll_room(scroller, &before, &after);
+    tree_scroll_put(scroller, tree_clamp(0, offset, LV_MAX(before + after, 0)));
 }
 
 /* @cost O(nodes + areas x areas) per frame; as tree_scroll_put */
