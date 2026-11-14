@@ -134,7 +134,7 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 
 /* Documents rendered into somebody else's container. Keyed by the CONTAINER,
  * because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS 3
+#define LUMILANG_SHEETS 4   /* the FPS graph (UI-33) holds one while it is on; the other sheets keep theirs */
 static struct {
     lv_obj_t *at;
     parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
