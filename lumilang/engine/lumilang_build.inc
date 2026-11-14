@@ -1563,36 +1563,12 @@ static void percent_resolve(lv_obj_t *parent, bool layers)
     percent_open(false);
 }
 
-/* After a patch that moved a share: the screen's boxes resolved again. */
-/* @cost O(nodes) per patch that moved a share, as percent_pass */
-static void percent_settle(void)
-{
-    if (!OBJECT_PATH) return;
-    if (!s_percent_moved) return;
-    s_percent_moved = false;
-    percent_pass(lv_screen_active());
-    percent_pass(lv_layer_top());
-}
-
 /* A share of `box` moved: placed by the next percent_settle(). */
 static void percent_dirty(lv_obj_t *box)
 {
     uintptr_t m = (uintptr_t) event_user_data(box, pct_box_carrier);
     percent_flags(box, m, m | 16u);
     s_percent_moved = true;
-}
-
-/* A patch changed `widget`'s size (a text, an image, a bound size): the nearest box above it that hugs with shares is
- * measured again by the next percent_settle(), or it keeps the size its old content had. @req SEC-22 */
-/* @cost O(depth) per changed entry */
-static void percent_content_moved(lv_obj_t *widget)
-{
-    for (lv_obj_t *box = lv_obj_get_parent(widget); box; box = lv_obj_get_parent(box)) {
-        if ((uintptr_t) event_user_data(box, pct_box_carrier) & 12u) {
-            percent_dirty(box);
-            return;
-        }
-    }
 }
 
 /* `v` as a size that asks for a part of its parent, written (lv_pct()) or as `o` carries it bound; false when neither. */
@@ -1733,29 +1709,6 @@ static void floor_bound(lv_obj_t *o, bool w, size_val_t s)
     if ((was & 3) != axis || (was & 4) == on) return;
     carrier_put(o, floor_carrier, axis | on);
     min_axis(o, on ? LV_SIZE_CONTENT : 0, w);
-}
-
-/* A bound size, set; one naming `%` also carries its parts for the resize,
- * and one that fell back to its `min` drops them. */
-/* @cost O(objects) per full block; O(1) per put else, as hold_put */
-static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
-{
-    lv_obj_t *box = lv_obj_get_parent(o);
-    if (s.pct && box && event_dsc_of(box, wrap_carrier)) return;   /* its own content, as percent_of_hug() set it */
-    size_val_t held;
-    bool was_share = carried(o, w, &held);
-    if (s.pct) size_put(o, w, s);
-    else hold_drop(o, w ? HOLD_W : HOLD_H);
-    floor_bound(o, w, s);
-    if (!percent_box_of(box, w)) {
-        size_place(o, s, w, moved);
-        return;
-    }
-    int placed = 0;
-    if (!s.pct) size_place(o, s, w, &placed);   /* px: the pass places only shares */
-    if (!s.pct && !placed && !was_share) return;
-    percent_dirty(box);   /* placed with its siblings, its box resolved first */
-    if (moved) (*moved)++;
 }
 
 /* `width`/`height` may be a binding (SPEC.md section 6), resolved once here
