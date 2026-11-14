@@ -261,19 +261,32 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     layer->opa = opa_was;
 }
 
-/* The shown groups of the tree on `root` laid out before the build's memory verdict, so a short layout refuses the
- * document whole. @req UI-160 @req DEV-24 */
-/* @cost O(trees + hosts x shapes x ptx x instr) per build; as shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
+/* Whether the first draw reaches record `at`: it and every record above it shown, its box meeting the screen through
+ * every box above it, as tree_draw() clips a container's children to its box. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_first_drawn(uint16_t at)
+{
+    lv_area_t seen = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 }, box;
+    for (; at != TREE_NONE; at = s_tree.n[at].parent) {
+        tree_area(&s_tree.n[at], &box);
+        if (!tree_shown(&s_tree.n[at]) || !lv_area_intersect(&seen, &seen, &box)) return false;
+    }
+    return true;
+}
+
+/* The groups the first draw reaches laid out before the build's memory verdict, so a short layout refuses the document
+ * whole; the draw lays out the rest when it reaches them. @req UI-160 @req DEV-24 */
+/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_first_drawn and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 static void tree_groups_layout(const lv_obj_t *root)
 {
     uint8_t building = s_building;
     s_building = 0;   /* what the layout compiles a patch reads again: kept past the build's trim (lumis_trim()) */
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
-        if (tree->dead || tree->root != root) continue;
+        if (tree->dead || tree->root != root || !tree->kinds.count) continue;
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
-            if (host->kind != TK_SHAPES || !tree_shown_up(host->record)) continue;
+            if (host->kind != TK_SHAPES || !tree_first_drawn(host->record)) continue;
             shapes_t *group = host->group;
             lumiv_t node = lumiv_at_scope(group->doc, group->node, group->scope);
             if (!lumiv_ok(lumiv_get(node, LUMIK_CAMERA))) shapes_layout(group);   /* a scene lays out as it draws */
