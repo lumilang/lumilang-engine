@@ -157,7 +157,6 @@ static void s3_hit_cb(lv_event_t *e)
 
 #endif
 
-/* @lv-obj-del PI3 apply_hit: lv_obj_add_flag*3 lv_obj_add_event_cb*5 -> tree_grab (a record keeps its hit words in its grab block) */
 /* A hit shape refused: logged and counted once, the node keeps its box. */
 static void hit_refused(ctx_t *context, int code, int piece)
 {
@@ -167,6 +166,7 @@ static void hit_refused(ctx_t *context, int code, int piece)
 
 /* `node`'s `hit` in words[HIT_WORDS_MAX]: the words it took, or 0 with the refusal already logged and counted. */
 /* @cost O(pieces x pts^2) per node build; as hit_compile */
+/* @lv-obj-del PI3 apply_hit,hit_items_attach: lv_obj_add_flag*3 lv_obj_add_event_cb*5 -> hit_words_of */
 static int hit_words_of(ctx_t *context, bool answers, lumiv_t node, lumiv_t drag_zone, int16_t *words)
 {
     hit_fault_t fault = { 0, 0 };
