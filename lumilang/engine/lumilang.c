@@ -123,7 +123,6 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_shapes.inc"
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
-#include "lumilang_layer.inc"
 #include "lumilang_budget.inc"
 #include "lumilang_tree.inc"
 #include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
@@ -584,12 +583,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         look_stop();
         return refused;
     }
-    if (with_layers) {
-        /* Past the budget check, so a render refused for budget leaves the
-         * document on the glass WITH its overlays - a modal taken away by a
-         * render that never happened is the half-state DEV-9 is about. */
-        layers_clear();
-    } else if (lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) {
+    if (!with_layers && lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) {
         /* A sheet is already on the top layer; a layer over a sheet is a stack
          * nothing here would order. */
         LUMILOG(W, 5, "layers on a document rendered into a sheet are not built");
@@ -610,6 +604,7 @@ static void forget_document(void)
     if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
 #endif
     local_clear();
+    /* @lv-obj-del OL1 layers_clear: lv_obj_delete -> tree_free */
     tree_free();
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
@@ -630,9 +625,6 @@ static void on_screen_deleted(lv_event_t *e)
 {
     if (lv_event_get_target(e) == s_tracked_scr) {
         s_tracked_scr = NULL;
-        /* A layer left on the top layer over a screen the core loaded would be
-         * an overlay with nothing under it. */
-        layers_clear();
         forget_document();
     }
 }
@@ -651,8 +643,7 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
     lv_obj_update_layout(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
-    if (err != LUMILANG_OK) layers_clear();
-    else focus_end(scr, true);   /* after the windows: a list's rows are stops too */
+    if (err == LUMILANG_OK) focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     return err;
 }
 
@@ -758,7 +749,6 @@ static lv_obj_t *ground_label(lv_obj_t *screen)
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
-    layers_clear();
     lumilang_text_format(ground_label(screen), "Screen refused: %s\nPrevious screen not restored: %s",
                       lumilang_err_name(refused), lumilang_err_name(restore));
 }
@@ -897,10 +887,8 @@ int lumilang_scope_debug_compiles(void) { return s_scopes_owned ? s_scopes_owned
 /* @cost O(trees x nodes x (depth + len)) per call; as tree_find_record */
 static line_draw_t *line_named(const char *id, tree_t **was)
 {
-    tree_t *holder;
-    int at = id ? tree_find_record(id, strlen(id), &holder) : -1;
+    int at = id ? tree_find_record(id, strlen(id), was) : -1;
     if (at < 0) return NULL;
-    *was = tree_enter(holder);
     line_draw_t *line = tree_line_of((uint16_t) at);
     if (!line) tree_leave(*was);
     return line;
@@ -1130,7 +1118,6 @@ static parsed_t retained_parsed(void)
 static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 {
     lv_obj_clean(scr);
-    layers_clear();
     style_ground(scr);
     parsed_t q = retained_parsed();
     lumilang_report_t back;
@@ -1186,7 +1173,6 @@ static void swap_out(lv_obj_t *scr, lv_obj_t *old)
 {
     s_tracked_scr = NULL;
     screen_replace(scr, old);
-    layers_clear();
 }
 
 /* A screen this file built and can rebuild: its widgets go FIRST, the compact
@@ -1628,7 +1614,6 @@ void lumilang_unload(void)
     lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
     screen_replace(screen, old);   /* ours: on_screen_deleted() forgets the document */
     if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
-    layers_clear();
     hold_compact(0);
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
