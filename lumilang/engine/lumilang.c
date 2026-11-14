@@ -900,10 +900,8 @@ int lumilang_scope_debug_compiles(void) { return s_scopes_owned ? s_scopes_owned
 /* @cost O(trees x nodes x (depth + len)) per call; as tree_find_record */
 static line_draw_t *line_named(const char *id, tree_t **was)
 {
-    tree_t *holder;
-    int at = id ? tree_find_record(id, strlen(id), &holder) : -1;
+    int at = id ? tree_find_record(id, strlen(id), was) : -1;
     if (at < 0) return NULL;
-    *was = tree_enter(holder);
     line_draw_t *line = tree_line_of((uint16_t) at);
     if (!line) tree_leave(*was);
     return line;
