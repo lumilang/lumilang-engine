@@ -737,9 +737,10 @@ static int label_lines_of(lumiv_t written)
 }
 
 /* What a node's text shows: a label's whole bound text, a button's or an arc's only a string or a value string. */
-/* @cost O(1) per node; as label_text */
-static const char *node_text(const ctx_t *context, int type, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
+/* @cost O(keys) per node; as bound and label_text */
+static const char *node_text(const ctx_t *context, int type, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
+    lumiv_t value = lumiv_is_bound(binding) ? bound(context, binding) : binding;   /* a value program of one key too, which a drag snaps */
     bool shows = type == LUMIVV_LABEL || lumiv_is_str(value) || value_is(binding);   /* a value string on any text @req FMT-29 */
     return shows ? label_text(context, value, binding, line, capacity, reads) : NULL;
 }

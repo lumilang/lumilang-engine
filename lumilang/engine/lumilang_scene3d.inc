@@ -346,7 +346,7 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     }
     lumiv_t given = lumiv_get(node, LUMIK_TEXT);
     char buffer[LUMILANG_TEXT_MAX];
-    const char *text = label_text(context, lumiv_is_obj(given) ? bound(context, given) : given, given, buffer, sizeof buffer, NULL);
+    const char *text = node_text(context, LUMIVV_LABEL, given, buffer, sizeof buffer, NULL);
     if (!text) text = "";
     size_t length = strlen(text);
     if (length >= SCENE_TEXT_MAX) {
