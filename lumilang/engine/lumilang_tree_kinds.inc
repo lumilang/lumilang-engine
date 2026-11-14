@@ -396,7 +396,7 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value, false);
     if (state_binding(value) && lumiv_eased(value) && !s_tree_trial) {
-        ease_track(value.h, ease_of(value, 0), have->value, false);
+        ease_keep(value.h, ease_of(value, 0), have->value, 0, 0, false);
         have->ease = ease_slot_of(value);
     }
     return true;
@@ -476,7 +476,7 @@ static bool tree_turn_tracked(ctx_t *c, const line_draw_t *line, lumiv_t node)
     if (!line->turns || !lumiv_eased(turn) || !tree_turn_reads(c, turn)) return true;
     bool missed = s_ease_missed;
     s_ease_missed = false;
-    ease_track(turn.h, ease_of(turn, repeat_i_of(c)), line->rot, false);
+    ease_track(turn.h, ease_of(turn, repeat_i_of(c)), line->rot, EASE_GRID, false);
     bool tracked = !s_ease_missed;
     s_ease_missed = missed;
     return tracked;

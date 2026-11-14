@@ -305,7 +305,7 @@ static void context_group_set(ctx_t *context, const shapes_t *group)
 /* @cost O(1) per call; bounded: ease slots <= 16 */
 static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 {
-    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
+    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, EASE_ANY, false);
 }
 
 /* ---------------------------------------------------------- the walk --- */
