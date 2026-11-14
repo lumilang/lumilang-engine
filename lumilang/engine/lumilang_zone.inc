@@ -28,13 +28,8 @@ static int32_t zone_pad(lv_obj_t *o)
     return zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), zone_floor());
 }
 
-/* The pad a press target grows by; not zone.ring, which reshapes a drag's value. @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
-{
-    if (!press_answers(obj)) return false;
-    *pad = zone_pad(obj);
-    return true;
-}
+/* No object answers a press (a record's pad is tree_grab_pad), so an object row has none. @req UI-65 */
+bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad) { return (void) obj, (void) pad, false; }
 
 /* The port's own read; at the lift a gate a patch held flips (local_flip). */
 static lv_indev_read_cb_t s_zone_inner;

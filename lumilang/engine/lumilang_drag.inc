@@ -63,15 +63,8 @@ enum { DRAG_KEEP, DRAG_RESTORE, DRAG_CLEAR, DRAG_SPRING, DRAG_FLING };
 static lv_obj_t *drag_obj(void) { return s_drag.obj; }
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 
-/* The press landed on a tap inside or over the drag, not on the drag itself. */
-static bool drag_on_tap(void)
-{
-#if LUMILANG_RECORDS
-    if (s_drag_hooks.hosts(s_drag.obj)) return s_drag_hooks.on_tap();
-#endif
-    lv_obj_t *a = lv_indev_get_active_obj();
-    return a && a != s_drag.obj && press_answers(a);
-}
+/* The press landed on a tap inside or over the drag, not on the drag itself; only a record's drag has one. */
+static bool drag_on_tap(void) { return s_drag_hooks.hosts(s_drag.obj) && s_drag_hooks.on_tap(); }
 
 static uint8_t chain_take(lv_obj_t *o)
 {
