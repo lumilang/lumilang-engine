@@ -18,6 +18,8 @@ typedef enum {
     COST_WORK_UNITS,           /* code edges executed, engine and LVGL: a fuzz perf build only, else 0 */
     COST_POOL_BUILT,           /* pool taken (free_size's drop) once drawn, against the screen before */
     COST_POOL_PEAK,            /* the most taken meanwhile, drawing included: the fuzz allocator only, else 0 */
+    COST_HEAP_BUILT,           /* heap held once drawn, against the screen before, where records live: a counted heap only, else 0 */
+    COST_HEAP_PEAK,            /* the most held meanwhile, drawing included */
     COST_POOL_ESTIMATE,        /* budget_check()'s charge for the document */
     COST_NODES,                /* widgets built: the caller's, from lumilang_report_t */
     COST_NODES_ESTIMATE,       /* widgets budget_check() counted */

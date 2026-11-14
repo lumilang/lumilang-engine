@@ -218,10 +218,94 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     return parent;
 }
 
+/* Whether record `at` paints anything itself, as tree_draw() draws it: a kind other than a box, row, col, spacer or
+ * group (its shapes are tree_ink()'s), a look, a fill or border, a shadow, a scrollbar, a placeholder's bars or a focus ring. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach */
+static bool tree_paints_self(uint16_t at)
+{
+    const tree_node_t *record = &s_tree.n[at];
+#if LUMILANG_FILL
+    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
+#endif
+    return (record->kind > TK_SPACER && record->kind != TK_SHAPES) || record_get_look(record) || record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record)
+        || (record_get_press_kind(record) & TREE_PLACEHOLDER) || (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || tree_shadow_reach(at)
+        || tree_focus_ringed(at);
+}
+
+/* A flip's repaint: more areas than a group's four, which fold a screen-filling panel's into most of the screen, and
+ * well under LVGL's 32, past which it repaints the screen whole. */
+#define TREE_INK_AREAS 8
+typedef struct { lv_area_t area[TREE_INK_AREAS]; int count; } tree_ink_t;
+
+/* A group's shapes inside `within`, added to `ink`; false: a scene's items. */
+/* @cost O(scenes + shapes x pts x instr) per call; as shapes_layout and shapes_painted */
+static TREE_LEAF bool tree_group_ink(shapes_t *group, const lv_area_t *within, tree_ink_t *ink)
+{
+    shapes_dirty_t drawn = { .n = 0 };
+    lv_area_t content;
+    if (s_tree_scene.owns(group)) return false;
+    shapes_layout(group);   /* shown before it ever drew: laid out as its draw would, which repaints its shapes */
+    shapes_painted(group, false, &drawn);
+    shapes_kept_box(group, &content);
+    for (int area_index = 0; area_index < drawn.n; area_index++) {
+        lv_area_t area = area_on_screen(&drawn.a[area_index], &content);
+        if (line_area_clip(&area, within)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &area);
+    }
+    return true;
+}
+
+/* What record `at`'s subtree paints inside `clip`, added to `ink`: a record that paints nothing itself is what its
+ * group's shapes and its shown children paint inside its box, as the shipped subtree_ink(); false: not known (a part
+ * not built yet, a scene). */
+/* @cost O(nodes x (tracks + areas) + shapes x pts x instr) per call; nodes = the subtree, depth <= LUMILANG_MAX_DEPTH, as tree_paint_area, areas_add and tree_group_ink; bounded: each record's group is read once, so a shape counts once over the subtree @req UI-92 */
+static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    lv_area_t in;
+    if (record->bound & TREE_UNBUILT) return false;
+    if (tree_paints_self(at)) {
+        tree_paint_area(record, tree_shape_reach(at), &in);
+        if (lv_area_intersect(&in, &in, clip)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &in);
+        return true;
+    }
+    tree_area(record, &in);
+    if (!lv_area_intersect(&in, &in, clip)) return true;
+    shapes_t *group = tree_group_of(at);
+    if (group && !tree_group_ink(group, &in, ink)) return false;
+    for (uint16_t child = record->first; child != TREE_NONE; child = s_tree.n[child].next)
+        if (tree_shown(&s_tree.n[child]) && !tree_ink(child, &in, ink)) return false;
+    return true;
+}
+
+/* What record `at`'s subtree paints repainted, the copies holding it stale; its paint area where that is not known. */
+/* @cost O(nodes x (tracks + areas) + shapes x pts x instr + areas x areas) per call; as tree_ink, tree_invalidate and tree_inv; bounded: <= TREE_INK_AREAS areas, each through tree_inv once */
+static void tree_ink_repaint(uint16_t at)
+{
+    static const lv_area_t everywhere = { LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MAX, LV_COORD_MAX };
+    tree_ink_t ink = { .count = 0 };
+    if (!tree_ink(at, &everywhere, &ink)) {
+        tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+        return;
+    }
+    tree_copy_touch(at);   /* compose: the copies holding it are stale */
+    for (int area_index = 0; area_index < ink.count; area_index++) tree_inv(&ink.area[area_index]);
+}
+
+/* Whether record `at`, which moved, drew where it was and draws where it is: neither when it or a record above it is
+ * hidden (a hide repaints at its flip, before the layout), nor when one of them showed in this patch (its ink repaints
+ * once laid out). */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_moved_drew(uint16_t at)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (!tree_shown(&s_tree.n[at]) || (record_get_press_kind(&s_tree.n[at]) & TREE_JUST_SHOWN)) return false;
+    return true;
+}
+
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box. Inlined: a relayout runs it for every record that moved. */
-/* @cost O(areas x areas) per record; as tree_inv; areas <= TREE_INV_MAX */
-static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
+ * repaint, each grown by what it draws past its box. */
+/* @cost O(tracks + areas x areas) per record; as tlook_grow_of and tree_inv; areas <= TREE_INV_MAX */
+static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
@@ -234,8 +318,9 @@ static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv
     tree_inv(now);
 }
 
-/* The entered tree laid out again; what moved repaints where it was and where it is. */
-/* @cost O(nodes x areas x areas) per relayout; as tree_layout_all, then every record once through tree_inv; areas <= TREE_INV_MAX */
+/* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
+ * patch what it paints where it now stands. */
+/* @cost O(nodes x (depth + areas x areas) + inks) per relayout; as tree_layout_all, tree_moved_drew and tree_moved_inv on every record, tree_ink_repaint on each shown; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
 {
     lv_area_t *was = lumilang_malloc((sizeof(lv_area_t) + sizeof(int16_t)) * s_tree.count);
@@ -253,10 +338,20 @@ static void tree_relayout(void)
             if (length_was[at] != record_get_extent(&s_tree.n[at])) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
-        tree_moved_inv(at, was ? &was[at] : NULL, &now);
-        if (!was) break;   /* no room to compare: the root's box, the whole screen */
+        if (!was) {
+            tree_moved_inv(at, NULL, &now);   /* no room to compare: the root's box, the whole screen */
+            break;
+        }
+        if (tree_moved_drew(at)) tree_moved_inv(at, &was[at], &now);
+        else tree_copy_touch(at);   /* compose: the copies holding it are stale all the same */
     }
     free(was);
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        tree_node_t *record = &s_tree.n[at];
+        if (!(record_get_press_kind(record) & TREE_JUST_SHOWN)) continue;
+        record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) & ~TREE_JUST_SHOWN));
+        if (tree_shown_up(at)) tree_ink_repaint(at);
+    }
 }
 
 /* render_tree()'s build in the records-only build: the document whole from records on `parent`, a screen or a sheet's
@@ -462,9 +557,13 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
 {
     if (!grown && !tree_hidden(context, &s_tree.n[at], node)) return true;
     *relayout = true;
-    if (!(s_tree.n[at].bound & TREE_SHOW_REFUSED)) return !tree_route_up() && tree_show(context, at, node, now, grown);   /* motion: with a route up only a build routes again */
-    s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
-    return false;
+    if (s_tree.n[at].bound & TREE_SHOW_REFUSED) {
+        s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
+        return false;
+    }
+    if (tree_route_up() || !tree_show(context, at, node, now, grown)) return false;   /* motion: with a route up only a build routes again */
+    if (!grown) record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TREE_JUST_SHOWN));   /* a grown list drew before: its rows repaint as moved */
+    return true;
 }
 
 /* A state change at record `at`, what it reads of its classes. With no pick, or a pick held to the figure the record
@@ -497,16 +596,18 @@ static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
 }
 
-/* Record `at` hid or showed at a state change: it repaints (with a line's caps or an arc's edge), its looks read the
- * state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
-/* @cost O(entries x tracks x entries x sets + areas x areas) per flip; as tlook_binds and tlook_reshown */
+/* Record `at` hid or showed at a state change: what it paints repaints (a record that paints nothing itself, what its
+ * children paint: a screen-filling col swapped for another is its texts, not the screen), on a hide now and on a show
+ * once laid out; its looks read the state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
+/* @cost O(nodes x tracks + entries x tracks x entries x sets + areas x areas) per flip; as tree_ink_repaint, tlook_binds and tlook_reshown */
 static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t now)
 {
-    tree_node_t *r = &s_tree.n[at];
-    tree_invalidate(r, tree_shape_reach(at));
-    if (!record_get_look(r)) return;
-    tlook_binds(c, r, now);
-    if (hidden_was) tlook_reshown(s_tree.look[record_get_look(r) - 1], now);
+    tree_node_t *record = &s_tree.n[at];
+    if (hidden_was) record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TREE_JUST_SHOWN));
+    else tree_ink_repaint(at);
+    if (!record_get_look(record)) return;
+    tlook_binds(c, record, now);
+    if (hidden_was) tlook_reshown(s_tree.look[record_get_look(record) - 1], now);
 }
 
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
