@@ -206,7 +206,7 @@ static bool transition_read(ctx_t *context, lumiv_t property_name, lumiv_t durat
  * to `min`, which bound_value() (lumilang.c) already does for every other bound
  * magnitude and which now means rest; it used to fall to `max`. */
 /* @cost O(names) per node; names = state names */
-static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
+static void apply_flow(ctx_t *c, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
 {
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
     cnt = clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
