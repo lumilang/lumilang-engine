@@ -121,26 +121,39 @@ LUMIM_FN float fx_sin_u(int32_t u)
     return (float) fixed_sine_q27(u) * (1.0f / (32768.0f * FX_STEPS));
 }
 
-/* round(fmod(degrees, 360) x 4096), halves away from zero, in -FX_TURN..FX_TURN, exactly, from the double's bits (a float's degrees
- * are a double's); NaN and the infinities read 0. @cost O(shift / 32) per call; shift <= 88, a float's 2^128 degrees: bounded */
+/* (`high` x 2^32 + `low`) mod FX_TURN for `high` under 2^21, 11 bits a step: FX_TURN under 2^21 keeps each in 32 bits. */
+LUMIM_FN uint32_t turn_remainder(uint32_t high, uint32_t low)
+{
+    uint32_t rest = high % FX_TURN;
+    rest = (rest << 11 | low >> 21) % FX_TURN;
+    rest = (rest << 11 | (low >> 10 & 0x7FFu)) % FX_TURN;
+    return (rest << 10 | (low & 0x3FFu)) % FX_TURN;
+}
+
+/* round(fmod(degrees, 360) x 4096), halves away from zero, in -FX_TURN..FX_TURN, exactly, from the double's bits in 32-bit words (a float's degrees
+ * are a double's); NaN and the infinities read 0. @cost O(shift / 11) per call; shift <= 88, a float's 2^128 degrees: bounded */
 LUMIM_CALL int32_t fixed_turn_steps_double(double degrees)
 {
-    uint64_t bits;
-    memcpy(&bits, &degrees, sizeof bits);
-    int exponent = (int) (bits >> 52 & 0x7FF);
+    _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the double's high word is its second");
+    uint32_t words[2];
+    memcpy(words, &degrees, sizeof words);
+    uint32_t low = words[0], high = words[1], magnitude = 0;
+    int exponent = (int) (high >> 20 & 0x7FFu);
     if (exponent == 0x7FF) return 0;
-    uint64_t mantissa = (bits & (((uint64_t) 1 << 52) - 1)) | (exponent ? (uint64_t) 1 << 52 : 0), magnitude = 0;
+    bool negative = high >> 31;
+    high = (high & 0xFFFFFu) | (exponent ? 1u << 20 : 0u);   /* the mantissa's top 21 bits over `low` */
     int shift = (exponent ? exponent : 1) - 1075 + 12;   /* |degrees| x 4096 = mantissa x 2^shift */
-    if (shift >= 0) {   /* whole steps: the mantissa's remainder, doubled up 32 bits at a time */
-        magnitude = mantissa % FX_TURN;
-        for (; shift > 0; shift -= 32) magnitude = (magnitude << (shift < 32 ? shift : 32)) % FX_TURN;
-    } else if (shift >= -53) {   /* `fraction` bits of a step: one turn's worth of it, rounded half up once; under half a step is 0 */
+    if (shift >= 0) {   /* whole steps: the mantissa's remainder, doubled up 11 bits at a time */
+        magnitude = turn_remainder(high, low);
+        for (; shift > 0; shift -= 11) magnitude = (magnitude << (shift < 11 ? shift : 11)) % FX_TURN;
+    } else if (shift >= -53) {   /* the steps over `fraction` bits, a turn's worth of them, and the bit under them rounds up */
         int fraction = -shift;
-        uint64_t period = (uint64_t) FX_TURN << (fraction < 32 ? fraction : 32);   /* from 33 bits, more than any mantissa */
-        if (fraction <= 32 && mantissa >= period) mantissa %= period;
-        magnitude = (mantissa + ((uint64_t) 1 << (fraction - 1))) >> fraction;
+        uint32_t whole_high = fraction < 32 ? high >> fraction : 0u;
+        uint32_t whole_low = fraction < 32 ? low >> fraction | high << (32 - fraction) : high >> (fraction - 32);
+        uint32_t half = fraction <= 32 ? low >> (fraction - 1) & 1u : high >> (fraction - 33) & 1u;
+        magnitude = turn_remainder(whole_high, whole_low) + half;
     }
-    return bits >> 63 ? -(int32_t) magnitude : (int32_t) magnitude;
+    return negative ? -(int32_t) magnitude : (int32_t) magnitude;
 }
 
 /* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, and from there the
