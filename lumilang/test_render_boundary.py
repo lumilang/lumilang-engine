@@ -524,15 +524,13 @@ ALLOW = {
         "walks the built tree and injects synthetic input for the control "
         "channel, rather than asking lumilang_dump for either"),
     "panel/main/panel_confirm.c": (MIGRATE,
-        "the board-settings test (HW-73) shows one target at a time on lv_layer_top() and reads every pointer "
-        "press, hit or miss, with its time and place, from the input device; migrates once lumilang has a named "
-        "system layer and a press event carrying its point"),
+        "the board-settings test (HW-73) puts its picture up as a lumilang overlay document but reads every pointer "
+        "press, hit or miss, with its time and place, from the input device on an lv_timer; migrates once lumilang "
+        "has a press event carrying its point and a timer of its own"),
     "panel/main/confirm_pattern.c": (MIGRATE,
-        "the board-settings test's picture (HW-73, HW-106): corner targets, marks, the code and a one-bit dither "
-        "strip drawn straight into the confirm layer, split from panel_confirm.c so a host test renders it; "
-        "migrates with it, once lumilang has a named system layer and a node that draws a 1-bit bitmap 1:1"),
-    "panel/main/confirm_pattern.h": (MIGRATE,
-        "the picture's lv_obj_t handles; goes with confirm_pattern.c"),
+        "the board-settings test's picture (HW-73, HW-106) is a lumilang document, but it measures its lines with "
+        "lv_text_get_size() to pick the fonts that fit its band and asks the input devices whether keys exist; "
+        "migrates once lumilang.h can say how high a text sets in a role"),
     "panel/main/net_console.c": (MIGRATE,
         "draws the on-glass console overlay directly on lv_layer_top()"),
 
