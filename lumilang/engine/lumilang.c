@@ -1201,12 +1201,15 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty themed screen; `old`'s scroll offsets kept for restore_scroll(). */
+/* An empty themed screen; `old`'s scroll offsets kept for restore_scroll() and the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
     s_n_keep = 0;
-    if (old) collect_scroll(old);
+    if (old) {
+        collect_scroll(old);
+        tree_scroll_keep(old);
+    }
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);

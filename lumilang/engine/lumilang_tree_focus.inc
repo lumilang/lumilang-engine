@@ -274,7 +274,7 @@ static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
     tree_scroll_room(a, &before, &after);
     int32_t to = (down ? f->y - (a->y + record_get_padding(a, 0)) : f->x - (a->x + record_get_padding(a, 3))) - ahead;
     int32_t past = (down ? f->y + f->h - (a->y + a->h - record_get_padding(a, 2)) : f->x + f->w - (a->x + a->w - record_get_padding(a, 1))) - ahead;
-    if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, record_get_scroll(a) + to, LV_MAX(before + after, 0)));
+    if (to < 0 || past > 0) tree_scroll_to(a, record_get_scroll(a) + to);
 }
 
 /* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis: each scrolling ancestor moves
