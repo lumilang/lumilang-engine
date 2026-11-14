@@ -1039,7 +1039,7 @@ static void tree_area(const tree_node_t *r, lv_area_t *a)
     lv_area_set(a, r->x, r->y, r->x + r->w - 1, r->y + r->h - 1);
 }
 
-/* An image record's scales in its box by its fit, as picture_fit() sets the image object's. */
+/* An image record's scales in its box by its fit (picture_fit_scales()). */
 static void tree_fit_scales(const tree_node_t *r, int32_t *scale_x, int32_t *scale_y)
 {
     picture_fit_scales(r->w, r->h, LV_MAX((int32_t) record_get_picture(r)->header.w, 1), LV_MAX((int32_t) record_get_picture(r)->header.h, 1), tree_fit(r), scale_x, scale_y);
@@ -1094,7 +1094,7 @@ static int32_t tree_float_whole(int32_t v)
 }
 
 /* lround((`whole` x 2^27 - (`a` x `sine_a` - `b` x `sine_b`)) / 2^36): a freed picture's offset on one axis, where
- * look_image_place() rounds whole / 512 less the half source pixel its pivot misses, turned (the sines of 2^27). */
+ * `whole` 512ths less the half source pixel the whole-pixel pivot misses, turned (the sines of 2^27). */
 static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int32_t b, int32_t sine_b)
 {
     tree_wide_t turned = tree_wide_less(tree_wide_product(a, sine_a), tree_wide_product(b, sine_b));
@@ -1105,11 +1105,11 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
-/* How an image record's picture is drawn, as lv_image described its own: its scales, pivot, turn
- * and area. At rest by its fit about its corner (picture_fit()). Freed by a look (tlook_turn_put()) as
- * look_image_place() places the object's: at its fit's scale times the look's about its source's centre, turned, that
- * centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot misses is carried turned and scaled in
- * the offset, in whole numbers where that function reads floating point (the same sines, as the floats it reads). */
+/* How an image record's picture is drawn: its scales, pivot, turn and area. At rest by its fit about its corner
+ * (tree_fit_scales(), picture_place()). Freed by a look (tlook_turn_put()): at its fit's scale times the look's about
+ * its source's centre, turned, that centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot
+ * misses is carried turned and scaled in the offset (tree_turned_offset()), in whole numbers on 32-bit halves, the
+ * sines of 2^27 as tree_float_whole() takes them from fixed_sine_q27(). */
 /* @cost O(1) per call; bounded: tree_float_whole drops at most 4 bits */
 static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
 {
