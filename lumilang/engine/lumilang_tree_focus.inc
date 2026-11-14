@@ -60,7 +60,7 @@ static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
 /* @cost O(depth) per draw of the focused record; depth <= LUMILANG_MAX_DEPTH */
 static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
 {
-    if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO || !tree_focus_ringed(at)) return;
+    if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO) return;
     const tree_node_t *record = &s_tree.n[at], *painted = record;
     while (painted && record_get_background_opacity(painted) < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
     ring_band_in(layer, box, tree_focus_radius(at), ring_width(record->state & TST_EDITED), painted ? record_get_background(painted) : ring_fill(s_tree.root));
