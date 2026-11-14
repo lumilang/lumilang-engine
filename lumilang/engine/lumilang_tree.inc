@@ -288,9 +288,13 @@ static tree_t *s_tree_list;                        /* the trees alive, the newes
  * places); no text, paint, press, look, hosted group, line or copy is made. */
 static bool s_tree_trial;
 
-/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, and how far the
- * lists it adds to had come: all past these goes when it closes. */
-static struct { uint16_t record, lay, readings, frames, icons, blocks; uint8_t flags; } s_tree_tried;
+/* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
+typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
+
+/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, how far the lists it
+ * adds to had come (all past these goes when it closes), and the records it read and let go of already, which count
+ * against TREE_MAX as if held. */
+static struct { uint16_t record, frames, dropped; uint8_t flags; tree_mark_t mark; } s_tree_tried;
 
 static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
 
