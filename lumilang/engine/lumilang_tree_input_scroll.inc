@@ -96,9 +96,18 @@ static void tree_scroll_put(tree_node_t *r, int32_t offset)
     if (offset == record_get_scroll(r)) return;
     record_set_scroll(r, (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX));
     uint16_t at = (uint16_t) (r - s_tree.n);
-    if (tree_virt_of(at)) s_tree_looks.window(at);   /* a list realised as it scrolls: its window's items in its slots */
+    if (tree_virt_of(at)) s_tree_looks.window(NULL, at);   /* a list realised as it scrolls: its window's items in its slots */
     tree_layout(at);
     tree_invalidate(&s_tree.n[at], 0);
+}
+
+/* `offset` held to the scroller's range, as LVGL holds an object's scroll. */
+/* @cost O(nodes + areas x areas) per move; as tree_scroll_put */
+static void tree_scroll_to(tree_node_t *scroller, int32_t offset)
+{
+    int32_t before, after;
+    tree_scroll_room(scroller, &before, &after);
+    tree_scroll_put(scroller, tree_clamp(0, offset, LV_MAX(before + after, 0)));
 }
 
 /* @cost O(nodes + areas x areas) per frame; as tree_scroll_put */
@@ -390,32 +399,27 @@ static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *fro
     }
 }
 
-/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one: the default theme's pad 7, apply_scroll()'s 1.5 mm width. */
-static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
+/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one: the default theme's pad 7, apply_scroll()'s 1.5 mm width; false: none. */
+static bool tree_scrollbar_down(const tree_node_t *record, lv_area_t *bar)
 {
     int32_t before, after;
-    if (!tree_scroll_down(r) || !tree_scrolls(r)) return;
-    tree_scroll_room(r, &before, &after);
-    if (before <= 0 && after <= 0) return;
+    if (!tree_scroll_down(record) || !tree_scrolls(record)) return false;
+    tree_scroll_room(record, &before, &after);
+    if (before <= 0 && after <= 0) return false;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = mm_milli_px(1500), least = LV_DPX(10);
-    int32_t track = r->h - 2 * space, content = r->h + before + after;
-    int32_t length = LV_MIN(LV_MAX(track * r->h / LV_MAX(content, 1), least), r->h), spare = track - length;
-    int32_t top = r->y + space, bottom = r->y + r->h - 1 - space;
-    lv_area_t bar = { r->x + r->w - space - thick, top, r->x + r->w - 1 - space, bottom - 1 };
+    int32_t track = record->h - 2 * space, content = record->h + before + after;
+    int32_t length = LV_MIN(LV_MAX(track * record->h / LV_MAX(content, 1), least), record->h), spare = track - length;
+    int32_t top = record->y + space, bottom = record->y + record->h - 1 - space;
+    *bar = (lv_area_t) { record->x + record->w - space - thick, top, record->x + record->w - 1 - space, bottom - 1 };
     if (before + after > 0) {
-        bar.y1 = top + spare - spare * after / (before + after);
-        bar.y2 = bar.y1 + length - 1;
-        tree_bar_hold(top, bottom, least, &bar.y1, &bar.y2);
+        bar->y1 = top + spare - spare * after / (before + after);
+        bar->y2 = bar->y1 + length - 1;
+        tree_bar_hold(top, bottom, least, &bar->y1, &bar->y2);
     }
-    lv_draw_rect_dsc_t paint;
-    lv_draw_rect_dsc_init(&paint);
-    paint.bg_color = token_by_id(LUMIVV_MUTED);
-    paint.bg_opa = tree_bar_opacity(r, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
-    paint.radius = LV_RADIUS_CIRCLE;
-    lv_draw_rect(layer, &paint, &bar);
+    return true;
 }
 
-/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_draw_scrollbar_down()) repaints: its content's length
+/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_scrollbar_down()) repaints: its content's length
  * moved, as lv_obj_scrollbar_invalidate() repaints an object's; one that scrolls both ways repaints whole. */
 /* @cost O(areas x areas) per call; as tree_inv */
 static void tree_bar_invalidate(const tree_node_t *r)
@@ -436,21 +440,21 @@ static int32_t tree_placeholder_over(const tree_node_t *r) { return 2 * (s_box.c
  * the default theme's pad 7 and width 5 in its own colour (box_look_made() keeps it), each bar's track kept clear of
  * the other bar. */
 /* @cost O(depth x tracks) per draw; as tlook_fade */
-static void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *r)
+static TREE_LEAF void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *record)
 {
-    int32_t over = tree_placeholder_over(r);
+    int32_t over = tree_placeholder_over(record);
     if (over <= 0) return;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5)), least = LV_DPX(10);
-    int32_t track = r->w - 2 * space - thick;
-    int32_t from = space, to = from + LV_MIN(LV_MAX(track * r->w / (r->w + over), least), r->w) - 1;
-    tree_bar_hold(space, r->w - 1 - thick - space, least, &from, &to);
+    int32_t track = record->w - 2 * space - thick;
+    int32_t from = space, to = from + LV_MIN(LV_MAX(track * record->w / (record->w + over), least), record->w) - 1;
+    tree_bar_hold(space, record->w - 1 - thick - space, least, &from, &to);
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.bg_color = s_box.card_bar;
-    paint.bg_opa = tlook_fade(r, s_box.card_bar_opa);
+    paint.bg_opa = tlook_fade(record, s_box.card_bar_opa);
     paint.radius = LV_RADIUS_CIRCLE;
-    int32_t far = r->w - space - thick;
-    lv_area_t across = { r->x + from, r->y + far, r->x + to, r->y + far + thick - 1 }, down = { r->x + far, r->y + from, r->x + far + thick - 1, r->y + to };
+    int32_t far = record->w - space - thick;
+    lv_area_t across = { record->x + from, record->y + far, record->x + to, record->y + far + thick - 1 }, down = { record->x + far, record->y + from, record->x + far + thick - 1, record->y + to };
     lv_draw_rect(layer, &paint, &across);
     lv_draw_rect(layer, &paint, &down);
 }

@@ -59,15 +59,6 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
     return out;
 }
 
-/* The tree that draws in place of `object`'s children, when its entry points may run. */
-/* @cost O(trees) per object; trees = the trees alive */
-static tree_t *tree_drawing(const lv_obj_t *object)
-{
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree->root == object && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
 static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && (record_get_press_kind(r) & TREE_IMAGE_CAPTION); }
 
@@ -377,7 +368,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     char buffer[LUMILANG_TEXT_MAX];
     bool reads = false;
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);
-    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(text) ? bound(&c, text) : text, text, buffer, sizeof buffer, &reads);
+    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, text, buffer, sizeof buffer, &reads);
     repeat_scope_swap(&c, &frame);
     lv_point_t size = tree_text_size(r);
     row->area.x1 = r->x + r->w / 2 - size.x / 2;
@@ -774,6 +765,42 @@ bool lumilang_tree_reveal_debug(const char *id, size_t length, lv_area_t *box, l
     if (moved >= 0) tree_debug_names(moved, scrolled, scrolled_room, NULL, 0);
     tree_leave(was);
     return true;
+}
+
+/* A test's scroller by name: the record the document calls `id` if it scrolls, for lumilang_tree_scroll_debug(); NULL none. */
+/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
+void *lumilang_tree_scroller_debug(const char *id, size_t length)
+{
+    tree_t *tree;
+    int at = tree_find_record(id, length, &tree);
+    return at >= 0 && tree_scrolls(&tree->n[at]) ? &tree->n[at] : NULL;
+}
+
+/* LVGL's scroll_to on a record scroller: put at `offset` px along its axis at once, held to its content; returns its
+ * last offset, its list's window in *window if asked (NULL none). */
+/* @cost O(nodes + areas x areas) per call; as tree_scroll_put */
+int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window)
+{
+    tree_t *was = tree_enter_of(scroller);
+    tree_node_t *record = scroller;
+    int32_t before, after;
+    tree_scroll_room(record, &before, &after);
+    int32_t end = LV_MAX(0, before + after);
+    tree_scroll_put(record, tree_clamp(0, offset, end));
+    const tree_virt_t *list = tree_virt_of((uint16_t) (record - s_tree.n));
+    if (window) *window = list ? &list->pub : NULL;
+    tree_leave(was);
+    return end;
+}
+
+/* The records of every tree alive. */
+/* @cost O(trees) per call */
+uint32_t lumilang_tree_records_debug(void)
+{
+    uint32_t records = 0;
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree_live(tree)) records += tree->count;
+    return records;
 }
 
 /* The dump asks every object for its records from the first tree built on. */

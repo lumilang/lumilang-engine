@@ -50,6 +50,7 @@ typedef struct {
     bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw() */
     bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
     bool (*free)(shapes_t *group);                            /* scene_record_free() */
+    bool (*owns)(const shapes_t *group);                      /* scene_record_owns() */
     const shapes_t *(*flow_group)(const line_draw_t *line);   /* scene_flow_group(): the scene a flow line is drawn in */
 } tree_scene_hooks_t;
 static const tree_scene_hooks_t s_tree_scene;
@@ -396,7 +397,7 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value, false);
     if (state_binding(value) && lumiv_eased(value) && !s_tree_trial) {
-        ease_track(value.h, ease_of(value, 0), have->value, false);
+        ease_keep(value.h, ease_of(value, 0), have->value, 0, false);
         have->ease = ease_slot_of(value);
     }
     return true;
@@ -464,11 +465,10 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
     return tree_turn_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
 }
 
-/* motion: an eased `rotate` that reads the state keeps a slot for its sweep, as lumip_add_scoped() seeds one for an
- * object's line: a patch then reads the turn through it (rotate_value(): ease_live()) and each frame of the sweep
- * feeds the line (tree_turns_eased()). False: no slot could be kept in a part first shown by a patch (ease_track()
- * tracks in a recording build only); the object path builds the document again there (gate_build(): s_ease_missed),
- * and so does the show turned back. */
+/* motion: an eased `rotate` that reads the state keeps a slot for its sweep: a patch then reads the turn through it
+ * (rotate_value(): ease_live()) and each frame of the sweep feeds the line (tree_turns_eased()). False: no slot could
+ * be kept in a part first shown by a patch (ease_track() tracks in a recording build only); tree_show() refuses that
+ * part ("ease") and the document is built again. */
 /* @cost O(eases + program) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track and tree_turn_reads */
 static bool tree_turn_tracked(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {

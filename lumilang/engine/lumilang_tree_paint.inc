@@ -120,26 +120,33 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     lv_draw_rect(layer, &paint, &knob);
 }
 
+/* A scroller's bar: across, lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at
+ * LV_DPI_DEF, x density as the theme's), faded by its looks; down, tree_scrollbar_down()'s. */
 /* @cost O(depth x tracks) per draw; as tlook_fade */
-static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
+static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *record)
 {
-    /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's) */
-    int32_t content = record_get_extent(r) + record_get_side_padding(r, 1) + record_get_side_padding(r, 3);
-    if (!(r->flags & TF_SCROLL_X) || content <= r->w) return;
-    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
-    int32_t length = LV_MIN(LV_MAX((r->w - 2 * space) * r->w / content, LV_DPX(10)), r->w);
-    int32_t room = r->w - 2 * space - length, right = content - r->w - record_get_scroll(r);
-    int32_t x = r->x + space + room - lumim_scale_truncated(room, right, content - r->w);
-    lv_area_t bar = { x, r->y + r->h - space - thick, x + length - 1, r->y + r->h - 1 - space };
-    tree_bar_hold(r->x + space, r->x + r->w - 1 - space, LV_DPX(10), &bar.x1, &bar.x2);
+    lv_area_t bar;
+    bool across = record->flags & TF_SCROLL_X;
+    if (across) {
+        int32_t content = record_get_extent(record) + record_get_side_padding(record, 1) + record_get_side_padding(record, 3);
+        if (content <= record->w) return;
+        int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
+        int32_t length = LV_MIN(LV_MAX((record->w - 2 * space) * record->w / content, LV_DPX(10)), record->w);
+        int32_t room = record->w - 2 * space - length, right = content - record->w - record_get_scroll(record);
+        int32_t x = record->x + space + room - lumim_scale_truncated(room, right, content - record->w);
+        bar = (lv_area_t) { x, record->y + record->h - space - thick, x + length - 1, record->y + record->h - 1 - space };
+        tree_bar_hold(record->x + space, record->x + record->w - 1 - space, LV_DPX(10), &bar.x1, &bar.x2);
+    } else if (!tree_scrollbar_down(record, &bar)) return;
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.bg_color = token_by_id(LUMIVV_MUTED);
-    paint.bg_opa = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70;
-    paint.bg_opa = tlook_fade(r, tree_bar_opacity(r, paint.bg_opa));
+    paint.bg_opa = tree_bar_opacity(record, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
+    if (across) paint.bg_opa = tlook_fade(record, paint.bg_opa);
     paint.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &paint, &bar);
 }
+
+#define TREE_UNFILLED ((1u << TK_SLIDER) | (1u << TK_BAR) | (1u << TK_TOGGLE) | (1u << TK_INPUT))   /* kinds that draw their box as a track */
 
 /* The box lv_obj_draw() gives the record's object, as lv_obj_init_draw_rect_dsc() fills it: its colour under its
  * `background-opacity`, its ramp, its radius and its border, each faded by its looks and under the recolour. A card's
@@ -169,9 +176,9 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
  * rectangle: its colour or ramp, and its border unless that comes after the children. A label's is its text object's
  * box, its text inside the padding; a bar and a slider draw theirs as their track. */
 /* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
-static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
+static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE || record->kind == TK_INPUT) return;   /* controls: a field draws its box with its edge */
+    if ((1u << record->kind) & TREE_UNFILLED) return;   /* controls: a field draws its box with its edge */
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
@@ -190,7 +197,7 @@ static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const l
 
 /* A card's border over its children, as lv_obj_draw()'s DRAW_POST draws it after the scrollbar. */
 /* @cost O(depth x tracks) per call; as tree_box_paint */
-static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
+static TREE_LEAF void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
     if (!tree_border_width(record) || !tree_border_after(record)) return;
     lv_draw_rect_dsc_t paint;
@@ -251,23 +258,23 @@ static void tree_draw_alt(lv_layer_t *layer, const tree_node_t *r, const lv_area
 
 /* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture or its `alt`. */
 /* @cost O(bytes + depth + readings + log hosts + shapes x pts x rows x w) per draw; as tree_draw_text, tree_draw_reading, tlook_layer_opa and tree_draw_group */
-static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
+static TREE_LEAF void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t recolor)
 {
-    const tree_node_t *r = &s_tree.n[at];
-    if (r->kind == TK_LABEL) tree_draw_text(layer, r, box, false, rc);
-    else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, box, true, rc);
-    else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, box, rc);
-    else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa), tlook_layer_opa(layer, r));   /* compose: under its ancestors' opacity */
-    else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
-    else if (r->kind == TK_ARC) {
-        tree_draw_arc(layer, at, box, rc);
-        tree_draw_text(layer, r, box, true, rc);   /* controls: its `text`, centred, under its children */
+    const tree_node_t *record = &s_tree.n[at];
+    if (record->kind == TK_LABEL) tree_draw_text(layer, record, box, false, recolor);
+    else if (record->kind == TK_BUTTON) tree_draw_text(layer, record, box, true, recolor);
+    else if (record->kind == TK_SLIDER || record->kind == TK_BAR) tree_draw_reading(layer, record, box, recolor);
+    else if (record->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(recolor.color, recolor.opa), tlook_layer_opa(layer, record));   /* compose: under its ancestors' opacity */
+    else if (TK_SHAPE_KIND(record->kind)) tree_draw_line(layer, at, lv_color_to_32(recolor.color, recolor.opa));   /* shapes */
+    else if (record->kind == TK_ARC) {
+        tree_draw_arc(layer, at, box, recolor);
+        tree_draw_text(layer, record, box, true, recolor);   /* controls: its `text`, centred, under its children */
     }
-    else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
-    else if (r->kind == TK_INPUT) tree_draw_field(layer, at, box, rc);
-    else if (r->kind == TK_IMAGE && record_get_picture(r)) {   /* its picture, or its caption in the same slot */
-        if (record_get_press_kind(r) & TREE_IMAGE_CAPTION) tree_draw_alt(layer, r, box, rc);
-        else tree_draw_image(layer, r, rc);
+    else if (record->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, recolor);   /* controls */
+    else if (record->kind == TK_INPUT) tree_draw_field(layer, at, box, recolor);
+    else if (record->kind == TK_IMAGE && record_get_picture(record)) {   /* its picture, or its caption in the same slot */
+        if (record_get_press_kind(record) & TREE_IMAGE_CAPTION) tree_draw_alt(layer, record, box, recolor);
+        else tree_draw_image(layer, record, recolor);
     }
 }
 
@@ -284,6 +291,21 @@ static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_
 }
 
 static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON || r->kind == TK_ARC; }   /* shapes: an arc centres its children */
+
+/* The layer `inner` drawn into `layer`, scaled by `scale` about `box`'s centre, its picture `reach`, clipped to `area`. */
+static TREE_LEAF void tree_layer_down(lv_layer_t *layer, lv_layer_t *inner, const lv_area_t *box, const lv_area_t *reach,
+                                      const lv_area_t *area, int32_t scale)
+{
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.pivot.x = box->x1 + lv_area_get_width(box) / 2 - inner->buf_area.x1;
+    image.pivot.y = box->y1 + lv_area_get_height(box) / 2 - inner->buf_area.y1;
+    image.scale_x = image.scale_y = scale;
+    image.antialias = lv_display_get_antialiasing(layer->display);
+    image.image_area = *reach;
+    image.src = inner;
+    lv_draw_layer(layer, &image, area);
+}
 
 typedef void tree_draw_fn(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc);
 
@@ -321,15 +343,7 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
     if (!inner) return false;
     inner->user_data = (void *) (uintptr_t) (at + 1u);
     draw(inner, c, at, &area, rc);
-    lv_draw_image_dsc_t image;
-    lv_draw_image_dsc_init(&image);
-    image.pivot.x = box.x1 + lv_area_get_width(&box) / 2 - inner->buf_area.x1;
-    image.pivot.y = box.y1 + lv_area_get_height(&box) / 2 - inner->buf_area.y1;
-    image.scale_x = image.scale_y = scale;
-    image.antialias = lv_display_get_antialiasing(layer->display);
-    image.image_area = reach;
-    image.src = inner;
-    lv_draw_layer(layer, &image, &area);
+    tree_layer_down(layer, inner, &box, &reach, &area, scale);
     return true;
 }
 
@@ -362,7 +376,6 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
             for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, rc);
         layer->_clip_area = here;
         tree_draw_scrollbar(layer, r);
-        tree_draw_scrollbar_down(layer, r);
         if (record_get_press_kind(r) & TREE_PLACEHOLDER) tree_draw_placeholder_bars(layer, r);
     }
     tree_draw_border_after(layer, r, &box, grow, rc);
