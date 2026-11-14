@@ -358,11 +358,11 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
 
 /* What record `at` draws over its children: a scroller's bar, a placeholder's bars, a card's border after them and the
  * ring's paper band; each out-of-line leaf is called only for a record that has one. Inlined: no frame of its own. */
-static inline __attribute__((always_inline)) void tree_draw_over(lv_layer_t *layer, uint16_t at, lv_area_t *box, int32_t grow, tree_recolor_t rc)
+static inline void tree_draw_over(lv_layer_t *layer, uint16_t at, const tree_node_t *r, bool container,
+                                                                lv_area_t *box, int32_t grow, tree_recolor_t rc)
 {
-    const tree_node_t *r = &s_tree.n[at];
-    if (tree_container(r) && tree_scrolls(r)) tree_draw_scrollbar(layer, r);
-    if (tree_container(r) && (record_get_press_kind(r) & TREE_PLACEHOLDER)) tree_draw_placeholder_bars(layer, r);
+    if (container && tree_scrolls(r)) tree_draw_scrollbar(layer, r);
+    if (container && (record_get_press_kind(r) & TREE_PLACEHOLDER)) tree_draw_placeholder_bars(layer, r);
     if (tree_border_width(r)) tree_draw_border_after(layer, r, box, grow, rc);
     if (tree_focus_ringed(at)) tree_draw_ring_band(layer, at, box);   /* focus: the ring's paper band on 1-bit glass */
 }
@@ -390,13 +390,14 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, grow, rc);
     tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
-    if (tree_container(r)) {
+    bool container = tree_container(r);
+    if (container) {
         lv_area_t kids;
         if (lv_area_intersect(&kids, &box, clip))
             for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, rc);
         layer->_clip_area = here;
     }
-    tree_draw_over(layer, at, &box, grow, rc);
+    tree_draw_over(layer, at, r, container, &box, grow, rc);
     layer->_clip_area = clip_was;
 }
 
