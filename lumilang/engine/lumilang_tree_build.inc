@@ -337,13 +337,12 @@ static void record_set_keys(tree_node_t *record, uint32_t keys)
     }
 }
 
-/* The key buckets a record's build or patch reads are noted from here (s_rd_on) until tree_keys_close(); what was
+/* The key buckets a record's build or patch reads are noted from here (KEYS_NOTING) until tree_keys_close(); what was
  * being noted comes back for it. @req DEV-3 */
 LUMIV_INLINE uint32_t tree_keys_open(void)
 {
-    uint32_t outer = (s_rd_on ? ~LUMIP_KEYS_ALL : 0u) | s_rd_keys;
-    s_rd_on = true;
-    s_rd_keys = 0;
+    uint32_t outer = s_rd_keys;
+    s_rd_keys = KEYS_NOTING;
     return outer;
 }
 
@@ -351,10 +350,9 @@ LUMIV_INLINE uint32_t tree_keys_open(void)
  * keys it read before), and the noting goes on as it was (`outer`): a child's reads stay the child's. */
 static void tree_keys_close(uint16_t at, uint32_t outer)
 {
-    uint32_t was = record_get_keys(&s_tree.n[at]);
-    if ((was | s_rd_keys) != was) record_set_keys(&s_tree.n[at], was | s_rd_keys);
-    s_rd_keys = outer & LUMIP_KEYS_ALL;
-    s_rd_on = (outer & ~LUMIP_KEYS_ALL) != 0;
+    uint32_t was = record_get_keys(&s_tree.n[at]), read = s_rd_keys & LUMIP_KEYS_ALL;
+    if ((was | read) != was) record_set_keys(&s_tree.n[at], was | read);
+    s_rd_keys = outer;
 }
 
 /* tree_add() past record `at`'s place: its `hidden`, its read and its children's. */
