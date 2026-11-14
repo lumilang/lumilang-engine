@@ -286,7 +286,7 @@ static uint32_t *tlook_key(const tlook_t *l) { return (uint32_t *) (tlook_own_tr
 static look_entry_t *tlook_own_entries(const tlook_t *l) { return (look_entry_t *) ((char *) tlook_key(l) + TLOOK_KEY_ROOM); }
 static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlook_own_entries(l) + l->n_own); }
 
-/* @req UI-157 What a block of shared looks keeps of its own: the definition (the copy whose block holds the entries and sets) the
+/* @req UI-74 What a block of shared looks keeps of its own: the definition (the copy whose block holds the entries and sets) the
  * look index of the copy whose state they hold now, a copy its definition's; then that copy's state while another holds
  * them, `holds | wants << 1` an entry, then each entry's `keys`. After a definition's sets; where a copy's entries would be. */
 typedef struct {
