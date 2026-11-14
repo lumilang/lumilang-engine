@@ -82,8 +82,8 @@ typedef struct {
     uint16_t fs;             /* the scope its document's entries were collected in */
     uint8_t n_tracks;
     uint8_t n_own, n_own_tracks;
-    uint8_t native;          /* 1 + its kind's table (s_tl_kind); 0: no native looks, and no tlook_nat_t */
     uint8_t opa;             /* the record's stated `opacity`, cover without one */
+    uint8_t native : 2;      /* 1 + its kind's table (s_tl_kind); 0: no native looks, and no tlook_nat_t */
     bool moving : 1, fresh : 1;   /* moving: its document looks; fresh: not on the glass yet, so a look that is on snaps */
     bool carried : 1;        /* fresh, but its document looks run on from a rebuild's glass (tlook_restore) */
     bool native_moving : 1;
@@ -93,6 +93,7 @@ typedef struct {
     bool shares : 1;         /* its document entries and sets are one copy's of its component, read by every copy (tlook_share_take()); a copy holds none: n_own_sets 0 */
     bool unlayered : 1;      /* its scale's layer did not fit the pool, so it is drawn untransformed (tlook_layer_guard()) */
 } tlook_t;
+_Static_assert(sizeof(tlook_t) <= 16, "every look block carries a tlook_t: a field past 16 B costs each one");
 
 /* What only native looks (a button's, a slider's) read, after the tlook_t of a block with `native`. */
 typedef struct {
@@ -154,6 +155,7 @@ static int32_t tlook_at(const tlook_move_t *t, uint32_t e)
 
 /* The native looks: [0] a button's, [1] a native slider's (its knob grown while pressed); filled as a build reads the kind. */
 static tlook_kind_t s_tl_kind[2];
+_Static_assert(sizeof s_tl_kind / sizeof s_tl_kind[0] < 4, "tlook_t's native holds 1 + a kind's index in two bits");
 
 static const tlook_kind_t *tlook_kind(const tlook_t *l) { return l->native ? &s_tl_kind[l->native - 1] : NULL; }
 
