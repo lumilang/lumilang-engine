@@ -151,14 +151,10 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
 static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *area)
 {
     if (s_tree_kinds.drawing) return;
-    lv_area_t cut = *area, box;
+    lv_area_t cut = *area;
     const tree_node_t *r = tree_host_record(group);
-    if (!r) return;
-    for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]) {
-        tree_area(r, &box);
-        if (!tree_shown(r) || !lv_area_intersect(&cut, &cut, &box)) return;
-    }
-    s_tree_compose.copy_touch((uint16_t) (tree_host_record(group) - s_tree.n));   /* compose: the copies holding the group are stale */
+    if (!r || !tree_cut_up(r, &cut)) return;
+    s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
     else cache_hear_repaint(s_tree.root, &cut), lv_inv_area(NULL, &cut);   /* compose: heard, as tree_inv() has it */
 }
@@ -261,40 +257,25 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     layer->opa = opa_was;
 }
 
-/* Whether the first draw reaches record `at`: it and every record above it shown, its box meeting the screen through
- * every box above it, as tree_draw() clips a container's children to its box. */
-/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
-static bool tree_first_drawn(uint16_t at)
-{
-    lv_area_t seen = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 }, box;
-    for (; at != TREE_NONE; at = s_tree.n[at].parent) {
-        tree_area(&s_tree.n[at], &box);
-        if (!tree_shown(&s_tree.n[at]) || !lv_area_intersect(&seen, &seen, &box)) return false;
-    }
-    return true;
-}
-
-/* The groups the first draw reaches laid out before the build's memory verdict, so a short layout refuses the document
- * whole; the draw lays out the rest when it reaches them. @req UI-160 @req DEV-24 */
-/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_first_drawn and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
+/* The groups of the tree on `root` the first draw reaches laid out, so that draw reads records only: each record above
+ * shown, its box meeting the glass and every box above it (one off the glass fails at once). The draw lays out the
+ * rest when it reaches them. @req UI-160 */
+/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_cut_up and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 static void tree_groups_layout(const lv_obj_t *root)
 {
-    uint8_t building = s_building;
-    s_building = 0;   /* what the layout compiles a patch reads again: kept past the build's trim (lumis_trim()) */
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
         if (tree->dead || tree->root != root || !tree->kinds.count) continue;
+        const lv_area_t glass = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
-            if (host->kind != TK_SHAPES || !tree_first_drawn(host->record)) continue;
-            shapes_t *group = host->group;
-            lumiv_t node = lumiv_at_scope(group->doc, group->node, group->scope);
-            if (!lumiv_ok(lumiv_get(node, LUMIK_CAMERA))) shapes_layout(group);   /* a scene lays out as it draws */
+            if (host->kind != TK_SHAPES || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws */
+            lv_area_t seen = glass;
+            if (tree_cut_up(&s_tree.n[host->record], &seen)) shapes_layout(host->group);
         }
         s_tree_kinds.drawing = false;
         tree_leave(was);
     }
-    s_building = building;
 }
 
 /* A state change, read by record `at`'s group: what moved repaints, as the group's patch entry has it. */
