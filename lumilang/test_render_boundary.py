@@ -225,7 +225,6 @@ RENDERER = [
     "panel/main/images/lumilang_img_skip_forward.c",
     "lumilang/engine/lumilang_document.inc",
     "lumilang/engine/lumilang_screen.inc",
-    "lumilang/engine/lumilang_layer.inc",
     "lumilang/engine/lumilang_focus.inc",
     "lumilang/engine/lumilang_budget.inc",
     "lumilang/engine/lumilang_tree.inc",

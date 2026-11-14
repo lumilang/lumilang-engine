@@ -642,10 +642,7 @@ static void edit_key(lumilang_key_role_t r)
 /* ------------------------------------------------------------------ keys */
 
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
-/* layers: Back asks the records first: a document's layers are records of its screen's tree (tree_layers_back()). */
-#define layers_back() (tree_layers_back() || layers_back())
-
-/* @cost O(looks x entries x tracks x node_sets) per back; as edit_end, focus_move and layers_back */
+/* @cost O(looks x entries x tracks x node_sets) per back; as edit_end, focus_move and tree_layers_back */
 bool lumilang_focus_back(void)
 {
     focus_stop_t f = s_focus ? focused() : stop_obj(NULL);
@@ -660,13 +657,13 @@ bool lumilang_focus_back(void)
         focus_move(stop_obj(h));
         return true;
     }
-    return layers_back();   /* @req UI-111 */
+    return tree_layers_back();   /* @req UI-111 */
 }
 
-/* @cost O(layers) per back; as layers_back */
+/* @cost O(trees x (layers + keys + locals + fp x names)) per back; as tree_layers_back */
 bool lumilang_back(void)
 {
-    return lumilang_keyboard_back() || layers_back();
+    return lumilang_keyboard_back() || tree_layers_back();
 }
 
 /* The shown sheet of record stops nearest the top above index `at`, else `top`: it confines as a sheet of objects does. */
