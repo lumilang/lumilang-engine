@@ -1030,7 +1030,8 @@ static int stroke_cap_steps(int32_t width, int *first)
     return steps;
 }
 
-static inline int32_t q15mul(int32_t a, int32_t b) { return (int32_t) (((int64_t) a * b + (1 << 14)) >> 15); }
+/* (`q15` x `value` + 2^14) >> 15 for |`q15`| <= 2^15, exactly in 32 bits: `value` split at bit 15, each part's product fits. */
+static inline int32_t q15mul(int32_t q15, int32_t value) { return q15 * (value >> 15) + ((q15 * (value & 0x7FFF) + (1 << 14)) >> 15); }
 
 /* rast_stroke()'s outline: Q8 points (RAST_PX), a Q15 unit tangent from one integer sqrt (lumim_isqrt, lumilang_imath.h),
  * integers on every chip (#3312). */
@@ -1055,13 +1056,13 @@ static uint8_t outline_q(int32_t ax0, int32_t ay0, int32_t bx0, int32_t by0, int
     p[n++] = (rast_pt_t) { ax + normal_x, ay + normal_y };
     for (int i = 0; i < k; i++) {
         int32_t cosine = STROKE_CAP[first + i].cosine, sr = q15mul(STROKE_CAP[first + i].sine, r);
-        p[n++] = (rast_pt_t) { ax + q15mul(cosine, normal_x) - q15mul(sr, tx), ay + q15mul(cosine, normal_y) - q15mul(sr, ty) };
+        p[n++] = (rast_pt_t) { ax + q15mul(cosine, normal_x) - q15mul(tx, sr), ay + q15mul(cosine, normal_y) - q15mul(ty, sr) };
     }
     p[n++] = (rast_pt_t) { ax - normal_x, ay - normal_y };
     p[n++] = (rast_pt_t) { bx - normal_x, by - normal_y };
     for (int i = 0; i < k; i++) {
         int32_t cosine = STROKE_CAP[first + i].cosine, sr = q15mul(STROKE_CAP[first + i].sine, r);
-        p[n++] = (rast_pt_t) { bx - q15mul(cosine, normal_x) + q15mul(sr, tx), by - q15mul(cosine, normal_y) + q15mul(sr, ty) };
+        p[n++] = (rast_pt_t) { bx - q15mul(cosine, normal_x) + q15mul(tx, sr), by - q15mul(cosine, normal_y) + q15mul(ty, sr) };
     }
     p[n++] = (rast_pt_t) { bx + normal_x, by + normal_y };
     return n;
