@@ -587,11 +587,11 @@ static void rast_release(void)
 /* @cost O(pts) per fill; pts <= 32 */
 static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n)
 {
-    uint32_t high = 0, low = 0;   /* twice the signed area: n terms under 2^39 each */
-    for (uint8_t i = 0; i < n; i++) {
-        const rast_pt_t *p = &pt[i], *q = &pt[(i + 1) % n];
+    uint32_t high = 0, low = 0;   /* twice the signed area about pt[0]: n - 2 terms under 2^41 each */
+    for (uint8_t i = 1; i + 1 < n; i++) {
+        int32_t px = pt[i].x - pt[0].x, py = pt[i].y - pt[0].y, qx = pt[i + 1].x - pt[0].x, qy = pt[i + 1].y - pt[0].y;
         uint32_t term_high, term_low;
-        fixed_cross_wide(p->x, q->y, q->x, p->y, &term_high, &term_low);
+        fixed_cross_wide(px, qy, qx, py, &term_high, &term_low);
         low += term_low;
         high += term_high + (low < term_low);
     }
