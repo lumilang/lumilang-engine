@@ -890,7 +890,7 @@ static lumip_entry_t *lumip_add_in_scope(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip
 /* @cost O(1) per entry; bounded: a node's keys */
 static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
 {
-    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
+    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, kind == LUMIP_AT ? EASE_ANY : EASE_GRID, false);
 }
 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
@@ -1694,7 +1694,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     s.px = LUMILANG_PX(size_in_range_int(s.px, s.pct ? -LUMILANG_SIZE_MAX : 0));
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
-    *moving = (int32_t) lround(ease_live(v.h, ease_of(v, i), *moving));
+    *moving = ease_whole(v.h, ease_of(v, i), *moving);
     return s;
 }
 
@@ -2163,7 +2163,7 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     for (int k = 0; k < 2; k++) {
         if (!polar && at_written_units(comp[k], &units[k])) continue;
         v[k] = at_coord(c, comp[k], i, total, reads);
-        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], false);
+        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], EASE_ANY, false);
         v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
         if (!polar) units[k] = (int32_t) lround(v[k] * AT_UNIT);
     }

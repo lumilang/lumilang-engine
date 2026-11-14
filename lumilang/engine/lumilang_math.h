@@ -374,4 +374,25 @@ LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negativ
     return negative ? -value : value;
 }
 
+/* An ease's sweep, from + (to - from) x p / 1024, as steps x 2^-drop rounded half away from zero (lround() of the exact
+ * value); |from|, |to| <= 2^29, 0 <= p <= 1300 (an overshoot's peak), 0 <= drop <= 21 keep every step in int32. @req UI-49 */
+LUMIM_FN int32_t fixed_sweep(int32_t from, int32_t to, int32_t p, int drop)
+{
+    int32_t span = to - from, part = (span & 1023) * p;
+    int32_t whole = from + (span >> 10) * p + (part >> 10);   /* hazard: >> of a negative floors (gcc's arithmetic shift) */
+    uint32_t below = ((uint32_t) whole & ((1u << drop) - 1u)) << 10 | (uint32_t) (part & 1023), half = 1u << (drop + 9);
+    whole >>= drop;
+    return whole + (below > half || (below == half && whole >= 0));
+}
+
+/* The finest shift, at most `finest`, at which `value` x 2^shift stays within +-2^29 (fixed_sweep()'s range), from the
+ * float's exponent with no floating-point operation; `finest` for 0. */
+LUMIM_FN int fixed_sweep_shift(float value, int finest)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int exponent = (int) (bits >> 23 & 0xFFu), fit = 155 - exponent + !(bits & 0x7FFFFFu);   /* a power of two reaches 2^29 */
+    return exponent && fit < finest ? fit : finest;
+}
+
 #endif
