@@ -121,10 +121,16 @@ def known_kinds_body(src):
 def renderer_node_props(src):
     out = set(re.findall(r'P\(\w+, node, (LUMIK_[A-Z0-9_]+)\)', src))
     out |= set(re.findall(r'lumiv_get\(node, (LUMIK_[A-Z0-9_]+)\)', src))
+    # The records' tree_key() reads a layout key and padding off the node (through P()), any other key off the classes.
+    reader = re.search(r"static lumiv_t tree_key\(.*?\n\}\n", src, re.S)
+    assert reader and all(shape in reader.group(0) for shape in ("class_key_index(key) >= 0) return P(", "key == LUMIK_PADDING ? P(")), \
+        "tree_key() no longer reads a layout key and padding off the node in the shape read here"
+    off_node = renderer_table(src, "CLASS_IDX1") | {"padding"}
+    keyed = spell(re.findall(r'(?:tree_key|tree_length)\(\w+, node, (LUMIK_[A-Z0-9_]+)\)', src)) & off_node
     # KNOWN_KINDS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.
     known = set(re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', known_kinds_body(src)))
-    return spell(out), spell(known)
+    return spell(out) | keyed, spell(known)
 
 
 # The K_* bits generated/lumilang_tables.h's KNOWN_KINDS is written with.
