@@ -535,21 +535,6 @@ ALLOW = {
         "the picture's lv_obj_t handles; goes with confirm_pattern.c"),
     "panel/main/net_console.c": (MIGRATE,
         "draws the on-glass console overlay directly on lv_layer_top()"),
-    "panel/main/ui_recycler.c": (MIGRATE,
-        "the swipe strip (UI-23) builds its own screen, a scrolling track, "
-        "two panes and a sizer, and reads lv_obj_get_scroll_x() to know which "
-        "pages to realise. It is here with a route rather than a shrug: the "
-        "strip is already expressible as a lumilang document - SPEC.md's "
-        "`scroll: x` with `snap: child` on a `row`, whose children are "
-        "full-size pages - and what stands in the way is two additions to "
-        "lumilang.h. One is a node lookup by id, so lumilang_load_into() can be "
-        "pointed at a page; ctrl_channel.c hand-walks the tree for exactly "
-        "that and is on this list one line up for it, so the lookup retires "
-        "part of two entries. The other is a settle notification saying which "
-        "page the snap landed on - `emit_change` already exists for a value "
-        "and a scrolling container that emits its settled child is the same "
-        "idea. With both, this file keeps only which two pages hold "
-        "documents, which is the one thing that is genuinely its own"),
 
     # The host tiers. plugin/host/board/ is the port and is above; these
     # are the tiers that drive a built tree from outside it.
@@ -603,7 +588,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 18
+EXPECTED_MIGRATE = 17
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)

@@ -84,19 +84,6 @@ static void tree_copy_moved(void)
     for (uint16_t at = 0; at < s_tree.copy_count; at++) surf_stale(&s_tree.copy[at].surface);
 }
 
-/* Whether the record's own fill hides all that lies under its box. */
-/* @lv-obj-del CA1 cache_opaque,paint_opaque: lv_obj_get_ext_draw_size*2 lv_obj_get_style_radius*2 lv_obj_get_style_bg_opa -> tree_copy_covers */
-/* @lv-obj-del CA1 cache_opaque: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_grad_opa lv_obj_get_style_bg_main_opa -> tree_copy_covers */
-static bool tree_copy_covers(const tree_node_t *record)
-{
-    if (record_get_radius(record)) return false;
-#if LUMILANG_FILL
-    const tree_paint_t *paint = tree_paint_of(record);
-    if (paint && paint->fill) return paint_covers(paint->fill);
-#endif
-    return record_get_background_opacity(record) >= LV_OPA_MAX;
-}
-
 /* Whether record `above`'s background is one opaque plain colour all over `box`. */
 /* @lv-obj-del CA1 plain_over: lv_obj_get_coords lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_image_src lv_obj_get_style_bg_opa -> tree_copy_plain */
 /* @lv-obj-del CA1 plain_over: lv_obj_get_style_border_width lv_obj_get_style_radius -> tree_copy_plain */
@@ -202,7 +189,7 @@ static void tree_copy_ground(uint16_t at, const lv_area_t *box, const lv_area_t 
     const tree_node_t *record = &s_tree.n[at];
     bool boxed = !memcmp(box, reach, sizeof *box);
     bool layered = tlook_fade(record, LV_OPA_COVER) < LV_OPA_MAX || tlook_darken_of(record).opa;
-    ground->own = boxed && tree_copy_covers(record);
+    ground->own = boxed && tree_fill_covers(record);
     ground->base = (lv_color_t) { 0 };
     ground->found = boxed && !layered && (ground->own || tree_copy_base(at, box, &ground->base));
 }
