@@ -37,10 +37,11 @@ static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_
     return lumilang_motion_eased(d, ease_curve_of(spec), ms > 0 ? (uint32_t) ms : 0);
 }
 
+/* @cost O(eases) per retarget; as ease_tick */
 static lumilang_motion_t ease_motion(ease_slot_t *s)
 {
     lumiv_t b = lumiv_at_scope(s_doc_owned, s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* the slot's scope */
-    uint32_t now = lv_tick_get(), last = now - ((now - s->last_ms) & EASE_TICKS);   /* hazard: a gap of 2^24 ms or more reads 2^24 ms short */
+    uint32_t now = ease_tick(), last = now - ((now - s->last_ms) & EASE_TICKS);
     lumilang_motion_t m = ease_motion_of(lumiv_get(b, LUMIK_EASE), &last, &s->interval_ms);
     s->last_ms = last & EASE_TICKS;
     return m;
@@ -48,6 +49,7 @@ static lumilang_motion_t ease_motion(ease_slot_t *s)
 
 /* `s` toward `to` from `from`, both steps x 2^-`shift`: from where the value is now, not where the last sweep was headed;
  * a finger's write lands at once, past the ease. */
+/* @cost O(eases) per retarget; as ease_tick */
 static void ease_go(ease_slot_t *s, int32_t from, int32_t to, int shift)
 {
     lv_anim_delete(s, s_patch_hooks.ease_frame);
