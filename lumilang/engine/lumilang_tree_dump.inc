@@ -16,7 +16,7 @@ static int tree_virt_item(uint16_t at)
     return frame ? (int) frame->packed - 1 : -1;
 }
 
-/* What a dump gives field record `at` as its text: what it shows, a password's bullets (lumilang_input_text()). */
+/* What a dump gives field record `at` as its text: what it shows, a password's bullets. */
 /* @cost O(options x chars) per call; as input_shown */
 static const char *tree_field_shown(uint16_t at)
 {
