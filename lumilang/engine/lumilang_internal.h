@@ -141,6 +141,9 @@ static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
 static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
 static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
+static inline bool lumiv_is_program(lumiv_t v) { return lumiv_type(v) == LUMIN_PROGRAM; }
+/* Not a literal: an object (`$`, `expr`, a pick) or a value program. */
+static inline bool lumiv_is_bound(lumiv_t v) { return (unsigned) (lumiv_type(v) - LUMIN_OBJECT) <= LUMIN_PROGRAM - LUMIN_OBJECT; }
 /* A `points` array the parser packed (luminode_pack_points): its pair count, else 0; the pairs are luminode_packed_pair()'s. */
 static inline unsigned lumiv_packed_len(lumiv_t v) { return lumiv_ok(v) && luminode_packed(v.d, v.h) ? luminode_packed_len(v.d, v.h) : 0u; }
 static inline bool lumiv_is_arr(lumiv_t v)  { return lumiv_type(v) == LUMIN_ARRAY; }
@@ -655,17 +658,13 @@ static bool outer_name(const luminode_doc_t *d, uint16_t as, const char *name, u
     return len == al || *total;
 }
 
-/* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt, ge, le}.
- * Schema-scoped to $defs/bound_size (a box's own `height`) and $defs/flag
- * (`hidden`, `disabled`), which truthy() reads. @req UI-41 */
+/* A value program, or a kept `{"expr": "...", min, max, ease}` with a text. @req UI-41 */
 static inline bool lumiv_is_expr_binding(lumiv_t v)
 {
-    if (!lumiv_is_obj(v)) return false;
-    lumiv_t e = lumiv_get(v, LUMIK_EXPR);
-    if (!lumiv_is_str(e)) return false;
-    unsigned len = 0;
-    lumiv_span(e, &len);
-    return len > 0;
+    if (lumiv_is_program(v)) return true;
+    lumiv_t text = lumiv_is_obj(v) ? lumiv_get(v, LUMIK_EXPR) : lumiv_none();
+    const char *chars = lumiv_is_str(text) ? lumiv_span(text, NULL) : NULL;
+    return chars && *chars;
 }
 
 /* READ_STATE | READ_TICK for a value read in scope `s`: a param that is a number reads nothing, as it is a literal in
@@ -678,13 +677,17 @@ static uint8_t s_building;   /* a screen or sheet build is open: what it alone r
 static bool value_number(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, float *out, bool *reads);   /* lumilang_value_use.inc: a parameter's value read inside a value */
 static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s, int depth);   /* lumilang_scope.inc */
 
-/* Whether `v` is a value string: an `expr` holding a brace. */
-static inline bool value_is(lumiv_t v)
+/* Node `node`'s program text, for a scan by node: a value program's, or an `expr` string's span; else NULL. */
+static inline const char *luminode_program_text(const luminode_doc_t *doc, uint16_t node, unsigned *length)
 {
-    unsigned len = 0;
-    const char *src = lumiv_is_obj(v) ? lumiv_span(lumiv_get(v, LUMIK_EXPR), &len) : NULL;
-    return src && memchr(src, '{', len);
+    const char *program = luminode_program(doc, node);
+    if (!program) return luminode_key(doc, node) == LUMIK_EXPR ? luminode_span(doc, node, length) : NULL;
+    *length = (unsigned) strlen(program);
+    return program;
 }
+
+/* Whether `v` is a value string: a kept `expr` is a bare expression, even one holding a brace. */
+static inline bool value_is(lumiv_t v) { return lumiv_is_program(v); }
 
 /* A percentage held to 0-100, NaN to 0: a polar `at` placed from a radius and an angle. @req UI-43 */
 static inline double line_pt_clamp_pct(double pct)

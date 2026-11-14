@@ -648,10 +648,7 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
     s_theme_literal = false;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
     if (err != LUMILANG_OK) return err;
-    /* Layout first: scrolling to an offset means nothing until the content has
-     * a height. */
     lv_obj_update_layout(scr);
-    if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
     if (err != LUMILANG_OK) layers_clear();
@@ -986,21 +983,26 @@ int lumilang_fast_debug(int *eases)
 }
 
 #if LUMILANG_TEST_COUNTERS
-/* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
-/* @cost O(looks) per call; test-only, looks = nodes with a look */
+/* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
+/* @cost O(trees x looks) per call; test-only, as tlook_debug */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
 {
-    *nodes = *moving = 0;
     *carried = s_n_carry;
     *frames = s_look_frames;
     *visits = s_look_visits;
-    return s_look_bytes;
+    return tlook_debug(nodes, moving);
 }
 
 /* Test-only (render_harness --builds): how many times a screen was built, so a test can say a change was patched. @req UI-66 */
 int lumilang_builds_debug(void)
 {
     return s_screen_builds;
+}
+
+/* Test-only (the OS scenarios' document_room): document allocations refused since boot. @req CAP-6 */
+unsigned lumilang_mem_debug_refused(void)
+{
+    return s_mem_refused;
 }
 #endif
 
@@ -1199,12 +1201,12 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty themed screen; `old`'s scroll offsets kept for restore_scroll(). */
+/* An empty themed screen; `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
     s_n_keep = 0;
-    if (old) collect_scroll(old);
+    if (old) tree_scroll_keep(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
@@ -2039,7 +2041,7 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 #include "lumilang_scene3d.inc"
 /* What the tree parts ask of a 3D scene a record hosts (@req CI-31). */
 static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .patch = scene_record_patch, .free = scene_record_free,
-                                                 .flow_group = scene_flow_group };
+                                                 .owns = scene_record_owns, .flow_group = scene_flow_group };
 
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per host feed; as fast_patch */
 int lumilang_values_apply(void)

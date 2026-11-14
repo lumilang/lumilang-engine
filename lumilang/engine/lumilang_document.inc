@@ -29,11 +29,11 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's uint8_t fit is asserted once, at its #define (lumilang_internal.h) */
 
-/* An `expr` compiled once per distinct text of the document - its pool offset `text`, as luminode interns equal strings,
- * or with LUMIS_FORM_NODE the node of a text held in place - and read by every node, instance and line point with that
- * text; sorted by text and form. `keep`: read after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
+/* An `expr` or value program compiled once per distinct text of the document - its pool offset `text`, as luminode interns
+ * equal strings - and read by every node, instance and line point with that text; sorted by text and form. `keep`: read
+ * after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
 #define LUMIS_FORM_LINE 1u   /* compiled with a line's units (lumilang_line_expr.inc) */
-#define LUMIS_FORM_NODE 2u   /* `text` is a node handle */
+#define LUMIS_FORM_BARE 2u   /* a kept `expr`, one expression: a program's equal text is pooled at the same offset */
 typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis_expr_t;
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:

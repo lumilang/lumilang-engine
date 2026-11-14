@@ -96,7 +96,7 @@ static size_t text_bytes(lumiv_t text)
     }
     if (value_is(text)) {
         unsigned len = 0;
-        const char *src = lumiv_span(lumis_expr_src(text), &len);
+        const char *src = lumis_expr_text(text, &len);
         return value_text_bytes(src, len);
     }
     return lumiv_ok(text) ? LUMILANG_TEXT_KEY_BYTES : 0;
@@ -303,7 +303,7 @@ __attribute__((noinline)) static bool sizes_held(lumiv_t style)
     for (int key = LUMIK_WIDTH;; key = LUMIK_HEIGHT) {
         lumiv_t size = lumiv_get(style, key);
         unsigned length = 0;
-        const char *text = lumiv_span(lumis_expr_src(size), &length);
+        const char *text = lumiv_is_bound(size) ? lumis_expr_text(size, &length) : NULL;
         if (text && memchr(text, '%', length)) return true;   /* "50 % 3" too: never less */
         if (lumiv_vocab(size) == LUMIVV_PCT && luminode_int(size.d, size.h) % 100) return true;
         if (key == LUMIK_HEIGHT) return false;
@@ -401,22 +401,23 @@ static bool page_n(const char *s, const char *end, long *out)
     return digits && spaces(s, end) == end;
 }
 
-/* The `hidden` expr text of a node that may be a page: no `when`, not a repeat. */
-static lumiv_t page_expr(lumiv_t node)
+/* The `hidden` value of a node that may be a page: no `when`, not a repeat. */
+static lumiv_t page_hidden(lumiv_t node)
 {
     if (!lumiv_is_obj(node) || lumiv_ok(lumiv_get(node, LUMIK_WHEN))) return lumiv_none();
     lumiv_t t = lumiv_get(node, LUMIK_TYPE);
     if (lumiv_is_str(t) && lumiv_vocab(t) == LUMIVV_REPEAT) return lumiv_none();
-    return lumis_expr_src(lumiv_get(node, LUMIK_HIDDEN));
+    return lumiv_get(node, LUMIK_HIDDEN);
 }
 
 /* @cost O(len) per call; len <= 200 (a `hidden` expression's text) */
 static bool page_of(lumiv_t node, page_t *pg)
 {
-    lumiv_t e = page_expr(node);
-    if (!lumiv_is_str(e)) return false;
+    lumiv_t hidden = page_hidden(node);
     unsigned len = 0;
-    const char *s = lumiv_span(e, &len), *end = s + len;
+    const char *s = lumiv_is_bound(hidden) ? lumis_expr_text(hidden, &len) : NULL;
+    if (!s) return false;
+    const char *end = s + len;
     if (len > 1 && *s == '{' && end[-1] == '}') s++, end--;   /* a value string: its one expression @req FMT-29 */
     pg->key = s = spaces(s, end);
     while (s < end && is_word(*s)) s++;
