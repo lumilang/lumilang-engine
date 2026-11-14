@@ -64,7 +64,7 @@ typedef struct {
 #define TREE_LOOK_SWAPS 4u   /* the texts fading through at one time */
 
 /* An image record its looks turn or scale: what the image object keeps of the two (lumilang_image_object.inc's rotation
- * and scale), and whether it is freed of its fit, as look_image_free() frees the object while a look moves it. In the
+ * and scale), and whether a look that moves it has freed it of its fit. In the
  * record's block ahead of its document's entries (tree_turn_of()). */
 typedef struct {
     int32_t scale;           /* freed: the look's scale it was last placed at; else the picture's own; of LV_SCALE_NONE */
@@ -317,7 +317,7 @@ static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
     }
 }
 
-/* Whether the record's own colour looks hide its native recolour, as look_filter() does on the object: a colour look
+/* Whether the record's own colour looks hide its native recolour: a colour look
  * written while the node is in a state lays a clear RECOLOR_OPA over that state's and stops its transition. */
 /* @cost O(tracks) per call; tracks <= LP__N */
 static bool tlook_filtered(const tlook_t *l)
@@ -409,7 +409,7 @@ static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
     tree_invalidate(r, 0);
 }
 
-/* The scale look an image record shows, of LV_SCALE_NONE: none when it has none, as look_scale_of() reads the object's. */
+/* The scale look an image record shows, of LV_SCALE_NONE: none when it has none. */
 /* @cost O(tracks) per call; tracks <= LP__N, as tlook_own_track */
 static int32_t tlook_scale_drawn(const tlook_t *l)
 {
@@ -425,7 +425,7 @@ static int32_t tlook_layer_scale(const tlook_t *look)
     return look->turns || look->unlayered ? LV_SCALE_NONE : tlook_scale_drawn(look);
 }
 
-/* The pool a record's layer takes now, as look_layer_bytes() counts an object's; 0 when it draws none. */
+/* The pool a record's layer takes now; 0 when it draws none. */
 /* @cost O(tracks + depth) per call; as tlook_scale_drawn and tree_shown_up */
 static uint32_t tlook_layer_need(const tlook_t *look)
 {
@@ -445,7 +445,7 @@ static uint32_t tlook_layer_chain(const tlook_t *look)
     return sum;
 }
 
-/* The peak the layers kept reach, the largest in `largest`: LVGL keeps two layer buffers alive (look_layer_peak()). */
+/* The peak the layers kept reach, the largest in `largest`: LVGL keeps two layer buffers alive. */
 /* @cost O(looks x depth x (tracks + depth)) per call; as tlook_layer_chain for each look */
 static uint32_t tlook_layer_peak(uint32_t *largest)
 {
@@ -485,7 +485,7 @@ static tlook_t *tlook_layer_largest(uint32_t *need)
     return largest;
 }
 
-/* SPEC section 5's guard on records, as look_layer_guard() keeps objects': once a scale left or reached its identity or
+/* SPEC section 5's guard on records: once a scale left or reached its identity or
  * a scaled record was built, one drawn untransformed takes its layer back with LOOK_LAYER_HYST to spare, then the
  * largest the pool cannot hold beside the others kept is drawn untransformed and logged once; each change repaints. */
 /* @cost O(looks x looks x depth x (tracks + depth)) per scale change; one tlook_layer_peak per record taken back or dropped */
@@ -495,7 +495,7 @@ static void tlook_layer_guard(void)
     s_layer_dirty = false;
     lv_mem_monitor_t pool = { 0 };
     lv_mem_monitor(&pool);
-    if (!pool.total_size) return;   /* no LVGL pool to ask, as look_layer_guard() */
+    if (!pool.total_size) return;   /* no LVGL pool to ask: the system heap's own failures are not ours */
     uint32_t largest, peak, need;
     for (uint16_t index = 0; index < s_tree.n_look; index++) {
         tlook_t *look = s_tree.look[index];
@@ -513,8 +513,8 @@ static void tlook_layer_guard(void)
     }
 }
 
-/* lumilang_look.inc's write of a turn or a scale on an image record, as look_put_own() writes them to the image object: a
- * look that moves it frees it of its fit and places it as the fit drew it (look_image_free(), look_image_place()); one
+/* lumilang_look.inc's write of a turn or a scale on an image record: a
+ * look that moves it frees it of its fit and places it as the fit drew it; one
  * that settles gives the fit back, which draws a fitted picture unturned at its fit (picture_fit()) and leaves one
  * that only lies in its box (`fit: none`) its own turn and scale. What it covered and what it covers now repaint. */
 /* @cost O(tracks + areas x areas) per write; as tlook_scale_drawn and tree_invalidate */
@@ -549,7 +549,7 @@ static void tlook_own_put(look_track_t *t, lv_style_value_t v, bool settled)
     }
     if (t->lp == LP_ROTATE && TK_SHAPE_KIND(r->kind)) {   /* shapes: the turn added to the shape's own, through its points */
         look_node_t shape = { .shape = tree_line_of(s_tl_on->rec) };
-        if (shape.shape) look_put_own(&shape, LP_ROTATE, v, settled);
+        if (shape.shape) look_put_own(&shape, LP_ROTATE, v);
         return;
     }
 #if LUMILANG_TEST_COUNTERS
@@ -903,9 +903,21 @@ static bool tlook_native_frames(tlook_t *l, uint32_t now)
     return moving;
 }
 
-/* The heartbeat's looks, and a frame's: every moving block's document looks as look_draw() runs a node's - its
+/* The heartbeat's looks, and a frame's: every moving block's document looks - its
  * timelines, an entry kept on through `min` let go, each property's frame. */
 /* @cost O(looks x entries x tracks x node_sets + looks x looks x depth x (tracks + depth)) per frame; as look_tick, look_release, look_resolve, look_frame and tlook_layer_guard; bounded: entries <= LOOK_NODE_ENTRIES */
+/* @lv-obj-del PI1 look_any,look_away,look_changed,look_draw,look_eval_keyed: lv_obj_add_event_cb lv_obj_calculate_style_text_align -> tlook_tick */
+/* @lv-obj-del PI1 look_filter,look_first_frame,look_first_frames,look_identity: lv_obj_get_child_count lv_obj_get_content_coords -> tlook_tick */
+/* @lv-obj-del PI1 look_image_fit,look_image_free,look_image_place: lv_obj_get_display lv_obj_get_ext_draw_size lv_obj_get_height*2 -> tlook_tick */
+/* @lv-obj-del PI1 look_image_resized,look_image_scale,look_layer_bytes: lv_obj_get_local_style_prop lv_obj_get_parent*2 lv_obj_get_screen -> tlook_tick */
+/* @lv-obj-del PI1 look_layer_chain,look_layer_drop,look_layer_guard,look_layer_live: lv_obj_get_state lv_obj_get_style_bg_image_src -> tlook_tick */
+/* @lv-obj-del PI1 look_layer_lp,look_layer_peak,look_layer_reput,look_layer_size: lv_obj_get_style_prop*4 lv_obj_get_style_text_font -> tlook_tick */
+/* @lv-obj-del PI1 look_layer_value,look_local,look_move,look_node_of,look_own_paint: lv_obj_get_style_text_outline_stroke_width -> tlook_tick */
+/* @lv-obj-del PI1 look_paints,look_pivot_centre,look_prop,look_put_object: lv_obj_get_width*2 lv_obj_invalidate_area lv_obj_is_visible -> tlook_tick */
+/* @lv-obj-del PI1 look_read_base,look_rest_prop,look_restate,look_rewrite: lv_obj_refresh_ext_draw_size lv_obj_remove_local_style_prop*3 -> tlook_tick */
+/* @lv-obj-del PI1 look_scale_of,look_settle_object,look_style,look_text_area: lv_obj_set_local_style_prop*3 lv_obj_set_style_transform_pivot_x -> tlook_tick */
+/* @lv-obj-del PI1 look_text_only,look_unstyle,look_waits: lv_obj_set_style_transform_pivot_y lv_obj_update_layout -> tlook_tick */
+/* @lv-obj-del PI1 slot_mem,trig_apply,trig_dip,trig_dip_of,trig_disp_gone_cb: lv_obj_get_style_prop lv_obj_set_local_style_prop*2 -> tlook_tick */
 static bool tlook_tick(uint32_t now)
 {
     bool running = false, native = false;
@@ -1322,7 +1334,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     } else if (turned) {
         moving = look_resolve(n, now);
     }
-    for (uint8_t entry_index = 0; entry_index < n->n; entry_index++) {   /* not look_waits(), as look_release() */
+    for (uint8_t entry_index = 0; entry_index < n->n; entry_index++) {   /* look_release()'s test inline */
         const look_entry_t *entry = &n->entry[entry_index];
         moving |= entry->holds && !entry->wants && !look_oneshot(entry);
     }
@@ -1453,7 +1465,7 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
 }
 
 /* A frame LVGL draws itself (its refresh timer where this file does not own the refresh, a forced lv_refr_now()) is
- * the frame at its tick, as trig_frame_cb() makes an object screen's: the looks are sampled as it starts, and what
+ * the frame at its tick: the looks are sampled as it starts, and what
  * they repaint is handed to that walk. The heartbeat's own refresh has sampled already. */
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
 
