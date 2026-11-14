@@ -608,10 +608,9 @@ static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn
 /* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
-    tree_t *tree;
-    int at = tree_find_record(id, len, &tree);
+    tree_t *was;
+    int at = tree_find_record(id, len, &was);
     if (at < 0) return false;
-    tree_t *was = tree_enter(tree);
     tree_area(&s_tree.n[at], box);
     tree_leave(was);
     return true;
@@ -622,10 +621,9 @@ bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 /* @cost O(trees x nodes x (depth + len) + looks x entries x tracks x entries x sets) per call; as tree_find_record and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
 {
-    tree_t *tree;
-    int at = tree_find_record(id, len, &tree);
+    tree_t *was;
+    int at = tree_find_record(id, len, &was);
     if (at < 0) return false;
-    tree_t *was = tree_enter(tree);
     tree_pressed((int16_t) (down ? at : -1));
     tree_leave(was);
     return true;
@@ -687,10 +685,9 @@ bool lumilang_tree_focused_debug(char *id, size_t id_room)
 /* @cost O(trees x nodes x (depth + len) + depth x (nodes + areas x areas)) per call; as tree_find_record and tree_reveal */
 bool lumilang_tree_reveal_debug(const char *id, size_t length, lv_area_t *box, lv_area_t *seen, char *scrolled, size_t scrolled_room)
 {
-    tree_t *tree;
-    int at = tree_find_record(id, length, &tree);
+    tree_t *was;
+    int at = tree_find_record(id, length, &was);
     if (at < 0) return false;
-    tree_t *was = tree_enter(tree);
     int moved = tree_reveal(&s_tree.n[at], LUMILANG_INTO_VIEW, box, seen);
     scrolled[0] = 0;
     if (moved >= 0) tree_debug_names(moved, scrolled, scrolled_room, NULL, 0);
