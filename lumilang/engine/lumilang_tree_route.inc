@@ -1,8 +1,7 @@
-/* POC, not for merge. The record path, routes: what lumilang_route.inc's glue asks of the tree for a routed line that has
- * no object (a record's, lumilang_tree_shapes.inc): its ends found among the records by id, each kept as a handle where
- * the glue keeps an object, a handle's box and id, the line's own box, the object its tree is drawn on and its
- * repaint. The router and its glue are lumilang_route.inc's and theme/lumilang_route.c's own code. Included by
- * lumilang_tree.inc after the values. */
+/* The record path, routes: what lumilang_route.inc's glue asks of the tree for a routed line (a record's,
+ * lumilang_tree_shapes.inc): its ends found among the records by id, each kept as 1 + its index, an end's box and id, the
+ * line's own box and its repaint. The router and its glue are lumilang_route.inc's and theme/lumilang_route.c's own code.
+ * Included by lumilang_tree.inc after the values. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -12,28 +11,27 @@
  * tree_patch_unbuilt()). */
 static bool tree_route_up(void) { return s_rt != NULL; }
 
-/* A record as a route's anchor: 1 + its index in the line's tree, which a build keeps (a first show adds records at
- * the array's end); NULL past the tree's records. */
-static const tree_node_t *tree_route_record(lv_obj_t *anchor)
+/* A route's anchor as its record: 1 + its index in the line's tree, which a build keeps (a first show adds records at
+ * the array's end); NULL for 0 or past the tree's records. */
+static const tree_node_t *tree_route_record(uint16_t anchor)
 {
-    uintptr_t at = (uintptr_t) anchor - 1u;
-    return anchor && at < s_tree.count ? &s_tree.n[at] : NULL;
+    return anchor && anchor <= s_tree.count ? &s_tree.n[anchor - 1u] : NULL;
 }
 
-/* find_by_id() among the records of the line's tree: the first built (a part not shown yet has no object either), as
- * a handle; NULL none. */
+/* The end named `id` among the records of the line's tree: the first built, as an anchor; 0 none. */
 /* @cost O(nodes x (depth + frames + len)) per end; as tree_named; once per end, which the glue keeps */
-static lv_obj_t *tree_route_find(const line_draw_t *line, const char *id, unsigned length)
+static uint16_t tree_route_find(const line_draw_t *line, const char *id, unsigned length)
 {
     tree_t *was = tree_enter_of_host(line);
     uint16_t found = tree_named(id, length, false);
     tree_leave(was);
-    return found == TREE_NONE ? NULL : (lv_obj_t *) (uintptr_t) (found + 1u);
+    return found == TREE_NONE ? 0 : (uint16_t) (found + 1u);
 }
 
-/* lv_obj_get_coords() of an anchor: its record's box in the line's tree; of the line itself for NULL. */
+/* An anchor's box: its record's in the line's tree; the line's own for 0. */
 /* @cost O(trees x hosts) per call; as tree_enter_of_host and tree_line_box */
-static void tree_route_box(const line_draw_t *line, lv_obj_t *anchor, lv_area_t *box)
+/* @lv-obj-del FR1 tree_route_box.arm,tree_route_screen,tree_route_repaint.arm: lv_obj_get_coords lv_obj_get_screen lv_obj_invalidate -> tree_route_box */
+static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *box)
 {
     if (!anchor) {
         tree_line_box(line, box);
@@ -46,9 +44,9 @@ static void tree_route_box(const line_draw_t *line, lv_obj_t *anchor, lv_area_t 
     tree_leave(was);
 }
 
-/* lumilang_obj_id() of an anchor: its record's id as the names arena keeps it; NULL none. */
+/* An anchor's id: its record's as the names arena keeps it; NULL none. */
 /* @cost O(trees x hosts + frames) per call; as tree_enter_of_host and tree_frame_enter */
-static const char *tree_route_id(const line_draw_t *line, lv_obj_t *anchor)
+static const char *tree_route_id(const line_draw_t *line, uint16_t anchor)
 {
     tree_t *was = tree_enter_of_host(line);
     const tree_node_t *record = tree_route_record(anchor);
@@ -64,17 +62,7 @@ static const char *tree_route_id(const line_draw_t *line, lv_obj_t *anchor)
     return id;
 }
 
-/* lv_obj_get_screen() of the line: the one object its tree is drawn on. */
-/* @cost O(trees x hosts) per call; as tree_enter_of_host */
-static lv_obj_t *tree_route_screen(const line_draw_t *line)
-{
-    tree_t *was = tree_enter_of_host(line);
-    lv_obj_t *screen = s_tree.root;
-    tree_leave(was);
-    return screen;
-}
-
-/* lv_obj_invalidate() of the line once its points were taken again: its record's box with the stroke's reach. */
+/* The line's repaint once its points were taken again: its record's box with the stroke's reach. */
 /* @cost O(trees x hosts + depth + areas x areas) per call; as tree_line_repaint */
 static void tree_route_repaint(const line_draw_t *line)
 {
