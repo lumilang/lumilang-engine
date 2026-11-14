@@ -346,7 +346,6 @@ typedef struct {
     bool control;       /* the node being read takes a press, or a record above it would */
     bool missed;        /* the node being read has a reason */
     bool repeat;        /* the node being read is a `repeat` */
-    bool unread;        /* the walk met a key the schema does not name; TV_STYLE clears it before a style and reads it after */
     int8_t kind;        /* the node being read's TK_* */
     int8_t parent;      /* its parent's TK_*, -1 none */
     int8_t found[6];    /* the reasons of the node being read, each once */
@@ -427,13 +426,16 @@ static bool tree_cover_change(int verb, lumiv_t action)
     return lumiv_is_obj(action) || lumiv_is_str(action);
 }
 
+/* A kind whose value a finger changes, which its own `on.change` reports (SPEC section 7); on any other it is unread. */
+static bool tree_kind_changes(int kind) { return kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT; }
+
 /* Whether a control's `on` verb is one its kind reports: a toggle's, a slider's and an arc's `change`; a field's
  * `submit`, which input_report() reports by name and whose `set` is written as a tap's (tree_field_submitted()). */
 /* @cost O(keys x looks) per verb; as tree_action_miss */
 static bool tree_cover_control(int kind, int key, lumiv_t verb)
 {
     if (kind == TK_INPUT && key == LUMIK_SUBMIT) return tree_action_miss(LUMIK_TAP, verb) < 0;
-    return (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT) && tree_cover_change(key, verb);
+    return tree_kind_changes(kind) && tree_cover_change(key, verb);
 }
 
 /* looks: a key of a watched change beyond its `$`, `expr` and `direction`: its timing, or a plain look on its TC_LOOK
@@ -453,7 +455,7 @@ static bool tree_cover_watch_key(tree_cover_index_t *index, int kind, lumiv_t me
 static bool tree_cover_watched(tree_cover_index_t *index, int kind, int verb, lumiv_t action)
 {
     action = lumiv_val(action);
-    if (verb != LUMIK_CHANGE || kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT || !is_cond_ref(action)) return false;
+    if (verb != LUMIK_CHANGE || tree_kind_changes(kind) || !is_cond_ref(action)) return false;
     LUMIV_FOREACH(member, action) if (!tree_cover_watch_key(index, kind, member)) return false;
     return true;
 }
@@ -479,6 +481,13 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on, int kind)
         if (tree_cover_control(kind, key, verb)) continue;
         int missed = tree_cover_on_miss(cover->index, kind, key, verb);
         if (missed < 0) continue;
+        if (key == LUMIK_CHANGE && !missed && !tree_kind_changes(kind)) {   /* no value of its own to change: unread, as report_ignored() counts a key */
+            if (cover->count) {
+                LUMILOG(W, 12, "'%.*s' on a %s is not read here", (int) sizeof "on.change" - 1, "on.change", TREE_KIND[kind].name);
+                cover->c->rep->ignored_props++;
+            }
+            continue;
+        }
         const char *name = lumilang_key_name(key), *what = lumilang_key_name(missed);
         snprintf(detail, sizeof detail, ".%s%s%s", name ? name : "other", missed ? "." : lumiv_is_obj(verb) ? "" : "=name", missed ? what ? what : "other" : "");
         tree_cover_miss(cover, "key", "on", detail);
@@ -593,6 +602,13 @@ static bool tree_when_patched(const tree_cover_key_t *row, lumiv_t patch, int ki
     }
 }
 
+/* A key the schema gives no node of `kind` (KNOWN_KINDS), or no name at all: ignored, and counted at load by
+ * report_ignored() (SPEC section 10). A class's key is held to its rows; a shapes group's keys to the group's. */
+static bool tree_cover_unread(int kind, int key, int where)
+{
+    return key == LUMIK_UNKNOWN || (where == TC_NODE && kind != TK_SHAPES && !(KNOWN_KINDS[key] & kind_of(TREE_KIND[kind].type)));
+}
+
 /* `when`: per size class, keys of this table in a plain form or one read patched; one that is not is counted. False: not that shape. */
 /* @cost O(sizes x keys x rows) per key; as tree_cover_row over each size's keys, sizes <= 8; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS */
 static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what)
@@ -602,10 +618,7 @@ static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int 
         if (!lumiv_is_obj(size)) return false;
         LUMIV_FOREACH(patch, size) {
             int key = lumiv_key(patch);
-            if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) {
-                cover->unread |= key == LUMIK_UNKNOWN;
-                continue;
-            }
+            if (key == LUMIK_NONE || tree_cover_unread(kind, key, where)) continue;
             const tree_cover_key_t *inner = tree_cover_row(cover->index, key, kind, where);
             if (kind == TK_SHAPES && !inner) continue;   /* the group's own key, read by lumilang_shapes.inc on both paths */
             if (!(inner && (inner->where & where) && (inner->kinds & TCK(kind))
@@ -636,9 +649,7 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
         return true;
     case TV_STYLE:
         if (!lumiv_is_obj(member)) return false;
-        cover->unread = false;
         tree_cover_members(cover, member, kind, TC_CLASS, "class");
-        if (cover->unread && cover->count) count_ignored_style_body(cover->c, member, "(inline)", 8, false, true, NULL);   /* as report_ignored() names them (`states`, SPEC 10) */
         return true;
     case TV_ON:
         if (lumiv_is_obj(member)) tree_cover_on(cover, member, kind);
@@ -751,10 +762,7 @@ static void tree_cover_motion(tree_cover_t *cover, lumiv_t on, int kind)
 static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what)
 {
     int key = lumiv_key(member);
-    if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) {
-        cover->unread |= key == LUMIK_UNKNOWN;
-        return;
-    }
+    if (key == LUMIK_NONE || tree_cover_unread(kind, key, where)) return;
     const tree_cover_key_t *row = tree_cover_row(cover->index, key, kind, where);
     const char *name = lumilang_key_name(key);
     char detail[12];
@@ -850,6 +858,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind < 0) return tree_cover_unknown(cover, type);
+    if (cover->count) report_ignored(c, node, lumiv_vocab(type), TREE_KIND[kind].name);
     cover->kind = (int8_t) kind;
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     cover->control |= tree_cover_pressed(node, kind);
