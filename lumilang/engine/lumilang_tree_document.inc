@@ -298,9 +298,9 @@ static bool tree_moved_drew(uint16_t at)
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box. Inlined: a relayout runs it for every record that moved. */
-/* @cost O(areas x areas) per record; as tree_inv; areas <= TREE_INV_MAX */
-static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
+ * repaint, each grown by what it draws past its box. */
+/* @cost O(tracks + areas x areas) per record; as tlook_grow_of and tree_inv; areas <= TREE_INV_MAX */
+static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
