@@ -204,17 +204,23 @@ static void rast_edge_row_runs(rast_row_t *r, int32_t xt, int32_t xb, int32_t d,
 }
 
 /* Floor division by a positive `d`. */
-static inline int64_t rast_floordiv(int64_t n, int64_t d)
-{
-    return n >= 0 ? n / d : -((-n + d - 1) / d);
-}
-
 static inline int32_t rast_floordiv32(int32_t n, int32_t d)
 {
     return n >= 0 ? n / d : -((-n + d - 1) / d);
 }
 
-#define RAST_EDGE_32 (1 << 19)   /* an edge under 2048 px each way is stood in 32 bits: no 64-bit divide on a board */
+/* floor(`value` x `times` / `divisor`) modulo 2^32 for `divisor` > 0, its remainder in *rest: an edge's x and step past
+ * RAST_EDGE_32, exactly as a 64-bit product, in 32 bits (the products here wrap; the remainder lies in [0, divisor)). */
+static __attribute__((noinline)) int32_t edge_scaled_floor(int32_t value, int32_t times, int32_t divisor, int32_t *rest)
+{
+    uint32_t whole = (uint32_t) lumim_scale_truncated(times, value, divisor);
+    int32_t left = (int32_t) ((uint32_t) value * (uint32_t) times - whole * (uint32_t) divisor);
+    if (left < 0) whole--, left += divisor;
+    *rest = left;
+    return (int32_t) whole;
+}
+
+#define RAST_EDGE_32 (1 << 19)   /* an edge under 2048 px each way is stood by divides alone, a longer one by edge_scaled_floor() */   // namecheck: ok RAST_ is the rasteriser's existing prefix
 
 /* e stood at row `row` (clamped to its rows) from its top: k whole rows of q and r, all in 32 bits. */
 static void rast_edge_stand(rast_edge_t *e, int32_t dx, int32_t row)
@@ -239,17 +245,15 @@ static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row
     e->row1 = (q.y + RAST_PX - 1) >> RAST_FX;
     e->dy = q.y - p.y;
     int32_t dx = q.x - p.x;
-    bool narrow = dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && e->dy < RAST_EDGE_32;
-    e->q = narrow ? rast_floordiv32(dx * RAST_PX, e->dy) : (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
-    e->r = (int32_t) ((uint32_t) dx * RAST_PX - (uint32_t) e->q * (uint32_t) e->dy);   /* the remainder, exact modulo 2^32 where the products are not */
     e->kind = RAST_SOFT;
-    if (narrow) {
+    if (dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && e->dy < RAST_EDGE_32) {
+        e->q = rast_floordiv32(dx * RAST_PX, e->dy);
+        e->r = dx * RAST_PX - e->q * e->dy;
         rast_edge_stand(e, dx, row);
         return true;
     }
-    int64_t n = (int64_t) dx * (LV_MAX(row, p.y >> RAST_FX) * RAST_PX - p.y);
-    e->x = (int32_t) (p.x + rast_floordiv(n, e->dy));
-    e->err = (int32_t) (n - rast_floordiv(n, e->dy) * e->dy);
+    e->q = edge_scaled_floor(dx, RAST_PX, e->dy, &e->r);
+    e->x = p.x + edge_scaled_floor(dx, LV_MAX(row, e->row0) * RAST_PX - p.y, e->dy, &e->err);   // namecheck: ok RAST_PX is the rasteriser's existing macro
     return true;
 }
 
@@ -869,12 +873,8 @@ static uint8_t rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uin
             edge->rem = rest % edge->dy;
             continue;
         }
-        int64_t numerator = (int64_t) dx * (edge->y0 * RAST_PX + RAST_PX / 2 - p.y), step = (int64_t) dx * RAST_PX;   // namecheck: ok RAST_PX is the rasteriser's existing macro
-        int64_t whole = rast_floordiv(numerator, edge->dy), whole_step = rast_floordiv(step, edge->dy);
-        edge->x = p.x + (int32_t) whole;
-        edge->rem = (int32_t) (numerator - whole * edge->dy);
-        edge->dq = (int32_t) whole_step;
-        edge->dr = (int32_t) (step - whole_step * edge->dy);
+        edge->x = p.x + edge_scaled_floor(dx, edge->y0 * RAST_PX + RAST_PX / 2 - p.y, edge->dy, &edge->rem);
+        edge->dq = edge_scaled_floor(dx, RAST_PX, edge->dy, &edge->dr);
     }
     return live;
 }
@@ -1030,7 +1030,8 @@ static int stroke_cap_steps(int32_t width, int *first)
     return steps;
 }
 
-static inline int32_t q15mul(int32_t a, int32_t b) { return (int32_t) (((int64_t) a * b + (1 << 14)) >> 15); }
+/* (`fraction` x `value` + 2^14) >> 15 for a Q15 |`fraction`| <= 2^15, exactly in 32 bits: `value` split at bit 15, each part's product fits. */
+static inline int32_t scale_by_fraction(int32_t fraction, int32_t value) { return fraction * (value >> 15) + ((fraction * (value & 0x7FFF) + (1 << 14)) >> 15); }
 
 /* rast_stroke()'s outline: Q8 points (RAST_PX), a Q15 unit tangent from one integer sqrt (lumim_isqrt, lumilang_imath.h),
  * integers on every chip (#3312). */
@@ -1048,20 +1049,20 @@ static uint8_t outline_q(int32_t ax0, int32_t ay0, int32_t bx0, int32_t by0, int
         tx = dx * (1 << (15 + s)) / (int32_t) len;   /* a product: dx may be negative */
         ty = dy * (1 << (15 + s)) / (int32_t) len;
     }
-    int32_t normal_x = -q15mul(ty, r), normal_y = q15mul(tx, r), o = width & 1 ? RAST_PX / 2 : 0;   /* an odd width centres on the pixel */
+    int32_t normal_x = -scale_by_fraction(ty, r), normal_y = scale_by_fraction(tx, r), o = width & 1 ? RAST_PX / 2 : 0;   /* an odd width centres on the pixel */
     int32_t ax = ax0 * RAST_PX + o, ay = ay0 * RAST_PX + o, bx = bx0 * RAST_PX + o, by = by0 * RAST_PX + o;
     int first = 0, k = round ? stroke_cap_steps(width, &first) : 0;
     uint8_t n = 0;
     p[n++] = (rast_pt_t) { ax + normal_x, ay + normal_y };
     for (int i = 0; i < k; i++) {
-        int32_t cosine = STROKE_CAP[first + i].cosine, sr = q15mul(STROKE_CAP[first + i].sine, r);
-        p[n++] = (rast_pt_t) { ax + q15mul(cosine, normal_x) - q15mul(sr, tx), ay + q15mul(cosine, normal_y) - q15mul(sr, ty) };
+        int32_t cosine = STROKE_CAP[first + i].cosine, sr = scale_by_fraction(STROKE_CAP[first + i].sine, r);
+        p[n++] = (rast_pt_t) { ax + scale_by_fraction(cosine, normal_x) - scale_by_fraction(tx, sr), ay + scale_by_fraction(cosine, normal_y) - scale_by_fraction(ty, sr) };
     }
     p[n++] = (rast_pt_t) { ax - normal_x, ay - normal_y };
     p[n++] = (rast_pt_t) { bx - normal_x, by - normal_y };
     for (int i = 0; i < k; i++) {
-        int32_t cosine = STROKE_CAP[first + i].cosine, sr = q15mul(STROKE_CAP[first + i].sine, r);
-        p[n++] = (rast_pt_t) { bx - q15mul(cosine, normal_x) + q15mul(sr, tx), by - q15mul(cosine, normal_y) + q15mul(sr, ty) };
+        int32_t cosine = STROKE_CAP[first + i].cosine, sr = scale_by_fraction(STROKE_CAP[first + i].sine, r);
+        p[n++] = (rast_pt_t) { bx - scale_by_fraction(cosine, normal_x) + scale_by_fraction(tx, sr), by - scale_by_fraction(cosine, normal_y) + scale_by_fraction(ty, sr) };
     }
     p[n++] = (rast_pt_t) { bx + normal_x, by + normal_y };
     return n;
