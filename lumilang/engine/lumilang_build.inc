@@ -1097,7 +1097,7 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     for (int k = 0; k < 2; k++) {
         if (!polar && at_written_units(comp[k], &units[k])) continue;
         v[k] = at_coord(c, comp[k], i, total, reads);
-        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], EASE_ANY, false);
+        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], false);
         v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
         if (!polar) units[k] = (int32_t) lround(v[k] * AT_UNIT);
     }

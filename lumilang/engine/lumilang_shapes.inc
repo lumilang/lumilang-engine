@@ -305,7 +305,7 @@ static void context_group_set(ctx_t *context, const shapes_t *group)
 /* @cost O(1) per call; bounded: ease slots <= 16 */
 static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 {
-    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, EASE_ANY, false);
+    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
 }
 
 /* ---------------------------------------------------------- the walk --- */
@@ -5588,7 +5588,7 @@ static void shape_seed_eases(const ctx_t *c, lumiv_t at, const lumiv_t sides[2],
     for (int k = 0; k < 2; k++) {
         if (!lumiv_is_obj(sides[k]) || !lumiv_eased(sides[k])) continue;
         size_val_t s = size_value(c, sides[k], sh->i, sh->total);
-        shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
+        if (s_ease_mode == EASE_TRACK) ease_keep(sides[k].h, ease_of(sides[k], repeat_i_of(c)), s.pct ? s.pct100 : s.px, 0, false);
     }
 }
 
