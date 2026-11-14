@@ -307,16 +307,6 @@ const char *lumilang_input_text(lv_obj_t *o, char *out, size_t cap)
 #endif
 }
 
-bool lumilang_input_is(lv_obj_t *o)
-{
-#if LUMILANG_RECORDS
-    (void) o;
-    return false;
-#else
-    return input_of(o) != NULL;
-#endif
-}
-
 bool lumilang_keyboard_open(void)
 {
     return KEYBOARD_UP;

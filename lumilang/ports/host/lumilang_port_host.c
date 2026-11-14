@@ -21,11 +21,14 @@ bool lumilang_port_has_external_ram(void)
     return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
 }
 
+/* lvglcmp's cmp_heap.c, where a binary counts LumiLang's own heap apart from the rest (the OS scenarios' room, CAP-6). */
+void *cmp_heap_lumilang_realloc(void *block, size_t bytes) __attribute__((weak));
+
+/* The shim's PSRAM is this heap too, so every class is one realloc(). */
 void *lumilang_port_realloc(void *block, size_t bytes, lumilang_mem_class_t memory_class)
 {
-    if (memory_class == LUMILANG_MEM_DOCUMENT && lumilang_port_has_external_ram())
-        return heap_caps_realloc(block, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    return realloc(block, bytes);
+    (void) memory_class;
+    return cmp_heap_lumilang_realloc ? cmp_heap_lumilang_realloc(block, bytes) : realloc(block, bytes);
 }
 
 size_t lumilang_port_mem_free(lumilang_mem_class_t memory_class)

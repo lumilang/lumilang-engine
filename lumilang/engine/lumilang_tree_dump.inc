@@ -59,15 +59,6 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
     return out;
 }
 
-/* The tree that draws in place of `object`'s children, when its entry points may run. */
-/* @cost O(trees) per object; trees = the trees alive */
-static tree_t *tree_drawing(const lv_obj_t *object)
-{
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree->root == object && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* kinds: an image drawing its `alt` (tree_draw_alt), whose object holds it as a caption label. */
 static bool tree_dump_captioned(const tree_node_t *r) { return r->kind == TK_IMAGE && (record_get_press_kind(r) & TREE_IMAGE_CAPTION); }
 
@@ -149,15 +140,6 @@ static bool tree_dumped(int at)
         if (!tree_built(r) || (!tree_shown(r) && ((r->bound & TREE_RUNS) || tree_virt_parked(up)))) return false;
     }
     return true;
-}
-
-/* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows
- * of the screen: the dump's flat list is the screen's, on either build; the console's top plane has them. */
-/* @cost O(depth) per step; as tree_after */
-static uint16_t tree_dump_after(uint16_t at)
-{
-    at = tree_after(at);
-    return at != TREE_NONE && tree_scrim(&s_tree.n[at]) ? TREE_NONE : at;
 }
 
 /* The rows a dump gives record `at`: one, and for a button with a text the label the objects' button holds. */
@@ -377,7 +359,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     char buffer[LUMILANG_TEXT_MAX];
     bool reads = false;
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);
-    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(text) ? bound(&c, text) : text, text, buffer, sizeof buffer, &reads);
+    row->hidden = lumiv_ok(text) && !node_text(&c, LUMIVV_BUTTON, text, buffer, sizeof buffer, &reads);
     repeat_scope_swap(&c, &frame);
     lv_point_t size = tree_text_size(r);
     row->area.x1 = r->x + r->w / 2 - size.x / 2;
@@ -655,37 +637,13 @@ static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn
     return built;
 }
 
-/* The record the document calls `id`, shown, in any tree alive: its index, that tree in *holder; -1 none. */
-/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_shown_up and the id's text over the records */
-static int tree_find_record(const char *id, size_t length, tree_t **holder)
-{
-    int found = -1;
-    for (tree_t *tree = s_tree_list; tree && found < 0; tree = tree->next) {
-        if (!tree_live(tree)) continue;
-        tree_t *was = tree_enter(tree);
-        ctx_t c = tree_ctx();
-        for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_dump_after(at)) {   /* the first of that name as the tree is drawn; layers: no record of a layer, as no row of the dump names one */
-            char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-            repeat_scope_t frame = tree_frame_enter(&c, at);   /* shapes: a repeated record's instance, its id_N, as the dump names it */
-            const char *given = tree_shown_up(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
-            repeat_scope_swap(&c, &frame);
-            if (!given || strlen(given) != length || memcmp(given, id, length)) continue;
-            found = at;
-            *holder = tree;
-        }
-        tree_leave(was);
-    }
-    return found;
-}
-
 /* A test's finger by name: the box of the record the document calls `id`, in any tree alive; false: no such record. */
 /* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
-    tree_t *tree;
-    int at = tree_find_record(id, len, &tree);
+    tree_t *was;
+    int at = tree_find_record(id, len, &was);
     if (at < 0) return false;
-    tree_t *was = tree_enter(tree);
     tree_area(&s_tree.n[at], box);
     tree_leave(was);
     return true;
@@ -696,10 +654,9 @@ bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 /* @cost O(trees x nodes x (depth + len) + looks x entries x tracks x entries x sets) per call; as tree_find_record and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
 {
-    tree_t *tree;
-    int at = tree_find_record(id, len, &tree);
+    tree_t *was;
+    int at = tree_find_record(id, len, &was);
     if (at < 0) return false;
-    tree_t *was = tree_enter(tree);
     tree_pressed((int16_t) (down ? at : -1));
     tree_leave(was);
     return true;
@@ -757,23 +714,54 @@ bool lumilang_tree_focused_debug(char *id, size_t id_room)
     return true;
 }
 
-/* A test's scroll_to: the record the document calls `id` moved into view at once; its box, the part of it its ancestors
- * leave in `seen` (x2 < x1: none) and the innermost scroller that moved ("" none); false: no such record. */
-/* @cost O(trees x nodes x (depth + len) + depth x (nodes + areas x areas)) per call; as tree_find_record and tree_into_view */
+/* A test's scroll_to: lumilang_node_reveal() into view, and the innermost scroller that moved ("" none). */
+/* @cost O(trees x nodes x (depth + len) + depth x (nodes + areas x areas)) per call; as tree_find_record and tree_reveal */
 bool lumilang_tree_reveal_debug(const char *id, size_t length, lv_area_t *box, lv_area_t *seen, char *scrolled, size_t scrolled_room)
 {
-    tree_t *tree;
-    int at = tree_find_record(id, length, &tree);
+    tree_t *was;
+    int at = tree_find_record(id, length, &was);
     if (at < 0) return false;
-    tree_t *was = tree_enter(tree);
-    int moved = tree_into_view(&s_tree.n[at], true);
-    lv_area_t reach;
-    tree_area(&s_tree.n[at], box);
-    if (!tree_press_box(&s_tree.n[at], &reach, seen)) *seen = (lv_area_t) { 0, 0, -1, -1 };
+    int moved = tree_reveal(&s_tree.n[at], LUMILANG_INTO_VIEW, box, seen);
     scrolled[0] = 0;
     if (moved >= 0) tree_debug_names(moved, scrolled, scrolled_room, NULL, 0);
     tree_leave(was);
     return true;
+}
+
+/* A test's scroller by name: the record the document calls `id` if it scrolls, for lumilang_tree_scroll_debug(); NULL none. */
+/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
+void *lumilang_tree_scroller_debug(const char *id, size_t length)
+{
+    tree_t *was;
+    int at = tree_find_record(id, length, &was);
+    if (at < 0) return NULL;
+    tree_node_t *record = &s_tree.n[at];
+    bool scrolls = tree_scrolls(record);
+    tree_leave(was);
+    return scrolls ? record : NULL;
+}
+
+/* tree_scroll_to() for a test: the farthest the scroller goes, its list's window in *window if asked (NULL none). */
+/* @cost O(nodes + areas x areas) per call; as tree_scroll_to */
+int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window)
+{
+    tree_t *was = tree_enter_of(scroller);
+    tree_node_t *record = scroller;
+    int32_t end = tree_scroll_to(record, offset);
+    const tree_virt_t *list = tree_virt_of((uint16_t) (record - s_tree.n));
+    if (window) *window = list ? &list->pub : NULL;
+    tree_leave(was);
+    return end;
+}
+
+/* The records of every tree alive. */
+/* @cost O(trees) per call */
+uint32_t lumilang_tree_records_debug(void)
+{
+    uint32_t records = 0;
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree_live(tree)) records += tree->count;
+    return records;
 }
 
 /* The dump asks every object for its records from the first tree built on. */
