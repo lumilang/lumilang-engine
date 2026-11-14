@@ -3410,8 +3410,7 @@ static void shape_text_place(ctx_t *context, const shapes_t *group, lumiv_t node
 {
     area16_t box;
     shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, record->i, repeat_total_of(context), &box);
-    *record = (shape_st_t) { .node = record->node, .x1 = box.x1, .y1 = box.y1, .x2 = box.x2, .y2 = box.y2, .flags = record->flags,
-                             .reads = record->reads, .i = record->i, .t = record->t };
+    record_box_take(record, box);
 }
 
 /* A text record's `hidden`, and while shown what it reads; true if either changed. */
