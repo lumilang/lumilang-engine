@@ -1965,6 +1965,13 @@ lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, con
     return result;
 }
 
+lumilang_err_t lumilang_overlay_patch(const char *state_json)
+{
+    if (s_overlay) return lumilang_patch_into(s_overlay, state_json);
+    LUMILOG(W, 226, "overlay state not patched: no overlay is up");
+    return LUMILANG_ERR_INVALID_STATE;
+}
+
 void lumilang_overlay_close(void)
 {
     if (!s_overlay) return;
