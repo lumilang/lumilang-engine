@@ -181,13 +181,27 @@ static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
  * once per route refresh rather than per frame; the ranges left to split
  * live in an explicit stack because recursion's worst case is
  * LUMILANG_LINE_MAX_POINTS frames on the drawing task. @req UI-37 */
+/* Whether the farthest point lies past the tolerance: floor(256 x `worst`^2 / `length_sq`) > `eps_sq`, `worst` its |cross|
+ * with the chord, or with no chord 256 x `worst` > `eps_sq`, `worst` its distance squared; exact in 32 bits, as
+ * route_simplify() bounds them. */
+static bool route_beyond(int32_t worst, int32_t chord_squared, int32_t tolerance_squared)
+{
+    if (!chord_squared || !worst) return worst > tolerance_squared / 256;
+    uint32_t sixteen = 16u * (uint32_t) worst, whole = sixteen / (uint32_t) chord_squared;   /* (16 worst)^2 / len^2 = whole x 16 worst + the rest's share */
+    if (whole > (uint32_t) tolerance_squared / sixteen) return true;
+    return whole * sixteen + (uint32_t) lumim_scale_truncated((int32_t) sixteen, (int32_t) (sixteen % (uint32_t) chord_squared), chord_squared) > (uint32_t) tolerance_squared;
+}
+
 /* @cost O(pts^2) per route; pts <= 32, Douglas-Peucker over a stack */
 static void route_simplify(line_draw_t *ld)
 {
     const uint8_t n = ld->n;
     if (n < 3) return;
-    const int32_t eps16 = ld->width * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT / 100;
-    const int64_t eps_sq = (int64_t) eps16 * eps16;
+    const int32_t tolerance16 = ld->width * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT / 100;
+    if (tolerance16 > 46340) return;   /* a stroke past ~29,000 px: its tolerance squared would not fit 32 bits; drawn unthinned */
+    for (uint8_t point_index = 0; point_index < n; point_index++)
+        if (LV_ABS(ld->pt[point_index].x) >= 4096 || LV_ABS(ld->pt[point_index].y) >= 4096) return;   /* past 4096 px of its box: drawn unthinned */
+    const int32_t tolerance_squared = tolerance16 * tolerance16;
     bool keep[LUMILANG_LINE_MAX_POINTS] = { false };
     uint8_t lo_s[LUMILANG_LINE_MAX_POINTS], hi_s[LUMILANG_LINE_MAX_POINTS], top = 0;
     keep[0] = keep[n - 1] = true;
@@ -196,22 +210,19 @@ static void route_simplify(line_draw_t *ld)
     while (top) {
         const uint8_t lo = lo_s[--top], hi = hi_s[top];
         if (hi <= lo + 1) continue;
-        const int64_t dx = (int64_t) (ld->pt[hi].x - ld->pt[lo].x);
-        const int64_t dy = (int64_t) (ld->pt[hi].y - ld->pt[lo].y);
-        const int64_t len_sq = dx * dx + dy * dy;
-        int64_t worst = -1;
+        const int32_t dx = (int32_t) (ld->pt[hi].x - ld->pt[lo].x);
+        const int32_t dy = (int32_t) (ld->pt[hi].y - ld->pt[lo].y);
+        const int32_t chord_squared = dx * dx + dy * dy;
+        int32_t worst = -1;
         uint8_t at = lo;
         for (uint8_t i = (uint8_t) (lo + 1); i < hi; i++) {
-            const int64_t ex = (int64_t) (ld->pt[i].x - ld->pt[lo].x);
-            const int64_t ey = (int64_t) (ld->pt[i].y - ld->pt[lo].y);
-            const int64_t cross = dx * ey - dy * ex;
-            /* The offset from the chord, times 16, squared - or from the
-             * point itself where the chord has no length. */
-            const int64_t d_sq = len_sq ? (cross * cross * 256) / len_sq
-                                        : (ex * ex + ey * ey) * 256;
-            if (d_sq > worst) { worst = d_sq; at = i; }
+            const int32_t offset_x = (int32_t) (ld->pt[i].x - ld->pt[lo].x);
+            const int32_t offset_y = (int32_t) (ld->pt[i].y - ld->pt[lo].y);
+            /* The offset from the chord as |cross| (len times it), or from the point itself where the chord has no length. */
+            const int32_t far = chord_squared ? LV_ABS(dx * offset_y - dy * offset_x) : offset_x * offset_x + offset_y * offset_y;
+            if (far > worst) { worst = far; at = i; }
         }
-        if (worst <= eps_sq) continue;
+        if (!route_beyond(worst, chord_squared, tolerance_squared)) continue;
         keep[at] = true;
         lo_s[top] = lo;
         hi_s[top++] = at;
