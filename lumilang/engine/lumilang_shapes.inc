@@ -743,7 +743,7 @@ static bool shape_points(ctx_t *c, shape_t *sh)
 static __attribute__((noinline)) area16_t shape_shadow_drawn(const shape_t *sh, lv_area_t drawn)
 {
     shadow_area(sh->paint.shadow_x, sh->paint.shadow_y, sh->paint.shadow_grow, &drawn, sh->ld && !sh->ld->closed ? sh->ld->width / 2 : 0);
-    return area16(&drawn);
+    return area16_clamped(drawn.x1, drawn.y1, drawn.x2, drawn.y2);
 }
 #endif
 
