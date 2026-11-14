@@ -198,7 +198,6 @@ RENDERER = [
     "lumilang/engine/lumilang_line_draw.inc",
     "lumilang/engine/lumilang_text.inc",
     "lumilang/engine/lumilang_toggle.inc",
-    "lumilang/engine/lumilang_button.inc",
     "lumilang/engine/lumilang_image_object.inc",
     "lumilang/engine/lumilang_style.inc",
     "lumilang/engine/lumilang_report.inc",
@@ -393,20 +392,16 @@ PORT_NAMES = {
 #    for the answer is what the file already does through lumilang_node_verbs()
 #    and friends, and the LVGL names are how it reaches the widget to ask
 #    about.
-#
-#    panel/test/test_lumilang_repeat.c (UI-47) is the same class: whether a
-#    `repeat` block rebuilt, read beside lvmock_serial(), and by_id().
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
-    "panel/test/test_lumilang_repeat.c",
-    # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
+    # UI-58: whether two component instances rebuilt, read beside lvmock_serial(), and by_id().
     "panel/test/test_lumilang_expand.c",
-    "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
+    "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
-    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_repeat.c's class, a swipe's release read off the faked scroller
+    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_expand.c's class, a swipe's release read off the faked scroller
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
-    # harness the faked-tree tests (test_lumilang_repeat.c among them) share rather than
+    # harness the faked-tree tests (test_lumilang_expand.c among them) share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
     # Same class as either file alone: the LVGL names here ARE the
     # rebuild-vs-patch assertion, with LVGL faked away.

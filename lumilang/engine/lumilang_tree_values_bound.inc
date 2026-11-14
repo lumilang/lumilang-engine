@@ -34,7 +34,7 @@ static int16_t tree_size_held(size_val_t size, int16_t *carried)
 static int tree_size_put(tree_node_t *record, int axis, int16_t held, int16_t carried, int16_t pixels)
 {
     int16_t *stored = axis ? &record->h_spec : &record->w_spec;
-    tree_lay_t *lay = carried || record->lay ? tree_lay_make(record) : NULL;
+    tree_lay_t *lay = carried || record_get_layout(record) ? tree_lay_make(record) : NULL;
     if (carried && !lay) return -1;
     bool moved = *stored != held || (lay && (lay->pct100[axis] != carried || lay->px[axis] != pixels));
     *stored = held;
@@ -95,7 +95,7 @@ static bool tree_picture_swap(ctx_t *context, tree_node_t *record, const char *n
         return false;
     }
     if (!swap) {
-        if (!record->pic || (record->bound & TREE_BOUND_HELD) || record->pic == target) return false;
+        if (!tree_picture_of(record) || (record->bound & TREE_BOUND_HELD) || record_get_picture(record) == target) return false;
         swap = tlook_swap_start(record);
         if (!swap) {
             LUMILOG(W, 220, "tree POC: more than %u fades at once; a picture is set without its fade", TREE_LOOK_SWAPS);
@@ -122,7 +122,7 @@ static bool tree_icon_hold(lumilang_icon_t held)
 /* @cost O(len + reasons x len) per call; len <= IMAGE_ALT_MAX; a refusal counted as tree_refused */
 static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
-    record->pic = NULL;
+    if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) record_set_picture(record, NULL);
     if (s_tree_trial) return 0;   /* a trial makes no text: its picture's size is all it asks */
     char alt[IMAGE_ALT_MAX];
     lumiv_text(P(context, node, LUMIK_ALT), alt, sizeof alt);
@@ -133,11 +133,12 @@ static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t nod
         return TB_REFUSED;
     }
     memcpy(text, alt, length + 1);
-    free(record->text);
-    record->text = text;
+    tree_caption_free(record);
+    record_set_text(record, text);
+    record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TREE_IMAGE_CAPTION));
     record->bound &= (uint16_t) ~TREE_BOUND_HELD;
-    record->bg = token_by_id(LUMIVV_SURFACE_2);
-    record->bg_opa = LV_OPA_COVER;
+    record_set_background(record, token_by_id(LUMIVV_SURFACE_2));
+    record_set_background_opacity(record, LV_OPA_COVER);
     if (build) context->rep->image_placeholders++;
     return TB_PAINT;
 }
@@ -145,10 +146,9 @@ static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t nod
 /* A picture arrived where the placeholder stood: its caption and fill go, as image_attach() cleans the object. */
 static void tree_placeholder_drop(tree_node_t *record)
 {
-    if (!record->text) return;
-    free(record->text);
-    record->text = NULL;
-    record->bg_opa = LV_OPA_TRANSP;
+    if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) return;
+    tree_caption_free(record);
+    record_set_background_opacity(record, LV_OPA_TRANSP);
 }
 
 /* ------------------------------------------------------------------------------------------ links (PLG-95) -- */
@@ -157,8 +157,9 @@ static void tree_placeholder_drop(tree_node_t *record)
 /* @cost O(blocks) per call; blocks <= the document's image nodes */
 static int tree_block_of(const tree_node_t *record)
 {
-    for (int at = 0; record->pic && at < s_tree.n_blocks; at++)
-        if (&s_tree.blocks[at]->dsc == record->pic) return at;
+    const lv_image_dsc_t *picture = tree_picture_of(record);
+    for (int at = 0; picture && at < s_tree.n_blocks; at++)
+        if (&s_tree.blocks[at]->dsc == picture) return at;
     return -1;
 }
 
@@ -227,7 +228,7 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
 {
     lumilang_icon_t held = 0;
     const lv_image_dsc_t *picture = name ? image_icon(name, bytes, &held) : NULL;
-    if (!build && picture == record->pic) {
+    if (!build && picture == tree_picture_of(record)) {
         if (held) icon_release(held);
         return 0;
     }
@@ -244,7 +245,7 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
     }
     if (!picture) return tree_placeholder_put(context, record, node, build);
     tree_placeholder_drop(record);
-    record->pic = picture;
+    record_set_picture(record, picture);
     record->bound = (uint16_t) (held ? record->bound | TREE_BOUND_HELD : record->bound & ~TREE_BOUND_HELD);
     return TB_PAINT;
 }
@@ -274,7 +275,7 @@ static bool tree_block_put(tree_node_t *record, int at, image_block_t *block)
         *slot = block;
     }
     tree_placeholder_drop(record);
-    record->pic = &block->dsc;
+    record_set_picture(record, &block->dsc);
     record->bound &= (uint16_t) ~TREE_BOUND_HELD;
     if (had && !tree_block_in(had, 0, s_tree.n_blocks)) image_block_release(had);
     return true;
@@ -378,9 +379,9 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     if (record && blk && blk == frame) {
         if (image_frame_back(blk, bytes, &same) && !same) {
             tree_block_drop(record);
-            record->pic = NULL;
-            record->bg = token_by_id(LUMIVV_SURFACE_2);
-            record->bg_opa = LV_OPA_COVER;
+            record_set_picture(record, NULL);
+            record_set_background(record, token_by_id(LUMIVV_SURFACE_2));
+            record_set_background_opacity(record, LV_OPA_COVER);
         }
         shown = same;
     } else if (image_frame_take(record ? entry : NULL, slot, blk, image, bytes)) {
@@ -394,24 +395,24 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     return shown;
 }
 
-/* An image's tint as the objects set it: the node's own (tint_read(), tint_set()'s read) over its last class's, the
- * foreground where neither states one. An own tint whose value is absent keeps the class's, with none LVGL's default
- * recolour, and at a patch the last colour. A look over the tint goes back over the new one. */
+/* An image's tint: the node's own (tint_read()) over its last class's, the foreground where neither states one. An own
+ * tint whose value is absent keeps the class's, with none LVGL's default recolour, and at a patch the last colour. A
+ * look over the tint goes back over the new one. @req UI-60 @lumilang-cap tint_state */
 /* @cost O(texts + instr + classes + nodes x tracks) per read; as tint_read, class_paint_key and tlook_rebase_field */
 static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
     lumiv_t own = P(context, node, LUMIK_TINT), picked = patched(context, node, LUMIK_CLASS);
     bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : tree_picks_fold(context, picked, 0, 0) != 0;
     int answer = reads ? TB_READS : 0;
-    lv_color_t was = record->color, now;
+    lv_color_t was = record_get_color(record), now;
     if (!lumiv_ok(own) || !tint_read(context, own, &now)) {
         if (lumiv_ok(own) && !build) return answer;
         lumiv_t classed = class_paint_key(context, node, LUMIK_TINT);
         now = lumiv_ok(classed) ? token_of(classed) : lumiv_ok(own) ? lv_style_prop_get_default(LV_STYLE_IMAGE_RECOLOR).color : token_by_id(LUMIVV_FG);
     }
-    record->color = now;
-    if (record->look) tlook_rebase_field(record, s_tree.look[record->look - 1], LP_TINT, false);   /* the tint alone: tree_paint() rebased the rest */
-    return lv_color_eq(was, record->color) ? answer : answer | TB_PAINT;
+    record_set_color(record, now);
+    if (record_get_look(record)) tlook_rebase_field(record, s_tree.look[record_get_look(record) - 1], LP_TINT, false);   /* the tint alone: tree_paint() rebased the rest */
+    return lv_color_eq(was, record_get_color(record)) ? answer : answer | TB_PAINT;
 }
 
 /* ------------------------------------------------------------------------------------------ the table, the patch -- */

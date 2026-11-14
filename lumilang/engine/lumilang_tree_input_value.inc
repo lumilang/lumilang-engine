@@ -9,17 +9,17 @@
 #endif
 
 /* The control under the finger: a slider past its slop along its track, or an arc past its dead centre, follows it until
- * the lift (slider_follow()'s `dragging`); an arc's value running past an end and its last angle, as s_arc_turn keeps them. */
+ * the lift; an arc's value running past an end and its last angle, as s_arc_turn keeps them. */
 static struct { bool follows; float run, angle; } s_tree_held;
 
 /* A slider record the finger moves itself: one with a `value`; a bound one is the drag's (tree_drag_read()). */
-static bool tree_value_slider(const tree_node_t *record) { return record->kind == TK_SLIDER && !(record->press_kind & TIN_DRAG); }
+static bool tree_value_slider(const tree_node_t *record) { return record->kind == TK_SLIDER && !(record_get_press_kind(record) & TIN_DRAG); }
 
 /* An arc record a finger turns: one with a change to report (tree_arc_build()). */
 static bool tree_value_arc(const tree_node_t *record) { return record->kind == TK_ARC && (record->flags & TF_TAP); }
 
 /* Whether the control the press is on keeps a scroller above it from moving along x (`across`) or y: an arc always
- * (arc_init() chains no scroll), a slider along its own track (slider_chain()) and either way once it follows the finger. */
+ * (arc_init() chains no scroll), a slider along its own track and either way once it follows the finger. */
 static bool tree_value_holds(bool across)
 {
     const tree_node_t *record = s_tree_input.target >= 0 ? &s_tree.n[s_tree_input.target] : NULL;
@@ -41,7 +41,7 @@ static bool tree_arc_follows(uint16_t at, lv_point_t point, bool landed)
     lv_area_t box;
     lv_point_t centre;
     tree_area(record, &box);
-    int32_t value, radius = arc_centre_in(&box, record->pad[3], record->pad[1], record->pad[0], record->pad[2], &centre);
+    int32_t padding = record_get_padding(record), value, radius = arc_centre_in(&box, padding, padding, padding, padding, &centre);
     if (!arc_turn_in(&arc, radius, point.x - centre.x, point.y - centre.y, landed, &s_tree_held.run, &s_tree_held.angle, &value)) return false;
     s_tree_held.follows = true;
     value = tree_clamp(reading->min, value, reading->max);
@@ -52,14 +52,13 @@ static bool tree_arc_follows(uint16_t at, lv_point_t point, bool landed)
     return true;
 }
 
-/* A finger at `point` on the pressed record `target`. A slider with a `value`, as slider_follow() has it for an object:
+/* A finger at `point` on the pressed record `target`. A slider with a `value`, as lv_slider followed one:
  * nothing until it has moved the slop along the track, and nothing once a scroller took the press first; then the value
  * under it, and at the lift (`lifted`) the value under it even with no move. An arc: tree_arc_follows(), nothing at the
  * lift. True when the reading moved: the caller reports the change. */
 /* @cost O(hosts + readings + areas x areas) per sample; as tree_arc_follows, tree_reading_of and tree_reading_moved */
 static bool tree_value_follows(int target, lv_point_t point, bool lifted)
 {
-    static const int32_t no_padding[4] = { 0, 0, 0, 0 };
     tree_node_t *record = target >= 0 ? &s_tree.n[target] : NULL;
     bool followed = s_tree_held.follows;
     s_tree_held.follows = false;
@@ -73,7 +72,7 @@ static bool tree_value_follows(int target, lv_point_t point, bool lifted)
     s_tree_held.follows = !lifted;
     lv_area_t box;
     tree_area(record, &box);
-    int32_t length, reach = slider_reach_in(&box, no_padding, finger, reading->reversed, &length);
+    int32_t length, reach = slider_reach_in(&box, finger, reading->reversed, &length);
     int32_t value = slider_value_at(reach, length, reading->min, reading->max);
     if (value == reading->value) return false;
     reading->value = value;
