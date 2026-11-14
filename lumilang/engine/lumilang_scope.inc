@@ -520,6 +520,9 @@ static lumiv_t instance_root_of(const ctx_t *context, lumiv_t node)
     return scope ? lumiv_at_scope(context->doc, context->scopes->s[scope].def, scope) : lumiv_none();
 }
 
+/* Whether `scope` is an instance's, built from a definition, rather than the document's own. */
+static bool scope_has_definition(const ctx_t *context, uint16_t scope) { return context->scopes->s[scope].def != 0; }
+
 /* The `set` of an action under `on.<verb>`: an object's; a string action (an emit) sets nothing. */
 static lumiv_t action_set(lumiv_t action) { return lumiv_is_obj(action) ? lumiv_get(action, LUMIK_SET) : lumiv_none(); }
 

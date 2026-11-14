@@ -29,11 +29,6 @@ void lumilang_get_cache_policy(lumilang_cache_policy_t *policy)
     *policy = *cache_policy();
 }
 
-/* Whether any copy is kept: the policy, in an image that has the part. */
-static inline bool cache_enabled(void)
-{
-    return LUMILANG_CACHE && cache_policy()->enabled;
-}
 
 #if LUMILANG_CACHE_PART   /* surfaces draw directly where lvmock has no draw buffers or image draw, or an image has no external RAM */
 /* An RGB565 copy of what a surface draws; its pixels follow it in the same PSRAM block. */
@@ -860,241 +855,27 @@ static const uint8_t *kept_mask(const lv_draw_image_dsc_t *d, const lv_area_t *i
     return mask->px;
 }
 
-/* ------------------------------------------------ scaled pictures --- */
-
-/* A still picture LVGL draws at a scale (a `fit`, a box unlike its size), scaled once into PSRAM under the cache's
- * cap and drawn 1:1 from then on. Left to LVGL's transform, counted: a key that keeps changing (a size in motion), a
- * source that changes again within SCALED_STEADY_MS (a camera), a copy over a quarter of the budget. The transform
- * is exact whatever part it renders, so the copy holds what each repaint would compute. @req UI-94 */
-#define SCALED_MOTION_MS 250    /* a second key change within this: the picture is in motion */
-#define SCALED_REST_MS 120      /* in motion, transformed by LVGL until its key holds this long */
-#define SCALED_STEADY_MS 3000   /* a source changed again within this is transformed until it holds this long */
-#define SCALED_BUDGET_SHARE 4   /* one copy takes at most budget / this */
-
-typedef struct {   /* what a copy is a copy of; zeroed, then filled, as it is compared whole */
-    const lv_image_dsc_t *src;
-    const void *data;             /* the source's pixels, which image_dropped() forgets it by */
-    int32_t scale_x, scale_y;
-    lv_point_t pivot;
-    int32_t antialias;
-} scaled_key_t;
-
-typedef struct scaled_entry {
-    struct scaled_entry *next;
-    lv_obj_t *object;
-    scaled_key_t key;
-    bool moving, told;
-    bool source_changed, source_dropped, unsteady, oversized;
-    uint32_t changed_ms, source_ms;   /* the key's last change; the source's */
-    lv_area_t area;               /* the scaled copy, from the picture's top left */
-    lv_image_dsc_t *copy;         /* NULL until made; its pixels follow it in the same PSRAM block */
-    size_t bytes;
-} scaled_t;
-static scaled_t *s_scaled;
-static uint32_t s_scaled_hits, s_scaled_misses, s_scaled_dropped, s_scaled_refused, s_scaled_unsteady, s_scaled_oversized;
-static size_t s_scaled_bytes;
-
-/* `bytes` for a copy, in the policy's memory class and within its budget; NULL else. */
-/* @cost O(1) per call; bounded: cache_policy() reads the port once */
-static void *scaled_memory(size_t bytes)
-{
-    void *block = cache_mem(bytes);
-    if (block) s_scaled_bytes += bytes;
-    return block;
-}
-
-static void scaled_free_copy(scaled_t *entry)
-{
-    if (!entry->copy) return;
-    lv_image_cache_drop(entry->copy);
-    s_cache_bytes -= entry->bytes;
-    s_scaled_bytes -= entry->bytes;
-    free(entry->copy);
-    entry->copy = NULL;
-    entry->bytes = 0;
-    s_scaled_dropped++;
-}
-
-/* The copies of `data` let go, its source changed; NULL: every one, each judged again at its next draw. */
-/* @cost O(pictures) per call; pictures = scaled image nodes shown */
-static void scaled_drop(const void *data)
-{
-    for (scaled_t *entry = s_scaled; entry; entry = entry->next) {
-        if (data && entry->key.data != data) continue;
-        scaled_free_copy(entry);
-        if (data) entry->source_dropped = true;
-        else entry->oversized = false;
-    }
-}
-
-/* @cost O(pictures) per deleted image node; as scaled_drop */
-static void scaled_forget(lv_obj_t *object)
-{
-    for (scaled_t **link = &s_scaled; *link; link = &(*link)->next) {
-        if ((*link)->object != object) continue;
-        scaled_t *entry = *link;
-        *link = entry->next;
-        scaled_free_copy(entry);
-        free(entry);
-        return;
-    }
-}
-
-/* A new source (pixels, or the picture) for `entry`: one within SCALED_STEADY_MS of the last is unsteady, counted. */
-static void scaled_source_moved(scaled_t *entry, uint32_t now)
-{
-    entry->unsteady = entry->source_changed && lv_tick_diff(now, entry->source_ms) < SCALED_STEADY_MS;
-    if (entry->unsteady) s_scaled_unsteady++;
-    entry->source_changed = true;
-    entry->source_ms = now;
-}
-
-/* `entry` keyed to `src` drawn by `draw`: a new key lets the old copy go, and a second within SCALED_MOTION_MS is motion. */
-static void scaled_key(scaled_t *entry, const lv_image_dsc_t *src, const lv_draw_image_dsc_t *draw, uint32_t now)
-{
-    scaled_key_t key;
-    memset(&key, 0, sizeof key);
-    key.src = src;
-    key.data = src->data;
-    key.scale_x = draw->scale_x;
-    key.scale_y = draw->scale_y;
-    key.pivot = draw->pivot;
-    key.antialias = draw->antialias;
-    if (entry->source_dropped || (entry->key.src && (key.src != entry->key.src || key.data != entry->key.data)))
-        scaled_source_moved(entry, now);
-    entry->source_dropped = false;
-    if (!memcmp(&key, &entry->key, sizeof key)) return;
-    scaled_free_copy(entry);
-    entry->oversized = false;
-    entry->moving = entry->key.src && lv_tick_diff(now, entry->changed_ms) < SCALED_MOTION_MS;
-    memcpy(&entry->key, &key, sizeof key);
-    entry->changed_ms = now;
-}
-
-/* `src` scaled by `draw` into a copy for `entry`; false over a quarter of the budget (F120) or with no room (F119), told
- * once. */
-/* @cost O(width x height) per call: the picture's scaled pixels */
-static bool scaled_make(scaled_t *entry, const lv_image_dsc_t *src, const lv_draw_image_dsc_t *draw, int32_t width, int32_t height)
-{
-    bool alpha_only = src->header.cf == LV_COLOR_FORMAT_A8;
-    lv_area_t area;
-    lv_image_buf_get_transformed_area(&area, width, height, 0, draw->scale_x, draw->scale_y, &draw->pivot);
-    int32_t copy_width = lv_area_get_width(&area), copy_height = lv_area_get_height(&area);
-    size_t px = (size_t) copy_width * (size_t) copy_height * (alpha_only ? 1 : 3), bytes = sizeof(lv_image_dsc_t) + px;
-    size_t share = cache_policy()->budget_bytes / SCALED_BUDGET_SHARE;
-    if (bytes > share) {
-        s_scaled_oversized++;
-        entry->oversized = true;
-        if (!entry->told) LUMILOG(W, 120, "image: keeping '%s' scaled takes %u KB, over the %u KB one copy may take; LVGL scales it each draw",
-                               cache_name(entry->object), (unsigned) (bytes >> 10), (unsigned) (share >> 10));
-        entry->told = true;
-        return false;
-    }
-    lv_image_dsc_t *copy = scaled_memory(bytes);
-    if (!copy) {
-        s_scaled_refused++;
-        if (!entry->told) LUMILOG(W, 119, "image: no room for %u KB within the cache policy to keep '%s' scaled; LVGL scales it each draw",
-                           (unsigned) (bytes >> 10), cache_name(entry->object));
-        entry->told = true;
-        return false;
-    }
-    *copy = (lv_image_dsc_t) { .header = { .magic = LV_IMAGE_HEADER_MAGIC,
-                                           .cf = alpha_only ? LV_COLOR_FORMAT_A8 : LV_COLOR_FORMAT_RGB565A8,
-                                           .w = (uint32_t) copy_width, .h = (uint32_t) copy_height,
-                                           .stride = (uint32_t) copy_width * (alpha_only ? 1 : 2) },
-                               .data_size = (uint32_t) px, .data = (const uint8_t *) (copy + 1) };
-    uint32_t src_stride = src->header.stride ? src->header.stride
-                                             : lv_draw_buf_width_to_stride(src->header.w, src->header.cf);
-    lv_draw_sw_transform(&area, src->data, width, height, (int32_t) src_stride, draw, NULL, src->header.cf, (void *) copy->data);
-    s_scaled_misses++;
-    entry->area = area;
-    entry->copy = copy;
-    entry->bytes = bytes;
-    return true;
-}
-
-/* `entry` for this key, its copy made; false: LVGL transforms this draw (in motion, unsteady, oversized, no room). */
-/* @cost O(width x height) per key change at rest: scaled_make(); else O(1) */
-static bool scaled_ready(scaled_t *entry, const lv_image_dsc_t *src, const lv_draw_image_dsc_t *draw, int32_t width, int32_t height)
-{
-    uint32_t now = lv_tick_get();
-    scaled_key(entry, src, draw, now);
-    if (entry->copy) {
-        s_scaled_hits++;
-        return true;
-    }
-    if (entry->oversized || (entry->moving && lv_tick_diff(now, entry->changed_ms) < SCALED_REST_MS)) return false;
-    if (entry->unsteady && lv_tick_diff(now, entry->source_ms) < SCALED_STEADY_MS) return false;
-    entry->moving = entry->unsteady = false;
-    return scaled_make(entry, src, draw, width, height);
-}
-
-/* `object`'s entry, made on its first scaled draw; NULL with no memory. */
-/* @cost O(pictures) per call; pictures = scaled image nodes shown */
-static scaled_t *scaled_of(lv_obj_t *object)
-{
-    scaled_t *entry = s_scaled;
-    while (entry && entry->object != object) entry = entry->next;
-    if (entry || !(entry = lumilang_calloc(1, sizeof *entry))) return entry;
-    *entry = (scaled_t) { .next = s_scaled, .object = object };
-    s_scaled = entry;
-    return entry;
-}
-
-/* `draw` of a `width` x `height` picture turned onto its scaled copy, drawn 1:1 into `*area`; false leaves it to LVGL's
- * transform: a rounded clip, a recoloured colour picture, or no copy this draw (scaled_ready()). */
-/* @cost O(pictures + width x height) per draw; width x height only when scaled_ready() makes a copy */
-static bool scaled_copy(lv_obj_t *object, lv_draw_image_dsc_t *draw, int32_t width, int32_t height, lv_area_t *area)
-{
-    const lv_image_dsc_t *src = draw->src;
-    if (draw->clip_radius || (src->header.cf != LV_COLOR_FORMAT_A8 && draw->recolor_opa > LV_OPA_MIN)) return false;
-    scaled_t *entry = scaled_of(object);
-    if (!entry || !scaled_ready(entry, src, draw, width, height)) return false;
-    *area = entry->area;
-    lv_area_move(area, draw->image_area.x1, draw->image_area.y1);
-    draw->src = entry->copy;
-    draw->scale_x = draw->scale_y = LV_SCALE_NONE;
-    return true;
-}
-
-void lumilang_scaled_stats(lumilang_scaled_stats_t *stats)
-{
-    *stats = (lumilang_scaled_stats_t) { (uint32_t) s_scaled_bytes, s_scaled_hits, s_scaled_misses, s_scaled_dropped,
-                                      s_scaled_refused, s_scaled_unsteady, s_scaled_oversized };
-}
-
-/* A picture's pixels about to go or change: LVGL's cache, the masks and the scaled copies kept of them forget them. */
+/* A picture's pixels about to go or change: LVGL's cache and the masks kept of them forget them. */
 /* @cost O(masks) per call; as kept_drop */
 static void image_dropped(const lv_image_dsc_t *dsc)
 {
     lv_image_cache_drop(dsc);
     kept_drop(dsc->data);
-    scaled_drop(dsc->data);
 }
 
-/* Every picture's pixels about to go: LVGL's cache, every kept mask and every scaled copy. */
-/* @cost O(masks + pictures) per call; as kept_drop and scaled_drop */
+/* Every picture's pixels about to go: LVGL's cache and every kept mask. */
+/* @cost O(masks) per call; as kept_drop */
 static void images_drop_all(void)
 {
     lv_image_cache_drop(NULL);
     kept_drop(NULL);
-    scaled_drop(NULL);
 }
 
 size_t lumilang_cache_debug_bytes(void) { return s_cache_bytes; }
 #else
 static void image_dropped(const lv_image_dsc_t *dsc) { lv_image_cache_drop(dsc); }
 static void images_drop_all(void) { lv_image_cache_drop(NULL); }
-static bool scaled_copy(lv_obj_t *object, lv_draw_image_dsc_t *draw, int32_t width, int32_t height, lv_area_t *area)
-{
-    (void) object; (void) draw; (void) width; (void) height; (void) area;
-    return false;
-}
-static void scaled_forget(lv_obj_t *object) { (void) object; }
 static bool s_surf_filling;
-void lumilang_scaled_stats(lumilang_scaled_stats_t *stats) { memset(stats, 0, sizeof *stats); }
-static void scaled_drop(const void *data) { (void) data; }
-static size_t s_scaled_bytes;
 size_t lumilang_cache_debug_bytes(void) { return 0; }
 static void cache_touch(const lv_obj_t *o) { (void) o; }
 static void cache_hear_repaint(const lv_obj_t *object, const lv_area_t *asked) { (void) object; (void) asked; }
@@ -1145,16 +926,15 @@ static void cache_refresh_start(void)
 }
 #endif
 
+/* No picture is kept scaled: LVGL transforms a record's picture at each draw. */
+void lumilang_scaled_stats(lumilang_scaled_stats_t *stats) { memset(stats, 0, sizeof *stats); }
+
 /* ---------------------------------------------------- cache policy --- */
 
-/* @cost O(pictures) per call; as scaled_drop */
-/* A new budget, or one the copies no longer fit, lets every scaled copy go; LVGL scales each picture until its next
- * draw judges it again and makes one, with the same pixels. */
+/* The policy the kept surfaces and masks follow. */
 void lumilang_set_cache_policy(const lumilang_cache_policy_t *policy)
 {
     if (!policy) return;
-    bool budget_moved = policy->budget_bytes != cache_policy()->budget_bytes;
     s_cache_policy = *policy;
     s_cache_policy_read = true;
-    if (!s_cache_policy.enabled || budget_moved || s_scaled_bytes > s_cache_policy.budget_bytes) scaled_drop(NULL);
 }
