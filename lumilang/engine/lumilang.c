@@ -107,7 +107,6 @@ LUMILANG_HOT_END
 #include "lumilang_report.inc"
 #include "lumilang_set.inc"
 #include "lumilang_action.inc"
-#include "lumilang_press.inc"
 #include "lumilang_hit.inc"
 #include "lumilang_zone.inc"
 #include "lumilang_drag.inc"
@@ -649,10 +648,7 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
     s_theme_literal = false;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
     if (err != LUMILANG_OK) return err;
-    /* Layout first: scrolling to an offset means nothing until the content has
-     * a height. */
     lv_obj_update_layout(scr);
-    if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
     if (err != LUMILANG_OK) layers_clear();
@@ -896,25 +892,43 @@ size_t lumilang_names_debug_cap(void) { return s_names_owned ? s_names_owned->ca
 
 int lumilang_scope_debug_compiles(void) { return s_scopes_owned ? s_scopes_owned->n_u : 0; }
 
-/* @cost O(ptx x instr + pts) per call; test-only, as line_settle and line_flow_point */
-bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
-{
-    (void) line; (void) permille; (void) x; (void) y;
-    return false;   /* a flowing line is object-built only */
-}
-
-#if LUMILANG_TEST_HOOKS   /* as a second caller the reader un-inlines the flow helpers: never in the render harness */
-/* Test-only: the line the document calls `id`, in any tree alive, entered (*was to leave) and settled as its draw takes it. */
-/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as tree_find_record and line_settle */
-static line_draw_t *line_debug_named(const char *id, tree_t **was)
+#if LUMILANG_TREE_DUMP
+/* Test and tool builds: the line the document calls `id`, in any tree alive, entered (*was to leave). */
+/* @cost O(trees x nodes x (depth + len)) per call; as tree_find_record */
+static line_draw_t *line_named(const char *id, tree_t **was)
 {
     tree_t *holder;
     int at = id ? tree_find_record(id, strlen(id), &holder) : -1;
     if (at < 0) return NULL;
     *was = tree_enter(holder);
     line_draw_t *line = tree_line_of((uint16_t) at);
+    if (!line) tree_leave(*was);
+    return line;
+}
+
+/* @cost O(trees x nodes x (depth + len)) per call; as line_named */
+bool lumilang_line_debug_state(const char *id, uint32_t *phase_ms, uint32_t *loop_ms)
+{
+    tree_t *was;
+    const line_draw_t *line = line_named(id, &was);
+    if (!line) return false;
+    bool flows = line->flow_active;
+    if (flows) {
+        *phase_ms = line->x->flow_phase_ms;
+        *loop_ms = line->x->flow_loop_ms;
+    }
+    tree_leave(was);
+    return flows;
+}
+#endif
+
+#if LUMILANG_TEST_HOOKS   /* as a second caller the reader un-inlines the flow helpers: never in the render harness */
+/* Test-only: line_named's line, settled as its draw takes it. */
+/* @cost O(trees x nodes x (depth + len) + ptx x instr) per call; as line_named and line_settle */
+static line_draw_t *line_debug_named(const char *id, tree_t **was)
+{
+    line_draw_t *line = line_named(id, was);
     if (line) line_settle(line);
-    else tree_leave(*was);
     return line;
 }
 
@@ -971,21 +985,26 @@ int lumilang_fast_debug(int *eases)
 }
 
 #if LUMILANG_TEST_COUNTERS
-/* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
-/* @cost O(looks) per call; test-only, looks = nodes with a look */
+/* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
+/* @cost O(trees x looks) per call; test-only, as tlook_debug */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
 {
-    *nodes = *moving = 0;
     *carried = s_n_carry;
     *frames = s_look_frames;
     *visits = s_look_visits;
-    return s_look_bytes;
+    return tlook_debug(nodes, moving);
 }
 
 /* Test-only (render_harness --builds): how many times a screen was built, so a test can say a change was patched. @req UI-66 */
 int lumilang_builds_debug(void)
 {
     return s_screen_builds;
+}
+
+/* Test-only (the OS scenarios' document_room): document allocations refused since boot. @req CAP-6 */
+unsigned lumilang_mem_debug_refused(void)
+{
+    return s_mem_refused;
 }
 #endif
 
@@ -1184,12 +1203,12 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty themed screen; `old`'s scroll offsets kept for restore_scroll(). */
+/* An empty themed screen; `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
     s_n_keep = 0;
-    if (old) collect_scroll(old);
+    if (old) tree_scroll_keep(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
@@ -1948,6 +1967,13 @@ lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, con
     return result;
 }
 
+lumilang_err_t lumilang_overlay_patch(const char *state_json)
+{
+    if (s_overlay) return lumilang_patch_into(s_overlay, state_json);
+    LUMILOG(W, 227, "overlay state not patched: no overlay is up");
+    return LUMILANG_ERR_INVALID_STATE;
+}
+
 void lumilang_overlay_close(void)
 {
     if (!s_overlay) return;
@@ -2017,7 +2043,7 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 #include "lumilang_scene3d.inc"
 /* What the tree parts ask of a 3D scene a record hosts (@req CI-31). */
 static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .patch = scene_record_patch, .free = scene_record_free,
-                                                 .flow_group = scene_flow_group };
+                                                 .owns = scene_record_owns, .flow_group = scene_flow_group };
 
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per host feed; as fast_patch */
 int lumilang_values_apply(void)

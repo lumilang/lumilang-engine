@@ -42,10 +42,6 @@ static bool set_value(const ctx_t *context, lumiv_t value, double *number)
 static struct { double number[LUMILANG_LOCAL_MAX]; uint16_t known; } s_set_before;
 _Static_assert(LUMILANG_LOCAL_MAX <= 16, "s_set_before.known has a bit per key");
 
-/* The `set` a tap just wrote, for the `emit` beside it to report (on_tap()
- * runs after on_set(), both on the same event). */
-static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
-
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_set_writes;
 uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
@@ -116,24 +112,8 @@ static lumiv_t set_write(uint16_t h, uint16_t fs)
     return set;
 }
 
-/* A tap's `set`. The object's handle rides in the user_data; it is the
- * screen document's. @req UI-57 */
-/* @cost O(keys + fp x names + groups x shapes x ptx x instr) per tap; as set_write */
-static void on_set(lv_event_t *e)
-{
-    bool mine = press_answer(e);
-    if (!s_doc_owned || !mine) return;
-    uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
-    uint16_t fs = (uint16_t) (ud >> 16);
-    lumiv_t set = set_write((uint16_t) ud, fs);
-    s_set_done.obj = lv_event_get_target_obj(e);
-    s_set_done.set = set.h;
-    s_set_done.fs = fs;
-    s_set_done.code = lv_event_get_code(e);
-}
-
 /* An `emit` beside a `set` reports each number it wrote, `from` its key, as `on.drag-end` does, once every key is
- * written (on_tap() runs after on_set()); false when it wrote none. @req UI-57 @req FMT-16 */
+ * written; false when it wrote none. @req UI-57 @req FMT-16 */
 /* @cost O(keys x depth x sheets) per tap; keys <= 48 an object's, as lumiev_report */
 static bool set_reported(uint16_t h, uint16_t fs, const char *verb)
 {
@@ -151,15 +131,7 @@ static bool set_reported(uint16_t h, uint16_t fs, const char *verb)
     return any;
 }
 
-/* @cost O(keys x depth x sheets) per tap; as set_reported */
-static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
-{
-    if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
-    s_set_done.obj = NULL;
-    return set_reported(s_set_done.set, s_set_done.fs, verb);
-}
-
-/* A claimed swipe's `set` (packed as on_set()'s user_data), written as a
+/* A claimed swipe's `set` (the set's handle, its scope in the high 16 bits), written as a
  * tap's, once per committed stroke and never queued; true when `verb`
  * reported what it wrote. @req UI-53 @lumilang-cap swipe_set */
 /* @cost O(keys + fp x names + groups x shapes x ptx x instr) per stroke; as set_write, set_reported */
