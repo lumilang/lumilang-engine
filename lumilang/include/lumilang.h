@@ -183,6 +183,8 @@ lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
+/* The whole glass, every layer included, drawn again by the next frame: for a display that kept no picture. */
+void lumilang_redraw(void);
 /* Node `id`, shown on the screen or a sheet: brought into view (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px; its
  * box and the part of it its ancestors leave on the glass in *seen (x2 < x1: none). False: no such node. @req LAB-13 */
 #define LUMILANG_INTO_VIEW INT32_MIN
