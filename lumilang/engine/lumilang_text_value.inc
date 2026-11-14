@@ -31,30 +31,13 @@ static void number_node_text(lumiv_t value, int decimals, char *out, size_t capa
     snprintf(out, capacity, "%.*s", (int) length, digits);
 }
 
-/* A number at its binding's `step`; a dragged value reads snapped while the finger is down. @req UI-57 */
-/* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
-static const char *number_text_of(const ctx_t *context, lumiv_t value, lumiv_t binding, char *number, size_t capacity)
-{
-    int decimals = step_decimals(binding);
-    if (!drag_readout(context, binding, value, number, capacity)) {
-        number_node_text(value, decimals, number, capacity);
-    } else if (decimals >= 0) {
-        char digits[72];
-        unsigned length = value_number_text(number_of_text(number, (unsigned) strlen(number)), decimals, 0, digits);
-        snprintf(number, capacity, "%.*s", (int) length, digits);
-    }
-    return number;
-}
-
-/* A label's bound text: a string as it is, a number at its binding's `step` -
- * a dragged value reads snapped while the finger is down. @req UI-7 @req UI-57 */
+/* A label's bound text: a value string's result, a string as it is, a number at its binding's `step`. @req UI-7 @req FMT-29 */
 /* @cost O(1) per node; bounded: a node's keys */
 static const char *label_text(const ctx_t *context, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
-    if (value_is(binding)) {   /* @req FMT-29 */
-        if (s_drag.obj && lumiv_is_num(value) && drag_readout(context, binding, value, line, capacity)) return line;   /* a lone key */
-        return value_text(context, binding, line, capacity, reads);
-    }
+    if (value_is(binding)) return value_text(context, binding, line, capacity, reads);
     if (lumiv_is_str(value)) return lumiv_text(value, line, capacity);
-    return lumiv_is_num(value) ? number_text_of(context, value, binding, line, capacity) : NULL;
+    if (!lumiv_is_num(value)) return NULL;
+    number_node_text(value, step_decimals(binding), line, capacity);
+    return line;
 }

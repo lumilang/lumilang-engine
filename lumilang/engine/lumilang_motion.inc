@@ -59,7 +59,6 @@ static double ease_live(uint16_t binding, int32_t inst, double raw)
     return s ? ease_now(s) : raw;
 }
 
-#if LUMILANG_RECORDS
 /* A bound reading on its ease: where its slot stands, a reading that moved its new target (ease_live()). An object's
  * patch entry (bound_value()) and a record's kept reading (lumilang_tree_kinds.inc) both read through here. */
 /* @cost O(eases) per eased value; as ease_live */
@@ -81,7 +80,6 @@ static int32_t ease_slot_reading(uint8_t ease)
 {
     return (int32_t) lround(ease_now(&s_ease[ease - 1]));
 }
-#endif
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
 /* @cost O(eases) per eased name; as ease_find */
@@ -96,68 +94,15 @@ __attribute__((noinline)) static double ease_name(uint16_t entry, int32_t inst, 
     return ease_live(entry, inst, raw);
 }
 
-/* @req UI-28 - an arc has no animated setter, so a sweep is our own lv_anim; a
- * retarget starts from where the widget is. A frame that rounds to the angle on
- * screen is skipped (4.2x fewer redraws, research/arc-glow-options.md 5). */
-
-/* @req UI-28 @req UI-30 @req UI-31 - the one bridge every animated value
- * crosses. `var` is the lumip_entry_t, so one exec_cb serves every kind and a
- * retarget on the same entry replaces the sweep in flight (lv_anim_start()'s
- * own early_apply); the loop a kind wraps on is data, not a second copy of
- * the wrap. Three copies of this once disagreed - UI-30's needle shipped
- * without the wraparound UI-28's arc had. */
-static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
-{
-    int32_t range = 0, m = 0;
-    switch (e->kind) {
-    case LUMIP_VALUE_ARC:
-        if (arc_is_full_circle(e->obj)) arc_range(e->obj, &m, &range);
-        break;
-    default:
-        break;
-    }
-    if (min) *min = m;
-    return range;
-}
-
-static int32_t entry_wrap(const lumip_entry_t *e, int32_t v)
-{
-    int32_t min;
-    int32_t range = entry_loop(e, &min);
-    return range > 0 ? wrap_into_range(v, min, range) : v;
-}
-
-static void anim_exec_cb(void *var, int32_t v);
-
-/* @cost O(ptx x instr) per frame; as line_layout */
-static void anim_apply(lumip_entry_t *e, int32_t v)
-{
-    int32_t out = entry_wrap(e, v);
-    switch (e->kind) {
-    case LUMIP_VALUE_ARC: case LUMIP_VALUE_BAR: case LUMIP_VALUE_SLIDER:
-        native_value_set(e->obj, out);   /* holds an equal value: most frames of a slow sweep round to it (research/arc-glow-options.md 5) */
-        break;
-    default:
-        break;
-    }
-}
-
-/* @cost O(ptx x instr) per frame; as anim_apply */
-static void anim_exec_cb(void *var, int32_t v)
-{
-    anim_apply((lumip_entry_t *) var, v);
-}
-
 /* @req UI-35 `follow` - a value retargeted at a steady period (a seconds
- * ring) sweeps for exactly that period. Two intervals of history per
- * value, kept for the few values on a screen that ever retarget, not per
- * entry: the entry stays twelve bytes. A third such value gets the value
- * role, which is a shorter sweep and not a wrong one. */
+ * ring) sweeps for exactly that period. Two intervals of history, kept for
+ * the few values on a screen that ever retarget; a third such value gets the
+ * value role, which is a shorter sweep and not a wrong one. */
 #define LUMILANG_FOLLOW_SLOTS 2
-static struct { const lumip_entry_t *e; uint16_t interval_ms; uint32_t last_ms; }
+static struct { const void *e; uint16_t interval_ms; uint32_t last_ms; }
     s_follow[LUMILANG_FOLLOW_SLOTS];
 
-static uint32_t follow_period_of(const void *e)   /* an object's entry, or a record's arc (lumilang_tree_kinds.inc) */
+static uint32_t follow_period_of(const void *e)   /* a record's arc (lumilang_tree_kinds.inc) */
 {
     uint32_t now = lv_tick_get();
     int slot = -1;
@@ -175,55 +120,9 @@ static uint32_t follow_period_of(const void *e)   /* an object's entry, or a rec
     return follow_step(&s_follow[slot].last_ms, &s_follow[slot].interval_ms);
 }
 
-/* The var is the entry, not the widget, so LVGL does not stop these when a
- * widget goes: stop them before a rebuild can free what a frame would touch.
- * Every gate under `t` goes too; its widgets are the caller's. */
-/* @cost O(fp) per drop; fp <= 256 (LUMILANG_FAST_ENTRIES, every gate's counted); one lv_anim_delete an entry, over the few running animations */
-static void lumip_drop(lumip_entry_t *t, int n)
+/* @cost O(eases) per document; eases <= 16 (LUMILANG_EASE_SLOTS) */
+static void eases_stop(void)
 {
-    for (int at = 0; at < n; at++) {   /* indexed: `t` is NULL when there are none */
-        lumip_entry_t *e = &t[at];
-        lv_anim_delete(e, anim_exec_cb);
-        s_lumip_live--;
-        if (!lumip_gated(e)) continue;
-        lumip_drop(e->gate->e, e->gate->n);
-        free(e->gate);
-    }
-}
-
-/* The built screen keeps what it recorded and no slack; a refused recording keeps nothing. */
-/* @cost O(fp) per call; fp = patch entries (one per bound property) */
-static void lumip_fit(void)
-{
-    if (s_lumip_unpatchable) {
-        lumip_drop(s_fp, s_n_fp);
-        s_n_fp = 0;
-    }
-    if (s_n_fp == s_cap_fp) return;
-    lumip_entry_t *fit = s_n_fp ? lumilang_trim(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
-    if (s_n_fp && !fit) return;
-    if (!s_n_fp) free(s_fp);
-    s_fp = fit;
-    s_cap_fp = s_n_fp;
-    uint16_t *sc = s_n_fp && s_lumip_scope ? lumilang_trim(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
-    if (!s_n_fp) {
-        free(s_lumip_scope);
-        s_lumip_scope = NULL;
-    } else if (sc) {
-        s_lumip_scope = sc;
-    }
-}
-
-/* @cost O(fp + eases) per document; as lumip_drop, eases <= 16 (LUMILANG_EASE_SLOTS) */
-static void lumip_anims_stop(void)
-{
-    lumip_drop(s_fp, s_n_fp);
-    free(s_fp);
-    free(s_lumip_scope);
-    s_fp = NULL;
-    s_lumip_scope = NULL;
-    s_n_fp = s_cap_fp = s_n_cond = s_lumip_live = 0;
-    s_park_short = false;
     for (int ease_index = 0; ease_index < s_n_ease; ease_index++) lv_anim_delete(&s_ease[ease_index], s_patch_hooks.ease_frame);
     free(s_ease);
     s_ease = NULL;
