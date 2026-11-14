@@ -2477,6 +2477,13 @@ typedef struct {
     uint8_t period;             /* else the period its paints keep: a held table's, where they are its (paint_kept) */
 } run_read_t;
 
+/* Whether an instance's offsets fit int16, and an unplaced one's box, which run_box() rebuilds from them, too. */
+static bool run_offsets_fit(const shape_st_t *record, bool unplaced, int32_t dx, int32_t dy, int32_t wider, int32_t taller)
+{
+    if (dx != (int16_t) dx || dy != (int16_t) dy || wider != (int16_t) wider || taller != (int16_t) taller) return false;
+    return !unplaced || fits16_area(&(lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx, record->y2 + dy });
+}
+
 /* Instance `instance`, `placed`, noted in `read` against `record`, instance 1 setting `made`'s steps; false where its
  * box's size is not the record's or its place leaves int16. */
 static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t instance, shapes_run_t *made, run_read_t *read)
@@ -2488,8 +2495,7 @@ static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t i
     if (instance == 1) *made = (shapes_run_t) { .step_x = (int16_t) dx, .step_y = (int16_t) dy, .turn_step = turn - base };
     int32_t wider = unplaced ? 0 : placed->box.x2 - placed->box.x1 - (record->x2 - record->x1);
     int32_t taller = unplaced ? 0 : placed->box.y2 - placed->box.y1 - (record->y2 - record->y1);
-    if (dx != (int16_t) dx || dy != (int16_t) dy || wider != (int16_t) wider || taller != (int16_t) taller) return false;
-    if (unplaced && !fits16_area(&(lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx, record->y2 + dy })) return false;
+    if (!run_offsets_fit(record, unplaced, dx, dy, wider, taller)) return false;
     read->even &= dx == (int32_t) instance * made->step_x && dy == (int32_t) instance * made->step_y;
     read->turns &= turn == base + (float) instance * made->turn_step;
     read->place[2u * instance] = (int16_t) dx;
