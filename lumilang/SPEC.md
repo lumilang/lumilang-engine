@@ -500,9 +500,8 @@ A reference may be **conditional on state**, in the comparison form a
 "class": ["row", "{on == 1 ? 'lit' : 'dim'}"]
 ```
 
-`then` and `else` are style references (a name, a list, another condition);
-either may be omitted. Evaluated at render; a state update re-evaluates.
-`expr` in place of `$` tests an expression (§6), `"{level > i ? 'lit' : 'dim'}"`; `i` and `total` read the enclosing `repeat`.
+The value names the class. Evaluated at render; a state update re-evaluates.
+`i` and `total` read the enclosing `repeat`: `"{level > i ? 'lit' : 'dim'}"`.
 
 A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
@@ -794,7 +793,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | Light | A `box` whose class states `fill-glow` (1-100) draws the node glow's soft light instead of a flat box: at `fill-glow` 100 the ellipse inscribed in its box (below 100 the rest of the opacity fills the whole box, its edge a hard line, so a light states 100), in its `background-color` at its fill opacity (`opacity` over the colour), densest at `fill-glow-at`, dithered, a stipple on two inks. It draws no ramp, border, corner, shadow or hairline (lumilangcheck warns); moved or resized, it repaints whole. The fill's own kernel draws it, so it needs `fill_ramp`, which every board image has, and lumilangcheck refuses it on a panel without. A record keeps it (`fill-glow` in its free byte, `fill-glow-at` in its bits), so a run of lights is one record. A run of 40-60 thin lights is an aurora curtain; one light behind a round control is its glow. A shapes child is never its own cache surface. Cost: about 70 host instructions a pixel of its box over the flat box, every pixel of the box (callgrind, -Os native renderer: a 140 px light 1.38 M, a 20 x 140 px ray at 50 % 0.19 M; an aurora curtain of 56 at 320x240 6.3 M, 2.3 C3 frames at 0.92 x host) (UI-134). |
 | Label | A `label` child is one line of text: `text` a string or a value string, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget; a `repeat` of one label of up to 240 instances, its class without a condition, is one record and about 8 bytes an instance (place, size, text). |
-| `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
+| `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. An entry may read the group's size as `w` and `h` (px), read again when the group is resized: `"r": "{floor(min(w, h) / 2)}"` is the radius of a dial the group fills. |
 | `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
 | Refused | An `id` on a child outside a camera group, `on` or `drag` on a child, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
@@ -1132,7 +1131,7 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 | `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
-| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -1375,7 +1374,8 @@ A range may run high to low (`min` above `max`). The value maps linearly, `min` 
 - a number (`12`, `0.5`), a unit after a number: `mm`, `%` (of the box), `px`, `deg`;
 - a name: a state key (`temp`, `g.time.hour`), `/key` the document's own key inside a component, `.key` a field of the
   `each` item, a component's parameter, a repeat's `binding` name, `i` and `total` (a repeat's index and count, so no state
-  key may be called that) and `g.uptime` (milliseconds since boot);
+  key may be called that), `g.uptime` (milliseconds since boot) and, in a `shapes` group's `binding`, a child's `at`
+  and `points`, `w` and `h`: the group's laid-out width and height in pixels;
 - a quoted text `'...'`, itself a template (`'{n}px'`), nested at most four deep;
 - the operators, loosest first: `c ? a : b`, `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %` (a `%` after an operand is
   the remainder, after a number the unit), and the unary `-` and `!`;
@@ -2008,7 +2008,7 @@ with anything its writes start.
 
 - **Only an input runs an action.** `set`, `emit` and `nav` sit on `tap`, `hold`, `repeat`, `submit`,
   `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
-  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (`$` or `expr`) move paint only; an
+  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (a `$`) move paint only; an
   action beside a watched change is refused.
 - **Every iteration is capped before it runs.** A `repeat` count is a literal 0-255, an `each` its `limit`,
   components never recurse, and a held `repeat` runs at the device's rate, at most 50 steps, while the

@@ -75,6 +75,8 @@ uint32_t lumilang_layout_debug_count(void);
 /* Test-only: what budget_check() charged the document on screen before building it, every page when all fit (CAP-1).
  * @req MEA-8 */
 void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes);
+/* Test-only: allocations refused where documents live since boot, each refusing its build whole (CAP-6, DEV-24). */
+unsigned lumilang_mem_debug_refused(void);
 
 /* Test-only: the bytes this document's names arena was sized for (CAP-5); 0 when it has none. */
 size_t lumilang_names_debug_cap(void);
@@ -160,12 +162,16 @@ typedef struct {
 
 const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
 
+/* Records by the document's ids, for the harnesses and the fuzz scripts (lumilang_tree_dump.inc): a shown record's box,
+ * false none; a scroller, NULL none; that scroller put at `offset` px held to its content, its last offset returned;
+ * the records of the trees alive. */
+bool lumilang_tree_find_debug(const char *id, size_t length, lv_area_t *box);
+void *lumilang_tree_scroller_debug(const char *id, size_t length);
+int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
+uint32_t lumilang_tree_records_debug(void);
+
 /* A node that paints its own fill (UI-134): its near and far stop, for the ground a label over it is graded on. */
 bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop);
-
-/* The logical item a realised item's root is showing, or -1 for a node that
- * is not one - never the slot it was built in. @req UI-15 */
-int lumilang_node_item(lv_obj_t *obj);
 
 /* One item's template, laid out once at its own origin (item 0, always) -
  * NULL for a container that is not virtualised, or has nothing bound. The

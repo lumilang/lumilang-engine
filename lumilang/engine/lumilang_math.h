@@ -306,28 +306,6 @@ static inline __attribute__((always_inline, unused)) int32_t fixed_percent_pixel
 
 /* ---------------------------------------------------- decimal numbers --- */
 
-/* The leading `D*[.D*]` of [text, end) as whole + frac / 10^digits in double: what lumilang_decimal_parse() refuses. */
-/* @cost O(len) per call; len <= 200 (an expression's source) */
-LUMIM_FN double lumilang_digits_double(const char *text, const char *end)
-{
-    double whole = 0, frac = 0, scale = 1;
-    for (; text < end && *text >= '0' && *text <= '9'; text++) whole = whole * 10 + (*text - '0');
-    if (text < end && *text == '.') {
-        for (text++; text < end && *text >= '0' && *text <= '9'; text++) {
-            frac = frac * 10 + (*text - '0');
-            scale *= 10;
-        }
-    }
-    return whole + frac / scale;
-}
-
-/* lumilang_digits_double() of the same digits, bit for bit: whole and frac are exact below 2^31 either way. */
-LUMIM_FN double lumilang_decimal_double(lumilang_decimal_t number)
-{
-    uint32_t unscaled = (uint32_t) number.unscaled, power = LUMILANG_POWERS_OF_TEN[number.scale];
-    return (double) (unscaled / power) + (double) (unscaled % power) / (double) power;
-}
-
 /* The double nearest the decimal, as a correct strtod() reads its text: both terms are exact doubles (under 2^31 and
  * 10^9), so IEEE's one division rounds the quotient once (Clinger's fast path). */
 LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negative)
@@ -335,6 +313,25 @@ LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negativ
     double value = (double) (uint32_t) number.unscaled;
     if (number.scale) value /= (double) LUMILANG_POWERS_OF_TEN[number.scale];
     return negative ? -value : value;
+}
+
+/* An ease's sweep, from + (to - from) x p / 1024 rounded half away from zero (lround() of the exact value); |from|,
+ * |to| <= 2^29 and 0 <= p <= 1300 (an overshoot's peak) keep every step in int32. @req UI-49 */
+LUMIM_FN int32_t fixed_sweep(int32_t from, int32_t to, int32_t p)
+{
+    int32_t span = to - from, part = (span & 1023) * p;
+    int32_t whole = from + (span >> 10) * p + (part >> 10), below = part & 1023;   /* hazard: >> of a negative floors (gcc's arithmetic shift) */
+    return whole + (below > 512 || (below == 512 && whole >= 0));
+}
+
+/* The finest shift, at most 127 (an int8), at which `value` x 2^shift stays within +-2^29 (fixed_sweep()'s range), from
+ * the float's exponent with no floating-point operation; 127 for 0. */
+LUMIM_FN int fixed_sweep_shift(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int exponent = (int) (bits >> 23 & 0xFFu), fit = 155 - exponent + !(bits & 0x7FFFFFu);   /* a power of two reaches 2^29 */
+    return exponent && fit < 127 ? fit : 127;
 }
 
 #endif
