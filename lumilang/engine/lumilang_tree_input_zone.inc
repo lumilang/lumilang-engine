@@ -158,6 +158,23 @@ static bool tree_press_box(const tree_node_t *r, lv_area_t *area, lv_area_t *see
     return true;
 }
 
+/* The farthest a press may lie outside a target's box and reach it: the auto pad's most, the largest stated one, a knob. */
+/* @cost O(grabs) per press; grabs <= TREE_GRABS_MAX */
+static int32_t tree_press_reach(int32_t floor)
+{
+    int32_t reach = (floor + 1) / 2;
+    for (uint16_t grab = 0; grab < s_tree.n_grab; grab++)
+        if (s_tree.grab[grab]->pad > reach) reach = s_tree.grab[grab]->pad;
+    return reach + LUMILANG_PX(lv_dpx(6));   /* tree_knob_reach's */
+}
+
+/* Whether a press at p may land on `r` or under it: tree_press_box clips by every ancestor, so not if `r` is hidden or
+ * its box grown by `reach` misses p. @req UI-114 */
+static bool tree_press_near(const tree_node_t *r, lv_point_t p, int32_t reach)
+{
+    return tree_shown(r) && zone_holds((zone_box_t) { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 }, reach, p.x, p.y);
+}
+
 /* @lv-obj-del A4a zone_walk,zone_consider: lv_obj_get_coords lv_obj_area_is_visible*5 -> tree_consider */
 /* @lv-obj-del A4a zone_hidden,zone_child_count,zone_child: lv_obj_has_flag lv_obj_get_child_count lv_obj_get_child -> tree_consider */
 /* The record joins the candidates if its drawn area or its grab pad holds p. */
@@ -222,17 +239,20 @@ static const tree_candidate_t *tree_pick(lv_point_t p, bool exact, int drag, con
 /* The record a press at `p` goes to. Drawn areas first: the nearest centre among the topmost one's kind
  * (tap or drag) owns it; else the nearest grab pad, the press moved into its box by *shift. *under: the drag drawn
  * under a tap owner, which a moving press is handed to; -1 none. Past TREE_CANDIDATES the topmost drawn area has it. */
-/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_consider over every record, then tree_pick; @req UI-114 */
+/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_consider over the records near p, then tree_pick; @req UI-114 */
 static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
 {
-    int32_t floor = mm_milli_px(7000);
+    int32_t floor = mm_milli_px(7000), reach = tree_press_reach(floor);
     s_tree_input.n_candidates = 0;
     s_tree_input.full = false;
     s_tree_input.top = -1;
     *shift = (lv_point_t) { 0, 0 };
     *under = -1;
-    for (uint16_t record = tree_modal(); record != TREE_NONE; record = tree_after(record))   /* as drawn: the last that holds p is the topmost; layers: from the topmost layer's scrim */
-        if (!tree_repeat_consider(record, p, floor) && tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);   /* repeat: a TK_REPEAT's candidates are its instances near p */
+    for (uint16_t record = tree_modal(); record != TREE_NONE;) {   /* as drawn: the last that holds p is the topmost; layers: from the topmost layer's scrim */
+        bool near = tree_press_near(&s_tree.n[record], p, reach);
+        if (near && !tree_repeat_consider(record, p, floor) && tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);   /* repeat: a TK_REPEAT's candidates are its instances near p */
+        record = tree_step(record, near);
+    }
     if (s_tree_input.full) {
         LUMILOG(W, 203, "tree POC: more than %d targets under one press: the topmost drawn one has it", TREE_CANDIDATES);
         s_tree_input.refused++;
