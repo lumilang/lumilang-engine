@@ -1,35 +1,44 @@
 {
  "class_probes": {
   "class_probes": 179,
+  "heap_built": 1756,
   "pool_built": 1320
  },
  "expr_pool_probes": {
   "expr_probes": 620,
+  "heap_built": 13960,
   "pool_built": 1901
  },
  "image_huge_icon": {
+  "heap_built": 851,
   "pool_built": 1250
  },
  "layouts_repeat": {
+  "heap_built": 5232,
   "layouts": 20,
   "pool_built": 9047
  },
  "number_parses_sunburst": {
+  "heap_built": 6473,
   "number_parses": 53,
   "pool_built": 8642
  },
  "point_evals_radar": {
+  "heap_built": 349232,
   "point_evals": 2808,
   "pool_built": 6935
  },
  "pool_built_nested_rows": {
+  "heap_built": 1306,
   "pool_built": 3037
  },
  "state_reads_ais": {
+  "heap_built": 11220,
   "pool_built": 6037,
   "state_reads": 1335
  },
  "trig_runs_tank": {
+  "heap_built": 1858,
   "pool_built": 2376,
   "trig_runs": 205
  }

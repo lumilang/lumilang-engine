@@ -985,23 +985,26 @@ int32_t lumilang_trig_debug(bool *building)
 }
 
 #if LUMILANG_TEST_COUNTERS
-/* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
-/* @cost O(looks) per call; test-only, looks = nodes with a look */
+/* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
+/* @cost O(trees x looks) per call; test-only, as tlook_debug */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
 {
-    *nodes = *moving = 0;
     *carried = s_n_carry;
-    for (look_node_t *n = s_looks; n; n = n->next) (*nodes)++;
-    for (look_node_t *n = s_moving; n; n = n->next_moving) (*moving)++;
     *frames = s_look_frames;
     *visits = s_look_visits;
-    return s_look_bytes;
+    return tlook_debug(nodes, moving);
 }
 
 /* Test-only (render_harness --builds): how many times a screen was built, so a test can say a change was patched. @req UI-66 */
 int lumilang_builds_debug(void)
 {
     return s_screen_builds;
+}
+
+/* Test-only (the OS scenarios' document_room): document allocations refused since boot. @req CAP-6 */
+unsigned lumilang_mem_debug_refused(void)
+{
+    return s_mem_refused;
 }
 #endif
 
@@ -1980,7 +1983,7 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 #include "lumilang_scene3d.inc"
 /* What the tree parts ask of a 3D scene a record hosts (@req CI-31). */
 static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .patch = scene_record_patch, .free = scene_record_free,
-                                                 .flow_group = scene_flow_group };
+                                                 .owns = scene_record_owns, .flow_group = scene_flow_group };
 
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per host feed; as fast_patch */
 int lumilang_values_apply(void)

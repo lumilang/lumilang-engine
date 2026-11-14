@@ -50,6 +50,7 @@ typedef struct {
     bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw() */
     bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
     bool (*free)(shapes_t *group);                            /* scene_record_free() */
+    bool (*owns)(const shapes_t *group);                      /* scene_record_owns() */
     const shapes_t *(*flow_group)(const line_draw_t *line);   /* scene_flow_group(): the scene a flow line is drawn in */
 } tree_scene_hooks_t;
 static const tree_scene_hooks_t s_tree_scene;

@@ -2806,22 +2806,29 @@ static uint32_t area_px(const lv_area_t *a)
     return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
 }
 
-/* Joined where the union costs little more than the two (a quarter), or when the list is full. */
-/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
-LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+/* `r` into a list of `capacity` areas: joined where the union costs little more than the two (a quarter), or where it
+ * grows least when the list is full. */
+/* @cost O(areas) per call; areas <= capacity, 8 at most (TREE_INK_AREAS) */
+LUMILANG_HOT static void areas_add(lv_area_t *areas, int *count, int capacity, const lv_area_t *r)
 {
     int best = 0;
     int32_t best_grow = INT32_MAX;
-    for (int k = 0; k < d->n; k++) {
-        lv_area_t u = d->a[k];
+    for (int k = 0; k < *count; k++) {
+        lv_area_t u = areas[k];
         area_join(&u, r);
-        uint32_t two = area_px(&d->a[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
+        uint32_t two = area_px(&areas[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
         int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
-        if (grow <= sum >> 2) { d->a[k] = u; return; }
+        if (grow <= sum >> 2) { areas[k] = u; return; }
         if (grow < best_grow) { best_grow = grow; best = k; }
     }
-    if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
-    else area_join(&d->a[best], r);
+    if (*count < capacity) areas[(*count)++] = *r;
+    else area_join(&areas[best], r);
+}
+
+/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
+LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+{
+    areas_add(d->a, &d->n, LUMILANG_SHAPES_DIRTY, r);
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
@@ -2895,6 +2902,28 @@ static bool shape_coarse(const shapes_t *g, uint16_t k)
     return g->mov && (g->mov[1 + k / 32] >> (k % 32) & 1u);
 }
 
+/* What `g`'s shapes paint, into `dirty`, with `coarse` only those drawn coarse; a run read per frame, the whole group. */
+/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
+static void shapes_painted(const shapes_t *g, bool coarse, shapes_dirty_t *dirty)
+{
+    for (uint16_t shape_index = 0; shape_index < g->n; shape_index++) {
+        if (coarse && !shape_coarse(g, shape_index)) continue;
+        uint16_t order = g->ord[shape_index];
+        const shapes_rep_t *run = g->run_count && !(order & ORD_DYN) ? record_run(g, &g->st[order]) : NULL;
+        for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */
+            shape_t one;
+            shape_ld_t loaded;
+            shape_t *shape = shape_load(g, shape_index, &one, &loaded);
+            if (run && !run_place(g, run, &g->st[order], shape, instance)) {   /* read per frame: not known here */
+                dirty_add(dirty, &(lv_area_t) { 0, 0, g->layout_width - 1, g->layout_height - 1 });
+                break;
+            }
+            if (!run && !(order & ORD_DYN)) record_place(g, order, shape);
+            if (shape->vis) dirty_add(dirty, &shape->drawn);
+        }
+    }
+}
+
 /* `g` at rest: with `repaint`, what its coarse shapes cover is drawn again. */
 /* @cost O(shapes x pts) per rest; shapes <= 1024, only the coarse ones placed */
 static void shapes_rest(shapes_t *g, bool repaint)
@@ -2906,14 +2935,7 @@ static void shapes_rest(shapes_t *g, bool repaint)
             break;
         }
     shapes_dirty_t d = { .n = 0 };
-    for (uint16_t k = 0; repaint && k < g->n; k++) {
-        if (!shape_coarse(g, k)) continue;
-        shape_t one;
-        shape_ld_t b;
-        shape_t *sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
-        if (sh->vis) dirty_add(&d, &sh->drawn);
-    }
+    if (repaint) shapes_painted(g, true, &d);
     free(g->mov);
     g->mov = NULL;
     dirty_flush(g, &d);
@@ -4946,6 +4968,11 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
     for (uint32_t instance = from; instance < to; instance++) run_draw_one(group, shape, run, texts, frame, places, &paints, count, instance, layer, content, held);
 }
 
+static bool shape_hidden(const shapes_t *g, uint16_t k)
+{
+    return g->ord[k] & ORD_DYN ? g->dyn[g->ord[k] & ~ORD_DYN].hidden : (g->st[g->ord[k]].flags & ST_HIDDEN);
+}
+
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw; bounded: a run's instances count among the 1024 */
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
@@ -4972,6 +4999,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
         if (sh) shape_drawn(g, k, NULL, 0, sh, layer, cc, &held);
+        else if (!shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
