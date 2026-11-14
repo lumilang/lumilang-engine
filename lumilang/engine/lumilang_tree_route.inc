@@ -20,22 +20,13 @@ static const tree_node_t *tree_route_record(lv_obj_t *anchor)
     return anchor && at < s_tree.count ? &s_tree.n[at] : NULL;
 }
 
-/* find_by_id() among the records of the line's tree: the first in drawing order that is read (a part not shown yet has
- * no object either) and that the document calls `id`, as a handle; NULL none. */
-/* @cost O(nodes x (depth + frames + len)) per end; nodes <= TREE_MAX, as tree_after, tree_frame_enter and tree_node_id; once per end, which the glue keeps */
+/* find_by_id() among the records of the line's tree: the first built (a part not shown yet has no object either), as
+ * a handle; NULL none. */
+/* @cost O(nodes x (depth + frames + len)) per end; as tree_named; once per end, which the glue keeps */
 static lv_obj_t *tree_route_find(const line_draw_t *line, const char *id, unsigned length)
 {
     tree_t *was = tree_enter_of_host(line);
-    ctx_t c = tree_ctx();
-    uint16_t found = TREE_NONE;
-    for (uint16_t at = 0; at != TREE_NONE && found == TREE_NONE; at = tree_after(at)) {
-        if (!tree_built(&s_tree.n[at])) continue;
-        char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-        repeat_scope_t frame = tree_frame_enter(&c, at);   /* a repeated record's instance, its id_N */
-        const char *given = tree_node_id(&c, &s_tree.n[at], composed, sizeof composed);
-        repeat_scope_swap(&c, &frame);
-        if (strlen(given) == length && !memcmp(given, id, length)) found = at;
-    }
+    uint16_t found = tree_named(id, length, false);
     tree_leave(was);
     return found == TREE_NONE ? NULL : (lv_obj_t *) (uintptr_t) (found + 1u);
 }
