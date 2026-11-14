@@ -913,7 +913,8 @@ static void look_list(ctx_t *c, look_node_t *n, lumiv_t list)
 
 /* The node's classes' entries, in `class` order, then its own `while`, then its `on` motions. */
 /* @cost O(classes x items x keys + classes x items x props) per node; classes <= 8, the node's class names, as look_list */
-static void look_collect(ctx_t *c, look_node_t *n, lumiv_t node)
+/* Always inline: in a grown tree_read() the compiler puts it out of line, a call per node on every build. */
+LUMIV_INLINE void look_collect(ctx_t *c, look_node_t *n, lumiv_t node)
 {
     for (int i = 0; i < c->n_cls; i++) look_list(c, n, lumiv_get(cls_node(c, i), LUMIK_WHILE));
     look_list(c, n, P(c, node, LUMIK_WHILE));

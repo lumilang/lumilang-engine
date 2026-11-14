@@ -5,7 +5,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-enum { TIN_DRAG = 1, TIN_ITEMS = 2, TIN_SNAP = 4, TIN_STOP = 8 };   /* tree_node_t.press_kind: a drag node, a target on 3D items, a scroller that snaps to a child, a keypad stop */
+enum { TIN_DRAG = 1, TIN_ITEMS = 2, TIN_SNAP = 4, TIN_STOP = 8, TIN_CLAIM = 32 };   /* tree_node_t.press_kind: a drag node, a target on 3D items, a scroller that snaps to a child, a keypad stop, `touch-action: none` (a drag claims its gesture strip back too); 0x10 is TREE_IMAGE_CAPTION */
 
 #define TREE_GRABS_MAX 255u    /* tree_node_t.zone is a byte */
 
@@ -101,6 +101,17 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     ++c->rep->excluded;
 }
 
+/* `touch-action: none` claims the node's gesture strip back as a drag does, counted once a node; read only in a
+ * document whose cover walk met the key (TREE_STRIP_CLAIM, tree_input_read()). @req UI-4 */
+static void tree_claim_read(ctx_t *context, tree_node_t *record, lumiv_t node)
+{
+    if (record_get_press_kind(record) & TIN_DRAG) return;
+    lumiv_t touch = P(context, node, LUMIK_TOUCH_ACTION);
+    if (!lumiv_is_str(touch) || lumiv_vocab(touch) != LUMIVV_NONE) return;
+    record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TIN_CLAIM));
+    ++context->rep->excluded;
+}
+
 /* A record's `hit` as words; 0, logged and counted, where hit_words_of() refuses it: no press answered, a zone stated. */
 /* @cost O(pieces x pts^2) per node; as hit_compile */
 static int tree_hit_words(ctx_t *c, const tree_node_t *r, lumiv_t node, lumiv_t drag_zone, int16_t *words)
@@ -158,6 +169,16 @@ static bool tree_press_box(const tree_node_t *r, lv_area_t *area, lv_area_t *see
     return true;
 }
 
+/* Whether p lands on what the record draws: `visible`, its box cut by its ancestors', and its hit shape or 3D items. */
+/* @cost O(pieces x vertices) per record; as hit_test */
+static bool tree_lands(const tree_node_t *record, zone_box_t visible, lv_point_t point)
+{
+    const tree_grab_t *grab = tree_grab(record);
+    if (!zone_holds(visible, 0, point.x, point.y)) return false;
+    if (record_get_press_kind(record) & TIN_ITEMS) return s_scene_hit && s_scene_hit(grab->items, point.x, point.y);
+    return !grab || !grab->words || hit_test(grab->blob, record->w, record->h, point.x - record->x, point.y - record->y);
+}
+
 /* The farthest a press may lie outside a target's box and reach it: the auto pad's most, the largest stated one, a knob. */
 /* @cost O(grabs) per press; grabs <= TREE_GRABS_MAX */
 static int32_t tree_press_reach(int32_t floor)
@@ -187,9 +208,7 @@ static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
     if (!tree_press_box(r, &area, &seen)) return;
     zone_box_t visible = { seen.x1, seen.y1, seen.x2, seen.y2 };
     bool shaped = grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS));
-    bool exact = zone_holds(visible, 0, p.x, p.y);
-    if (exact && (record_get_press_kind(r) & TIN_ITEMS)) exact = s_scene_hit && s_scene_hit(grab->items, p.x, p.y);
-    else if (exact && shaped) exact = hit_test(grab->blob, r->w, r->h, p.x - r->x, p.y - r->y);
+    bool exact = tree_lands(r, visible, p);
     if (!exact && (shaped || !zone_holds(visible, tree_grab_pad(r, floor), p.x, p.y))) return;
     if (exact) s_tree_input.top = (int16_t) at;
     if (s_tree_input.n_candidates == TREE_CANDIDATES) s_tree_input.full = true;
@@ -272,4 +291,33 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
         if (drag) *under = tree_candidate_record(drag);
     }
     return tree_candidate_record(own);
+}
+
+/* The topmost record a press at `point` lands on (tree_lands()) whose flags hold `flags` or whose press_kind holds
+ * `kinds`: a scroller, or a gesture strip claimed back; -1 none. */
+/* @cost O(nodes x (depth + pieces x vertices)) per call; as tree_press_box and tree_lands over the records near point */
+static int tree_topmost_at(lv_point_t point, uint8_t flags, uint8_t kinds)
+{
+    int found = -1;
+    for (uint16_t at = tree_modal(); at != TREE_NONE;) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
+        const tree_node_t *record = &s_tree.n[at];
+        bool near = tree_press_near(record, point, 0);   /* no pad or knob reach: only what the record draws takes it */
+        lv_area_t area, seen;
+        if (near && ((record->flags & flags) || (record_get_press_kind(record) & kinds)) && tree_press_box(record, &area, &seen)
+            && tree_lands(record, (zone_box_t) { seen.x1, seen.y1, seen.x2, seen.y2 }, point))
+            found = at;
+        at = tree_step(at, near);
+    }
+    return found;
+}
+
+/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing and tree_topmost_at */
+bool lumilang_strip_claimed(int32_t x, int32_t y)
+{
+    tree_t *tree = tree_drawing(lv_screen_active());
+    if (!tree) return false;
+    tree_t *was = tree_enter(tree);
+    bool claimed = tree_topmost_at((lv_point_t) { x, y }, 0, TIN_DRAG | TIN_CLAIM) >= 0;
+    tree_leave(was);
+    return claimed;
 }
