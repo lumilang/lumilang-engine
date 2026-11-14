@@ -14,8 +14,8 @@ static tree_recolor_t tlook_darken_of(const tree_node_t *record)
 {
     tree_recolor_t darken = { 0 };
     if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: a disabled toggle greyed, half over */
-    if (!record->look) return darken;
-    const tlook_t *look = s_tree.look[record->look - 1];
+    if (!record_get_look(record)) return darken;
+    const tlook_t *look = s_tree.look[record_get_look(record) - 1];
     if (!look->n_tracks || tlook_filtered(look)) return darken;
     for (uint8_t track = 0; track < look->n_tracks; track++)
         if (tlook_nat(look)->track[track].lp == TLP_DARKEN) { darken.color = tlook_nat(look)->track[track].drawn.color; darken.opa = (lv_opa_t) tree_clamp(0, tlook_nat(look)->track[track].drawn.num, 255); }
@@ -34,14 +34,14 @@ static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t o
 /* @cost O(bytes + depth x tracks) per draw; as tree_text_size and tlook_fade_text */
 static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, bool centre, tree_recolor_t rc)
 {
-    if (!r->text || !r->text[0]) return;
+    if (!record_get_text(r) || !record_get_text(r)[0]) return;
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
     label.base.layer = layer;
     label.font = tree_font(r);
-    label.color = tree_recolored(r->color, rc);
+    label.color = tree_recolored(record_get_color(r), rc);
     label.opa = tlook_fade_text(r, label.opa);
-    label.text = r->text;
+    label.text = record_get_text(r);
     label.text_static = 1;
     label.flag = LV_TEXT_FLAG_FIT;
     label.align = tree_text_align(r);
@@ -86,8 +86,8 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.base.layer = layer;
-    int32_t track_radius = reading->own_radius ? r->radius : LV_RADIUS_CIRCLE;
-    paint.bg_color = tree_recolored(r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3), rc);
+    int32_t track_radius = reading->own_radius ? record_get_radius(r) : LV_RADIUS_CIRCLE;
+    paint.bg_color = tree_recolored(record_get_background_opacity(r) > LV_OPA_MIN ? record_get_background(r) : token_by_id(LUMIVV_SURFACE_3), rc);
     paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = track_radius;
     if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed((uint16_t) (r - s_tree.n))) {   /* controls: the outline that shows a key editing it where no ring does (the ring outranks it) */
@@ -124,11 +124,11 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 {
     /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's) */
-    int32_t content = r->extent + r->pad[1] + r->pad[3];
+    int32_t content = record_get_extent(r) + record_get_padding(r, 1) + record_get_padding(r, 3);
     if (!(r->flags & TF_SCROLL_X) || content <= r->w) return;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     int32_t length = LV_MIN(LV_MAX((r->w - 2 * space) * r->w / content, LV_DPX(10)), r->w);
-    int32_t room = r->w - 2 * space - length, right = content - r->w - r->scroll;
+    int32_t room = r->w - 2 * space - length, right = content - r->w - record_get_scroll(r);
     int32_t x = r->x + space + room - lumim_scale_truncated(room, right, content - r->w);
     lv_area_t bar = { x, r->y + r->h - space - thick, x + length - 1, r->y + r->h - 1 - space };
     tree_bar_hold(r->x + space, r->x + r->w - 1 - space, LV_DPX(10), &bar.x1, &bar.x2);
@@ -150,10 +150,10 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 {
     const tree_paint_t *keys = tree_paint_of(record);
     lv_draw_rect_dsc_init(paint);
-    paint->radius = record->radius;
-    paint->bg_opa = after ? LV_OPA_TRANSP : tlook_fade(record, record->bg_opa);
+    paint->radius = record_get_radius(record);
+    paint->bg_opa = after ? LV_OPA_TRANSP : tlook_fade(record, record_get_background_opacity(record));
     if (paint->bg_opa > LV_OPA_MIN) {
-        paint->bg_color = tree_recolored(record->bg, recolor);
+        paint->bg_color = tree_recolored(record_get_background(record), recolor);
         if (keys && keys->ramp != LV_GRAD_DIR_NONE) tree_ramp_stops(paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, recolor);
     }
     paint->border_width = tree_border_width(record);
@@ -179,7 +179,7 @@ static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const l
     if (keys && keys->fill) {   /* the fill's own opacity under the node's, mixed once: a second mix by a whole 255 drops a level */
         lv_opa_t opa_was = layer->opa;
         layer->opa = tlook_layer_opa(layer, record);
-        paint_draw(layer, keys->fill, &grown, record->radius);
+        paint_draw(layer, keys->fill, &grown, record_get_radius(record));
         layer->opa = opa_was;
     }
 #endif
@@ -214,13 +214,13 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     lv_draw_image_dsc_t image;
     lv_draw_image_dsc_init(&image);
     image.base.layer = layer;
-    image.src = r->pic;
+    image.src = record_get_picture(r);
     tree_picture_place(r, &image);   /* layout: by its fit; motion: by its look's turn and scale */
     if (!image.scale_x || !image.scale_y) return;
-    image.recolor = tree_recolored(r->color, rc);
+    image.recolor = tree_recolored(record_get_color(r), rc);
     image.opa = tlook_fade_text(r, image.opa);   /* values: a swap's while its picture fades through */
     image.antialias = PICTURE_ANTIALIAS;
-    image.clip_radius = r->radius;   /* compose: the corners cut round by the record's radius */
+    image.clip_radius = record_get_radius(r);   /* compose: the corners cut round by the record's radius */
     lv_draw_image(layer, &image, &image.image_area);
 }
 
@@ -235,7 +235,7 @@ static void tree_draw_alt(lv_layer_t *layer, const tree_node_t *r, const lv_area
     label.font = font_role_v(LUMIVV_CAPTION);
     label.color = tree_recolored(token_by_id(LUMIVV_MUTED), rc);
     label.opa = tlook_fade_text(r, label.opa);
-    label.text = r->text;
+    label.text = record_get_text(r);
     label.text_static = 1;
     label.align = LV_TEXT_ALIGN_CENTER;
     int32_t line = lv_font_get_line_height(label.font), top = box->y1 + lv_area_get_height(box) / 2 - line / 2;   /* lv_obj_center()'s halves, each truncated */
@@ -261,8 +261,10 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     }
     else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
     else if (r->kind == TK_INPUT) tree_draw_field(layer, at, box, rc);
-    else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
-    else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);
+    else if (r->kind == TK_IMAGE && record_get_picture(r)) {   /* its picture, or its caption in the same slot */
+        if (record_get_press_kind(r) & TREE_IMAGE_CAPTION) tree_draw_alt(layer, r, box, rc);
+        else tree_draw_image(layer, r, rc);
+    }
 }
 
 /* How far record `at` draws: its box grown by its press look, a slider's knob, a line's or an arc's edge and a fitted
@@ -291,8 +293,8 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
                                                         tree_draw_fn *draw)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!r->look || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;
-    const tlook_t *l = s_tree.look[r->look - 1];
+    if (!record_get_look(r) || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;
+    const tlook_t *l = s_tree.look[record_get_look(r) - 1];
     int32_t scale = tlook_layer_scale(l);
     if (scale == LV_SCALE_NONE) return false;
     if (scale <= 0) return true;   /* lv_obj_refr() draws nothing scaled to nothing */
@@ -310,7 +312,7 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
     lv_area_increase(&covered, grow, grow);
     const look_track_t *fade = tlook_own_track(l, LP_OPA);
     int32_t own = fade && (fade->flags & LT_DRAWN) ? fade->drawn.num : l->opa;
-    bool alpha = !lv_area_is_on(&area, &box) || !lv_area_is_in(&area, &covered, r->radius) || r->bg_opa < LV_OPA_MAX || own < LV_OPA_MAX;
+    bool alpha = !lv_area_is_on(&area, &box) || !lv_area_is_in(&area, &covered, record_get_radius(r)) || record_get_background_opacity(r) < LV_OPA_MAX || own < LV_OPA_MAX;
     lv_layer_t *inner = lv_draw_layer_create(layer, alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT, &area);
     if (!inner) return false;
     inner->user_data = (void *) (uintptr_t) (at + 1u);
@@ -357,7 +359,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         layer->_clip_area = here;
         tree_draw_scrollbar(layer, r);
         tree_draw_scrollbar_down(layer, r);
-        if (r->press_kind & TREE_PLACEHOLDER) tree_draw_placeholder_bars(layer, r);
+        if (record_get_press_kind(r) & TREE_PLACEHOLDER) tree_draw_placeholder_bars(layer, r);
     }
     tree_draw_border_after(layer, r, &box, grow, rc);
     tree_draw_ring_band(layer, at, &box);   /* focus: the ring's paper band on 1-bit glass */
