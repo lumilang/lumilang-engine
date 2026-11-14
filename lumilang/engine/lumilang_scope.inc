@@ -1401,7 +1401,7 @@ static const char *lumis_document_id(lumiv_t node, unsigned *len)
 /* @cost O(eases) per eased entry; as ease_name */
 static float binding_number(lumiv_t entry, lumiv_t binding, int32_t repeat_i, lumiv_t el)
 {
-    return lumiv_eased(entry) ? number_of_double(s_patch_hooks.ease_name(entry.h, ease_key(binding.s, repeat_i), el)) : lumiv_number(el);
+    return lumiv_eased(entry) ? s_patch_hooks.ease_name(entry.h, ease_key(binding.s, repeat_i), el) : lumiv_number(el);
 }
 
 /* repeat_binding_el() as a number: fields, not a ctx_t, so a line's own frame reads it too. @req UI-51 */
