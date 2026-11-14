@@ -329,8 +329,8 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
 }
 
 static uint8_t s_build_run;   /* RUN_*: instance 0 of a run is being built (shapes_run()) */
-#ifndef LUMILANG_TPL_OFF
-#define LUMILANG_TPL_OFF 0   /* host proofs only, never a release image: 1 expands every repeat, the oracle a template is held to */
+#ifndef LUMILANG_TEMPLATES
+#define LUMILANG_TEMPLATES 1   /* host proofs only, never a release image: 0 expands every repeat, the oracle a template is held to */
 #endif
 static uint16_t s_build_as;   /* the outer repeat's `as` node while a group builds: its names are no state */
 
@@ -5906,7 +5906,7 @@ static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
 {
     bool nested;
     lumiv_t inner;
-    unsigned parts = LUMILANG_TPL_OFF ? 0u : run_parts(repeat, &nested, &inner);
+    unsigned parts = LUMILANG_TEMPLATES ? run_parts(repeat, &nested, &inner) : 0u;
     if (!parts || group->run_count + parts > group->cap_runs) return false;
     uint16_t from = group->n, records = group->n_st, dynamic = group->n_dyn;
     uint8_t entries = group->n_rep;   /* the run entry goes too: SHAPES_REPS_MAX counts what is kept */
