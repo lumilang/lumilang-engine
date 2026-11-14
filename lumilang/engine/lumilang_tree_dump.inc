@@ -283,7 +283,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     ctx_t c = tree_ctx();
     lumiv_t node = lumiv_at_scope(c.doc, r->node, r->scope);
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
-    tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
+    const char *id = tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
     memset(row, 0, sizeof *row);
     row->record = at;
     row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);   /* a bound verb reads in the instance's scope */
@@ -292,7 +292,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
-    row->id = name;
+    row->id = id;
     row->font = row->text_font = tree_font(r);
     row->text = tree_dump_text(r, number, sizeof number, &row->text_font);
     static const char *const AXES[] = { "", "x", "y", "xy" };   /* by TF_SCROLL_X | TF_SCROLL_Y */

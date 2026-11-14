@@ -415,10 +415,6 @@ DOUBLE = [
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
     "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_dev3.c's class, a swipe's release read off the faked scroller
-    "panel/test/test_lumilang_global.c",  # UI-89: the same rebuild-vs-patch question of a host global
-    "panel/test/test_panel_globals.c",  # UI-89: the injector on a fake clock, reading the faked tree
-    "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
-    "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_dev3.c's class, a field tapped and its keyboard read off the faked tree
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
