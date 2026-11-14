@@ -177,6 +177,176 @@ static unsigned tree_virt_settle(void)
     if (moved) tree_layout_all();
     return parked;
 }
+/* ------------------------------------------------------------------------------- the views a new tree keeps -- */
+
+/* Record `at`'s key: the document's id for it, else `place` with its kind (a scroller's order among the scrollers, a
+ * child's among its scroller's shown children). */
+/* @cost O(bytes) per call; as tree_node_id */
+static uint32_t tree_keep_key(ctx_t *context, uint16_t at, uint32_t place)
+{
+    char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    const char *id = tree_node_id(context, &s_tree.n[at], composed, sizeof composed);
+    if (id && *id) return lumim_fnv(LUMIM_FNV0, id, strlen(id));
+    uint8_t kind = s_tree.n[at].kind;
+    return lumim_fnv(lumim_fnv(LUMIM_FNV0, &place, sizeof place), &kind, sizeof kind);
+}
+
+/* An `each` item's `key`, else its `id`, in state; 0 none. */
+/* @cost O(keys) per call; bounded: an item's keys */
+static uint32_t tree_item_key(lumiv_t item)
+{
+    lumiv_t key = lumiv_get_name(item, "key", 3);
+    if (!lumiv_ok(key)) key = lumiv_get_name(item, "id", 2);
+    unsigned length = 0;
+    const char *text = lumiv_span(key, &length);
+    return text && length ? lumim_fnv(LUMIM_FNV0 ^ 0x5a, text, length) | 2u : 0;
+}
+
+/* List record `at`'s items in the state the tree is held with. */
+/* @cost O(texts + instr) per call; as bound */
+static lumiv_t tree_list_items(ctx_t *context, uint16_t at)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    return bound(context, lumiv_get_out(lumiv_at_scope(context->doc, record->node, record->scope), LUMIK_EACH));
+}
+
+/* Where the item keyed `key` is among `items`; `otherwise` when none is (or the key is KEY_BY_INDEX, 0). */
+/* @cost O(items x keys) per call; as tree_item_key over the items */
+static int tree_key_index(lumiv_t items, uint32_t key, int otherwise)
+{
+    int position = 0;
+    if (key > KEY_BY_INDEX)
+        LUMIV_FOREACH(item, items) {
+            if (tree_item_key(item) == key) return position;
+            position++;
+        }
+    return otherwise;
+}
+
+/* Where `list`'s view starts led by `item`, `into` pixels into its line (paged: its page's start), held to the
+ * list's range. */
+/* @cost O(1) per call; as tree_virt_state and virt_lead */
+static int32_t tree_list_lead(const tree_virt_t *list, const tree_node_t *record, int item, int32_t into)
+{
+    lumilang_virt_state_t view = tree_virt_state(list, record);
+    int32_t lead = virt_lead(&view, item, item) + (list->pub.paged ? 0 : into);
+    return tree_clamp(0, lead, LV_MAX(0, view.total_extent - view.viewport));
+}
+
+/* List `at`, realised as it scrolls, put at `offset` with its slots read in `reading`'s state (tree_virt_window()). */
+/* @cost O(slots x nodes x (classes + len + entries x tracks x entries x sets)) per call; as tree_virt_window */
+static void tree_list_put(ctx_t *reading, uint16_t at, int32_t offset)
+{
+    record_set_scroll(&s_tree.n[at], (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX));
+    s_tree_looks.window(reading, at);
+}
+
+/* `scroller`'s first shown child in view along its axis: its place among the shown children, and how far the view
+ * starts into it in `*into`; TREE_NONE none. */
+/* @cost O(children) per call; children = the scroller's */
+static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place, int32_t *into)
+{
+    bool down = tree_scroll_down(scroller);
+    int32_t start = tree_scroll_line(scroller), best = INT32_MAX;
+    uint16_t found = TREE_NONE;
+    uint32_t shown = 0;
+    for (uint16_t child_at = scroller->first; child_at != TREE_NONE; child_at = s_tree.n[child_at].next) {
+        const tree_node_t *child = &s_tree.n[child_at];
+        if (child->flags & TF_HIDDEN) continue;
+        int32_t low = down ? child->y : child->x, high = low + (down ? child->h : child->w);
+        if (high > start && low < best) {
+            best = low;
+            found = child_at;
+            *place = shown;
+        }
+        shown++;
+    }
+    if (found != TREE_NONE) *into = start - best;
+    return found;
+}
+
+/* @lv-obj-del SK1 scroll_key,scrolls_x: lv_obj_get_child*3 lv_obj_get_child_count*3 lv_obj_get_class lv_obj_get_content_coords*2 -> tree_scroll_keep */
+/* @lv-obj-del SK1 keeps,first_in_view: lv_obj_get_coords*2 lv_obj_get_scroll_bottom lv_obj_get_scroll_dir lv_obj_get_scroll_right -> tree_scroll_keep */
+/* @lv-obj-del SK1 keep_one,anchor_px: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 lv_obj_has_flag*2 lv_obj_has_flag_any -> tree_scroll_keep */
+/* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
+/* Before a new tree replaces `screen`'s: each scroller with room kept in s_keep as the item it shows and the pixels
+ * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
+/* @cost O(nodes + scrollers x (children + bytes)) per screen replace; as tree_first_in_view and tree_keep_key; bounded: s_keep holds <= LUMILANG_MAX_SCROLL_KEEP */
+static void tree_scroll_keep(lv_obj_t *screen)
+{
+    tree_t *tree = tree_drawing(screen);
+    if (!tree) return;
+    tree_t *was = tree_enter(tree);
+    ctx_t context = tree_ctx();
+    uint32_t scrollers = 0;
+    for (uint16_t at = 0; at < s_tree.count && s_n_keep < LUMILANG_MAX_SCROLL_KEEP; at++) {
+        const tree_node_t *record = &s_tree.n[at];
+        if (!tree_scrolls(record)) continue;
+        uint32_t box = tree_keep_key(&context, at, scrollers++);
+        int32_t before, after;
+        tree_scroll_room(record, &before, &after);
+        if (!before && after <= 0) continue;
+        bool down = tree_scroll_down(record);
+        scroll_pos_t *kept = &s_keep[s_n_keep++];
+        *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = down ? 0 : before, .y = down ? before : 0 };
+        const tree_virt_t *list = tree_virt_measured(record);
+        if (list && list->pub.items > 0) {
+            lumilang_virt_state_t view = tree_virt_state(list, record);
+            kept->idx = list->pub.view_first;
+            kept->off = list->pub.paged ? 0 : before - kept->idx / view.items_per_line * view.pitch;
+            uint32_t key = tree_item_key(lumiv_at(tree_list_items(&context, at), (unsigned) kept->idx));
+            kept->item = key ? key : KEY_BY_INDEX;
+        } else if (!list) {
+            uint32_t place = 0;
+            uint16_t child_at = tree_first_in_view(record, &place, &kept->off);
+            if (child_at != TREE_NONE) kept->item = tree_keep_key(&context, child_at, place);
+        }
+    }
+    tree_leave(was);
+}
+
+/* Where view `kept` starts in scroller `at`, no list realised as it scrolls: its item's start plus the pixels into
+ * it, else the pixels kept. */
+/* @cost O(children x bytes) per scroller; as tree_keep_key over its children */
+static int32_t tree_kept_offset(ctx_t *context, uint16_t at, const scroll_pos_t *kept)
+{
+    const tree_node_t *scroller = &s_tree.n[at];
+    bool down = tree_scroll_down(scroller);
+    if (kept->item) {
+        int32_t content = tree_scroll_line(scroller) - record_get_scroll(scroller);
+        uint32_t place = 0;
+        for (uint16_t child_at = scroller->first; child_at != TREE_NONE; child_at = s_tree.n[child_at].next) {
+            const tree_node_t *child = &s_tree.n[child_at];
+            if (child->flags & TF_HIDDEN) continue;
+            if (tree_keep_key(context, child_at, place++) == kept->item) return (down ? child->y : child->x) - content + kept->off;
+        }
+    }
+    return down ? kept->y : kept->x;
+}
+
+/* The screen's new tree, entered, as its build ends: each scroller that kept a view (tree_scroll_keep()) put back on
+ * it, a list realised as it scrolls led by its item again, read with the build's own document and state; the views
+ * kept are spent. @req HA-2 */
+/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to; bounded: keeps <= LUMILANG_MAX_SCROLL_KEEP */
+static void tree_scroll_restore(ctx_t *context)
+{
+    uint32_t scrollers = 0;
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        tree_node_t *record = &s_tree.n[at];
+        if (!tree_scrolls(record)) continue;
+        uint32_t box = tree_keep_key(context, at, scrollers++);
+        const scroll_pos_t *kept = s_keep;
+        while (kept < s_keep + s_n_keep && kept->box != box) kept++;
+        if (kept == s_keep + s_n_keep) continue;
+        const tree_virt_t *list = tree_virt_measured(record);
+        if (list && kept->item) {
+            tree_list_put(context, at, tree_list_lead(list, record, tree_key_index(tree_list_items(context, at), kept->item, kept->idx), kept->off));
+            tree_layout(at);
+        } else tree_scroll_to(record, tree_kept_offset(context, at, kept));
+    }
+    s_n_keep = 0;
+}
+
 
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -190,7 +360,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
-    s_tree_tried.record = 0;
+    s_tree_tried.record = s_tree_tried.dropped = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
@@ -211,16 +381,101 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     tree_settle(c);
     c->fs = scope;
     c->cls_valid = false;
+    if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
     tree_dump_hooked();
     tree_root_hook(tree, parent);
     tree_leave(was);
     return parent;
 }
 
+/* Whether record `at` paints anything itself, as tree_draw() draws it: a kind other than a box, row, col, spacer or
+ * group (its shapes are tree_ink()'s), a look, a fill or border, a shadow, a scrollbar, a placeholder's bars or a focus ring. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach */
+static bool tree_paints_self(uint16_t at)
+{
+    const tree_node_t *record = &s_tree.n[at];
+#if LUMILANG_FILL
+    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
+#endif
+    return (record->kind > TK_SPACER && record->kind != TK_SHAPES) || record_get_look(record) || record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record)
+        || (record_get_press_kind(record) & TREE_PLACEHOLDER) || (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || tree_shadow_reach(at)
+        || tree_focus_ringed(at);
+}
+
+/* A flip's repaint: more areas than a group's four, which fold a screen-filling panel's into most of the screen, and
+ * well under LVGL's 32, past which it repaints the screen whole. */
+#define TREE_INK_AREAS 8
+typedef struct { lv_area_t area[TREE_INK_AREAS]; int count; } tree_ink_t;
+
+/* A group's shapes inside `within`, added to `ink`; false: a scene's items. */
+/* @cost O(scenes + shapes x pts x instr) per call; as shapes_layout and shapes_painted */
+static TREE_LEAF bool tree_group_ink(shapes_t *group, const lv_area_t *within, tree_ink_t *ink)
+{
+    shapes_dirty_t drawn = { .n = 0 };
+    lv_area_t content;
+    if (s_tree_scene.owns(group)) return false;
+    shapes_layout(group);   /* shown before it ever drew: laid out as its draw would, which repaints its shapes */
+    shapes_painted(group, false, &drawn);
+    shapes_kept_box(group, &content);
+    for (int area_index = 0; area_index < drawn.n; area_index++) {
+        lv_area_t area = area_on_screen(&drawn.a[area_index], &content);
+        if (line_area_clip(&area, within)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &area);
+    }
+    return true;
+}
+
+/* What record `at`'s subtree paints inside `clip`, added to `ink`: a record that paints nothing itself is what its
+ * group's shapes and its shown children paint inside its box, as the shipped subtree_ink(); false: not known (a part
+ * not built yet, a scene). */
+/* @cost O(nodes x (tracks + areas) + shapes x pts x instr) per call; nodes = the subtree, depth <= LUMILANG_MAX_DEPTH, as tree_paint_area, areas_add and tree_group_ink; bounded: each record's group is read once, so a shape counts once over the subtree @req UI-92 */
+static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    lv_area_t in;
+    if (record->bound & TREE_UNBUILT) return false;
+    if (tree_paints_self(at)) {
+        tree_paint_area(record, tree_shape_reach(at), &in);
+        if (lv_area_intersect(&in, &in, clip)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &in);
+        return true;
+    }
+    tree_area(record, &in);
+    if (!lv_area_intersect(&in, &in, clip)) return true;
+    shapes_t *group = tree_group_of(at);
+    if (group && !tree_group_ink(group, &in, ink)) return false;
+    for (uint16_t child = record->first; child != TREE_NONE; child = s_tree.n[child].next)
+        if (tree_shown(&s_tree.n[child]) && !tree_ink(child, &in, ink)) return false;
+    return true;
+}
+
+/* What record `at`'s subtree paints repainted, the copies holding it stale; its paint area where that is not known. */
+/* @cost O(nodes x (tracks + areas) + shapes x pts x instr + areas x areas) per call; as tree_ink, tree_invalidate and tree_inv; bounded: <= TREE_INK_AREAS areas, each through tree_inv once */
+static void tree_ink_repaint(uint16_t at)
+{
+    static const lv_area_t everywhere = { LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MAX, LV_COORD_MAX };
+    tree_ink_t ink = { .count = 0 };
+    if (!tree_ink(at, &everywhere, &ink)) {
+        tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+        return;
+    }
+    tree_copy_touch(at);   /* compose: the copies holding it are stale */
+    for (int area_index = 0; area_index < ink.count; area_index++) tree_inv(&ink.area[area_index]);
+}
+
+/* Whether record `at`, which moved, drew where it was and draws where it is: neither when it or a record above it is
+ * hidden (a hide repaints at its flip, before the layout), nor when one of them showed in this patch (its ink repaints
+ * once laid out). */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_moved_drew(uint16_t at)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (!tree_shown(&s_tree.n[at]) || (record_get_press_kind(&s_tree.n[at]) & TREE_JUST_SHOWN)) return false;
+    return true;
+}
+
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box. Inlined: a relayout runs it for every record that moved. */
-/* @cost O(areas x areas) per record; as tree_inv; areas <= TREE_INV_MAX */
-static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
+ * repaint, each grown by what it draws past its box. */
+/* @cost O(tracks + areas x areas) per record; as tlook_grow_of and tree_inv; areas <= TREE_INV_MAX */
+static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
@@ -233,8 +488,9 @@ static inline __attribute__((always_inline)) void tree_moved_inv(uint16_t at, lv
     tree_inv(now);
 }
 
-/* The entered tree laid out again; what moved repaints where it was and where it is. */
-/* @cost O(nodes x areas x areas) per relayout; as tree_layout_all, then every record once through tree_inv; areas <= TREE_INV_MAX */
+/* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
+ * patch what it paints where it now stands. */
+/* @cost O(nodes x (depth + areas x areas) + inks) per relayout; as tree_layout_all, tree_moved_drew and tree_moved_inv on every record, tree_ink_repaint on each shown; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
 {
     lv_area_t *was = lumilang_malloc((sizeof(lv_area_t) + sizeof(int16_t)) * s_tree.count);
@@ -252,10 +508,20 @@ static void tree_relayout(void)
             if (length_was[at] != record_get_extent(&s_tree.n[at])) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
-        tree_moved_inv(at, was ? &was[at] : NULL, &now);
-        if (!was) break;   /* no room to compare: the root's box, the whole screen */
+        if (!was) {
+            tree_moved_inv(at, NULL, &now);   /* no room to compare: the root's box, the whole screen */
+            break;
+        }
+        if (tree_moved_drew(at)) tree_moved_inv(at, &was[at], &now);
+        else tree_copy_touch(at);   /* compose: the copies holding it are stale all the same */
     }
     free(was);
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        tree_node_t *record = &s_tree.n[at];
+        if (!(record_get_press_kind(record) & TREE_JUST_SHOWN)) continue;
+        record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) & ~TREE_JUST_SHOWN));
+        if (tree_shown_up(at)) tree_ink_repaint(at);
+    }
 }
 
 /* render_tree()'s build in the records-only build: the document whole from records on `parent`, a screen or a sheet's
@@ -461,9 +727,13 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
 {
     if (!grown && !tree_hidden(context, &s_tree.n[at], node)) return true;
     *relayout = true;
-    if (!(s_tree.n[at].bound & TREE_SHOW_REFUSED)) return !tree_route_up() && tree_show(context, at, node, now, grown);   /* motion: with a route up only a build routes again */
-    s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
-    return false;
+    if (s_tree.n[at].bound & TREE_SHOW_REFUSED) {
+        s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
+        return false;
+    }
+    if (tree_route_up() || !tree_show(context, at, node, now, grown)) return false;   /* motion: with a route up only a build routes again */
+    if (!grown) record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TREE_JUST_SHOWN));   /* a grown list drew before: its rows repaint as moved */
+    return true;
 }
 
 /* A state change at record `at`, what it reads of its classes. With no pick, or a pick held to the figure the record
@@ -496,16 +766,18 @@ static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
 }
 
-/* Record `at` hid or showed at a state change: it repaints (with a line's caps or an arc's edge), its looks read the
- * state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
-/* @cost O(entries x tracks x entries x sets + areas x areas) per flip; as tlook_binds and tlook_reshown */
+/* Record `at` hid or showed at a state change: what it paints repaints (a record that paints nothing itself, what its
+ * children paint: a screen-filling col swapped for another is its texts, not the screen), on a hide now and on a show
+ * once laid out; its looks read the state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
+/* @cost O(nodes x tracks + entries x tracks x entries x sets + areas x areas) per flip; as tree_ink_repaint, tlook_binds and tlook_reshown */
 static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t now)
 {
-    tree_node_t *r = &s_tree.n[at];
-    tree_invalidate(r, tree_shape_reach(at));
-    if (!record_get_look(r)) return;
-    tlook_binds(c, r, now);
-    if (hidden_was) tlook_reshown(s_tree.look[record_get_look(r) - 1], now);
+    tree_node_t *record = &s_tree.n[at];
+    if (hidden_was) record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TREE_JUST_SHOWN));
+    else tree_ink_repaint(at);
+    if (!record_get_look(record)) return;
+    tlook_binds(c, record, now);
+    if (hidden_was) tlook_reshown(s_tree.look[record_get_look(record) - 1], now);
 }
 
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
@@ -533,6 +805,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (r->bound & TREE_READS_TEXT) moved |= tree_patch_text(c, r, node, relayout);   /* a label's or a caption's text that reads the state */
     tree_control_patch(c, at, node);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
+    arc_look_rebase(r, held);
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
     if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);
@@ -577,6 +850,30 @@ static void tree_keys_close(uint16_t at, uint16_t outer)
     s_rd_on = (outer & 0x100u) != 0;
 }
 
+/* List `at`, realised as it scrolls, patched in place: its length read anew, and the item that led its view in `was`
+ * (the state replaced) leads it again, found by its `key` or `id` (else by index), as a new tree keeps it
+ * (tree_scroll_keep()); its slots read in the patch's state. True: its window moved. @req HA-2 */
+/* @cost O(items x keys + slots x nodes x (classes + len + entries x tracks x entries x sets)) per list patched; as tree_key_index and tree_list_put */
+static bool tree_list_follow(ctx_t *context, lumiv_t was, uint16_t at, lumiv_t node)
+{
+    tree_virt_t *list = tree_virt_of(at);
+    if (!list || !list->pitch) return false;
+    const tree_node_t *record = &s_tree.n[at];
+    lumiv_t each = lumiv_get_out(node, LUMIK_EACH), items = bound(context, each);
+    ctx_t before = *context;
+    before.state = was;
+    bool paged;
+    int margin, count = LV_MIN(lumiv_is_arr(items) ? (int) lumiv_len(items) : 0, each_params(each, &paged, &margin));
+    int first = list->pub.view_first, counted = list->pub.items;
+    lumilang_virt_state_t view = tree_virt_state(list, record);
+    int32_t at_px = LV_ABS(record_get_scroll(record)), into = at_px - first / view.items_per_line * view.pitch;
+    list->pub.items = count;
+    int32_t lead = tree_list_lead(list, record, tree_key_index(items, tree_item_key(lumiv_at(bound(&before, each), (unsigned) first)), first), into);
+    if (lead == at_px && count == counted) return false;
+    tree_list_put(context, at, lead);
+    return true;
+}
+
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
  * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
  * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. What
@@ -585,6 +882,7 @@ static void tree_keys_close(uint16_t at, uint16_t outer)
 static void tree_patch_one(lumiv_t state)
 {
     ctx_t context = tree_ctx(), *c = &context;
+    lumiv_t was = context.state;   /* the screen's until the patch holds; a sheet holds its new one already */
     context.state = state;
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* a key a `when` patches is read patched, as the build read it */
     bool relayout = false, woke = false;
@@ -600,7 +898,10 @@ static void tree_patch_one(lumiv_t state)
         int moved = tree_rows_moved(c, &s_tree.n[at], node);
         bool built = tree_built(&s_tree.n[at]);
         if (moved < 0) s_bound_refused = true;   /* a list that shrank or scrolls: only a build takes it */
-        else if (built) tree_patch_record(c, at, node, state, now, &relayout);
+        else if (built) {
+            tree_patch_record(c, at, node, state, now, &relayout);
+            if (s_tree.n[at].flags & (TF_SCROLL_X | TF_SCROLL_Y)) relayout |= tree_list_follow(c, was, at, node);
+        }
         if (moved >= 0 && (moved || !built) && !tree_patch_unbuilt(c, at, node, now, &relayout, moved > 0)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
         tree_keys_close(at, noted);
@@ -638,16 +939,20 @@ static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now
 
 /* List record `list`'s view and window where it is scrolled to (tree_virt_view()): item i of the window in slot i mod
  * slots, so an item that stays keeps its slot, its looks and its focus; a slot whose item left takes one that came.
- * The slots linked in the window's order, the rest after it hidden. True: a slot came, went or moved; the caller lays
- * the list out. */
+ * Slots bind in `reading`'s state (a build's or patch's, not held yet; NULL: the held one), linked in window order, the
+ * rest hidden. True: a slot came, went or moved; the caller lays the list out. */
 /* @cost O(slots x nodes x (classes + len + entries x tracks x entries x sets)) per call; as tree_virt_bind over the slots */
-static bool tree_virt_window(uint16_t list)
+static bool tree_virt_window(ctx_t *reading, uint16_t list)   // namecheck: ok virt, the prefix of every list-window function
 {
     tree_virt_t *v = tree_virt_of(list);
     int was_first = v ? v->pub.real_first : 0;
     if (!tree_virt_view(v) || !v->slots) return false;
-    ctx_t context = tree_ctx();   /* the state its document is held with: the screen's, or a sheet's */
-    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* as tree_patch_one() reads */
+    ctx_t held;
+    if (!reading) {   /* the screen's state, or a sheet's */
+        held = tree_ctx();
+        classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), held.active);   /* as tree_patch_one() reads */
+        reading = &held;
+    }
     bool relayout = false;
     uint32_t now = lv_tick_get();
     int first = v->pub.real_first, shown = v->pub.real_n, slots = v->slots;
@@ -656,7 +961,7 @@ static bool tree_virt_window(uint16_t list)
         int slot = (first + step) % slots;
         tree_frame_t *frame = &s_tree.shapes.frame[v->frame0 + slot];
         uint16_t **end = step < shown ? &link : &park_end;
-        if (step < shown) tree_virt_bind(&context, frame, first + step, now, &relayout);
+        if (step < shown) tree_virt_bind(reading, frame, first + step, now, &relayout);
         **end = frame->first;
         *end = &s_tree.n[frame->first].next;
     }

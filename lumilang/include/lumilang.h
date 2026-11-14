@@ -140,7 +140,7 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
  *  - `lv_screen_active()` does not change across such a render, and neither
  *    do the widget pointers. A press in flight is not lost, and a scrolled
  *    list stays where the person left it without going through
- *    collect_scroll/restore_scroll at all.
+ *    tree_scroll_keep() at all.
  *  - `*report` is the report of the screen that is up - the same value
  *    lumilang_last_report() returns. It describes a build that did not
  *    happen and is still correct: the fallbacks above are precisely the
@@ -183,6 +183,10 @@ lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
+/* Node `id`, shown on the screen or a sheet: brought into view (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px; its
+ * box and the part of it its ancestors leave on the glass in *seen (x2 < x1: none). False: no such node. @req LAB-13 */
+#define LUMILANG_INTO_VIEW INT32_MIN
+bool lumilang_node_reveal(const char *id, int32_t scroll, lv_area_t *box, lv_area_t *seen);
 
 /* What the renderer refused or held of a document since boot, each also logged. */
 typedef struct {
