@@ -48,12 +48,6 @@ LUMIV_INLINE area16_t area16(const lv_area_t *area)
 
 LUMIV_INLINE lv_area_t area_wide(area16_t area) { return (lv_area_t) { area.x1, area.y1, area.x2, area.y2 }; }
 
-/* `a` grown to hold `b`, as area_join(). */
-LUMIV_INLINE area16_t area16_join(const area16_t *a, const area16_t *b)
-{
-    return (area16_t) { LV_MIN(a->x1, b->x1), LV_MIN(a->y1, b->y1), LV_MAX(a->x2, b->x2), LV_MAX(a->y2, b->y2) };
-}
-
 static bool fits16_area(const lv_area_t *area)
 {
     return area->x1 >= INT16_MIN && area->y1 >= INT16_MIN && area->x2 <= INT16_MAX && area->y2 <= INT16_MAX;
@@ -2861,28 +2855,36 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
 
 /* ------------------------------------------------------- invalidation --- */
 
-typedef struct { area16_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
+typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
 
-static uint32_t area_px(const area16_t *a)
+static uint32_t area_px(const lv_area_t *a)
 {
     return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
 }
 
 /* Joined where the union costs little more than the two (a quarter), or when the list is full. */
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
-LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const area16_t *r)
+LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 {
     int best = 0;
     int32_t best_grow = INT32_MAX;
     for (int k = 0; k < d->n; k++) {
-        area16_t u = area16_join(&d->a[k], r);
+        lv_area_t u = d->a[k];
+        area_join(&u, r);
         uint32_t two = area_px(&d->a[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
         int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
         if (grow <= sum >> 2) { d->a[k] = u; return; }
         if (grow < best_grow) { best_grow = grow; best = k; }
     }
     if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
-    else d->a[best] = area16_join(&d->a[best], r);
+    else area_join(&d->a[best], r);
+}
+
+/* A shape's area added to `d`: the list is what LVGL invalidates, in its areas. */
+static void dirty_add_narrow(shapes_dirty_t *d, const area16_t *r)
+{
+    lv_area_t area = area_wide(*r);
+    dirty_add(d, &area);
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
@@ -2931,7 +2933,7 @@ static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
     lv_area_t cc;
     shapes_kept_box(g, &cc);
     for (int k = 0; k < d->n; k++) {
-        lv_area_t a = area16_on_screen(d->a[k], &cc);
+        lv_area_t a = area_on_screen(&d->a[k], &cc);
 #if LUMILANG_RECORDS
         group_invalidate(g, &a);
 #else
@@ -2976,7 +2978,7 @@ static void shapes_rest(shapes_t *g, bool repaint)
         shape_ld_t b;
         shape_t *sh = shape_load(g, k, &one, &b);
         if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
-        if (sh->vis) dirty_add(&d, &sh->drawn);
+        if (sh->vis) dirty_add_narrow(&d, &sh->drawn);
     }
     free(g->mov);
     g->mov = NULL;
@@ -3295,10 +3297,7 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
     if (r < 0) return false;
     int32_t reach = LV_MAX(r, sh->paint.border_w) + 1;
     lv_area_t e[4];
-    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) {
-        area16_t strip = { (int16_t) e[i].x1, (int16_t) e[i].y1, (int16_t) e[i].x2, (int16_t) e[i].y2 };   /* past +-32767 px only off glass (area16()) */
-        dirty_add(d, &strip);
-    }
+    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
     return true;
 }
 
@@ -3307,8 +3306,8 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
 static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const area16_t *before, const shape_paint_t *paint)
 {
     if (had && sh->vis && box_reshaped(d, sh, before, paint)) return;
-    if (had) dirty_add(d, before);
-    if (sh->vis) dirty_add(d, &sh->drawn);
+    if (had) dirty_add_narrow(d, before);
+    if (sh->vis) dirty_add_narrow(d, &sh->drawn);
 }
 
 /* ------------------------------------------------------------ texts --- */
@@ -3430,8 +3429,8 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     moved |= memcmp(&before, &now.drawn, sizeof before) != 0;
     shapes_cache_moved(group, k, moved, all);
     if (!moved || all) return;
-    if (had) dirty_add(dirty, &before);
-    if (now.vis) dirty_add(dirty, &now.drawn);
+    if (had) dirty_add_narrow(dirty, &before);
+    if (now.vis) dirty_add_narrow(dirty, &now.drawn);
 }
 
 /* Shape `k` of `g` if it is a text record, else NULL: only a group holding one looks. */
@@ -3494,8 +3493,8 @@ static bool run_repaint_text(const shape_st_t *was, const shapes_run_t *before, 
     bool same = !memcmp(&left, &took, sizeof left) && !strcmp(run_text_at(before, count, instance), run_text_at(now, count, instance))
              && was->t.role == record->t.role && lv_color_eq(was->t.color, record->t.color) && was->t.opa == record->t.opa;
     if (run_unseen(hidden_was, hidden_now, same)) return false;   /* nothing painted changes */
-    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add(dirty, &left);
-    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add(dirty, &took);
+    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add_narrow(dirty, &left);
+    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add_narrow(dirty, &took);
     return true;
 }
 
@@ -3574,7 +3573,7 @@ static bool run_dirty(const shapes_t *group, uint16_t shape, const shape_st_t *w
                       const shapes_run_t *now, shapes_dirty_t *dirty)
 {
     if ((before->varies | now->varies) & RV_LOOSE) {
-        dirty_add(dirty, &(area16_t) { 0, 0, (int16_t) (group->layout_width - 1), (int16_t) (group->layout_height - 1) });
+        dirty_add(dirty, &(lv_area_t) { 0, 0, group->layout_width - 1, group->layout_height - 1 });
         return true;
     }
     bool moved = false;

@@ -1979,11 +1979,9 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
             lv_area_t box;
             if (it->lead) s3_side(g, it);
             s3_item_frame(g, k, k != top && hid, cs, sn, &sig, &box);
-            const lv_area_t *was_box = &it->drawn;   /* sides compared inline: a 16-byte memcmp is a libc call per item */
-            if (!all && (sig != it->sig || box.x1 != was_box->x1 || box.y1 != was_box->y1 || box.x2 != was_box->x2 || box.y2 != was_box->y2)) {
-                area16_t was = area16(was_box), now = area16(&box);
-                if (it->drawn.x2 >= it->drawn.x1) dirty_add(dirty, &was);
-                if (box.x2 >= box.x1) dirty_add(dirty, &now);
+            if (!all && (sig != it->sig || memcmp(&box, &it->drawn, sizeof box))) {
+                if (it->drawn.x2 >= it->drawn.x1) dirty_add(dirty, &it->drawn);
+                if (box.x2 >= box.x1) dirty_add(dirty, &box);
             }
             it->sig = sig;
             it->drawn = box;
@@ -2104,9 +2102,7 @@ static void s3_settle_cb(lv_timer_t *t)
     d.n = 0;
     for (uint16_t k = 0; k < g->n_item; k++) {   /* what drew faces: lines and boxes drew as ever */
         const s3_item_t *it = &g->item[k];
-        if (it->kind == S3_LINE || it->kind == S3_BILL || it->hidden || it->drawn.x2 < it->drawn.x1) continue;
-        area16_t drawn = area16(&it->drawn);
-        dirty_add(&d, &drawn);
+        if (it->kind != S3_LINE && it->kind != S3_BILL && !it->hidden && it->drawn.x2 >= it->drawn.x1) dirty_add(&d, &it->drawn);
     }
     dirty_flush(g->host, &d);
 }
