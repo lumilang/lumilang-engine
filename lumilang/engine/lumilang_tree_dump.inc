@@ -53,7 +53,7 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
 /* @cost O(keys + bytes) per action; as action_verb */
 static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
 {
-    const char *verb = action_verb(context, NULL, action);
+    const char *verb = action_verb(context, action);
     if (!verb) return NULL;
     strlcpy(out, verb, capacity);
     return out;
@@ -283,7 +283,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     ctx_t c = tree_ctx();
     lumiv_t node = lumiv_at_scope(c.doc, r->node, r->scope);
     repeat_scope_t frame = tree_dump_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
-    tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
+    const char *id = tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
     memset(row, 0, sizeof *row);
     row->record = at;
     row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);   /* a bound verb reads in the instance's scope */
@@ -292,7 +292,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
-    row->id = name;
+    row->id = id;
     row->font = row->text_font = tree_font(r);
     row->text = tree_dump_text(r, number, sizeof number, &row->text_font);
     static const char *const AXES[] = { "", "x", "y", "xy" };   /* by TF_SCROLL_X | TF_SCROLL_Y */
@@ -478,7 +478,7 @@ static void tree_dump_layout(const tree_node_t *r, int at, int part, bool top, l
     if (part != TREE_ROW_OWN) return;
     row->starved = tree_dump_starved(r);
     const tlook_t *look = r->look ? s_tree.look[r->look - 1] : NULL;
-    row->transformed = look && !look->turns && tlook_scale_drawn(look) != LV_SCALE_NONE;
+    row->transformed = look && tlook_layer_scale(look) != LV_SCALE_NONE;
 }
 
 /* controls: the keyboard's holder (`part` 0) and sheet as keyboard_show()'s objects give them, after `rows` top rows. */

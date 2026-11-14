@@ -265,7 +265,6 @@ static int32_t group_line_space(const shapes_t *group)
 
 #endif
 
-
 /* A run's instance as this refresh placed it: what it paints in the group's content box (x2 < x1: nothing), its box,
  * and its pixels at px[at]. `cut`: the screen area outside which instances were noted empty, not placed (x2 < x1: none
  * was), so the frame serves a draw clipped inside it. */
@@ -312,7 +311,6 @@ static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 /* ---------------------------------------------------------- the walk --- */
 
 static bool is_repeat(lumiv_t v) { return lumiv_vocab(lumiv_get(v, LUMIK_TYPE)) == LUMIVV_REPEAT; }
-
 
 /* Every `expr` under `v`, compiled once for the group's updates; `points` stay the line's. */
 /* @cost O(texts + len) per expression; texts as expr_compiled, len <= 200 */
@@ -3080,7 +3078,6 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 
 /* ------------------------------------------------- what a patch moved --- */
 
-
 /* A hash of a state value: its kind and content, a container's members in order. */
 /* @cost O(keys) per call; keys = the group's read keys hashed */
 static uint32_t shapes_sig(lumiv_t v, uint32_t h)
@@ -3721,17 +3718,6 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 
 /* @cost O(shapes x ptx x instr) per patch; as group_patch */
 #endif
-/* @cost O(shapes x (ptx x instr)) per patch; as group_patch */
-static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
-{
-    shapes_t *g = shapes_of(o);
-#if LUMILANG_RECORDS
-    if (g) group_patch(g, state, moved);
-#else
-    if (g && s_ease_mode == EASE_FRAME) shapes_pend(g);
-    else if (g && shapes_update(g, state, false, false, true) && moved) (*moved)++;
-#endif
-}
 
 static lumiv_t shapes_state(const shapes_t *g);
 
@@ -3777,17 +3763,8 @@ static void shapes_unpend(shapes_t *g)
 
 /* An ease slot inside the group's subtree, in its scope, moves it; one that is not a named value moves every shape. */
 /* @cost O(binds) per call; binds <= 8 */
-#if LUMILANG_RECORDS
-/* @cost O(binds) per call; binds <= 8 */
 static bool group_feeds(shapes_t *g, uint16_t binding, uint16_t scope)
-#else
-/* @cost O(binds) per call; binds <= 8 */
-static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
-#endif
 {
-#if !LUMILANG_RECORDS
-    shapes_t *g = shapes_of(o);
-#endif
     if (!g || binding <= g->node || binding >= g->end || scope != LUMIS_INDEX(g->scope)) return false;
     bool named = false;
     for (uint8_t k = 0; k < g->n_bind; k++) named |= group_bind(g)[k].h == binding;
@@ -3795,14 +3772,6 @@ static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
     return true;
 }
 
-#if LUMILANG_RECORDS
-/* @cost O(binds) per call; as group_feeds */
-static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
-{
-    return group_feeds(shapes_of(o), binding, scope);
-}
-
-#endif
 /* A patch frees the state the build read: the screen's group reads the committed one. */
 static lumiv_t shapes_state(const shapes_t *g)
 {
@@ -3815,9 +3784,7 @@ static void shapes_frame_cb(void *var, int32_t v)
     shapes_pend(var);
 }
 
-
 /* ------------------------------------------------------- stated defaults --- */
-
 
 static void drop_bit(uint8_t *bits, uint16_t h) { bits[h >> 3] |= (uint8_t) (1u << (h & 7u)); }
 
@@ -5548,7 +5515,7 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
     uint8_t kept = 0;   /* the runs a patch evaluates stay with the line */
     for (uint8_t run = 0; run < template->runs; run++) kept += !(template->fixed >> run & 1u);
     if (kept && !(line->pt_expr = lumilang_calloc(kept, sizeof *line->pt_expr))) return false;
-    build_line_rotate(context, group->obj, node, line);
+    build_line_rotate(context, node, line);
     line->n = template->points;
     line->polar = template->polar;
     memcpy(line_src(line), template->source, 2u * template->points * sizeof *template->source);
@@ -5633,7 +5600,7 @@ static __attribute__((noinline)) void shape_line_points(ctx_t *context, shapes_t
     line_template_t *template = line_template_find(node.h);
     if (template && template->usable && line_template_apply(context, group, node, line, template)) return;
     int refused = context->rep->ignored_props;
-    build_line_points(context, group->obj, node, line);
+    build_line_points(context, node, line);
     if (!template) line_template_record(context, group, node, line, context->rep->ignored_props == refused);
     shape_points_fix(group, line);
 }
@@ -5648,7 +5615,7 @@ static bool shape_points_build(ctx_t *context, shapes_t *group, lumiv_t node, li
         shape_line_points(context, group, node, line);
         return line->n_pt_expr;
     }
-    build_line_points(context, group->obj, node, line);
+    build_line_points(context, node, line);
     if (!s_build_run) shape_points_fix(group, line);
     else if (line->n_pt_expr <= 16u) return line_runs_fixed(group, line) != (uint16_t) ((1u << line->n_pt_expr) - 1u);   /* a bit a run */
     return line->n_pt_expr;
@@ -5697,7 +5664,6 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     shape_seed_eases(c, at, sides, sh);
     shape_store(c, g, sh, node);
 }
-
 
 /* How many children `repeat` has, the first in `*first`, when it takes a `binding` only if `bound` and none of its names
  * eases (an eased name has a slot an instance); else 0. */
@@ -6053,31 +6019,4 @@ static uint16_t shapes_reach_read(ctx_t *c, shapes_t *group, lumiv_t node)
     lumiv_t reach = P(c, node, LUMIK_OVERFLOW);
     if (lumiv_ok(reach)) group->reach = (uint16_t) clampi(length_of(c, reach, LUMIK_OVERFLOW, "shapes", 0), 0, INT16_MAX);
     return group->reach;
-}
-
-/* LVGL leaves the group's `overflow` that much room. @req UI-31 */
-static void shapes_reach_callback(lv_event_t *event)
-{
-    const shapes_t *group = lv_event_get_user_data(event);
-    lv_event_set_ext_draw_size(event, group->reach);
-}
-
-/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
-static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    bool dynamic = false;
-    shapes_t *group = shapes_make(c, o, node, &dynamic);
-    if (!group) return;
-    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DELETE, group);
-    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_SIZE_CHANGED, group);
-    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DRAW_MAIN, group);
-    if (dynamic) lumip_add(c, o, node, LUMIP_SHAPES, false);
-    if (shapes_reach_read(c, group, node)) {
-        lv_obj_add_event_cb(o, shapes_reach_callback, LV_EVENT_REFR_EXT_DRAW_SIZE, group);
-        lv_obj_refresh_ext_draw_size(o);
-    }
-    if (group->tick) anim_every_frame(group, shapes_frame_cb);
-    if (!lumiv_is_true(P(c, node, LUMIK_CACHE))) return;
-    if (group->tick) shapes_prefix(group);   /* a moving group: the shapes under its first moving one */
-    else surf_add(o);
 }

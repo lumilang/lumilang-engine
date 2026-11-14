@@ -184,7 +184,6 @@ static bool compile_suffix(value_compiler_t *c, const char *word, unsigned lengt
     return true;
 }
 
-
 /* Runs and braces up to `stop` (0: the end of the value, ': a quoted template). */
 /* @cost O(len) per template; len <= 255; bounded: the compile reads each of at most 255 bytes once */
 static bool compile_template(value_compiler_t *c, char stop)
