@@ -2066,7 +2066,6 @@ static void s3_pub_arm(s3_t *g)
 static void s3_under(s3_t *g, bool turned)
 {
     if (turned || s3_flowing(g)) s3_hold_under(g);   /* a turn repaints the whole scene, step after step */
-    else if (g->hold && lv_timer_get_paused(g->hold)) bd_end(g->obj, true);
 }
 
 #ifndef S3_MOVING_WHOLE
@@ -2554,10 +2553,7 @@ static void scene_layout_changed(s3_t *scene)
 /* @cost O(scenes) per delete; scenes: those shown; bounded: an s3 flow line frees no point expressions */
 static void s3_free(s3_t *g)
 {
-    if (g->hold) {
-        lv_timer_delete(g->hold);
-        bd_end(g->obj, true);
-    }
+    if (g->hold) lv_timer_delete(g->hold);
     if (g->settle) lv_timer_delete(g->settle);
 #ifndef LUMILANG_LVGL_MOCK
     lv_async_call_cancel(s3_publish, g);

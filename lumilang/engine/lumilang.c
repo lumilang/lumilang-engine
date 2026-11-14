@@ -32,7 +32,6 @@
 #include "core/lv_obj_class_private.h"   /* lumilang_text_class: lumilang_text.inc */
 #include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_text.inc */
 #include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_text.inc */
-#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_cache.inc cache_base(), lumilang_look.inc look_text_area() */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
 #include "core/lv_global.h"   /* the software circle cache: lumilang_budget.inc mask_bytes() */
