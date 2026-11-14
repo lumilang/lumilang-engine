@@ -300,7 +300,3 @@ static const native_kind_t lumilang_bar_kind = {   /* also the slider's base cla
     .range_set = bar_range_set,
 };
 
-/* A bar or a slider, which is one. */
-static bool bar_is(const lv_obj_t *object) { return object && lv_obj_has_class(object, &lumilang_bar_kind.object_class); }
-static lv_obj_t *bar_create(lv_obj_t *parent) { return native_create(&lumilang_bar_kind, parent); }
-
