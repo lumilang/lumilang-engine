@@ -436,7 +436,7 @@ static bool tree_cover_change(int verb, lumiv_t action)
 }
 
 /* A kind whose value a finger changes, which its own `on.change` reports (SPEC section 7); on any other it is unread. */
-static bool tree_kind_changes(int kind) { return kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT; }
+static bool tree_kind_changes(int kind) { return TCK(kind) & (TCK(TK_TOGGLE) | TCK(TK_SLIDER) | TCK(TK_ARC) | TCK(TK_INPUT)); }
 
 /* 1: the walk names and counts the keys it does not read, a host's and the browser's diagnostic; 0: a chip image's. */
 #ifndef LUMILANG_IGNORED_COUNT
@@ -708,7 +708,7 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
     case TV_IGNORED: cover->marks |= TREE_BIND_IGNORED; return true;
     case TV_UNREAD: {
         const char *name = lumilang_key_name(row->key);
-        if (cover->count) tree_ignored(cover->c, name, (unsigned) strlen(name), kind);
+        if (LUMILANG_IGNORED_COUNT && cover->count) tree_ignored(cover->c, name, (unsigned) strlen(name), kind);
         return true;
     }
     default: return true;
@@ -825,14 +825,11 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
     char detail[12];
     member = lumiv_val(member);   /* values: a param reads as its value, as lumiv_get() hands it to both builds */
     if (!lumiv_ok(member)) return;
-    if (!row || !(row->where & where)) {
-        if (!tree_cover_unread(key, kind, where)) tree_cover_miss(cover, what, name, NULL);
-        return;
-    }
-    if (!(row->kinds & TCK(kind))) {
+    bool placed = row && (row->where & where);
+    if (!placed || !(row->kinds & TCK(kind))) {
         if (tree_cover_unread(key, kind, where)) return;
-        snprintf(detail, sizeof detail, "@%s", TREE_KIND[kind].name);
-        tree_cover_miss(cover, what, name, detail);
+        if (placed) snprintf(detail, sizeof detail, "@%s", TREE_KIND[kind].name);
+        tree_cover_miss(cover, what, name, placed ? detail : NULL);
         return;
     }
     cover->depth++;
