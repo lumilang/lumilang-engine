@@ -13,16 +13,13 @@
 
 #if LUMILANG_TREE_DUMP   /* LAB-13: a chip image only where its build asks (PANEL_TREE_DUMP) */
 
+/* The panel's own screens build text objects and the frame chart; a LumiLang node is a record, typed by its row. */
 static const char *widget_type(lv_obj_t *obj)
 {
-    if (lumilang_text_is(obj))                        return "label";
-    const char *native = lumilang_native_type(obj);   /* its LumiLang type @req UI-124 */
-    if (native) return native;
-    if (lumilang_image_is(obj))                       return "image";   /* @req UI-124 */
+    if (lumilang_text_is(obj)) return "label";
 #if LV_USE_CHART
-    if (lv_obj_check_type(obj, &lv_chart_class))  return "chart";
+    if (lv_obj_check_type(obj, &lv_chart_class)) return "chart";
 #endif
-    if (lumilang_input_is(obj))                      return "input";   /* @req UI-106 */
     return "obj";
 }
 
@@ -56,22 +53,11 @@ static const char *dump_record_text(lv_obj_t *widget)
     return "";
 }
 
-/* Best-effort text for a widget, via text_owner_of(), else its first label record's. Not inlined: the
- * browser meter maps an object's @@W line by its calls, as tree_dump_fields() maps a record's (tools/wasmsim/wasmmeter.py). */
+/* Not inlined: tools/wasmsim/wasmmeter.py maps an object's @@W line by this call, as tree_dump_fields() a record's. */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget)
 {
-    static char number[12];
-    const char *typed = lumilang_input_text(widget, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
-    if (typed) return typed;
-    int32_t value;
-    const char *native = lumilang_native_type(widget);
-    if (native && !strcmp(native, "slider") && lumilang_node_value(widget, &value)) {   /* its value stands for its text */
-        snprintf(number, sizeof number, "%d", (int) value);
-        return number;
-    }
     lv_obj_t *owner = text_owner_of(widget);
-    if (!owner) return dump_record_text(widget);
-    return lumilang_text_shown(owner);   /* as drawn: "..." where it is cut */
+    return owner ? lumilang_text_shown(owner) : dump_record_text(widget);
 }
 
 /* Which plane the current walk is on. A dump that stopped at the active
@@ -140,58 +126,28 @@ void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direc
     *far_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (far_end - low) / span));
 }
 
-/* An object's ramp, as its style holds it. */
-static void ground_stops(lv_obj_t *ground, const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
+/* The nearest painting object's colour at both ends: no object has a fill or a ramp, a record's are its row's. @req UI-11 */
+static void ground_at(lv_obj_t *from, lv_color_t *near_colour, lv_color_t *far_colour)
 {
-    lv_area_t ground_box;
-    lv_obj_get_coords(ground, &ground_box);
-    lumilang_dump_ground_stops(&ground_box, lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN), lv_obj_get_style_bg_color(ground, LV_PART_MAIN),
-                            lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN), area, near_colour, far_colour);
-}
-
-/* The ground under `area`, from `from` up: the nearest ancestor that actually paints, and the two ends of it under the
- * area; `*near_colour` holds what it was given when none paints. @req UI-11 */
-static void ground_at(lv_obj_t *from, const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
-{
-    *far_colour = *near_colour;
+    /* @lv-obj-del RD1 ground_stops,ground_at.arm: lv_obj_get_coords lv_obj_get_style_bg_grad_dir -> none */
+    /* @lv-obj-del RD1 ground_stops,ground_at.arm: lv_obj_get_style_bg_color lv_obj_get_style_bg_grad_color -> none */
     for (lv_obj_t *ancestor = from; ancestor; ancestor = lv_obj_get_parent(ancestor)) {
-        if (lumilang_node_fill_ends(ancestor, near_colour, far_colour)) return;   /* UI-134: its own ramp ends */
         if (lv_obj_get_style_bg_opa(ancestor, LV_PART_MAIN) < LV_OPA_80) continue;
-        *near_colour = *far_colour = lv_obj_get_style_bg_color(ancestor, LV_PART_MAIN);
-        ground_stops(ancestor, area, near_colour, far_colour);
-        return;
+        *near_colour = lv_obj_get_style_bg_color(ancestor, LV_PART_MAIN);
+        break;
     }
+    *far_colour = *near_colour;
 }
 
-/* The ground under a node: the nearest ancestor that actually paints, and the
- * two ends of it under this node. @req UI-11 */
+/* The ground under an object: its own colour where no object under it paints. @req UI-11 */
 static void ground_of(lv_obj_t *obj, lv_color_t *bg, lv_color_t *bg2)
 {
+    /* @lv-obj-del RD1 ground_of.arm: lv_obj_get_coords -> none */
     *bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
-    lv_area_t area;
-    lv_obj_get_coords(obj, &area);
-    ground_at(obj, &area, bg, bg2);
+    ground_at(obj, bg, bg2);
 }
 
-/* Whether this node was laid out as a grid and how wide its cell is, read
- * back from LVGL: a grid that fell back to the flow must be visible, and its
- * coordinates alone cannot say so. lumilang/TREEDUMP.md. @req UI-16 */
-static void grid_fields(lv_obj_t *obj, char *out, size_t cap)
-{
-    int cols = 0, span = 0;
-    if (lv_obj_get_style_layout(obj, LV_PART_MAIN) == LV_LAYOUT_GRID) {
-        const int32_t *dsc = lv_obj_get_style_grid_column_dsc_array(obj, LV_PART_MAIN);
-        while (dsc && cols < 64 && dsc[cols] != LV_GRID_TEMPLATE_LAST) cols++;
-    }
-    lv_obj_t *gparent = lv_obj_get_parent(obj);
-    if (gparent && lv_obj_get_style_layout(gparent, LV_PART_MAIN) == LV_LAYOUT_GRID)
-        span = (int) lv_obj_get_style_grid_cell_column_span(obj, LV_PART_MAIN);
-    snprintf(out, cap, ",\"cols\":%d,\"span\":%d", cols, span);
-}
-
-/* LVGL states a recycled node could carry wrongly, a virtualised container's
- * window, and a realised item's index; the last two are absent elsewhere.
- * lumilang/TREEDUMP.md "A virtualised container". @req UI-15 */
+/* The states a recycled object could carry wrongly and a focused one's ring; a list's window is a record's. @req UI-15 */
 static void live_fields(lv_obj_t *obj, char *out, size_t cap)
 {
     size_t o = (size_t) snprintf(out, cap, ",\"state\":[");
@@ -199,26 +155,21 @@ static void live_fields(lv_obj_t *obj, char *out, size_t cap)
     o += strlen(out + o);
     out[o++] = ']';
     out[o] = '\0';
-    if (lv_obj_has_state(obj, LV_STATE_FOCUSED)) {   /* @req UI-101 */
-        o += (size_t) snprintf(out + o, cap - o, ",\"ring\":%d", (int) lv_obj_get_style_outline_width(obj, LV_PART_MAIN));
-    }
-    int item = lumilang_node_item(obj);
-    if (item >= 0 && o < cap) snprintf(out + o, cap - o, ",\"item\":%d", item);
+    if (lv_obj_has_state(obj, LV_STATE_FOCUSED))   /* @req UI-101 */
+        snprintf(out + o, cap - o, ",\"ring\":%d", (int) lv_obj_get_style_outline_width(obj, LV_PART_MAIN));
 }
 
 static const char *tf(bool b) { return b ? "true" : "false"; }
 
 static const char *axes(bool x, bool y) { return x && y ? "xy" : y ? "y" : x ? "x" : ""; }
 
-/* Scroll direction, snap and scrollbar, so a checker can tell a widget one
- * drag away from one clipped off the glass; no geometry separates the two. */
-static bool scroll_of(lv_obj_t *obj, const char **scroll, const char **snap)
+/* Scroll direction and scrollbar: no geometry tells a widget one drag away from one clipped off the glass. */
+static bool scroll_of(lv_obj_t *obj, const char **scroll)
 {
+    /* @lv-obj-del RD1 scroll_of.arm: lv_obj_get_scroll_snap_x lv_obj_get_scroll_snap_y -> none */
     if (!lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) return false;
     lv_dir_t d = lv_obj_get_scroll_dir(obj);
     *scroll = axes((d & LV_DIR_HOR) != 0, (d & LV_DIR_VER) != 0);
-    *snap = axes(lv_obj_get_scroll_snap_x(obj) != LV_SCROLL_SNAP_NONE,
-                 lv_obj_get_scroll_snap_y(obj) != LV_SCROLL_SNAP_NONE);
     return lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
 }
 
@@ -289,14 +240,12 @@ static void dump_fields(const node_fields_t *fields, FILE *out)
            fields->ground_far.red, fields->ground_far.green, fields->ground_far.blue, fields->font, fields->live, fields->position);
 }
 
+/* A panel screen's object; a LumiLang node's verbs, note, drag, hit shape, grid, ramp and snap are its record row's. */
 static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
 {
-    node_fields_t fields = { .area = a, .type = widget_type(obj), .scroll = "", .snap = "" };
-    /* A target is a node the document gave a verb, not merely a clickable
-     * one: LVGL leaves the screen clickable, and it is everything's ancestor. */
-    lumilang_node_verbs(obj, &fields.tap, &fields.change);
-    fields.scrollbar = scroll_of(obj, &fields.scroll, &fields.snap);
-    fields.hold = lumilang_node_hold_verb(obj);
+    /* @lv-obj-del RD1 dump_node_body.arm: lv_obj_has_flag -> none */
+    node_fields_t fields = { .area = a, .type = widget_type(obj), .scroll = "", .snap = "", .gesture = "", .grid = ",\"cols\":0,\"span\":0" };
+    fields.scrollbar = scroll_of(obj, &fields.scroll);
 
     /* What this node's text is drawn in and ON: the ground is the nearest
      * painting ancestor, a walk no consumer can do without opacity. @req UI-11 */
@@ -304,11 +253,9 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
     fields.foreground = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
     ground_of(obj, &fields.ground, &fields.ground_far);
 
-    char grid[24] = "", live[264] = "", pos[112] = "";
-    grid_fields(obj, grid, sizeof grid);
+    char live[264] = "", pos[112] = "";
     live_fields(obj, live, sizeof live);
     scroll_state(obj, fields.scroll, pos, sizeof pos);
-    fields.grid = grid;
     fields.live = live;
     fields.position = pos;
     /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
@@ -316,21 +263,13 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
 
     lumilang_json_escape(fields.name, sizeof fields.name, lumilang_obj_id(obj));
     lumilang_json_escape(fields.text, sizeof fields.text, text);
-    /* Rule 17's stated exemption, which UI-2 and TOUCH-20 read. @req UI-5 */
-    lumilang_json_escape(fields.note, sizeof fields.note, lumilang_node_note(obj));
     fields.hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
     fields.clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-#if LUMILANG_RECORDS
     lumilang_dump_record_t first;   /* a records host its caller left unclickable passes a press that meets no record */
     if (fields.clickable && lv_obj_has_flag(obj, LV_OBJ_FLAG_ADV_HITTEST) && lumilang_dump_record_fn && lumilang_dump_record_fn(obj, 0, &first))
         fields.clickable = false;
-#endif
     fields.enabled = !lv_obj_has_state(obj, LV_STATE_DISABLED);
-    /* A knowing claim on a gesture strip (USER_1). @req UI-4 */
-    fields.gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
-    fields.drag = lumilang_node_is_drag(obj);
     dump_fields(&fields, out);
-    lumilang_node_hit_json(obj, out);   /* every dump, so uicheck and the MCP grade a shaped node by its shape @req UI-88 */
     /* @lv-obj-del CF1 dump_node_body.arm: lv_obj_get_parent -> lumilang_dump_extra_fn */
     if (lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), NULL, out);
 }
@@ -374,7 +313,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
                         .live = in_template ? "" : live, .position = pos, .scrollbar = row->scrollbar };
     if (!row->grounded) {
         fields.ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color;
-        ground_at(host, &row->area, &fields.ground, &fields.ground_far);
+        ground_at(host, &fields.ground, &fields.ground_far);
     }
     lumilang_json_escape(fields.name, sizeof fields.name, row->id);
     lumilang_json_escape(fields.text, sizeof fields.text, row->text);
@@ -406,6 +345,8 @@ static void dump_records(lv_obj_t *obj, int depth)
 {
     lumilang_dump_record_t record;
     for (int index = 0; lumilang_dump_record_fn && lumilang_dump_record_fn(obj, index, &record); index++) {
+        /* @lv-obj-del RD1 grid_fields: lv_obj_get_style_layout*2 lv_obj_get_parent -> dump_record_body */
+        /* @lv-obj-del RD1 grid_fields: lv_obj_get_style_grid_column_dsc_array lv_obj_get_style_grid_cell_column_span -> dump_record_body */
         printf("@@W {");
         dump_record_body(obj, &record, false, stdout);
         printf(",\"depth\":%d}\n", depth + record.depth);

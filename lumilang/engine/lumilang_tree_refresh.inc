@@ -128,19 +128,27 @@ static int32_t tlook_grow_of(const tree_node_t *r)
 
 /* A record's box grown by what its press look may add, a slider's knob past its track, and by `grow`; a turned
  * picture's area joined, as grown. */
-/* @cost O(tracks + areas x areas) per call; as tlook_grow_of and tree_inv */
-static void tree_invalidate(const tree_node_t *r, int32_t grow)
+/* @cost O(tracks) per call; as tlook_grow_of */
+static void tree_paint_area(const tree_node_t *record, int32_t grow, lv_area_t *area)
 {
-    lv_area_t a, turned;
-    tree_area(r, &a);
-    turned = a;
-    grow += tlook_grow_of(r) + tree_knob_draw_reach(r);
-    if (tree_turned_area(r, &turned)) lv_area_increase(&turned, grow, grow);
-    grow = LV_MAX(grow, s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
-    lv_area_increase(&a, grow, grow);
-    lv_area_join(&a, &a, &turned);   /* motion: where a turned picture draws */
-    s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
-    tree_inv(&a);
+    lv_area_t turned;
+    tree_area(record, area);
+    turned = *area;
+    grow += tlook_grow_of(record) + tree_knob_draw_reach(record);
+    if (tree_turned_area(record, &turned)) lv_area_increase(&turned, grow, grow);
+    grow = LV_MAX(grow, s_tree_compose.shadow_reach((uint16_t) (record - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
+    lv_area_increase(area, grow, grow);
+    lv_area_join(area, area, &turned);   /* motion: where a turned picture draws */
+}
+
+/* A record's paint area repainted, the copies holding it stale. */
+/* @cost O(tracks + areas x areas) per call; as tree_paint_area and tree_inv */
+static void tree_invalidate(const tree_node_t *record, int32_t grow)
+{
+    lv_area_t area;
+    tree_paint_area(record, grow, &area);
+    s_tree_compose.copy_touch((uint16_t) (record - s_tree.n));   /* compose: the copies holding it are stale */
+    tree_inv(&area);
 }
 
 /* looks: `area` as record `r`'s transform layer draws it at `scale` (of LV_SCALE_NONE), or with `back` the part of
@@ -303,6 +311,7 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
     d->flushing = 1;
     d->flushing_last = last;
     lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
+    PIXEL_METER_FLUSHED(&offset);   /* patch 0020 counts call_flush_cb()'s area, which this flush bypasses */
     lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
     if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
     lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);

@@ -87,15 +87,6 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
 
 #define LUMILANG_VIRT_MAX 8
 
-/* The item's logical index in the DELETE callback's user data - one word, no
- * allocation, freed with the object. Never on a template node. */
-static void virt_item_cb(lv_event_t *e) { (void) e; }
-
-int lumilang_node_item(lv_obj_t *obj)
-{
-    return (int) (intptr_t) event_user_data(obj, virt_item_cb) - 1;
-}
-
 /* The scroll range LVGL is told: line by line, or when paged a whole number of
  * viewports, since a page turn moves exactly one and the line extent would put
  * the last page out of reach. */
