@@ -175,6 +175,7 @@ static void tlook_add_set(tlook_kind_t *kind, uint8_t entry, uint8_t lp, tval_t 
 /* A native button's looks (lumilang_button.inc, lumilang_native.inc, apply_kind_part_styles()), a later entry over an
  * earlier one as LVGL ranks the states: checked a covering fill of the secondary colour with white text; pressed the
  * third surface (seen where the button has a fill), darkened by 35 and grown 3 dpx; disabled a grey over half. */
+/* @lv-obj-del WG1 button_init: lv_obj_add_style*5 lv_obj_set_scroll_on_focus lv_obj_set_scrollable -> tlook_native */
 static void tlook_native(void)
 {
     tlook_kind_t *kind = &s_tl_kind[0];
@@ -191,7 +192,7 @@ static void tlook_native(void)
     tlook_add_set(kind, 2, TLP_DARKEN, tlook_val(lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50));
 }
 
-/* A native slider's one look (lumilang_slider.inc's s_native_look.grow on the knob): grown 3 dpx while pressed, on the button's
+/* A native slider's one look: its knob grown 3 dpx while pressed, on the button's
  * pressed move. The knob alone grows; tree_draw_reading() reads the track. */
 static void tlook_native_slider(void)
 {
@@ -204,9 +205,9 @@ static void tlook_native_slider(void)
 }
 
 /* How a native property moves when a state turns, as LVGL picks a button's transition (obj_transition_states()): into
- * a state with pressed on, the pressed style's own (NATIVE_EASE, which names no text colour); else the document's
+ * a state with pressed on, the pressed style's own (which names no text colour); else the document's
  * `transition_property` for its one property, or without one the release's (PRESS_UP) for the fill, its opacity and the text;
- * what is left over, the rest style's delayed way back (NATIVE_EASE_BACK), which names no text colour either. */
+ * what is left over, the rest style's delayed way back, which names no text colour either. */
 static void tlook_timing(const tlook_t *l, uint8_t lp, bool pressed, uint16_t *ms, uint16_t *delay, uint8_t *curve)
 {
     *ms = NATIVE_EASE_MS;
