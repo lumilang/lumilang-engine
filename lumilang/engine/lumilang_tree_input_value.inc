@@ -41,7 +41,7 @@ static bool tree_arc_follows(uint16_t at, lv_point_t point, bool landed)
     lv_area_t box;
     lv_point_t centre;
     tree_area(record, &box);
-    int32_t value, radius = arc_centre_in(&box, record_get_padding(record, 3), record_get_padding(record, 1), record_get_padding(record, 0), record_get_padding(record, 2), &centre);
+    int32_t padding = record_get_padding(record), value, radius = arc_centre_in(&box, padding, padding, padding, padding, &centre);
     if (!arc_turn_in(&arc, radius, point.x - centre.x, point.y - centre.y, landed, &s_tree_held.run, &s_tree_held.angle, &value)) return false;
     s_tree_held.follows = true;
     value = tree_clamp(reading->min, value, reading->max);

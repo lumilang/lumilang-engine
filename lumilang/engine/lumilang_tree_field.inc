@@ -41,12 +41,12 @@ static int32_t tree_field_edge(const tree_node_t *r) { return (r->state & TST_ED
 /* What lies inside a field record's padding and edge, as lv_obj_get_content_coords() gives the object's. */
 static void tree_field_content(const tree_node_t *r, lv_area_t *content)
 {
-    int32_t edge = tree_field_edge(r);
+    int32_t inset = record_get_padding(r) + tree_field_edge(r);
     tree_area(r, content);
-    content->x1 += record_get_padding(r, 3) + edge;
-    content->y1 += record_get_padding(r, 0) + edge;
-    content->x2 -= record_get_padding(r, 1) + edge;
-    content->y2 -= record_get_padding(r, 2) + edge;
+    content->x1 += inset;
+    content->y1 += inset;
+    content->x2 -= inset;
+    content->y2 -= inset;
 }
 
 /* Record `at`'s field, kept beside it as build_input() keeps an object's, read by lumilang_input.inc's own readers; the

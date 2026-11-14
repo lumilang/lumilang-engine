@@ -112,7 +112,7 @@ static void tree_inv(const lv_area_t *a)
  * An arc's knob blends 2 px past its box, less its padding (arc_event()'s REFR_EXT_DRAW_SIZE answer). */
 static int32_t tree_knob_draw_reach(const tree_node_t *r)
 {
-    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(record_get_padding(r, 0), record_get_padding(r, 1)), LV_MAX(record_get_padding(r, 2), record_get_padding(r, 3))), 0);
+    if (r->kind == TK_ARC) return LV_MAX(2 - record_get_padding(r), 0);
     return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 + 2 : 0;
 }
 
