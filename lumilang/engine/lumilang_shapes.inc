@@ -353,9 +353,9 @@ static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
-    const value_code_t *e = lumiv_is_bound(v) && lumis_expr_has(v) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
-    if (e && names_state(doc, e)) r |= READ_STATE;
-    if (e && e->uses_tick) r |= READ_TICK;
+    const value_code_t *code = lumiv_is_bound(v) && lumis_expr_has(v) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
+    if (code && names_state(doc, code)) r |= READ_STATE;
+    if (code && code->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(doc, k);
     return r;
 }
@@ -597,8 +597,8 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 /* @cost O(1) per call; bounded: a value's keys */
 static bool value_ticks(const shapes_t *g, lumiv_t v)
 {
-    const value_code_t *e = lumiv_is_bound(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
-    if (e && e->uses_tick) return true;
+    const value_code_t *code = lumiv_is_bound(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
+    if (code && code->uses_tick) return true;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS && value_ticks(g, k)) return true;
     return false;
 }
@@ -5946,14 +5946,14 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     return g;
 }
 
-/* Whether expression text `text` names `g.uptime`, `tick` or `progress`. */
+/* Whether expression text `chars` names `g.uptime`, `tick` or `progress`. */
 /* @cost O(len) per call; len <= 200 (an expression's text); bounded: one cursor, value_name_end() advances it */
-static bool text_reads_tick(const char *chars, unsigned len)
+static bool text_reads_tick(const char *chars, unsigned count)
 {
-    for (unsigned at = 0; chars && at < len; at++) {   /* only a name's first letter can start one of the three */
+    for (unsigned at = 0; chars && at < count; at++) {   /* only a name's first letter can start one of the three */
         const char *name = chars + at;
         if ((*name != 't' && *name != 'p' && *name != 'g') || (at && (is_letter(name[-1]) || is_digit(name[-1]) || name[-1] == '.'))) continue;
-        unsigned length = (unsigned) (value_name_end(name, chars + len) - name);
+        unsigned length = (unsigned) (value_name_end(name, chars + count) - name);
         if ((length == 4 && !memcmp(name, "tick", 4)) || (length == 8 && (!memcmp(name, "progress", 8) || !memcmp(name, "g.uptime", 8))))
             return true;
         at += length - 1;
@@ -5961,7 +5961,7 @@ static bool text_reads_tick(const char *chars, unsigned len)
     return false;
 }
 
-/* Whether any `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
+/* Whether any value program or `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
 /* @cost O(nodes + len) per call; nodes = the subtree's, len = its expression text; bounded: one cursor */
 LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 {
