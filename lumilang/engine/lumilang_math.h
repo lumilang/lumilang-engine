@@ -186,7 +186,6 @@ __attribute__((noinline)) LUMIM_FN int64_t double_steps(double value, unsigned s
     return negative ? -(int64_t) raw : (int64_t) raw;
 }
 
-
 /* raw / 2^`fraction` as a float, rounded to nearest, ties to even, as (float) raw / 2^fraction is: from its bits, for a
  * target without an FPU (c3), where the conversion and the multiply are soft-float calls. fraction 0..62. */
 LUMIM_FN float fixed_to_float(int64_t raw, int fraction)
@@ -213,7 +212,6 @@ LUMIM_FN float fixed_to_float(int64_t raw, int fraction)
     return value;
 }
 
-
 /* `numerator` / `divisor` rounded to nearest, ties to even; `divisor` not 0, |numerator| < 2^63. */
 LUMIM_FN int64_t q16_divide_round(int64_t numerator, int64_t divisor)
 {
@@ -224,9 +222,6 @@ LUMIM_FN int64_t q16_divide_round(int64_t numerator, int64_t divisor)
     quotient += rest > bottom - rest || (rest == bottom - rest && (quotient & 1));
     return negative ? -(int64_t) quotient : (int64_t) quotient;
 }
-
-
-
 
 /* atan(2^-k) in degrees x 2^24, k = 0..27: one vectoring step each. */
 static const int32_t FIXED_ARCTANGENT_STEPS[28] = {
@@ -267,7 +262,6 @@ LUMIM_CALL int64_t fixed_arctangent_two_q24(int64_t y, int64_t x)
     return y < 0 ? -degrees : degrees;
 }
 
-
 /* round(sqrt(value)), bit by bit: no division. */
 LUMIM_FN uint64_t integer_square_root_64(uint64_t value)
 {
@@ -283,9 +277,6 @@ LUMIM_FN uint64_t integer_square_root_64(uint64_t value)
     }
     return root + (value > root);   /* value is now the remainder: above root, sqrt is past root + 1/2 */
 }
-
-
-
 
 /* log2 of a positive Q16 `raw`, x 2^32: the exponent, then 32 bits by squaring a 32-bit mantissa; within 2^-26. */
 LUMIM_CALL int64_t fixed_log_base_two_q32(uint64_t raw)
@@ -373,9 +364,6 @@ LUMIM_FN double lumilang_decimal_double(lumilang_decimal_t number)
     uint32_t unscaled = (uint32_t) number.unscaled, power = LUMILANG_POWERS_OF_TEN[number.scale];
     return (double) (unscaled / power) + (double) (unscaled % power) / (double) power;
 }
-
-
-
 
 /* The double nearest the decimal, as a correct strtod() reads its text: both terms are exact doubles (under 2^31 and
  * 10^9), so IEEE's one division rounds the quotient once (Clinger's fast path). */

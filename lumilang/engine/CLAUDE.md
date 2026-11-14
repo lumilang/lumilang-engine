@@ -19,9 +19,9 @@ edit its entry in the same commit.
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
   `lumilang_local`, `lumilang_press`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches; `lumilang_global` is what the host feeds.
 - `LUMILANG_RECORDS` (`lumilang.h`, default 1) is the records-only build (UI-157): a document drawn whole from LumiLang's node
-  records (`lumilang_tree*.inc`) or refused, logged and counted (`@@RECORDS`), never built from objects. `lumilang.c` refuses 0
-  against the real LVGL; only `panel/test`'s fake LVGL builds 0 (`lumilang_cc.py`), until its tests are ported. What a
-  shared part does differently for records sits under `#if LUMILANG_RECORDS`.
+  records (`lumilang_tree*.inc`) or refused, logged and counted (`@@RECORDS`), never built from objects. `lumilang.c` refuses 0:
+  the object build is retired (DEC-294). The `#if LUMILANG_RECORDS` arms left in shared parts go with their deletion steps
+  (`tools/lv-obj-deletions.tsv`).
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
@@ -45,7 +45,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_path.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_press.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_tree_input_seam.inc` `lumilang_drag.inc` |
-| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_focus.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_tree_values.inc` `lumilang_tree_island_cover.inc` `lumilang_tree_read.inc` `lumilang_tree_layout_read.inc` `lumilang_tree_paint_read.inc` `lumilang_tree_build.inc` `lumilang_tree_layout.inc` `lumilang_tree_refresh.inc` `lumilang_tree_kinds.inc` `lumilang_tree_paint.inc` `lumilang_tree_repeat.inc` `lumilang_tree_shapes.inc` `lumilang_tree_toggle.inc` `lumilang_tree_field.inc` `lumilang_tree_input_value.inc` `lumilang_tree_looks.inc` `lumilang_tree_compose.inc` `lumilang_tree_values_bound.inc` `lumilang_tree_route.inc` `lumilang_tree_input_zone.inc` `lumilang_tree_input_drag.inc` `lumilang_tree_input_scroll.inc` `lumilang_tree_input.inc` `lumilang_tree_focus.inc` `lumilang_tree_island.inc` `lumilang_tree_dump.inc` `lumilang_tree_document.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_focus.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_tree_values.inc` `lumilang_tree_island_cover.inc` `lumilang_tree_read.inc` `lumilang_tree_layout_read.inc` `lumilang_tree_paint_read.inc` `lumilang_tree_build.inc` `lumilang_tree_layout.inc` `lumilang_tree_refresh.inc` `lumilang_tree_kinds.inc` `lumilang_tree_paint.inc` `lumilang_tree_repeat.inc` `lumilang_tree_shapes.inc` `lumilang_tree_toggle.inc` `lumilang_tree_field.inc` `lumilang_tree_input_value.inc` `lumilang_tree_looks.inc` `lumilang_tree_compose.inc` `lumilang_tree_values_bound.inc` `lumilang_tree_route.inc` `lumilang_tree_input_zone.inc` `lumilang_tree_input_drag.inc` `lumilang_tree_input_scroll.inc` `lumilang_tree_input.inc` `lumilang_tree_focus.inc` `lumilang_tree_island.inc` `lumilang_tree_dump.inc` `lumilang_tree_document.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
@@ -136,7 +136,6 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - label and text construction
   - transitions, reveal, ambient motion and press motion
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
-- `lumilang_ink.inc` — what a subtree paints, invalidated when a gate tears it down or builds it; not drawing it.
 - `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint, and the fade-through of a patched `src`; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending
   - size classes a resolution resolves to; what survives a screen replacement

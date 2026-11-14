@@ -186,7 +186,6 @@ One meaning each, here, in the docs and in the MCP guide (full text:
 apart (UI-7).
 
 **A change touching `lumilang/engine/lumilang_*.inc` or `lumilang_internal.h` needs
-`panel/CLAUDE.md`'s own `## Verifying` too** — `test_lumilang_algo.py` builds
-`lumilang.c` against `panel/test/lvmock/`'s faked LVGL, a distinct tier from
-every check above; a new LVGL call the renderer makes needs its `lvmock`
-symbol.
+`panel/CLAUDE.md`'s own `## Verifying` too.** The faked-LVGL tier
+(`panel/test/lvmock/`) is retired with the object build (DEC-294); its tests
+come back on the records build one by one (#4178).
