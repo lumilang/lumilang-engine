@@ -877,7 +877,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     s.px = LUMILANG_PX(size_in_range_int(s.px, s.pct ? -LUMILANG_SIZE_MAX : 0));
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
-    *moving = (int32_t) lround(ease_live(v.h, ease_of(v, i), *moving));
+    *moving = ease_whole(v.h, ease_of(v, i), *moving);
     return s;
 }
 
