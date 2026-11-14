@@ -635,6 +635,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (r->bound & TREE_READS_TEXT) moved |= tree_patch_text(c, r, node, relayout);   /* a label's or a caption's text that reads the state */
     tree_control_patch(c, at, node);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
+    arc_look_rebase(r, held);
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
     if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);

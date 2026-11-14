@@ -282,8 +282,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ARC_WIDTH, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_UNEASED },   /* shapes: a value string read by length_of(), as the object */
     { LUMIK_ARC_KNOB, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ARC_MODE, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
+    { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
     { LUMIK_FROM, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TO, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     /* A ring's keys in a class shared with another kind: an arc's object alone reads them (apply_arc_style(), apply_paint_in()). */

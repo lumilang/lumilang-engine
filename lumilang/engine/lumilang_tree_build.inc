@@ -160,6 +160,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     }
     if (!tree_kind_read(c, r, node)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
+    arc_look_rebase(&s_tree.n[at], false);   /* looks: an arc's strokes exist only now */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
     bool read = tree_layout_read(c, &s_tree.n[at], node, pkind);
     if (s_param_read) s_tree.n[at].bound |= TREE_READS_PARAM;

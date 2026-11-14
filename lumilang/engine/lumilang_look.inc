@@ -85,7 +85,7 @@ typedef struct {
     uint32_t key;                 /* 0: not carried across a rebuild */
     uint32_t sig;                 /* its looks: each entry's node, condition and properties - a carry matches it too */
     uint8_t n, n_tracks;
-    bool image;
+    bool image, arc;              /* the record draws a picture's tint, or an arc's lit and unlit strokes */
 } look_node_t;
 
 static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
@@ -871,7 +871,7 @@ static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, u
 {
     for (uint8_t lp = 0; lp < LP__N; lp++) {
         lumiv_t v = lumiv_get(obj, LOOK_OF[lp].key);
-        bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) && lp != LP_ARC && lp != LP_TRACK;
+        bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) && ((lp != LP_ARC && lp != LP_TRACK) || n->arc);
         if (drawn && !look_set(c, en, lp, v, in, out, curve)) return;
     }
     look_fill_opaque(c, en, in, out, curve);
