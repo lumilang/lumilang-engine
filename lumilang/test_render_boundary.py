@@ -382,14 +382,6 @@ PORT_NAMES = {
 #    its first section that a *share* measured this way has the wrong
 #    denominator and must be re-taken against real LVGL, which is a separate
 #    link of the same driver and adds no LVGL name to this file.
-#    panel/test/test_lumilang_dev3.c is the same class, for the same reason.
-#    It asserts DEV-3's "updating a subject redraws only the widgets bound
-#    to it", and the only way to express "did this rebuild the tree" is to
-#    read lv_screen_active() beside lvmock_serial() and lvmock_created():
-#    seven of its LVGL names are exactly that pairing. The assertion *is*
-#    the LVGL name, with LVGL faked away, so there is nothing to migrate it
-#    to and it would sit in a shrinking list forever.
-#
 #    panel/test/test_lumilang_action.c is the same class again. It asks what a
 #    built widget CARRIES - the verbs, the `note`, the names a document's ids
 #    become - and lumilang.h is explicit that "the only place that can read it
@@ -402,21 +394,19 @@ PORT_NAMES = {
 #    and friends, and the LVGL names are how it reaches the widget to ask
 #    about.
 #
-#    panel/test/test_lumilang_repeat.c (UI-47) is the same class as
-#    test_lumilang_dev3.c beside it - rebuild-vs-patch and by_id() are the
-#    same two questions, asked of a `repeat` block instead.
+#    panel/test/test_lumilang_repeat.c (UI-47) is the same class: whether a
+#    `repeat` block rebuilt, read beside lvmock_serial(), and by_id().
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
-    "panel/test/test_lumilang_dev3.c",
     "panel/test/test_lumilang_repeat.c",
     # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
-    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_dev3.c's class, a swipe's release read off the faked scroller
+    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_repeat.c's class, a swipe's release read off the faked scroller
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
-    # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
+    # harness the faked-tree tests (test_lumilang_repeat.c among them) share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
     # Same class as either file alone: the LVGL names here ARE the
     # rebuild-vs-patch assertion, with LVGL faked away.

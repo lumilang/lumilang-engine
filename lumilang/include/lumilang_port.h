@@ -55,7 +55,7 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
 #ifndef LUMILANG_LOG_NUMBERED
 #define LUMILANG_LOG_NUMBERED 0
 #endif
-/* 1: the test seams (lumilang_s3_shade_hook) are compiled in; never on a shipped image. */
+/* 1: the test seams (lumilang_s3_shade_hook, lumilang_line_debug_*) are compiled in; never in an image or the render harness. */
 #ifndef LUMILANG_TEST_HOOKS
 #define LUMILANG_TEST_HOOKS 0
 #endif
