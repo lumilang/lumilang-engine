@@ -322,7 +322,7 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
     }
     if (!lumiv_is_bound(v)) return;
     lumiv_t src = lumis_expr_src(v);
-    const value_code_t *shared = lumiv_is_str(src) || lumiv_is_program(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
+    const value_code_t *shared = lumis_expr_source_is_text(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
     if (shared) g->tick |= shared->uses_tick;
     *reads |= lumiv_ok(src) || lumiv_ok(lumiv_get(v, LUMIK__));
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
