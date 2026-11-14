@@ -190,6 +190,12 @@ LUMIM_CALL void fixed_multiply_signed(int32_t first, int32_t second, uint32_t *h
 /* `first` x `second` - `third` x `fourth`, exact, as a signed value in two words. */
 LUMIM_CALL void fixed_cross_wide(int32_t first, int32_t second, int32_t third, int32_t fourth, uint32_t *high, uint32_t *low)
 {
+    if ((((uint32_t) first + 0x8000u) | ((uint32_t) second + 0x8000u) | ((uint32_t) third + 0x8000u) | ((uint32_t) fourth + 0x8000u)) < 0x10000u) {
+        int32_t value = first * second - third * fourth;   /* all four in int16: the difference stays within +-(2^31 - 2^15) */
+        *high = (uint32_t) (value >> 31);
+        *low = (uint32_t) value;
+        return;
+    }
     uint32_t first_high, first_low, second_high, second_low;
     fixed_multiply_signed(first, second, &first_high, &first_low);
     fixed_multiply_signed(third, fourth, &second_high, &second_low);
