@@ -142,20 +142,27 @@ static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
     return zone_pad_auto(r->w, r->h + 2 * tree_knob_reach(r), floor);
 }
 
-/* A record's box as it answers a press, and that box cut by every ancestor's (lv_obj_area_is_visible()); false when it or an ancestor is hidden or nothing of it is left. */
+/* `cut` cut by record `r`'s box and every box above it, as a draw clips a container's children; false when one of them
+ * is hidden or nothing is left. A NULL `r`: the root's parent, nothing to cut. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_cut_up(const tree_node_t *r, lv_area_t *cut)
+{
+    for (lv_area_t box; r; r = tree_parent(r)) {
+        if (!tree_shown(r)) return false;
+        tree_area(r, &box);
+        if (!lv_area_intersect(cut, cut, &box)) return false;
+    }
+    return true;
+}
+
+/* A record's box as it answers a press, and that box cut by every ancestor's (lv_obj_area_is_visible()); false when it or an ancestor is hidden or nothing of it is left. */
+/* @cost O(depth) per call; as tree_cut_up */
 static bool tree_press_box(const tree_node_t *r, lv_area_t *area, lv_area_t *seen)
 {
     tree_area(r, area);
     lv_area_increase(area, 0, tree_knob_reach(r));
     *seen = *area;
-    if (!tree_shown(r)) return false;
-    for (const tree_node_t *above = tree_parent(r); above; above = tree_parent(above)) {
-        lv_area_t cut;
-        tree_area(above, &cut);
-        if (!tree_shown(above) || !lv_area_intersect(seen, seen, &cut)) return false;
-    }
-    return true;
+    return tree_shown(r) && tree_cut_up(tree_parent(r), seen);
 }
 
 /* The farthest a press may lie outside a target's box and reach it: the auto pad's most, the largest stated one, a knob. */
