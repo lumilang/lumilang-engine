@@ -2845,7 +2845,7 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 #if LUMILANG_RECORDS
 /* What the tree parts ask of a 3D scene a record hosts (@req CI-31). */
 static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .patch = scene_record_patch, .free = scene_record_free,
-                                                 .flow_group = scene_flow_group };
+                                                 .owns = scene_record_owns, .flow_group = scene_flow_group };
 #endif
 
 /* @cost O(fp x names + groups x shapes x ptx x instr) per host feed; as fast_patch */

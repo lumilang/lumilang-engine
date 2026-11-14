@@ -56,6 +56,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */
 #define TREE_PLACEHOLDER 0x80u
+/* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
+ * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
+#define TREE_JUST_SHOWN 0x40u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)

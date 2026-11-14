@@ -2808,22 +2808,29 @@ static uint32_t area_px(const lv_area_t *a)
     return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
 }
 
-/* Joined where the union costs little more than the two (a quarter), or when the list is full. */
-/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
-LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+/* `r` into a list of `capacity` areas: joined where the union costs little more than the two (a quarter), or where it
+ * grows least when the list is full. */
+/* @cost O(areas) per call; areas <= capacity, 8 at most (TREE_INK_AREAS) */
+LUMILANG_HOT static void areas_add(lv_area_t *areas, int *count, int capacity, const lv_area_t *r)
 {
     int best = 0;
     int32_t best_grow = INT32_MAX;
-    for (int k = 0; k < d->n; k++) {
-        lv_area_t u = d->a[k];
+    for (int k = 0; k < *count; k++) {
+        lv_area_t u = areas[k];
         area_join(&u, r);
-        uint32_t two = area_px(&d->a[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
+        uint32_t two = area_px(&areas[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
         int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
-        if (grow <= sum >> 2) { d->a[k] = u; return; }
+        if (grow <= sum >> 2) { areas[k] = u; return; }
         if (grow < best_grow) { best_grow = grow; best = k; }
     }
-    if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
-    else area_join(&d->a[best], r);
+    if (*count < capacity) areas[(*count)++] = *r;
+    else area_join(&areas[best], r);
+}
+
+/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
+LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+{
+    areas_add(d->a, &d->n, LUMILANG_SHAPES_DIRTY, r);
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
@@ -4020,6 +4027,32 @@ static bool shapes_layout(shapes_t *g)
     return true;
 }
 
+#if LUMILANG_RECORDS
+/* What a laid-out group's shapes paint inside `within`, on the screen, as up to four areas; false before its first layout. */
+/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
+/* Out of line: its shape_t and points would otherwise ride every level of tree_ink()'s recursion. */
+static __attribute__((noinline)) bool shapes_ink(const shapes_t *group, const lv_area_t *within, shapes_dirty_t *dirty)
+{
+    if (group->layout_width < 0) return false;
+    lv_area_t content;
+    shapes_kept_box(group, &content);
+    for (uint16_t shape_index = 0; shape_index < group->n; shape_index++) {
+        uint16_t order = group->ord[shape_index];
+        const shapes_rep_t *run = group->run_count && !(order & ORD_DYN) ? record_run(group, &group->st[order]) : NULL;
+        for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */
+            shape_t one;
+            shape_ld_t loaded;
+            shape_t *shape = shape_load(group, shape_index, &one, &loaded);
+            if (run && !run_place(group, run, &group->st[order], shape, instance)) return false;   /* read per frame: not known */
+            if (!run && !(order & ORD_DYN)) record_place(group, order, shape);
+            lv_area_t area;
+            if (shape->vis && (area = area_on_screen(&shape->drawn, &content), line_area_clip(&area, within))) dirty_add(dirty, &area);
+        }
+    }
+    return true;
+}
+#endif
+
 /* ------------------------------------------------- the static layer --- */
 
 /* `cache` on a group reading `tick`: the shapes under its first moving one are drawn once into a cache and blitted
@@ -4979,6 +5012,11 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
     for (uint32_t instance = from; instance < to; instance++) run_draw_one(group, shape, run, texts, frame, places, &paints, count, instance, layer, content, held);
 }
 
+static bool shape_hidden(const shapes_t *g, uint16_t k)
+{
+    return g->ord[k] & ORD_DYN ? g->dyn[g->ord[k] & ~ORD_DYN].hidden : (g->st[g->ord[k]].flags & ST_HIDDEN);
+}
+
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw; bounded: a run's instances count among the 1024 */
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
@@ -5005,6 +5043,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
         if (sh) shape_drawn(g, k, NULL, 0, sh, layer, cc, &held);
+        else if (!shape_hidden(g, k)) held_draw(&held, layer);   /* culled here, drawn in another band: no join across it there either */
     }
     held_draw(&held, layer);
     s_rast_coarse = false;

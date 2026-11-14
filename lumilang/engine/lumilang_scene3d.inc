@@ -2748,6 +2748,13 @@ static bool scene_record_patch(shapes_t *group, lumiv_t state)
     return scene != NULL;
 }
 
+/* records: whether a scene draws `group`, whose shapes are then not what it paints. */
+/* @cost O(scenes) per call; as scene_of_group */
+static bool scene_record_owns(const shapes_t *group)
+{
+    return scene_of_group(group) != NULL;
+}
+
 /* records: a hosted scene freed with its tree, as its object's DELETE frees it. */
 /* @cost O(scenes) per free; as scene_of_group and s3_free */
 static bool scene_record_free(shapes_t *group)
