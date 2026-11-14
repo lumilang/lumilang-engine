@@ -564,8 +564,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     count_ignored_all(&c, c.styles);
 
     /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
-     * the flow lays out inside it; the layers share the glass, and tree_root_size() stops each but the bar's above the
-     * bar. @req UI-4 @req UI-162 */
+     * the flow lays out inside it; not the layers' plane, whose every layer has the whole glass. @req UI-4 @req UI-162 */
     lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
@@ -1993,7 +1992,6 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     s_layers.into = s_layers.slot[layer];
     s_layers.slot[layer] = 0;   /* not held up while it builds: sheet_clear() drops its old trees */
     s_layers.loading = (uint8_t) (layer + 1);
-    s_layers.glass = (uint8_t) (s_bar_inset ? s_layers.glass & ~(1u << layer) : s_layers.glass | 1u << layer);
     lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
     s_layers.loading = 0;
     if (result == LUMILANG_OK) s_layers.slot[layer] = s_layers.into;
