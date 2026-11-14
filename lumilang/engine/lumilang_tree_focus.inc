@@ -58,12 +58,12 @@ static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
  * it shows against is its own, its nearest ancestor record's, else what the tree's object shows against. Shrinks the
  * caller's `box` to the band (ring_band_in()): call it after the record's last use of the box. */
 /* @cost O(depth) per draw of the focused record; depth <= LUMILANG_MAX_DEPTH */
-static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
+static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
 {
     if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO || !tree_focus_ringed(at)) return;
-    const tree_node_t *r = &s_tree.n[at], *painted = r;
+    const tree_node_t *record = &s_tree.n[at], *painted = record;
     while (painted && record_get_background_opacity(painted) < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
-    ring_band_in(layer, box, tree_focus_radius(at), ring_width(r->state & TST_EDITED), painted ? record_get_background(painted) : ring_fill(s_tree.root));
+    ring_band_in(layer, box, tree_focus_radius(at), ring_width(record->state & TST_EDITED), painted ? record_get_background(painted) : ring_fill(s_tree.root));
 }
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
@@ -270,11 +270,10 @@ static void tree_focus_act(focus_stop_t stop)
 /* @cost O(children + nodes + areas x areas) per move; as tree_sweep_end, tree_scroll_room and tree_scroll_put */
 static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
 {
-    int32_t before, after, ahead = tree_sweep_end(a) - record_get_scroll(a);
-    tree_scroll_room(a, &before, &after);
-    int32_t to = (down ? f->y - (a->y + record_get_padding(a, 0)) : f->x - (a->x + record_get_padding(a, 3))) - ahead;
-    int32_t past = (down ? f->y + f->h - (a->y + a->h - record_get_padding(a, 2)) : f->x + f->w - (a->x + a->w - record_get_padding(a, 1))) - ahead;
-    if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, record_get_scroll(a) + to, LV_MAX(before + after, 0)));
+    int32_t ahead = tree_sweep_end(a) - record_get_scroll(a);
+    int32_t to = (down ? f->y - (a->y + record_get_side_padding(a, 0)) : f->x - (a->x + record_get_side_padding(a, 3))) - ahead;
+    int32_t past = (down ? f->y + f->h - (a->y + a->h - record_get_side_padding(a, 2)) : f->x + f->w - (a->x + a->w - record_get_side_padding(a, 1))) - ahead;
+    if (to < 0 || past > 0) tree_scroll_to(a, record_get_scroll(a) + to);
 }
 
 /* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis: each scrolling ancestor moves
@@ -293,8 +292,8 @@ static void tree_focus_into_view(const tree_node_t *focused, bool animate)
             continue;
         }
         int32_t *along = down ? &ahead.y : &ahead.x;
-        int32_t near_diff = (down ? a->y + record_get_padding(a, 0) - focused->y : a->x + record_get_padding(a, 3) - focused->x) - *along;
-        int32_t far_diff = (down ? focused->y + focused->h - (a->y + a->h - record_get_padding(a, 2)) : focused->x + focused->w - (a->x + a->w - record_get_padding(a, 1))) + *along;
+        int32_t near_diff = (down ? a->y + record_get_side_padding(a, 0) - focused->y : a->x + record_get_side_padding(a, 3) - focused->x) - *along;
+        int32_t far_diff = (down ? focused->y + focused->h - (a->y + a->h - record_get_side_padding(a, 2)) : focused->x + focused->w - (a->x + a->w - record_get_side_padding(a, 1))) + *along;
         int32_t before, after, move = 0;
         tree_scroll_room(a, &before, &after);
         if (near_diff > 0 && before - near_diff >= 0) move = near_diff;
@@ -322,7 +321,7 @@ static void tree_focus_sliver(uint16_t record, bool animate)
         tree_scroll_room(a, &before, &after);
         int32_t ahead = tree_sweep_end(a) - record_get_scroll(a);
         int32_t bottom = after - ahead, top = before + ahead;
-        int32_t row_y1 = r->y - ahead, row_y2 = r->y + r->h - 1 - ahead, view_y1 = a->y + record_get_padding(a, 0), view_y2 = a->y + a->h - 1 - record_get_padding(a, 2);
+        int32_t row_y1 = r->y - ahead, row_y2 = r->y + r->h - 1 - ahead, view_y1 = a->y + record_get_side_padding(a, 0), view_y2 = a->y + a->h - 1 - record_get_side_padding(a, 2);
         int32_t cue = LV_MIN(r->h / 3, mm_milli_px(2000)), dy = 0;
         if (row_y2 >= view_y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
         else if (row_y1 <= view_y1 && top > 0) dy = LV_MIN(cue, top);

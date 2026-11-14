@@ -19,8 +19,6 @@ void lumilang_dump_tree(lv_obj_t *root);
 /* The @@PANEL line on its own, for a producer that dumps a panel description
  * without a tree. */
 void lumilang_dump_panel(void);
-/* The LumiLang type of an object the native base made (lumilang_native.inc), NULL for any other. @req UI-124 */
-const char *lumilang_native_type(lv_obj_t *object);
 
 /* `root`'s tree as one JSON document on `out`: a flat array of nodes with a
  * `parent` index in place of console dump's `depth`, meant for an LLM's
@@ -29,10 +27,9 @@ const char *lumilang_native_type(lv_obj_t *object);
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
 
-/* A text field and the keyboard's keys, which draw themselves and have no widget each: whether `obj` is a field and
- * what it shows (a password's bullets); the keys of the keyboard's sheet, each one's area and name (in the records-only
- * build the sheet is no object: NULL asks for its keys). @req UI-106 */
-bool lumilang_input_is(lv_obj_t *widget);
+/* A text field and the keyboard's keys, which draw themselves and have no widget each: what a field shows (a
+ * password's bullets); the keys of the keyboard's sheet, each one's area and name (in the records-only build the sheet
+ * is no object: NULL asks for its keys). @req UI-106 */
 const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
@@ -41,7 +38,7 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
 bool lumilang_text_is(lv_obj_t *object);
 /* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
 bool lumilang_image_is(lv_obj_t *object);
-/* One text's worth of scratch for the LVGL task: a cut text being drawn, or the dump's widget text. */
+/* One text's worth of scratch for the LVGL task: a cut text being drawn. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 const char *lumilang_text_shown(lv_obj_t *object);
@@ -93,7 +90,7 @@ typedef struct {
     const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
     const char *note;         /* its node's `note` (lumilang_node_note()); NULL none */
     const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
-    int item;                 /* a row of such a list: the item it stands for (lumilang_node_item()); -1 none */
+    int item;                 /* a row of such a list: the item it stands for; -1 none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
 /* The item template of list record `record` drawn under `object`: `emit` once with no row, then once a row, `host` the

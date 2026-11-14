@@ -110,6 +110,12 @@ static inline uint32_t lumim_share_of_255(uint32_t part, uint32_t whole)   // na
     return quotient - (rest < part);
 }
 
+/* The pixels of a `width` x `height` part of a screen, each side at most 65535: unsigned 32 bits, no int64 (FMT-30). */
+static inline uint32_t lumim_area_px(uint32_t width, uint32_t height)   // namecheck: ok lumim_ is this header's prefix
+{
+    return width * height;
+}
+
 /* `milli` thousandths of a millimetre in px at `dpi`, rounded up past a slack of 1/20 px so a stated floor is never
  * under it (UI-7), exactly: px is milli x dpi / 25400 and the slack 1270 of those 25400ths. For milli x dpi within
  * uint32. */
@@ -153,7 +159,7 @@ static inline const char *lumilang_decimal_read(const char *text, const char *en
     return text;
 }
 
-/* lumilang_decimal_read() as a yes or no; false is where the caller walks the digits in double (lumilang_digits_double()). */
+/* lumilang_decimal_read() as a yes or no. */
 static inline bool lumilang_decimal_parse(const char *text, const char *end, lumilang_decimal_t *out)
 {
     return lumilang_decimal_read(text, end, out) != NULL;

@@ -7,8 +7,8 @@
  * so their PNGs are byte-identical.
  *
  * --display dithers the finished pixels only; it never selects a `when:
- * {display: ...}` branch or a theme. A box whose `id` names a PNG in --assets
- * is overlaid by overlay_images(). LV_USE_LODEPNG is a per-file -D (build.py):
+ * {display: ...}` branch or a theme. --assets overlays nothing: a record's
+ * picture is its own. LV_USE_LODEPNG is a per-file -D (build.py):
  * lv_target_config.h must follow the target's sdkconfig (PLG-21). */
 #define _POSIX_C_SOURCE 200809L
 #define LV_USE_LODEPNG 1
@@ -19,7 +19,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <arpa/inet.h>
@@ -121,14 +120,11 @@ static void display_open(int w, int h, int dpi, const char *shape)
  * wrappers are what it links against - decodeGeneric()'s *internal* working
  * buffers (zlib window, Huffman tables) are ordinary lodepng_malloc()/free()
  * pairs, so this keeps them plain malloc()'d rather than pool-allocated for
- * no reason this tool needs. Its main *output* buffer is a separate story -
- * see load_image()'s own header comment. */
+ * no reason this tool needs. */
 void *lodepng_malloc(size_t size) { return malloc(size); }
 void *lodepng_realloc(void *ptr, size_t new_size) { return realloc(ptr, new_size); }
 void lodepng_free(void *ptr) { free(ptr); }
 
-#define MAX_IMAGES 64
-static struct { lv_obj_t *img; void *data; lv_image_dsc_t *dsc; } s_images[MAX_IMAGES];
 static int64_t s_tick_ms = 1000;
 /* --state's contents, or NULL. A file holding a JSON ARRAY is a SEQUENCE
  * of readings: each is applied in turn before the screenshot, so an
@@ -140,182 +136,13 @@ static char *s_state_step[MAX_STATE_STEPS];
 static int s_n_state_steps;
 /* Clock time between one --state array step and the next; 0 applies them all at once. */
 static int64_t s_step_ms;
-static int s_n_images;
 
-/* Called at the START of the next render, not the end of this one - see
- * render_document()'s call site for why. lumilang_load() legitimately skips
- * rebuilding when asked for the same document, state and geometry twice in
- * a row (its own doc_same/state_same fast path), and on that path the
- * screen this function attached last render's image widgets to is still
- * the live one: freeing their dsc/data right after drawing them, the more
- * obvious place, left a *live* lv_image_t pointed at freed memory the very
- * next time that fast path was taken - reproducibly, on the second of two
- * identical requests in one server process, which is exactly the
- * determinism this tool exists to have none of a version of. Deleting the
- * widget (when it is still attached - always true here, since nothing
- * between one render_document() call and the next can have destroyed it
- * except a *later* call, which has not happened yet) before lumilang_load()
- * runs again removes the stale overlay whether or not the tree underneath
- * it gets rebuilt. */
-static void clear_images(void)
+/* --assets: no object to lay a picture over, a record's picture is its own. */
+static void overlay_images(const char *assets_dir)
 {
-    for (int i = 0; i < s_n_images; i++) {
-        lv_obj_delete(s_images[i].img);
-        /* LVGL's own image cache (lv_image_decoder.c's try_cache()) keys
-         * purely on the `src` pointer value - it has no way to know this
-         * dsc's *content* is about to change, only that it saw this address
-         * before. free()+malloc() routinely hands the very next allocation
-         * the address just freed, and without this drop that reused address
-         * served the PREVIOUS render's decoded pixels under the NEW dsc -
-         * reproducibly, on the second of two identical requests in one
-         * process, because the freed-and-reused dsc address was the only
-         * thing that made them identical requests rather than two draws of
-         * different data. lv_canvas_set_buffer() calls this same function
-         * for the same reason when a canvas's backing buffer is replaced.
-         * The header cache is a second, separate table keyed the same way
-         * - dropping only the pixel cache left the header cache free to
-         * answer a stale w/h/cf for a reused address. */
-        lv_image_cache_drop(s_images[i].dsc);
-        lv_image_header_cache_drop(s_images[i].dsc);
-        free(s_images[i].data);
-        free(s_images[i].dsc);
-    }
-    s_n_images = 0;
+    /* @lv-obj-del RD2 overlay_images.arm: lv_obj_center lv_obj_get_child_count lv_obj_get_child -> none */
+    if (assets_dir && *assets_dir) fprintf(stderr, "render_harness: --assets pictures are not overlaid in the records-only build\n");
 }
-
-#if !LUMILANG_RECORDS   /* the object path's load_image */
-/* PNG bytes -> a raw lv_image_dsc_t LVGL can draw with no decoder callback
- * involved: RGB565 (this project's own colour depth, so flush_cb() above
- * converts it back exactly as it does every other pixel) followed by a
- * separate 8-bit alpha plane - LV_COLOR_FORMAT_RGB565A8, which
- * lv_target_config.h already turns on (CONFIG_LV_DRAW_SW_SUPPORT_RGB565A8,
- * for arc masking) so this needed no LVGL configuration change at all.
- *
- * The file is read with plain fopen()/fread() rather than
- * lodepng_decode32_file(): this LVGL version's vendored lodepng routes its
- * `_file` calls through lv_fs (lodepng_load_file() -> lodepng_filesize(),
- * which opens the path as an LVGL filesystem drive), and this tool
- * registers no `lv_lumis_drv_t` - the whole point of decoding straight to a
- * raw `lv_image_dsc_t` below is to stay off LVGL's decoder and filesystem
- * subsystems entirely, needing no config this tool would otherwise have to
- * add.
- *
- * A second, deeper LVGL coupling ruled out `lodepng_decode32()`'s ordinary
- * contract entirely, not just its `_file` sibling: this vendored copy's
- * `decodeGeneric()` - the one internal function every public decode
- * entry point funnels through - allocates its output with
- * `lv_draw_buf_create_ex(..., LV_COLOR_FORMAT_ARGB8888, ...)` and hands
- * back the resulting `lv_draw_buf_t*`, cast to `unsigned char*`. There is
- * no setting that turns this off: it is the *only* buffer this decoder
- * ever produces, whatever colour type was requested - a struct pointer
- * masquerading as a pixel array, meant to be read through `->data` and
- * freed with `lv_draw_buf_destroy()`, never `free()`. Its bytes are R, G,
- * B, A in that order, measured directly against a single-pixel-per-quadrant
- * test PNG - not `lv_color32_t`'s usual B,G,R,A, despite the
- * `LV_COLOR_FORMAT_ARGB8888` name both share. Treating `*out` as a raw RGBA
- * buffer (this file's first attempt) read struct fields as pixels for the
- * first several dozen bytes - some of them pointer-valued, so genuinely
- * different address to address - and crashed or silently corrupted the
- * image depending on process's own memory layout: this tool's own
- * determinism proof failing on itself. `LODEPNG_NO_COMPILE_ALLOCATORS` plus
- * the plain wrappers above still matter for `decodeGeneric()`'s *internal*
- * working buffers (zlib window, Huffman tables), which are ordinary
- * lodepng_malloc()/free() pairs this tool's own allocator now owns
- * end to end. */
-static bool load_image(const char *path, lv_image_dsc_t **out_dsc, void **out_data)
-{
-    FILE *f = fopen(path, "rb");
-    if (!f) return false;
-    fseek(f, 0, SEEK_END);
-    long fsize = ftell(f);
-    rewind(f);
-    unsigned char *filebuf = (fsize > 0) ? malloc((size_t) fsize) : NULL;
-    bool read_ok = filebuf && fread(filebuf, 1, (size_t) fsize, f) == (size_t) fsize;
-    fclose(f);
-    if (!read_ok) { free(filebuf); return false; }
-
-    unsigned char *raw = NULL;
-    unsigned iw = 0, ih = 0;
-    unsigned lerr = lodepng_decode32(&raw, &iw, &ih, filebuf, (size_t) fsize);
-    free(filebuf);
-    if (lerr != 0 || !raw || !iw || !ih) {
-        fprintf(stderr, "render_harness: lodepng error %u on %s\n", lerr, path);
-        if (raw) lv_draw_buf_destroy((lv_draw_buf_t *) raw);
-        return false;
-    }
-    const lv_draw_buf_t *decoded = (const lv_draw_buf_t *) raw;
-    /* Named ARGB8888 and typically lv_color32_t's B,G,R,A in memory - but
-     * measured directly (a single-pixel-per-quadrant test PNG, decoded and
-     * printed): byte 0 of pixel (0,0) is that pixel's *red*, not its blue.
-     * This decoder's output is R,G,B,A regardless of the format name; see
-     * this function's header for the rest of what does not match its own
-     * naming. */
-    const uint8_t *rgba = decoded->data;
-
-    size_t npix = (size_t) iw * ih;
-    uint8_t *data = malloc(npix * 3);          /* RGB565 (2B) + A8 (1B) per px */
-    if (!data) { lv_draw_buf_destroy((lv_draw_buf_t *) raw); return false; }
-    uint16_t *rgb565 = (uint16_t *) data;
-    uint8_t *alpha = data + npix * 2;
-    for (size_t i = 0; i < npix; i++) {
-        uint8_t r = rgba[i * 4 + 0], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
-        alpha[i] = rgba[i * 4 + 3];
-        rgb565[i] = (uint16_t) (((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-    }
-    lv_draw_buf_destroy((lv_draw_buf_t *) raw);
-
-    lv_image_dsc_t *dsc = calloc(1, sizeof(*dsc));
-    if (!dsc) { free(data); return false; }
-    dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
-    dsc->header.cf = LV_COLOR_FORMAT_RGB565A8;
-    dsc->header.w = iw;
-    dsc->header.h = ih;
-    dsc->header.stride = (uint16_t) (iw * 2);
-    dsc->data_size = (uint32_t) (npix * 3);
-    dsc->data = data;
-
-    *out_dsc = dsc;
-    *out_data = data;
-    return true;
-}
-#endif
-
-static const char *s_assets_dir;
-
-#if LUMILANG_RECORDS
-static void overlay_images(lv_obj_t *o)
-{
-    (void) o;   /* the records-only build has no object to lay a picture over: a record's picture is its own */
-    fprintf(stderr, "render_harness: --assets pictures are not overlaid in the records-only build\n");
-}
-#else
-static void overlay_images(lv_obj_t *o)
-{
-    const char *id = lumilang_obj_id(o);
-    if (id && *id && !strchr(id, '/') && s_assets_dir && s_n_images < MAX_IMAGES) {
-        char path[1024];
-        snprintf(path, sizeof(path), "%s/%s", s_assets_dir, id);
-        struct stat st;
-        if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
-            lv_image_dsc_t *dsc;
-            void *data;
-            if (load_image(path, &dsc, &data)) {
-                lv_obj_t *img = lv_image_create(o);
-                lv_image_set_src(img, dsc);
-                lv_obj_center(img);
-                s_images[s_n_images].img = img;
-                s_images[s_n_images].dsc = dsc;
-                s_images[s_n_images].data = data;
-                s_n_images++;
-            } else {
-                fprintf(stderr, "render_harness: could not decode %s (PNG only)\n", path);
-            }
-        }
-    }
-    uint32_t n = lv_obj_get_child_count(o);
-    for (uint32_t i = 0; i < n; i++) overlay_images(lv_obj_get_child(o, i));
-}
-#endif
 
 /* --------------------------------------------------------------- render -- */
 
@@ -390,10 +217,7 @@ static bool s_builds;   /* --builds: say on stderr how many times the screen was
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
 static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
-#if LUMILANG_RECORDS
-bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box);   /* a record's box by its id: it has no object to find */
 bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* a record held or let go as --press holds an object */
-#endif
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
 /* @@EVENT <kind> <verb> <from> <value>: a tap's verb, or a change's number in the document's own unit. */
@@ -441,29 +265,8 @@ static void counters_report(int nodes)
 static const char *s_press_ids;
 static int64_t s_release_ms = -1;
 
-#if !LUMILANG_RECORDS   /* the object path's id_listed */
-static bool id_listed(const char *list, const char *id)
-{
-    size_t n = strlen(id);
-    for (const char *p = list; p; p = strchr(p, ',')) {
-        if (*p == ',') p++;
-        if (!strncmp(p, id, n) && (p[n] == ',' || !p[n])) return true;
-    }
-    return false;
-}
-#endif
 
-#if !LUMILANG_RECORDS   /* a record is held by press_records() */
-static void press_nodes(lv_obj_t *o, bool down)
-{
-    const char *id = lumilang_obj_id(o);
-    if (id && *id && id_listed(s_press_ids, id)) lv_obj_set_state(o, LV_STATE_PRESSED, down);
-    uint32_t n = lv_obj_get_child_count(o);
-    for (uint32_t i = 0; i < n; i++) press_nodes(lv_obj_get_child(o, i), down);
-}
-#endif
 
-#if LUMILANG_RECORDS
 /* The records the list names, each held or let go as press_nodes() holds an object. */
 static void press_records(bool down)
 {
@@ -474,32 +277,25 @@ static void press_records(bool down)
     }
 }
 
-#endif
 /* Returns the clock where it leaves it. */
 static int64_t press_and_release(int64_t now)
 {
     if (!s_press_ids) return now;
-#if LUMILANG_RECORDS
+    /* @lv-obj-del RD2 press_nodes: lv_obj_set_state lv_obj_get_child_count lv_obj_get_child -> press_records */
     press_records(true);
-#else
-    press_nodes(lv_screen_active(), true);
-#endif
     if (s_release_ms < 0 || s_release_ms >= s_tick_ms) return now;
     now = pump_ms(now, s_release_ms);
-#if LUMILANG_RECORDS
     press_records(false);
-#else
-    press_nodes(lv_screen_active(), false);
-#endif
     return now;
 }
 
-/* --tap / --hold / --down / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
-#define MAX_TOUCHES 16
+/* --tap / --hold / --down / --move / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
+#define MAX_TOUCHES 24   /* input2's longest case: a long press, 23 touches */
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
 
-static bool s_keys;   /* a --key was asked for: focus starts before the build */
+static bool s_keys;   /* a --key or --focus was asked for: focus starts before the build */
+static bool s_focus_animated;   /* a --focus was asked for: focus starts animated, as on a keypad board's LCD */
 
 static void touch_parse(const char *spec, lv_event_code_t code)
 {
@@ -511,21 +307,10 @@ static void touch_parse(const char *spec, lv_event_code_t code)
         rest = comma ? comma + 1 : NULL;
     }
     if (rest && *rest) fprintf(stderr, "render_harness: more than %d touches and keys; '%s' and after not sent\n", MAX_TOUCHES, rest);
-    s_keys |= code == LV_EVENT_KEY;
+    s_keys |= code == LV_EVENT_KEY || code == LV_EVENT_FOCUSED;
+    s_focus_animated |= code == LV_EVENT_FOCUSED;
 }
 
-#if !LUMILANG_RECORDS   /* a record is found by lumilang_tree_find_debug() */
-static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
-{
-    const char *have = lumilang_obj_id(o);
-    if (have && strlen(have) == len && !strncmp(have, id, len)) return o;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
-        lv_obj_t *f = find_id(lv_obj_get_child(o, i), id, len);
-        if (f) return f;
-    }
-    return NULL;
-}
-#endif
 
 #define LONG_PRESS (CONFIG_LV_INDEV_DEF_LONG_PRESS_TIME + 16)
 static lv_point_t s_pointer_at;
@@ -591,15 +376,20 @@ static void keypad_open(void)
         s_keypad = lv_indev_create();
         lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
         lv_indev_set_read_cb(s_keypad, keypad_read);
-        lumilang_focus_start(s_keypad, false, true);
+        lumilang_focus_start(s_keypad, s_focus_animated, true);
     }
     lv_indev_set_display(s_keypad, s_disp);
+}
+
+static bool touch_named(const struct touch *touch, const char *name)
+{
+    return strlen(name) == touch->len && !strncmp(name, touch->id, touch->len);
 }
 
 static int64_t key_one(int64_t now, const struct touch *key)
 {
     for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
-        if (strlen(s_key_roles[role]) == key->len && !strncmp(s_key_roles[role], key->id, key->len)) {
+        if (touch_named(key, s_key_roles[role])) {
             s_key_pending = role;
             lv_indev_read(s_keypad);
             if (s_key_down) {
@@ -613,6 +403,18 @@ static int64_t key_one(int64_t now, const struct touch *key)
     return now;
 }
 
+/* --focus ACTION@MS[,...]: what the panel's own code asks of the focus ring at that tick: show and hide (a key, a touch),
+ * hold and release (a key held), idles (a touch screen's ten idle seconds), group (a navigation bar's holder, here the top layer). */
+static int64_t focus_one(int64_t now, const struct touch *action)
+{
+    if (touch_named(action, "show") || touch_named(action, "hide")) lumilang_focus_ring(touch_named(action, "show"));
+    else if (touch_named(action, "hold") || touch_named(action, "release")) lumilang_focus_hold(touch_named(action, "hold"));
+    else if (touch_named(action, "idles")) lumilang_focus_ring_idles(true);
+    else if (touch_named(action, "group")) lumilang_focus_group(lv_layer_top());   /* the top layer stands in for the bar's holder */
+    else fprintf(stderr, "render_harness: no focus action '%.*s'\n", (int) action->len, action->id);
+    return now;
+}
+
 /* Where a touch lands: X:Y as given, else its node's centre; false when there is no such node. */
 static bool touch_point(const struct touch *touch, lv_point_t *at)
 {
@@ -622,24 +424,18 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
         return true;
     }
     lv_area_t box;
-#if LUMILANG_RECORDS
+    /* @lv-obj-del RD2 find_id,touch_point.arm: lv_obj_get_child_count lv_obj_get_child lv_obj_get_coords -> lumilang_tree_find_debug */
     if (lumilang_tree_find_debug(touch->id, touch->len, &box)) {
         *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
         return true;
     }
     return false;
-#else
-    lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
-    if (node) lv_obj_get_coords(node, &box);
-    else if (!lumilang_text_run_find(lv_screen_active(), touch->id, touch->len, &box)) return false;   /* a text its parent draws (#3183) */
-    *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
-    return true;
-#endif
 }
 
 static int64_t touch_one(int64_t now, const struct touch *t)
 {
     if (t->code == LV_EVENT_KEY) return key_one(now, t);
+    if (t->code == LV_EVENT_FOCUSED) return focus_one(now, t);
     if (!touch_point(t, &s_pointer_at)) {
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
         return now;
@@ -648,7 +444,7 @@ static int64_t touch_one(int64_t now, const struct touch *t)
     s_pointer_touched = true;
     s_pointer_down = t->code != LV_EVENT_RELEASED;
     lv_indev_read(s_pointer);
-    if (t->code == LV_EVENT_PRESSED || t->code == LV_EVENT_RELEASED) return now;   /* --down: the finger stays, the frame drawn under it; --up: lifted */
+    if (t->code != LV_EVENT_CLICKED && t->code != LV_EVENT_LONG_PRESSED) return now;   /* --down, --move: the finger stays; --up: lifted */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
         lv_indev_read(s_pointer);
@@ -758,7 +554,6 @@ static void pool_hold(size_t limit)
     lumilang_set_max_nodes((int) ((uint64_t) ceiling * limit / monitor.total_size));
 }
 
-#if LUMILANG_RECORDS
 bool lumilang_records_reason_debug(unsigned index, const char **name, unsigned *nodes);
 
 /* @@RECORDS, one line on stderr for a script after every load: the documents the records-only build refused since the
@@ -772,7 +567,6 @@ static void records_report(unsigned refused_before)
         fprintf(stderr, "%s[\"%s\",%u]", index ? "," : "", name, nodes);
     fputs("]}\n", stderr);
 }
-#endif
 
 /* The document and its --state steps loaded; with --verdict, what the load made of it on stderr. */
 static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, int64_t *now)
@@ -780,18 +574,14 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     lumilang_guard_t guard_before = lumilang_guard();
     lv_mem_monitor_t pool_before;
     lv_mem_monitor(&pool_before);
-#if LUMILANG_RECORDS
     unsigned refused_before = lumilang_records_refused(NULL);
-#endif
     if (s_keys) keypad_open();
     esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
                                : lumilang_load(doc_json, s_state_json, report);
     for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
         result = render_step(doc_json, step, report, now);
     if (s_verdict) verdict_print(result, report, &guard_before, &pool_before);
-#if LUMILANG_RECORDS
     records_report(refused_before);
-#endif
     return result;
 }
 
@@ -842,11 +632,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 {
     warn_unbindable_paint_keys(doc_json);
 
-    /* Before display_open() deletes the previous display and screen (if
-     * any) out from under them: see clear_images()'s own comment for why
-     * this has to happen here and not after this call's own draw. */
-    clear_images();
-
+    /* @lv-obj-del RD2 clear_images: lv_obj_delete -> display_open */
     display_open(w, h, dpi, shape);
     lumilang_set_seed(1);
     host_clock_set_us(0);
@@ -861,8 +647,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
         return false;
     }
 
-    s_assets_dir = (assets_dir && *assets_dir) ? assets_dir : NULL;
-    if (s_assets_dir) overlay_images(lv_screen_active());
+    overlay_images(assets_dir);
 
     /* Settled is 1000 ms - past the end of every role in lumilang-tools/packages/lumilangcheck/motion.json.
      * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
@@ -914,8 +699,10 @@ static void usage(void)
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
+        "                      [--move ID@MS[,...]]  (the finger, still down, moves there at MS: a drag, swipe or scroll)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
+        "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles group; focus starts animated)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
@@ -1426,7 +1213,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     static const struct { const char *name; lv_event_code_t code; } touches[] = {
         { "--tap", LV_EVENT_CLICKED }, { "--hold", LV_EVENT_LONG_PRESSED }, { "--down", LV_EVENT_PRESSED },
-        { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY },
+        { "--move", LV_EVENT_PRESSING }, { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY }, { "--focus", LV_EVENT_FOCUSED },
     };
     for (size_t flag = 0; flag < sizeof touches / sizeof touches[0]; flag++) {
         if (!strcmp(a, touches[flag].name) && i + 1 < argc) {
