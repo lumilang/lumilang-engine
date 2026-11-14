@@ -113,14 +113,14 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     ++c->rep->excluded;
 }
 
-/* A record's `hit` as words; 0, logged and counted, where apply_hit() refuses it: no press answered, a zone stated. */
+/* A record's `hit` as words; 0, logged and counted, where hit_words_of() refuses it: no press answered, a zone stated. */
 /* @cost O(pieces x pts^2) per node; as hit_compile */
 static int tree_hit_words(ctx_t *c, const tree_node_t *r, lumiv_t node, lumiv_t drag_zone, int16_t *words)
 {
     return hit_words_of(c, tree_answers(r), node, drag_zone, words);
 }
 
-/* `hit`, `hit-items` and `zone.pad` as apply_hit() and apply_zone() take them: a shape only on a record that answers
+/* `hit`, `hit-items` and `zone.pad` of a record: a shape only on a record that answers
  * a press and states no zone; 3D items in place of a shape; refused, the record keeps its box. */
 /* @cost O(pieces x pts^2) per node; as hit_compile */
 static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)

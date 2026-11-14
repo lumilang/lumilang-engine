@@ -139,7 +139,8 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
     lv_area_t box = { 0, 0, -1, -1 };
     if (r) tree_area(r, &box);
     if (outer) *outer = box;
-    if (content) *content = r ? (lv_area_t) { box.x1 + record_get_padding(r, 3), box.y1 + record_get_padding(r, 0), box.x2 - record_get_padding(r, 1), box.y2 - record_get_padding(r, 2) } : box;
+    int32_t padding = r ? record_get_padding(r) : 0;
+    if (content) *content = (lv_area_t) { box.x1 + padding, box.y1 + padding, box.x2 - padding, box.y2 - padding };
 }
 
 /* lv_obj_invalidate_area() of a hosted group: the area cut by its record's box and every ancestor's, nothing while one
@@ -665,7 +666,7 @@ static void tree_arc_moved(uint16_t at, const arc_shape_t *was, const arc_shape_
     lv_area_t reach, moved[4];
     lv_point_t centre;
     tree_area(r, &reach);
-    int32_t radius = arc_centre_in(&reach, record_get_padding(r, 3), record_get_padding(r, 1), record_get_padding(r, 0), record_get_padding(r, 2), &centre), grow = tree_knob_draw_reach(r);
+    int32_t padding = record_get_padding(r), radius = arc_centre_in(&reach, padding, padding, padding, padding, &centre), grow = tree_knob_draw_reach(r);
     lv_area_increase(&reach, grow, grow);
     s_tree_compose.copy_touch(at);   /* compose: the copies holding it are stale */
     int n = 0;

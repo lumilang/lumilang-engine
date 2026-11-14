@@ -73,7 +73,7 @@ typedef struct {
     int16_t w_spec, h_spec;            /* TS_* or px */
     int16_t min_w, min_h, max_w, max_h;   /* a floor and a ceiling on a worked-out size; 0 and INT16_MAX unstated */
     int16_t x, y, w, h;                /* the box on the screen, scroll applied */
-    int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_padding) */
+    int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_side_padding) */
     uint8_t border;                    /* the border width that applies: `border-width`, or the no-ladder hairline's */
     uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
     int16_t radius;
@@ -193,7 +193,8 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 /* The scrollbar lane apply_scroll() adds to a scroller's padding (2.5 mm at the panel's dpi): right for y, bottom for x. */
 static int16_t s_scroll_lane;
 #define record_lane_flag(side) ((side) == 1 ? TF_SCROLL_Y : (side) == 2 ? TF_SCROLL_X : 0)
-#define record_get_padding(record, side) ((record)->padding + (((record)->flags & record_lane_flag(side)) ? s_scroll_lane : 0))
+#define record_get_padding(record) ((record)->padding)   /* no lane: only where the kind cannot scroll (tree_spacing) */
+#define record_get_side_padding(record, side) (record_get_padding(record) + (((record)->flags & record_lane_flag(side)) ? s_scroll_lane : 0))
 #define record_set_padding(record, value) ((record)->padding = (value))
 #define record_get_gap(record) ((record)->gap)
 #define record_set_gap(record, value) ((record)->gap = (value))
