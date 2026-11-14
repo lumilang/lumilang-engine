@@ -668,6 +668,7 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
     lumilang_err_t err = build_screen_reads(scr, p, report);
     s_building--;
     lumis_trim(p->scopes);
+    if (err == LUMILANG_OK) tree_groups_layout(scr);
     luminode_names_release();
     return err;
 }
@@ -1728,6 +1729,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     }
     s_building--;
     lumis_trim(p->scopes);
+    if (err == LUMILANG_OK) tree_groups_layout(parent);
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         sheet_clear(parent, true);
