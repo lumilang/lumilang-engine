@@ -236,17 +236,20 @@ static int16_t s_scroll_lane;
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
 
-/* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
- * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
+/* The record after `at` in the order the tree is drawn and dumped in: its first child (unless `into` is false), else the
+ * next of its parent's children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
  * order; a part that first shows later has its records at the array's end (tree_show), in their place by these links. */
 /* @cost O(depth) per step; depth <= LUMILANG_MAX_DEPTH, the climb from a last child */
-static uint16_t tree_after(uint16_t at)
+static uint16_t tree_step(uint16_t at, bool into)
 {
-    if (s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
+    if (into && s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
     for (; at != TREE_NONE; at = s_tree.n[at].parent)
         if (s_tree.n[at].next != TREE_NONE) return s_tree.n[at].next;
     return TREE_NONE;
 }
+
+/* @cost O(depth) per step; as tree_step */
+static uint16_t tree_after(uint16_t at) { return tree_step(at, true); }
 
 /* layers: a layer that is up is a scrim beside the document's root (no parent; the root is the first record and the
  * scrims follow it by `next`, in the document's order), its sheet the scrim's one child, the layer's root under that. */
