@@ -86,6 +86,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
   checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
+- `tools/std_specialise.mjs` (`--help`) — what `libdoc.py` runs after resolve: std scale instances written out and folded.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
@@ -113,7 +114,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once (the records-only build, UI-157; `--records 1` the same as `render_harness-records1`), then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
-  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 24 keys and touches); `--move X:Y@MS` moves a finger `--down` put there; `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
+  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 24 keys and touches); `--focus ACTION@MS` makes the panel's ring calls (show, hide, hold, release, idles, group), focus started animated; `--move X:Y@MS` moves a finger `--down` put there; `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
