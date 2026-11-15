@@ -32,7 +32,6 @@
 #include "core/lv_obj_class_private.h"   /* lumilang_text_class: lumilang_text.inc */
 #include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_text.inc */
 #include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_text.inc */
-#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_cache.inc cache_base(), lumilang_look.inc look_text_area() */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
 
@@ -732,7 +731,7 @@ const char *lumilang_err_name(lumilang_err_t code)
 
 static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
 
-/* @lv-obj-del FG1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
+/* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
 /* The ground's words, centred and wrapping in 90 % of the screen, drawn in its body font and ink. */
 /* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
 static void ground_draw(lv_event_t *event)
@@ -1626,7 +1625,7 @@ void lumilang_unload(void)
     s_unloaded = true;
 }
 
-/* @lv-obj-del FG1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
+/* @lv-obj-del FN1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
 void lumilang_unload_notice(const char *notice)
 {
     if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) lv_obj_invalidate(lv_screen_active());

@@ -1,0 +1,55 @@
+{
+ "lumilang": 1,
+ "classes": {
+  "lit": {
+   "background-color": "accent"
+  },
+  "dim": {
+   "background-color": "surface-3"
+  },
+  "ink": {
+   "stroke-color": "accent",
+   "stroke-width": 2,
+   "fill-color": "accent"
+  },
+  "pale": {
+   "stroke-color": "muted",
+   "stroke-width": 1,
+   "fill-color": "muted"
+  },
+  "caption": {
+   "font": "caption",
+   "color": "muted"
+  },
+  "cell": {
+   "border-radius": "1px"
+  }
+ },
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "children": [
+   {
+    "type": "row",
+    "children": [
+     {
+      "type": "repeat",
+      "count": 4,
+      "children": [
+       {
+        "type": "button",
+        "id": "b",
+        "text": "{i}",
+        "class": "{i == sel ? 'lit' : ''}",
+        "on": {
+         "tap": "b.tap"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -12,9 +12,9 @@
 const char *lumilang_swipe_verb(const char *dir);
 bool lumilang_swipe(const char *dir);
 
-/* @req HW-33 @req UI-100. Keypad focus. Once started, every node with a tap, hold or set joins the keypad's group in
- * build order, and a built document takes focus. lumilang_focus_key moves focus by a key's role and returns the LVGL
- * key to deliver (ENTER for act), or 0 when focus moved here or was under a sheet. */
+/* @req HW-33 @req UI-100. Keypad focus. Once started, every record with a tap, hold or set is a stop in tree order,
+ * and a built document takes focus. lumilang_focus_key moves focus by a key's role or acts on the focused record, and
+ * returns 0: no LVGL object takes a key. `keypad` is not read. */
 bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
