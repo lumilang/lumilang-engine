@@ -204,10 +204,6 @@ int  lumilang_values_debug(int *n_keys);
 extern uint32_t lumilang_shapes_drawn;
 /* Test-only, since boot: `cache` copies drawn and blitted (UI-94). */
 extern uint32_t lumilang_cache_fills, lumilang_cache_blits;
-/* Test-only, since boot: copies of what lies under a moving look drawn and blitted (UI-94). */
-extern uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
-/* Test-only, since boot: backdrops the cache policy had no room for, drawn without one (UI-94). */
-extern uint32_t lumilang_backdrop_refused;
 /* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
 size_t lumilang_cache_debug_bytes(void);
 /* Test-only: what the scaled copies of still images hold now, and since boot the draws from a copy, the copies made,

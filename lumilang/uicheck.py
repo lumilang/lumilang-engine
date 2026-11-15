@@ -229,7 +229,7 @@ class Widget:
     @property
     def chrome(self):
         """Part of the system's own navigation - the button bar or the edge
-        pill (navbar.c), in a top-layer holder named `sys_*`. An app target
+        pill (navbar.c), in a system layer named `sys_*`. An app target
         under it is covered by something the app did not draw and cannot
         move, which is a finding against the app's layout."""
         h = self.holder
@@ -1577,7 +1577,7 @@ def check_exit(s, manifest=None):
     it, each in a different corner, each 7 mm of every screen spent on a
     thing the runtime already provides. The gesture strips, the button bar
     and the edge pill are the way out now, on every screen, in the same
-    place, drawn by the OS on the top layer (navbar.c); what an app owes
+    place, drawn by the OS in its own layer (navbar.c); what an app owes
     rule 18 is not covering them, which check_gesture_strips and
     check_covered_by_chrome grade.
 

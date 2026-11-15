@@ -33,16 +33,16 @@ static int16_t tree_image_corner(ctx_t *context, const tree_node_t *record, lumi
 #if LUMILANG_CACHE_PART
 /* ------------------------------------------------------------------------------------- a `cache` record's copy -- */
 
-/* One `cache` record and its surface in the store; the list in record order (tree_side_of). */
+/* One `cache` record and its surface; the list in record order (tree_side_of). */
 struct tree_copy {
     uint16_t record;
-    surf_t *surface;
+    surf_t surface;
 };
 
 /* `cache` on a record whose object keeps a copy: a row, a col or a box (build_node()), and a group that reads no
  * `tick`; one that does keeps the shapes under its first moving one itself (shapes_build()). A button's and a
  * spacer's object keeps one too and tells the key unread: the refusal table has no row for those. Out of memory: no
- * copy, drawn directly, as surf_add() has it. */
+ * copy, drawn directly. */
 /* @cost O(classes + log hosts + shapes) per record; as P(), tree_group_of and shapes_prefix */
 static void tree_copy_read(ctx_t *context, uint16_t at, lumiv_t node)
 {
@@ -51,29 +51,29 @@ static void tree_copy_read(ctx_t *context, uint16_t at, lumiv_t node)
     shapes_t *group = tree_group_of(at);
     if (group && group->tick) shapes_prefix(group);
     if (!(record->kind <= TK_COL || (group && !group->tick))) return;
-    surf_t *surface = surf_new(s_tree.root, true);
-    struct tree_copy *copy = surface ? tree_block_add(&s_tree.copy, &s_tree.copy_count, &s_tree.copy_room, sizeof *copy) : NULL;
-    if (copy) *copy = (struct tree_copy) { .record = at, .surface = surface };
-    else if (surface) surf_free(surface);
+    struct tree_copy *copy = tree_block_add(&s_tree.copy, &s_tree.copy_count, &s_tree.copy_room, sizeof *copy);
+    if (copy) *copy = (struct tree_copy) { .record = at, .surface = { .dirty_at = s_refr } };
 }
 
-/* @cost O(copies x surfs) per drop; as surf_free; copies = the tree's `cache` records */
+/* @cost O(copies) per drop; copies = the tree's `cache` records */
 static void tree_copy_free(void)
 {
-    for (uint16_t at = 0; at < s_tree.copy_count; at++) surf_free(s_tree.copy[at].surface);
+    for (uint16_t at = 0; at < s_tree.copy_count; at++) cache_px_drop(&s_tree.copy[at].surface.px);
     free(s_tree.copy);
     s_tree.copy = NULL;
     s_tree.copy_count = s_tree.copy_room = 0;
 }
 
-/* Record `at` asked to be redrawn: its copy and every copy holding it are stale, as cache_touch() has an object's. */
+/* Record `at` asked to be redrawn: its copy and every copy holding it are stale. */
 /* @cost O(depth x log copies) per repaint; depth <= LUMILANG_MAX_DEPTH; bounded: nothing on a tree with no copy */
+/* @lv-obj-del CA1 cache_touch: lv_obj_get_parent -> tree_copy_touch */
+/* @lv-obj-del D3b invalidation_hook,in_fresh: lv_obj_get_parent -> tree_copy_touch */
 static void tree_copy_touch(uint16_t at)
 {
     if (!s_tree.copy_count) return;
     for (; at != TREE_NONE; at = s_tree.n[at].parent) {
         int found = tree_side_of(s_tree.copy, sizeof *s_tree.copy, s_tree.copy_count, at);
-        if (found >= 0) surf_stale(s_tree.copy[found].surface);
+        if (found >= 0) surf_stale(&s_tree.copy[found].surface);
     }
 }
 
@@ -81,10 +81,12 @@ static void tree_copy_touch(uint16_t at)
 /* @cost O(copies) per relayout; copies = the tree's `cache` records */
 static void tree_copy_moved(void)
 {
-    for (uint16_t at = 0; at < s_tree.copy_count; at++) surf_stale(s_tree.copy[at].surface);
+    for (uint16_t at = 0; at < s_tree.copy_count; at++) surf_stale(&s_tree.copy[at].surface);
 }
 
-/* Whether record `above`'s background is one opaque plain colour all over `box`: plain_over()'s question of a record. */
+/* Whether record `above`'s background is one opaque plain colour all over `box`. */
+/* @lv-obj-del CA1 plain_over: lv_obj_get_coords lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_image_src lv_obj_get_style_bg_opa -> tree_copy_plain */
+/* @lv-obj-del CA1 plain_over: lv_obj_get_style_border_width lv_obj_get_style_radius -> tree_copy_plain */
 static bool tree_copy_plain(const tree_node_t *above, const lv_area_t *box)
 {
     const tree_paint_t *paint = tree_paint_of(above);
@@ -95,7 +97,10 @@ static bool tree_copy_plain(const tree_node_t *above, const lv_area_t *box)
     return record_get_background_opacity(above) >= LV_OPA_MAX && !(paint && paint->ramp != LV_GRAD_DIR_NONE) && lv_area_is_in(box, &inside, 0);
 }
 
-/* Whether record `at` paints its box at all, fill, border or focus ring: style_paints()'s question of a record. */
+/* Whether record `at` paints its box at all, fill, border or focus ring. */
+/* @lv-obj-del CA1 style_paints: lv_obj_get_style_bg_image_src lv_obj_get_style_bg_opa lv_obj_get_style_border_opa -> tree_copy_paints */
+/* @lv-obj-del CA1 style_paints: lv_obj_get_style_border_width lv_obj_get_style_outline_opa lv_obj_get_style_outline_width -> tree_copy_paints */
+/* @lv-obj-del CA1 style_paints,draws_under: lv_obj_get_style_shadow_opa lv_obj_get_style_shadow_width lv_obj_check_type -> tree_copy_paints */
 static bool tree_copy_paints(uint16_t at)
 {
     const tree_node_t *record = &s_tree.n[at];
@@ -106,8 +111,10 @@ static bool tree_copy_paints(uint16_t at)
     return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record) || tree_focus_ringed(at);
 }
 
-/* Whether a shown record before `child` among `parent`'s children draws on `box`: lower_sibling_over()'s question. */
+/* Whether a shown record before `child` among `parent`'s children draws on `box`. */
 /* @cost O(siblings x tracks) per call; siblings = a parent's children, as tree_reach and tlook_grow_of; bounded: tree_reach's shadow read is a binary search, log shadows steps */
+/* @lv-obj-del CA1 lower_sibling_over: lv_obj_get_child lv_obj_get_child_count lv_obj_get_coords -> tree_copy_under_sibling */
+/* @lv-obj-del CA1 lower_sibling_over: lv_obj_get_ext_draw_size lv_obj_is_hidden -> tree_copy_under_sibling */
 static bool tree_copy_under_sibling(uint16_t parent, uint16_t child, const lv_area_t *box)
 {
     for (uint16_t sibling = s_tree.n[parent].first; sibling != child && sibling != TREE_NONE; sibling = s_tree.n[sibling].next) {
@@ -121,10 +128,12 @@ static bool tree_copy_under_sibling(uint16_t parent, uint16_t child, const lv_ar
     return false;
 }
 
-/* The one colour under `box`, record `at`'s: cache_base()'s walk up the records over it (the first opaque plain
- * background, with no darken, no sibling and no other paint between; its callers found no opacity above), then from
- * the tree's object, which the records are drawn in (cache_base_inside). False: none. */
-/* @cost O(depth x siblings x tracks) per call; depth <= LUMILANG_MAX_DEPTH, as tree_copy_under_sibling and cache_base */
+/* The one colour under `box`, record `at`'s: the first opaque plain background up the records over it, with no darken,
+ * no sibling and no other paint between (its callers found no opacity above), else the tree's own ground where it is
+ * opaque under all of `box` (tree_ground). False: none. */
+/* @cost O(depth x siblings x tracks) per call; depth <= LUMILANG_MAX_DEPTH, as tree_copy_under_sibling */
+/* @lv-obj-del CA1 cache_base,cache_base_inside: lv_obj_check_type*2 lv_obj_get_parent*2 lv_obj_get_style_bg_color*2 -> tree_copy_base */
+/* @lv-obj-del CA1 cache_base: lv_obj_get_ext_draw_size -> tree_copy_base */
 static bool tree_copy_base(uint16_t at, const lv_area_t *box, lv_color_t *base)
 {
     for (uint16_t above = s_tree.n[at].parent; above != TREE_NONE; at = above, above = s_tree.n[above].parent) {
@@ -136,13 +145,13 @@ static bool tree_copy_base(uint16_t at, const lv_area_t *box, lv_color_t *base)
         }
         if (!tree_card(record) || tree_copy_paints(above)) return false;   /* a button's or an arc's object is no plain lv_obj */
     }
-    return cache_base_inside(s_tree.root, box, base);
+    lv_area_t ground;
+    return tree_ground(base, &ground) >= LV_OPA_MAX && lv_area_is_in(box, &ground, 0);
 }
 
-/* What a hosted group's kept prefix is drawn over, cache_base()'s answer from the group's own object: its record's
- * plain background, else what lies under a record that paints nothing. None under a darken of its own or of a record
- * between, as an object drawn through a layer has none; none under any fade either, where a record's parts blend
- * alone into `layer` (an object's prefix is blitted under an opacity from above the plain colour: not mirrored). */
+/* What a hosted group's kept prefix is drawn over: its record's plain background, else what lies under a record that
+ * paints nothing. None under a darken of its own or of a record between, and none under any fade, where a record's
+ * parts blend alone into `layer`. */
 /* @cost O(trees x hosts + depth x siblings x tracks) per call; as tree_enter_of_host, tlook_fade and tree_copy_base */
 static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *box, lv_color_t *base)
 {
@@ -155,7 +164,7 @@ static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, cons
     return found;
 }
 
-/* The id a hosted group's refusal is told by: its record's, as cache_name() has an object's. */
+/* The id a hosted group's refusal is told by: its record's. */
 /* @cost O(trees x hosts + bytes) per refusal; as tree_enter_of_host and tree_node_id */
 static const char *tree_group_name(const shapes_t *group, char *out, size_t capacity)
 {
@@ -167,10 +176,14 @@ static const char *tree_group_name(const shapes_t *group, char *out, size_t capa
     return record && out[0] ? out : "(no id)";
 }
 
-/* What record `at`'s copy is drawn over: surf_ground()'s answer for a record. None for one with an opacity or a
- * darken of its own (composited(): its object is drawn through a layer; tree_copy_shown found no opacity above), and
- * none for one that draws past its box (its press look grows it), as an object with an ext draw size. */
+/* What record `at`'s copy is drawn over. None for one with an opacity or a darken of its own (drawn as a layer;
+ * tree_copy_shown found no opacity above), and none for one that draws past its box (its press look grows it). */
 /* @cost O(depth x siblings x tracks) per call; as tlook_fade and tree_copy_base */
+/* @lv-obj-del CA1 composited: lv_obj_get_layer_type lv_obj_get_style_bitmap_mask_src lv_obj_get_style_blend_mode -> tree_copy_ground */
+/* @lv-obj-del CA1 composited: lv_obj_get_style_opa lv_obj_get_style_opa_layered lv_obj_get_style_recolor_opa -> tree_copy_ground */
+/* @lv-obj-del CA1 composited: lv_obj_get_style_transform_rotation lv_obj_get_style_transform_scale_x -> tree_copy_ground */
+/* @lv-obj-del CA1 composited: lv_obj_get_style_transform_scale_y lv_obj_get_style_transform_skew_x lv_obj_get_style_transform_skew_y -> tree_copy_ground */
+/* @lv-obj-del CA1 surf_ground: lv_obj_get_ext_draw_size lv_obj_get_parent -> tree_copy_ground */
 static void tree_copy_ground(uint16_t at, const lv_area_t *box, const lv_area_t *reach, surf_ground_t *ground)
 {
     const tree_node_t *record = &s_tree.n[at];
@@ -181,7 +194,7 @@ static void tree_copy_ground(uint16_t at, const lv_area_t *box, const lv_area_t 
     ground->found = boxed && !layered && (ground->own || tree_copy_base(at, box, &ground->base));
 }
 
-/* The record a copy is being drawn of: surf_show()'s `draw` takes a layer and the surface's object alone. */
+/* The record a copy is being drawn of: surf_show()'s `draw` takes the copy's layer alone. */
 static struct {
     ctx_t *context;
     uint16_t record;
@@ -189,24 +202,23 @@ static struct {
 } s_tree_copy;
 
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per fill; as tree_draw */
-static void tree_copy_draw(lv_layer_t *layer, lv_obj_t *object)
+static void tree_copy_draw(lv_layer_t *layer)
 {
-    (void) object;
     tree_draw(layer, s_tree_copy.context, s_tree_copy.record, s_tree_copy.box, (tree_recolor_t) { 0 });
 }
 
-/* tree_draw()'s question: record `at` drawn from its copy over `box`, made now if it is due (surf_show, the object
- * path's rule), the blit under the darken `above` it as a layer's recolour has an object's copy. False: it draws
- * directly, which it does while a copy is being drawn, under an opacity from above (each part blends alone there, as
- * surf_redraw() has it), and once the store refused it: a layer of its own, no one plain colour under it, or no room,
- * told once by its id. */
+/* tree_draw()'s question: record `at` drawn from its copy over `box`, made now if it is due (surf_show), the blit under
+ * the darken `above` it as a layer's recolour. False: it draws directly, which it does while a copy is being drawn,
+ * under an opacity from above (each part blends alone there), and once the store refused it: a layer of its own, no
+ * one plain colour under it, or no room, told once by its id. */
 /* @cost O(depth x siblings x tracks + w x h + tasks) per draw; as tree_copy_ground, tlook_fade and surf_show */
+/* @lv-obj-del CA1 surf_redraw,surf_object_shown: lv_obj_get_coords lv_obj_redraw lv_obj_refr*2 -> tree_copy_shown */
 static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
                             const lv_area_t *here, lv_color32_t above)
 {
     if (!s_tree.copy_count || s_surf_filling) return false;
     int found = tree_side_of(s_tree.copy, sizeof *s_tree.copy, s_tree.copy_count, at);
-    surf_t *surface = found < 0 ? NULL : s_tree.copy[found].surface;
+    surf_t *surface = found < 0 ? NULL : &s_tree.copy[found].surface;
     const tree_node_t *record = &s_tree.n[at];
     if (!surface || surface->off || layer->opa < LV_OPA_MAX) return false;
     if (record->parent != TREE_NONE && tlook_fade(&s_tree.n[record->parent], LV_OPA_COVER) < LV_OPA_MAX) return false;
@@ -220,6 +232,7 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
     layer->_clip_area = *here;
     layer->recolor = above;
     bool shown = surf_show(layer, surface, box, &ground, tree_copy_draw);
+    s_tree_copy.box = NULL;   /* the caller's box: never kept past this draw (-Wdangling-pointer) */
     layer->_clip_area = clip_was;
     layer->recolor = recolor_was;
     if (!shown && surface->off) {
@@ -239,12 +252,10 @@ static void tree_copy_read(ctx_t *context, uint16_t at, lumiv_t node)
     const tree_node_t *record = &s_tree.n[at];
     if (!lumiv_is_true(P(context, node, LUMIK_CACHE))) return;
     const shapes_t *group = tree_group_of(at);
-    if (!(record->kind <= TK_COL || (group && !group->tick))) return;   /* as surf_add()'s callers */
-#if !LUMILANG_CACHE
+    if (!(record->kind <= TK_COL || (group && !group->tick))) return;
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
     tree_node_id(context, record, id, sizeof id);
-    cache_tell_none(id[0] ? id : "(no id)");   /* told once a record, as surf_add() tells an object's */
-#endif
+    cache_tell_none(id[0] ? id : "(no id)");
 }
 
 static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
@@ -289,17 +300,13 @@ static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **c
     return record_get_radius(record);
 }
 
-/* A record's line moved its points: the copies its record lies in are stale, a record's and an object's over the
- * tree, as cache_touch() has it for a line with an object (line_repaint()). */
-/* @cost O(trees x hosts + depth x (log copies + surfs)) per repaint; as tree_enter_of_host, tree_copy_touch and cache_touch */
+/* A record's line moved its points: the copies its record lies in are stale (line_repaint()). */
+/* @cost O(trees x hosts + depth x log copies) per repaint; as tree_enter_of_host and tree_copy_touch */
 static void tree_line_touch(const line_draw_t *line)
 {
     tree_t *was = tree_enter_of_host(line);
     const tree_node_t *record = tree_host_record(line);
-    if (record) {
-        tree_copy_touch((uint16_t) (record - s_tree.n));
-        cache_touch(s_tree.root);
-    }
+    if (record) tree_copy_touch((uint16_t) (record - s_tree.n));
     tree_leave(was);
 }
 
@@ -432,7 +439,7 @@ static bool tree_compose_read(ctx_t *context, uint16_t at, lumiv_t node)
     return tree_clip_read(context, at, node) && tree_shadow_read(context, at, node, &moved);
 }
 
-/* @cost O(copies x surfs) per drop; as tree_copy_free */
+/* @cost O(copies) per drop; as tree_copy_free */
 static void tree_compose_free(void)
 {
     tree_copy_free();
