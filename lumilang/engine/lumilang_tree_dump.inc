@@ -36,8 +36,8 @@ static lv_opa_t tree_fill_opacity(const tree_node_t *record)
     return record_get_background_opacity(record);
 }
 
-/* The ground the record gives what lies over it, as lumilang_node_fill_ends() and the dump's ground_stops() read an
- * object's: its fill's two end stops, else its colour at both ends. False: it does not hide what is under. */
+/* The ground the record gives what lies over it, as the dump's ground_stops() reads an object's: its fill's two end
+ * stops, else its colour at both ends. False: it does not hide what is under. @req UI-134 */
 static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_color_t *far_stop)
 {
     if (tree_fill_opacity(record) < LV_OPA_80) return false;
@@ -312,14 +312,14 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
 }
 
 /* paint: the ground `ground` gives the row of `r`, as the dump's ground_at() reads an object's: a fill's two end stops
- * (lumilang_node_fill_ends), else its colour at the two ends of `r` along an LVGL ramp (lumilang_dump_ground_stops). False:
+ * (tree_fill_ends()), else its colour at the two ends of `r` along an LVGL ramp (lumilang_dump_ground_stops). False:
  * `ground` does not hide what is under it. */
 static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *record, lumilang_dump_record_t *row)
 {
     if (!tree_fill_ends(ground, &row->ground, &row->ground_far)) return false;
     const tree_paint_t *keys = tree_paint_of(ground);
 #if LUMILANG_FILL
-    if (keys && keys->fill) {   /* a fill's ends are its own stops, as lumilang_node_fill_ends() gives them; the record's `bg` is the colour under it */
+    if (keys && keys->fill) {   /* a fill's ends are its own stops, as tree_fill_ends() gives them; the record's `bg` is the colour under it */
         row->ground = keys->fill->stop[0];
         row->ground_far = keys->fill->recipe.stops > 1 ? keys->fill->stop[2] : keys->fill->stop[0];
         return true;

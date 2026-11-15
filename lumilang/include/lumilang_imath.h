@@ -164,12 +164,6 @@ static inline const char *lumilang_decimal_read(const char *text, const char *en
     return text;
 }
 
-/* lumilang_decimal_read() as a yes or no. */
-static inline bool lumilang_decimal_parse(const char *text, const char *end, lumilang_decimal_t *out)
-{
-    return lumilang_decimal_read(text, end, out) != NULL;
-}
-
 /* A span that is all `[-]D*[.D*]`, a digit in it, as an exact decimal and its sign; false for anything else strtod()
  * would read (an exponent, a space, hex, past lumilang_decimal_read()'s range). */
 /* @cost O(length) per call */
