@@ -235,6 +235,7 @@ static bool tree_add_rows(ctx_t *context, uint16_t at, lumiv_t node, lumiv_t eac
         return false;
     }
     s_tree.n[at].flags |= TF_DYN;
+    s_tree.n[at].bound |= TREE_LIST;
     if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one reads its rows in (tree_rows_fit()) */
     int count = tree_rows_count(context, at, node, each, (int) lumiv_len(items));
     if (count < from) return false;

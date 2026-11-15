@@ -1038,7 +1038,7 @@ static void tree_patch_one(lumiv_t state)
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
-        int moved = tree_rows_fit(at, tree_rows_listed(c, &s_tree.n[at], node), &relayout);
+        int moved = s_tree.n[at].bound & TREE_LIST ? tree_rows_fit(at, tree_rows_listed(c, &s_tree.n[at], node), &relayout) : 0;
         bool built = tree_built(&s_tree.n[at]);
         if (moved < 0) s_bound_refused = true;   /* a list realised as it scrolls whose count moved: only a build takes it */
         else if (built) {
