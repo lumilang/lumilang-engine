@@ -183,7 +183,6 @@ static void tree_looks_snap(uint16_t from, uint16_t to)
 static void tree_settle(ctx_t *c)
 {
     tree_records_fit();
-    tree_lists_fit();
     uint32_t now = lv_tick_get();
     lumiv_t item = c->scope;
     int item_index = c->scope_idx;
@@ -205,6 +204,7 @@ static void tree_settle(ctx_t *c)
     tlook_states(now);
     tree_looks_snap(0, s_tree.n_look);
     tree_focus_stops(c, 0);   /* focus: which records the keys stop on */
+    tree_lists_fit();   /* last: the looks' binds above join key sets (tree_keys_close) */
 }
 
 /* ----------------------------------------------------------------------------------- a whole document's object -- */

@@ -324,17 +324,28 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
     return s_tree.count++;
 }
 
-/* Record `record`'s key buckets (not 0): one in its byte, several in its own slot of the tree's key sets; with no slot
- * left or no memory, every bucket from then on (a later patch may read fewer keys than its build did). */
+/* Record `record`'s key buckets (not 0): one in its byte, several in a slot of the tree's key sets, which every record
+ * reading the same buckets shares (a repeat's instances read alike: one slot, not one each); with no slot left or no
+ * memory, every bucket from then on (a later patch may read fewer keys than its build did). */
+/* @cost O(sets) per call; sets < UINT8_MAX - TREE_KEYS_SLOT (223); bounded: the newest first, where a run's last instance left it */
 static void record_set_keys(tree_node_t *record, uint32_t keys)
 {
-    if (!(keys & (keys - 1u))) record->keys = (uint8_t) (1 + __builtin_ctz(keys));
-    else if (record->keys >= TREE_KEYS_SLOT) s_tree.key_sets[record->keys - TREE_KEYS_SLOT] = keys;
-    else {
-        uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
-        if (kept) *kept = keys;
-        record->keys = (uint8_t) (kept ? TREE_KEYS_SLOT - 1u + s_tree.key_set_count : UINT8_MAX);
+    if (!(keys & (keys - 1u))) {
+        record->keys = (uint8_t) (1 + __builtin_ctz(keys));
+        return;
     }
+    uint16_t slot = s_tree.key_set_count;
+    while (slot > 0 && s_tree.key_sets[slot - 1] != keys) slot--;
+    if (!slot) {
+        uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
+        if (!kept) {
+            record->keys = UINT8_MAX;
+            return;
+        }
+        *kept = keys;
+        slot = s_tree.key_set_count;
+    }
+    record->keys = (uint8_t) (TREE_KEYS_SLOT - 1u + slot);
 }
 
 /* The key buckets a record's build or patch reads are noted from here (KEYS_NOTING) until tree_keys_close(); what was
@@ -348,6 +359,7 @@ LUMIV_INLINE uint32_t tree_keys_open(void)
 
 /* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
  * keys it read before), and the noting goes on as it was (`outer`): a child's reads stay the child's. */
+/* @cost O(sets) per call; as record_set_keys */
 static void tree_keys_close(uint16_t at, uint32_t outer)
 {
     uint32_t was = record_get_keys(&s_tree.n[at]), read = s_rd_keys & LUMIP_KEYS_ALL;
