@@ -923,6 +923,7 @@ static bool tree_unbuild(void)
     if (record_get_look(page) > mark.look) record_set_look(page, 0);
     if (record_get_paint(page) > mark.paint) record_set_paint(page, 0);
     if (page->zone > mark.grab) page->zone = 0;
+    if (page->keys >= TREE_KEYS_SLOT && page->keys - TREE_KEYS_SLOT >= mark.key_sets) page->keys = 0;   /* its slot went: read again */
     page->first = TREE_NONE;
     page->bound |= TREE_UNBUILT;
     const tree_node_t *was = s_tree.n;
