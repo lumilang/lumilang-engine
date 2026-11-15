@@ -4497,6 +4497,7 @@ static __attribute__((noinline)) void held_fill_draw(held_fill_t *h, lv_layer_t 
 }
 
 /* What is held drawn, tested here at each caller: most find nothing held. */
+/* @cost O(rows x w) per draw; as held_fill_draw */
 static inline void held_draw(held_fill_t *h, lv_layer_t *layer)
 {
     if (h->n >= 3) held_fill_draw(h, layer);
