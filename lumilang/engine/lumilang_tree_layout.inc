@@ -7,6 +7,13 @@
 /* ------------------------------------------------------------------------------------------------------- layout -- */
 
 /* @cost O(bytes + depth) per call; bytes = the text measured, depth as tree_font */
+/* @lv-obj-del FX1 text_size_at,text_attributes: lv_obj_get_style_text_font lv_obj_get_style_text_letter_space -> tree_text_size */
+/* @lv-obj-del FX1 text_size_at,text_attributes: lv_obj_get_style_text_line_space -> tree_text_size */
+/* @lv-obj-del FX1 text_attributes,text_self_size: lv_obj_get_style_width*2 lv_obj_get_style_max_width*2 -> tree_text_size */
+/* @lv-obj-del FX1 text_self_size: lv_obj_get_content_width lv_obj_get_style_max_height -> tree_text_size */
+/* @lv-obj-del D2b run_font: lv_obj_get_style_text_font -> tree_text_size */
+/* @lv-obj-del D2b run_attributes: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> tree_text_size */
+/* @lv-obj-del D2b runs_measured_in: lv_obj_get_style_text_font lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> tree_text_size */
 static lv_point_t tree_text_size(const tree_node_t *r)
 {
     lv_text_attributes_t attributes = { 0 };
@@ -137,9 +144,16 @@ static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, 
     return text_cut(record_get_text(r), text_dots_in(&text_box, &cut, (lv_point_t) { record_get_padding(r), record_get_padding(r) }));
 }
 
-/* A record's text in `box` as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis
+/* A record's text in `box`: wrapped at its box unless it never wraps, "..." where an ellipsis
  * text is taller than its box (text_dots_in()), clipped at the box's foot, on every side for a clip. */
 /* @cost O(bytes) per draw; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
+/* @lv-obj-del FX1 text_draw,text_event: lv_obj_get_content_width lv_obj_get_content_coords lv_obj_init_draw_label_dsc lv_obj_event_base -> tree_label_draw */
+/* @lv-obj-del D2b run_align: lv_obj_calculate_style_text_align -> tree_label_draw */
+/* @lv-obj-del D2b run_draw: lv_obj_init_draw_label_dsc lv_obj_get_style_text_opa lv_obj_get_style_text_color -> tree_label_draw */
+/* @lv-obj-del D2b run_draw: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space lv_obj_get_style_text_decor -> tree_label_draw */
+/* @lv-obj-del D2b run_draw: lv_obj_get_style_text_align -> tree_label_draw */
+/* @lv-obj-del D2b runs_draw: lv_obj_redraw lv_obj_has_flag lv_obj_get_ext_draw_size*2 -> tree_label_draw */
+/* @lv-obj-del D2b run_move: lv_obj_invalidate_area*2 -> tree_label_draw */
 static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *box)
 {
     lv_area_t clip;
@@ -163,6 +177,8 @@ static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
 /* A label's text in the record's box inside its padding and border (tree_label_draw). False: `r` is no label and the
  * caller draws its text. */
 /* @cost O(bytes) per draw; as tree_label_draw */
+/* @lv-obj-del FX1 text_is: lv_obj_check_type -> tree_draw_label */
+/* @lv-obj-del D2b text_run_is: lv_obj_check_type -> tree_draw_label */
 static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *outer)
 {
     if (r->kind != TK_LABEL) return false;
@@ -926,6 +942,9 @@ __attribute__((noinline)) static int32_t tree_virt_place(const tree_virt_t *v, c
  * track by `align` (centred when unstated, on lv_flex.c's even track), `justify` along the flow; a scroller's offset
  * applied along the flow, or to a row's tracks where it scrolls down across it. */
 /* @cost O(children) per layout; the children walked twice, once per pass over the tracks, and once more where a row scrolls down (tree_reach_down); bounded: tree_track reads each child once a pass */
+/* @lv-obj-del D2b runs_gap: lv_obj_get_style_pad_column lv_obj_get_style_pad_row -> tree_place_flow */
+/* @lv-obj-del D2b runs_track_place: lv_obj_get_style_height lv_obj_get_style_width lv_obj_get_style_flex_track_place -> tree_place_flow */
+/* @lv-obj-del D2b runs_lay: lv_obj_get_content_coords lv_obj_get_style_flex_main_place lv_obj_get_style_flex_cross_place -> tree_place_flow */
 static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
 {
     int32_t room = f->row ? f->cw : f->ch, cross_room = f->row ? f->ch : f->cw;
