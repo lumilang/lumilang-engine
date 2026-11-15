@@ -82,6 +82,17 @@ static bool is_style_paint_key(int key)
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
+/* A panel with only its inks (1-bit, fixed palette) has no value between them, so a ramp is a flat fill there, and
+ * SPEC.md section 10 requires that be named, not taken quietly; `grey` keeps it, it has levels to spend. @req UI-40 */
+static bool ramp_flat(ctx_t *c)
+{
+    if (!lumilang_theme_inks_only()) return false;
+    LUMILOG(W, 55, "gradient-to: this panel has no ramp to draw; "
+                  "the fill is flat");
+    c->rep->ignored_props++;
+    return true;
+}
+
 /* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat. The handles are const: copied, they cost the host build two moves a class. */
 static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
@@ -89,15 +100,7 @@ static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, 
     lumiv_t stated = patched_in(c, st, when, LUMIK_GRADIENT_TO);
     if (!lumiv_ok(stated)) return;
 
-    /* A panel with only its inks (1-bit, fixed palette) has no value between them, so the ramp is a flat fill
-     * there and SPEC.md section 10 requires that be named, not taken quietly.
-     * `grey` keeps it - it has levels to spend. @req UI-40 */
-    if (lumilang_theme_inks_only()) {
-        LUMILOG(W, 55, "gradient-to: this panel has no ramp to draw; "
-                      "the fill is flat");
-        c->rep->ignored_props++;
-        return;
-    }
+    if (ramp_flat(c)) return;
 
     lumiv_t axis = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
     *to = token_of(stated);
