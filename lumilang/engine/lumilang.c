@@ -1707,11 +1707,11 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
         return err;
     }
 
-    for (int i = 0; i < LUMILANG_SHEETS; i++) {
-        bool layer = parent == s_layers.plane;   /* layers share their container: the layer's own slot, else a free one */
-        if (layer ? (s_layers.into ? i == s_layers.into - 1 : !s_sheets[i].at) : s_sheets[i].at == parent || !s_sheets[i].at) {
-            if (layer) s_layers.into = (uint8_t) (i + 1);
-            else if (s_sheets[i].at == NULL) {
+    bool layer = s_layers.loading && parent == s_layers.plane;   /* layers share their container: each has its own slot */
+    int first = layer ? s_layers.loading - 1 : LUMILANG_LAYERS, end = layer ? first + 1 : LUMILANG_SHEETS;
+    for (int i = first; i < end; i++) {
+        if (layer || s_sheets[i].at == parent || !s_sheets[i].at) {
+            if (!layer && s_sheets[i].at == NULL) {
                 /* The slot follows the container out: the host harness opens a
                  * display per geometry, and the top layer goes with the old
                  * one, so three geometries would otherwise use three slots on
@@ -1918,7 +1918,7 @@ static void layer_plane_event(lv_event_t *event)
 {
     lv_event_code_t code = lv_event_get_code(event);
     if (code == LV_EVENT_DELETE) {
-        memset(s_layers.slot, 0, sizeof s_layers.slot);
+        s_layers.up = 0;
         s_layers.plane = NULL;   /* first: tree_container_drop() then drops every tree on it */
         on_sheet_deleted(event);
     } else if (code == LV_EVENT_HIT_TEST) {
@@ -1948,8 +1948,8 @@ static void layer_free(void *unused)
     (void) unused;
     if (!s_layers.plane) return;   /* its display went, and every layer with it */
     tree_container_drop(s_layers.plane);
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at == s_layers.plane && !layer_holds(s_sheets[slot].p.doc)) sheet_drop(slot);
+    for (int layer = 0; layer < LUMILANG_LAYERS; layer++)
+        if (s_sheets[layer].at && !layer_up(layer)) sheet_drop(layer);
 }
 
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size lv_obj_remove_flag -> layer_load */
@@ -1965,14 +1965,12 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
         lv_obj_add_flag(plane, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_PRESS_LOCK));
         s_layers.plane = plane;
     }
-    s_layers.into = s_layers.slot[layer];
-    s_layers.slot[layer] = 0;   /* not held up while it builds: sheet_clear() drops its old trees */
+    s_layers.up &= (uint8_t) ~(1u << layer);   /* not held up while it builds: sheet_clear() drops its old trees */
     s_layers.loading = (uint8_t) (layer + 1);
     lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
     s_layers.loading = 0;
-    if (result == LUMILANG_OK) s_layers.slot[layer] = s_layers.into;
+    if (result == LUMILANG_OK) s_layers.up |= (uint8_t) (1u << layer);
     else lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
-    s_layers.into = 0;
     s_layers.label[layer] = label;
     if (plane) lv_obj_invalidate(plane);   /* the layer's room is the whole glass */
     return result;
@@ -1988,7 +1986,7 @@ lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const
 lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json)
 {
     int layer = layer_named(name);
-    if (layer >= 0 && s_layers.slot[layer] && !s_unloaded) return sheet_patch(s_layers.slot[layer] - 1, state_json, false);
+    if (layer >= 0 && layer_up(layer) && !s_unloaded) return sheet_patch(layer, state_json, false);
     LUMILOG(W, 227, "layer state not patched: no document is up in %s", name ? name : "(none)");
     return LUMILANG_ERR_INVALID_STATE;
 }
@@ -1999,8 +1997,8 @@ lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json)
 void lumilang_layer_close(const char *name)
 {
     int layer = layer_named(name);
-    if (layer < 0 || !s_layers.slot[layer]) return;
-    s_layers.slot[layer] = 0;
+    if (layer < 0 || !layer_up(layer)) return;
+    s_layers.up &= (uint8_t) ~(1u << layer);
     lv_async_call(layer_free, NULL);
     lv_obj_invalidate(s_layers.plane);
 }
