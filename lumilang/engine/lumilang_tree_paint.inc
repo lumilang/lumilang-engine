@@ -521,13 +521,14 @@ static uint16_t tree_hider_walk(uint16_t at, const lv_area_t *clip)
     return top == 0 && !tree_hider_faded(found) ? found : TREE_NONE;
 }
 
-/* tree_hider_walk() for invalid area `area` (`clip`), from the record it is a paint area of (tree_inv_at()), or from the
- * root where no record on its way up holds a fill (tree_t.fill_from); TREE_NONE at once where no record does. */
+/* tree_hider_walk() for invalid area `clip`, from the deepest record holding every record that made this refresh's areas
+ * dirty (tree_t.inv_from), or from the root where no record on its way up holds a fill (tree_t.fill_from); TREE_NONE
+ * at once where no record does. */
 /* @cost O(depth x tracks) per area; as tree_hider_walk */
-LUMIV_INLINE uint16_t tree_hider(uint16_t area, const lv_area_t *clip)
+LUMIV_INLINE uint16_t tree_hider(const lv_area_t *clip)
 {
     if (s_tree.fill_from == TREE_NONE) return TREE_NONE;
-    uint16_t at = tree_inv_at()[area];
+    uint16_t at = s_tree.inv_from;
     return tree_hider_walk(at >= s_tree.count || at < s_tree.fill_from ? 0 : at, clip);
 }
 
