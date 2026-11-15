@@ -3802,9 +3802,8 @@ static void shapes_pend(shapes_t *g)
     g->pending = true;
     g->next = s_shapes_pending;
     s_shapes_pending = g;
-    /* @lv-obj-del FH1 group_display: lv_obj_get_display -> lv_display_get_default */
-    lv_display_t *disp = lv_display_get_default();
-    if (disp) lv_display_send_event(disp, LV_EVENT_REFR_REQUEST, NULL);
+    /* @lv-obj-del FH1 group_display: lv_obj_get_display -> surface_frame_request */
+    surface_frame_request();
 }
 
 /* Coalesced: ease slots and `tick` each run per frame, the group re-reads once at REFR_START. */
@@ -5054,7 +5053,7 @@ static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base,
     }
     cache_px_clear(g->cache, base);
     lv_layer_t layer;
-    cache_layer_open(&layer, g->cache, at, lv_display_get_default());
+    cache_layer_open(&layer, g->cache, at, surface_display());
     uint32_t *mov = g->mov;
     g->mov = NULL;   /* the cache outlives a rest's repaint: drawn at full quality */
     for (uint16_t k = 0, parts; k < g->pre; k = (uint16_t) (k + parts)) {   /* a template's parts in one range: instance-major */

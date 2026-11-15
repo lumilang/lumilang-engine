@@ -967,7 +967,7 @@ static struct { lv_color_t theme_text, card_bar; int16_t gap, card_radius; uint8
 static void card_values_set(void)
 {
     static const uint8_t RADIUS[3] = { 7, 7, 10 }, PAD[3] = { 13, 16, 20 }, GAP[3] = { 8, 10, 11 };
-    int32_t longer = LV_MAX(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL));
+    int32_t longer = LV_MAX(surface_width(), surface_height());
     int size = longer <= 320 ? 0 : longer < 720 ? 1 : 2;
     s_box.card_radius = (int16_t) LUMILANG_PX(RADIUS[size]);
     s_box.card_border = (uint8_t) LUMILANG_PX(2);
