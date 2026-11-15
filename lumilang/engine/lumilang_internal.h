@@ -426,11 +426,6 @@ typedef struct {
      * `each` array comes out of the STATE. */
     lumiv_t scope;
     int scope_idx;
-    /* Saved and restored round build_children(), so a grid nested in a grid
-     * does not finish its parent's line. `grid_cols` 0 means the parent is no
-     * grid. */
-    int grid_cols, grid_col, grid_row;
-    lv_grid_align_t grid_x, grid_y;
     /* The parent now building its children hugs that axis, so a stretch into it hugs too (#1117). */
     bool hug_w, hug_h;
     /* The parent now building its children is sized by itself, or by children none of which can stretch into it, and so is
