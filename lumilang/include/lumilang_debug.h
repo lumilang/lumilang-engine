@@ -127,9 +127,6 @@ const char *lumilang_node_hold_verb(lv_obj_t *obj);
 /* Whether the node carries a `drag`: its action is the finger's. @req UI-57 */
 bool lumilang_node_is_drag(lv_obj_t *obj);
 
-/* A press target's box grows by `*pad` px; false if the node takes no press (read by tools/lumilangdump). @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad);
-
 /* The node's stated exemption, or NULL for a node that carries none.
  *
  * `TOUCH.md` rule 17 makes a per-node `note` the only sanctioned way to record
