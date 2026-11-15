@@ -474,9 +474,10 @@ static bool tree_moved_drew(uint16_t at)
 static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
 {
     const tree_node_t *r = &s_tree.n[at];
-    const tree_paint_t *keys = tree_paint_of(r);
     if (r->kind > TK_SPACER || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || tree_focus_ringed(at)
-        || (s_tree.fades & TREE_SCALES) || (keys && !grad_holds(keys->ramp, was, now))) return 0;
+        || (s_tree.fades & TREE_SCALES)) return 0;
+    const tree_paint_t *keys = tree_paint_of(r);
+    if (keys && !grad_holds(keys->ramp, was, now)) return 0;
 #if LUMILANG_FILL
     if (keys && keys->fill) return 0;
 #endif
@@ -485,7 +486,7 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
  * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strip each moved
- * edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
+ * edge swept while the boxes overlap, and nothing of a leaf that paints nothing. @req UI-92 */
 /* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
@@ -498,12 +499,12 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
         return;
     }
     lv_area_increase(was, reach, reach);
-    int32_t edge = shadow ? 0 : tree_edge_reach(at, was, now);
+    bool overlap = was->x1 <= now->x2 && now->x1 <= was->x2 && was->y1 <= now->y2 && now->y1 <= was->y2;
+    int32_t edge = shadow || !overlap ? 0 : tree_edge_reach(at, was, now);
+    if (edge && s_tree.n[at].first == TREE_NONE && !tree_box_paints(&s_tree.n[at])) return;
     lv_area_t strip[4];
     int strips = edge ? edge_strips(was, now, edge, 0, strip) : 0;
-    uint32_t swept = 0;
-    for (int i = 0; i < strips; i++) swept += lv_area_get_size(&strip[i]);
-    if (!strips || swept >= lv_area_get_size(was) + lv_area_get_size(now)) {
+    if (!strips) {
         tree_inv(was);
         tree_inv(now);
         return;
