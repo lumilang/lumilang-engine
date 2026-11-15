@@ -177,6 +177,7 @@ RENDERER = [
     "lumilang/include/lumilang_doc.h",
     "lumilang/include/lumilang_input.h",
     "lumilang/engine/lumilang_internal.h",
+    "lumilang/engine/lumilang_display.inc",
     "lumilang/engine/lumilang_theme.inc",
     "lumilang/engine/lumilang_hold.inc",
     "lumilang/engine/lumilang_prop.inc",

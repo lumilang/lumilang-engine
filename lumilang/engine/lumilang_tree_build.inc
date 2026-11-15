@@ -335,13 +335,13 @@ static void record_set_keys(tree_node_t *record, uint32_t keys)
         record->keys = (uint8_t) (1 + __builtin_ctz(keys));
         return;
     }
-    uint16_t page = s_tree.page.record, at = (uint16_t) (record - s_tree.n);
-    bool own = at >= s_tree.page.mark.count || at + 1u == page;
-    uint16_t lowest = page && !own ? s_tree.page.key_sets : 0, slot = s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
+    uint16_t page = s_tree.page, at = (uint16_t) (record - s_tree.n);
+    bool own = at >= s_tree.page_mark.mark.count || at + 1u == page;
+    uint16_t lowest = page && !own ? s_tree.page_mark.key_sets : 0, slot = s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
     while (slot > lowest && s_tree.key_sets[slot - 1] != keys) slot--;
     if (slot == lowest) {
         uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
-        if (own) s_tree.page.record = page;   /* the page's own slot, which its cut takes with it */
+        if (own) s_tree.page = page;   /* the page's own slot, which its cut takes with it */
         if (!kept) {
             record->keys = UINT8_MAX;
             return;
