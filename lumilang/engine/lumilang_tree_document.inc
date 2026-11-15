@@ -477,17 +477,17 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
     if (r->kind > TK_SPACER || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || tree_focus_ringed(at)
         || (s_tree.fades & TREE_SCALES)) return 0;
     const tree_paint_t *keys = tree_paint_of(r);
-    if (keys && !grad_holds(keys->ramp, was, now)) return 0;
 #if LUMILANG_FILL
     if (keys && keys->fill) return 0;
 #endif
+    if (keys && !grad_holds(keys->ramp, was, now)) return 0;
     return edge_reach(record_get_radius(r), tree_border_width(r), was, now);
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
  * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strip each moved
  * edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
-/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX */
+/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX; bounded: at most four strips, each through tree_inv once */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
@@ -994,7 +994,7 @@ static bool tree_row_park(uint16_t row, bool parked)
     tree_node_t *r = &s_tree.n[row];
     if (parked == (bool) (r->bound & TREE_ROW_PARKED)) return false;
     if (parked && tree_shown_up(row)) tree_ink_repaint(row);
-    r->bound = (uint16_t) (parked ? r->bound | TREE_ROW_PARKED : r->bound & ~TREE_ROW_PARKED);
+    r->bound ^= TREE_ROW_PARKED;
     r->flags = (uint8_t) (parked ? r->flags | TF_HIDDEN : r->flags & ~TF_HIDDEN);
     if (!parked) record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TREE_JUST_SHOWN));
     return true;
