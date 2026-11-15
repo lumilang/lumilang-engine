@@ -546,7 +546,7 @@ static void drag_flag(bool down)
 }
 
 /* The press's writes go back. */
-/* @cost O(n * locals) per cancel; n <= 2 parts, locals: the local-state table drag_put_back searches; bounded: the report walks a widget's ancestors and LUMILANG_SHEETS */
+/* @cost O(n * locals) per cancel; n <= 2 parts, locals: the local-state table drag_put_back searches; bounded: the report walks a widget's ancestors and LUMILANG_LAYERS */
 static void drag_undo(bool report)
 {
     lumiv_t node = drag_node();
