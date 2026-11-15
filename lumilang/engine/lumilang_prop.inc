@@ -303,14 +303,12 @@ static int32_t class_instance(const ctx_t *context, lumiv_t node)
     return (context->in_repeat ? context->repeat_i : -1) + ((int32_t) node.s << 8) + ((int32_t) context->outer_i << 16);
 }
 
-/* Whether `context` holds `node`'s classes resolved in this instance; inline where P() asks it on every class key. */
-LUMIV_INLINE bool classes_held_in(const ctx_t *context, lumiv_t node)
+/* Whether `context` holds `node`'s classes resolved in this instance. */
+static bool classes_held(const ctx_t *context, lumiv_t node)
 {
     return context->cls_valid && context->cls_node == node.h && context->cls_inst == class_instance(context, node)
         && context->cls_scope.d == context->scope.d && context->cls_scope.h == context->scope.h;
 }
-
-static bool classes_held(const ctx_t *context, lumiv_t node) { return classes_held_in(context, node); }
 
 /* ONE resolution read by both halves: two walks of the same `class` could disagree
  * about which branch a condition picked, and a node painted by one class and
@@ -364,51 +362,9 @@ LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
     return lumiv_ok(v) ? v : lumiv_get(node, key);
 }
 
-/* The record build's frame on `node` (slot 0 of the member index, MEMBER_FRAME) until member_frame_close(): the keys of
- * its members, of its instance's placement and of its active `when` patches, one pass over each, so P() answers a key
- * none of them states with one test, and one that only the node states (no MEMBER_LAYERED) with one lookup. @req UI-163 */
-/* @cost O(keys) per node; keys <= 48 its members', its instance's and its `when` patches' (N_CLASSES 6) */
-static void member_frame_open(const ctx_t *c, lumiv_t node)
-{
-    uint32_t *keys = s_member_index[0].keys;
-    for (unsigned word = 0; word < LUMINODE_KEY_WORDS; word++) keys[word] = 0;   /* memset is a call at -Os */
-    s_member_index[0].serial = node.d->serial;
-    s_member_index[0].object = node.h;
-    s_member_index[0].scope = node.s;
-    s_member_index_next = MEMBER_FRAME;   /* every miss takes slot 1 */
-    (void) luminode_get_keys(node.d, node.h, -1, keys);
-    const lumilang_scopes_t *t = node.s ? lumis_table_of(node.d) : NULL;
-    uint16_t s = LUMIS_INDEX(node.s);
-    bool placed = t && lumis_is_root(t, s, node.h);
-    for (uint16_t k = placed ? luminode_first(node.d, t->s[s].node) : 0; k; k = luminode_next(node.d, k)) {   /* as lumis_placed() reads them */
-        int key = luminode_key(node.d, k);
-        if (lumis_placement(key)) keys[key >> 5] |= 1u << (key & 31);
-    }
-    lumiv_t when = node_member(node, LUMIK_WHEN);
-    for (int i = 0; lumiv_ok(when) && i < N_CLASSES; i++) {
-        lumiv_t patch = c->active[i] ? lumiv_get(when, LUMIK_CLASS_FIRST + i) : lumiv_none();
-        if (lumiv_is_obj(patch)) (void) luminode_get_keys(patch.d, patch.h, -1, keys);
-    }
-    if (placed || lumiv_ok(when)) s_member_index_next = MEMBER_FRAME | MEMBER_LAYERED;
-}
-
-/* The frame let go of: slot 0 takes its turn again, its keys still a superset of its node's own. */
-LUMIV_INLINE void member_frame_close(void) { s_member_index_next = 0; }
-
-/* Whether `node`, in its scope, is the frame's. */
-LUMIV_INLINE bool member_framed(lumiv_t node)
-{
-    return s_member_index[0].object == node.h && (s_member_index_next & MEMBER_FRAME) && s_member_index[0].scope == node.s
-        && s_member_index[0].serial == node.d->serial;
-}
-
 /* patched(), for the one declaration P() reads on every call. @req CAP-3 */
 LUMILANG_HOT static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 {
-    if (member_framed(node)) {   /* the record build's node: one test for a key none of its levels states */
-        if (!luminode_keys_hold(s_member_index[0].keys, key)) return lumiv_none();
-        if (!(s_member_index_next & MEMBER_LAYERED)) return lumiv_get(node, key);   /* slot 0: one walk to it */
-    }
     uint32_t key32 = node.h | (uint32_t) node.s << 16;
     if (node.d != s_when_memo_doc || key32 != s_when_memo_node) {
         s_when_memo_doc = node.d;
@@ -436,7 +392,7 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
     /* Cheap test first: most nodes name no class. @req CAP-3 */
     int idx = class_key_index(key);
     if (idx < 0) return lumiv_none();
-    if (!classes_held_in(c, node)) resolve_node_classes(c, node);
+    resolve_node_classes(c, node);
     if (!(c->cls_keys & (1u << idx))) return lumiv_none();
     for (int i = c->n_cls - 1; i >= 0; i--) {
         v = patched(c, cls_node(c, i), key);
