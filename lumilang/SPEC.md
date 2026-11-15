@@ -2491,8 +2491,8 @@ settings sheet:
 | `buttons` | an opaque bar across the bottom: back, home, settings, each 7 mm | the bar's height, 8 mm |
 | `edge` | one pill hugging the bottom edge, 12 x 7 mm, centred | none |
 
-The bar and the pill are a LumiLang document, rendered by the runtime onto the
-top layer under a holder named `sys_nav`, tokens only. A tap on the pill goes
+The bar and the pill are one LumiLang document in the runtime's layer
+`sys_nav`, shown by its state, tokens only. A tap on the pill goes
 home; a hold (`on.hold`) expands the full bar transiently, retracting after a
 choice or 4 s. Gestures work in every mode. In `edge` mode nothing is inset
 (a full-width inset for a 12 mm tab would waste the bottom of every screen),

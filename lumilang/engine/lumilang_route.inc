@@ -13,9 +13,9 @@
  * the document's retained string pool and the elements are found lazily - a
  * connector is listed before its targets exist. */
 /* The router's input, gathered from the registered lines: one anchor per
- * distinct element, one route each, and the widest `route-gap` any carries. */
+ * distinct element (1 + its record in the lines' tree), one route each, and the widest `route-gap` any carries. */
 typedef struct {
-    lv_obj_t *objs[LUMILANG_ROUTE_MAX_ANCHORS];
+    uint16_t anchors[LUMILANG_ROUTE_MAX_ANCHORS];
     lumilang_rect_t boxes[LUMILANG_ROUTE_MAX_ROUTES];
     lumilang_route_in_t in[LUMILANG_ROUTE_MAX_ROUTES];
     int n_anchors, n;
@@ -35,18 +35,15 @@ typedef struct {
 static line_draw_t *s_route_head;   /* ascending id; each line holds r_next */
 static route_state_t *s_rt;
 
-#if LUMILANG_RECORDS
-/* What a routed line with no object (a record's, lumilang_tree_route.inc) asks of the tree parts above this one; lumilang.c
- * fills the table. Such a line's anchor is no object but its tree's handle of a record, kept where an object's is. @req CI-31 */
+/* What a routed line (a record's, lumilang_tree_route.inc) asks of the tree parts above this one; lumilang.c fills the table.
+ * An anchor is 1 + the index of a record in the line's tree, 0 none. @req CI-31 */
 typedef struct {
-    lv_obj_t *(*find)(const line_draw_t *line, const char *id, unsigned length);   /* tree_route_find() */
-    void (*box)(const line_draw_t *line, lv_obj_t *anchor, lv_area_t *box);         /* tree_route_box(); NULL: the line's own */
-    const char *(*id)(const line_draw_t *line, lv_obj_t *anchor);                   /* tree_route_id() */
-    lv_obj_t *(*screen)(const line_draw_t *line);                                   /* tree_route_screen() */
-    void (*repaint)(const line_draw_t *line);                                       /* tree_route_repaint() */
+    uint16_t (*find)(const line_draw_t *line, const char *id, unsigned length);   /* tree_route_find() */
+    void (*box)(const line_draw_t *line, uint16_t anchor, lv_area_t *box);         /* tree_route_box(); 0: the line's own */
+    const char *(*id)(const line_draw_t *line, uint16_t anchor);                   /* tree_route_id() */
+    void (*repaint)(const line_draw_t *line);                                      /* tree_route_repaint() */
 } route_hooks_t;
 static const route_hooks_t s_route_hooks;
-#endif
 
 /* @cost O(routes) per delete; routes = registered connector lines, a sorted linked list */
 static void route_unregister(line_draw_t *ld)
@@ -67,11 +64,7 @@ static void route_unregister(line_draw_t *ld)
 
 static const char *route_id(const line_draw_t *ld)
 {
-#if LUMILANG_RECORDS
-    const char *id = ld->self ? lumilang_obj_id(ld->self) : ld->x->r_own;
-#else
-    const char *id = lumilang_obj_id(ld->self);
-#endif
+    const char *id = ld->x->r_own;
     return id ? id : "";
 }
 
@@ -92,63 +85,38 @@ static bool route_register(line_draw_t *ld)
     return true;
 }
 
-/* @cost O(widgets) per call; widgets on the screen (kusama 2301 nodes), a recursive search */
-static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
-{
-    const char *mine = lumilang_obj_id(o);
-    if (mine && strlen(mine) == len && !memcmp(mine, id, len)) return o;
-    uint32_t n = lv_obj_get_child_count(o);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t *hit = find_by_id(lv_obj_get_child(o, i), id, len);
-        if (hit) return hit;
-    }
-    return NULL;
-}
-
 /* An end that names nothing drops the whole route, once and loudly - the
  * checker refuses the document before it is sent, so this is the device's
  * own last word. */
-/* @cost O(widgets) per call; bounded: find_by_id runs once per end, then r_obj caches it */
-static lv_obj_t *route_anchor(line_draw_t *ld, int k)
+/* @cost O(nodes x (depth + frames + len)) per call; as s_route_hooks.find; bounded: it runs once per end, then r_anchor keeps it */
+static uint16_t route_anchor(line_draw_t *ld, int k)
 {
-    if (!ld->x->r_obj[k]) {
-#if LUMILANG_RECORDS
-        ld->x->r_obj[k] = ld->self ? find_by_id(lv_obj_get_screen(ld->self), ld->x->r_id[k], ld->x->r_len[k])
-                                   : s_route_hooks.find(ld, ld->x->r_id[k], ld->x->r_len[k]);
-#else
-        ld->x->r_obj[k] = find_by_id(lv_obj_get_screen(ld->self), ld->x->r_id[k], ld->x->r_len[k]);
-#endif
-        if (!ld->x->r_obj[k]) {
+    if (!ld->x->r_anchor[k]) {
+        /* @lv-obj-del FR1 find_by_id: lv_obj_get_child_count lv_obj_get_child -> s_route_hooks.find */
+        /* @lv-obj-del FR1 route_anchor.arm: lv_obj_get_screen*2 -> s_route_hooks.find */
+        ld->x->r_anchor[k] = s_route_hooks.find(ld, ld->x->r_id[k], ld->x->r_len[k]);
+        if (!ld->x->r_anchor[k]) {
             LUMILOG(W, 53, "route '%s': no element with id '%.*s'; not drawn",
                      route_id(ld), (int) ld->x->r_len[k], ld->x->r_id[k]);
             ld->n = 0;
             route_unregister(ld);
         }
     }
-    return ld->x->r_obj[k];
+    return ld->x->r_anchor[k];
 }
 
-static lumilang_rect_t rect_of(lv_obj_t *o)
-{
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 };
-}
+/* An area as the router's rectangle. */
+static lumilang_rect_t route_rect(lv_area_t a) { return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 }; }
 
-#if LUMILANG_RECORDS
-/* rect_of() where a line may have no object: `anchor`, an object or the line's tree's handle of a record; NULL: the line itself. */
-/* @cost O(trees x hosts) per call; as s_route_hooks.box; O(1) with an object */
-static lumilang_rect_t route_rect_of(const line_draw_t *ld, lv_obj_t *anchor)
+/* The box of `anchor` in the line's tree; 0: the line itself. */
+/* @cost O(trees x hosts) per call; as s_route_hooks.box */
+static lumilang_rect_t route_rect_of(const line_draw_t *ld, uint16_t anchor)
 {
-    if (ld->self) return rect_of(anchor ? anchor : ld->self);
     lv_area_t a;
+    /* @lv-obj-del FR1 rect_of,route_screen_of: lv_obj_get_coords lv_obj_get_screen -> s_route_hooks.box */
     s_route_hooks.box(ld, anchor, &a);
-    return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 };
+    return route_rect(a);
 }
-
-/* The screen the line is drawn on: its object's, or the object its tree draws on. */
-static lv_obj_t *route_screen_of(const line_draw_t *ld) { return ld->self ? lv_obj_get_screen(ld->self) : s_route_hooks.screen(ld); }
-#endif
 
 /* The widest thing painted along the line: its stroke, or a flow's dots. */
 static int32_t route_thickness(const line_draw_t *ld)
@@ -161,12 +129,12 @@ static int32_t route_thickness(const line_draw_t *ld)
 /* One anchor per distinct element, so a node three routes meet at is one
  * rectangle with three ports spread along its side. */
 /* @cost O(anchors) per call; anchors <= LUMILANG_ROUTE_MAX_ANCHORS */
-static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
+static int anchor_index(uint16_t *anchors, int *n, uint16_t anchor)
 {
     for (int i = 0; i < *n; i++)
-        if (objs[i] == o) return i;
+        if (anchors[i] == anchor) return i;
     if (*n >= LUMILANG_ROUTE_MAX_ANCHORS) return -1;
-    objs[*n] = o;
+    anchors[*n] = anchor;
     return (*n)++;
 }
 
@@ -241,12 +209,8 @@ static void route_take(line_draw_t *ld)
     if (ld->x->r_slot < 0) { ld->n = 0; return; }
     const lumilang_route_out_t *r = &s_rt->out.route[ld->x->r_slot];
     lv_area_t a;
-#if LUMILANG_RECORDS
-    if (ld->self) lv_obj_get_coords(ld->self, &a);
-    else s_route_hooks.box(ld, NULL, &a);
-#else
-    lv_obj_get_coords(ld->self, &a);
-#endif
+    /* @lv-obj-del FR1 route_take.arm: lv_obj_get_coords*2 lv_obj_invalidate*2 -> s_route_hooks.box */
+    s_route_hooks.box(ld, 0, &a);
     /* Against ld->n_alloc, the real capacity line_draw_init() gave this
      * node - not LUMILANG_LINE_MAX_POINTS, which `pt[]` no longer carries in
      * full for a route line. @req UI-32 */
@@ -257,12 +221,7 @@ static void route_take(line_draw_t *ld)
     }
     ld->n = n;
     route_simplify(ld);
-#if LUMILANG_RECORDS
-    if (ld->self) lv_obj_invalidate(ld->self);
-    else s_route_hooks.repaint(ld);
-#else
-    lv_obj_invalidate(ld->self);
-#endif
+    s_route_hooks.repaint(ld);
 }
 
 /* A line whose end names nothing drops out here: route_anchor() unregisters
@@ -273,21 +232,17 @@ static void route_gather(route_input_t *g)
     line_draw_t *next = NULL;
     for (line_draw_t *ld = s_route_head; ld; ld = next) {
         next = ld->x->r_next;
-        lv_obj_t *a = route_anchor(ld, 0), *b = a ? route_anchor(ld, 1) : NULL;
+        uint16_t a = route_anchor(ld, 0), b = a ? route_anchor(ld, 1) : 0;
         if (!a || !b) continue;              /* route_anchor() unlinked it */
-        int ia = anchor_index(g->objs, &g->n_anchors, a);
-        int ib = anchor_index(g->objs, &g->n_anchors, b);
+        int ia = anchor_index(g->anchors, &g->n_anchors, a);
+        int ib = anchor_index(g->anchors, &g->n_anchors, b);
         ld->x->r_slot = (int8_t) ((ia < 0 || ib < 0) ? -1 : g->n);
         if (ld->x->r_slot < 0) continue;
         g->in[g->n] = (lumilang_route_in_t) {
             .id = route_id(ld), .from = (uint8_t) ia, .to = (uint8_t) ib,
             .from_port = ld->x->r_port[0], .to_port = ld->x->r_port[1],
             .shape = ld->x->r_shape, .thickness = route_thickness(ld) };
-#if LUMILANG_RECORDS
-        g->boxes[g->n++] = route_rect_of(ld, NULL);
-#else
-        g->boxes[g->n++] = rect_of(ld->self);
-#endif
+        g->boxes[g->n++] = route_rect_of(ld, 0);
         if (ld->x->r_gap > g->gap) g->gap = ld->x->r_gap;
     }
 }
@@ -297,12 +252,7 @@ static void route_gather(route_input_t *g)
  * as an index into the anchors this run gathered. */
 static const char *route_short_id(int i)
 {
-#if LUMILANG_RECORDS
-    lv_obj_t *anchor = s_rt->g.objs[s_rt->out.finding[i].anchor];
-    const char *id = !s_route_head || s_route_head->self ? lumilang_obj_id(anchor) : s_route_hooks.id(s_route_head, anchor);
-#else
-    const char *id = lumilang_obj_id(s_rt->g.objs[s_rt->out.finding[i].anchor]);
-#endif
+    const char *id = s_route_head ? s_route_hooks.id(s_route_head, s_rt->g.anchors[s_rt->out.finding[i].anchor]) : NULL;
     return id ? id : "?";
 }
 
@@ -323,21 +273,14 @@ int lumilang_route_refresh(void)
     if (!s_route_head) return 0;   /* s_rt lives while a line is registered */
     route_input_t *g = &s_rt->g;
     memset(g, 0, sizeof *g);
-#if LUMILANG_RECORDS
-    lv_obj_update_layout(route_screen_of(s_route_head));
-#else
-    lv_obj_update_layout(lv_obj_get_screen(s_route_head->self));
-#endif
     route_gather(g);
     if (!s_route_head) return 0;
     lumilang_rect_t anchors[LUMILANG_ROUTE_MAX_ANCHORS];
-#if LUMILANG_RECORDS   /* the routes of one screen: a record's handle is read in the tree of the first line */
-    for (int i = 0; i < g->n_anchors; i++) anchors[i] = route_rect_of(s_route_head, g->objs[i]);
-    lumilang_rect_t bounds = rect_of(route_screen_of(s_route_head));
-#else
-    for (int i = 0; i < g->n_anchors; i++) anchors[i] = rect_of(g->objs[i]);
-    lumilang_rect_t bounds = rect_of(lv_obj_get_screen(s_route_head->self));
-#endif
+    /* the routes of one screen: an anchor is read in the tree of the first line, the bounds are the display's */
+    /* @lv-obj-del FR1 lumilang_route_refresh.arm: lv_obj_update_layout*2 lv_obj_get_screen*2 -> lv_display_get_default */
+    for (int i = 0; i < g->n_anchors; i++) anchors[i] = route_rect_of(s_route_head, g->anchors[i]);
+    lv_display_t *display = lv_display_get_default();
+    lumilang_rect_t bounds = { 0, 0, lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display) };
     if (bounds.w < 2 || bounds.h < 2)            /* a screen nothing sized: clamp to nothing */
         bounds = (lumilang_rect_t) { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 };
     /* The connectors' own boxes are part of the fingerprint: a polyline is
