@@ -10,6 +10,10 @@
 /* A record's text read; true where it moved. `was`, where given, takes the size the text it had shows at, measured
  * only when another text replaces it. */
 /* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text and tree_text_size */
+/* @lv-obj-del FX1 text_create,text_init,text_changed: lv_obj_class_create_obj lv_obj_class_init_obj lv_obj_set_clickable lv_obj_invalidate -> tree_text */
+/* @lv-obj-del FX1 text_relayout: lv_obj_is_style_any_width_content lv_obj_is_style_any_height_content lv_obj_mark_layout_as_dirty -> tree_text */
+/* @lv-obj-del D2b runs_restyled: lv_obj_refresh_self_size -> tree_text */
+/* @lv-obj-del D2b run_set: lv_obj_invalidate_area*2 lv_obj_refresh_self_size -> tree_text */
 static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);

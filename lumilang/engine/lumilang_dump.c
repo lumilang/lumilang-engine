@@ -13,38 +13,18 @@
 
 #if LUMILANG_TREE_DUMP   /* LAB-13: a chip image only where its build asks (PANEL_TREE_DUMP) */
 
-/* The panel's own screens build text objects and the frame chart; a LumiLang node is a record, typed by its row. */
+/* An object is the frame chart or a plain one; a LumiLang node is a record, typed by its row. */
 static const char *widget_type(lv_obj_t *obj)
 {
-    if (lumilang_text_is(obj)) return "label";
 #if LV_USE_CHART
     if (lv_obj_check_type(obj, &lv_chart_class)) return "chart";
 #endif
     return "obj";
 }
 
-/* The label a widget's text actually comes from: itself, or its first label
- * child (how a button carries its caption) - NULL for a node with neither. */
-static lv_obj_t *text_owner_of(lv_obj_t *obj)
-{
-    if (lumilang_text_is(obj)) return obj;
-    uint32_t n = lv_obj_get_child_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t *child = lv_obj_get_child(obj, i);
-        if (lumilang_text_is(child)) return child;
-    }
-    return NULL;
-}
-
-/* The font a widget's text is drawn in: its text owner's; NULL with none. */
-static const lv_font_t *text_font_of(lv_obj_t *widget)
-{
-    lv_obj_t *owner = text_owner_of(widget);
-    return owner ? lv_obj_get_style_text_font(owner, LV_PART_MAIN) : NULL;
-}
-
-/* POC: the text of the first label among the records `widget` draws as its children, as text_owner_of() finds a child's. */
+/* POC: the text of the first label among the records `widget` draws as its children. */
 /* @cost O(records) per widget; records = those the widget draws */
+/* @lv-obj-del FX1 text_owner_of: lv_obj_get_child_count lv_obj_get_child -> dump_record_text */
 static const char *dump_record_text(lv_obj_t *widget)
 {
     lumilang_dump_record_t row;
@@ -56,8 +36,7 @@ static const char *dump_record_text(lv_obj_t *widget)
 /* Not inlined: tools/wasmsim/wasmmeter.py maps an object's @@W line by this call, as tree_dump_fields() a record's. */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget)
 {
-    lv_obj_t *owner = text_owner_of(widget);
-    return owner ? lumilang_text_get(owner) : dump_record_text(widget);
+    return dump_record_text(widget);
 }
 
 /* Which plane the current walk is on. A dump that stopped at the active
@@ -271,7 +250,8 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
     fields.enabled = !lv_obj_has_state(obj, LV_STATE_DISABLED);
     dump_fields(&fields, out);
     /* @lv-obj-del CF1 dump_node_body.arm: lv_obj_get_parent -> lumilang_dump_extra_fn */
-    if (lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), NULL, out);
+    /* @lv-obj-del FX1 dump_node_body.arm,text_font_of: lv_obj_get_style_text_font -> none */
+    if (lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, NULL, NULL, out);
 }
 
 bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */

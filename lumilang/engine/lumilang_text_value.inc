@@ -1,5 +1,5 @@
 #pragma once
-/* The text a bound value shows: a string, a number at its binding's step, a text list joined; not the label or text object (lumilang_text.inc). A part of lumilang.c. @req UI-7 @req UI-57 @req UI-132 */
+/* The text a bound value shows: a string, a number at its binding's step, a text list joined; not where a label's text is cut (lumilang_text.inc). A part of lumilang.c. @req UI-7 @req UI-57 @req UI-132 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif

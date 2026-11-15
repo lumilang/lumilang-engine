@@ -169,8 +169,8 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
  * after the event. A name that is no layer is refused and logged. @req UI-162 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
-/* As lumilang_patch(), for the document up in layer `name`: its state, not loaded again. LUMILANG_ERR_INVALID_STATE, logged,
- * when none is up there. @req UI-162 */
+/* The document up in layer `name` patched, not loaded again: `state_json`'s members over its state, a null removing one
+ * (a merge patch). LUMILANG_ERR_INVALID_STATE, logged, when none is up there. @req UI-162 */
 lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json);
 void lumilang_layer_close(const char *name);
 /* The layer `sys_overlay`, the tree dump naming its document `name` (a literal). @req UI-118 @req UI-20 */
@@ -357,15 +357,6 @@ void lumilang_resume(void);
 bool lumilang_unloaded(void);
 /* The ground's words with no document up (lumilang_unload_notice(), DEV-9's reason), "" for none; dump builds. */
 const char *lumilang_ground_said(void);
-
-
-/* LumiLang's own text object, for a screen the panel draws itself rather than through a document: content sized and
- * wrapping, as a text node; the panel links no lv_label (CAP-1). Call on the LVGL task. */
-lv_obj_t *lumilang_text_create(lv_obj_t *parent);
-void lumilang_text_set(lv_obj_t *text, const char *string);
-/* As lumilang_text_set(), formatted; cut at LUMILANG_TEXT_MAX bytes. */
-void lumilang_text_format(lv_obj_t *text, const char *format, ...) __attribute__((format(printf, 2, 3)));
-const char *lumilang_text_get(lv_obj_t *text);
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
  * truncating rather than overrunning: a state built from an SSID or a version must still parse. */
