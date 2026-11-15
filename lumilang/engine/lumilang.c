@@ -806,7 +806,7 @@ const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
  * refused, and the previous document would not go back up either. The ground
  * alone, which is what an all-but-empty pool can still afford. What a technician
  * reads instead of a dead device. */
-/* @cost O(bytes) per refused screen; as ground_say */
+/* @cost O(bytes) per call; bytes = the message, as ground_say */
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
@@ -2049,13 +2049,22 @@ lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const
     return layer_load(layer_named(name), name, doc_json, state_json, report);
 }
 
-/* @cost O(layers x len + len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as layer_named and sheet_patch */
+/* @cost O(layers x len + len + state + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as layer_named, luminode_merge and sheet_patch */
 lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json)
 {
     int layer = layer_named(name);
-    if (layer >= 0 && s_layers.slot[layer] && !s_unloaded) return sheet_patch(s_layers.slot[layer] - 1, state_json, false);
-    LUMILOG(W, 227, "layer state not patched: no document is up in %s", name ? name : "(none)");
-    return LUMILANG_ERR_INVALID_STATE;
+    if (layer < 0 || !s_layers.slot[layer] || s_unloaded) {
+        LUMILOG(W, 227, "layer state not patched: no document is up in %s", name ? name : "(none)");
+        return LUMILANG_ERR_INVALID_STATE;
+    }
+    int slot = s_layers.slot[layer] - 1;
+    luminode_doc_t *keys, *was = s_sheets[slot].p.state;
+    if (!state_json || !was || !patch_state_read(state_json, &keys) || !keys) return sheet_patch(slot, state_json, false);
+    luminode_doc_t *state = luminode_merge(was, keys, false, NULL);
+    luminode_free(keys);
+    if (!state) return LUMILANG_ERR_NO_MEM;   /* no room for the merged state: the merge logs it */
+    lumilang_state_give(state);
+    return sheet_patch(slot, lumilang_state_tree, false);
 }
 
 /* @lv-obj-del LY1 lumilang_overlay_close.arm: lv_obj_delete_async -> lumilang_layer_close */
