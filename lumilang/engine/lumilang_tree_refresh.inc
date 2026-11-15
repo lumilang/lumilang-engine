@@ -542,7 +542,7 @@ static void tree_refr_areas(lv_display_t *d, ctx_t *c, const lv_area_t *areas, c
     d->inv_p = 0;
 }
 
-/* One refresh of the record screen, at the REFR_START of a frame of LumiLang's clock (refresh_frame_cb): the areas LVGL
+/* One refresh of the record screen, in a frame of LumiLang's clock (refresh_frame_cb): the areas LVGL
  * was asked for and this file's, joined, each drawn band by band and flushed. */
 /* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_area */
 static void tree_refresh(lv_display_t *d)
@@ -588,55 +588,43 @@ static void tree_refr_hand_over(lv_display_t *d)
     s_tree.n_sync = 0;
 }
 
-/* The display's LV_EVENT_REFR_START, which every frame sends first: a whole record screen is drawn here, and LVGL's
- * list left empty; any other frame gets this file's areas and is the ground's. */
-/* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; as tree_refresh */
-static void tree_refr_start_cb(lv_event_t *e)
-{
-    lv_display_t *d = lv_event_get_target(e);
-    tree_t *was = tree_enter(lv_event_get_user_data(e));   /* the tree that took the refresh; LVGL calls outside every tree */
-    tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
-    line_dirty_flush();   /* lines a patch moved, before the areas are collected: after them they cost a second refresh */
-    if (s_tree.refr_owned && tree_refr_whole_screen(d)) {
-        tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */
-        tree_refresh(d);
-    } else if (s_tree.refr_owned) {
-        tree_refr_hand_over(d);
-    }
-    tree_leave(was);
-}
-
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
 /* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()): period, pause, the wake on
  * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
 
-/* Whether the tree that owns the display's refresh has a whole record screen up, which its REFR_START draws. */
-/* @cost O(trees) per frame; trees = the trees alive; bounded: tree_leave walks the trees only for one dropped while entered */
-static bool tree_frame_whole(const lv_display_t *display)
+/* The frame's records: the tree that owns the refresh, entered, draws its screen when the whole of it is up and says so;
+ * any other frame gets this file's areas, which the ground draws. */
+/* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per frame; as tree_refresh; bounded: tree_leave walks the trees only for one dropped while entered */
+static bool tree_frame_records(lv_display_t *d)
 {
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
-        if (!tree->refr_owned) continue;
-        tree_t *was = tree_enter(tree);
-        bool whole = tree_refr_whole_screen(display);
-        tree_leave(was);
-        return whole;
+    tree_t *owner = s_tree_list;
+    while (owner && !owner->refr_owned) owner = owner->next;
+    if (!owner) return false;
+    tree_t *was = tree_enter(owner);   /* LVGL calls outside every tree */
+    tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
+    line_dirty_flush();   /* lines a patch moved, before the areas are collected: after them they cost a second refresh */
+    bool whole = tree_refr_whole_screen(d);
+    if (whole) {
+        tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */
+        tree_refresh(d);
+    } else {
+        tree_refr_hand_over(d);
     }
-    return false;
+    tree_leave(was);
+    return whole;
 }
 
-/* One frame, bracketed by REFR_START and REFR_READY: a record screen's is drawn at its REFR_START (tree_refr_start_cb),
- * any other is the ground's. Paused first, as LVGL's walk pauses: an invalidation while drawing wakes the timer for the
- * next frame. */
-/* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per frame; as tree_refr_start_cb */
+/* One frame, bracketed by REFR_START and REFR_READY, whose listeners all run before it is drawn: a record screen's, else
+ * the ground's. Paused first, as LVGL's walk pauses: an invalidation while drawing wakes the timer for the next frame. */
+/* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per frame; as tree_frame_records */
 static void refresh_frame_cb(lv_timer_t *timer)
 {
     lv_display_t *display = lv_timer_get_user_data(timer);
-    bool whole = tree_frame_whole(display);
     lv_timer_pause(timer);
     lv_refr_set_disp_refreshing(display);
     if (lv_display_send_event(display, LV_EVENT_REFR_START, NULL) == LV_RESULT_INVALID) return;
-    if (!whole) tree_refr_ground(display);
+    if (!tree_frame_records(display)) tree_refr_ground(display);
 #if LV_DRAW_SW_COMPLEX
     extern void lv_draw_sw_mask_age(void);   /* patch 0007: the kept masks age at a frame's end, as LVGL's walk ages them */
     lv_draw_sw_mask_age();
@@ -664,11 +652,9 @@ static void tree_refr_own(bool own)
     lv_display_t *d = lv_display_get_default();
     if (own && d && !s_tree.refr_owned) {
         tree_frame_take();
-        lv_display_add_event_cb(d, tree_refr_start_cb, LV_EVENT_REFR_START, s_tree_now);
         s_tree.refr_owned = true;
         s_tree_inv_joined = 0;
     } else if (!own && s_tree.refr_owned) {
-        if (d) lv_display_remove_event_cb_with_user_data(d, tree_refr_start_cb, s_tree_now);
         s_tree.refr_owned = false;
         if (d) tree_refr_hand_over(d);
     }
