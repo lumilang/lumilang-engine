@@ -408,14 +408,17 @@ LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
+    member_frame_open(c, node);   /* its keys in one pass: P() answers one it lacks with a test */
     uint8_t marks = 0;
     int kind = tree_add_kind(c, node, parent, &marks);
-    int added = kind < 0 ? -1 : tree_record_add(node, parent, kind);
-    if (added < 0) return -1;
-    record_set_press_kind(&s_tree.n[added], marks);
-    uint32_t noted = tree_keys_open();   /* what its build reads: the first patch passes over what it does not move */
-    int built = tree_add_read(c, (uint16_t) added, node, parent, pkind);
-    tree_keys_close((uint16_t) added, noted);
+    int added = kind < 0 ? -1 : tree_record_add(node, parent, kind), built = -1;
+    if (added >= 0) {
+        record_set_press_kind(&s_tree.n[added], marks);
+        uint32_t noted = tree_keys_open();   /* what its build reads: the first patch passes over what it does not move */
+        built = tree_add_read(c, (uint16_t) added, node, parent, pkind);
+        tree_keys_close((uint16_t) added, noted);
+    }
+    member_frame_close();   /* its children opened their own */
     return built;
 }
 
