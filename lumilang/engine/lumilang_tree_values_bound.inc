@@ -191,13 +191,14 @@ static bool tree_slot_set(uint16_t at, const char *src, unsigned length)
     return true;
 }
 
-/* Every slot of the entered tree let go of with its records, as an object's goes with it (image_slot_free()). */
-/* @cost O(slots) per drop; as tree_slot_of */
-static void tree_slots_drop(void)
+/* Every slot of the entered tree's records from `from` on let go of with them, as an object's goes with it
+ * (image_slot_free()). */
+/* @cost O(slots) per cut; as tree_slot_of */
+static void tree_slots_cut(uint16_t from)
 {
     for (image_slot_t **at = &s_slots; *at;) {
         image_slot_t *slot = *at;
-        if (slot->tree != s_tree_now) {
+        if (slot->tree != s_tree_now || slot->record < from) {
             at = &slot->next;
             continue;
         }
@@ -336,7 +337,7 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
 /* @cost O(blocks) per call; as tree_block_of */
 static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block_t **frame)
 {
-    tree_t *tree = entry ? entry->tree : NULL;   /* a slot goes with its tree's records (tree_slots_drop()) */
+    tree_t *tree = entry ? entry->tree : NULL;   /* a slot goes with its tree's records (tree_slots_cut()) */
     if (!tree || tree->dead || entry->record >= tree->count) return false;
     *was = tree_enter(tree);
     int at = tree_block_of(&s_tree.n[entry->record]);
