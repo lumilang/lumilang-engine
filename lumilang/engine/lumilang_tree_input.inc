@@ -142,7 +142,7 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     s_tree_input.target = -1;
 }
 
-/* Whether the entered tree takes a press at `point`: a record that answers it, or a scroller there (one tree_hit walk). */
+/* Whether the entered tree takes a press at `point`: a record that answers it, or a scroller its walk found there. */
 /* @cost O(nodes x depth + cands x cands x depth) per press; as tree_hit */
 static bool tree_takes_point(lv_point_t point)
 {
