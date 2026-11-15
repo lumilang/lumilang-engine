@@ -87,6 +87,13 @@ this and see what it looks like".
   with fireflies. Cats blink and a tail flicks from `g.uptime`, a step at a
   time through one `binding` per widget. No state: the docs page feeds the
   reader's clock as a panel's firmware does.
+- `system_monitor/` — the panel's own health, the way a task manager shows
+  a computer's: free internal memory with its lowest point and largest
+  free block, free PSRAM, the last half minute as a trend and the chip's
+  temperature. Each figure is a `g.sys.*` global the panel's firmware
+  feeds once a second while the screen declares one, read in text, a
+  `bar` and a `poc-trend`; where a panel has no such figure the declared
+  default shows.
 - `energy-flow/` — three sources feeding a house: every link is a `line`
   with a `route` (UI-37), so the document names no coordinate and the same
   file draws at 320x240 and 480x320, and each link carries a `flow`
