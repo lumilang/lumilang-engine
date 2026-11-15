@@ -560,13 +560,13 @@ static void s3_xyz(lumiv_t v, float out[3])
 /* @cost O(pts) per face; pts <= 16 */
 static void s3_normal(s3_t *g, s3_face_t *f, const float centre[3], bool orient)
 {
-    float n[3] = { 0, 0, 0 }, m[3] = { 0, 0, 0 };
+    float n[3] = { 0, 0, 0 }, m[3] = { 0, 0, 0 }, corners = (float) f->n;   /* the mean only orients: one conversion a face */
     for (uint8_t i = 0; i < f->n; i++) {
         const int16_t *a = g->wv[g->idx[f->i0 + i]], *b = g->wv[g->idx[f->i0 + (i + 1) % f->n]];
         n[0] += (float) (a[1] - b[1]) * (float) (a[2] + b[2]);
         n[1] += (float) (a[2] - b[2]) * (float) (a[0] + b[0]);
         n[2] += (float) (a[0] - b[0]) * (float) (a[1] + b[1]);
-        for (int k = 0; k < 3; k++) m[k] += (float) a[k] / f->n;
+        for (int k = 0; orient && k < 3; k++) m[k] += (float) a[k] / corners;
     }
     float l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     if (l <= 0) l = 1;
