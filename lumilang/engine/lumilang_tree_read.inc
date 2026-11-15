@@ -112,7 +112,6 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     lv_opa_t bg_opa = record_get_background_opacity(r);
     uint16_t font = record_get_font(r);
     int16_t radius = record_get_radius(r);
-    c->cls_valid = false;   /* a picked class reads the state */
     lumiv_t v;
     bool filled = lumiv_ok(v = tree_key(c, node, LUMIK_BACKGROUND_COLOR));
     if (filled) { record_set_background(r, token_of(v)); record_set_background_opacity(r, LV_OPA_COVER); }
@@ -120,7 +119,7 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (tree_color_stops(r)) record_set_color(r, s_tree.color);
     else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) record_set_color(r, tree_color_down(&s_tree.n[r->parent]));   /* inherited, as LVGL's text colour is */
     tree_font_read(c, r, node);
-    record_set_radius(r, tree_length(c, node, LUMIK_BORDER_RADIUS));
+    record_set_radius(r, tree_length(c, node, LUMIK_BORDER_RADIUS, 0));
     record_set_radius(r, tree_image_corner(c, r, node));   /* compose: an image's `radius`, as image_fit() sets it */
     bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */
     bool moved = !lv_color_eq(bg, record_get_background(r)) || !lv_color_eq(color, record_get_color(r)) || bg_opa != record_get_background_opacity(r) || font != record_get_font(r) || radius != record_get_radius(r);
