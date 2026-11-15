@@ -1204,12 +1204,14 @@ static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 /* @lv-obj-del L1 replace_beside.arm,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> screen_replace */
 static void screen_replace(lv_obj_t *screen, lv_obj_t *old)
 {
-    bool own_event = old && old != screen && event_list_running(old);
-    if (own_event) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
+    if (old == screen || (old && event_list_running(old))) {
+        if (old != screen) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
+        old = NULL;
+    }
     lv_obj_enable_style_refresh(false);   /* the load's set_pos(0, 0) of both screens, where they are: nothing to lay out */
     lv_screen_load(screen);
     lv_obj_enable_style_refresh(true);
-    if (old && old != screen && !own_event) lv_obj_delete(old);
+    if (old) lv_obj_delete(old);
 }
 
 /* Somebody else's screen: the replacement is built beside it, then swapped in. */
