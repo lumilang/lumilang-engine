@@ -125,6 +125,7 @@ typedef struct {
     int16_t step_x, step_y;
     uint8_t parts;    /* a template's first part: its parts, the next records in ord drawn instance-major; else 0 or 1 */
     uint8_t period;   /* RV_PAINT: its paint indexes repeat every `period` instances and are kept once (0: one an instance). In padding */
+    uint16_t picks;   /* the branches instance 0's classes took (class_picks()), its record's paint resolved with them: 0 unknown */
     float turn_step;
     void *per;
 } shapes_run_t;
@@ -534,25 +535,47 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
     }
 }
 
+/* `placed`'s paint as a look, what two instances compare and a table keeps with the branches it was resolved with. */
+static void run_look_make(shapes_look_t *look, const shape_t *placed)
+{
+    memset(look, 0, sizeof *look);
+    look->paint = placed->paint;
+    look->paint.reads = 0;
+    if (!placed->ld) return;
+    look->color = placed->ld->color;
+    look->fill = placed->ld->fill_color;
+    look->width = placed->ld->width;
+    look->stroke = placed->ld->stroke;
+}
+
+/* `look` painted onto `placed`. */
+static void run_look_apply(shape_t *placed, const shapes_look_t *look)
+{
+    placed->paint = look->paint;
+    if (!placed->ld) return;
+    placed->ld->color = look->color;
+    placed->ld->fill_color = look->fill;
+    placed->ld->width = look->width;
+    placed->ld->stroke = look->stroke;
+}
+
+/* `node`'s paint taken as resolved with `picks`, not resolved: `context` holds no class list for other branches. */
+static inline void classes_took(ctx_t *context, lumiv_t node, uint16_t picks)
+{
+    if (context->cls_node != node.h || context->cls_picks != picks) context->cls_valid = false;
+    context->cls_picks = picks;
+}
+
 /* shape_paint() of a repeat's instance through the group's looks, `picks` being class_picks() of `node` (0 unknown):
  * a class is resolved once per template and branches, not once per instance. */
 /* @cost O(looks) per hit, looks <= SHAPES_LOOKS; a miss as shape_paint; bounded: looks <= 8 */
 static void shape_paint_looked(ctx_t *context, shapes_t *group, lumiv_t node, shape_t *shape, uint16_t picks)
 {
-    line_draw_t *line = shape->ld;
     for (uint8_t look_index = 0; shape->total && picks && look_index < group->look_count; look_index++) {
         const shapes_look_t *look = &group->look[look_index];
         if (look->node != node.h || look->picks != picks) continue;
-        shape->paint = look->paint;
-        if (line) {
-            line->color = look->color;
-            line->fill_color = look->fill;
-            line->width = look->width;
-            line->stroke = look->stroke;
-        }
-        if (context->cls_node != node.h || context->cls_picks != picks)
-            context->cls_valid = false;   /* it holds no list for these branches */
-        context->cls_picks = picks;
+        run_look_apply(shape, look);
+        classes_took(context, node, picks);
         return;
     }
     shape_paint(context, node, shape);
@@ -565,13 +588,9 @@ static void shape_paint_looked(ctx_t *context, shapes_t *group, lumiv_t node, sh
     }
     shapes_look_t *look = &group->look[group->next_look];
     group->next_look = (uint8_t) ((group->next_look + 1u) % SHAPES_LOOKS);
-    *look = (shapes_look_t) { .paint = shape->paint, .node = node.h, .picks = picks };
-    if (line) {
-        look->color = line->color;
-        look->fill = line->fill_color;
-        look->width = line->width;
-        look->stroke = line->stroke;
-    }
+    run_look_make(look, shape);
+    look->node = node.h;
+    look->picks = picks;
 }
 
 /* The looks one build or update of `group` resolved, dropped at its end. */
@@ -1061,30 +1080,6 @@ static bool paint_differs(shape_paint_t a, const shape_paint_t *b)
     return memcmp(&a, b, sizeof a);
 }
 
-/* `placed`'s paint as a look, what two instances compare and a table keeps. */
-static void run_look_make(shapes_look_t *look, const shape_t *placed)
-{
-    memset(look, 0, sizeof *look);
-    look->paint = placed->paint;
-    look->paint.picks = look->paint.reads = 0;
-    if (!placed->ld) return;
-    look->color = placed->ld->color;
-    look->fill = placed->ld->fill_color;
-    look->width = placed->ld->width;
-    look->stroke = placed->ld->stroke;
-}
-
-/* `look` painted onto `placed`. */
-static void run_look_apply(shape_t *placed, const shapes_look_t *look)
-{
-    placed->paint = look->paint;
-    if (!placed->ld) return;
-    placed->ld->color = look->color;
-    placed->ld->fill_color = look->fill;
-    placed->ld->width = look->width;
-    placed->ld->stroke = look->stroke;
-}
-
 /* Whether two looks paint alike: a line by its ink and opacity, a box by its paint. */
 static bool run_look_same(const shapes_look_t *first, const shapes_look_t *second, bool line)
 {
@@ -1539,7 +1534,7 @@ typedef struct {
     bool traced, valued;          /* trace_open() tried; run_values_open() tried */
     bool pick_same, same_read;    /* the classes pick alike on every instance; `same` read: class_picks() of them */
     bool picked, hide_traced;     /* run_picks() gives the classes (pick_same or a traced pick); the trace holds the hiding */
-    uint16_t same;
+    uint16_t same, record_picks;  /* record_picks: what the record's paint is resolved with, the held table's until instance 0 */
 } run_known_t;
 
 /* Whether `run`'s point runs read nothing an instance has of its own: no `binding` and no name its outer index (the
@@ -2097,12 +2092,32 @@ static uint16_t held_picks(ctx_t *context, lumiv_t node)
     return classes_held(context, node) ? context->cls_picks : class_picks(context, node);
 }
 
-/* `placed`'s paint as its class's conditions take it in this instance: held_picks()'s, a run's as run_picks() has it. */
+/* Whether `placed` paints as the `held` table's paint for `picks`: the record's that shape_load()
+ * gave, resolved with them (`known`'s record_picks), or a look `held` keeps resolved with them. */
+/* @cost O(looks) per instance; looks <= RUN_LOOKS */
+static bool run_look_held(ctx_t *context, lumiv_t node, shape_t *placed, const run_known_t *known, const shapes_run_t *held, uint16_t picks)
+{
+    if (!held || !known || !picks) return false;
+    bool found = picks == known->record_picks;
+    const shapes_look_t *looks = (held->varies & RV_PAINT) ? (const shapes_look_t *) run_part(held, PART_LOOKS) : NULL;
+    for (uint8_t look = 0; !found && looks && look < run_looks(held); look++) {
+        if (looks[look].paint.picks != picks) continue;
+        run_look_apply(placed, &looks[look]);
+        found = true;
+    }
+    if (found) classes_took(context, node, picks);
+    return found;
+}
+
+/* `placed`'s paint as its class's conditions take it in this instance: held_picks()'s, a run's as run_picks() has it;
+ * the `held` table's where it resolved them, as an expanded record keeps its picks. */
 /* @cost O(cls) per instance; as class_picks(); bounded: none when the size read resolved it or `known` holds it */
-static void run_instance_paint(ctx_t *context, const shapes_t *group, lumiv_t node, shape_t *placed, run_known_t *known)
+static void run_instance_paint(ctx_t *context, const shapes_t *group, lumiv_t node, shape_t *placed, run_known_t *known,
+                               const shapes_run_t *held)
 {
     uint16_t picks = classes_held(context, node) ? context->cls_picks : known && known->picked ? run_picks(context, node, known) : class_picks(context, node);
-    shape_paint_looked(context, (shapes_t *) group, node, placed, picks);
+    if (!run_look_held(context, node, placed, known, held, picks)) shape_paint_looked(context, (shapes_t *) group, node, placed, picks);
+    placed->paint.picks = context->cls_picks == picks && !(placed->paint_dyn & READ_TICK) ? picks : 0u;   /* a tick paint is not its picks' */
 }
 
 /* Whether `known`'s trace puts instance `placed`'s points (run_trace_points()), tried while it may: none once refused. */
@@ -2157,7 +2172,7 @@ static void run_instance_look(ctx_t *context, const shapes_t *group, lumiv_t nod
         const shapes_look_t *look = run_look_at(held, instance);
         if (look) run_look_apply(placed, look);   /* else the record's, which shape_load() gave */
     } else if (known ? known->painted : class_is_conditional(lumiv_get(node, LUMIK_CLASS), 0)) {
-        run_instance_paint(context, group, node, placed, known);
+        run_instance_paint(context, group, node, placed, known, held);
     }
 }
 
@@ -2443,11 +2458,13 @@ static void run_known(ctx_t *context, shapes_t *group, uint16_t shape, uint32_t 
         known->far = run_instance_table(context, group, shape, run->total, view, line, NULL, &probe)->ld->rot;
 }
 
-/* Instance 0, `placed`, read: a box the record clamps is read for each instance; a turn by a line has its step, if
- * the second outer index agrees; what then is left to read is only a hiding that is alike or one expression. */
+/* Instance 0, `placed`, read: the picks its paint was resolved with; a box the record clamps is read for each
+ * instance; a turn by a line has its step, if the second outer index agrees; what then is left to read is only a
+ * hiding that is alike or one expression. */
 static void run_known_settle(run_known_t *known, const shapes_rep_t *run, const shape_t *placed)
 {
     float turned = placed->ld ? placed->ld->rot : 0.0f;
+    if (!known->paint_kept) known->record_picks = placed->paint.picks;   /* else the held table's, as its paint */
     known->box &= !box_clamped(&placed->box);
     if (known->turn == TURN_LINEAR && !known->cached) {
         known->step = known->one - turned;
@@ -2806,7 +2823,8 @@ static run_known_t run_known_open(const shapes_t *group, const shape_st_t *recor
     bool texts = !held && st_text(record) && !record->reads && !(was->varies & RV_LOOSE);
     run_known_t known = { .painted = run_painted(group, record), .kept = held && !(record->reads & 3u),
                           .runs = record_point_runs(group, record), .points_kept = held && !(record->reads & due & 3u),
-                          .paint_kept = held && !(record->reads >> 2 & due & 3u), .shared_w = -1, .texts = texts ? was : NULL };
+                          .paint_kept = held && !(record->reads >> 2 & due & 3u), .shared_w = -1, .texts = texts ? was : NULL,
+                          .record_picks = held ? held->picks : 0u };
     known.share = known.runs && run_points_shared(group, record_run(group, record), known.runs);
     return known;
 }
@@ -2887,6 +2905,7 @@ static uint8_t run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, sha
     }
     made.kind = held ? was.kind : run_kind(&known, classified_box);
     made.parts = was.parts;
+    made.picks = known.record_picks;
     if (per && run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
     run_tabulate_free(&read, &known);
     return run_same_parts(record, held, &known);
@@ -4684,7 +4703,7 @@ static __attribute__((noinline)) bool held_join(held_fill_t *h, const line_draw_
     if (!opaque) {
         rast_pt_t r[LUMILANG_LINE_MAX_POINTS];
         for (uint8_t t = 0; t < k; t++) r[t] = (rast_pt_t) { u[t].x, u[t].y };
-        if (!rast_convex(r, k)) return false;
+        if (!rast_convex(r, k, false)) return false;   /* rare: a translucent join, its points unbounded here */
     }
     memcpy(h->pt, u, k * sizeof *u);
     h->n = k;
