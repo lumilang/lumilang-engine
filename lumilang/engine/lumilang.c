@@ -72,7 +72,6 @@ static bool s_keys_reading;   /* inside the port's key read: a focus move is a k
 #include "lumilang_pixel_meter.inc"
 #include "lumilang_value.inc"
 #include "lumilang_document.inc"
-#include "lumilang_hold.inc"
 #include "lumilang_claim.inc"
 #include "lumilang_stamp.inc"
 #include "lumilang_global.inc"
@@ -462,11 +461,18 @@ static void line_frame_hook(void)
     lv_display_add_event_cb(disp, line_frame_ready_cb, LV_EVENT_REFR_READY, NULL);
 }
 
-/* What LumiLang asks of LVGL while a screen is up: the frame hook and the reshape hook. */
+/* What LumiLang asks of LVGL while a screen is up: the frame hook. */
 static void lvgl_hooks(void)
 {
+    /* @lv-obj-del RB1 lvgl_hooks.arm,draw_hooked,reshape_box: lv_obj_get_event_count lv_obj_get_event_dsc lv_obj_invalidate_area -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,paints_across: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_image_src lv_obj_get_style_bitmap_mask_src -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,paints_across: lv_obj_get_style_shadow_width lv_obj_get_style_shadow_opa -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,transformed: lv_obj_get_style_transform_rotation lv_obj_get_style_transform_scale_x -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm: lv_obj_get_style_transform_scale_y lv_obj_get_style_transform_skew_x lv_obj_get_style_transform_skew_y -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,drawn_through: lv_obj_get_style_opa_layered lv_obj_get_style_blend_mode -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,plain_reach: lv_obj_check_type lv_obj_has_flag lv_obj_get_style_radius lv_obj_get_style_border_width -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,reshape_box: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> none */
     line_frame_hook();
-    reshape_hook();
 }
 
 /* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases and patch recording. */
@@ -553,7 +559,7 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 /* @lv-obj-del D2 build_runs,build_run: lv_obj_get_style_text_line_space lv_obj_get_style_text_letter_space -> records_root */
 /* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
-/* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
+/* @cost O(trees x nodes + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
 static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
     lv_obj_t *built = tree_whole(context, parent, doc, root, screen);
@@ -605,7 +611,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
     /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
-    focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
+    focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
     /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
     s_ease_mode = EASE_READ;
@@ -699,8 +705,9 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 
-/* Called once the screen is loaded and built: records point into the document, so it must outlive the call. */
+/* Called once the screen is loaded and built. The records read their ids out of the document, so THE DOCUMENT MUST OUTLIVE THE CALL. */
 /* @cost O(trees) per screen build; as tree_covers_delete */
+/* @lv-obj-del FU1 track_screen.arm: lv_obj_set_user_data -> none */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
@@ -1201,10 +1208,14 @@ static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 /* @lv-obj-del L1 replace_beside.arm,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> screen_replace */
 static void screen_replace(lv_obj_t *screen, lv_obj_t *old)
 {
-    bool own_event = old && old != screen && event_list_running(old);
-    if (own_event) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
+    if (old == screen || (old && event_list_running(old))) {
+        if (old != screen) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
+        old = NULL;
+    }
+    lv_obj_enable_style_refresh(false);   /* the load's set_pos(0, 0) of both screens, where they are: nothing to lay out */
     lv_screen_load(screen);
-    if (old && old != screen && !own_event) lv_obj_delete(old);
+    lv_obj_enable_style_refresh(true);
+    if (old) lv_obj_delete(old);
 }
 
 /* Somebody else's screen: the replacement is built beside it, then swapped in. */

@@ -389,24 +389,20 @@ static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts; and what its classes
  * give the fill and the track (apply_grad_style()). A state-bound value with an `ease` is tracked on its slot as
  * lumip_add_value() tracks an object's; a part first shown at a patch cannot make the slot (tree_show() turns it back, as
- * gate_build() fails), and a trial tracks none. False, refused by name: no room, or a ramp on a panel of inks only. */
+ * gate_build() fails), and a trial tracks none. False, refused by name: no room. A ramp on a panel of inks is flat (ramp_flat()). */
 /* @cost O(names + len + classes + eases + reasons x len) per build; as tree_reading_set, tree_key and ease_track; a refusal counted as tree_reason_once */
 static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     int stands_in = 0;
     lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
     lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
-    if (lumiv_ok(ramp_to) && lumilang_theme_inks_only()) {
-        tree_reason_once("class", "gradient-to=inks-only");
-        return false;
-    }
     tree_reading_t *have = tree_block_add(&s_tree_kinds.reading, &s_tree_kinds.readings, &s_tree_kinds.readings_cap, sizeof *have);
     if (!have) {
         tree_refused("memory");
         return false;
     }
     *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
-    if (lumiv_ok(ramp_to)) {
+    if (lumiv_ok(ramp_to) && !ramp_flat(c)) {
         have->ramp_to = token_of(ramp_to);
         have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
     }
