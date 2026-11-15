@@ -240,7 +240,6 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
     /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
     const char *text = widget_text(obj);
 
-    lumilang_json_escape(fields.name, sizeof fields.name, lumilang_obj_id(obj));
     lumilang_json_escape(fields.text, sizeof fields.text, text);
     fields.hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
     fields.clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE);
