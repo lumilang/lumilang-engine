@@ -27,17 +27,13 @@ void lumilang_dump_panel(void);
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
 
-/* A text field and the keyboard's keys, which draw themselves and have no widget each: what a field shows (a
- * password's bullets); the keys of the keyboard's sheet, each one's area and name (in the records-only build the sheet
- * is no object: NULL asks for its keys). @req UI-106 */
-const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
+/* The keyboard's keys, which draw themselves and have no widget each: each one's area and name; the sheet is no
+ * object, NULL asks for its keys. @req UI-106 */
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
 
 /* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
 bool lumilang_text_is(lv_obj_t *object);
-/* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
-bool lumilang_image_is(lv_obj_t *object);
 /* One text's worth of scratch for the LVGL task: a cut text being drawn. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];

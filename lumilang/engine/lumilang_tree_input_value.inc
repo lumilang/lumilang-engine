@@ -9,7 +9,7 @@
 #endif
 
 /* The control under the finger: a slider past its slop along its track, or an arc past its dead centre, follows it until
- * the lift; an arc's value running past an end and its last angle, as s_arc_turn keeps them. */
+ * the lift; an arc's value running past an end and its last angle. */
 static struct { bool follows; float run, angle; } s_tree_held;
 
 /* A slider record the finger moves itself: one with a `value`; a bound one is the drag's (tree_drag_read()). */
@@ -19,7 +19,7 @@ static bool tree_value_slider(const tree_node_t *record) { return record->kind =
 static bool tree_value_arc(const tree_node_t *record) { return record->kind == TK_ARC && (record->flags & TF_TAP); }
 
 /* Whether the control the press is on keeps a scroller above it from moving along x (`across`) or y: an arc always
- * (arc_init() chains no scroll), a slider along its own track and either way once it follows the finger. */
+ * (a ring chains no scroll), a slider along its own track and either way once it follows the finger. */
 static bool tree_value_holds(bool across)
 {
     const tree_node_t *record = s_tree_input.target >= 0 ? &s_tree.n[s_tree_input.target] : NULL;
@@ -27,7 +27,7 @@ static bool tree_value_holds(bool across)
     return tree_value_slider(record) && (s_tree_held.follows || across == (record->w >= record->h));
 }
 
-/* A finger at `point` on arc record `at`, as arc_turn() has it for an object: it lands on its angle once past the dead
+/* A finger at `point` on arc record `at`, as arc_turn_in() has it: it lands on its angle once past the dead
  * centre (`landed` before), then turns by each move. True when the reading moved. */
 /* @cost O(hosts + readings + areas x areas) per sample; as tree_host_of, tree_reading_of and tree_invalidate */
 static bool tree_arc_follows(uint16_t at, lv_point_t point, bool landed)
