@@ -1,16 +1,12 @@
 #pragma once
 /* The records-only build (LUMILANG_RECORDS): a document drawn from LumiLang's own node records, with no lv_obj per node; the
  * one object is the screen, or the container a sheet is drawn into. Layout, paint, hit test, scroll, taps, holds, a
- * bound slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this
+ * bound slider, looks on LumiLang's own clock, the dirty areas, bands and flushes and the display's refresh clock are this
  * part's.
  * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle, input.
  * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
-#endif
-
-#ifndef LUMILANG_TREE_REFR
-#define LUMILANG_TREE_REFR 1   /* LumiLang owns the refresh of a record screen: its invalid areas, bands and flushes */
 #endif
 
 #include "lumilang_dump.h"   /* the record dump hook */
@@ -141,7 +137,7 @@ typedef struct tree_s {
     bool dragging, held;               /* held: the hold fired on this press */
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
-    lv_timer_t *timer;                 /* the looks' heartbeat, and under LUMILANG_TREE_REFR the refresh */
+    lv_timer_t *timer;                 /* the looks' heartbeat */
     lv_area_t *inv, *sync;             /* held while this tree owns the refresh (tree_refr_own), each from its first use: the dirty areas of the next refresh (tree_inv_room), and what the last one drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
     uint8_t n_inv, n_sync;             /* <= TREE_INV_MAX */
     uint8_t cap_inv, cap_sync;         /* the areas each list has room for */

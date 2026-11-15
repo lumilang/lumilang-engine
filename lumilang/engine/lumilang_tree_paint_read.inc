@@ -21,6 +21,7 @@ typedef struct tree_paint {
 #endif
 } tree_paint_t;
 
+/* @lv-obj-del FV1 paint_draw_callback: lv_obj_get_coords lv_obj_get_style_radius -> tree_paint_of */
 static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record_get_paint(record) ? &s_tree.paint[record_get_paint(record) - 1] : NULL; }
 static bool tree_hairline(const tree_node_t *record) { const tree_paint_t *paint = tree_paint_of(record); return paint && (paint->flags & TP_HAIRLINE); }
 

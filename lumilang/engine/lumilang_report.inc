@@ -12,19 +12,20 @@ void lumilang_on_event(lumilang_event_cb_t cb)
     s_event_cb = cb;
 }
 
-/* Whether the document `object` was built from (NULL: the screen's) shipped with the host (lumilang_load_local());
- * a sheet is the nearest container that holds one. Every event says so; what a verb may do is the host's. @req SEC-20 */
-/* @cost O(depth x sheets) per emit; depth <= LUMILANG_MAX_DEPTH, sheets = LUMILANG_SHEETS */
-static bool built_locally(const lv_obj_t *object)
+/* Whether the document whose tree `root` is (NULL or the screen: the screen's) shipped with the host
+ * (lumilang_load_local()); a sheet's tree is rooted on the container its slot holds. Every event says so; what a verb may
+ * do is the host's. @req SEC-20 */
+/* @lv-obj-del FC1 built_locally.arm: lv_obj_get_parent -> built_locally */
+/* @cost O(sheets) per emit; sheets = LUMILANG_LAYERS */
+static bool built_locally(const lv_obj_t *root)
 {
-    for (const lv_obj_t *at = object; at; at = lv_obj_get_parent(at))
-        for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-            if (s_sheets[slot].at == at) return s_sheets[slot].p.local;
+    for (int slot = 0; root && slot < LUMILANG_LAYERS; slot++)
+        if (s_sheets[slot].at == root) return s_sheets[slot].p.local;
     return s_doc_local;
 }
 
 /* A verb's event, to lumilang_on_event()'s listener. */
-/* @cost O(depth x sheets) per emit; as built_locally */
+/* @cost O(sheets) per emit; as built_locally */
 static void verb_report(const lv_obj_t *object, const char *verb, const char *from)
 {
     if (s_event_cb)
@@ -33,7 +34,7 @@ static void verb_report(const lv_obj_t *object, const char *verb, const char *fr
 
 /* One gesture, one callback: a valued report never also calls the verb one,
  * or a plugin publishes the gesture twice. @req PLG-92 */
-/* @cost O(depth x sheets) per emit; as built_locally */
+/* @cost O(sheets) per emit; as built_locally */
 static void lumiev_report(const lv_obj_t *object, const char *verb, const char *from, const double *value)
 {
     char val[32] = "";

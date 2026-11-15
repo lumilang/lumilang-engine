@@ -355,8 +355,7 @@ bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
     if (!tree_slot_enter(slot, &was, &frame)) return false;
     const tree_node_t *record = &s_tree.n[slot->record];
     *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) record->w, .h = (uint16_t) record->h,
-                                 .full = record->w >= lv_display_get_horizontal_resolution(NULL)
-                                         && record->h >= lv_display_get_vertical_resolution(NULL) };
+                                 .full = record->w >= surface_width() && record->h >= surface_height() };
     tree_leave(was);
     return true;
 }

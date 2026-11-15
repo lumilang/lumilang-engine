@@ -78,8 +78,8 @@ static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->bound &= (uint16_t) ~(TREE_PICK_RESHAPE | TREE_PICK_PAINT);
     if (!record_get_picks(r)) return;
     r->flags |= TF_DYN;
-    int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
-    if (!keys || unset) return;
+    int keys = repaint_pick(c, node, ref);
+    if (!keys) return;
     r->bound |= keys & REPAINT_RESHAPE ? TREE_PICK_RESHAPE : TREE_PICK_PAINT;
 }
 

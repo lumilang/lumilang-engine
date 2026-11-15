@@ -1,5 +1,6 @@
 {
  "lumilang": 1,
+ "id": "two_repeats_static_between",
  "classes": {
   "lit": {
    "background-color": "accent"
@@ -22,7 +23,7 @@
    "color": "muted"
   },
   "cell": {
-   "border-radius": "1px"
+   "border-radius": 1
   }
  },
  "root": {

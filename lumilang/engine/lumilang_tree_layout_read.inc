@@ -14,7 +14,7 @@ _Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is h
 
 /* What only some records state: one block each, by tree_node_t.lay - 1. */
 typedef struct tree_lay {
-    uint32_t at;          /* at_pos()'s packed position, as the objects hold it (HOLD_AT) */
+    uint32_t at;          /* at_pos()'s packed position */
     int16_t pct100[2];    /* width, height: a written percent in hundredths where it is not a whole one; 0: none */
     int16_t px[2];        /* values: the px a bound size adds to its percent ("50% - 8"); 0 on a written one */
     uint8_t flags;        /* TL_* */
@@ -262,7 +262,7 @@ static bool tree_grid_read(ctx_t *context, tree_node_t *record, lumiv_t node, co
     return true;
 }
 
-/* `margin`, by margin_kept() as the objects read and refuse it. False: no room for its block. */
+/* `margin`, as margin_kept() reads and refuses it. False: no room for its block. */
 /* @cost O(1) per node; bounded: five keys */
 static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, const char *type_name, flow_t parent_flow)
 {

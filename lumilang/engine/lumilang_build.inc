@@ -1,5 +1,5 @@
 #pragma once
-/* One LVGL widget per document node. A part of lumilang.c. */
+/* What the build reads off a document node for its record. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -149,7 +149,7 @@ static lumiv_t repeat_copy_children(const ctx_t *c, lumiv_t rep, int32_t index)
 
 typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
 
-/* @req UI-35 - a native button's release, one static descriptor shared by every button: 0 B per object. */
+/* @req UI-35 - a native button's release, one static descriptor shared by every button: 0 B per button. */
 static const lv_style_prop_t PRESS_PROPS[] = {
     LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_TEXT_COLOR,
     LV_STYLE_BORDER_COLOR, LV_STYLE_OPA, LV_STYLE_ARC_COLOR, 0,
@@ -305,7 +305,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
  * realloc), so a route/flow sibling's own reference to it stays valid. Pixels come once the box is laid out:
  * line_settle(). @req UI-29 @req UI-32 */
 /* @cost O(items) per line; as line_points_needed */
-static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
+static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, bool closed)
 {
     unsigned n_alloc = line_points_needed(c, node, closed);
     lumiv_t pts = P(c, node, LUMIK_POINTS);
@@ -317,7 +317,6 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     if (!line) return NULL;
     line->x = has_extension ? (line_ext_t *) ((char *) line + tail) : (line_ext_t *) &line_ext_none;
     line->projects = projects;
-    line->self = o;
     line->color = token_by_id(LUMIVV_OUTLINE);
     line->fill_color = line->color;
     line->closed = closed;
@@ -956,7 +955,7 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
 
 /* LumiLang's card, which every row, col, box and spacer starts from: the gap between its children, and the radius, border,
  * padding and scrollbar a placeholder keeps; theme_text is a line's dump colour. The lengths follow the screen's longer
- * side as the object path's theme sized them. @req CAP-1 @req UI-163 */
+ * side. @req CAP-1 @req UI-163 */
 static struct { lv_color_t theme_text, card_bar; int16_t gap, card_radius; uint8_t card_border, card_pad, card_bar_opa; } s_box = {
     .theme_text = LV_COLOR_MAKE(0x21, 0x21, 0x21), .card_bar = LV_COLOR_MAKE(0x9E, 0x9E, 0x9E), .card_bar_opa = LV_OPA_40,
 };
@@ -968,7 +967,7 @@ static struct { lv_color_t theme_text, card_bar; int16_t gap, card_radius; uint8
 static void card_values_set(void)
 {
     static const uint8_t RADIUS[3] = { 7, 7, 10 }, PAD[3] = { 13, 16, 20 }, GAP[3] = { 8, 10, 11 };
-    int32_t longer = LV_MAX(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL));
+    int32_t longer = LV_MAX(surface_width(), surface_height());
     int size = longer <= 320 ? 0 : longer < 720 ? 1 : 2;
     s_box.card_radius = (int16_t) LUMILANG_PX(RADIUS[size]);
     s_box.card_border = (uint8_t) LUMILANG_PX(2);
@@ -976,12 +975,12 @@ static void card_values_set(void)
     s_box.gap = (int16_t) LUMILANG_PX(GAP[size]);
 }
 
-/* No lv_line_create(): a shape draws itself onto a plain lv_obj. @req UI-29 */
+/* The node types the build makes a record of; a shape draws itself into its parent's layer. @req UI-29 */
 static const uint8_t NODE_KINDS[] = {
     LUMIVV_ROW, LUMIVV_COL, LUMIVV_BOX, LUMIVV_LABEL, LUMIVV_BUTTON, LUMIVV_ARC, LUMIVV_BAR, LUMIVV_SLIDER, LUMIVV_TOGGLE, LUMIVV_LINE, LUMIVV_POLYGON, LUMIVV_IMAGE, LUMIVV_SHAPES, LUMIVV_INPUT,
 };
 
-/* Whether create_node_obj() makes an object for type `t`; any other `type` gets build_placeholder()'s. */
+/* Whether type `t` is one of NODE_KINDS; any other `type` gets a placeholder's record. */
 /* @cost O(rows) per node; bounded: NODE_KINDS is fixed; rows <= 16 */
 static bool node_kind_known(int t)
 {
@@ -1082,7 +1081,7 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     return (uintptr_t) units[0] << 16 | (uintptr_t) units[1];
 }
 
-/* `at` under a row, a col or a grid: logged, counted and not placed, by objects and by records alike. */
+/* `at` under a row, a col or a grid: logged, counted and not placed. */
 static void at_refused(ctx_t *c)
 {
     LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
@@ -1119,7 +1118,7 @@ static void reach(lumiv_t node)
 }
 
 /* What a `type` the schema does not know leaves beside its placeholder: the warning that names it and the report's
- * count. The placeholder's object and its record (tree_placeholder_read()) both file it here. */
+ * count. tree_placeholder_read() files it here. */
 static void placeholder_filed(ctx_t *c, const char *tname, unsigned tlen)
 {
     LUMILOG(W, 38, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
@@ -1143,7 +1142,7 @@ static const char *node_id_of(ctx_t *context, lumiv_t node)
     return instance_id_of(context, id_value, root);
 }
 
-/* `wrap` on a grid: logged and counted, by objects and by records alike. */
+/* `wrap` on a grid: logged and counted. */
 static void grid_wrap_refused(ctx_t *c, lumiv_t node)
 {
     if (!lumiv_ok(P(c, node, LUMIK_WRAP))) return;
@@ -1155,12 +1154,9 @@ static void grid_wrap_refused(ctx_t *c, lumiv_t node)
 static bool floor_stretches(bool whole, bool min_stated) { return whole && !min_stated; }
 
 /* `margin` and its sides: room outside the box that a row, col or grid keeps beside its `gap`; a press lands on the box
- * alone, and a side of 0 sets no style. LVGL's flex gives a growing child its share before its main-axis margin, which
- * would push the line past its end: that margin is refused (lumilangcheck's rule `margin`). @req UI-7 */
-static void (*const MARGIN_SETTERS[4])(lv_obj_t *, int32_t, lv_style_selector_t) = {
-    lv_obj_set_style_margin_top, lv_obj_set_style_margin_right, lv_obj_set_style_margin_bottom, lv_obj_set_style_margin_left };
-
-/* Each side's length, its own key beating `margin`; whether any is not 0. */
+ * alone, and a side of 0 keeps no room. LVGL's flex gives a growing child its share before its main-axis margin, which
+ * would push the line past its end: that margin is refused (lumilangcheck's rule `margin`). @req UI-7
+ * Each side's length, its own key beating `margin`; whether any is not 0. */
 /* @cost O(1) per node; bounded: five keys */
 static bool margin_sides(ctx_t *context, lumiv_t node, const char *type_name, int32_t side[4])
 {
@@ -1175,7 +1171,7 @@ static bool margin_sides(ctx_t *context, lumiv_t node, const char *type_name, in
     return any;
 }
 
-/* `margin` as a layout keeps it, by objects and by records alike: the four sides, none outside a row, col or grid,
+/* `margin` as a layout keeps it: the four sides, none outside a row, col or grid,
  * and none along the main axis of a child that grows there. False: nothing to keep. */
 /* @cost O(1) per node; bounded: five keys */
 static bool margin_kept(ctx_t *context, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows, int32_t side[4])
@@ -1195,7 +1191,7 @@ static bool margin_kept(ctx_t *context, lumiv_t node, const char *type_name, flo
     return true;
 }
 
-/* `span` on a child of anything but a grid: reported, not ignored, by objects and by records alike; it gets a plain row. */
+/* `span` on a child of anything but a grid: reported, not ignored; it gets a plain row. */
 static void span_refused(ctx_t *c, flow_t pflow)
 {
     LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
