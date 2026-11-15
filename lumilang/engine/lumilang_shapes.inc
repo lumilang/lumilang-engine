@@ -100,7 +100,6 @@ LUMIV_INLINE void record_box_take(shape_st_t *record, area16_t box)
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
 
 static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
-static inline bool st_box(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_BOX; }
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
 /* The first of a record's pairs in group_kept(), KEPT_FINE set for floats, or -1 if its points are a document node's (or it
  * is a box or a text). */
@@ -3786,8 +3785,6 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     return d.n;
 }
 
-static shapes_t *shapes_of(lv_obj_t *o);
-
 static shapes_t *s_shapes_pending;
 
 /* Drained at LV_EVENT_REFR_START; the request resumes a refresh timer LVGL paused with nothing to draw. */
@@ -4002,7 +3999,7 @@ static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, cons
 }
 #endif
 
-/* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
+/* @cost O(pts x rows x w) per shape draw; as line_draw_in */
 LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     lv_area_t a = area16_on_screen(sh->box, cc);
@@ -5186,26 +5183,6 @@ static void shapes_free(shapes_t *g)
     shapes_snap_forget(g);
     shapes_rest(g, false);
     free(g);
-}
-
-/* @cost O(shapes x pts x rows x w) per draw; as shapes_draw */
-static void shapes_cb(lv_event_t *e)
-{
-    shapes_t *g = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) shapes_free(g);
-    else if (!g) return;
-    else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
-    else if (code == LV_EVENT_DRAW_MAIN) {
-        shapes_layout(g);
-        shapes_draw(g, lv_event_get_layer(e));
-    }
-}
-
-/* @cost O(1) per call; bounded: a widget's event callbacks */
-static shapes_t *shapes_of(lv_obj_t *o)
-{
-    return o ? event_user_data(o, shapes_cb) : NULL;
 }
 
 /* ----------------------------------------------------------- building --- */
