@@ -27,10 +27,8 @@ void lumilang_dump_panel(void);
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
 
-/* A text field and the keyboard's keys, which draw themselves and have no widget each: what a field shows (a
- * password's bullets); the keys of the keyboard's sheet, each one's area and name (in the records-only build the sheet
- * is no object: NULL asks for its keys). @req UI-106 */
-const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
+/* The keyboard's keys, which draw themselves and have no widget each: each one's area and name; the sheet is no
+ * object, NULL asks for its keys. @req UI-106 */
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
 

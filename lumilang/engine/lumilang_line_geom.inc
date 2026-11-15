@@ -45,12 +45,10 @@ typedef struct line_ext_s {
             int8_t r_slot;
             uint8_t r_shape, r_port[2], r_len[2];
             const char *r_id[2];
-            lv_obj_t *r_obj[2];
+            uint16_t r_anchor[2];         /* 1 + each end's record in the line's tree once found (route_anchor()); 0 not yet */
             int32_t r_gap;
             struct line_draw_s *r_next;   /* the screen's routed lines, by id */
-#if LUMILANG_RECORDS
-            const char *r_own;            /* a line with no object (a record's): its own id, as the names arena keeps it */
-#endif
+            const char *r_own;            /* the line's own id, as the names arena keeps it */
         };
         struct {   /* `trend` */
             uint8_t trend_count, trend_shift;   /* trend_min and trend_max in steps of 2^-trend_shift: the range is the trend node's, not the binding's */
