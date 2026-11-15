@@ -156,6 +156,7 @@ static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t
 /* `paint` over `box`, in the band the layer holds; rounded under LVGL's own corner mask by `radius`. A node's fill and
  * a light in a `shapes` group both draw here. */
 /* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
+/* @lv-obj-del RT1 paint_draw_callback,paint_of: lv_obj_get_coords lv_obj_get_style_radius -> paint_draw */
 static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius)
 {
     lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
@@ -188,19 +189,6 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
     }
     line_fill_clip_free(clip);
 }
-
-/* The node's box painted; drawn before the node's border and children, so they lie over it. */
-/* @cost O(w x h) per draw; as paint_draw */
-static void paint_draw_callback(lv_event_t *event)
-{
-    const paint_t *paint = lv_event_get_user_data(event);
-    lv_obj_t *widget = lv_event_get_target_obj(event);
-    lv_area_t box;
-    lv_obj_get_coords(widget, &box);
-    paint_draw(lv_event_get_layer(event), paint, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
-}
-
-static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
@@ -378,7 +366,6 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 #else   /* an image without fills: the keys are known and drawn as nothing */
 typedef struct paint_s paint_t;
 
-static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }
 static bool fill_states(lumiv_t style) { (void) style; return false; }
 static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
