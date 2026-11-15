@@ -4,26 +4,12 @@
 #error "lumilang_line_draw.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* lvmock has no layer buffer: it records a stroke as the line LVGL would draw. */
+/* A stroke from `a` to `b`, rasterised into the layer. */
 /* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800 px */
 static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b,
                      lv_color_t color, lv_opa_t opa, int32_t width, bool round, rast_clip_t *clip)
 {
-#ifdef LUMILANG_LVGL_MOCK
-    (void) clip;
-    lv_draw_line_dsc_t dsc;
-    lv_draw_line_dsc_init(&dsc);
-    dsc.p1 = a;
-    dsc.p2 = b;
-    dsc.color = color;
-    dsc.opa = opa;
-    dsc.width = width;
-    dsc.round_start = round;
-    dsc.round_end = round;
-    lv_draw_line(layer, &dsc);
-#else
     rast_stroke(layer, a, b, width, color, opa, round, clip);
-#endif
 }
 
 /* Every segment, through the caller's `clip` when the shape is closed. */
