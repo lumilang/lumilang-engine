@@ -53,7 +53,7 @@ def run(doc, folder, *flags):
 
 
 def pool(doc, folder):
-    """The pool the build keeps, before a draw (whose circle masks draw_room() refuses apart), and what the budget charged it."""
+    """The pool the build keeps, before a draw, and what the budget charged it."""
     result = run(doc, folder, "--counters")
     line = next((line for line in result.stderr.splitlines() if line.startswith("@@COUNTERS ")), None)
     built = run(doc, folder, "--cycle", "1")
