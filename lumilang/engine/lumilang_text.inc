@@ -317,21 +317,6 @@ static void text_set(lv_obj_t *object, const char *text)
 
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }
 
-/* No build makes a text run any more: a row or col's texts are label records. */
-/* @lv-obj-del D2b lumilang_text_run.arm: lv_obj_get_style_text_color -> none */
-bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out)
-{
-    (void) host; (void) index; (void) out;
-    return false;
-}
-
-/* @lv-obj-del D2b lumilang_text_run_find.arm: lv_obj_get_child_count lv_obj_get_child -> none */
-lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area)
-{
-    (void) root; (void) id; (void) length; (void) area;
-    return NULL;
-}
-
 /* ---- the text object the panel's own screens draw with (lumilang.h) ---- */
 
 lv_obj_t *lumilang_text_create(lv_obj_t *parent) { return text_create(parent); }

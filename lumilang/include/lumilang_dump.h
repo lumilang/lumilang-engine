@@ -38,20 +38,6 @@ bool lumilang_text_is(lv_obj_t *object);
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 
-/* Texts a `row` or `col` lays out and draws itself, with no widget each (lumilang_text.inc): one of `host`'s, by index
- * from 0 (false past the last), with its box, its text as drawn (until the next draw), its id (NULL: none), font and
- * colour. */
-typedef struct {
-    lv_area_t area;
-    const char *text, *id;
-    const lv_font_t *font;
-    lv_color_t color;
-} lumilang_text_run_t;
-bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out);
-/* The run named `id` (`length` bytes) under `root`: its parent, and its box in `*area`; NULL for none. A tool that finds a
- * node by id asks this after the widgets, as it asks the keyboard for a key. */
-lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area);
-
 /* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
  * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,

@@ -642,6 +642,8 @@ static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn
 
 /* A test's finger by name: the box of the record the document calls `id`, in any tree alive; false: no such record. */
 /* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
+/* @lv-obj-del D2b lumilang_text_run: lv_obj_get_style_text_color -> lumilang_tree_find_debug */
+/* @lv-obj-del D2b lumilang_text_run_find: lv_obj_get_child_count lv_obj_get_child -> lumilang_tree_find_debug */
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
     tree_t *was;
