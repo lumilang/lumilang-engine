@@ -159,13 +159,9 @@ void lumilang_key_trace(int key);
 #endif
 
 /* The keys of the last objects lumiv_get() read, so a key one of them lacks costs no walk: a build asks each node for
- * every key it might state. Keyed by the document's serial; the engine runs on one task. While the record build reads
- * a node, slot 0 is that node's frame (member_frame_open()): every key P() can find on the node before its classes, in
- * the node's scope, and no other object takes the slot. @req UI-163 */
+ * every key it might state. Keyed by the document's serial; the engine runs on one task. @req UI-163 */
 #define MEMBER_INDEX_SLOTS 2
-static struct { uint32_t serial; uint16_t object, scope; uint32_t keys[LUMINODE_KEY_WORDS]; } s_member_index[MEMBER_INDEX_SLOTS];
-enum { MEMBER_FRAME = 0x80u, MEMBER_LAYERED = 0x40u };   /* in s_member_index_next, else the slot a miss takes: slot 0 is a frame; its node is placed by an instance or has a `when` */
-_Static_assert(MEMBER_INDEX_SLOTS == 2, "a miss takes the other slot, and while a frame is open always slot 1");
+static struct { uint32_t serial; uint16_t object; uint32_t keys[LUMINODE_KEY_WORDS]; } s_member_index[MEMBER_INDEX_SLOTS];
 static uint8_t s_member_index_next;
 
 /* @cost O(1) per lookup; bounded: MEMBER_INDEX_SLOTS slots, then luminode_get()'s walk of the members */
@@ -174,10 +170,10 @@ static uint16_t member_get(const luminode_doc_t *d, uint16_t object, int key)
     uint32_t serial = d->serial;
     for (unsigned slot = 0; slot < MEMBER_INDEX_SLOTS; slot++) {
         if (s_member_index[slot].object != object || s_member_index[slot].serial != serial) continue;
-        return luminode_keys_hold(s_member_index[slot].keys, key) ? luminode_get(d, object, key) : 0;   /* a frame's keys are a superset of the node's own */
+        return luminode_keys_hold(s_member_index[slot].keys, key) ? luminode_get(d, object, key) : 0;
     }
-    unsigned next = s_member_index_next, slot = next & MEMBER_FRAME ? 1u : next;   /* a frame keeps slot 0 */
-    s_member_index_next = (uint8_t) (next & MEMBER_FRAME ? next : slot ^ 1u);
+    unsigned slot = s_member_index_next;
+    s_member_index_next = (uint8_t) (slot + 1u < MEMBER_INDEX_SLOTS ? slot + 1u : 0u);
     s_member_index[slot].serial = serial;
     s_member_index[slot].object = object;
     for (unsigned word = 0; word < LUMINODE_KEY_WORDS; word++) s_member_index[slot].keys[word] = 0;   /* memset is a call at -Os */
