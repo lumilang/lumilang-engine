@@ -182,6 +182,34 @@ static void tree_scale_invalidate(const tree_node_t *r, int32_t scale)
 #else
 /* -------------------------------------------------------------------------------------------------- refresh loop -- */
 
+/* The live tree of the document up in `layer`, or NULL. */
+/* @cost O(trees) per call; trees = the trees alive */
+static tree_t *layer_tree(int layer)
+{
+    int slot = s_layers.slot[layer] - 1;
+    for (tree_t *tree = slot < 0 ? NULL : s_tree_list; tree; tree = tree->next)
+        if (tree->doc == s_sheets[slot].p.doc && tree_live(tree)) return tree;
+    return NULL;
+}
+
+/* layers: the topmost layer whose root fills the whole glass opaquely, under which nothing shows and nothing is drawn
+ * (UI-22); -1 with none. A tree that fades or scales anything never covers: its root may show the glass through. */
+/* @cost O(layers x trees) per call; layers <= LUMILANG_LAYERS, as layer_tree */
+static int layer_cover(void)
+{
+    for (int layer = s_layers.count - 1; layer >= 0; layer--) {
+        tree_t *tree = layer_tree(layer), *was = tree ? tree_enter(tree) : NULL;
+        if (!tree) continue;
+        const tree_node_t *root = s_tree.n;
+        lv_area_t box;
+        tree_area(root, &box);
+        bool covers = !s_tree.fades && tree_shown(root) && tree_fill_covers(root) && lv_area_is_in(&s_sheets[s_layers.slot[layer] - 1].room, &box, 0);   /* a layer's room is the glass */
+        tree_leave(was);
+        if (covers) return layer;
+    }
+    return -1;
+}
+
 #if LUMILANG_TREE_REFR
 _Static_assert(TREE_INV_MAX <= LV_INV_BUF_SIZE, "the joined areas are shown in the display's own list while they are drawn");
 
@@ -339,10 +367,10 @@ static bool tree_root_hides(const lv_area_t *area)
 }
 
 /* One band of an area drawn into the display's buffer and flushed, for a screen of records: unless the root record's
- * fill hides the area (`hidden`), LVGL's bottom layer where the screen does not cover it and the screen's own ground; the
- * records, then LVGL's top and system layers over them. */
+ * fill hides the area (`hidden`), LVGL's bottom layer where the screen does not cover it and the screen's own ground;
+ * unless a layer covers the glass (`covered`), the records and LVGL's top layer; then its system layer over them. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw, and LVGL's walk of what its three layers hold */
-static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, bool hidden)
+static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, bool hidden, bool covered)
 {
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
@@ -356,8 +384,10 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
         lv_obj_get_coords(s_tree.root, &screen);
         if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
     }
-    tree_draw_all(layer, c, band);
-    if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
+    if (!covered) {
+        tree_draw_all(layer, c, band);
+        if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
+    }
     if (tree_layer_draws(d->sys_layer)) lv_obj_refr(layer, d->sys_layer);
     layer->all_tasks_added = true;
     while (layer->draw_task_head) {
@@ -425,15 +455,15 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 }
 
 /* One invalid area: in partial mode band by band, as many rows as the draw buffer holds; else at once. */
-/* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band */
+/* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band, layer_cover and tree_root_hides */
 static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, bool last)
 {
-    bool hidden = tree_root_hides(area);   /* once an area: the root's fill over all of it hides it in every band */
-    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last, hidden); return; }
+    bool covered = layer_cover() >= 0, hidden = covered || tree_root_hides(area);   /* once an area, for every band */
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last, hidden, covered); return; }
     int32_t rows = tree_max_rows(d, area), y_off = 0;   /* before the first band: the port sees the areas of its rounding */
     for (int32_t y = area->y1; y <= area->y2; y += rows) {
         lv_area_t band = { area->x1, y, area->x2, LV_MIN(y + rows - 1, area->y2) };
-        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2, hidden);
+        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2, hidden, covered);
         y_off += lv_area_get_height(&band);
     }
 }

@@ -261,7 +261,7 @@
                   {
                     "type": "line",
                     "points": [[50, 11], [50, 17]],
-                    "rotate": "{i * 30 + 0 - h}",
+                    "rotate": "{i * 30 + 0 - heading}",
                     "style": { "stroke-color": "#ece9e1", "stroke-width": 1 }
                   }
                 ]
@@ -273,7 +273,7 @@
                   {
                     "type": "line",
                     "points": [[50, 11], [50, 14]],
-                    "rotate": "{i * 30 + 10 - h}",
+                    "rotate": "{i * 30 + 10 - heading}",
                     "style": { "stroke-color": "#ece9e1", "stroke-width": 1 }
                   }
                 ]
@@ -285,7 +285,7 @@
                   {
                     "type": "line",
                     "points": [[50, 11], [50, 14]],
-                    "rotate": "{i * 30 + 20 - h}",
+                    "rotate": "{i * 30 + 20 - heading}",
                     "style": { "stroke-color": "#ece9e1", "stroke-width": 1 }
                   }
                 ]
@@ -293,7 +293,7 @@
               {
                 "type": "polygon",
                 "points": [[50, 18], [53, 25], [47, 25]],
-                "rotate": "{-h}",
+                "rotate": "{-heading}",
                 "style": { "fill-color": "#de4a3f" }
               },
               {
@@ -302,7 +302,7 @@
                 "style": { "fill-color": "#ffb23e" }
               }
             ],
-            "binding": { "h": { "expr": "value", "ease": {} } }
+            "binding": { "heading": { "expr": "value", "ease": {} } }
           },
           {
             "type": "label",

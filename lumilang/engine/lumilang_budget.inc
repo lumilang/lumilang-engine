@@ -758,7 +758,7 @@ static void shapes_radii(mask_radii_t *radii, const shapes_t *group)
         if (group->ord[order] & ORD_DYN) {
             const shape_t *shape = &group->dyn[group->ord[order] & ~ORD_DYN];
             if (shape->ld || shape->hidden) continue;
-            box = shape->box, radius = shape->paint.radius, border = shape->paint.border_w;
+            box = area_wide(shape->box), radius = shape->paint.radius, border = shape->paint.border_w;
         } else {
             const shape_st_t *shape = &group->st[group->ord[order]];
             if (!st_box(shape) || (shape->flags & ST_HIDDEN)) continue;
