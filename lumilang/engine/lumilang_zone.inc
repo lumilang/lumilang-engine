@@ -18,9 +18,3 @@ static void zone_filter(lumilang_sample_t *sample)
     }
     s_zone_down = sample->down;
 }
-
-/* The flip's filter, after the port's: added at the first load, kept from then on. */
-static void zone_install(void)
-{
-    lumilang_input_filter(zone_filter);
-}
