@@ -429,7 +429,7 @@ static const tree_bound_row_t TREE_BOUND[] = {
     { TCK(TK_IMAGE), tree_bound_tint },
 };
 #define TREE_BOUND_ROWS (sizeof TREE_BOUND / sizeof TREE_BOUND[0])
-_Static_assert(TREE_BOUND_ROWS < 7, "a row is one bit of tree_node_t.bound, below TREE_READS_PARAM and the bits above it");
+_Static_assert(TREE_BOUND_ROWS < 5, "a row is one bit of tree_node_t.bound, below TREE_LIST and the bits above it");
 
 /* Every bound key of a new record read once, the rows the state moves marked on it; the width and height rows only
  * where the sizes the build read (`size`, tree_sizes()) bind one. False: one refused the build. */
