@@ -66,8 +66,8 @@ typedef struct {
     bool strip_claimed;   /* a drag or `touch-action: none`: a gesture strip keeps away from it (UI-4) */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
     int grab_pad;     /* a press target's pad in px over the 7 mm floor; -1 no target */
-    const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
-    const char *note;         /* its node's `note` (lumilang_node_note()); NULL none */
+    const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (tree_fire_report()); NULL none */
+    const char *note;         /* its node's `note` (tree_dump_note()); NULL none */
     const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
     int item;                 /* a row of such a list: the item it stands for; -1 none */
 } lumilang_dump_record_t;

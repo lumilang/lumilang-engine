@@ -580,10 +580,9 @@ static void look_carry_add(const look_node_t *p);
  * unless it turns, to a band's rows back through `scale`. A record's layer is counted here too (tlook_layer_need()). */
 static uint32_t look_layer_area(int32_t width, int32_t height, int32_t pad, int32_t scale, bool turns)
 {
-    lv_display_t *display = lv_display_get_default();
-    width = LV_MIN(width, lv_display_get_horizontal_resolution(display)) + 2 * pad;
-    height = LV_MIN(height, lv_display_get_vertical_resolution(display)) + 2 * pad;
-    const lv_draw_buf_t *band = lv_display_get_buf_active(display);
+    width = LV_MIN(width, surface_width()) + 2 * pad;
+    height = LV_MIN(height, surface_height()) + 2 * pad;
+    const lv_draw_buf_t *band = lv_display_get_buf_active(surface_display());
     if (band && !turns) height = LV_MIN(height, (int32_t) band->header.h * LV_SCALE_NONE / scale + 2 * pad);
     return (uint32_t) width * (uint32_t) height * 4u;
 }
