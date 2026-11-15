@@ -2140,8 +2140,9 @@ static void run_instance_points(const shapes_t *group, ctx_t *context, shape_t *
 /* @cost O(instr) per instance; bounded: one expression */
 static void run_instance_turn(ctx_t *context, const shape_st_t *record, shape_t *placed, lumiv_t node, uint32_t instance, const run_known_t *known)
 {
+    if (!placed->ld || placed->ld->n < 2) return;
     lumiv_t turn = lumiv_get(node, LUMIK_ROTATE);
-    if (!placed->ld || placed->ld->n < 2 || !lumiv_ok(turn)) return;
+    if (!lumiv_ok(turn)) return;
     if (known && instance && known->turn == TURN_LINEAR) placed->ld->rot = record->l.rot + (float) instance * known->step;
     else if (!known || !instance || known->turn != TURN_SAME) placed->ld->rot = (float) rotate_value(context, turn, placed->i, placed->total, NULL);
 }
@@ -2409,16 +2410,21 @@ static uint8_t run_kind(const run_known_t *known, bool box)
     return (uint8_t) (1u | box << 1 | known->hide << 2 | (known->flag != NULL) << 3 | known->turn << 4 | known->untraced << 6);
 }
 
-/* What run `shape` takes alike on its instances, from the document once and then from `was`, its table; a run with a
- * `binding` of its own, or of one instance, takes none alike. A turn by a line reads instances 1 and `far` unless
- * `was` has its step. */
+/* What run `shape` takes alike on its instances, from the document once and then from `was`, its table; a run of one
+ * instance takes none alike, one with a `binding` of its own only an unbound hiding. A turn by a line reads instances 1
+ * and `far` unless `was` has its step. */
 /* @cost O(keys x instr) per layout, once; a patch reads the table's byte, and a line's two instances */
 static void run_known(ctx_t *context, shapes_t *group, uint16_t shape, uint32_t count, run_known_t *known, shape_t *view,
                       shape_ld_t *line, const shapes_run_t *was)
 {
     const shape_st_t *record = &group->st[group->ord[shape]];
     const shapes_rep_t *run = record_run(group, record);
-    if (run->rbind || count < 2) return;
+    if (count < 2) return;
+    if (run->rbind) {
+        lumiv_t hidden = lumiv_get(lumiv_at_scope(group->doc, record->node, group->scope), LUMIK_HIDDEN);
+        known->hide = !lumiv_is_bound(hidden) && !lumiv_is_arr(hidden);
+        return;
+    }
     if (!(was->kind & 1u)) {
         run_classify(context, group, shape, known, view, line);
     } else {
