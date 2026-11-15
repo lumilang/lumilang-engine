@@ -241,9 +241,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 #define FRAME_LAYOUTS    256u       /* boxes one frame lays out past four per widget */
 #define TARGETS_MAX      256
 
-static lv_indev_t *s_keypad;
-static uint32_t s_key;
-static bool s_key_down;
 static int s_frames_left, s_widgets;
 static struct timespec s_started;
 static unsigned s_events;
@@ -260,13 +257,6 @@ static void violation(const char *rule, const char *format, ...)
     fputc('\n', stderr);
     va_end(arguments);
     abort();
-}
-
-static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
-{
-    (void) indev;
-    data->key = s_key;
-    data->state = s_key_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 /* As the panel publishes an emit: a shared key's gets its stamp, kept for `echo`. */
@@ -286,12 +276,7 @@ static void sequence_setup(void)
     static bool done;
     if (done) return;
     done = true;
-    s_keypad = lv_indev_create();
-    lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
-    lv_indev_set_read_cb(s_keypad, keypad_read);
-    lv_indev_set_mode(s_keypad, LV_INDEV_MODE_EVENT);
-    lv_indev_set_display(s_keypad, s_disp);
-    lumilang_focus_start(s_keypad, false, true);
+    lumilang_focus_start(false, true);
     lumilang_on_event(event_seen);
     lv_timer_pause(lv_display_get_refr_timer(s_disp));   /* drawn once a step, by refresh(): a 3D scene is slow */
 }
@@ -476,15 +461,8 @@ static const char *const ROLES[] = { "NONE", "NEXT", "PREV", "JUMP_NEXT", "JUMP_
 
 static void key_role(lumilang_key_role_t role)
 {
-    uint32_t key = lumilang_focus_key(role);
+    lumilang_focus_key(role);
     advance(1, 16);
-    if (!key) return;
-    s_key = key;
-    s_key_down = true;
-    lv_indev_read(s_keypad);
-    s_key_down = false;
-    lv_indev_read(s_keypad);
-    advance(2, 16);
 }
 
 static void key(const char *text)

@@ -14,8 +14,8 @@ bool lumilang_swipe(const char *dir);
 
 /* @req HW-33 @req UI-100. Keypad focus. Once started, every record with a tap, hold or set is a stop in tree order,
  * and a built document takes focus. lumilang_focus_key moves focus by a key's role or acts on the focused record, and
- * returns 0: no LVGL object takes a key. `keypad` is not read. */
-bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
+ * returns 0: void costs esp32c3 412 B, a register restore before each tail call. */
+void lumilang_focus_start(bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
  * shown when its `dismiss` is `tap-outside`. False: the system's back. */
