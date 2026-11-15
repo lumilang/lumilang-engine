@@ -275,9 +275,10 @@ static bool tree_clip_read(ctx_t *context, uint16_t at, lumiv_t node)
     return kept != NULL;
 }
 
-/* What a line or a polygon under record `parent` is cut by: line_parent_clip()'s answer for a record, its radius and,
+/* What a line or a polygon under record `parent` is cut by: its radius and,
  * where that rounds, its box (`*cut` set to `box`). 0: the record states no `clip`. */
 /* @cost O(clips) per call; as tree_side_of; clips = the tree's `clip` records */
+/* @lv-obj-del DC1 line_parent_clip: lv_obj_get_parent lv_obj_has_flag lv_obj_get_style_radius lv_obj_get_coords -> tree_clip_of */
 static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **cut)
 {
     if (parent == TREE_NONE || tree_side_of(s_tree.clip, sizeof s_tree.clip[0], s_tree.clip_count, parent) < 0) return 0;
@@ -332,6 +333,7 @@ static int32_t tree_shadow_reach(uint16_t at)
  * The layer carries for the call what LVGL's refresh hands the record's object: the opacity folded down to it
  * (tlook_layer_opa) and the recolour the looks over it lay. */
 /* @cost O(log shadows + depth x tracks + trees x hosts + w x h + ptx x instr) per draw; as tree_shadow_of, tlook_layer_opa, tree_line_of and shadow_draw */
+/* @lv-obj-del DC1 shadow_event: lv_obj_get_coords lv_obj_get_style_radius -> tree_shadow_draw */
 static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor)
 {
     const shadow_t *shadow = tree_shadow_of(at);
@@ -378,7 +380,7 @@ static int tree_shadow_add(uint16_t at)
 }
 
 /* Record `at`'s shadow read from its classes and kept: made the first time a class states a shadow key, and left
- * with no opacity once none does. A line keeps the reach its repaint takes, as shadow_settle() leaves an object's.
+ * with no opacity once none does. A line keeps the reach its repaint takes (shadow_line_reach()).
  * `*moved`: what is drawn changed. False: no room to keep it. */
 /* @cost O(classes x keys + shadows + trees x hosts) per read; as tree_shadow_stated, tree_shadow_add and tree_line_of */
 static bool tree_shadow_read(ctx_t *context, uint16_t at, lumiv_t node, bool *moved)

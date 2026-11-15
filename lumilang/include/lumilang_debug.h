@@ -142,8 +142,7 @@ const char *lumilang_node_note(lv_obj_t *obj);
 /* A virtualised `each` container's current state: what lumilang/TREEDUMP.md's
  * "A virtualised container" calls the nine fields, minus `virt` itself
  * (`paged` says the same thing as a bool, since a node either has this
- * struct or does not). NULL from lumilang_node_virt() for a node that is not
- * one. @req UI-15 */
+ * struct or does not), as lumilang_tree_scroll_debug() gives its window. @req UI-15 */
 typedef struct {
     bool paged;                 /* false: "scroll", true: "page" */
     int  items;                 /* N, the logical count after each.max */
@@ -153,8 +152,6 @@ typedef struct {
     int  offset, offset_max;    /* device pixels for scroll, a page index for page */
 } lumilang_virt_t;
 
-const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
-
 /* Records by the document's ids, for the harnesses and the fuzz scripts (lumilang_tree_dump.inc): a shown record's box,
  * false none; a scroller, NULL none; that scroller put at `offset` px held to its content, its last offset returned;
  * the records of the trees alive. */
@@ -162,14 +159,6 @@ bool lumilang_tree_find_debug(const char *id, size_t length, lv_area_t *box);
 void *lumilang_tree_scroller_debug(const char *id, size_t length);
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
 uint32_t lumilang_tree_records_debug(void);
-
-/* A node that paints its own fill (UI-134): its near and far stop, for the ground a label over it is graded on. */
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop);
-
-/* One item's template, laid out once at its own origin (item 0, always) -
- * NULL for a container that is not virtualised, or has nothing bound. The
- * tree dump's `@@TEMPLATE`/`@@TW` block. @req UI-15 */
-lv_obj_t *lumilang_node_template(lv_obj_t *obj);
 
 /* Which of the six type roles a face is, or "" for one this build did not
  * compile. The tree dump carries it so a contrast floor can be stated per

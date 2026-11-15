@@ -30,8 +30,8 @@ void lumilang_focus_cancel_edit(void);
 void lumilang_focus_ring(bool show);
 void lumilang_focus_ring_idles(bool on);
 void lumilang_focus_hold(bool held);
-/* The navigation bar's holder is one stop: act enters it, back leaves. Idempotent. */
-void lumilang_focus_group(lv_obj_t *holder);
+/* The named layer (the navigation bar) is one stop: act enters it, back leaves; call it before the layer loads. */
+void lumilang_focus_group(const char *layer);
 
 /* The on-screen keyboard a text field opened (lumilang/SPEC.md 7, Text entry): whether it is up, and the system's
  * back closing it first; false when there was none. @req UI-106 */

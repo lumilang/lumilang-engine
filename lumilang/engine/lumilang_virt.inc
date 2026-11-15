@@ -166,19 +166,6 @@ static int32_t virt_lead(const lumilang_virt_state_t *vt, int anchor, int first)
     return at > 0 ? at : 0;
 }
 
-/* The lists a scroll moved while focus shows its node, resynced after: a rebuild mid-scroll frees that node. */
-const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj)
-{
-    (void) obj;   /* records make no object list */
-    return NULL;
-}
-
-lv_obj_t *lumilang_node_template(lv_obj_t *obj)
-{
-    (void) obj;
-    return NULL;
-}
-
 /* A list built in place (build_each_in_place()): the array its rows were built from, its row template and how many
  * rows it builds at most. Tagged by list_place_tag. */
 typedef struct { lumiv_t items; later_t at; int cap; } list_place_t;

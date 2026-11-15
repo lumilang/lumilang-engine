@@ -122,6 +122,7 @@ static void tree_flows_gate(uint16_t at)
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
  * A `clip` lives on the parent box, a record (compose). */
 /* @cost O(hosts + pts x rows x w) per draw; as tree_line_of and line_draw_in */
+/* @lv-obj-del DC1 line_draw_cb,line_fill_clip_of,line_draw_of: lv_obj_get_coords*2 lv_obj_get_parent lv_obj_check_type -> tree_draw_line */
 static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
 {
     line_draw_t *line = tree_line_of(at);
@@ -133,7 +134,7 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     int32_t clip_r = s_tree_compose.clip_of(r->parent, &clip_area, &clip_rect);   /* compose: a record parent's `clip` */
     lv_color32_t recolor_was = layer->recolor;
     layer->recolor = recolor;
-    /* line_draw_cb() strokes at the layer's opacity; a record's own looks fade it where no layer does */
+    /* line_draw_in() strokes at the opacity given: the layer's, faded by the record's own looks */
     line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
     layer->recolor = recolor_was;
 }
