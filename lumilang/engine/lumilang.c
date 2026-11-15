@@ -72,7 +72,6 @@ static bool s_keys_reading;   /* inside the port's key read: a focus move is a k
 #include "lumilang_pixel_meter.inc"
 #include "lumilang_value.inc"
 #include "lumilang_document.inc"
-#include "lumilang_hold.inc"
 #include "lumilang_claim.inc"
 #include "lumilang_stamp.inc"
 #include "lumilang_global.inc"
@@ -710,12 +709,9 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 
-/* Called once the screen is loaded and built, never before. build() hands each
- * node's id straight to lv_obj_set_user_data() and the dump reads it back, so
- * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
- * leaves those dangling, and it reads fine until something else allocates in
- * between: `espsim tree` reported names like "$E?$E?tle". */
+/* Called once the screen is loaded and built. The records read their ids out of the document, so THE DOCUMENT MUST OUTLIVE THE CALL. */
 /* @cost O(trees) per screen build; as tree_covers_delete */
+/* @lv-obj-del FU1 track_screen.arm: lv_obj_set_user_data -> none */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */

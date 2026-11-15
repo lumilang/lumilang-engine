@@ -37,13 +37,7 @@ typedef int lumilang_err_t;
 /* A code's name as ESP-IDF's esp_err_to_name() spells it; "UNKNOWN ERROR" for one lumilang never returns. */
 const char *lumilang_err_name(lumilang_err_t code);
 
-/* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
- * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are
- * already on the objects (lv_obj_set_user_data) and lumilang_dump.c's @@W walk
- * already reads them back for every consumer that exists. It nested on the
- * LVGL task's stack across seven render call sites at once and cost 1152
- * bytes of static DIRAM and of every lumilang_virt_state_t on the heap.
- * ~/research/lumilang-lvgl-duplicate-state.md has the measurements. */
+/* @req CAP-1 - the report holds no copy of the node ids: every reader takes an id from its record (lumilang_tree_dump.inc). */
 typedef struct {
     int  nodes;                       /* how many widgets were actually built */
     int  excluded;                    /* nodes that claimed a gesture strip back */
