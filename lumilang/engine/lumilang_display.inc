@@ -124,17 +124,18 @@ int lumilang_density(void)
 #endif
 
 /* The glass LumiLang draws on: LVGL's default display and active screen until LumiLang's surface replaces them. */
-static inline lv_display_t *surface_display(void) { return lv_display_get_default(); }
-static inline int32_t surface_width(void) { return lv_display_get_horizontal_resolution(NULL); }
-static inline int32_t surface_height(void) { return lv_display_get_vertical_resolution(NULL); }
-static inline lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }
-static inline void surface_dirty(const lv_area_t *area) { lv_inv_area(NULL, area); }
-static inline lv_obj_t *surface_screen(void) { return lv_screen_active(); }
-static inline lv_obj_t *surface_top(void) { return lv_layer_top(); }
-static inline bool surface_shows(const lv_obj_t *screen) { return screen && screen == lv_screen_active(); }
+#define SURFACE_INLINE static inline __attribute__((always_inline))   /* each one call into LVGL, as before the seam */
+SURFACE_INLINE lv_display_t *surface_display(void) { return lv_display_get_default(); }
+SURFACE_INLINE int32_t surface_width(void) { return lv_display_get_horizontal_resolution(NULL); }
+SURFACE_INLINE int32_t surface_height(void) { return lv_display_get_vertical_resolution(NULL); }
+SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }
+SURFACE_INLINE void surface_dirty(const lv_area_t *area) { lv_inv_area(NULL, area); }
+SURFACE_INLINE lv_obj_t *surface_screen(void) { return lv_screen_active(); }
+SURFACE_INLINE lv_obj_t *surface_top(void) { return lv_layer_top(); }
+SURFACE_INLINE bool surface_shows(const lv_obj_t *screen) { return screen && screen == lv_screen_active(); }
 
 /* A frame is owed: the display's refresh timer sleeps while nothing is. */
-static inline void surface_frame_request(void)
+SURFACE_INLINE void surface_frame_request(void)
 {
     lv_display_t *display = surface_display();
     if (display) lv_display_send_event(display, LV_EVENT_REFR_REQUEST, NULL);
