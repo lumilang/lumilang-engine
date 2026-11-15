@@ -237,13 +237,53 @@ static float lumiv_number(lumiv_t v)
     return text ? number_of_text(text, length) : 0.0f;
 }
 
-/* `value` as text at `decimals` places (0..6), the whole part zero-filled to `pad` digits, into `out` (at least 72
- * bytes); its length. First the float's exact value at 7 significant digits, what a float holds (12345.6, not its
- * 12345.599609), then half away from zero at `decimals` (2.675 shows 2.68). No double, no printf. */
-/* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
-static unsigned number_text(float value, int decimals, int pad, char *out)
+/* Whether float `bits` is a whole number under 2^31 (a zero too), then that number in `whole`. */
+static inline bool number_is_whole(uint32_t bits, uint32_t *whole)
 {
-    uint32_t bits = float_bits(value);
+    uint32_t mantissa = (bits & 0x7FFFFFu) | 0x800000u;
+    int power = (int) (bits >> 23 & 0xFFu) - 127;
+    if ((bits << 1) && (power < 0 || power > 30 || (power < 23 && (mantissa << (9 + power)))))
+        return false;   /* a fraction, past 2^31, or not finite */
+    *whole = !(bits << 1) ? 0u : power >= 23 ? mantissa << (power - 23) : mantissa >> (23 - power);
+    return true;
+}
+
+/* Whole `number`'s digits zero-filled to `pad`, written leftward before digits[at]; their start. */
+/* @cost O(digits) per call; digits <= 61 */
+static inline int number_digits_whole(uint32_t number, int pad, char *digits, int at)
+{
+    int written = 0;
+    do {
+        digits[--at] = (char) ('0' + number % 10u);
+        number /= 10u;
+        written++;
+    } while ((number || written < pad) && at > 3);
+    return at;
+}
+
+/* `x` times 2^`exponent`, half away from zero where that drops a fraction; 0 past the limbs. */
+/* @cost O(limbs) per call; limbs <= 20 */
+static inline void number_scale_round(big_t *x, int exponent)
+{
+    if (exponent >= 0) {
+        big_shift(x, exponent);
+    } else if (-exponent <= BIG_LIMBS * 16 - 2) {   /* a half up, then the fraction dropped */
+        for (unsigned limb = (unsigned) (-exponent - 1) / 16, carry = 1u << ((-exponent - 1) % 16); limb < BIG_LIMBS; limb++) {
+            carry += x->limb[limb];
+            x->limb[limb] = carry & 0xFFFFu;
+            carry >>= 16;
+        }
+        big_shift(x, exponent);
+    } else {
+        *x = (big_t) { { 0 } };
+    }
+}
+
+/* `value` (its `bits`) at 7 significant digits, the whole part zero-filled to `pad`, written leftward before digits[at]
+ * (*at moved to their start), from its exact value; the decimals written. */
+/* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
+static inline int number_digits_exact(float value, uint32_t bits, int pad, char *digits, int *at)
+{
     float magnitude = value < 0.0f ? -value : value;
     int first = 7;   /* the decimals of 7 significant digits: each whole digit takes one */
     for (float power = 1.0f; first > 0 && magnitude >= power; power *= 10.0f) first--;
@@ -252,25 +292,28 @@ static unsigned number_text(float value, int decimals, int pad, char *out)
     x.limb[1] = x.limb[0] >> 16, x.limb[0] &= 0xFFFFu;
     exponent = (exponent ? exponent : 1) - 127 - 23;
     for (int place = 0; place < first; place++) big_multiply_add(&x, 10, 0);
-    if (exponent >= 0) {
-        big_shift(&x, exponent);
-    } else if (-exponent <= BIG_LIMBS * 16 - 2) {   /* a half up, then the fraction dropped */
-        for (unsigned at = (unsigned) (-exponent - 1) / 16, carry = 1u << ((-exponent - 1) % 16); at < BIG_LIMBS; at++) {
-            carry += x.limb[at];
-            x.limb[at] = carry & 0xFFFFu;
-            carry >>= 16;
-        }
-        big_shift(&x, exponent);
-    } else {
-        x = (big_t) { { 0 } };
-    }
-    char digits[72];
-    int end = 64, at = end, written = 0, whole = 0;   /* room after for the decimals `first` lacks */
+    number_scale_round(&x, exponent);
+    int written = 0, whole = 0;
     do {
-        digits[--at] = (char) ('0' + big_divide(&x, 10));
-        if (++written == first) digits[--at] = '.';
+        digits[--*at] = (char) ('0' + big_divide(&x, 10));
+        if (++written == first) digits[--*at] = '.';
         else if (written > first) whole++;
-    } while ((written <= first || big_bits(&x) || whole < pad) && at > 3);
+    } while ((written <= first || big_bits(&x) || whole < pad) && *at > 3);
+    return first;
+}
+
+/* `value` as text at `decimals` places (0..6), the whole part zero-filled to `pad` digits, into `out` (at least 72
+ * bytes); its length. First the float's exact value at 7 significant digits, what a float holds (12345.6, not its
+ * 12345.599609), then half away from zero at `decimals` (2.675 shows 2.68); a whole number under 2^31, with nothing to
+ * round, in 32-bit steps. No double, no printf. */
+/* @cost O(digits x limbs) per call; as number_digits_exact */
+static unsigned number_text(float value, int decimals, int pad, char *out)
+{
+    uint32_t bits = float_bits(value), number;
+    char digits[72];
+    int end = 64, at = end, first = 0;   /* room after for the decimals `first` lacks */
+    if (number_is_whole(bits, &number)) at = number_digits_whole(number, pad, digits, at);
+    else first = number_digits_exact(value, bits, pad, digits, &at);
     if (decimals < first) {   /* the dropped digits' first decides, a carry walking left */
         int point = end - first - 1;
         bool up = digits[point + 1 + decimals] >= '5';
