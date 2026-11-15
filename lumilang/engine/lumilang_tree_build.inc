@@ -176,20 +176,15 @@ static bool tree_run_built(uint16_t first)
     return true;
 }
 
-/* How a list's rows moved: the items of its array, held to the list's room (each_room()), against its children, one a
- * row. 1: more, in place, which a patch reads in (tree_rows_more); -1: fewer, or a list realised as it scrolls, which
- * only a build takes; 0: the same, or a record that is no list, or not read yet. */
-/* @cost O(children) per patch of a container that reads the state; children = the list's rows, <= 64 */
-static int tree_rows_moved(ctx_t *context, const tree_node_t *record, lumiv_t node)
+/* The rows a list's array asks: its items, held to the list's room (each_room()); -1 for a record that is no list, or
+ * not read yet. */
+static int tree_rows_listed(ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
     lumiv_t each = record->kind <= TK_COL && tree_built(record) ? lumiv_get_out(node, LUMIK_EACH) : lumiv_none();
-    if (!lumiv_is_obj(each)) return 0;
+    if (!lumiv_is_obj(each)) return -1;
     lumiv_t items = bound(context, each);
-    int rows = 0, listed = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
-    listed = LV_MIN(listed, each_room(each, lumiv_is_true(P(context, node, LUMIK_WRAP))));
-    for (uint16_t row = record->first; row != TREE_NONE; row = s_tree.n[row].next) rows++;
-    if (rows == listed) return 0;
-    return rows < listed && !tree_virt_of((uint16_t) (record - s_tree.n)) ? 1 : -1;
+    int listed = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
+    return LV_MIN(listed, each_room(each, lumiv_is_true(P(context, node, LUMIK_WRAP))));
 }
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
@@ -240,7 +235,7 @@ static bool tree_add_rows(ctx_t *context, uint16_t at, lumiv_t node, lumiv_t eac
         return false;
     }
     s_tree.n[at].flags |= TF_DYN;
-    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one reads its rows in (tree_rows_moved()) */
+    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one reads its rows in (tree_rows_fit()) */
     int count = tree_rows_count(context, at, node, each, (int) lumiv_len(items));
     if (count < from) return false;
     bool added = true;

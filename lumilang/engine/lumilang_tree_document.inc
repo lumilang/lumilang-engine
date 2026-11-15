@@ -754,7 +754,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
 static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
 {
     if (!(s_tree.n[at].bound & TREE_READS_HIDDEN)) return true;   /* a `hidden` that reads no state stays */
-    if (tree_virt_parked(at)) return true;   /* a list's slot past its window stays hidden */
+    if (tree_parked(at)) return true;   /* a list's row past its array's end or its window stays hidden */
     if (!tree_hidden(c, &s_tree.n[at], node)) return true;
     *relayout = true;
     if (tree_route_up()) return false;
@@ -988,6 +988,37 @@ static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
     return step < records ? step : step < records + *pages ? s_page_shows[step - records] : TREE_NONE;
 }
 
+/* Row `row` of a list in place parked past its array's end (`parked`), what it painted repainting now, or shown again
+ * where the array grew back, repainting once laid out. True: it moved. */
+/* @cost O(nodes x tracks + areas x areas) per row; as tree_ink_repaint */
+static bool tree_row_park(uint16_t row, bool parked)
+{
+    tree_node_t *r = &s_tree.n[row];
+    if (parked == (bool) (r->bound & TREE_ROW_PARKED)) return false;
+    if (parked && tree_shown_up(row)) tree_ink_repaint(row);
+    r = &s_tree.n[row];
+    r->bound = (uint16_t) (parked ? r->bound | TREE_ROW_PARKED : r->bound & ~TREE_ROW_PARKED);
+    r->flags = (uint8_t) (parked ? r->flags | TF_HIDDEN : r->flags & ~TF_HIDDEN);
+    if (!parked) record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TREE_JUST_SHOWN));
+    return true;
+}
+
+/* List `at`'s rows held to the `listed` its array asks (tree_rows_listed()): a list in place shows its first rows and
+ * parks the rest (tree_row_park()), so a shorter array stays a patch (SPEC section 6, Lists: a length change is a state
+ * update). 1: more items than rows, which a patch reads in (tree_rows_more); -1: a list realised as it scrolls whose
+ * count moved, which only a build takes; 0: else, `*relayout` set where a row parked or showed. @req HA-2 */
+/* @cost O(rows x (nodes x tracks + areas x areas)) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_row_park */
+static int tree_rows_fit(uint16_t at, int listed, bool *relayout)
+{
+    if (listed < 0) return 0;
+    bool scrolls = tree_virt_of(at);
+    int rows = 0;
+    for (uint16_t row = s_tree.n[at].first; row != TREE_NONE; row = s_tree.n[row].next, rows++)
+        if (!scrolls) *relayout |= tree_row_park(row, rows >= listed);
+    if (scrolls) return rows == listed ? 0 : -1;
+    return rows < listed;
+}
+
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
  * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
  * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. The
@@ -1010,9 +1041,9 @@ static void tree_patch_one(lumiv_t state)
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
-        int moved = tree_rows_moved(c, &s_tree.n[at], node);
+        int moved = tree_rows_fit(at, tree_rows_listed(c, &s_tree.n[at], node), &relayout);
         bool built = tree_built(&s_tree.n[at]);
-        if (moved < 0) s_bound_refused = true;   /* a list that shrank or scrolls: only a build takes it */
+        if (moved < 0) s_bound_refused = true;   /* a list realised as it scrolls whose count moved: only a build takes it */
         else if (built) {
             tree_patch_record(c, at, node, state, now, &relayout);
             if (s_tree.n[at].flags & (TF_SCROLL_X | TF_SCROLL_Y)) relayout |= tree_list_follow(c, was, at, node);
