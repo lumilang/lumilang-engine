@@ -25,26 +25,11 @@ static void on_tap(lv_event_t *e)
     lumiev_report(obj, emit ? emit : "", node_id(obj), asks ? &want : NULL);
 }
 
-/* @req PLG-92 - the value of a native kind that holds one, rounded to a whole number of its unit. */
-bool lumilang_node_value(lv_obj_t *o, int32_t *out)
-{
-    if (!native_holds_value(o)) return false;
-    *out = bound_whole(native_value(o), native_shift(o));
-    return true;
-}
-
 /* @cost O(keys x depth x sheets) per change; as on_tap */
+/* A change reports as a tap: no object holds a value any more (a record's change is lumilang_tree_values.inc's). */
 static void on_change(lv_event_t *e)
 {
-    int32_t reading;
-    lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (!lumilang_node_value(obj, &reading)) {
-        on_tap(e);
-        return;
-    }
-    const char *emit = lv_event_get_user_data(e);
-    double value = reading;
-    lumiev_report(obj, emit ? emit : "", node_id(obj), &value);
+    on_tap(e);
 }
 
 /* One registration, because a document cannot say how often it wants to be

@@ -287,7 +287,7 @@ static void shadow_draw(lv_layer_t *layer, const shadow_t *shadow, const lv_area
 }
 
 /* The room round its box a node asks for its shadow: the reach, past a turned line's own room; 0 at no opacity. */
-/* @cost O(trees x hosts) per call; as line_ext_draw, whose walk runs only for a record's line; O(1) with an object */
+/* @cost O(trees x hosts) per call; as line_ext_draw */
 static int32_t shadow_room(const shadow_t *shadow, const line_draw_t *line)
 {
     if (!shadow->opacity) return 0;
@@ -300,38 +300,6 @@ static void shadow_line_reach(const shadow_t *shadow, line_draw_t *line)
     line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
 }
 
-/* The widget's one callback, for every event: the shadow before the class's own handler and every other callback (so
- * under the node's fill, border and children), the room it asks for round the box, and its free. */
-/* @cost O(w x h) per draw; as shadow_draw */
-static void shadow_event(lv_event_t *event)
-{
-    shadow_t *shadow = lv_event_get_user_data(event);
-    switch (lv_event_get_code(event)) {
-    case LV_EVENT_DRAW_MAIN_BEGIN: {
-        lv_obj_t *widget = lv_event_get_target_obj(event);
-        line_draw_t *line = line_draw_of(widget);
-        if (!shadow->opacity) break;   /* shadow_draw() tests it too: here before the box, the layer and the radius are read */
-        lv_area_t box;
-        lv_obj_get_coords(widget, &box);
-        shadow_draw(lv_event_get_layer(event), shadow, &box, line, line ? 0 : lv_obj_get_style_radius(widget, LV_PART_MAIN));
-        break;
-    }
-    case LV_EVENT_REFR_EXT_DRAW_SIZE: {
-        int32_t *size = lv_event_get_param(event);
-        int32_t room = shadow_room(shadow, line_draw_of(lv_event_get_target_obj(event)));
-        *size = LV_MAX(*size, room);
-        break;
-    }
-    case LV_EVENT_DELETE:
-        free(shadow);
-        break;
-    default:
-        break;
-    }
-}
-
-static shadow_t *shadow_of(lv_obj_t *widget) { return event_user_data(widget, shadow_event); }
-
 #else   /* no shadow code: an image built without refuses the document first; the mock leaves the shadow out, counted */
 static void shadow_default(shadow_t *shadow) { (void) shadow; }
 static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shadow)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
@@ -339,8 +307,6 @@ static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shad
     (void) st; (void) when; (void) shadow;
     c->rep->ignored_props++;
 }
-static void apply_shadow(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) o; apply_shadow_keys(c, st, when, NULL); }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-static void shadow_settle(lv_obj_t *widget) { (void) widget; }
 #endif
 
 /* What a shape in a group keeps of its shadow: the offset and the room round the shape the blur, the spread and an edge pixel
