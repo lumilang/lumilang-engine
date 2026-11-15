@@ -1655,7 +1655,6 @@ void lumilang_unload(void)
     lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
     screen_replace(screen, old);   /* ours: on_screen_deleted() forgets the document */
     if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
-    hold_compact(0);
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();

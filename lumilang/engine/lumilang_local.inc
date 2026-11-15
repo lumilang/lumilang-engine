@@ -179,7 +179,7 @@ static void local_flip(void *sheet) { s_patch_hooks.local_flip(sheet); }
 /* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_patch */
 static void local_repaint(bool live, bool finger)
 {
-    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
+    if (!s_doc_owned || !surface_shows(s_tracked_scr)) return;
     if (!local_patch(finger) && !live) lv_async_call(local_flip, NULL);
 }
 

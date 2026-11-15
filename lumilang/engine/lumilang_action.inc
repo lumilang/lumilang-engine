@@ -1,44 +1,8 @@
 #pragma once
-/* The LVGL callbacks a document's verbs become, and the arena the ids, notes
- * and verbs a widget keeps are copied into. A part of lumilang.c. */
+/* A held node's repeat, and the arena the ids, notes and verbs a document keeps are copied into. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-
-static const char *node_id(lv_obj_t *obj)
-{
-    const char *id = lumilang_obj_id(obj);
-    return id ? id : "";
-}
-
-/* A node with `checked` reports the value it asks for, !checked, and
- * leaves the flip to the server's next state. @req UI-56 */
-/* @cost O(depth x sheets) per tap; as lumiev_report */
-static void on_tap(lv_event_t *e)
-{
-    bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
-    if (!press_answer(e)) return;
-    const char *emit = lv_event_get_user_data(e);
-    lv_obj_t *obj = lv_event_get_target_obj(e);
-    bool asks = clicked && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
-    double want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
-    lumiev_report(obj, emit ? emit : "", node_id(obj), asks ? &want : NULL);
-}
-
-/* @cost O(keys x depth x sheets) per change; as on_tap */
-/* A change reports as a tap: no object holds a value any more (a record's change is lumilang_tree_values.inc's). */
-static void on_change(lv_event_t *e)
-{
-    on_tap(e);
-}
-
-/* One registration, because a document cannot say how often it wants to be
- * told. panel/test/test_lumilang_action.c is where that is held. */
-/* @cost O(keys x depth x sheets) per hold; as on_tap */
-static void on_hold(lv_event_t *e)
-{
-    on_tap(e);
-}
 
 /* A held node's run (`on.repeat`): a step every LUMILANG_REPEAT_MS, three times that on e-paper, at most LUMILANG_REPEAT_MAX a
  * hold (the cap that bites is logged once); a release after a run is no tap. @req UI-108 */
@@ -64,29 +28,6 @@ static inline __attribute__((always_inline)) bool repeat_due(uint32_t now)
         s_repeat.steps++;
     }
     return false;
-}
-
-const char *lumilang_node_hold_verb(lv_obj_t *obj)
-{
-    return event_user_data(obj, on_hold);
-}
-
-/* Empty body, present only to be a distinct pointer (see on_tap). DELETE is the
- * filter: every object gets it once and no document can ask for it. */
-static void note_carrier(lv_event_t *e)
-{
-    (void) e;
-}
-
-const char *lumilang_node_note(lv_obj_t *obj)
-{
-    return event_user_data(obj, note_carrier);
-}
-
-void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
-{
-    if (tap) *tap = event_user_data(obj, on_tap);
-    if (change) *change = event_user_data(obj, on_change);
 }
 
 /* ------------------------------------------------------- names that stay -- */
