@@ -354,45 +354,9 @@ PORT_NAMES = {
     "lv_refr_join_slack_px",
 }
 
-# 3. The double, and the test that asserts against it. lvmock/ carries its
-#    own lvgl.h: it is not a consumer of LVGL, it is the thing standing where
-#    LVGL would be, so that panel/test/test_lumilang_algo.c can assert lumilang.c's
-#    orderings in 31 ms with no LVGL built (CI-3, DEV-9).
-#
-#    That test is in this class rather than on the allowlist because it is a
-#    client of the double and not of LVGL: ten of its fourteen LVGL names are
-#    lv_screen_active() paired with lvmock_serial(), asserting that lumilang.c
-#    swapped screens in the right order. The assertion *is* the LVGL name,
-#    with LVGL faked away - there is nothing to migrate it to, and it would
-#    have sat in a shrinking list forever. (Its four lv_obj_* probe sites
-#    could ask lumilang instead one day; that is a tidy-up, not a route.)
-#
-#    panel/test/lumilangprof/bench_lumilang.c is in this class for the same reason
-#    and by the same argument its own header makes: it is a driver that calls
-#    lumilang_load() in a loop so a profiler has something to measure, and it
-#    links what test_lumilang_algo.c links - lumilang.c, and the fake LVGL standing
-#    where LVGL would be. Its one LVGL name is the double's own lvmock_*
-#    boot, not an LVGL call. It is not a benchmark of LVGL the way
-#    vividbench.c is, so it does not go in that class: the thing being
-#    measured is lumilang, and the mock is there to keep it the only thing being
-#    measured. The skill that drives it (.claude/skills/profiling/) says in
-#    its first section that a *share* measured this way has the wrong
-#    denominator and must be re-taken against real LVGL, which is a separate
-#    link of the same driver and adds no LVGL name to this file.
-#    panel/test/test_lumilang_action.c is the same class again. It asks what a
-#    built widget CARRIES - the verbs, the `note`, the names a document's ids
-#    become - and lumilang.h is explicit that "the only place that can read it
-#    back is the file that put it there": an LVGL object has one user-data
-#    slot and an event descriptor is the one other place a string can be hung
-#    off a widget. So the probe is `lv_obj_get_user_data()` walked over
-#    `lv_obj_get_child()`, which is how lumilang_dump.c and every checker above
-#    it find a widget too. There is nothing to migrate that to: asking lumilang
-#    for the answer is what the file already does through lumilang_node_verbs()
-#    and friends, and the LVGL names are how it reaches the widget to ask
-#    about.
+# 3. Host tests whose LVGL names are how they reach what a build carries, not a use of LVGL.
 DOUBLE = [
-    "panel/test/lvmock/",
-    # UI-58: whether two component instances rebuilt, read beside lvmock_serial(), and by_id().
+    # UI-58: whether two component instances rebuilt, and by_id().
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
@@ -406,7 +370,7 @@ DOUBLE = [
     # UI-157: lumilang_test_util.h's successor on the records build, the board its host tests run on: the real host
     # LVGL brought up as a port brings it up, the document read back only through lumilang_dump's records.
     "panel/test/lumilang_records_rig.c",
-    "panel/test/lumilangprof/bench_lumilang.c",
+    "panel/test/test_lumilang_oom.c",  # UI-71: lumilang_icons_ram hands back lv_image_dsc_t; the test puts an A8 frame in
 ]
 
 # 4. Generated and vendored. Detected rather than listed where it can be:

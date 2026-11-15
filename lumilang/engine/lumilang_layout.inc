@@ -24,7 +24,7 @@ static int32_t held_count(lumiv_t value, int32_t fallback, int32_t high)
 }
 
 /* A bound value and its range are whole steps of 2^-shift of the unit, the finest under 2^BOUND_STEPS_BITS steps for the span
- * (lv_anim multiplies a step span by 1024 in int32) and under 2^29 for an end, at most Q16. lvmock keeps whole numbers. @req UI-30 @req SEC-22 */
+ * (lv_anim multiplies a step span by 1024 in int32) and under 2^29 for an end, at most Q16. @req UI-30 @req SEC-22 */
 #define BOUND_STEPS_BITS 18
 #define BOUND_END_STEPS ((1 << 29) - 1)   /* an end in steps, under which wrap_into_range() adds two spans in int32 */
 #define BOUND_SHIFT_MAX 16
