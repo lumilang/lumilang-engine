@@ -39,7 +39,6 @@ const char *lumilang_err_name(lumilang_err_t code);
 
 /* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here. @req UI-55 */
 const char *lumilang_obj_id(const lv_obj_t *o);
-void lumilang_obj_set_id(lv_obj_t *o, const char *id);
 
 /* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
  * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are
@@ -167,10 +166,10 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
                                   lumilang_report_t *report);
 
-/* The host's own parts as documents in layers LumiLang keeps over everything on the glass, with no object of their own.
- * `names`, a table that outlives them, is given once at start, bottom to top. A layer's document is local, its room the
- * whole glass; a press its widgets do not take reaches the layer below. A refused load leaves none up; close takes it
- * off the glass at once and frees it after the event. A name that is no layer is refused and logged. @req UI-162 */
+/* The host's own parts as local documents in named layers over the glass, no object of their own; `names`, outliving
+ * them, is given once, bottom to top. A layer's room is the whole glass, so a layer above the bar's covers it. A press
+ * its widgets do not take reaches the layer below. A refused load leaves none up; close takes it off at once, freed
+ * after the event. A name that is no layer is refused and logged. @req UI-162 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
 /* As lumilang_patch(), for the document up in layer `name`: its state, not loaded again. LUMILANG_ERR_INVALID_STATE, logged,

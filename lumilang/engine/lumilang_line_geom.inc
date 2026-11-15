@@ -45,12 +45,10 @@ typedef struct line_ext_s {
             int8_t r_slot;
             uint8_t r_shape, r_port[2], r_len[2];
             const char *r_id[2];
-            lv_obj_t *r_obj[2];
+            uint16_t r_anchor[2];         /* 1 + each end's record in the line's tree once found (route_anchor()); 0 not yet */
             int32_t r_gap;
             struct line_draw_s *r_next;   /* the screen's routed lines, by id */
-#if LUMILANG_RECORDS
-            const char *r_own;            /* a line with no object (a record's): its own id, as the names arena keeps it */
-#endif
+            const char *r_own;            /* the line's own id, as the names arena keeps it */
         };
         struct {   /* `trend` */
             uint8_t trend_count, trend_shift;   /* trend_min and trend_max in steps of 2^-trend_shift: the range is the trend node's, not the binding's */
@@ -117,7 +115,7 @@ typedef struct line_draw_s {
      * owner, no other lifetime (#739/#742). */
     line_pt_expr_t *pt_expr;
     uint8_t n_pt_expr;
-    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_settle()) */
+    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_line_reach()) */
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
      * instance's slot. @req UI-51 */
@@ -137,7 +135,7 @@ typedef struct line_draw_s {
      * tick-having line never also gets one of those. */
     bool pt_expr_tick;
     /* true: some pt_expr entry names a reserved geometry identifier
-     * (`vw`/`vh`/`mm`/`pct`), so line_layout() re-reads the runs, not only
+     * (`vw`/`vh`/`mm`/`pct`), so line_settle() re-reads the runs, not only
      * re-projects them. @req UI-43 */
     bool pt_expr_resize;
     /* The box pt[] was last laid out against; -1 until the first. @req UI-50 */
@@ -180,14 +178,8 @@ static inline void line_packed_pair(const line_draw_t *line, unsigned index, uin
 /* The shorter side, which a polar point's radius and a clip's corner (line_fill_clip_build()) are clamped by. */
 static inline int32_t box_short_side(int32_t w, int32_t h) { return w < h ? w : h; }
 
-/* A plain lv_obj clips a custom draw to its own declared box unless told
- * otherwise, and a rounded stroke cap paints up to half its width outside
- * the point it is centred on - why lv_scale.c's own tick ring answers
- * LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick labels).
- * Registered on the SAME callback as the draw itself, the way lv_scale's
- * handler dispatches on lv_event_get_code(). 8 covers the round caps; a
- * flow's particle is sized from the stroke, so line_draw_cb() answers with
- * whichever is larger. @req UI-29 */
+/* How far past its points a line paints: a round cap reaches half its width past the point it is centred on, and 8 px
+ * covers it; a flow's particle is sized from the stroke, so line_ext_draw() answers with whichever is larger. @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 8
 
 /* 2D vector length - the one place this formula is written, so a future
@@ -354,22 +346,24 @@ static int32_t line_scale(int32_t length)
 }
 
 /* Q16 px of a percent with `bits` fraction bits along a side scaled by line_scale(). */
-static int64_t line_q16(int32_t percent, int bits, int32_t scale)
+static int32_t line_q16(int32_t percent, int bits, int32_t scale)
 {
-    return ((int64_t) percent * scale + (1ll << (bits + 7))) >> (bits + 8);
+    return fixed_multiply_round(percent, scale, (unsigned) bits + 8);
 }
 
-/* Q16 px of `hundredths` of a percent of `length` px <= LINE_PX_EXACT: x 65536 / 10000, the multiplier in Q32. */
-static int64_t line_packed_q16(uint16_t hundredths, int32_t length)
+/* Q16 px of `hundredths` of a percent of `length` px <= LINE_PX_EXACT: x 65536 / 10000, the multiplier
+ * 28147497671 in Q32 taken as 6 x 2^32 + 2377693895. */
+static int32_t line_packed_q16(uint16_t hundredths, int32_t length)
 {
-    uint64_t product = (uint64_t) ((uint32_t) hundredths * (uint32_t) length);
-    return (int64_t) ((product * 28147497671ull + (1ull << 31)) >> 32);
+    uint32_t product = (uint32_t) hundredths * (uint32_t) length, high, low;
+    fixed_multiply_wide(product, 2377693895u, &high, &low);
+    return (int32_t) (product * 6u + high + (low >> 31));
 }
 
 /* Point `index`'s own x/y in Q16, before rotation: packed non-integer, polar, or cartesian source. */
 /* @cost O(1) per point; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int index,   // namecheck: ok ld, w, h: line_project's own parameter names
-                            const float *src, bool exact, int32_t scale_x, int32_t scale_y, int64_t *x, int64_t *y)
+                            const float *src, bool exact, int32_t scale_x, int32_t scale_y, int32_t *x, int32_t *y)
 {
     if (ld->packed) {
         uint16_t u = 0, v = 0;   // namecheck: ok u, v: line_project's own packed-coordinate names
@@ -385,8 +379,8 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
         int32_t radius = line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50 (line_pt_put()) */
         line_cos_sin(src[2 * index + 1], &cos_at, &sin_at);
         int32_t half = 50 << 24;
-        *x = line_q16(half + (int32_t) (((int64_t) radius * cos_at + (1 << 26)) >> 27), 24, scale_x);
-        *y = line_q16(half + (int32_t) (((int64_t) radius * sin_at + (1 << 26)) >> 27), 24, scale_y);
+        *x = line_q16(half + fixed_multiply_round(radius, cos_at, 27), 24, scale_x);
+        *y = line_q16(half + fixed_multiply_round(radius, sin_at, 27), 24, scale_y);
     } else {
         *x = line_q16(line_fixed(src[2 * index], 24), 24, scale_x);   /* 0..100 (line_pt_put()) */
         *y = line_q16(line_fixed(src[2 * index + 1], 24), 24, scale_y);
@@ -411,8 +405,7 @@ static __attribute__((noinline)) bool line_turn_q27(const line_draw_t *draw, int
 
 /* What placing pt[] in a `w` x `h` box reads once for every point: its turn, the box's scale and its centre in Q16. */
 typedef struct {
-    int32_t width, height, cos_q27, sin_q27, scale_x, scale_y;
-    int64_t centre_x, centre_y;
+    int32_t width, height, cos_q27, sin_q27, scale_x, scale_y, centre_x, centre_y;
     const float *src;
     bool turned, exact;
 } line_frame_q16_t;
@@ -425,24 +418,27 @@ static void line_frame_box(line_frame_q16_t *frame, const line_draw_t *draw, int
     frame->height = height;
     frame->scale_x = line_scale(width);
     frame->scale_y = line_scale(height);
-    frame->centre_x = (int64_t) width << 15;
-    frame->centre_y = (int64_t) height << 15;
+    frame->centre_x = LV_CLAMP(-LINE_BOX_MAX, width, LINE_BOX_MAX) * 32768;   /* hazard: a side past LINE_BOX_MAX turns about its clamp, as line_scale() places it */
+    frame->centre_y = LV_CLAMP(-LINE_BOX_MAX, height, LINE_BOX_MAX) * 32768;
     frame->src = line_src(draw);
     frame->exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT;
 }
 
 /* Point `index` in Q16 pixels, turned about the box centre. */
-static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *frame, int index, int64_t *x, int64_t *y)
+static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *frame, int index, int32_t *x, int32_t *y)
 {
     line_point_q16(draw, frame->width, frame->height, index, frame->src, frame->exact, frame->scale_x, frame->scale_y, x, y);
     if (!frame->turned) return;
-    int64_t dx = *x - frame->centre_x, dy = *y - frame->centre_y;
-    *x = frame->centre_x + ((dx * frame->cos_q27 - dy * frame->sin_q27 + (1 << 26)) >> 27);
-    *y = frame->centre_y + ((dx * frame->sin_q27 + dy * frame->cos_q27 + (1 << 26)) >> 27);
+    int32_t dx = *x - frame->centre_x, dy = *y - frame->centre_y;
+    uint32_t high, low;
+    fixed_cross_wide(dx, frame->cos_q27, dy, frame->sin_q27, &high, &low);
+    *x = frame->centre_x + fixed_wide_round(high, low, 27);
+    fixed_cross_wide(dx, frame->sin_q27, -dy, frame->cos_q27, &high, &low);
+    *y = frame->centre_y + fixed_wide_round(high, low, 27);
 }
 
 /* lroundf() of a Q16 value: halves away from zero. */
-static int32_t line_round_q16(int64_t value)
+static int32_t line_round_q16(int32_t value)
 {
     return (int32_t) (value >= 0 ? (value + 32768) >> 16 : -((-value + 32768) >> 16));
 }
@@ -463,7 +459,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
             line_packed_pair(ld, (unsigned) index, &u, &v);
             point = line_px_point(u, v, w, h);
         } else {
-            int64_t x, y;
+            int32_t x, y;
             line_place_q16(ld, &frame, index, &x, &y);
             point = (lv_point_precise_t) { line_round_q16(x), line_round_q16(y) };
         }
@@ -512,14 +508,13 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
 /* @cost O(trend) per call; trend <= 32 */
 static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
 {
-    int64_t range = (int64_t) ld->x->trend_max - ld->x->trend_min;   /* 2^30 wide, times a height of thousands: 64 bits */
-    if (range == 0) range = 1;
+    int32_t range = ld->x->trend_max - ld->x->trend_min, sign = range < 0 ? -1 : 1;   /* ends under 2^29 (BOUND_END_STEPS): within 2^30 */
     for (uint8_t i = 0; i < ld->x->trend_count; i++) {
         int32_t v = ld->trend_val[i];
         if (v < ld->x->trend_min) v = ld->x->trend_min;
         if (v > ld->x->trend_max) v = ld->x->trend_max;
         ld->pt[i].x = (lv_value_precise_t) (i * w / (ld->x->trend_count - 1));
-        ld->pt[i].y = (lv_value_precise_t) (h - (int32_t) ((int64_t) (v - ld->x->trend_min) * h / range));
+        ld->pt[i].y = (lv_value_precise_t) (h - lumim_scale_truncated(h, sign * (v - ld->x->trend_min), LV_MAX(sign * range, 1)));
     }
     ld->n = ld->x->trend_count;
 }

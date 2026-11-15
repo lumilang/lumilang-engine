@@ -121,26 +121,39 @@ LUMIM_FN float fx_sin_u(int32_t u)
     return (float) fixed_sine_q27(u) * (1.0f / (32768.0f * FX_STEPS));
 }
 
-/* round(fmod(degrees, 360) x 4096), halves away from zero, in -FX_TURN..FX_TURN, exactly, from the double's bits (a float's degrees
- * are a double's); NaN and the infinities read 0. @cost O(shift / 32) per call; shift <= 88, a float's 2^128 degrees: bounded */
+/* (`high` x 2^32 + `low`) mod FX_TURN for `high` under 2^21, 11 bits a step: FX_TURN under 2^21 keeps each in 32 bits. */
+LUMIM_FN uint32_t turn_remainder(uint32_t high, uint32_t low)
+{
+    uint32_t rest = high % FX_TURN;
+    rest = (rest << 11 | low >> 21) % FX_TURN;
+    rest = (rest << 11 | (low >> 10 & 0x7FFu)) % FX_TURN;
+    return (rest << 10 | (low & 0x3FFu)) % FX_TURN;
+}
+
+/* round(fmod(degrees, 360) x 4096), halves away from zero, in -FX_TURN..FX_TURN, exactly, from the double's bits in 32-bit words (a float's degrees
+ * are a double's); NaN and the infinities read 0. @cost O(shift / 11) per call; shift <= 88, a float's 2^128 degrees: bounded */
 LUMIM_CALL int32_t fixed_turn_steps_double(double degrees)
 {
-    uint64_t bits;
-    memcpy(&bits, &degrees, sizeof bits);
-    int exponent = (int) (bits >> 52 & 0x7FF);
+    _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the double's high word is its second");
+    uint32_t words[2];
+    memcpy(words, &degrees, sizeof words);
+    uint32_t low = words[0], high = words[1], magnitude = 0;
+    int exponent = (int) (high >> 20 & 0x7FFu);
     if (exponent == 0x7FF) return 0;
-    uint64_t mantissa = (bits & (((uint64_t) 1 << 52) - 1)) | (exponent ? (uint64_t) 1 << 52 : 0), magnitude = 0;
+    bool negative = high >> 31;
+    high = (high & 0xFFFFFu) | (exponent ? 1u << 20 : 0u);   /* the mantissa's top 21 bits over `low` */
     int shift = (exponent ? exponent : 1) - 1075 + 12;   /* |degrees| x 4096 = mantissa x 2^shift */
-    if (shift >= 0) {   /* whole steps: the mantissa's remainder, doubled up 32 bits at a time */
-        magnitude = mantissa % FX_TURN;
-        for (; shift > 0; shift -= 32) magnitude = (magnitude << (shift < 32 ? shift : 32)) % FX_TURN;
-    } else if (shift >= -53) {   /* `fraction` bits of a step: one turn's worth of it, rounded half up once; under half a step is 0 */
+    if (shift >= 0) {   /* whole steps: the mantissa's remainder, doubled up 11 bits at a time */
+        magnitude = turn_remainder(high, low);
+        for (; shift > 0; shift -= 11) magnitude = (magnitude << (shift < 11 ? shift : 11)) % FX_TURN;
+    } else if (shift >= -53) {   /* the steps over `fraction` bits, a turn's worth of them, and the bit under them rounds up */
         int fraction = -shift;
-        uint64_t period = (uint64_t) FX_TURN << (fraction < 32 ? fraction : 32);   /* from 33 bits, more than any mantissa */
-        if (fraction <= 32 && mantissa >= period) mantissa %= period;
-        magnitude = (mantissa + ((uint64_t) 1 << (fraction - 1))) >> fraction;
+        uint32_t whole_high = fraction < 32 ? high >> fraction : 0u;
+        uint32_t whole_low = fraction < 32 ? low >> fraction | high << (32 - fraction) : high >> (fraction - 32);
+        uint32_t half = fraction <= 32 ? low >> (fraction - 1) & 1u : high >> (fraction - 33) & 1u;
+        magnitude = turn_remainder(whole_high, whole_low) + half;
     }
-    return bits >> 63 ? -(int32_t) magnitude : (int32_t) magnitude;
+    return negative ? -(int32_t) magnitude : (int32_t) magnitude;
 }
 
 /* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, and from there the
@@ -167,6 +180,59 @@ LUMIM_FN void fixed_multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32
     *low = mid << 16 | (ll & 0xFFFFu);
 }
 
+/* `first` x `second` as a signed 64-bit value in two words, `*high` holding the sign. */
+LUMIM_CALL void fixed_multiply_signed(int32_t first, int32_t second, uint32_t *high, uint32_t *low)
+{
+    fixed_multiply_wide(first < 0 ? 0u - (uint32_t) first : (uint32_t) first, second < 0 ? 0u - (uint32_t) second : (uint32_t) second, high, low);
+    if ((first < 0) != (second < 0)) *high = ~*high + !*low, *low = 0u - *low;
+}
+
+/* `first` x `second` - `third` x `fourth`, exact, as a signed value in two words. */
+LUMIM_CALL void fixed_cross_wide(int32_t first, int32_t second, int32_t third, int32_t fourth, uint32_t *high, uint32_t *low)
+{
+    if ((((uint32_t) first + 0x8000u) | ((uint32_t) second + 0x8000u) | ((uint32_t) third + 0x8000u) | ((uint32_t) fourth + 0x8000u)) < 0x10000u) {
+        int32_t value = first * second - third * fourth;   /* all four in int16: the difference stays within +-(2^31 - 2^15) */
+        *high = (uint32_t) (value >> 31);
+        *low = (uint32_t) value;
+        return;
+    }
+    uint32_t first_high, first_low, second_high, second_low;
+    fixed_multiply_signed(first, second, &first_high, &first_low);
+    fixed_multiply_signed(third, fourth, &second_high, &second_low);
+    *high = first_high - second_high - (first_low < second_low);
+    *low = first_low - second_low;
+}
+
+/* The sign of `first` x `second` - `third` x `fourth`: -1, 0 or 1. */
+LUMIM_FN int fixed_cross_sign(int32_t first, int32_t second, int32_t third, int32_t fourth)
+{
+    uint32_t high, low;
+    fixed_cross_wide(first, second, third, fourth, &high, &low);
+    return (int32_t) high < 0 ? -1 : (high | low) != 0;
+}
+
+/* A signed two-word value >> shift, floored, as its low 32 bits; shift 1..32. */
+LUMIM_FN int32_t fixed_wide_floor(uint32_t high, uint32_t low, unsigned shift)
+{
+    return (int32_t) (shift == 32 ? high : high << (32 - shift) | low >> shift);
+}
+
+/* A signed two-word value / 2^shift rounded half up, as (value + 2^(shift - 1)) >> shift; shift 1..32, the result in 32 bits. */
+LUMIM_FN int32_t fixed_wide_round(uint32_t high, uint32_t low, unsigned shift)
+{
+    uint32_t half = 1u << (shift - 1);
+    low += half;
+    return fixed_wide_floor(high + (low < half), low, shift);
+}
+
+/* `first` x `second` / 2^shift rounded half up, exact; shift 1..32, the result in 32 bits. */
+LUMIM_CALL int32_t fixed_multiply_round(int32_t first, int32_t second, unsigned shift)
+{
+    uint32_t high, low;
+    fixed_multiply_signed(first, second, &high, &low);
+    return fixed_wide_round(high, low, shift);
+}
+
 /* `value` on a grid of 2^-shift (Q16 at 16), rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN
  * is 0, and past 2^62 steps it is INT64_MIN or INT64_MAX for the caller to hold. */
 __attribute__((noinline)) LUMIM_FN int64_t double_steps(double value, unsigned shift)   /* hazard: inlined at each caller it costs ~300 B a chip */
@@ -190,19 +256,18 @@ __attribute__((noinline)) LUMIM_FN int64_t double_steps(double value, unsigned s
 }
 
 /* raw / 2^`fraction` as a float, rounded to nearest, ties to even, as (float) raw / 2^fraction is: from its bits, for a
- * target without an FPU (c3), where the conversion and the multiply are soft-float calls. fraction 0..62. */
-LUMIM_FN float fixed_to_float(int64_t raw, int fraction)
+ * target without an FPU (c3), where the conversion and the multiply are soft-float calls. A normal float only. */
+LUMIM_FN float fixed_to_float(int32_t raw, int fraction)
 {
-    uint64_t magnitude = raw < 0 ? 0 - (uint64_t) raw : (uint64_t) raw;
+    uint32_t magnitude = raw < 0 ? 0u - (uint32_t) raw : (uint32_t) raw, mantissa, bits;
     if (!magnitude) return 0.0f;
-    int top = 63 - __builtin_clzll(magnitude), exponent = top - fraction + 127;   /* a normal float */
-    uint32_t mantissa, bits;
+    int top = 31 - __builtin_clz(magnitude), exponent = top - fraction + 127;
     if (top <= 23) {
-        mantissa = (uint32_t) magnitude << (23 - top);
+        mantissa = magnitude << (23 - top);
     } else {
         unsigned shift = (unsigned) top - 23;
-        uint64_t half = (uint64_t) 1 << (shift - 1), rest = magnitude & ((half << 1) - 1);
-        mantissa = (uint32_t) (magnitude >> shift);
+        uint32_t half = 1u << (shift - 1), rest = magnitude & ((half << 1) - 1);
+        mantissa = magnitude >> shift;
         mantissa += rest > half || (rest == half && (mantissa & 1));
         if (mantissa >> 24) {   /* rounded up to 2^24: one exponent step */
             mantissa >>= 1;
@@ -215,15 +280,48 @@ LUMIM_FN float fixed_to_float(int64_t raw, int fraction)
     return value;
 }
 
-/* `numerator` / `divisor` rounded to nearest, ties to even; `divisor` not 0, |numerator| < 2^63. */
-LUMIM_FN int64_t q16_divide_round(int64_t numerator, int64_t divisor)
+/* `numerator` / `divisor` / 2^`fraction` (both under 2^31, divisor not 0) as a float, rounded once: 31 quotient bits, the
+ * rest jammed into the last (round to odd), so fixed_to_float() rounds as the exact value rounds. */
+/* @cost O(61) per call; bounded: one quotient bit a step past the whole part */
+LUMIM_CALL float fixed_quotient_to_float(uint32_t numerator, uint32_t divisor, int fraction)
 {
-    bool negative = (numerator < 0) != (divisor < 0);
-    uint64_t top = numerator < 0 ? 0 - (uint64_t) numerator : (uint64_t) numerator;
-    uint64_t bottom = divisor < 0 ? 0 - (uint64_t) divisor : (uint64_t) divisor;
-    uint64_t quotient = top / bottom, rest = top - quotient * bottom;
-    quotient += rest > bottom - rest || (rest == bottom - rest && (quotient & 1));
-    return negative ? -(int64_t) quotient : (int64_t) quotient;
+    if (!numerator) return 0.0f;
+    uint32_t quotient = numerator / divisor, rest = numerator % divisor;
+    for (; quotient < 1u << 30; fraction++) {
+        rest <<= 1;
+        quotient = quotient << 1 | (rest >= divisor);
+        if (rest >= divisor) rest -= divisor;
+    }
+    return fixed_to_float((int32_t) (quotient | (rest != 0)), fraction);
+}
+
+/* floor(sqrt((high x 2^32 + low) / divisor) x 2^*fraction) in [2^30, 2^31), and in `*inexact` whether that dropped
+ * anything; divisor in [1, 2^31), the radicand not 0. A long division feeds a restoring square root two quotient bits a
+ * step, so neither word passes 32 bits and the floor of the floor is the floor. */
+/* @cost O(62) per call; bounded: two quotient bits and one root bit a step, at most 31 + 16 steps */
+LUMIM_CALL uint32_t fixed_root_of_quotient(uint32_t high, uint32_t low, uint32_t divisor, int *fraction, bool *inexact)
+{
+    int lead = (high ? __builtin_clz(high) : 32 + __builtin_clz(low)) & ~1, step = lead / 2 - 32;   /* whole pairs first */
+    if (lead >= 32) high = low << (lead - 32), low = 0;
+    else if (lead) high = high << lead | low >> (32 - lead), low <<= lead;
+    uint32_t rest = 0, root = 0, left = 0;
+    for (; root < 1u << 30; step++) {
+        uint32_t pair = 0;
+        for (int bit = 0; bit < 2; bit++) {
+            rest = rest << 1 | high >> 31;
+            high = high << 1 | low >> 31;
+            low <<= 1;
+            pair = pair << 1 | (rest >= divisor);
+            if (rest >= divisor) rest -= divisor;
+        }
+        uint32_t carry = left >> 30, trial = root << 2 | 1;   /* left <= 2 root: past 32 bits it passes the trial */
+        left = left << 2 | pair;
+        if (carry || left >= trial) left -= trial, root = root << 1 | 1;
+        else root <<= 1;
+    }
+    *fraction = step;
+    *inexact = rest || left || high || low;
+    return root;
 }
 
 /* atan(2^-k) in degrees x 2^24, k = 0..27: one vectoring step each. */
@@ -254,22 +352,6 @@ LUMIM_FN int32_t fixed_arctangent_q24(uint32_t up, uint32_t across)
     if (!across) return 90 << 24;
     int shift = 31 - __builtin_clz(up > across ? up : across) - 28;   /* the larger in [2^28, 2^29) */
     return fixed_vector_angle_q24((int32_t) (shift > 0 ? across >> shift : across << -shift), (int32_t) (shift > 0 ? up >> shift : up << -shift));
-}
-
-/* round(sqrt(value)), bit by bit: no division. */
-LUMIM_FN uint64_t integer_square_root_64(uint64_t value)
-{
-    uint64_t root = 0, bit = (uint64_t) 1 << 62;
-    while (bit > value) bit >>= 2;
-    for (; bit; bit >>= 2) {
-        if (value >= root + bit) {
-            value -= root + bit;
-            root = (root >> 1) + bit;
-        } else {
-            root >>= 1;
-        }
-    }
-    return root + (value > root);   /* value is now the remainder: above root, sqrt is past root + 1/2 */
 }
 
 /* 2^(2^-k) x 2^30, k = 1..30; the value language's pow reads the first 24. */
