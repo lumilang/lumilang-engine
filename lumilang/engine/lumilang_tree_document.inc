@@ -546,6 +546,22 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
     return built;
 }
 
+/* ------------------------------------------------------------------------------------------ a page hidden again -- */
+
+/* Record `at` about to show: a page (page_of()) marks where the lists end (tree_cut cuts back to it); any other part
+ * ends the mark of the page shown last unless it is one of that page's records. */
+/* @cost O(len + marks) per show; as page_of, marks = the 14 counts */
+static void tree_page_note(uint16_t at, lumiv_t node, bool grown)
+{
+    page_t page;
+    if (s_tree.page.record && at >= s_tree.page.mark.count) return;
+    s_tree.page.record = 0;
+    if (grown || !page_of(node, &page)) return;
+    s_tree.page.record = (uint16_t) (at + 1u);
+    for (unsigned list = 0; list < sizeof s_tree_marked / sizeof s_tree_marked[0]; list++)
+        s_tree.page.count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
+}
+
 /* ------------------------------------------------------------------------------------------------ a first show -- */
 
 /* What tree_show() reads in: record `at`'s own node, the entry it adds to a side list kept in record order moved to
@@ -582,6 +598,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     const tree_node_t *was = s_tree.n;
     uint16_t records = s_tree.count;
     unsigned refused = s_mem_refused;
+    tree_page_note(at, node, grown);
     s_tree_showing = true;
     s_tree.n[at].bound &= (uint16_t) ~TREE_UNBUILT;
     s_ease_missed = false;
@@ -601,6 +618,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     if (!shown) {
         s_tree.n[at].flags |= TF_HIDDEN;
         s_tree.n[at].bound |= TREE_UNBUILT | TREE_SHOW_REFUSED;
+        s_tree.page.record = 0;
         return false;
     }
     if (record_get_look(&s_tree.n[at]) && !grown) tlook_binds(c, &s_tree.n[at], now);
@@ -715,6 +733,10 @@ static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayou
     return true;
 }
 
+#define TREE_PAGE_SHOWS 4u   /* the pages a walk shows as its last steps; one more shows where the walk meets it */
+static uint16_t s_page_shows[TREE_PAGE_SHOWS];
+static uint8_t s_page_show_count;
+
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
  * (tree_show), read from the classes it has now, and the tree is laid out again; a `grown` list's new rows likewise.
  * False: that show was turned back. */
@@ -727,7 +749,14 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
         s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
         return false;
     }
-    if (tree_route_up() || !tree_show(context, at, node, now, grown)) return false;   /* motion: with a route up only a build routes again */
+    if (tree_route_up()) return false;   /* motion: with a route up only a build routes again */
+    page_t page;
+    if (!grown && s_page_show_count < TREE_PAGE_SHOWS && page_of(node, &page)) {
+        s_tree.n[at].flags |= TF_HIDDEN;   /* read as the walk's last steps (tree_patch_one): what it grows lies before its records */
+        s_page_shows[s_page_show_count++] = at;
+        return true;
+    }
+    if (!tree_show(context, at, node, now, grown)) return false;
     if (!grown) record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TREE_JUST_SHOWN));   /* a grown list drew before: its rows repaint as moved */
     return true;
 }
@@ -852,10 +881,89 @@ static bool tree_list_follow(ctx_t *context, lumiv_t was, uint16_t at, lumiv_t n
     return true;
 }
 
+/* Whether a side list's entry `at` (its record first, as tree_side_place reads it), the first past a page's mark, is
+ * none or one of the page's: in record order, another record's entry past the mark would lie there. */
+static bool tree_side_past(const void *list, size_t stride, uint16_t at, uint16_t count, uint16_t before)
+{
+    return at >= count || *(const uint16_t *) (const void *) ((const char *) list + at * stride) >= before;
+}
+
+/* Whether all past `mark` is its page's: the records and blocks past it are, as only the page's show grew a list since
+ * (tree_page_note, tree_block_add); a side list holds the page record's own entry or one it moved there. */
+static bool tree_page_owns(const tree_page_t *mark)
+{
+    uint16_t before = mark->mark.count;
+    return tree_side_past(s_tree_kinds.host, sizeof *s_tree_kinds.host, mark->hosts, s_tree_kinds.count, before) &&
+           tree_side_past(s_tree_kinds.reading, sizeof *s_tree_kinds.reading, mark->mark.readings, s_tree_kinds.readings, before) &&
+           tree_side_past(s_tree_shapes.frame, sizeof *s_tree_shapes.frame, mark->frames, s_tree_shapes.frames, before) &&
+#if LUMILANG_CACHE_PART
+           tree_side_past(s_tree.copy, sizeof *s_tree.copy, mark->copies, s_tree.copy_count, before) &&
+#endif
+#if LUMILANG_SHADOW
+           tree_side_past(s_tree.shadow, sizeof *s_tree.shadow, mark->shadows, s_tree.shadow_count, before) &&
+#endif
+           tree_side_past(s_tree.clip, sizeof *s_tree.clip, mark->clips, s_tree.clip_count, before);
+}
+
+/* The page shown last, hidden now, back to unbuilt (UI-15: a page is not kept): what it painted repaints, its records and
+ * all they hold go (tree_cut), and its next show reads it as the first did. False: a side entry of another record came
+ * past its marks, and it stays built. @req UI-15 */
+/* @cost O(nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per page; as tree_ink_repaint and tree_cut */
+static bool tree_unbuild(void)
+{
+    tree_page_t mark = s_tree.page;
+    uint16_t at = (uint16_t) (mark.record - 1u);
+    s_tree.page.record = 0;
+    mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */
+    if (!tree_page_owns(&mark)) return false;
+    tree_ink_repaint(at);
+    tree_cut(&mark);
+    tree_node_t *page = &s_tree.n[at];
+    if (record_get_look(page) > mark.look) record_set_look(page, 0);
+    if (record_get_paint(page) > mark.paint) record_set_paint(page, 0);
+    if (page->zone > mark.grab) page->zone = 0;
+    if (page->keys >= TREE_KEYS_SLOT && page->keys - TREE_KEYS_SLOT >= mark.key_sets) page->keys = 0;   /* its slot went: read again */
+    page->first = TREE_NONE;
+    page->bound |= TREE_UNBUILT;
+    const tree_node_t *was = s_tree.n;
+    tree_records_fit();
+    if (s_tree.n != was) tree_scrolls_moved(was, s_tree.count);
+    tree_lists_fit();
+    return true;
+}
+
+/* Before the walk: the page shown last, hidden by this state, goes (tree_unbuild), so the page the walk shows in its
+ * place takes the records' end again. Kept, it hides in the walk as any part does. True: it went. */
+/* @cost O(texts + instr + frames + nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per patch; as tree_hidden, tree_frame_enter and tree_unbuild */
+static bool tree_page_leave(ctx_t *c)
+{
+    if (!s_tree.page.record || tree_route_up()) return false;   /* motion: a route keeps the elements it found */
+    uint16_t at = (uint16_t) (s_tree.page.record - 1u);
+    tree_node_t *r = &s_tree.n[at];
+    scope_read_in(c, r->scope);
+    repeat_scope_t frame = tree_frame_enter(c, at);
+    bool went = tree_hidden(c, r, lumiv_at_scope(c->doc, r->node, r->scope)) && tree_unbuild();
+    repeat_scope_swap(c, &frame);
+    if (!went) s_tree.n[at].flags &= (uint8_t) ~TF_HIDDEN;
+    return went;
+}
+
+/* The record a walk over `records` reads at step `step`: past the last, the `*pages` pages it showed, in turn (then
+ * full, so each shows); TREE_NONE past those. */
+static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
+{
+    if (step == records) {
+        *pages = s_page_show_count;
+        s_page_show_count = TREE_PAGE_SHOWS;
+    }
+    return step < records ? step : step < records + *pages ? s_page_shows[step - records] : TREE_NONE;
+}
+
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
  * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
- * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. What
- * a first show adds is as its build left it, its looks snapped as a build's are. */
+ * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. The
+ * pages it shows are its last steps, so the last is at the records' end. What a first show adds is as its build left
+ * it, its looks snapped as a build's are. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_passed_over, tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_patch_one(lumiv_t state)
 {
@@ -863,10 +971,10 @@ static void tree_patch_one(lumiv_t state)
     lumiv_t was = context.state;   /* the screen's until the patch holds; a sheet holds its new one already */
     context.state = state;
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* a key a `when` patches is read patched, as the build read it */
-    bool relayout = false, woke = false;
     uint32_t now = lv_tick_get();
-    uint16_t records = s_tree.count, looks = s_tree.n_look;
-    for (uint16_t at = 0; at < records; at++) {
+    bool woke = tree_page_leave(c), relayout = woke;   /* what lies past a page that went is read as past one that hid */
+    uint16_t records = s_tree.count, looks = s_tree.n_look, pages = 0;
+    for (uint16_t step = 0, at; (at = tree_walk_at(step, records, &pages)) != TREE_NONE; step++) {
         if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
         uint32_t noted = tree_keys_open();
         bool hidden = s_tree.n[at].flags & TF_HIDDEN;
@@ -885,6 +993,7 @@ static void tree_patch_one(lumiv_t state)
         tree_keys_close(at, noted);
         woke |= hidden != (bool) (s_tree.n[at].flags & TF_HIDDEN);
     }
+    s_page_show_count = 0;
     if (tree_layers_moved(c)) s_bound_refused = true;   /* layers: one came or went: only a build shows or dismisses it */
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);

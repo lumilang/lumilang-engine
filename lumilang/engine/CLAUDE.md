@@ -105,7 +105,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_bar.inc` — a `bar` record's fill: the part of its track its value fills, clipped as lv_bar drew it; not an eased value (`lumilang_motion.inc`) or a class's gradient (`lumilang_style.inc`).
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
 - `lumilang_slider.inc` — a `slider` record's knob and the value a finger asks for; not a bound slider's finger (`lumilang_drag.inc`), a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
-- `lumilang_text.inc` — the object a text node becomes, or the run a `row`/`col` of plain texts lays out and draws itself (#3183); its size, "..." and drawing, the text API the renderer calls, and `lumilang_text_*` (lumilang.h) the panel's own screens draw with; not a node's styles.
+- `lumilang_text.inc` — what a record's text needs beside its layout: "..." placed and cut, a run's place on its track, a label drawn clipped, a kept copy; not a text's size or box (`lumilang_tree_layout.inc`).
 - `lumilang_toggle.inc` — a `toggle` record's knob, at rest or sliding; not what a tap reports (`lumilang_tree_values.inc`) or its draw (`lumilang_tree_toggle.inc`).
 - `lumilang_image_object.inc` — a picture's fit, place, turn and scale as lv_image had them, which image records are drawn by, and the setters a look still calls on an object; not where a picture comes from (`lumilang_image.inc`).
 - `lumilang_motion.inc` — eased bindings and animated values (the ease slots' sweeps), and the patch table's animations stopped and its table fitted; not looks.

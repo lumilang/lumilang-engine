@@ -137,7 +137,7 @@ static lumiv_t lumis_param(lumiv_t v);
 /* `v`, or the value it names when it is a param read in an instance. */
 LUMIV_INLINE lumiv_t lumiv_val(lumiv_t v) { return v.s && v.d && v.h && luminode_type(v.d, v.h) == LUMIN_OBJECT ? lumis_param(v) : v; }
 
-static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
+LUMIV_INLINE bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
 static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
 static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
@@ -158,10 +158,32 @@ static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? luminode_key(
 void lumilang_key_trace(int key);
 #endif
 
+/* The keys of the last objects lumiv_get() read, so a key one of them lacks costs no walk: a build asks each node for
+ * every key it might state. Keyed by the document's serial; the engine runs on one task. @req UI-163 */
+#define MEMBER_INDEX_SLOTS 2
+static struct { uint32_t serial; uint16_t object; uint32_t keys[LUMINODE_KEY_WORDS]; } s_member_index[MEMBER_INDEX_SLOTS];
+static uint8_t s_member_index_next;
+
+/* @cost O(1) per lookup; bounded: MEMBER_INDEX_SLOTS slots, then luminode_get()'s walk of the members */
+static uint16_t member_get(const luminode_doc_t *d, uint16_t object, int key)
+{
+    uint32_t serial = d->serial;
+    for (unsigned slot = 0; slot < MEMBER_INDEX_SLOTS; slot++) {
+        if (s_member_index[slot].object != object || s_member_index[slot].serial != serial) continue;
+        return luminode_keys_hold(s_member_index[slot].keys, key) ? luminode_get(d, object, key) : 0;
+    }
+    unsigned slot = s_member_index_next;
+    s_member_index_next = (uint8_t) (slot + 1u < MEMBER_INDEX_SLOTS ? slot + 1u : 0u);
+    s_member_index[slot].serial = serial;
+    s_member_index[slot].object = object;
+    for (unsigned word = 0; word < LUMINODE_KEY_WORDS; word++) s_member_index[slot].keys[word] = 0;   /* memset is a call at -Os */
+    return luminode_get_keys(d, object, key, s_member_index[slot].keys);
+}
+
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
     if (!lumiv_ok(obj)) return lumiv_none();
-    uint16_t h = luminode_get(obj.d, obj.h, key);
+    uint16_t h = member_get(obj.d, obj.h, key);
     if (!h) return lumiv_none();
 #ifdef LUMILANG_KEY_TRACE
     lumilang_key_trace(key);

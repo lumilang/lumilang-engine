@@ -1,26 +1,11 @@
 #pragma once
-/* A widget's pressable area: the 7 mm grab floor and the pointer read that flips a held widget at the
- * lift. Records pick a press's node themselves (lumilang_tree_input_zone.inc). A part of lumilang.c. @req UI-64 @req UI-65 */
+/* The pointer read that flips a held widget at the lift, and the last touch sample. Records pick a press's node and
+ * its 7 mm grab floor themselves (lumilang_tree_input_zone.inc). A part of lumilang.c. @req UI-64 @req UI-65 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 #include "lumilang_zone_math.h"
-
-static int16_t s_zone_floor;   /* the 7 mm grab floor in px, 0 until zone_floor() works it out */
-
-/* A new load may have a new dpi: the next press works the floor out again. */
-static void zone_floor_forget(void)
-{
-    s_zone_floor = 0;
-}
-
-/* The 7 mm floor in px, kept until the dpi moves. */
-static int32_t zone_floor(void)
-{
-    if (!s_zone_floor) s_zone_floor = (int16_t) mm_milli_px(7000);
-    return s_zone_floor;
-}
 
 /* The port's own read; at the lift a gate a patch held flips (local_flip). */
 static lv_indev_read_cb_t s_zone_inner;
@@ -41,7 +26,6 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
 /* @cost O(devices) per load; devices: LVGL's input devices, a handful */
 static void zone_install(void)
 {
-    zone_floor_forget();
     lv_indev_t *in = NULL;
     while ((in = lv_indev_get_next(in)) && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) {}
     if (!in || s_zone_inner || !lv_indev_get_read_cb(in)) return;

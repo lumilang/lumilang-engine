@@ -7,6 +7,13 @@
 /* ------------------------------------------------------------------------------------------------------- layout -- */
 
 /* @cost O(bytes + depth) per call; bytes = the text measured, depth as tree_font */
+/* @lv-obj-del FX1 text_size_at,text_attributes: lv_obj_get_style_text_font lv_obj_get_style_text_letter_space -> tree_text_size */
+/* @lv-obj-del FX1 text_size_at,text_attributes: lv_obj_get_style_text_line_space -> tree_text_size */
+/* @lv-obj-del FX1 text_attributes,text_self_size: lv_obj_get_style_width*2 lv_obj_get_style_max_width*2 -> tree_text_size */
+/* @lv-obj-del FX1 text_self_size: lv_obj_get_content_width lv_obj_get_style_max_height -> tree_text_size */
+/* @lv-obj-del D2b run_font: lv_obj_get_style_text_font -> tree_text_size */
+/* @lv-obj-del D2b run_attributes: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> tree_text_size */
+/* @lv-obj-del D2b runs_measured_in: lv_obj_get_style_text_font lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> tree_text_size */
 static lv_point_t tree_text_size(const tree_node_t *r)
 {
     lv_text_attributes_t attributes = { 0 };
@@ -121,6 +128,8 @@ static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 /* The text a label shows in `box`, its content: its own, or cut with "..." where an ellipsis text is taller than the
  * box (text_dots_in()); *attributes and *size as measured. The draw and the dump read it. */
 /* @cost O(bytes) per call; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
+/* @lv-obj-del FL1 text_dots_of: lv_obj_get_style_text_font lv_obj_get_content_height lv_obj_get_content_width -> tree_label_text */
+/* @lv-obj-del FL1 text_dots_of: lv_obj_calculate_style_text_align lv_obj_get_style_pad_left lv_obj_get_style_pad_top -> tree_label_text */
 static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, lv_text_align_t align, const lv_area_t *box,
                                    lv_text_attributes_t *attributes, lv_point_t *size)
 {
@@ -135,9 +144,16 @@ static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, 
     return text_cut(record_get_text(r), text_dots_in(&text_box, &cut, (lv_point_t) { record_get_padding(r), record_get_padding(r) }));
 }
 
-/* A record's text in `box` as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis
+/* A record's text in `box`: wrapped at its box unless it never wraps, "..." where an ellipsis
  * text is taller than its box (text_dots_in()), clipped at the box's foot, on every side for a clip. */
 /* @cost O(bytes) per draw; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
+/* @lv-obj-del FX1 text_draw,text_event: lv_obj_get_content_width lv_obj_get_content_coords lv_obj_init_draw_label_dsc lv_obj_event_base -> tree_label_draw */
+/* @lv-obj-del D2b run_align: lv_obj_calculate_style_text_align -> tree_label_draw */
+/* @lv-obj-del D2b run_draw: lv_obj_init_draw_label_dsc lv_obj_get_style_text_opa lv_obj_get_style_text_color -> tree_label_draw */
+/* @lv-obj-del D2b run_draw: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space lv_obj_get_style_text_decor -> tree_label_draw */
+/* @lv-obj-del D2b run_draw: lv_obj_get_style_text_align -> tree_label_draw */
+/* @lv-obj-del D2b runs_draw: lv_obj_redraw lv_obj_has_flag lv_obj_get_ext_draw_size*2 -> tree_label_draw */
+/* @lv-obj-del D2b run_move: lv_obj_invalidate_area*2 -> tree_label_draw */
 static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *box)
 {
     lv_area_t clip;
@@ -161,6 +177,8 @@ static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
 /* A label's text in the record's box inside its padding and border (tree_label_draw). False: `r` is no label and the
  * caller draws its text. */
 /* @cost O(bytes) per draw; as tree_label_draw */
+/* @lv-obj-del FX1 text_is: lv_obj_check_type -> tree_draw_label */
+/* @lv-obj-del D2b text_run_is: lv_obj_check_type -> tree_draw_label */
 static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *outer)
 {
     if (r->kind != TK_LABEL) return false;
@@ -239,7 +257,7 @@ static bool tree_content_sized(const tree_node_t *r, bool horizontal)
 static bool tree_lags(const tree_node_t *box, bool horizontal)
 {
     bool flows = (box->kind == TK_ROW || box->kind == TK_COL) && !tree_grid(box);
-    return flows && record_get_align(box) != 0xFF && record_get_align(box) != LV_FLEX_ALIGN_START && !tree_content_sized(box, horizontal);
+    return flows && record_get_align(box) != 0xFF && record_get_align(box) != ALIGN_START && !tree_content_sized(box, horizontal);
 }
 
 /* share_of() on a record that asks its hugging parent for `size`: a share, worked out of the parent's side once that
@@ -681,12 +699,11 @@ static uint16_t tree_cell_walk(const tree_node_t *r, uint16_t k, int columns, tr
     return k;
 }
 
-/* A child's place in its cell, lv_grid's item_repos(): at its start, its end, or centred, its margins `before` and
- * `after` it. */
-static int32_t tree_cell_offset(lv_grid_align_t fit, int32_t cell, int32_t size, int32_t before, int32_t after)
+/* A child's place in its cell: at its start, its end, or centred, its margins `before` and `after` it. */
+static int32_t tree_cell_offset(align_t fit, int32_t cell, int32_t size, int32_t before, int32_t after)
 {
-    if (fit == LV_GRID_ALIGN_CENTER) return (cell - size) / 2 + (before - after) / 2;
-    return fit == LV_GRID_ALIGN_END ? cell - size - after : before;
+    if (fit == ALIGN_CENTER) return (cell - size) / 2 + (before - after) / 2;
+    return fit == ALIGN_END ? cell - size - after : before;
 }
 
 /* Whether a row scrolls down, across its flow (`scroll: y` on a row: its wrapped tracks, or its one track's height); a
@@ -715,10 +732,9 @@ static void tree_extent_keep(tree_node_t *r, const tree_flow_t *f, int32_t longe
     else if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) record_set_extent(r, (int16_t) longest);
 }
 
-/* lv_grid's placement: equal columns over the content's width, each shown child in the cell grid_place() gives it,
+/* A grid's placement: equal columns over the content's width, each shown child in the cell grid_place() gives it,
  * as wide as its cell where it stretches; then the rows (tree_grid_rows), each child as high as its row where it
- * stretches, else placed in the cell by the grid's alignment. A stretch is the cell's size whatever a bound says, as
- * in LVGL. The tracks start at the content's start, less the offset of a grid that scrolls down its rows. */
+ * stretches, else placed in the cell by the grid's alignment. A stretch is the cell's size whatever a bound says. The tracks start at the content's start, less the offset of a grid that scrolls down its rows. */
 /* @cost O(nodes x depth) per layout; as tree_grid_rows; the children walked twice, a third time where the grid scrolls (tree_reach_down); bounded: tree_measure walks each child's subtree, together the grid's */
 static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
 {
@@ -728,7 +744,7 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
     tree_cells_t widths = { 0 }, cells = { 0 };
     for (uint16_t k = tree_cell_walk(r, TREE_NONE, columns, &widths); k != TREE_NONE; k = tree_cell_walk(r, k, columns, &widths)) {
         tree_node_t *q = &s_tree.n[k];   /* widths first: a height may follow from one */
-        if (tree_cell_fit(q, true) == LV_GRID_ALIGN_STRETCH)
+        if (tree_cell_fit(q, true) == ALIGN_STRETCH)
             q->w = (int16_t) (tree_tracks_span(width, widths.placed_column, widths.span, record_get_gap(r)) - tree_margin_sum(q, true));
     }
     int rows = tree_grid_rows((uint16_t) (r - s_tree.n), f->ch, height);
@@ -738,7 +754,7 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
         tree_node_t *q = &s_tree.n[k];
         int placed_row = LV_MIN(cells.placed_row, rows - 1);
         int32_t cell_w = tree_tracks_span(width, cells.placed_column, cells.span, record_get_gap(r)), cell_h = height[placed_row];
-        q->h = (int16_t) (tree_cell_fit(q, false) == LV_GRID_ALIGN_STRETCH ? cell_h - tree_margin_sum(q, false) : tree_measure(k, false, f->ch));
+        q->h = (int16_t) (tree_cell_fit(q, false) == ALIGN_STRETCH ? cell_h - tree_margin_sum(q, false) : tree_measure(k, false, f->ch));
         q->x = (int16_t) (f->cx + tree_track_start(width, cells.placed_column, record_get_gap(r))
                           + tree_cell_offset(tree_cell_fit(q, true), cell_w, q->w, tree_margin(q, 3), tree_margin(q, 1)));
         q->y = (int16_t) (top + tree_track_start(height, placed_row, record_get_gap(r))
@@ -826,17 +842,17 @@ static void tree_rewrapped(const tree_flow_t *f, const tree_track_t *t)
         if (tree_rewraps(&s_tree.n[k], f->row) && s_tree_relayout && tree_measure(k, false, f->ch) != s_tree.n[k].h) tree_relayout_from(s_tree.n[k].parent);
 }
 
-static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t size, int32_t before, int32_t after)
+static int32_t tree_cross_offset(align_t cross, int32_t track, int32_t size, int32_t before, int32_t after)
 {
-    if (cross == LV_FLEX_ALIGN_CENTER) return (((track + 1) & ~1) - size) / 2 + (before - after) / 2;
-    return cross == LV_FLEX_ALIGN_END ? track - size - after : before;
+    if (cross == ALIGN_CENTER) return (((track + 1) & ~1) - size) / 2 + (before - after) / 2;
+    return cross == ALIGN_END ? track - size - after : before;
 }
 
 /* One track placed: justify along the flow from `start`, each child across its track by `cross` at `track_at`. The
  * length the children took with the gaps between them: more than `extent` where clamped grow children overflow. */
 /* @cost O(children) per track; bounded: tree_next_shown skips hidden children only */
 static int32_t tree_place_track(const tree_node_t *r, const tree_flow_t *f, const tree_track_t *t, int32_t extent, int32_t start,
-                                int32_t track_at, lv_flex_align_t cross)
+                                int32_t track_at, align_t cross)
 {
     int32_t gap = 0;
     runs_place((lv_flex_align_t) record_get_justify(r), f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
@@ -871,7 +887,7 @@ static int32_t tree_tracks_total(const tree_node_t *r, const tree_flow_t *f, uin
 /* Every track placed in turn from `track_at`, the gap between them; the longest track's extent along the flow. */
 /* @cost O(children) per layout; as tree_track, tree_grow_shares and tree_place_track over the tracks; bounded: each child is in one track */
 static int32_t tree_place_tracks(const tree_node_t *r, const tree_flow_t *f, uint16_t first, int32_t room, int32_t start, int32_t track_at,
-                                 int32_t track_gap, lv_flex_align_t cross)
+                                 int32_t track_gap, align_t cross)
 {
     int32_t extent_max = 0;
     for (uint16_t head = first; head != TREE_NONE;) {
@@ -924,18 +940,21 @@ __attribute__((noinline)) static int32_t tree_virt_place(const tree_virt_t *v, c
  * track by `align` (centred when unstated, on lv_flex.c's even track), `justify` along the flow; a scroller's offset
  * applied along the flow, or to a row's tracks where it scrolls down across it. */
 /* @cost O(children) per layout; the children walked twice, once per pass over the tracks, and once more where a row scrolls down (tree_reach_down); bounded: tree_track reads each child once a pass */
+/* @lv-obj-del D2b runs_gap: lv_obj_get_style_pad_column lv_obj_get_style_pad_row -> tree_place_flow */
+/* @lv-obj-del D2b runs_track_place: lv_obj_get_style_height lv_obj_get_style_width lv_obj_get_style_flex_track_place -> tree_place_flow */
+/* @lv-obj-del D2b runs_lay: lv_obj_get_content_coords lv_obj_get_style_flex_main_place lv_obj_get_style_flex_cross_place -> tree_place_flow */
 static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
 {
     int32_t room = f->row ? f->cw : f->ch, cross_room = f->row ? f->ch : f->cw;
     bool unstated = record_get_align(r) == 0xFF;
-    lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) record_get_align(r);
+    align_t cross = unstated ? ALIGN_CENTER : (align_t) record_get_align(r);
     bool hugs_across = (f->row ? r->h_spec : r->w_spec) == TS_HUG && !tree_layout_sizes(r, !f->row);   /* as lv_flex reads w_layout */
-    lv_flex_align_t tracks_place = unstated || hugs_across ? LV_FLEX_ALIGN_START : cross;
+    align_t tracks_place = unstated || hugs_across ? ALIGN_START : cross;
     int32_t count = 0;
     uint16_t first = tree_first_shown(r);
     int32_t total = tree_tracks_total(r, f, first, room, &count);
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
-    runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
+    runs_place((lv_flex_align_t) tracks_place, cross_room, total, count, &track_at, &track_gap);
     track_gap += record_get_gap(r);
     bool down = tree_scrolls_across(r);
     int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? record_get_scroll(r) : 0;
@@ -1005,8 +1024,8 @@ static void tree_layers_layout(void)
         tree_layout(scrim);
         const tree_node_t *over = &s_tree.n[scrim];
         tree_node_t *sheet = &s_tree.n[over->first];
-        if (record_get_justify(sheet) == LV_FLEX_ALIGN_START) continue;
-        bool centred = record_get_justify(sheet) == LV_FLEX_ALIGN_CENTER;
+        if (record_get_justify(sheet) == ALIGN_START) continue;
+        bool centred = record_get_justify(sheet) == ALIGN_CENTER;
         sheet->x = (int16_t) (centred ? over->w / 2 - sheet->w / 2 : 0);
         sheet->y = (int16_t) (centred ? over->h / 2 - sheet->h / 2 : over->h - sheet->h);
         tree_layout(over->first);

@@ -392,7 +392,6 @@ PORT_NAMES = {
 #    about.
 DOUBLE = [
     "panel/test/lvmock/",
-    "panel/test/test_lumilang_algo.c",
     # UI-58: whether two component instances rebuilt, read beside lvmock_serial(), and by_id().
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group

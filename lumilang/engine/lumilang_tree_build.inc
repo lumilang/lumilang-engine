@@ -113,7 +113,7 @@ static bool tree_record_room(void)
 }
 
 /* A placeholder's record, as build_placeholder() makes its object: LVGL's default card of 24 px filled `danger`, with
- * the theme card's radius and border (box_look_made() keeps both); no key of its node is read. Its warning and the
+ * the theme card's radius and border (s_box keeps both); no key of its node is read. Its warning and the
  * report's count are filed when it is built to be shown, as the object's are. False: no room for the block its border
  * is kept in. */
 static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -331,7 +331,9 @@ static void record_set_keys(tree_node_t *record, uint32_t keys)
     if (!(keys & (keys - 1u))) record->keys = (uint8_t) (1 + __builtin_ctz(keys));
     else if (record->keys >= TREE_KEYS_SLOT) s_tree.key_sets[record->keys - TREE_KEYS_SLOT] = keys;
     else {
+        uint16_t page = s_tree.page.record, at = (uint16_t) (record - s_tree.n);
         uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
+        if (at >= s_tree.page.mark.count || at + 1u == page) s_tree.page.record = page;   /* the page's own slot, which its cut takes with it */
         if (kept) *kept = keys;
         record->keys = (uint8_t) (kept ? TREE_KEYS_SLOT - 1u + s_tree.key_set_count : UINT8_MAX);
     }
