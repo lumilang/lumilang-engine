@@ -30,6 +30,11 @@ void lumilang_focus_cancel_edit(void);
 void lumilang_focus_ring(bool show);
 void lumilang_focus_ring_idles(bool on);
 void lumilang_focus_hold(bool held);
+/* The port's key read, run on LumiLang's key clock from now on (a read period of the display's refresh); a focus move
+ * inside it is a key's, which shows the ring. lumilang_keys_read() runs it now. False: no memory for the clock. */
+typedef void (*lumilang_keys_read_t)(void);
+bool lumilang_keys_start(lumilang_keys_read_t read);
+void lumilang_keys_read(void);
 /* The named layer (the navigation bar) is one stop: act enters it, back leaves; call it before the layer loads. */
 void lumilang_focus_group(const char *layer);
 

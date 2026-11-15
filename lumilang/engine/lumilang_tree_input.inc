@@ -80,7 +80,7 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
     if (pressed && (pressed->flags & TF_HOLD) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_tree.dragging && !s_press_claimed && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
         s_tree.held = true;
         tree_fire(c, pressed, LUMIK_HOLD);
-        lv_indev_wait_release(lv_indev_active());   /* as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
+        s_pointer.lost = true;   /* lumilang_input_cancel(), as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
     }
     if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
 }
@@ -130,22 +130,4 @@ static bool tree_takes_point(lv_point_t point)
     lv_point_t shift;
     int under;
     return tree_hit(point, &shift, &under) >= 0 || s_tree_input.scroller >= 0;
-}
-
-/* A container its caller left unclickable takes a press only where the records would: a blank part lets it through. */
-/* @cost O(nodes x depth + cands x cands x depth) per press; as tree_takes_point */
-static void tree_hit_test(lv_event_t *event)
-{
-    lv_hit_test_info_t *info = lv_event_get_param(event);
-    info->res = lumilang_keyboard_open() || tree_takes_point(*info->point);
-}
-
-/* The one object's press event: its phase and the pointer's point, one touch sample (focus: a display with no object
- * world calls tree_touch itself, once per sample, as the indev sends PRESSING for the hold timer). */
-/* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_touch */
-static void tree_press_cb(lv_event_t *e)
-{
-    lv_point_t p;
-    lv_indev_get_point(lv_indev_active(), &p);
-    tree_touch(lv_event_get_code(e), p);
 }

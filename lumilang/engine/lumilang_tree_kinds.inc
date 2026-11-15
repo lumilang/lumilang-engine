@@ -131,8 +131,9 @@ static tree_t *tree_enter_of_host(const void *hosted)
     return tree_enter(holder);
 }
 
-/* lv_obj_get_coords() and lv_obj_get_content_coords() of a hosted group: its record's box, and that inside its padding. */
+/* A hosted group's box: its record's, and that inside its padding. */
 /* @cost O(hosts) per call; as tree_group_record */
+/* @lv-obj-del FH1 tree_group_coords_in.arm: lv_obj_get_content_coords lv_obj_get_coords -> none */
 static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
     const tree_node_t *r = tree_host_record(group);
@@ -143,11 +144,12 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
     if (content) *content = (lv_area_t) { box.x1 + padding, box.y1 + padding, box.x2 - padding, box.y2 - padding };
 }
 
-/* lv_obj_invalidate_area() of a hosted group: the area cut by its record's box and every ancestor's, nothing while one
+/* A hosted group's repaint: the area cut by its record's box and every ancestor's, nothing while one
  * of them is hidden or while the group is being drawn. Into the owned refresh's list only from that refresh's own
- * frame step; anywhere else (a patch, LVGL's own refresh start) into LVGL's list, as the object's area goes, which
- * a refresh by LVGL draws and an owned refresh collects. */
+ * frame step; anywhere else (a patch, LVGL's own refresh start) into LVGL's list, which a refresh by LVGL
+ * draws and an owned refresh collects. */
 /* @cost O(hosts + depth + areas x areas) per call; as tree_group_record and tree_inv; depth <= LUMILANG_MAX_DEPTH */
+/* @lv-obj-del FH1 tree_group_invalidate_in.arm: lv_obj_invalidate_area -> none */
 static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *area)
 {
     if (s_tree_kinds.drawing) return;
@@ -156,7 +158,7 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
     if (!r || !tree_cut_up(r, &cut)) return;
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
-    else lv_inv_area(NULL, &cut);
+    else surface_dirty(&cut);
 }
 
 /* The text font and colour a hosted group's texts inherit: its record's. */
@@ -217,12 +219,12 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
     bool dynamic = false;
     s_tree_kinds.building = (uint16_t) (at + 1u);
     if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {   /* past a cap, logged there: the record is its box, as the object is */
-        s3_build(c, NULL, node);
+        s3_build(c, node);
         s_tree_kinds.building = 0;
         s_tree.n[at].flags |= TF_DYN;
         return true;
     }
-    shapes_t *group = shapes_make(c, NULL, node, &dynamic);
+    shapes_t *group = shapes_make(c, node, &dynamic);
     s_tree_kinds.building = 0;
     if (!group) return true;   /* past a limit or out of memory, logged there: the record is its box, as the object is */
     if (!tree_host_add(at, TK_SHAPES, group)) {
@@ -265,7 +267,7 @@ static void tree_groups_layout(const lv_obj_t *root)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
         if (tree->dead || tree->root != root || !tree->kinds.count) continue;
-        const lv_area_t glass = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+        const lv_area_t glass = surface_area();
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
@@ -293,8 +295,7 @@ static void tree_reading_moved(tree_node_t *r)
     tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
 }
 
-/* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
- * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range. */
+/* An ease slot's frame: the hosted groups it feeds read again at the next refresh, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range. */
 /* @cost O(hosts x binds + eases + readings x areas x areas) per frame; binds <= 8, as group_feeds, ease_find and tree_reading_moved; readings <= TREE_MAX */
 static void tree_kinds_eased(uint16_t binding, uint16_t scope)
 {
@@ -521,7 +522,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
     bool closed = s_tree.n[at].kind == TK_POLYGON;
-    line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
+    line_draw_t *line = line_draw_alloc(c, node, closed);
     if (!line || !tree_host_add(at, s_tree.n[at].kind, line)) {
         line_draw_free(line);
         tree_refused("memory");

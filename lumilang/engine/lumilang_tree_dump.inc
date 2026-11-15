@@ -494,7 +494,7 @@ static bool tree_dump_keyboard(int part, int rows, lumilang_dump_record_t *row)
     row->parent = part ? rows : -1;
     row->depth = 1 + part;
     row->grab_pad = row->item = row->record = -1;
-    row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+    row->area = surface_area();
     if (!part) return true;
     row->parent_box = row->area;
     keyboard_sheet_box(&row->area);
@@ -584,8 +584,8 @@ void lumilang_dump_plane(lv_obj_t *object, lumilang_dump_record_t *row)
 /* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record, tree_dump_fields and tree_dump_layers */
 bool lumilang_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
-    bool top = object == lv_layer_top();
-    tree_t *tree = tree_drawing(top ? lv_screen_active() : object);
+    bool top = object == surface_top();
+    tree_t *tree = tree_drawing(top ? surface_screen() : object);
     if (index < 0) return false;
     if (!tree) return top && tree_dump_layers(index, 0, row);
     tree_t *was = tree_enter(tree);
@@ -617,7 +617,7 @@ static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *chil
     if (list < 0 || list >= s_tree.count || !tree_virt_of((uint16_t) list)) return false;
     const tree_node_t *r = &s_tree.n[list];
     c->state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
-    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), c->active);
+    surface_classes(c->active);
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
     scope_read_in(c, r->scope);
     lumiv_t items = bound(c, lumiv_get_out(node, LUMIK_EACH)), kids = P(c, node, LUMIK_CHILDREN);
@@ -638,7 +638,7 @@ static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *chil
 /* @cost O(nodes x classes x items x keys + nodes x nodes x depth) per list; nodes = item 0's records, as tree_add, tree_layout_twice and tree_dump_fill */
 bool lumilang_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn emit)
 {
-    tree_t *tree = tree_drawing(object == lv_layer_top() ? lv_screen_active() : object);   /* layers: a sheet's list is the screen tree's */
+    tree_t *tree = tree_drawing(object == surface_top() ? surface_screen() : object);   /* layers: a sheet's list is the screen tree's */
     if (!tree) return false;
     tree_t *was = tree_enter(tree);
     ctx_t c = tree_ctx();

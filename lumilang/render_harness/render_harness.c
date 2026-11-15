@@ -70,7 +70,7 @@ static uint32_t tick_cb(void)
 }
 
 static lv_display_t *s_disp;
-static lv_indev_t *s_pointer;   /* --tap/--hold's finger, below */
+static lv_timer_t *s_pointer;   /* --tap/--hold's finger's clock, below */
 static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
@@ -95,7 +95,6 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
     if (s_disp) lv_display_delete(s_disp);
-    lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
     s_disp = lv_display_create(w, h);
     lv_display_set_color_format(s_disp, s_cf);
     lv_display_set_flush_cb(s_disp, flush_cb);
@@ -316,24 +315,27 @@ static void touch_parse(const char *spec, lv_event_code_t code)
 static lv_point_t s_pointer_at;
 static bool s_pointer_down, s_pointer_touched;
 
-static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
+/* The finger read now; its clock repeats the read only while it is down. */
+static void pointer_read(void)
 {
-    (void) indev;
-    lumilang_touch_sample(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
-    data->point = s_pointer_at;
-    data->state = s_pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    lumilang_input(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
+    if (s_pointer_down) lv_timer_resume(s_pointer);
+    else lv_timer_pause(s_pointer);
 }
 
-/* One for the process, as a board has: read when a touch says so, and by LVGL's timer only while pressed. */
+static void pointer_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    pointer_read();
+}
+
+/* One for the process, as a board has: read when a touch says so, and by its clock only while pressed. */
 static void pointer_open(void)
 {
     if (!s_pointer) {
-        s_pointer = lv_indev_create();
-        lv_indev_set_type(s_pointer, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(s_pointer, pointer_read);
-        lv_indev_set_mode(s_pointer, LV_INDEV_MODE_EVENT);
+        s_pointer = lv_timer_create(pointer_tick, LV_DEF_REFR_PERIOD, NULL);
+        lv_timer_pause(s_pointer);
     }
-    lv_indev_set_display(s_pointer, s_disp);
     s_pointer_touched = false;
 }
 
@@ -344,15 +346,11 @@ static const char *const s_key_roles[] = {
     [LUMILANG_KEY_JUMP_PREV] = "jump_prev", [LUMILANG_KEY_ACT] = "act", [LUMILANG_KEY_BACK] = "back", [LUMILANG_KEY_HOME] = "home",
     [LUMILANG_KEY_UP] = "up", [LUMILANG_KEY_DOWN] = "down", [LUMILANG_KEY_LEFT] = "left", [LUMILANG_KEY_RIGHT] = "right",
 };
-static lv_indev_t *s_keypad;
-
 static int s_key_pending = -1;   /* the role keypad_read() delivers on the next read, as a board's key driver does */
 
-/* LVGL marks a focus move a key's (FOCUS_KEY, which the ring is styled on) only while an indev is reading. */
-static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
+/* LumiLang marks a focus move a key's (the ring shows) only inside its key read. */
+static void keypad_read(void)
 {
-    (void) indev;
-    data->state = LV_INDEV_STATE_RELEASED;
     if (s_key_pending < 0) return;
     int role = s_key_pending;
     s_key_pending = -1;
@@ -366,13 +364,11 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
 
 static void keypad_open(void)
 {
-    if (!s_keypad) {
-        s_keypad = lv_indev_create();
-        lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
-        lv_indev_set_read_cb(s_keypad, keypad_read);
+    static bool started;
+    if (!started && lumilang_keys_start(keypad_read)) {
+        started = true;
         lumilang_focus_start(s_focus_animated, true);
     }
-    lv_indev_set_display(s_keypad, s_disp);
 }
 
 static bool touch_named(const struct touch *touch, const char *name)
@@ -385,7 +381,7 @@ static int64_t key_one(int64_t now, const struct touch *key)
     for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
         if (touch_named(key, s_key_roles[role])) {
             s_key_pending = role;
-            lv_indev_read(s_keypad);
+            lumilang_keys_read();
             return now;
         }
     }
@@ -429,17 +425,17 @@ static int64_t touch_one(int64_t now, const struct touch *t)
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
         return now;
     }
-    if (!s_pointer_touched) lv_timer_reset(lv_indev_get_read_timer(s_pointer));   /* a held press's reads keep their phase from the first touch */
+    if (!s_pointer_touched) lv_timer_reset(s_pointer);   /* a held press's reads keep their phase from the first touch */
     s_pointer_touched = true;
     s_pointer_down = t->code != LV_EVENT_RELEASED;
-    lv_indev_read(s_pointer);
+    pointer_read();
     if (t->code != LV_EVENT_CLICKED && t->code != LV_EVENT_LONG_PRESSED) return now;   /* --down, --move: the finger stays; --up: lifted */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
-        lv_indev_read(s_pointer);
+        pointer_read();
     }
     s_pointer_down = false;
-    lv_indev_read(s_pointer);
+    pointer_read();
     return now;
 }
 
@@ -644,7 +640,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     uint32_t frames0, visits0;
     (void) lumilang_looks_debug(&n0, &n0, &frames0, &visits0, &n0);
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);

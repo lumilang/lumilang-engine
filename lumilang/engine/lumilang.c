@@ -57,6 +57,17 @@ static const char *TAG = "lumilang";
 #ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */
 #pragma GCC optimize("Os")
 #endif
+/* The pointer as LumiLang's dispatch (lumilang_input()) keeps it: the finger, its last move and the moves the release speed
+ * is read from, as LVGL's input device kept them (LV_INDEV_VECT_HIST_SIZE). */
+#define POINTER_MOVES 8
+static struct {
+    lv_point_t at, move, moves[POINTER_MOVES];
+    uint32_t ms, moved_ms[POINTER_MOVES];
+    uint8_t next;
+    bool down, lost, sending;   /* sending: inside a dispatch, where a tap is a finger's */
+} s_pointer;
+static bool s_keys_reading;   /* inside the port's key read: a focus move is a key's (key_moves) */
+
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
 #include "lumilang_value.inc"
@@ -134,13 +145,11 @@ static const group_hooks_t s_group_hooks = {
 };
 static const tree_compose_hooks_t s_tree_compose = {
     .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .clip_of = tree_clip_of,
-    .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw,
+    .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw, .copy_moved = tree_copy_moved,
 };
 static const tree_looks_hooks_t s_tree_looks = {
     .relayout = tree_relayout, .timer_run = tree_timer_run, .window = tree_virt_window,
-#if LUMILANG_TREE_REFR
     .refr_whole_screen = tree_refr_whole_screen,
-#endif
 };
 static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
 static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost };
@@ -161,7 +170,7 @@ void lumilang_scroll_hold(bool hold)
 /* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_gather and tree_scroll_ends */
 unsigned lumilang_claims_at(int32_t x, int32_t y)
 {
-    tree_t *tree = tree_drawing(lv_screen_active());
+    tree_t *tree = surface_tree();
     if (!tree) return 0;
     tree_t *was = tree_enter(tree);
     tree_gather((lv_point_t) { x, y });
@@ -180,7 +189,7 @@ unsigned lumilang_claims_at(int32_t x, int32_t y)
 /* @cost O(trees + nodes x areas x areas) per call; as tree_drawing and tree_shift */
 void lumilang_screen_shift(int32_t dx)
 {
-    tree_t *tree = tree_drawing(lv_screen_active());
+    tree_t *tree = surface_tree();
     if (!tree || !tree->count) return;
     tree_t *was = tree_enter(tree);
     dx = tree_clamp(INT16_MIN, dx, INT16_MAX);
@@ -599,15 +608,12 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_all(&c, c.styles);
 
-    /* Only the opaque bar is inset, and before the children so
-     * the flow lays out inside it; not the layers' plane, whose every layer has the whole glass. @req UI-4 @req UI-162 */
-    lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
-
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
     /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
+    /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
@@ -685,10 +691,9 @@ static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
-    s_theme_literal = false;
     s_building++;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
-    if (err == LUMILANG_OK) lv_obj_update_layout(scr);
+    /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p->scopes);
     if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
@@ -701,16 +706,13 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 
-/* Called once the screen is loaded and built, never before. build() hands each
- * node's id straight to lv_obj_set_user_data() and the dump reads it back, so
- * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
- * leaves those dangling, and it reads fine until something else allocates in
- * between: `espsim tree` reported names like "$E?$E?tle". */
+/* Called once the screen is loaded and built: records point into the document, so it must outlive the call. */
 /* @cost O(trees) per screen build; as tree_covers_delete */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
+    /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
-    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
+        lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
 
     s_screen_described = true;   /* a build that gave up halfway never gets here */
@@ -771,15 +773,16 @@ const char *lumilang_err_name(lumilang_err_t code)
 static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
 
 /* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
-/* The ground in the theme's page colour, and its words centred and wrapping in 90 % of the screen, in body font and ink. */
-/* @cost O(w x h + bytes) per draw; as lv_draw_rect, lv_text_get_size and lv_draw_label */
+/* The ground, the theme's background, and its words, centred and wrapping in 90 % of the screen, in its body font and ink. */
+/* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
 static void ground_draw(lv_event_t *event)
 {
     lv_obj_t *screen = lv_event_get_current_target(event);
+    const lv_area_t *glass = &screen->coords;
     lv_draw_rect_dsc_t ground;
     lv_draw_rect_dsc_init(&ground);
     ground.bg_color = token_by_id(LUMIVV_BG);
-    lv_draw_rect(lv_event_get_layer(event), &ground, &screen->coords);
+    lv_draw_rect(lv_event_get_layer(event), &ground, glass);
     if (!s_said) return;
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
@@ -789,7 +792,6 @@ static void ground_draw(lv_event_t *event)
     label.align = LV_TEXT_ALIGN_CENTER;
     label.text = s_said;
     label.text_static = 1;
-    const lv_area_t *glass = &screen->coords;
     int32_t width = lv_area_get_width(glass) * 90 / 100;
     lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
     lv_area_t box;
@@ -1079,7 +1081,7 @@ static bool same_document(const char *json)
  * whose sheet caller must build. */
 static bool same_keys(void)
 {
-    return s_tracked_scr && s_tracked_scr == lv_screen_active() && s_have_last_report &&
+    return surface_shows(s_tracked_scr) && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
@@ -1255,7 +1257,7 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty screen; `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
+/* An empty screen, grounded by tree_ground(); `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
@@ -1269,13 +1271,6 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
 }
 
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
-
-/* The screen up is the retained document's, so it can be built again from that tree. */
-static bool retained_up(void)
-{
-    lv_obj_t *up = lv_screen_active();
-    return s_doc_owned && up && up == s_tracked_scr;
-}
 
 /* The retained document built again against a new state, its tree reused rather than its text parsed a second time
  * beside it (#3139); a refused build puts the previous state's screen back. @req DEV-3 @req DEV-9 */
@@ -1405,7 +1400,6 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (err != LUMILANG_OK) return err;
 
     adopt_screen(scr, p, report);
-    zone_install();
 #if PANEL_PYTHON
     if (s_python_hook) s_python_hook(PYTHON_START, NULL);
 #endif
@@ -1561,7 +1555,7 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
 /* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
 /* @lv-obj-del DC1 recolour_tree: lv_obj_invalidate -> recolour_records */
-/* @lv-obj-del RT1 recolour_styles: lv_obj_get_local_style_prop lv_obj_set_local_style_prop -> recolour_records */
+/* @lv-obj-del RT1 recolour_styles,recolour_tree: lv_obj_get_local_style_prop lv_obj_set_local_style_prop -> recolour_records */
 /* @lv-obj-del RT1 paint_recolour,recolour_tree: lv_obj_invalidate lv_obj_get_child_count lv_obj_get_child -> recolour_records */
 static void recolour_records(const recolour_t *r)
 {
@@ -1580,22 +1574,21 @@ static void recolour_records(const recolour_t *r)
     }
 }
 
-/* @cost O(tokens^2 + trees x hosts x (shapes + runs x looks)) per retheme; tokens = n; as recolour_records; bounded: recolour() walks the theme's few tokens */
+/* The retained document built again at this state, which draws the new theme (records keep no copy of each colour to
+ * recolour, DEC-264); with none up, the live trees' hosts recoloured and the glass repainted for the ground. */
+/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x (shapes + runs x looks)) per retheme; as lumilang_refresh_now and recolour_records */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
-    /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
-    bool split = s_theme_literal || LUMILANG_RECORDS;   /* records keep no copy of each colour to recolour: a fresh build at this state draws the theme (DEC-264) */
-    for (int i = 0; i < n && !split; i++)
-        for (int j = i + 1; j < n && !split; j++) split = from[i] == from[j] && to[i] != to[j];
-    if (split && s_doc_owned && s_tracked_scr == lv_screen_active()) {
+    if (retained_up()) {
         lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
         return true;
     }
     recolour_t r = {from, to, n};
     recolour_records(&r);
-    lv_inv_area(NULL, &lv_screen_active()->coords);   /* a said ground reads the theme as it draws */
-    lv_refr_now(NULL);
+    lv_area_t glass = surface_area();
+    surface_dirty(&glass);   /* the ground is token_by_id(LUMIVV_BG) at draw time */
+    lumilang_refresh_now();
     return false;
 }
 
@@ -1608,7 +1601,6 @@ void lumilang_unload(void)
     lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
     screen_replace(screen, old);   /* ours: on_screen_deleted() forgets the document */
     if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
-    hold_compact(0);
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();
@@ -1673,7 +1665,7 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
     s_layers.loading = (uint8_t) (layer + 1);   /* focus: the stops it builds are this layer's */
     s_building++;
     err = render_tree(plane, &p, report, false, false);
-    if (err == LUMILANG_OK) lv_obj_update_layout(plane);
+    /* @lv-obj-del UL1 layer_build.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p.scopes);
     if (err == LUMILANG_OK) err = built_room(plane, report->nodes, mark);
@@ -1738,7 +1730,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
         s_wr_on = s_server_pass = false;
         if (patched) {
             luminode_free(was);   /* only now: write_mask() diffs it */
-            lv_obj_update_layout(s_sheets[slot].at);
+            /* @lv-obj-del UL1 sheet_patch.arm: lv_obj_update_layout -> none */
             return LUMILANG_OK;
         }
         sheet->state = was;   /* records the failed patch left may point into it: the build frees it */
@@ -1865,24 +1857,147 @@ static void layer_plane_event(lv_event_t *event)
         s_layers.up = 0;
         s_layers.plane = NULL;   /* first: tree_container_drop() then drops every tree on it */
         layers_drop(lv_event_get_target_obj(event));
-    } else if (code == LV_EVENT_HIT_TEST) {
-        lv_hit_test_info_t *info = lv_event_get_param(event);
-        info->res = false;
-        for (int layer = s_layers.count - 1; layer >= 0 && !info->res; layer--) {
-            tree_t *tree = layer_tree(layer), *was = tree ? tree_enter(tree) : NULL;
-            info->res = tree && tree_takes_point(*info->point);
-            s_layers.pressed = info->res ? (uint8_t) (layer + 1) : 0;
-            if (tree) tree_leave(was);
-        }
     } else if (code == LV_EVENT_DRAW_MAIN) {
-        for (int layer = LV_MAX(layer_cover(), 0); layer < s_layers.count; layer++) {
-            tree_t *tree = layer_tree(layer);
-            if (tree) tree_sheet_on(tree, event);
-        }
-    } else if (s_layers.pressed) {
-        tree_t *tree = layer_tree(s_layers.pressed - 1);
-        if (tree) tree_sheet_on(tree, event);
+        layers_draw(lv_event_get_layer(event));   /* LVGL's walk: a screen with no record tree */
     }
+}
+
+/* ----------------------------------------------------------------------------------------------- the pointer -- */
+
+#define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the board-settings test's taps */
+static lumilang_input_filter_t s_input_filters[LUMILANG_INPUT_FILTERS];
+static tree_t *s_pointer_tree;   /* the press's, kept to the lift wherever the finger goes, as LVGL's PRESS_LOCK kept it */
+
+bool lumilang_input_filter(lumilang_input_filter_t filter)
+{
+    for (int slot = 0; slot < LUMILANG_INPUT_FILTERS; slot++) {
+        if (!s_input_filters[slot]) s_input_filters[slot] = filter;
+        if (s_input_filters[slot] == filter) return true;
+    }
+    return false;
+}
+
+void lumilang_input_cancel(void)
+{
+    s_pointer.lost = true;
+}
+
+static lumilang_pointer_read_t s_pointer_read;
+static lv_timer_t *s_pointer_clock;
+
+static void pointer_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    s_pointer_read();
+}
+
+bool lumilang_pointer_start(lumilang_pointer_read_t read)
+{
+    if (!s_pointer_clock && !(s_pointer_clock = lv_timer_create(pointer_tick, LV_DEF_REFR_PERIOD, NULL))) return false;
+    s_pointer_read = read;
+    return true;
+}
+
+bool lumilang_pointer_reads(uint32_t period_ms)
+{
+    if (s_pointer_clock && period_ms) lv_timer_set_period(s_pointer_clock, period_ms);
+    return s_pointer_clock;
+}
+
+/* -------------------------------------------------------------------------------------------------- the keys -- */
+
+static lumilang_keys_read_t s_keys_read;
+
+void lumilang_keys_read(void)
+{
+    if (!s_keys_read) return;
+    s_keys_reading = true;
+    s_keys_read();
+    s_keys_reading = false;
+}
+
+static void keys_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    lumilang_keys_read();
+}
+
+bool lumilang_keys_start(lumilang_keys_read_t read)
+{
+    if (!s_keys_read && !lv_timer_create(keys_tick, LV_DEF_REFR_PERIOD, NULL)) return false;   /* an input device's read period */
+    s_keys_read = read;
+    return true;
+}
+
+/* One phase of the press to its tree; a tree a document swap freed mid-press hears nothing more. */
+/* @cost O(trees + nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as tree_touch; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void pointer_send(lv_event_code_t code)
+{
+    tree_t *tree = s_tree_list;
+    while (tree && tree != s_pointer_tree) tree = tree->next;
+    if (!tree || tree->dead) return;
+    tree_t *was = tree_enter(tree);
+    if (tree_live(tree)) {
+        if (tree_contained(tree)) tree_container_follow();
+        s_pointer.sending = true;
+        tree_touch(code, s_pointer.at);
+        s_pointer.sending = false;
+    }
+    tree_leave(was);
+}
+
+/* Whose press one at `point` is: the topmost layer whose records take it, else the screen's records. */
+/* @cost O(layers x (nodes x depth + cands x cands x depth)) per press; layers <= LUMILANG_LAYERS, as tree_takes_point */
+static tree_t *pointer_target(lv_point_t point)
+{
+    for (int layer = s_layers.count - 1; layer >= 0; layer--) {
+        tree_t *tree = layer_tree(layer);
+        if (!tree) continue;
+        tree_t *was = tree_enter(tree);
+        bool takes = tree_takes_point(point);
+        tree_leave(was);
+        if (takes) return tree;
+    }
+    return surface_tree();
+}
+
+/* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
+/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
+{
+    lumilang_sample_t sample = { x, y, ms, down };
+    for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
+    zone_filter(&sample);   /* last: the flip sees the lift the filters leave */
+    if (!sample.down && !s_pointer.down) {   /* an idle read: no press to rotate or send */
+        s_pointer.lost = false;
+        return;
+    }
+    lv_point_t point = { sample.x, sample.y };
+    lv_display_t *display = lv_display_get_default();
+    if (display) lv_display_rotate_point(display, &point);
+    bool was_down = s_pointer.down;
+    s_pointer.down = sample.down;
+    if (!sample.down) {
+        s_pointer.at = point;
+        if (was_down) pointer_send(s_pointer.lost ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
+        s_pointer_tree = NULL;
+        s_pointer.lost = false;
+        return;
+    }
+    if (s_pointer.lost) return;
+    if (!was_down) {
+        s_pointer.at = point;
+        s_pointer_tree = pointer_target(point);
+        pointer_send(LV_EVENT_PRESSED);
+        if (s_pointer.lost) return;
+    }
+    s_pointer.move = (lv_point_t) { point.x - s_pointer.at.x, point.y - s_pointer.at.y };
+    s_pointer.at = point;
+    s_pointer.ms = sample.ms;
+    s_pointer.moves[s_pointer.next] = s_pointer.move;
+    s_pointer.moved_ms[s_pointer.next] = sample.ms;
+    s_pointer.next = (uint8_t) ((s_pointer.next + 1) % POINTER_MOVES);
+    pointer_send(LV_EVENT_PRESSING);
 }
 
 /* Out of the event that closed a layer, or after a refused load: what the system layer holds that no layer holds up. */
@@ -1903,7 +2018,6 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     lv_obj_t *plane = s_layers.plane;
     if (!plane && (plane = lv_layer_sys())) {
         lv_obj_add_event_cb(plane, layer_plane_event, LV_EVENT_ALL, NULL);
-        lv_obj_add_flag(plane, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_PRESS_LOCK));
         s_layers.plane = plane;
     }
     if (!plane) return LUMILANG_ERR_INVALID_ARG;
@@ -1987,6 +2101,15 @@ void lumilang_redraw(void)
 {
     int width, height;
     if (lumilang_display_size(&width, &height)) lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
+}
+
+/* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per call; as refresh_frame_cb */
+void lumilang_refresh_now(void)
+{
+    lv_anim_refr_now();
+    lv_display_t *display = lv_display_get_default();
+    lv_timer_t *timer = display ? lv_display_get_refr_timer(display) : NULL;
+    if (timer) refresh_frame_cb(timer);   /* not yet taken: falls back to LVGL's walk, as lv_refr_now() */
 }
 
 lumilang_guard_t lumilang_guard(void)
