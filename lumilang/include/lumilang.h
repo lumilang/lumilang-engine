@@ -39,7 +39,6 @@ const char *lumilang_err_name(lumilang_err_t code);
 
 /* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here. @req UI-55 */
 const char *lumilang_obj_id(const lv_obj_t *o);
-void lumilang_obj_set_id(lv_obj_t *o, const char *id);
 
 /* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
  * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are

@@ -70,7 +70,6 @@ enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
 
 static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
-static inline bool st_box(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_BOX; }
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
 /* The first of a record's pairs in group_kept(), KEPT_FINE set for floats, or -1 if its points are a document node's (or it
  * is a box or a text). */

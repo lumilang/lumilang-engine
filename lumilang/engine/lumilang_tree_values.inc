@@ -214,6 +214,7 @@ static uint16_t tree_dump_after(uint16_t at)
 /* The first record of the entered tree as it is drawn that the document calls `id` (a repeated record's instance by its
  * id_N): `shown` and before the layers, as the dump lists it, else any built, as a route anchors; TREE_NONE none. */
 /* @cost O(nodes x (depth + frames + len)) per lookup; nodes <= TREE_MAX, as tree_after, tree_frame_enter and tree_node_id */
+/* @lv-obj-del DC2 lumilang_obj_set_id: lv_obj_set_user_data -> tree_named */
 static uint16_t tree_named(const char *id, size_t length, bool shown)
 {
     ctx_t c = tree_ctx();
