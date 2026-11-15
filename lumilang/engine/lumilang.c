@@ -763,43 +763,12 @@ const char *lumilang_err_name(lumilang_err_t code)
     }
 }
 
-static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
-
-/* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
-/* The ground, the theme's background, and its words, centred and wrapping in 90 % of the screen, in its body font and ink. */
-/* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
-static void ground_draw(lv_event_t *event)
-{
-    lv_obj_t *screen = lv_event_get_current_target(event);
-    const lv_area_t *glass = &screen->coords;
-    lv_draw_rect_dsc_t ground;
-    lv_draw_rect_dsc_init(&ground);
-    ground.bg_color = token_by_id(LUMIVV_BG);
-    lv_draw_rect(lv_event_get_layer(event), &ground, glass);
-    if (!s_said) return;
-    lv_draw_label_dsc_t label;
-    lv_draw_label_dsc_init(&label);
-    label.base.layer = lv_event_get_layer(event);
-    label.font = font_role_v(scaled_role_v(LUMIVV_BODY));
-    label.color = token_by_id(LUMIVV_FG);
-    label.align = LV_TEXT_ALIGN_CENTER;
-    label.text = s_said;
-    label.text_static = 1;
-    int32_t width = lv_area_get_width(glass) * 90 / 100;
-    lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
-    lv_area_t box;
-    box.x1 = glass->x1 + lv_area_get_width(glass) / 2 - width / 2;   /* centred as LVGL centres a child: each half truncated */
-    box.y1 = glass->y1 + lv_area_get_height(glass) / 2 - label.text_size.y / 2;
-    box.x2 = box.x1 + width - 1;
-    box.y2 = box.y1 + label.text_size.y - 1;
-    lv_draw_label(label.base.layer, &label, &box);
-}
-
-/* A fresh `screen` as the ground, saying `text`: what a screen says with no document on it, with no object or record. */
+/* The ground saying `text` with no document up: no object or record holds it; LumiLang's frame draws it (tree_refr_ground). */
 /* @cost O(bytes) per call; as text_keep */
-static void ground_say(lv_obj_t *screen, const char *text)
+static void ground_say(const char *text)
 {
-    lv_obj_add_event_cb(screen, ground_draw, LV_EVENT_DRAW_MAIN, NULL);
+    /* @lv-obj-del GF1 ground_say.arm: lv_obj_add_event_cb -> tree_frame_take */
+    tree_frame_take();
     text_keep(&s_said, text);
 }
 
@@ -817,7 +786,7 @@ static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err
     lv_obj_clean(screen);
     snprintf(lumilang_text_scratch, LUMILANG_TEXT_MAX + 1, "Screen refused: %s\nPrevious screen not restored: %s",
              lumilang_err_name(refused), lumilang_err_name(restore));
-    ground_say(screen, lumilang_text_scratch);
+    ground_say(lumilang_text_scratch);
 }
 
 /* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; as tree_eased and tree_turns_eased */
@@ -1591,7 +1560,7 @@ void lumilang_unload(void)
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();
     /* @lv-obj-del SF1 lumilang_unload.arm: lv_obj_has_flag lv_obj_add_flag -> none */
-    ground_say(screen, "");   /* after the document's widgets went, so its words are not between them in the pool */
+    ground_say("");   /* after the document's widgets went, so its words are not between them in the pool */
     s_unloaded = true;
 }
 
@@ -2097,7 +2066,7 @@ void lumilang_refresh_now(void)
     lv_anim_refr_now();
     lv_display_t *display = lv_display_get_default();
     lv_timer_t *timer = display ? lv_display_get_refr_timer(display) : NULL;
-    if (timer) refresh_frame_cb(timer);   /* not yet taken: falls back to LVGL's walk, as lv_refr_now() */
+    if (timer) refresh_frame_cb(timer);   /* LumiLang's frame even before it is taken: with no record screen up, the ground's */
 }
 
 lumilang_guard_t lumilang_guard(void)
