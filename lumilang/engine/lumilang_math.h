@@ -282,21 +282,28 @@ FIXED_INLINE int32_t fixed_multiply_round(int32_t first, int32_t second, unsigne
     return fixed_wide_round(high, low, shift);
 }
 
-/* floor(`factor` x `magnitude` / `whole`) modulo 2^32 in 32 bits, for 0 < `whole` < 2^31: the multiplier split at the
- * divisor, then the remainder's share: one division where factor x rest fits a word, else a restoring step a bit of factor. */
-static inline uint32_t lumim_scale_magnitude(uint32_t factor, uint32_t magnitude, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
+/* floor(`factor` x `part` / `whole`) for `part` < `whole` < 2^31, in 32 bits: one division where the product fits a
+ * word, else a restoring step a bit of factor. No call, so a caller stays a leaf. */
+FIXED_INLINE uint32_t lumim_share_of(uint32_t factor, uint32_t part, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
 {
-    uint32_t rest = magnitude % whole, quotient = factor * (magnitude / whole), share = 0, carried = 0, high, low;
-    fixed_multiply_wide(factor, rest, &high, &low);
-    if (!high) return quotient + low / whole;
-    for (int bit = 31 - __builtin_clz(factor); bit >= 0; bit--) {   /* carried < divisor < 2^31, so doubling it and adding rest fit */
+    uint32_t share = 0, carried = 0, high, low;
+    fixed_multiply_wide(factor, part, &high, &low);
+    if (!high) return low / whole;
+    for (int bit = 31 - __builtin_clz(factor); bit >= 0; bit--) {   /* carried < whole < 2^31, so doubling it and adding part fit */
         share <<= 1;
         carried <<= 1;
         if (carried >= whole) carried -= whole, share++;
-        if (factor >> bit & 1) carried += rest;
+        if (factor >> bit & 1) carried += part;
         if (carried >= whole) carried -= whole, share++;
     }
-    return quotient + share;
+    return share;
+}
+
+/* floor(`factor` x `magnitude` / `whole`) modulo 2^32 in 32 bits, for 0 < `whole` < 2^31: the multiplier split at the
+ * divisor, then the remainder's share. */
+static inline uint32_t lumim_scale_magnitude(uint32_t factor, uint32_t magnitude, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
+{
+    return factor * (magnitude / whole) + lumim_share_of(factor, magnitude % whole, whole);
 }
 
 /* lumim_scale_truncated() where the product takes two words. */
