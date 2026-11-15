@@ -67,7 +67,7 @@ static void tree_on_press(lv_point_t point)
 }
 
 /* The drag hears the move first, as LVGL sends PRESSING before it looks for a scroll, and loses the press on the read
- * after a scroller took it (drag_scroll_lost()); a bound slider's finger is that drag's; the press may become a scroll; a
+ * after a scroller took it (tree_drag_end()); a bound slider's finger is that drag's; the press may become a scroll; a
  * hold fires once at TREE_HOLD_MS unless a drag claimed the press, and ends the press as press_answer() does. */
 /* @cost O(nodes + depth + children + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x entries x sets) per move; as tree_drag_send, tree_scroll_on_move and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_move(ctx_t *c, int target, lv_point_t p)
