@@ -315,5 +315,5 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
     bool contained = tree_contained(tree);
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_CLICKABLE);   /* input: presses are LumiLang's (lumilang_input), LVGL routes none */
     lv_obj_add_event_cb(parent, contained ? tree_sheet_event : tree_root_event, LV_EVENT_ALL, tree);
-    if (parent == lv_screen_active()) tree_refr_take(tree);
+    if (surface_shows(parent)) tree_refr_take(tree);
 }

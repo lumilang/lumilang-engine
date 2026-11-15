@@ -808,7 +808,7 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
     if (!t->grow) return fixed;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
         if (s_tree.n[k].flags & TF_GROW) fixed -= f->row ? record_get_min_width(&s_tree.n[k]) : record_get_min_height(&s_tree.n[k]);   /* the minimum counted in fixed */
-    bool whole = !lv_display_get_antialiasing(lv_display_get_default());
+    bool whole = !lv_display_get_antialiasing(surface_display());
     for (bool held_one = true; held_one;) {
         held_one = false;
         int32_t left = room - fixed, weights = 0;
@@ -1002,8 +1002,8 @@ static void tree_layout(uint16_t at)
 static void tree_root_size(void)
 {
     tree_node_t *root = &s_tree.n[0];
-    lv_area_t room = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - s_bar_inset - 1 };
-    if (tree_contained(&s_tree)) lv_obj_get_content_coords(s_tree.root, &room);
+    lv_area_t room = { 0, 0, surface_width() - 1, surface_height() - s_bar_inset - 1 };
+    if (tree_contained(&s_tree)) surface_room(s_tree.root, &room);
     room.x1 += s_tree.page_shift;   /* a page drag: a layout while the finger is down keeps the screen under it */
     room.x2 += s_tree.page_shift;
     int32_t room_width = room.x2 - room.x1 + 1, room_height = room.y2 - room.y1 + 1;

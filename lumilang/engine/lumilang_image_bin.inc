@@ -32,10 +32,10 @@ static uint32_t image_bpp(uint32_t cf)
 static size_t image_bytes(const lv_image_header_t *h)
 {
     uint32_t bpp = image_bpp(h->cf);
-    uint32_t max_w = 2u * (uint32_t) lv_display_get_horizontal_resolution(NULL);
-    uint32_t max_h = 2u * (uint32_t) lv_display_get_vertical_resolution(NULL);
+    uint32_t max_width = 2u * (uint32_t) surface_width();
+    uint32_t max_height = 2u * (uint32_t) surface_height();
     if (!bpp || h->magic != LV_IMAGE_HEADER_MAGIC || h->flags || !h->w || !h->h
-        || h->w > max_w || h->h > max_h || h->stride < (h->w * bpp + 7) / 8) return 0;
+        || h->w > max_width || h->h > max_height || h->stride < (h->w * bpp + 7) / 8) return 0;
     uint64_t bytes = (uint64_t) h->stride * h->h + (bpp < 8 ? 4u << bpp : 0);
     if (h->cf == LV_COLOR_FORMAT_RGB565A8) bytes += (uint64_t) (h->stride / 2) * h->h;
     return bytes < SIZE_MAX / 2 ? (size_t) bytes : 0;
