@@ -366,34 +366,34 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
         d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
 }
 
-/* What every band of one area draws alike, asked once an area (tree_refr_area()). */
+/* What every area of one refresh draws alike, asked once a refresh (tree_refresh()); the ground at the first area
+ * that shows it (tree_refr_area()). */
 typedef struct {
     bool covered;                      /* a layer covers the glass (layer_cover()): no record draws */
-    bool hidden;                       /* a record's fill hides the area (tree_hider()): no ground under the records */
     bool top, sys;                     /* LVGL's top and system layers draw (tree_layer_draws()) */
-    uint16_t hider;                    /* the record under the root the records draw from; TREE_NONE: the root */
-    lv_draw_rect_dsc_t ground;         /* the screen's ground, unless hidden */
+    bool grounded;                     /* `ground` and `screen` are read */
+    lv_draw_rect_dsc_t ground;         /* the screen's ground */
     lv_area_t screen;
-} tree_band_t;
+} tree_refr_t;
 
-/* One band of an area drawn into the display's buffer and flushed, for a screen of records: unless a record's fill
- * hides the area or a layer covers the glass, LVGL's bottom layer where the screen does not cover it and the screen's
- * own ground; unless a layer covers the glass, the records (from the hider on) and LVGL's top layer; then its system
- * layer over them. */
+/* One band of an area drawn into the display's buffer and flushed, for a screen of records: unless a layer covers the
+ * glass, LVGL's bottom layer where the screen does not cover it and the screen's own ground unless a record's fill hides
+ * the area (`hider`, tree_hider(); TREE_NONE: none), then the records from the hider on and LVGL's top layer; then its
+ * system layer over them. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw, and LVGL's walk of what its three layers hold */
-static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, const tree_band_t *b)
+static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, const tree_refr_t *f, uint16_t hider)
 {
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
-    if (!b->hidden) {
-        if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
-        if (b->ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &b->ground, &b->screen);
+    if (!f->covered) {
+        if (hider == TREE_NONE) {
+            if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
+            if (f->ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &f->ground, &f->screen);
+        }
+        tree_draw_all(layer, c, band, hider);
+        if (f->top) lv_obj_refr(layer, d->top_layer);
     }
-    if (!b->covered) {
-        tree_draw_all(layer, c, band, b->hider);
-        if (b->top) lv_obj_refr(layer, d->top_layer);
-    }
-    if (b->sys) lv_obj_refr(layer, d->sys_layer);
+    if (f->sys) lv_obj_refr(layer, d->sys_layer);
     layer->all_tasks_added = true;
     while (layer->draw_task_head) {
         lv_draw_dispatch_wait_for_request();
@@ -459,27 +459,22 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
     }
 }
 
-/* One invalid area, a paint area of record `at` (TREE_NONE: of none): in partial mode band by band, as many rows as the
- * draw buffer holds; else at once. */
-/* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band, layer_cover and tree_hider */
-static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, uint16_t at, bool last)
+/* One invalid area of refresh `f`, a paint area of record `at` (TREE_NONE: of none): in partial mode band by band, as
+ * many rows as the draw buffer holds; else at once. */
+/* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band and tree_hider */
+static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, const lv_area_t *area, uint16_t at, bool last)
 {
-    tree_band_t b;
-    b.covered = layer_cover() >= 0;
-    uint16_t from = b.covered ? TREE_NONE : tree_hider(at, area);   /* the record whose fill hides the area hides each band */
-    b.hidden = b.covered || from != TREE_NONE;
-    b.hider = from ? from : TREE_NONE;   /* the root as hider: all of it draws */
-    b.top = !b.covered && tree_layer_draws(d->top_layer);
-    b.sys = tree_layer_draws(d->sys_layer);
-    if (!b.hidden) {
-        lv_draw_rect_dsc_init(&b.ground);
-        b.ground.bg_opa = tree_ground(&b.ground.bg_color, &b.screen);
+    uint16_t hider = f->covered ? TREE_NONE : tree_hider(at, area);   /* hides each band; the root: all of it draws */
+    if (hider == TREE_NONE && !f->covered && !f->grounded) {
+        lv_draw_rect_dsc_init(&f->ground);
+        f->ground.bg_opa = tree_ground(&f->ground.bg_color, &f->screen);
+        f->grounded = true;
     }
-    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last, &b); return; }
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last, f, hider); return; }
     int32_t rows = tree_max_rows(d, area), y_off = 0;   /* before the first band: the port sees the areas of its rounding */
     for (int32_t y = area->y1; y <= area->y2; y += rows) {
         lv_area_t band = { area->x1, y, area->x2, LV_MIN(y + rows - 1, area->y2) };
-        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2, &b);
+        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2, f, hider);
         y_off += lv_area_get_height(&band);
     }
 }
@@ -510,7 +505,7 @@ static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
  * display's layers hold, the areas LVGL was asked for and this file's, joined, each drawn band by band and flushed.
  * LVGL's walk then finds nothing owed and ends the refresh (its LV_EVENT_REFR_START and LV_EVENT_REFR_READY bracket
  * this one). */
-/* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_area */
+/* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join, layer_cover and tree_refr_area */
 static void tree_refresh(lv_display_t *d)
 {
     lv_obj_update_layout(d->act_scr);
@@ -524,8 +519,13 @@ static void tree_refresh(lv_display_t *d)
     if (tree_refr_syncs(d)) tree_refr_sync(d, joined);
     lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
     d->rendering_in_progress = true;
+    tree_refr_t f;
+    f.covered = layer_cover() >= 0;
+    f.top = !f.covered && tree_layer_draws(d->top_layer);
+    f.sys = tree_layer_draws(d->sys_layer);
+    f.grounded = false;
     for (uint16_t area = 0; area < s_tree.n_inv; area++)
-        if (!joined[area]) tree_refr_area(d, &c, &s_tree.inv[area], tree_inv_at()[area], area == last);
+        if (!joined[area]) tree_refr_area(d, &c, &f, &s_tree.inv[area], tree_inv_at()[area], area == last);
     lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
     d->rendering_in_progress = false;
     lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
