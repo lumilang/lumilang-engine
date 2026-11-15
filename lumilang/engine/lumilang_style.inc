@@ -19,9 +19,12 @@ static int32_t ring_width(bool edited)
     return width < 2 ? 2 : width;
 }
 
-/* Shrinks the caller's `box`, the ring's own, to the band's place. `paper` is const: copied, it cost the host build two saved registers on every DRAW_POST. */
-static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t paper)
+/* The paper band inside the ring when `fill`, what the ring shows against, is too far from paper for `fg` alone to show
+ * (a black ring on a black fill changed no pixel); shrinks the caller's `box`, the ring's own, to the band's place. */
+static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t fill)
 {
+    lv_color_t paper = token_by_id(LUMIVV_BG);
+    if (LV_ABS((int) lv_color_brightness(fill) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
     lv_draw_rect_dsc_t band;
     lv_draw_rect_dsc_init(&band);
     band.bg_opa = LV_OPA_TRANSP;
