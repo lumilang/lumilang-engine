@@ -229,8 +229,7 @@ static bool fill_states(lumiv_t style)
     return false;
 }
 
-/* A fill at its defaults, lumilang_calloc'd: a flat dithered `bg`, the ink `outline`, opaque; NULL with no memory. */
-/* `paint` as a fill no key has stated yet. */
+/* `paint` at a fill's defaults: a flat dithered `bg`, the ink `outline`, opaque. */
 static void paint_reset(paint_t *paint)
 {
     memset(paint, 0, sizeof *paint);
@@ -241,6 +240,7 @@ static void paint_reset(paint_t *paint)
     paint->opacity = LV_OPA_COVER;
 }
 
+/* A fill at its defaults; NULL with no memory. */
 static paint_t *paint_new(void)
 {
     paint_t *paint = lumilang_malloc(sizeof *paint);
