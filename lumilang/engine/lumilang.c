@@ -64,7 +64,7 @@ static struct {
     lv_point_t at, move, moves[POINTER_MOVES];
     uint32_t ms, moved_ms[POINTER_MOVES];
     uint8_t next;
-    bool down, lost;
+    bool down, lost, sending;   /* sending: inside a dispatch, where a tap is a finger's */
 } s_pointer;
 static bool s_keys_reading;   /* inside the port's key read: a focus move is a key's (key_moves) */
 
@@ -1919,7 +1919,7 @@ static void layer_plane_event(lv_event_t *event)
 
 /* ----------------------------------------------------------------------------------------------- the pointer -- */
 
-#define LUMILANG_INPUT_FILTERS 2   /* the control channel's strokes, the gesture strips */
+#define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the board-settings test's taps */
 static lumilang_input_filter_t s_input_filters[LUMILANG_INPUT_FILTERS];
 static tree_t *s_pointer_tree;   /* the press's, kept to the lift wherever the finger goes, as LVGL's PRESS_LOCK kept it */
 
@@ -1935,6 +1935,28 @@ bool lumilang_input_filter(lumilang_input_filter_t filter)
 void lumilang_input_cancel(void)
 {
     s_pointer.lost = true;
+}
+
+static lumilang_pointer_read_t s_pointer_read;
+static lv_timer_t *s_pointer_clock;
+
+static void pointer_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    s_pointer_read();
+}
+
+bool lumilang_pointer_start(lumilang_pointer_read_t read)
+{
+    if (!s_pointer_clock && !(s_pointer_clock = lv_timer_create(pointer_tick, LV_DEF_REFR_PERIOD, NULL))) return false;
+    s_pointer_read = read;
+    return true;
+}
+
+bool lumilang_pointer_reads(uint32_t period_ms)
+{
+    if (s_pointer_clock && period_ms) lv_timer_set_period(s_pointer_clock, period_ms);
+    return s_pointer_clock;
 }
 
 /* -------------------------------------------------------------------------------------------------- the keys -- */
@@ -1972,7 +1994,9 @@ static void pointer_send(lv_event_code_t code)
     tree_t *was = tree_enter(tree);
     if (tree_live(tree)) {
         if (tree_contained(tree)) tree_container_follow();
+        s_pointer.sending = true;
         tree_touch(code, s_pointer.at);
+        s_pointer.sending = false;
     }
     tree_leave(was);
 }

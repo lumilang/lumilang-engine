@@ -289,11 +289,11 @@ RENDERER = [
 #    the second host answer until plugin-host/ was deleted on 2026-09-04.
 #
 #    panel_gesture.h is here from 2026-09-06, reclassified off the migrate
-#    list with no code change, because its one LVGL name is the input device
-#    the port hands it: `lv_indev_t *` in panel_gesture_start(), already
-#    inside PORT_PREFIXES below. Recognition happens inside the read callback
-#    that panel_display.c installs on that pointer - below the renderer, not
-#    beside it - and this header is the declaration of that seam. Its .c is a
+#    list with no code change; its one LVGL name, the input device the port
+#    handed panel_gesture_start(), went when lumilang's clock took the pointer.
+#    Recognition happens inside the input filter panel_gesture_start() adds
+#    - below the renderer, not beside it - and this header is the
+#    declaration of that seam. Its .c is a
 #    separate question and stays on the delete route: the drawing half of the
 #    overlay is what goes when lumilang covers it, and none of that is declared
 #    here. The symbol-width check applies to it from now on, so the header
@@ -309,7 +309,7 @@ PORT = [
     "panel/main/panel_rotation.h",
     "panel/main/epd_frame.h",   # panel_display.c's e-paper buffer layout, split out for its host test
     "panel/main/panel_gesture.h",
-    "panel/main/panel_keys.c",   # HW-33: the board keys, read on lumilang's key clock; asks LVGL's input devices for a pointer
+    "panel/main/panel_keys.c",   # HW-33: the board keys, read on lumilang's key clock
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
     "panel/main/lvhook/lv_pool_alloc.c",
@@ -523,9 +523,9 @@ ALLOW = {
         "walks the built tree and injects synthetic input for the control "
         "channel, rather than asking lumilang_dump for either"),
     "panel/main/panel_confirm.c": (MIGRATE,
-        "the board-settings test (HW-73) puts its picture up as a lumilang overlay document but reads every pointer "
-        "press, hit or miss, with its time and place, from the input device on an lv_timer; migrates once lumilang "
-        "has a press event carrying its point and a timer of its own"),
+        "the board-settings test (HW-73) puts its picture up as a lumilang overlay document and hears every pointer "
+        "press, hit or miss, through a lumilang input filter, but turns its point with lv_display_rotate_point() and "
+        "runs on an lv_timer; migrates once lumilang has a timer of its own"),
     "panel/main/confirm_pattern.c": (MIGRATE,
         "the board-settings test's picture (HW-73, HW-106) is a lumilang document, but it measures its lines with "
         "lv_text_get_size() to pick the fonts that fit its band; "
