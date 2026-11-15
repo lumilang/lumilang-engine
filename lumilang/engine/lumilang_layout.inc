@@ -36,7 +36,7 @@ typedef struct {
 } bound_range_t;
 
 /* `steps` held to [low, high], counted when it had to be. */
-static int32_t bound_hold(int32_t steps, int32_t low, int32_t high)
+static inline __attribute__((always_inline)) int32_t bound_hold(int32_t steps, int32_t low, int32_t high)   /* hazard: out of line it costs each patch a call */
 {
     if (steps >= low && steps <= high) return steps;
     s_guard.sizes_clamped++;
