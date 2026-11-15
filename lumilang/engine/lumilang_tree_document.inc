@@ -471,7 +471,6 @@ static bool tree_moved_drew(uint16_t at)
 /* How far in from an edge that moved record `at`'s own pixels follow it, `was` to `now` as drawn: a box, row, col or
  * spacer whose fill holds (no paint kernel fill, a ramp across the edges that held, a corner radius both boxes clamp
  * alike) changes only there, its corner and its border; 0 where all it paints follows its box. @req UI-92 */
-/* @cost O(depth) per call; as tree_focus_ringed */
 static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
 {
     const tree_node_t *r = &s_tree.n[at];
@@ -481,8 +480,7 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 #if LUMILANG_FILL
     if (keys && keys->fill) return 0;
 #endif
-    int32_t radius = held_radius(record_get_radius(r), was, now);
-    return radius < 0 ? 0 : LV_MAX(radius, tree_border_width(r)) + 1;
+    return edge_reach(record_get_radius(r), tree_border_width(r), was, now);
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
@@ -996,7 +994,6 @@ static bool tree_row_park(uint16_t row, bool parked)
     tree_node_t *r = &s_tree.n[row];
     if (parked == (bool) (r->bound & TREE_ROW_PARKED)) return false;
     if (parked && tree_shown_up(row)) tree_ink_repaint(row);
-    r = &s_tree.n[row];
     r->bound = (uint16_t) (parked ? r->bound | TREE_ROW_PARKED : r->bound & ~TREE_ROW_PARKED);
     r->flags = (uint8_t) (parked ? r->flags | TF_HIDDEN : r->flags & ~TF_HIDDEN);
     if (!parked) record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TREE_JUST_SHOWN));

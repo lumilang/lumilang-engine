@@ -526,8 +526,8 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* Whether record `at` is a list's row parked, hidden whatever it reads: a list in place's past its array's end
- * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls that lies past its window. */
+/* Whether record `at` is a list's row parked, hidden whatever it reads: a row of a list in place past its array's end
+ * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls past its window. */
 /* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
 static bool tree_parked(uint16_t at)
 {
