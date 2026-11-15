@@ -655,8 +655,7 @@ static void value_put(value_context_t *c, const char *chars, unsigned count)
 /* @cost O(digits x limbs) per number; digits <= 46, limbs <= 20 */
 static unsigned value_number_text(float value, int decimals, int pad, char *out)
 {
-    unsigned length = number_text_whole(value, decimals < 0 ? 4 : decimals, pad, out);
-    if (!length) length = number_text(value, decimals < 0 ? 4 : decimals, pad, out);
+    unsigned length = number_text(value, decimals < 0 ? 4 : decimals, pad, out);
     if (decimals < 0 && memchr(out, '.', length)) {
         while (out[length - 1] == '0') length--;
         if (out[length - 1] == '.') length--;
