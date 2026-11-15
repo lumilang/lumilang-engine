@@ -744,10 +744,26 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
     return pre ? lumis_xr_put(pre, plen, nm, nlen, v) : v;
 }
 
+/* A memo hit notes its slot's bucket while keys_noting(); false for a slot whose bucket is still unknown. @req UI-57 */
+LUMIV_INLINE bool lumis_memo_hit(const lumis_pm_t *memo)
+{
+    if (!keys_noting()) return true;
+    if (memo->bk == KEY_NO_BUCKET) return false;
+    s_rd_keys |= 1u << memo->bk;
+    return true;
+}
+
 #ifndef LUMILANG_READ_TRACE
-/* Whether a noting read may take memo slot `memo`: not one kept while nothing noted (a layout's, a cover's), whose
- * bucket is unknown and would note every bucket; read again, it keeps the key's own. @req UI-57 */
-LUMIV_INLINE bool lumis_memo_noted(const lumis_pm_t *memo) { return !keys_noting() || memo->bk != KEY_NO_BUCKET; }
+/* The bucket of a memo slot kept while nothing noted (a layout's, a cover's), which would note every bucket: its key
+ * hashed once, at the slot's first noting hit, as lumis_state notes it. Out of line: a hit stays short. @req UI-57 */
+/* @cost O(plen + len) once per slot; as key_hash_bucket */
+static __attribute__((noinline)) unsigned lumis_memo_bucket(lumis_pm_t *memo, const lumilang_scopes_t *t, uint16_t s, const char *name,
+                                                         unsigned len, bool local)
+{
+    unsigned plen;
+    const char *pre = lumis_prefix(t, lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local), &plen);
+    return memo->bk = memo->inl ? 0 : key_hash_bucket(pre, plen, name, len);
+}
 
 /* The memo slot keeps `node`, read at `epoch`, and the bucket the last state read noted for it. */
 LUMIV_INLINE void lumis_memo_keep(lumis_pm_t *memo, lumiv_t state, lumiv_t node, uint32_t epoch, bool local)
@@ -776,9 +792,9 @@ LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t 
     bool memo = pm && lumiv_ok(state) && !global_is(lumis_globals(t), name, len);   /* the memo holds a state or device-key node */
     const luminode_doc_t *ld = local_doc();
     uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
-    if (memo && pm->ep == ep && pm->loc == local && lumis_memo_noted(pm)) {
+    if (memo && pm->ep == ep && pm->loc == local) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* a memo hit reads no key */
-        if (keys_noting()) rd_bucket(pm->bk);
+        if (!lumis_memo_hit(pm)) s_rd_keys |= 1u << lumis_memo_bucket(pm, t, s, name, len, local);
         n = lumis_memo_node(pm, state, ld);
     } else
 #endif
@@ -1456,7 +1472,7 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
     return false;
 #else
     const luminode_doc_t *ld = local_doc();
-    if (!pm || !lumiv_ok(c->state) || pm->ep != lumis_read_epoch(c->state.d, ld) || pm->loc != local || !lumis_memo_noted(pm)) return false;
+    if (!pm || !lumiv_ok(c->state) || pm->ep != lumis_read_epoch(c->state.d, ld) || pm->loc != local) return false;
     lumiv_t node = lumis_memo_node(pm, c->state, ld);
     if (s_value_node) *s_value_node = node;
     *found = lumiv_is_num(node);
@@ -1484,9 +1500,8 @@ static bool ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned
         local = lumiv_ok(lumiv_get_name(c->repeat_binding, name, len));
     }
     if (ctx_group_local(c, s) && group_bind_lookup(c, name, len, &group)) return *out = number_of_double(group), true;
-    if (ctx_memo_num(c, pm, local, &found, out)) {
+    if (ctx_memo_num(c, pm, local, &found, out) && lumis_memo_hit(pm)) {   /* else lumis_state_num learns the bucket */
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* answered without a key read */
-        if (keys_noting()) rd_bucket(pm->bk);
         return found;
     }
     return lumis_state_num(c->state, c->scopes, s, name, len, local, pm, out);
