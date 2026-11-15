@@ -57,6 +57,16 @@ static const char *TAG = "lumilang";
 #ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */
 #pragma GCC optimize("Os")
 #endif
+/* The pointer as LumiLang's dispatch (lumilang_input()) keeps it: the finger, its last move and the moves the release speed
+ * is read from, as LVGL's input device kept them (LV_INDEV_VECT_HIST_SIZE). */
+#define POINTER_MOVES 8
+static struct {
+    lv_point_t at, move, moves[POINTER_MOVES];
+    uint32_t ms, moved_ms[POINTER_MOVES];
+    uint8_t next;
+    bool down, lost;
+} s_pointer;
+
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
 #include "lumilang_value.inc"
@@ -1902,21 +1912,93 @@ static void layer_plane_event(lv_event_t *event)
         s_layers.up = 0;
         s_layers.plane = NULL;   /* first: tree_container_drop() then drops every tree on it */
         layers_drop(lv_event_get_target_obj(event));
-    } else if (code == LV_EVENT_HIT_TEST) {
-        lv_hit_test_info_t *info = lv_event_get_param(event);
-        info->res = false;
-        for (int layer = s_layers.count - 1; layer >= 0 && !info->res; layer--) {
-            tree_t *tree = layer_tree(layer), *was = tree ? tree_enter(tree) : NULL;
-            info->res = tree && tree_takes_point(*info->point);
-            s_layers.pressed = info->res ? (uint8_t) (layer + 1) : 0;
-            if (tree) tree_leave(was);
-        }
     } else if (code == LV_EVENT_DRAW_MAIN) {
         layers_draw(lv_event_get_layer(event));   /* LVGL's walk: a screen with no record tree */
-    } else if (s_layers.pressed) {
-        tree_t *tree = layer_tree(s_layers.pressed - 1);
-        if (tree) tree_sheet_on(tree, event);
     }
+}
+
+/* ----------------------------------------------------------------------------------------------- the pointer -- */
+
+#define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the zone flip */
+static lumilang_input_filter_t s_input_filters[LUMILANG_INPUT_FILTERS];
+static tree_t *s_pointer_tree;   /* the press's, kept to the lift wherever the finger goes, as LVGL's PRESS_LOCK kept it */
+
+bool lumilang_input_filter(lumilang_input_filter_t filter)
+{
+    for (int slot = 0; slot < LUMILANG_INPUT_FILTERS; slot++) {
+        if (!s_input_filters[slot]) s_input_filters[slot] = filter;
+        if (s_input_filters[slot] == filter) return true;
+    }
+    return false;
+}
+
+void lumilang_input_cancel(void)
+{
+    s_pointer.lost = true;
+}
+
+/* One phase of the press to its tree; a tree a document swap freed mid-press hears nothing more. */
+/* @cost O(trees + nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as tree_touch; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void pointer_send(lv_event_code_t code)
+{
+    tree_t *tree = s_tree_list;
+    while (tree && tree != s_pointer_tree) tree = tree->next;
+    if (!tree || tree->dead) return;
+    tree_t *was = tree_enter(tree);
+    if (tree_live(tree)) {
+        if (tree_contained(tree)) tree_container_follow();
+        tree_touch(code, s_pointer.at);
+    }
+    tree_leave(was);
+}
+
+/* Whose press one at `point` is: the topmost layer whose records take it, else the screen's records. */
+/* @cost O(layers x (nodes x depth + cands x cands x depth)) per press; layers <= LUMILANG_LAYERS, as tree_takes_point */
+static tree_t *pointer_target(lv_point_t point)
+{
+    for (int layer = s_layers.count - 1; layer >= 0; layer--) {
+        tree_t *tree = layer_tree(layer);
+        if (!tree) continue;
+        tree_t *was = tree_enter(tree);
+        bool takes = tree_takes_point(point);
+        tree_leave(was);
+        if (takes) return tree;
+    }
+    return tree_drawing(lv_screen_active());
+}
+
+/* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
+/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send */
+void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
+{
+    lumilang_sample_t sample = { x, y, ms, down };
+    for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
+    lv_point_t point = { sample.x, sample.y };
+    lv_display_t *display = lv_display_get_default();
+    if (display) lv_display_rotate_point(display, &point);
+    bool was_down = s_pointer.down;
+    s_pointer.down = sample.down;
+    if (!sample.down) {
+        s_pointer.at = point;
+        if (was_down) pointer_send(s_pointer.lost ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
+        s_pointer_tree = NULL;
+        s_pointer.lost = false;
+        return;
+    }
+    if (s_pointer.lost) return;
+    if (!was_down) {
+        s_pointer.at = point;
+        s_pointer_tree = pointer_target(point);
+        pointer_send(LV_EVENT_PRESSED);
+        if (s_pointer.lost) return;
+    }
+    s_pointer.move = (lv_point_t) { point.x - s_pointer.at.x, point.y - s_pointer.at.y };
+    s_pointer.at = point;
+    s_pointer.ms = sample.ms;
+    s_pointer.moves[s_pointer.next] = s_pointer.move;
+    s_pointer.moved_ms[s_pointer.next] = sample.ms;
+    s_pointer.next = (uint8_t) ((s_pointer.next + 1) % POINTER_MOVES);
+    pointer_send(LV_EVENT_PRESSING);
 }
 
 /* Out of the event that closed a layer, or after a refused load: what the system layer holds that no layer holds up. */
@@ -1937,7 +2019,6 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     lv_obj_t *plane = s_layers.plane;
     if (!plane && (plane = lv_layer_sys())) {
         lv_obj_add_event_cb(plane, layer_plane_event, LV_EVENT_ALL, NULL);
-        lv_obj_add_flag(plane, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_PRESS_LOCK));
         s_layers.plane = plane;
     }
     if (!plane) return LUMILANG_ERR_INVALID_ARG;

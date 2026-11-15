@@ -744,10 +744,7 @@ static void keyboard_act(int index, bool hold)
 /* The key under the finger: the plan's, the close key, or -1. */
 static int keyboard_point_key(void)
 {
-    lv_indev_t *indev = lv_indev_active();
-    if (!indev) return -1;
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
+    lv_point_t point = s_pointer.at;
     lv_area_t sheet;
     keyboard_sheet_box(&sheet);
     int32_t x = point.x - sheet.x1, y = point.y - sheet.y1;

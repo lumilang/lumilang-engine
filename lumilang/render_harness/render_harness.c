@@ -318,7 +318,7 @@ static bool s_pointer_down, s_pointer_touched;
 static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void) indev;
-    lumilang_touch_sample(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
+    lumilang_input(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
     data->point = s_pointer_at;
     data->state = s_pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
