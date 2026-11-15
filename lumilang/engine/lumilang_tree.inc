@@ -325,8 +325,8 @@ static bool s_tree_showing;   /* a part is being added at its first show: the re
 /* Whether a tree's entry points may run: alive, and the document its records read is held: the screen's, a sheet's. */
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
 
-/* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
-static bool tree_contained(const tree_t *tree) { return tree->root && (tree->root->parent || tree->root == s_layers.plane); }
+/* A layer's tree (the bar, a sheet, an overlay), drawn from the layer table over the screen's. */
+static bool tree_contained(const tree_t *tree) { return tree->root && tree->root == s_layers.plane; }
 
 /* The tree that draws in place of `object`'s children, when its entry points may run. */
 /* @cost O(trees) per object; trees = the trees alive */
@@ -336,6 +336,10 @@ static tree_t *tree_drawing(const lv_obj_t *object)
         if (tree->root == object && tree_live(tree)) return tree;
     return NULL;
 }
+
+/* The document's tree on the glass, NULL with none: what the surface shows. */
+/* @cost O(trees) per call; as tree_drawing */
+static tree_t *surface_tree(void) { return tree_drawing(surface_screen()); }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
