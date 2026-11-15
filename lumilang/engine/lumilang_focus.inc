@@ -20,9 +20,10 @@ static tree_t *s_enter;                  /* the group layer's tree being walked,
 static int8_t s_group = -1;              /* the layer that is one stop (lumilang_focus_group()), or -1 */
 static int8_t s_top = -1;                /* the layer whose sheet confines focus, or -1 */
 static struct { focus_stop_t on; int32_t entry, step; } s_edit;   /* the slider or arc being edited */
-static char s_opener[FOCUS_ID_MAX], s_prev_id[FOCUS_ID_MAX]; /* the node that opened the sheet, and the one focused before this move */
-static bool s_prev_sheet;
-static struct { bool valid, queued, back, sheet; int8_t layer; char id[FOCUS_ID_MAX]; } s_lost;   /* the focused node a rebuild deleted: on a sheet, in a layer or -1 */
+static uint32_t s_prev_key;               /* the id key (focus_key) of the node focused before this move */
+/* The places focus went up into, each with the id key of the stop it came from; a place past the bound drops the lowest. */
+static struct { uint8_t count; struct { int32_t place; uint32_t key; } at[LUMILANG_MAX_LAYERS]; } s_openers;
+static struct { bool valid, queued, back; int8_t layer; int32_t place; char id[FOCUS_ID_MAX]; } s_lost;   /* the focused node a rebuild deleted: its place (0: the page), in a layer or -1 */
 
 /* ------------------------------------------------------------------- stops */
 
@@ -62,9 +63,9 @@ static int stop_layer(focus_stop_t stop)
     return sheet ? (int) (sheet - s_sheets) : -1;
 }
 
-/* Whether the stop is on a sheet: a layer's, or one of its document's own layers. */
-/* @cost O(depth) per call; as tree_focus_layered */
-static bool stop_on_sheet(focus_stop_t stop) { return stop_layer(stop) >= 0 || (stop.tree && tree_focus_layered(stop)); }
+/* The sheet the stop is on, as a layer's slot and its document's own layer's top record; 0 is a screen's page. */
+/* @cost O(depth) per call; as tree_focus_layer_top */
+static int32_t stop_place(focus_stop_t stop) { return stop.tree ? (stop_layer(stop) + 1) * 65536 + tree_focus_layer_top(stop) : 0; }
 
 /* Whether the stop is a record of the screen `parent`; on the system layer, a record of the layer being built, not of
  * the layers already up there (the navigation bar). */
@@ -188,22 +189,30 @@ static void focus_show_pending(void *unused)
     if (stop_ok(on)) tree_focus_show(on, s_focus_anim);
 }
 
-/* The member whose id is `id`, or none; a stop only if `stop`, else also a bar button not entered yet; with `on`, only
- * one on that screen or sheet. */
-/* @cost O(stops x trees x nodes) per call; stops = the record stops, as stop_at */
-static focus_stop_t member_find(const char *id, bool stop, lv_obj_t *on)
+/* An id's key: FNV-1a with the low bit set, 0 for no id; two ids of one document sharing a key would mix up a return. */
+/* @cost O(len) per call */
+static uint32_t focus_key(const char *id) { return id[0] ? lumim_fnv(LUMIM_FNV0, id, strlen(id)) | 1u : 0; }
+
+/* The stop's id key. */
+/* @cost O(depth + len) per call; as tree_focus_id */
+static uint32_t stop_key(focus_stop_t stop)
 {
     char composed[FOCUS_ID_MAX];
-    for (uint32_t i = 0, n = id[0] ? stops_count() : 0; i < n; i++) {
+    return focus_key(tree_focus_id(stop, composed, sizeof composed));
+}
+
+/* The member whose id key is `key`, or none; a stop only if `stop`, else also a bar button not entered yet; with `on`,
+ * only one on that screen or sheet. */
+/* @cost O(stops x (trees x nodes + len)) per call; stops = the record stops, as stop_at */
+static focus_stop_t member_find(uint32_t key, bool stop, lv_obj_t *on)
+{
+    for (uint32_t i = 0, n = key ? stops_count() : 0; i < n; i++) {
         focus_stop_t member = stop_at(i);
         if (on && !stop_on(member, on)) continue;
-        if (!strcmp(tree_focus_id(member, composed, sizeof composed), id) && (!stop || is_stop(member))) return member;
+        if (stop_key(member) == key && (!stop || is_stop(member))) return member;
     }
     return tree_focus_none();
 }
-
-/* @cost O(stops x trees x nodes) per call; as member_find */
-static focus_stop_t stop_by_id(const char *id) { return member_find(id, true, NULL); }
 
 /* The first stop in tree order on `parent`: what a built screen or sheet hands focus to when it had none to return to. */
 /* @cost O(stops x trees x nodes) per call; stops = the record stops, as stop_at */
@@ -225,19 +234,38 @@ static focus_stop_t stop_first(lv_obj_t *parent)
 
 static void focus_return(void *unused);
 
-/* A sheet takes focus from its opener, remembered here; closing gives it back (focus_end, focus_return). */
+/* The id key of the stop that opened `place`, or 0 (the page, or a place focus never went up into). */
+/* @cost O(layers) per call; layers <= LUMILANG_MAX_LAYERS */
+static uint32_t opener_of(int32_t place)
+{
+    for (int i = 0; place && i < s_openers.count; i++)
+        if (s_openers.at[i].place == place) return s_openers.at[i].key;
+    return 0;
+}
+
+/* Focus is in `place`: the places above it closed or were left; one it was never in was opened by the last stop. */
+/* @cost O(layers) per move; layers <= LUMILANG_MAX_LAYERS */
+static void opener_enter(int32_t place)
+{
+    int at = 0;
+    while (place && at < s_openers.count && s_openers.at[at].place != place) at++;
+    if (!place || at < s_openers.count) {
+        s_openers.count = (uint8_t) (place ? at + 1 : 0);
+        return;
+    }
+    if (s_openers.count == LUMILANG_MAX_LAYERS) memmove(&s_openers.at[0], &s_openers.at[1], sizeof s_openers.at[0] * --s_openers.count);
+    s_openers.at[s_openers.count].place = place;
+    s_openers.at[s_openers.count++].key = s_prev_key;
+}
+
+/* A sheet takes focus from its opener, remembered per sheet; closing gives it back (focus_end, focus_return). @req UI-100 */
 /* @cost O(looks x entries x tracks x node_sets) per move; as tree_focus_take, else O(depth), depth <= LUMILANG_MAX_DEPTH */
 static void focus_changed_to(focus_stop_t f)
 {
     if (!stop_ok(f) || s_fb.placing) return;        /* focus_end() shows it: a scroll mid-build rebuilds a list @req UI-100 */
     if (s_lost.valid) return;                       /* handed on by a deletion, maybe to a node whose DELETE was sent: tracked after @req UI-100 */
-    if (!in_group(f)) {                             /* the bar is beside the sheet and the screen, not a place the opener lives */
-        bool sheet = stop_on_sheet(f);
-        if (sheet && !s_prev_sheet) strlcpy(s_opener, s_prev_id, sizeof s_opener);
-        s_prev_sheet = sheet;
-    }
-    char composed[FOCUS_ID_MAX];
-    strlcpy(s_prev_id, tree_focus_id(f, composed, sizeof composed), sizeof s_prev_id);
+    if (!in_group(f)) opener_enter(stop_place(f));  /* the bar is beside the sheet and the screen, not a place the opener lives */
+    s_prev_key = stop_key(f);
     if (s_lost.back) return;                        /* not shown: that scroll would rebuild the rows again @req UI-100 */
     if (!s_show.due && !s_show.moving) lv_async_call(focus_show_pending, NULL);   /* LVGL's own move: a click, a refocus */
     s_show.due = true;
@@ -274,7 +302,7 @@ static void focus_on(focus_stop_t o)
 }
 
 /* The focused record's tree is going (its sheet closed or drawn again); focus returns once that is over. */
-/* @cost O(depth) per loss; as stop_on_sheet */
+/* @cost O(depth) per loss; as stop_place */
 /* @lv-obj-del FG1 focus_track: lv_obj_remove_event_cb lv_obj_add_event_cb -> focus_record_lost */
 /* @lv-obj-del FO1 focus_track: lv_obj_add_event_cb -> focus_record_lost */
 static void focus_record_lost(focus_stop_t stop)
@@ -283,7 +311,7 @@ static void focus_record_lost(focus_stop_t stop)
     char composed[FOCUS_ID_MAX];
     s_lost.valid = true;
     s_lost.layer = (int8_t) stop_layer(stop);
-    s_lost.sheet = stop_on_sheet(stop);
+    s_lost.place = stop_place(stop);
     strlcpy(s_lost.id, tree_focus_id(stop, composed, sizeof composed), sizeof s_lost.id);
     if (!s_lost.queued) {
         s_lost.queued = true;
@@ -293,7 +321,7 @@ static void focus_record_lost(focus_stop_t stop)
 
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
  * focus goes to the node of the same id, else a closed sheet's opener, once the deletion is over. */
-/* @cost O(looks x entries x tracks x node_sets) per loss; as stop_by_id and focus_on */
+/* @cost O(looks x entries x tracks x node_sets) per loss; as member_find and focus_on */
 /* @lv-obj-del FQ1 focus_return.arm: lv_obj_update_layout -> focus_return */
 static void focus_return(void *unused)
 {
@@ -301,9 +329,9 @@ static void focus_return(void *unused)
     s_lost.queued = false;
     if (!s_lost.valid) return;
     s_lost.valid = false;
-    focus_stop_t o = stop_by_id(s_lost.id);            /* a record list's rows are its tree's, built without LVGL's layout */
+    focus_stop_t o = member_find(focus_key(s_lost.id), true, NULL);            /* a record list's rows are its tree's, built without LVGL's layout */
     s_lost.back = stop_ok(o);                          /* the scroll that rebuilt its rows showed it */
-    if (!stop_ok(o) && s_lost.sheet) o = member_find(s_opener, false, NULL);
+    if (!stop_ok(o)) o = member_find(opener_of(s_lost.place), false, NULL);
     if (stop_ok(o)) focus_on(o);
     s_lost.back = false;
 }
@@ -604,10 +632,10 @@ static void focus_want(uint64_t fp, bool record)
 
 /* The stop a built screen hands focus to: the one it had, else the opener of a sheet the build took, else its first. */
 /* @cost O(stops x trees x nodes) per screen build; as member_find and stop_first */
-static focus_stop_t focus_end_target(lv_obj_t *parent, bool sheet)
+static focus_stop_t focus_end_target(lv_obj_t *parent, int32_t place)
 {
-    focus_stop_t match = member_find(s_fb.want, false, parent);
-    if (!stop_ok(match) && sheet) match = member_find(s_opener, false, parent);
+    focus_stop_t match = member_find(focus_key(s_fb.want), false, parent);
+    if (!stop_ok(match)) match = member_find(opener_of(place), false, parent);
     return stop_ok(match) ? match : stop_first(parent);
 }
 
@@ -616,12 +644,12 @@ static focus_stop_t focus_end_target(lv_obj_t *parent, bool sheet)
 /* @lv-obj-del FG1 focus_prune: lv_obj_get_screen -> focus_end */
 static void focus_end(lv_obj_t *parent, bool record)
 {
-    bool sheet = s_lost.valid && s_lost.sheet;   /* the focused stop was on a sheet that went */
+    int32_t place = s_lost.valid ? s_lost.place : 0;   /* the focused stop was on a sheet that went */
     s_lost.valid = false;
     if (!s_fb.placing) return;
     s_fb.placing = false;
     if (record) tree_focus_screen(parent);   /* the trees on this screen hold record stops */
-    focus_stop_t to = focus_end_target(parent, sheet);
+    focus_stop_t to = focus_end_target(parent, place);
     bool group = s_layers.loading && s_layers.loading == s_group + 1;
     if (stop_ok(to) && (s_fb.want[0] || !group)) focus_on(to);   /* the bar drawn again takes focus only to give it back */
     else if (stop_ok(focused())) focus_move(focused());
