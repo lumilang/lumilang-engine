@@ -100,16 +100,6 @@ static void tree_refr_take(tree_t *tree)
 #endif
 }
 
-/* The theme's gap between a container's children, from the look the object path's containers keep: no object asked. */
-static int16_t tree_theme_gap(void)
-{
-#ifndef LUMILANG_LVGL_MOCK
-    box_look_made();
-    return s_box.gap;
-#endif
-    return 0;
-}
-
 /* The entered tree's first records' room and what every record inherits from `from`. */
 /* @cost O(reasons x len) per build; as tree_refused, when there is no room */
 static bool tree_open(lv_obj_t *from)
@@ -123,7 +113,8 @@ static bool tree_open(lv_obj_t *from)
     (void) from;
     s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's, as style_ground() gives a document's screen, no object asked */
     s_tree.color = token_by_id(LUMIVV_FG);
-    s_tree.theme_gap = tree_theme_gap();
+    card_values_set();   /* every record reader of s_box runs under an opened tree */
+    s_tree.theme_gap = s_box.gap;
     return true;
 }
 
