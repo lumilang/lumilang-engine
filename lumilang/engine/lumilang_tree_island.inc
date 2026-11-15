@@ -156,11 +156,9 @@ static void tree_list_fit(void *list_address, uint16_t count, uint16_t *capacity
     *capacity = count;
 }
 
-/* The entered tree's lists beside its records with no room past them, once its build is done, unless a part of it was
- * left unread. The repeat frames are the repeat part's. */
+/* The entered tree's lists beside its records with no room past them. The repeat frames are the repeat part's. */
 static void tree_lists_fit(void)
 {
-    if (s_tree.unbuilt) return;   /* a part shown later would grow them again in a patch */
     tree_list_fit(&s_tree.look, s_tree.n_look, &s_tree.cap_look, sizeof *s_tree.look);
     tree_list_fit(&s_tree.lay, s_tree.n_lay, &s_tree.cap_lay, sizeof *s_tree.lay);
     tree_list_fit(&s_tree.paint, s_tree.n_paint, &s_tree.cap_paint, sizeof *s_tree.paint);
@@ -198,7 +196,7 @@ static void tree_looks_snap(uint16_t from, uint16_t to)
 static void tree_settle(ctx_t *c)
 {
     tree_records_fit();
-    tree_lists_fit();
+    if (!s_tree.unbuilt) tree_lists_fit();   /* a part shown later would grow them again in a patch */
     uint32_t now = lv_tick_get();
     lumiv_t item = c->scope;
     int item_index = c->scope_idx;
