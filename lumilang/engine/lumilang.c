@@ -64,8 +64,9 @@ static struct {
     lv_point_t at, move, moves[POINTER_MOVES];
     uint32_t ms, moved_ms[POINTER_MOVES];
     uint8_t next;
-    bool down, lost;
+    bool down, lost, sending;   /* sending: inside a dispatch, where a tap is a finger's */
 } s_pointer;
+static bool s_keys_reading;   /* inside the port's key read: a focus move is a key's (key_moves) */
 
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
@@ -1401,7 +1402,6 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (err != LUMILANG_OK) return err;
 
     adopt_screen(scr, p, report);
-    zone_install();
 #if PANEL_PYTHON
     if (s_python_hook) s_python_hook(PYTHON_START, NULL);
 #endif
@@ -1918,7 +1918,7 @@ static void layer_plane_event(lv_event_t *event)
 
 /* ----------------------------------------------------------------------------------------------- the pointer -- */
 
-#define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the zone flip */
+#define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the board-settings test's taps */
 static lumilang_input_filter_t s_input_filters[LUMILANG_INPUT_FILTERS];
 static tree_t *s_pointer_tree;   /* the press's, kept to the lift wherever the finger goes, as LVGL's PRESS_LOCK kept it */
 
@@ -1936,6 +1936,53 @@ void lumilang_input_cancel(void)
     s_pointer.lost = true;
 }
 
+static lumilang_pointer_read_t s_pointer_read;
+static lv_timer_t *s_pointer_clock;
+
+static void pointer_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    s_pointer_read();
+}
+
+bool lumilang_pointer_start(lumilang_pointer_read_t read)
+{
+    if (!s_pointer_clock && !(s_pointer_clock = lv_timer_create(pointer_tick, LV_DEF_REFR_PERIOD, NULL))) return false;
+    s_pointer_read = read;
+    return true;
+}
+
+bool lumilang_pointer_reads(uint32_t period_ms)
+{
+    if (s_pointer_clock && period_ms) lv_timer_set_period(s_pointer_clock, period_ms);
+    return s_pointer_clock;
+}
+
+/* -------------------------------------------------------------------------------------------------- the keys -- */
+
+static lumilang_keys_read_t s_keys_read;
+
+void lumilang_keys_read(void)
+{
+    if (!s_keys_read) return;
+    s_keys_reading = true;
+    s_keys_read();
+    s_keys_reading = false;
+}
+
+static void keys_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    lumilang_keys_read();
+}
+
+bool lumilang_keys_start(lumilang_keys_read_t read)
+{
+    if (!s_keys_read && !lv_timer_create(keys_tick, LV_DEF_REFR_PERIOD, NULL)) return false;   /* an input device's read period */
+    s_keys_read = read;
+    return true;
+}
+
 /* One phase of the press to its tree; a tree a document swap freed mid-press hears nothing more. */
 /* @cost O(trees + nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as tree_touch; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void pointer_send(lv_event_code_t code)
@@ -1946,7 +1993,9 @@ static void pointer_send(lv_event_code_t code)
     tree_t *was = tree_enter(tree);
     if (tree_live(tree)) {
         if (tree_contained(tree)) tree_container_follow();
+        s_pointer.sending = true;
         tree_touch(code, s_pointer.at);
+        s_pointer.sending = false;
     }
     tree_leave(was);
 }
@@ -1967,11 +2016,16 @@ static tree_t *pointer_target(lv_point_t point)
 }
 
 /* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
-/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send */
+/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 {
     lumilang_sample_t sample = { x, y, ms, down };
     for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
+    zone_filter(&sample);   /* last: the flip sees the lift the filters leave */
+    if (!sample.down && !s_pointer.down) {   /* an idle read: no press to rotate or send */
+        s_pointer.lost = false;
+        return;
+    }
     lv_point_t point = { sample.x, sample.y };
     lv_display_t *display = lv_display_get_default();
     if (display) lv_display_rotate_point(display, &point);
