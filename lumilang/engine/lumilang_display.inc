@@ -133,6 +133,9 @@ SURFACE_INLINE void surface_dirty(const lv_area_t *area) { lv_inv_area(NULL, are
 SURFACE_INLINE lv_obj_t *surface_screen(void) { return lv_screen_active(); }
 SURFACE_INLINE lv_obj_t *surface_top(void) { return lv_layer_top(); }
 SURFACE_INLINE bool surface_shows(const lv_obj_t *screen) { return screen && screen == lv_screen_active(); }
+/* A sheet's container, LVGL's until step9's containers: laid out now, and its content box. */
+SURFACE_INLINE void surface_layout(lv_obj_t *container) { lv_obj_update_layout(container); }
+SURFACE_INLINE void surface_room(const lv_obj_t *container, lv_area_t *room) { lv_obj_get_content_coords(container, room); }
 
 /* A frame is owed: the display's refresh timer sleeps while nothing is. */
 SURFACE_INLINE void surface_frame_request(void)

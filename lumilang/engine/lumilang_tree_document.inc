@@ -540,7 +540,7 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         tree_reason_once("doc", "no-root");
         return NULL;
     }
-    if (!record) lv_obj_update_layout(parent);   /* a sheet's room is its container's box (tree_root_size) */
+    if (!record) surface_layout(parent);   /* a sheet's room is its container's box (tree_root_size) */
     uint8_t marks = 0;
     lv_obj_t *built = tree_cover_document(c, doc, root, &marks) ? tree_build(c, parent, root, marks) : NULL;
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */

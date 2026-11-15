@@ -1003,7 +1003,7 @@ static void tree_root_size(void)
 {
     tree_node_t *root = &s_tree.n[0];
     lv_area_t room = { 0, 0, surface_width() - 1, surface_height() - s_bar_inset - 1 };
-    if (tree_contained(&s_tree)) lv_obj_get_content_coords(s_tree.root, &room);
+    if (tree_contained(&s_tree)) surface_room(s_tree.root, &room);
     room.x1 += s_tree.page_shift;   /* a page drag: a layout while the finger is down keeps the screen under it */
     room.x2 += s_tree.page_shift;
     int32_t room_width = room.x2 - room.x1 + 1, room_height = room.y2 - room.y1 + 1;
