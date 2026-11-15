@@ -622,7 +622,7 @@ LUMIV_INLINE lumiv_t lumis_memo_node(const lumis_pm_t *memo, lumiv_t state, cons
     return memo->sh ? lumiv_of(memo->inl ? device_keys : state.d, memo->sh) : lumiv_none();
 }
 
-/* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything, a global among them); noted while
+/* The state keys an entry read, as one bit per key_bucket() (a global in bucket 0; LUMIP_KEYS_ALL: anything); noted while
  * keys_noting(), so a write passes over entries that read none of the keys it wrote. @req UI-57 */
 #define KEY_BUCKETS 31u
 #define KEY_NO_BUCKET 31u

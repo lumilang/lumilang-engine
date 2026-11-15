@@ -218,7 +218,7 @@ bool lumilang_value_wanted(const char *key);
  * value, so a host feeding from it is read by that build. */
 void lumilang_values_on_want(void (*cb)(void));
 /* A harness's values as one JSON object, each member set (null clears); how many were taken,
- * -1 when it is not an object. Then lumilang_values_apply(), as after any set. */
+ * -1 when it is not an object. Then lumilang_values_apply(), as after any set. A host's: a chip build has none. */
 int  lumilang_values_set_json(const char *json);
 
 /* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), a change carrying a number
