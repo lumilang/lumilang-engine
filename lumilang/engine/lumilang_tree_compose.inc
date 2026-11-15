@@ -325,7 +325,7 @@ struct tree_shadow {
 
 /* Record `at`'s shadow, or NULL: none stated, or one with no opacity, which draws none and asks for no room. */
 /* @cost O(shadows) per call; as tree_side_of; shadows = the tree's records with a shadow; bounded: a binary search, log shadows steps */
-static const shadow_t *tree_shadow_of(uint16_t at)
+LUMIV_INLINE const shadow_t *tree_shadow_of(uint16_t at)
 {
     int found = s_tree.shadow_count ? tree_side_of(s_tree.shadow, sizeof *s_tree.shadow, s_tree.shadow_count, at) : -1;
     return found >= 0 && s_tree.shadow[found].shadow.opacity ? &s_tree.shadow[found].shadow : NULL;
