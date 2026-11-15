@@ -2,8 +2,6 @@
  * @req CAP-1 @req UI-7 */
 /* Hazard: wrap, size and "..." follow lv_label.c of LVGL 9.6 (get_label_flags, refr_text, get_letter_on); re-check on an LVGL bump. */
 
-#define TEXT_DOTS_NONE  0xFFFFu   /* the whole text fits */
-#define TEXT_DOTS_STALE 0xFFFEu   /* text, style or size moved since "..." was placed */
 #define TEXT_DOT_COUNT  3         /* lv_label's LV_LABEL_DOT_NUM */
 
 _Static_assert(LUMILANG_TEXT_SCRATCH >= LUMILANG_TEXT_MAX + TEXT_DOT_COUNT, "a cut text and its dots");
@@ -23,8 +21,6 @@ typedef struct {
     char *text;               /* lv_malloc'd, never NULL once constructed */
     lv_point_t size;          /* the text measured at `size_width`, the cache a patch and a draw share */
     int32_t size_width;       /* the width `size` was measured at; -1 when text or style moved since */
-    uint16_t dots_at;         /* the byte "..." replaces from, or TEXT_DOTS_NONE / TEXT_DOTS_STALE */
-    uint8_t mode;             /* LUMIVV_WRAP, LUMIVV_CLIP or LUMIVV_ELLIPSIS */
 } lumilang_text_t;
 
 _Static_assert(offsetof(lumilang_text_t, text) == sizeof(lv_obj_t), "lvmock's lv_label_get_text() reads the string that follows the lv_obj_t");
@@ -35,8 +31,6 @@ static void text_init(const lv_obj_class_t *object_class, lv_obj_t *object)
     lumilang_text_t *text_object = (lumilang_text_t *) object;
     text_object->text = lv_strdup("");
     text_object->size_width = -1;
-    text_object->dots_at = TEXT_DOTS_STALE;
-    text_object->mode = LUMIVV_WRAP;
     lv_obj_set_clickable(object, false);
 }
 
@@ -50,8 +44,8 @@ static void text_release(const lv_obj_class_t *object_class, lv_obj_t *object)
 
 static const char *text_string(const lumilang_text_t *text_object) { return text_object->text ? text_object->text : ""; }
 
-/* lv_label's get_label_flags(): clip never wraps (its expand), and a width that hugs, unbounded, need not. */
-static void text_attributes_of(lv_text_attributes_t *attributes, int32_t letter_space, int32_t line_space, bool hugs_unbounded, int mode,
+/* lv_label's get_label_flags() for a wrapping text: a width that hugs, unbounded, need not wrap. */
+static void text_attributes_of(lv_text_attributes_t *attributes, int32_t letter_space, int32_t line_space, bool hugs_unbounded,
                                int32_t max_width)
 {
     *attributes = (lv_text_attributes_t) { 0 };
@@ -59,7 +53,6 @@ static void text_attributes_of(lv_text_attributes_t *attributes, int32_t letter_
     attributes->line_space = line_space;
     attributes->max_width = max_width;
     if (hugs_unbounded) attributes->text_flags = LV_TEXT_FLAG_FIT;
-    if (mode == LUMIVV_CLIP) attributes->text_flags |= LV_TEXT_FLAG_EXPAND;
 }
 
 static void text_attributes(lv_obj_t *object, lv_text_attributes_t *attributes, int32_t max_width)
@@ -67,7 +60,7 @@ static void text_attributes(lv_obj_t *object, lv_text_attributes_t *attributes, 
     bool hugs_unbounded = lv_obj_get_style_width(object, LV_PART_MAIN) == LV_SIZE_CONTENT && !object->w_layout
                           && lv_obj_get_style_max_width(object, LV_PART_MAIN) == LV_COORD_MAX;
     text_attributes_of(attributes, lv_obj_get_style_text_letter_space(object, LV_PART_MAIN), lv_obj_get_style_text_line_space(object, LV_PART_MAIN),
-                       hugs_unbounded, ((lumilang_text_t *) object)->mode, max_width);
+                       hugs_unbounded, max_width);
 }
 
 /* The text's size at `width`. Greedy wrap: a size measured at a wider width that fits `width` is the same size. */
@@ -165,32 +158,6 @@ static uint16_t text_dots_in(const text_box_t *box, lv_text_attributes_t *attrib
     return (uint16_t) byte;
 }
 
-/* Where "..." begins in an ellipsis text object taller than its box. */
-/* @cost O(bytes) per cut; as text_letter_on */
-static uint16_t text_dots_of(lv_obj_t *object, lv_point_t size)
-{
-    lumilang_text_t *text_object = (lumilang_text_t *) object;
-    const char *text = text_string(text_object);
-    const lv_font_t *font = lv_obj_get_style_text_font(object, LV_PART_MAIN);
-    int32_t height = lv_obj_get_content_height(object);
-    if (text_object->mode != LUMIVV_ELLIPSIS || text_whole(text, font, height, size)) return TEXT_DOTS_NONE;
-    text_box_t box = { text, font, lv_obj_get_content_width(object), height, lv_obj_calculate_style_text_align(object, LV_PART_MAIN, text) };
-    lv_text_attributes_t attributes;
-    text_attributes(object, &attributes, box.width);
-    lv_point_t pad = { lv_obj_get_style_pad_left(object, LV_PART_MAIN), lv_obj_get_style_pad_top(object, LV_PART_MAIN) };
-    return text_dots_in(&box, &attributes, pad);
-}
-
-/* The size at the content width, and "..." placed if it went stale: what a draw and a look read. */
-/* @cost O(bytes) per text, style or size change, else O(1); as text_letter_on */
-static lv_point_t text_settle(lv_obj_t *object)
-{
-    lumilang_text_t *text_object = (lumilang_text_t *) object;
-    lv_point_t size = text_size_at(object, lv_obj_get_content_width(object));
-    if (text_object->dots_at == TEXT_DOTS_STALE) text_object->dots_at = text_dots_of(object, size);
-    return size;
-}
-
 /* lv_label's LV_EVENT_GET_SELF_SIZE, with max_height standing in for its max_lines. */
 static void text_self_size(lv_obj_t *object, lv_point_t *self_size)
 {
@@ -202,23 +169,19 @@ static void text_self_size(lv_obj_t *object, lv_point_t *self_size)
     self_size->y = LV_MAX(self_size->y, size.y);
 }
 
-/* `text` as drawn: cut at `dots_at` with "..." into lumilang_text_scratch when it is. */
+/* `text` cut at `dots_at` with "..." into lumilang_text_scratch. */
 static const char *text_cut(const char *text, uint16_t dots_at)
 {
-    if (dots_at >= TEXT_DOTS_STALE) return text;
     memcpy(lumilang_text_scratch, text, dots_at);
     memcpy(lumilang_text_scratch + dots_at, "...", TEXT_DOT_COUNT + 1);
     return lumilang_text_scratch;
 }
 
-static const char *text_shown(lumilang_text_t *text_object) { return text_cut(text_string(text_object), text_object->dots_at); }
-
-/* lv_label's draw_main() for WRAP, CLIP and DOTS. */
-/* @cost O(bytes) per draw of a text; as text_settle */
+/* lv_label's draw_main() for a wrapping text. */
+/* @cost O(bytes) per draw of a text; as lv_draw_label */
 static void text_draw(lv_obj_t *object, lv_layer_t *layer)
 {
-    lumilang_text_t *text_object = (lumilang_text_t *) object;
-    lv_point_t size = text_settle(object);
+    lv_point_t size = text_size_at(object, lv_obj_get_content_width(object));
     lv_area_t box, clip;
     lv_obj_get_content_coords(object, &box);
     if (!lv_area_intersect(&clip, &box, &layer->_clip_area)) return;
@@ -230,14 +193,12 @@ static void text_draw(lv_obj_t *object, lv_layer_t *layer)
     text_attributes(object, &attributes, 0);
     label.flag = attributes.text_flags;
     lv_obj_init_draw_label_dsc(object, LV_PART_MAIN, &label);
-    label.text = text_shown(text_object);
-    if (label.text == lumilang_text_scratch) label.text_local = 1;   /* the draw task outlives the next cut text */
-    else label.text_static = 1;
+    label.text = text_string((lumilang_text_t *) object);
+    label.text_static = 1;
     lv_bidi_calculate_align(&label.align, &label.bidi_dir, label.text);
-    if (text_object->mode == LUMIVV_WRAP) box.y2 = object->coords.y2;
+    box.y2 = object->coords.y2;
     const lv_area_t clip_was = layer->_clip_area;
-    if (text_object->mode == LUMIVV_CLIP) layer->_clip_area = clip;
-    else if (label.base.drop_shadow_opa == 0) layer->_clip_area.y2 = clip.y2;
+    if (label.base.drop_shadow_opa == 0) layer->_clip_area.y2 = clip.y2;
     lv_draw_label(layer, &label, &box);
     layer->_clip_area = clip_was;
 }
@@ -248,7 +209,7 @@ static void text_relayout(lv_obj_t *object)
     if (lv_obj_is_style_any_width_content(object) || lv_obj_is_style_any_height_content(object)) lv_obj_mark_layout_as_dirty(object);
 }
 
-/* @cost O(bytes) per event; as text_settle */
+/* @cost O(bytes) per event; as text_size_at */
 static void text_event(const lv_obj_class_t *object_class, lv_event_t *event)
 {
     if (lv_obj_event_base(object_class, event) != LV_RESULT_OK) return;
@@ -257,9 +218,7 @@ static void text_event(const lv_obj_class_t *object_class, lv_event_t *event)
     lumilang_text_t *text_object = (lumilang_text_t *) object;
     if (code == LV_EVENT_STYLE_CHANGED) {
         text_object->size_width = -1;
-        text_object->dots_at = TEXT_DOTS_STALE;
     } else if (code == LV_EVENT_SIZE_CHANGED) {
-        text_object->dots_at = TEXT_DOTS_STALE;
         text_relayout(object);   /* a new width can change the height its text needs */
     } else if (code == LV_EVENT_GET_SELF_SIZE) {
         text_self_size(object, lv_event_get_param(event));
@@ -326,12 +285,10 @@ static lv_obj_t *text_create(lv_obj_t *parent)
     return object;
 }
 
-/* Text or mode moved: measure and place "..." again, redraw, lay out again. */
+/* Text moved: measure again, redraw, lay out again. */
 static void text_changed(lv_obj_t *object)
 {
-    lumilang_text_t *text_object = (lumilang_text_t *) object;
-    text_object->size_width = -1;
-    text_object->dots_at = TEXT_DOTS_STALE;
+    ((lumilang_text_t *) object)->size_width = -1;
     lv_obj_invalidate(object);
     text_relayout(object);
 }
@@ -358,23 +315,7 @@ static void text_set(lv_obj_t *object, const char *text)
     if (text_keep(&((lumilang_text_t *) object)->text, text)) text_changed(object);
 }
 
-/* LUMIVV_CLIP, LUMIVV_WRAP or LUMIVV_ELLIPSIS. */
-static void text_mode_set(lv_obj_t *object, int mode)
-{
-    lumilang_text_t *text_object = (lumilang_text_t *) object;
-    text_object->mode = (uint8_t) mode;
-    text_changed(object);
-}
-
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }
-
-/* @cost O(bytes) per dumped text; as text_settle */
-const char *lumilang_text_shown(lv_obj_t *object)
-{
-    if (!text_is(object)) return NULL;
-    text_settle(object);
-    return text_shown((lumilang_text_t *) object);
-}
 
 /* No build makes a text run any more: a row or col's texts are label records. */
 /* @lv-obj-del D2b lumilang_text_run.arm: lv_obj_get_style_text_color -> none */
@@ -404,9 +345,4 @@ void lumilang_text_format(lv_obj_t *text, const char *format, ...)
     vsnprintf(lumilang_text_scratch, LUMILANG_TEXT_MAX + 1, format, arguments);
     va_end(arguments);
     text_set(text, lumilang_text_scratch);
-}
-
-void lumilang_text_set_mode(lv_obj_t *text, lumilang_text_mode_t mode)
-{
-    text_mode_set(text, mode == LUMILANG_TEXT_CLIP ? LUMIVV_CLIP : mode == LUMILANG_TEXT_ELLIPSIS ? LUMIVV_ELLIPSIS : LUMIVV_WRAP);
 }

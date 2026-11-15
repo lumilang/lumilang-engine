@@ -32,14 +32,13 @@ void lumilang_dump_json(lv_obj_t *root, FILE *out);
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
 
-/* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
+/* A text node's own object (lumilang_text.inc): whether `object` is one; lumilang_text_get() reads its text. */
 bool lumilang_text_is(lv_obj_t *object);
 /* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
 bool lumilang_image_is(lv_obj_t *object);
 /* One text's worth of scratch for the LVGL task: a cut text being drawn. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
-const char *lumilang_text_shown(lv_obj_t *object);
 
 /* Texts a `row` or `col` lays out and draws itself, with no widget each (lumilang_text.inc): one of `host`'s, by index
  * from 0 (false past the last), with its box, its text as drawn (until the next draw), its id (NULL: none), font and
