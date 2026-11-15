@@ -10,7 +10,7 @@
 
 enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16 };
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
-_Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's alignment is held in two bits");
+_Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is held in two bits");
 
 /* What only some records state: one block each, by tree_node_t.lay - 1. */
 typedef struct tree_lay {
@@ -48,16 +48,16 @@ static bool tree_routed(const tree_node_t *r) { return record_get_layout(r) && (
 /* Whether the record is a grid: a row whose `columns` apply_cols() took. */
 static bool tree_grid(const tree_node_t *r) { return record_get_layout(r) && s_tree.lay[record_get_layout(r) - 1].columns; }
 
-/* A grid child's alignment in its cell on one axis, grid_cell_align()'s; LV_GRID_ALIGN_STRETCH takes the cell's size. */
-static lv_grid_align_t tree_cell_fit(const tree_node_t *r, bool horizontal)
+/* A grid child's alignment in its cell on one axis, grid_cell_align()'s; ALIGN_STRETCH takes the cell's size. */
+static align_t tree_cell_fit(const tree_node_t *r, bool horizontal)
 {
-    return (lv_grid_align_t) (record_get_layout(r) ? (s_tree.lay[record_get_layout(r) - 1].cell >> (horizontal ? 4 : 6)) & 3 : LV_GRID_ALIGN_START);
+    return (align_t) (record_get_layout(r) ? (s_tree.lay[record_get_layout(r) - 1].cell >> (horizontal ? 4 : 6)) & 3 : ALIGN_START);
 }
 
 /* Whether a grid stretches the record over its cell on this axis. */
 static bool tree_stretched(const tree_node_t *r, bool horizontal)
 {
-    return r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) && tree_cell_fit(r, horizontal) == LV_GRID_ALIGN_STRETCH;
+    return r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) && tree_cell_fit(r, horizontal) == ALIGN_STRETCH;
 }
 
 /* The record's block, made at its first use; NULL with no room for one, and the document is built as objects. */
@@ -220,12 +220,12 @@ static bool tree_cell_read(ctx_t *c, tree_node_t *r, lumiv_t node, flow_t parent
     uint8_t columns = tree_lay(parent)->columns, place = tree_lay(parent)->place;   /* read ahead of the blocks moving */
     tree_lay_t *lay = tree_lay_make(r);
     if (!lay) return false;
-    lv_grid_align_t fit_x = grid_cell_align(P(c, node, LUMIK_WIDTH), (lv_grid_align_t) (place & 3));
-    lv_grid_align_t fit_y = grid_cell_align(P(c, node, LUMIK_HEIGHT), (lv_grid_align_t) (place >> 2));
+    align_t fit_x = grid_cell_align(P(c, node, LUMIK_WIDTH), (align_t) (place & 3));
+    align_t fit_y = grid_cell_align(P(c, node, LUMIK_HEIGHT), (align_t) (place >> 2));
     lay->cell = (uint8_t) (grid_span_of(c, node, columns) | fit_x << 4 | fit_y << 6);
     record_set_grow(r, 0);
-    if (fit_x == LV_GRID_ALIGN_STRETCH && r->w_spec == TS_FILL) r->w_spec = TS_HUG;   /* its content until the cell stretches it */
-    if (fit_y == LV_GRID_ALIGN_STRETCH && r->h_spec == TS_FILL) r->h_spec = TS_HUG;
+    if (fit_x == ALIGN_STRETCH && r->w_spec == TS_FILL) r->w_spec = TS_HUG;   /* its content until the cell stretches it */
+    if (fit_y == ALIGN_STRETCH && r->h_spec == TS_FILL) r->h_spec = TS_HUG;
     return true;
 }
 
@@ -240,7 +240,7 @@ static bool tree_grid_holds(ctx_t *c, lumiv_t node, int columns)
     return row + (column ? 1 : 0) <= LUMILANG_GRID_MAX_ROWS;
 }
 
-/* `columns` on a row: a grid, taken or refused by apply_cols(), its rows FR or content by grid_rows_dsc(), its
+/* `columns` on a row: a grid, taken or refused by apply_cols(), its rows shares or content by grid_rows_content(), its
  * children's alignment by grid_align_of(); one as wide as its content is as wide as tree_grid_content() finds. False:
  * no room for its block, or a grid that could need more rows than the bound once a hidden child shows. */
 /* @cost O(children x (texts + instr)) per node; as apply_cols and tree_grid_holds */
@@ -258,7 +258,7 @@ static bool tree_grid_read(ctx_t *context, tree_node_t *record, lumiv_t node, co
     record->flags = (uint8_t) (record->flags & ~TF_WRAP);
     lay->columns = (uint8_t) columns;
     lay->place = (uint8_t) (grid_align_of(context, P(context, node, LUMIK_JUSTIFY)) | grid_align_of(context, P(context, node, LUMIK_ALIGN)) << 2);
-    if (grid_rows_dsc(context, node, parent_flow, rows) == GRID_TRACK(GRID_CONTENT_TRACKS, rows)) lay->flags |= TL_ROWS_CONTENT;
+    if (grid_rows_content(context, node, parent_flow)) lay->flags |= TL_ROWS_CONTENT;
     return true;
 }
 

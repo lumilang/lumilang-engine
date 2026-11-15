@@ -57,7 +57,7 @@ static const char *dump_record_text(lv_obj_t *widget)
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget)
 {
     lv_obj_t *owner = text_owner_of(widget);
-    return owner ? lumilang_text_shown(owner) : dump_record_text(widget);
+    return owner ? lumilang_text_get(owner) : dump_record_text(widget);
 }
 
 /* Which plane the current walk is on. A dump that stopped at the active
