@@ -89,9 +89,6 @@ typedef struct line_draw_s {
     /* A polygon closes pt[n-1] to pt[0] and fills. @req UI-50 */
     bool closed;
     lv_color_t fill_color;
-    /* The object, set once by line_draw_init(), for the paths that hold only
-     * `ld`: the flow and tick animations, the router, the repaint. @req UI-32 */
-    lv_obj_t *self;
     /* Strokes: always a line, a polygon once a class states an outline; and
      * line_src() exists: the shape has `points`. @req UI-50 */
     bool stroke, projects;
@@ -194,42 +191,6 @@ static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double 
     *dy = ld->pt[i + 1].y - ld->pt[i].y;
     return vec_len(*dx, *dy);
 }
-
-#if !LUMILANG_RECORDS   /* the object path's line_path_len, unused without an object build */
-/* The polyline's own length, and the point a given distance along it - the
- * two halves of "by length, not by vertex", split so one paint can measure
- * once and place many particles against that one measurement. @req UI-36 */
-/* @cost O(pts) per call; pts <= 32 */
-static double line_path_len(const line_draw_t *ld)
-{
-    double total = 0, dx, dy;
-    for (uint8_t i = 0; i + 1 < ld->n; i++) {
-        total += line_seg_len(ld, i, &dx, &dy);
-    }
-    return total;
-}
-#endif
-
-#if !LUMILANG_RECORDS   /* the object path's line_point_at, unused without an object build */
-/* @cost O(pts) per call; pts <= 32 */
-static void line_point_at(const line_draw_t *ld, double target, lv_point_precise_t *out)
-{
-    *out = ld->pt[0];
-    double walked = 0, dx, dy;
-    for (uint8_t i = 0; i + 1 < ld->n; i++) {
-        double seg = line_seg_len(ld, i, &dx, &dy);
-        if (seg <= 0) continue;
-        if (walked + seg >= target || i + 2 >= ld->n) {
-            double f = (target - walked) / seg;
-            f = f < 0 ? 0 : f > 1 ? 1 : f;
-            out->x = (lv_value_precise_t) (ld->pt[i].x + dx * f);
-            out->y = (lv_value_precise_t) (ld->pt[i].y + dy * f);
-            return;
-        }
-        walked += seg;
-    }
-}
-#endif
 
 /* `a` grown to hold `b` (lv_area_join() is LVGL-private). */
 static void area_join(lv_area_t *a, const lv_area_t *b)

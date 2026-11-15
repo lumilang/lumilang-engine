@@ -132,15 +132,13 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 
 #define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
 
-/* Documents rendered into somebody else's container: layer n's in slot n, a container's in one past the layers', keyed by
- * the CONTAINER, because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS (LUMILANG_LAYERS + 1)   /* every layer up at once, and the settings sheet */
+/* The layers' documents, layer n's in slot n. */
 static struct sheet_slot {
     lv_obj_t *at;
     luminode_doc_t *later;   /* a set's state only a build takes, built after the press (patch_flip()): it still walks the old records */
     parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
-    lv_area_t room;   /* the container's content box its records were laid out in */
-} s_sheets[LUMILANG_SHEETS];
+    lv_area_t room;   /* the system layer's content box its records were laid out in */
+} s_sheets[LUMILANG_LAYERS];
 
 /* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
  * whose records LVGL's system layer draws and presses through layer_plane_event(), with no object of their own. */
@@ -164,10 +162,10 @@ static int layer_named(const char *name)
 static bool layer_up(int layer) { return s_layers.up >> layer & 1; }
 
 /* The sheet slot holding `doc`, or NULL. */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
 {
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+    for (int slot = 0; slot < LUMILANG_LAYERS; slot++)
         if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
     return NULL;
 }
@@ -182,7 +180,7 @@ static bool layer_holds(const luminode_doc_t *doc)
 }
 
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 {
     if (doc == s_doc_owned) return s_scopes_owned;
@@ -192,7 +190,7 @@ static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 }
 
 /* The parsed set a sheet holds `doc` in, or NULL. */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static const parsed_t *sheet_holding(const luminode_doc_t *doc)
 {
     const struct sheet_slot *sheet = sheet_of(doc);
@@ -200,7 +198,7 @@ static const parsed_t *sheet_holding(const luminode_doc_t *doc)
 }
 
 /* The room the sheet holding `doc` was laid out in, or NULL before its slot holds it: layers share one container. */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static lv_area_t *sheet_room(const luminode_doc_t *doc)
 {
     struct sheet_slot *sheet = sheet_of(doc);

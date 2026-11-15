@@ -6,6 +6,8 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#define TREE_BAR_FADE_MS 80   /* a scroll bar fading in or out */
+
 /* ------------------------------------------------------------------------------------------------------- scroll -- */
 
 static struct {
@@ -155,7 +157,7 @@ static void tree_scrolled(tree_node_t *r, bool on)
         lv_anim_t fade;
         lv_anim_init(&fade);
         lv_anim_set_var(&fade, r);
-        lv_anim_set_duration(&fade, LV_THEME_DEFAULT_TRANSITION_TIME);
+        lv_anim_set_duration(&fade, TREE_BAR_FADE_MS);
         lv_anim_set_values(&fade, 0, 255);
         lv_anim_set_exec_cb(&fade, tree_bar_step);
         lv_anim_set_path_cb(&fade, lv_anim_path_linear);
@@ -320,14 +322,27 @@ static void tree_scroll_move(lv_point_t vect)
     else s_tree_scroll.sum.x += diff;
 }
 
+/* How far the release speed along one axis carries a scroll, lv_indev_scroll_throw_predict()'s sum: the moves of the
+ * last 99 ms, each less the older it is, then that speed losing LV_INDEV_DEF_SCROLL_THROW % a step. */
+/* @cost O(moves + steps) per lift; moves = POINTER_MOVES, steps <= 200 (a speed in px falls by a tenth a step) */
+static int32_t pointer_throw(bool vertical)
+{
+    int32_t speed = 0, sum = 0;
+    for (int slot = 0; slot < POINTER_MOVES; slot++) {
+        int32_t age = (int32_t) (s_pointer.ms - s_pointer.moved_ms[slot]), move = vertical ? s_pointer.moves[slot].y : s_pointer.moves[slot].x;
+        if (age < 99) speed += age <= 0 ? move : move * (512 - (512 * age) / 99) / 512;
+    }
+    for (; speed; speed = speed * (100 - LV_INDEV_DEF_SCROLL_THROW) / 100) sum += speed;
+    return sum;
+}
+
 /* A moving press: until a scroller has it the travel adds up and one is looked for; then every read moves it, and a
  * sweep it was in (a press that brought a button into view) ends on the read after the scroller took the press. */
 /* @cost O(depth + children + nodes + areas x areas + looks x entries x tracks x entries x sets) per move; as tree_scroll_find, tree_scroll_begin and tree_scroll_move; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_scroll_on_move(void)
 {
     if (s_tree.dragging && s_tree.scroller >= 0) lv_anim_delete(&s_tree.n[s_tree.scroller], tree_sweep_step);   /* indev_proc_press() stops its scroll object's sweep at every read */
-    lv_point_t vect;
-    lv_indev_get_vect(lv_indev_active(), &vect);
+    lv_point_t vect = s_pointer.move;
     if (!vect.x && !vect.y) return;
     if (!s_tree.dragging) {
         s_tree_scroll.sum.x += vect.x;
@@ -373,7 +388,7 @@ static void tree_scroll_lift(void)
         tree_scrolled(r, false);
         return;
     }
-    int32_t thrown = lv_indev_scroll_throw_predict(lv_indev_active(), down ? LV_DIR_VER : LV_DIR_HOR);
+    int32_t thrown = pointer_throw(down);
     thrown = tree_scroll_limit(down ? s_tree_scroll.sum.y : s_tree_scroll.sum.x, thrown);
     int32_t travel = thrown + tree_snap_point(r, LV_COORD_MIN, LV_COORD_MAX, thrown);
     int32_t end = travel ? record_get_scroll(r) - travel : tree_sweep_end(r);
