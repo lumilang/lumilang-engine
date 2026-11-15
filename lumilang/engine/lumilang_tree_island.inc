@@ -112,7 +112,6 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.clip);
     free(s_tree.shadow);
     free(s_tree.key_sets);
-    free(s_tree.page_mark);
     if (s_tree.root && s_tree.root != s_layers.plane) tree_unhook(tree, unhook);   /* layers: the plane's hook is layer_plane_event's */
     *tree = (tree_t) { .font = tree->font, .color = tree->color, .press = -1, .scroller = -1, .next = tree->next, .doc = tree->doc,
                        .entered = tree->entered, .dead = true };   /* its clock and areas went with the refresh */
