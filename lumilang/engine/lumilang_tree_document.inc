@@ -484,8 +484,8 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strips its moved
- * edges swept, each clipped to where it was and to where it is, as its children are clipped to its box. @req UI-92 */
+ * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strip each moved
+ * edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
 /* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
@@ -499,16 +499,16 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
     }
     lv_area_increase(was, reach, reach);
     int32_t edge = shadow ? 0 : tree_edge_reach(at, was, now);
-    if (!edge) {
+    lv_area_t strip[4];
+    int strips = edge ? edge_strips(was, now, edge, 0, strip) : 0;
+    uint32_t swept = 0;
+    for (int i = 0; i < strips; i++) swept += lv_area_get_size(&strip[i]);
+    if (!strips || swept >= lv_area_get_size(was) + lv_area_get_size(now)) {
         tree_inv(was);
         tree_inv(now);
         return;
     }
-    lv_area_t strip[4], part;
-    for (int i = 0, n = edge_strips(was, now, edge, 0, strip); i < n; i++) {
-        if (lv_area_intersect(&part, &strip[i], was)) tree_inv(&part);
-        if (lv_area_intersect(&part, &strip[i], now)) tree_inv(&part);
-    }
+    for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
 }
 
 /* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
