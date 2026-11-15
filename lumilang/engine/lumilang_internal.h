@@ -176,7 +176,7 @@ static uint16_t member_get(const luminode_doc_t *d, uint16_t object, int key)
     s_member_index_next = (uint8_t) (slot + 1u < MEMBER_INDEX_SLOTS ? slot + 1u : 0u);
     s_member_index[slot].serial = serial;
     s_member_index[slot].object = object;
-    memset(s_member_index[slot].keys, 0, sizeof s_member_index[slot].keys);
+    for (unsigned word = 0; word < LUMINODE_KEY_WORDS; word++) s_member_index[slot].keys[word] = 0;   /* memset is a call at -Os */
     return luminode_get_keys(d, object, key, s_member_index[slot].keys);
 }
 
