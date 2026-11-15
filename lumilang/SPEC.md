@@ -2608,6 +2608,6 @@ Contract version 4.
 | `g.sys.heap_min` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | the lowest internal RAM free since boot: how close the panel came to running out |
 | `g.sys.psram` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | PSRAM free now; cleared on a board without PSRAM, so a document hides its bar |
 | `g.sys.block` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | the largest free block of internal RAM: the biggest single allocation that can succeed now; reading it walks the heap with interrupts masked |
-| `g.sys.temp` | integer | -40..125 | °C | second | none | cleared | 4 | experimental | the chip's own die temperature in whole degrees, not the room's: label it chip; esp32c3, esp32s3 and esp32p4 only, cleared on other chips; the sensor runs only while declared |
+| `g.sys.temp` | integer | -40..125 | °C | second | none | cleared | 4 | experimental | the chip's own die temperature in whole degrees, not the room's: label it chip; fed only by an image built with its chip sensor (esp32c3, esp32s3, esp32p4), which no shipped image is: cleared otherwise; the sensor runs only while declared |
 | `g.sys.cpu` | integer | 0..100 | % | second | none | cleared | 4 | experimental | the cores' load over the last second, from their idle tasks' run time, averaged over the cores; fed only by an image built with run-time statistics, which no shipped image is: cleared otherwise |
 <!-- end globals table -->
