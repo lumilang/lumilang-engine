@@ -22,13 +22,3 @@ static void press_unclaim_later(void)
 {
     lv_async_call(press_unclaim_cb, NULL);
 }
-
-/* Asked by each tap and hold listener (any other event is its own): silent under a drag that claimed the press; a hold that answers ends it, so LVGL sends no CLICKED and a drag under it gets PRESS_LOST. */
-static bool press_answer(lv_event_t *e)
-{
-    lv_indev_t *in = lv_indev_active();
-    lv_event_code_t code = lv_event_get_code(e);
-    bool mine = !s_press_claimed || (code != LV_EVENT_CLICKED && code != LV_EVENT_LONG_PRESSED);
-    if (mine && code == LV_EVENT_LONG_PRESSED && in) lv_indev_wait_release(in);
-    return mine;
-}

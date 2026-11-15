@@ -110,6 +110,9 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
     return part || !given || whole >= capacity ? out : given;   /* the arena's name lives as long as the document */
 }
 
+/* @lv-obj-del FV1 on_tap: lv_obj_has_flag lv_obj_has_state -> tree_fire_report */
+/* @lv-obj-del CF1 event_dsc_count,event_dsc_at: lv_obj_get_event_count lv_obj_get_event_dsc -> tree_fire_report */
+/* @lv-obj-del FV1 event_dsc_of: lv_obj_get_event_count lv_obj_get_event_dsc -> tree_fire_report */
 /* tree_fire()'s verb `name` reported from record `at`, `node` its node: a node with `checked` asks for the flipped state. */
 /* @cost O(bytes + depth x sheets) per report; as tree_node_id and lumiev_report */
 static void tree_fire_report(ctx_t *context, uint16_t at, lumiv_t node, int verb, const char *name)

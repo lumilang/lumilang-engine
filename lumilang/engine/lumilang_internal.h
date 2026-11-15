@@ -712,46 +712,9 @@ static inline double line_pt_clamp_pct(double pct)
     return pct;
 }
 
-/* An object's event descriptors as lv_obj_get_event_count()/lv_obj_get_event_dsc() count them, read in place on LVGL. */
-/* @lv-obj-del CF1 event_dsc_count.arm,event_dsc_at.arm: lv_obj_get_event_count lv_obj_get_event_dsc -> none */
-static inline uint32_t event_dsc_count(const lv_obj_t *obj)
-{
-    return obj && obj->spec_attr ? obj->spec_attr->event_list.array.size : 0;
-}
-
-static inline lv_event_dsc_t *event_dsc_at(const lv_obj_t *obj, uint32_t index)
-{
-    return ((lv_event_dsc_t **) obj->spec_attr->event_list.array.data)[index];
-}
-
-static inline lv_event_cb_t event_dsc_cb(const lv_event_dsc_t *d)
-{
-    return d->cb;
-}
-
 /* Whether one of the object's own events is being sent now. */
 static inline bool event_list_running(const lv_obj_t *object)
 {
     return object->spec_attr && object->spec_attr->event_list.is_traversing;
 }
 
-/* THE CALLBACK POINTER IS THE TAG: LVGL publishes no getter for an event
- * descriptor's filter, so which FUNCTION is registered is the only way to read
- * back a verb, a `note`, an item index or a line's draw state. */
-/* @cost O(1) per call; bounded: a widget's event callbacks, a handful lumilang adds */
-static inline lv_event_dsc_t *event_dsc_of(lv_obj_t *obj, lv_event_cb_t cb)
-{
-    uint32_t count = event_dsc_count(obj);
-    for (uint32_t index = 0; index < count; index++) {
-        lv_event_dsc_t *d = event_dsc_at(obj, index);
-        if (d && event_dsc_cb(d) == cb) return d;
-    }
-    return NULL;
-}
-
-/* @cost O(1) per call; bounded: event_dsc_of's handful */
-static inline void *event_user_data(lv_obj_t *obj, lv_event_cb_t cb)
-{
-    lv_event_dsc_t *d = event_dsc_of(obj, cb);
-    return d ? lv_event_dsc_get_user_data(d) : NULL;
-}
