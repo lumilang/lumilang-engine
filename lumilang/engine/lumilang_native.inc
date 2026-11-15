@@ -18,5 +18,7 @@ static int32_t native_value_map(int32_t value, int32_t in_min, int32_t in_max, i
     if (range < 0) range = -range, offset = -offset;   /* a falling range: both negated, the same truncated quotient */
     if (offset >= range) return out_max;
     if (offset <= 0) return out_min;
-    return lumim_scale_truncated(out_max - out_min, offset, range) + out_min;
+    bool rising = out_max >= out_min;   /* trunc(span x offset / range) is the span's sign times the share of its size */
+    uint32_t share = lumim_share_of(rising ? (uint32_t) out_max - (uint32_t) out_min : (uint32_t) out_min - (uint32_t) out_max, (uint32_t) offset, (uint32_t) range);
+    return (int32_t) (rising ? (uint32_t) out_min + share : (uint32_t) out_min - share);
 }
