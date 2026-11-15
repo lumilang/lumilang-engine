@@ -326,14 +326,14 @@ static void focus_record_lost(focus_stop_t stop)
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
  * focus goes to the node of the same id, else a closed sheet's opener, once the deletion is over. */
 /* @cost O(looks x entries x tracks x node_sets) per loss; as stop_by_id and focus_on */
+/* @lv-obj-del FQ1 focus_return.arm: lv_obj_update_layout -> focus_return */
 static void focus_return(void *unused)
 {
     (void) unused;
     s_lost.queued = false;
     if (!s_lost.valid) return;
     s_lost.valid = false;
-    lv_obj_update_layout(lv_screen_active());          /* a list scrolled to the stop builds its rows on the layout after */
-    focus_stop_t o = stop_by_id(s_lost.id);
+    focus_stop_t o = stop_by_id(s_lost.id);            /* a record list's rows are its tree's, built without LVGL's layout */
     s_lost.back = stop_ok(o);                          /* the scroll that rebuilt its rows showed it */
     if (!stop_ok(o) && s_lost.layer) o = member_find(s_opener, false, NULL);
     if (stop_ok(o)) focus_on(o);
@@ -414,13 +414,11 @@ static void epd_hold_refresh(void)
     lv_timer_resume(s_epd_settle);
 }
 
-bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back)
+void lumilang_focus_start(bool animate, bool can_back)
 {
-    (void) keypad;   /* its keys reach lumilang_focus_key() from the panel's read; LVGL's group holds nothing */
     s_keys = true;
     s_focus_anim = animate;
     s_can_back = can_back;
-    return true;
 }
 
 /* @lv-obj-del NB1 lumilang_focus_group.arm: lv_obj_get_group -> lumilang_focus_group */
