@@ -165,7 +165,7 @@ static void text_draw(lv_event_t *event)
     lv_draw_label_dsc_t text;
     lv_draw_label_dsc_init(&text);
     lv_obj_init_draw_label_dsc(object, LV_PART_MAIN, &text);
-    text.text = lumilang_obj_id(object);
+    text.text = lv_obj_get_user_data(object);
     text.text_static = 1;
     lv_area_t area;
     lv_obj_get_coords(object, &area);
@@ -288,7 +288,7 @@ static void bench_gradient(char **argv, int argc)
     int height = argc > 6 ? atoi(argv[6]) : H;
     lv_obj_t *screen = plain_screen(hexc(argv[4]));
     grad_box(screen, argv[3], hexc(argv[4]), hexc(argv[5]), 0, 0, W, height);
-    lumilang_refresh_now();
+    lv_refr_now(s_disp);
     png_write_rgb(argv[2], s_rgb, W, H);
     printf("@@OK {\"complex\":%d}\n", LV_USE_DRAW_SW_COMPLEX_GRADIENTS);
 }
@@ -315,7 +315,7 @@ static void bench_alpha(char **argv)
     display_open(0);
     lv_obj_t *screen = plain_screen(hexc(argv[4]));
     alpha_case(screen, argv[3], hexc(argv[4]), hexc(argv[5]), atoi(argv[6]));
-    lumilang_refresh_now();
+    lv_refr_now(s_disp);
     png_write_rgb(argv[2], s_rgb, W, H);
 }
 
@@ -323,7 +323,7 @@ static void bench_card(char **argv)
 {
     display_open(0);
     effects_card(&argv[3]);
-    lumilang_refresh_now();
+    lv_refr_now(s_disp);
     png_write_rgb(argv[2], s_rgb, W, H);
 }
 
@@ -336,13 +336,13 @@ static void bench_time(char **argv)
         grad_box(screen, "ver", lv_color_hex(0x18555a), lv_color_hex(0x52e3ef), 20, 60, 200, 200);
     else if (strcmp(argv[2], "flat"))
         alpha_case(screen, argv[2], lv_color_hex(0x101418), lv_color_hex(0x52e3ef), 140);
-    lumilang_refresh_now();
+    lv_refr_now(s_disp);
     lv_mem_monitor_t before;
     lv_mem_monitor(&before);
     double start_ms = now_ms();
     for (int iteration = 0; iteration < iterations; iteration++) {
         lv_obj_invalidate(lv_screen_active());
-        lumilang_refresh_now();
+        lv_refr_now(s_disp);
     }
     double end_ms = now_ms();
     lv_mem_monitor_t after;
