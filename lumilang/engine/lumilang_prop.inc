@@ -347,7 +347,6 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
 static uint32_t s_when_memo_node;   /* handle, then the scope it is read in above it */
 static lumiv_t s_when_memo_when;
 static const luminode_doc_t *s_when_memo_doc;
-static uint32_t s_when_memo_keys[LUMINODE_KEY_WORDS];   /* every key patched_node() can find on that node */
 
 static void when_memo_clear(void)
 {
@@ -363,23 +362,7 @@ LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
     return lumiv_ok(v) ? v : lumiv_get(node, key);
 }
 
-/* Every key patched_node() can find on `node`: its own and each `when` patch's, active or not; an instance's root may
- * take any key placed on it. */
-/* @cost O(members) per node; members <= 48 over the node and its patches (<= N_CLASSES, 6) */
-static void node_keys_read(lumiv_t node, lumiv_t when)
-{
-    bool placed = node.s && lumis_is_root(lumis_table_of(node.d), LUMIS_INDEX(node.s), node.h);
-    memset(s_when_memo_keys, placed ? 0xFF : 0, sizeof s_when_memo_keys);
-    if (placed) return;
-    luminode_get_keys(node.d, node.h, LUMIK_NONE, s_when_memo_keys);
-    for (int i = 0; lumiv_ok(when) && i < N_CLASSES; i++) {
-        lumiv_t patch = lumiv_get(when, LUMIK_CLASS_FIRST + i);
-        if (lumiv_ok(patch)) luminode_get_keys(patch.d, patch.h, LUMIK_NONE, s_when_memo_keys);
-    }
-}
-
-/* patched(), for the one declaration P() reads on every call; a key its node cannot state costs no walk. @req CAP-3 */
-/* @cost O(members) per node change, else O(N_CLASSES); members <= 48 (node_keys_read) */
+/* patched(), for the one declaration P() reads on every call. @req CAP-3 */
 LUMILANG_HOT static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 {
     uint32_t key32 = node.h | (uint32_t) node.s << 16;
@@ -387,9 +370,7 @@ LUMILANG_HOT static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
         s_when_memo_doc = node.d;
         s_when_memo_node = key32;
         s_when_memo_when = node_member(node, LUMIK_WHEN);
-        node_keys_read(node, s_when_memo_when);
     }
-    if (!luminode_keys_hold(s_when_memo_keys, key)) return lumiv_none();
     if (lumiv_ok(s_when_memo_when)) {
         for (int i = N_CLASSES - 1; i >= 0; i--) {
             if (!c->active[i]) continue;
