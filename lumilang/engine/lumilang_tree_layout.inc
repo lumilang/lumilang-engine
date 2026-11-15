@@ -578,16 +578,23 @@ static void tree_relayout_from(uint16_t from)
     s_tree_relayout = s_tree_relayout == TREE_NONE || s_tree_relayout == from ? from : 0;
 }
 
-/* Whether a wrapping row's tracks make it another height at the width this layout gave it than at the width before,
- * under a parent whose height reads it: that height was measured over the width before. With no width before it was
- * one track, so only a row its new width broke into more moved. */
-/* @cost O(nodes x depth) per call; as tree_measure, for a wrapping row whose width moved from one it had */
-static bool tree_tracks_moved(uint16_t at, int16_t before, int32_t room)
+/* Whether record `at`'s height, which read its children's tracks over the widths they had before, is another at the
+ * widths this layout gave them; a room it gives a wrapping row stretches that row, so the row's own height hides it. */
+/* @cost O(nodes x depth) per call; as tree_content */
+static bool tree_content_moved(uint16_t at)
 {
-    const tree_node_t *q = &s_tree.n[at];
-    if (q->kind != TK_ROW || q->w == before || q->w_spec >= 0 || !s_tree_relayout) return false;
-    if (before ? tree_height_at(at, before, room) == q->h : !s_tree_tracks_broke) return false;
-    return tree_height_reads(q->parent);
+    const tree_node_t *record = &s_tree.n[at];
+    return tree_height_reads(at) && tree_bounded(record, false, tree_content(at, false)) != record->h;
+}
+
+/* Whether a wrapping row's new width moves its parent's height, which read its tracks over the width before. With no
+ * width before it read one track, so only a row its new width broke into more can. */
+/* @cost O(nodes x depth) per call; as tree_content_moved, for a wrapping row whose width moved */
+static bool tree_tracks_moved(uint16_t at, int16_t before)
+{
+    const tree_node_t *row = &s_tree.n[at];
+    if (row->kind != TK_ROW || row->w == before || row->w_spec >= 0 || !s_tree_relayout || (!before && !s_tree_tracks_broke)) return false;
+    return tree_content_moved(row->parent);
 }
 
 /* Record `r`'s content box, where its children are placed; inlined, as each layout of a box reads it. */
@@ -627,7 +634,7 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
         bool rewraps = tree_rewraps(q, f.row && flow);
         s_tree_tracks_broke = false;
         q->h = (int16_t) tree_height_at(k, rewraps ? dealt : q->w, f.ch);
-        if (!rewraps && tree_tracks_moved(k, dealt, f.ch)) tree_relayout_from(r->parent);
+        if (!rewraps && tree_tracks_moved(k, dealt)) tree_relayout_from(r->parent);
     }
     return f;
 }
@@ -834,13 +841,20 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
     return room;
 }
 
-/* Whether a share moved a wrapping weight's tracks: its height was measured over the width before, so the layout runs
- * once more, as for a wrapped label (LVGL lays the weight out again at its share, then the row around it). */
-/* @cost O(children x nodes x depth) per track; each wrapping weight of the track measured as tree_measure; bounded: tree_next_shown skips hidden children only */
+/* Whether a share moved a wrapping weight's tracks: its height, and its row's where that reads them, were measured over
+ * the width before, so the layout runs once more, as for a wrapped label (LVGL lays the weight out again at its share,
+ * then the row around it). */
+/* @cost O(children x nodes x depth) per track; each wrapping weight measured as tree_measure, its row as tree_content_moved; bounded: tree_next_shown skips hidden children only */
 static void tree_rewrapped(const tree_flow_t *f, const tree_track_t *t)
 {
-    for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
-        if (tree_rewraps(&s_tree.n[k], f->row) && s_tree_relayout && tree_measure(k, false, f->ch) != s_tree.n[k].h) tree_relayout_from(s_tree.n[k].parent);
+    for (uint16_t child = t->first; child != t->end; child = tree_next_shown(child)) {
+        const tree_node_t *weight = &s_tree.n[child];
+        if (!tree_rewraps(weight, f->row) || !s_tree_relayout) continue;
+        if (tree_measure(child, false, f->ch) != weight->h || tree_content_moved(weight->parent)) {
+            tree_relayout_from(weight->parent);
+            return;   /* the track's other weights ask over the same row */
+        }
+    }
 }
 
 static int32_t tree_cross_offset(align_t cross, int32_t track, int32_t size, int32_t before, int32_t after)
