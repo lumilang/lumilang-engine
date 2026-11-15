@@ -369,16 +369,23 @@ static bool tlook_filtered(const tlook_t *l)
 
 static tlook_t *s_tl_on;   /* the block whose document looks lumilang_look.inc is running */
 
+/* A record's own opacity, of 255: its `opacity` look, or its stated one; LV_OPA_COVER with no look. */
+/* @cost O(tracks) per call; tracks <= LP__N */
+static int32_t tlook_own_opa(const tree_node_t *record)
+{
+    if (!record_get_look(record)) return LV_OPA_COVER;
+    const tlook_t *l = s_tree.look[record_get_look(record) - 1];
+    const look_track_t *t = tlook_own_track(l, LP_OPA);
+    return t && (t->flags & LT_DRAWN) ? t->drawn.num : l->opa;
+}
+
 /* The opacity a record is drawn under, of 255, as LVGL's refresh hands it down a layer (refr_obj()): `top`, the
  * root's parent's, times each descendant's in turn, a record's own its `opacity` look or its stated one. */
 /* @cost O(depth x tracks) per call; depth <= LUMILANG_MAX_DEPTH, tracks <= LP__N */
 static int32_t tlook_opa_from(const tree_node_t *record, int32_t top)
 {
     int32_t all = record->parent == TREE_NONE ? top : tlook_opa_from(&s_tree.n[record->parent], top);
-    if (!record_get_look(record)) return all;
-    const tlook_t *l = s_tree.look[record_get_look(record) - 1];
-    const look_track_t *t = tlook_own_track(l, LP_OPA);
-    int32_t own = t && (t->flags & LT_DRAWN) ? t->drawn.num : l->opa;
+    int32_t own = tlook_own_opa(record);
     return own < LV_OPA_MAX ? LV_OPA_MIX2(all, own) : all;
 }
 

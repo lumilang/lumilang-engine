@@ -24,18 +24,20 @@ typedef struct tree_paint {
 static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record_get_paint(record) ? &s_tree.paint[record_get_paint(record) - 1] : NULL; }
 static bool tree_hairline(const tree_node_t *record) { const tree_paint_t *paint = tree_paint_of(record); return paint && (paint->flags & TP_HAIRLINE); }
 
-/* Whether the record's own fill hides all that lies under its box: cache_opaque()'s question of a record. */
-/* @lv-obj-del CA1 cache_opaque,paint_opaque: lv_obj_get_ext_draw_size*2 lv_obj_get_style_radius*2 lv_obj_get_style_bg_opa -> tree_fill_covers */
-/* @lv-obj-del CA1 cache_opaque: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_grad_opa lv_obj_get_style_bg_main_opa -> tree_fill_covers */
-static bool tree_fill_covers(const tree_node_t *record)
+/* Whether the record's own fill is opaque where it paints: its paint's fill, else its colour. */
+static bool tree_fill_opaque(const tree_node_t *record)
 {
-    if (record_get_radius(record)) return false;
 #if LUMILANG_FILL
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill) return paint_covers(paint->fill);
 #endif
     return record_get_background_opacity(record) >= LV_OPA_MAX;
 }
+
+/* Whether the record's own fill hides all that lies under its box: cache_opaque()'s question of a record. */
+/* @lv-obj-del CA1 cache_opaque,paint_opaque: lv_obj_get_ext_draw_size*2 lv_obj_get_style_radius*2 lv_obj_get_style_bg_opa -> tree_fill_covers */
+/* @lv-obj-del CA1 cache_opaque: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_grad_opa lv_obj_get_style_bg_main_opa -> tree_fill_covers */
+static bool tree_fill_covers(const tree_node_t *record) { return !record_get_radius(record) && tree_fill_opaque(record); }
 
 /* The record's block, made at its first use; NULL with no room for one. */
 static tree_paint_t *tree_paint_make(tree_node_t *record)

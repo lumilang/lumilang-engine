@@ -402,6 +402,27 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = clip_was;
 }
 
+/* Record `at`'s subtree into `layer` from `hider` on, which hides all of `clip` (tree_hider()): `at` is the hider, drawn
+ * whole, or one of its ancestors, whose box holds `clip`, which tree_draw() would draw directly and which draws nothing
+ * over its children nor recolours them; it draws none of what it paints under its children nor the children before the
+ * one holding the hider, which lie under it. */
+/* @cost O(depth) per band, and tree_draw's of what lies over the hider; depth <= LUMILANG_MAX_DEPTH */
+static void tree_draw_from(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, uint16_t hider)
+{
+    if (at == hider) { tree_draw(layer, c, at, clip, (tree_recolor_t) { 0 }); return; }
+    uint16_t k = hider;
+    while (s_tree.n[k].parent != at) k = s_tree.n[k].parent;   /* the child holding the hider */
+    lv_area_t box, reach, here, kids;
+    tree_area(&s_tree.n[at], &box);
+    tree_reach(at, &box, tlook_grow_of(&s_tree.n[at]), &reach);
+    if (!lv_area_intersect(&here, &reach, clip) || !lv_area_intersect(&kids, &box, clip)) return;   /* as tree_draw() */
+    const lv_area_t clip_was = layer->_clip_area;
+    layer->_clip_area = here;
+    tree_draw_from(layer, c, k, &kids, hider);
+    for (k = s_tree.n[k].next; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, (tree_recolor_t) { 0 });
+    layer->_clip_area = clip_was;
+}
+
 static lumilang_report_t s_tree_rep;
 
 /* The screen document read against its state (screen_ctx()), with its classes and this part's report. */
@@ -415,11 +436,94 @@ static ctx_t tree_ctx(void)
     return c;
 }
 
-/* The entered tree into `layer`: the document's root, then each layer that is up over it, in the document's order. */
-/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as tree_draw; bounded: the loop is the root and at most LUMILANG_MAX_LAYERS scrims, whose records are counted in nodes */
-static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip)
+/* Whether record `r`'s box holds all of `clip`, read in place (tree_area() is out of line). */
+LUMIV_INLINE bool tree_holds(const tree_node_t *r, const lv_area_t *clip)
 {
-    for (uint16_t top = 0; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { 0 });
+    return clip->x1 >= r->x && clip->y1 >= r->y && clip->x2 < r->x + r->w && clip->y2 < r->y + r->h;
+}
+
+/* Whether record `r`, whose box holds `clip`, hides all of it with its own fill: a filled kind, its fill opaque
+ * (tree_fill_opaque()), its rounded corners outside `clip`, grown by its press look. */
+/* @cost O(tracks) per call; as tlook_grow_of */
+static bool tree_fill_hides(const tree_node_t *r, const lv_area_t *clip)
+{
+    if (((1u << r->kind) & TREE_UNFILLED) || !tree_fill_opaque(r)) return false;
+    if (!record_get_look(r) && !record_get_radius(r)) return true;   /* no press grow, no corners: its box is its fill */
+    lv_area_t box;
+    tree_area(r, &box);
+    int32_t grow = tlook_grow_of(r);
+    lv_area_increase(&box, grow, grow);
+    return lv_area_is_in(clip, &box, record_get_radius(r));
+}
+
+/* Whether tree_draw() reaches record `r` with all of `clip`, as far as `r` decides: its box holds `clip`, it is shown,
+ * no repeat, unfaded and unscaled (its own opacity: its ancestors' are asked in turn). */
+LUMIV_INLINE bool tree_reaches_whole(const tree_node_t *r, const lv_area_t *clip)
+{
+    if (!tree_holds(r, clip) || !tree_shown(r) || r->kind == TK_REPEAT) return false;
+    return !s_tree.fades || (tlook_own_opa(r) >= LV_OPA_MAX && !((s_tree.fades & TREE_SCALES) && record_get_look(r)));
+}
+
+/* Whether a scroller's bar, drawn over its children, stays out of `clip`: `clip` clear of the strip by its bottom edge
+ * a bar across is drawn in, and of the strip by its right edge for a bar down (tree_draw_scrollbar()). */
+static bool tree_bar_clear(const tree_node_t *r, const lv_area_t *clip)
+{
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7));
+    if ((r->flags & TF_SCROLL_X) && clip->y2 >= r->y + r->h - space - LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5))) return false;
+    return !(r->flags & TF_SCROLL_Y) || clip->x2 < r->x + r->w - space - mm_milli_px(1500);
+}
+
+/* Whether record `r`'s border stays out of `clip`: none, or `clip` lies in by the border and the rounding of a box no
+ * press look grows. */
+static bool tree_border_clear(const tree_node_t *r, const lv_area_t *clip)
+{
+    int32_t in = tree_border_width(r);
+    if (!in) return true;
+    if (record_get_look(r) || (in += record_get_radius(r)) > LV_MIN(r->w, r->h) / 2) return false;
+    return clip->x1 >= r->x + in && clip->y1 >= r->y + in && clip->x2 < r->x + r->w - in && clip->y2 < r->y + r->h - in;
+}
+
+/* Whether record `r` (`at`) draws nothing over its children within `clip` and recolours none of them, as
+ * tree_draw_over() and its press darken would: no placeholder's bars or focus ring band, a scroller's bar and a border
+ * only outside `clip`. */
+/* @cost O(tracks) per call; as tlook_darken_of */
+static bool tree_plain_over(const tree_node_t *r, uint16_t at, const lv_area_t *clip)
+{
+    if ((tree_scrolls(r) && !tree_bar_clear(r, clip)) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || (s_tree_focus.record == at && tree_focus_ringed(at))) return false;
+    if (!tree_border_clear(r, clip)) return false;
+    return !(record_get_look(r) || r->kind == TK_TOGGLE) || !tlook_darken_of(r).opa;   /* only a look or a disabled toggle darkens */
+}
+
+/* Among record `at` (whose paint area `clip` is; TREE_NONE: the root) and its ancestors, the deepest whose own fill
+ * hides all of `clip` (tree_fill_hides()), reached with all of it (tree_reaches_whole()) through ancestors that draw
+ * nothing over it and draw it from no `cache` copy (tree_plain_over()); TREE_NONE for none, or under a layer. What
+ * lies under it is not drawn, as LVGL starts a refresh at its top object. */
+/* @cost O(depth x tracks) per area; depth <= LUMILANG_MAX_DEPTH */
+static uint16_t tree_hider(uint16_t at, const lv_area_t *clip)
+{
+    if (at >= s_tree.count) at = s_tree.count ? 0 : TREE_NONE;   /* no record, or one cut since: the root alone */
+    uint16_t found = TREE_NONE, top = TREE_NONE;
+    for (; at != TREE_NONE; top = at, at = s_tree.n[at].parent) {
+        const tree_node_t *r = &s_tree.n[at];
+        if (found != TREE_NONE && !(tree_reaches_whole(r, clip) && tree_plain_over(r, at, clip) && !(s_tree.copy_count && s_tree_compose.copy_held(at))))
+            found = TREE_NONE;   /* it hides less, draws over the hider, or draws it from a `cache` copy */
+        if (found == TREE_NONE && (record_get_background_opacity(r) >= LV_OPA_MAX || record_get_paint(r)) && tree_fill_hides(r, clip) && tree_reaches_whole(r, clip))
+            found = at;   /* no opaque colour and no paint block: no fill to hide with, asked before any call */
+    }
+    return top == 0 ? found : TREE_NONE;
+}
+
+/* The entered tree into `layer`: the document's root, from `hider` on where a record under it hides all of `clip`
+ * (tree_hider(), tree_draw_from(); TREE_NONE: all of it), then each layer that is up over it, in the document's order. */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as tree_draw; bounded: the loop is the root and at most LUMILANG_MAX_LAYERS scrims, whose records are counted in nodes */
+static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, uint16_t hider)
+{
+    uint16_t top = 0;
+    if (hider != TREE_NONE) {
+        tree_draw_from(layer, c, 0, clip, hider);
+        top = s_tree.n[0].next;
+    }
+    for (; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { 0 });
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
 
@@ -429,5 +533,5 @@ static void tree_draw_cb(lv_event_t *e)
 {
     lv_layer_t *layer = lv_event_get_layer(e);
     ctx_t c = tree_ctx();
-    tree_draw_all(layer, &c, &layer->_clip_area);
+    tree_draw_all(layer, &c, &layer->_clip_area, TREE_NONE);
 }
