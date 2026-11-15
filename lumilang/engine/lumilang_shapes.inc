@@ -3326,11 +3326,10 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
     if (sh->ld || sh->paint.shadow || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)) return false;
     lv_area_t from = area_wide(*before), to = area_wide(sh->drawn);
     if (!grad_holds(sh->paint.grad_dir, &from, &to)) return false;
-    int32_t r = held_radius(sh->paint.radius, &from, &to);
-    if (r < 0) return false;
-    int32_t reach = LV_MAX(r, sh->paint.border_w) + 1;
+    int32_t reach = edge_reach(sh->paint.radius, sh->paint.border_w, &from, &to);
+    if (!reach) return false;
     lv_area_t e[4];
-    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
+    for (int i = 0, n = edge_strips(&from, &to, reach, e); i < n; i++) dirty_add(d, &e[i]);
     return true;
 }
 

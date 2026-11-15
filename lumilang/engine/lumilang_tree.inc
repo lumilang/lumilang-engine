@@ -37,6 +37,12 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * such a part when its own `hidden` hides it (gate_park(): PARK_OK needs a build that started no animation): it is torn
  * down and built again at its next show, so its flows stop and start over (tree_flows_gate()). */
 #define TREE_RUNS 0x1000u
+/* On tree_node_t.bound too: a row of a list in place past its array's end, hidden and kept for the array to grow back
+ * into (tree_rows_fit()), as a list realised as it scrolls parks its slots past its window. */
+#define TREE_ROW_PARKED 0x0020u
+/* On tree_node_t.bound too: a container whose rows an `each` adds (tree_add_rows()), the one record a patch asks how
+ * its rows moved (tree_rows_fit()). */
+#define TREE_LIST 0x0010u
 /* On tree_node_t.bound as well: what else of the record its reader found to read the state, which a patch reads again:
  * its `hidden`, its text, its `disabled` or `checked`. */
 #define TREE_READS_HIDDEN 0x0800u
@@ -520,10 +526,12 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
+/* Whether record `at` is a list's row parked, hidden whatever it reads: a row of a list in place past its array's end
+ * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls past its window. */
 /* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
-static bool tree_virt_parked(uint16_t at)
+static bool tree_parked(uint16_t at)
 {
+    if (s_tree.n[at].bound & TREE_ROW_PARKED) return true;
     uint16_t list = s_tree.n[at].parent;
     const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
     int slot = 0;
@@ -573,8 +581,6 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_island.inc"
 #if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
-#else
-static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
 #endif
 #include "lumilang_tree_document.inc"
 
