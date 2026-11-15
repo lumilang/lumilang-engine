@@ -142,7 +142,13 @@ static int32_t tree_shape_reach(uint16_t at);
 static int32_t tree_reach_past(uint16_t at, int32_t grow)
 {
     const tree_node_t *record = &s_tree.n[at];
-    return LV_MAX(grow + tree_knob_draw_reach(record) + tree_shape_reach(at) + tree_fit_reach(record), s_tree_compose.shadow_reach(at));
+    switch (record->kind) {   /* every draw and repaint asks: only the kinds that draw past their box look further */
+    case TK_IMAGE: grow += tree_fit_reach(record); break;
+    case TK_SLIDER: case TK_ARC: grow += tree_knob_draw_reach(record); break;
+    case TK_SHAPES: case TK_LINE: case TK_POLYGON: grow += tree_shape_reach(at); break;
+    default: break;
+    }
+    return LV_MAX(grow, s_tree_compose.shadow_reach(at));
 }
 
 /* A record's box grown by what its press look may add, by `grow` and by what it draws past its box. */
