@@ -278,9 +278,7 @@ static bool drag_animates(void)
 /* @cost O(trees) per call; as s_drag_hooks.point_at */
 static drag_pt_t drag_point(lv_obj_t *o)
 {
-    lv_point_t p = { 0, 0 };
-    lv_indev_t *in = lv_indev_active();
-    if (in) lv_indev_get_point(in, &p);
+    lv_point_t p = s_pointer.at;
 #if LUMILANG_RECORDS
     s_drag_hooks.shift(o, &p);
 #endif
@@ -607,7 +605,8 @@ static void drag_claim(void)
         drag_anchor(&f0);
     }
     drag_track();
-    if (drag_on_tap()) lv_obj_remove_state(lv_indev_get_active_obj(), LV_STATE_PRESSED);
+    lv_obj_t *pressed = lv_indev_get_active_obj();   /* NULL on records: no object holds the press */
+    if (drag_on_tap() && pressed) lv_obj_remove_state(pressed, LV_STATE_PRESSED);
 }
 
 /* A configured press starts clean: each part holds its value now, the first sample anchors. */

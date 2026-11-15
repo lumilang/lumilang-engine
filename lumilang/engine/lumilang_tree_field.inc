@@ -141,9 +141,8 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
     }
     int index = (input_chosen(field) + 1) % field->choices->count;
     if (finger) {
-        lv_point_t point;
+        lv_point_t point = s_pointer.at;
         lv_area_t content;
-        lv_indev_get_point(indev, &point);
         tree_field_content(&s_tree.n[at], &content);
         index = clampi((int32_t) ((point.x - content.x1) * field->choices->count / LV_MAX(1, lv_area_get_width(&content))), 0,
                        field->choices->count - 1);   /* input_segment_tapped()'s segment under the finger */
