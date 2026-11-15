@@ -247,6 +247,19 @@ def check_rebuild(r):
         fail(f"rebuild: a look moving in when the screen is built again goes on from where it was: {a} {b}")
 
 
+def check_page_key_sets(r):
+    """A record older than a shown page that comes to read the page's key set keeps it once the page hides (UI-15)."""
+    doc = {"lumilang": 1, "id": "page_keys", "globals": {"g.time.hour": 12}, "root": {"type": "col", "children": [
+        {"type": "box", "width": 20, "height": 10, "hidden": "{alpha == 1}"},
+        {"type": "label", "text": "{show}"},
+        {"type": "col", "hidden": "{show != 1}", "children": [{"type": "label", "text": "{g.time.hour}"}]}]}}
+    steps = [{"alpha": 0, "show": 0}, {"alpha": 0, "show": 1}, {"alpha": 1, "show": 1}, {"alpha": 1, "show": 0}]
+    patched = r.png(doc, "--state", r.state("pk", steps), "--step-ms", 100)
+    fresh = r.png(doc, "--state", r.state("pk-fresh", steps[-1]))
+    if patched and fresh and patched.read_bytes() != fresh.read_bytes():
+        fail("page keys: the page hidden again draws other than a fresh build of that state")
+
+
 def check_tap_gate(harness):
     """A tap's `set` that flips a label's `hidden` builds and removes that label alone, out of the tap's event, and the glass is a fresh build's."""
     column = {"type": "col", "width": "fill", "height": "fill", "gap": 4, "children": [
@@ -653,6 +666,7 @@ def main():
     check_loop(r, c, args.print)
     check_rebuild(r)
     check_tap_gate(r)
+    check_page_key_sets(r)
     check_counted(r, c, args.print)
     check_per_property(r, c)
     check_pressed(r, c)
