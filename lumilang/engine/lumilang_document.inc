@@ -130,24 +130,23 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
     return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
 }
 
-/* Documents rendered into somebody else's container. Keyed by the CONTAINER,
- * because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS 4   /* the FPS graph (UI-33) holds one while it is on; the other sheets keep theirs */
+#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
+
+/* The layers' documents, layer n's in slot n. */
 static struct sheet_slot {
     lv_obj_t *at;
     luminode_doc_t *later;   /* a set's state only a build takes, built after the press (patch_flip()): it still walks the old records */
     parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
-    lv_area_t room;   /* the container's content box its records were laid out in */
-} s_sheets[LUMILANG_SHEETS];
+    lv_area_t room;   /* the system layer's content box its records were laid out in */
+} s_sheets[LUMILANG_LAYERS];
 
 /* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
  * whose records LVGL's system layer draws and presses through layer_plane_event(), with no object of their own. */
-#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
 static struct {
     const char *const *name;   /* the host's table, which outlives every layer */
     const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
-    uint8_t slot[LUMILANG_LAYERS];   /* its sheet slot plus one; 0: none up */
-    uint8_t count, pressed, into, loading;   /* plus one each: the layer a press went to, render_into()'s slot, the layer building */
+    uint8_t up;   /* bit n: layer n holds its document up, in sheet slot n */
+    uint8_t count, pressed, loading;   /* plus one each: the layer a press went to, the layer building */
     lv_obj_t *plane;   /* the system layer, hooked from the first load until its display goes */
 } s_layers;
 
@@ -160,11 +159,13 @@ static int layer_named(const char *name)
     return -1;
 }
 
+static bool layer_up(int layer) { return s_layers.up >> layer & 1; }
+
 /* The sheet slot holding `doc`, or NULL. */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
 {
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+    for (int slot = 0; slot < LUMILANG_LAYERS; slot++)
         if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
     return NULL;
 }
@@ -174,12 +175,12 @@ static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
 static bool layer_holds(const luminode_doc_t *doc)
 {
     for (int layer = 0; layer < s_layers.count; layer++)
-        if (s_layers.slot[layer] && s_sheets[s_layers.slot[layer] - 1].p.doc == doc) return true;
+        if (layer_up(layer) && s_sheets[layer].p.doc == doc) return true;
     return false;
 }
 
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 {
     if (doc == s_doc_owned) return s_scopes_owned;
@@ -189,7 +190,7 @@ static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 }
 
 /* The parsed set a sheet holds `doc` in, or NULL. */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static const parsed_t *sheet_holding(const luminode_doc_t *doc)
 {
     const struct sheet_slot *sheet = sheet_of(doc);
@@ -197,7 +198,7 @@ static const parsed_t *sheet_holding(const luminode_doc_t *doc)
 }
 
 /* The room the sheet holding `doc` was laid out in, or NULL before its slot holds it: layers share one container. */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static lv_area_t *sheet_room(const luminode_doc_t *doc)
 {
     struct sheet_slot *sheet = sheet_of(doc);
