@@ -155,14 +155,20 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
     return dflt;
 }
 
-static lv_flex_align_t flex_align(lumiv_t v, lv_flex_align_t dflt)
+/* Where a child sits along or across its track, or in its grid cell. START, END, CENTER and SPACE_BETWEEN keep
+ * lv_flex's numbers while runs_place() and some record writers still name LVGL's. */
+typedef enum { ALIGN_START, ALIGN_END, ALIGN_CENTER, ALIGN_STRETCH, ALIGN_SPACE_BETWEEN = 5 } align_t;
+_Static_assert((int) ALIGN_END == LV_FLEX_ALIGN_END && (int) ALIGN_CENTER == LV_FLEX_ALIGN_CENTER && (int) ALIGN_SPACE_BETWEEN == LV_FLEX_ALIGN_SPACE_BETWEEN,
+               "a record's justify is read by both names");
+
+static align_t flex_align(lumiv_t value, align_t fallback)
 {
-    if (!lumiv_is_str(v)) return dflt;
-    switch (lumiv_vocab(v)) {
-    case LUMIVV_CENTER:  return LV_FLEX_ALIGN_CENTER;
-    case LUMIVV_END:     return LV_FLEX_ALIGN_END;
-    case LUMIVV_SPACE_BETWEEN: return LV_FLEX_ALIGN_SPACE_BETWEEN;
-    default:          return LV_FLEX_ALIGN_START;
+    if (!lumiv_is_str(value)) return fallback;
+    switch (lumiv_vocab(value)) {
+    case LUMIVV_CENTER:  return ALIGN_CENTER;
+    case LUMIVV_END:     return ALIGN_END;
+    case LUMIVV_SPACE_BETWEEN: return ALIGN_SPACE_BETWEEN;
+    default:          return ALIGN_START;
     }
 }
 
@@ -174,30 +180,13 @@ typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
 /* ----------------------------------------------------------------- grid --- */
 
 /* `columns`: the document states the column count, instead of it being whatever
- * `usable width / child width` comes to on this panel. @req UI-16
- *
- * LVGL'S GRID TAKES ITS TRACK DESCRIPTORS BY POINTER and does not copy them -
- * lv_grid.c dereferences them on every layout pass for as long as the object
- * lives, so a stack descriptor is a use-after-free surfacing as layout
- * corruption somewhere unrelated. Every track array handed out here is the
- * last n + 1 entries of a `static const` table below. */
+ * `usable width / child width` comes to on this panel. @req UI-16 */
 
 /* The widest and deepest grid that can still hold a touch target on any panel
  * (TOUCH.md rule 1, section 13). lumilangcheck.js carries the same two numbers.
  * @req UI-1 @req UI-7 */
 #define LUMILANG_GRID_MAX_COLS 12
 #define LUMILANG_GRID_MAX_ROWS 16
-
-#define GRID_X4(t)  t, t, t, t
-#define GRID_X16(t) GRID_X4(t), GRID_X4(t), GRID_X4(t), GRID_X4(t)
-_Static_assert(LUMILANG_GRID_MAX_ROWS == 16, "GRID_X16 must fill every track but the terminator");
-static const int32_t GRID_FR[LUMILANG_GRID_MAX_ROWS + 1] = {
-    GRID_X16(LV_GRID_FR(1)), LV_GRID_TEMPLATE_LAST,
-};
-static const int32_t GRID_CONTENT_TRACKS[LUMILANG_GRID_MAX_ROWS + 1] = {
-    GRID_X16(LV_GRID_CONTENT), LV_GRID_TEMPLATE_LAST,
-};
-#define GRID_TRACK(tbl, n) (&(tbl)[LUMILANG_GRID_MAX_ROWS - (n)])
 
 /* Columns only: a row span would let a child occupy cells later children have
  * to walk around, which turns placement into a cursor with backtracking. */
@@ -272,46 +261,39 @@ static int grid_row_count(ctx_t *context, lumiv_t node, int columns, int each_ro
     return rows < 1 ? 1 : rows;
 }
 
-/* Decided by `height`. A SCROLLING grid takes content rows whatever `height` says: its
- * height is its VIEWPORT, so equal rows would fit exactly and leave nothing to
- * scroll to. A grid never grows a row to rescue content too tall for it. */
-static const int32_t *grid_rows_dsc(ctx_t *c, lumiv_t node, flow_t pflow, int rows)
+/* Whether a grid's rows are as high as their content, else equal shares of its height; decided by `height`. A SCROLLING
+ * grid takes content rows whatever `height` says: its height is its VIEWPORT, so equal rows would fit exactly and leave
+ * nothing to scroll to. A grid never grows a row to rescue content too tall for it. */
+static bool grid_rows_content(ctx_t *context, lumiv_t node, flow_t parent_flow)
 {
-    lumiv_t sc = P(c, node, LUMIK_SCROLL);
-    if (lumiv_is_str(sc) && lumiv_vocab(sc) != LUMIVV_NONE)
-        return GRID_TRACK(GRID_CONTENT_TRACKS, rows);
-
-    lumiv_t h = P(c, node, LUMIK_HEIGHT);
-    bool hug;
-    if (lumiv_is_num(h)) hug = false;
-    else if (lumiv_is_str(h)) hug = lumiv_vocab(h) == LUMIVV_HUG;
-    else hug = !(pflow == FLOW_ROW || pflow == FLOW_GRID);
-    return GRID_TRACK(hug ? GRID_CONTENT_TRACKS : GRID_FR, rows);
+    lumiv_t scroll = P(context, node, LUMIK_SCROLL);
+    if (lumiv_is_str(scroll) && lumiv_vocab(scroll) != LUMIVV_NONE) return true;
+    lumiv_t height = P(context, node, LUMIK_HEIGHT);
+    if (lumiv_is_num(height)) return false;
+    if (lumiv_is_str(height)) return lumiv_vocab(height) == LUMIVV_HUG;
+    return !(parent_flow == FLOW_ROW || parent_flow == FLOW_GRID);
 }
 
 /* `space-between` has nothing left to distribute in a grid - the columns are already
  * even - so it is reported rather than quietly read as something else. */
-static lv_grid_align_t grid_align_of(ctx_t *c, lumiv_t v)
+static align_t grid_align_of(ctx_t *context, lumiv_t value)
 {
-    switch (lumiv_is_str(v) ? lumiv_vocab(v) : (int) LUMIVV_FREE) {
-    case LUMIVV_START: return LV_GRID_ALIGN_START;
-    case LUMIVV_END:   return LV_GRID_ALIGN_END;
+    switch (lumiv_is_str(value) ? lumiv_vocab(value) : (int) LUMIVV_FREE) {
+    case LUMIVV_START: return ALIGN_START;
+    case LUMIVV_END:   return ALIGN_END;
     case LUMIVV_SPACE_BETWEEN:
         LUMILOG(W, 46, "'space-between' on a grid: its columns are already even");
-        c->rep->ignored_props++;
+        context->rep->ignored_props++;
         break;
     default: break;
     }
-    return LV_GRID_ALIGN_CENTER;
+    return ALIGN_CENTER;
 }
 
-/* LV_GRID_ALIGN_STRETCH overwrites the item's width outright (lv_grid.c,
- * item_repos), so stretching only when no size was stated is the only way a
- * stated size survives. */
-static lv_grid_align_t grid_cell_align(lumiv_t size, lv_grid_align_t stated)
+/* A stretch takes the cell's size whatever the item states, so only an item that states no size, or `fill`, stretches. */
+static align_t grid_cell_align(lumiv_t size, align_t stated)
 {
-    if (!lumiv_ok(size)) return LV_GRID_ALIGN_STRETCH;
-    if (lumiv_is_str(size) && lumiv_vocab(size) == LUMIVV_FILL) return LV_GRID_ALIGN_STRETCH;
+    if (!lumiv_ok(size) || (lumiv_is_str(size) && lumiv_vocab(size) == LUMIVV_FILL)) return ALIGN_STRETCH;
     return stated;
 }
 

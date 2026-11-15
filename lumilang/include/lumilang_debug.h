@@ -109,6 +109,9 @@ typedef struct {
  * (spread evenly and touching there); the count, `out` filled to `cap`. */
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
 
+/* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here (the dump and the harnesses). @req UI-55 */
+const char *lumilang_obj_id(const lv_obj_t *o);
+
 /* The verbs a node emits, or NULL for a node that emits nothing.
  *
  * A dump has to say which widgets are touch *targets* and which are merely
@@ -123,9 +126,6 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
 const char *lumilang_node_hold_verb(lv_obj_t *obj);
 /* Whether the node carries a `drag`: its action is the finger's. @req UI-57 */
 bool lumilang_node_is_drag(lv_obj_t *obj);
-
-/* A press target's box grows by `*pad` px; false if the node takes no press (read by tools/lumilangdump). @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad);
 
 /* The node's stated exemption, or NULL for a node that carries none.
  *

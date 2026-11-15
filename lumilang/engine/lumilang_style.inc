@@ -19,16 +19,6 @@ static int32_t ring_width(bool edited)
     return width < 2 ? 2 : width;
 }
 
-/* The fill a focused node shows against: its own or its nearest opaque ancestor's, else the page.
- * @cost O(depth) per draw; depth <= LUMILANG_MAX_DEPTH */
-static lv_color_t ring_fill(lv_obj_t *node)
-{
-    for (; node; node = lv_obj_get_parent(node)) {
-        if (lv_obj_get_style_bg_opa(node, LV_PART_MAIN) >= LV_OPA_50) return lv_obj_get_style_bg_color(node, LV_PART_MAIN);
-    }
-    return token_by_id(LUMIVV_BG);
-}
-
 /* Shrinks the caller's `box`, the ring's own, to the band's place. `paper` is const: copied, it cost the host build two saved registers on every DRAW_POST. */
 static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t paper)
 {
@@ -319,9 +309,7 @@ static void style_ground(lv_obj_t *o)
      * rendered dim - which reads as a bug in the document. */
     lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
-#if LUMILANG_RECORDS
     if (lv_obj_get_parent(o))   /* a screen's border, radius and padding are LVGL's defaults and nothing reads them: a sheet's container needs them */
-#endif
     {
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
