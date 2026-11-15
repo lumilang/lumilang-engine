@@ -28,9 +28,8 @@
 #include "display/lv_display_private.h"
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
 #include "indev/lv_indev_private.h"   /* a pointer's scroll limit, which a slider's drag waits out: lumilang_slider.inc */
-#include "core/lv_obj_class_private.h"   /* lumilang_text_class: lumilang_text.inc */
-#include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_text.inc */
-#include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_text.inc */
+#include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_tree_layout.inc */
+#include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_tree_layout.inc */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
 
@@ -807,7 +806,7 @@ const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
  * refused, and the previous document would not go back up either. The ground
  * alone, which is what an all-but-empty pool can still afford. What a technician
  * reads instead of a dead device. */
-/* @cost O(bytes) per refused screen; as ground_say */
+/* @cost O(bytes) per call; bytes = the message, as ground_say */
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
