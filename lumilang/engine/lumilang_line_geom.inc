@@ -253,8 +253,8 @@ static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
  * which reshapes the corners of an edge that held too. */
 static int32_t edge_reach(int32_t r, int32_t border, const lv_area_t *a, const lv_area_t *b)
 {
-    int32_t ra = LV_MIN(r, LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2);
-    int32_t rb = LV_MIN(r, LV_MIN(lv_area_get_width(b), lv_area_get_height(b)) / 2);
+    int32_t side_a = LV_MIN(a->x2 - a->x1, a->y2 - a->y1) + 1, side_b = LV_MIN(b->x2 - b->x1, b->y2 - b->y1) + 1;
+    int32_t ra = LV_MIN(r, side_a / 2), rb = LV_MIN(r, side_b / 2);
     return ra == rb ? LV_MAX(ra, border) + 1 : 0;
 }
 
