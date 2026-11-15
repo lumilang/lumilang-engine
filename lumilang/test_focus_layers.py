@@ -23,8 +23,7 @@ from lumilangvalues import read  # noqa: E402
 HARNESS = Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"
 BIN = Path(__import__("os").environ.get("LUMILANG_RENDER_HARNESS", HARNESS))
 FAILS = []
-KNOWN = {"a top layer with no stop leaves the page unreachable": "#3883: keys reach the page through a layer that holds no stop",
-         "closing a layer opened from a layer gives focus back to its opener": "#3885: it goes to the lower layer's first stop"}
+KNOWN = {}
 
 
 def button(name, emit, more=None):
@@ -51,7 +50,7 @@ def run(folder, state, keys):
     document_file.write_text(json.dumps(DOCUMENT))
     state_file.write_text(json.dumps(state))
     done = subprocess.run([str(BIN), "--size", "320x240", "--doc", str(document_file), "--state", str(state_file), "--key", keys,
-                           "--events", "--tick", "800", "--out", str(Path(folder) / "frame.png")],
+                           "--events", "--tick", str(max(800, 100 * (keys.count(",") + 2))), "--out", str(Path(folder) / "frame.png")],
                           capture_output=True, text=True, check=True)
     return [verb or back for verb, back in re.findall(r"@@EVENT (?:verb|value) (\S+)|@@EVENT (app back)", done.stderr)]
 
@@ -96,6 +95,8 @@ def main():
         check(folder, "a layer opened from inside a layer takes focus from it", sheet, keys("next", "act", "act"), ["in2.tap", "yes.tap"])
         check(folder, "closing a layer opened from a layer gives focus back to its opener", sheet, keys("next", "act", "act", "act"),
               ["in2.tap", "yes.tap", "in2.tap"])
+        check(folder, "and the sheet beneath, closed after, gives it back to the page's stop that opened it", closed,
+              keys("next", "next", "act", "next", "act", "act", "next", "act", "act"), ["open.tap", "in2.tap", "yes.tap", "done.tap", "open.tap"])
         check(folder, "a top layer with no stop leaves the page unreachable", {**closed, "notice": 1}, keys("act"), [])
         check(folder, "closing a layer gives focus back to the stop that opened it",
               closed, keys("next", "act", "act", "act"), ["ask.tap", "yes.tap", "ask.tap"])

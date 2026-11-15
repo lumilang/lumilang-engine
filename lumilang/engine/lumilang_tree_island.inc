@@ -28,7 +28,7 @@ static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root)
 static void tree_unhook(tree_t *tree, bool own)
 {
     if (!own) return;
-    lv_obj_remove_event_cb_with_user_data(tree->root, NULL, tree);   /* NULL: tree_root_event or tree_sheet_event, whichever it has */
+    surface_unhook(tree->root, tree);   /* tree_root_event or tree_sheet_event, whichever it has */
 }
 
 /* The press and the focus let go of where they are on the records from `from` on (all, from 0). */
@@ -311,9 +311,6 @@ static void tree_sheet_event(lv_event_t *event) { tree_sheet_on(lv_event_get_use
 static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
     if (parent == s_layers.plane) return;   /* layers: drawn and pressed through layer_plane_event() */
-    lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    bool contained = tree_contained(tree);
-    lv_obj_remove_flag(parent, LV_OBJ_FLAG_CLICKABLE);   /* input: presses are LumiLang's (lumilang_input), LVGL routes none */
-    lv_obj_add_event_cb(parent, contained ? tree_sheet_event : tree_root_event, LV_EVENT_ALL, tree);
+    surface_hook(parent, tree_contained(tree) ? tree_sheet_event : tree_root_event, tree);
     if (surface_shows(parent)) tree_refr_take(tree);
 }
