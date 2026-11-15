@@ -647,9 +647,16 @@ static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
 #endif
 static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last read, for the memo slot it fills */
 
-/* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them),
- * and otherwise in key_hash_bucket() of the written-out key `pre` then `name`, so a finger's step reads again only what
- * reads a device key. A key becoming or ceasing to be a device key counts as a write of every bucket (local_put, local_drop). */
+/* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them)
+ * or it is a global (lumis_state), and otherwise in a hash of the written-out key `pre` then `name`, so a finger's step or
+ * a host's feed reads again only what reads a device key or a global. A key becoming or ceasing to be a device key
+ * counts as a write of every bucket (local_put, local_drop). */
+/* @cost O(prefix_length + length) per read; a written-out key */
+static inline uint8_t key_hash_bucket(const char *prefix, unsigned prefix_length, const char *name, unsigned length)
+{
+    return (uint8_t) (1 + lumim_fnv(lumim_fnv(LUMIM_FNV0, prefix, prefix_length), name, length) % (KEY_BUCKETS - 1));
+}
+
 /* @cost O(plen + len) per read; as key_hash_bucket */
 static uint8_t key_bucket(lumiv_t state, lumiv_t v, const char *pre, unsigned plen, const char *name, unsigned len)
 {
@@ -693,7 +700,7 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
     s_rd_last = KEY_NO_BUCKET;
     if (s_tr_g) s_trace_key_read(s, name, len, local);
     if (global_of(lumis_globals(t), name, len, &g)) {
-        if (keys_noting()) rd_bucket(key_hash_bucket(NULL, 0, name, len));   /* the host's feed moves it (lumilang_values_apply) */
+        if (keys_noting()) rd_bucket(0);   /* the device's own, as a finger's key: a host's feed moves it (lumilang_values_apply) */
         return g;
     }
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
@@ -737,6 +744,10 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
 }
 
 #ifndef LUMILANG_READ_TRACE
+/* Whether a noting read may take memo slot `memo`: not one kept while nothing noted (a layout's, a cover's), whose
+ * bucket is unknown and would note every bucket; read again, it keeps the key's own. @req UI-57 */
+LUMIV_INLINE bool lumis_memo_noted(const lumis_pm_t *memo) { return !keys_noting() || memo->bk != KEY_NO_BUCKET; }
+
 /* The memo slot keeps `node`, read at `epoch`, and the bucket the last state read noted for it. */
 LUMIV_INLINE void lumis_memo_keep(lumis_pm_t *memo, lumiv_t state, lumiv_t node, uint32_t epoch, bool local)
 {
@@ -764,7 +775,7 @@ LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t 
     bool memo = pm && lumiv_ok(state) && !global_is(lumis_globals(t), name, len);   /* the memo holds a state or device-key node */
     const luminode_doc_t *ld = local_doc();
     uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
-    if (memo && pm->ep == ep && pm->loc == local) {
+    if (memo && pm->ep == ep && pm->loc == local && lumis_memo_noted(pm)) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* a memo hit reads no key */
         if (keys_noting()) rd_bucket(pm->bk);
         n = lumis_memo_node(pm, state, ld);
@@ -1444,7 +1455,7 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
     return false;
 #else
     const luminode_doc_t *ld = local_doc();
-    if (!pm || !lumiv_ok(c->state) || pm->ep != lumis_read_epoch(c->state.d, ld) || pm->loc != local) return false;
+    if (!pm || !lumiv_ok(c->state) || pm->ep != lumis_read_epoch(c->state.d, ld) || pm->loc != local || !lumis_memo_noted(pm)) return false;
     lumiv_t node = lumis_memo_node(pm, c->state, ld);
     if (s_value_node) *s_value_node = node;
     *found = lumiv_is_num(node);
