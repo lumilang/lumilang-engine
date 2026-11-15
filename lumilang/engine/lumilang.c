@@ -1074,7 +1074,7 @@ static bool same_document(const char *json)
  * whose sheet caller must build. */
 static bool same_keys(void)
 {
-    return surface_shows(s_tracked_scr) && s_have_last_report &&
+    return s_tracked_scr && s_tracked_scr == surface_screen() && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
