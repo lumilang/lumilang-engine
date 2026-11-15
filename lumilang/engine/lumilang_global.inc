@@ -6,25 +6,25 @@
 
 /* Static: a host feeds these from a timer and must not fail for want of heap. A value is held raw
  * and written out as JSON only when the values tree is parsed again, so a set nothing reads formats
- * nothing; an unchanged number is one compare. */
-#define LUMILANG_GLOBAL_MAX 16   /* 40 B of DRAM a slot; 16 is s_g_want's ceiling. @req UI-125 */
+ * nothing; an unchanged number is one compare. A slot keeps the setter's key, not a copy (lumilang.h). */
+#define LUMILANG_GLOBAL_MAX 19   /* the panel's 8 clock, 5 battery and 6 system keys; 24 B of DRAM a slot. @req UI-125 @req UI-164 */
 #define LUMILANG_GLOBAL_STR 16   /* a schema string default's 15 bytes and its NUL */
 enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
-    char    key[LUMILANG_NAME_LENGTH];
-    union { double num; char str[LUMILANG_GLOBAL_STR]; } v;
+    const char *key;
     uint8_t kind;
+    union { double num; char str[LUMILANG_GLOBAL_STR]; } v;
 } global_t;
 static global_t s_global[LUMILANG_GLOBAL_MAX];
 static uint8_t  s_n_global;
-static uint16_t s_g_want;            /* bit i: the screen's document declares s_global[i] */
+static uint32_t s_g_want;             /* bit i: the screen's document declares s_global[i] */
 static bool     s_g_stale, s_g_moved; /* the values tree is behind; a wanted value moved since the last apply */
 static luminode_doc_t *s_g_doc;
 static void   (*s_g_want_cb)(void);
 static uint64_t s_g_noted;            /* the document whose missing keys were last logged */
 static int      s_g_patches;          /* lumilang_values_debug() */
 
-_Static_assert(LUMILANG_GLOBAL_MAX <= 16, "s_g_want is one bit per slot");
+_Static_assert(LUMILANG_GLOBAL_MAX <= 32, "s_g_want is one bit per slot");
 
 /* @cost O(slots) per call; slots <= LUMILANG_GLOBAL_MAX */
 static global_t *global_slot(const char *key, unsigned len)
@@ -42,12 +42,12 @@ static lumiv_t global_decl(lumiv_t decl, const char *name, unsigned len)
 }
 
 /* @cost O(slots x keys) per screen build; slots <= LUMILANG_GLOBAL_MAX, keys as global_decl */
-static uint16_t global_want_of(lumiv_t decl)
+static uint32_t global_want_of(lumiv_t decl)
 {
-    uint16_t m = 0;
-    for (uint8_t i = 0; i < s_n_global; i++)
-        if (lumiv_ok(global_decl(decl, s_global[i].key, (unsigned) strlen(s_global[i].key)))) m |= (uint16_t) (1u << i);
-    return m;
+    uint32_t mask = 0;
+    for (uint8_t slot = 0; slot < s_n_global; slot++)
+        if (lumiv_ok(global_decl(decl, s_global[slot].key, (unsigned) strlen(s_global[slot].key)))) mask |= 1u << slot;
+    return mask;
 }
 
 /* `g` as a member of the values tree, at `out`; a whole number under 1e9 as %.9g spells it, past the soft-double
@@ -110,7 +110,7 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
 {
     global_refresh();
     if (!screen) return;   /* a sheet reads what is there; the screen's document says what is fed */
-    uint16_t want = global_want_of(decl);
+    uint32_t want = global_want_of(decl);
     if (want != s_g_want) {
         s_g_want = want;
         if (s_g_want_cb) s_g_want_cb();
@@ -128,52 +128,55 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
     }
 }
 
-/* The key's slot, made on first use; NULL (logged) when it does not fit. */
+/* The key's slot, made on first use, keeping `key` itself unless `copy` (a key that does not outlive the call);
+ * NULL (logged) when it does not fit. */
 /* @cost O(slots + keys) per call; as global_slot, global_decl */
-static global_t *global_take(const char *key)
+static global_t *global_take(const char *key, bool copy)
 {
     size_t len = key ? strlen(key) : 0;
     global_t *g = len ? global_slot(key, (unsigned) len) : NULL;
     if (g) return g;
-    if (!len || len >= LUMILANG_NAME_LENGTH || strpbrk(key, "\"\\") || s_n_global >= LUMILANG_GLOBAL_MAX) {   /* a quote would break the values tree */
+    const char *kept = key;
+    if (!len || len >= LUMILANG_NAME_LENGTH || strpbrk(key, "\"\\") || s_n_global >= LUMILANG_GLOBAL_MAX   /* a quote would break the values tree */
+        || (copy && !(kept = strdup(key)))) {
         LUMILOG(W, 105, "global '%s' refused: more than %d keys, a key over %d bytes or with a quote",
              key ? key : "", LUMILANG_GLOBAL_MAX, LUMILANG_NAME_LENGTH - 1);
         return NULL;
     }
     g = &s_global[s_n_global];
-    memcpy(g->key, key, len + 1);
+    g->key = kept;
     g->kind = G_UNSET;
-    if (global_is(owned_globals(), key, (unsigned) len)) s_g_want |= (uint16_t) (1u << s_n_global);
+    if (global_is(owned_globals(), key, (unsigned) len)) s_g_want |= 1u << s_n_global;
     s_n_global++;
     return g;
 }
 
 /* `key` holds `kind` (`num` or `str`) from now: the tree is behind, and a wanted one is due a patch. */
 /* @cost O(slots) per call; as global_take */
-static bool global_store(const char *key, uint8_t kind, double num, const char *str)
+static bool global_store(const char *key, bool copy, uint8_t kind, double number, const char *text)
 {
-    global_t *g = global_take(key);
+    global_t *g = global_take(key, copy);
     if (!g) return false;
-    if (kind == G_STR && strlen(str) >= LUMILANG_GLOBAL_STR) {
+    if (kind == G_STR && strlen(text) >= LUMILANG_GLOBAL_STR) {
         LUMILOG(W, 106, "global '%s' refused a string over %d bytes", key, LUMILANG_GLOBAL_STR - 1);
         return false;
     }
-    if (g->kind == kind && (kind == G_UNSET || (kind == G_NUM ? g->v.num == num : !strcmp(g->v.str, str))))
+    if (g->kind == kind && (kind == G_UNSET || (kind == G_NUM ? g->v.num == number : !strcmp(g->v.str, text))))
         return true;
     g->kind = kind;
-    if (kind == G_NUM) g->v.num = num;
-    if (kind == G_STR) strcpy(g->v.str, str);
+    if (kind == G_NUM) g->v.num = number;
+    if (kind == G_STR) strcpy(g->v.str, text);
     s_g_stale = true;
     if (s_g_want & (1u << (g - s_global))) s_g_moved = true;
     return true;
 }
 
 /* @cost O(slots) per call; as global_store */
-bool lumilang_value_set_number(const char *key, double v) { return global_store(key, G_NUM, v, NULL); }
+bool lumilang_value_set_number(const char *key, double value) { return global_store(key, false, G_NUM, value, NULL); }
 /* @cost O(slots) per call; as global_store */
-bool lumilang_value_set_string(const char *key, const char *s) { return s ? global_store(key, G_STR, 0, s) : false; }
+bool lumilang_value_set_string(const char *key, const char *text) { return text ? global_store(key, false, G_STR, 0, text) : false; }
 /* @cost O(slots) per call; as global_store */
-bool lumilang_value_clear(const char *key) { return global_store(key, G_UNSET, 0, NULL); }
+bool lumilang_value_clear(const char *key) { return global_store(key, false, G_UNSET, 0, NULL); }
 
 /* @cost O(slots) per call; as global_slot */
 bool lumilang_value_wanted(const char *key)
@@ -200,9 +203,9 @@ int lumilang_values_set_json(const char *json)
         char key[2 * LUMILANG_NAME_LENGTH], str[2 * LUMILANG_GLOBAL_STR];   /* room to be refused by name */
         snprintf(key, sizeof key, "%.*s", (int) kl, k ? k : "");
         snprintf(str, sizeof str, "%.*s", (int) sl, sp ? sp : "");
-        n += lumiv_is_num(m) ? lumilang_value_set_number(key, lumiv_dbl(m))
-           : lumiv_is_bool(m) ? lumilang_value_set_number(key, lumiv_is_true(m))
-           : sp ? lumilang_value_set_string(key, str) : lumilang_value_clear(key);
+        n += lumiv_is_num(m) ? global_store(key, true, G_NUM, lumiv_dbl(m), NULL)
+           : lumiv_is_bool(m) ? global_store(key, true, G_NUM, lumiv_is_true(m), NULL)
+           : sp ? global_store(key, true, G_STR, 0, str) : global_store(key, true, G_UNSET, 0, NULL);
     }
     luminode_free(d);
     return n;

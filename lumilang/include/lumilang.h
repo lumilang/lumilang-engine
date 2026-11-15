@@ -205,7 +205,8 @@ uint64_t lumilang_doc_id(void);
 
 
 /* Global state (SPEC.md "Global state", lumilang-tools globals.json): keys the host feeds, read where a
- * document declares them in `globals`. UI task only. A set only stores; false: refused and logged. @req UI-89 */
+ * document declares them in `globals`. UI task only. A set only stores; false: refused and logged.
+ * The first set of a key keeps `key` itself, not a copy: pass a string that outlives the panel (a literal). @req UI-89 */
 bool lumilang_value_set_number(const char *key, double value);
 bool lumilang_value_set_string(const char *key, const char *text);
 bool lumilang_value_clear(const char *key);
