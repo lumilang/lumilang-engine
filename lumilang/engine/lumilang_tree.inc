@@ -184,8 +184,9 @@ typedef struct tree_s {
     uint16_t key_set_count, key_set_room;
 } tree_t;
 
-/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
-static tree_t s_tree_none = { .press = -1, .scroller = -1 };
+/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
+ * All zero, in .bss: its press and scroller of 0 are never read, as only a tree with records is pressed or dragged. */
+static tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
