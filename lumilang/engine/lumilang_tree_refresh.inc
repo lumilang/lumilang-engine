@@ -106,12 +106,16 @@ static void tree_inv(const lv_area_t *a)
     else lv_inv_area(NULL, a);
 }
 
-/* The ground the tree's object lays under its records, style_ground()'s: its colour, its box, and its opacity returned. */
+/* @lv-obj-del SG1 style_ground: lv_obj_get_parent lv_obj_set_style_border_width lv_obj_set_style_radius lv_obj_set_style_pad_all -> tree_ground */
+/* @lv-obj-del GD1 style_ground: lv_obj_set_style_bg_color lv_obj_set_style_bg_opa lv_obj_set_style_text_color -> tree_ground */
+/* @lv-obj-del GD1 style_ground: lv_obj_set_style_text_font lv_obj_remove_flag -> tree_ground */
+/* @lv-obj-del GD1 tree_ground.arm: lv_obj_get_style_bg_color lv_obj_get_coords lv_obj_get_style_bg_opa -> tree_ground */
+/* The ground under a tree's records: a screen's is the theme's page colour over its box, a layer's none. */
 static lv_opa_t tree_ground(lv_color_t *colour, lv_area_t *box)
 {
-    *colour = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
-    lv_obj_get_coords(s_tree.root, box);
-    return lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
+    *colour = token_by_id(LUMIVV_BG);
+    *box = s_tree.root->coords;
+    return tree_contained(&s_tree) ? LV_OPA_TRANSP : LV_OPA_COVER;
 }
 
 /* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,

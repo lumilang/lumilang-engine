@@ -152,7 +152,7 @@ static bool tree_open(lv_obj_t *from)
         return false;
     }
     (void) from;
-    s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's, as style_ground() gives a document's screen, no object asked */
+    s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's body text, no object asked */
     s_tree.color = token_by_id(LUMIVV_FG);
     card_values_set();   /* every record reader of s_box runs under an opened tree */
     s_tree.theme_gap = s_box.gap;
