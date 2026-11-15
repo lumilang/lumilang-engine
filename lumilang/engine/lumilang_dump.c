@@ -12,16 +12,8 @@
 
 #if LUMILANG_TREE_DUMP   /* LAB-13: a chip image only where its build asks (PANEL_TREE_DUMP) */
 
-/* Which plane the current walk is on. A dump that stopped at the active
- * screen would describe a panel that is not the one in front of anybody: the
- * settings sheet and the gesture overlay live on lv_layer_top(), which belongs
- * to the display rather than to a screen.
- *
- * It is a second plane rather than more of the same tree, and it is labelled
- * as one. A consumer that merged them without noticing grades the screen
- * underneath an opaque sheet against the sheet on top of it, and reports
- * overlaps between two things that are not on the same surface - which is
- * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
+/* Which plane the walk is on: the screen, or the top plane the settings sheet and the gesture overlay live on, labelled
+ * apart, so a consumer never grades the screen under an opaque sheet against the sheet (uicheck.py did). @req UI-2 */
 static const char *s_layer = "screen";
 
 /* The plane's own row (lumilang_dump_plane()): the ground under a row no record grounds, the box and scroll a root row sits in. */
@@ -32,7 +24,7 @@ void (*lumilang_dump_extra_fn)(const lumilang_dump_record_t *row, FILE *out);   
 /* The list records seen during the walk, so their templates are dumped once it is done - a `@@TEMPLATE`/`@@TW` block per
  * list, after every `@@W` line and still inside `@@TREE_BEGIN`/`_END`. lumilang/TREEDUMP.md "A virtualised container". @req UI-15 */
 #define DUMP_MAX_VIRT 8
-static struct { lv_obj_t *plane; int record; } s_dump_lists[DUMP_MAX_VIRT];
+static struct { bool top; int record; } s_dump_lists[DUMP_MAX_VIRT];
 static int s_dump_list_count;
 
 static const char *tf(bool b) { return b ? "true" : "false"; }
@@ -175,31 +167,33 @@ static void dump_key_body(int index, FILE *out)
             "an on-screen keyboard key: ten letters across with a 0.8 mm gap is the row people type on, and a press in a gap goes to the nearer key");
 }
 
-/* Plane `plane`'s own row into s_plane, written: not inlined, tools/wasmsim/wasmmeter.py maps the plane's draw by it. */
-static __attribute__((noinline)) void dump_plane_row(lv_obj_t *plane, FILE *out)
+/* The screen's or the `top` plane's own row into s_plane, written: not inlined, tools/wasmsim/wasmmeter.py maps the plane's draw by it. */
+static __attribute__((noinline)) void dump_plane_row(bool top, FILE *out)
 {
-    /* @lv-obj-del DP1 widget_type,text_owner_of,text_font_of: lv_obj_check_type lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_plane */
-    /* @lv-obj-del DP1 text_font_of,dump_node_body: lv_obj_get_style_text_font*2 lv_obj_get_style_text_color -> lumilang_dump_plane */
+    /* @lv-obj-del FX1 text_owner_of: lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_plane */
+    /* @lv-obj-del FX1 text_font_of: lv_obj_get_style_text_font -> lumilang_dump_plane */
+    /* @lv-obj-del DP1 widget_type,text_font_of: lv_obj_check_type -> lumilang_dump_plane */
+    /* @lv-obj-del DP1 text_font_of,dump_node_body: lv_obj_get_style_text_font lv_obj_get_style_text_color -> lumilang_dump_plane */
     /* @lv-obj-del DP1 live_fields,dump_node_body: lv_obj_has_state*3 lv_obj_get_style_outline_width -> lumilang_dump_plane */
     /* @lv-obj-del DP1 scroll_of,dump_node_body: lv_obj_has_flag*4 lv_obj_get_scroll_dir lv_obj_get_scrollbar_mode lv_obj_get_parent -> lumilang_dump_plane */
     /* @lv-obj-del DP1 scroll_state: lv_obj_get_scroll_x lv_obj_get_scroll_y lv_obj_get_scroll_right lv_obj_get_scroll_bottom -> lumilang_dump_plane */
     /* @lv-obj-del DP1 scroll_state: lv_obj_is_scrolling -> lumilang_dump_plane */
-    lumilang_dump_plane(plane, &s_plane);
-    s_plane.hidden = plane == lv_layer_top() && lumilang_unloaded();   /* lumilang_unload() hides the top plane */
+    lumilang_dump_plane(top, &s_plane);
+    s_plane.hidden = top && lumilang_unloaded();   /* lumilang_unload() hides the top plane */
     dump_row_body(&s_plane, ROW_PLANE, out);
 }
 
 /* A plane's `@@W` line, then one a record it draws, in z-order: TREEDUMP.md makes that order the format, so never sort
  * it; a list is noted for its template, the keyboard's sheet is followed by its keys. */
-static void dump_plane(lv_obj_t *plane, const char *layer)
+static void dump_plane(bool top, const char *layer)
 {
     s_layer = layer;
     /* @lv-obj-del DP1 dump_node,dump_node_json: lv_obj_get_coords*2 lv_obj_get_child_count*2 lv_obj_get_child*2 -> dump_plane_row */
     printf("@@W {");
-    dump_plane_row(plane, stdout);
+    dump_plane_row(top, stdout);
     printf(",\"depth\":0}\n");
     lumilang_dump_record_t record;
-    for (int index = 0; lumilang_dump_row(plane, index, &record); index++) {
+    for (int index = 0; lumilang_dump_row(top, index, &record); index++) {
         /* @lv-obj-del RD1 grid_fields: lv_obj_get_style_layout*2 lv_obj_get_parent -> dump_row_body */
         /* @lv-obj-del RD1 grid_fields: lv_obj_get_style_grid_column_dsc_array lv_obj_get_style_grid_cell_column_span -> dump_row_body */
         dump_row_planed(&record);
@@ -207,7 +201,7 @@ static void dump_plane(lv_obj_t *plane, const char *layer)
         dump_row_body(&record, ROW_RECORD, stdout);
         printf(",\"depth\":%d}\n", record.depth);
         if (record.virt && s_dump_list_count < DUMP_MAX_VIRT) {
-            s_dump_lists[s_dump_list_count].plane = plane;
+            s_dump_lists[s_dump_list_count].top = top;
             s_dump_lists[s_dump_list_count++].record = record.record;
         }
         for (int key = 0, keys = record.keys ? lumilang_keyboard_keys(NULL) : 0; key < keys; key++) {
@@ -233,11 +227,10 @@ void lumilang_dump_json(FILE *out)
            (int) lv_display_get_vertical_resolution(NULL),
            lumilang_dpi(), lumilang_shape());
     s_layer = "screen";
-    lv_obj_t *screen = lv_screen_active();
-    dump_plane_row(screen, out);
+    dump_plane_row(false, out);
     fputc('}', out);
     lumilang_dump_record_t record;
-    for (int index = 0; lumilang_dump_row(screen, index, &record); index++) {
+    for (int index = 0; lumilang_dump_row(false, index, &record); index++) {
         dump_row_planed(&record);
         fprintf(out, ",{\"parent\":%d,", record.parent < 0 ? 0 : 1 + record.parent);
         dump_row_body(&record, ROW_RECORD, out);
@@ -333,19 +326,19 @@ void lumilang_dump_tree(void)
     lumilang_dump_panel();
     printf("@@TREE_BEGIN\n");
     s_dump_list_count = 0;
-    dump_plane(lv_screen_active(), "screen");
+    dump_plane(false, "screen");
     /* The other plane. Empty on a panel with no sheet up, and empty in the
      * host harness, which has no top layer of its own - so a consumer that
      * knows nothing about layers reads exactly what it read before. */
-    dump_plane(lv_layer_top(), "top");
+    dump_plane(true, "top");
     s_layer = "screen";
 
     /* One `@@TEMPLATE`/`@@TW` block per virtualised container the walk just
      * found, after every `@@W` line and still inside `@@TREE_BEGIN`/`_END` -
      * lumilang/TREEDUMP.md's console-stream example. */
     for (int list = 0; list < s_dump_list_count; list++) {
-        lumilang_dump_plane(s_dump_lists[list].plane, &s_plane);
-        lumilang_dump_template(s_dump_lists[list].plane, s_dump_lists[list].record, dump_template_row);
+        lumilang_dump_plane(s_dump_lists[list].top, &s_plane);
+        lumilang_dump_template(s_dump_lists[list].record, dump_template_row);
     }
 
     printf("@@TREE_END\n");
