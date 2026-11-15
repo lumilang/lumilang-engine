@@ -309,7 +309,7 @@ PORT = [
     "panel/main/panel_rotation.h",
     "panel/main/epd_frame.h",   # panel_display.c's e-paper buffer layout, split out for its host test
     "panel/main/panel_gesture.h",
-    "panel/main/panel_keys.c",   # HW-33: the board keys' input device; focus itself is lumilang's
+    "panel/main/panel_keys.c",   # HW-33: the board keys, read on lumilang's key clock; asks LVGL's input devices for a pointer
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
     "panel/main/lvhook/lv_pool_alloc.c",
@@ -528,7 +528,7 @@ ALLOW = {
         "has a press event carrying its point and a timer of its own"),
     "panel/main/confirm_pattern.c": (MIGRATE,
         "the board-settings test's picture (HW-73, HW-106) is a lumilang document, but it measures its lines with "
-        "lv_text_get_size() to pick the fonts that fit its band and asks the input devices whether keys exist; "
+        "lv_text_get_size() to pick the fonts that fit its band; "
         "migrates once lumilang.h can say how high a text sets in a role"),
 
     # The host tiers. plugin/host/board/ is the port and is above; these

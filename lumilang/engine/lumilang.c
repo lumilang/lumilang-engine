@@ -66,6 +66,7 @@ static struct {
     uint8_t next;
     bool down, lost;
 } s_pointer;
+static bool s_keys_reading;   /* inside the port's key read: a focus move is a key's (key_moves) */
 
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
@@ -1935,6 +1936,31 @@ bool lumilang_input_filter(lumilang_input_filter_t filter)
 void lumilang_input_cancel(void)
 {
     s_pointer.lost = true;
+}
+
+/* -------------------------------------------------------------------------------------------------- the keys -- */
+
+static lumilang_keys_read_t s_keys_read;
+
+void lumilang_keys_read(void)
+{
+    if (!s_keys_read) return;
+    s_keys_reading = true;
+    s_keys_read();
+    s_keys_reading = false;
+}
+
+static void keys_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    lumilang_keys_read();
+}
+
+bool lumilang_keys_start(lumilang_keys_read_t read)
+{
+    if (!s_keys_read && !lv_timer_create(keys_tick, LV_DEF_REFR_PERIOD, NULL)) return false;   /* an input device's read period */
+    s_keys_read = read;
+    return true;
 }
 
 /* One phase of the press to its tree; a tree a document swap freed mid-press hears nothing more. */
