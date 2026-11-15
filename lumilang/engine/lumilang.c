@@ -730,27 +730,57 @@ const char *lumilang_err_name(lumilang_err_t code)
     }
 }
 
-/* The ground with one centred, wrapping label: what a screen says with no document on it. */
-/* @cost O(1) per call; bounded: style_ground()'s one font lookup */
-static lv_obj_t *ground_label(lv_obj_t *screen)
+static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
+
+/* @lv-obj-del FG1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
+/* The ground's words, centred and wrapping in 90 % of the screen, drawn in its body font and ink. */
+/* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
+static void ground_draw(lv_event_t *event)
 {
-    style_ground(screen);
-    lv_obj_t *label = text_create(screen);
-    lv_obj_set_width(label, LV_PCT(90));
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_center(label);
-    return label;
+    lv_obj_t *screen = lv_event_get_current_target(event);
+    if (!s_said) return;
+    lv_draw_label_dsc_t label;
+    lv_draw_label_dsc_init(&label);
+    label.base.layer = lv_event_get_layer(event);
+    label.font = font_role_v(scaled_role_v(LUMIVV_BODY));
+    label.color = token_by_id(LUMIVV_FG);
+    label.align = LV_TEXT_ALIGN_CENTER;
+    label.text = s_said;
+    label.text_static = 1;
+    const lv_area_t *glass = &screen->coords;
+    int32_t width = lv_area_get_width(glass) * 90 / 100;
+    lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
+    lv_area_t box;
+    box.x1 = glass->x1 + lv_area_get_width(glass) / 2 - width / 2;   /* centred as LVGL centres a child: each half truncated */
+    box.y1 = glass->y1 + lv_area_get_height(glass) / 2 - label.text_size.y / 2;
+    box.x2 = box.x1 + width - 1;
+    box.y2 = box.y1 + label.text_size.y - 1;
+    lv_draw_label(label.base.layer, &label, &box);
 }
 
+/* A fresh `screen` as the ground, saying `text`: what a screen says with no document on it, with no object or record. */
+/* @cost O(bytes) per call; as text_keep */
+static void ground_say(lv_obj_t *screen, const char *text)
+{
+    style_ground(screen);
+    lv_obj_add_event_cb(screen, ground_draw, LV_EVENT_DRAW_MAIN, NULL);
+    text_keep(&s_said, text);
+}
+
+#if LUMILANG_TREE_DUMP
+const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
+#endif
+
 /* The floor under DEV-9: the screen that was up is gone, its replacement was
- * refused, and the previous document would not go back up either. Two objects,
- * which is what an all-but-empty pool can still afford. What a technician reads
- * instead of a dead device. */
+ * refused, and the previous document would not go back up either. The ground
+ * alone, which is what an all-but-empty pool can still afford. What a technician
+ * reads instead of a dead device. */
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
-    lumilang_text_format(ground_label(screen), "Screen refused: %s\nPrevious screen not restored: %s",
-                      lumilang_err_name(refused), lumilang_err_name(restore));
+    snprintf(lumilang_text_scratch, LUMILANG_TEXT_MAX + 1, "Screen refused: %s\nPrevious screen not restored: %s",
+             lumilang_err_name(refused), lumilang_err_name(restore));
+    ground_say(screen, lumilang_text_scratch);
 }
 
 /* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; as tree_eased and tree_turns_eased */
@@ -1592,19 +1622,21 @@ void lumilang_unload(void)
     images_drop_all();
     s_hid_top = !lv_obj_has_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
-    ground_label(screen);   /* after the document's widgets went, so not between them in the pool */
+    ground_say(screen, "");   /* after the document's widgets went, so its words are not between them in the pool */
     s_unloaded = true;
 }
 
+/* @lv-obj-del FG1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
 void lumilang_unload_notice(const char *notice)
 {
-    lv_obj_t *label = s_unloaded ? lv_obj_get_child(lv_screen_active(), 0) : NULL;
-    if (label && strcmp(text_get(label), notice)) text_set(label, notice);
+    if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) lv_obj_invalidate(lv_screen_active());
 }
 
 void lumilang_resume(void)
 {
     s_unloaded = false;
+    lv_free(s_said);
+    s_said = NULL;
     if (s_hid_top) lv_obj_remove_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
     s_hid_top = false;
 }

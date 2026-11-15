@@ -356,6 +356,8 @@ void lumilang_unload(void);
 void lumilang_unload_notice(const char *notice);
 void lumilang_resume(void);
 bool lumilang_unloaded(void);
+/* The ground's words with no document up (lumilang_unload_notice(), DEV-9's reason), "" for none; dump builds. */
+const char *lumilang_ground_said(void);
 
 
 /* LumiLang's own text object, for a screen the panel draws itself rather than through a document: content sized and
