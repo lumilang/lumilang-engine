@@ -686,7 +686,7 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
     unsigned mark = s_mem_refused;
     s_building++;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
-    if (err == LUMILANG_OK) lv_obj_update_layout(scr);
+    /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p->scopes);
     if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
@@ -703,6 +703,7 @@ void (*lumilang_built_hook)(void) = NULL;
 /* @cost O(trees) per screen build; as tree_covers_delete */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
+    /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
         lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
@@ -1653,7 +1654,7 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
     s_layers.loading = (uint8_t) (layer + 1);   /* focus: the stops it builds are this layer's */
     s_building++;
     err = render_tree(plane, &p, report, false, false);
-    if (err == LUMILANG_OK) lv_obj_update_layout(plane);
+    /* @lv-obj-del UL1 layer_build.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p.scopes);
     if (err == LUMILANG_OK) err = built_room(plane, report->nodes, mark);
@@ -1718,7 +1719,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
         s_wr_on = s_server_pass = false;
         if (patched) {
             luminode_free(was);   /* only now: write_mask() diffs it */
-            lv_obj_update_layout(s_sheets[slot].at);
+            /* @lv-obj-del UL1 sheet_patch.arm: lv_obj_update_layout -> none */
             return LUMILANG_OK;
         }
         sheet->state = was;   /* records the failed patch left may point into it: the build frees it */
