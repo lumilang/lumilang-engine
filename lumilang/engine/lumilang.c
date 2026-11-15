@@ -1609,7 +1609,7 @@ void lumilang_resume(void)
 
 bool lumilang_unloaded(void) { return s_unloaded; }
 
-/* @lv-obj-del CF1 lumilang_load_into.arm,lumilang_load_parsed_into.arm,render_into.arm: lv_obj_clean*3 -> sheet_clear */
+/* @lv-obj-del CF1 layer_load.arm,lumilang_load_parsed_into_local.arm,render_into.arm: lv_obj_clean*3 -> sheet_clear */
 /* A sheet's container emptied of its widgets and records; with `ground`, painted as an empty one. */
 /* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per clear; as tree_container_drop */
 static void sheet_clear(lv_obj_t *parent, bool ground)
@@ -1641,38 +1641,11 @@ static void on_sheet_deleted(lv_event_t *e)
 
 static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report);
 
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load */
-lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
-                            const char *state_json, lumilang_report_t *report)
-{
-    /* render_tree() memsets `report` first and every counter writes through it,
-     * so a NULL here is an error rather than a crash in somebody's plugin. */
-    if (!parent || !report) {
-        return LUMILANG_ERR_INVALID_ARG;
-    }
-    if (s_unloaded) {
-        memset(report, 0, sizeof(*report));
-        return LUMILANG_ERR_INVALID_STATE;
-    }
-    uint64_t fp = 0;
-    size_t len = 0;
-    lumilang_err_t err;
-    luminode_pos_t at;
-    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err, &at);
-    if (doc) return lumilang_load_parsed_into(parent, doc, fp, len, state_json, report);
-    /* A sheet that fails leaves an empty container, never widgets pointing
-     * into a freed document. */
-    sheet_clear(parent, true);
-    memset(report, 0, sizeof(*report));
-    broke_at(report, at);
-    return err;
-}
-
-/* As lumilang_load_into(), for a tree parsed as it arrived; `doc` is taken.
- * @req CAP-6 */
+/* A document that shipped with the host, parsed as it arrived, built into `parent` and kept as its sheet; `doc` is
+ * taken. @req CAP-6 @req SEC-20 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, uint64_t fp, size_t len,
-                                const char *state_json, lumilang_report_t *report)
+lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
+                                          const char *state_json, lumilang_report_t *report)
 {
     if (!parent || !report || !doc || s_unloaded) {
         if (report) memset(report, 0, sizeof(*report));
@@ -1681,7 +1654,9 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, 
     }
     sheet_clear(parent, true);
     parsed_t p;
-    lumilang_err_t err = adopt_doc(doc, fp, len, state_json, &p);
+    s_loading_local = true;
+    lumilang_err_t err = adopt_doc(doc, doc_fingerprint, length, state_json, &p);
+    s_loading_local = false;
     if (err != LUMILANG_OK) {
         memset(report, 0, sizeof(*report));
         return err;
@@ -1690,7 +1665,7 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, 
 }
 
 /* `p` built into `parent` and kept against it as a sheet; freed if refused. */
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree; bounded: the slot loop ends at the one focus_end() */
 static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
@@ -1749,16 +1724,6 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
     return result;
 }
 
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
-lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
-                                   lumilang_report_t *report)
-{
-    s_loading_local = true;
-    lumilang_err_t result = lumilang_load_into(parent, doc_json, state_json, report);
-    s_loading_local = false;
-    return result;
-}
-
 #if LUMILANG_RECORDS
 /* A sheet that will not patch, built again from its retained tree, whose text is long gone; refused, the slot goes. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_into */
@@ -1768,9 +1733,7 @@ static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
     luminode_doc_t *doc = sheet->doc;
     sheet->doc = NULL;   /* the build takes it; render_into() frees the rest of the old set */
     lumilang_report_t report;
-    s_loading_local = sheet->local;
-    lumilang_err_t result = lumilang_load_parsed_into(s_sheets[slot].at, doc, sheet->doc_fingerprint, sheet->doc_len, state_json, &report);
-    s_loading_local = false;
+    lumilang_err_t result = lumilang_load_parsed_into_local(s_sheets[slot].at, doc, sheet->doc_fingerprint, sheet->doc_len, state_json, &report);
     if (result != LUMILANG_OK) sheet_drop(slot);
     return result;
 }
@@ -1806,15 +1769,6 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
     s_sheets[slot].later = given_state();
     lv_async_call(local_flip, &s_sheets[slot]);
     return LUMILANG_OK;
-}
-
-/* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as sheet_patch, in one of LUMILANG_SHEETS slots */
-lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json)
-{
-    if (!container) return LUMILANG_ERR_INVALID_ARG;
-    for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
-        if (s_sheets[slot].at == container && !s_unloaded) return sheet_patch(slot, state_json, false);
-    return LUMILANG_ERR_INVALID_STATE;
 }
 
 /* A sheet's `set` composed in its scopes and parsed. Out of line: its text leaves the LVGL task's stack before
@@ -1954,20 +1908,32 @@ static void layer_free(void *unused)
 
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size lv_obj_remove_flag -> layer_load */
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_set_user_data lv_obj_move_to_index lv_obj_get_child_count -> layer_load */
-/* `doc_json` built in `layer` as lumilang_load_into_local() builds a sheet, replacing the one up; refused, none is up. */
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
+/* `doc_json` built local in `layer`, replacing the one up; refused, none is up. */
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as parse_text and lumilang_load_parsed_into_local */
 static lumilang_err_t layer_load(int layer, const char *label, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
-    if (layer < 0 || !label || !doc_json) return LUMILANG_ERR_INVALID_ARG;
+    if (layer < 0 || !label || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
     lv_obj_t *plane = s_layers.plane;
     if (!plane && (plane = lv_layer_sys())) {
         lv_obj_add_event_cb(plane, layer_plane_event, LV_EVENT_ALL, NULL);
         lv_obj_add_flag(plane, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_PRESS_LOCK));
         s_layers.plane = plane;
     }
+    if (!plane) return LUMILANG_ERR_INVALID_ARG;
     s_layers.up &= (uint8_t) ~(1u << layer);   /* not held up while it builds: sheet_clear() drops its old trees */
     s_layers.loading = (uint8_t) (layer + 1);
-    lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
+    uint64_t fingerprint = 0;
+    size_t length = 0;
+    lumilang_err_t result;
+    luminode_pos_t at;
+    luminode_doc_t *doc = parse_text(doc_json, &fingerprint, &length, &result, &at);
+    if (doc) {
+        result = lumilang_load_parsed_into_local(plane, doc, fingerprint, length, state_json, report);
+    } else {
+        sheet_clear(plane, false);   /* never records pointing into a freed document */
+        memset(report, 0, sizeof(*report));
+        broke_at(report, at);
+    }
     s_layers.loading = 0;
     if (result == LUMILANG_OK) s_layers.up |= (uint8_t) (1u << layer);
     else lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
@@ -2023,16 +1989,6 @@ bool lumilang_display_size(int *width, int *height)
     *width = (int) lv_display_get_horizontal_resolution(display);
     *height = (int) lv_display_get_vertical_resolution(display);
     return true;
-}
-
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
-lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
-                                          const char *state_json, lumilang_report_t *report)
-{
-    s_loading_local = true;
-    lumilang_err_t result = lumilang_load_parsed_into(parent, doc, doc_fingerprint, length, state_json, report);
-    s_loading_local = false;
-    return result;
 }
 
 lumilang_guard_t lumilang_guard(void)
