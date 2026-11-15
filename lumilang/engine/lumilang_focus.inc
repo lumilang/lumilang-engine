@@ -93,7 +93,7 @@ static bool under(lv_obj_t *o, lv_obj_t *anc)
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool stop_on(focus_stop_t stop, lv_obj_t *parent)
 {
-    if (parent && parent == s_layers.plane) return s_layers.into && stop.tree->doc == s_sheets[s_layers.into - 1].p.doc;
+    if (parent && parent == s_layers.plane) return s_layers.loading && stop.tree->doc == s_sheets[s_layers.loading - 1].p.doc;
     lv_obj_t *on = tree_focus_root(stop);
     return on == parent || under(on, parent) || lv_obj_get_screen(on) == parent;
 }
