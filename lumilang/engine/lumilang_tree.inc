@@ -13,6 +13,7 @@
 
 #define TREE_NONE 0xFFFFu
 #define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
+_Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() states the records' own ceiling (CAP-1)");
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
 #define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */

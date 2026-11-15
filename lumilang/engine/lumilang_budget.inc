@@ -617,21 +617,9 @@ void lumilang_set_max_nodes(int n)
 
 int lumilang_max_nodes(void)
 {
-    if (s_max_nodes > 0) {
-        return s_max_nodes;
-    }
-    /* Derived ONCE and then kept: lv_mem_monitor()'s total_size is NOT constant
-     * - it shrinks as the pool fills, so re-deriving gave a "stated ceiling"
-     * that wandered while nothing about the board changed. A BOUND and not a
-     * budget; the byte check below decides. @req CAP-1 */
-    static int s_derived;
-    if (s_derived == 0) {
-        lv_mem_monitor_t m;
-        lv_mem_monitor(&m);
-        int derived = (int) (m.total_size / LUMILANG_NODE_BYTES_MIN);
-        s_derived = derived > 0 ? derived : 1;
-    }
-    return s_derived;
+    /* The records' own ceiling, not the pool's: a widget is a record in LumiLang's heap, which F110 refuses in. A BOUND
+     * and not a budget. @req CAP-1 @req UI-157 */
+    return s_max_nodes > 0 ? s_max_nodes : LUMILANG_RECORDS_MAX_NODES;
 }
 
 int lumilang_fit_nodes(void)

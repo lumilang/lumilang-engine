@@ -521,19 +521,18 @@ static void verdict_print(esp_err_t result, const lumilang_report_t *report, con
             need, pool->free_size > now.free_size ? pool->free_size - now.free_size : 0, (int) sizeof(void *));
 }
 
-/* The pool cut to `limit` bytes as a board with that pool has it: the rest held, the node ceiling scaled alike. */
+/* The pool cut to `limit` bytes as a board with that pool has it: the rest held. The node ceiling is the records' own
+ * (lumilang_max_nodes()), the same whatever the pool. */
 static void pool_hold(size_t limit)
 {
     lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
     limit = limit ? (size_t) HOST_POOL_BYTES((uint64_t) limit) : 0;   /* a board's pool, grown as lv_host_pool.h grows it */
     if (!limit || limit >= monitor.total_size) return;
-    int ceiling = lumilang_max_nodes();   /* derived from the whole pool, once */
     if (!lv_malloc(monitor.total_size - limit)) {
         fprintf(stderr, "render_harness: --pool %zu: could not hold the rest of the pool\n", limit);
         exit(2);
     }
-    lumilang_set_max_nodes((int) ((uint64_t) ceiling * limit / monitor.total_size));
 }
 
 bool lumilang_records_reason_debug(unsigned index, const char **name, unsigned *nodes);
