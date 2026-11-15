@@ -310,15 +310,3 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
     }
     return tree_candidate_record(own);
 }
-
-/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing and tree_gather */
-bool lumilang_strip_claimed(int32_t x, int32_t y)
-{
-    tree_t *tree = tree_drawing(lv_screen_active());
-    if (!tree) return false;
-    tree_t *was = tree_enter(tree);
-    tree_gather((lv_point_t) { x, y });
-    bool claimed = s_tree_input.claimed;
-    tree_leave(was);
-    return claimed;
-}
