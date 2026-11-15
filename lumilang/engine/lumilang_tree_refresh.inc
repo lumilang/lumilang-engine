@@ -193,9 +193,8 @@ static void tree_scale_invalidate(const tree_node_t *r, int32_t scale)
 /* @cost O(trees) per call; trees = the trees alive */
 static tree_t *layer_tree(int layer)
 {
-    int slot = s_layers.slot[layer] - 1;
-    for (tree_t *tree = slot < 0 ? NULL : s_tree_list; tree; tree = tree->next)
-        if (tree->doc == s_sheets[slot].p.doc && tree_live(tree)) return tree;
+    for (tree_t *tree = layer_up(layer) ? s_tree_list : NULL; tree; tree = tree->next)
+        if (tree->doc == s_sheets[layer].p.doc && tree_live(tree)) return tree;
     return NULL;
 }
 
@@ -210,7 +209,7 @@ static int layer_cover(void)
         const tree_node_t *root = s_tree.n;
         lv_area_t box;
         tree_area(root, &box);
-        bool covers = !s_tree.fades && tree_shown(root) && tree_fill_covers(root) && lv_area_is_in(&s_sheets[s_layers.slot[layer] - 1].room, &box, 0);   /* a layer's room is the glass */
+        bool covers = !s_tree.fades && tree_shown(root) && tree_fill_covers(root) && lv_area_is_in(&s_sheets[layer].room, &box, 0);   /* a layer's room is the glass */
         tree_leave(was);
         if (covers) return layer;
     }
