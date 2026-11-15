@@ -133,7 +133,7 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
     if (!field) return;
     lv_indev_t *indev = lv_indev_active();
     bool finger = indev && lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER;
-    if (finger && !(s_tree_focus.tree == s_tree_now && s_tree_focus.record == at)) s_tree_field.focus((focus_stop_t) { NULL, s_tree_now, at });
+    if (finger && !(s_tree_focus.tree == s_tree_now && s_tree_focus.record == at)) s_tree_field.focus((focus_stop_t) { s_tree_now, at });
     if (field->kind != LUMIVV_SEGMENTED) {
         char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
         keyboard_show_field(field, tree_field_id(c, at, true, id, sizeof id));
