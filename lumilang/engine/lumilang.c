@@ -1575,7 +1575,7 @@ static void recolour_records(const recolour_t *r)
 
 /* The retained document built again at this state, which draws the new theme (records keep no copy of each colour to
  * recolour, DEC-264); with none up, the live trees' hosts recoloured and the glass repainted for the ground. */
-/* @cost O(hosts x (shapes + runs x looks)) per retheme; as recolour_records */
+/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x (shapes + runs x looks)) per retheme; as lumilang_refresh_now and recolour_records */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
