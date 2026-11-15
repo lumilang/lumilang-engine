@@ -186,7 +186,7 @@ static int tree_dump_record(int index, bool top, int *part)
 
 /* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
  * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
- * as lumilang_node_grab_area() gives it. */
+ * over the 7 mm floor a press uses. */
 static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
     row->drag = (record_get_press_kind(r) & TIN_DRAG) != 0;
@@ -196,11 +196,11 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     lumiv_t on = P(&c, node, LUMIK_ON), tap = lumiv_get(on, LUMIK_TAP), hold = lumiv_get(on, LUMIK_HOLD);
     if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
         row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
-    row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, zone_floor()) : -1;
+    row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(7000)) : -1;
 }
 
 /* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
- * shapes group object has its own (box_look_made(): the theme's text), a checked button's is the theme's white (its style
+ * shapes group object has its own (s_box: the theme's text), a checked button's is the theme's white (its style
  * for the state beats a class's plain `color`), the rest pass what is above. A colour a look moved is left as it is. */
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
 static lv_color_t tree_dump_color(const tree_node_t *r, bool self)
