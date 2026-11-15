@@ -2272,8 +2272,7 @@ LUMIV_INLINE void run_instance_hidden(ctx_t *context, const shapes_t *group, con
 {
     bool kept = known && known->kept;
     if (!kept && known && known->hide && instance) return;   /* alike: instance 0's */
-    if (!instance && known && !known->valued && run_values_wanted(known, &group->rep[placed->rep - 1], record->reads))
-        run_values_open(context, group, node, placed, known, record->reads);
+    if (!instance && known && !known->valued) run_values_open(context, group, node, placed, known, record->reads);
     placed->hidden = kept ? run_hidden(held, instance) : run_hidden_read(context, node, known);
 }
 
