@@ -29,8 +29,6 @@ static void tree_unhook(tree_t *tree, bool own)
 {
     if (!own) return;
     lv_obj_remove_event_cb_with_user_data(tree->root, NULL, tree);   /* NULL: tree_root_event or tree_sheet_event, whichever it has */
-    if (lv_obj_is_adv_hittest(tree->root))   /* as its caller left it: empty and clickable, it swallows every press */
-        lv_obj_remove_flag(tree->root, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST));
 }
 
 /* The press and the focus let go of where they are on the records from `from` on (all, from 0). */
@@ -124,7 +122,6 @@ static void tree_drop(tree_t *tree, bool unhook)
 /* @cost O(trees x areas) per call; as tree_refr_own over the trees alive */
 static void tree_refr_take(tree_t *tree)
 {
-#if LUMILANG_TREE_REFR
     for (tree_t *other = s_tree_list, *next; other; other = next) {
         next = other->next;
         if (other == tree || !other->refr_owned) continue;
@@ -136,9 +133,6 @@ static void tree_refr_take(tree_t *tree)
     tree_refr_own(true);
     tree_timer_run();
     tree_leave(was);
-#else
-    (void) tree;
-#endif
 }
 
 /* The entered tree's first records' room and what every record inherits from `from`. */
@@ -264,23 +258,9 @@ static const lv_event_cb_t s_tree_screen_gone;
 static inline __attribute__((always_inline)) bool tree_root_hears(lv_event_code_t code)   /* a call on every screen event costs more than the test */
 {
     switch (code) {
-    case LV_EVENT_DELETE: case LV_EVENT_DRAW_MAIN: case LV_EVENT_PRESSED: case LV_EVENT_PRESSING: case LV_EVENT_RELEASED:
-    case LV_EVENT_PRESS_LOST: case LV_EVENT_SCREEN_LOADED: case LV_EVENT_SCREEN_UNLOADED: case LV_EVENT_HIT_TEST: return true;
+    case LV_EVENT_DELETE: case LV_EVENT_DRAW_MAIN: case LV_EVENT_SCREEN_LOADED: case LV_EVENT_SCREEN_UNLOADED: return true;
     default: return false;
     }
-}
-
-/* The entered sheet's container moved or resized since its records were laid out (a pane under its scrolled track, a
- * turned display): laid out again in its box. LVGL repaints the container's boxes, before and after, itself. */
-/* @cost O(nodes x depth) per move; as tree_layout_all, only when the box moved */
-static void tree_container_follow(void)
-{
-    lv_area_t now, *room = sheet_room(s_tree.doc);
-    lv_obj_get_content_coords(s_tree.root, &now);
-    if (!room || !memcmp(&now, room, sizeof now)) return;
-    *room = now;
-    tree_layout_all();
-    tree_copy_moved();   /* compose: every copy is stale */
 }
 
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
@@ -302,12 +282,7 @@ static void tree_root_on(tree_t *tree, lv_event_t *event)
     }
     tree_t *was = tree_enter(tree);
     if (code == LV_EVENT_SCREEN_UNLOADED) tree_refr_own(false);
-    if (tree_live(tree)) {
-        if (code == LV_EVENT_DRAW_MAIN) tree_draw_cb(event);
-        else if (code == LV_EVENT_HIT_TEST) tree_hit_test(event);
-        else if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST)
-            tree_press_cb(event);
-    }
+    if (tree_live(tree) && code == LV_EVENT_DRAW_MAIN) tree_draw_cb(event);
     tree_leave(was);
 }
 
@@ -338,9 +313,7 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
     if (parent == s_layers.plane) return;   /* layers: drawn and pressed through layer_plane_event() */
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     bool contained = tree_contained(tree);
-    if (contained && !lv_obj_is_clickable(parent)) lv_obj_add_flag(parent, LV_OBJ_FLAG_ADV_HITTEST);   /* blank parts let a press through: tree_hit_test() */
-    lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
+    lv_obj_remove_flag(parent, LV_OBJ_FLAG_CLICKABLE);   /* input: presses are LumiLang's (lumilang_input), LVGL routes none */
     lv_obj_add_event_cb(parent, contained ? tree_sheet_event : tree_root_event, LV_EVENT_ALL, tree);
     if (surface_shows(parent)) tree_refr_take(tree);
 }

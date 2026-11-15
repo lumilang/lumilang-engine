@@ -153,7 +153,7 @@ static __attribute__((unused)) void render(const char *doc, const char *state)
     lumilang_err_t result = lumilang_load(doc, state, &report);
     if (result == LUMILANG_OK) {
         frames(3);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     stages_count(result, &report, flushes_before);
 }
@@ -171,7 +171,7 @@ static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int ste
     s_down = false;
     lv_indev_read(s_ptr);
     frames(1);
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
 }
 
 #if defined(FUZZ_TARGET_DOC)
@@ -209,7 +209,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
             frames(1);
             p += strlen(p) + 1;
         }
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     stages_count(result, &rep, flushes_before);
     free(all);
@@ -278,7 +278,7 @@ static void sequence_setup(void)
     done = true;
     lumilang_focus_start(false, true);
     lumilang_on_event(event_seen);
-    lv_timer_pause(lv_display_get_refr_timer(s_disp));   /* drawn once a step, by refresh(): a 3D scene is slow */
+    lumilang_refresh_pause(true);   /* drawn once a step, by refresh(): a 3D scene is slow */
 }
 
 static void layouts_bounded(uint32_t before)
@@ -314,7 +314,7 @@ static void advance(int count, int ms)
 static void refresh(void)
 {
     uint32_t before = lumilang_layout_debug_count();
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
     layouts_bounded(before);
 }
 
@@ -713,7 +713,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
             }
         }
         frames(2);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     if (flags & 8) {   /* the same picture in another box: the scaled copy dropped and made again */
         free(doc);
@@ -733,7 +733,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     lumilang_report_t rep;
     if (lumilang_load(doc, NULL, &rep) == LUMILANG_OK) {
         frames(2);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
         drag(WIDTH / 2, HEIGHT / 2, 120, 30, 4);
     }
     free(doc);
@@ -829,7 +829,7 @@ static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
     bool loaded = lumilang_load(doc, NULL, &report) == LUMILANG_OK;
     if (loaded) {
         frames(3);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     cost_probe_end(counts);
     counts[COST_NODES] = loaded ? (uint64_t) report.nodes : 0;

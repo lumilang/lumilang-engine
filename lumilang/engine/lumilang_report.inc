@@ -14,11 +14,11 @@ void lumilang_on_event(lumilang_event_cb_t cb)
 
 /* Whether the document `object` was built from (NULL: the screen's) shipped with the host (lumilang_load_local());
  * a sheet is the nearest container that holds one. Every event says so; what a verb may do is the host's. @req SEC-20 */
-/* @cost O(depth x sheets) per emit; depth <= LUMILANG_MAX_DEPTH, sheets = LUMILANG_SHEETS */
+/* @cost O(depth x sheets) per emit; depth <= LUMILANG_MAX_DEPTH, sheets = LUMILANG_LAYERS */
 static bool built_locally(const lv_obj_t *object)
 {
     for (const lv_obj_t *at = object; at; at = lv_obj_get_parent(at))
-        for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+        for (int slot = 0; slot < LUMILANG_LAYERS; slot++)
             if (s_sheets[slot].at == at) return s_sheets[slot].p.local;
     return s_doc_local;
 }

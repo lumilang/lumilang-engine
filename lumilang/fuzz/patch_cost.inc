@@ -380,7 +380,7 @@ static bool loaded_fresh(const char *doc, const char *state, bool shadowed)
     settled(LOAD_FRAMES_MAX);
     if (shadowed) {
         lv_obj_invalidate(lv_screen_active());
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     return true;
 }
