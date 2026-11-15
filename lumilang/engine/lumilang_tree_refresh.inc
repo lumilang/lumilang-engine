@@ -15,9 +15,17 @@
 static uint32_t s_tree_inv_joined;   /* how often this screen's full list was joined into one box; the first is logged */
 static uint16_t s_tree_inv_at = TREE_NONE;   /* the record whose paint area tree_inv() was last handed (tree_invalidate()); TREE_NONE: LVGL's */
 
-/* The record each kept area is a paint area of, TREE_NONE for none (tree_hider() walks up from it): in the list's
- * block, after its room for areas. */
-LUMIV_INLINE uint16_t *tree_inv_at(void) { return (uint16_t *) (s_tree.inv + s_tree.cap_inv); }
+/* The deepest record holding records `a` and `b`, TREE_NONE (LVGL's) for the root: records come after their ancestors,
+ * so the later of two is never the other's ancestor and climbs. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static uint16_t tree_common(uint16_t a, uint16_t b)
+{
+    while (a != b && a != TREE_NONE && b != TREE_NONE) {
+        if (a > b) a = s_tree.n[a].parent;
+        else b = s_tree.n[b].parent;
+    }
+    return a == b ? a : TREE_NONE;
+}
 
 /* Room for one more area in the entered tree's list: none until its first area, TREE_INV_FIRST then, doubled as it fills
  * up to TREE_INV_MAX. False: no memory for more, the list as it was. */
@@ -25,9 +33,8 @@ static bool tree_inv_room(void)
 {
     if (s_tree.n_inv < s_tree.cap_inv) return true;
     uint8_t room = (uint8_t) (s_tree.cap_inv ? LV_MIN(s_tree.cap_inv * 2u, TREE_INV_MAX) : TREE_INV_FIRST);
-    lv_area_t *more = room > s_tree.cap_inv ? lumilang_realloc(s_tree.inv, (sizeof(lv_area_t) + sizeof(uint16_t)) * room) : NULL;
+    lv_area_t *more = room > s_tree.cap_inv ? lumilang_realloc(s_tree.inv, sizeof(lv_area_t) * room) : NULL;
     if (!more) return false;
-    if (s_tree.n_inv) memmove(more + room, more + s_tree.cap_inv, sizeof(uint16_t) * s_tree.n_inv);   /* the records, after the larger room */
     s_tree.inv = more;
     s_tree.cap_inv = room;
     return true;
@@ -56,9 +63,9 @@ static bool tree_inv_slot(lv_area_t *area)
 static bool tree_inv_keep(const lv_area_t *area)
 {
     lv_area_t a = *area;
-    uint16_t at = s_tree_inv_at;
     for (uint16_t kept = 0; kept < s_tree.n_inv; kept++)
         if (lv_area_is_in(&a, &s_tree.inv[kept], 0)) return false;
+    uint16_t from = s_tree.n_inv ? tree_common(s_tree.inv_from, s_tree_inv_at) : s_tree_inv_at;   /* also the joined box's */
     if (s_tree.n_inv >= TREE_INV_MAX) {
         uint8_t count = 0;
         for (uint16_t one = 0; one < s_tree.n_inv; one++) {
@@ -66,19 +73,16 @@ static bool tree_inv_keep(const lv_area_t *area)
             for (uint16_t other = 0; !held && other < s_tree.n_inv; other++)
                 held = other != one && lv_area_is_in(&s_tree.inv[one], &s_tree.inv[other], 0) &&
                        (!lv_area_is_in(&s_tree.inv[other], &s_tree.inv[one], 0) || other < one);
-            if (held) continue;
-            tree_inv_at()[count] = tree_inv_at()[one];
-            s_tree.inv[count++] = s_tree.inv[one];
+            if (!held) s_tree.inv[count++] = s_tree.inv[one];
         }
         s_tree.n_inv = count;
     }
     if (s_tree.n_inv >= TREE_INV_MAX) {
         tree_inv_as_one(&a);
-        at = TREE_NONE;
         if (!s_tree_inv_joined++) LUMILOG(W, 204, "tree POC: more than %u invalid areas at once, joined into one box", TREE_INV_MAX);
     }
     if (!tree_inv_slot(&a)) return false;
-    tree_inv_at()[s_tree.n_inv] = at;
+    s_tree.inv_from = from;
     s_tree.inv[s_tree.n_inv++] = a;
     return true;
 }
@@ -104,7 +108,7 @@ static void tree_inv_add(const lv_area_t *area)
     }
     if (d->render_mode == LV_DISPLAY_RENDER_MODE_FULL) {
         s_tree.inv[0] = screen;
-        tree_inv_at()[0] = TREE_NONE;
+        s_tree.inv_from = TREE_NONE;
         s_tree.n_inv = 1;
     } else if (lv_display_send_event(d, LV_EVENT_INVALIDATE_AREA, &a) != LV_RESULT_OK || !tree_inv_keep(&a)) return;
     lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);
@@ -464,7 +468,7 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, uint16_t kept, bool last)
 {
     const lv_area_t *area = &s_tree.inv[kept];
-    uint16_t hider = f->covered ? TREE_NONE : tree_hider(kept, area);   /* hides each band; the root: all of it draws */
+    uint16_t hider = f->covered ? TREE_NONE : tree_hider(area);   /* hides each band; the root: all of it draws */
     if (hider == TREE_NONE && !f->covered && !f->grounded) {
         lv_draw_rect_dsc_init(&f->ground);
         f->ground.bg_opa = tree_ground(&f->ground.bg_color, &f->screen);
