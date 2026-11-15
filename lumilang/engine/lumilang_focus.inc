@@ -278,9 +278,7 @@ static void focus_changed_to(focus_stop_t f)
 /* Whether this move is a key's: LVGL's FOCUS_KEY, which the ring is drawn on, as lv_obj's FOCUSED event decides it. */
 static bool key_moves(void)
 {
-    lv_indev_t *indev = lv_indev_active();
-    lv_indev_type_t type = indev ? lv_indev_get_type(indev) : LV_INDEV_TYPE_NONE;
-    return type == LV_INDEV_TYPE_KEYPAD || type == LV_INDEV_TYPE_ENCODER;
+    return s_keys_reading;
 }
 
 /* Focus on `node`, then shown. */

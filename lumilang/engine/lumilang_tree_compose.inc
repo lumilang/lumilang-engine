@@ -19,6 +19,7 @@ typedef struct {
     int32_t (*clip_of)(uint16_t parent, lv_area_t *box, const lv_area_t **cut);            /* tree_clip_of() */
     int32_t (*shadow_reach)(uint16_t at);                                                  /* tree_shadow_reach() */
     void (*shadow_draw)(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor);   /* tree_shadow_draw() */
+    void (*copy_moved)(void);                                                              /* tree_copy_moved() */
 } tree_compose_hooks_t;
 static const tree_compose_hooks_t s_tree_compose;
 
