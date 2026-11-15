@@ -555,8 +555,6 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_island.inc"
 #if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
-#else
-static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
 #endif
 #include "lumilang_tree_document.inc"
 

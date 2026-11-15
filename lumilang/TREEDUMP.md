@@ -335,17 +335,16 @@ template blocks instead of folding template nodes into the top-left corner.
 first**: later siblings draw on top and win a press. Neither is visible in the
 schema — `depth` plus line order is how a consumer recovers the tree, and
 reverse sibling order is how `resolve()` picks between overlapping targets.
-`sim_control.c`'s `dump_obj` does this by recursing over
-`lv_obj_get_child(obj, i)` in order, by accident of how the walk was written;
-a producer that sorted or emitted breadth-first would break every consumer
+A producer that sorted or emitted breadth-first would break every consumer
 silently. Hence written down.
 
-In the records-only build (`UI-157`) a document's nodes are records its screen
-object draws, not objects. Their rows follow that object's own row and come
-before its child objects, which draw over them; each carries `"record":true`
-and is otherwise the row the object build writes. A layer that is up and the
-keyboard (`sys_kb`, `sys_kb.sheet`, the keys) are rows of the top plane the
-same way. A list realised as it scrolls keeps no item-0 instance there: the
+A dump has two planes, the screen and the top layer, and no object rows: each
+plane's own row (`depth` 0, no `"record"`) comes first, then the rows of the
+records drawn on it in draw order, each carrying `"record":true`. The screen
+plane's row has the theme's ground, text colour and body font and takes a press
+no record takes; the top plane's paints nothing, takes no press and lets its
+rows pass its box. A layer that is up and the keyboard (`sys_kb`,
+`sys_kb.sheet`, the keys) are rows of the top plane. A list realised as it scrolls keeps no item-0 instance there: the
 dump builds item 0 as a tree of its own, lays it out at its own origin in the
 list's content box, writes its `@@TEMPLATE` block and drops it; a template row
 no record paints under carries the ground the list's items are drawn on.

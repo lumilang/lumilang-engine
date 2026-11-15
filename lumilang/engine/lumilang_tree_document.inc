@@ -382,7 +382,6 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     c->fs = scope;
     c->cls_valid = false;
     if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
-    tree_dump_hooked();
     tree_root_hook(tree, parent);
     tree_leave(was);
     return parent;
