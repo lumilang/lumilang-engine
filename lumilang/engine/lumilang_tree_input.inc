@@ -19,25 +19,6 @@ static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     tree_grab_read(c, r, node);
 }
 
-/* @cost O(grabs + parts x locals + sweeps x areas x areas) per free; grabs <= TREE_GRABS_MAX, as tree_drag_free; sweeps <= TREE_MAX, the scrollers still coming to rest, as tree_sweep_gone */
-static void tree_input_free(void)
-{
-    for (uint16_t at = 0; at < s_tree.count; at++)   /* this tree's scrollers' sweeps and fades; another tree's run on */
-        if (s_tree.n[at].flags & (TF_SCROLL_X | TF_SCROLL_Y)) {
-            lv_anim_delete(&s_tree.n[at], tree_sweep_step);
-            lv_anim_delete(&s_tree.n[at], tree_bar_step);
-        }
-    for (uint16_t grab = 0; grab < s_tree.n_grab; grab++) free(s_tree.grab[grab]);
-    free(s_tree.grab);
-    s_tree.grab = NULL;
-    s_tree.n_grab = s_tree.cap_grab = 0;
-    if (s_tree_pointer != s_tree_now) return;   /* the press is another tree's */
-    tree_drag_free();
-    s_tree_input.top = s_tree_input.target = s_tree_input.host = -1;
-    s_tree_input.hears = false;
-    s_tree_pointer = NULL;
-}
-
 /* controls: the press's long press as LVGL's indev times it, for a held button's run (`on.repeat`, UI-108). */
 static struct {
     uint32_t at;          /* the long press, then the last repeat */

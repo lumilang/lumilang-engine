@@ -1259,6 +1259,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!l) return;
     l->rec = (uint16_t) (r - s_tree.n);
     s_tree.look[s_tree.n_look++] = l;   /* ahead of tlook_restore(): a copy's tlook_share_take() finds itself by r->look */
+    if (!s_tree_showing) s_tree.page.record = 0;   /* as tree_block_add */
     record_set_look(r, s_tree.n_look);
     l->native = native;
     l->fresh = true;
@@ -1675,16 +1676,11 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
 
 /* ---- a picked text fading through: lumilang_trigger.inc's swap, on a record ---- */
 
-/* Every swap ends where it is, its text not landed, the slots and every native move's room go back: the tree is going. */
-/* @cost O(looks) per free; looks = records with a look block */
-static void tlook_swaps_drop(void)
+/* Every swap on a record from `from` on ends where it is, its text not landed: those records are going. */
+static void tlook_swaps_cut(uint16_t from)
 {
     for (uint8_t i = 0; s_tree.swap && i < TREE_LOOK_SWAPS; i++)
-        if (s_tree.swap[i].on) tlook_swap_end(&s_tree.swap[i]);
-    free(s_tree.swap);
-    s_tree.swap = NULL;
-    for (uint16_t i = 0; i < s_tree.n_look; i++)
-        if (s_tree.look[i]->native) free(tlook_nat(s_tree.look[i])->move);
+        if (s_tree.swap[i].on && s_tree.swap[i].rec >= from) tlook_swap_end(&s_tree.swap[i]);
 }
 
 /* The text a swap will land, copied; NULL where none is due (a local write shows at once, a theme without motion) or without memory. */

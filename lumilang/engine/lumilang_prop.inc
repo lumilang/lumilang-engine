@@ -355,7 +355,6 @@ static void when_memo_clear(void)
     s_when_memo_doc = NULL;
 }
 
-/* patched(), for the one declaration P() reads on every call. @req CAP-3 */
 /* `node`'s own `key`: an instance's placement overrides its definition root's. @req UI-58 */
 LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
 {
@@ -363,6 +362,7 @@ LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
     return lumiv_ok(v) ? v : lumiv_get(node, key);
 }
 
+/* patched(), for the one declaration P() reads on every call. @req CAP-3 */
 LUMILANG_HOT static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 {
     uint32_t key32 = node.h | (uint32_t) node.s << 16;

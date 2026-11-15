@@ -37,9 +37,6 @@ typedef int lumilang_err_t;
 /* A code's name as ESP-IDF's esp_err_to_name() spells it; "UNKNOWN ERROR" for one lumilang never returns. */
 const char *lumilang_err_name(lumilang_err_t code);
 
-/* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here. @req UI-55 */
-const char *lumilang_obj_id(const lv_obj_t *o);
-
 /* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
  * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are
  * already on the objects (lv_obj_set_user_data) and lumilang_dump.c's @@W walk
@@ -358,17 +355,8 @@ void lumilang_unload(void);
 void lumilang_unload_notice(const char *notice);
 void lumilang_resume(void);
 bool lumilang_unloaded(void);
-
-
-/* LumiLang's own text object, for a screen the panel draws itself rather than through a document: content sized and
- * wrapping, as a text node; the panel links no lv_label (CAP-1). Call on the LVGL task. */
-typedef enum { LUMILANG_TEXT_WRAP, LUMILANG_TEXT_CLIP, LUMILANG_TEXT_ELLIPSIS } lumilang_text_mode_t;
-lv_obj_t *lumilang_text_create(lv_obj_t *parent);
-void lumilang_text_set(lv_obj_t *text, const char *string);
-/* As lumilang_text_set(), formatted; cut at LUMILANG_TEXT_MAX bytes. */
-void lumilang_text_format(lv_obj_t *text, const char *format, ...) __attribute__((format(printf, 2, 3)));
-void lumilang_text_set_mode(lv_obj_t *text, lumilang_text_mode_t mode);
-const char *lumilang_text_get(lv_obj_t *text);
+/* The ground's words with no document up (lumilang_unload_notice(), DEV-9's reason), "" for none; dump builds. */
+const char *lumilang_ground_said(void);
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
  * truncating rather than overrunning: a state built from an SSID or a version must still parse. */

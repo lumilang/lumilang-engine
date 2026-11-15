@@ -58,7 +58,7 @@ static bool tree_painted(const tree_node_t *record)
 }
 
 /* Whether the record's object has a text colour of its own where the node states none: a card, a shapes group and a
- * button start from the theme's (box_look_made(), container_defaults()), so no colour above passes through one. */
+ * button start from the theme's (s_box, container_defaults()), so no colour above passes through one. */
 static bool tree_color_stops(const tree_node_t *record) { return tree_boxed(record) || record->kind == TK_SHAPES; }
 
 /* The text colour a record hands to what is under it: its own, but a checked button that states a `color` hands down
@@ -69,13 +69,11 @@ static lv_color_t tree_color_down(const tree_node_t *record)
     return checked ? lv_color_white() : record_get_color(record);
 }
 
-/* A property of the card look every box, row, col and spacer object starts from (box_look_made()): one of BOX_CARD_PROPS, else
- * the property's default. */
+/* The card's colours and border order (s_box): white under a grey border drawn over the children. */
 static lv_style_value_t tree_card_look(lv_style_prop_t property)
 {
-    for (int at = 0; at < 3; at++)
-        if (BOX_CARD_PROPS[at] == property) return s_box.card[at];
-    return lv_style_prop_get_default(property);
+    if (property == LV_STYLE_BORDER_POST) return (lv_style_value_t) { .num = 1 };
+    return (lv_style_value_t) { .color = lv_color_hex(property == LV_STYLE_BG_COLOR ? 0xFFFFFF : 0xE0E0E0) };
 }
 
 /* A look's `border-color` laid over the record (tlook_field_set). */
@@ -250,14 +248,12 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     return tree_paint_store(record, &was, &read.keys, moved);
 }
 
-/* The blocks freed with the tree. */
-/* @cost O(blocks) per tree freed; blocks <= the records that state a paint key */
-static void tree_paint_free(void)
+/* The blocks from `from` on let go of. */
+/* @cost O(blocks) per cut; blocks <= the records that state a paint key */
+static void tree_paint_cut(uint16_t from)
 {
 #if LUMILANG_FILL
-    for (uint16_t at = 0; at < s_tree.n_paint; at++) free(s_tree.paint[at].fill);
+    for (uint16_t at = from; at < s_tree.n_paint; at++) free(s_tree.paint[at].fill);
 #endif
-    free(s_tree.paint);
-    s_tree.paint = NULL;
-    s_tree.n_paint = s_tree.cap_paint = 0;
+    s_tree.n_paint = from;
 }

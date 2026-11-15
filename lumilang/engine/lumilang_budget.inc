@@ -26,7 +26,7 @@ static size_t node_bytes(int t)
                      return LUMILANG_BYTES(384, 416);   /* 340; host 360 - a row's flex costs more than a box */
     case LUMIVV_BOX:    return LUMILANG_BYTES(368, 416);   /* 317; host 312 */
     case LUMIVV_SHAPES: return LUMILANG_BYTES(512, 576);   /* host 572 a group, the first one +84; the board column scaled */
-    case LUMIVV_LABEL:  return LUMILANG_BYTES(384, 512);   /* 336 as lumilang_text.inc's object, plus the text below; host 448 */
+    case LUMIVV_LABEL:  return LUMILANG_BYTES(384, 512);   /* 336 as the text object was, plus the text below; host 448 */
     case LUMIVV_BUTTON: return LUMILANG_BYTES(480, 640);   /* 415; host 565. The label it centres is a widget
                                                         of its own and is charged as one */
     case LUMIVV_BAR:    return LUMILANG_BYTES(576, 704);   /* 504; host 615 */
@@ -647,7 +647,6 @@ int lumilang_fit_nodes(void)
  * that much is free, so a state that moves every second does not rebuild and refuse it every second. @req CAP-1 */
 static uint64_t s_refused_fingerprint;
 static size_t s_refused_want;
-static size_t s_admitted_free;   /* the pool budget_check() last admitted a document against */
 static const lv_obj_t *s_built_screen;   /* fresh_screen()'s screen, made before the check and charged in its `need` */
 static size_t s_built_from;              /* the pool before it was made */
 
@@ -697,102 +696,5 @@ static lumilang_err_t budget_check(const parsed_t *p, const lv_obj_t *parent)
         return LUMILANG_ERR_NO_MEM;
     }
     if (p->doc_fingerprint == s_refused_fingerprint) s_refused_fingerprint = 0;   /* not the screen restored after it */
-    s_admitted_free = m.free_size;
     return LUMILANG_OK;
-}
-
-/* ------------------------------------------------------------ draw room --- */
-
-/* LVGL's software radius masks grow with the screen and no widget charge covers them: the circle cache keeps
- * radius*6+6 B per radius drawn (kept between refreshes, patches/lvgl/0007), and computing one takes (radius+1)*16 B
- * in one block. Radii exist only after the layout, so the laid-out tree is read (#3358). @req CAP-1 */
-#define MASK_RADII LV_DRAW_SW_CIRCLE_CACHE_SIZE
-typedef struct { int32_t radius[MASK_RADII]; int count; } mask_radii_t;
-
-/* `radius` kept among the MASK_RADII largest distinct ones, largest first: the cache never holds more than these. */
-/* @cost O(MASK_RADII) per call */
-static void radius_note(mask_radii_t *radii, int32_t radius)
-{
-    if (radius <= 0) return;
-    int slot = 0;
-    while (slot < radii->count && radii->radius[slot] > radius) slot++;
-    if (slot >= MASK_RADII || (slot < radii->count && radii->radius[slot] == radius)) return;
-    int last = radii->count < MASK_RADII ? radii->count++ : MASK_RADII - 1;
-    memmove(&radii->radius[slot + 1], &radii->radius[slot], (size_t) (last - slot) * sizeof radii->radius[0]);
-    radii->radius[slot] = radius;
-}
-
-/* A rounded box as lv_draw_rect() draws it: the border's two edges, and a fill a border past 1 px shrinks. */
-/* @cost O(MASK_RADII) per call; three radius_note()s */
-static void box_radii(mask_radii_t *radii, int32_t radius, int32_t half, int32_t border)
-{
-    radius = LV_MIN(radius, half);
-    if (radius <= 0) return;
-    radius_note(radii, radius);
-    if (border <= 0) return;
-    radius_note(radii, radius - border);
-    if (border > 1) radius_note(radii, LV_MIN(radius, half - 1));
-}
-
-/* A part's fill and border, and its outline's two edges. */
-/* @cost O(MASK_RADII) per call; box_radii() and two radius_note()s */
-static void part_radii(mask_radii_t *radii, lv_obj_t *widget, lv_part_t part, int32_t half)
-{
-    int32_t radius = LV_MIN(lv_obj_get_style_radius(widget, part), half);
-    if (radius <= 0) return;
-    box_radii(radii, radius, half, lv_obj_get_style_border_width(widget, part));
-    int32_t outline = lv_obj_get_style_outline_width(widget, part);
-    if (outline <= 0) return;
-    int32_t outer = radius + lv_obj_get_style_outline_pad(widget, part) + outline;
-    radius_note(radii, outer);
-    radius_note(radii, outer - outline);
-}
-
-/* One widget's radii, for lv_obj_tree_walk(): a hidden one draws nothing, nor does what it holds. */
-/* @cost O(shapes x MASK_RADII) per widget; bounded: MASK_RADII is 16 */
-static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
-{
-    if (lv_obj_is_hidden(widget)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
-    mask_radii_t *radii = data;
-    int32_t half = LV_MIN(lv_obj_get_width(widget), lv_obj_get_height(widget)) / 2;
-    if (half <= 0) return LV_OBJ_TREE_WALK_NEXT;
-    part_radii(radii, widget, LV_PART_MAIN, half);
-    part_radii(radii, widget, LV_PART_INDICATOR, half);
-    part_radii(radii, widget, LV_PART_KNOB, half);
-    return LV_OBJ_TREE_WALK_NEXT;
-}
-
-/* The pool drawing the tree under `screen` takes for its masks: the cache entries it lacks, and the largest circle's computation. */
-/* @cost O(widgets x MASK_RADII + shapes x MASK_RADII) per build; bounded: MASK_RADII and the cache's entries are 16 each */
-static size_t mask_bytes(lv_obj_t *screen)
-{
-    mask_radii_t radii = { .count = 0 };
-    lv_obj_tree_walk(screen, widget_radii, &radii);
-    size_t bytes = radii.count ? ((size_t) radii.radius[0] + 1) * 16 : 0;
-    for (int kept = 0; kept < radii.count; kept++) {
-        bool cached = false;
-        for (int entry = 0; entry < LV_DRAW_SW_CIRCLE_CACHE_SIZE; entry++)
-            cached |= LV_GLOBAL_DEFAULT()->sw_circle_cache[entry].buf && LV_GLOBAL_DEFAULT()->sw_circle_cache[entry].radius == radii.radius[kept];
-        if (!cached) bytes += (size_t) radii.radius[kept] * 6 + 6;
-    }
-    return bytes;
-}
-
-/* The laid-out tree under `screen` refused when its masks would cut into LUMILANG_POOL_RESERVE; a radius a later state
- * patch grows is not seen. @req CAP-1 */
-/* @cost O(widgets x MASK_RADII + shapes x MASK_RADII) per build; as mask_bytes() */
-static lumilang_err_t draw_room(lv_obj_t *screen, const parsed_t *parsed, int nodes)
-{
-    size_t masks = mask_bytes(screen);
-    if (!masks) return LUMILANG_OK;
-    lv_mem_monitor_t pool;
-    lv_mem_monitor(&pool);
-    /* the largest block, not the free sum: a circle is computed in one allocation */
-    if (masks + LUMILANG_POOL_RESERVE <= pool.free_biggest_size) return LUMILANG_OK;
-    size_t short_by = masks + LUMILANG_POOL_RESERVE - pool.free_biggest_size;
-    LUMILOG(E, 165, "refusing a %d-node document: drawing its circles and rounded corners needs %u B of pool, %u B more "
-                 "than it can spare. Use fewer or smaller circles.", nodes, (unsigned) masks, (unsigned) short_by);
-    s_refused_fingerprint = parsed->doc_fingerprint;
-    s_refused_want = s_admitted_free + short_by;   /* refused_again(): not rebuilt until the pool has what it lacked */
-    return LUMILANG_ERR_NO_MEM;
 }
