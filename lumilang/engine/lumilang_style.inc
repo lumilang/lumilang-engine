@@ -236,6 +236,17 @@ static void count_ignored_all(ctx_t *c, lumiv_t styles)
 #ifndef LUMILANG_LVGL_MOCK
 extern bool (*lv_obj_reshape_hook)(lv_obj_t *obj, const lv_area_t *from, const lv_area_t *to, bool after);   /* patches/lvgl/0004 */
 
+/* Whether `widget` has a draw hook of its own. */
+/* @cost O(1) per call; bounded: a widget's event callbacks, a handful */
+static bool draw_hooked(lv_obj_t *widget)
+{
+    for (uint32_t handler_index = 0, handlers = lv_obj_get_event_count(widget); handler_index < handlers; handler_index++) {
+        uint32_t filter = lv_obj_get_event_dsc(widget, handler_index)->filter & ~(uint32_t) LV_EVENT_PREPROCESS;
+        if (filter == LV_EVENT_ALL || (filter >= LV_EVENT_DRAW_MAIN_BEGIN && filter <= LV_EVENT_DRAW_MAIN_END)) return true;
+    }
+    return false;
+}
+
 /* Whether `o` paints across its box: a gradient the change stretches, an image, a shadow, or its own drawing. */
 /* @cost O(1) per call; bounded: as draw_hooked */
 static bool paints_across(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
