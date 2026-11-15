@@ -47,7 +47,7 @@ typedef struct {
 /* What a hosted group that is a 3D scene asks of lumilang_scene3d.inc, which comes after every part; lumilang.c fills the
  * table. Each answers false (NULL) for a group or a line that is no scene's. @req CI-31 */
 typedef struct {
-    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw(); a NULL layer lays it out only */
+    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw() */
     bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
     bool (*free)(shapes_t *group);                            /* scene_record_free() */
     bool (*owns)(const shapes_t *group);                      /* scene_record_owns() */
@@ -258,9 +258,9 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
 }
 
 /* The groups of the tree on `root` the first draw reaches laid out, so that draw reads records only: each record above
- * shown, its box meeting the glass and every box above it (one off the glass fails at once); a 3D scene reads its
- * state there too. The draw lays out the rest when it reaches them. @req UI-160 */
-/* @cost O(trees + hosts x (depth + shapes x ptx x instr + items x (cls + faces) + verts)) per build; as tree_cut_up, shapes_layout and scene_layout_changed; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
+ * shown, its box meeting the glass and every box above it (one off the glass fails at once). The draw lays out the
+ * rest when it reaches them. @req UI-160 */
+/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_cut_up and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 static void tree_groups_layout(const lv_obj_t *root)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -269,9 +269,9 @@ static void tree_groups_layout(const lv_obj_t *root)
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
-            if (host->kind != TK_SHAPES || host->group->tick) continue;   /* a tick's shapes lay out again at each frame */
+            if (host->kind != TK_SHAPES || host->group->tick || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws, a tick's shapes again at each frame */
             lv_area_t seen = glass;
-            if (tree_cut_up(&s_tree.n[host->record], &seen) && !s_tree_scene.draw(host->group, NULL)) shapes_layout(host->group);   /* a scene reads its state once laid out */
+            if (tree_cut_up(&s_tree.n[host->record], &seen)) shapes_layout(host->group);
         }
         s_tree_kinds.drawing = false;
         tree_leave(was);
