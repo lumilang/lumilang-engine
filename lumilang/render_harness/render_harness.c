@@ -70,7 +70,7 @@ static uint32_t tick_cb(void)
 }
 
 static lv_display_t *s_disp;
-static lv_indev_t *s_pointer;   /* --tap/--hold's finger, below */
+static lv_timer_t *s_pointer;   /* --tap/--hold's finger's clock, below */
 static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
@@ -315,24 +315,27 @@ static void touch_parse(const char *spec, lv_event_code_t code)
 static lv_point_t s_pointer_at;
 static bool s_pointer_down, s_pointer_touched;
 
-static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
+/* The finger read now; its clock repeats the read only while it is down. */
+static void pointer_read(void)
 {
-    (void) indev;
     lumilang_input(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
-    data->point = s_pointer_at;
-    data->state = s_pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    if (s_pointer_down) lv_timer_resume(s_pointer);
+    else lv_timer_pause(s_pointer);
 }
 
-/* One for the process, as a board has: read when a touch says so, and by LVGL's timer only while pressed. */
+static void pointer_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    pointer_read();
+}
+
+/* One for the process, as a board has: read when a touch says so, and by its clock only while pressed. */
 static void pointer_open(void)
 {
     if (!s_pointer) {
-        s_pointer = lv_indev_create();
-        lv_indev_set_type(s_pointer, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(s_pointer, pointer_read);
-        lv_indev_set_mode(s_pointer, LV_INDEV_MODE_EVENT);
+        s_pointer = lv_timer_create(pointer_tick, LV_DEF_REFR_PERIOD, NULL);
+        lv_timer_pause(s_pointer);
     }
-    lv_indev_set_display(s_pointer, s_disp);
     s_pointer_touched = false;
 }
 
@@ -422,17 +425,17 @@ static int64_t touch_one(int64_t now, const struct touch *t)
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
         return now;
     }
-    if (!s_pointer_touched) lv_timer_reset(lv_indev_get_read_timer(s_pointer));   /* a held press's reads keep their phase from the first touch */
+    if (!s_pointer_touched) lv_timer_reset(s_pointer);   /* a held press's reads keep their phase from the first touch */
     s_pointer_touched = true;
     s_pointer_down = t->code != LV_EVENT_RELEASED;
-    lv_indev_read(s_pointer);
+    pointer_read();
     if (t->code != LV_EVENT_CLICKED && t->code != LV_EVENT_LONG_PRESSED) return now;   /* --down, --move: the finger stays; --up: lifted */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
-        lv_indev_read(s_pointer);
+        pointer_read();
     }
     s_pointer_down = false;
-    lv_indev_read(s_pointer);
+    pointer_read();
     return now;
 }
 
