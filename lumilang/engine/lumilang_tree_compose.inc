@@ -412,7 +412,7 @@ static void tree_compose_patch(ctx_t *context, uint16_t at, lumiv_t node)
     int32_t reach = tree_shadow_reach(at);
     bool moved = false;
     tree_shadow_read(context, at, node, &moved);
-    if (moved) tree_invalidate(&s_tree.n[at], LV_MAX(reach, tree_shadow_reach(at)));
+    if (moved) tree_invalidate(&s_tree.n[at], reach);   /* the old shadow's room; the new one is in the reach */
 }
 
 #else

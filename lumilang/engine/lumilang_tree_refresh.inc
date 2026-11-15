@@ -133,19 +133,25 @@ static int32_t tlook_grow_of(const tree_node_t *r)
     return 0;
 }
 
-/* A record's box grown by what its press look may add, a slider's knob past its track, and by `grow`; a turned
- * picture's area joined, as grown. */
-/* @cost O(tracks) per call; as tlook_grow_of */
+static int32_t tree_shape_reach(uint16_t at);
+
+/* How far record `at` draws past its box: by `grow`, a slider's knob, a line's or an arc's edge and a fitted or turned
+ * picture's overhang, or by its shadow's room where that is more, as its object's ext draw size has it. The draw clips
+ * to it (tree_reach()), and every repaint of the record is grown by it. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_shadow_reach */
+static int32_t tree_reach_past(uint16_t at, int32_t grow)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    return LV_MAX(grow + tree_knob_draw_reach(record) + tree_shape_reach(at) + tree_fit_reach(record), s_tree_compose.shadow_reach(at));
+}
+
+/* A record's box grown by what its press look may add, by `grow` and by what it draws past its box. */
+/* @cost O(tracks + log shadows + trees x hosts) per call; as tlook_grow_of and tree_reach_past */
 static void tree_paint_area(const tree_node_t *record, int32_t grow, lv_area_t *area)
 {
-    lv_area_t turned;
     tree_area(record, area);
-    turned = *area;
-    grow += tlook_grow_of(record) + tree_knob_draw_reach(record);
-    if (tree_turned_area(record, &turned)) lv_area_increase(&turned, grow, grow);
-    grow = LV_MAX(grow, s_tree_compose.shadow_reach((uint16_t) (record - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
+    grow = tree_reach_past((uint16_t) (record - s_tree.n), grow + tlook_grow_of(record));
     lv_area_increase(area, grow, grow);
-    lv_area_join(area, area, &turned);   /* motion: where a turned picture draws */
 }
 
 /* A record's paint area repainted, the copies holding it stale. */
@@ -181,7 +187,7 @@ static void tree_scale_invalidate(const tree_node_t *r, int32_t scale)
     if (scale <= LV_SCALE_NONE) return;
     lv_area_t a;
     tree_area(r, &a);
-    int32_t grow = LV_MAX(tlook_grow_of(r), s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));
+    int32_t grow = tree_reach_past((uint16_t) (r - s_tree.n), tlook_grow_of(r));
     lv_area_increase(&a, grow, grow);
     tree_scaled_area(r, scale, false, &a);
     tree_inv(&a);
