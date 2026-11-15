@@ -1,6 +1,6 @@
-/* POC, not for merge. The record path, values and events: the forms of `on`, of `when` and of a bound key the cover
- * takes, what a tap or a hold on a record does (its `set` written, its verb reported as the objects report it), and a record's id and verbs
- * as a dump row and a report spell them. Included twice by lumilang_tree.inc: the cover's helpers ahead of
+/* POC, not for merge. The record path, values and events: the forms of `on` and of `motion` a record reads, what a tap
+ * or a hold on a record does (its `set` written, its verb reported as the objects report it), and a record's id and verbs
+ * as a dump row and a report spell them. Included twice by lumilang_tree.inc: the forms ahead of
  * lumilang_tree_island_cover.inc (TREE_VALUES_COVER), the rest after the looks. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -11,8 +11,7 @@
 /* ------------------------------------------------------------------------------------------- the forms of `on` -- */
 
 /* looks: a key of a tap's or a hold's action that belongs to its one-shot motion and not to what the press does: a look
- * (LOOK_OF) or what times and repeats it. look_collect() makes the entry on both builds; the cover holds each key to the
- * look rows of the node's kind (tree_cover_motion()). */
+ * (LOOK_OF) or what times and repeats it. look_collect() makes the entry on both builds. */
 /* @cost O(looks) per key; looks = LP__N, 11 */
 static bool tree_action_look(int key)
 {
@@ -77,19 +76,6 @@ static bool tree_motion_is(lumiv_t motion, const char *word)
     lumiv_t kind = lumiv_get(motion, LUMIK_KIND);
     const char *name = lumiv_is_obj(motion) && lumiv_is_str(kind) ? lumiv_span(kind, &length) : NULL;
     return name && length == 4 && !memcmp(name, word, 4);
-}
-
-/* ------------------------------------------------------------------------------------- the forms of a bound key -- */
-
-/* What refuses a value of a key the bound table reads (lumilang_tree_values_bound.inc): NULL nothing, "" a form
- * the records do not read, else the name it is counted under. A binding, an expression and a value string are read. */
-/* @cost O(len + params) per value; as h_binding */
-static const char *tree_bound_miss(lumiv_t value)
-{
-    if (!lumiv_ok(value) || lumiv_is_arr(value)) return "";
-    if (!lumiv_is_obj(value)) return NULL;
-    if (lumiv_eased(value)) return "=eased";
-    return h_binding(value) ? NULL : "";
 }
 
 #else
