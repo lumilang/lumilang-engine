@@ -35,7 +35,6 @@
 #include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_cache.inc cache_base(), lumilang_look.inc look_text_area() */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
-#include "core/lv_global.h"   /* the software circle cache: lumilang_budget.inc mask_bytes() */
 
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
@@ -631,13 +630,15 @@ static void on_screen_deleted(lv_event_t *e)
 static const lv_event_cb_t s_tree_screen_gone = on_screen_deleted;
 
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
- * memory verdict over the build and that layout, and the draw's room. @req DEV-24 */
-/* @cost O(hosts x (depth + shapes x ptx x instr) + widgets x MASK_RADII) per build; as tree_groups_layout and draw_room */
-static lumilang_err_t built_room(lv_obj_t *root, const parsed_t *p, int nodes, unsigned mark)
+ * memory verdict over the build and that layout. @req DEV-24 @req CAP-1 */
+/* @cost O(hosts x (depth + shapes x ptx x instr)) per build; as tree_groups_layout */
+static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 {
     if (s_mem_refused == mark) tree_groups_layout(root);   /* never a group half built */
-    lumilang_err_t err = mem_verdict(mark, nodes);
-    return err == LUMILANG_OK ? draw_room(root, p, nodes) : err;
+    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_radius lv_obj_get_style_border_width -> mem_verdict */
+    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> mem_verdict */
+    /* @lv-obj-del FB1 widget_radii,mask_bytes: lv_obj_is_hidden lv_obj_get_width lv_obj_get_height lv_obj_tree_walk*2 -> mem_verdict */
+    return mem_verdict(mark, nodes);
 }
 
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure may hold whatever build() managed
@@ -652,7 +653,7 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
     if (err == LUMILANG_OK) lv_obj_update_layout(scr);
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK && (err = built_room(scr, p, report->nodes, mark)) == LUMILANG_OK)
+    if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
         focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
@@ -1700,7 +1701,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     if (err == LUMILANG_OK) lv_obj_update_layout(parent);
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK) err = built_room(parent, p, report->nodes, mark);
+    if (err == LUMILANG_OK) err = built_room(parent, report->nodes, mark);
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         sheet_clear(parent, true);
