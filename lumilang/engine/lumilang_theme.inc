@@ -54,16 +54,9 @@ void lumilang_json_escape(char *out, size_t n, const char *in)
     out[at] = '\0';
 }
 
-/* @cost O(devices) per call; devices: LVGL's input devices, a handful */
 bool lumilang_touch_down(void)
 {
-    for (lv_indev_t *d = lv_indev_get_next(NULL); d; d = lv_indev_get_next(d)) {
-        if (lv_indev_get_type(d) == LV_INDEV_TYPE_POINTER &&
-            lv_indev_get_state(d) == LV_INDEV_STATE_PRESSED) {
-            return true;
-        }
-    }
-    return false;
+    return s_pointer.down;   /* a stroke a filter took stays down, lost, to its lift */
 }
 
 /* The tree dump is the caller: uicheck states a contrast floor per role, and

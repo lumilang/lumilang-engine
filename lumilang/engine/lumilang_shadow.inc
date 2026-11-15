@@ -15,10 +15,6 @@
 #if !LUMILANG_SHADOW
 #define SHADOW_REFUSED 1
 #endif
-#ifdef LUMILANG_LVGL_MOCK
-#undef LUMILANG_SHADOW
-#define LUMILANG_SHADOW 0   /* the mock has no draw events: lumilang.c's decisions are tested without a shadow */
-#endif
 
 /* What a node that states a shadow keeps: 10 B and one event record on a 32-bit target. */
 typedef struct {

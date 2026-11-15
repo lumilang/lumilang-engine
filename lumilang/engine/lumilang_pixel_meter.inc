@@ -6,7 +6,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#if LUMILANG_PIXEL_METER && !defined(LUMILANG_LVGL_MOCK)
+#if LUMILANG_PIXEL_METER
 /* The host-tier LVGL patch 0020 (plugin/host/patches/lvgl): lv_draw_sw_blend() adds each call's area to its category's slot; a
  * `hint` that is not 0 is 1 + the category the engine names for the LVGL draws it is about to ask of it. */
 extern uint64_t lv_pixel_meter_px[LUMILANG_PX_KINDS], lv_pixel_meter_calls[LUMILANG_PX_KINDS], lv_pixel_meter_flushed;

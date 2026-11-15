@@ -131,8 +131,7 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
 {
     input_field_t *field = tree_field_of(at);
     if (!field) return;
-    lv_indev_t *indev = lv_indev_active();
-    bool finger = indev && lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER;
+    bool finger = s_pointer.sending;
     if (finger && !(s_tree_focus.tree == s_tree_now && s_tree_focus.record == at)) s_tree_field.focus((focus_stop_t) { s_tree_now, at });
     if (field->kind != LUMIVV_SEGMENTED) {
         char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
@@ -141,9 +140,8 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
     }
     int index = (input_chosen(field) + 1) % field->choices->count;
     if (finger) {
-        lv_point_t point;
+        lv_point_t point = s_pointer.at;
         lv_area_t content;
-        lv_indev_get_point(indev, &point);
         tree_field_content(&s_tree.n[at], &content);
         index = clampi((int32_t) ((point.x - content.x1) * field->choices->count / LV_MAX(1, lv_area_get_width(&content))), 0,
                        field->choices->count - 1);   /* input_segment_tapped()'s segment under the finger */

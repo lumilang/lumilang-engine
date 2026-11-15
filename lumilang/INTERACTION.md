@@ -26,7 +26,7 @@ Counts are instances in `lumilang/examples` (143 documents on 2026-10-25) after
 | `release` spring, fling, restore; `start: press`; `threshold` | `drag_release` (699), `drag_sweep_off` | UI-91 | 4, 1, 2; 6; 1 | `test_drag_gesture.mjs` |
 | native `slider` | `lumilang_slider.inc` `slider_value_under` (75) | UI-124 | 1 | none for its ends |
 | native `arc` | `lumilang_arc.inc` `arc_turn_in` | UI-26, UI-124 | 1 interactive of 9 | none for its ends |
-| `toggle` | `lumilang_toggle.inc` `toggle_event` (132) | UI-124 | 4 | `test_lumilang_algo.c` (lvmock), `keys-lab` scenario |
+| `toggle` | `lumilang_toggle.inc` `toggle_event` (132) | UI-124 | 4 | `keys-lab` scenario |
 | tap (`on.tap`, `button`) | `lumilang_action.inc` `on_tap` (65) | SPEC §7 | 232 nodes in 67 docs; 33 buttons | `test_touch_press.mjs`, `test_tap_zone.mjs` |
 | hold, repeat | `on_hold` (103) | SPEC §7 | 3, 2 | `test_touch_press.mjs` |
 | shaped target, polygon press | `lumilang_hit.inc` `apply_hit` (164), `lumilang_zone.inc` | UI-88, UI-64 | 14 `hit` in 4 docs | `test_hit_shape.mjs`, `test_polygon_touch.mjs` |
