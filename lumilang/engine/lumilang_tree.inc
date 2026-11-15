@@ -1,16 +1,12 @@
 #pragma once
 /* The records-only build (LUMILANG_RECORDS): a document drawn from LumiLang's own node records, with no lv_obj per node; the
  * one object is the screen, or the container a sheet is drawn into. Layout, paint, hit test, scroll, taps, holds, a
- * bound slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this
+ * bound slider, looks on LumiLang's own clock, the dirty areas, bands and flushes and the display's refresh clock are this
  * part's.
  * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle, input.
  * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
-#endif
-
-#ifndef LUMILANG_TREE_REFR
-#define LUMILANG_TREE_REFR 1   /* LumiLang owns the refresh of a record screen: its invalid areas, bands and flushes */
 #endif
 
 #include "lumilang_dump.h"   /* the record dump hook */
@@ -122,11 +118,9 @@ _Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record
 /* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
 typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
 
-/* The page shown last (1 + its record; 0 none) and how far every list its show adds to had come before it, in
- * s_tree_marked's order: hidden again, all past these goes (tree_cut). A show outside its records, or a list grown
- * outside a show, ends it. @req UI-15 */
+/* How far every list the shown page's show adds to had come before it, in s_tree_marked's order: hidden again, all
+ * past these goes (tree_cut). @req UI-15 */
 typedef struct {
-    uint16_t record;
     union {
         struct { tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows, key_sets; };
         uint16_t count[14];
@@ -147,7 +141,7 @@ typedef struct tree_s {
     bool dragging, held;               /* held: the hold fired on this press */
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
-    lv_timer_t *timer;                 /* the looks' heartbeat, and under LUMILANG_TREE_REFR the refresh */
+    lv_timer_t *timer;                 /* the looks' heartbeat */
     lv_area_t *inv, *sync;             /* held while this tree owns the refresh (tree_refr_own), each from its first use: the dirty areas of the next refresh (tree_inv_room), and what the last one drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
     uint8_t n_inv, n_sync;             /* <= TREE_INV_MAX */
     uint8_t cap_inv, cap_sync;         /* the areas each list has room for */
@@ -162,7 +156,7 @@ typedef struct tree_s {
     bool dead;
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
-    tree_page_t page;                  /* the page its last show read, which goes when it hides */
+    tree_page_t *page_mark;            /* how far its lists had come before `page` showed; NULL until a page first shows */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -178,6 +172,7 @@ typedef struct tree_s {
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
     int16_t page_shift;                /* px the screen's root is laid out to the side of its room (lumilang_screen_shift()) */
+    uint16_t page;                     /* 1 + the page its last show read, which goes when it hides; 0 none. A show outside its records, or a list grown outside a show, ends it */
     /* paint: */
     struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
     uint16_t n_paint, cap_paint;
@@ -336,8 +331,8 @@ static bool s_tree_showing;   /* a part is being added at its first show: the re
 /* Whether a tree's entry points may run: alive, and the document its records read is held: the screen's, a sheet's. */
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
 
-/* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
-static bool tree_contained(const tree_t *tree) { return tree->root && (tree->root->parent || tree->root == s_layers.plane); }
+/* A layer's tree (the bar, a sheet, an overlay), drawn from the layer table over the screen's. */
+static bool tree_contained(const tree_t *tree) { return tree->root && tree->root == s_layers.plane; }
 
 /* The tree that draws in place of `object`'s children, when its entry points may run. */
 /* @cost O(trees) per object; trees = the trees alive */
@@ -347,6 +342,10 @@ static tree_t *tree_drawing(const lv_obj_t *object)
         if (tree->root == object && tree_live(tree)) return tree;
     return NULL;
 }
+
+/* The document's tree on the glass, NULL with none: what the surface shows. */
+/* @cost O(trees) per call; as tree_drawing */
+static tree_t *surface_tree(void) { return tree_drawing(surface_screen()); }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
@@ -467,7 +466,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     }
     void *block = (char *) list + size * (*count)++;
     memset(block, 0, size);
-    if (!s_tree_showing) s_tree.page.record = 0;   /* grown outside a show: what is past the page's mark is not all its own */
+    if (!s_tree_showing) s_tree.page = 0;   /* grown outside a show: what is past the page's mark is not all its own */
     return block;
 }
 

@@ -7,40 +7,14 @@
 
 #include "lumilang_zone_math.h"
 
-/* The port's own read; at the lift a gate a patch held flips (local_flip). */
-static lv_indev_read_cb_t s_zone_inner;
 static bool s_zone_down;
 
-static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
+/* At the lift a gate a patch held flips (local_flip). */
+static void zone_filter(lumilang_sample_t *sample)
 {
-    s_zone_inner(in, d);
-    bool down = d->state == LV_INDEV_STATE_PRESSED;
-    if (!down && s_zone_down && s_flip_held) {
+    if (!sample->down && s_zone_down && s_flip_held) {
         lv_async_call(local_flip, NULL);
         s_flip_held = false;
     }
-    s_zone_down = down;
-}
-
-/* Wraps the first pointer's read once, outermost of whatever wrapped it before. */
-/* @cost O(devices) per load; devices: LVGL's input devices, a handful */
-static void zone_install(void)
-{
-    lv_indev_t *in = NULL;
-    while ((in = lv_indev_get_next(in)) && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) {}
-    if (!in || s_zone_inner || !lv_indev_get_read_cb(in)) return;
-    s_zone_inner = lv_indev_get_read_cb(in);
-    lv_indev_set_read_cb(in, zone_read);
-}
-
-/* The last sample a port's pointer read handed over; nothing reads it until LumiLang dispatches its own presses. */
-static struct { int32_t x, y; uint32_t ms; bool down; } s_touch_sample;
-
-/* @req UI-113 */
-void lumilang_touch_sample(int32_t x, int32_t y, bool down, uint32_t ms)
-{
-    s_touch_sample.x = x;
-    s_touch_sample.y = y;
-    s_touch_sample.ms = ms;
-    s_touch_sample.down = down;
+    s_zone_down = sample->down;
 }

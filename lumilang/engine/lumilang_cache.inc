@@ -117,7 +117,7 @@ static void cache_layer_close(lv_layer_t *layer, cache_px_t *px, lv_color_t base
 static __attribute__((noinline)) void cache_draw(cache_px_t *px, const lv_area_t *at, void (*draw)(lv_layer_t *), lv_color_t base)
 {
     lv_layer_t layer;
-    cache_layer_open(&layer, px, at, lv_display_get_default());
+    cache_layer_open(&layer, px, at, surface_display());
     lv_display_t *display = layer.display;
     lv_layer_t *head = display->layer_head;
     display->layer_head = &layer;

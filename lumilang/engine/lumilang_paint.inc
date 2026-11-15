@@ -12,10 +12,6 @@
 #ifndef LUMILANG_FILL
 #define LUMILANG_FILL 2
 #endif
-#ifdef LUMILANG_LVGL_MOCK
-#undef LUMILANG_FILL
-#define LUMILANG_FILL 0   /* the mock has no draw events: lumilang.c's decisions are tested without a fill */
-#endif
 /* A `box` in a `shapes` group whose class states `fill-glow` is a light this kernel draws; 0 draws it flat, named. */
 #if !defined(LUMILANG_LIGHTS) || !LUMILANG_FILL
 #undef LUMILANG_LIGHTS
@@ -156,7 +152,6 @@ static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t
 /* `paint` over `box`, in the band the layer holds; rounded under LVGL's own corner mask by `radius`. A node's fill and
  * a light in a `shapes` group both draw here. */
 /* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
-/* @lv-obj-del RT1 paint_draw_callback,paint_of: lv_obj_get_coords lv_obj_get_style_radius -> paint_draw */
 static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius)
 {
     lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
