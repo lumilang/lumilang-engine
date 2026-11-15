@@ -47,7 +47,6 @@ enum { S3T_NONE, S3T_BOX, S3T_PRISM, S3T_EXTRUDE, S3T_FACE, S3T_LINE, S3T_BILL, 
 enum { S3F_OPEN = 1, S3F_VIS = 2, S3F_UNDER = 4 };   /* UNDER: a decal covers all of it, so it is not filled */
 
 typedef struct { int16_t x, y; } s3_pt_t;
-typedef struct { int16_t x1, y1, x2, y2; } s3_box_t;   /* content px, x2 < x1: nothing */
 
 /* One face of a solid, or a decal's only face: its vertices in g->idx, its outward normal in the item's frame. */
 typedef struct {
@@ -136,7 +135,7 @@ typedef struct s3_s {
     s3_face_t *face;
     uint16_t *idx, *ord;           /* ord: top-level items in draw order */
     uint16_t *sort_tmp;            /* the depth sort's merge buffer, as long as ord */
-    s3_box_t *reach;               /* beside ord: what ord[o] and its decals paint, so a band skips them whole */
+    area16_t *reach;               /* content px, x2 < x1: nothing; beside ord: what ord[o] and its decals paint, so a band skips them whole */
     s3_dyn_t *dyn;
     s3_bill_t *bill;
     s3_flow_t *flow;
@@ -1212,9 +1211,62 @@ static LUMIM_LEAN uint32_t scene_text_length(const int16_t *from, const int16_t 
     return lumim_isqrt(sum > UINT32_MAX ? UINT32_MAX : (uint32_t) sum);
 }
 
+/* (`edge` x `factor` x `sign` / `length`, truncated as C divides) >> 8 in 32 bits, for |`edge`| <= 2^21 and 0 < `length`
+ * < 2^16: floor over 256 x `length`, and a negative one a step further down where the dropped part reaches `length`. */
+static LUMIM_LEAN int32_t scene_text_share(int32_t edge, int sign, uint32_t factor, uint32_t length)
+{
+    uint32_t magnitude = edge < 0 ? 0u - (uint32_t) edge : (uint32_t) edge, whole = length << 8;
+    uint32_t quotient = lumim_scale_magnitude(magnitude, factor, whole);
+    uint32_t dropped = magnitude * factor - whole * quotient;   /* under 2^24, so exact modulo 2^32 */
+    return (edge < 0) != (sign < 0) ? -(int32_t) (quotient + (dropped >= length)) : (int32_t) quotient;
+}
+
+/* trunc(`numerator` x 2^32 / the two-word |area| `high`:`low`) modulo 2^32, restoring one bit a step; false where it
+ * reaches 2^32 (|`numerator`| >= |area|). */
+/* @cost O(32) per call: one restoring step per quotient bit */
+static LUMIM_LEAN bool scene_text_inverse(int32_t numerator, bool negative, uint32_t high, uint32_t low, int32_t *out)
+{
+    uint32_t rest_high = 0, rest_low = numerator < 0 ? 0u - (uint32_t) numerator : (uint32_t) numerator, quotient = 0;
+    if (!high && rest_low >= low) return false;
+    for (int bit = 0; bit < 32; bit++) {   /* rest < area < 2^60, so doubling it fits two words */
+        rest_high = rest_high << 1 | rest_low >> 31;
+        rest_low <<= 1;
+        quotient <<= 1;
+        if (rest_high > high || (rest_high == high && rest_low >= low)) {
+            rest_high -= high + (rest_low < low);
+            rest_low -= low;
+            quotient |= 1;
+        }
+    }
+    *out = (int32_t) ((numerator < 0) != negative ? 0u - quotient : quotient);
+    return true;
+}
+
+/* The inverse of a text's map, Q16 texels per px, over its area taken in two words; false where the area or an entry is
+ * out of range. */
+/* @cost O(1) per text; bounded: four scene_text_inverse()s */
+static LUMIM_LEAN bool scene_text_invert(scene_text_t *x)
+{
+    uint32_t high[2], low[2];   /* map[0][0] x map[1][1] and map[0][1] x map[1][0] as signed two-word products, Q32 px^2 per texel^2 */
+    for (int term = 0; term < 2; term++) {
+        int32_t a = x->map[0][term], b = x->map[1][!term];
+        fixed_multiply_wide(a < 0 ? 0u - (uint32_t) a : (uint32_t) a, b < 0 ? 0u - (uint32_t) b : (uint32_t) b, &high[term], &low[term]);
+        if ((a < 0) != (b < 0)) high[term] = ~high[term] + !low[term], low[term] = 0u - low[term];
+    }
+    uint32_t area_high = high[0] - high[1] - (low[0] < low[1]), area_low = low[0] - low[1];
+    bool negative = area_high >> 31;
+    if (negative) area_high = ~area_high + !area_low, area_low = 0u - area_low;
+    if (!area_high && area_low < SCENE_TEXT_AREA_MIN) return false;
+    const int32_t numerator[4] = { x->map[1][1], -x->map[1][0], -x->map[0][1], x->map[0][0] };
+    for (int entry = 0; entry < 4; entry++)
+        if (!scene_text_inverse(numerator[entry], negative, area_high, area_low, &x->inverse[entry])) return false;
+    return true;
+}
+
 /* A text's map from its texels to the screen, its anchor and the inverse of the map, from three screen points (its
- * origin, across, up) and its two side lengths; false, and the text not drawn, where a corner or the area is out of range. */
-/* @cost O(1) per text; bounded: eight 64-bit divisions and four for the inverse */
+ * origin, across, up) and its two side lengths; false, and the text not drawn, where a corner, the area or the inverse
+ * is out of range. */
+/* @cost O(1) per text; bounded: eight scene_text_share()s and scene_text_invert()'s four inverses */
 static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t length[2], int64_t point[3][2])
 {
     uint32_t pad = LV_MIN(length[0], length[1]) >> 4;   /* a margin of 1/16 of the shorter side kept clear all round */
@@ -1224,29 +1276,25 @@ static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t le
     uint32_t slack = inner - (uint32_t) x->width * scale;
     uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (uint32_t) ((uint64_t) slack * (uint32_t) (x->align - LV_TEXT_ALIGN_LEFT) / 2);   /* none, half, all of the slack */
     uint32_t up = (length[1] << (SCENE_TEXT_FRACTION - 1)) + ((uint32_t) x->ink * scale >> 1);   /* the ink's top from the bottom */
-    const int64_t per_edge[2] = { scale, -(int64_t) scale }, place[2] = { lead, up };
+    const uint32_t place[2] = { lead, up };
     for (int axis = 0; axis < 2; axis++) {   /* Q8 px x (Q16 world / 1/256-unit world) = Q24 px; >> 8 = Q16 */
         int64_t anchor = point[0][axis] * 256;
         for (int side = 0; side < 2; side++) {
             int64_t edge = point[side + 1][axis] - point[0][axis];
             if (edge > SCENE_TEXT_EDGE_MAX || edge < -SCENE_TEXT_EDGE_MAX) return false;
-            x->map[side][axis] = (int32_t) ((edge * per_edge[side] / length[side]) >> 8);
-            anchor += (edge * place[side] / length[side]) >> 8;
+            x->map[side][axis] = scene_text_share((int32_t) edge, side ? -1 : 1, scale, length[side]);
+            anchor += scene_text_share((int32_t) edge, 1, place[side], length[side]);
         }
         if (anchor != (int32_t) anchor) return false;   /* a corner past 32768 px */
         x->anchor[axis] = (int32_t) anchor;
     }
-    int64_t area_scale = (int64_t) x->map[0][0] * x->map[1][1] - (int64_t) x->map[0][1] * x->map[1][0];   /* Q32 px^2 per texel^2 */
-    if ((area_scale < 0 ? -area_scale : area_scale) < SCENE_TEXT_AREA_MIN) return false;
-    const int64_t numerator[4] = { x->map[1][1], -(int64_t) x->map[1][0], -(int64_t) x->map[0][1], x->map[0][0] };
-    for (int entry = 0; entry < 4; entry++) x->inverse[entry] = (int32_t) (numerator[entry] * ((int64_t) 1 << 32) / area_scale);   /* Q16 texels per px */
-    return true;
+    return scene_text_invert(x);
 }
 
 /* A lying label's map and box. Laid out as tall as its face's quad, shrunk to fit its width and aligned across, its
  * pixel (u, v) lands at anchor + map[0] u + map[1] v: exact, the scene being orthographic. Corner 0 to 1 reads a viewer's
  * left to right on a box's faces and 1 to 0 on a roof's, so the screen turn of corners (0, 1, 3) picks the corners. */
-/* @cost O(1) per text; bounded: three points, and scene_text_map's twelve 64-bit divisions */
+/* @cost O(1) per text; bounded: three points, and scene_text_map's eight shares and four inverses */
 static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it, const s3_face_t *parent_face, int32_t cosine, int32_t sine, uint32_t *signature, lv_area_t *box)
 {
     scene_text_t *x = &scene->texts[it->bill];
@@ -1955,7 +2003,7 @@ static void s3_side(s3_t *g, s3_item_t *it)
 }
 
 /* `box` joined to `reach`, clamped to int16 (a point off any glass is clamped there already, a margin may pass it). */
-static void s3_reach_add(s3_box_t *reach, const lv_area_t *box)
+static void s3_reach_add(area16_t *reach, const lv_area_t *box)
 {
     int32_t x1 = LV_MAX(box->x1, INT16_MIN), y1 = LV_MAX(box->y1, INT16_MIN);
     int32_t x2 = LV_MIN(box->x2, INT16_MAX), y2 = LV_MIN(box->y2, INT16_MAX);
@@ -1963,7 +2011,7 @@ static void s3_reach_add(s3_box_t *reach, const lv_area_t *box)
         x1 = LV_MIN(x1, reach->x1); y1 = LV_MIN(y1, reach->y1);
         x2 = LV_MAX(x2, reach->x2); y2 = LV_MAX(y2, reach->y2);
     }
-    *reach = (s3_box_t) { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
+    *reach = (area16_t) { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
 }
 
 /* Every item framed in draw order; what changed added to `dirty`, and each top item's reach. */
@@ -1973,7 +2021,7 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
     for (uint16_t o = 0; o < g->n_ord; o++) {
         uint16_t top = g->ord[o];
         bool hid = g->item[top].hidden;
-        g->reach[o] = (s3_box_t) { 0, 0, -1, -1 };
+        g->reach[o] = (area16_t) { 0, 0, -1, -1 };
         for (uint16_t k = top; k <= top + g->item[top].kids; k++) {
             s3_item_t *it = &g->item[k];
             uint32_t sig;
@@ -2099,7 +2147,8 @@ static void s3_settle_cb(lv_timer_t *t)
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_settles++;
 #endif
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     for (uint16_t k = 0; k < g->n_item; k++) {   /* what drew faces: lines and boxes drew as ever */
         const s3_item_t *it = &g->item[k];
         if (it->kind != S3_LINE && it->kind != S3_BILL && !it->hidden && it->drawn.x2 >= it->drawn.x1) dirty_add(&d, &it->drawn);
@@ -2163,7 +2212,8 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     if (moved || all) s3_flow_pts(g);
     s3_under(g, turned);
     if (turned) s3_turned(g);
-    shapes_dirty_t dirty = { .n = 0 };
+    shapes_dirty_t dirty;
+    dirty.n = 0;
     s3_frame_all(g, all, cs, sn, &dirty);
     if (g->pub_due) s3_pub_arm(g);
     if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */
@@ -2402,7 +2452,7 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
     group_coords(g->host, NULL, &cc);
     const lv_area_t *clip = &layer->_clip_area;
     for (uint16_t o = 0; o < g->n_ord; o++) {
-        const s3_box_t *reach = &g->reach[o];
+        const area16_t *reach = &g->reach[o];
         if (reach->x2 < reach->x1 || reach->x1 + cc.x1 > clip->x2 || reach->x2 + cc.x1 < clip->x1
             || reach->y1 + cc.y1 > clip->y2 || reach->y2 + cc.y1 < clip->y1) continue;   /* nothing of it in this band */
         s3_draw_item(g, layer, &cc, g->ord[o]);
@@ -2608,7 +2658,7 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     const size_t sz[] = { sizeof(s3_t), sizeof(shapes_t), n[S3N_ITEMS] * sizeof(s3_item_t), n[S3N_VERTS] * sizeof(int16_t[3]),
                           n[S3N_VERTS] * sizeof(s3_pt_t), n[S3N_FACES] * sizeof(s3_face_t), n[S3N_IDX] * sizeof(uint16_t),
                           n[S3N_TOPS] * sizeof(uint16_t), n[S3N_DYN] * sizeof(s3_dyn_t), n[S3N_BILLS] * sizeof(s3_bill_t),
-                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(s3_box_t), n[S3N_TOPS] * sizeof(uint16_t),
+                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(area16_t), n[S3N_TOPS] * sizeof(uint16_t),
                           n[S3N_TEXTS] * sizeof(scene_text_t) };
     size_t off[sizeof sz / sizeof sz[0]], at = 0;
     for (unsigned i = 0; i < sizeof sz / sizeof sz[0]; i++) {
@@ -2628,7 +2678,7 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     g->dyn = (s3_dyn_t *) (b + off[8]);
     g->bill = (s3_bill_t *) (b + off[9]);
     g->flow = (s3_flow_t *) (b + off[10]);
-    g->reach = (s3_box_t *) (b + off[11]);
+    g->reach = (area16_t *) (b + off[11]);
     g->sort_tmp = (uint16_t *) (b + off[12]);
     g->texts = (scene_text_t *) (b + off[13]);
     return g;
