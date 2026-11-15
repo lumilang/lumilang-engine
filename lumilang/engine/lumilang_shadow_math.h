@@ -230,10 +230,10 @@ typedef struct {
 
 typedef struct { int32_t x, y; } shadow_point_t;
 
-/* The cross product of (second - first) and (third - first). */
-static inline int64_t shadow_cross(shadow_point_t first, shadow_point_t second, shadow_point_t third)
+/* The sign of the cross product of (second - first) and (third - first): -1, 0 or 1. */
+static inline int shadow_cross(shadow_point_t first, shadow_point_t second, shadow_point_t third)
 {
-    return (int64_t) (second.x - first.x) * (third.y - first.y) - (int64_t) (second.y - first.y) * (third.x - first.x);
+    return fixed_cross_sign(second.x - first.x, third.y - first.y, second.y - first.y, third.x - first.x);
 }
 
 #define SHADOW_HULL_MAX 32   /* points a hull is taken of: a polygon's, or a 3D shadow's corners (lumilang_scene3d.inc) */

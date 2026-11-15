@@ -307,9 +307,6 @@ static void line_flow_draw(line_draw_t *line, lv_layer_t *layer, const lv_area_t
     line->x->flow_painted_ms = line->x->flow_phase_ms;
 }
 
-/* What keeps a copy of what lies under a line whose dots move (lumilang_cache.inc sets it); NULL keeps none. */
-static void (*s_flow_moving)(lv_obj_t *line);
-
 #if LUMILANG_RECORDS
 /* What a flow on a line with no object (a record's, lumilang_tree_shapes.inc) asks of the tree parts above this one;
  * lumilang.c fills the table. @req CI-31 */
@@ -345,13 +342,11 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     uint8_t n;
 #if LUMILANG_RECORDS
     if (!line_flow_geometry(ld, &path, &r, &n)) { flow_repaint(ld, NULL); return; }
-    if (s_flow_moving && ld->self) s_flow_moving(ld->self);   /* a dot's area blits what lies under the line */
     lv_area_t box, was[LUMILANG_FLOW_COUNT_MAX];
     if (ld->self) lv_obj_get_coords(ld->self, &box);
     else s_flow_hooks.box(ld, &box);
 #else
     if (!line_flow_geometry(ld, &path, &r, &n)) { lv_obj_invalidate(ld->self); return; }
-    if (s_flow_moving) s_flow_moving(ld->self);   /* a dot's area blits what lies under the line */
     lv_area_t box, was[LUMILANG_FLOW_COUNT_MAX];
     lv_obj_get_coords(ld->self, &box);
 #endif

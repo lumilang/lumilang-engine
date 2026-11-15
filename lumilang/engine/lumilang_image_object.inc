@@ -62,5 +62,3 @@ static int32_t picture_box_reach(const lv_area_t *area, int32_t width, int32_t h
 {
     return LV_MAX(LV_MAX(-area->x1, -area->y1), LV_MAX(area->x2 - width, area->y2 - height));
 }
-
-bool lumilang_image_is(lv_obj_t *object) { (void) object; return false; }   /* a picture is a record here */
