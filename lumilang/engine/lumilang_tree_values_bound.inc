@@ -424,7 +424,7 @@ static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bo
 /* One row per key a record reads again when the state moves: the kinds that carry it and its reader, which a build
  * runs once and a patch runs again where it answered TB_READS. A key joins with one row. */
 static const tree_bound_row_t TREE_BOUND[] = {
-    { TCK_ALL, tree_bound_width },
+    { TCK_ALL, tree_bound_width },   /* rows 0 and 1: the sizes, read once at a build (tree_bound_build()) */
     { TCK_ALL, tree_bound_height },
     { TCK(TK_IMAGE), tree_bound_source },
     { TCK(TK_IMAGE), tree_bound_tint },
@@ -432,12 +432,14 @@ static const tree_bound_row_t TREE_BOUND[] = {
 #define TREE_BOUND_ROWS (sizeof TREE_BOUND / sizeof TREE_BOUND[0])
 _Static_assert(TREE_BOUND_ROWS < 7, "a row is one bit of tree_node_t.bound, below TREE_READS_PARAM and the bits above it");
 
-/* Every bound key of a new record read once, the rows the state moves marked on it. False: one refused the build. */
+/* Every bound key of a new record read once, the rows the state moves marked on it; the width and height rows only
+ * where the sizes the build read (`size`, tree_sizes()) bind one. False: one refused the build. */
 /* @cost O(rows x (texts + instr + len + classes)) per node; rows = the bound table's, as its readers */
-static bool tree_bound_build(ctx_t *context, tree_node_t *record, lumiv_t node)
+static bool tree_bound_build(ctx_t *context, tree_node_t *record, lumiv_t node, const lumiv_t size[2])
 {
     for (unsigned row = 0; row < TREE_BOUND_ROWS; row++) {
         if (!(TREE_BOUND[row].kinds & TCK(record->kind))) continue;
+        if (row < 2 && !lumiv_is_bound(size[row])) continue;   /* a literal or none: tree_bound_size() reads nothing more */
         int answer = TREE_BOUND[row].read(context, record, node, true);
         if (answer & TB_REFUSED) return false;
         if (!(answer & TB_READS)) continue;

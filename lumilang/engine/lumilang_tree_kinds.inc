@@ -427,10 +427,10 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 #define TK_SHAPE_KIND(kind) ((kind) == TK_LINE || (kind) == TK_POLYGON)   /* shapes: the kinds lumilang_tree_shapes.inc hosts */
 
 /* controls: a toggle's sides where none is stated: 52 by 28 px (kind_size_default()). */
-static void tree_toggle_sizes(ctx_t *c, tree_node_t *r, lumiv_t node)
+static void tree_toggle_sizes(tree_node_t *r, const lumiv_t size[2])
 {
-    if (!lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(52);
-    if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(28);
+    if (!lumiv_ok(size[0])) r->w_spec = (int16_t) LUMILANG_PX(52);
+    if (!lumiv_ok(size[1])) r->h_spec = (int16_t) LUMILANG_PX(28);
 }
 
 /* controls: a field's sides where none is stated: 40 by 9 mm (size_default()). */
@@ -440,15 +440,16 @@ static void tree_field_sizes(tree_node_t *r)
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) mm_milli_px(9000);
 }
 
-static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+/* `size`: the stated width and height (tree_sizes()). */
+static void tree_kind_sizes(tree_node_t *r, const lumiv_t size[2], int pkind)
 {
-    if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
-    if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
+    if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(size[0], TS_FILL);
+    if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(size[1], TS_FILL);
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
-    if (r->kind == TK_TOGGLE) tree_toggle_sizes(c, r, node);   /* controls */
+    if (r->kind == TK_TOGGLE) tree_toggle_sizes(r, size);   /* controls */
     if (r->kind == TK_INPUT) tree_field_sizes(r);   /* controls */
-    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
-    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
+    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(size[0])) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
+    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(size[1])) r->h_spec = (int16_t) LUMILANG_PX(24);
 }
 
 /* The node's classes laid over its line in apply_styles()' order, the node's own `style` last: stroke colour and
