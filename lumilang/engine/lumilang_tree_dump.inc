@@ -271,7 +271,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->record = at;
     row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);   /* a bound verb reads in the instance's scope */
     row->hold = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_HOLD), hold, sizeof hold);
-    row->change = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_CHANGE), change, sizeof change);
+    row->change = tree_kind_changes(r->kind) ? tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_CHANGE), change, sizeof change) : NULL;
     repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;

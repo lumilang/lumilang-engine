@@ -666,30 +666,30 @@ static void on_screen_deleted(lv_event_t *e)
 
 static const lv_event_cb_t s_tree_screen_gone = on_screen_deleted;
 
-/* The screen is the caller's - loaded or not, kept or deleted - and on failure
- * may hold whatever build() managed before it gave up. */
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+/* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
+ * memory verdict over the build and that layout, and the draw's room. @req DEV-24 */
+/* @cost O(hosts x (depth + shapes x ptx x instr) + widgets x MASK_RADII) per build; as tree_groups_layout and draw_room */
+static lumilang_err_t built_room(lv_obj_t *root, const parsed_t *p, int nodes, unsigned mark)
 {
-    unsigned mark = s_mem_refused;
-    s_theme_literal = false;
-    lumilang_err_t err = render_tree(scr, p, report, true, true);
-    if (err != LUMILANG_OK) return err;
-    lv_obj_update_layout(scr);
-    /* The layers and the realised windows count too; the layers are this document's. */
-    if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
-    if (err == LUMILANG_OK) focus_end(scr, true);   /* after the windows: a list's rows are stops too */
-    return err;
+    if (s_mem_refused == mark) tree_groups_layout(root);   /* never a group half built */
+    lumilang_err_t err = mem_verdict(mark, nodes);
+    return err == LUMILANG_OK ? draw_room(root, p, nodes) : err;
 }
 
-/* build_screen_reads(), the state's name index given back after: it lives for a pass, not between passes (UI-84). */
+/* The screen is the caller's - loaded or not, kept or deleted - and on failure may hold whatever build() managed
+ * before it gave up; the state's name index given back after: it lives for a pass, not between passes (UI-84). */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
+    unsigned mark = s_mem_refused;
+    s_theme_literal = false;
     s_building++;
-    lumilang_err_t err = build_screen_reads(scr, p, report);
+    lumilang_err_t err = render_tree(scr, p, report, true, true);
+    if (err == LUMILANG_OK) lv_obj_update_layout(scr);
     s_building--;
     lumis_trim(p->scopes);
+    if (err == LUMILANG_OK && (err = built_room(scr, p, report->nodes, mark)) == LUMILANG_OK)
+        focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
 }
@@ -989,15 +989,6 @@ bool lumilang_line_debug_flow(const char *id, int permille, int32_t *x, int32_t 
     return flows;
 }
 #endif
-
-/* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
- * resumed session keeps a flow continuous rather than inferring it from
- * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
-bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
-{
-    (void) line; (void) phase_ms; (void) loop_ms;
-    return false;
-}
 
 /* Test-only (test_lumilang_templates): 0 while a patch may move the screen's records, -1 when it builds again on every
  * change, and its ease slots. */
@@ -1761,13 +1752,10 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     unsigned mark = s_mem_refused;
     s_building++;
     lumilang_err_t err = render_tree(parent, p, report, false, false);
-    if (err == LUMILANG_OK) {
-        lv_obj_update_layout(parent);
-        err = mem_verdict(mark, report->nodes);
-        if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
-    }
+    if (err == LUMILANG_OK) lv_obj_update_layout(parent);
     s_building--;
     lumis_trim(p->scopes);
+    if (err == LUMILANG_OK) err = built_room(parent, p, report->nodes, mark);
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         sheet_clear(parent, true);
