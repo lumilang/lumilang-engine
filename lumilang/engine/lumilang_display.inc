@@ -134,7 +134,7 @@ SURFACE_INLINE lv_obj_t *surface_screen(void) { return lv_screen_active(); }
 SURFACE_INLINE lv_obj_t *surface_top(void) { return lv_layer_top(); }
 SURFACE_INLINE bool surface_shows(const lv_obj_t *screen) { return screen && screen == lv_screen_active(); }
 /* A sheet's container, LVGL's until step9's containers: laid out now, and its content box. */
-SURFACE_INLINE void surface_layout(lv_obj_t *container) { lv_obj_update_layout(container); }
+/* @lv-obj-del UL1 surface_layout: lv_obj_update_layout -> surface_room */
 SURFACE_INLINE void surface_room(const lv_obj_t *container, lv_area_t *room) { lv_obj_get_content_coords(container, room); }
 /* @lv-obj-del FJ1 tree_root_hook.arm: lv_obj_remove_flag -> surface_hook */
 /* A tree's object hears every event through `on`; LVGL neither scrolls nor presses it (presses are lumilang_input's). */

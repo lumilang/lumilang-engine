@@ -520,16 +520,12 @@ static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
     return last;
 }
 
-/* One refresh of the record screen, at the REFR_START of a frame of LumiLang's clock (refresh_frame_cb): the layouts of
- * the screen and the display's layers, the areas LVGL was asked for and this file's, joined, each drawn band by band
- * and flushed. */
+/* One refresh of the record screen, at the REFR_START of a frame of LumiLang's clock (refresh_frame_cb): the areas LVGL
+ * was asked for and this file's, joined, each drawn band by band and flushed. */
 /* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_area */
 static void tree_refresh(lv_display_t *d)
 {
-    lv_obj_update_layout(d->act_scr);
-    lv_obj_update_layout(d->bottom_layer);
-    lv_obj_update_layout(d->top_layer);
-    lv_obj_update_layout(d->sys_layer);
+    /* @lv-obj-del UL1 tree_refresh.arm: lv_obj_update_layout*4 -> none */
     bool joined[TREE_INV_MAX] = { false };
     int last = tree_refr_collect(d, joined);
     if (last < 0) return;
