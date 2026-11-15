@@ -167,6 +167,8 @@ void lumilang_overlay_close(void);
 bool lumilang_display_size(int *width, int *height);
 /* The whole glass, every layer included, drawn again by the next frame: for a display that kept no picture. */
 void lumilang_redraw(void);
+/* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
+void lumilang_refresh_now(void);
 /* Node `id`, shown on the screen or a sheet: brought into view (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px; its
  * box and the part of it its ancestors leave on the glass in *seen (x2 < x1: none). False: no such node. @req LAB-13 */
 #define LUMILANG_INTO_VIEW INT32_MIN
@@ -241,9 +243,18 @@ void lumilang_on_event(lumilang_event_cb_t cb);
  * (QWERTY, QWERTZ, AZERTY) and the accented letters it offers. A device setting, never a document's. @req UI-106 */
 void lumilang_set_keyboard_language(const char *tag);
 
-/* Every pointer sample a port's read reports to LVGL, at that read, on the UI task: the point in display px, the
- * finger down, lv_tick_get() milliseconds. @req UI-113 */
-void lumilang_touch_sample(int32_t x, int32_t y, bool down, uint32_t ms);
+/* A pointer sample as the port read it: display px before rotation, the finger down, lv_tick_get() milliseconds. */
+typedef struct { int32_t x, y; uint32_t ms; bool down; } lumilang_sample_t;
+/* Sees and may rewrite every sample before LumiLang dispatches it (the control channel's strokes, the gesture strips, the
+ * zone flip), in the order added; adding one twice keeps the first. False: no room. */
+typedef void (*lumilang_input_filter_t)(lumilang_sample_t *sample);
+bool lumilang_input_filter(lumilang_input_filter_t filter);
+/* Every pointer sample a port's read takes, at that read, on the UI task: through the filters, then to the topmost
+ * layer whose records take the press, else the screen's, which keep it to the lift. @req UI-113 */
+void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms);
+/* The press in flight taken from the records (a strip's stroke, a hold that answered): PRESS_LOST at the lift, nothing
+ * before it. */
+void lumilang_input_cancel(void);
 
 /* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
  * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels. An image
