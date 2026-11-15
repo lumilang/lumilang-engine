@@ -25,6 +25,8 @@ static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return rec
 static bool tree_hairline(const tree_node_t *record) { const tree_paint_t *paint = tree_paint_of(record); return paint && (paint->flags & TP_HAIRLINE); }
 
 /* Whether the record's own fill hides all that lies under its box: cache_opaque()'s question of a record. */
+/* @lv-obj-del CA1 cache_opaque,paint_opaque: lv_obj_get_ext_draw_size*2 lv_obj_get_style_radius*2 lv_obj_get_style_bg_opa -> tree_fill_covers */
+/* @lv-obj-del CA1 cache_opaque: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_grad_opa lv_obj_get_style_bg_main_opa -> tree_fill_covers */
 static bool tree_fill_covers(const tree_node_t *record)
 {
     if (record_get_radius(record)) return false;

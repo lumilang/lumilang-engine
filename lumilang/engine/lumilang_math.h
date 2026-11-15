@@ -171,22 +171,6 @@ LUMIM_CALL double fx_sin_d(double a)
 }
 
 /* ------------------------------------------------------ fixed point --- */
-/* `height` x `offset` / `range`, toward zero as C divides, for |offset| <= |range| <= 2^30 (a reading from its bound range's
- * start, ends under 2^29); a range of 0 reads as 1. In 32 bits: `height`'s bits from the top, the remainder under |range|. */
-/* @cost O(bits) per call; bits <= 31, `height`'s */
-LUMIM_FN int32_t scaled_toward_zero(int32_t height, int32_t offset, int32_t range)
-{
-    uint32_t length = height < 0 ? 0u - (uint32_t) height : (uint32_t) height;
-    uint32_t part = offset < 0 ? 0u - (uint32_t) offset : (uint32_t) offset;
-    uint32_t whole = range < 0 ? 0u - (uint32_t) range : range ? (uint32_t) range : 1u, quotient = 0, rest = 0;
-    for (int bit = length ? 31 - __builtin_clz(length) : -1; bit >= 0; bit--) {
-        quotient <<= 1;
-        rest = (rest << 1) + (length >> bit & 1u ? part : 0u);   /* under 3 x 2^30 */
-        while (rest >= whole) rest -= whole, quotient++;
-    }
-    return ((height < 0) ^ (offset < 0) ^ (range < 0)) ? -(int32_t) quotient : (int32_t) quotient;
-}
-
 /* a x b as 64 bits in two words, from 16-bit halves: four native multiplies, no libgcc. */
 LUMIM_FN void fixed_multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32_t *low)
 {
@@ -194,6 +178,59 @@ LUMIM_FN void fixed_multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32
     uint32_t ll = al * bl, lh = al * bh, hl = ah * bl, mid = (ll >> 16) + (lh & 0xFFFFu) + (hl & 0xFFFFu);
     *high = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
     *low = mid << 16 | (ll & 0xFFFFu);
+}
+
+/* `first` x `second` as a signed 64-bit value in two words, `*high` holding the sign. */
+LUMIM_CALL void fixed_multiply_signed(int32_t first, int32_t second, uint32_t *high, uint32_t *low)
+{
+    fixed_multiply_wide(first < 0 ? 0u - (uint32_t) first : (uint32_t) first, second < 0 ? 0u - (uint32_t) second : (uint32_t) second, high, low);
+    if ((first < 0) != (second < 0)) *high = ~*high + !*low, *low = 0u - *low;
+}
+
+/* `first` x `second` - `third` x `fourth`, exact, as a signed value in two words. */
+LUMIM_CALL void fixed_cross_wide(int32_t first, int32_t second, int32_t third, int32_t fourth, uint32_t *high, uint32_t *low)
+{
+    if ((((uint32_t) first + 0x8000u) | ((uint32_t) second + 0x8000u) | ((uint32_t) third + 0x8000u) | ((uint32_t) fourth + 0x8000u)) < 0x10000u) {
+        int32_t value = first * second - third * fourth;   /* all four in int16: the difference stays within +-(2^31 - 2^15) */
+        *high = (uint32_t) (value >> 31);
+        *low = (uint32_t) value;
+        return;
+    }
+    uint32_t first_high, first_low, second_high, second_low;
+    fixed_multiply_signed(first, second, &first_high, &first_low);
+    fixed_multiply_signed(third, fourth, &second_high, &second_low);
+    *high = first_high - second_high - (first_low < second_low);
+    *low = first_low - second_low;
+}
+
+/* The sign of `first` x `second` - `third` x `fourth`: -1, 0 or 1. */
+LUMIM_FN int fixed_cross_sign(int32_t first, int32_t second, int32_t third, int32_t fourth)
+{
+    uint32_t high, low;
+    fixed_cross_wide(first, second, third, fourth, &high, &low);
+    return (int32_t) high < 0 ? -1 : (high | low) != 0;
+}
+
+/* A signed two-word value >> shift, floored, as its low 32 bits; shift 1..32. */
+LUMIM_FN int32_t fixed_wide_floor(uint32_t high, uint32_t low, unsigned shift)
+{
+    return (int32_t) (shift == 32 ? high : high << (32 - shift) | low >> shift);
+}
+
+/* A signed two-word value / 2^shift rounded half up, as (value + 2^(shift - 1)) >> shift; shift 1..32, the result in 32 bits. */
+LUMIM_FN int32_t fixed_wide_round(uint32_t high, uint32_t low, unsigned shift)
+{
+    uint32_t half = 1u << (shift - 1);
+    low += half;
+    return fixed_wide_floor(high + (low < half), low, shift);
+}
+
+/* `first` x `second` / 2^shift rounded half up, exact; shift 1..32, the result in 32 bits. */
+LUMIM_CALL int32_t fixed_multiply_round(int32_t first, int32_t second, unsigned shift)
+{
+    uint32_t high, low;
+    fixed_multiply_signed(first, second, &high, &low);
+    return fixed_wide_round(high, low, shift);
 }
 
 /* `value` on a grid of 2^-shift (Q16 at 16), rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN

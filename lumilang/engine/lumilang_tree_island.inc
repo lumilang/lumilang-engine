@@ -84,6 +84,7 @@ static void tree_cut(const tree_page_t *page)
     for (uint16_t grab = page->grab; grab < s_tree.n_grab; grab++) free(s_tree.grab[grab]);
     s_tree.n_grab = page->grab;
     tree_compose_cut(page->copies, page->clips, page->shadows);
+    s_tree.key_set_count = page->key_sets;
     s_tree_shapes.frames = page->frames;
     if (s_tree_shapes.unsorted > page->frames) s_tree_shapes.unsorted = 0;
     tree_trial_cut(&page->mark);
@@ -112,6 +113,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.copy);
     free(s_tree.clip);
     free(s_tree.shadow);
+    free(s_tree.key_sets);
     if (s_tree.root && s_tree.root != s_layers.plane) tree_unhook(tree, unhook);   /* layers: the plane's hook is layer_plane_event's */
     *tree = (tree_t) { .font = tree->font, .color = tree->color, .press = -1, .scroller = -1, .next = tree->next, .doc = tree->doc,
                        .entered = tree->entered, .dead = true };   /* its clock and areas went with the refresh */
@@ -198,6 +200,7 @@ static void tree_lists_fit(void)
     tree_list_fit(&s_tree.kinds.host, s_tree.kinds.count, &s_tree.kinds.cap, sizeof *s_tree.kinds.host);
     tree_list_fit(&s_tree.kinds.reading, s_tree.kinds.readings, &s_tree.kinds.readings_cap, sizeof *s_tree.kinds.reading);
     tree_list_fit(&s_tree.icons, s_tree.n_icons, &s_tree.cap_icons, sizeof *s_tree.icons);
+    tree_list_fit(&s_tree.key_sets, s_tree.key_set_count, &s_tree.key_set_room, sizeof *s_tree.key_sets);
     tree_list_fit(&s_tree.blocks, s_tree.n_blocks, &s_tree.cap_blocks, sizeof *s_tree.blocks);
 #if LUMILANG_CACHE_PART   /* an image without the part has no copy record type (lumilang_tree_compose.inc) */
     tree_list_fit(&s_tree.copy, s_tree.copy_count, &s_tree.copy_room, sizeof *s_tree.copy);
@@ -239,7 +242,9 @@ static void tree_settle(ctx_t *c)
         if (l->fresh && !l->n_own) continue;
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
+        uint32_t noted = tree_keys_open();   /* a look's binds join what its record's build read */
         tlook_binds(c, r, now);
+        tree_keys_close(at, noted);
         repeat_scope_swap(c, &frame);
     }
     c->scope = item;

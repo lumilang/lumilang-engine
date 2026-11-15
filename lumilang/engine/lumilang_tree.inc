@@ -81,7 +81,7 @@ typedef struct {
     lv_color_t bg, color;
     lv_opa_t bg_opa;
     uint8_t state;                     /* TST_* */
-    uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
+    uint8_t keys;                      /* the key buckets its build and patches read (s_rd_keys): 0 unknown, read again; 1 + the one bucket; TREE_KEYS_SLOT + its slot in tree_t.key_sets; 255 every bucket */
     uint8_t font;                      /* a role's vocabulary id (LUMIVV__COUNT <= 255, luminode.c); 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     uint16_t picks;                    /* the branches its `class` took where a value picks one by the state (class_picks()), in the room ahead of the pointers; 0: none does */
@@ -122,8 +122,8 @@ typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
 typedef struct {
     uint16_t record;
     union {
-        struct { tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows; };
-        uint16_t count[13];
+        struct { tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows, key_sets; };
+        uint16_t count[14];
     };
 } tree_page_t;
 
@@ -183,6 +183,9 @@ typedef struct tree_s {
     uint16_t clip_count, clip_room;
     struct tree_shadow *shadow;        /* the records whose classes state a shadow key, in record order */
     uint16_t shadow_count, shadow_room;
+    /* patch: */
+    uint32_t *key_sets;                /* the key buckets of each record that reads several, at its tree_node_t.keys - TREE_KEYS_SLOT */
+    uint16_t key_set_count, key_set_room;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -192,7 +195,8 @@ static tree_t s_tree_none = { .press = -1, .scroller = -1 };
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
                                           offsetof(tree_t, n_blocks), offsetof(tree_t, n_look), offsetof(tree_t, n_paint), offsetof(tree_t, n_grab),
                                           offsetof(tree_t, kinds.count), offsetof(tree_t, shapes.frames), offsetof(tree_t, copy_count),
-                                          offsetof(tree_t, clip_count), offsetof(tree_t, shadow_count) };
+                                          offsetof(tree_t, clip_count), offsetof(tree_t, shadow_count),
+                                          offsetof(tree_t, key_set_count) };
 _Static_assert(sizeof s_tree_marked / sizeof s_tree_marked[0] == sizeof ((tree_page_t *) 0)->count / sizeof(uint16_t), "a mark holds every count");
 static tree_t *s_tree_now = &s_tree_none;
 #define s_tree (*s_tree_now)
@@ -237,8 +241,12 @@ static int16_t s_scroll_lane;
 #define record_set_border(record, value) ((record)->border = (value))
 #define record_get_grow(record) ((record)->grow)
 #define record_set_grow(record, value) ((record)->grow = (value))
-#define record_get_keys(record) ((record)->keys)
-#define record_set_keys(record, value) ((record)->keys = (value))
+#define TREE_KEYS_SLOT 32u
+static inline uint32_t record_get_keys(const tree_node_t *record)
+{
+    if (record->keys == UINT8_MAX) return LUMIP_KEYS_ALL;
+    return record->keys < TREE_KEYS_SLOT ? (1u << record->keys) >> 1 : s_tree.key_sets[record->keys - TREE_KEYS_SLOT];
+}
 #define record_get_font(record) ((record)->font)
 #define record_set_font(record, value) ((record)->font = (uint8_t) (value))
 #define record_get_look(record) ((record)->look)
