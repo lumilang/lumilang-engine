@@ -133,7 +133,7 @@ static const group_hooks_t s_group_hooks = {
 #endif
 };
 static const tree_compose_hooks_t s_tree_compose = {
-    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .clip_of = tree_clip_of,
+    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .copy_held = tree_copy_held, .clip_of = tree_clip_of,
     .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw,
 };
 static const tree_looks_hooks_t s_tree_looks = {
