@@ -506,9 +506,8 @@ typedef struct {
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
                       const char *name, char *out, size_t cap);
-/* Defined in lumilang.c and lumilang_drag.inc; test-only. */
+/* Defined in lumilang.c; test-only. */
 int lumilang_fast_debug(int *eases);
-int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static void s3_build(ctx_t *c, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
