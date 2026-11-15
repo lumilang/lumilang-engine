@@ -436,6 +436,8 @@ static ctx_t tree_ctx(void)
     return c;
 }
 
+#define TREE_FILL_ROOT (TREE_NONE - 1)   /* tree_t.fill_from: the root alone holds a fill */
+
 /* Whether record `r`'s box holds all of `clip`, read in place (tree_area() is out of line). */
 LUMIV_INLINE bool tree_holds(const tree_node_t *r, const lv_area_t *clip)
 {
@@ -454,6 +456,19 @@ static bool tree_fill_hides(const tree_node_t *r, const lv_area_t *clip)
     int32_t grow = tlook_grow_of(r);
     lv_area_increase(&box, grow, grow);
     return lv_area_is_in(clip, &box, record_get_radius(r));
+}
+
+/* Whether record `r` holds an opaque colour or a paint block: a fill that may hide what lies under it. */
+LUMIV_INLINE bool tree_filled(const tree_node_t *r) { return record_get_background_opacity(r) >= LV_OPA_MAX || record_get_paint(r); }
+
+/* tree_t.fill_from found: the first record after the root that holds a fill (tree_filled()); past them all, the root's
+ * own (TREE_FILL_ROOT) or TREE_NONE. */
+/* @cost O(nodes) per scan; once a build or a cut, up to the first record holding a fill */
+static void tree_fill_scan(void)
+{
+    uint16_t at = 1;
+    while (at < s_tree.count && !tree_filled(&s_tree.n[at])) at++;
+    s_tree.fill_from = at < s_tree.count ? at : s_tree.count && tree_filled(s_tree.n) ? TREE_FILL_ROOT : TREE_NONE;
 }
 
 /* Whether tree_draw() reaches record `r` with all of `clip`, as far as `r` decides: its box holds `clip`, it is shown,
@@ -499,18 +514,27 @@ static bool tree_plain_over(const tree_node_t *r, uint16_t at, const lv_area_t *
  * nothing over it and draw it from no `cache` copy (tree_plain_over()); TREE_NONE for none, or under a layer. What
  * lies under it is not drawn, as LVGL starts a refresh at its top object. */
 /* @cost O(depth x tracks) per area; depth <= LUMILANG_MAX_DEPTH */
-static uint16_t tree_hider(uint16_t at, const lv_area_t *clip)
+static uint16_t tree_hider_walk(uint16_t at, const lv_area_t *clip)
 {
-    if (at >= s_tree.count) at = s_tree.count ? 0 : TREE_NONE;   /* no record, or one cut since: the root alone */
     uint16_t found = TREE_NONE, top = TREE_NONE;
     for (; at != TREE_NONE; top = at, at = s_tree.n[at].parent) {
+        if (found == TREE_NONE && at < s_tree.fill_from) at = 0;   /* no fill below the first filled record but the root's */
         const tree_node_t *r = &s_tree.n[at];
         if (found != TREE_NONE && !(tree_reaches_whole(r, clip) && tree_plain_over(r, at, clip) && !(s_tree.copy_count && s_tree_compose.copy_held(at))))
             found = TREE_NONE;   /* it hides less, draws over the hider, or draws it from a `cache` copy */
-        if (found == TREE_NONE && (record_get_background_opacity(r) >= LV_OPA_MAX || record_get_paint(r)) && tree_fill_hides(r, clip) && tree_reaches_whole(r, clip))
+        if (found == TREE_NONE && tree_filled(r) && tree_fill_hides(r, clip) && tree_reaches_whole(r, clip))
             found = at;   /* no opaque colour and no paint block: no fill to hide with, asked before any call */
     }
     return top == 0 ? found : TREE_NONE;
+}
+
+/* tree_hider_walk() from record `at`, or from the root where no record on its way up holds a fill (tree_t.fill_from);
+ * TREE_NONE at once where no record does, the root neither. */
+/* @cost O(depth x tracks) per area; as tree_hider_walk */
+LUMIV_INLINE uint16_t tree_hider(uint16_t at, const lv_area_t *clip)
+{
+    if (s_tree.fill_from == TREE_NONE) return TREE_NONE;
+    return tree_hider_walk(at >= s_tree.count || at < s_tree.fill_from ? 0 : at, clip);
 }
 
 /* The entered tree into `layer`: the document's root, from `hider` on where a record under it hides all of `clip`
