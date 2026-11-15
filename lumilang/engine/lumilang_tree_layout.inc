@@ -1190,17 +1190,3 @@ static int32_t tree_fit_reach(const tree_node_t *r)
 }
 
 /* How far a picture its looks turn or scale draws past its box as it stands now; 0 for any other record. */
-/* motion: where record `r`'s picture draws while a look turns or scales it, on the screen: the picture's area as placed
- * (tree_picture_place()), turned and scaled about its pivot, as lv_draw_image() works out what it draws; false for a
- * record no look turns or scales. */
-static bool tree_turned_area(const tree_node_t *r, lv_area_t *area)
-{
-    if (r->kind != TK_IMAGE || !tree_picture_of(r) || !tree_turn_of(r)) return false;
-    lv_draw_image_dsc_t draw;
-    tree_picture_place(r, &draw);
-    const lv_area_t *placed = &draw.image_area;
-    lv_image_buf_get_transformed_area(area, lv_area_get_width(placed), lv_area_get_height(placed), draw.rotation, (uint16_t) draw.scale_x,
-                                      (uint16_t) draw.scale_y, &draw.pivot);
-    lv_area_move(area, placed->x1, placed->y1);
-    return true;
-}

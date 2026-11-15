@@ -431,7 +431,7 @@ static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
     lv_area_t in;
     if (record->bound & TREE_UNBUILT) return false;
     if (tree_paints_self(at)) {
-        tree_paint_area(record, tree_shape_reach(at), &in);
+        tree_paint_area(record, 0, &in);
         if (lv_area_intersect(&in, &in, clip)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &in);
         return true;
     }
@@ -451,7 +451,7 @@ static void tree_ink_repaint(uint16_t at)
     static const lv_area_t everywhere = { LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MAX, LV_COORD_MAX };
     tree_ink_t ink = { .count = 0 };
     if (!tree_ink(at, &everywhere, &ink)) {
-        tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+        tree_invalidate(&s_tree.n[at], 0);
         return;
     }
     tree_copy_touch(at);   /* compose: the copies holding it are stale */
@@ -470,15 +470,23 @@ static bool tree_moved_drew(uint16_t at)
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box. */
+ * repaint, each grown by what it draws past its box at that size. */
 /* @cost O(tracks + areas x areas) per record; as tlook_grow_of and tree_inv; areas <= TREE_INV_MAX */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
-    int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
-    reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
+    tree_node_t *record = &s_tree.n[at];
+    int32_t grow = tlook_grow_of(record), reach = tree_reach_past(at, grow);
     lv_area_increase(now, reach, reach);
     if (was) {
+        int16_t width = record->w, height = record->h;
+        if (lv_area_get_width(was) != width || lv_area_get_height(was) != height) {   /* resized: the reach it drew `was` with */
+            record->w = (int16_t) lv_area_get_width(was);
+            record->h = (int16_t) lv_area_get_height(was);
+            reach = tree_reach_past(at, grow);
+            record->w = width;
+            record->h = height;
+        }
         lv_area_increase(was, reach, reach);
         tree_inv(was);
     }
