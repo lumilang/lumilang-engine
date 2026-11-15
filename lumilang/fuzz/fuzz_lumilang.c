@@ -343,8 +343,8 @@ typedef struct {
 static void targets_collect(lv_obj_t *host, targets_t *targets)
 {
     lumilang_dump_record_t row;
-    /* @lv-obj-del FZ1 targets_collect.arm: lv_obj_has_flag*2 lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_record_fn */
-    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_record_fn && lumilang_dump_record_fn(host, index, &row); index++)
+    /* @lv-obj-del FZ1 targets_collect.arm: lv_obj_has_flag*2 lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_row */
+    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_row(host, index, &row); index++)
         if (row.clickable && !row.hidden) targets->areas[targets->count++] = row.area;
 }
 

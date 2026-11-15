@@ -22,9 +22,6 @@ static int32_t zone_floor(void)
     return s_zone_floor;
 }
 
-/* No object answers a press (a record's pad is tree_grab_pad), so an object row has none. @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad) { return (void) obj, (void) pad, false; }
-
 /* The port's own read; at the lift a gate a patch held flips (local_flip). */
 static lv_indev_read_cb_t s_zone_inner;
 static bool s_zone_down;

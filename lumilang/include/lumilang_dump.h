@@ -11,21 +11,21 @@
 #define LUMILANG_TREE_DUMP 1
 #endif
 
-/* @@PANEL, then @@TREE_BEGIN, one @@W line per widget depth-first,
- * @@TREE_END. The wire form of the document lumilang/TREEDUMP.md describes;
- * lumilang/uicheck.py is the consumer this exists for. */
-void lumilang_dump_tree(lv_obj_t *root);
+/* @@PANEL, then @@TREE_BEGIN, the screen's plane and the top plane, each a
+ * @@W line and then one a row of what it draws, @@TREE_END. The wire form of
+ * the document lumilang/TREEDUMP.md describes; lumilang/uicheck.py is the consumer
+ * this exists for. */
+void lumilang_dump_tree(void);
 
 /* The @@PANEL line on its own, for a producer that dumps a panel description
  * without a tree. */
 void lumilang_dump_panel(void);
 
-/* `root`'s tree as one JSON document on `out`: a flat array of nodes with a
- * `parent` index in place of console dump's `depth`, meant for an LLM's
- * verify-retry loop rather than a UART. render_harness's `--dump`. No
- * dependency on ctrl_channel.c or the console framing - a plain lv_obj_t*
- * walk, same as lumilang_dump_tree(). @req UI-27 */
-void lumilang_dump_json(lv_obj_t *root, FILE *out);
+/* The screen's plane as one JSON document on `out`: a flat array of nodes
+ * with a `parent` index in place of console dump's `depth`, meant for an
+ * LLM's verify-retry loop rather than a UART. render_harness's `--dump`. No
+ * dependency on ctrl_channel.c or the console framing. @req UI-27 */
+void lumilang_dump_json(FILE *out);
 
 /* The keyboard's keys, which draw themselves and have no widget each: each one's area and name; the sheet is no
  * object, NULL asks for its keys. @req UI-106 */
@@ -53,13 +53,8 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out);
  * node by id asks this after the widgets, as it asks the keyboard for a key. */
 lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area);
 
-/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
- * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
-void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
-                             const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
-
-/* One record as a dump row. `parent` counts the record rows from 0, -1 the object that draws them; `depth` is its depth
- * under that object, from 1; `grounded`: a record over it paints `ground`. */
+/* One record as a dump row. `parent` counts the record rows from 0, -1 the plane that draws them; `depth` is its depth
+ * under that plane, from 1 (0: the plane's own row); `grounded`: a record over it paints `ground`. */
 typedef struct {
     lv_area_t area;
     lv_area_t parent_box;     /* its parent row's box, where `parent` >= 0 */
@@ -82,20 +77,21 @@ typedef struct {
     bool drag;        /* a drag's record: its finger is the drag's */
     bool strip_claimed;   /* a drag or `touch-action: none`: a gesture strip keeps away from it (UI-4) */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
-    int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
+    int grab_pad;     /* a press target's pad in px; -1 no target */
     const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
     const char *note;         /* its node's `note` (lumilang_node_note()); NULL none */
     const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
     int item;                 /* a row of such a list: the item it stands for; -1 none */
 } lumilang_dump_record_t;
-extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
-/* The item template of list record `record` drawn under `object`: `emit` once with no row, then once a row, `host` the
- * object and `of` the list's id; false: no item to lay out. */
-typedef void (*lumilang_dump_emit_fn)(lv_obj_t *host, const char *of, const lumilang_dump_record_t *row);
-extern bool (*lumilang_dump_template_fn)(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
-/* Extra fields appended to every non-template node, set by a tool that links one
- * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run or a record, whose widget is `parent`;
- * `font` is what the node's text is drawn in, NULL with no text; in the records-only build `record` is a record's row,
- * NULL for an object's or a run's. */
-extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
-                                   const lv_font_t *font, const lumilang_dump_record_t *record, FILE *out);
+/* Row `index` of the records drawn on `object` (the screen, the top layer or a container a document was loaded into);
+ * false past the last. lumilang_tree_dump.inc. */
+bool lumilang_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row);
+/* The own row of plane `object`, the screen or the top layer: what it lays under the rows no record grounds. */
+void lumilang_dump_plane(lv_obj_t *object, lumilang_dump_record_t *row);
+/* The item template of list record `record` drawn on `object`: `emit` once with no row, then once a row, `of` the list's
+ * id; false: no item to lay out. */
+typedef void (*lumilang_dump_emit_fn)(const char *of, const lumilang_dump_record_t *row);
+bool lumilang_dump_template(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
+/* Extra fields appended to every row but a template's, set by a tool that links one (tools/lumilangdump); NULL in a shipped
+ * image. A row under no record (`parent` -1) carries its plane's box and scroll in `parent_box` and `parent_scrolls`. */
+extern void (*lumilang_dump_extra_fn)(const lumilang_dump_record_t *row, FILE *out);   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
