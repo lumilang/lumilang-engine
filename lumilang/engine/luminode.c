@@ -1272,8 +1272,6 @@ luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err
 /* The name hash of the last big root read: one at a time, keyed by the document and its parse. */
 static struct { const luminode_doc_t *doc; uint32_t serial; uint16_t *slot; uint16_t cap, have; } s_names;
 
-static void names_forget(const luminode_doc_t *d) { if (d == s_names.doc) s_names.doc = NULL; }
-
 void luminode_names_release(void)
 {
     free(s_names.slot);
@@ -1353,7 +1351,7 @@ unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop)
         h += copy;
     }
     if (!gone) return 0;
-    names_forget(d);   /* the handles moved: the next lookup builds it again */
+    d->serial = __atomic_add_fetch(&s_serial, 1u, __ATOMIC_RELAXED);   /* the handles moved: caches keyed on it forget */
     d->n_unknown = (uint16_t) uw;
     d->n = (uint16_t) w;
     drop_chunks(d);
@@ -1618,20 +1616,28 @@ uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *p
 
 _Static_assert(LUMINODE_F_WIDE == 0x80u, "a leaf steps 1 + meta / LUMINODE_F_WIDE: the wide bit is the meta byte's top bit");
 
-/* One loop over the members' nodes, no call a member: most lookups find their key, or miss, within two or three. */
+/* One loop over the members' nodes, no call a member: most lookups find their key, or miss, within two or three.
+ * Given `keys`, it walks on to the last member and sets each member's key's bit there. @req UI-163 */
 /* @cost O(members) per lookup; members <= 48 */
-uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
+uint16_t luminode_get_keys(const luminode_doc_t *d, uint16_t obj, int key, uint32_t *keys)
 {
     const luminode_t *n = luminode_nd(d, obj);
     if ((luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || n->pl <= 1u) return 0;
+    uint16_t found = 0;
     for (unsigned k = obj + 1u;;) {
         const luminode_t *c = luminode_nd(d, (uint16_t) k);
-        unsigned m = luminode_mt(c);
-        if ((int) luminode_ky(c) == key) return (uint16_t) k;
-        if (m & LUMINODE_F_LAST) return 0;
+        unsigned m = luminode_mt(c), member_key = luminode_ky(c);
+        if ((int) member_key == key && !found) {
+            found = (uint16_t) k;
+            if (!keys) return found;
+        }
+        if (keys) keys[member_key >> 5] |= 1u << (member_key & 31u);
+        if (m & LUMINODE_F_LAST) return found;
         k += luminode_container(m) ? c->pl : 1u + m / LUMINODE_F_WIDE;
     }
 }
+
+uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key) { return luminode_get_keys(d, obj, key, NULL); }
 
 /* luminode_get() for a name the document may spell itself: an unknown name compared as text along the sorted unknown
  * names, which one search finds and the loop walks forward, so a member costs no call. */

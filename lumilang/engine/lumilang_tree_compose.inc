@@ -55,13 +55,11 @@ static void tree_copy_read(ctx_t *context, uint16_t at, lumiv_t node)
     if (copy) *copy = (struct tree_copy) { .record = at, .surface = { .dirty_at = s_refr } };
 }
 
-/* @cost O(copies) per drop; copies = the tree's `cache` records */
-static void tree_copy_free(void)
+/* @cost O(copies) per cut; copies = the tree's `cache` records */
+static void tree_copy_cut(uint16_t from)
 {
-    for (uint16_t at = 0; at < s_tree.copy_count; at++) cache_px_drop(&s_tree.copy[at].surface.px);
-    free(s_tree.copy);
-    s_tree.copy = NULL;
-    s_tree.copy_count = s_tree.copy_room = 0;
+    for (uint16_t at = from; at < s_tree.copy_count; at++) cache_px_drop(&s_tree.copy[at].surface.px);
+    s_tree.copy_count = from;
 }
 
 /* Record `at` asked to be redrawn: its copy and every copy holding it are stale. */
@@ -267,7 +265,7 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
 
 static void tree_copy_touch(uint16_t at) { (void) at; }
 static void tree_copy_moved(void) {}
-static void tree_copy_free(void) {}
+static void tree_copy_cut(uint16_t from) { (void) from; }
 #endif
 
 /* ----------------------------------------------------------------------------------------------- a `clip` record -- */
@@ -441,14 +439,12 @@ static bool tree_compose_read(ctx_t *context, uint16_t at, lumiv_t node)
     return tree_clip_read(context, at, node) && tree_shadow_read(context, at, node, &moved);
 }
 
-/* @cost O(copies) per drop; as tree_copy_free */
-static void tree_compose_free(void)
+/* The copies from `copies` on, the clips from `clips` and the shadows from `shadows` let go of. */
+/* @cost O(copies) per cut; as tree_copy_cut */
+static void tree_compose_cut(uint16_t copies, uint16_t clips, uint16_t shadows)
 {
-    tree_copy_free();
-    free(s_tree.clip);
-    free(s_tree.shadow);
-    s_tree.clip = NULL;
-    s_tree.shadow = NULL;
-    s_tree.clip_count = s_tree.clip_room = s_tree.shadow_count = s_tree.shadow_room = 0;
+    tree_copy_cut(copies);
+    s_tree.clip_count = clips;
+    s_tree.shadow_count = shadows;
 }
 #endif

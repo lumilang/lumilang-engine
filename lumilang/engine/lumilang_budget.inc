@@ -26,7 +26,7 @@ static size_t node_bytes(int t)
                      return LUMILANG_BYTES(384, 416);   /* 340; host 360 - a row's flex costs more than a box */
     case LUMIVV_BOX:    return LUMILANG_BYTES(368, 416);   /* 317; host 312 */
     case LUMIVV_SHAPES: return LUMILANG_BYTES(512, 576);   /* host 572 a group, the first one +84; the board column scaled */
-    case LUMIVV_LABEL:  return LUMILANG_BYTES(384, 512);   /* 336 as lumilang_text.inc's object, plus the text below; host 448 */
+    case LUMIVV_LABEL:  return LUMILANG_BYTES(384, 512);   /* 336 as the text object was, plus the text below; host 448 */
     case LUMIVV_BUTTON: return LUMILANG_BYTES(480, 640);   /* 415; host 565. The label it centres is a widget
                                                         of its own and is charged as one */
     case LUMIVV_BAR:    return LUMILANG_BYTES(576, 704);   /* 504; host 615 */
