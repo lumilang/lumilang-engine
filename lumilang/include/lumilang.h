@@ -280,14 +280,13 @@ bool lumilang_python_ready(void);
  * Three numbers, because they answer three different questions:
  *
  *  - `lumilang_max_nodes()` is the stated ceiling - "the maximum widgets per
- *    screen is documented and enforced", CAP-1's first line. It is derived
- *    from this build's pool and the *cheapest* widget in it, so it is a bound
- *    rather than a budget: no screen can hold more widgets than this, whatever
- *    kind they are. It is not reachable and is not meant to be - the same pool
- *    holds the navigation bar and the draw - so it is the number to check a
- *    document against for absurdity, not the number to write one against. Zero
- *    means derive it at first use and keep it; a board with a bigger pool is
- *    not held to a smaller board's constant.
+ *    screen is documented and enforced", CAP-1's first line. A widget is a
+ *    record in LumiLang's heap, not an object in the pool, so it is the most
+ *    records one tree indexes, LUMILANG_RECORDS_MAX_NODES, on every board and
+ *    whatever the pool's size: a bound rather than a budget, the number to
+ *    check a document against for absurdity. What fits is the heap's to say
+ *    (F110). lumilang_set_max_nodes() lowers it for a test or a harness; zero
+ *    puts it back.
  *  - `lumilang_fit_nodes()` is the effective ceiling and it is the number a
  *    document should be written against. It is what is free right now, less
  *    the reserve, in average widgets - and asked with the app's own screen
@@ -310,6 +309,10 @@ bool lumilang_python_ready(void);
 #define LUMILANG_NODE_BYTES_MAX      LUMILANG_BYTES(656, 896)   /* the dearest: a styled slider       */
 #define LUMILANG_SCREEN_BYTES        LUMILANG_BYTES(192, 512)   /* the screen a document is built on  */
 #define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
+/* The widgets one screen builds at most, on every board: a widget is one record in LumiLang's heap, and one tree indexes
+ * at most this many (an int16 in `press` and `scroller`; lumilang_tree.inc's TREE_MAX). What fits is the heap's to say,
+ * refused whole there (F110). @req CAP-1 @req UI-157 */
+#define LUMILANG_RECORDS_MAX_NODES 32767
 
 /* How deep a document's widgets may nest, an instance counting as a level:
  * deeper is refused before anything is built (cost_walk()) and never built
