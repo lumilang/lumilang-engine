@@ -2027,15 +2027,9 @@ void lumilang_redraw(void)
 void lumilang_refresh_now(void)
 {
     lv_anim_refr_now();
-    lv_timer_t *timer = refresh_take(lv_display_get_default());
-    if (timer) refresh_frame_cb(timer);
-}
-
-void lumilang_refresh_pause(bool paused)
-{
-    lv_timer_t *timer = refresh_take(lv_display_get_default());
-    if (timer && paused) lv_timer_pause(timer);
-    else if (timer) lv_timer_resume(timer);
+    lv_display_t *display = lv_display_get_default();
+    lv_timer_t *timer = display ? lv_display_get_refr_timer(display) : NULL;
+    if (timer) refresh_frame_cb(timer);   /* not yet taken: falls back to LVGL's walk, as lv_refr_now() */
 }
 
 lumilang_guard_t lumilang_guard(void)
