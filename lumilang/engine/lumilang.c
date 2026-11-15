@@ -23,7 +23,6 @@
 #include "draw/sw/lv_draw_sw_mask.h"
 #include "draw/sw/lv_draw_sw_mask_private.h"
 #include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
-#include "core/lv_obj_style_private.h"   /* the theme's styles box_look_made() reads off an object */
 #include "draw/lv_draw_private.h"   /* a layer task's state: lumilang_poly_raster.inc rast_target() */
 #include "core/lv_refr_private.h"   /* the display refreshing and its invalid areas: lumilang_shapes.inc refresh_area() */
 #include "display/lv_display_private.h"
@@ -34,7 +33,6 @@
 #include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_text.inc */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
-#include "core/lv_global.h"   /* the software circle cache: lumilang_budget.inc mask_bytes() */
 
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
@@ -152,9 +150,44 @@ static const drag_hooks_t s_drag_hooks = {
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
 };
 
+/* @lv-obj-del GS1 pin_scrollables,unpin_scrollables: lv_obj_has_flag*2 lv_obj_remove_flag*2 lv_obj_add_flag*2 -> lumilang_scroll_hold */
+/* @lv-obj-del GS1 pin_scrollables,unpin_scrollables: lv_obj_get_child_count*2 lv_obj_get_child*2 -> lumilang_scroll_hold */
 void lumilang_scroll_hold(bool hold)
 {
     s_tree_scroll_held = hold;
+}
+
+/* @lv-obj-del GS1 any_at: lv_obj_get_coords lv_obj_get_child_count lv_obj_get_child -> lumilang_claims_at */
+/* @lv-obj-del GS1 scrolls_sideways: lv_obj_has_flag lv_obj_get_scroll_dir lv_obj_get_scroll_left lv_obj_get_scroll_right -> lumilang_claims_at */
+/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_gather and tree_scroll_ends */
+unsigned lumilang_claims_at(int32_t x, int32_t y)
+{
+    tree_t *tree = tree_drawing(lv_screen_active());
+    if (!tree) return 0;
+    tree_t *was = tree_enter(tree);
+    tree_gather((lv_point_t) { x, y });
+    unsigned claims = s_tree_input.claimed ? LUMILANG_CLAIM_STRIP : 0;
+    const tree_node_t *scroller = s_tree_input.scroller >= 0 ? &s_tree.n[s_tree_input.scroller] : NULL;
+    if (!claims && scroller && (scroller->flags & TF_SCROLL_X)) {
+        int32_t before, after;
+        tree_scroll_ends(scroller, &before, &after);
+        if (before > 0 || after > 0) claims = LUMILANG_CLAIM_SIDEWAYS;
+    }
+    tree_leave(was);
+    return claims;
+}
+
+/* @lv-obj-del GS1 slide: lv_obj_get_child_count lv_obj_get_child lv_obj_set_style_translate_x -> lumilang_screen_shift */
+/* @cost O(trees + nodes x areas x areas) per call; as tree_drawing and tree_shift */
+void lumilang_screen_shift(int32_t dx)
+{
+    tree_t *tree = tree_drawing(lv_screen_active());
+    if (!tree || !tree->count) return;
+    tree_t *was = tree_enter(tree);
+    dx = tree_clamp(INT16_MIN, dx, INT16_MAX);
+    if (dx != s_tree.page_shift) tree_shift(0, dx - s_tree.page_shift, 0);
+    s_tree.page_shift = (int16_t) dx;
+    tree_leave(was);
 }
 
 /* @cost O(compiles x tmpls + memos) per document; as lumis_free */
@@ -442,7 +475,6 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
     when_memo_clear();
     pixel_meter_begin();
     lvgl_hooks();
-    box_look_made();
     if (record) eases_stop();   /* a sheet drawn over the screen keeps the screen's */
 }
 
@@ -630,13 +662,15 @@ static void on_screen_deleted(lv_event_t *e)
 static const lv_event_cb_t s_tree_screen_gone = on_screen_deleted;
 
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
- * memory verdict over the build and that layout, and the draw's room. @req DEV-24 */
-/* @cost O(hosts x (depth + shapes x ptx x instr) + widgets x MASK_RADII) per build; as tree_groups_layout and draw_room */
-static lumilang_err_t built_room(lv_obj_t *root, const parsed_t *p, int nodes, unsigned mark)
+ * memory verdict over the build and that layout. @req DEV-24 @req CAP-1 */
+/* @cost O(hosts x (depth + shapes x ptx x instr)) per build; as tree_groups_layout */
+static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 {
     if (s_mem_refused == mark) tree_groups_layout(root);   /* never a group half built */
-    lumilang_err_t err = mem_verdict(mark, nodes);
-    return err == LUMILANG_OK ? draw_room(root, p, nodes) : err;
+    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_radius lv_obj_get_style_border_width -> mem_verdict */
+    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> mem_verdict */
+    /* @lv-obj-del FB1 widget_radii,mask_bytes: lv_obj_is_hidden lv_obj_get_width lv_obj_get_height lv_obj_tree_walk*2 -> mem_verdict */
+    return mem_verdict(mark, nodes);
 }
 
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure may hold whatever build() managed
@@ -651,7 +685,7 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
     if (err == LUMILANG_OK) lv_obj_update_layout(scr);
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK && (err = built_room(scr, p, report->nodes, mark)) == LUMILANG_OK)
+    if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
         focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
@@ -728,27 +762,58 @@ const char *lumilang_err_name(lumilang_err_t code)
     }
 }
 
-/* The ground with one centred, wrapping label: what a screen says with no document on it. */
-/* @cost O(1) per call; bounded: style_ground()'s one font lookup */
-static lv_obj_t *ground_label(lv_obj_t *screen)
+static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
+
+/* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
+/* The ground's words, centred and wrapping in 90 % of the screen, drawn in its body font and ink. */
+/* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
+static void ground_draw(lv_event_t *event)
 {
-    style_ground(screen);
-    lv_obj_t *label = text_create(screen);
-    lv_obj_set_width(label, LV_PCT(90));
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_center(label);
-    return label;
+    lv_obj_t *screen = lv_event_get_current_target(event);
+    if (!s_said) return;
+    lv_draw_label_dsc_t label;
+    lv_draw_label_dsc_init(&label);
+    label.base.layer = lv_event_get_layer(event);
+    label.font = font_role_v(scaled_role_v(LUMIVV_BODY));
+    label.color = token_by_id(LUMIVV_FG);
+    label.align = LV_TEXT_ALIGN_CENTER;
+    label.text = s_said;
+    label.text_static = 1;
+    const lv_area_t *glass = &screen->coords;
+    int32_t width = lv_area_get_width(glass) * 90 / 100;
+    lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
+    lv_area_t box;
+    box.x1 = glass->x1 + lv_area_get_width(glass) / 2 - width / 2;   /* centred as LVGL centres a child: each half truncated */
+    box.y1 = glass->y1 + lv_area_get_height(glass) / 2 - label.text_size.y / 2;
+    box.x2 = box.x1 + width - 1;
+    box.y2 = box.y1 + label.text_size.y - 1;
+    lv_draw_label(label.base.layer, &label, &box);
 }
 
+/* A fresh `screen` as the ground, saying `text`: what a screen says with no document on it, with no object or record. */
+/* @cost O(bytes) per call; as text_keep */
+static void ground_say(lv_obj_t *screen, const char *text)
+{
+    style_ground(screen);
+    lv_obj_add_event_cb(screen, ground_draw, LV_EVENT_DRAW_MAIN, NULL);
+    text_keep(&s_said, text);
+}
+
+#if LUMILANG_TREE_DUMP
+const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
+#endif
+
 /* The floor under DEV-9: the screen that was up is gone, its replacement was
- * refused, and the previous document would not go back up either. Two objects,
- * which is what an all-but-empty pool can still afford. What a technician reads
- * instead of a dead device. */
+ * refused, and the previous document would not go back up either. The ground
+ * alone, which is what an all-but-empty pool can still afford. What a technician
+ * reads instead of a dead device. */
+/* @cost O(bytes) per refused screen; as ground_say */
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
-    lumilang_text_format(ground_label(screen), "Screen refused: %s\nPrevious screen not restored: %s",
-                      lumilang_err_name(refused), lumilang_err_name(restore));
+    snprintf(lumilang_text_scratch, LUMILANG_TEXT_MAX + 1, "Screen refused: %s\nPrevious screen not restored: %s",
+             lumilang_err_name(refused), lumilang_err_name(restore));
+    ground_say(screen, lumilang_text_scratch);
 }
 
 /* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; as tree_eased and tree_turns_eased */
@@ -1566,7 +1631,6 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
         return true;
     }
     recolour_t r = {from, to, n};
-    box_look_made();
     recolour_tree(lv_screen_active(), &r);
     recolour_tree(lv_layer_top(), &r);
     recolour_tree(lv_layer_sys(), &r);
@@ -1590,19 +1654,21 @@ void lumilang_unload(void)
     images_drop_all();
     s_hid_top = !lv_obj_has_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
-    ground_label(screen);   /* after the document's widgets went, so not between them in the pool */
+    ground_say(screen, "");   /* after the document's widgets went, so its words are not between them in the pool */
     s_unloaded = true;
 }
 
+/* @lv-obj-del FN1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
 void lumilang_unload_notice(const char *notice)
 {
-    lv_obj_t *label = s_unloaded ? lv_obj_get_child(lv_screen_active(), 0) : NULL;
-    if (label && strcmp(text_get(label), notice)) text_set(label, notice);
+    if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) lv_obj_invalidate(lv_screen_active());
 }
 
 void lumilang_resume(void)
 {
     s_unloaded = false;
+    lv_free(s_said);
+    s_said = NULL;
     if (s_hid_top) lv_obj_remove_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
     s_hid_top = false;
 }
@@ -1699,7 +1765,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     if (err == LUMILANG_OK) lv_obj_update_layout(parent);
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK) err = built_room(parent, p, report->nodes, mark);
+    if (err == LUMILANG_OK) err = built_room(parent, report->nodes, mark);
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         sheet_clear(parent, true);
@@ -2025,6 +2091,12 @@ bool lumilang_display_size(int *width, int *height)
     *width = (int) lv_display_get_horizontal_resolution(display);
     *height = (int) lv_display_get_vertical_resolution(display);
     return true;
+}
+
+void lumilang_redraw(void)
+{
+    int width, height;
+    if (lumilang_display_size(&width, &height)) lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
 }
 
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
