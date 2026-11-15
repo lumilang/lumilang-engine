@@ -59,7 +59,7 @@ static focus_stop_t stop_at(uint32_t index)
 /* @cost O(1) per call; as sheet_of */
 static int stop_layer(focus_stop_t stop)
 {
-    const struct sheet_slot *sheet = stop.tree && stop.tree->root == s_layers.plane ? sheet_of(stop.tree->doc) : NULL;
+    const struct sheet_slot *sheet = stop.tree && tree_contained(stop.tree) ? sheet_of(stop.tree->doc) : NULL;
     return sheet ? (int) (sheet - s_sheets) : -1;
 }
 
@@ -67,14 +67,9 @@ static int stop_layer(focus_stop_t stop)
 /* @cost O(depth) per call; as tree_focus_layer_top */
 static int32_t stop_place(focus_stop_t stop) { return stop.tree ? (stop_layer(stop) + 1) * 65536 + tree_focus_layer_top(stop) : 0; }
 
-/* Whether the stop is a record of the screen `parent`; on the system layer, a record of the layer being built, not of
- * the layers already up there (the navigation bar). */
+/* Whether the stop is a record of `tree`: a screen's, or the layer's being built, not those already up (the bar). */
 /* @lv-obj-del KL1 stop_on.arm: lv_obj_get_screen -> stop_on */
-static bool stop_on(focus_stop_t stop, lv_obj_t *parent)
-{
-    if (parent == s_layers.plane) return s_layers.loading && stop.tree->doc == s_sheets[s_layers.loading - 1].p.doc;
-    return tree_focus_root(stop) == parent;
-}
+static bool stop_on(focus_stop_t stop, const tree_t *tree) { return stop.tree == tree; }
 
 /* Whether the stop is a record, not the root, of the group layer's tree being walked. */
 static bool stop_in_group(focus_stop_t stop) { return stop.tree == s_enter && stop.record; }
@@ -99,7 +94,7 @@ typedef struct { uint8_t cls, n; uint16_t at[OKEY_DEPTH + 1]; } okey_t;
 /* @lv-obj-del KL1 okey_of.arm: lv_obj_get_parent*3 lv_obj_get_index -> okey_of */
 static void okey_of(focus_stop_t stop, okey_t *k)
 {
-    k->cls = in_group(stop) ? 2 : tree_focus_root(stop) == lv_screen_active() ? 0 : 1;
+    k->cls = in_group(stop) ? 2 : tree_contained(stop.tree);   /* a held tree not a layer's is the screen's (tree_focus_holds) */
     k->n = (uint8_t) tree_focus_path(stop, k->at, OKEY_DEPTH);
     if (is_group_stop(stop) && s_enter && !s_can_back) k->at[k->n++] = 0xFFFF;   /* the leave stop comes last */
 }
@@ -202,9 +197,9 @@ static uint32_t stop_key(focus_stop_t stop)
 }
 
 /* The member whose id key is `key`, or none; a stop only if `stop`, else also a bar button not entered yet; with `on`,
- * only one on that screen or sheet. */
+ * only one of that screen's or sheet's tree. */
 /* @cost O(stops x (trees x nodes + len)) per call; stops = the record stops, as stop_at */
-static focus_stop_t member_find(uint32_t key, bool stop, lv_obj_t *on)
+static focus_stop_t member_find(uint32_t key, bool stop, const tree_t *on)
 {
     for (uint32_t i = 0, n = key ? stops_count() : 0; i < n; i++) {
         focus_stop_t member = stop_at(i);
@@ -214,15 +209,15 @@ static focus_stop_t member_find(uint32_t key, bool stop, lv_obj_t *on)
     return tree_focus_none();
 }
 
-/* The first stop in tree order on `parent`: what a built screen or sheet hands focus to when it had none to return to. */
+/* The first stop in tree order of `tree`: what a built screen or sheet hands focus to when it had none to return to. */
 /* @cost O(stops x trees x nodes) per call; stops = the record stops, as stop_at */
-static focus_stop_t stop_first(lv_obj_t *parent)
+static focus_stop_t stop_first(const tree_t *tree)
 {
     focus_stop_t first = tree_focus_none();
     okey_t best, k;
     for (uint32_t i = 0, n = stops_count(); i < n; i++) {
         focus_stop_t member = stop_at(i);
-        if (!stop_on(member, parent)) continue;
+        if (!stop_on(member, tree)) continue;
         okey_of(member, &k);
         if (!stop_ok(first) || okey_cmp(&k, &best) < 0) {
             first = member;
@@ -392,18 +387,15 @@ static lv_timer_t *s_epd_settle;
 static void epd_settle_cb(lv_timer_t *t)
 {
     lv_timer_pause(t);
-    lv_display_t *d = lv_display_get_default();
-    if (d) lv_timer_resume(lv_display_get_refr_timer(d));
+    surface_hold(false);
 }
 
 static void epd_hold_refresh(void)
 {
-    lv_display_t *d = lv_display_get_default();
-    lv_timer_t *refr = d ? lv_display_get_refr_timer(d) : NULL;
-    if (s_focus_anim || !refr) return;
+    if (s_focus_anim || !surface_display()) return;
     if (!s_epd_settle) s_epd_settle = lv_timer_create(epd_settle_cb, LUMILANG_EPD_SETTLE_MS, NULL);
     if (!s_epd_settle) return;
-    lv_timer_pause(refr);
+    surface_hold(true);
     lv_timer_reset(s_epd_settle);
     lv_timer_resume(s_epd_settle);
 }
@@ -615,7 +607,7 @@ static focus_was_t focus_was(void)
     if (s_lost.valid) return (focus_was_t) { s_lost.layer, s_lost.layer < 0, s_lost.id };
     focus_stop_t f = focused();
     if (!stop_ok(f)) return (focus_was_t) { -1, false, "" };
-    return (focus_was_t) { -1, stop_on(f, lv_screen_active()), tree_focus_id(f, record_id, sizeof record_id) };
+    return (focus_was_t) { -1, stop_on(f, surface_tree()), tree_focus_id(f, record_id, sizeof record_id) };
 }
 
 /* What focus was on, kept in s_fb.want when this build is where it may return: the same document, or its layer again. */
@@ -630,24 +622,25 @@ static void focus_want(uint64_t fp, bool record)
 
 /* The stop a built screen hands focus to: the one it had, else the opener of a sheet the build took, else its first. */
 /* @cost O(stops x trees x nodes) per screen build; as member_find and stop_first */
-static focus_stop_t focus_end_target(lv_obj_t *parent, int32_t place)
+static focus_stop_t focus_end_target(const tree_t *built, int32_t place)
 {
-    focus_stop_t match = member_find(focus_key(s_fb.want), false, parent);
-    if (!stop_ok(match)) match = member_find(opener_of(place), false, parent);
-    return stop_ok(match) ? match : stop_first(parent);
+    focus_stop_t match = member_find(focus_key(s_fb.want), false, built);
+    if (!stop_ok(match)) match = member_find(opener_of(place), false, built);
+    return stop_ok(match) ? match : stop_first(built);
 }
 
-/* A built screen takes focus. */
+/* The screen or layer built from `doc` takes focus. */
 /* @cost O(looks x entries x tracks x node_sets) per screen build; as focus_end_target and focus_on */
 /* @lv-obj-del FG1 focus_prune: lv_obj_get_screen -> focus_end */
-static void focus_end(lv_obj_t *parent, bool record)
+static void focus_end(const luminode_doc_t *doc, bool record)
 {
     int32_t place = s_lost.valid ? s_lost.place : 0;   /* the focused stop was on a sheet that went */
     s_lost.valid = false;
     if (!s_fb.placing) return;
     s_fb.placing = false;
-    if (record) tree_focus_screen(parent);   /* the trees on this screen hold record stops */
-    focus_stop_t to = focus_end_target(parent, place);
+    const tree_t *built = tree_focus_built(doc);
+    if (record) tree_focus_page(built);
+    focus_stop_t to = focus_end_target(built, place);
     bool group = s_layers.loading && s_layers.loading == s_group + 1;
     if (stop_ok(to) && (s_fb.want[0] || !group)) focus_on(to);   /* the bar drawn again takes focus only to give it back */
     else if (stop_ok(focused())) focus_move(focused());
@@ -659,6 +652,6 @@ static void focus_end(lv_obj_t *parent, bool record)
 static void focus_stops_came(void)
 {
     if (!tree_focus_came() || !s_keys || stop_ok(focused())) return;
-    focus_stop_t first = stop_first(lv_screen_active());
+    focus_stop_t first = stop_first(surface_tree());
     if (stop_ok(first)) focus_on(first);
 }
