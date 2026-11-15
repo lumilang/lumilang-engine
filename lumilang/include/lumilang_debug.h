@@ -12,11 +12,6 @@
  * builds only (LUMILANG_DEBUG_HOOKS, beside tools/lumilangdump): a shipped image has neither. @req WEB-22 */
 extern void (*lumilang_built_hook)(void);
 #endif
-/* The flow's own timing state (its lv_anim_t's current position and the
- * loop it is currently running), for a caller checking that a resumed
- * session keeps it continuous rather than inferring it from pixels. False
- * for a node that is not a line or has no active flow. @req UI-36 */
-bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
 #if LUMILANG_TREE_DUMP
 /* Records: line `id`'s flow as its dots are drawn, the phase on the LVGL tick (it runs on past loop_ms, which a reader
  * takes modulo) and the loop's period; false for no flowing line of that name. @req UI-36 */
@@ -113,8 +108,6 @@ typedef struct {
 /* The sides the last routing found too short for the connectors on them
  * (spread evenly and touching there); the count, `out` filled to `cap`. */
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
-/* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
-bool lumilang_node_value(lv_obj_t *obj, int32_t *out);
 
 /* The verbs a node emits, or NULL for a node that emits nothing.
  *
@@ -149,8 +142,7 @@ const char *lumilang_node_note(lv_obj_t *obj);
 /* A virtualised `each` container's current state: what lumilang/TREEDUMP.md's
  * "A virtualised container" calls the nine fields, minus `virt` itself
  * (`paged` says the same thing as a bool, since a node either has this
- * struct or does not). NULL from lumilang_node_virt() for a node that is not
- * one. @req UI-15 */
+ * struct or does not), as lumilang_tree_scroll_debug() gives its window. @req UI-15 */
 typedef struct {
     bool paged;                 /* false: "scroll", true: "page" */
     int  items;                 /* N, the logical count after each.max */
@@ -160,8 +152,6 @@ typedef struct {
     int  offset, offset_max;    /* device pixels for scroll, a page index for page */
 } lumilang_virt_t;
 
-const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
-
 /* Records by the document's ids, for the harnesses and the fuzz scripts (lumilang_tree_dump.inc): a shown record's box,
  * false none; a scroller, NULL none; that scroller put at `offset` px held to its content, its last offset returned;
  * the records of the trees alive. */
@@ -169,14 +159,6 @@ bool lumilang_tree_find_debug(const char *id, size_t length, lv_area_t *box);
 void *lumilang_tree_scroller_debug(const char *id, size_t length);
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
 uint32_t lumilang_tree_records_debug(void);
-
-/* A node that paints its own fill (UI-134): its near and far stop, for the ground a label over it is graded on. */
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop);
-
-/* One item's template, laid out once at its own origin (item 0, always) -
- * NULL for a container that is not virtualised, or has nothing bound. The
- * tree dump's `@@TEMPLATE`/`@@TW` block. @req UI-15 */
-lv_obj_t *lumilang_node_template(lv_obj_t *obj);
 
 /* Which of the six type roles a face is, or "" for one this build did not
  * compile. The tree dump carries it so a contrast floor can be stated per
@@ -209,10 +191,6 @@ int  lumilang_values_debug(int *n_keys);
 extern uint32_t lumilang_shapes_drawn;
 /* Test-only, since boot: `cache` copies drawn and blitted (UI-94). */
 extern uint32_t lumilang_cache_fills, lumilang_cache_blits;
-/* Test-only, since boot: copies of what lies under a moving look drawn and blitted (UI-94). */
-extern uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
-/* Test-only, since boot: backdrops the cache policy had no room for, drawn without one (UI-94). */
-extern uint32_t lumilang_backdrop_refused;
 /* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
 size_t lumilang_cache_debug_bytes(void);
 /* Test-only: what the scaled copies of still images hold now, and since boot the draws from a copy, the copies made,

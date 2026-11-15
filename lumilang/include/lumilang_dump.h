@@ -27,17 +27,13 @@ void lumilang_dump_panel(void);
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
 
-/* A text field and the keyboard's keys, which draw themselves and have no widget each: what a field shows (a
- * password's bullets); the keys of the keyboard's sheet, each one's area and name (in the records-only build the sheet
- * is no object: NULL asks for its keys). @req UI-106 */
-const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
+/* The keyboard's keys, which draw themselves and have no widget each: each one's area and name; the sheet is no
+ * object, NULL asks for its keys. @req UI-106 */
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
 
 /* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
 bool lumilang_text_is(lv_obj_t *object);
-/* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
-bool lumilang_image_is(lv_obj_t *object);
 /* One text's worth of scratch for the LVGL task: a cut text being drawn. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
@@ -83,7 +79,8 @@ typedef struct {
     bool hidden, clickable, enabled, checked, pressed, grounded;
     bool focused, edited, dragging;   /* the keypad's focus is on it, its value is being edited, a drag has it */
     int ring;         /* the focus ring's width while it shows, as an object's row has it; 0 none */
-    bool drag;        /* a drag's record: its finger is the drag's, and a gesture strip keeps away from it */
+    bool drag;        /* a drag's record: its finger is the drag's */
+    bool strip_claimed;   /* a drag or `touch-action: none`: a gesture strip keeps away from it (UI-4) */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
     int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
     const char *tap, *hold, *change;   /* the verbs its tap, hold and change report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */

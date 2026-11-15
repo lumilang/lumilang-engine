@@ -29,18 +29,42 @@ typedef struct {
 } shape_paint_t;
 #define SHAPE_PATH_RADIUS INT16_MIN   /* a box's radius no class gives: the box is a path's (lumilang_path.inc) */
 
+/* An area in int16 px, as shapes, records and frames keep one; lv_area_t only where LVGL takes it. */
+typedef struct { int16_t x1, y1, x2, y2; } area16_t;
+
+static __attribute__((noinline)) area16_t area16_clamped(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    return (area16_t) { to_i16(x1), to_i16(y1), to_i16(x2), to_i16(y2) };
+}
+
+/* `area` in int16; a side past +-32767 px is off any glass and stays off it clamped (box_clamped()). */
+LUMIV_INLINE area16_t area16(const lv_area_t *area)
+{
+    uint32_t past = ((uint32_t) area->x1 + 0x8000u) | ((uint32_t) area->y1 + 0x8000u) | ((uint32_t) area->x2 + 0x8000u)
+                  | ((uint32_t) area->y2 + 0x8000u);
+    if (past > 0xFFFFu) return area16_clamped(area->x1, area->y1, area->x2, area->y2);
+    return (area16_t) { (int16_t) area->x1, (int16_t) area->y1, (int16_t) area->x2, (int16_t) area->y2 };
+}
+
+LUMIV_INLINE lv_area_t area_wide(area16_t area) { return (lv_area_t) { area.x1, area.y1, area.x2, area.y2 }; }
+
+static bool fits16_area(const lv_area_t *area)
+{
+    return area->x1 >= INT16_MIN && area->y1 >= INT16_MIN && area->x2 <= INT16_MAX && area->y2 <= INT16_MAX;
+}
+
 typedef struct {
     uint16_t node, rbind;       /* the template, and its repeat's `binding` */
     uint8_t i, total;
     bool hidden, vis;
     uint8_t box_dyn, paint_dyn, pts_dyn;   /* what each part reads: READ_STATE | READ_TICK, the box's with BOX_STILL */
     uint8_t rep;                /* 1 + its entry in g->rep, which carries an outer repeat's index (0: none) */
-    lv_area_t box, drawn;       /* in the group's content box; `drawn` what it paints, when `vis` */
+    area16_t box, drawn;        /* in the group's content box; `drawn` what it paints, when `vis` */
     shape_paint_t paint;
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
 } shape_t;  /* .total's uint8_t fit is asserted at LUMILANG_REPEAT_MAX_COUNT's #define */
 
-/* A shape kept as what it paints, in place of its shape_t (72 B, 76 with lights) and line_draw_t: packed points, a box
+/* A shape kept as what it paints, in place of its shape_t (56 B, 60 with lights) and line_draw_t: packed points, a box
  * with no gradient, or a text. `reads`: its box's READ_*, the paint's shifted by 2; one that reads is evaluated through a
  * stack shape_t (shape_load()). Every kind starts with `rep` (1 + its g->rep entry, 0 none) and `bits` (ST_STILL, a
  * line's n and ST_KEPT; a box's `fill-glow-at` from bit 1). A line's `pts` is its points' document node or, with
@@ -61,6 +85,12 @@ typedef struct {
 _Static_assert(sizeof(void *) != 4 || sizeof(shape_st_t) == 28, "shape_st_t is 28 B on a 32-bit target");
 enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 #define ST_TEXT (ST_BOX | ST_CLOSED)   /* no box is closed: the pair marks a text record */
+
+/* A record's box from a shape's. */
+LUMIV_INLINE void record_box_take(shape_st_t *record, area16_t box)
+{
+    record->x1 = box.x1, record->y1 = box.y1, record->x2 = box.x2, record->y2 = box.y2;
+}
 #define BOX_STILL 4u   /* in box_dyn: only `hidden` reads; `at`, `width` and `height` read nothing, so the box holds */
 #define ST_STILL 1u    /* in a record's bits: BOX_STILL */
 #define ST_UNREAD 2u   /* in a text record's bits: hidden since it was built, so nothing of it read yet (no room, paint or size) */
@@ -70,7 +100,6 @@ enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
 
 static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
-static inline bool st_box(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_BOX; }
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
 /* The first of a record's pairs in group_kept(), KEPT_FINE set for floats, or -1 if its points are a document node's (or it
  * is a box or a text). */
@@ -268,9 +297,7 @@ static int32_t group_line_space(const shapes_t *group)
 /* A run's instance as this refresh placed it: what it paints in the group's content box (x2 < x1: nothing), its box,
  * and its pixels at px[at]. `cut`: the screen area outside which instances were noted empty, not placed (x2 < x1: none
  * was), so the frame serves a draw clipped inside it. */
-typedef struct { int16_t x1, y1, x2, y2; } area16_t;
 typedef struct { area16_t drawn, box; uint16_t at; } frame_place_t;
-LUMIV_INLINE lv_area_t area_wide(area16_t area) { return (lv_area_t) { area.x1, area.y1, area.x2, area.y2 }; }
 struct shapes_frame { frame_place_t *place; uint16_t *slot; area16_t cut; int16_t px[]; };   /* slot[run]: its first place, then each run's span */
 
 /* The group's cap_bind `binding` slots, right after it in its block; a group with runs keeps after them its frame's
@@ -603,10 +630,10 @@ static bool value_ticks(const shapes_t *g, lumiv_t v)
     return false;
 }
 
-/* A box shape_keep() clamped: its size cannot be read back from it. */
-static bool box_clamped(const lv_area_t *a)
+/* A box area16() clamped: its size cannot be read back from it. */
+static bool box_clamped(const area16_t *a)
 {
-    return a->x1 <= INT16_MIN || a->y1 <= INT16_MIN || a->x2 >= INT16_MAX || a->y2 >= INT16_MAX;
+    return a->x1 == INT16_MIN || a->y1 == INT16_MIN || a->x2 == INT16_MAX || a->y2 == INT16_MAX;
 }
 
 /* A side of `sh`'s box on a frame, where only `tick` moved: one reading no `tick` and easing nothing is the box's own.
@@ -656,7 +683,8 @@ static void at_past_edge(const ctx_t *context, const shapes_t *group, lumiv_t at
 /* Where a shape of `width` x `height` px sits in its group: its `anchor` (the point of its own box, in percent, default its
  * centre) on its `at`; an `at` expression reads the group's laid-out size as `w` and `h` (px). @req UI-31 */
 /* @cost O(at) per shape; as at_pos */
-static lv_area_t shape_at_box(const ctx_t *context, const shapes_t *group, lumiv_t node, int32_t width, int32_t height, int32_t index, int32_t total)
+static void shape_at_box(const ctx_t *context, const shapes_t *group, lumiv_t node, int32_t width, int32_t height, int32_t index, int32_t total,
+                         area16_t *box)
 {
     int32_t dx = 0, dy = 0, ax = width / 2, ay = height / 2;
     lumiv_t at = lumiv_get(node, LUMIK_AT), anchor = lumiv_get(node, LUMIK_ANCHOR);
@@ -670,7 +698,7 @@ static lv_area_t shape_at_box(const ctx_t *context, const shapes_t *group, lumiv
     }
     s_group_width = -1;
     int32_t x = group->layout_width / 2 - ax + dx, y = group->layout_height / 2 - ay + dy;
-    return (lv_area_t) { x, y, x + width - 1, y + height - 1 };
+    *box = area16(&(lv_area_t) { x, y, x + width - 1, y + height - 1 });
 }
 
 /* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. A `frame` re-reads the sides only
@@ -686,7 +714,7 @@ static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, bo
         w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->layout_width, sh->i, sh->total);
         h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->layout_height, sh->i, sh->total);
     }
-    sh->box = shape_at_box(c, g, node, w, h, sh->i, sh->total);
+    shape_at_box(c, g, node, w, h, sh->i, sh->total, &sh->box);
 }
 
 /* A line's turn read again, as its points are: inlined into each caller, so the double the value language reads `rotate`
@@ -709,20 +737,38 @@ static bool shape_points(ctx_t *c, shape_t *sh)
     return line_project(ld, w, h);
 }
 
+#if LUMILANG_SHADOW
+/* `drawn` grown by `sh`'s shadow; out of line, so shape_bounds() keeps no area in memory. */
+static __attribute__((noinline)) area16_t shape_shadow_drawn(const shape_t *sh, lv_area_t drawn)
+{
+    shadow_area(sh->paint.shadow_x, sh->paint.shadow_y, sh->paint.shadow_grow, &drawn, sh->ld && !sh->ld->closed ? sh->ld->width / 2 : 0);
+    return area16_clamped(drawn.x1, drawn.y1, drawn.x2, drawn.y2);
+}
+#endif
+
 /* What a shape paints, in the group's content box, into `drawn`; `vis` false if nothing. */
 /* @cost O(pts) per shape; pts <= 32 */
 LUMILANG_HOT static void shape_bounds(shape_t *sh)
 {
     sh->vis = !sh->hidden && (sh->ld ? sh->ld->n >= 2 : sh->box.x2 >= sh->box.x1 && sh->box.y2 >= sh->box.y1);
     if (!sh->vis) return;
-    sh->drawn = sh->box;
-    if (sh->ld) {
-        sh->drawn = line_bounds(sh->ld);
-        line_paint_box(sh->ld, &sh->box, &sh->drawn, false);
-    }
+    if (!sh->ld) {
+        sh->drawn = sh->box;
 #if LUMILANG_SHADOW
-    if (sh->paint.shadow) shadow_area(sh->paint.shadow_x, sh->paint.shadow_y, sh->paint.shadow_grow, &sh->drawn, sh->ld && !sh->ld->closed ? sh->ld->width / 2 : 0);
+        if (sh->paint.shadow) sh->drawn = shape_shadow_drawn(sh, area_wide(sh->box));
 #endif
+        return;
+    }
+    lv_area_t points = line_bounds(sh->ld);
+    int32_t m = line_paint_reach(sh->ld, false);
+    lv_area_t drawn = { points.x1 + sh->box.x1 - m, points.y1 + sh->box.y1 - m, points.x2 + sh->box.x1 + m, points.y2 + sh->box.y1 + m };
+#if LUMILANG_SHADOW
+    if (sh->paint.shadow) {
+        sh->drawn = shape_shadow_drawn(sh, drawn);
+        return;
+    }
+#endif
+    sh->drawn = area16(&drawn);
 }
 
 /* A record's or a run instance's pixels and bounds, from its packed points: what a draw or an update needs before it
@@ -969,25 +1015,30 @@ static inline const int16_t *run_places(const shapes_run_t *table)
 }
 
 /* Instance `instance`'s box from its run's table, `at` where it keeps its place and size (run_kept_at(), not UINT32_MAX). */
-LUMIV_INLINE lv_area_t run_box_kept(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, uint32_t at)
+LUMIV_INLINE area16_t run_box_kept(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, uint32_t at)
 {
     const int16_t *places = (table->varies & RV_PLACE) ? run_places(table) : NULL;
     const int16_t *sizes = (table->varies & RV_SIZE) ? (const int16_t *) run_part(table, PART_SIZE) : NULL;
     int32_t dx = places ? places[2u * at] : (int32_t) instance * table->step_x;
     int32_t dy = places ? places[2u * at + 1u] : (int32_t) instance * table->step_y;
     int32_t wider = sizes ? sizes[2u * at] : 0, taller = sizes ? sizes[2u * at + 1u] : 0;
-    return (lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx + wider, record->y2 + dy + taller };
+    return (area16_t) { (int16_t) (record->x1 + dx), (int16_t) (record->y1 + dy), (int16_t) (record->x2 + dx + wider),   /* fits: run_read() */
+                        (int16_t) (record->y2 + dy + taller) };
 }
 
 /* Instance `instance`'s box from its run's table; one a text run's table keeps no place of (hidden past the first) on the
  * run's step at the record's size. */
 /* @cost O(instances / 32) per call; as run_kept_at */
-static lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance)
+static void run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, area16_t *box)
 {
     uint32_t at = run_kept_at(table, instance);
-    if (at != UINT32_MAX) return run_box_kept(table, record, instance, at);
+    if (at != UINT32_MAX) {
+        *box = run_box_kept(table, record, instance, at);
+        return;
+    }
     int32_t dx = (int32_t) instance * table->step_x, dy = (int32_t) instance * table->step_y;
-    return (lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx, record->y2 + dy };
+    *box = (area16_t) { (int16_t) (record->x1 + dx), (int16_t) (record->y1 + dy), (int16_t) (record->x2 + dx),   /* fits: run_read() */
+                        (int16_t) (record->y2 + dy) };
 }
 
 /* What a run's table holds for instance `instance` of `count`: whether it is hidden, and its turn (a line's). */
@@ -1065,11 +1116,12 @@ LUMIV_INLINE run_paints_t run_paints_of(const shapes_t *group, const shapes_rep_
  * shape_load()ed, at `box` where the caller read its run_box() (else NULL); false where the table is read per frame
  * (RV_LOOSE), for run_instance(). */
 /* @cost O(pts) per instance; pts <= 16 */
-static bool run_place_at(const shapes_run_t *table, const shape_st_t *record, shape_t *placed, uint32_t instance, const lv_area_t *box)
+static bool run_place_at(const shapes_run_t *table, const shape_st_t *record, shape_t *placed, uint32_t instance, const area16_t *box)
 {
     if (table->varies & RV_LOOSE) return false;
     placed->hidden = run_hidden(table, instance);
-    placed->box = box ? *box : run_box(table, record, instance);
+    if (box) placed->box = *box;
+    else run_box(table, record, instance, &placed->box);
     if (table->varies & RV_PAINT) run_look_apply(placed, run_look_at(table, instance));
     if (placed->ld) placed->ld->rot = run_turn(table, record, instance);
     if (!(table->varies & RV_PIXELS)) {
@@ -1279,8 +1331,8 @@ static void record_project(const shapes_t *group, uint16_t record, line_draw_t *
 /* @cost O(pts) per shape; pts <= 32 */
 static void shape_place_kept(const shapes_t *group, uint16_t record, shape_t *shape)
 {
-    lv_area_t box = shape->box;
-    if (shape->ld) record_project(group, record, shape->ld, box.x2 - box.x1 + 1, box.y2 - box.y1 + 1);
+    const area16_t *box = &shape->box;
+    if (shape->ld) record_project(group, record, shape->ld, box->x2 - box->x1 + 1, box->y2 - box->y1 + 1);
     shape_bounds(shape);
 }
 
@@ -1293,12 +1345,11 @@ static inline __attribute__((always_inline)) void record_place(const shapes_t *g
 }
 
 /* What a record keeps of `shape`, built in repeat entry `entry` (0: none), its points the pairs from `kept` on in
- * group_kept() (-1: its document node's); a box side past +-32767 px is off any glass, and stays off it clamped. */
+ * group_kept() (-1: its document node's). */
 static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, int32_t kept)
 {
     const line_draw_t *line = shape->ld;
-    *record = (shape_st_t) { .node = shape->node, .x1 = to_i16(shape->box.x1), .y1 = to_i16(shape->box.y1),
-                             .x2 = to_i16(shape->box.x2), .y2 = to_i16(shape->box.y2),
+    *record = (shape_st_t) { .node = shape->node, .x1 = shape->box.x1, .y1 = shape->box.y1, .x2 = shape->box.x2, .y2 = shape->box.y2,
                              .reads = (uint8_t) ((shape->box_dyn & 3u) | shape->paint_dyn << 2),
                              .flags = (uint8_t) (shape->hidden ? ST_HIDDEN : 0), .i = shape->i };
     if (!line) {
@@ -2103,7 +2154,7 @@ static void run_instance_look(ctx_t *context, const shapes_t *group, lumiv_t nod
 static void run_instance_read(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node,
                               uint32_t instance, run_known_t *known, const shapes_run_t *held)
 {
-    if (held) placed->box = run_box(held, record, instance);
+    if (held) run_box(held, record, instance, &placed->box);
     else if (!known || !known->box || !instance) shape_box(context, group, node, placed, false, false);
     run_instance_look(context, group, node, placed, known, held, instance);
     const point_runs_t *runs = known ? known->runs : placed->ld ? record_point_runs(group, record) : NULL;
@@ -2144,7 +2195,8 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
     if (run_unplaced(record, placed, instance)) return;
     lv_point_t size = { 0, 0 };
     if (texts) {
-        lv_area_t kept = run_box(texts, record, instance);   /* instance 0's size is the record's: its text is kept */
+        area16_t kept;
+        run_box(texts, record, instance, &kept);   /* instance 0's size is the record's: its text is kept */
         size = (lv_point_t) { kept.x2 - kept.x1 + 1, kept.y2 - kept.y1 + 1 };
     } else {
         char own[LUMILANG_TEXT_MAX];
@@ -2160,8 +2212,8 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
                          group_line_space(group), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
 #endif
     }
-    placed->box = group->layout_width < 0 ? (lv_area_t) { 0, 0, size.x - 1, size.y - 1 }
-                                          : shape_at_box(context, group, node, size.x, size.y, placed->i, placed->total);
+    if (group->layout_width < 0) placed->box = (area16_t) { 0, 0, (int16_t) (size.x - 1), (int16_t) (size.y - 1) };
+    else shape_at_box(context, group, node, size.x, size.y, placed->i, placed->total, &placed->box);
 }
 
 /* Whether `held` keeps all of an instance's box part: a run with no points of its own, or none that what moved reaches. */
@@ -2176,7 +2228,7 @@ static inline bool run_held_whole(const shapes_run_t *held, const run_known_t *k
 static void run_instance_kept(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node,
                               run_known_t *known, const shapes_run_t *held, uint32_t instance)
 {
-    placed->box = run_box(held, record, instance);
+    run_box(held, record, instance, &placed->box);
     if (placed->ld) placed->ld->rot = run_turn(held, record, instance);
     if (placed->ld && (held->varies & RV_PIXELS)) run_pixels_load(held, placed->ld, instance);
     run_instance_look(context, group, node, placed, known, held, instance);
@@ -2426,6 +2478,13 @@ typedef struct {
     uint8_t period;             /* else the period its paints keep: a held table's, where they are its (paint_kept) */
 } run_read_t;
 
+/* Whether an instance's offsets fit int16, and an unplaced one's box, which run_box() rebuilds from them, too. */
+static bool run_offsets_fit(const shape_st_t *record, bool unplaced, int32_t dx, int32_t dy, int32_t wider, int32_t taller)
+{
+    if (dx != (int16_t) dx || dy != (int16_t) dy || wider != (int16_t) wider || taller != (int16_t) taller) return false;
+    return !unplaced || fits16_area(&(lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx, record->y2 + dy });
+}
+
 /* Instance `instance`, `placed`, noted in `read` against `record`, instance 1 setting `made`'s steps; false where its
  * box's size is not the record's or its place leaves int16. */
 static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t instance, shapes_run_t *made, run_read_t *read)
@@ -2437,7 +2496,7 @@ static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t i
     if (instance == 1) *made = (shapes_run_t) { .step_x = (int16_t) dx, .step_y = (int16_t) dy, .turn_step = turn - base };
     int32_t wider = unplaced ? 0 : placed->box.x2 - placed->box.x1 - (record->x2 - record->x1);
     int32_t taller = unplaced ? 0 : placed->box.y2 - placed->box.y1 - (record->y2 - record->y1);
-    if (dx != (int16_t) dx || dy != (int16_t) dy || wider != (int16_t) wider || taller != (int16_t) taller) return false;
+    if (!run_offsets_fit(record, unplaced, dx, dy, wider, taller)) return false;
     read->even &= dx == (int32_t) instance * made->step_x && dy == (int32_t) instance * made->step_y;
     read->turns &= turn == base + (float) instance * made->turn_step;
     read->place[2u * instance] = (int16_t) dx;
@@ -2717,10 +2776,7 @@ static void run_record_keep(shape_st_t *record, const shape_t *placed)
         shape_keep(record, placed, record->c.rep, record_kept_at(record));
         return;
     }
-    record->x1 = to_i16(placed->box.x1);
-    record->y1 = to_i16(placed->box.y1);
-    record->x2 = to_i16(placed->box.x2);
-    record->y2 = to_i16(placed->box.y2);
+    record_box_take(record, placed->box);
     record->flags = (uint8_t) ((record->flags & ~ST_HIDDEN) | (placed->hidden ? ST_HIDDEN : 0));
 }
 
@@ -2822,7 +2878,7 @@ static uint8_t run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, sha
 
 /* ------------------------------------------------------- invalidation --- */
 
-typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;
+typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
 
 static uint32_t area_px(const lv_area_t *a)
 {
@@ -2854,11 +2910,21 @@ LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
     areas_add(d->a, &d->n, LUMILANG_SHAPES_DIRTY, r);
 }
 
+/* A shape's area added to `d`: the list is what LVGL invalidates, in its areas. */
+/* @cost O(areas) per call; as dirty_add */
+static void dirty_add_narrow(shapes_dirty_t *d, const area16_t *r)
+{
+    lv_area_t area = area_wide(*r);
+    dirty_add(d, &area);
+}
+
 /* `a`, from the group's content box to the screen's coordinates. */
 LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t *cc)
 {
     return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 };
 }
+
+LUMIV_INLINE lv_area_t area16_on_screen(area16_t a, const lv_area_t *cc) { return (lv_area_t) { a.x1 + cc->x1, a.y1 + cc->y1, a.x2 + cc->x1, a.y2 + cc->y1 }; }
 
 /* The box `g` is laid out in and drawn from, on the screen: its content box. */
 /* @cost O(hosts) per call; as group_coords */
@@ -2942,7 +3008,7 @@ static void shapes_painted(const shapes_t *g, bool coarse, shapes_dirty_t *dirty
                 break;
             }
             if (!run && !(order & ORD_DYN)) record_place(g, order, shape);
-            if (shape->vis) dirty_add(dirty, &shape->drawn);
+            if (shape->vis) dirty_add_narrow(dirty, &shape->drawn);
         }
     }
 }
@@ -2957,7 +3023,8 @@ static void shapes_rest(shapes_t *g, bool repaint)
             s_mov[i] = s_mov[--s_n_mov];
             break;
         }
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     if (repaint) shapes_painted(g, true, &d);
     free(g->mov);
     g->mov = NULL;
@@ -3268,28 +3335,29 @@ static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
 
 /* A box shape that only moved or resized, its paint unchanged: the strips its moved edges sweep. */
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: four strips, one dirty_add() each */
-static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const lv_area_t *before, const shape_paint_t *paint)
+static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *before, const shape_paint_t *paint)
 {
 #if LUMILANG_LIGHTS
     if (sh->paint.light.glow) return false;   /* every pixel of a light follows its box: it repaints whole */
 #endif
-    if (sh->ld || sh->paint.shadow || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)
-        || !grad_holds(sh->paint.grad_dir, before, &sh->drawn)) return false;
-    int32_t r = held_radius(sh->paint.radius, before, &sh->drawn);
+    if (sh->ld || sh->paint.shadow || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)) return false;
+    lv_area_t from = area_wide(*before), to = area_wide(sh->drawn);
+    if (!grad_holds(sh->paint.grad_dir, &from, &to)) return false;
+    int32_t r = held_radius(sh->paint.radius, &from, &to);
     if (r < 0) return false;
     int32_t reach = LV_MAX(r, sh->paint.border_w) + 1;
     lv_area_t e[4];
-    for (int i = 0, n = edge_strips(before, &sh->drawn, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
+    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
     return true;
 }
 
 /* What a shape that moved repaints: the strips a box swept, else the area it left and the area it took. */
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: at most four dirty_add() calls */
-static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const lv_area_t *before, const shape_paint_t *paint)
+static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const area16_t *before, const shape_paint_t *paint)
 {
     if (had && sh->vis && box_reshaped(d, sh, before, paint)) return;
-    if (had) dirty_add(d, before);
-    if (sh->vis) dirty_add(d, &sh->drawn);
+    if (had) dirty_add_narrow(d, before);
+    if (sh->vis) dirty_add_narrow(d, &sh->drawn);
 }
 
 /* ------------------------------------------------------------ texts --- */
@@ -3363,11 +3431,9 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
 /* @cost O(at) per text; as at_pos */
 static void shape_text_place(ctx_t *context, const shapes_t *group, lumiv_t node, shape_st_t *record)
 {
-    lv_area_t box = shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, record->i,
-                                 repeat_total_of(context));
-    *record = (shape_st_t) { .node = record->node, .x1 = to_i16(box.x1), .y1 = to_i16(box.y1), .x2 = to_i16(box.x2),
-                             .y2 = to_i16(box.y2), .flags = record->flags, .reads = record->reads, .i = record->i,
-                             .t = record->t };
+    area16_t box;
+    shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, record->i, repeat_total_of(context), &box);
+    record_box_take(record, box);
 }
 
 /* A text record's `hidden`, and while shown what it reads; true if either changed. */
@@ -3392,7 +3458,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     shape_t view;
     shape_place(shape_load(group, k, &view, NULL));   /* a text record is a box: no line room is written */
     bool had = view.vis;
-    lv_area_t before = view.drawn;
+    area16_t before = view.drawn;
     lumiv_t node = lumiv_at_scope(group->doc, record->node, group->scope);
     repeat_scope_t scope = { view.total > 0, view.i, view.total, lumiv_at_scope(group->doc, view.rbind, group->scope) };
     repeat_scope_swap(context, &scope);
@@ -3412,14 +3478,16 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     moved |= memcmp(&before, &now.drawn, sizeof before) != 0;
     shapes_cache_moved(group, k, moved, all);
     if (!moved || all) return;
-    if (had) dirty_add(dirty, &before);
-    if (now.vis) dirty_add(dirty, &now.drawn);
+    if (had) dirty_add_narrow(dirty, &before);
+    if (now.vis) dirty_add_narrow(dirty, &now.drawn);
 }
 
-/* Whether shape `k` of `g` is a text record: only a group holding one looks. */
-static inline bool shape_is_text(const shapes_t *g, uint16_t k)
+/* Shape `k` of `g` if it is a text record, else NULL: only a group holding one looks. */
+static inline const shape_st_t *shape_text_record(const shapes_t *g, uint16_t k)
 {
-    return g->kinds && !(g->ord[k] & ORD_DYN) && st_text(&g->st[g->ord[k]]) && !record_run(g, &g->st[g->ord[k]]);
+    if (!g->kinds || (g->ord[k] & ORD_DYN)) return NULL;
+    const shape_st_t *record = &g->st[g->ord[k]];
+    return st_text(record) && !record_run(g, record) ? record : NULL;
 }
 
 /* Instance `instance`'s paint in `table` of `count`, or its `record`'s where the table names none. */
@@ -3467,13 +3535,15 @@ static bool run_paint_same(const shapes_run_t *before, const shape_st_t *was, co
 static bool run_repaint_text(const shape_st_t *was, const shapes_run_t *before, const shape_st_t *record, const shapes_run_t *now,
                              uint32_t count, uint32_t instance, shapes_dirty_t *dirty)
 {
-    lv_area_t left = run_box(before, was, instance), took = run_box(now, record, instance);
+    area16_t left, took;
+    run_box(before, was, instance, &left);
+    run_box(now, record, instance, &took);
     bool hidden_was = run_hidden(before, instance), hidden_now = run_hidden(now, instance);
     bool same = !memcmp(&left, &took, sizeof left) && !strcmp(run_text_at(before, count, instance), run_text_at(now, count, instance))
              && was->t.role == record->t.role && lv_color_eq(was->t.color, record->t.color) && was->t.opa == record->t.opa;
     if (run_unseen(hidden_was, hidden_now, same)) return false;   /* nothing painted changes */
-    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add(dirty, &left);
-    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add(dirty, &took);
+    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add_narrow(dirty, &left);
+    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add_narrow(dirty, &took);
     return true;
 }
 
@@ -3491,7 +3561,7 @@ static bool run_line_same(const shapes_run_t *before, const shape_st_t *was, con
  * own pixels where the table keeps them, else the template's turned and projected in its box `took`. */
 /* @cost O(pts) per instance; pts <= 16 */
 static bool run_repaint_points(const shapes_run_t *before, const shapes_run_t *now, const shape_st_t *record, line_draw_t *line,
-                               const lv_area_t *took, uint32_t instance)
+                               const area16_t *took, uint32_t instance)
 {
     line->rot = run_turn(now, record, instance);
     if (!(now->varies & RV_PIXELS)) return line_project(line, took->x2 - took->x1 + 1, took->y2 - took->y1 + 1);
@@ -3510,7 +3580,9 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
     if (st_text(record)) return run_repaint_text(was, before, record, now, run_instances(record_run(group, record)), instance, dirty);
     bool hidden_was = run_hidden(before, instance), hidden_now = run_hidden(now, instance);
     if (run_unseen(hidden_was, hidden_now, same == (RUN_SAME_BOX | RUN_SAME_PAINT))) return false;   /* kept: only a hiding moves */
-    lv_area_t left = run_box(before, was, instance), took = run_box(now, record, instance);
+    area16_t left, took;
+    run_box(before, was, instance, &left);
+    run_box(now, record, instance, &took);
     bool box_same = !memcmp(&left, &took, sizeof left);
     shapes_look_t paint_was, paint_now;
     bool paint_same = run_paint_same(before, was, now, record, instance, &paint_was, &paint_now);
@@ -3519,7 +3591,7 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
     shape_t view;
     shape_ld_t points;
     shape_t *placed = shape_load(group, shape, &view, &points);
-    lv_area_t drawn;
+    area16_t drawn;
     bool had;
     if (in_place) {   /* only its hiding changed: placed once, as shown */
         run_place_at(now, record, placed, instance, NULL);
@@ -3614,7 +3686,7 @@ static bool shape_update_kept(ctx_t *context, shapes_t *group, uint16_t shape, b
         run_update(context, group, shape, all, frame, named, dirty);
         return true;
     }
-    if (!shape_is_text(group, shape)) return false;
+    if (!shape_text_record(group, shape)) return false;
     shape_text_update(context, group, shape, all, frame, named, dirty);
     return true;
 }
@@ -3667,7 +3739,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     if (!shape_due(sh, all, frame, named)) return;
     if (!is_dyn && !all) record_place(g, g->ord[k], sh);   /* what it painted, to invalidate */
     bool had = sh->vis;
-    lv_area_t before = sh->drawn;
+    area16_t before = sh->drawn;
     shape_paint_t paint = sh->paint;
     s_trace_key_read = shapes_trace;
     s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
@@ -3729,7 +3801,8 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     g->pre_moved = false;
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
     if (!moved) return 0;
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     s_shapes_moved = false;
     for (uint16_t k = 0; k < g->n; k++)
         if (!keyed || shape_keyed(g, k, moved, g->fickle ? 0xFF : names)) shape_update(&c, g, k, all, frame, named, keyed ? &moved : NULL, &d);
@@ -3738,8 +3811,6 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     dirty_flush(g, &d);
     return d.n;
 }
-
-static shapes_t *shapes_of(lv_obj_t *o);
 
 static shapes_t *s_shapes_pending;
 
@@ -3773,22 +3844,6 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 
 static lumiv_t shapes_state(const shapes_t *g);
 
-/* Refreshes a group's copy outlives its last move: 1.5 s, so a reading patched each second eases over a copy kept. */
-#define LUMILANG_SHAPES_BD_LINGER 45
-
-/* A group an ease moves keeps a copy of what lies under it, as a moving look does (UI-94): each frame of the move blits
- * that and draws the group, not every layer under it again; dropped LUMILANG_SHAPES_BD_LINGER refreshes after its last
- * move. */
-/* @cost O(backdrops) per call; as bd_want */
-static void shapes_backdrop(const shapes_t *g)
-{
-#if LUMILANG_RECORDS
-    if (SHAPES_HOSTED(g)) return;   /* a record screen keeps no copy of what lies under a group */
-#endif
-    bd_want(g->obj);
-    bd_linger(g->obj, LUMILANG_SHAPES_BD_LINGER);
-}
-
 /* @cost O(groups x shapes x ptx x instr) per frame; groups pended this frame, shapes <= 1024 each */
 static void shapes_flush_pending(void)
 {
@@ -3797,7 +3852,7 @@ static void shapes_flush_pending(void)
         s_shapes_frame = g->tick;
         s_shapes_pending = g->next;
         g->pending = false;
-        if (shapes_update(g, shapes_state(g), false, !g->child_eased, false) && !g->tick) shapes_backdrop(g);
+        shapes_update(g, shapes_state(g), false, !g->child_eased, false);
         g->child_eased = false;
     }
     s_shapes_frame = false;
@@ -3971,10 +4026,10 @@ static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, cons
 }
 #endif
 
-/* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
+/* @cost O(pts x rows x w) per shape draw; as line_draw_in */
 LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
-    lv_area_t a = area_on_screen(&sh->box, cc);
+    lv_area_t a = area16_on_screen(sh->box, cc);
 #if LUMILANG_LIGHTS
     if (!sh->ld && sh->paint.light.glow) {
         shape_draw_light(layer, &sh->paint, &a);
@@ -4016,10 +4071,10 @@ static bool shapes_resized(lv_obj_t *o, int32_t *lay_w, int32_t *lay_h)
 static bool shapes_layout(shapes_t *g)
 {
     lv_area_t box, coords;
-    shapes_box(g, &box);
 #if LUMILANG_RECORDS
-    group_coords(g, &coords, NULL);
+    group_coords(g, &coords, &box);
 #else
+    shapes_box(g, &box);
     lv_obj_get_coords(g->obj, &coords);
 #endif
     g->inset_x = (int16_t) (box.x1 - coords.x1);
@@ -4153,7 +4208,7 @@ LUMILANG_HOT static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *on
     shape_t *sh = shape_load(g, k, one, b);
     if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);   /* a record: its pixels, in this call's stack */
     if (!sh->vis) return NULL;
-    lv_area_t abs = area_on_screen(&sh->drawn, cc);
+    lv_area_t abs = area16_on_screen(sh->drawn, cc);
     return line_area_clip(&abs, clip) ? sh : NULL;
 }
 
@@ -4258,28 +4313,20 @@ static bool shapes_hold(shapes_t *group)
 
 #define FRAME_BYTES_MAX 16384u   /* past it a refresh places each instance per band, as with no frame */
 
-static area16_t area16(const lv_area_t *area) { return (area16_t) { (int16_t) area->x1, (int16_t) area->y1, (int16_t) area->x2, (int16_t) area->y2 }; }
-
-static bool fits16_area(const lv_area_t *area)
-{
-    return area->x1 >= INT16_MIN && area->y1 >= INT16_MIN && area->x2 <= INT16_MAX && area->y2 <= INT16_MAX;
-}
-
-/* `placed` noted in `place`, its pixels from px[*at] on; false where a place or pixel leaves int16. */
+/* `placed` noted in `place`, its pixels from px[*at] on; false where a pixel leaves int16. */
 /* @cost O(pts) per instance; pts <= 16 */
 static bool frame_note(struct shapes_frame *frame, frame_place_t *place, const shape_t *placed, uint16_t *at)
 {
     *place = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *at };
     if (!placed->vis) return true;
-    if (!fits16_area(&placed->drawn) || !fits16_area(&placed->box)) return false;
     for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++) {
         lv_point_precise_t pixel = placed->ld->pt[point];
         if (pixel.x < INT16_MIN || pixel.x > INT16_MAX || pixel.y < INT16_MIN || pixel.y > INT16_MAX) return false;
         frame->px[(*at)++] = (int16_t) pixel.x;
         frame->px[(*at)++] = (int16_t) pixel.y;
     }
-    place->drawn = area16(&placed->drawn);
-    place->box = area16(&placed->box);
+    place->drawn = placed->drawn;
+    place->box = placed->box;
     return true;
 }
 
@@ -4334,11 +4381,11 @@ static void frame_cull_open(frame_cull_t *cull, const shapes_run_t *table, const
 }
 
 /* True if box `box` of an instance of `record` paints nothing in `cull`'s area: a box's or a text's `drawn` is its box. */
-static inline bool box_outside(lv_area_t box, const shape_st_t *record, const frame_cull_t *cull)
+static inline bool box_outside(area16_t box, const shape_st_t *record, const frame_cull_t *cull)
 {
     const lv_area_t *area = &cull->near;
-    if (cull->fixed) lv_area_move(&box, -record->x1, -record->y1);   /* `near` is the record's then */
-    return box.x1 > area->x2 || box.x2 < area->x1 || box.y1 > area->y2 || box.y2 < area->y1;
+    int32_t dx = cull->fixed ? record->x1 : 0, dy = cull->fixed ? record->y1 : 0;   /* `near` is the record's then */
+    return box.x1 - dx > area->x2 || box.x2 - dx < area->x1 || box.y1 - dy > area->y2 || box.y2 - dy < area->y1;
 }
 
 /* True if line instance `instance` of `table`'s run paints nothing in `cull`'s area, told from the table without placing
@@ -4353,7 +4400,8 @@ static bool run_outside(const shapes_run_t *table, const shape_st_t *record, uin
     run_pixels_span(cull->pixels, cull->points, instance, &span);
     int32_t margin = cull->margin[cull->paint ? cull->paint[cull->period ? instance % cull->period : instance] : 0u];
     if (!cull->fixed) {
-        lv_area_t box = run_box(table, record, instance);
+        area16_t box;
+        run_box(table, record, instance, &box);
         lv_area_move(&span, box.x1, box.y1);
     }
     return span.x1 - margin > area->x2 || span.x2 + margin < area->x1 || span.y1 - margin > area->y2 || span.y2 + margin < area->y1;
@@ -4365,7 +4413,7 @@ static bool run_outside(const shapes_run_t *table, const shape_st_t *record, uin
 static shape_t *frame_place(shapes_t *group, ctx_t *context, uint16_t shape, const shapes_run_t *table, const shape_st_t *record,
                             const frame_cull_t *cull, uint32_t instance, uint32_t at, shape_t *placed, shape_t *view, shape_ld_t *line)
 {
-    lv_area_t box;
+    area16_t box;
     bool boxed = record->flags & ST_BOX;
     if (boxed) box = run_box_kept(table, record, instance, at);
     if (cull->on && (boxed ? box_outside(box, record, cull) : run_outside(table, record, instance, cull))) return NULL;
@@ -4451,7 +4499,7 @@ static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_are
     if (!frame) return;
     frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
     frame->slot = (uint16_t *) (frame->place + places);
-    frame->cut = area16(&cut);   /* screen rows and columns */
+    frame->cut = area16_clamped(cut.x1, cut.y1, cut.x2, cut.y2);   /* screen rows and columns */
     ctx_t context;
     shapes_ctx(group, shapes_state(group), &context);
     uint16_t pixels = 0, place = 0;
@@ -4472,17 +4520,16 @@ LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes
                                    const lv_area_t *clip, const run_paints_t *paints)
 {
     if (place->drawn.x2 < place->drawn.x1) return NULL;
-    lv_area_t drawn = area_wide(place->drawn);
-    lv_area_t on_screen = area_on_screen(&drawn, content);
+    lv_area_t on_screen = area16_on_screen(place->drawn, content);
     if (!line_area_clip(&on_screen, clip)) return NULL;
     shape_t *placed = shape_load(group, shape, view, line);
     const int16_t *pixels = frame->px + place->at;
     for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++)
         placed->ld->pt[point] = (lv_point_precise_t) { pixels[2u * point], pixels[2u * point + 1u] };
-    placed->box = area_wide(place->box);
+    placed->box = place->box;
     placed->hidden = false;
     placed->vis = true;
-    placed->drawn = drawn;
+    placed->drawn = place->drawn;
     const shape_st_t *record = &group->st[group->ord[shape]];
     const shapes_run_t *table = paints->table;
     if (paints->looks) run_look_apply(placed, paints->looks + paints->paint[paints->period ? instance % paints->period : instance]);
@@ -4539,7 +4586,7 @@ static __attribute__((noinline)) void held_fill_draw(held_fill_t *h, lv_layer_t 
 }
 
 /* What is held drawn, tested here at each caller: most find nothing held. */
-/* @cost O(rows x w) per call; as held_fill_draw */
+/* @cost O(rows x w) per draw; as held_fill_draw */
 static inline void held_draw(held_fill_t *h, lv_layer_t *layer)
 {
     if (h->n >= 3) held_fill_draw(h, layer);
@@ -4610,7 +4657,7 @@ static __attribute__((noinline)) bool held_join(held_fill_t *h, const line_draw_
 static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     const line_draw_t *ld = sh->ld;
-    lv_area_t a = area_on_screen(&sh->box, cc);
+    lv_area_t a = area16_on_screen(sh->box, cc);
     bool fill = ld && ld->closed && !ld->stroke && ld->n >= 3;
     for (uint8_t i = 0; fill && i < ld->n; i++) fill = fits16((lv_point_precise_t) { ld->pt[i].x + a.x1, ld->pt[i].y + a.y1 });
     if (fill && h->n && lv_color_eq(h->color, ld->fill_color) && h->opa == sh->paint.opa && held_join(h, ld, &a, snap))
@@ -4659,7 +4706,7 @@ LUMILANG_HOT static shape_t *run_in(const shapes_t *group, const struct shapes_f
         shapes_ctx(group, shapes_state(group), &context);
         placed = run_instance(&context, group, shape, instance, view, line);
     }
-    lv_area_t on_screen = area_on_screen(&placed->drawn, content);
+    lv_area_t on_screen = area16_on_screen(placed->drawn, content);
     return placed->vis && line_area_clip(&on_screen, clip) ? placed : NULL;
 }
 
@@ -4837,7 +4884,7 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
 static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t *layer, const lv_area_t *content)
 {
 #if LUMILANG_SHADOW
-    lv_area_t box = area_on_screen(&shape->box, content);
+    lv_area_t box = area16_on_screen(shape->box, content);
     const shadow_t *table = group_shadows(group);
     if (!table) return;
     shadow_t shadow = table[shape->paint.shadow - 1];
@@ -4857,7 +4904,7 @@ LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, 
     if (!placed->ld && placed->paint.radius == SHAPE_PATH_RADIUS) {
         held_draw(held, layer);   /* what lies under it first */
         const path_entry_t *path = path_of(group, placed->node);
-        lv_area_t box = area_on_screen(&placed->box, content);
+        lv_area_t box = area16_on_screen(placed->box, content);
         if (path) path_fill(layer, path, &box, placed->paint.bg, LV_OPA_MIX2(placed->paint.bg_opa, placed->paint.opa));
         LUMILANG_COUNT(lumilang_shapes_drawn++);
         return;
@@ -4888,10 +4935,7 @@ static __attribute__((noinline)) void run_text_loose(shapes_t *group, uint16_t s
     text[0] = '\0';   /* a hidden instance reads none */
     shapes_ctx(group, shapes_state(group), &context);
     shape_t *placed = run_instance_table(&context, group, shape, instance, &view, &line, NULL, &probe);
-    one->x1 = to_i16(placed->box.x1);
-    one->y1 = to_i16(placed->box.y1);
-    one->x2 = to_i16(placed->box.x2);
-    one->y2 = to_i16(placed->box.y2);
+    record_box_take(one, placed->box);
     one->flags = (uint8_t) ((one->flags & ~ST_HIDDEN) | (placed->hidden ? ST_HIDDEN : 0));
     shape_text_draw(group, one, text, false, layer, content);   /* a stack's text: copied */
 }
@@ -4916,10 +4960,7 @@ static void run_text_one(shapes_t *group, uint16_t shape, const shapes_run_t *ta
         run_text_loose(group, shape, instance, &one, layer, content);
         return;
     }
-    one.x1 = to_i16(placed->box.x1);
-    one.y1 = to_i16(placed->box.y1);
-    one.x2 = to_i16(placed->box.x2);
-    one.y2 = to_i16(placed->box.y2);
+    record_box_take(&one, placed->box);
     one.flags &= (uint8_t) ~ST_HIDDEN;
     shape_text_draw(group, &one, run_text_kept(table, count, at), true, layer, content);
 }
@@ -5015,9 +5056,10 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
     held_fill_t held = { .n = 0 };
     shapes_frame(g, cc, &layer->_clip_area);   /* once a refresh */
     for (uint16_t k = from; k < to; k++) {
-        if (shape_is_text(g, k)) {
+        const shape_st_t *text = shape_text_record(g, k);
+        if (text) {
             held_draw(&held, layer);   /* what lies under it first */
-            shape_text_draw(g, &g->st[g->ord[k]], g->text ? g->text + g->st[g->ord[k]].t.text : NULL, true, layer, cc);
+            shape_text_draw(g, text, g->text ? g->text + text->t.text : NULL, true, layer, cc);
             continue;
         }
         const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
@@ -5063,49 +5105,30 @@ static void shapes_cache_stale(shapes_t *g)
 
 static void shapes_cache_drop(shapes_t *g) { cache_px_drop(&g->cache); }
 
-#if LUMILANG_RECORDS
-/* The one colour under the group's box `at`, as cache_base() finds it from its object; a hosted group's from its
- * record (lumilang_tree_compose.inc), which is drawn into `layer`. */
-/* @cost O(trees x hosts + depth x siblings x tracks) per call; as cache_base and s_group_hooks.base */
-static bool group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *at, lv_color_t *base)
-{
-    if (SHAPES_HOSTED(group)) return s_group_hooks.base(group, layer, at, base);
-    return cache_base(group->obj, NULL, at, base);
-}
-
-/* Told once: the group keeps no prefix and draws directly from now on, by its object's id or its record's. `bytes`:
- * the room its copy found none of; 0: nothing plain lies under it. */
+/* Told once: the group keeps no prefix and draws directly from now on, by its record's id. `bytes`: the room its
+ * copy found none of; 0: nothing plain lies under it. */
 /* @cost O(trees x hosts + bytes) per refusal; bytes = the id's; as s_group_hooks.name */
 static void group_cache_refused(const shapes_t *group, size_t bytes)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    const char *name = SHAPES_HOSTED(group) ? s_group_hooks.name(group, id, sizeof id) : cache_name(group->obj);
+    const char *name = s_group_hooks.name(group, id, sizeof id);
     if (bytes) cache_tell_room(name, bytes);
     else cache_tell_base(name);
 }
 
-#endif
 /* Shapes [0, pre) drawn over `base` into the cache. */
 /* @cost O(w x h + shapes x pts x rows x w) per fill; bounded: each draw_range call draws one shape of the prefix */
 static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base, const lv_area_t *cc)
 {
     uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
     if (!cache_px_get(&g->cache, w, h)) {
-#if LUMILANG_RECORDS
         group_cache_refused(g, (size_t) lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565) * h);
-#else
-        cache_tell_room(g->obj, (size_t) lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565) * h);
-#endif
         g->pre = 0;   /* no PSRAM, or none left: this group draws directly from now on */
         return false;
     }
     cache_px_clear(g->cache, base);
     lv_layer_t layer;
-#if LUMILANG_RECORDS
     cache_layer_open(&layer, g->cache, at, group_display(g));
-#else
-    cache_layer_open(&layer, g->cache, at, g->obj);
-#endif
     uint32_t *mov = g->mov;
     g->mov = NULL;   /* the cache outlives a rest's repaint: drawn at full quality */
     for (uint16_t k = 0, parts; k < g->pre; k = (uint16_t) (k + parts)) {   /* a template's parts in one range: instance-major */
@@ -5127,23 +5150,14 @@ static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
     if (!g->pre) return 0;
     lv_area_t at;
     lv_color_t base;
-#if LUMILANG_RECORDS
+    /* @lv-obj-del CA1 shapes_cached.arm: lv_obj_get_coords -> group_coords */
     group_coords(g, &at, NULL);
-    if (!group_base(g, layer, &at, &base)) {
+    if (!s_group_hooks.base(g, layer, &at, &base)) {
         group_cache_refused(g, 0);
         g->pre = 0;
         shapes_cache_drop(g);
         return 0;
     }
-#else
-    lv_obj_get_coords(g->obj, &at);
-    if (!cache_base(g->obj, NULL, &at, &base)) {
-        cache_tell_base(g->obj);
-        g->pre = 0;
-        shapes_cache_drop(g);
-        return 0;
-    }
-#endif
     const cache_px_t *k = g->cache;
     bool fresh = k && k->ok && k->buf.header.w == (uint32_t) lv_area_get_width(&at)
                  && k->buf.header.h == (uint32_t) lv_area_get_height(&at) && lv_color_eq(base, k->base);
@@ -5196,29 +5210,6 @@ static void shapes_free(shapes_t *g)
     shapes_snap_forget(g);
     shapes_rest(g, false);
     free(g);
-}
-
-/* @cost O(shapes x pts x rows x w) per draw; as shapes_draw */
-static void shapes_cb(lv_event_t *e)
-{
-    shapes_t *g = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) {
-        if (g) bd_end(g->obj, true);   /* a lingering copy names this object: it goes with it */
-        shapes_free(g);
-    }
-    else if (!g) return;
-    else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
-    else if (code == LV_EVENT_DRAW_MAIN) {
-        shapes_layout(g);
-        shapes_draw(g, lv_event_get_layer(e));
-    }
-}
-
-/* @cost O(1) per call; bounded: a widget's event callbacks */
-static shapes_t *shapes_of(lv_obj_t *o)
-{
-    return o ? event_user_data(o, shapes_cb) : NULL;
 }
 
 /* ----------------------------------------------------------- building --- */
