@@ -1,5 +1,6 @@
 {
  "lumilang": 1,
+ "id": "size_by_index",
  "classes": {
   "lit": {
    "background-color": "accent"
@@ -22,7 +23,7 @@
    "color": "muted"
   },
   "cell": {
-   "border-radius": "1px"
+   "border-radius": 1
   }
  },
  "root": {

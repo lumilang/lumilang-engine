@@ -16,6 +16,8 @@ from check_examples import ROOT, chosen, example_dirs, moved, scope_parser, shar
 
 # Fixtures that are wrong on purpose, and drafts. Joined, so ci_changes does not read them as an input of the OS job.
 WRONG = ["/".join(p) + "/" for p in (("tools", "lumilang-lsp", "fixtures"), ("research",))]
+# Template edges the schema refuses on purpose (counts from state or past 255, state in a style or size, nesting): UI-59 holds templates to their expansion there.
+WRONG += ["/".join(("lumilang", "test_template_break", name + ".lumi.json")) for name in ("count_256", "count_expression", "count_state", "group_in_widget_repeat", "group_resize", "nested_three", "nested_with_binding", "style_by_index", "style_opacity_state")]
 OUTSIDE = ("*.lumi.json", ":!:lumilang/examples/", *(":!:" + w for w in WRONG))
 
 
