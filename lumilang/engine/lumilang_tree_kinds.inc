@@ -156,7 +156,7 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
     if (!r || !tree_cut_up(r, &cut)) return;
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
-    else cache_hear_repaint(s_tree.root, &cut), lv_inv_area(NULL, &cut);   /* compose: heard, as tree_inv() has it */
+    else lv_inv_area(NULL, &cut);
 }
 
 /* The text font and colour a hosted group's texts inherit: its record's. */
@@ -663,15 +663,15 @@ static arc_shape_t tree_arc_shape(const tree_arc_t *block, const tree_reading_t 
     arc_shape_t arc = block->shape;
     arc.min = reading->reversed ? reading->max : reading->min;
     arc.max = reading->reversed ? reading->min : reading->max;
-    arc.shift = reading->shift;
     arc.value = block->unset ? ARC_UNSET : tree_arc_shown(block, reading);
     return arc;
 }
 
-/* Record `at`'s ring moved from `was` to `now`: what moved repaints, as an object's arc_repaint() has it: each end of
+/* Record `at`'s ring moved from `was` to `now`: what moved repaints, as lv_arc_set_angles() has it: each end of
  * the swept part that moved, the stroke between where it was and is, and the knob where it was and is; all the ring
  * paints for a ring as thin as its stroke or an end that moved more than half a turn. The copies holding it are stale. */
 /* @cost O(areas x areas) per call; as tree_inv; bounded: four areas a frame at most, two moved ends and the knob where it was and is */
+/* @lv-obj-del FA1 arc_repaint,arc_range_set,native_repaint: lv_obj_invalidate*2 lv_obj_invalidate_area*4 -> tree_arc_moved */
 static void tree_arc_moved(uint16_t at, const arc_shape_t *was, const arc_shape_t *now)
 {
     int32_t ends[2][2];   /* the swept part's from and to: where each was, where it is */

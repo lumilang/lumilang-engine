@@ -670,7 +670,7 @@ static bool s_flip_held;
 /* A finger's or a server's pass (s_wr_on): the key buckets it moved; an entry whose `keys` miss them all is passed over. @req UI-57 */
 static bool s_wr_on;
 static bool s_server_pass;   /* kind_read_by_server()'s kinds are read whatever moved */
-static uint8_t s_wr_mask;
+static uint32_t s_wr_mask;
 static const luminode_doc_t *s_write_was, *s_write_now;   /* both alive until write_mask() has diffed them or the pass ends */
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_keys_skipped, s_keys_missed;   /* test-only: lumilang_keys_debug_counts() */
@@ -726,16 +726,18 @@ LUMILANG_HOT static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
 /* @cost O(length) per moved member; a written-out key */
 static void moved_bucket(void *keys, const char *name, unsigned length)
 {
-    *(uint8_t *) keys |= (uint8_t) (1u << key_hash_bucket(NULL, 0, name, length));
+    *(uint32_t *) keys |= 1u << key_hash_bucket(NULL, 0, name, length);
 }
 
 /* An empty diff of two states luminode_same() parts (a host global) reads every bucket. */
 /* @cost O(members + unknowns) per server pass, as luminode_members_moved, at its first call; O(1) after */
-static uint8_t write_mask(void)
+static uint32_t write_mask(void)
 {
     if (s_write_now) {
-        uint8_t keys = 0;
-        s_wr_mask |= luminode_members_moved(s_write_was, s_write_now, moved_bucket, &keys) && keys ? keys : LUMIP_KEYS_ALL;
+        uint32_t keys = 0;
+        uint16_t first = luminode_first(s_write_now, luminode_root(s_write_now));
+        bool one = first && !luminode_next(s_write_now, first);   /* its one member moved: no diff can pass over what reads it */
+        s_wr_mask |= !one && luminode_members_moved(s_write_was, s_write_now, moved_bucket, &keys) && keys ? keys : LUMIP_KEYS_ALL;
         s_write_now = NULL;
     }
     return s_wr_mask;

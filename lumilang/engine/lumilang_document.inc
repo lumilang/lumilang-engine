@@ -147,9 +147,18 @@ static struct {
     const char *const *name;   /* the host's table, which outlives every layer */
     const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
     uint8_t slot[LUMILANG_LAYERS];   /* its sheet slot plus one; 0: none up */
-    uint8_t count, pressed, into;   /* pressed: the layer a press went to plus one; into: render_into()'s slot plus one */
+    uint8_t count, pressed, into, loading;   /* plus one each: the layer a press went to, render_into()'s slot, the layer building */
     lv_obj_t *plane;   /* the system layer, hooked from the first load until its display goes */
 } s_layers;
+
+/* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
+static int layer_named(const char *name)
+{
+    for (int layer = 0; name && layer < s_layers.count; layer++)
+        if (!strcmp(s_layers.name[layer], name)) return layer;
+    LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
+    return -1;
+}
 
 /* The sheet slot holding `doc`, or NULL. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
