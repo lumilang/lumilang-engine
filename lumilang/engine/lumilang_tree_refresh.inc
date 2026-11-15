@@ -397,7 +397,7 @@ static bool tree_root_hides(const lv_area_t *area)
 /* One band of an area drawn into the display's buffer and flushed, for a screen of records: unless the root record's
  * fill hides the area (`hidden`), white where the screen's ground does not cover it (LVGL's bottom layer) and the
  * ground; unless a layer covers the glass (`covered`), the records; then the layers over them. */
-/* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw and layers_draw */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw and layers_draw; bounded: layers <= LUMILANG_LAYERS */
 static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, bool hidden, bool covered)
 {
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
@@ -579,7 +579,7 @@ static void tree_refr_start_cb(lv_event_t *e)
  * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
 
 /* Whether the tree that owns the display's refresh has a whole record screen up, which its REFR_START draws. */
-/* @cost O(trees) per frame; trees = the trees alive */
+/* @cost O(trees) per frame; trees = the trees alive; bounded: tree_leave walks the trees only for one dropped while entered */
 static bool tree_frame_whole(const lv_display_t *display)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {

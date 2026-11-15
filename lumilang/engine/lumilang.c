@@ -1994,7 +1994,7 @@ static tree_t *pointer_target(lv_point_t point)
 }
 
 /* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
-/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send */
+/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 {
     lumilang_sample_t sample = { x, y, ms, down };
