@@ -171,61 +171,74 @@ LUMIM_CALL double fx_sin_d(double a)
 }
 
 /* ------------------------------------------------------ fixed point --- */
-/* a x b, unsigned, and `first` x `second`, two's complement, as 64 bits in two words: the ISA's 32-bit high multiply
- * beside its multiply where it has one (RV32M mulhu and mulh, Xtensa MUL32_HIGH muluh and mulsh; x86's one-operand mul
- * and imul give both words at once, for the host harness, so its Ir reads what the chips pay); elsewhere (wasm32)
- * FIXED_HIGH is unset and the product comes from four 16-bit products. No libgcc either way. */
-#if defined(__riscv) && __riscv_xlen == 32 && defined(__riscv_mul)
-#define FIXED_HIGH(op, high, a, b) __asm__(op " %0, %1, %2" : "=r"(high) : "r"(a), "r"(b))
-#define FIXED_HIGH_UNSIGNED "mulhu"
-#define FIXED_HIGH_SIGNED "mulh"
-#elif defined(__XTENSA__) && (!defined(__XCHAL_HAVE_MUL32_HIGH) || __XCHAL_HAVE_MUL32_HIGH)
-#define FIXED_HIGH(op, high, a, b) __asm__(op " %0, %1, %2" : "=r"(high) : "r"(a), "r"(b))
-#define FIXED_HIGH_UNSIGNED "muluh"
-#define FIXED_HIGH_SIGNED "mulsh"
+/* `first` x `second`, unsigned or two's complement, as 64 bits in two words, with no 64-bit type and no libgcc:
+ * FIXED_PRODUCT is the ISA's own where it has one (RV32M mulhu and mulh, Xtensa MUL32_HIGH muluh and mulsh, each beside
+ * the 32-bit multiply; x86 mul and imul, ARM and AArch64 umull and smull, both words at once); elsewhere (wasm32) the
+ * product comes from four 16-bit products. Every form is inlined: a call costs more than the work. @req FMT-30 */
+#if defined(__riscv) && __riscv_xlen == 32 && (defined(__riscv_mul) || defined(__riscv_zmmul))   /* Zmmul: the multiplies without the divides */
+#define FIXED_UNSIGNED "mulhu"
+#define FIXED_SIGNED "mulh"
+#elif defined(__XTENSA__) && defined(__XCHAL_HAVE_MUL32_HIGH) && __XCHAL_HAVE_MUL32_HIGH   /* the toolchain's core configuration */
+#define FIXED_UNSIGNED "muluh"
+#define FIXED_SIGNED "mulsh"
+#endif
+#if defined(FIXED_UNSIGNED)
+#define FIXED_PRODUCT(op, high, low, first, second) \
+    do { __asm__(op " %0, %1, %2" : "=r"(high) : "r"(first), "r"(second)); (low) = (uint32_t) (first) * (uint32_t) (second); } while (0)
 #elif defined(__x86_64__) || defined(__i386__)
-#define FIXED_BOTH(op, high, low, a, b) __asm__(op " %3" : "=a"(low), "=d"(high) : "a"(a), "rm"(b) : "cc")
-#define FIXED_HIGH_UNSIGNED "mull"
-#define FIXED_HIGH_SIGNED "imull"
+#define FIXED_PRODUCT(op, high, low, first, second) __asm__(op " %3" : "=a"(low), "=d"(high) : "a"(first), "r"(second) : "cc")   /* "rm": clang spills it */
+#define FIXED_UNSIGNED "mull"
+#define FIXED_SIGNED "imull"
+#elif defined(__aarch64__)   /* hazard: low's register keeps the high word above bit 31; a 32-bit asm output promises nothing there */
+#define FIXED_PRODUCT(op, high, low, first, second) __asm__(op " %x0, %w2, %w3\n\tlsr %x1, %x0, #32" : "=r"(low), "=r"(high) : "r"(first), "r"(second))
+#define FIXED_UNSIGNED "umull"
+#define FIXED_SIGNED "smull"
+#elif defined(__arm__) && __ARM_ARCH >= 6 && (!defined(__thumb__) || defined(__thumb2__))   /* Thumb-1 has no umull */
+#define FIXED_PRODUCT(op, high, low, first, second) __asm__(op " %0, %1, %2, %3" : "=r"(low), "=r"(high) : "r"(first), "r"(second))
+#define FIXED_UNSIGNED "umull"
+#define FIXED_SIGNED "smull"
 #endif
-#if defined(FIXED_HIGH) || defined(FIXED_BOTH)   /* a product is two instructions: inlined, as a call costs more than the work */
-#define FIXED_WIDE_FN LUMIM_FN inline __attribute__((always_inline))
-#else
-#define FIXED_WIDE_FN LUMIM_CALL
-#endif
+#define FIXED_INLINE LUMIM_FN inline __attribute__((always_inline))
 
-/* a x b as 64 bits in two words. */
-LUMIM_FN inline void fixed_multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32_t *low)
+/* `first` x `second` in two words from four 16-bit products: the core of an ISA without a 32-bit high multiply. */
+FIXED_INLINE void fixed_product_halves(uint32_t first, uint32_t second, uint32_t *high, uint32_t *low)
 {
-#if defined(FIXED_BOTH)
-    FIXED_BOTH(FIXED_HIGH_UNSIGNED, *high, *low, a, b);
-#elif defined(FIXED_HIGH)
-    FIXED_HIGH(FIXED_HIGH_UNSIGNED, *high, a, b);
-    *low = a * b;
-#else   /* four 16-bit products */
-    uint32_t al = a & 0xFFFFu, ah = a >> 16, bl = b & 0xFFFFu, bh = b >> 16;
-    uint32_t ll = al * bl, lh = al * bh, hl = ah * bl, mid = (ll >> 16) + (lh & 0xFFFFu) + (hl & 0xFFFFu);
-    *high = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
-    *low = mid << 16 | (ll & 0xFFFFu);
+    uint32_t first_low = first & 0xFFFFu, first_high = first >> 16, second_low = second & 0xFFFFu, second_high = second >> 16;
+    uint32_t carry = (first_low * second_low >> 16) + first_high * second_low;   /* at most 2^32 - 2^16 */
+    uint32_t middle = (carry & 0xFFFFu) + first_low * second_high;
+    *high = first_high * second_high + (carry >> 16) + (middle >> 16);
+    *low = first * second;
+}
+
+/* The same, two's complement: the unsigned product, less each negative factor's partner from the high word. */
+FIXED_INLINE void fixed_signed_product_halves(int32_t first, int32_t second, uint32_t *high, uint32_t *low)
+{
+    fixed_product_halves((uint32_t) first, (uint32_t) second, high, low);
+    *high -= (first < 0 ? (uint32_t) second : 0u) + (second < 0 ? (uint32_t) first : 0u);
+}
+
+/* `first` x `second`, unsigned, as 64 bits in two words. */
+FIXED_INLINE void fixed_multiply_wide(uint32_t first, uint32_t second, uint32_t *high, uint32_t *low)
+{
+#if defined(FIXED_PRODUCT)
+    FIXED_PRODUCT(FIXED_UNSIGNED, *high, *low, first, second);
+#else
+    fixed_product_halves(first, second, high, low);
 #endif
 }
 
 /* `first` x `second` as a signed 64-bit value in two words, `*high` holding the sign. */
-FIXED_WIDE_FN void fixed_multiply_signed(int32_t first, int32_t second, uint32_t *high, uint32_t *low)
+FIXED_INLINE void fixed_multiply_signed(int32_t first, int32_t second, uint32_t *high, uint32_t *low)
 {
-#if defined(FIXED_BOTH)
-    FIXED_BOTH(FIXED_HIGH_SIGNED, *high, *low, first, second);
-#elif defined(FIXED_HIGH)
-    FIXED_HIGH(FIXED_HIGH_SIGNED, *high, first, second);
-    *low = (uint32_t) first * (uint32_t) second;
-#else   /* the magnitudes' product, negated in two words where the signs differ */
-    fixed_multiply_wide(first < 0 ? 0u - (uint32_t) first : (uint32_t) first, second < 0 ? 0u - (uint32_t) second : (uint32_t) second, high, low);
-    if ((first < 0) != (second < 0)) *high = ~*high + !*low, *low = 0u - *low;
+#if defined(FIXED_PRODUCT)
+    FIXED_PRODUCT(FIXED_SIGNED, *high, *low, first, second);
+#else
+    fixed_signed_product_halves(first, second, high, low);
 #endif
 }
 
 /* `first` x `second` - `third` x `fourth`, exact, as a signed value in two words. */
-FIXED_WIDE_FN void fixed_cross_wide(int32_t first, int32_t second, int32_t third, int32_t fourth, uint32_t *high, uint32_t *low)
+FIXED_INLINE void fixed_cross_wide(int32_t first, int32_t second, int32_t third, int32_t fourth, uint32_t *high, uint32_t *low)
 {
     uint32_t first_high, first_low, second_high, second_low;
     fixed_multiply_signed(first, second, &first_high, &first_low);
@@ -235,7 +248,7 @@ FIXED_WIDE_FN void fixed_cross_wide(int32_t first, int32_t second, int32_t third
 }
 
 /* The sign of `first` x `second` - `third` x `fourth`: -1, 0 or 1. */
-FIXED_WIDE_FN int fixed_cross_sign(int32_t first, int32_t second, int32_t third, int32_t fourth)
+FIXED_INLINE int fixed_cross_sign(int32_t first, int32_t second, int32_t third, int32_t fourth)
 {
     uint32_t high, low;
     fixed_cross_wide(first, second, third, fourth, &high, &low);
@@ -243,13 +256,13 @@ FIXED_WIDE_FN int fixed_cross_sign(int32_t first, int32_t second, int32_t third,
 }
 
 /* A signed two-word value >> shift, floored, as its low 32 bits; shift 1..32. */
-FIXED_WIDE_FN int32_t fixed_wide_floor(uint32_t high, uint32_t low, unsigned shift)
+FIXED_INLINE int32_t fixed_wide_floor(uint32_t high, uint32_t low, unsigned shift)
 {
     return (int32_t) (shift == 32 ? high : high << (32 - shift) | low >> shift);
 }
 
 /* A signed two-word value / 2^shift rounded half up, as (value + 2^(shift - 1)) >> shift; shift 1..32, the result in 32 bits. */
-FIXED_WIDE_FN int32_t fixed_wide_round(uint32_t high, uint32_t low, unsigned shift)
+FIXED_INLINE int32_t fixed_wide_round(uint32_t high, uint32_t low, unsigned shift)
 {
     uint32_t half = 1u << (shift - 1);
     low += half;
@@ -257,7 +270,7 @@ FIXED_WIDE_FN int32_t fixed_wide_round(uint32_t high, uint32_t low, unsigned shi
 }
 
 /* `first` x `second` / 2^shift rounded half up, exact; shift 1..32, the result in 32 bits. */
-FIXED_WIDE_FN int32_t fixed_multiply_round(int32_t first, int32_t second, unsigned shift)
+FIXED_INLINE int32_t fixed_multiply_round(int32_t first, int32_t second, unsigned shift)
 {
     uint32_t high, low;
     fixed_multiply_signed(first, second, &high, &low);
