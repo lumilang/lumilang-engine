@@ -108,8 +108,6 @@ typedef struct {
 /* The sides the last routing found too short for the connectors on them
  * (spread evenly and touching there); the count, `out` filled to `cap`. */
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
-/* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
-bool lumilang_node_value(lv_obj_t *obj, int32_t *out);
 
 /* The verbs a node emits, or NULL for a node that emits nothing.
  *
