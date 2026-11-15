@@ -255,6 +255,13 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms);
 /* The press in flight taken from the records (a strip's stroke, a hold that answered): PRESS_LOST at the lift, nothing
  * before it. */
 void lumilang_input_cancel(void);
+/* The port's pointer read, run on LumiLang's pointer clock from now on (a read period of the display's refresh): it hands
+ * every sample it holds to lumilang_input(). False: no memory for the clock. */
+typedef void (*lumilang_pointer_read_t)(void);
+bool lumilang_pointer_start(lumilang_pointer_read_t read);
+/* Whether a port reads a pointer; a nonzero `period_ms` also sets how often (a gesture strip watched faster than
+ * the display redraws). */
+bool lumilang_pointer_reads(uint32_t period_ms);
 
 /* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
  * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels. An image
