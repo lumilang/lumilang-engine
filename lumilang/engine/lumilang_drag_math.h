@@ -305,16 +305,25 @@ static inline float drag_angle(int32_t dx, int32_t dy)
     return halves < 1u << 25 ? (float) (2 * halves + odd) * 0x1p-24f : (float) (halves | odd) * 0x1p-23f;
 }
 
-/* A finger `dx`, `dy` half px (each under 2^30) out, in integers and then rounded once to float: its `radius` (50 = the
- * rim of a knob `diameter` px across), and `touch_radii` (rho, unless NULL), its distance in radii of the touch area: the `box` px across
- * grown by `pad` px on every side, which is the knob's own, so the turn owns all of it. */
+/* A finger `dx`, `dy` half px out: its `radius` (50 = the rim of a knob `diameter` px across), the exact value rounded
+ * once, and `touch_radii` (rho, unless NULL), its distance in radii of the `box` px across grown by `pad` px each side,
+ * within 2^-29 of its terms. 32-bit integers; past 2^15 an offset or a diameter is read at that limit. */
 static inline void drag_reach(int32_t dx, int32_t dy, int32_t diameter, int32_t box, int32_t pad, float *radius, float *touch_radii)
 {
-    uint64_t sum = (uint64_t) ((int64_t) dx * dx) + (uint64_t) ((int64_t) dy * dy);
-    int scale = sum ? (61 - (63 - __builtin_clzll(sum))) / 2 : 30;   /* sum << 2 scale is in [2^60, 2^62) */
-    int64_t root = (int64_t) integer_square_root_64(sum << (2 * scale));   /* the distance x 2^scale, in half px */
-    *radius = fixed_to_float(q16_divide_round(root * 50 * 256, diameter), scale + 8);
-    if (touch_radii) *touch_radii = fixed_to_float(q16_divide_round((root - ((int64_t) 2 * pad << scale)) * 256, box), scale + 8);
+    dx = dx < -32767 ? -32767 : dx > 32767 ? 32767 : dx, dy = dy < -32767 ? -32767 : dy > 32767 ? 32767 : dy;
+    diameter = diameter > 32767 ? 32767 : diameter;
+    uint32_t sum = (uint32_t) (dx * dx) + (uint32_t) (dy * dy), high, low, root = 0;   /* half px squared, under 2^31 */
+    int fraction = 30;
+    bool inexact = false;
+    fixed_multiply_wide(sum, 2500, &high, &low);
+    if (sum) root = fixed_root_of_quotient(high, low, (uint32_t) (diameter * diameter), &fraction, &inexact);
+    *radius = sum ? fixed_to_float((int32_t) (root | inexact), fraction) : 0.0f;   /* round to odd: rounded once */
+    if (!touch_radii) return;
+    if (sum) root = fixed_root_of_quotient(0, sum, 1, &fraction, &inexact);   /* the distance x 2^fraction */
+    int room = pad ? __builtin_clz((uint32_t) (2 * pad)) - 1 : fraction, scale = room < fraction ? room : fraction;   /* 2 pad x 2^scale under 2^31 */
+    int32_t past = (int32_t) (root >> (fraction - scale)) - (int32_t) ((uint32_t) (2 * pad) << scale);
+    float rho = fixed_quotient_to_float(past < 0 ? 0u - (uint32_t) past : (uint32_t) past, (uint32_t) box, scale);
+    *touch_radii = past < 0 ? -rho : rho;
 }
 
 #include "lumilang_zone_math.h"

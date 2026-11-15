@@ -41,12 +41,18 @@ static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
 }
 
 #endif
-/* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
-static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+/* How far a line paints past its points: stroke, cap and flow dot (a fill's edge alone: its coverage pixel). */
+LUMIV_INLINE int32_t line_paint_reach(const line_draw_t *ld, bool fill_edge)
 {
     int32_t m = fill_edge ? 2 : LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
     if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
-    m = LV_MAX(m, ld->shadow_reach);
+    return LV_MAX(m, ld->shadow_reach);
+}
+
+/* Line-local bounds grown by line_paint_reach(), in screen pixels. */
+static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+{
+    int32_t m = line_paint_reach(ld, fill_edge);
     b->x1 += box->x1 - m;
     b->x2 += box->x1 + m;
     b->y1 += box->y1 - m;
@@ -59,10 +65,10 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
 static lv_area_t s_line_dirty[LINE_DIRTY];
 static uint8_t s_n_line_dirty;
 
-/* The pixels of `a`, a part of the screen (lumim_area_px()). */
-static uint32_t line_area_px(const lv_area_t *a)
+/* The pixels of `area`, a part of the screen (lumim_area_px()). */
+static uint32_t line_area_px(const lv_area_t *area)
 {
-    return lumim_area_px((uint32_t) (a->x2 - a->x1 + 1), (uint32_t) (a->y2 - a->y1 + 1));
+    return lumim_area_px((uint32_t) (area->x2 - area->x1 + 1), (uint32_t) (area->y2 - area->y1 + 1));
 }
 
 /* `a`'s part on the screen joined to the area it costs least to grow, where the join draws no more than the two apart;
@@ -83,14 +89,14 @@ static void line_dirty_add(const lv_area_t *a)
         return;
     }
     int best = -1;
-    int32_t grow = INT32_MAX;
+    int32_t best_growth = INT32_MAX;
     for (int i = 0; i < s_n_line_dirty; i++) {
         lv_area_t u = s_line_dirty[i];
         area_join(&u, &seen);
-        int32_t g = (int32_t) (line_area_px(&u) - line_area_px(&s_line_dirty[i])) - (int32_t) line_area_px(&seen);   /* u holds both: no wrap */
-        if (g < grow) { grow = g; best = i; }
+        int32_t growth = (int32_t) (line_area_px(&u) - line_area_px(&s_line_dirty[i])) - (int32_t) line_area_px(&seen);   /* u holds both: no wrap */
+        if (growth < best_growth) { best_growth = growth; best = i; }
     }
-    if (best >= 0 && (grow <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], &seen);
+    if (best >= 0 && (best_growth <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], &seen);
     else s_line_dirty[s_n_line_dirty++] = seen;
 }
 
