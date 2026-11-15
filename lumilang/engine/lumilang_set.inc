@@ -92,10 +92,7 @@ static size_t set_keys(const ctx_t *context, lumiv_t set, char *json, size_t cap
             LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
                  (int) key_length, name ? name : "");
         else if (json) length += (size_t) snprintf(json + length, cap - length, ",\"%s\":%s", key, text);
-        else {
-            bool wrote = local_put(key, (unsigned) strlen(key), text, false);
-            LUMILANG_COUNT(s_set_writes += wrote);
-        }
+        else if (local_put(key, (unsigned) strlen(key), text, false)) LUMILANG_COUNT(s_set_writes++);
         index++;
     }
     return length;
