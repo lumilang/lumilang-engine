@@ -301,16 +301,9 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
     return (unsigned) clampi(count, 2, LUMILANG_LINE_MAX_POINTS);
 }
 
-/* Registered before apply_styles() runs, on purpose: apply_line_style()
- * (lumilang_line_draw.inc) finds this draw state via line_draw_of(), which walks
- * the object's registered events - a class's `stroke-color`/`stroke-width` mutate
- * nothing if line_draw_cb was not registered yet. Pixels come later still,
- * once the box is laid out: line_layout(). @req UI-29
- *
- * `pt[]` (lumilang_line_geom.inc) is sized here, once, to
- * line_points_needed()'s estimate; `ld` never moves after (no realloc),
- * so LVGL's event descriptors and a route/flow sibling's own reference to
- * it stay valid. @req UI-32 */
+/* `pt[]` (lumilang_line_geom.inc) is sized here, once, to line_points_needed()'s estimate; `ld` never moves after (no
+ * realloc), so a route/flow sibling's own reference to it stays valid. Pixels come once the box is laid out:
+ * line_settle(). @req UI-29 @req UI-32 */
 /* @cost O(items) per line; as line_points_needed */
 static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
 {
@@ -564,7 +557,7 @@ static void build_line_rotate(ctx_t *c, lumiv_t node, line_draw_t *ld)
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
- * line_layout() (lumilang_line_frame.inc) turns them into pixels of the laid-out box.
+ * line_settle() (lumilang_line_frame.inc) turns them into pixels of the laid-out box.
  * A coordinate may also be `{"expr":...}` (UI-43), read on the same 0-100
  * scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for the
  * classification this function seeds ld->pt_expr[] from. @req UI-29 @req UI-50 */
@@ -604,7 +597,7 @@ static void build_line_points(ctx_t *c, lumiv_t node, line_draw_t *ld)
      * re-evaluation already covers a state patch or a resize. Otherwise a
      * real state name is read again by a patch
      * and/or a reserved geometry name (`vw`/`vh`/`mm`/`pct`) is re-read by
-     * line_layout() - independent, and a single dynamic run may need both
+     * line_settle() - independent, and a single dynamic run may need both
      * (`"vh - level"` with no `tick`). */
     unsigned names = 0;
     for (uint8_t k = 0; k < ld->n_pt_expr; k++) names |= line_pt_expr_names(&ld->pt_expr[k].compile->e);

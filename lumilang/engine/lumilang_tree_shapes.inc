@@ -122,6 +122,7 @@ static void tree_flows_gate(uint16_t at)
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
  * A `clip` lives on the parent box, a record (compose). */
 /* @cost O(hosts + pts x rows x w) per draw; as tree_line_of and line_draw_in */
+/* @lv-obj-del DC1 line_draw_cb,line_fill_clip_of,line_draw_of: lv_obj_get_coords*2 lv_obj_get_parent lv_obj_check_type -> tree_draw_line */
 static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
 {
     line_draw_t *line = tree_line_of(at);
@@ -133,7 +134,7 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     int32_t clip_r = s_tree_compose.clip_of(r->parent, &clip_area, &clip_rect);   /* compose: a record parent's `clip` */
     lv_color32_t recolor_was = layer->recolor;
     layer->recolor = recolor;
-    /* line_draw_cb() strokes at the layer's opacity; a record's own looks fade it where no layer does */
+    /* line_draw_in() strokes at the opacity given: the layer's, faded by the record's own looks */
     line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
     layer->recolor = recolor_was;
 }
@@ -156,10 +157,10 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
     arc_shape_t arc = tree_arc_shape(block, reading);
     lv_point_t centre;
     int32_t padding = record_get_padding(r), radius = arc_centre_in(box, padding, padding, padding, padding, &centre);
-    if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither (arc_draw()) */
+    if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither */
     lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
     lv_color_t color[3] = { tree_recolored(block->track, rc), tree_recolored(block->sweep, rc), tree_recolored(token_by_id(LUMIVV_FG), rc) };
-    lv_opa_t opa[3] = { fade, fade, s_tree.fades ? (lv_opa_t) tlook_opa_under(r) : LV_OPA_COVER };   /* the knob takes the opacity over it unmixed, its strokes mix their own with it (arc_draw()) */
+    lv_opa_t opa[3] = { fade, fade, s_tree.fades ? (lv_opa_t) tlook_opa_under(r) : LV_OPA_COVER };   /* the knob takes the opacity over it unmixed, its strokes mix their own with it */
     arc_draw_in(&arc, layer, centre, radius, color, opa);
 }
 

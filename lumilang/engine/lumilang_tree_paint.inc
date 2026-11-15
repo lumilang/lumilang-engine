@@ -358,6 +358,7 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
 
 /* What record `at` draws over its children: a scroller's bar, a placeholder's bars, a card's border after them and the
  * ring's paper band; each out-of-line leaf is called only for a record that has one. Inlined: no frame of its own. */
+/* @cost O(depth x tracks) per draw; as tree_draw_scrollbar and tree_draw_ring_band */
 static inline void tree_draw_over(lv_layer_t *layer, uint16_t at, const tree_node_t *r, bool container,
                                                                 lv_area_t *box, int32_t grow, tree_recolor_t rc)
 {
