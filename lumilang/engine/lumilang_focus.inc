@@ -90,24 +90,24 @@ static bool is_stop(focus_stop_t stop)
     return in_group(stop) ? !stop.record : stop_layer(stop) == s_top;
 }
 
-/* Where a node sits in the tree, as a number a key can be compared by: the screen, then sheets, then the bar; within
- * one, the record's path from its tree's root. */
+/* Where a node sits in the tree, as a number a key can be compared by: first the screen, then sheets, then the bar;
+ * within one, the record's path from its tree's root. */
 #define OKEY_DEPTH (LUMILANG_MAX_DEPTH + 1)
-typedef struct { uint8_t cls, n; uint16_t at[OKEY_DEPTH + 1]; } okey_t;
+typedef struct { uint8_t n; uint16_t at[OKEY_DEPTH + 2]; } okey_t;
 
 /* @cost O(depth x siblings) per call; depth <= LUMILANG_MAX_DEPTH, as tree_focus_path */
 /* @lv-obj-del KL1 okey_of.arm: lv_obj_get_parent*3 lv_obj_get_index -> okey_of */
 static void okey_of(focus_stop_t stop, okey_t *k)
 {
-    k->cls = in_group(stop) ? 2 : tree_focus_root(stop) == lv_screen_active() ? 0 : 1;
-    k->n = (uint8_t) tree_focus_path(stop, k->at, OKEY_DEPTH);
-    if (is_group_stop(stop) && s_enter && !s_can_back) k->at[k->n++] = 0xFFFF;   /* the leave stop comes last */
+    bool group = in_group(stop);
+    k->at[0] = group ? 2 : tree_focus_root(stop) == lv_screen_active() ? 0 : 1;
+    k->n = (uint8_t) (1 + tree_focus_path(stop, k->at + 1, OKEY_DEPTH));
+    if (group && !stop.record && s_enter && !s_can_back) k->at[k->n++] = 0xFFFF;   /* the group's own stop: the leave stop comes last */
 }
 
-/* @cost O(depth) per compare; depth <= LUMILANG_MAX_DEPTH + 2 */
+/* @cost O(depth) per compare; depth <= LUMILANG_MAX_DEPTH + 3 */
 static int okey_cmp(const okey_t *a, const okey_t *b)
 {
-    if (a->cls != b->cls) return a->cls < b->cls ? -1 : 1;
     for (int i = 0; i < a->n && i < b->n; i++) {
         if (a->at[i] != b->at[i]) return a->at[i] < b->at[i] ? -1 : 1;
     }
@@ -308,11 +308,10 @@ static void focus_on(focus_stop_t o)
 static void focus_record_lost(focus_stop_t stop)
 {
     if (!s_keys || s_lost.valid || !stop.tree) return;   /* a finger's field takes focus on a board with no keys too */
-    char composed[FOCUS_ID_MAX];
     s_lost.valid = true;
     s_lost.layer = (int8_t) stop_layer(stop);
     s_lost.place = stop_place(stop);
-    strlcpy(s_lost.id, tree_focus_id(stop, composed, sizeof composed), sizeof s_lost.id);
+    tree_focus_id(stop, s_lost.id, sizeof s_lost.id);
     if (!s_lost.queued) {
         s_lost.queued = true;
         lv_async_call(focus_return, NULL);
@@ -340,6 +339,17 @@ static void focus_return(void *unused)
 static lv_timer_t *s_ring_idle, *s_hold_cue;
 static bool s_ring_idles;
 
+/* `*timer` started over from now, made at its first use; NULL where LVGL had no room for it. */
+static lv_timer_t *timer_restart(lv_timer_t **timer, lv_timer_cb_t callback, uint32_t period)
+{
+    if (!*timer) *timer = lv_timer_create(callback, period, NULL);
+    if (*timer) {
+        lv_timer_reset(*timer);
+        lv_timer_resume(*timer);
+    }
+    return *timer;
+}
+
 /* @cost O(looks x entries x tracks x node_sets) per idle; as lumilang_focus_ring */
 static void ring_idle_cb(lv_timer_t *t)
 {
@@ -350,13 +360,7 @@ static void ring_idle_cb(lv_timer_t *t)
 /* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_repaint */
 void lumilang_focus_ring(bool show)
 {
-    if (show && s_ring_idles) {
-        if (!s_ring_idle) s_ring_idle = lv_timer_create(ring_idle_cb, LUMILANG_RING_IDLE_MS, NULL);
-        if (s_ring_idle) {
-            lv_timer_reset(s_ring_idle);
-            lv_timer_resume(s_ring_idle);
-        }
-    }
+    if (show && s_ring_idles) timer_restart(&s_ring_idle, ring_idle_cb, LUMILANG_RING_IDLE_MS);
     if (show == s_ring_seen) return;
     s_ring_seen = show;
     tree_focus_repaint();
@@ -376,13 +380,8 @@ void lumilang_focus_ring_idles(bool on) { s_ring_idles = on; }
 void lumilang_focus_hold(bool held)
 {
     if (!s_focus_anim) return;                        /* e-paper: a cue that lands after the hold fired is noise */
-    if (held && !s_hold_cue) s_hold_cue = lv_timer_create(hold_cue_cb, LUMILANG_HOLD_CUE_MS, NULL);
-    if (held && s_hold_cue) {
-        lv_timer_reset(s_hold_cue);
-        lv_timer_resume(s_hold_cue);
-    } else if (s_hold_cue) {
-        lv_timer_pause(s_hold_cue);
-    }
+    if (held) timer_restart(&s_hold_cue, hold_cue_cb, LUMILANG_HOLD_CUE_MS);
+    else if (s_hold_cue) lv_timer_pause(s_hold_cue);
     if (held || !s_ring_hold) return;
     s_ring_hold = false;
     tree_focus_repaint();
@@ -391,23 +390,24 @@ void lumilang_focus_hold(bool held)
 /* E-paper: a burst of keys draws once, 250 ms after the last, so the screen refreshes for where focus came to rest. */
 static lv_timer_t *s_epd_settle;
 
+/* The default display's refresh timer, or NULL with no display. */
+static lv_timer_t *refresh_timer(void)
+{
+    lv_display_t *display = lv_display_get_default();
+    return display ? lv_display_get_refr_timer(display) : NULL;
+}
+
 static void epd_settle_cb(lv_timer_t *t)
 {
     lv_timer_pause(t);
-    lv_display_t *d = lv_display_get_default();
-    if (d) lv_timer_resume(lv_display_get_refr_timer(d));
+    lv_timer_t *refresh = refresh_timer();
+    if (refresh) lv_timer_resume(refresh);
 }
 
 static void epd_hold_refresh(void)
 {
-    lv_display_t *d = lv_display_get_default();
-    lv_timer_t *refr = d ? lv_display_get_refr_timer(d) : NULL;
-    if (s_focus_anim || !refr) return;
-    if (!s_epd_settle) s_epd_settle = lv_timer_create(epd_settle_cb, LUMILANG_EPD_SETTLE_MS, NULL);
-    if (!s_epd_settle) return;
-    lv_timer_pause(refr);
-    lv_timer_reset(s_epd_settle);
-    lv_timer_resume(s_epd_settle);
+    lv_timer_t *refresh = refresh_timer();
+    if (!s_focus_anim && refresh && timer_restart(&s_epd_settle, epd_settle_cb, LUMILANG_EPD_SETTLE_MS)) lv_timer_pause(refresh);
 }
 
 void lumilang_focus_start(bool animate, bool can_back)
@@ -424,22 +424,15 @@ void lumilang_focus_group(const char *layer) { s_group = (int8_t) layer_named(la
 
 /* ------------------------------------------------------------ edit mode */
 
-/* @req UI-100: a step is a twentieth of the range. */
-/* @cost O(readings) per act; as tree_focus_range; bounded: a binary search */
-static int32_t edit_step_of(focus_stop_t stop)
-{
-    int32_t min, max;
-    tree_focus_range(stop, &min, &max);
-    return LV_MAX(1, (max - min) / 20);
-}
-
+/* A step is a twentieth of the range. @req UI-100 */
 /* @cost O(looks x entries x tracks x node_sets) per act; as tree_focus_edited */
 /* @lv-obj-del FO1 edit_enter.arm: lv_obj_add_state -> edit_enter */
 static void edit_enter(focus_stop_t stop)
 {
+    int32_t min, max;
     s_edit.on = stop;
-    s_edit.entry = tree_focus_value(stop);
-    s_edit.step = edit_step_of(stop);
+    s_edit.entry = tree_focus_value(stop, &min, &max);
+    s_edit.step = LV_MAX(1, (max - min) / 20);
     tree_focus_edited(stop, true);
 }
 
@@ -449,11 +442,12 @@ static void edit_enter(focus_stop_t stop)
 static void edit_end(bool commit)
 {
     focus_stop_t on = s_edit.on;
+    int32_t min, max;
     s_edit.on = tree_focus_none();
     /* @lv-obj-del FE1 stop_edited,edit_end.arm: lv_obj_add_state lv_obj_remove_state lv_obj_send_event -> tree_focus_edited */
     tree_focus_edited(on, false);
     if (!commit) tree_focus_value_set(on, s_edit.entry);
-    else if (tree_focus_value(on) != s_edit.entry) tree_focus_commit(on);
+    else if (tree_focus_value(on, &min, &max) != s_edit.entry) tree_focus_commit(on);
 }
 
 /* @cost O(looks x entries x tracks x node_sets) per cancel; as edit_end */
@@ -462,22 +456,21 @@ void lumilang_focus_cancel_edit(void)
     if (stop_ok(s_edit.on)) edit_end(false);
 }
 
-/* One key in edit mode: next and up add a step, previous and down take one, a jump is five; with no previous
- * key (one key) next wraps at the top. */
-static int edit_dir(lumilang_key_role_t r)
-{
-    if (r == LUMILANG_KEY_NEXT || r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_UP || r == LUMILANG_KEY_RIGHT) return 1;
-    return r == LUMILANG_KEY_PREV || r == LUMILANG_KEY_JUMP_PREV || r == LUMILANG_KEY_DOWN || r == LUMILANG_KEY_LEFT ? -1 : 0;
-}
+/* How far a key moves, in stops or in an edited value's steps: next, up and right one ahead, previous, down and left one
+ * back, a jump five; the other roles none. */
+static const int8_t KEY_STEPS[] = { 0, 1, -1, 5, -5, 0, 0, 0, 1, -1, -1, 1 };
+_Static_assert(sizeof KEY_STEPS == LUMILANG_KEY_RIGHT + 1, "KEY_STEPS has a row for every key role");
 
+static int key_steps(lumilang_key_role_t r) { return (unsigned) r < sizeof KEY_STEPS ? KEY_STEPS[r] : 0; }
+
+/* One key in edit mode (key_steps()); with no previous key (one key) next wraps at the top. */
 /* @cost O(readings + areas x areas) per key; as tree_focus_value_set */
 static void edit_key(lumilang_key_role_t r)
 {
-    int dir = edit_dir(r);
-    if (!dir) return;
-    int32_t min, max, v = tree_focus_value(s_edit.on);
-    tree_focus_range(s_edit.on, &min, &max);
-    int32_t to = v + dir * s_edit.step * (r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_JUMP_PREV ? 5 : 1);
+    int steps = key_steps(r);
+    if (!steps) return;
+    int32_t min, max, v = tree_focus_value(s_edit.on, &min, &max);
+    int32_t to = v + steps * s_edit.step;
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
     tree_focus_value_set(s_edit.on, to);
@@ -557,22 +550,22 @@ static focus_stop_t key_target(focus_stop_t f, lumilang_key_role_t role)
         /* Focus under a sheet or out of its group: the key lands on what is reachable and acts on nothing hidden. */
         return stop_from(f, 1, 1, true);
     }
-    if (role == LUMILANG_KEY_NEXT || role == LUMILANG_KEY_PREV) return stop_from(f, role == LUMILANG_KEY_NEXT ? 1 : -1, 1, true);
-    if (role == LUMILANG_KEY_JUMP_NEXT || role == LUMILANG_KEY_JUMP_PREV) return stop_from(f, role == LUMILANG_KEY_JUMP_NEXT ? 1 : -1, 5, false);
-    return role >= LUMILANG_KEY_UP ? stop_toward(f, role) : tree_focus_none();
+    if (role >= LUMILANG_KEY_UP) return stop_toward(f, role);
+    int steps = key_steps(role);   /* next and previous wrap, a jump stops at the last */
+    return steps ? stop_from(f, steps > 0 ? 1 : -1, LV_ABS(steps), LV_ABS(steps) == 1) : tree_focus_none();
 }
 
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     focus_stop_t f = focused();
-    if (lumilang_keyboard_open()) {   /* the keyboard is up: the keys type @req UI-106 */
-        lumilang_focus_ring(true);
+    bool typing = lumilang_keyboard_open();   /* the keyboard is up: the keys type @req UI-106 */
+    if (!typing && !stop_ok(f)) return 0;
+    lumilang_focus_ring(true);
+    if (typing) {
         keyboard_key_role(role);
         return 0;
     }
-    if (!stop_ok(f)) return 0;
-    lumilang_focus_ring(true);
     epd_hold_refresh();
     s_lost.valid = false;                             /* a deletion with no render after it is over by the next key */
     scope_update(f);
@@ -605,29 +598,19 @@ static void focus_begin(uint64_t fp, bool record)
     focus_want(fp, record);
 }
 
-typedef struct { int8_t layer; bool onscreen; const char *id; } focus_was_t;   /* `layer` -1: lost from no layer */
-
-/* What focus is on, or was when a rebuild deleted it (s_lost). */
+/* What focus is on, or was when a rebuild deleted it (s_lost), kept in s_fb.want when this build is where it may
+ * return: the same document, or its layer again. */
 /* @cost O(bytes) per render; as tree_focus_id */
-/* @lv-obj-del FO1 focus_was.arm: lv_obj_get_screen -> focus_was */
-/* @lv-obj-del FG1 focus_was.arm: lv_obj_get_screen -> focus_was */
-static focus_was_t focus_was(void)
-{
-    static char record_id[FOCUS_ID_MAX];
-    if (s_lost.valid) return (focus_was_t) { s_lost.layer, s_lost.layer < 0, s_lost.id };
-    focus_stop_t f = focused();
-    if (!stop_ok(f)) return (focus_was_t) { -1, false, "" };
-    return (focus_was_t) { -1, stop_on(f, lv_screen_active()), tree_focus_id(f, record_id, sizeof record_id) };
-}
-
-/* What focus was on, kept in s_fb.want when this build is where it may return: the same document, or its layer again. */
-/* @cost O(bytes) per render; as focus_was */
+/* @lv-obj-del FO1 focus_was: lv_obj_get_screen -> focus_want */
+/* @lv-obj-del FG1 focus_was: lv_obj_get_screen -> focus_want */
 static void focus_want(uint64_t fp, bool record)
 {
-    focus_was_t was = focus_was();
-    if (record ? lumilang_doc_id() == fp && (was.onscreen || was.layer >= 0) : was.layer >= 0 && was.layer == s_layers.loading - 1) {
-        strlcpy(s_fb.want, was.id, sizeof s_fb.want);
-    }
+    focus_stop_t f = focused();
+    int layer = s_lost.valid ? s_lost.layer : -1;   /* -1: lost from no layer, or not lost */
+    bool onscreen = s_lost.valid ? layer < 0 : stop_ok(f) && stop_on(f, lv_screen_active());
+    if (!(record ? lumilang_doc_id() == fp && (onscreen || layer >= 0) : layer >= 0 && layer == s_layers.loading - 1)) return;
+    if (s_lost.valid) strlcpy(s_fb.want, s_lost.id, sizeof s_fb.want);
+    else tree_focus_id(f, s_fb.want, sizeof s_fb.want);
 }
 
 /* The stop a built screen hands focus to: the one it had, else the opener of a sheet the build took, else its first. */
