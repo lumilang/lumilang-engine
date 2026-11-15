@@ -453,11 +453,18 @@ static void line_frame_hook(void)
     lv_display_add_event_cb(disp, line_frame_ready_cb, LV_EVENT_REFR_READY, NULL);
 }
 
-/* What LumiLang asks of LVGL while a screen is up: the frame hook and the reshape hook. */
+/* What LumiLang asks of LVGL while a screen is up: the frame hook. */
 static void lvgl_hooks(void)
 {
+    /* @lv-obj-del RB1 lvgl_hooks.arm,draw_hooked,reshape_box: lv_obj_get_event_count lv_obj_get_event_dsc lv_obj_invalidate_area -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,paints_across: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_image_src lv_obj_get_style_bitmap_mask_src -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,paints_across: lv_obj_get_style_shadow_width lv_obj_get_style_shadow_opa -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,transformed: lv_obj_get_style_transform_rotation lv_obj_get_style_transform_scale_x -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm: lv_obj_get_style_transform_scale_y lv_obj_get_style_transform_skew_x lv_obj_get_style_transform_skew_y -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,drawn_through: lv_obj_get_style_opa_layered lv_obj_get_style_blend_mode -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,plain_reach: lv_obj_check_type lv_obj_has_flag lv_obj_get_style_radius lv_obj_get_style_border_width -> none */
+    /* @lv-obj-del RB1 lvgl_hooks.arm,reshape_box: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> none */
     line_frame_hook();
-    reshape_hook();
 }
 
 /* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases and patch recording. */
