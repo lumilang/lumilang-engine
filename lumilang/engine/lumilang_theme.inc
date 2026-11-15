@@ -156,6 +156,12 @@ static const unsigned char ROLE_LADDER_V[] = {
 };
 #define N_ROLES (sizeof ROLE_LADDER_V)
 
+/* @cost O(1) per call */
+const lv_font_t *lumilang_font_rung(int rung)
+{
+    return font_role_v(ROLE_LADDER_V[rung]);
+}
+
 /* @cost O(roles) per call; roles = the six rungs of ROLE_LADDER_V, the scale (0.5 - 2) steps at most 3 times */
 static int scaled_role_v(int voc)
 {

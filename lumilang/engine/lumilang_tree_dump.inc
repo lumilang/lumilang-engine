@@ -16,7 +16,7 @@ static int tree_virt_item(uint16_t at)
     return frame ? (int) frame->packed - 1 : -1;
 }
 
-/* What a dump gives field record `at` as its text: what it shows, a password's bullets (lumilang_input_text()). */
+/* What a dump gives field record `at` as its text: what it shows, a password's bullets. */
 /* @cost O(options x chars) per call; as input_shown */
 static const char *tree_field_shown(uint16_t at)
 {
@@ -36,8 +36,8 @@ static lv_opa_t tree_fill_opacity(const tree_node_t *record)
     return record_get_background_opacity(record);
 }
 
-/* The ground the record gives what lies over it, as lumilang_node_fill_ends() and the dump's ground_stops() read an
- * object's: its fill's two end stops, else its colour at both ends. False: it does not hide what is under. */
+/* The ground the record gives what lies over it, as the dump's ground_stops() reads an object's: its fill's two end
+ * stops, else its colour at both ends. False: it does not hide what is under. @req UI-134 */
 static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_color_t *far_stop)
 {
     if (tree_fill_opacity(record) < LV_OPA_80) return false;
@@ -184,12 +184,13 @@ static int tree_dump_record(int index, bool top, int *part)
     return -1;
 }
 
-/* What a press does with the record, as the dump tells it of an object: a drag's node (clickable, a gesture strip's
- * exclusion), clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad as
- * lumilang_node_grab_area() gives it. */
+/* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
+ * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
+ * as lumilang_node_grab_area() gives it. */
 static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
     row->drag = (record_get_press_kind(r) & TIN_DRAG) != 0;
+    row->strip_claimed = (record_get_press_kind(r) & (TIN_DRAG | TIN_CLAIM)) != 0;
     row->clickable = tree_takes_press(r) || row->drag || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     ctx_t c = tree_ctx();   /* values: a tap or a hold the document gave that names no verb and writes no `set` takes no press, as apply_actions() leaves it */
     lumiv_t on = P(&c, node, LUMIK_ON), tap = lumiv_get(on, LUMIK_TAP), hold = lumiv_get(on, LUMIK_HOLD);
@@ -270,7 +271,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->record = at;
     row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);   /* a bound verb reads in the instance's scope */
     row->hold = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_HOLD), hold, sizeof hold);
-    row->change = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_CHANGE), change, sizeof change);
+    row->change = tree_kind_changes(r->kind) ? tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_CHANGE), change, sizeof change) : NULL;
     repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
@@ -311,14 +312,14 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
 }
 
 /* paint: the ground `ground` gives the row of `r`, as the dump's ground_at() reads an object's: a fill's two end stops
- * (lumilang_node_fill_ends), else its colour at the two ends of `r` along an LVGL ramp (lumilang_dump_ground_stops). False:
+ * (tree_fill_ends()), else its colour at the two ends of `r` along an LVGL ramp (lumilang_dump_ground_stops). False:
  * `ground` does not hide what is under it. */
 static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *record, lumilang_dump_record_t *row)
 {
     if (!tree_fill_ends(ground, &row->ground, &row->ground_far)) return false;
     const tree_paint_t *keys = tree_paint_of(ground);
 #if LUMILANG_FILL
-    if (keys && keys->fill) {   /* a fill's ends are its own stops, as lumilang_node_fill_ends() gives them; the record's `bg` is the colour under it */
+    if (keys && keys->fill) {   /* a fill's ends are its own stops, as tree_fill_ends() gives them; the record's `bg` is the colour under it */
         row->ground = keys->fill->stop[0];
         row->ground_far = keys->fill->recipe.stops > 1 ? keys->fill->stop[2] : keys->fill->stop[0];
         return true;
@@ -518,7 +519,9 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
             row->parent = -1;
             row->depth = 1;
             row->grab_pad = row->item = row->record = -1;
-            row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+            tree_t *was = tree_enter(tree);
+            tree_face(0, &row->area);   /* what the layer shows, not the glass it may place it on */
+            tree_leave(was);
             return true;
         }
         tree_t *was = tree_enter(tree);

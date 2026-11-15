@@ -27,7 +27,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
-enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2 };   /* tree_t.marks: what the cover walk found in the document */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the cover walk found in the document */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -81,7 +81,7 @@ typedef struct {
     lv_color_t bg, color;
     lv_opa_t bg_opa;
     uint8_t state;                     /* TST_* */
-    uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
+    uint8_t keys;                      /* the key buckets its build and patches read (s_rd_keys): 0 unknown, read again; 1 + the one bucket; TREE_KEYS_SLOT + its slot in tree_t.key_sets; 255 every bucket */
     uint8_t font;                      /* a role's vocabulary id (LUMIVV__COUNT <= 255, luminode.c); 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     uint16_t picks;                    /* the branches its `class` took where a value picks one by the state (class_picks()), in the room ahead of the pointers; 0: none does */
@@ -151,7 +151,7 @@ typedef struct tree_s {
     uint8_t fades;                     /* TREE_FADES: a record states an `opacity` or a look names one, tlook_fade() walks the ancestors; TREE_SCALES: a look names a box's `scale` as well, tree_draw() asks for a layer */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
-    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()) */
+    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()), TREE_STRIP_CLAIM, a `touch-action` (tree_claim_read()) */
     tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
@@ -168,6 +168,9 @@ typedef struct tree_s {
     uint16_t clip_count, clip_room;
     struct tree_shadow *shadow;        /* the records whose classes state a shadow key, in record order */
     uint16_t shadow_count, shadow_room;
+    /* patch: */
+    uint32_t *key_sets;                /* the key buckets of each record that reads several, at its tree_node_t.keys - TREE_KEYS_SLOT */
+    uint16_t key_set_count, key_set_room;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -215,8 +218,12 @@ static int16_t s_scroll_lane;
 #define record_set_border(record, value) ((record)->border = (value))
 #define record_get_grow(record) ((record)->grow)
 #define record_set_grow(record, value) ((record)->grow = (value))
-#define record_get_keys(record) ((record)->keys)
-#define record_set_keys(record, value) ((record)->keys = (value))
+#define TREE_KEYS_SLOT 32u
+static inline uint32_t record_get_keys(const tree_node_t *record)
+{
+    if (record->keys == UINT8_MAX) return LUMIP_KEYS_ALL;
+    return record->keys < TREE_KEYS_SLOT ? (1u << record->keys) >> 1 : s_tree.key_sets[record->keys - TREE_KEYS_SLOT];
+}
 #define record_get_font(record) ((record)->font)
 #define record_set_font(record, value) ((record)->font = (uint8_t) (value))
 #define record_get_look(record) ((record)->look)

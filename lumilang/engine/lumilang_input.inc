@@ -41,18 +41,13 @@ typedef struct {
 } input_field_t;
 
 static struct {
-    lv_obj_t *holder, *sheet, *field;   /* the keyboard's scrim and keys, and the field it types into */
-    lv_obj_t *successor;                /* the same field built again under a rebuild: the keys move to it */
     input_field_t *draft;               /* the typed field a rebuild deleted, until its successor takes it */
-    char field_id[48];                  /* `field`'s id: its document is freed before it is @req UI-106 */
+    char field_id[48];                  /* the typed field's id: its document is freed before it is @req UI-106 */
     keyboard_language_t language;
-#if LUMILANG_RECORDS
-    input_field_t *typing;              /* records: the field record's block the keys type into (lumilang_tree_field.inc) */
-    lv_area_t box;                      /* records: the sheet's box while it is up, drawn over the tree */
-#endif
+    input_field_t *typing;              /* the field record's block the keys type into (lumilang_tree_field.inc) */
+    lv_area_t box;                      /* the sheet's box while it is up, drawn over the tree */
 } s_kb;
 
-#if LUMILANG_RECORDS
 /* What the keyboard asks of the field record it types into (lumilang_tree_field.inc); lumilang.c fills the table. @req CI-31 */
 typedef struct {
     void (*edited)(const input_field_t *field, bool on);   /* tree_field_edited(): its `edited` state, the field repainted */
@@ -60,7 +55,6 @@ typedef struct {
     void (*submitted)(input_field_t *field);               /* tree_field_submitted(): enter reports it */
 } keyboard_hooks_t;
 static const keyboard_hooks_t s_keyboard_hooks;
-#endif
 
 /* What the keyboard holds while it is up, on the heap: none of it costs internal RAM while it is down. */
 typedef struct {
@@ -78,27 +72,17 @@ typedef struct {
 } keyboard_live_t;
 static keyboard_live_t *s_live;
 
-/* The keyboard's parts the records keep apart from the objects, written so that the object path compiles as it did
- * (UI-157: the shipped objects stay identical): whether it is up or down, the field the keys type into, the sheet's box,
- * a part of the sheet or all of it drawn again, the field drawn again. On records the sheet is a box over the tree and
- * the field a record's block (lumilang_tree_field.inc). */
-#if LUMILANG_RECORDS
+/* Whether the keyboard is up, the field the keys type into, the sheet's box, a part of the sheet or all of it drawn
+ * again, the field drawn again: the sheet is a box over the tree and the field a record's block (lumilang_tree_field.inc). */
 #define KEYBOARD_UP (s_live != NULL)
 #define KEYBOARD_DOWN (!s_live)
 static input_field_t *keyboard_field(void) { return s_kb.typing; }
+/* @lv-obj-del FI1 keyboard_sheet_box.arm,keyboard_repaint.arm: lv_obj_get_coords lv_obj_invalidate_area -> keyboard_sheet_box */
 static void keyboard_sheet_box(lv_area_t *box) { *box = s_kb.box; }
 static void keyboard_repaint(const lv_area_t *area) { lv_inv_area(NULL, area); }
+/* @lv-obj-del FI1 keyboard_repaint_all.arm,keyboard_field_repaint.arm: lv_obj_invalidate*2 -> keyboard_repaint_all */
 static void keyboard_repaint_all(void) { lv_inv_area(NULL, &s_kb.box); }
 static void keyboard_field_repaint(void) { if (s_kb.typing) s_keyboard_hooks.repaint(s_kb.typing); }
-#else
-#define KEYBOARD_UP (s_kb.sheet != NULL)
-#define KEYBOARD_DOWN (!s_kb.sheet)
-#define keyboard_field() input_of(s_kb.field)
-#define keyboard_sheet_box(box) lv_obj_get_coords(s_kb.sheet, (box))
-#define keyboard_repaint(area) lv_obj_invalidate_area(s_kb.sheet, (area))
-#define keyboard_repaint_all() lv_obj_invalidate(s_kb.sheet)
-#define keyboard_field_repaint() do { if (s_kb.field) lv_obj_invalidate(s_kb.field); } while (0)
-#endif
 /* The keyboard's live block could not be made; one message for both paths. */
 #define KEYBOARD_NO_MEMORY() LUMILOG(W, 154, "input: no memory for the keyboard; the field stays closed")
 
@@ -224,24 +208,13 @@ static void input_segment_area(const lv_area_t *area, int index, int count, lv_a
     out->x2 = area->x1 + width * (index + 1) / count - 1;
 }
 
-/* What a segmented field's drawing is given for its font: records the font (a record's), the object path the field's
- * object, whose style gives it. */
-#if LUMILANG_RECORDS
-typedef const lv_font_t *input_face_t;
-#define INPUT_FACE(o) lv_obj_get_style_text_font(o, LV_PART_MAIN)
-#define INPUT_FONT(face) (face)
-#else
-typedef lv_obj_t *input_face_t;
-#define INPUT_FACE(o) (o)
-#define INPUT_FONT(face) lv_obj_get_style_text_font(face, LV_PART_MAIN)
-#endif
 
 /* A segmented field: every option side by side, the chosen one filled with the accent (outlined on paper). */
 /* @cost O(options) per draw; options <= LUMILANG_CHOICES_MAX */
 /* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
-static __attribute__((noinline)) void input_draw_segments(lv_layer_t *layer, input_face_t face, const input_field_t *field, const lv_area_t *area)
+/* @lv-obj-del FI1 input_draw_segments.arm: lv_obj_get_style_text_font*2 -> input_draw_segments */
+static __attribute__((noinline)) void input_draw_segments(lv_layer_t *layer, const lv_font_t *font, const input_field_t *field, const lv_area_t *area)
 {
-    const lv_font_t *font = INPUT_FONT(face);
     int chosen = input_chosen(field), count = field->choices->count;
     bool paper = lumilang_theme_display() == LUMILANG_DISPLAY_MONO || lumilang_theme_display() == LUMILANG_DISPLAY_GREY;
     for (int index = 0; index < count; index++) {
@@ -277,8 +250,7 @@ static __attribute__((noinline)) void input_draw_chevron(lv_layer_t *layer, lv_a
     area->x2 -= 3 * half;
 }
 
-#if LUMILANG_RECORDS
-/* records: input_draw() for a field record, its content box, font and text colour given (lumilang_tree_field.inc). */
+/* A field record drawn in its content box, its font and text colour given (lumilang_tree_field.inc). */
 /* @cost O(options x chars) per draw; as input_shown */
 static void input_draw_at(lv_layer_t *layer, const input_field_t *field, lv_area_t area, const lv_font_t *font, lv_color_t colour, bool typing)
 {
@@ -291,20 +263,6 @@ static void input_draw_at(lv_layer_t *layer, const input_field_t *field, lv_area
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
     if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_MULTISELECT) input_draw_chevron(layer, &area, token_by_id(LUMIVV_MUTED));
     draw_text_line(layer, &area, shown, font, placeholder ? token_by_id(LUMIVV_MUTED) : colour, typing && !placeholder && !input_choice(field));
-}
-#endif
-
-/* @cost O(options x chars) per call; as input_shown */
-const char *lumilang_input_text(lv_obj_t *o, char *out, size_t cap)
-{
-#if LUMILANG_RECORDS
-    (void) o; (void) out; (void) cap;
-    return NULL;   /* a document with an `input` is refused (kind:input): there is no field */
-#else
-    input_field_t *field = input_of(o);
-    bool placeholder;
-    return field ? input_shown(field, out, cap, &placeholder) : NULL;
-#endif
 }
 
 bool lumilang_keyboard_open(void)
@@ -328,8 +286,8 @@ static void draft_drop(void)
 }
 
 /* Closes the keyboard; the field keeps what was typed, unsent. */
-#if LUMILANG_RECORDS
-/* records: the field record leaves its `edited` state, and what lay under the sheet is drawn again. */
+/* The field record leaves its `edited` state, and what lay under the sheet is drawn again. */
+/* @lv-obj-del FI1 keyboard_close.arm: lv_obj_remove_state lv_obj_invalidate lv_obj_delete_async -> keyboard_close */
 static void keyboard_close(void)
 {
     draft_drop();
@@ -339,31 +297,12 @@ static void keyboard_close(void)
     free(s_live);
     s_live = NULL;
 }
-#else
-static void keyboard_close(void)
-{
-    draft_drop();
-    if (s_kb.field) {
-        lv_obj_remove_state(s_kb.field, LV_STATE_EDITED);
-        lv_obj_invalidate(s_kb.field);
-    }
-    s_kb.field = s_kb.successor = NULL;
-    if (s_kb.holder) lv_obj_delete_async(s_kb.holder);
-    s_kb.holder = s_kb.sheet = NULL;
-    free(s_live);
-    s_live = NULL;
-}
-#endif
 
 /* After a rebuild: a typed field no successor took closes its keyboard and its draft is wiped. */
 static void keyboard_orphaned(void *unused)
 {
     (void) unused;
-#if LUMILANG_RECORDS
     if (!s_kb.typing) keyboard_close();
-#else
-    if (!s_kb.field) keyboard_close();
-#endif
 }
 
 /* A server's text as the field may hold it, in place: cleaned of what no keyboard types, a pin's digits only, cut
@@ -577,7 +516,6 @@ static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, c
     draw_text_line(layer, &text, shown, font, token_by_id(placeholder ? LUMIVV_MUTED : LUMIVV_FG), !placeholder && !input_choice(field));
 }
 
-#if LUMILANG_RECORDS
 /* records: the sheet as its object's own style draws it (`bg`, a 1 px `outline` edge on top), its preview line and its
  * keys, into a layer whose clip the tree set (lumilang_tree_field.inc). */
 /* @cost O(keys x chars) per draw; as keyboard_draw_keys */
@@ -593,7 +531,6 @@ static void keyboard_draw_sheet(lv_layer_t *layer)
     keyboard_draw_preview(layer, &s_kb.box);
     keyboard_draw_keys(layer);
 }
-#endif
 
 /* The pad a pin or a number types on, and which of the number pad's optional keys its range asks for. */
 static keyboard_page_t keyboard_pad_of(const input_field_t *field)
@@ -648,13 +585,8 @@ static void keyboard_place(void)
         width = sheet_height = side;
         s_live->preview_height = (int16_t) LV_MIN(s_live->preview_height, side / 5);
     }
-#if LUMILANG_RECORDS
+    /* @lv-obj-del FI1 keyboard_place.arm: lv_obj_set_pos lv_obj_set_size lv_obj_update_layout -> s_kb.box */
     s_kb.box = (lv_area_t) { x, y, x + width - 1, y + sheet_height - 1 };
-#else
-    lv_obj_set_pos(s_kb.sheet, x, y);
-    lv_obj_set_size(s_kb.sheet, width, sheet_height);
-    lv_obj_update_layout(s_kb.sheet);
-#endif
 }
 
 static void keyboard_type(input_field_t *field, const char *character)
@@ -742,11 +674,8 @@ static void keyboard_submit(input_field_t *field)
         keyboard_invalidate_preview();   /* the count or range turns `danger` now, not at the next key */
         return;
     }
-#if LUMILANG_RECORDS
+    /* @lv-obj-del FI1 keyboard_submit.arm: lv_obj_send_event -> s_keyboard_hooks.submitted */
     s_keyboard_hooks.submitted(field);
-#else
-    lv_obj_send_event(s_kb.field, LV_EVENT_READY, NULL);
-#endif
     field = keyboard_field();   /* a `set` that rebuilt the screen moved the keys to the successor, or none */
     if (field && input_secret(field)) memset(field->text, 0, sizeof field->text);
     if (field) field->typed = false;
@@ -850,7 +779,6 @@ static void keyboard_lifted(lv_event_code_t code)
     else if (!s_live->held) keyboard_act(key, false);
 }
 
-#if LUMILANG_RECORDS
 /* records: the keyboard opened on the field record whose block is `field` (its id `id`), or moved there, as
  * keyboard_show() opens it on an object; the record takes the `edited` state while it types. */
 static void keyboard_show_field(input_field_t *field, const char *id)
@@ -878,7 +806,6 @@ static void keyboard_show_field(input_field_t *field, const char *id)
     keyboard_layout();
     keyboard_repaint_all();
 }
-#endif
 
 bool lumilang_keyboard_back(void)
 {
@@ -920,14 +847,7 @@ static void keyboard_key_role(lumilang_key_role_t role)
 }
 
 /* The keyboard's keys, for the tree dump: how many, and each one's area and name. */
-#if LUMILANG_RECORDS
 int lumilang_keyboard_keys(lv_obj_t *sheet) { return !sheet && KEYBOARD_UP ? s_live->plan.count : 0; }   /* the sheet is a box over the tree */
-#else
-int lumilang_keyboard_keys(lv_obj_t *sheet)
-{
-    return sheet && sheet == s_kb.sheet ? s_live->plan.count : 0;
-}
-#endif
 
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32])
 {
@@ -1044,7 +964,6 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
     if (text) snprintf(field->placeholder, sizeof field->placeholder, "%.*s", (int) length, text);
 }
 
-#if LUMILANG_RECORDS
 /* records: what enter or a segment reports from a field record (input_submitted()); `root` its tree's object, which
  * says whether the document shipped with the host, `from` its id. */
 /* @cost O(chars + depth x sheets) per submit; chars <= LUMILANG_INPUT_CHARS, depth x sheets as built_locally */
@@ -1062,9 +981,7 @@ static void input_read(ctx_t *c, lumiv_t node, input_field_t *field)
     lumiv_t value = field->kind == LUMIVV_PASSWORD ? lumiv_none() : P(c, node, LUMIK_VALUE);
     if (lumiv_ok(value)) input_value(field, bound(c, value));
 }
-#endif
 
-#if LUMILANG_RECORDS
 /* records: a field record's block going with its tree (a rebuild, another document), as input_deleted() has an
  * object's: the one the keys type into is kept as the draft the field of the same id built next takes, its keyboard
  * closed after the rebuild if none does; any other is wiped. */
@@ -1092,4 +1009,3 @@ static bool input_record_carry(input_field_t *field, const char *id)
     s_kb.typing = field;
     return true;
 }
-#endif
