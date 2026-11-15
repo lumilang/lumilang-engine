@@ -1200,13 +1200,18 @@ static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
     s_tracked_scr = scr;
 }
 
-/* `screen` loaded and `old` deleted, unless it is `screen`. Loaded first: LVGL answers a deleted active screen with NULL. */
+/* `screen` loaded, repainted whole once, and `old` deleted, unless it is `screen`. Loaded first: LVGL answers a deleted
+ * active screen with NULL. */
 /* @lv-obj-del L1 replace_beside.arm,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> screen_replace */
 static void screen_replace(lv_obj_t *screen, lv_obj_t *old)
 {
     bool own_event = old && old != screen && event_list_running(old);
     if (own_event) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
+    lv_display_t *display = lv_obj_get_display(screen);
+    lv_display_enable_invalidation(display, false);   /* the load's set_pos(0, 0) repaints the screen twice per axis */
     lv_screen_load(screen);
+    lv_display_enable_invalidation(display, true);
+    lv_obj_invalidate(screen);
     if (old && old != screen && !own_event) lv_obj_delete(old);
 }
 
