@@ -322,11 +322,10 @@ static bool tree_refr_whole_screen(const lv_display_t *d)
     return tree_active() && s_doc_owned && s_tree.root && d->act_scr == s_tree.root && tree_refr_drawable(d);
 }
 
-/* wait_for_flushing(): the port's last flush done before its buffer is drawn into or handed over again. */
+/* wait_for_flushing() without its two events, which no port hears: the port's last flush done before its buffer is reused. */
 /* @cost O(spins) per band; spins = the turns until the port reports its flush done, where it gave no wait callback; bounded: the port ends its flush from an interrupt or a task */
 static void tree_refr_wait(lv_display_t *d)
 {
-    lv_display_send_event(d, LV_EVENT_FLUSH_WAIT_START, NULL);
     if (d->flush_wait_cb) {
         if (d->flushing) {
             d->flush_wait_cb(d);
@@ -336,7 +335,6 @@ static void tree_refr_wait(lv_display_t *d)
         while (d->flushing) {}
     }
     d->flushing_last = 0;
-    lv_display_send_event(d, LV_EVENT_FLUSH_WAIT_FINISH, NULL);
 }
 
 /* The display's layer made ready for one band: refr_area()'s and refr_configured_layer()'s set-up of lv_refr.c. */
@@ -370,9 +368,7 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
     d->flushing_last = last;
     lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
     PIXEL_METER_FLUSHED(&offset);   /* patch 0020 counts call_flush_cb()'s area, which this flush bypasses */
-    lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
     if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
-    lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);
     if (double_buffered && (d->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || last))
         d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
 }
@@ -508,7 +504,7 @@ static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, boo
 
 /* The areas of this refresh: what objects asked LVGL for (the one object, and whatever its layers hold) and this
  * file's, joined; the last one to draw, -1 when there is nothing. The display's own list shows them while they are
- * drawn, as it does under LVGL's walk, to whoever reads it at LV_EVENT_RENDER_START. */
+ * drawn, as it does under LVGL's walk, to a host that reads it at the frame's first flush (host_inval.inc). */
 /* @cost O(areas x areas) per refresh; as tree_inv_keep for each area LVGL kept and tree_inv_join; bounded: both lists hold at most TREE_INV_MAX areas */
 static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
 {
@@ -527,16 +523,14 @@ static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
     return last;
 }
 
-/* `areas` up to `last` drawn band by band and flushed, the joined ones skipped, between RENDER_START and RENDER_READY;
- * LVGL's list is left empty. */
+/* `areas` up to `last` drawn band by band and flushed, the joined ones skipped, with no render or flush event, which no
+ * port hears; LVGL's list is left empty. */
 /* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w)) per frame; areas <= TREE_INV_MAX, as tree_refr_area */
 static void tree_refr_areas(lv_display_t *d, ctx_t *c, const lv_area_t *areas, const bool *joined, int last)
 {
-    lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
     d->rendering_in_progress = true;
     for (int area = 0; area <= last; area++)
         if (!joined[area]) tree_refr_area(d, c, &areas[area], area == last);
-    lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
     d->rendering_in_progress = false;
     lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
     d->inv_p = 0;
