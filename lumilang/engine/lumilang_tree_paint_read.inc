@@ -248,14 +248,12 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     return tree_paint_store(record, &was, &read.keys, moved);
 }
 
-/* The blocks freed with the tree. */
-/* @cost O(blocks) per tree freed; blocks <= the records that state a paint key */
-static void tree_paint_free(void)
+/* The blocks from `from` on let go of. */
+/* @cost O(blocks) per cut; blocks <= the records that state a paint key */
+static void tree_paint_cut(uint16_t from)
 {
 #if LUMILANG_FILL
-    for (uint16_t at = 0; at < s_tree.n_paint; at++) free(s_tree.paint[at].fill);
+    for (uint16_t at = from; at < s_tree.n_paint; at++) free(s_tree.paint[at].fill);
 #endif
-    free(s_tree.paint);
-    s_tree.paint = NULL;
-    s_tree.n_paint = s_tree.cap_paint = 0;
+    s_tree.n_paint = from;
 }

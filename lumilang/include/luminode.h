@@ -147,6 +147,8 @@ typedef struct {
     uint16_t pl;       /* payload: int16, pool offset, LUMIVV_*, or subtree size */
 } luminode_t;
 _Static_assert(sizeof(luminode_t) == 4, "luminode_t must stay compact");
+/* For the accessors -Os outlines though a call costs more than their loads. @req UI-163 */
+#define LUMINODE_INLINE static inline __attribute__((always_inline))
 static inline unsigned luminode_mt(const luminode_t *n) { return n->km >> 8; }
 static inline unsigned luminode_ky(const luminode_t *n) { return n->km & 0xFFu; }
 static inline void luminode_set_mt(luminode_t *n, unsigned m) { n->km = (uint16_t) ((n->km & 0xFFu) | m << 8); }
@@ -187,7 +189,7 @@ struct luminode_doc {
     uint16_t         n;          /* nodes used, including the index-0 sentinel */
     uint16_t         n_unknown;
     uint16_t         node_chunks, pool_chunks;
-    uint32_t         serial;     /* one per parse: a cache keyed on a document knows it read this one */
+    uint32_t         serial;     /* one per parse and per luminode_drop(): a cache keyed on it knows its handles hold */
 };
 
 typedef uint16_t luminode_t_handle;
@@ -292,14 +294,14 @@ const char  *luminode_strerror(luminode_err_t e);
 /* The root value. 0 for an empty document. */
 static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 ? 1u : 0u; }
 
-static inline luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
+LUMINODE_INLINE luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
 { return &d->node[h >> LUMINODE_NODE_SHIFT][h & (LUMINODE_NODE_CHUNK - 1u)]; }
 static inline const char *luminode_pool_at(const luminode_doc_t *d, uint16_t off)
 { return (const char *) ((uintptr_t) d->pool[off >> LUMINODE_POOL_SHIFT] & ~(uintptr_t) 1)
          + (off & (LUMINODE_POOL_CHUNK - 1u)); }
 static inline const luminode_t *luminode_at(const luminode_doc_t *d, uint16_t h)
 { return luminode_nd(d, h); }
-static inline unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { return luminode_mt(luminode_at(d, h)); }
+LUMINODE_INLINE unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { return luminode_mt(luminode_at(d, h)); }
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
@@ -360,6 +362,11 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len);
 /* Find a member of an object by key id. 0 if absent. This is the operation
  * the representation exists for: an integer compare per member, no strcmp. */
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key);
+/* luminode_get(), also setting in `keys` (LUMINODE_KEY_WORDS words, one bit a key) the bit of every key `obj` states. */
+#define LUMINODE_KEY_WORDS 8u   /* a member's key is 8 bits */
+uint16_t luminode_get_keys(const luminode_doc_t *d, uint16_t obj, int key, uint32_t *keys);
+static inline bool luminode_keys_hold(const uint32_t *keys, int key)
+{ return (unsigned) key < LUMINODE_KEY_WORDS * 32u && (keys[(unsigned) key >> 5] >> ((unsigned) key & 31u) & 1u); }
 /* Member `name` (`len` bytes) of object `obj`, 0 if absent: by `key` when it is the format's word spelled exactly
  * (a word's members carry its id), else LUMIK_UNKNOWN and the members the document names compared as text. */
 uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len);

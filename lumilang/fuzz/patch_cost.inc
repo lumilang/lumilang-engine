@@ -189,16 +189,13 @@ typedef struct {
 
 static uint64_t mixed(uint64_t hash, uint64_t value) { return (hash ^ value) * 1099511628211ULL; }
 
-/* Each widget as its class, box and text: what a patch has to build anew when it changes. */
+/* Each widget as its class and box: what a patch has to build anew when it changes. */
 static void describe(lv_obj_t *widget, descriptions_t *out)
 {
     lv_area_t box;
     lv_obj_get_coords(widget, &box);
     uint64_t hash = mixed(14695981039346656037ULL, (uint64_t) (uintptr_t) lv_obj_get_class(widget));
     hash = mixed(mixed(mixed(mixed(hash, (uint64_t) box.x1), (uint64_t) box.y1), (uint64_t) box.x2), (uint64_t) box.y2);
-    if (lumilang_text_is(widget))
-        for (const char *character = lumilang_text_get(widget); character && *character; character++)
-            hash = mixed(hash, (uint8_t) *character);
     if (out->count == out->capacity) {
         out->capacity = out->capacity ? out->capacity * 2 : 256;
         if (!(out->hashes = realloc(out->hashes, out->capacity * sizeof *out->hashes))) abort();

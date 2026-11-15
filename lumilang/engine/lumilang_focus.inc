@@ -326,7 +326,7 @@ static void focus_record_lost(focus_stop_t stop)
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
  * focus goes to the node of the same id, else a closed sheet's opener, once the deletion is over. */
 /* @cost O(looks x entries x tracks x node_sets) per loss; as stop_by_id and focus_on */
-/* @lv-obj-del FU1 focus_return.arm: lv_obj_update_layout -> focus_return */
+/* @lv-obj-del FQ1 focus_return.arm: lv_obj_update_layout -> focus_return */
 static void focus_return(void *unused)
 {
     (void) unused;
