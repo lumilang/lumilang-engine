@@ -1138,7 +1138,7 @@ static size_t tlook_debug(int *nodes, int *moving)
 #endif
 
 /* One tree's frame: its looks sampled, what they repaint handed to LVGL's walk. */
-/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
+/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and surface_dirty */
 static void tlook_frame_one(lv_display_t *display)
 {
 #if LUMILANG_TREE_REFR
@@ -1146,7 +1146,7 @@ static void tlook_frame_one(lv_display_t *display)
 #endif
     tlook_tick(lv_tick_get());
     if (!s_tree.refr_owned) return;
-    for (uint16_t i = 0; i < s_tree.n_inv; i++) lv_inv_area(display, &s_tree.inv[i]);
+    for (uint16_t area_index = 0; area_index < s_tree.n_inv; area_index++) surface_dirty(&s_tree.inv[area_index]);
     s_tree.n_inv = 0;
 }
 
@@ -1168,7 +1168,7 @@ static void tlook_frame_cb(lv_event_t *e)
 /* The frames of the display the looks are on call tlook_frame_cb(), from the first look that moves. */
 static void tlook_frames(void)
 {
-    lv_display_t *display = lv_display_get_default();
+    lv_display_t *display = surface_display();
     if (!display || display == s_tl_display) return;
     lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_START, NULL);
     lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_DELETE, NULL);
@@ -1668,15 +1668,10 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
     }
     if (s_param_read) r->bound |= TREE_READS_PARAM;
 }
-
-/* A frame LVGL draws itself (its refresh timer where this file does not own the refresh, a forced lv_refr_now()) is
- * the frame at its tick: the looks are sampled as it starts, and what
- * they repaint is handed to that walk. The heartbeat's own refresh has sampled already. */
-/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
-
 /* ---- a picked text fading through: lumilang_trigger.inc's swap, on a record ---- */
 
 /* Every swap on a record from `from` on ends where it is, its text not landed: those records are going. */
+/* @cost O(swaps) per call; bounded: swaps <= TREE_LOOK_SWAPS */
 static void tlook_swaps_cut(uint16_t from)
 {
     for (uint8_t i = 0; s_tree.swap && i < TREE_LOOK_SWAPS; i++)

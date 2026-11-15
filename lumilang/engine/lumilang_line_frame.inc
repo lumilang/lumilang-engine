@@ -72,7 +72,7 @@ static void line_dirty_add(const lv_area_t *a)
         s_line_dirty[s_n_line_dirty++] = *a;
         return;
     }
-    lv_area_t seen = *a, screen = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+    lv_area_t seen = *a, screen = surface_area();
     if (!line_area_clip(&seen, &screen)) return;
     if (s_n_line_dirty == 1 && !line_area_clip(&s_line_dirty[0], &screen)) {   /* the first, kept whole, was off it */
         s_line_dirty[0] = seen;
@@ -94,8 +94,8 @@ static void line_dirty_add(const lv_area_t *a)
 /* @cost O(areas) per frame; areas <= 4 (LINE_DIRTY) */
 static void line_dirty_flush(void)
 {
-    /* @lv-obj-del FH1 line_dirty_flush.arm: lv_obj_invalidate_area -> lv_inv_area */
-    for (uint8_t i = 0; i < s_n_line_dirty; i++) lv_inv_area(NULL, &s_line_dirty[i]);
+    /* @lv-obj-del FH1 line_dirty_flush.arm: lv_obj_invalidate_area -> surface_dirty */
+    for (uint8_t area_index = 0; area_index < s_n_line_dirty; area_index++) surface_dirty(&s_line_dirty[area_index]);
     s_n_line_dirty = 0;
 }
 
@@ -172,8 +172,8 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     line_box(ld, &box);
     line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
     /* Marked now as well, so a patch's own refresh draws it before the frame hook flushes the list. */
-    /* @lv-obj-del FH1 line_seen,line_repaint.arm: lv_obj_area_is_visible lv_obj_invalidate_area -> lv_inv_area */
-    if (!s_n_line_dirty) lv_inv_area(NULL, &a);
+    /* @lv-obj-del FH1 line_seen,line_repaint.arm: lv_obj_area_is_visible lv_obj_invalidate_area -> surface_dirty */
+    if (!s_n_line_dirty) surface_dirty(&a);
     line_dirty_add(&a);
 }
 

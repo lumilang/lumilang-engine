@@ -158,7 +158,7 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
     if (!r || !tree_cut_up(r, &cut)) return;
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
-    else lv_inv_area(NULL, &cut);
+    else surface_dirty(&cut);
 }
 
 /* The text font and colour a hosted group's texts inherit: its record's. */
@@ -267,7 +267,7 @@ static void tree_groups_layout(const lv_obj_t *root)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
         if (tree->dead || tree->root != root || !tree->kinds.count) continue;
-        const lv_area_t glass = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+        const lv_area_t glass = surface_area();
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
@@ -295,8 +295,7 @@ static void tree_reading_moved(tree_node_t *r)
     tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
 }
 
-/* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
- * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range. */
+/* An ease slot's frame: the hosted groups it feeds read again at the next refresh, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range. */
 /* @cost O(hosts x binds + eases + readings x areas x areas) per frame; binds <= 8, as group_feeds, ease_find and tree_reading_moved; readings <= TREE_MAX */
 static void tree_kinds_eased(uint16_t binding, uint16_t scope)
 {

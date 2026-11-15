@@ -342,5 +342,5 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
     lv_obj_add_event_cb(parent, contained ? tree_sheet_event : tree_root_event, LV_EVENT_ALL, tree);
-    if (parent == lv_screen_active()) tree_refr_take(tree);
+    if (surface_shows(parent)) tree_refr_take(tree);
 }

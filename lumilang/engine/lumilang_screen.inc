@@ -36,6 +36,12 @@ static void classes_text(const bool active[N_CLASSES], char *out, size_t n)
     }
 }
 
+/* The size classes of the whole glass. */
+static void surface_classes(bool active[N_CLASSES])
+{
+    classes_of(surface_width(), surface_height(), active);
+}
+
 static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
 {
     classes_of(w, h, c->active);
@@ -112,6 +118,5 @@ const char *lumilang_nav(void)
 
 uint64_t lumilang_doc_id(void)
 {
-    return s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active()
-         ? s_doc_fingerprint : 0;
+    return s_doc_owned && surface_shows(s_tracked_scr) ? s_doc_fingerprint : 0;
 }

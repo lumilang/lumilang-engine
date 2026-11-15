@@ -297,7 +297,7 @@ static double drag_value_at(int k, const drag_pt_t *f)
     float turn = drag_turn(s_drag.previous[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
                            drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
-                                      lv_display_get_vertical_resolution(NULL)));
+                                      surface_height()));
 }
 
 /* The dragged node in the held document. */
