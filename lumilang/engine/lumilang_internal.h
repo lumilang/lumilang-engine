@@ -494,7 +494,7 @@ int lumilang_fast_debug(int *eases);
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
-static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
+static void s3_build(ctx_t *c, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);

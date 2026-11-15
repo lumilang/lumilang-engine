@@ -305,7 +305,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
  * realloc), so a route/flow sibling's own reference to it stays valid. Pixels come once the box is laid out:
  * line_settle(). @req UI-29 @req UI-32 */
 /* @cost O(items) per line; as line_points_needed */
-static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
+static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, bool closed)
 {
     unsigned n_alloc = line_points_needed(c, node, closed);
     lumiv_t pts = P(c, node, LUMIK_POINTS);
@@ -317,7 +317,6 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     if (!line) return NULL;
     line->x = has_extension ? (line_ext_t *) ((char *) line + tail) : (line_ext_t *) &line_ext_none;
     line->projects = projects;
-    line->self = o;
     line->color = token_by_id(LUMIVV_OUTLINE);
     line->fill_color = line->color;
     line->closed = closed;
