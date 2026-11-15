@@ -1999,6 +1999,10 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
     lumilang_sample_t sample = { x, y, ms, down };
     for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
     zone_filter(&sample);   /* last: the flip sees the lift the filters leave */
+    if (!sample.down && !s_pointer.down) {   /* an idle read: no press to rotate or send */
+        s_pointer.lost = false;
+        return;
+    }
     lv_point_t point = { sample.x, sample.y };
     lv_display_t *display = lv_display_get_default();
     if (display) lv_display_rotate_point(display, &point);
