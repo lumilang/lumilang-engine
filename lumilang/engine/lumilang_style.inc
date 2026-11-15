@@ -221,9 +221,10 @@ static void count_ignored_all(ctx_t *c, lumiv_t styles)
         if (lumiv_is_obj(comp)) count_ignored_styles(c, lumiv_get(comp, LUMIK_CLASSES));
 }
 
-/* ------------------------------------------------- one refresh per object -- */
-/* A sheet's container is themed exactly like a screen. */
-/* @cost O(roles) per screen or sheet built; as scaled_role_v */
+/* ------------------------------------------------------------- screens --- */
+/* A screen takes the theme's page colour and body text, and never scrolls. */
+/* @cost O(roles) per screen built; as scaled_role_v */
+/* @lv-obj-del SG1 style_ground.arm: lv_obj_get_parent lv_obj_set_style_border_width lv_obj_set_style_radius lv_obj_set_style_pad_all -> none */
 static void style_ground(lv_obj_t *o)
 {
     lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_BG), LV_PART_MAIN);
@@ -232,11 +233,5 @@ static void style_ground(lv_obj_t *o)
      * rendered dim - which reads as a bug in the document. */
     lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
-    if (lv_obj_get_parent(o))   /* a screen's border, radius and padding are LVGL's defaults and nothing reads them: a sheet's container needs them */
-    {
-        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-        lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
-        lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
-    }
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
 }
