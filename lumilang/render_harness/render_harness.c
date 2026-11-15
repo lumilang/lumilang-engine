@@ -694,14 +694,14 @@ static void usage(void)
 
 /* --dump's own write, kept out of run_cli() so a failure there (a bad path,
  * a full disk) is its own message rather than read as the render itself
- * having failed. Walks lv_screen_active() - render_document() just loaded
- * it there - not lumilang_dump_tree(): no top layer, no @@TEMPLATE blocks, the
+ * having failed. The screen's plane - render_document() just loaded it
+ * there - not lumilang_dump_tree(): no top layer, no @@TEMPLATE blocks, the
  * one tree this tool ever has. */
 static bool write_dump(const char *dump_path)
 {
     FILE *f = fopen(dump_path, "wb");
     if (!f) { fprintf(stderr, "render_harness: cannot write %s\n", dump_path); return false; }
-    lumilang_dump_json(lv_screen_active(), f);
+    lumilang_dump_json(f);
     bool ok = fclose(f) == 0;
     if (!ok) fprintf(stderr, "render_harness: could not write %s\n", dump_path);
     return ok;
@@ -746,7 +746,7 @@ static uint32_t dump_hash(void)
     size_t length = 0;
     FILE *stream = open_memstream(&text, &length);
     if (!stream) return 0;
-    lumilang_dump_json(lv_screen_active(), stream);
+    lumilang_dump_json(stream);
     fclose(stream);
     uint32_t hash = lumim_fnv(LUMIM_FNV0, text, length);
     free(text);
