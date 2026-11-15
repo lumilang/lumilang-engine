@@ -118,12 +118,15 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
     return r->kind != TK_TOGGLE && !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
-/* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. */
+/* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. True: it
+ * holds a stop. */
 /* @cost O(classes) per record; as tree_focus_stop_node */
-static void tree_focus_stop(ctx_t *c, uint16_t at)
+static bool tree_focus_stop(ctx_t *c, uint16_t at)
 {
-    if (tree_repeat_stops(c, at)) return;   /* repeat: a TK_REPEAT's stops are (record, k), k-major */
-    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at]) && tree_reached(at)) record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TIN_STOP));   /* layers: only what the keys reach */
+    if (tree_repeat_stops(c, at)) return record_get_press_kind(&s_tree.n[at]) & TIN_STOP;   /* repeat: a TK_REPEAT's stops are (record, k), k-major */
+    if (!tree_built(&s_tree.n[at]) || !tree_focus_stop_node(c, &s_tree.n[at]) || !tree_reached(at)) return false;   /* layers: only what the keys reach */
+    record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TIN_STOP));
+    return true;
 }
 
 /* The entered tree's stops marked from record `from` on. */
@@ -137,10 +140,9 @@ static void tree_focus_stops(ctx_t *c, uint16_t from)
 /* @cost O(nodes x classes) per show; as tree_focus_stops */
 static void tree_focus_shown(ctx_t *c, uint16_t at, uint16_t from)
 {
-    tree_focus_stop(c, at);
-    tree_focus_stops(c, from);
-    s_tree_focus.came |= (record_get_press_kind(&s_tree.n[at]) & TIN_STOP) != 0;
-    for (uint16_t added = from; added < s_tree.count; added++) s_tree_focus.came |= (record_get_press_kind(&s_tree.n[added]) & TIN_STOP) != 0;
+    bool came = tree_focus_stop(c, at);
+    for (uint16_t added = from; added < s_tree.count; added++) came |= tree_focus_stop(c, added);
+    s_tree_focus.came |= came;
 }
 
 /* Whether a first show marked a stop since this was last asked. */
@@ -216,14 +218,14 @@ static bool tree_focus_plain(focus_stop_t stop)
 static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
 {
     const tree_node_t *records = stop.tree->n;
-    uint16_t reversed[LUMILANG_MAX_DEPTH + 1];
     int count = 0;
-    for (uint16_t at = stop.record; at != TREE_NONE && count < room && count <= LUMILANG_MAX_DEPTH; at = records[at].parent) {
+    for (uint16_t at = stop.record; at != TREE_NONE && count < room; at = records[at].parent) count++;
+    uint16_t at = stop.record;
+    for (int step = count - 1; step >= 0; step--, at = records[at].parent) {
         uint16_t parent = records[at].parent, index = 0;
         for (uint16_t sibling = parent == TREE_NONE ? at : records[parent].first; sibling != TREE_NONE && sibling != at; sibling = records[sibling].next) index++;
-        reversed[count++] = index;
+        out[step] = index;
     }
-    for (int step = 0; step < count; step++) out[step] = reversed[count - 1 - step];
     return count;
 }
 
@@ -315,15 +317,25 @@ static void tree_focus_act(focus_stop_t stop)
     tree_leave(was);
 }
 
+/* How far record `f`'s start lies past the start of scroller `a`'s view along its flow (`down`), inside its padding;
+ * `*past` how far `f`'s end lies past the view's end. */
+static int32_t tree_view_ends(const tree_node_t *a, const tree_node_t *f, bool down, int32_t *past)
+{
+    int32_t view = down ? a->y + record_get_side_padding(a, 0) : a->x + record_get_side_padding(a, 3);
+    int32_t view_end = down ? a->y + a->h - record_get_side_padding(a, 2) : a->x + a->w - record_get_side_padding(a, 1);
+    int32_t start = down ? f->y : f->x;
+    *past = start + (down ? f->h : f->w) - view_end;
+    return start - view;
+}
+
 /* A stop `f` in snapping scroller `a` (`scroll-snap: child`): out of view along the flow (`down`), it rests with its start
  * at the view's start, as scroll_area_into_view() rests a START snap; in view it stays. */
 /* @cost O(children + nodes + areas x areas) per move; as tree_sweep_end and tree_scroll_to */
 static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
 {
-    int32_t ahead = tree_sweep_end(a) - record_get_scroll(a);
-    int32_t to = (down ? f->y - (a->y + record_get_side_padding(a, 0)) : f->x - (a->x + record_get_side_padding(a, 3))) - ahead;
-    int32_t past = (down ? f->y + f->h - (a->y + a->h - record_get_side_padding(a, 2)) : f->x + f->w - (a->x + a->w - record_get_side_padding(a, 1))) - ahead;
-    if (to < 0 || past > 0) tree_scroll_to(a, record_get_scroll(a) + to);
+    int32_t ahead = tree_sweep_end(a) - record_get_scroll(a), past;
+    int32_t to = tree_view_ends(a, f, down, &past) - ahead;
+    if (to < 0 || past - ahead > 0) tree_scroll_to(a, record_get_scroll(a) + to);
 }
 
 /* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis: each scrolling ancestor moves
@@ -341,9 +353,9 @@ static void tree_focus_into_view(const tree_node_t *focused, bool animate)
             tree_focus_snap(a, focused, down);
             continue;
         }
-        int32_t *along = down ? &ahead.y : &ahead.x;
-        int32_t near_diff = (down ? a->y + record_get_side_padding(a, 0) - focused->y : a->x + record_get_side_padding(a, 3) - focused->x) - *along;
-        int32_t far_diff = (down ? focused->y + focused->h - (a->y + a->h - record_get_side_padding(a, 2)) : focused->x + focused->w - (a->x + a->w - record_get_side_padding(a, 1))) + *along;
+        int32_t *along = down ? &ahead.y : &ahead.x, far_diff;
+        int32_t near_diff = -tree_view_ends(a, focused, down, &far_diff) - *along;
+        far_diff += *along;
         int32_t before, after, move = 0;
         tree_scroll_room(a, &before, &after);
         if (near_diff > 0 && before - near_diff >= 0) move = near_diff;
@@ -370,11 +382,11 @@ static void tree_focus_sliver(uint16_t record, bool animate)
         int32_t before, after;
         tree_scroll_room(a, &before, &after);
         int32_t ahead = tree_sweep_end(a) - record_get_scroll(a);
-        int32_t bottom = after - ahead, top = before + ahead;
-        int32_t row_y1 = r->y - ahead, row_y2 = r->y + r->h - 1 - ahead, view_y1 = a->y + record_get_side_padding(a, 0), view_y2 = a->y + a->h - 1 - record_get_side_padding(a, 2);
+        int32_t bottom = after - ahead, top = before + ahead, past;
+        int32_t start = tree_view_ends(a, r, true, &past) - ahead;
         int32_t cue = LV_MIN(r->h / 3, mm_milli_px(2000)), dy = 0;
-        if (row_y2 >= view_y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
-        else if (row_y1 <= view_y1 && top > 0) dy = LV_MIN(cue, top);
+        if (past - ahead >= 0 && bottom > 0) dy = -LV_MIN(cue, bottom);
+        else if (start <= 0 && top > 0) dy = LV_MIN(cue, top);
         if (dy) (animate ? tree_sweep : tree_scroll_put)(a, -tree_clamp(-LV_MAX(before + after, 0), -record_get_scroll(a) + dy - ahead, 0));
     }
 }
@@ -396,25 +408,17 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER || stop.tree->n[stop.record].kind == TK_ARC; }
 
 /* @lv-obj-del NV1 native_event,native_kind_of,native_holds_value,native_value: lv_obj_event_base lv_obj_get_class -> tree_focus_value */
-/* The record's value and range on its bound grid (tree_reading_t). */
+/* The record's value on its bound grid (tree_reading_t), its range into `*min` and `*max`. */
 /* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
-static int32_t tree_focus_value(focus_stop_t stop)
+static int32_t tree_focus_value(focus_stop_t stop, int32_t *min, int32_t *max)
 {
     tree_t *was = tree_enter(stop.tree);
     const tree_reading_t *reading = tree_reading_of(stop.record);
     int32_t value = reading ? reading->value : 0;
-    tree_leave(was);
-    return value;
-}
-
-/* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
-static void tree_focus_range(focus_stop_t stop, int32_t *min, int32_t *max)
-{
-    tree_t *was = tree_enter(stop.tree);
-    const tree_reading_t *reading = tree_reading_of(stop.record);
     *min = reading ? reading->min : 0;
     *max = reading ? reading->max : 100;
     tree_leave(was);
+    return value;
 }
 
 /* The slider record shows `value`, held to its range, writing nothing, as lv_slider_set_value() shows an object's: the
@@ -427,7 +431,8 @@ static void tree_focus_value_set(focus_stop_t stop, int32_t value)
     const tree_node_t *r = &s_tree.n[stop.record];
     if (reading && reading->value != value) {
         reading->value = tree_clamp(reading->min, value, reading->max);
-        if (r->kind == TK_ARC && tree_host_of(stop.record)) ((tree_arc_t *) tree_host_of(stop.record))->unset = false;   /* controls: it shows a value now */
+        tree_arc_t *arc = arc_block_of(r);
+        if (arc) arc->unset = false;   /* controls: it shows a value now */
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h));
     }
     tree_leave(was);

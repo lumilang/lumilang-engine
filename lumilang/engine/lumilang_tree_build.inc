@@ -178,6 +178,7 @@ static bool tree_run_built(uint16_t first)
 
 /* The rows a list's array asks: its items, held to the list's room (each_room()); -1 for a record that is no list, or
  * not read yet. */
+/* @cost O(keys) per patch of a list; as bound */
 static int tree_rows_listed(ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
     lumiv_t each = record->kind <= TK_COL && tree_built(record) ? lumiv_get_out(node, LUMIK_EACH) : lumiv_none();
