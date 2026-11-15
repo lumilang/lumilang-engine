@@ -553,7 +553,7 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 /* @lv-obj-del D2 build_runs,build_run: lv_obj_get_style_text_line_space lv_obj_get_style_text_letter_space -> records_root */
 /* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
-/* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
+/* @cost O(trees x nodes + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
 static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
     lv_obj_t *built = tree_whole(context, parent, doc, root, screen);
