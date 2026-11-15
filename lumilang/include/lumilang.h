@@ -361,12 +361,10 @@ bool lumilang_unloaded(void);
 
 /* LumiLang's own text object, for a screen the panel draws itself rather than through a document: content sized and
  * wrapping, as a text node; the panel links no lv_label (CAP-1). Call on the LVGL task. */
-typedef enum { LUMILANG_TEXT_WRAP, LUMILANG_TEXT_CLIP, LUMILANG_TEXT_ELLIPSIS } lumilang_text_mode_t;
 lv_obj_t *lumilang_text_create(lv_obj_t *parent);
 void lumilang_text_set(lv_obj_t *text, const char *string);
 /* As lumilang_text_set(), formatted; cut at LUMILANG_TEXT_MAX bytes. */
 void lumilang_text_format(lv_obj_t *text, const char *format, ...) __attribute__((format(printf, 2, 3)));
-void lumilang_text_set_mode(lv_obj_t *text, lumilang_text_mode_t mode);
 const char *lumilang_text_get(lv_obj_t *text);
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
