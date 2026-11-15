@@ -121,6 +121,8 @@ static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 /* The text a label shows in `box`, its content: its own, or cut with "..." where an ellipsis text is taller than the
  * box (text_dots_in()); *attributes and *size as measured. The draw and the dump read it. */
 /* @cost O(bytes) per call; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
+/* @lv-obj-del FL1 text_dots_of: lv_obj_get_style_text_font lv_obj_get_content_height lv_obj_get_content_width -> tree_label_text */
+/* @lv-obj-del FL1 text_dots_of: lv_obj_calculate_style_text_align lv_obj_get_style_pad_left lv_obj_get_style_pad_top -> tree_label_text */
 static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, lv_text_align_t align, const lv_area_t *box,
                                    lv_text_attributes_t *attributes, lv_point_t *size)
 {
