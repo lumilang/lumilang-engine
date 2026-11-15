@@ -622,8 +622,8 @@ LUMIV_INLINE lumiv_t lumis_memo_node(const lumis_pm_t *memo, lumiv_t state, cons
     return memo->sh ? lumiv_of(memo->inl ? device_keys : state.d, memo->sh) : lumiv_none();
 }
 
-/* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything); noted while keys_noting(), so a
- * write, or a host's feed of a global, passes over entries that read none of the keys it moved. @req UI-57 @req UI-164 */
+/* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything, a global among them); noted while
+ * keys_noting(), so a write passes over entries that read none of the keys it wrote. @req UI-57 */
 #define KEY_BUCKETS 31u
 #define KEY_NO_BUCKET 31u
 #define LUMIP_KEYS_ALL 0x7FFFFFFFu
@@ -634,13 +634,6 @@ static inline bool keys_noting(void) { return s_rd_keys & KEYS_NOTING; }
 static uint32_t s_local_keys;
 
 static inline void rd_bucket(uint8_t bk) { s_rd_keys |= bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL; }
-
-/* The bucket of the written-out key `prefix` then `name`: 1 to KEY_BUCKETS - 1 (0 is the device's own keys). */
-/* @cost O(prefix_length + length) per read; a written-out key */
-static inline uint8_t key_hash_bucket(const char *prefix, unsigned prefix_length, const char *name, unsigned length)
-{
-    return (uint8_t) (1 + lumim_fnv(lumim_fnv(LUMIM_FNV0, prefix, prefix_length), name, length) % (KEY_BUCKETS - 1));
-}
 
 /* The shapes group whose shape is being read: every state key it reads is noted (lumilang_shapes.inc). @req UI-59 */
 static struct shapes_s *s_tr_g;
