@@ -532,8 +532,9 @@ typedef struct {
     uint32_t grow;
 } tree_track_t;
 
-/* A row's weight that wraps and is as high as its tracks: its height follows from the width its share deals it. */
-static bool tree_rewraps(const tree_node_t *q, bool row) { return row && (q->flags & TF_GROW) && q->kind == TK_ROW && (q->flags & TF_WRAP) && q->h_spec < 0; }
+/* A row's weight that wraps and is as high as its tracks: its height follows from the width its share deals it, or
+ * its bound holds it at (`flows`: its parent's row deals shares). */
+static bool tree_rewraps(const tree_node_t *q, bool flows) { return flows && record_get_grow(q) && q->kind == TK_ROW && (q->flags & TF_WRAP) && q->h_spec < 0; }
 
 /* A record's height in `room` were it `width` wide: what a wrapping row breaks its tracks over. */
 /* @cost O(nodes x depth) per measure; as tree_measure */
@@ -623,7 +624,7 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
             q->h = (int16_t) tree_measure(k, false, f.ch);
             continue;
         }
-        bool rewraps = tree_rewraps(q, f.row);
+        bool rewraps = tree_rewraps(q, f.row && flow);
         s_tree_tracks_broke = false;
         q->h = (int16_t) tree_height_at(k, rewraps ? dealt : q->w, f.ch);
         if (!rewraps && tree_tracks_moved(k, dealt, f.ch)) tree_relayout_from(r->parent);

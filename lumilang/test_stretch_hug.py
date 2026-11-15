@@ -157,6 +157,27 @@ def check_content_patch(run):
             fail(f"a hugging col patched at {key} keeps its old size (px, as built): {off}")
 
 
+def wrap_doc():
+    """A wrapping weight its max-width holds beside a box of bound width, six chips that wrap at that width."""
+    chips = [{"type": "box", "id": f"c{chip}", "width": "10mm", "height": "5mm"} for chip in range(6)]
+    return {"lumilang": 1, "id": "wraps", "root": {"type": "col", "width": "fill", "children": [
+        {"type": "row", "width": "fill", "children": [
+            {"type": "row", "id": "r", "grow": 1, "wrap": True, "max-width": "25mm", "children": chips},
+            {"type": "box", "width": "{side}", "height": "5mm"}]}]}}
+
+
+def check_wrap_bound(run):
+    """A wrapping weight its bound holds is as high as its tracks at that width once built."""
+    for what, steps in (("built", [{"side": 20}]),):
+        named, _ = boxes(run, wrap_doc(), steps)
+        if "r" not in named:
+            fail(f"wrap bound {what}: no row in the dump")
+            continue
+        row, bottom = named["r"], max(named[f"c{chip}"]["y"] + named[f"c{chip}"]["h"] for chip in range(6))
+        if abs(row["y"] + row["h"] - bottom) > 1:
+            fail(f"wrap bound {what}: the held row is {row['h']} px high, its tracks end {bottom - row['y']} px down")
+
+
 def main():
     if not tw.BIN.exists():
         print(f"test_stretch_hug: {tw.BIN} is not built - run python3 lumilang/render_harness/build.py")
@@ -177,6 +198,7 @@ def main():
         check_max_and_scroll(r)
         check_bound(r)
         check_content_patch(r)
+        check_wrap_bound(r)
     print(f"stretch into hug: {len(tw.FAILS)} failure(s)")
     return 1 if tw.FAILS else 0
 
