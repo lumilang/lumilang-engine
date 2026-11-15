@@ -6,6 +6,8 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#define TREE_BAR_FADE_MS 80   /* a scroll bar fading in or out */
+
 /* ------------------------------------------------------------------------------------------------------- scroll -- */
 
 static struct {
@@ -155,7 +157,7 @@ static void tree_scrolled(tree_node_t *r, bool on)
         lv_anim_t fade;
         lv_anim_init(&fade);
         lv_anim_set_var(&fade, r);
-        lv_anim_set_duration(&fade, LV_THEME_DEFAULT_TRANSITION_TIME);
+        lv_anim_set_duration(&fade, TREE_BAR_FADE_MS);
         lv_anim_set_values(&fade, 0, 255);
         lv_anim_set_exec_cb(&fade, tree_bar_step);
         lv_anim_set_path_cb(&fade, lv_anim_path_linear);
