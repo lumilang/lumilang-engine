@@ -151,14 +151,10 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
 static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *area)
 {
     if (s_tree_kinds.drawing) return;
-    lv_area_t cut = *area, box;
+    lv_area_t cut = *area;
     const tree_node_t *r = tree_host_record(group);
-    if (!r) return;
-    for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]) {
-        tree_area(r, &box);
-        if (!tree_shown(r) || !lv_area_intersect(&cut, &cut, &box)) return;
-    }
-    s_tree_compose.copy_touch((uint16_t) (tree_host_record(group) - s_tree.n));   /* compose: the copies holding the group are stale */
+    if (!r || !tree_cut_up(r, &cut)) return;
+    s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
     else cache_hear_repaint(s_tree.root, &cut), lv_inv_area(NULL, &cut);   /* compose: heard, as tree_inv() has it */
 }
@@ -259,6 +255,27 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     s_tree_kinds.drawing = false;
     layer->recolor = recolor_was;
     layer->opa = opa_was;
+}
+
+/* The groups of the tree on `root` the first draw reaches laid out, so that draw reads records only: each record above
+ * shown, its box meeting the glass and every box above it (one off the glass fails at once). The draw lays out the
+ * rest when it reaches them. @req UI-160 */
+/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_cut_up and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
+static void tree_groups_layout(const lv_obj_t *root)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (tree->dead || tree->root != root || !tree->kinds.count) continue;
+        const lv_area_t glass = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+        tree_t *was = tree_enter(tree);
+        s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
+        for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
+            if (host->kind != TK_SHAPES || host->group->tick || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws, a tick's shapes again at each frame */
+            lv_area_t seen = glass;
+            if (tree_cut_up(&s_tree.n[host->record], &seen)) shapes_layout(host->group);
+        }
+        s_tree_kinds.drawing = false;
+        tree_leave(was);
+    }
 }
 
 /* A state change, read by record `at`'s group: what moved repaints, as the group's patch entry has it. */

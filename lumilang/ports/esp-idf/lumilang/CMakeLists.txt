@@ -85,6 +85,8 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
     message(FATAL_ERROR "lumilang: PANEL_SHADOW=${lumilang_shadow} is neither 0 nor 1")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
+# The keys a node does not read are named and counted by host and browser builds only (LUMILANG_IGNORED_COUNT).
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_IGNORED_COUNT=0)
 
 # @req UI-157. Every image is the records-only build (lumilang.h's default): a document drawn whole from LumiLang's node records or
 # refused, counted (lumilang_records_refused()). PANEL_RECORDS, the shell's over the image class's (plugin/targets.json
