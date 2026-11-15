@@ -123,7 +123,7 @@ typedef struct tree_s {
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
     lv_point_t down;
     uint32_t down_ms;
-    int16_t theme_gap;                 /* the gap a container states none of: the theme's, from the look the object path's containers keep */
+    int16_t theme_gap;                 /* the gap a container states none of: the card's (s_box) */
     bool dragging, held;               /* held: the hold fired on this press */
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
@@ -402,7 +402,7 @@ static int16_t tree_length(ctx_t *c, lumiv_t node, int key)
 
 static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 {
-    return lumiv_ok(v) ? (uint8_t) flex_align(v, (lv_flex_align_t) dflt) : dflt;
+    return lumiv_ok(v) ? (uint8_t) flex_align(v, (align_t) dflt) : dflt;
 }
 
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }

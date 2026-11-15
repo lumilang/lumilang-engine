@@ -23,7 +23,6 @@
 #include "draw/sw/lv_draw_sw_mask.h"
 #include "draw/sw/lv_draw_sw_mask_private.h"
 #include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
-#include "core/lv_obj_style_private.h"   /* the theme's styles box_look_made() reads off an object */
 #include "draw/lv_draw_private.h"   /* a layer task's state: lumilang_poly_raster.inc rast_target() */
 #include "core/lv_refr_private.h"   /* the display refreshing and its invalid areas: lumilang_shapes.inc refresh_area() */
 #include "display/lv_display_private.h"
@@ -475,7 +474,6 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
     when_memo_clear();
     pixel_meter_begin();
     lvgl_hooks();
-    box_look_made();
     if (record) eases_stop();   /* a sheet drawn over the screen keeps the screen's */
 }
 
@@ -808,7 +806,7 @@ const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
  * refused, and the previous document would not go back up either. The ground
  * alone, which is what an all-but-empty pool can still afford. What a technician
  * reads instead of a dead device. */
-/* @cost O(bytes) per call; bytes = the message, as ground_say */
+/* @cost O(bytes) per refused screen; as ground_say */
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
@@ -1632,7 +1630,6 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
         return true;
     }
     recolour_t r = {from, to, n};
-    box_look_made();
     recolour_tree(lv_screen_active(), &r);
     recolour_tree(lv_layer_top(), &r);
     recolour_tree(lv_layer_sys(), &r);
