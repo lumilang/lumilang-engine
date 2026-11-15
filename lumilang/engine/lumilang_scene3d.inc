@@ -2793,15 +2793,14 @@ static s3_t *scene_of_group(const shapes_t *group)
     return NULL;
 }
 
-/* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does; with
- * no layer only laid out, as the build lays out the groups the first draw reaches (tree_groups_layout()). */
+/* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does. */
 /* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_layout_changed and s3_draw */
 static bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
 {
     s3_t *scene = scene_of_group(group);
     if (!scene) return false;
     scene_layout_changed(scene);
-    if (layer) s3_draw(scene, layer);
+    s3_draw(scene, layer);
     return true;
 }
 
