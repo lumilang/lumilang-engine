@@ -807,6 +807,7 @@ const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
  * refused, and the previous document would not go back up either. The ground
  * alone, which is what an all-but-empty pool can still afford. What a technician
  * reads instead of a dead device. */
+/* @cost O(bytes) per refused screen; as ground_say */
 static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(screen);
