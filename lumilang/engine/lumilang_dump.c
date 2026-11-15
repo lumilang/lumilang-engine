@@ -50,6 +50,7 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget)
  * overlaps between two things that are not on the same surface - which is
  * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
 static const char *s_layer = "screen";
+static lv_obj_t *s_dump_root;   /* the screen dumped: its ground, ink and font are the theme's, as LumiLang paints them (tree_ground()) */
 
 void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                             const lv_font_t *font, const lumilang_dump_record_t *record, FILE *out);
@@ -105,16 +106,20 @@ void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direc
     *far_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (far_end - low) / span));
 }
 
-/* The nearest painting object's colour at both ends: no object has a fill or a ramp, a record's are its row's. @req UI-11 */
+/* The nearest painting object's colour at both ends: no object has a fill or a ramp, a record's are its row's; under none,
+ * the dumped screen's theme background. @req UI-11 */
 static void ground_at(lv_obj_t *from, lv_color_t *near_colour, lv_color_t *far_colour)
 {
+    lv_obj_t *root = from;
     /* @lv-obj-del RD1 ground_stops,ground_at.arm: lv_obj_get_coords lv_obj_get_style_bg_grad_dir -> none */
     /* @lv-obj-del RD1 ground_stops,ground_at.arm: lv_obj_get_style_bg_color lv_obj_get_style_bg_grad_color -> none */
-    for (lv_obj_t *ancestor = from; ancestor; ancestor = lv_obj_get_parent(ancestor)) {
+    for (lv_obj_t *ancestor = from; ancestor; root = ancestor, ancestor = lv_obj_get_parent(ancestor)) {
         if (lv_obj_get_style_bg_opa(ancestor, LV_PART_MAIN) < LV_OPA_80) continue;
         *near_colour = lv_obj_get_style_bg_color(ancestor, LV_PART_MAIN);
-        break;
+        *far_colour = *near_colour;
+        return;
     }
+    if (root == s_dump_root) *near_colour = lumilang_token("bg");
     *far_colour = *near_colour;
 }
 
@@ -228,8 +233,9 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, FILE *out)
 
     /* What this node's text is drawn in and ON: the ground is the nearest
      * painting ancestor, a walk no consumer can do without opacity. @req UI-11 */
-    fields.font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
-    fields.foreground = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+    bool screen = obj == s_dump_root;   /* the theme's ink and body font, as LumiLang draws the screen's records in */
+    fields.font = screen ? "body" : lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
+    fields.foreground = screen ? lumilang_token("fg") : lv_obj_get_style_text_color(obj, LV_PART_MAIN);
     ground_of(obj, &fields.ground, &fields.ground_far);
 
     char live[264] = "", pos[112] = "";
@@ -402,6 +408,7 @@ void lumilang_dump_json(lv_obj_t *root, FILE *out)
            (int) lv_display_get_vertical_resolution(NULL),
            lumilang_dpi(), lumilang_shape());
     int n = 0;
+    s_dump_root = root;
     if (root) dump_node_json(root, -1, &n, out);
     fprintf(out, "]}\n");
 }
@@ -494,6 +501,7 @@ void lumilang_dump_tree(lv_obj_t *root)
     printf("@@TREE_BEGIN\n");
     s_dump_list_count = 0;
     s_layer = "screen";
+    s_dump_root = root;
     if (root) {
         dump_node(root, 0);
     }
