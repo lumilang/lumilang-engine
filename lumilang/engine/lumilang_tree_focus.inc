@@ -85,8 +85,9 @@ static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
 
 /* @lv-obj-del NB1 ring_band_draw: lv_obj_has_state lv_obj_get_style_outline_width lv_obj_get_style_outline_opa -> tree_draw_ring_band */
 /* @lv-obj-del NB1 ring_band_draw: lv_obj_get_style_radius lv_obj_get_coords -> tree_draw_ring_band */
+/* @lv-obj-del RG1 ring_fill: lv_obj_get_parent lv_obj_get_style_bg_opa lv_obj_get_style_bg_color -> tree_draw_ring_band */
 /* On 1-bit glass, the paper band inside the ring, after the record's children: the fill
- * it shows against is its own, its nearest ancestor record's, else what the tree's object shows against. Shrinks the
+ * it shows against is its own, its nearest ancestor record's, else the tree's ground, else the page. Shrinks the
  * caller's `box` to the band (ring_band_in()): call it after the record's last use of the box. */
 /* @cost O(depth) per draw of the focused record; depth <= LUMILANG_MAX_DEPTH */
 static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_area_t *box)
@@ -94,7 +95,11 @@ static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_are
     if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO) return;
     const tree_node_t *record = &s_tree.n[at], *painted = record;
     while (painted && record_get_background_opacity(painted) < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
-    ring_band_in(layer, box, tree_focus_radius(at), ring_width(record->state & TST_EDITED), painted ? record_get_background(painted) : ring_fill(s_tree.root));
+    lv_color_t fill;
+    lv_area_t ground;
+    if (painted) fill = record_get_background(painted);
+    else if (tree_ground(&fill, &ground) < LV_OPA_50) fill = token_by_id(LUMIVV_BG);
+    ring_band_in(layer, box, tree_focus_radius(at), ring_width(record->state & TST_EDITED), fill);
 }
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
