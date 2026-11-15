@@ -684,6 +684,8 @@ bool lumilang_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn em
 /* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
 /* @lv-obj-del D2b lumilang_text_run: lv_obj_get_style_text_color -> lumilang_tree_find_debug */
 /* @lv-obj-del D2b lumilang_text_run_find: lv_obj_get_child_count lv_obj_get_child -> lumilang_tree_find_debug */
+/* @lv-obj-del FD1 hold_of,hold_move,hold_walk: lv_obj_get_user_data lv_obj_set_user_data lv_obj_tree_walk*3 -> lumilang_tree_find_debug */
+/* @lv-obj-del FU1 lumilang_obj_id: lv_obj_get_user_data -> lumilang_tree_find_debug */
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
     tree_t *was;
