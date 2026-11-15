@@ -36,8 +36,6 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
 
 /* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
 bool lumilang_text_is(lv_obj_t *object);
-/* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
-bool lumilang_image_is(lv_obj_t *object);
 /* One text's worth of scratch for the LVGL task: a cut text being drawn. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
