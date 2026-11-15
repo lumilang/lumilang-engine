@@ -363,7 +363,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     s_tree_tried.record = s_tree_tried.dropped = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
-    if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
+    if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
         if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
@@ -561,11 +561,11 @@ static void tree_relayout(void)
 }
 
 /* render_tree()'s build in the records-only build: the document whole from records on `parent`, a screen or a sheet's
- * container (`record` false), or NULL with its reasons filed (tree_refusal()): a key or a kind the refusal table does
- * not hold, a limit. The table is walked once, before a record is built. A tree left from a document no longer held,
- * the screen's or a sheet's, or on `parent`, goes first; the same screen built again first keeps its looks as the glass
- * shows them (tlook_carry_take). */
-/* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_cover_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+ * container (`record` false), or NULL with its reasons filed (tree_refusal()): no root, a kind the records do not
+ * draw, a limit. The document is walked once before a record is built (tree_walk_document()). A tree left from a
+ * document no longer held, the screen's or a sheet's, or on `parent`, goes first; the same screen built again first
+ * keeps its looks as the glass shows them (tlook_carry_take). */
+/* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_walk_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
 {
     bool whole = lumiv_ok(root);
@@ -574,13 +574,12 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         next = tree->next;
         if ((tree->root == parent && parent != s_layers.plane) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree, true);
     }
-    tree_cover_reset();
+    tree_reasons_reset();
     if (!whole) {
         tree_reason_once("doc", "no-root");
         return NULL;
     }
-    uint8_t marks = 0;
-    lv_obj_t *built = tree_cover_document(c, doc, root, &marks) ? tree_build(c, parent, root, marks) : NULL;
+    lv_obj_t *built = tree_build(c, parent, root, tree_walk_document(c, doc, root));
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -593,12 +592,12 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 static void tree_page_note(uint16_t at, lumiv_t node, bool grown)
 {
     page_t page;
-    if (s_tree.page && at >= s_tree.page_mark->mark.count) return;
+    if (s_tree.page && at >= s_tree.page_mark.mark.count) return;
     s_tree.page = 0;
-    if (grown || !page_of(node, &page) || (!s_tree.page_mark && !(s_tree.page_mark = lumilang_malloc(sizeof *s_tree.page_mark)))) return;
+    if (grown || !page_of(node, &page)) return;
     s_tree.page = (uint16_t) (at + 1u);
     for (unsigned list = 0; list < sizeof s_tree_marked / sizeof s_tree_marked[0]; list++)
-        s_tree.page_mark->count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
+        s_tree.page_mark.count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
 }
 
 /* ------------------------------------------------------------------------------------------------ a first show -- */
@@ -950,7 +949,7 @@ static bool tree_page_owns(const tree_page_t *mark)
 /* @cost O(nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per page; as tree_ink_repaint and tree_cut */
 static bool tree_unbuild(void)
 {
-    tree_page_t mark = *s_tree.page_mark;
+    tree_page_t mark = s_tree.page_mark;
     uint16_t at = (uint16_t) (s_tree.page - 1u);
     s_tree.page = 0;
     mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */

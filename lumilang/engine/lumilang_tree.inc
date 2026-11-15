@@ -13,6 +13,7 @@
 
 #define TREE_NONE 0xFFFFu
 #define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
+_Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() states the records' own ceiling (CAP-1)");
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
 #define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
@@ -23,7 +24,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
-enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the cover walk found in the document */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -156,7 +157,7 @@ typedef struct tree_s {
     bool dead;
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
-    tree_page_t *page_mark;            /* how far its lists had come before `page` showed; NULL until a page first shows */
+    tree_page_t page_mark;             /* how far its lists had come before `page` showed */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -190,8 +191,9 @@ typedef struct tree_s {
     uint16_t key_set_count, key_set_room;
 } tree_t;
 
-/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
-static tree_t s_tree_none = { .press = -1, .scroller = -1 };
+/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
+ * All zero, in .bss: its press and scroller of 0 are never read, as only a tree with records is pressed or dragged. */
+static tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
@@ -542,7 +544,7 @@ static bool tree_parked(uint16_t at)
 }
 
 #define TREE_VALUES_COVER
-#include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
+#include "lumilang_tree_values.inc"     /* the forms of `on` and `motion` a record reads */
 #undef TREE_VALUES_COVER
 #define TREE_COMPOSE_SEAMS
 #include "lumilang_tree_compose.inc"    /* what the other record parts call */

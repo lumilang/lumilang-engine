@@ -72,7 +72,6 @@ static bool s_keys_reading;   /* inside the port's key read: a focus move is a k
 #include "lumilang_pixel_meter.inc"
 #include "lumilang_value.inc"
 #include "lumilang_document.inc"
-#include "lumilang_hold.inc"
 #include "lumilang_claim.inc"
 #include "lumilang_stamp.inc"
 #include "lumilang_global.inc"
@@ -560,7 +559,7 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 /* @lv-obj-del D2 build_runs,build_run: lv_obj_get_style_text_line_space lv_obj_get_style_text_letter_space -> records_root */
 /* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
-/* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
+/* @cost O(trees x nodes + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
 static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
     lv_obj_t *built = tree_whole(context, parent, doc, root, screen);
@@ -706,8 +705,9 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 
-/* Called once the screen is loaded and built: records point into the document, so it must outlive the call. */
+/* Called once the screen is loaded and built. The records read their ids out of the document, so THE DOCUMENT MUST OUTLIVE THE CALL. */
 /* @cost O(trees) per screen build; as tree_covers_delete */
+/* @lv-obj-del FU1 track_screen.arm: lv_obj_set_user_data -> none */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
