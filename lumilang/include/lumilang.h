@@ -104,18 +104,6 @@ const lumilang_report_t *lumilang_last_report(void);
  * @req DEV-25 */
 bool lumilang_display_classes(char *out, size_t n);
 
-/* Render a document into a container somebody else owns, without touching the
- * active screen. The settings sheet is drawn this way, onto lv_layer_top(), so
- * that pulling it down over an app neither disturbs the app nor is disturbed
- * by the app repainting. No safe-area inset is applied: a sheet on the top
- * layer is not competing with the gesture strips.
- *
- * `parent` and `report` are both required; either NULL is LUMILANG_ERR_INVALID_ARG.
- * The report is written from the first line of the build onwards, so there is
- * no useful render to do without somewhere to put it. */
-lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
-                          const char *state_json, lumilang_report_t *report);
-
 /* Render `doc_json` onto a fresh screen and load it. `state_json` supplies
  * values for bindings and may be NULL, in which case bound properties fall
  * back to the document's declared defaults.
@@ -156,12 +144,10 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
 lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);
 
-/* A document that shipped with the host - compiled into its firmware - loaded as lumilang_load() and lumilang_load_into()
- * load any other; every event it emits says so (lumilang_event_t.local). LumiLang gives no verb a meaning: which verbs a
+/* A document that shipped with the host - compiled into its firmware - loaded as lumilang_load() loads any other; every
+ * event it emits says so (lumilang_event_t.local), as every layer's does. LumiLang gives no verb a meaning: which verbs a
  * host acts on, and from which documents, is the host's decision. @req SEC-20 */
 lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json, lumilang_report_t *report);
-lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
-                                  lumilang_report_t *report);
 
 /* The host's own parts as local documents in named layers over the glass, no object of their own; `names`, outliving
  * them, is given once, bottom to top. A layer's room is the whole glass, so a layer above the bar's covers it. A press
@@ -208,9 +194,6 @@ unsigned lumilang_records_refused(const char **reasons);
  * redraws with this. LUMILANG_ERR_INVALID_STATE when the screen up is not one a
  * lumilang_load() built, or is a local one (lumilang_load_local()); `report` as lumilang_load(). @req DEV-3 */
 lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report);
-/* As lumilang_patch(), for the document lumilang_load_into() keeps in `container`, a local one included: the host owns the
- * container. LUMILANG_ERR_INVALID_STATE when no sheet is kept there. Records-only build (LUMILANG_RECORDS). @req DEV-3 */
-lumilang_err_t lumilang_patch_into(lv_obj_t *container, const char *state_json);
 
 /* Which document the screen up was built from, as a number that changes with
  * the document text; 0 when the screen up is not one lumilang_load() built.

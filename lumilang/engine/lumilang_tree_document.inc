@@ -1088,7 +1088,7 @@ static bool tree_layers_back(void)
     return went;
 }
 
-/* A state change: every tree of `doc` (the screen's, or a sheet's: lumilang_patch_into()) patched in its turn.
+/* A state change: every tree of `doc` (the screen's, or a layer's: lumilang_layer_patch()) patched in its turn.
  * False: a record met a value only a build can take (values), or a first show was turned back, and the caller builds
  * the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
