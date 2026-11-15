@@ -551,6 +551,7 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 
 /* Record `at` about to show: a page (page_of()) marks where the lists end (tree_cut cuts back to it); any other part
  * ends the mark of the page shown last unless it is one of that page's records. */
+/* @cost O(len + marks) per show; as page_of, marks = the 13 counts */
 static void tree_page_note(uint16_t at, lumiv_t node, bool grown)
 {
     page_t page;
@@ -951,7 +952,7 @@ static bool tree_unbuild(void)
 
 /* Before the walk: the page shown last, hidden by this state, goes (tree_unbuild), so the page the walk shows in its
  * place takes the records' end again. Kept, it hides in the walk as any part does. True: it went. */
-/* @cost O(texts + instr + frames) per patch, and tree_unbuild's when it hides; as tree_hidden and tree_frame_enter */
+/* @cost O(texts + instr + frames + nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per patch; as tree_hidden, tree_frame_enter and tree_unbuild */
 static bool tree_page_leave(ctx_t *c)
 {
     if (!s_tree.page.record || tree_route_up()) return false;   /* motion: a route keeps the elements it found */
@@ -963,6 +964,17 @@ static bool tree_page_leave(ctx_t *c)
     repeat_scope_swap(c, &frame);
     if (!went) s_tree.n[at].flags &= (uint8_t) ~TF_HIDDEN;
     return went;
+}
+
+/* The record a walk over `records` reads at step `step`: past the last, the `*pages` pages it showed, in turn (then
+ * full, so each shows); TREE_NONE past those. */
+static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
+{
+    if (step == records) {
+        *pages = s_page_show_count;
+        s_page_show_count = TREE_PAGE_SHOWS;
+    }
+    return step < records ? step : step < records + *pages ? s_page_shows[step - records] : TREE_NONE;
 }
 
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
@@ -980,13 +992,7 @@ static void tree_patch_one(lumiv_t state)
     uint32_t now = lv_tick_get();
     bool woke = tree_page_leave(c), relayout = woke;   /* what lies past a page that went is read as past one that hid */
     uint16_t records = s_tree.count, looks = s_tree.n_look, pages = 0;
-    for (uint16_t step = 0;; step++) {
-        if (step == records) {   /* past the last record: the pages the walk showed, in turn */
-            pages = s_page_show_count;
-            s_page_show_count = TREE_PAGE_SHOWS;
-        }
-        if (step >= records + pages) break;
-        uint16_t at = step < records ? step : s_page_shows[step - records];
+    for (uint16_t step = 0, at; (at = tree_walk_at(step, records, &pages)) != TREE_NONE; step++) {
         if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
         uint16_t noted = tree_keys_open();
         bool hidden = s_tree.n[at].flags & TF_HIDDEN;

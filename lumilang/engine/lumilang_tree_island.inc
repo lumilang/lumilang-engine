@@ -34,6 +34,7 @@ static void tree_unhook(tree_t *tree, bool own)
 }
 
 /* The press and the focus let go of where they are on the records from `from` on (all, from 0). */
+/* @cost O(parts x locals) per cut; as tree_drag_free */
 static void tree_press_cut(uint16_t from)
 {
     if (s_tree_pointer == s_tree_now && (!from || s_tree_input.target >= from || s_tree_input.host >= from)) {
