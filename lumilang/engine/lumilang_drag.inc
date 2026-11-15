@@ -554,9 +554,8 @@ static void drag_claim(void)
         drag_pt_t f0 = s_drag.centred ? f : s_drag_hooks.point_at((lv_point_t) { s_drag.px0, s_drag.py0 });
         drag_anchor(&f0);
     }
+    /* @lv-obj-del SG1 drag_claim.arm: lv_obj_remove_state -> drag_track */
     drag_track();
-    lv_obj_t *pressed = lv_indev_get_active_obj();   /* NULL on records: no object holds the press */
-    if (drag_on_tap() && pressed) lv_obj_remove_state(pressed, LV_STATE_PRESSED);
 }
 
 /* A configured press starts clean: each part holds its value now, the first sample anchors. */

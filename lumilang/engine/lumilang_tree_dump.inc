@@ -427,7 +427,7 @@ static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_recor
 
 /* layers: a row of the top plane: its parent row there (-1 for a hold). Nothing under the plane paints: where no record
  * above paints, a scrim, a sheet and a button are their own ground, as the dump's ground_of() starts from an object's
- * own colour (the sheet's is style_ground()'s). */
+ * own colour. */
 /* @cost O(nodes x depth + keys + bytes) per row; as tree_dump_rows and tree_dump_scrim */
 static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
 {

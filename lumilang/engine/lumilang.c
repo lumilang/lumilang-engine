@@ -601,15 +601,12 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_all(&c, c.styles);
 
-    /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
-     * the flow lays out inside it; not the layers' plane, whose every layer has the whole glass. @req UI-4 @req UI-162 */
-    lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
-
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
     /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
+    /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
@@ -773,11 +770,16 @@ const char *lumilang_err_name(lumilang_err_t code)
 static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
 
 /* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
-/* The ground's words, centred and wrapping in 90 % of the screen, drawn in its body font and ink. */
+/* The ground, the theme's background, and its words, centred and wrapping in 90 % of the screen, in its body font and ink. */
 /* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
 static void ground_draw(lv_event_t *event)
 {
     lv_obj_t *screen = lv_event_get_current_target(event);
+    const lv_area_t *glass = &screen->coords;
+    lv_draw_rect_dsc_t ground;
+    lv_draw_rect_dsc_init(&ground);
+    ground.bg_color = token_by_id(LUMIVV_BG);
+    lv_draw_rect(lv_event_get_layer(event), &ground, glass);
     if (!s_said) return;
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
@@ -787,7 +789,6 @@ static void ground_draw(lv_event_t *event)
     label.align = LV_TEXT_ALIGN_CENTER;
     label.text = s_said;
     label.text_static = 1;
-    const lv_area_t *glass = &screen->coords;
     int32_t width = lv_area_get_width(glass) * 90 / 100;
     lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
     lv_area_t box;
@@ -802,7 +803,6 @@ static void ground_draw(lv_event_t *event)
 /* @cost O(bytes) per call; as text_keep */
 static void ground_say(lv_obj_t *screen, const char *text)
 {
-    style_ground(screen);
     lv_obj_add_event_cb(screen, ground_draw, LV_EVENT_DRAW_MAIN, NULL);
     text_keep(&s_said, text);
 }
@@ -1180,7 +1180,6 @@ static parsed_t retained_parsed(void)
 static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 {
     lv_obj_clean(scr);
-    style_ground(scr);
     parsed_t q = retained_parsed();
     lumilang_report_t back;
     lumilang_err_t restore = build_screen(scr, &q, &back);
@@ -1251,7 +1250,7 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty themed screen; `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
+/* An empty screen, grounded by tree_ground(); `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
@@ -1260,7 +1259,6 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
-    style_ground(scr);
     budget_screen(scr, pool.free_size);
     return scr;
 }
