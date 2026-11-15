@@ -100,7 +100,6 @@ LUMIV_INLINE void record_box_take(shape_st_t *record, area16_t box)
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
 
 static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
-static inline bool st_box(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_BOX; }
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
 /* The first of a record's pairs in group_kept(), KEPT_FINE set for floats, or -1 if its points are a document node's (or it
  * is a box or a text). */
@@ -357,8 +356,8 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
 }
 
 static uint8_t s_build_run;   /* RUN_*: instance 0 of a run is being built (shapes_run()) */
-#ifndef LUMILANG_TPL_OFF
-#define LUMILANG_TPL_OFF 0   /* host proofs only, never a release image: 1 expands every repeat, the oracle a template is held to */
+#ifndef LUMILANG_TEMPLATES
+#define LUMILANG_TEMPLATES 1   /* host proofs only, never a release image: 0 expands every repeat, the oracle a template is held to */
 #endif
 static uint16_t s_build_as;   /* the outer repeat's `as` node while a group builds: its names are no state */
 
@@ -3786,8 +3785,6 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     return d.n;
 }
 
-static shapes_t *shapes_of(lv_obj_t *o);
-
 static shapes_t *s_shapes_pending;
 
 /* Drained at LV_EVENT_REFR_START; the request resumes a refresh timer LVGL paused with nothing to draw. */
@@ -4002,7 +3999,7 @@ static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, cons
 }
 #endif
 
-/* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
+/* @cost O(pts x rows x w) per shape draw; as line_draw_in */
 LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     lv_area_t a = area16_on_screen(sh->box, cc);
@@ -5188,26 +5185,6 @@ static void shapes_free(shapes_t *g)
     free(g);
 }
 
-/* @cost O(shapes x pts x rows x w) per draw; as shapes_draw */
-static void shapes_cb(lv_event_t *e)
-{
-    shapes_t *g = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) shapes_free(g);
-    else if (!g) return;
-    else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
-    else if (code == LV_EVENT_DRAW_MAIN) {
-        shapes_layout(g);
-        shapes_draw(g, lv_event_get_layer(e));
-    }
-}
-
-/* @cost O(1) per call; bounded: a widget's event callbacks */
-static shapes_t *shapes_of(lv_obj_t *o)
-{
-    return o ? event_user_data(o, shapes_cb) : NULL;
-}
-
 /* ----------------------------------------------------------- building --- */
 
 /* Room for one more shape in group->ord, which shapes_count() sized for a run as one shape. */
@@ -5780,15 +5757,26 @@ static bool run_reads_boxes(lumiv_t repeat, lumiv_t inner)
     return fits;
 }
 
-/* Whether `leaf` is a kind a run draws: a line, polygon or box, a path (a box drawn from its one outline, its `d` read once
- * a node by path_keep()), or a label whose paint is its record's (no class condition) and whose `instances` texts stay
- * within a table's 16-bit starts. */
-/* @cost O(refs) per run; as class_is_conditional */
+/* Whether `leaf`'s points are more than a run's template holds (RUN_PIXEL_POINTS) while one of them reads. */
+/* @cost O(pts) per run; pts <= 32 (LUMILANG_LINE_MAX_POINTS); bounded: a point's two coordinates */
+static bool run_points_past(lumiv_t leaf)
+{
+    lumiv_t points = lumiv_get(leaf, LUMIK_POINTS);
+    if (lumiv_len(points) <= RUN_PIXEL_POINTS) return false;
+    LUMIV_FOREACH(point, points) LUMIV_FOREACH(coordinate, point) if (!lumiv_is_num(coordinate)) return true;
+    return false;
+}
+
+/* Whether `leaf` is a kind a run draws: a line or polygon whose points a template holds, a box, a path (a box drawn from
+ * its one outline, its `d` read once a node by path_keep()), or a label whose paint is its record's (no class condition)
+ * and whose `instances` texts stay within a table's 16-bit starts. */
+/* @cost O(refs + pts) per run; as class_is_conditional and run_points_past */
 static bool run_leaf_kind(lumiv_t leaf, int instances)
 {
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
     if (type == LUMIVV_LABEL) return !class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) && instances <= (int) RUN_TEXTS_MAX;
-    return type == LUMIVV_LINE || type == LUMIVV_POLYGON || type == LUMIVV_BOX || type == LUMIVV_PATH;
+    if (type == LUMIVV_LINE || type == LUMIVV_POLYGON) return !run_points_past(leaf);
+    return type == LUMIVV_BOX || type == LUMIVV_PATH;
 }
 
 /* The parts of a top-level `repeat`, its lines, polygons, boxes and labels, when each can be one template record (a
@@ -5925,7 +5913,7 @@ static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
 {
     bool nested;
     lumiv_t inner;
-    unsigned parts = LUMILANG_TPL_OFF ? 0u : run_parts(repeat, &nested, &inner);
+    unsigned parts = LUMILANG_TEMPLATES ? run_parts(repeat, &nested, &inner) : 0u;
     if (!parts || group->run_count + parts > group->cap_runs) return false;
     uint16_t from = group->n, records = group->n_st, dynamic = group->n_dyn;
     uint8_t entries = group->n_rep;   /* the run entry goes too: SHAPES_REPS_MAX counts what is kept */

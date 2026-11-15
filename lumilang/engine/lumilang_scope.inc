@@ -699,7 +699,7 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
     s_rd_last = KEY_NO_BUCKET;
     if (s_tr_g) s_trace_key_read(s, name, len, local);
     if (global_of(lumis_globals(t), name, len, &g)) {
-        if (s_rd_on) s_rd_keys = LUMIP_KEYS_ALL;   /* the host moves a global, never a finger: read every time */
+        if (keys_noting()) s_rd_keys |= LUMIP_KEYS_ALL;   /* the host moves a global, never a finger: read every time */
         return g;
     }
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
@@ -716,7 +716,7 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
         v = local_get(k, plen + len);
     }
     if (!lumiv_ok(v)) v = lumiv_get_name2(state, pre, plen, name, len);
-    if (s_rd_on) rd_bucket(s_rd_last = key_bucket(state, v, pre, plen, name, len));
+    if (keys_noting()) rd_bucket(s_rd_last = key_bucket(state, v, pre, plen, name, len));
     return v;
 }
 
@@ -733,8 +733,8 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
         pre = lumis_prefix(t, lumis_name(t, LUMIS_INDEX(s), &nm, &nlen, false, local), &plen);
         if (lumis_xr_get(pre, plen, nm, nlen, &v)) {
             if (s_tr_g) s_trace_key_read(s, name, len, local);
-            s_rd_last = s_rd_on ? key_bucket(state, v, pre, plen, nm, nlen) : KEY_NO_BUCKET;
-            if (s_rd_on) rd_bucket(s_rd_last);
+            s_rd_last = keys_noting() ? key_bucket(state, v, pre, plen, nm, nlen) : KEY_NO_BUCKET;
+            if (keys_noting()) rd_bucket(s_rd_last);
             return v;
         }
     }
@@ -772,7 +772,7 @@ LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t 
     uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
     if (memo && pm->ep == ep && pm->loc == local) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* a memo hit reads no key */
-        if (s_rd_on) rd_bucket(pm->bk);
+        if (keys_noting()) rd_bucket(pm->bk);
         n = lumis_memo_node(pm, state, ld);
     } else
 #endif
@@ -1480,7 +1480,7 @@ static bool ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned
     if (ctx_group_local(c, s) && group_bind_lookup(c, name, len, &group)) return *out = number_of_double(group), true;
     if (ctx_memo_num(c, pm, local, &found, out)) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* answered without a key read */
-        if (s_rd_on) rd_bucket(pm->bk);
+        if (keys_noting()) rd_bucket(pm->bk);
         return found;
     }
     return lumis_state_num(c->state, c->scopes, s, name, len, local, pm, out);
