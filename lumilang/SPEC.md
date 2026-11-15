@@ -1880,8 +1880,8 @@ refused by lumilangcheck and dropped on the device; a state key of a global's
 name is ignored (a warning). LumiLang itself knows no global's meaning: the
 firmware feeds what the document on the glass declares and nothing else, so a
 document with no `globals` costs nothing, and a key nothing reads moves
-nothing. A moved global is one patch pass over the parts that read a global,
-as a state change is.
+nothing. A moved global is one patch pass over the parts that read it, as a
+state change is.
 
 The keys form a published contract between firmware and documents, kept in
 lumilang-tools `globals.json` (shape: `contract.schema.json`; `version` and

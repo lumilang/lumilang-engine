@@ -13,24 +13,27 @@ enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
     const char *key;
     uint8_t kind;
+    uint8_t node;   /* the value's node in s_g_doc as global_refresh() wrote it; 0: not in it */
+    uint8_t length;
     union { double num; char str[LUMILANG_GLOBAL_STR]; } v;
 } global_t;
 static global_t s_global[LUMILANG_GLOBAL_MAX];
 static uint8_t  s_n_global;
 static uint32_t s_g_want;    /* bit i: the screen's document declares s_global[i] */
-static bool     s_g_stale, s_g_moved;   /* the values tree is behind; a wanted value moved since the last apply */
+static uint32_t s_g_moved;   /* the key buckets of the wanted values moved since the last apply (global_store) */
+static bool     s_g_stale;   /* the values tree is behind */
 static luminode_doc_t *s_g_doc;
 static void   (*s_g_want_cb)(void);
 static uint64_t s_g_noted;            /* the document whose missing keys were last logged */
 static int      s_g_patches;          /* lumilang_values_debug() */
 
-_Static_assert(LUMILANG_GLOBAL_MAX <= 32, "s_g_want is one bit per slot");
+_Static_assert(LUMILANG_GLOBAL_MAX < KEY_BUCKETS, "s_g_want is a bit a slot, and a slot's key bucket 1 + its index");
 
 /* @cost O(slots) per call; slots <= LUMILANG_GLOBAL_MAX */
 static global_t *global_slot(const char *key, unsigned len)
 {
     for (global_t *g = s_global; g < s_global + s_n_global; g++)
-        if (!strncmp(g->key, key, len) && !g->key[len]) return g;
+        if (g->length == len && !memcmp(g->key, key, len)) return g;
     return NULL;
 }
 
@@ -42,11 +45,11 @@ static lumiv_t global_decl(lumiv_t decl, const char *name, unsigned len)
 }
 
 /* @cost O(slots x keys) per screen build; slots <= LUMILANG_GLOBAL_MAX, keys as global_decl */
-static uint32_t global_want_of(lumiv_t decl)
+static uint32_t global_want_of(lumiv_t globals)
 {
     uint32_t mask = 0;
     for (uint8_t slot = 0; slot < s_n_global; slot++)
-        if (lumiv_ok(global_decl(decl, s_global[slot].key, (unsigned) strlen(s_global[slot].key)))) mask |= 1u << slot;
+        if (lumiv_ok(global_decl(globals, s_global[slot].key, s_global[slot].length))) mask |= 1u << slot;
     return mask;
 }
 
@@ -72,28 +75,33 @@ static int global_member(char *out, size_t cap, const global_t *g, bool first)
 static void global_refresh(void)
 {
     if (!s_g_stale) return;
-    char buf[LUMILANG_GLOBAL_MAX * (LUMILANG_NAME_LENGTH + 2 * LUMILANG_GLOBAL_STR + 8) + 2];
+    char text[LUMILANG_GLOBAL_MAX * (LUMILANG_NAME_LENGTH + 2 * LUMILANG_GLOBAL_STR + 8) + 2];
     size_t at = 0;
-    buf[at++] = '{';
-    for (uint8_t i = 0; i < s_n_global; i++) {
-        const global_t *g = &s_global[i];
-        if (g->kind == G_UNSET) continue;
-        at += (size_t) global_member(buf + at, sizeof buf - at, g, at == 1);
-    }
-    buf[at++] = '}';
+    text[at++] = '{';
+    for (const global_t *slot = s_global; slot < s_global + s_n_global; slot++)
+        if (slot->kind != G_UNSET) at += (size_t) global_member(text + at, sizeof text - at, slot, at == 1);
+    text[at++] = '}';
     luminode_free(s_g_doc);
-    s_g_doc = at > 2 ? luminode_parse(buf, at, NULL) : NULL;
+    s_g_doc = at > 2 ? luminode_parse(text, at, NULL) : NULL;
+    uint16_t node = s_g_doc ? luminode_first(s_g_doc, luminode_root(s_g_doc)) : 0;
+    for (global_t *slot = s_global; slot < s_global + s_n_global; slot++) {   /* the members, in slot order */
+        slot->node = slot->kind != G_UNSET ? (uint8_t) node : 0;
+        if (slot->node) node = luminode_next(s_g_doc, node);
+    }
     s_g_stale = false;
 }
 
-/* A name a document declares in `globals`: the host's value, else the declared default. */
-/* @cost O(keys) per call; as global_decl */
-static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out)
+/* A name a document declares in `globals`: the host's value, else the declared default. `*bucket` is the key bucket the
+ * read notes: 1 + the slot for a fed value, 0 for a default, which the key's first or last set moves (global_store). */
+/* @cost O(keys + slots) per call; as global_decl, global_slot */
+static bool global_of(lumiv_t globals, const char *name, unsigned length, lumiv_t *out, uint8_t *bucket)
 {
-    lumiv_t d = global_decl(decl, name, len);
-    if (!lumiv_ok(d)) return false;
-    lumiv_t v = s_g_doc ? lumiv_get_name(lumiv_of(s_g_doc, luminode_root(s_g_doc)), name, len) : lumiv_none();
-    *out = lumiv_ok(v) ? v : d;
+    lumiv_t declared = global_decl(globals, name, length);
+    if (!lumiv_ok(declared)) return false;
+    const global_t *slot = s_g_doc ? global_slot(name, length) : NULL;
+    bool fed = slot && slot->node;
+    *out = fed ? lumiv_of(s_g_doc, slot->node) : declared;
+    *bucket = fed ? (uint8_t) (1 + (slot - s_global)) : 0;
     return true;
 }
 
@@ -115,7 +123,7 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
         s_g_want = want;
         if (s_g_want_cb) s_g_want_cb();
     }
-    s_g_moved = false;
+    s_g_moved = 0;
     global_refresh();   /* what the host fed on hearing it */
     if (fp == s_g_noted || !lumiv_is_obj(decl)) return;
     s_g_noted = fp;
@@ -146,6 +154,8 @@ static global_t *global_take(const char *key, bool copy)
     g = &s_global[s_n_global];
     g->key = kept;
     g->kind = G_UNSET;
+    g->node = 0;
+    g->length = (uint8_t) len;
     if (global_is(owned_globals(), key, (unsigned) len)) s_g_want |= 1u << s_n_global;
     s_n_global++;
     return g;
@@ -155,19 +165,21 @@ static global_t *global_take(const char *key, bool copy)
 /* @cost O(slots) per call; as global_take */
 static bool global_store(const char *key, bool copy, uint8_t kind, double number, const char *text)
 {
-    global_t *g = global_take(key, copy);
-    if (!g) return false;
+    global_t *entry = global_take(key, copy);
+    if (!entry) return false;
     if (kind == G_STR && strlen(text) >= LUMILANG_GLOBAL_STR) {
         LUMILOG(W, 106, "global '%s' refused a string over %d bytes", key, LUMILANG_GLOBAL_STR - 1);
         return false;
     }
-    if (g->kind == kind && (kind == G_UNSET || (kind == G_NUM ? g->v.num == number : !strcmp(g->v.str, text))))
+    if (entry->kind == kind && (kind == G_UNSET || (kind == G_NUM ? entry->v.num == number : !strcmp(entry->v.str, text))))
         return true;
-    g->kind = kind;
-    if (kind == G_NUM) g->v.num = number;
-    if (kind == G_STR) strcpy(g->v.str, text);
+    bool was_fed = entry->kind != G_UNSET;
+    entry->kind = kind;
+    if (kind == G_NUM) entry->v.num = number;
+    if (kind == G_STR) strcpy(entry->v.str, text);
     s_g_stale = true;
-    if (s_g_want & (1u << (g - s_global))) s_g_moved = true;
+    unsigned slot = (unsigned) (entry - s_global);
+    if (s_g_want & (1u << slot)) s_g_moved |= 1u << (1 + slot) | (was_fed != (kind != G_UNSET));   /* as global_of notes */
     return true;
 }
 
