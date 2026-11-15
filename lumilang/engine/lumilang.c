@@ -2114,14 +2114,21 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .patch = scene_record_patch, .free = scene_record_free,
                                                  .owns = scene_record_owns, .flow_group = scene_flow_group };
 
+/* A host's feed: a pass over the records that read a moved global (and a device key not yet read again), the trends
+ * sampling as on a server pass. @req UI-89 @req UI-164 */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per host feed; as fast_patch */
 int lumilang_values_apply(void)
 {
-    if (!s_g_moved) return 0;
-    s_g_moved = false;
+    uint32_t moved = s_g_moved;
+    if (!moved) return 0;
+    s_g_moved = 0;
     global_refresh();
     if (!retained_up()) return 0;
-    if (fast_patch(s_state_owned)) {
+    s_wr_on = s_server_pass = true;
+    s_wr_mask = moved | s_local_keys;
+    bool patched = fast_patch(s_state_owned);
+    s_wr_on = s_server_pass = false;
+    if (patched) {
         s_g_patches++;
         trig_restate();
         return 1;
