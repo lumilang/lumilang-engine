@@ -1565,7 +1565,7 @@ static bool run_points_shared(const shapes_t *group, const shapes_rep_t *run, co
  * instance runs that residual program through value_run_named(): the same operations on the same floats. A text, a
  * unit, the clock or a side effect refuses it. */
 #define TRACE_CODE 384u      /* the residual programs' bytes, every coordinate's and value's */
-#define RUN_TRACE_MIN 8u     /* the fewest instances whose points are traced: under it the trace costs more than it saves */
+#define RUN_TRACE_MIN 8u     /* the fewest instances whose points, or values folding state, are traced: under it the trace costs more */
 #define TRACE_LITERAL 5u     /* a literal's most bytes: OP_NUMBER + 4 and its float's */
 typedef struct { uint16_t at; uint8_t size; } trace_code_t;   /* a residual program: code[at], `size` bytes; 0 none */
 typedef struct { uint8_t point, coord; trace_code_t program; } trace_coord_t;   /* the line point and axis it puts */
@@ -1876,27 +1876,37 @@ static bool run_trace_points(const shapes_t *group, ctx_t *context, shape_t *pla
     return true;
 }
 
-/* `code`'s names as a value trace reads them in `context`: a name ctx_lookup_in() answers as the run's index read per
- * instance (a bit each in `*dynamic`), as its count the count into `named`; false where it reads any other. */
-/* @cost O(xnames) per value; xnames <= 8 (VALUE_KEYS); bounded: number_of_int's 32 bits */
-static bool trace_value_names(const ctx_t *context, const value_code_t *code, float *named, uint8_t *dynamic)
+/* `code`'s names as a value trace of `value` reads them in `context`: a name ctx_lookup_in() answers as the run's index
+ * read per instance (a bit each in `*dynamic`), as its count the count into `named`, any other (a state key, a
+ * parameter: alike on every instance of a run with no `binding`, as run_points_shared() takes them) read once into
+ * `named` as value_read() reads it; false where one is a text or absent. */
+/* @cost O(xnames x keys) per value; xnames <= 8 (VALUE_KEYS); keys as value_lookup */
+static bool trace_value_names(const ctx_t *context, lumiv_t value, const value_code_t *code, const value_code_t *kept, float *named,
+                              uint8_t *dynamic)
 {
+    value_user_t user = { context, value.s, kept };
     for (uint8_t k = 0; k < code->n_names; k++) {
         unsigned length = 0;
         bool total = false;
+        value_result_t found;
         const char *name = value_key(code, k, &length);
         if (length == 1u && (*name == 'w' || *name == 'h')) return false;   /* value_lookup() answers a group's size first */
-        if (!outer_name(context->doc, context->outer_as, name, length, &total)) return false;
-        if (total) named[k] = number_of_int((int32_t) context->outer_total);
-        else *dynamic |= (uint8_t) (1u << k);
+        if (!outer_name(context->doc, context->outer_as, name, length, &total)) {
+            if (!value_lookup(&user, name, length, &found) || found.is_text) return false;
+            named[k] = number_hold(found.number);
+        } else if (total) {
+            named[k] = number_of_int((int32_t) context->outer_total);
+        } else {
+            *dynamic |= (uint8_t) (1u << k);
+        }
     }
     return true;
 }
 
-/* Value `value` of a run instance (its hiding, or the class value its classes pick by) traced into `trace` where it reads
- * only the run's indexes, as value_read() reads it in `context`: its residual program, a text literal's slot where
- * `text`; size 0 where it is not traced. */
-/* @cost O(program x code + xnames) per value; program <= VALUE_PROGRAM_MAX (255), xnames <= 8 (VALUE_KEYS) */
+/* Value `value` of a run instance (its hiding, or the class value its classes pick by) traced into `trace` where its
+ * names are the run's indexes or numbers alike on every instance, as value_read() reads it in `context`: its residual
+ * program, a text literal's slot where `text`; size 0 where it is not traced. */
+/* @cost O(program x code + xnames x keys) per value; program <= VALUE_PROGRAM_MAX (255), xnames <= 8 (VALUE_KEYS) */
 static trace_code_t trace_value(struct index_trace *trace, ctx_t *context, lumiv_t value, bool text)
 {
     value_code_t scratch = { 0 };
@@ -1906,7 +1916,8 @@ static trace_code_t trace_value(struct index_trace *trace, ctx_t *context, lumiv
     uint16_t used = trace->used;
     uint8_t texts = trace->texts;
     trace_code_t program = { 0u, 0u };
-    bool is_text = false, ok = code && code->valid && !code->uses_tick && trace_value_names(context, code, named, &in.dynamic);
+    bool is_text = false, ok = code && code->valid && !code->uses_tick
+            && trace_value_names(context, value, code, code == &scratch ? NULL : code, named, &in.dynamic);
     if (!ok || !trace_program(trace, code, &in, &program, &is_text) || is_text != text) {
         trace->used = used;
         trace->texts = texts;
@@ -2005,18 +2016,20 @@ static void run_values_kept(run_known_t *known, bool hide, bool pick)
 }
 
 /* What run_values_open() tries of `run`'s hiding and class pick (RUN_UNTRACED_* bits): neither where `known` notes it
- * untraced or a run of an item's reads each; the hiding not where the box reads state or the tick (`reads`) unless
- * run_flag() found it reads the indexes alone; the pick not where the paint reads them. */
+ * untraced or a run of an item's reads each, nor what the instances take alike or from the held table; under
+ * RUN_TRACE_MIN instances the hiding not where the box reads state or the tick (`reads`) unless run_flag() found it
+ * reads the indexes alone, the pick not where the paint reads them: a trace folding them costs more than it saves. */
 LUMIV_INLINE uint8_t run_values_wanted(const run_known_t *known, const shapes_rep_t *run, uint8_t reads)
 {
-    bool hide = !known->hide && !known->kept && !(known->untraced & RUN_UNTRACED_HIDE) && (!(reads & 3u) || known->flag);
-    bool pick = known->painted && !known->paint_kept && !(known->untraced & RUN_UNTRACED_PICK) && !(reads >> 2 & 3u);   /* else not the indexes alone */
+    bool folds = run_instances(run) >= RUN_TRACE_MIN;
+    bool hide = !known->hide && !known->kept && !(known->untraced & RUN_UNTRACED_HIDE) && (folds || !(reads & 3u) || known->flag);
+    bool pick = known->painted && !known->paint_kept && !(known->untraced & RUN_UNTRACED_PICK) && (folds || !(reads >> 2 & 3u));
     return run->rbind ? 0u : (uint8_t) ((hide ? RUN_UNTRACED_HIDE : 0u) | (pick ? RUN_UNTRACED_PICK : 0u));
 }
 
 /* What of run `node`'s hiding and class pick is read once a layout, in instance `context`: classes alike on every
- * instance, and the hiding and class value traced (trace_value()) where each reads only the indexes, so an instance
- * runs their residual programs, not the reads; what run_values_wanted() leaves is read as before. */
+ * instance, and the hiding and class value traced (trace_value()) where each reads the indexes and numbers alike on
+ * every instance, so an instance runs their residual programs, not the reads; what run_values_wanted() leaves is read as before. */
 /* @cost O(program x code + xnames + refs) per layout; two values; none once the kind byte has both untraced */
 static __attribute__((noinline)) void run_values_open(ctx_t *context, const shapes_t *group, lumiv_t node, const shape_t *placed,
                                                       run_known_t *known, uint8_t reads)
@@ -2251,19 +2264,17 @@ LUMIV_INLINE void run_scope_leave(ctx_t *context, const repeat_scope_t *was)
     context->in_repeat = was->in, context->repeat_i = was->i, context->repeat_total = was->total, context->repeat_binding = was->binding;
 }
 
-/* Instance `placed`'s hiding: the `held` table's where `known` keeps it, else read (the first instance opening the run's
- * traces, run_values_open()), else the record's. */
+/* Instance `placed`'s hiding, the first instance opening the run's traces (run_values_open()): the `held` table's where
+ * `known` keeps it, else read, else the record's. */
 /* @cost O(instr) per instance; as truthy; bounded: run_values_open() runs once a layout, at the first instance */
 LUMIV_INLINE void run_instance_hidden(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node,
                                    uint32_t instance, run_known_t *known, const shapes_run_t *held)
 {
-    if (known && known->kept) {
-        placed->hidden = run_hidden(held, instance);   /* a kept hiding's run traces nothing: its paint is kept or reads state */
-    } else if (!known || !known->hide || !instance) {
-        if (!instance && known && !known->valued && run_values_wanted(known, &group->rep[placed->rep - 1], record->reads))
-            run_values_open(context, group, node, placed, known, record->reads);
-        placed->hidden = run_hidden_read(context, node, known);
-    }
+    bool kept = known && known->kept;
+    if (!kept && known && known->hide && instance) return;   /* alike: instance 0's */
+    if (!instance && known && !known->valued && run_values_wanted(known, &group->rep[placed->rep - 1], record->reads))
+        run_values_open(context, group, node, placed, known, record->reads);
+    placed->hidden = kept ? run_hidden(held, instance) : run_hidden_read(context, node, known);
 }
 
 /* What a run's table keeps of instance `instance`: its hiding, box and turn as shape_eval() reads them, and its pixels;
@@ -3570,24 +3581,36 @@ static bool run_repaint_points(const shapes_run_t *before, const shapes_run_t *n
     return moved;
 }
 
+/* Whether instance `instance` keeps its box, turn, pixels and paint (`paint_same`) from `before` (its record `was`) to `now`
+ * (with `record`): without a box read where its tabulate kept the boxes (`same`, RUN_SAME_BOX), else its boxes read
+ * into `left` and `took`. */
+/* @cost O(pts) per instance; as run_line_same */
+static bool run_in_place(const shape_st_t *was, const shapes_run_t *before, const shapes_run_t *now, const shape_st_t *record,
+                         uint32_t instance, uint8_t same, bool paint_same, area16_t *left, area16_t *took)
+{
+    if ((same & RUN_SAME_BOX) && paint_same) return true;
+    run_box(before, was, instance, left);
+    run_box(now, record, instance, took);
+    return !memcmp(left, took, sizeof *left) && paint_same && run_line_same(before, was, now, record, instance, same);
+}
+
 /* Instance `instance` of run `shape`, painted as `before` (its table, with its record `was`) and as `now`: the areas it
  * left and took are added to `dirty`. True if it paints differently. */
 /* @cost O(pts) per instance; pts <= 16 */
 static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t *was, const shapes_run_t *before,
-                        const shapes_run_t *now, uint32_t instance, uint8_t same, shapes_dirty_t *dirty)
+                        const shapes_run_t *now, uint32_t instance, uint8_t same, const shapes_look_t *alike, shapes_dirty_t *dirty)
 {
     const shape_st_t *record = &group->st[group->ord[shape]];
     if (st_text(record)) return run_repaint_text(was, before, record, now, run_instances(record_run(group, record)), instance, dirty);
     bool hidden_was = run_hidden(before, instance), hidden_now = run_hidden(now, instance);
     if (run_unseen(hidden_was, hidden_now, same == (RUN_SAME_BOX | RUN_SAME_PAINT))) return false;   /* kept: only a hiding moves */
-    area16_t left, took;
-    run_box(before, was, instance, &left);
-    run_box(now, record, instance, &took);
-    bool box_same = !memcmp(&left, &took, sizeof left);
     shapes_look_t paint_was, paint_now;
-    bool paint_same = run_paint_same(before, was, now, record, instance, &paint_was, &paint_now);
-    bool in_place = box_same && paint_same && run_line_same(before, was, now, record, instance, same);
+    bool paint_same = alike || run_paint_same(before, was, now, record, instance, &paint_was, &paint_now);
+    area16_t left = { 0 }, took = { 0 };
+    bool in_place = run_in_place(was, before, now, record, instance, same, paint_same, &left, &took);
     if (run_unseen(hidden_was, hidden_now, in_place)) return false;   /* nothing painted changes */
+    const shapes_look_t *look_was = &paint_was, *look_now = &paint_now;
+    if (alike) look_was = look_now = alike;
     shape_t view;
     shape_ld_t points;
     shape_t *placed = shape_load(group, shape, &view, &points);
@@ -3603,23 +3626,24 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
         drawn = placed->drawn;
         placed->vis = placed->vis && !hidden_now;
     } else {
-        run_place_at(before, was, placed, instance, NULL);
+        run_place_at(before, was, placed, instance, &left);
         had = placed->vis;
         drawn = placed->drawn;
         placed->hidden = hidden_now;   /* the new place over the old points: a turn that moves no pixel changes nothing */
         placed->box = took;
         bool pixels = !placed->ld || run_repaint_points(before, now, record, placed->ld, &took, instance);
         shape_bounds(placed);
-        run_look_apply(placed, &paint_now);
-        if (box_same && paint_same && hidden_was == hidden_now && !pixels) return false;
+        run_look_apply(placed, look_now);
+        if (!memcmp(&left, &took, sizeof left) && paint_same && hidden_was == hidden_now && !pixels) return false;
     }
-    shape_dirty(dirty, placed, had, &drawn, &paint_was.paint);
+    shape_dirty(dirty, placed, had, &drawn, &look_was->paint);
     return true;
 }
 
 /* The instances of run `shape` that paint differently between `was` (its record, with `before` its table) and its
- * record now (with `now` its table), `same` the parts its tabulate kept (RUN_SAME_*): the areas they left and took are
- * added to `dirty`. A table read per frame on either side leaves the whole group to repaint. True if any differ. */
+ * record now (with `now` its table), `same` the parts its tabulate kept (RUN_SAME_*), every paint alike where neither
+ * table keeps paints and both records paint alike: the areas they left and took are added to `dirty`. A table read per
+ * frame on either side leaves the whole group to repaint. True if any differ. */
 /* @cost O(instances x pts) per update; instances <= 255, pts <= 16 */
 static bool run_dirty(const shapes_t *group, uint16_t shape, const shape_st_t *was, const shapes_run_t *before,
                       const shapes_run_t *now, uint8_t same, shapes_dirty_t *dirty)
@@ -3628,9 +3652,20 @@ static bool run_dirty(const shapes_t *group, uint16_t shape, const shape_st_t *w
         dirty_add(dirty, &(lv_area_t) { 0, 0, group->layout_width - 1, group->layout_height - 1 });
         return true;
     }
+    const shape_st_t *record = &group->st[group->ord[shape]];
+    shapes_look_t paint_was, paint_now;
+    const shapes_look_t *alike = NULL;
+    if (!((before->varies | now->varies) & RV_PAINT)) {
+        run_look_of(&paint_was, before, was, 0);
+        run_look_of(&paint_now, now, record, 0);
+        if (!memcmp(&paint_was, &paint_now, sizeof paint_was)) {   /* run_look_make() zeroes the rest */
+            alike = &paint_now;
+            same |= RUN_SAME_PAINT;
+        }
+    }
     bool moved = false;
-    for (uint32_t instance = 0, count = run_instances(record_run(group, &group->st[group->ord[shape]])); instance < count; instance++)
-        moved |= run_repaint(group, shape, was, before, now, instance, same, dirty);
+    for (uint32_t instance = 0, count = run_instances(record_run(group, record)); instance < count; instance++)
+        moved |= run_repaint(group, shape, was, before, now, instance, same, alike, dirty);
     return moved;
 }
 
