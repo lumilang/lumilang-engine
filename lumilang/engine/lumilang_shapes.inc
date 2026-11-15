@@ -2767,11 +2767,22 @@ LUMIV_INLINE void run_tabulate_free(run_read_t *read, run_known_t *known)
     if (known->trace) free(known->trace);
 }
 
+/* What a tabulate kept of its `held` table on every instance (RUN_SAME_*), so a patch compares only the rest. */
+enum { RUN_SAME_BOX = 1, RUN_SAME_PAINT = 2 };
+
+/* The RUN_SAME_* parts a tabulate of `record`'s run kept from `held` as `known` read it: a box with its turn and pixels
+ * (not a text's, whose text is compared too), a paint. */
+static uint8_t run_same_parts(const shape_st_t *record, const shapes_run_t *held, const run_known_t *known)
+{
+    return (uint8_t) ((run_held_whole(held, known) && !st_text(record) ? RUN_SAME_BOX : 0u) | (known->paint_kept ? RUN_SAME_PAINT : 0u));
+}
+
 /* Every instance of run `shape` read with its indexes into the table `made` (instance 0 into the run's record, the places'
  * origin), so a band reads no expression; RV_LOOSE where a box's size is not the record's, a place leaves int16 or memory
- * is short. `held`: its table while its box holds still; a part `due` (READ_*, what moved) does not reach keeps it. @req UI-59 */
+ * is short. `held`: its table while its box holds still; a part `due` (READ_*, what moved) does not reach keeps it. What
+ * it kept of `held`, as RUN_SAME_*. @req UI-59 */
 /* @cost O(instances x instr) per layout or patch; instances <= 255 */
-static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes_run_t *table, const shapes_run_t *held, uint8_t due)
+static uint8_t run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes_run_t *table, const shapes_run_t *held, uint8_t due)
 {
     shape_st_t *record = &group->st[group->ord[shape]];
     shapes_run_t made = { 0 }, was = *table;
@@ -2815,6 +2826,7 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     made.parts = was.parts;
     if (per && run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
     run_tabulate_free(&read, &known);
+    return run_same_parts(record, held, &known);
 }
 
 /* ------------------------------------------------------- invalidation --- */
@@ -3474,11 +3486,13 @@ static bool run_repaint_text(const shape_st_t *was, const shapes_run_t *before, 
     return true;
 }
 
-/* Whether line instance `instance` keeps its turn and pixels from `before` (its record `was`) to `now`; a box always does. */
+/* Whether line instance `instance` keeps its turn and pixels from `before` (its record `was`) to `now`; a box always does,
+ * and so does one whose tabulate kept them (`same`, RUN_SAME_BOX). */
 /* @cost O(pts) per instance; as run_pixels_same */
-static bool run_line_same(const shapes_run_t *before, const shape_st_t *was, const shapes_run_t *now, const shape_st_t *record, uint32_t instance)
+static bool run_line_same(const shapes_run_t *before, const shape_st_t *was, const shapes_run_t *now, const shape_st_t *record, uint32_t instance,
+                          uint8_t same)
 {
-    return (record->flags & ST_BOX)
+    return (record->flags & ST_BOX) || (same & RUN_SAME_BOX)
         || (run_turn(before, was, instance) == run_turn(now, record, instance) && run_pixels_same(before, now, st_points(record), instance));
 }
 
@@ -3499,16 +3513,17 @@ static bool run_repaint_points(const shapes_run_t *before, const shapes_run_t *n
  * left and took are added to `dirty`. True if it paints differently. */
 /* @cost O(pts) per instance; pts <= 16 */
 static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t *was, const shapes_run_t *before,
-                        const shapes_run_t *now, uint32_t instance, shapes_dirty_t *dirty)
+                        const shapes_run_t *now, uint32_t instance, uint8_t same, shapes_dirty_t *dirty)
 {
     const shape_st_t *record = &group->st[group->ord[shape]];
     if (st_text(record)) return run_repaint_text(was, before, record, now, run_instances(record_run(group, record)), instance, dirty);
+    bool hidden_was = run_hidden(before, instance), hidden_now = run_hidden(now, instance);
+    if (run_unseen(hidden_was, hidden_now, same == (RUN_SAME_BOX | RUN_SAME_PAINT))) return false;   /* kept: only a hiding moves */
     lv_area_t left = run_box(before, was, instance), took = run_box(now, record, instance);
-    bool box_same = !memcmp(&left, &took, sizeof left), hidden_was = run_hidden(before, instance);
+    bool box_same = !memcmp(&left, &took, sizeof left);
     shapes_look_t paint_was, paint_now;
     bool paint_same = run_paint_same(before, was, now, record, instance, &paint_was, &paint_now);
-    bool in_place = box_same && paint_same && run_line_same(before, was, now, record, instance);
-    bool hidden_now = run_hidden(now, instance);
+    bool in_place = box_same && paint_same && run_line_same(before, was, now, record, instance, same);
     if (run_unseen(hidden_was, hidden_now, in_place)) return false;   /* nothing painted changes */
     shape_t view;
     shape_ld_t points;
@@ -3540,11 +3555,11 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
 }
 
 /* The instances of run `shape` that paint differently between `was` (its record, with `before` its table) and its
- * record now (with `now` its table): the areas they left and took are added to `dirty`. A table read per frame on either
- * side leaves the whole group to repaint. True if any differ. */
+ * record now (with `now` its table), `same` the parts its tabulate kept (RUN_SAME_*): the areas they left and took are
+ * added to `dirty`. A table read per frame on either side leaves the whole group to repaint. True if any differ. */
 /* @cost O(instances x pts) per update; instances <= 255, pts <= 16 */
 static bool run_dirty(const shapes_t *group, uint16_t shape, const shape_st_t *was, const shapes_run_t *before,
-                      const shapes_run_t *now, shapes_dirty_t *dirty)
+                      const shapes_run_t *now, uint8_t same, shapes_dirty_t *dirty)
 {
     if ((before->varies | now->varies) & RV_LOOSE) {
         dirty_add(dirty, &(lv_area_t) { 0, 0, group->layout_width - 1, group->layout_height - 1 });
@@ -3552,7 +3567,7 @@ static bool run_dirty(const shapes_t *group, uint16_t shape, const shape_st_t *w
     }
     bool moved = false;
     for (uint32_t instance = 0, count = run_instances(record_run(group, &group->st[group->ord[shape]])); instance < count; instance++)
-        moved |= run_repaint(group, shape, was, before, now, instance, dirty);
+        moved |= run_repaint(group, shape, was, before, now, instance, same, dirty);
     return moved;
 }
 
@@ -3582,7 +3597,7 @@ static void run_update(ctx_t *context, shapes_t *group, uint16_t shape, bool all
     s_tr_state = context->state;
     s_tr_bits = 0;
     s_names_read = 0;
-    run_tabulate(context, group, shape, &now, run_still(record, &before, all), update_due(frame, named));
+    uint8_t same = run_tabulate(context, group, shape, &now, run_still(record, &before, all), update_due(frame, named));
     s_tr_g = NULL;
     shape_t view;
     shape_ld_t points;
@@ -3591,7 +3606,7 @@ static void run_update(ctx_t *context, shapes_t *group, uint16_t shape, bool all
         if (now.varies & RV_LOOSE) s_tr_bits = s_names_read = 0xFF;   /* instances left unread: any patch reads it again */
         shape_traced(group, shape, placed);
     }
-    bool moved = !all && run_dirty(group, shape, &was, &before, &now, dirty);
+    bool moved = !all && run_dirty(group, shape, &was, &before, &now, same, dirty);
     free(before.per);
     *table = now;
     shapes_cache_moved(group, shape, moved, all);
@@ -4533,6 +4548,7 @@ static __attribute__((noinline)) void held_fill_draw(held_fill_t *h, lv_layer_t 
 }
 
 /* What is held drawn, tested here at each caller: most find nothing held. */
+/* @cost O(rows x w) per call; as held_fill_draw */
 static inline void held_draw(held_fill_t *h, lv_layer_t *layer)
 {
     if (h->n >= 3) held_fill_draw(h, layer);
