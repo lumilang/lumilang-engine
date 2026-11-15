@@ -80,7 +80,7 @@ static bool tree_layers_add(ctx_t *c)
         record_set_background_opacity(over, LV_OPA_60);
         over->first = (uint16_t) sheet;
         record_set_max_height(&s_tree.n[sheet], height);
-        record_set_justify(&s_tree.n[sheet], (uint8_t) (anchor == LUMIVV_BOTTOM ? LV_FLEX_ALIGN_END : edge ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER));   /* its anchor, for tree_layers_layout() */
+        record_set_justify(&s_tree.n[sheet], (uint8_t) (anchor == LUMIVV_BOTTOM ? ALIGN_END : edge ? ALIGN_START : ALIGN_CENTER));   /* its anchor, for tree_layers_layout() */
         s_tree.n[beside].next = (uint16_t) scrim;
         beside = (uint16_t) scrim;
         bool asked;

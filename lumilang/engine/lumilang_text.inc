@@ -238,16 +238,13 @@ static const lv_obj_class_t lumilang_text_class = {
     .name = "lumilang_text",
 };
 
-/* lv_flex.c's place_content(). */
-static void runs_place(lv_flex_align_t place, int32_t max_size, int32_t content_size, int32_t count, int32_t *start, int32_t *gap)
+/* Where `count` runs of `content_size` start in `max_size`, and the gap `place` puts between them. */
+static void runs_place(align_t place, int32_t max_size, int32_t content_size, int32_t count, int32_t *start, int32_t *gap)
 {
-    if (count <= 1 && (place == LV_FLEX_ALIGN_SPACE_AROUND || place == LV_FLEX_ALIGN_SPACE_EVENLY)) place = LV_FLEX_ALIGN_CENTER;
     switch (place) {
-    case LV_FLEX_ALIGN_CENTER: *gap = 0; *start += (max_size - content_size) / 2; break;
-    case LV_FLEX_ALIGN_END: *gap = 0; *start += max_size - content_size; break;
-    case LV_FLEX_ALIGN_SPACE_BETWEEN: if (count > 1) *gap = (max_size - content_size) / (count - 1); break;
-    case LV_FLEX_ALIGN_SPACE_AROUND: *gap += (max_size - content_size) / count; *start += *gap / 2; break;
-    case LV_FLEX_ALIGN_SPACE_EVENLY: *gap = (max_size - content_size) / (count + 1); *start += *gap; break;
+    case ALIGN_CENTER: *gap = 0; *start += (max_size - content_size) / 2; break;
+    case ALIGN_END: *gap = 0; *start += max_size - content_size; break;
+    case ALIGN_SPACE_BETWEEN: if (count > 1) *gap = (max_size - content_size) / (count - 1); break;
     default: *gap = 0; break;
     }
 }
