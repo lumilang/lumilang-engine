@@ -155,11 +155,8 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
     return dflt;
 }
 
-/* Where a child sits along or across its track, or in its grid cell. START, END, CENTER and SPACE_BETWEEN keep
- * lv_flex's numbers while runs_place() and some record writers still name LVGL's. */
-typedef enum { ALIGN_START, ALIGN_END, ALIGN_CENTER, ALIGN_STRETCH, ALIGN_SPACE_BETWEEN = 5 } align_t;
-_Static_assert((int) ALIGN_END == LV_FLEX_ALIGN_END && (int) ALIGN_CENTER == LV_FLEX_ALIGN_CENTER && (int) ALIGN_SPACE_BETWEEN == LV_FLEX_ALIGN_SPACE_BETWEEN,
-               "a record's justify is read by both names");
+/* Where a child sits along or across its track, or in its grid cell: a record's justify and align. */
+typedef enum { ALIGN_START, ALIGN_END, ALIGN_CENTER, ALIGN_STRETCH, ALIGN_SPACE_BETWEEN } align_t;
 
 static align_t flex_align(lumiv_t value, align_t fallback)
 {

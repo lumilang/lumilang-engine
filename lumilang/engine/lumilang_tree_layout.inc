@@ -799,7 +799,7 @@ static tree_track_t tree_track(const tree_node_t *r, const tree_flow_t *f, uint1
 
 /* lv_flex's grow loop: each growing child in turn takes the rounded share, by its weight of the weights left, of what
  * is left of the track; one its bounds hold is fixed at the bound and the shares are worked out again without it. On
- * a display without antialiasing every share is the whole part of its weight of the room (patch 0010). The track's
+ * a display without antialiasing every share is the whole part of its weight of the room (UI-96). The track's
  * length along the flow. */
 /* @cost O(children x children) per track; a pass over the track for every child a bound holds; bounded: tree_next_shown skips hidden children only */
 static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int32_t room)
@@ -855,7 +855,7 @@ static int32_t tree_place_track(const tree_node_t *r, const tree_flow_t *f, cons
                                 int32_t track_at, align_t cross)
 {
     int32_t gap = 0;
-    runs_place((lv_flex_align_t) record_get_justify(r), f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
+    runs_place((align_t) record_get_justify(r), f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
     gap += record_get_gap(r);
     int32_t from = start;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k)) {
@@ -954,7 +954,7 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     uint16_t first = tree_first_shown(r);
     int32_t total = tree_tracks_total(r, f, first, room, &count);
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
-    runs_place((lv_flex_align_t) tracks_place, cross_room, total, count, &track_at, &track_gap);
+    runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
     track_gap += record_get_gap(r);
     bool down = tree_scrolls_across(r);
     int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? record_get_scroll(r) : 0;

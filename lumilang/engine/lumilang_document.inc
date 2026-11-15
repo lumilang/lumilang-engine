@@ -130,9 +130,11 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
     return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
 }
 
-/* Documents rendered into somebody else's container. Keyed by the CONTAINER,
- * because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS 4   /* the FPS graph (UI-33) holds one while it is on; the other sheets keep theirs */
+#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
+
+/* Documents rendered into somebody else's container: layer n's in slot n, a container's in one past the layers', keyed by
+ * the CONTAINER, because a container is reused across renders where a screen is not. */
+#define LUMILANG_SHEETS (LUMILANG_LAYERS + 1)   /* every layer up at once, and the settings sheet */
 static struct sheet_slot {
     lv_obj_t *at;
     luminode_doc_t *later;   /* a set's state only a build takes, built after the press (patch_flip()): it still walks the old records */
@@ -142,12 +144,11 @@ static struct sheet_slot {
 
 /* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
  * whose records LVGL's system layer draws and presses through layer_plane_event(), with no object of their own. */
-#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
 static struct {
     const char *const *name;   /* the host's table, which outlives every layer */
     const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
-    uint8_t slot[LUMILANG_LAYERS];   /* its sheet slot plus one; 0: none up */
-    uint8_t count, pressed, into, loading;   /* plus one each: the layer a press went to, render_into()'s slot, the layer building */
+    uint8_t up;   /* bit n: layer n holds its document up, in sheet slot n */
+    uint8_t count, pressed, loading;   /* plus one each: the layer a press went to, the layer building */
     lv_obj_t *plane;   /* the system layer, hooked from the first load until its display goes */
 } s_layers;
 
@@ -159,6 +160,8 @@ static int layer_named(const char *name)
     LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
     return -1;
 }
+
+static bool layer_up(int layer) { return s_layers.up >> layer & 1; }
 
 /* The sheet slot holding `doc`, or NULL. */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
@@ -174,7 +177,7 @@ static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
 static bool layer_holds(const luminode_doc_t *doc)
 {
     for (int layer = 0; layer < s_layers.count; layer++)
-        if (s_layers.slot[layer] && s_sheets[s_layers.slot[layer] - 1].p.doc == doc) return true;
+        if (layer_up(layer) && s_sheets[layer].p.doc == doc) return true;
     return false;
 }
 
