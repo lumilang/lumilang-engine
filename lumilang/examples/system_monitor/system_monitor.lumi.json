@@ -1,0 +1,194 @@
+{
+  "lumilang": 1,
+  "id": "system_monitor",
+  "globals": {
+    "g.sys.heap": 142336,
+    "g.sys.heap_min": 98304,
+    "g.sys.block": 65536,
+    "g.sys.psram": 0,
+    "g.sys.temp": -40
+  },
+  "classes": {
+    "card": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
+    "heading": { "font": "label", "color": "fg" },
+    "muted": { "font": "label", "color": "muted" },
+    "figure": { "font": "label", "color": "fg" }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
+    "gap": "1mm",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "justify": "space-between",
+        "align": "center",
+        "children": [
+          {
+            "type": "label",
+            "id": "title",
+            "style": { "font": "title", "color": "fg" },
+            "text": "System"
+          },
+          {
+            "type": "row",
+            "gap": "1mm",
+            "align": "center",
+            "children": [
+              { "type": "label", "class": "muted", "text": "Chip" },
+              {
+                "type": "label",
+                "id": "temp",
+                "class": "figure",
+                "text": "{g.sys.temp} °C",
+                "reserve": "-88 °C",
+                "hidden": "{g.sys.temp <= -40}"
+              },
+              {
+                "type": "label",
+                "id": "temp_none",
+                "class": "figure",
+                "text": "no sensor",
+                "reserve": "no sensor",
+                "hidden": "{g.sys.temp > -40}"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "height": "fill",
+        "grow": 1,
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "col",
+            "grow": 3,
+            "height": "fill",
+            "gap": "0.6mm",
+            "align": "start",
+            "class": "card",
+            "children": [
+              { "type": "label", "class": "heading", "text": "Free memory" },
+              {
+                "type": "row",
+                "width": "fill",
+                "justify": "space-between",
+                "align": "center",
+                "children": [
+                  { "type": "label", "class": "muted", "text": "Internal" },
+                  {
+                    "type": "label",
+                    "id": "heap",
+                    "class": "figure",
+                    "text": "{fixed(g.sys.heap / 1024, 0)} KB",
+                    "reserve": "888 KB"
+                  }
+                ]
+              },
+              {
+                "type": "bar",
+                "id": "heap_bar",
+                "width": "fill",
+                "height": 10,
+                "value": { "$": "g.sys.heap", "min": 0, "max": 327680 }
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "justify": "space-between",
+                "align": "center",
+                "children": [
+                  { "type": "label", "class": "muted", "text": "Lowest" },
+                  {
+                    "type": "label",
+                    "id": "heap_min",
+                    "class": "figure",
+                    "text": "{fixed(g.sys.heap_min / 1024, 0)} KB",
+                    "reserve": "888 KB"
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "justify": "space-between",
+                "align": "center",
+                "children": [
+                  { "type": "label", "class": "muted", "text": "Largest block" },
+                  {
+                    "type": "label",
+                    "id": "block",
+                    "class": "figure",
+                    "text": "{fixed(g.sys.block / 1024, 0)} KB",
+                    "reserve": "888 KB"
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "justify": "space-between",
+                "align": "center",
+                "children": [
+                  { "type": "label", "class": "muted", "text": "PSRAM" },
+                  {
+                    "type": "label",
+                    "id": "psram",
+                    "class": "figure",
+                    "text": "{fixed(g.sys.psram / 1048576, 1)} MB",
+                    "reserve": "88.8 MB",
+                    "hidden": "{g.sys.psram == 0}"
+                  },
+                  {
+                    "type": "label",
+                    "id": "psram_none",
+                    "class": "figure",
+                    "text": "none",
+                    "reserve": "none",
+                    "hidden": "{g.sys.psram > 0}"
+                  }
+                ]
+              },
+              {
+                "type": "bar",
+                "id": "psram_bar",
+                "width": "fill",
+                "height": 10,
+                "value": { "$": "g.sys.psram", "min": 0, "max": 8388608 }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "grow": 2,
+            "height": "fill",
+            "gap": "0.6mm",
+            "align": "start",
+            "class": "card",
+            "children": [
+              { "type": "label", "class": "heading", "text": "Internal, 30 s" },
+              {
+                "type": "line",
+                "id": "heap_trend",
+                "width": "fill",
+                "grow": 1,
+                "poc-trend": {
+                  "value": { "$": "g.sys.heap" },
+                  "count": 30,
+                  "min": 0,
+                  "max": 327680
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
