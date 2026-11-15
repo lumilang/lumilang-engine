@@ -12,10 +12,6 @@
 #ifndef LUMILANG_FILL
 #define LUMILANG_FILL 2
 #endif
-#ifdef LUMILANG_LVGL_MOCK
-#undef LUMILANG_FILL
-#define LUMILANG_FILL 0   /* the mock has no draw events: lumilang.c's decisions are tested without a fill */
-#endif
 /* A `box` in a `shapes` group whose class states `fill-glow` is a light this kernel draws; 0 draws it flat, named. */
 #if !defined(LUMILANG_LIGHTS) || !LUMILANG_FILL
 #undef LUMILANG_LIGHTS
@@ -188,19 +184,6 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
     }
     line_fill_clip_free(clip);
 }
-
-/* The node's box painted; drawn before the node's border and children, so they lie over it. */
-/* @cost O(w x h) per draw; as paint_draw */
-static void paint_draw_callback(lv_event_t *event)
-{
-    const paint_t *paint = lv_event_get_user_data(event);
-    lv_obj_t *widget = lv_event_get_target_obj(event);
-    lv_area_t box;
-    lv_obj_get_coords(widget, &box);
-    paint_draw(lv_event_get_layer(event), paint, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
-}
-
-static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
@@ -378,8 +361,10 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 #else   /* an image without fills: the keys are known and drawn as nothing */
 typedef struct paint_s paint_t;
 
-static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }
 static bool fill_states(lumiv_t style) { (void) style; return false; }
 static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
 #endif
+
+/* No object holds a fill: a record's is the tree's (tree_paint_of()). */
+static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }

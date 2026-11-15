@@ -95,7 +95,6 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
     if (s_disp) lv_display_delete(s_disp);
-    lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
     s_disp = lv_display_create(w, h);
     lv_display_set_color_format(s_disp, s_cf);
     lv_display_set_flush_cb(s_disp, flush_cb);
@@ -319,7 +318,7 @@ static bool s_pointer_down, s_pointer_touched;
 static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void) indev;
-    lumilang_touch_sample(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
+    lumilang_input(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
     data->point = s_pointer_at;
     data->state = s_pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
@@ -344,15 +343,11 @@ static const char *const s_key_roles[] = {
     [LUMILANG_KEY_JUMP_PREV] = "jump_prev", [LUMILANG_KEY_ACT] = "act", [LUMILANG_KEY_BACK] = "back", [LUMILANG_KEY_HOME] = "home",
     [LUMILANG_KEY_UP] = "up", [LUMILANG_KEY_DOWN] = "down", [LUMILANG_KEY_LEFT] = "left", [LUMILANG_KEY_RIGHT] = "right",
 };
-static lv_indev_t *s_keypad;
-
 static int s_key_pending = -1;   /* the role keypad_read() delivers on the next read, as a board's key driver does */
 
-/* LVGL marks a focus move a key's (FOCUS_KEY, which the ring is styled on) only while an indev is reading. */
-static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
+/* LumiLang marks a focus move a key's (the ring shows) only inside its key read. */
+static void keypad_read(void)
 {
-    (void) indev;
-    data->state = LV_INDEV_STATE_RELEASED;
     if (s_key_pending < 0) return;
     int role = s_key_pending;
     s_key_pending = -1;
@@ -366,13 +361,11 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
 
 static void keypad_open(void)
 {
-    if (!s_keypad) {
-        s_keypad = lv_indev_create();
-        lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
-        lv_indev_set_read_cb(s_keypad, keypad_read);
+    static bool started;
+    if (!started && lumilang_keys_start(keypad_read)) {
+        started = true;
         lumilang_focus_start(s_focus_animated, true);
     }
-    lv_indev_set_display(s_keypad, s_disp);
 }
 
 static bool touch_named(const struct touch *touch, const char *name)
@@ -385,7 +378,7 @@ static int64_t key_one(int64_t now, const struct touch *key)
     for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
         if (touch_named(key, s_key_roles[role])) {
             s_key_pending = role;
-            lv_indev_read(s_keypad);
+            lumilang_keys_read();
             return now;
         }
     }
@@ -644,7 +637,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     uint32_t frames0, visits0;
     (void) lumilang_looks_debug(&n0, &n0, &frames0, &visits0, &n0);
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);

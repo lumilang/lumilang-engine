@@ -62,7 +62,7 @@ static int tree_layer_part(lumiv_t layer, uint16_t parent, int16_t w, int16_t h)
 /* @cost O(layers x count x nodes x classes x items x keys) per build; layers <= LUMILANG_MAX_LAYERS, as tree_add_child */
 static bool tree_layers_add(ctx_t *c)
 {
-    int16_t width = (int16_t) lv_display_get_horizontal_resolution(NULL), height = (int16_t) (lv_display_get_vertical_resolution(NULL) - s_bar_inset);
+    int16_t width = (int16_t) surface_width(), height = (int16_t) (surface_height() - s_bar_inset);
     uint16_t beside = 0;
     int count = 0;
     LUMIV_FOREACH(layer, lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_LAYERS)) {
@@ -540,7 +540,7 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         tree_reason_once("doc", "no-root");
         return NULL;
     }
-    if (!record) lv_obj_update_layout(parent);   /* a sheet's room is its container's box (tree_root_size) */
+    if (!record) surface_layout(parent);   /* a sheet's room is its container's box (tree_root_size) */
     uint8_t marks = 0;
     lv_obj_t *built = tree_cover_document(c, doc, root, &marks) ? tree_build(c, parent, root, marks) : NULL;
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
@@ -595,7 +595,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     ctx_t context = *patch, *c = &context;
     c->record = true;   /* a tree is a screen's */
     c->cls_valid = false;
-    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), c->active);
+    surface_classes(c->active);
     const tree_node_t *was = s_tree.n;
     uint16_t records = s_tree.count;
     unsigned refused = s_mem_refused;
@@ -971,7 +971,7 @@ static void tree_patch_one(lumiv_t state)
     ctx_t context = tree_ctx(), *c = &context;
     lumiv_t was = context.state;   /* the screen's until the patch holds; a sheet holds its new one already */
     context.state = state;
-    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* a key a `when` patches is read patched, as the build read it */
+    surface_classes(context.active);   /* a key a `when` patches is read patched, as the build read it */
     uint32_t now = lv_tick_get();
     bool woke = tree_page_leave(c), relayout = woke;   /* what lies past a page that went is read as past one that hid */
     uint16_t records = s_tree.count, looks = s_tree.n_look, pages = 0;
@@ -1038,7 +1038,7 @@ static bool tree_virt_window(ctx_t *reading, uint16_t list)   // namecheck: ok v
     ctx_t held;
     if (!reading) {   /* the screen's state, or a sheet's */
         held = tree_ctx();
-        classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), held.active);   /* as tree_patch_one() reads */
+        surface_classes(held.active);   /* as tree_patch_one() reads */
         reading = &held;
     }
     bool relayout = false;
@@ -1097,7 +1097,7 @@ static bool tree_at_move(uint16_t at)
 
 /* motion: a frame of the sweep of eased binding `binding` on a tree where an `at` reads one: each record whose `at`
  * names that binding reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat
- * instance, as ease_feed() moves an object's HOLD_AT entry of that binding; what moved goes to its new place. */
+ * instance; what moved goes to its new place. */
 /* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos, tree_at_move and tree_relayout; bounded: tree_relayout runs once, after the walk */
 static void tree_at_eased(ctx_t *c, uint16_t binding)
 {
@@ -1119,8 +1119,8 @@ static void tree_at_eased(ctx_t *c, uint16_t binding)
 }
 
 /* motion: a frame of the sweep of a `repeat.binding` entry read by name, in slot instance `instance` (ease_key()): each
- * record of that instance that reads the state reads it again (tree_patch_record()), as ease_feeds() hands a name's
- * frame to every entry of its instance, so a height, a place or a share reading the name follows the sweep. */
+ * record of that instance that reads the state reads it again (tree_patch_record()), so a height, a place or a share
+ * reading the name follows the sweep. */
 /* @cost O(nodes x (frames + classes + len)) per frame; as tree_frame_enter and tree_patch_record; bounded: a sweep's frame reads no look there */
 static void tree_names_eased(ctx_t *context, uint16_t instance, bool *relayout)
 {
@@ -1137,9 +1137,8 @@ static void tree_names_eased(ctx_t *context, uint16_t instance, bool *relayout)
 }
 
 /* motion: a frame of the sweep of the eased binding `binding` in slot instance `instance` (ease_exec_cb()): every line
- * record whose `rotate` is that binding reads its turn again through the object path's own patch code, in its repeat
- * instance, as ease_feed() patches an object's LUMIP_VALUE_LINE_ROTATE entry; a line of another instance reads its own
- * slot and stays. A name's readers (tree_names_eased()) and an eased `at` (tree_at_eased()) move with it. */
+ * record whose `rotate` is that binding reads its turn again, in its repeat instance; a line of another instance
+ * reads its own slot and stays. A name's readers (tree_names_eased()) and an eased `at` (tree_at_eased()) move with it. */
 /* @cost O(trees x hosts x (frames + ptx x instr + texts) + trees x nodes x (frames + classes + len) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, tree_names_eased and tree_at_eased */
 static void tree_turns_eased(uint16_t binding, uint16_t instance)
 {
@@ -1148,7 +1147,7 @@ static void tree_turns_eased(uint16_t binding, uint16_t instance)
         tree_t *was = tree_enter(tree);
         ctx_t context = tree_ctx(), *c = &context;
         context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
-        classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* as tree_patch_one() reads */
+        surface_classes(context.active);   /* as tree_patch_one() reads */
         for (uint16_t host = 0; host < s_tree_kinds.count; host++) {
             uint16_t at = s_tree_kinds.host[host].record;
             if (!TK_SHAPE_KIND(s_tree_kinds.host[host].kind)) continue;

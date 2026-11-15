@@ -12,7 +12,7 @@ to what lies beneath. A counted entry plays its passes and holds; -1 plays
 while its condition holds; a condition back mid-revert goes on forward from
 where it is. `on` motions play once per trigger. A condition change is patched,
 never built again (@@BUILDS). A label's or an image's picked content fades
-through on its one object. The grey class snaps every look (tier 2's render,
+through in place. The grey class snaps every look (tier 2's render,
 which reads LUMILANG_THEME_DISPLAY).
 Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
 """
@@ -215,40 +215,44 @@ def check_loop(r, c, show):
         fail(f"loop: dropped mid-pass it runs back from where it is to the look beneath: {at}")
 
 
-def check_rebuild(r):
-    """A rebuild mid-loop (an unrelated `hidden` the patch cannot follow) draws the same frame at the same tick."""
-    extra = [{"type": "label", "text": "x", "hidden": read("gone")}]
-    rb = r.state("rb", [{"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
-    same = r.state("same", [{"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
-    for t in (450, 650):
-        a = r.px(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", t)
-        b = r.px(box_doc(PULSE, children=extra), "--state", same, "--step-ms", 150, "--tick", t)
-        if a != b:
-            fail(f"rebuild: a rebuild at 150 ms draws a different frame at {t} ms ({a} against {b})")
-    if (r.builds(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", 450) or 0) < 2:
-        fail("rebuild: the `hidden` flip did build again (the check above would prove nothing)")
-    # In a column sized by itself the box's own conditional class builds the box alone again (#1604, UI-15).
+def check_patched_flips(run):
+    """A `hidden` or class flip mid-loop is patched in place: one build, the loop's frame kept, the glass a fresh build's."""
+    label = [{"type": "label", "text": "x", "hidden": read("gone")}]
+    pulse = box_doc(PULSE, children=label)
+    flipped = run.state("flip", [{"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
+    unflipped = run.state("keep", [{"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
+    gone = run.state("gone", [{"on": 1, "gone": 1}, {"on": 1, "gone": 1}])
+    for tick in (450, 650):
+        flipped_pixel = run.px(pulse, "--state", flipped, "--step-ms", 150, "--tick", tick)
+        kept_pixel = run.px(pulse, "--state", unflipped, "--step-ms", 150, "--tick", tick)
+        if flipped_pixel != kept_pixel:
+            fail(f"patch: a `hidden` flip at 150 ms moves the loop's frame at {tick} ms ({flipped_pixel} against {kept_pixel})")
+        same(run, pulse, ("--state", flipped, "--step-ms", 150, "--tick", tick), ("--state", gone, "--tick", tick),
+             f"patch: {tick} ms after a `hidden` flip the glass is not a fresh build's of the flipped state")
+    if run.builds(pulse, "--state", flipped, "--step-ms", 150, "--tick", 450) != 1:
+        fail("patch: the `hidden` flip built the screen again instead of patching the label")
+    # In a column that fills the screen the box's own conditional class is patched too (#1604, UI-15).
     own = box_doc(PULSE, extra={"class": pick(read("gone", eq=1), "k")})
     own["classes"] = {"k": {"border-width": 0}}
     own["root"].update(width="fill", height="fill")
-    for t in (450, 650):
-        a, b = (r.px(own, "--state", s, "--step-ms", 150, "--tick", t) for s in (rb, same))
-        if a != b:
-            fail(f"rebuild: the box built again alone at 150 ms draws a different frame at {t} ms ({a} against {b})")
-    if r.builds(own, "--state", rb, "--step-ms", 150, "--tick", 450) != 1:
-        fail("rebuild: the class flip built the screen again (the check above would prove nothing)")
-    # A held look mid-move across a rebuild keeps moving from where it was drawn.
+    for tick in (450, 650):
+        flipped_pixel, kept_pixel = (run.px(own, "--state", steps, "--step-ms", 150, "--tick", tick) for steps in (flipped, unflipped))
+        if flipped_pixel != kept_pixel:
+            fail(f"patch: a class flip at 150 ms moves the loop's frame at {tick} ms ({flipped_pixel} against {kept_pixel})")
+    if run.builds(own, "--state", flipped, "--step-ms", 150, "--tick", 450) != 1:
+        fail("patch: the class flip built the screen again instead of patching the box")
+    # A held look mid-move keeps moving from where it was drawn across a `hidden` flip.
     look = [{"state": read("on"), "background-color": "danger", "duration": 400, "timing-function": "linear"}]
-    moved = r.state("mv", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
-    kept = r.state("kp", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
-    a = r.px(box_doc(look, children=extra), "--state", moved, "--step-ms", 100, "--tick", 300)
-    b = r.px(box_doc(look, children=extra), "--state", kept, "--step-ms", 100, "--tick", 300)
-    if not near(a, b, 3):
-        fail(f"rebuild: a look moving in when the screen is built again goes on from where it was: {a} {b}")
+    moved = run.state("mv", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
+    kept = run.state("kp", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
+    flipped_pixel = run.px(box_doc(look, children=label), "--state", moved, "--step-ms", 100, "--tick", 300)
+    kept_pixel = run.px(box_doc(look, children=label), "--state", kept, "--step-ms", 100, "--tick", 300)
+    if not near(flipped_pixel, kept_pixel, 3):
+        fail(f"patch: a look moving in goes on from where it was across a `hidden` flip: {flipped_pixel} {kept_pixel}")
 
 
 def check_tap_gate(harness):
-    """A tap's `set` that flips a label's `hidden` builds and removes that label alone, out of the tap's event, and the glass is a fresh build's."""
+    """A tap's `set` that flips a label's `hidden` is patched in place, and the glass is a fresh build's."""
     column = {"type": "col", "width": "fill", "height": "fill", "gap": 4, "children": [
         {"type": "button", "id": "b", "text": "go", "width": "20mm", "height": "10mm", "on": {"tap": {"set": {"gone": 1}}}},
         {"type": "label", "id": "in", "text": "hello", "hidden": read("gone", eq=0)},
@@ -256,7 +260,7 @@ def check_tap_gate(harness):
     doc = {"lumilang": 1, "id": "tap_gate", "root": column}
     before, after = harness.state("tg0", [{"gone": 0}]), harness.state("tg1", [{"gone": 1}])
     if harness.builds(doc, "--state", before, "--tap", "b@100", "--tick", 400) != 1:
-        fail("tap gate: a tap's `set` that flips a `hidden` built the screen again, not the label alone")
+        fail("tap gate: a tap's `set` that flips a `hidden` built the screen again instead of patching the labels")
     tapped, fresh = harness.png(doc, "--state", before, "--tap", "b@100", "--tick", 400), harness.png(doc, "--state", after, "--tick", 400)
     if tapped and fresh and tapped.read_bytes() != fresh.read_bytes():
         fail("tap gate: the glass after the tap is not the fresh build of the state it wrote")
@@ -376,41 +380,43 @@ def check_on_motions(r, c, show):
         fail("tap: a tap during playback does not restart it")
     if not near(r.px(doc, "--tap", "b@100,b@600", "--tick", 700), seq[200]):
         fail("tap: a tap after playback plays it again")
-    check_on_rebuild_hold_change(r, c, seq)
+    check_on_set_hold_change(r, c, seq)
 
 
-def check_on_rebuild_hold_change(r, c, seq):
-    """A tap's motion through its own rebuild; a hold; a watched change up and down; the look beneath comes back."""
-    base, red = c["surface-2"], c["danger"]
-    rebuilt = box_doc(extra={"on": {"tap": {"set": {"gone": 1}, "background-color": "danger", "duration": 200,
-                                            "timing-function": "linear"}}},
-                      children=[{"type": "label", "id": "lx", "text": "x", "hidden": read("gone")}])
-    st = r.state("g0", {"gone": 0})
-    if (r.builds(rebuilt, "--state", st, "--tap", "b@100", "--tick", 200) or 0) < 2:
-        fail("tap: the tap's `set` builds the screen again (else the next check proves nothing)")
-    if r.px(rebuilt, "--state", st, "--tap", "b@100", "--tick", 200) != seq[200]:
-        fail("tap: a motion a tap started goes on through the rebuild its own `set` causes")
+def check_on_set_hold_change(run, colours, tap_pixels):
+    """A tap's motion through its own `set`; a hold; a watched change up and down; the look beneath comes back."""
+    base, red = colours["surface-2"], colours["danger"]
+    setter = box_doc(extra={"on": {"tap": {"set": {"gone": 1}, "background-color": "danger", "duration": 200,
+                                           "timing-function": "linear"}}},
+                     children=[{"type": "label", "id": "lx", "text": "x", "hidden": read("gone")}])
+    shown = run.state("g0", {"gone": 0})
+    if run.builds(setter, "--state", shown, "--tap", "b@100", "--tick", 200) != 1:
+        fail("tap: the tap's `set` built the screen again instead of patching the label")
+    if run.px(setter, "--state", shown, "--tap", "b@100", "--tick", 200) != tap_pixels[200]:
+        fail("tap: a motion a tap started goes on through the patch its own `set` causes")
+    same(run, setter, ("--state", shown, "--tap", "b@100", "--tick", 600), ("--state", run.state("g1", {"gone": 1}), "--tick", 600),
+         "tap: after its motion the glass is not a fresh build's of the state the tap's `set` wrote")
     held = box_doc(extra={"on": {"hold": {"emit": "b.go", "background-color": "danger", "duration": 200,
                                           "timing-function": "linear"}}})
-    if not near(r.px(held, "--hold", "b@100", "--tick", 500), base) or \
-            not between(r.px(held, "--hold", "b@100", "--tick", 616), base, red):
+    if not near(run.px(held, "--hold", "b@100", "--tick", 500), base) or \
+            not between(run.px(held, "--hold", "b@100", "--tick", 616), base, red):
         fail("hold: the long press lands after the press time (416 ms) and plays it")
     up = box_doc(extra={"on": {"change": {"$": "v", "direction": "up", "background-color": "danger", "duration": 200,
                                           "timing-function": "linear"}}})
-    rise, fall = r.state("rise", [{"v": 1}, {"v": 2}]), r.state("fall", [{"v": 2}, {"v": 1}])
-    if not near(r.px(up, "--state", rise, "--step-ms", 100, "--tick", 300), red):
+    rise, fall = run.state("rise", [{"v": 1}, {"v": 2}]), run.state("fall", [{"v": 2}, {"v": 1}])
+    if not near(run.px(up, "--state", rise, "--step-ms", 100, "--tick", 300), red):
         fail("on.change up: a rise plays it")
-    if not near(r.px(up, "--state", fall, "--step-ms", 100, "--tick", 300), base):
+    if not near(run.px(up, "--state", fall, "--step-ms", 100, "--tick", 300), base):
         fail("on.change up: a fall does not")
     down = json.loads(json.dumps(up).replace('"up"', '"down"'))
-    if not near(r.px(down, "--state", fall, "--step-ms", 100, "--tick", 300), red):
+    if not near(run.px(down, "--state", fall, "--step-ms", 100, "--tick", 300), red):
         fail("on.change down: a fall plays it")
-    if not near(r.px(up, "--state", r.state("first", {"v": 5}), "--tick", 100), base):
+    if not near(run.px(up, "--state", run.state("first", {"v": 5}), "--tick", 100), base):
         fail("on.change: the document's first state is not a change")
     # A one-shot layers over the node's held looks, and hands the property back to them.
     over = box_doc([{"state": read("on"), "background-color": "ok"}],
                    extra={"on": {"tap": {"emit": "b.go", "background-color": "danger", "duration": 200}}})
-    if not near(r.px(over, "--state", r.state("ov", {"on": 1}), "--tap", "b@100", "--tick", 700), c["ok"]):
+    if not near(run.px(over, "--state", run.state("ov", {"on": 1}), "--tap", "b@100", "--tick", 700), colours["ok"]):
         fail("on: after a one-shot the held look beneath it is back")
 
 
@@ -528,7 +534,7 @@ def same(r, doc, a, b, what):
 
 
 def check_swap(r, show):
-    """Content a condition picks fades through on its one object over the state role
+    """Content a condition picks fades through over the state role
     (180 ms), patched in place: out by the midpoint, the other content lands, back in."""
     word = {"type": "label", "id": "w", "text": pick(read("on"), "ON", "OFF"), "style": {"font": "display"}}
     icon = {"type": "image", "id": "i", "src": pick(read("on"), "pause", "play"), "alt": "play",
@@ -651,7 +657,7 @@ def main():
     check_held(r, c, args.print)
     check_layers(r, c, args.print)
     check_loop(r, c, args.print)
-    check_rebuild(r)
+    check_patched_flips(r)
     check_tap_gate(r)
     check_counted(r, c, args.print)
     check_per_property(r, c)
