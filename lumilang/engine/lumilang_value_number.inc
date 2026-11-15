@@ -237,6 +237,33 @@ static float lumiv_number(lumiv_t v)
     return text ? number_of_text(text, length) : 0.0f;
 }
 
+/* number_text() of `value` where it is a whole number under 2^31, which has nothing to round: its digits zero-filled to
+ * `pad`, then `decimals` zeros, '-' only before one not 0, in 32-bit steps; 0 for any other. */
+/* @cost O(digits) per call; digits <= 61 */
+static unsigned number_text_whole(float value, int decimals, int pad, char *out)
+{
+    uint32_t bits = float_bits(value), mantissa = (bits & 0x7FFFFFu) | 0x800000u;
+    int power = (int) (bits >> 23 & 0xFFu) - 127;
+    if ((bits << 1) && (power < 0 || power > 30 || (power < 23 && (mantissa << (9 + power)))))
+        return 0;   /* a fraction, past 2^31, or not finite */
+    uint32_t number = !(bits << 1) ? 0u : power >= 23 ? mantissa << (power - 23) : mantissa >> (23 - power);
+    char digits[72];
+    int at = 64, end = 64, count = 0;
+    bool shown = number != 0;
+    do {
+        digits[--at] = (char) ('0' + number % 10u);
+        number /= 10u;
+        count++;
+    } while ((number || count < pad) && at > 3);
+    for (int place = 0; place < decimals; place++) {
+        if (!place) digits[end++] = '.';
+        digits[end++] = '0';
+    }
+    if ((bits >> 31) && shown) digits[--at] = '-';
+    memcpy(out, digits + at, (size_t) (end - at));
+    return (unsigned) (end - at);
+}
+
 /* `value` as text at `decimals` places (0..6), the whole part zero-filled to `pad` digits, into `out` (at least 72
  * bytes); its length. First the float's exact value at 7 significant digits, what a float holds (12345.6, not its
  * 12345.599609), then half away from zero at `decimals` (2.675 shows 2.68). No double, no printf. */
