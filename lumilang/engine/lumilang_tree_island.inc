@@ -313,5 +313,5 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
     if (parent == s_layers.plane) return;   /* layers: drawn and pressed through layer_plane_event() */
     surface_hook(parent, tree_contained(tree) ? tree_sheet_event : tree_root_event, tree);
-    if (surface_shows(parent)) tree_refr_take(tree);
+    if (parent == surface_screen()) tree_refr_take(tree);
 }
