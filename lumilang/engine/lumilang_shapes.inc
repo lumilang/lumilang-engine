@@ -1135,14 +1135,22 @@ static bool run_place(const shapes_t *group, const shapes_rep_t *run, const shap
     return run_place_at(run_table(group, run), record, placed, instance, NULL);
 }
 
-/* A line record's points are kept with the box size and turn they were projected for, so each band, each frame, the
- * seam pass and a patch read them instead of projecting again (#3205, #4207); a record whose points read (#3678) is
- * kept again by a patch with its paint's picks and reads after them (SLOT_PAINT). word[0] is the
+/* A turned record's points are kept with the box size and turn they were projected for, so each band, the seam pass
+ * and a patch read them instead of projecting again in soft float (#3205); so are the points of a record whose points
+ * read (#3678), which a patch keeps again with its paint's picks and reads after them (SLOT_PAINT). word[0] is the
  * records it was sized for, word[1 + record] that record's slot (TURN_NONE: none); a slot is w, h, the turn's bits
  * in two words, then x, y. */
 #define TURN_NONE UINT16_MAX
 #define TURN_HEAD 4u
 #define SLOT_PAINT 2u
+
+/* Whether `record` turns: its turn is a literal or reads no state (shape_recordable()), so a zero one never turns. */
+static bool record_turns(const shape_st_t *record)
+{
+    uint32_t bits;
+    memcpy(&bits, &record->l.rot, sizeof bits);
+    return !(record->flags & ST_BOX) && (bits << 1) != 0u;   /* not +-0 */
+}
 
 /* The group's point runs: its build's until its cache holds them. */
 static inline point_runs_t *point_runs_head(const shapes_t *group) { return group->turn ? group->turn->runs : s_point_runs; }
@@ -1202,14 +1210,14 @@ static void point_runs_drop(point_runs_t **head)
     }
 }
 
-/* The words `record` holds in the turn cache: a line record's key and pixels, a reading one's paint too. */
+/* The words `record` holds in the turn cache: a turned or reading record's key and pixels, a reading one's paint too. */
 /* @cost O(templates) per call; as point_runs_find */
 static uint32_t record_slot_words(const shapes_t *group, uint16_t record)
 {
     const shape_st_t *kept = &group->st[record];
     if (record_run(group, kept)) return 0u;
     if (record_point_runs(group, kept)) return TURN_HEAD + 2u * st_points(kept) + SLOT_PAINT;
-    return !(kept->flags & ST_BOX) && st_points(kept) >= 2u ? TURN_HEAD + 2u * st_points(kept) : 0u;
+    return record_turns(kept) ? TURN_HEAD + 2u * st_points(kept) : 0u;
 }
 
 /* Whether a run's template evaluates its node's point runs (RV_PIXELS): the cache then holds them with no slot. */
@@ -1221,7 +1229,7 @@ static bool run_points_held(const shapes_t *group)
     return false;
 }
 
-/* A slot for every line record, once its records are built, and the build's point runs handed
+/* A slot for every record that turns or reads its points, once its records are built, and the build's point runs handed
  * to the cache; none when there is none or memory is short. With no slot, a cache of no record's holds a run's runs. */
 /* @cost O(records x templates) per build; records <= 1024, templates as point_runs_find */
 static void shapes_turn_init(shapes_t *group)
