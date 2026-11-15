@@ -234,7 +234,7 @@ static void tree_container_follow(void)
 }
 
 /* The layers over the screen, bottom to top from the one that covers the glass (layer_cover()), each laid out again
- * where its room moved: into the screen's band, or LVGL's system layer drawn by LVGL's walk. */
+ * where its room moved, into the band. */
 /* @lv-obj-del RF1 tree_refr_band.arm,tree_layer_draws: lv_obj_refr*3 lv_obj_get_child_count lv_obj_get_event_count -> layers_draw */
 /* @cost O(layers x (trees + nodes x tracks + shapes x pts x rows x w)) per band; layers <= LUMILANG_LAYERS, as tree_draw_all */
 static void layers_draw(lv_layer_t *layer)
@@ -396,31 +396,7 @@ static bool tree_root_hides(const lv_area_t *area)
     return lv_area_is_in(area, &box, record_get_radius(r));
 }
 
-static char *s_said;   /* what the ground says with no record screen up, in the pool: kept for the next one, freed by lumilang_resume() */
-
-/* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_words */
-/* The ground's words, centred and wrapping in 90 % of the glass, in its body font and ink. */
-/* @cost O(bytes) per band; as lv_text_get_size and lv_draw_label */
-static void ground_words(lv_layer_t *layer)
-{
-    lv_area_t glass = surface_area();
-    lv_draw_label_dsc_t label;
-    lv_draw_label_dsc_init(&label);
-    label.base.layer = layer;
-    label.font = font_role_v(scaled_role_v(LUMIVV_BODY));
-    label.color = token_by_id(LUMIVV_FG);
-    label.align = LV_TEXT_ALIGN_CENTER;
-    label.text = s_said;
-    label.text_static = 1;
-    int32_t width = lv_area_get_width(&glass) * 90 / 100;
-    lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
-    lv_area_t box;
-    box.x1 = glass.x1 + lv_area_get_width(&glass) / 2 - width / 2;   /* centred as LVGL centres a child: each half truncated */
-    box.y1 = glass.y1 + lv_area_get_height(&glass) / 2 - label.text_size.y / 2;
-    box.x2 = box.x1 + width - 1;
-    box.y2 = box.y1 + label.text_size.y - 1;
-    lv_draw_label(layer, &label, &box);
-}
+static void ground_words(lv_layer_t *layer);   /* lumilang.c's, beside what the ground says */
 
 /* One band of an area drawn into the display's buffer and flushed: unless the root record's fill hides the area
  * (`hidden`), white where the screen's ground does not cover it (LVGL's bottom layer) and the ground, with its words
@@ -441,7 +417,7 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
         fill.bg_opa = opa;
         if (opa > LV_OPA_MIN) lv_draw_rect(layer, &fill, &screen);
     }
-    if (!hidden && !tree_active() && s_said) ground_words(layer);
+    if (!hidden && !tree_active()) ground_words(layer);
     if (!covered && tree_active()) tree_draw_all(layer, c, band);
     if (s_layers.plane) layers_draw(layer);
     layer->all_tasks_added = true;
@@ -536,7 +512,7 @@ static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, boo
 /* @cost O(areas x areas) per refresh; as tree_inv_keep for each area LVGL kept and tree_inv_join; bounded: both lists hold at most TREE_INV_MAX areas */
 static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
 {
-    if (d->inv_p && !s_tree.cap_inv && !tree_inv_room()) return -1;   /* no memory for this tree's list: LVGL's walk draws this frame from its own */
+    if (d->inv_p && !s_tree.cap_inv && !tree_inv_room()) return -1;   /* no memory for this tree's list: the areas wait in LVGL's */
     for (uint32_t kept = 0; kept < d->inv_p; kept++) tree_inv_keep(&d->inv_areas[kept]);
     d->inv_p = 0;
     if (!s_tree.n_inv) return -1;
@@ -551,6 +527,21 @@ static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
     return last;
 }
 
+/* `areas` up to `last` drawn band by band and flushed, the joined ones skipped, between RENDER_START and RENDER_READY;
+ * LVGL's list is left empty. */
+/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w)) per frame; areas <= TREE_INV_MAX, as tree_refr_area */
+static void tree_refr_areas(lv_display_t *d, ctx_t *c, const lv_area_t *areas, const bool *joined, int last)
+{
+    lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
+    d->rendering_in_progress = true;
+    for (int area = 0; area <= last; area++)
+        if (!joined[area]) tree_refr_area(d, c, &areas[area], area == last);
+    lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
+    d->rendering_in_progress = false;
+    lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
+    d->inv_p = 0;
+}
+
 /* One refresh of the record screen, at the REFR_START of a frame of LumiLang's clock (refresh_frame_cb): the areas LVGL
  * was asked for and this file's, joined, each drawn band by band and flushed. */
 /* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_area */
@@ -562,14 +553,7 @@ static void tree_refresh(lv_display_t *d)
     if (last < 0) return;
     ctx_t c = tree_ctx();
     if (tree_refr_syncs(d)) tree_refr_sync(d, joined);
-    lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
-    d->rendering_in_progress = true;
-    for (uint16_t area = 0; area < s_tree.n_inv; area++)
-        if (!joined[area]) tree_refr_area(d, &c, &s_tree.inv[area], area == last);
-    lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
-    d->rendering_in_progress = false;
-    lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
-    d->inv_p = 0;
+    tree_refr_areas(d, &c, s_tree.inv, joined, last);
     s_tree.n_inv = 0;
 }
 
@@ -584,14 +568,8 @@ static void tree_refr_ground(lv_display_t *d)
     if (tree_refr_syncs(d)) tree_refr_sync_owed(d);
     tree_t *was = tree_enter(&s_tree_none);   /* a caller inside a tree: its records are not the ground's */
     ctx_t none = { 0 };
-    lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
-    d->rendering_in_progress = true;
-    tree_refr_area(d, &none, &box, true);
+    tree_refr_areas(d, &none, &box, &(bool) { false }, 0);
     tree_leave(was);
-    lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
-    d->rendering_in_progress = false;
-    lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
-    d->inv_p = 0;
     lv_area_t *drawn = tree_refr_syncs(d) ? lv_ll_ins_tail(&d->sync_areas) : NULL;
     if (drawn) *drawn = box;
 }
@@ -610,8 +588,8 @@ static void tree_refr_hand_over(lv_display_t *d)
     s_tree.n_sync = 0;
 }
 
-/* The display's LV_EVENT_REFR_START, which every frame sends first, LumiLang's or LVGL's walk's: a whole record screen
- * is drawn here, and LVGL's list left empty; any other frame gets this file's areas and is LVGL's. */
+/* The display's LV_EVENT_REFR_START, which every frame sends first: a whole record screen is drawn here, and LVGL's
+ * list left empty; any other frame gets this file's areas and is the ground's. */
 /* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; as tree_refresh */
 static void tree_refr_start_cb(lv_event_t *e)
 {
