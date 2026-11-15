@@ -468,20 +468,49 @@ static bool tree_moved_drew(uint16_t at)
     return true;
 }
 
+/* How far in from an edge that moved record `at`'s own pixels follow it, `was` to `now` as drawn: a box, row, col or
+ * spacer whose fill holds (no paint kernel fill, a ramp across the edges that held, a corner radius both boxes clamp
+ * alike) changes only there, its corner and its border; 0 where all it paints follows its box. @req UI-92 */
+/* @cost O(depth) per call; as tree_focus_ringed */
+static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    const tree_paint_t *keys = tree_paint_of(r);
+    if (r->kind > TK_SPACER || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || tree_focus_ringed(at)
+        || (s_tree.fades & TREE_SCALES) || (keys && !grad_holds(keys->ramp, was, now))) return 0;
+#if LUMILANG_FILL
+    if (keys && keys->fill) return 0;
+#endif
+    int32_t radius = held_radius(record_get_radius(r), was, now);
+    return radius < 0 ? 0 : LV_MAX(radius, tree_border_width(r)) + 1;
+}
+
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box. */
-/* @cost O(tracks + areas x areas) per record; as tlook_grow_of and tree_inv; areas <= TREE_INV_MAX */
+ * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strips its moved
+ * edges swept, each clipped to where it was and to where it is, as its children are clipped to its box. @req UI-92 */
+/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
-    int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
+    int32_t shadow = tree_shadow_reach(at), reach = LV_MAX(tree_shape_reach(at), shadow);   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
     reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
     lv_area_increase(now, reach, reach);
-    if (was) {
-        lv_area_increase(was, reach, reach);
-        tree_inv(was);
+    if (!was) {
+        tree_inv(now);
+        return;
     }
-    tree_inv(now);
+    lv_area_increase(was, reach, reach);
+    int32_t edge = shadow ? 0 : tree_edge_reach(at, was, now);
+    if (!edge) {
+        tree_inv(was);
+        tree_inv(now);
+        return;
+    }
+    lv_area_t strip[4], part;
+    for (int i = 0, n = edge_strips(was, now, edge, 0, strip); i < n; i++) {
+        if (lv_area_intersect(&part, &strip[i], was)) tree_inv(&part);
+        if (lv_area_intersect(&part, &strip[i], now)) tree_inv(&part);
+    }
 }
 
 /* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
