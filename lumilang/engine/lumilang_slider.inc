@@ -4,12 +4,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* As lv_slider: along its width when at least as wide as tall. */
-static bool slider_across(lv_obj_t *object)
-{
-    return lv_obj_get_width(object) >= lv_obj_get_height(object);
-}
-
 /* The knob's padding, the theme's knob: it stands this far past the track. */
 static int32_t slider_knob_pad(void)
 {

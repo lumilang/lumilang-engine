@@ -7,9 +7,7 @@
 #endif
 
 #include "lumilang_drag_math.h"
-#if LUMILANG_RECORDS
 #include "lumilang_tree_input_seam.inc"
-#endif
 
 /* One drag at a time: there is one pointer. */
 typedef struct {
@@ -24,7 +22,6 @@ typedef struct {
     bool        early;      /* `start: press`: the parts write from touch-down; the slop decides only the scroll hand-off */
     bool        wrote;      /* the press drew something: putting it back needs a repaint */
     bool        yielded;    /* moved across its axis: the press is the scroll's or nobody's, and still no tap's */
-    uint8_t     chain;      /* while claimed: the scroll-chain flags taken off the node; bit 2 marks it pinned */
     uint8_t     release;    /* DRAG_KEEP .. DRAG_FLING */
     uint8_t     parts;      /* DRAG_PART of each part's kind: what a pointer read must give */
     bool        spring_back, flinging;   /* a sweep in flight: puts the press's values back / reports where it lands */
@@ -66,30 +63,6 @@ static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 /* The press landed on a tap inside or over the drag, not on the drag itself; only a record's drag has one. */
 static bool drag_on_tap(void) { return s_drag_hooks.hosts(s_drag.obj) && s_drag_hooks.on_tap(); }
 
-static uint8_t chain_take(lv_obj_t *o)
-{
-    uint8_t had = (uint8_t) (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR) | lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER) << 1);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN);
-    return had;
-}
-
-static void chain_give(lv_obj_t *o, uint8_t had)
-{
-    if (had & 1) lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
-    if (had & 2) lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-}
-
-/* A claimed drag holds the stroke to the lift: LVGL looks for a scroll on every move, from the summed travel, so a
- * finger drifting across the axis later would hand it over. `pressed` alone claims nothing. @req UI-57 */
-static void drag_pin(bool on)
-{
-    if (on && s_drag.n) {
-        s_drag.chain = (uint8_t) (chain_take(s_drag.obj) | 4);
-    } else if (!on && s_drag.chain) {
-        chain_give(s_drag.obj, s_drag.chain);
-        s_drag.chain = 0;
-    }
-}
 static lumilang_drag_probe_t s_drag_probe;   /* @req UI-90 */
 
 void lumilang_set_drag_probe(lumilang_drag_probe_t probe)
@@ -97,25 +70,13 @@ void lumilang_set_drag_probe(lumilang_drag_probe_t probe)
     s_drag_probe = probe;
 }
 
-/* The `dragging` interaction state (#887), LVGL's first user state: on the
- * drag node and everything in it while the finger moves it, so a thumb's own
- * `states.dragging` body styles it. Only this state reaches the children;
- * `pressed` stays the node's own (UI-54). @req UI-57 */
-/* @cost O(nodes) per press or lift; nodes = the widgets under the drag node, each set once */
-static void drag_state_tree(lv_obj_t *o, bool on)
-{
-    lv_obj_set_state(o, LUMILANG_STATE_DRAGGING, on);
-    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++)
-        drag_state_tree(lv_obj_get_child(o, (int32_t) k), on);
-}
-
-/* @cost O(nodes) per press or lift; as drag_state_tree; bounded: s_drag_hooks.state, the records' walk and their looks, is compiled in the records-only build alone */
+/* The `dragging` interaction state (#887): on the drag record and every record in it while the finger moves it, so a
+ * thumb's own `states.dragging` body styles it; `pressed` stays the record's own (UI-54). @req UI-57 */
+/* @lv-obj-del FK1 drag_state_tree: lv_obj_set_state lv_obj_get_child_count lv_obj_get_child -> s_drag_hooks.state */
+/* @cost O(nodes) per press or lift; bounded: s_drag_hooks.state, the records' walk and their looks */
 static void drag_state(bool on)
 {
-#if LUMILANG_RECORDS
-    if (s_drag_hooks.hosts(s_drag.obj)) return s_drag_hooks.state(on);
-#endif
-    if (s_drag.obj) drag_state_tree(s_drag.obj, on);
+    if (s_drag_hooks.hosts(s_drag.obj)) s_drag_hooks.state(on);
 }
 
 /* Whether the finger is in a polar drag's centre dead zone. */
@@ -202,30 +163,20 @@ static void drag_ends(lumiv_t cfg)
     drag_key_of(lumiv_get(cfg, LUMIK_PAST), s_drag.past, sizeof s_drag.past);
 }
 
-/* `bind` is the control's one part, on its own axis: its `$` the key, its range in the key's units. @req UI-141 */
-/* @cost O(trees) per call; as s_drag_hooks.bind_kind, which only the records-only build asks; O(1) with an object */
-static unsigned char drag_bind_kind(lv_obj_t *object)
+/* A bound slider's part runs as the slider does, upwards; a ring's over its track. */
+/* @lv-obj-del FK1 drag_bind_track.arm: lv_obj_get_style_base_dir -> drag_bind_track */
+/* @cost O(trees + hosts + readings) per call; as s_drag_hooks.ring */
+static void drag_bind_track(drag_axis_t *axis)
 {
-#if LUMILANG_RECORDS
-    if (s_drag_hooks.hosts(object)) return s_drag_hooks.bind_kind();
-#endif
-    return slider_across(object) ? DRAG_X : DRAG_Y;
+    axis->reverse = axis->kind == DRAG_Y;
+    if (axis->kind == DRAG_ANGLE) s_drag_hooks.ring(axis);
 }
 
-/* A bound slider's part runs as the slider does, upwards or right to left; a ring's over its track. */
-/* @cost O(trees + hosts + readings) per call; as s_drag_hooks.ring, which only the records-only build asks; O(1) with an object */
-static void drag_bind_track(lv_obj_t *object, drag_axis_t *axis)
-{
-    axis->reverse = axis->kind == DRAG_Y || (axis->kind == DRAG_X && lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL);
-#if LUMILANG_RECORDS
-    if (axis->kind == DRAG_ANGLE && s_drag_hooks.hosts(object)) s_drag_hooks.ring(axis);
-#endif
-}
-
-/* The node's drag parts, up to two, in s_drag, their lengths read against
- * `o`'s content box, and how it starts and ends; false when it has no part and no `pressed`. */
-/* @cost O(parts) per press; parts <= 2 */
-static bool drag_config(lumiv_t node, lv_obj_t *o)
+/* The node's drag parts, up to two, in s_drag, their lengths read against the drag record's content box, and how it
+ * starts and ends; false when it has no part and no `pressed`. `bind` is the control's one part, on its own axis: its
+ * `$` the key, its range in the key's units (s_drag_hooks.bind_kind). @req UI-141 */
+/* @cost O(parts + trees) per press; parts <= 2, as s_drag_hooks.bind_kind */
+static bool drag_config(lumiv_t node)
 {
     enum { DRAG_BIND = DRAG_RADIUS + 1 };   /* the node's `bind`, on the control's own axis */
     static const struct { uint16_t key, set; unsigned char kind; } PARTS[] = {
@@ -248,8 +199,9 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         lumiv_t set = lumiv_get(part, PARTS[i].set);
         if (!lumiv_is_str(set)) continue;
         drag_axis_t *a = &s_drag.axis[s_drag.n];
-        drag_axis_read(part, control ? drag_bind_kind(o) : PARTS[i].kind, w, h, a);
-        if (control) drag_bind_track(o, a);
+        /* @lv-obj-del FK1 slider_across: lv_obj_get_width lv_obj_get_height -> s_drag_hooks.bind_kind */
+        drag_axis_read(part, control ? s_drag_hooks.bind_kind() : PARTS[i].kind, w, h, a);
+        if (control) drag_bind_track(a);
         a->min_radius = inner;
         a->max_radius = outer;
         unsigned len = 0;
@@ -521,11 +473,10 @@ static void drag_settle(void)
 }
 
 /* The gesture is over; the press's claim ends with this release's CLICKED. */
-/* @cost O(nodes) per lift; as drag_state_tree */
+/* @cost O(nodes) per lift; as drag_state */
 static void drag_let_go(bool was_dragging)
 {
     if (was_dragging) drag_state(false);
-    drag_pin(false);
     s_drag.obj = NULL;
     s_drag.yielded = false;
     press_unclaim_later();
@@ -569,11 +520,11 @@ static void drag_cancel(bool report, bool redraw)
     if (redraw) local_repaint(false, true);
 }
 
+/* @lv-obj-del FK1 chain_take,chain_give,drag_pin: lv_obj_has_flag*2 lv_obj_remove_flag lv_obj_add_flag*2 -> drag_own_press */
 static void drag_own_press(void)
 {
     s_drag.claimed = true;
     press_claim(true);
-    if (!s_drag.chain) drag_pin(true);
 }
 
 /* A 1-D drag moved across its axis gives the press up, to the page scroll or to nothing; it hears the lift, so a
@@ -584,7 +535,6 @@ static void drag_yield(void)
     bool redraw = s_drag.claimed || s_drag.wrote;
     drag_undo(false);
     if (s_drag.claimed) drag_state(false);
-    drag_pin(false);
     s_drag.yielded = s_drag.claimed = true;
     press_claim(true);
     if (redraw) local_repaint(false, true);
@@ -617,7 +567,6 @@ static void drag_begin(lv_obj_t *object, uint16_t node)
     s_drag.obj = object;
     s_drag.node = node;
     s_drag.claimed = s_drag.yielded = false;
-    s_drag.chain = 0;
     s_drag.live = drag_animates() && s_screen_described;
     s_drag.emitted_ms = 0;
     ctx_t c = screen_ctx(0);   /* the keys are composed already */
@@ -639,7 +588,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     drag_settle();
     press_claim(false);
     s_drag.fs = fs;
-    if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs), o)) return;
+    if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs))) return;
     drag_begin(o, node);
     if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
         s_drag.slop = LV_MAX(s_drag.slop, mm_milli_px(2000));
@@ -808,9 +757,8 @@ static lv_event_code_t drag_scroll_lost(lv_event_code_t code)
     return scrolled && (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED) ? LV_EVENT_PRESS_LOST : code;
 }
 
-/* One callback per drag node, its document handle the user_data: the
- * configuration is read from the held document at event time. A child's
- * press bubbles here (apply_drag() marks the subtree). @req UI-57 */
+/* A press event on the drag record (tree_drag_send()), `ud` its node and scope: the configuration is read from the
+ * held document at event time. @req UI-57 */
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; its worst branch is drag_release; the patch term as local_patch */
 static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
 {
@@ -828,12 +776,6 @@ static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
     else if (code == LV_EVENT_RELEASED) drag_release();
     else if (code == LV_EVENT_PRESS_LOST) drag_cancel(s_drag.claimed, s_drag.claimed || s_drag.wrote);
     else if (code == LV_EVENT_DELETE) drag_cancel(false, false);
-}
-
-/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on */
-static void drag_cb(lv_event_t *e)
-{
-    drag_on(lv_event_get_current_target_obj(e), lv_event_get_code(e), lv_event_get_user_data(e));
 }
 
 /* `value` counts steps of 2^-shift of the bound unit; it lands on `bind`'s own step, and a `bind` naming no key writes nothing. */
@@ -877,27 +819,9 @@ static bool drag_readout(lumiv_t binding, float value, float *snapped)
     return false;
 }
 
+/* No object is a drag: a record's drag is the tree's (tree_drag_press()). */
 bool lumilang_node_is_drag(lv_obj_t *obj)
 {
-    return event_dsc_of(obj, drag_cb) != NULL;
-}
-
-/* Test-only (test_lumilang_templates): the keys a press on drag node `o` writes
- * and its `drag-end` verb, "key key verb"; -1 when `o` is no drag. */
-/* @cost O(1) per call; bounded: one drag_config(), as apply_drag */
-int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
-{
-#if LUMILANG_RECORDS
-    (void) o; (void) out; (void) cap;
-    return -1;   /* no object carries a drag callback here */
-#else
-    lv_event_dsc_t *d = event_dsc_of(o, drag_cb);
-    if (!d || !s_doc_owned) return -1;
-    uintptr_t ud = (uintptr_t) lv_event_dsc_get_user_data(d);
-    s_drag.fs = (uint16_t) (ud >> 16);
-    lumiv_t node = lumiv_at_scope(s_doc_owned, (uint16_t) ud, s_drag.fs);
-    if (!drag_config(node, o)) return -1;
-    const char *verb = drag_verb(node, LUMIK_DRAG_END);
-    return snprintf(out, cap, "%s %s %s", s_drag.n ? s_drag.key[0] : "-", s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
-#endif
+    (void) obj;
+    return false;
 }
