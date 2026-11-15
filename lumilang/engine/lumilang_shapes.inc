@@ -4617,7 +4617,7 @@ static __attribute__((noinline)) bool held_join(held_fill_t *h, const line_draw_
     if (!opaque) {
         rast_pt_t r[LUMILANG_LINE_MAX_POINTS];
         for (uint8_t t = 0; t < k; t++) r[t] = (rast_pt_t) { u[t].x, u[t].y };
-        if (!rast_convex(r, k)) return false;
+        if (!rast_convex(r, k, false)) return false;   /* rare: a translucent join, its points unbounded here */
     }
     memcpy(h->pt, u, k * sizeof *u);
     h->n = k;
