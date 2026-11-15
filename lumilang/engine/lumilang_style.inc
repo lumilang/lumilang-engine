@@ -33,10 +33,7 @@ static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int3
     band.border_width = width;
     band.border_side = LV_BORDER_SIDE_FULL;
     band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
-    box->x1 += width;
-    box->y1 += width;
-    box->x2 -= width;
-    box->y2 -= width;
+    lv_area_increase(box, -width, -width);
     lv_draw_rect(layer, &band, box);
 }
 
