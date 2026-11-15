@@ -47,22 +47,18 @@ static void arc_sweep_of(const arc_shape_t *arc, int32_t *from, int32_t *to)
         return;
     }
     int32_t end = arc->end < arc->start ? arc->end + 360 : arc->end;
+    int32_t low = arc->min, high = arc->max, first = arc->start, last = end, stays = arc->start;
+    int32_t *moves = to, *held = from;   /* the end the value moves and the one that stays */
     if (arc->mode == ARC_SYMMETRICAL) {
         int32_t middle = (arc->start + end) / 2, value_middle = (arc->min + arc->max) / 2;
-        bool low = arc->value < value_middle;
-        int32_t angle = low ? native_value_map(arc->value, arc->min, value_middle, arc->start, middle)
-                            : native_value_map(arc->value, value_middle, arc->max, middle, end);
-        *from = low ? angle : middle;
-        *to = low ? middle : angle;
+        stays = middle;
+        if (arc->value < value_middle) high = value_middle, last = middle, moves = from, held = to;
+        else low = value_middle, first = middle;
     } else if (arc->mode == ARC_REVERSE) {
-        *from = native_value_map(arc->value, arc->min, arc->max, end, arc->start);
-        *to = arc->end;
-    } else {
-        *from = arc->start;
-        *to = native_value_map(arc->value, arc->min, arc->max, arc->start, end);
+        first = end, last = arc->start, stays = arc->end, moves = from, held = to;
     }
-    *from = arc_angle_norm(*from);
-    *to = arc_angle_norm(*to);
+    *held = arc_angle_norm(stays);   /* before the map: only one pointer lives across its call */
+    *moves = arc_angle_norm(native_value_map(arc->value, low, high, first, last));
 }
 
 /* lv_arc's get_angle(): where the knob sits, rotation included. */
