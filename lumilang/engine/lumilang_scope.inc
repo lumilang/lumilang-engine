@@ -647,10 +647,10 @@ static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
 #endif
 static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last read, for the memo slot it fills */
 
-/* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them)
- * or it is a global (lumis_state), and otherwise in a hash of the written-out key `pre` then `name`, so a finger's step or
- * a host's feed reads again only what reads a device key or a global. A key becoming or ceasing to be a device key
- * counts as a write of every bucket (local_put, local_drop). */
+/* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them),
+ * and otherwise in a hash of the written-out key `pre` then `name`, so a finger's step reads again only what reads a device
+ * key. A key becoming or ceasing to be a device key counts as a write of every bucket (local_put, local_drop). A global
+ * notes its slot's bucket instead (global_of). */
 /* @cost O(prefix_length + length) per read; a written-out key */
 static inline uint8_t key_hash_bucket(const char *prefix, unsigned prefix_length, const char *name, unsigned length)
 {
@@ -696,11 +696,12 @@ static lumiv_t lumis_xr_put(const char *pre, unsigned plen, const char *name, un
 LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
+    uint8_t bucket;
     LUMILANG_COUNT(s_state_reads++);
     s_rd_last = KEY_NO_BUCKET;
     if (s_tr_g) s_trace_key_read(s, name, len, local);
-    if (global_of(lumis_globals(t), name, len, &g)) {
-        if (keys_noting()) rd_bucket(0);   /* the device's own, as a finger's key: a host's feed moves it (lumilang_values_apply) */
+    if (global_of(lumis_globals(t), name, len, &g, &bucket)) {
+        if (keys_noting()) rd_bucket(bucket);   /* a host's feed moves it (lumilang_values_apply) */
         return g;
     }
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
