@@ -219,6 +219,15 @@ static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
     return count;
 }
 
+/* Whether the record is in one of its document's own layers: under a scrim beside the root record (tree_layers_add). */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_focus_layered(focus_stop_t stop)
+{
+    uint16_t at = stop.record;
+    while (stop.tree->n[at].parent != TREE_NONE) at = stop.tree->n[at].parent;
+    return at != 0;
+}
+
 /* @cost O(nodes x depth) per call; as tree_face */
 static void tree_focus_coords(focus_stop_t stop, lv_area_t *area)
 {

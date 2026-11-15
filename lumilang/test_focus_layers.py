@@ -23,8 +23,7 @@ from lumilangvalues import read  # noqa: E402
 HARNESS = Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"
 BIN = Path(__import__("os").environ.get("LUMILANG_RENDER_HARNESS", HARNESS))
 FAILS = []
-KNOWN = {"a top layer with no stop leaves the page unreachable": "#3883: keys reach the page through a layer that holds no stop",
-         "closing a layer opened from a layer gives focus back to its opener": "#3885: it goes to the lower layer's first stop"}
+KNOWN = {"closing a layer opened from a layer gives focus back to its opener": "#3885: it goes to the lower layer's first stop"}
 
 
 def button(name, emit, more=None):

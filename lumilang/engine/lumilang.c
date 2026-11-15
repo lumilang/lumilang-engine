@@ -600,7 +600,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
     /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
-    focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
+    focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
