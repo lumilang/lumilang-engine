@@ -152,7 +152,7 @@ typedef struct tree_s {
     bool dead;
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
-    tree_page_t page;                  /* the page its last show read, which goes when it hides */
+    tree_page_t *page;                 /* the page its last show read, which goes when it hides; NULL until a page shows */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -197,6 +197,15 @@ static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree
 _Static_assert(sizeof s_tree_marked / sizeof s_tree_marked[0] == sizeof ((tree_page_t *) 0)->count / sizeof(uint16_t), "a mark holds every count");
 static tree_t *s_tree_now = &s_tree_none;
 #define s_tree (*s_tree_now)
+
+/* The page shown last, 1 + its record; 0 none. */
+static inline uint16_t tree_page_shown(void) { return s_tree.page ? s_tree.page->record : 0; }
+
+/* The page shown last no longer goes when it hides. */
+static inline void tree_page_end(void)
+{
+    if (s_tree.page) s_tree.page->record = 0;
+}
 
 static bool tree_active(void) { return s_tree.n != NULL; }
 
@@ -457,7 +466,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     }
     void *block = (char *) list + size * (*count)++;
     memset(block, 0, size);
-    if (!s_tree_showing) s_tree.page.record = 0;   /* grown outside a show: what is past the page's mark is not all its own */
+    if (!s_tree_showing) tree_page_end();   /* grown outside a show: what is past the page's mark is not all its own */
     return block;
 }
 

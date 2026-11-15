@@ -77,7 +77,7 @@ static tree_grab_t *tree_grab_new(ctx_t *c, tree_node_t *r, int words)
     }
     *grab = (tree_grab_t) { .pad = -1, .words = (uint8_t) words, .items = lumiv_none() };
     s_tree.grab[s_tree.n_grab++] = grab;
-    if (!s_tree_showing) s_tree.page.record = 0;   /* as tree_block_add */
+    if (!s_tree_showing) tree_page_end();   /* as tree_block_add */
     record_set_zone(r, (uint8_t) s_tree.n_grab);
     return grab;
 }
