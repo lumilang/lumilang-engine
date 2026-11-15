@@ -826,10 +826,11 @@ static void tree_group_free(shapes_t *group)
     if (!s_tree_scene.free(group)) shapes_free(group);
 }
 
-/* @cost O(hosts x (dyn x ptx + anims)) per free; as shapes_free, line_draw_free and lv_anim_delete; anims = the animations running */
-static void tree_kinds_free(void)
+/* The hosts from `from` on let go of, with what each holds. */
+/* @cost O(hosts x (dyn x ptx + anims)) per cut; as shapes_free, line_draw_free and lv_anim_delete; anims = the animations running */
+static void tree_hosts_cut(uint16_t from)
 {
-    for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
+    for (uint16_t i = from; i < s_tree_kinds.count; i++) {
         if (s_tree_kinds.host[i].kind == TK_SHAPES) tree_group_free(s_tree_kinds.host[i].group);
         else if (s_tree_kinds.host[i].kind == TK_INPUT) input_record_gone(s_tree_kinds.host[i].hosted);   /* controls: a field's typing may carry over */
         else if (s_tree_kinds.host[i].kind == TK_ARC || s_tree_kinds.host[i].kind == TK_TOGGLE) {   /* an arc's sweep, a toggle's slide and ease stop with it */
@@ -839,8 +840,6 @@ static void tree_kinds_free(void)
             line_draw_free(s_tree_kinds.host[i].hosted);   /* shapes: a line's draw state */
         }
     }
-    free(s_tree_kinds.host);
-    free(s_tree_kinds.reading);
-    memset(&s_tree_kinds, 0, sizeof s_tree_kinds);
+    s_tree_kinds.count = from;
 }
 #endif
