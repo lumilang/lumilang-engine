@@ -58,7 +58,7 @@ typedef struct {
     int parent, depth;
     int cols, span;   /* a grid's columns, a grid child's span; 0 none */
     int scroll_at, scroll_max;   /* a scroller's offset along `scroll` and the farthest it goes */
-    bool down_still;  /* `scroll` "xy" on a row scrolling along its flow alone (tree_cover_both()): down it 0 and no room */
+    bool down_still;  /* `scroll` "xy" on a row, which scrolls along its flow alone: down it 0 and no room */
     bool hidden, clickable, enabled, checked, pressed, grounded;
     bool focused, edited, dragging;   /* the keypad's focus is on it, its value is being edited, a drag has it */
     int ring;         /* the focus ring's width while it shows, as an object's row has it; 0 none */

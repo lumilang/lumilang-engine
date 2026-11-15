@@ -23,7 +23,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
-enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the cover walk found in the document */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -531,7 +531,7 @@ static bool tree_virt_parked(uint16_t at)
 }
 
 #define TREE_VALUES_COVER
-#include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
+#include "lumilang_tree_values.inc"     /* the forms of `on` and `motion` a record reads */
 #undef TREE_VALUES_COVER
 #define TREE_COMPOSE_SEAMS
 #include "lumilang_tree_compose.inc"    /* what the other record parts call */

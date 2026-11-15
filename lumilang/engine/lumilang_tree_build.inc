@@ -1,6 +1,6 @@
 /* POC, not for merge. The record path, building: a node's bounds, sizes and spacing read into one record,
  * and a subtree's records added to the entered tree, which grows as they come; a build a limit turns back is counted
- * by name (lumilang_tree_island_cover.inc). Included by lumilang_tree.inc. */
+ * by name (tree_reason_once()). Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -288,17 +288,21 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
- * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER, in a grid a cell of its own (DEC-265 1). -1: the
- * records do not draw it. */
+ * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER, in a grid a cell of its own (DEC-265 1). -1,
+ * named: the records do not draw it. */
 /* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
 static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
 {
     lumiv_t type = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     (void) parent;
-    if (kind >= 0 || !lumiv_is_str(type) || node_kind_known(lumiv_vocab(type))) return kind;
-    *marks = TREE_PLACEHOLDER;
-    return TK_SPACER;
+    if (kind >= 0) return kind;
+    if (lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type))) {
+        *marks = TREE_PLACEHOLDER;
+        return TK_SPACER;
+    }
+    tree_reason_once("kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL);
+    return -1;
 }
 
 /* One more record at the records' end, blank but for its node, its links and its kind. -1, counted by name: TREE_MAX
