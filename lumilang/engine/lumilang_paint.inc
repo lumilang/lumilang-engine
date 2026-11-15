@@ -205,16 +205,6 @@ static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, pain
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
 
-#if LUMILANG_CACHE_PART
-/* Whether the fill covers every pixel of its square box: then what lies under it never shows. A glow never does, so as
- * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
-static bool paint_opaque(lv_obj_t *widget)
-{
-    return paint_covers(paint_of(widget)) && !lv_obj_get_style_radius(widget, LV_PART_MAIN)
-        && !lv_obj_get_ext_draw_size(widget);
-}
-#endif
-
 /* ----------------------------------------------------- the node's keys --- */
 
 /* Whether a class body states any of the fill's keys; a light's focus is one, so a class of its own still places it. */
@@ -385,27 +375,11 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
     }
 }
 
-/* The ground a node's fill gives text over it: its two end stops; false when it is not a fill that hides what is under. */
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop)
-{
-    const paint_t *paint = paint_of(node);
-    if (!paint || paint->opacity < LV_OPA_80) return false;
-    *near_stop = paint->stop[0];
-    *far_stop = paint->recipe.stops > 1 ? paint->stop[2] : paint->stop[0];
-    return true;
-}
-
 #else   /* an image without fills: the keys are known and drawn as nothing */
 typedef struct paint_s paint_t;
 
 static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }
-static inline bool paint_opaque(lv_obj_t *widget) { (void) widget; return false; }
 static bool fill_states(lumiv_t style) { (void) style; return false; }
 static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop)
-{
-    (void) node; (void) near_stop; (void) far_stop;
-    return false;
-}
 #endif

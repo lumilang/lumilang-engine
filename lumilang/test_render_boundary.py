@@ -524,32 +524,13 @@ ALLOW = {
         "walks the built tree and injects synthetic input for the control "
         "channel, rather than asking lumilang_dump for either"),
     "panel/main/panel_confirm.c": (MIGRATE,
-        "the board-settings test (HW-73) shows one target at a time on lv_layer_top() and reads every pointer "
-        "press, hit or miss, with its time and place, from the input device; migrates once lumilang has a named "
-        "system layer and a press event carrying its point"),
+        "the board-settings test (HW-73) puts its picture up as a lumilang overlay document but reads every pointer "
+        "press, hit or miss, with its time and place, from the input device on an lv_timer; migrates once lumilang "
+        "has a press event carrying its point and a timer of its own"),
     "panel/main/confirm_pattern.c": (MIGRATE,
-        "the board-settings test's picture (HW-73, HW-106): corner targets, marks, the code and a one-bit dither "
-        "strip drawn straight into the confirm layer, split from panel_confirm.c so a host test renders it; "
-        "migrates with it, once lumilang has a named system layer and a node that draws a 1-bit bitmap 1:1"),
-    "panel/main/confirm_pattern.h": (MIGRATE,
-        "the picture's lv_obj_t handles; goes with confirm_pattern.c"),
-    "panel/main/net_console.c": (MIGRATE,
-        "draws the on-glass console overlay directly on lv_layer_top()"),
-    "panel/main/ui_recycler.c": (MIGRATE,
-        "the swipe strip (UI-23) builds its own screen, a scrolling track, "
-        "two panes and a sizer, and reads lv_obj_get_scroll_x() to know which "
-        "pages to realise. It is here with a route rather than a shrug: the "
-        "strip is already expressible as a lumilang document - SPEC.md's "
-        "`scroll: x` with `snap: child` on a `row`, whose children are "
-        "full-size pages - and what stands in the way is two additions to "
-        "lumilang.h. One is a node lookup by id, so lumilang_load_into() can be "
-        "pointed at a page; ctrl_channel.c hand-walks the tree for exactly "
-        "that and is on this list one line up for it, so the lookup retires "
-        "part of two entries. The other is a settle notification saying which "
-        "page the snap landed on - `emit_change` already exists for a value "
-        "and a scrolling container that emits its settled child is the same "
-        "idea. With both, this file keeps only which two pages hold "
-        "documents, which is the one thing that is genuinely its own"),
+        "the board-settings test's picture (HW-73, HW-106) is a lumilang document, but it measures its lines with "
+        "lv_text_get_size() to pick the fonts that fit its band and asks the input devices whether keys exist; "
+        "migrates once lumilang.h can say how high a text sets in a role"),
 
     # The host tiers. plugin/host/board/ is the port and is above; these
     # are the tiers that drive a built tree from outside it.
@@ -603,7 +584,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 18
+EXPECTED_MIGRATE = 15
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)

@@ -79,16 +79,6 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_leave(was);
 }
 
-/* The live tree of the document up in `layer`, or NULL. */
-/* @cost O(trees) per call; trees = the trees alive */
-static tree_t *layer_tree(int layer)
-{
-    int slot = s_layers.slot[layer] - 1;
-    for (tree_t *tree = slot < 0 ? NULL : s_tree_list; tree; tree = tree->next)
-        if (tree->doc == s_sheets[slot].p.doc && tree_live(tree)) return tree;
-    return NULL;
-}
-
 /* The display's refresh taken by `tree`, the screen now shown: every other tree hands it back first. */
 /* @cost O(trees x areas) per call; as tree_refr_own over the trees alive */
 static void tree_refr_take(tree_t *tree)

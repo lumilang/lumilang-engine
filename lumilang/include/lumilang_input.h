@@ -12,9 +12,9 @@
 const char *lumilang_swipe_verb(const char *dir);
 bool lumilang_swipe(const char *dir);
 
-/* @req HW-33 @req UI-100. Keypad focus. Once started, every node with a tap, hold or set joins the keypad's group in
- * build order, and a built document takes focus. lumilang_focus_key moves focus by a key's role and returns the LVGL
- * key to deliver (ENTER for act), or 0 when focus moved here or was under a sheet. */
+/* @req HW-33 @req UI-100. Keypad focus. Once started, every record with a tap, hold or set is a stop in tree order,
+ * and a built document takes focus. lumilang_focus_key moves focus by a key's role or acts on the focused record, and
+ * returns 0: no LVGL object takes a key. `keypad` is not read. */
 bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
@@ -30,8 +30,8 @@ void lumilang_focus_cancel_edit(void);
 void lumilang_focus_ring(bool show);
 void lumilang_focus_ring_idles(bool on);
 void lumilang_focus_hold(bool held);
-/* The navigation bar's holder is one stop: act enters it, back leaves. Idempotent. */
-void lumilang_focus_group(lv_obj_t *holder);
+/* The named layer (the navigation bar) is one stop: act enters it, back leaves; call it before the layer loads. */
+void lumilang_focus_group(const char *layer);
 
 /* The on-screen keyboard a text field opened (lumilang/SPEC.md 7, Text entry): whether it is up, and the system's
  * back closing it first; false when there was none. @req UI-106 */
@@ -41,6 +41,10 @@ bool lumilang_keyboard_back(void);
 /* Every record scroller held still (true) until released (false): the bottom strip's stroke is the gesture layer's,
  * as an object is held by taking its LV_OBJ_FLAG_SCROLLABLE off. @req UI-5 */
 void lumilang_scroll_hold(bool hold);
+
+/* Whether a node the screen's document draws at (`x`, `y`) claimed its gesture strip back: a drag, or
+ * `touch-action: none`; a shaped one claims its shape. Asked on a press in a strip. @req UI-4 @req UI-88 */
+bool lumilang_strip_claimed(int32_t x, int32_t y);
 
 /* Whether a finger is on the glass: a screen that redraws on a timer waits for it to lift, or the press is lost
  * with the widget it landed on (lumilang/TOUCH.md rule 6). */
