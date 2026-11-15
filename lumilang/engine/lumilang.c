@@ -684,7 +684,6 @@ static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
-    s_theme_literal = false;
     s_building++;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
     if (err == LUMILANG_OK) lv_obj_update_layout(scr);
@@ -1483,48 +1482,6 @@ static bool recolour(const recolour_t *r, lv_color_t *c)
     return false;
 }
 
-/* The colour properties build() writes, and the parts and states it writes them under: a native control's own pressed and checked too. */
-static const lv_state_t RETHEME_STATE[] = { LV_STATE_DEFAULT, LV_STATE_PRESSED, LV_STATE_CHECKED };
-static const lv_style_prop_t RETHEME_PROP[] = {
-    LV_STYLE_BG_COLOR, LV_STYLE_BG_GRAD_COLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OUTLINE_COLOR,
-    LV_STYLE_SHADOW_COLOR, LV_STYLE_IMAGE_RECOLOR, LV_STYLE_LINE_COLOR, LV_STYLE_ARC_COLOR,
-    LV_STYLE_TEXT_COLOR,
-};
-static const lv_part_t RETHEME_PART[] = {
-    LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB, LV_PART_SCROLLBAR, LV_PART_ITEMS,
-};
-
-/* @cost O(tokens) per widget; bounded: 5 parts x 3 states x 9 colour properties = 135 local-style reads, recolour() walks the theme's few tokens */
-static void recolour_styles(lv_obj_t *o, const recolour_t *r)
-{
-    for (unsigned p = 0; p < sizeof RETHEME_PART / sizeof RETHEME_PART[0]; p++) {
-        for (unsigned s = 0; s < sizeof RETHEME_STATE / sizeof RETHEME_STATE[0]; s++) {
-            lv_style_selector_t sel = RETHEME_PART[p] | RETHEME_STATE[s];
-            for (unsigned k = 0; k < sizeof RETHEME_PROP / sizeof RETHEME_PROP[0]; k++) {
-                lv_style_value_t v;
-                if (lv_obj_get_local_style_prop(o, RETHEME_PROP[k], &v, sel) == LV_STYLE_RES_FOUND &&
-                    recolour(r, &v.color))
-                    lv_obj_set_local_style_prop(o, RETHEME_PROP[k], v, sel);
-            }
-        }
-    }
-}
-
-/* A fill's stops and ink, from their tokens' new colours. */
-/* @cost O(1) per widget; bounded: three stops */
-static void paint_recolour(lv_obj_t *widget, const recolour_t *colours)
-{
-#if LUMILANG_FILL
-    paint_t *paint = paint_of(widget);
-    if (!paint) return;
-    bool moved = recolour(colours, &paint->ink);
-    for (int stop = 0; stop < 3; stop++) moved |= recolour(colours, &paint->stop[stop]);
-    if (moved) lv_obj_invalidate(widget);
-#else
-    (void) widget; (void) colours;
-#endif
-}
-
 /* A shapes group's shadows, from their tokens' new colours: both builds' groups keep them. */
 /* @cost O(SHAPES_SHADOWS + groups) per group; bounded: six entries, group_shadows, recolour() walks the theme's few tokens */
 static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colours)
@@ -1593,19 +1550,12 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
     return moved;
 }
 
-/* An object's styles and fill, and every child's: the panel's own objects; a record recolours in recolour_records(). */
-/* @cost O(widgets) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
-static void recolour_tree(lv_obj_t *o, const recolour_t *r)
-{
-    recolour_styles(o, r);
-    paint_recolour(o, r);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
-}
-
 /* What the records' hosts paint from their own copies: a group's shapes and
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
 /* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
-/* @lv-obj-del DC1 recolour_tree.arm: lv_obj_invalidate -> recolour_records */
+/* @lv-obj-del DC1 recolour_tree: lv_obj_invalidate -> recolour_records */
+/* @lv-obj-del RT1 recolour_styles,recolour_tree: lv_obj_get_local_style_prop lv_obj_set_local_style_prop -> recolour_records */
+/* @lv-obj-del RT1 paint_recolour,recolour_tree: lv_obj_invalidate lv_obj_get_child_count lv_obj_get_child -> recolour_records */
 static void recolour_records(const recolour_t *r)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -1623,23 +1573,20 @@ static void recolour_records(const recolour_t *r)
     }
 }
 
-/* @cost O(tokens^2 + widgets x (shapes + runs x looks)) per retheme; tokens = n, widgets as recolour_tree; bounded: recolour() walks the theme's few tokens, recolour_records as recolour_tree */
+/* The retained document built again at this state, which draws the new theme (records keep no copy of each colour to
+ * recolour, DEC-264); with none up, the live trees' hosts recoloured and the glass repainted for the ground. */
+/* @cost O(hosts x (shapes + runs x looks)) per retheme; as recolour_records */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
-    /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
-    bool split = s_theme_literal || LUMILANG_RECORDS;   /* records keep no copy of each colour to recolour: a fresh build at this state draws the theme (DEC-264) */
-    for (int i = 0; i < n && !split; i++)
-        for (int j = i + 1; j < n && !split; j++) split = from[i] == from[j] && to[i] != to[j];
-    if (split && s_doc_owned && s_tracked_scr == lv_screen_active()) {
+    if (s_doc_owned && s_tracked_scr == lv_screen_active()) {
         lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
         return true;
     }
     recolour_t r = {from, to, n};
-    recolour_tree(lv_screen_active(), &r);
-    recolour_tree(lv_layer_top(), &r);
-    recolour_tree(lv_layer_sys(), &r);
     recolour_records(&r);
+    lv_area_t glass = surface_area();
+    surface_dirty(&glass);   /* the ground is token_by_id(LUMIVV_BG) at draw time */
     lumilang_refresh_now();
     return false;
 }
