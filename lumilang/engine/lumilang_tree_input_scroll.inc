@@ -188,7 +188,8 @@ static int32_t tree_sweep_end(tree_node_t *r)
 static void tree_sweep(tree_node_t *r, int32_t to)
 {
     if (to == record_get_scroll(r)) return;
-    lv_display_t *display = lv_obj_get_display(s_tree.root);
+    /* @lv-obj-del FW1 tree_sweep.arm: lv_obj_get_display -> lv_display_get_default */
+    lv_display_t *display = lv_display_get_default();
     int32_t side = tree_scroll_down(r) ? lv_display_get_vertical_resolution(display) : lv_display_get_horizontal_resolution(display);
     lv_anim_t sweep;
     lv_anim_init(&sweep);
@@ -439,7 +440,7 @@ static void tree_bar_invalidate(const tree_node_t *r)
 static int32_t tree_placeholder_over(const tree_node_t *r) { return 2 * (s_box.card_pad + s_box.card_border) - r->w; }
 
 /* kinds: a placeholder's two scrollbars, lv_obj_get_scrollbar_area()'s for an object at rest that scrolls both ways:
- * the default theme's pad 7 and width 5 in its own colour (box_look_made() keeps it), each bar's track kept clear of
+ * the default theme's pad 7 and width 5 in its own colour (s_box keeps it), each bar's track kept clear of
  * the other bar. */
 /* @cost O(depth x tracks) per draw; as tlook_fade */
 static TREE_LEAF void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *record)
