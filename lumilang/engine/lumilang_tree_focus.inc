@@ -375,9 +375,12 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 
 /* ------------------------------------------------------------------------------------------- edit mode (focus) -- */
 
+/* @lv-obj-del FA1 native_is: lv_obj_check_type -> tree_focus_editable */
+/* @lv-obj-del WG1 native_look_made,native_range_set: lv_obj_check_type*12 lv_obj_is_editable lv_obj_report_style_change -> tree_focus_editable */
 static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER || stop.tree->n[stop.record].kind == TK_ARC; }
 
-/* The record's value and range on its bound grid (tree_reading_t), as native_value() and native_range() read an object's. */
+/* @lv-obj-del NV1 native_event,native_kind_of,native_holds_value,native_value: lv_obj_event_base lv_obj_get_class -> tree_focus_value */
+/* The record's value and range on its bound grid (tree_reading_t). */
 /* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
 static int32_t tree_focus_value(focus_stop_t stop)
 {
