@@ -132,13 +132,13 @@ static const char *tree_dump_text(const tree_node_t *r, char *number, size_t roo
 /* Whether a dump shows record `at`: the objects build nothing for a node hidden as the build comes to it, nor under one
  * (TREE_UNBUILT: no record under it); a subtree its own `hidden` hid again stays built and is listed hidden (SPEC.md,
  * #1769; TREEDUMP.md), unless a flow started in it (TREE_RUNS: torn down), it is a page (tree_unbuild) or it is a
- * list's slot past its window. */
-/* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH; bounded: tree_virt_parked's slots, a list's rows, are asked of a hidden record only */
+ * list's row parked (tree_parked). */
+/* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH; bounded: tree_parked's slots, a list's rows, are asked of a hidden record only */
 static bool tree_dumped(int at)
 {
     for (uint16_t up = (uint16_t) at; up != TREE_NONE; up = s_tree.n[up].parent) {
         const tree_node_t *r = &s_tree.n[up];
-        if (!tree_built(r) || (!tree_shown(r) && ((r->bound & TREE_RUNS) || tree_virt_parked(up)))) return false;
+        if (!tree_built(r) || (!tree_shown(r) && ((r->bound & TREE_RUNS) || tree_parked(up)))) return false;
     }
     return true;
 }
@@ -241,7 +241,7 @@ static const char *tree_dump_note(ctx_t *c, lumiv_t node)
     return length ? name_of(c, note) : NULL;
 }
 
-/* The item a template's rows read in (tree_dump_template()), none outside one: the scope a frame gives a slot's rows. */
+/* The item a template's rows read in (lumilang_dump_template()), none outside one: the scope a frame gives a slot's rows. */
 static lumiv_t s_dump_item;
 
 /* tree_frame_enter() for a dump row: in a template, item 0's scope and the template's own ids, as virt_template()
@@ -312,9 +312,26 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     if (record_get_press_kind(r) & TREE_PLACEHOLDER) tree_dump_placeholder(r, row, name);
 }
 
-/* paint: the ground `ground` gives the row of `r`, as the dump's ground_at() reads an object's: a fill's two end stops
- * (tree_fill_ends()), else its colour at the two ends of `r` along an LVGL ramp (lumilang_dump_ground_stops). False:
- * `ground` does not hide what is under it. */
+/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
+ * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. Resolved here because
+ * the dump carries neither the painting record's box nor its stops, so no consumer could. lumilang/TREEDUMP.md. @req UI-40 */
+static void tree_dump_ramp(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
+                           const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
+{
+    bool horizontal = direction == LV_GRAD_DIR_HOR;
+    if (!horizontal && direction != LV_GRAD_DIR_VER) return;
+    int32_t low = horizontal ? ground_box->x1 : ground_box->y1, high = horizontal ? ground_box->x2 : ground_box->y2;
+    int32_t near_end = horizontal ? area->x1 : area->y1, far_end = horizontal ? area->x2 : area->y2;
+    int32_t span = high - low;
+    if (span <= 0) return;
+    near_end = LV_CLAMP(low, near_end, high);
+    far_end = LV_CLAMP(low, far_end, high);
+    *near_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (near_end - low) / span));
+    *far_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (far_end - low) / span));
+}
+
+/* paint: the ground `ground` gives the row of `r`: a fill's two end stops (tree_fill_ends()), else its colour at the two
+ * ends of `r` along an LVGL ramp (tree_dump_ramp). False: `ground` does not hide what is under it. */
 static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *record, lumilang_dump_record_t *row)
 {
     if (!tree_fill_ends(ground, &row->ground, &row->ground_far)) return false;
@@ -330,7 +347,7 @@ static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *reco
         lv_area_t ground_box, box;
         tree_area(ground, &ground_box);
         tree_area(record, &box);
-        lumilang_dump_ground_stops(&ground_box, (lv_grad_dir_t) keys->ramp, record_get_background(ground), keys->ramp_to, &box, &row->ground, &row->ground_far);
+        tree_dump_ramp(&ground_box, (lv_grad_dir_t) keys->ramp, record_get_background(ground), keys->ramp_to, &box, &row->ground, &row->ground_far);
     }
     return true;
 }
@@ -540,11 +557,33 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
     return false;
 }
 
-/* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
+/* @lv-obj-del DP1 ground_at,ground_of: lv_obj_get_parent lv_obj_get_style_bg_opa lv_obj_get_style_bg_color*2 -> lumilang_dump_plane */
+/* The row of plane `object`, the screen or the top layer, which no record draws: the ground, text colour and font
+ * LumiLang paints a screen in (tree_ground()), taking a press no record takes; the top plane paints nothing, takes no
+ * press and lets the layers it holds pass its box. */
+/* @cost O(1) per call; bounded: one font lookup */
+void lumilang_dump_plane(lv_obj_t *object, lumilang_dump_record_t *row)
+{
+    bool top = object == lv_layer_top();
+    memset(row, 0, sizeof *row);
+    row->type = "obj";
+    row->id = row->text = row->snap = "";
+    row->scroll = top ? "xy" : "";
+    row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+    row->parent = -1;
+    row->grab_pad = row->item = row->record = -1;
+    row->enabled = row->grounded = true;
+    row->clickable = !top;
+    row->ground = row->ground_far = top ? lv_style_prop_get_default(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_BG);
+    row->color = top ? lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color : token_by_id(LUMIVV_FG);
+    row->font = top ? NULL : font_role_v(scaled_role_v(LUMIVV_BODY));
+}
+
+/* lumilang_dump.c's question per plane: its `index`th record as a dump row. A whole document's root record is the first
  * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there,
  * after them the keyboard's, then the host's layers (tree_dump_layers()). */
 /* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record, tree_dump_fields and tree_dump_layers */
-static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
+bool lumilang_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
     bool top = object == surface_top();
     tree_t *tree = tree_drawing(top ? surface_screen() : object);
@@ -598,7 +637,7 @@ static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *chil
  * virt_template() builds it in a holder on the screen (no look, no focus stop), laid out at its own origin in the
  * list's content box, its rows handed to `emit` after its head, then the tree dropped. False: no item, or no build. */
 /* @cost O(nodes x classes x items x keys + nodes x nodes x depth) per list; nodes = item 0's records, as tree_add, tree_layout_twice and tree_dump_fill */
-static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn emit)
+bool lumilang_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn emit)
 {
     tree_t *tree = tree_drawing(object == surface_top() ? surface_screen() : object);   /* layers: a sheet's list is the screen tree's */
     if (!tree) return false;
@@ -622,7 +661,7 @@ static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn
         root->w = (int16_t) tree_measure(0, true, box.cw);
         root->h = (int16_t) tree_measure(0, false, box.ch);
         tree_layout_twice(false);
-        emit(object, of, NULL);
+        emit(of, NULL);
         s_dump_item = item;
         for (uint16_t at = 0; at != TREE_NONE; at = tree_dump_after(at))
             for (int part = 0, parts = tree_dump_own(at); part < parts; part++) {
@@ -632,7 +671,7 @@ static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn
                     row.ground = under.ground;
                     row.ground_far = under.ground_far;
                 }
-                emit(object, of, &row);
+                emit(of, &row);
             }
         s_dump_item = lumiv_none();
     }
@@ -645,6 +684,8 @@ static bool tree_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn
 /* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
 /* @lv-obj-del D2b lumilang_text_run: lv_obj_get_style_text_color -> lumilang_tree_find_debug */
 /* @lv-obj-del D2b lumilang_text_run_find: lv_obj_get_child_count lv_obj_get_child -> lumilang_tree_find_debug */
+/* @lv-obj-del FD1 hold_of,hold_move,hold_walk: lv_obj_get_user_data lv_obj_set_user_data lv_obj_tree_walk*3 -> lumilang_tree_find_debug */
+/* @lv-obj-del FU1 lumilang_obj_id: lv_obj_get_user_data -> lumilang_tree_find_debug */
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
     tree_t *was;
@@ -768,11 +809,4 @@ uint32_t lumilang_tree_records_debug(void)
     for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
         if (tree_live(tree)) records += tree->count;
     return records;
-}
-
-/* The dump asks every object for its records from the first tree built on. */
-static void tree_dump_hooked(void)
-{
-    lumilang_dump_record_fn = tree_dump_row;
-    lumilang_dump_template_fn = tree_dump_template;
 }
