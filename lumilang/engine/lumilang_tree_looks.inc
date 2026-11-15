@@ -1255,7 +1255,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!l) return;
     l->rec = (uint16_t) (r - s_tree.n);
     s_tree.look[s_tree.n_look++] = l;   /* ahead of tlook_restore(): a copy's tlook_share_take() finds itself by r->look */
-    if (!s_tree_showing) s_tree.page.record = 0;   /* as tree_block_add */
+    if (!s_tree_showing) tree_page_end();   /* as tree_block_add */
     record_set_look(r, s_tree.n_look);
     l->native = native;
     l->fresh = true;
