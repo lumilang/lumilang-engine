@@ -414,13 +414,11 @@ static void epd_hold_refresh(void)
     lv_timer_resume(s_epd_settle);
 }
 
-bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back)
+void lumilang_focus_start(bool animate, bool can_back)
 {
-    (void) keypad;   /* its keys reach lumilang_focus_key() from the panel's read; LVGL's group holds nothing */
     s_keys = true;
     s_focus_anim = animate;
     s_can_back = can_back;
-    return true;
 }
 
 /* @lv-obj-del NB1 lumilang_focus_group.arm: lv_obj_get_group -> lumilang_focus_group */
