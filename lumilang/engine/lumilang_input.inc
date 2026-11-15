@@ -294,19 +294,6 @@ static void input_draw_at(lv_layer_t *layer, const input_field_t *field, lv_area
 }
 #endif
 
-/* @cost O(options x chars) per call; as input_shown */
-const char *lumilang_input_text(lv_obj_t *o, char *out, size_t cap)
-{
-#if LUMILANG_RECORDS
-    (void) o; (void) out; (void) cap;
-    return NULL;   /* a document with an `input` is refused (kind:input): there is no field */
-#else
-    input_field_t *field = input_of(o);
-    bool placeholder;
-    return field ? input_shown(field, out, cap, &placeholder) : NULL;
-#endif
-}
-
 bool lumilang_keyboard_open(void)
 {
     return KEYBOARD_UP;
