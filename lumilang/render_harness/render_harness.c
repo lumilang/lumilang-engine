@@ -95,7 +95,6 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
     if (s_disp) lv_display_delete(s_disp);
-    lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
     s_disp = lv_display_create(w, h);
     lv_display_set_color_format(s_disp, s_cf);
     lv_display_set_flush_cb(s_disp, flush_cb);
