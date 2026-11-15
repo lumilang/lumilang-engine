@@ -1616,7 +1616,7 @@ picked by it, builds or removes only the subtree it decides, in place as the
 finger moves (#1639), when a node at or above it has a size of its own and
 does not hold the dragged node; otherwise the change waits for the release
 and `lumilangcheck` warns. A subtree its own `hidden` hides again stays built, hidden,
-and shows again without a build, unless something in it animates (#1769). The live value is continuous, so a condition on it
+and shows again without a build, unless something in it animates (#1769) or it is a page. The live value is continuous, so a condition on it
 reads `floor()` or `<`, not `==`. A history scrub:
 
 ```json

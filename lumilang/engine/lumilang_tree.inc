@@ -113,6 +113,10 @@ _Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record
 #include "lumilang_tree_shapes.inc"     /* its types, which the tree's state holds */
 #undef TREE_SHAPES_TYPES
 
+/* The page shown last (1 + its record; 0 none) and how far every list its show adds to had come before it: hidden
+ * again, all past these goes (tree_unbuild). A show outside its records ends it. @req UI-15 */
+typedef struct { uint16_t record, count, lay, readings, icons, blocks, look, paint, grab, hosts, frames, copies, clips, shadows; } tree_page_t;
+
 typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
@@ -142,6 +146,7 @@ typedef struct tree_s {
     bool dead;
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
+    tree_page_t page;                  /* the page its last show read, which goes when it hides */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
