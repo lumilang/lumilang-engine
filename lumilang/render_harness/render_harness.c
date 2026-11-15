@@ -404,13 +404,12 @@ static int64_t key_one(int64_t now, const struct touch *key)
 }
 
 /* --focus ACTION@MS[,...]: what the panel's own code asks of the focus ring at that tick: show and hide (a key, a touch),
- * hold and release (a key held), idles (a touch screen's ten idle seconds), group (a navigation bar's holder, here the top layer). */
+ * hold and release (a key held), idles (a touch screen's ten idle seconds). */
 static int64_t focus_one(int64_t now, const struct touch *action)
 {
     if (touch_named(action, "show") || touch_named(action, "hide")) lumilang_focus_ring(touch_named(action, "show"));
     else if (touch_named(action, "hold") || touch_named(action, "release")) lumilang_focus_hold(touch_named(action, "hold"));
     else if (touch_named(action, "idles")) lumilang_focus_ring_idles(true);
-    else if (touch_named(action, "group")) lumilang_focus_group(lv_layer_top());   /* the top layer stands in for the bar's holder */
     else fprintf(stderr, "render_harness: no focus action '%.*s'\n", (int) action->len, action->id);
     return now;
 }

@@ -25,13 +25,6 @@ const char *lumilang_obj_id(const lv_obj_t *o)
     return h ? h->id : lv_obj_get_user_data((lv_obj_t *) o);
 }
 
-void lumilang_obj_set_id(lv_obj_t *o, const char *id)
-{
-    hold_t *h = hold_of(o);
-    if (h) h->id = id;
-    else lv_obj_set_user_data(o, (void *) id);
-}
-
 typedef struct { hold_t *to; uint32_t live; } hold_move_t;
 
 /* @cost O(1) per object */

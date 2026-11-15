@@ -748,26 +748,6 @@ static void part_radii(mask_radii_t *radii, lv_obj_t *widget, lv_part_t part, in
     radius_note(radii, outer - outline);
 }
 
-/* A shapes group's shown boxes, as shape_draw_box() draws them. */
-/* @cost O(shapes x MASK_RADII) per call; shapes <= LUMILANG_SHAPES_MAX (1024); bounded: MASK_RADII is 16 */
-static void shapes_radii(mask_radii_t *radii, const shapes_t *group)
-{
-    for (uint16_t order = 0; order < group->n; order++) {
-        lv_area_t box;
-        int32_t radius, border;
-        if (group->ord[order] & ORD_DYN) {
-            const shape_t *shape = &group->dyn[group->ord[order] & ~ORD_DYN];
-            if (shape->ld || shape->hidden) continue;
-            box = area_wide(shape->box), radius = shape->paint.radius, border = shape->paint.border_w;
-        } else {
-            const shape_st_t *shape = &group->st[group->ord[order]];
-            if (!st_box(shape) || (shape->flags & ST_HIDDEN)) continue;
-            box = (lv_area_t) { shape->x1, shape->y1, shape->x2, shape->y2 }, radius = shape->b.radius, border = shape->b.border_w;
-        }
-        box_radii(radii, radius, LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)) / 2, border);
-    }
-}
-
 /* One widget's radii, for lv_obj_tree_walk(): a hidden one draws nothing, nor does what it holds. */
 /* @cost O(shapes x MASK_RADII) per widget; bounded: MASK_RADII is 16 */
 static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
@@ -779,8 +759,6 @@ static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
     part_radii(radii, widget, LV_PART_MAIN, half);
     part_radii(radii, widget, LV_PART_INDICATOR, half);
     part_radii(radii, widget, LV_PART_KNOB, half);
-    const shapes_t *group = shapes_of(widget);
-    if (group) shapes_radii(radii, group);
     return LV_OBJ_TREE_WALK_NEXT;
 }
 

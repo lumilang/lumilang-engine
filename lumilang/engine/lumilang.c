@@ -563,8 +563,8 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     count_ignored_all(&c, c.styles);
 
     /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
-     * the flow lays out inside it. @req UI-4 */
-    lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
+     * the flow lays out inside it; not the layers' plane, whose every layer has the whole glass. @req UI-4 @req UI-162 */
+    lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
@@ -1472,20 +1472,6 @@ static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colou
 #endif
 }
 
-/* A node's shadow colour and its shapes group's, from their tokens' new colours. */
-/* @cost O(SHAPES_SHADOWS + groups) per widget; as group_shadow_recolour */
-static bool shadow_recolour(lv_obj_t *widget, const shapes_t *group, const recolour_t *colours)
-{
-#if LUMILANG_SHADOW
-    shadow_t *shadow = shadow_of(widget);
-    bool moved = shadow && recolour(colours, &shadow->color);
-    return group_shadow_recolour(group, colours) | moved;
-#else
-    (void) widget;
-    return group_shadow_recolour(group, colours);   /* false without shadows */
-#endif
-}
-
 /* The paints a shapes group's runs keep for their instances. */
 /* @cost O(runs x looks x colours) per group; runs <= 63, looks <= RUN_LOOKS; bounded: five colours a look, recolour() walks the theme's few tokens */
 static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
@@ -1538,24 +1524,19 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
     return moved;
 }
 
-/* What a line or a shapes group paints from its own copy, and every child. */
-/* @cost O(widgets x (shapes + looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
+/* An object's styles and fill, and every child's: the panel's own objects; a record recolours in recolour_records(). */
+/* @cost O(widgets) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
     paint_recolour(o, r);
-    shapes_t *g = shapes_of(o);
-    bool moved = recolour_line(line_draw_of(o), r);
-    moved |= shadow_recolour(o, g, r);
-    moved |= recolour_group(g, r);
-    if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
-    if (moved) lv_obj_invalidate(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
 }
 
-/* What the records' hosts paint from their own copies, as recolour_tree() finds them on objects: a group's shapes and
+/* What the records' hosts paint from their own copies: a group's shapes and
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
 /* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
+/* @lv-obj-del DC1 recolour_tree.arm: lv_obj_invalidate -> recolour_records */
 static void recolour_records(const recolour_t *r)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -1930,15 +1911,6 @@ lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count)
     return LUMILANG_OK;
 }
 
-/* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
-static int layer_named(const char *name)
-{
-    for (int layer = 0; name && layer < s_layers.count; layer++)
-        if (!strcmp(s_layers.name[layer], name)) return layer;
-    LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
-    return -1;
-}
-
 /* A press on the system layer goes to the topmost layer whose records take it, else through to the top layer and the
  * app; the layers are drawn bottom to top over what lies beneath them, from the one that covers the glass (layer_cover());
  * the display going takes every one with it. */
@@ -1996,7 +1968,9 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     }
     s_layers.into = s_layers.slot[layer];
     s_layers.slot[layer] = 0;   /* not held up while it builds: sheet_clear() drops its old trees */
+    s_layers.loading = (uint8_t) (layer + 1);
     lumilang_err_t result = lumilang_load_into_local(plane, doc_json, state_json, report);
+    s_layers.loading = 0;
     if (result == LUMILANG_OK) s_layers.slot[layer] = s_layers.into;
     else lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.into = 0;

@@ -2623,34 +2623,6 @@ static void s3_free(s3_t *g)
     free(g);
 }
 
-/* @cost O(items x faces x pts x rows x w) per draw; as s3_draw */
-static void s3_cb(lv_event_t *e)
-{
-    s3_t *g = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) s3_free(g);
-    else if (code == LV_EVENT_SIZE_CHANGED) scene_layout_changed(g);
-    else if (code == LV_EVENT_DRAW_MAIN) {
-        scene_layout_changed(g);
-        s3_draw(g, lv_event_get_layer(e));
-    }
-}
-
-static s3_t *s3_of(lv_obj_t *o) { return o ? event_user_data(o, s3_cb) : NULL; }
-
-/* A new theme: every ramp and paint resolved again from its tokens. Whether `o` is a scene. */
-/* @cost O(items x (cls + faces) + verts) per retheme; as s3_update */
-static bool s3_retheme(lv_obj_t *o)
-{
-    s3_t *g = s3_of(o);
-    if (!g) return false;
-    g->n_ramp = g->n_flat = 0;
-    g->ramp_full = false;
-    g->host->outline = token_by_id(LUMIVV_OUTLINE);
-    s3_update(g, s3_state(g), true);
-    return true;
-}
-
 /* The scene, its host and its arrays in one block, sized to what its children count to (S3N_*); NULL past a limit. */
 static s3_t *s3_new(const unsigned n[S3N_ALL])
 {
@@ -2742,7 +2714,6 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
 #ifndef LUMILANG_LVGL_MOCK
     s_scene_hit = s3_hit;   /* the press path (lumilang_hit.inc) asks scenes only once one exists */
 #endif
-    s_scene_retheme = s3_retheme;
     /* @lv-obj-del BL1 s3_build.arm: lv_obj_add_event_cb*3 -> tree_host_add */
     if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {   /* the record hosts its group; the tree frees it */
         s3_free(scene);
