@@ -124,7 +124,6 @@ typedef struct {
 } scene_text_t;
 
 typedef struct s3_s {
-    lv_obj_t *obj;
     const luminode_doc_t *doc, *state;
     uint16_t node, scope;
     shapes_t *host;                /* a group of no shapes: expression compiles and the outline colour */
@@ -413,16 +412,7 @@ static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
     memset(&b, 0, sizeof b);
     b.ld.color = b.ld.fill_color = g->host->outline;
     b.ld.width = LUMILANG_PX(2);
-#if LUMILANG_RECORDS
     line_style_classes(c, &b.ld, node);
-#else
-    c->cls_valid = false;
-    resolve_node_classes(c, node);
-    for (int k = 0; k < c->n_cls; k++) {
-        lumiv_t st = cls_node(c, k);
-        apply_line_style_ld(c, &b.ld, st, lumiv_get(st, LUMIK_WHEN));
-    }
-#endif
     it->col = it->kind == S3_LINE ? b.ld.color : b.ld.fill_color;
     it->width = (int16_t) b.ld.width;
 }
@@ -734,7 +724,6 @@ static void s3_flow_new(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
     ld->x = (line_ext_t *) ((char *) ld + sizeof *ld + it->nv * sizeof ld->pt[0]);
     ld->n = ld->n_alloc = it->nv;
-    ld->self = g->obj;
     ld->flow_active = true;
     ld->x->flow_count = (uint8_t) clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
     bound_range_t range = bound_range_of(lumiv_get(mo, LUMIK_VALUE));
@@ -771,15 +760,11 @@ static bool s3_flow_tune(s3_t *g, ctx_t *c, uint16_t k, lumiv_t node)
 
 /* The flow lines' points, stroke and colour from the projection, in the scene's own box as a `line`'s are. */
 /* @cost O(flows x pts) per update; flows a handful, pts <= 16 */
+/* @lv-obj-del FH1 s3_flow_pts.arm: lv_obj_get_content_coords lv_obj_get_coords -> none */
 static void s3_flow_pts(s3_t *g)
 {
     lv_area_t o, cc;
-#if LUMILANG_RECORDS
     group_coords(g->host, &o, &cc);   /* a record's box (lumilang_tree_kinds.inc) */
-#else
-    lv_obj_get_coords(g->obj, &o);
-    lv_obj_get_content_coords(g->obj, &cc);
-#endif
     for (uint16_t f = 0; f < g->n_flow; f++) {
         const s3_item_t *it = &g->item[g->flow[f].item];
         line_draw_t *ld = g->flow[f].ld;
@@ -2605,7 +2590,6 @@ static bool s3_named(const s3_t *g, int k, lumiv_t names)
     return false;
 }
 
-#if LUMILANG_RECORDS
 /* records: scene `g`'s box inside its record's padding (`*cc`, an object's content box), and whether screen point (x, y)
  * lands in it where it shows: a scene of the entered tree, so a press lands in one tree (s3_hit()). */
 /* @cost O(trees x hosts + depth) per call; as tree_host_record and tree_shown_up */
@@ -2616,7 +2600,6 @@ static bool s3_record_under(const s3_t *g, int32_t x, int32_t y, lv_area_t *cc)
     group_coords(g->host, NULL, cc);
     return x >= cc->x1 && x <= cc->x2 && y >= cc->y1 && y <= cc->y2;
 }
-#endif
 
 /* Whether screen point (x, y) lands on a 3D item named in `names` (an id or a list) where it shows: its drawn faces and
  * decals, not where another item covers it or where it is turned away. @req UI-88 */
@@ -2638,7 +2621,6 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 
 /* ------------------------------------------------------------ the widget --- */
 
-#if LUMILANG_RECORDS
 /* records: whether a scene's box inside its record's padding, as an object's content box, is not the size last kept,
  * which then keeps the new one (shapes_resized()). */
 /* @cost O(trees x hosts) per call; as group_coords */
@@ -2652,16 +2634,11 @@ static bool scene_record_resized(s3_t *scene)
     scene->lay_h = h;
     return true;
 }
-#endif
 
 /* @cost O(items x (cls + faces) + verts) per resize; as s3_update */
 static void scene_layout_changed(s3_t *scene)
 {
-#if LUMILANG_RECORDS
     if (!scene_record_resized(scene)) return;
-#else
-    if (!shapes_resized(scene->obj, &scene->lay_w, &scene->lay_h)) return;
-#endif
     s3_layout(scene);
     s3_update(scene, s3_state(scene), true);
 }
@@ -2730,13 +2707,12 @@ static void scene_sizes(lumiv_t node, unsigned counts[S3N_ALL])
 
 /* The scene's and its host group's fields, then its camera and its children, the top-level ones into `ord`. */
 /* @cost O(items x depth x pts x pts + items x cls) per build; as s3_child over every item, depth <= LUMINODE_MAX_DEPTH (32) */
-static void scene_set_up(s3_t *scene, ctx_t *context, lv_obj_t *object, lumiv_t node)
+static void scene_set_up(s3_t *scene, ctx_t *context, lumiv_t node)
 {
-    *scene->host = (shapes_t) { .obj = object, .doc = context->doc, .state = context->state.d, .node = node.h,
+    *scene->host = (shapes_t) { .doc = context->doc, .state = context->state.d, .node = node.h,
                                 .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1, .outline = token_by_id(LUMIVV_OUTLINE),
                                 .scope = node.s };
     memcpy(scene->host->active, context->active, sizeof scene->host->active);
-    scene->obj = object;
     scene->doc = context->doc;
     scene->state = context->state.d;
     scene->node = node.h;
@@ -2754,7 +2730,7 @@ static void scene_set_up(s3_t *scene, ctx_t *context, lv_obj_t *object, lumiv_t 
 }
 
 /* @cost O(items x depth x pts x pts + items x cls) per build; items <= S3_ITEMS_MAX (4096), depth <= LUMINODE_MAX_DEPTH (32); as scene_set_up */
-static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object, lumiv_t node)   // namecheck: ok declared in lumilang_internal.h
+static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   // namecheck: ok declared in lumilang_internal.h
 {
     unsigned counts[S3N_ALL] = { 0 };
     scene_sizes(node, counts);
@@ -2765,7 +2741,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
         context->rep->ignored_props++;
         return;
     }
-    scene_set_up(scene, context, object, node);
+    scene_set_up(scene, context, node);
     s3_inner_sides(scene);
 #ifndef LUMILANG_LVGL_MOCK
     s3_tee_edges(scene);
@@ -2783,7 +2759,6 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object,
     }
 }
 
-#if LUMILANG_RECORDS
 /* records: the scene whose host group is `group` (lumilang_tree_kinds.inc hosts it); NULL for a group that is no scene. */
 /* @cost O(scenes) per call; scenes: those built, a handful */
 static s3_t *scene_of_group(const shapes_t *group)
@@ -2839,4 +2814,3 @@ static const shapes_t *scene_flow_group(const line_draw_t *line)
             if (scene->flow[flow].ld == line) return scene->host;
     return NULL;
 }
-#endif
