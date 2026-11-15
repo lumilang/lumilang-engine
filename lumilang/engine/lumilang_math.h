@@ -186,7 +186,12 @@ LUMIM_CALL double fx_sin_d(double a)
 #define FIXED_PRODUCT(op, high, low, first, second) \
     do { __asm__(op " %0, %1, %2" : "=r"(high) : "r"(first), "r"(second)); (low) = (uint32_t) (first) * (uint32_t) (second); } while (0)
 #elif defined(__x86_64__) || defined(__i386__)
-#define FIXED_PRODUCT(op, high, low, first, second) __asm__(op " %3" : "=a"(low), "=d"(high) : "a"(first), "r"(second) : "cc")   /* "rm": clang spills it */
+#if defined(__clang__)
+#define FIXED_OPERAND "r"   /* clang spills an "rm" operand to the stack (Android x86_64) */
+#else
+#define FIXED_OPERAND "rm"
+#endif
+#define FIXED_PRODUCT(op, high, low, first, second) __asm__(op " %3" : "=a"(low), "=d"(high) : "a"(first), FIXED_OPERAND(second) : "cc")
 #define FIXED_UNSIGNED "mull"
 #define FIXED_SIGNED "imull"
 #elif defined(__aarch64__)   /* hazard: low's register keeps the high word above bit 31; a 32-bit asm output promises nothing there */
