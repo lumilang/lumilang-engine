@@ -282,6 +282,40 @@ FIXED_INLINE int32_t fixed_multiply_round(int32_t first, int32_t second, unsigne
     return fixed_wide_round(high, low, shift);
 }
 
+/* floor(`factor` x `magnitude` / `whole`) modulo 2^32 in 32 bits, for 0 < `whole` < 2^31: the multiplier split at the
+ * divisor, then the remainder's share: one division where factor x rest fits a word, else a restoring step a bit of factor. */
+static inline uint32_t lumim_scale_magnitude(uint32_t factor, uint32_t magnitude, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
+{
+    uint32_t rest = magnitude % whole, quotient = factor * (magnitude / whole), share = 0, carried = 0, high, low;
+    fixed_multiply_wide(factor, rest, &high, &low);
+    if (!high) return quotient + low / whole;
+    for (int bit = 31 - __builtin_clz(factor); bit >= 0; bit--) {   /* carried < divisor < 2^31, so doubling it and adding rest fit */
+        share <<= 1;
+        carried <<= 1;
+        if (carried >= whole) carried -= whole, share++;
+        if (factor >> bit & 1) carried += rest;
+        if (carried >= whole) carried -= whole, share++;
+    }
+    return quotient + share;
+}
+
+/* lumim_scale_truncated() where the product takes two words. */
+LUMIM_CALL int32_t lumim_scale_truncated_wide(int32_t value, int32_t multiplier, int32_t divisor)   // namecheck: ok lumim_ is this header's prefix
+{
+    uint32_t factor = value < 0 ? 0u - (uint32_t) value : (uint32_t) value;
+    uint32_t quotient = lumim_scale_magnitude(factor, multiplier < 0 ? 0u - (uint32_t) multiplier : (uint32_t) multiplier, (uint32_t) divisor);
+    return (int32_t) ((value < 0) != (multiplier < 0) ? 0u - quotient : quotient);
+}
+
+/* trunc(`value` x `multiplier` / `divisor`) modulo 2^32, as a 64-bit product's cast gives it, in 32 bits, for `divisor` > 0:
+ * one division where the product fits a word. */
+FIXED_INLINE int32_t lumim_scale_truncated(int32_t value, int32_t multiplier, int32_t divisor)   // namecheck: ok lumim_ is this header's prefix
+{
+    uint32_t high, low;
+    fixed_multiply_signed(value, multiplier, &high, &low);
+    return high == (uint32_t) ((int32_t) low >> 31) ? (int32_t) low / divisor : lumim_scale_truncated_wide(value, multiplier, divisor);
+}
+
 /* `value` in steps of 2^-shift, rounded half to even from its bits in 32-bit words; NaN 0, past int32 INT32_MIN or INT32_MAX. */
 __attribute__((noinline)) LUMIM_FN int32_t double_steps(double value, unsigned shift)   /* hazard: inlined at each caller it costs ~300 B a chip */
 {

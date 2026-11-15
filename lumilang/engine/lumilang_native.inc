@@ -13,9 +13,10 @@ enum {
 /* lv_map(), exact in 32 bits for ends within +-2^30 (bound ranges hold them to +-BOUND_END_STEPS). @req SEC-22 @req FMT-30 */
 static int32_t native_value_map(int32_t value, int32_t in_min, int32_t in_max, int32_t out_min, int32_t out_max)
 {
-    if (in_max == in_min) return out_min;
-    bool rising = in_max > in_min;
-    if (rising ? value >= in_max : value <= in_max) return out_max;
-    if (rising ? value <= in_min : value >= in_min) return out_min;
-    return lumim_scale_truncated(out_max - out_min, rising ? value - in_min : in_min - value, rising ? in_max - in_min : in_min - in_max) + out_min;
+    int32_t range = in_max - in_min, offset = value - in_min;
+    if (!range) return out_min;
+    if (range < 0) range = -range, offset = -offset;   /* a falling range: both negated, the same truncated quotient */
+    if (offset >= range) return out_max;
+    if (offset <= 0) return out_min;
+    return lumim_scale_truncated(out_max - out_min, offset, range) + out_min;
 }
