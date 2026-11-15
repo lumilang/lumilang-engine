@@ -326,14 +326,14 @@ static void focus_record_lost(focus_stop_t stop)
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
  * focus goes to the node of the same id, else a closed sheet's opener, once the deletion is over. */
 /* @cost O(looks x entries x tracks x node_sets) per loss; as stop_by_id and focus_on */
+/* @lv-obj-del FR1 focus_return.arm: lv_obj_update_layout -> focus_return */
 static void focus_return(void *unused)
 {
     (void) unused;
     s_lost.queued = false;
     if (!s_lost.valid) return;
     s_lost.valid = false;
-    lv_obj_update_layout(lv_screen_active());          /* a list scrolled to the stop builds its rows on the layout after */
-    focus_stop_t o = stop_by_id(s_lost.id);
+    focus_stop_t o = stop_by_id(s_lost.id);            /* a record list's rows are its tree's, built without LVGL's layout */
     s_lost.back = stop_ok(o);                          /* the scroll that rebuilt its rows showed it */
     if (!stop_ok(o) && s_lost.layer) o = member_find(s_opener, false, NULL);
     if (stop_ok(o)) focus_on(o);
