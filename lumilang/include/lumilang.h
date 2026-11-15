@@ -172,8 +172,8 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
  * after the event. A name that is no layer is refused and logged. @req UI-162 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
-/* As lumilang_patch(), for the document up in layer `name`: its state, not loaded again. LUMILANG_ERR_INVALID_STATE, logged,
- * when none is up there. @req UI-162 */
+/* The document up in layer `name` patched, not loaded again: `state_json`'s members over its state, a null removing one
+ * (a merge patch). LUMILANG_ERR_INVALID_STATE, logged, when none is up there. @req UI-162 */
 lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json);
 void lumilang_layer_close(const char *name);
 /* The layer `sys_overlay`, the tree dump naming its document `name` (a literal). @req UI-118 @req UI-20 */
