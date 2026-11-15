@@ -555,12 +555,12 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 static void tree_page_note(uint16_t at, lumiv_t node, bool grown)
 {
     page_t page;
-    if (s_tree.page && at >= s_tree.page_mark->mark.count) return;
+    if (s_tree.page && at >= s_tree.page_mark.mark.count) return;
     s_tree.page = 0;
-    if (grown || !page_of(node, &page) || (!s_tree.page_mark && !(s_tree.page_mark = lumilang_malloc(sizeof *s_tree.page_mark)))) return;
+    if (grown || !page_of(node, &page)) return;
     s_tree.page = (uint16_t) (at + 1u);
     for (unsigned list = 0; list < sizeof s_tree_marked / sizeof s_tree_marked[0]; list++)
-        s_tree.page_mark->count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
+        s_tree.page_mark.count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
 }
 
 /* ------------------------------------------------------------------------------------------------ a first show -- */
@@ -912,7 +912,7 @@ static bool tree_page_owns(const tree_page_t *mark)
 /* @cost O(nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per page; as tree_ink_repaint and tree_cut */
 static bool tree_unbuild(void)
 {
-    tree_page_t mark = *s_tree.page_mark;
+    tree_page_t mark = s_tree.page_mark;
     uint16_t at = (uint16_t) (s_tree.page - 1u);
     s_tree.page = 0;
     mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */
