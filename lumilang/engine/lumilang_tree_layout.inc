@@ -1189,5 +1189,3 @@ static int32_t tree_fit_reach(const tree_node_t *r)
     lv_image_buf_get_transformed_area(&scaled, r->w, r->h, draw.rotation, (uint16_t) draw.scale_x, (uint16_t) draw.scale_y, &draw.pivot);
     return LV_MAX(picture_box_reach(&scaled, r->w, r->h), 0);
 }
-
-/* How far a picture its looks turn or scale draws past its box as it stands now; 0 for any other record. */
