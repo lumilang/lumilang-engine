@@ -524,6 +524,7 @@ static void tree_refresh(lv_display_t *d)
     f.top = !f.covered && tree_layer_draws(d->top_layer);
     f.sys = tree_layer_draws(d->sys_layer);
     f.grounded = false;
+    if (!s_tree.fill_from) tree_fill_scan();   /* first after a build or a cut */
     for (uint16_t area = 0; area < s_tree.n_inv; area++)
         if (!joined[area]) tree_refr_area(d, &c, &f, &s_tree.inv[area], tree_inv_at()[area], area == last);
     lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);

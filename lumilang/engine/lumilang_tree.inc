@@ -173,6 +173,7 @@ typedef struct tree_s {
     uint16_t n_grab, cap_grab;
     int16_t page_shift;                /* px the screen's root is laid out to the side of its room (lumilang_screen_shift()) */
     /* paint: */
+    uint16_t fill_from;                /* the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet */
     struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
     uint16_t n_paint, cap_paint;
     /* shapes: */
