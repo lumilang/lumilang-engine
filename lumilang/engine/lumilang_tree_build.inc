@@ -113,7 +113,7 @@ static bool tree_record_room(void)
 }
 
 /* A placeholder's record, as build_placeholder() makes its object: LVGL's default card of 24 px filled `danger`, with
- * the theme card's radius and border (box_look_made() keeps both); no key of its node is read. Its warning and the
+ * the theme card's radius and border (s_box keeps both); no key of its node is read. Its warning and the
  * report's count are filed when it is built to be shown, as the object's are. False: no room for the block its border
  * is kept in. */
 static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)

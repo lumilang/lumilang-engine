@@ -200,7 +200,7 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
 }
 
 /* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
- * shapes group object has its own (box_look_made(): the theme's text), a checked button's is the theme's white (its style
+ * shapes group object has its own (s_box: the theme's text), a checked button's is the theme's white (its style
  * for the state beats a class's plain `color`), the rest pass what is above. A colour a look moved is left as it is. */
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
 static lv_color_t tree_dump_color(const tree_node_t *r, bool self)
