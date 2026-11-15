@@ -109,6 +109,9 @@ typedef struct {
  * (spread evenly and touching there); the count, `out` filled to `cap`. */
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
 
+/* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here (the dump and the harnesses). @req UI-55 */
+const char *lumilang_obj_id(const lv_obj_t *o);
+
 /* The verbs a node emits, or NULL for a node that emits nothing.
  *
  * A dump has to say which widgets are touch *targets* and which are merely
