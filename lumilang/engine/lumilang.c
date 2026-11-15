@@ -1402,7 +1402,6 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (err != LUMILANG_OK) return err;
 
     adopt_screen(scr, p, report);
-    zone_install();
 #if PANEL_PYTHON
     if (s_python_hook) s_python_hook(PYTHON_START, NULL);
 #endif
@@ -1920,7 +1919,7 @@ static void layer_plane_event(lv_event_t *event)
 
 /* ----------------------------------------------------------------------------------------------- the pointer -- */
 
-#define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the zone flip */
+#define LUMILANG_INPUT_FILTERS 2   /* the control channel's strokes, the gesture strips */
 static lumilang_input_filter_t s_input_filters[LUMILANG_INPUT_FILTERS];
 static tree_t *s_pointer_tree;   /* the press's, kept to the lift wherever the finger goes, as LVGL's PRESS_LOCK kept it */
 
@@ -1999,6 +1998,7 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 {
     lumilang_sample_t sample = { x, y, ms, down };
     for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
+    zone_filter(&sample);   /* last: the flip sees the lift the filters leave */
     lv_point_t point = { sample.x, sample.y };
     lv_display_t *display = lv_display_get_default();
     if (display) lv_display_rotate_point(display, &point);

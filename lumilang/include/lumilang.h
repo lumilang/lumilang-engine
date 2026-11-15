@@ -245,8 +245,8 @@ void lumilang_set_keyboard_language(const char *tag);
 
 /* A pointer sample as the port read it: display px before rotation, the finger down, lv_tick_get() milliseconds. */
 typedef struct { int32_t x, y; uint32_t ms; bool down; } lumilang_sample_t;
-/* Sees and may rewrite every sample before LumiLang dispatches it (the control channel's strokes, the gesture strips, the
- * zone flip), in the order added; adding one twice keeps the first. False: no room. */
+/* Sees and may rewrite every sample before LumiLang dispatches it (the control channel's strokes, the gesture strips), in
+ * the order added; adding one twice keeps the first. False: no room. */
 typedef void (*lumilang_input_filter_t)(lumilang_sample_t *sample);
 bool lumilang_input_filter(lumilang_input_filter_t filter);
 /* Every pointer sample a port's read takes, at that read, on the UI task: through the filters, then to the topmost

@@ -80,7 +80,7 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
     if (pressed && (pressed->flags & TF_HOLD) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_tree.dragging && !s_press_claimed && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
         s_tree.held = true;
         tree_fire(c, pressed, LUMIK_HOLD);
-        lumilang_input_cancel();   /* as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
+        s_pointer.lost = true;   /* lumilang_input_cancel(), as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
     }
     if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
 }
