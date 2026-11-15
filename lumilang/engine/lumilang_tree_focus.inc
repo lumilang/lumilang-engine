@@ -118,14 +118,15 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
     return r->kind != TK_TOGGLE && !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
-/* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. True: it is
- * marked one. */
+/* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. True: it
+ * holds a stop. */
 /* @cost O(classes) per record; as tree_focus_stop_node */
 static bool tree_focus_stop(ctx_t *c, uint16_t at)
 {
-    /* repeat: a TK_REPEAT's stops are (record, k), k-major; layers: only what the keys reach */
-    if (!tree_repeat_stops(c, at) && tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at]) && tree_reached(at)) record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TIN_STOP));
-    return (record_get_press_kind(&s_tree.n[at]) & TIN_STOP) != 0;
+    if (tree_repeat_stops(c, at)) return record_get_press_kind(&s_tree.n[at]) & TIN_STOP;   /* repeat: a TK_REPEAT's stops are (record, k), k-major */
+    if (!tree_built(&s_tree.n[at]) || !tree_focus_stop_node(c, &s_tree.n[at]) || !tree_reached(at)) return false;   /* layers: only what the keys reach */
+    record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TIN_STOP));
+    return true;
 }
 
 /* The entered tree's stops marked from record `from` on. */
