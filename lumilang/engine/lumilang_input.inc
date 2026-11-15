@@ -79,9 +79,9 @@ static keyboard_live_t *s_live;
 static input_field_t *keyboard_field(void) { return s_kb.typing; }
 /* @lv-obj-del FI1 keyboard_sheet_box.arm,keyboard_repaint.arm: lv_obj_get_coords lv_obj_invalidate_area -> keyboard_sheet_box */
 static void keyboard_sheet_box(lv_area_t *box) { *box = s_kb.box; }
-static void keyboard_repaint(const lv_area_t *area) { lv_inv_area(NULL, area); }
+static void keyboard_repaint(const lv_area_t *area) { surface_dirty(area); }
 /* @lv-obj-del FI1 keyboard_repaint_all.arm,keyboard_field_repaint.arm: lv_obj_invalidate*2 -> keyboard_repaint_all */
-static void keyboard_repaint_all(void) { lv_inv_area(NULL, &s_kb.box); }
+static void keyboard_repaint_all(void) { surface_dirty(&s_kb.box); }
 static void keyboard_field_repaint(void) { if (s_kb.typing) s_keyboard_hooks.repaint(s_kb.typing); }
 /* The keyboard's live block could not be made; one message for both paths. */
 #define KEYBOARD_NO_MEMORY() LUMILOG(W, 154, "input: no memory for the keyboard; the field stays closed")
@@ -572,8 +572,7 @@ static void keyboard_layout(void)
  * standing exemption (TOUCH.md rule 17). */
 static void keyboard_place(void)
 {
-    lv_display_t *display = lv_display_get_default();
-    int32_t width = lv_display_get_horizontal_resolution(display), height = lv_display_get_vertical_resolution(display);
+    int32_t width = surface_width(), height = surface_height();
     int32_t bottom = height - lumilang_bar_inset();
     s_live->preview_height = (int16_t) LV_MAX(mm_milli_px(8000), lv_font_get_line_height(font_role_v(LUMIVV_BODY)) + 8);
     int32_t key = LV_MAX(mm_milli_px(7000), LV_MIN((bottom * 3 / 4 - s_live->preview_height) / KEYBOARD_MAX_ROWS, mm_milli_px(10000)));
@@ -744,10 +743,7 @@ static void keyboard_act(int index, bool hold)
 /* The key under the finger: the plan's, the close key, or -1. */
 static int keyboard_point_key(void)
 {
-    lv_indev_t *indev = lv_indev_active();
-    if (!indev) return -1;
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
+    lv_point_t point = s_pointer.at;
     lv_area_t sheet;
     keyboard_sheet_box(&sheet);
     int32_t x = point.x - sheet.x1, y = point.y - sheet.y1;

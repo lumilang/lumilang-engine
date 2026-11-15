@@ -277,10 +277,9 @@ int lumilang_route_refresh(void)
     if (!s_route_head) return 0;
     lumilang_rect_t anchors[LUMILANG_ROUTE_MAX_ANCHORS];
     /* the routes of one screen: an anchor is read in the tree of the first line, the bounds are the display's */
-    /* @lv-obj-del FR1 lumilang_route_refresh.arm: lv_obj_update_layout*2 lv_obj_get_screen*2 -> lv_display_get_default */
+    /* @lv-obj-del FR1 lumilang_route_refresh.arm: lv_obj_update_layout*2 lv_obj_get_screen*2 -> surface_width */
     for (int i = 0; i < g->n_anchors; i++) anchors[i] = route_rect_of(s_route_head, g->anchors[i]);
-    lv_display_t *display = lv_display_get_default();
-    lumilang_rect_t bounds = { 0, 0, lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display) };
+    lumilang_rect_t bounds = { 0, 0, surface_width(), surface_height() };
     if (bounds.w < 2 || bounds.h < 2)            /* a screen nothing sized: clamp to nothing */
         bounds = (lumilang_rect_t) { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 };
     /* The connectors' own boxes are part of the fingerprint: a polyline is

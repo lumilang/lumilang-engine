@@ -112,32 +112,8 @@ int lumilang_route_short(lumilang_route_short_t *out, int cap);
 /* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here (the dump and the harnesses). @req UI-55 */
 const char *lumilang_obj_id(const lv_obj_t *o);
 
-/* The verbs a node emits, or NULL for a node that emits nothing.
- *
- * A dump has to say which widgets are touch *targets* and which are merely
- * clickable - LVGL leaves the screen object clickable, and grading a 320x240
- * ancestor of everything as a touch target puts a failure on every screen in
- * the fleet. The verb is the difference, and it is held in the event
- * callback's user data, so the only place that can read it back is the file
- * that put it there. lumilang/TREEDUMP.md is the contract this serves. */
-void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
-/* And the verb `on.hold` emits, kept apart so the two-pointer reader above
- * did not have to change shape for a third verb. */
-const char *lumilang_node_hold_verb(lv_obj_t *obj);
 /* Whether the node carries a `drag`: its action is the finger's. @req UI-57 */
 bool lumilang_node_is_drag(lv_obj_t *obj);
-
-/* The node's stated exemption, or NULL for a node that carries none.
- *
- * `TOUCH.md` rule 17 makes a per-node `note` the only sanctioned way to record
- * a design-guide exemption, and `uicheck.py` has read one off a dump since it
- * was written - but no producer emitted it, so the only notes that ever
- * reached a checker were the ones in hand-typed fixtures. On a real panel the
- * escape hatch did not exist. It is carried the same way a verb is, and for
- * the same reason: an LVGL object has one user-data slot, the id already has
- * it, and an event descriptor is the one other place a string can be hung off
- * a widget and read back. UI-2 and TOUCH-20 both lean on this. @req UI-5 */
-const char *lumilang_node_note(lv_obj_t *obj);
 
 /* A virtualised `each` container's current state: what lumilang/TREEDUMP.md's
  * "A virtualised container" calls the nine fields, minus `virt` itself
