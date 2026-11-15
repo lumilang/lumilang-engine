@@ -42,6 +42,10 @@ bool lumilang_keyboard_back(void);
  * as an object is held by taking its LV_OBJ_FLAG_SCROLLABLE off. @req UI-5 */
 void lumilang_scroll_hold(bool hold);
 
+/* Whether a node the screen's document draws at (`x`, `y`) claimed its gesture strip back: a drag, or
+ * `touch-action: none`; a shaped one claims its shape. Asked on a press in a strip. @req UI-4 @req UI-88 */
+bool lumilang_strip_claimed(int32_t x, int32_t y);
+
 /* Whether a finger is on the glass: a screen that redraws on a timer waits for it to lift, or the press is lost
  * with the widget it landed on (lumilang/TOUCH.md rule 6). */
 bool lumilang_touch_down(void);
