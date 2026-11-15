@@ -1183,8 +1183,8 @@ function testPoolBudget() {
   const box = { type: "box" };
   if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (fc.NODE_BYTES.box + 64)) fail("a repeat in a grid is charged one cell, not one a copy");
   if (bytes({ type: "label", text: "a\nb°" }) !== fc.BUDGET_BYTES.screen + fc.NODE_BYTES.label + 11) fail("a label's text is not charged as sent, escapes included");
-  // #1445: three pages on one key, 1/3/2 spacers, are charged the dearest - test_lumilang_algo.c's
-  // pages_are_charged_the_dearest() holds the 64-bit host to the same 2,496 B (512 + 416 + 416 + 3 x 384).
+  // #1445: three pages on one key, 1/3/2 spacers, are charged the dearest:
+  // 2,496 B (512 + 416 + 416 + 3 x 384).
   const pg = (n, k) => ({ type: "col", hidden: `{page != ${n}}`, children: Array.from({ length: k }, () => ({ type: "spacer" })) });
   const pages = { type: "col", children: [pg(0, 1), pg(1, 3), pg(2, 2)] };
   if (bytes(pages, undefined, { pointer_bytes: 8 }) !== 2496) fail("pages on one key are not charged their dearest, as the panel charges them");
