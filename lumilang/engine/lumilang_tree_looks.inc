@@ -111,9 +111,7 @@ typedef struct {
     void (*relayout)(void);                                   /* tree_relayout() */
     void (*timer_run)(void);                                  /* tree_timer_run() */
     bool (*window)(ctx_t *reading, uint16_t list);            /* tree_virt_window(): a scrolled list's slots bound to its window, read in `reading` (NULL: tree_ctx()) */
-#if LUMILANG_TREE_REFR
     bool (*refr_whole_screen)(const lv_display_t *d);         /* tree_refr_whole_screen() */
-#endif
 } tree_looks_hooks_t;
 static const tree_looks_hooks_t s_tree_looks;
 
@@ -1141,9 +1139,7 @@ static size_t tlook_debug(int *nodes, int *moving)
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
 static void tlook_frame_one(lv_display_t *display)
 {
-#if LUMILANG_TREE_REFR
     if (s_tree.refr_owned && s_tree_looks.refr_whole_screen(display)) return;   /* the owned refresh samples them at its own start */
-#endif
     tlook_tick(lv_tick_get());
     if (!s_tree.refr_owned) return;
     for (uint16_t i = 0; i < s_tree.n_inv; i++) lv_inv_area(display, &s_tree.inv[i]);
@@ -1329,8 +1325,8 @@ static bool tlook_holds(const tlook_t *l, uint8_t state)
     return false;
 }
 
-/* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lv_refr_now()'s, ahead of a forced
- * frame): every native move's frame; with the last of them over, the animation ends on this pass. */
+/* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lumilang_refresh_now()'s, ahead of a
+ * forced frame): every native move's frame; with the last of them over, the animation ends on this pass. */
 /* @cost O(trees x looks x tracks x (nodes x tracks + areas x areas)) per pass; looks = records with a look block, as tlook_native_frames over the trees alive */
 static void tlook_native_pass(lv_anim_t *a, int32_t value)
 {
@@ -1669,7 +1665,7 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
     if (s_param_read) r->bound |= TREE_READS_PARAM;
 }
 
-/* A frame LVGL draws itself (its refresh timer where this file does not own the refresh, a forced lv_refr_now()) is
+/* A frame LVGL's walk draws (LumiLang's clock where no tree owns the refresh, or a screen of objects) is
  * the frame at its tick: the looks are sampled as it starts, and what
  * they repaint is handed to that walk. The heartbeat's own refresh has sampled already. */
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */

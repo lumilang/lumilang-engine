@@ -167,6 +167,10 @@ void lumilang_overlay_close(void);
 bool lumilang_display_size(int *width, int *height);
 /* The whole glass, every layer included, drawn again by the next frame: for a display that kept no picture. */
 void lumilang_redraw(void);
+/* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
+void lumilang_refresh_now(void);
+/* The display's refresh held (the panel off, keys settling on e-paper) or let run; an invalidation wakes it again. */
+void lumilang_refresh_pause(bool paused);
 /* Node `id`, shown on the screen or a sheet: brought into view (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px; its
  * box and the part of it its ancestors leave on the glass in *seen (x2 < x1: none). False: no such node. @req LAB-13 */
 #define LUMILANG_INTO_VIEW INT32_MIN
