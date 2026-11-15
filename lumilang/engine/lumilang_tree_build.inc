@@ -69,7 +69,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     record_set_padding(r, (int16_t) tree_length(c, node, LUMIK_PADDING));
     record_set_gap(r, lumiv_ok(tree_key(c, node, LUMIK_GAP)) ? tree_length(c, node, LUMIK_GAP) : s_tree.theme_gap);
-    record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START));
+    record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), ALIGN_START));
     record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
     if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
@@ -121,7 +121,7 @@ static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->w_spec = r->h_spec = (int16_t) LUMILANG_PX(24);
     record_set_max_width(r, INT16_MAX);
     record_set_max_height(r, INT16_MAX);
-    record_set_justify(r, LV_FLEX_ALIGN_START);
+    record_set_justify(r, ALIGN_START);
     record_set_align(r, 0xFF);
     record_set_background(r, token_by_id(LUMIVV_DANGER));
     record_set_background_opacity(r, LV_OPA_COVER);
@@ -324,19 +324,31 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
     return s_tree.count++;
 }
 
-/* Record `record`'s key buckets (not 0): one in its byte, several in its own slot of the tree's key sets; with no slot
- * left or no memory, every bucket from then on (a later patch may read fewer keys than its build did). */
+/* Record `record`'s key buckets (not 0): one in its byte, several in a slot of the tree's key sets, which every record
+ * reading the same buckets shares (a repeat's instances read alike: one slot, not one each); with no slot left or no
+ * memory, every bucket from then on (a later patch may read fewer keys than its build did). */
+/* @cost O(sets) per call; sets < UINT8_MAX - TREE_KEYS_SLOT (223); bounded: the newest first, where a run's last instance left it */
 static void record_set_keys(tree_node_t *record, uint32_t keys)
 {
-    if (!(keys & (keys - 1u))) record->keys = (uint8_t) (1 + __builtin_ctz(keys));
-    else if (record->keys >= TREE_KEYS_SLOT) s_tree.key_sets[record->keys - TREE_KEYS_SLOT] = keys;
-    else {
-        uint16_t page = s_tree.page.record, at = (uint16_t) (record - s_tree.n);
-        uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
-        if (at >= s_tree.page.mark.count || at + 1u == page) s_tree.page.record = page;   /* the page's own slot, which its cut takes with it */
-        if (kept) *kept = keys;
-        record->keys = (uint8_t) (kept ? TREE_KEYS_SLOT - 1u + s_tree.key_set_count : UINT8_MAX);
+    if (!(keys & (keys - 1u))) {
+        record->keys = (uint8_t) (1 + __builtin_ctz(keys));
+        return;
     }
+    uint16_t page = s_tree.page.record, at = (uint16_t) (record - s_tree.n);
+    bool own = at >= s_tree.page.mark.count || at + 1u == page;
+    uint16_t lowest = page && !own ? s_tree.page.key_sets : 0, slot = s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
+    while (slot > lowest && s_tree.key_sets[slot - 1] != keys) slot--;
+    if (slot == lowest) {
+        uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
+        if (own) s_tree.page.record = page;   /* the page's own slot, which its cut takes with it */
+        if (!kept) {
+            record->keys = UINT8_MAX;
+            return;
+        }
+        *kept = keys;
+        slot = s_tree.key_set_count;
+    }
+    record->keys = (uint8_t) (TREE_KEYS_SLOT - 1u + slot);
 }
 
 /* The key buckets a record's build or patch reads are noted from here (KEYS_NOTING) until tree_keys_close(); what was
@@ -350,6 +362,7 @@ LUMIV_INLINE uint32_t tree_keys_open(void)
 
 /* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
  * keys it read before), and the noting goes on as it was (`outer`): a child's reads stay the child's. */
+/* @cost O(sets) per call; as record_set_keys */
 static void tree_keys_close(uint16_t at, uint32_t outer)
 {
     uint32_t was = record_get_keys(&s_tree.n[at]), read = s_rd_keys & LUMIP_KEYS_ALL;
