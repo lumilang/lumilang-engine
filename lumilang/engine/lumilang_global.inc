@@ -13,12 +13,14 @@ enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
     const char *key;
     uint8_t kind;
+    uint8_t bucket;   /* key_hash_bucket() of the key: a move has the records that read it read again */
     union { double num; char str[LUMILANG_GLOBAL_STR]; } v;
 } global_t;
 static global_t s_global[LUMILANG_GLOBAL_MAX];
 static uint8_t  s_n_global;
-static uint32_t s_g_want;             /* bit i: the screen's document declares s_global[i] */
-static bool     s_g_stale, s_g_moved; /* the values tree is behind; a wanted value moved since the last apply */
+static uint32_t s_g_want;    /* bit i: the screen's document declares s_global[i] */
+static uint32_t s_g_moved;   /* the buckets of the wanted values moved since the last apply */
+static bool     s_g_stale;   /* the values tree is behind */
 static luminode_doc_t *s_g_doc;
 static void   (*s_g_want_cb)(void);
 static uint64_t s_g_noted;            /* the document whose missing keys were last logged */
@@ -115,7 +117,7 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
         s_g_want = want;
         if (s_g_want_cb) s_g_want_cb();
     }
-    s_g_moved = false;
+    s_g_moved = 0;
     global_refresh();   /* what the host fed on hearing it */
     if (fp == s_g_noted || !lumiv_is_obj(decl)) return;
     s_g_noted = fp;
@@ -146,6 +148,7 @@ static global_t *global_take(const char *key, bool copy)
     g = &s_global[s_n_global];
     g->key = kept;
     g->kind = G_UNSET;
+    g->bucket = key_hash_bucket(NULL, 0, key, (unsigned) len);
     if (global_is(owned_globals(), key, (unsigned) len)) s_g_want |= 1u << s_n_global;
     s_n_global++;
     return g;
@@ -167,7 +170,7 @@ static bool global_store(const char *key, bool copy, uint8_t kind, double number
     if (kind == G_NUM) g->v.num = number;
     if (kind == G_STR) strcpy(g->v.str, text);
     s_g_stale = true;
-    if (s_g_want & (1u << (g - s_global))) s_g_moved = true;
+    if (s_g_want & (1u << (g - s_global))) s_g_moved |= 1u << g->bucket;
     return true;
 }
 
