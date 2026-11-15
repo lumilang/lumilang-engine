@@ -277,26 +277,21 @@ FIXED_INLINE int32_t fixed_multiply_round(int32_t first, int32_t second, unsigne
     return fixed_wide_round(high, low, shift);
 }
 
-/* `value` on a grid of 2^-shift (Q16 at 16), rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN
- * is 0, and past 2^62 steps it is INT64_MIN or INT64_MAX for the caller to hold. */
-__attribute__((noinline)) LUMIM_FN int64_t double_steps(double value, unsigned shift)   /* hazard: inlined at each caller it costs ~300 B a chip */
+/* `value` in steps of 2^-shift, rounded half to even from its bits in 32-bit words; NaN 0, past int32 INT32_MIN or INT32_MAX. */
+__attribute__((noinline)) LUMIM_FN int32_t double_steps(double value, unsigned shift)   /* hazard: inlined at each caller it costs ~300 B a chip */
 {
-    uint64_t bits;
-    memcpy(&bits, &value, sizeof bits);
-    int exponent = (int) (bits >> 52 & 0x7FFu) - 1023 + (int) shift;
-    bool negative = bits >> 63;
-    if (exponent >= 62) return exponent - (int) shift == 1024 && (bits << 12) ? 0 : negative ? INT64_MIN : INT64_MAX;
-    if (exponent < -2) return 0;   /* under half a step */
-    uint64_t mantissa = (bits & 0xFFFFFFFFFFFFFull) | 1ull << 52, raw;
-    int drop = 52 - exponent;   /* raw = mantissa x 2^-drop, drop in [-9, 54] */
-    if (drop <= 0) {
-        raw = mantissa << -drop;
-    } else {
-        uint64_t half = (uint64_t) 1 << (drop - 1), rest = mantissa & ((half << 1) - 1);
-        raw = mantissa >> drop;
-        raw += rest > half || (rest == half && (raw & 1));
-    }
-    return negative ? -(int64_t) raw : (int64_t) raw;
+    uint32_t words[2];
+    memcpy(words, &value, sizeof words);
+    bool big = __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__;
+    uint32_t high = words[!big], low = words[big];
+    int exponent = (int) (high >> 20 & 0x7FFu) - 1023 + (int) shift;
+    bool negative = high >> 31;
+    if (exponent >= 31) return exponent - (int) shift == 1024 && ((high & 0xFFFFFu) | low) ? 0 : negative ? INT32_MIN : INT32_MAX;
+    if (exponent < -1) return 0;   /* under half a step */
+    uint32_t top = 1u << 31 | (high & 0xFFFFFu) << 11 | low >> 21;   /* the mantissa's 32 leading bits; 21 more in low */
+    uint32_t raw = exponent < 0 ? 0 : top >> (31 - exponent), under = exponent < 0 ? top : top << (exponent + 1);
+    raw += under > 1u << 31 || (under == 1u << 31 && ((low & 0x1FFFFFu) || (raw & 1u)));
+    return negative ? (int32_t) (0u - raw) : raw > INT32_MAX ? INT32_MAX : (int32_t) raw;
 }
 
 /* raw / 2^`fraction` as a float, rounded to nearest, ties to even, as (float) raw / 2^fraction is: from its bits, for a

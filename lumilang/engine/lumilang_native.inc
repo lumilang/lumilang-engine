@@ -10,12 +10,12 @@ enum {
     NATIVE_DARKEN = 35,           /* pressed: black over the object and its children */
 };
 
-/* lv_map() with its difference and product in 64 bits: its (value - in_min) * (out_max - out_min) wraps int32 past a few million. @req SEC-22 */
+/* lv_map(), exact in 32 bits for ends within +-2^30 (bound ranges hold them to +-BOUND_END_STEPS). @req SEC-22 @req FMT-30 */
 static int32_t native_value_map(int32_t value, int32_t in_min, int32_t in_max, int32_t out_min, int32_t out_max)
 {
     if (in_max == in_min) return out_min;
     bool rising = in_max > in_min;
     if (rising ? value >= in_max : value <= in_max) return out_max;
     if (rising ? value <= in_min : value >= in_min) return out_min;
-    return (int32_t) (((int64_t) value - in_min) * ((int64_t) out_max - out_min) / ((int64_t) in_max - in_min) + out_min);
+    return lumim_scale_truncated(out_max - out_min, rising ? value - in_min : in_min - value, rising ? in_max - in_min : in_min - in_max) + out_min;
 }
