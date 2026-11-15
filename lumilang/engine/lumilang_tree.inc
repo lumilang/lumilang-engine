@@ -119,11 +119,9 @@ _Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record
 /* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
 typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
 
-/* The page shown last (1 + its record; 0 none) and how far every list its show adds to had come before it, in
- * s_tree_marked's order: hidden again, all past these goes (tree_cut). A show outside its records, or a list grown
- * outside a show, ends it. @req UI-15 */
+/* How far every list the shown page's show adds to had come before it, in s_tree_marked's order: hidden again, all
+ * past these goes (tree_cut). @req UI-15 */
 typedef struct {
-    uint16_t record;
     union {
         struct { tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows, key_sets; };
         uint16_t count[14];
@@ -159,7 +157,7 @@ typedef struct tree_s {
     bool dead;
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
-    tree_page_t page;                  /* the page its last show read, which goes when it hides */
+    tree_page_t page_mark;             /* how far its lists had come before `page` showed */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -175,6 +173,7 @@ typedef struct tree_s {
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
     int16_t page_shift;                /* px the screen's root is laid out to the side of its room (lumilang_screen_shift()) */
+    uint16_t page;                     /* 1 + the page its last show read, which goes when it hides; 0 none. A show outside its records, or a list grown outside a show, ends it */
     /* paint: */
     struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
     uint16_t n_paint, cap_paint;
@@ -192,8 +191,9 @@ typedef struct tree_s {
     uint16_t key_set_count, key_set_room;
 } tree_t;
 
-/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
-static tree_t s_tree_none = { .press = -1, .scroller = -1 };
+/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
+ * All zero, in .bss: its press and scroller of 0 are never read, as only a tree with records is pressed or dragged. */
+static tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
@@ -464,7 +464,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     }
     void *block = (char *) list + size * (*count)++;
     memset(block, 0, size);
-    if (!s_tree_showing) s_tree.page.record = 0;   /* grown outside a show: what is past the page's mark is not all its own */
+    if (!s_tree_showing) s_tree.page = 0;   /* grown outside a show: what is past the page's mark is not all its own */
     return block;
 }
 

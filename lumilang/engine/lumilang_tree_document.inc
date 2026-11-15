@@ -580,12 +580,12 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 static void tree_page_note(uint16_t at, lumiv_t node, bool grown)
 {
     page_t page;
-    if (s_tree.page.record && at >= s_tree.page.mark.count) return;
-    s_tree.page.record = 0;
+    if (s_tree.page && at >= s_tree.page_mark.mark.count) return;
+    s_tree.page = 0;
     if (grown || !page_of(node, &page)) return;
-    s_tree.page.record = (uint16_t) (at + 1u);
+    s_tree.page = (uint16_t) (at + 1u);
     for (unsigned list = 0; list < sizeof s_tree_marked / sizeof s_tree_marked[0]; list++)
-        s_tree.page.count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
+        s_tree.page_mark.count[list] = *(const uint16_t *) (const void *) ((const char *) s_tree_now + s_tree_marked[list]);
 }
 
 /* ------------------------------------------------------------------------------------------------ a first show -- */
@@ -644,7 +644,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     if (!shown) {
         s_tree.n[at].flags |= TF_HIDDEN;
         s_tree.n[at].bound |= TREE_UNBUILT | TREE_SHOW_REFUSED;
-        s_tree.page.record = 0;
+        s_tree.page = 0;
         return false;
     }
     if (record_get_look(&s_tree.n[at]) && !grown) tlook_binds(c, &s_tree.n[at], now);
@@ -937,9 +937,9 @@ static bool tree_page_owns(const tree_page_t *mark)
 /* @cost O(nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per page; as tree_ink_repaint and tree_cut */
 static bool tree_unbuild(void)
 {
-    tree_page_t mark = s_tree.page;
-    uint16_t at = (uint16_t) (mark.record - 1u);
-    s_tree.page.record = 0;
+    tree_page_t mark = s_tree.page_mark;
+    uint16_t at = (uint16_t) (s_tree.page - 1u);
+    s_tree.page = 0;
     mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */
     if (!tree_page_owns(&mark)) return false;
     tree_ink_repaint(at);
@@ -963,8 +963,8 @@ static bool tree_unbuild(void)
 /* @cost O(texts + instr + frames + nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per patch; as tree_hidden, tree_frame_enter and tree_unbuild */
 static bool tree_page_leave(ctx_t *c)
 {
-    if (!s_tree.page.record || tree_route_up()) return false;   /* motion: a route keeps the elements it found */
-    uint16_t at = (uint16_t) (s_tree.page.record - 1u);
+    if (!s_tree.page || tree_route_up()) return false;   /* motion: a route keeps the elements it found */
+    uint16_t at = (uint16_t) (s_tree.page - 1u);
     tree_node_t *r = &s_tree.n[at];
     scope_read_in(c, r->scope);
     repeat_scope_t frame = tree_frame_enter(c, at);
