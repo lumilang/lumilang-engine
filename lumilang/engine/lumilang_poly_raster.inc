@@ -583,34 +583,48 @@ static void rast_release(void)
     s_rast_cap = 0;
 }
 
-/* Whether a polygon's inside sums negative: entering edges carry the inside's sign. */
+/* Whether a polygon's inside sums negative: entering edges carry the inside's sign. `narrow`: its points lie close
+ * enough (rast_narrow()) that each term is two products under 2^30 in int32. */
 /* @cost O(pts) per fill; pts <= 32 */
-static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n)
+static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n, bool narrow)
 {
     uint32_t high = 0, low = 0;   /* twice the signed area about pt[0]: n - 2 terms under 2^41 each */
     for (uint8_t corner = 1; corner + 1 < n; corner++) {
         int32_t px = pt[corner].x - pt[0].x, py = pt[corner].y - pt[0].y, qx = pt[corner + 1].x - pt[0].x, qy = pt[corner + 1].y - pt[0].y;
         uint32_t term_high, term_low;
-        fixed_cross_wide(px, qy, qx, py, &term_high, &term_low);
+        if (narrow) {
+            int32_t term = px * qy - qx * py;
+            term_high = (uint32_t) (term >> 31), term_low = (uint32_t) term;
+        } else
+            fixed_cross_wide(px, qy, qx, py, &term_high, &term_low);
         low += term_low;
         high += term_high + (low < term_low);
     }
     return (int32_t) high > 0 || (!high && low) ? -1 : 1;
 }
 
-/* Whether every turn of the outline goes the same way: then a row meets it in one span. */
+/* Whether every turn of the outline goes the same way: then a row meets it in one span. `narrow` as rast_inside_sign's. */
 /* @cost O(pts) per fill; pts <= 32 */
-static bool rast_convex(const rast_pt_t *pt, uint8_t n)
+static bool rast_convex(const rast_pt_t *pt, uint8_t n, bool narrow)
 {
     int turned = 0;
     for (uint8_t i = 0; i < n; i++) {
         rast_pt_t a = pt[i], b = pt[(i + 1) % n], c = pt[(i + 2) % n];
-        int turn = fixed_cross_sign(b.x - a.x, c.y - b.y, b.y - a.y, c.x - b.x);
+        int32_t cross = narrow ? (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) : 0;
+        int turn = narrow ? (cross > 0) - (cross < 0) : fixed_cross_sign(b.x - a.x, c.y - b.y, b.y - a.y, c.x - b.x);
         if (!turn) continue;
         if (turned && turn != turned) return false;
         turned = turn;
     }
     return true;
+}
+
+/* Whether the points `box` (rast_fill()'s, whole pixels) holds differ by at most W across and H down (1/256 px) with
+ * W x H < 2^30: then each product of the outline tests is under 2^30 and a difference of two stays in int32. */
+static bool rast_narrow(const lv_area_t *box)
+{
+    uint32_t across = (uint32_t) (box->x2 - box->x1), down = (uint32_t) (box->y2 - box->y1 + 1);   /* W <= across x 256, H <= down x 256 */
+    return across < 16384u && down < 16384u && across * down < 16384u;
 }
 
 static inline lv_opa_t rast_opa(int32_t sum)
@@ -977,13 +991,14 @@ static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, ui
 static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, uint8_t n,
                                                      uint32_t snap, int8_t winding)
 {
-    rast_row_t row = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = winding || rast_convex(pt, n),
+    bool narrow = rast_narrow(box);
+    rast_row_t row = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = winding || rast_convex(pt, n, narrow),
                      .coarse = s_rast_coarse };
     if (!rast_scratch(row.hi - row.lo + 1)) return false;
     row.acc = s_rast_acc;
     row.open = row.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
     rast_edge_t e[RAST_MAX_POINTS];
-    int8_t in = winding ? winding : rast_inside_sign(pt, n);
+    int8_t in = winding ? winding : rast_inside_sign(pt, n, narrow);
     uint8_t edge_count = rast_edges(&row, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
     rast_rows(&row, t, e, edge_count, in);
     return true;
