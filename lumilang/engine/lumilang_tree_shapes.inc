@@ -334,11 +334,5 @@ static bool tree_add_repeat(ctx_t *c, lumiv_t rep, uint16_t at, int kind, uint16
     }
     return true;
 }
-
-static void tree_shapes_free(void)
-{
-    free(s_tree_shapes.frame);
-    memset(&s_tree_shapes, 0, sizeof s_tree_shapes);
-}
 #endif
 

@@ -234,14 +234,6 @@ static void tree_focus_repaint(void)
     if (on.tree) tree_focus_state(on, 0, false);
 }
 
-/* A tree going: focus off its record, given back as a deleted object's is (a sheet closed: to its opener). */
-static void tree_focus_dropped(const tree_t *tree)
-{
-    if (s_tree_focus.tree != tree) return;
-    s_tree_field.lost(tree_focus_focused());
-    s_tree_focus.tree = NULL;
-}
-
 /* The screen whose trees hold stops, at a screen's build; focus off a record of any other (focus_prune's drop). */
 /* @cost O(looks x entries x tracks x node_sets) per screen build; as tree_focus_take */
 static void tree_focus_screen(lv_obj_t *screen)

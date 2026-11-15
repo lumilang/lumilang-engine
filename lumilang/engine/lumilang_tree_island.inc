@@ -33,46 +33,87 @@ static void tree_unhook(tree_t *tree, bool own)
         lv_obj_remove_flag(tree->root, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST));
 }
 
-/* A tree's records, texts, looks and icons freed and the refresh handed back; the tree itself goes when no entry
- * point is still running on it. `unhook`: its object lives on. */
-/* @cost O(nodes + looks + icons + events + trees + hosts x dyn x ptx) per drop; nodes <= TREE_MAX, as tree_kinds_free */
+/* The press and the focus let go of where they are on the records from `from` on (all, from 0). */
+static void tree_press_cut(uint16_t from)
+{
+    if (s_tree_pointer == s_tree_now && (!from || s_tree_input.target >= from || s_tree_input.host >= from)) {
+        tree_drag_free();
+        s_tree_input.top = s_tree_input.target = s_tree_input.host = -1;
+        s_tree_input.n_candidates = 0;
+        s_tree_input.hears = false;
+        s_tree_pointer = NULL;
+    }
+    if (s_tree.press >= from) s_tree.press = -1;
+    if (s_tree.scroller >= from) s_tree.scroller = -1;
+    if (s_tree_focus.tree == s_tree_now && s_tree_focus.record >= from) {   /* given back as a deleted object's is (a sheet closed: to its opener) */
+        s_tree_field.lost(tree_focus_focused());
+        s_tree_focus.tree = NULL;
+    }
+}
+
+/* All past `page`'s marks let go of, a trial's cut (tree_trial_cut) and what only a show makes: what refers to those
+ * records from outside them (the press and the focus, a list's window, a link's slot, a text fading through, a
+ * scroller's sweep), their texts, looks, hosts, paint and grab blocks, repeat runs and copies. From nothing, the
+ * whole tree (tree_drop). */
+/* @cost O(nodes x anims + slots + looks + hosts x (dyn x ptx) + icons + blocks x masks) per cut; as tree_hosts_cut and tree_trial_cut */
+static void tree_cut(const tree_page_t *page)
+{
+    uint16_t from = page->mark.count;
+    tree_press_cut(from);
+    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
+        if (s_tree_virt[list].tree == s_tree_now && s_tree_virt[list].record >= from) s_tree_virt[list].tree = NULL;
+    tree_slots_cut(from);
+    tlook_swaps_cut(from);
+    for (uint16_t record = from; record < s_tree.count; record++) {
+        tree_node_t *r = &s_tree.n[record];
+        if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) {   /* this tree's sweeps and fades; another tree's run on */
+            lv_anim_delete(r, tree_sweep_step);
+            lv_anim_delete(r, tree_bar_step);
+        }
+        if (tree_holds_text(r)) free(record_get_text(r));
+        if (r->kind == TK_REPEAT) s_tree_shapes.repeats--;
+    }
+    for (uint16_t look = page->look; look < s_tree.n_look; look++) {
+        if (s_tree.look[look]->native) free(tlook_nat(s_tree.look[look])->move);
+        free(s_tree.look[look]);
+    }
+    s_tree.n_look = page->look;
+    tree_hosts_cut(page->hosts);
+    tree_paint_cut(page->paint);
+    for (uint16_t grab = page->grab; grab < s_tree.n_grab; grab++) free(s_tree.grab[grab]);
+    s_tree.n_grab = page->grab;
+    tree_compose_cut(page->copies, page->clips, page->shadows);
+    s_tree_shapes.frames = page->frames;
+    if (s_tree_shapes.unsorted > page->frames) s_tree_shapes.unsorted = 0;
+    tree_trial_cut(&page->mark);
+}
+
+/* A tree's records and all they hold let go of (tree_cut from nothing) and the refresh handed back; the tree itself
+ * goes when no entry point is still running on it. `unhook`: its object lives on. */
+/* @cost O(nodes + looks + icons + events + trees + hosts x dyn x ptx) per drop; nodes <= TREE_MAX, as tree_cut */
 static void tree_drop(tree_t *tree, bool unhook)
 {
     if (tree->dead) return;
     tree_t *was = tree_enter(tree);
-    tree_focus_dropped(tree);   /* focus: off this tree's record, its id read while its records stand */
+    tree_cut(&(tree_page_t) { 0 });   /* focus first, its id read while its records stand */
     tree_refr_own(false);
-    tree_kinds_free();
-    tree_shapes_free();   /* shapes: the repeat frames */
-    tlook_swaps_drop();
-    tree_input_free();
-    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
-        if (s_tree_virt[list].tree == tree) s_tree_virt[list].tree = NULL;   /* its lists' windows */
-    for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++)
-        if (tree_holds_text(&s_tree.n[at])) free(record_get_text(&s_tree.n[at]));
     free(s_tree.n);
-    for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
     free(s_tree.look);
-    for (uint16_t at = 0; at < s_tree.n_icons; at++) icon_release(s_tree.icons[at]);
-    tree_blocks_close(0);
-    tree_slots_drop();   /* links: their slots */
-    free(s_tree.blocks);
-    s_tree.blocks = NULL;
+    free(s_tree.swap);
     free(s_tree.icons);
+    free(s_tree.blocks);
     free(s_tree.lay);
-    tree_paint_free();   /* paint: the paint blocks and their fills */
-    tree_compose_free();   /* compose: the `cache` records' surfaces, the `clip` records */
+    free(s_tree.grab);
+    free(s_tree.paint);
+    free(s_tree_kinds.host);
+    free(s_tree_kinds.reading);
+    free(s_tree_shapes.frame);
+    free(s_tree.copy);
+    free(s_tree.clip);
+    free(s_tree.shadow);
     if (s_tree.root && s_tree.root != s_layers.plane) tree_unhook(tree, unhook);   /* layers: the plane's hook is layer_plane_event's */
-    s_tree.n = NULL;
-    s_tree.look = NULL;
-    s_tree.icons = NULL;
-    s_tree.lay = NULL;
-    s_tree.n_lay = s_tree.cap_lay = 0;
-    s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = s_tree.n_blocks = s_tree.cap_blocks = 0;
-    s_tree.n_inv = s_tree.n_sync = 0;
-    s_tree.press = s_tree.scroller = -1;
-    s_tree.root = NULL;
-    s_tree.dead = true;
+    *tree = (tree_t) { .font = tree->font, .color = tree->color, .press = -1, .scroller = -1, .next = tree->next, .doc = tree->doc,
+                       .entered = tree->entered, .dead = true };   /* its clock and areas went with the refresh */
     tree_leave(was);
 }
 

@@ -842,13 +842,4 @@ static void tree_hosts_cut(uint16_t from)
     }
     s_tree_kinds.count = from;
 }
-
-/* @cost O(hosts x (dyn x ptx + anims)) per free; as tree_hosts_cut */
-static void tree_kinds_free(void)
-{
-    tree_hosts_cut(0);
-    free(s_tree_kinds.host);
-    free(s_tree_kinds.reading);
-    memset(&s_tree_kinds, 0, sizeof s_tree_kinds);
-}
 #endif

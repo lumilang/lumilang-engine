@@ -113,9 +113,12 @@ _Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record
 #include "lumilang_tree_shapes.inc"     /* its types, which the tree's state holds */
 #undef TREE_SHAPES_TYPES
 
+/* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
+typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
+
 /* The page shown last (1 + its record; 0 none) and how far every list its show adds to had come before it: hidden
- * again, all past these goes (tree_unbuild). A show outside its records ends it. @req UI-15 */
-typedef struct { uint16_t record, count, lay, readings, icons, blocks, look, paint, grab, hosts, frames, copies, clips, shadows; } tree_page_t;
+ * again, all past these goes (tree_cut). A show outside its records ends it. @req UI-15 */
+typedef struct { uint16_t record; tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows; } tree_page_t;
 
 typedef struct tree_s {
     tree_node_t *n;
@@ -293,9 +296,6 @@ static tree_t *s_tree_list;                        /* the trees alive, the newes
  * document by name (a bound size, a picture, a bar's value, a grid) and for what the layout checks read (sizes,
  * places); no text, paint, press, look, hosted group, line or copy is made. */
 static bool s_tree_trial;
-
-/* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
-typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
 
 /* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, how far the lists it
  * adds to had come (all past these goes when it closes), and the records it read and let go of already, which count
