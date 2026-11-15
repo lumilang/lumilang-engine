@@ -2132,26 +2132,6 @@ static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t r
 #endif
 }
 
-/* Instance `node`'s text, of a text run's `record`, into `text` (a scratch of its own where NULL), and its `size`. */
-/* @cost O(bytes) per instance; as text_read */
-static void run_text_size(ctx_t *context, const shapes_t *group, const shape_st_t *record, lumiv_t node, char *text, lv_point_t *size)
-{
-    char own[LUMILANG_TEXT_MAX];
-    if (!text) text = own;
-    lumiv_t value = P(context, node, LUMIK_TEXT);
-    const char *shown = lumiv_ok(value) ? node_text(context, LUMIVV_LABEL, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
-    size_t length = shown ? strnlen(shown, UINT8_MAX) : 0u;
-    if (shown != text) memmove(text, shown ? shown : "", length);
-    text[length] = '\0';
-#ifndef LUMILANG_LVGL_MOCK
-    /* @lv-obj-del D1b run_instance_text.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> group_letter_space */
-    lv_text_get_size(size, text, shape_text_font(group, record->t.role), group_letter_space(group),
-                     group_line_space(group), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-#else
-    (void) group, (void) record, (void) size;
-#endif
-}
-
 /* Instance `placed` of a text run, in its scope: its text into `text` (LUMILANG_TEXT_MAX bytes, a scratch of its own where
  * NULL) and its box, the text's size centred on its `at`, as shape_text_read() and shape_text_place() make a record's;
  * with `texts`, the text and size that table keeps. Before the group's first layout the box is the size alone, as
@@ -2167,7 +2147,18 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
         lv_area_t kept = run_box(texts, record, instance);   /* instance 0's size is the record's: its text is kept */
         size = (lv_point_t) { kept.x2 - kept.x1 + 1, kept.y2 - kept.y1 + 1 };
     } else {
-        run_text_size(context, group, record, node, text, &size);
+        char own[LUMILANG_TEXT_MAX];
+        if (!text) text = own;
+        lumiv_t value = P(context, node, LUMIK_TEXT);
+        const char *shown = lumiv_ok(value) ? node_text(context, LUMIVV_LABEL, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
+        size_t length = shown ? strnlen(shown, UINT8_MAX) : 0u;
+        if (shown != text) memmove(text, shown ? shown : "", length);
+        text[length] = '\0';
+#ifndef LUMILANG_LVGL_MOCK
+        /* @lv-obj-del D1b run_instance_text.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> group_letter_space */
+        lv_text_get_size(&size, text, shape_text_font(group, record->t.role), group_letter_space(group),
+                         group_line_space(group), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+#endif
     }
     placed->box = group->layout_width < 0 ? (lv_area_t) { 0, 0, size.x - 1, size.y - 1 }
                                           : shape_at_box(context, group, node, size.x, size.y, placed->i, placed->total);
@@ -5950,22 +5941,6 @@ static bool run_records(const shapes_t *group, uint16_t from, unsigned parts)
     return true;
 }
 
-/* The text runs of the `parts` templates from `from` that read no state, their texts and sizes read now, as an expanded
- * label's are (shape_text_init()): a layout then only places them (run_tabulate()'s `texts`). @req UI-59 */
-/* @cost O(parts x instances x bytes) per repeat; as run_tabulate */
-static void run_texts_read(shapes_t *group, uint16_t from, unsigned parts)
-{
-    ctx_t context;
-    shapes_ctx(group, shapes_state(group), &context);
-    for (uint16_t shape = from; shape < from + parts; shape++) {
-        const shape_st_t *record = &group->st[group->ord[shape]];
-        if (!st_text(record) || record->reads) continue;
-        shapes_run_t *table = run_table(group, record_run(group, record));
-        run_tabulate(&context, group, shape, table, NULL, 0);
-        table->kind = 0;   /* classified at the first layout, which knows the box */
-    }
-}
-
 /* A top-level repeat of lines, polygons, boxes and labels reading only its indexes, built as one template record a part
  * (instance 0), each part a run: its build is one instance's, whatever its count, and its instances are placed from it
  * when drawn, each instance's parts in turn. False, building nothing, where it is not such a repeat. @req UI-59 */
@@ -5983,12 +5958,19 @@ static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
     shapes_repeat(context, group, repeat, -1);   /* instance 0 */
     s_build_run = 0;
     if (run_records(group, from, parts)) {
-        for (unsigned part = 0; part < parts; part++) {   /* read at the first layout */
-            group_runs(group)[group->run_count++] = (shapes_run_t) { .varies = RV_LOOSE, .parts = (uint8_t) (part ? 0u : parts) };
-            const point_runs_t *runs = record_point_runs(group, &group->st[group->ord[from + part]]);
+        ctx_t reader;   /* a text run reading no state reads its texts and sizes now, as an expanded label (shape_text_init()) */
+        shapes_ctx(group, shapes_state(group), &reader);
+        for (unsigned part = 0; part < parts; part++) {   /* the rest is read at the first layout */
+            shapes_run_t *table = &group_runs(group)[group->run_count++];
+            *table = (shapes_run_t) { .varies = RV_LOOSE, .parts = (uint8_t) (part ? 0u : parts) };
+            const shape_st_t *record = &group->st[group->ord[from + part]];
+            const point_runs_t *runs = record_point_runs(group, record);
             for (uint8_t run = 0; runs && run < runs->count; run++) runs->run[run].compile->keep = true;   /* read by every layout: past the build (lumis_trim()) */
+            if (st_text(record) && !record->reads) {
+                run_tabulate(&reader, group, (uint16_t) (from + part), table, NULL, 0);
+                table->kind = 0;   /* classified at the first layout, which knows the box */
+            }
         }
-        run_texts_read(group, from, parts);
         return true;
     }
     for (uint16_t shape = dynamic; shape < group->n_dyn; shape++) line_draw_free(group->dyn[shape].ld);
