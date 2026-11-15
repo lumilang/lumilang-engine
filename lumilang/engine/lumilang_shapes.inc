@@ -3381,7 +3381,7 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
     int32_t reach = edge_reach(sh->paint.radius, sh->paint.border_w, &from, &to);
     if (!reach) return false;
     lv_area_t e[4];
-    for (int i = 0, n = edge_strips(&from, &to, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
+    for (int i = 0, n = edge_strips(&from, &to, reach, e); i < n; i++) dirty_add(d, &e[i]);
     return true;
 }
 

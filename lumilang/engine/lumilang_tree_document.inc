@@ -486,7 +486,7 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
  * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strip each moved
- * edge swept while the boxes overlap, and nothing of a leaf that paints nothing. @req UI-92 */
+ * edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
 /* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
@@ -494,22 +494,21 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
     int32_t shadow = tree_shadow_reach(at), reach = LV_MAX(tree_shape_reach(at), shadow);   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
     reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
     lv_area_increase(now, reach, reach);
-    if (!was) {
-        tree_inv(now);
-        return;
-    }
-    lv_area_increase(was, reach, reach);
-    bool overlap = was->x1 <= now->x2 && now->x1 <= was->x2 && was->y1 <= now->y2 && now->y1 <= was->y2;
-    int32_t edge = shadow || !overlap ? 0 : tree_edge_reach(at, was, now);
-    if (edge && s_tree.n[at].first == TREE_NONE && !tree_box_paints(&s_tree.n[at])) return;
-    lv_area_t strip[4];
-    int strips = edge ? edge_strips(was, now, edge, 0, strip) : 0;
-    if (!strips) {
+    if (was) {
+        lv_area_increase(was, reach, reach);
+        bool apart = was->x1 > now->x2 || now->x1 > was->x2 || was->y1 > now->y2 || now->y1 > was->y2;   /* strips >= both boxes */
+        int32_t edge = shadow || apart ? 0 : tree_edge_reach(at, was, now);
+        lv_area_t strip[4];
+        int strips = edge ? edge_strips(was, now, edge, strip) : 0;
+        uint32_t swept = 0;
+        for (int i = 0; i < strips; i++) swept += line_area_px(&strip[i]);
+        if (strips && swept < line_area_px(was) + line_area_px(now)) {
+            for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
+            return;
+        }
         tree_inv(was);
-        tree_inv(now);
-        return;
     }
-    for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
+    tree_inv(now);
 }
 
 /* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
