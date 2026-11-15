@@ -287,14 +287,11 @@ static TREE_LEAF void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_ar
     }
 }
 
-/* How far record `at` draws: its box grown by its press look, a slider's knob, a line's or an arc's edge and a fitted
- * picture's overhang, or by its shadow's room where that is more, as its object's ext draw size has it. */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_shadow_reach */
+/* How far record `at` draws: its box grown by its press look's `grow` and by what it draws past its box. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_reach_past */
 static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_t *reach)
 {
-    const tree_node_t *record = &s_tree.n[at];
-    int32_t own = grow + tree_knob_draw_reach(record) + tree_shape_reach(at) + tree_fit_reach(record);   /* shapes: a line's or an arc's ext draw size; layout: a fitted picture's */
-    int32_t past = LV_MAX(own, s_tree_compose.shadow_reach(at));   /* compose: a shadow's */
+    int32_t past = tree_reach_past(at, grow);
     *reach = *box;
     lv_area_increase(reach, past, past);
 }
