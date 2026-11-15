@@ -13,21 +13,21 @@ enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
     const char *key;
     uint8_t kind;
-    uint8_t node;   /* the value's node in s_g_doc as global_refresh() wrote it; 0: not in it */
+    uint8_t node;   /* the value's node in s_global_document as global_refresh() wrote it; 0: not in it */
     uint8_t length;
     union { double num; char str[LUMILANG_GLOBAL_STR]; } v;
 } global_t;
 static global_t s_global[LUMILANG_GLOBAL_MAX];
 static uint8_t  s_n_global;
-static uint32_t s_g_want;    /* bit i: the screen's document declares s_global[i] */
-static uint32_t s_g_moved;   /* the key buckets of the wanted values moved since the last apply (global_store) */
-static bool     s_g_stale;   /* the values tree is behind */
-static luminode_doc_t *s_g_doc;
-static void   (*s_g_want_cb)(void);
-static uint64_t s_g_noted;            /* the document whose missing keys were last logged */
-static int      s_g_patches;          /* lumilang_values_debug() */
+static uint32_t s_global_want;    /* bit i: the screen's document declares s_global[i] */
+static uint32_t s_global_moved;   /* the key buckets of the wanted values moved since the last apply (global_store) */
+static bool     s_global_stale;   /* the values tree is behind */
+static luminode_doc_t *s_global_document;
+static void   (*s_global_want_callback)(void);
+static uint64_t s_global_noted;            /* the document whose missing keys were last logged */
+static int      s_global_patches;          /* lumilang_values_debug() */
 
-_Static_assert(LUMILANG_GLOBAL_MAX < KEY_BUCKETS, "s_g_want is a bit a slot, and a slot's key bucket 1 + its index");
+_Static_assert(LUMILANG_GLOBAL_MAX < KEY_BUCKETS, "s_global_want is a bit a slot, and a slot's key bucket 1 + its index");
 
 /* @cost O(slots) per call; slots <= LUMILANG_GLOBAL_MAX */
 static global_t *global_slot(const char *key, unsigned len)
@@ -74,21 +74,21 @@ static int global_member(char *out, size_t cap, const global_t *g, bool first)
 /* @cost O(slots x len) per refresh; slots <= LUMILANG_GLOBAL_MAX, len <= LUMILANG_GLOBAL_STR; as global_member */
 static void global_refresh(void)
 {
-    if (!s_g_stale) return;
+    if (!s_global_stale) return;
     char text[LUMILANG_GLOBAL_MAX * (LUMILANG_NAME_LENGTH + 2 * LUMILANG_GLOBAL_STR + 8) + 2];
     size_t at = 0;
     text[at++] = '{';
     for (const global_t *slot = s_global; slot < s_global + s_n_global; slot++)
         if (slot->kind != G_UNSET) at += (size_t) global_member(text + at, sizeof text - at, slot, at == 1);
     text[at++] = '}';
-    luminode_free(s_g_doc);
-    s_g_doc = at > 2 ? luminode_parse(text, at, NULL) : NULL;
-    uint16_t node = s_g_doc ? luminode_first(s_g_doc, luminode_root(s_g_doc)) : 0;
+    luminode_free(s_global_document);
+    s_global_document = at > 2 ? luminode_parse(text, at, NULL) : NULL;
+    uint16_t node = s_global_document ? luminode_first(s_global_document, luminode_root(s_global_document)) : 0;
     for (global_t *slot = s_global; slot < s_global + s_n_global; slot++) {   /* the members, in slot order */
         slot->node = slot->kind != G_UNSET ? (uint8_t) node : 0;
-        if (slot->node) node = luminode_next(s_g_doc, node);
+        if (slot->node) node = luminode_next(s_global_document, node);
     }
-    s_g_stale = false;
+    s_global_stale = false;
 }
 
 /* A name a document declares in `globals`: the host's value, else the declared default. `*bucket` is the key bucket the
@@ -98,9 +98,9 @@ static bool global_of(lumiv_t globals, const char *name, unsigned length, lumiv_
 {
     lumiv_t declared = global_decl(globals, name, length);
     if (!lumiv_ok(declared)) return false;
-    const global_t *slot = s_g_doc ? global_slot(name, length) : NULL;
+    const global_t *slot = s_global_document ? global_slot(name, length) : NULL;
     bool fed = slot && slot->node;
-    *out = fed ? lumiv_of(s_g_doc, slot->node) : declared;
+    *out = fed ? lumiv_of(s_global_document, slot->node) : declared;
     *bucket = fed ? (uint8_t) (1 + (slot - s_global)) : 0;
     return true;
 }
@@ -119,14 +119,14 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
     global_refresh();
     if (!screen) return;   /* a sheet reads what is there; the screen's document says what is fed */
     uint32_t want = global_want_of(decl);
-    if (want != s_g_want) {
-        s_g_want = want;
-        if (s_g_want_cb) s_g_want_cb();
+    if (want != s_global_want) {
+        s_global_want = want;
+        if (s_global_want_callback) s_global_want_callback();
     }
-    s_g_moved = 0;
+    s_global_moved = 0;
     global_refresh();   /* what the host fed on hearing it */
-    if (fp == s_g_noted || !lumiv_is_obj(decl)) return;
-    s_g_noted = fp;
+    if (fp == s_global_noted || !lumiv_is_obj(decl)) return;
+    s_global_noted = fp;
     LUMIV_FOREACH(m, decl) {
         unsigned len = 0;
         const char *k = luminode_key_span(m.d, m.h, &len);
@@ -156,7 +156,7 @@ static global_t *global_take(const char *key, bool copy)
     g->kind = G_UNSET;
     g->node = 0;
     g->length = (uint8_t) len;
-    if (global_is(owned_globals(), key, (unsigned) len)) s_g_want |= 1u << s_n_global;
+    if (global_is(owned_globals(), key, (unsigned) len)) s_global_want |= 1u << s_n_global;
     s_n_global++;
     return g;
 }
@@ -177,9 +177,10 @@ static bool global_store(const char *key, bool copy, uint8_t kind, double number
     entry->kind = kind;
     if (kind == G_NUM) entry->v.num = number;
     if (kind == G_STR) strcpy(entry->v.str, text);
-    s_g_stale = true;
+    s_global_stale = true;
     unsigned slot = (unsigned) (entry - s_global);
-    if (s_g_want & (1u << slot)) s_g_moved |= 1u << (1 + slot) | (was_fed != (kind != G_UNSET));   /* as global_of notes */
+    if (s_global_want & (1u << slot))   /* the buckets global_of notes */
+        s_global_moved |= 1u << (1 + slot) | (was_fed != (kind != G_UNSET));
     return true;
 }
 
@@ -194,10 +195,10 @@ bool lumilang_value_clear(const char *key) { return global_store(key, false, G_U
 bool lumilang_value_wanted(const char *key)
 {
     global_t *g = key ? global_slot(key, (unsigned) strlen(key)) : NULL;
-    return g && (s_g_want & (1u << (g - s_global)));
+    return g && (s_global_want & (1u << (g - s_global)));
 }
 
-void lumilang_values_on_want(void (*cb)(void)) { s_g_want_cb = cb; }
+void lumilang_values_on_want(void (*callback)(void)) { s_global_want_callback = callback; }
 
 #ifndef ESP_PLATFORM
 /* @cost O(members x slots + len) per call; members = the object's keys, slots <= LUMILANG_GLOBAL_MAX, len = the JSON's bytes */
@@ -228,5 +229,5 @@ int lumilang_values_set_json(const char *json)
 int lumilang_values_debug(int *n_keys)
 {
     *n_keys = s_n_global;
-    return s_g_patches;
+    return s_global_patches;
 }
