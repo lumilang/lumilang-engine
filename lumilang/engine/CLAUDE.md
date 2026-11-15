@@ -30,6 +30,7 @@ edit its entry in the same commit.
   sample is 32-bit integer or fixed point; single float only outside those paths. `tools/mathhelpers.py` holds
   the helper calls left to `tools/math-helpers.json`, which only shrinks, and fails on any int64 helper (`__*di3`)
   in `lumilang.c` or one in LumiLang's other objects that the list's `int64_objects` does not name.
+  `mathhelpers.py int64` runs the int64 rule alone, as a CI step with its own exit status.
 
 ## Layers
 
