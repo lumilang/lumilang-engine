@@ -188,7 +188,8 @@ static int32_t tree_sweep_end(tree_node_t *r)
 static void tree_sweep(tree_node_t *r, int32_t to)
 {
     if (to == record_get_scroll(r)) return;
-    lv_display_t *display = lv_obj_get_display(s_tree.root);
+    /* @lv-obj-del FW1 tree_sweep.arm: lv_obj_get_display -> lv_display_get_default */
+    lv_display_t *display = lv_display_get_default();
     int32_t side = tree_scroll_down(r) ? lv_display_get_vertical_resolution(display) : lv_display_get_horizontal_resolution(display);
     lv_anim_t sweep;
     lv_anim_init(&sweep);
