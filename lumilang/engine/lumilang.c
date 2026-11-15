@@ -134,13 +134,11 @@ static const group_hooks_t s_group_hooks = {
 };
 static const tree_compose_hooks_t s_tree_compose = {
     .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .clip_of = tree_clip_of,
-    .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw,
+    .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw, .copy_moved = tree_copy_moved,
 };
 static const tree_looks_hooks_t s_tree_looks = {
     .relayout = tree_relayout, .timer_run = tree_timer_run, .window = tree_virt_window,
-#if LUMILANG_TREE_REFR
     .refr_whole_screen = tree_refr_whole_screen,
-#endif
 };
 static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
 static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost };
@@ -1634,7 +1632,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
     recolour_tree(lv_layer_top(), &r);
     recolour_tree(lv_layer_sys(), &r);
     recolour_records(&r);
-    lv_refr_now(NULL);
+    lumilang_refresh_now();
     return false;
 }
 
@@ -1914,10 +1912,7 @@ static void layer_plane_event(lv_event_t *event)
             if (tree) tree_leave(was);
         }
     } else if (code == LV_EVENT_DRAW_MAIN) {
-        for (int layer = LV_MAX(layer_cover(), 0); layer < s_layers.count; layer++) {
-            tree_t *tree = layer_tree(layer);
-            if (tree) tree_sheet_on(tree, event);
-        }
+        layers_draw(lv_event_get_layer(event));   /* LVGL's walk: a screen with no record tree */
     } else if (s_layers.pressed) {
         tree_t *tree = layer_tree(s_layers.pressed - 1);
         if (tree) tree_sheet_on(tree, event);
@@ -2026,6 +2021,21 @@ void lumilang_redraw(void)
 {
     int width, height;
     if (lumilang_display_size(&width, &height)) lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
+}
+
+/* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per call; as refresh_frame_cb */
+void lumilang_refresh_now(void)
+{
+    lv_anim_refr_now();
+    lv_timer_t *timer = refresh_take(lv_display_get_default());
+    if (timer) refresh_frame_cb(timer);
+}
+
+void lumilang_refresh_pause(bool paused)
+{
+    lv_timer_t *timer = refresh_take(lv_display_get_default());
+    if (timer && paused) lv_timer_pause(timer);
+    else if (timer) lv_timer_resume(timer);
 }
 
 lumilang_guard_t lumilang_guard(void)

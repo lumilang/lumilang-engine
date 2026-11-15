@@ -124,7 +124,6 @@ static void tree_drop(tree_t *tree, bool unhook)
 /* @cost O(trees x areas) per call; as tree_refr_own over the trees alive */
 static void tree_refr_take(tree_t *tree)
 {
-#if LUMILANG_TREE_REFR
     for (tree_t *other = s_tree_list, *next; other; other = next) {
         next = other->next;
         if (other == tree || !other->refr_owned) continue;
@@ -136,9 +135,6 @@ static void tree_refr_take(tree_t *tree)
     tree_refr_own(true);
     tree_timer_run();
     tree_leave(was);
-#else
-    (void) tree;
-#endif
 }
 
 /* The entered tree's first records' room and what every record inherits from `from`. */
@@ -260,7 +256,6 @@ static bool tree_covers_delete(const lv_obj_t *screen)
 /* What the tree asks of the entry part when its screen goes: forget the document (on_screen_deleted(), set in lumilang.c). */
 static const lv_event_cb_t s_tree_screen_gone;
 
-#ifndef LUMILANG_LVGL_MOCK
 /* The codes tree_root_event acts on: its one descriptor hears every code of its object, as a descriptor each took 12 B of the pool. */
 static inline __attribute__((always_inline)) bool tree_root_hears(lv_event_code_t code)   /* a call on every screen event costs more than the test */
 {
@@ -270,29 +265,13 @@ static inline __attribute__((always_inline)) bool tree_root_hears(lv_event_code_
     default: return false;
     }
 }
-#endif
-
-/* The entered sheet's container moved or resized since its records were laid out (a pane under its scrolled track, a
- * turned display): laid out again in its box. LVGL repaints the container's boxes, before and after, itself. */
-/* @cost O(nodes x depth) per move; as tree_layout_all, only when the box moved */
-static void tree_container_follow(void)
-{
-    lv_area_t now, *room = sheet_room(s_tree.doc);
-    lv_obj_get_content_coords(s_tree.root, &now);
-    if (!room || !memcmp(&now, room, sizeof now)) return;
-    *room = now;
-    tree_layout_all();
-    tree_copy_moved();   /* compose: every copy is stale */
-}
 
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
 /* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tlook_carry_going, tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
 static void tree_root_on(tree_t *tree, lv_event_t *event)
 {
     lv_event_code_t code = lv_event_get_code(event);
-#ifndef LUMILANG_LVGL_MOCK
     if (!tree_root_hears(code)) return;
-#endif
     if (code == LV_EVENT_DELETE) {
         if (!tree_contained(tree)) tlook_carry_going(tree);   /* looks: for the build that replaces a screen */
         tree_drop(tree, false);
@@ -300,16 +279,12 @@ static void tree_root_on(tree_t *tree, lv_event_t *event)
         return;
     }
     if (tree->dead) return;
-#ifndef LUMILANG_LVGL_MOCK
     if (code == LV_EVENT_SCREEN_LOADED) {
         tree_refr_take(tree);
         return;
     }
-#endif
     tree_t *was = tree_enter(tree);
-#ifndef LUMILANG_LVGL_MOCK
     if (code == LV_EVENT_SCREEN_UNLOADED) tree_refr_own(false);
-#endif
     if (tree_live(tree)) {
         if (code == LV_EVENT_DRAW_MAIN) tree_draw_cb(event);
         else if (code == LV_EVENT_HIT_TEST) tree_hit_test(event);
@@ -322,7 +297,6 @@ static void tree_root_on(tree_t *tree, lv_event_t *event)
 /* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_root_on */
 static void tree_root_event(lv_event_t *event) { tree_root_on(lv_event_get_user_data(event), event); }
 
-#ifndef LUMILANG_LVGL_MOCK
 /* A sheet's container: laid out again when its box moved, then as a screen's object, whose events skip that test. */
 /* @cost O(nodes x depth) per event; as tree_container_follow and tree_root_on */
 static void tree_sheet_on(tree_t *tree, lv_event_t *event)
@@ -338,7 +312,6 @@ static void tree_sheet_on(tree_t *tree, lv_event_t *event)
 
 /* @cost O(nodes x depth) per event; as tree_sheet_on */
 static void tree_sheet_event(lv_event_t *event) { tree_sheet_on(lv_event_get_user_data(event), event); }
-#endif
 
 /* The entered tree hung on its one object; a screen shown already takes the refresh, else when it loads. A sheet's
  * container is drawn and pressed through LVGL's walk of the layer it is on, and the refresh stays the screen's. */
@@ -351,10 +324,6 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
     if (contained && !lv_obj_is_clickable(parent)) lv_obj_add_flag(parent, LV_OBJ_FLAG_ADV_HITTEST);   /* blank parts let a press through: tree_hit_test() */
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
-#ifndef LUMILANG_LVGL_MOCK
     lv_obj_add_event_cb(parent, contained ? tree_sheet_event : tree_root_event, LV_EVENT_ALL, tree);
     if (parent == lv_screen_active()) tree_refr_take(tree);
-#else
-    tree_refr_take(tree);
-#endif
 }

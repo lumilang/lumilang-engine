@@ -643,7 +643,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     uint32_t frames0, visits0;
     (void) lumilang_looks_debug(&n0, &n0, &frames0, &visits0, &n0);
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
