@@ -30,7 +30,6 @@ void host_clock_set_us(int64_t us);
 
 static int64_t s_ms;
 static lv_display_t *s_disp;
-static lv_indev_t *s_ptr;
 static lv_point_t s_at;
 static bool s_down;
 static uint8_t *s_buf;
@@ -98,11 +97,9 @@ static void frames(int count)
     }
 }
 
-static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
+static void pointer_read(void)
 {
-    (void) indev;
-    data->point = s_at;
-    data->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    lumilang_input(s_at.x, s_at.y, s_down, lv_tick_get());
 }
 
 static void setup(void)
@@ -124,11 +121,6 @@ static void setup(void)
     lv_display_set_flush_cb(s_disp, flush_ready);
     lv_display_set_buffers(s_disp, s_buf, s_buf + band, (uint32_t) band, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_default(s_disp);
-    s_ptr = lv_indev_create();
-    lv_indev_set_type(s_ptr, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(s_ptr, pointer_read);
-    lv_indev_set_mode(s_ptr, LV_INDEV_MODE_EVENT);
-    lv_indev_set_display(s_ptr, s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(DPI);
     lumilang_set_shape("rect");
@@ -162,14 +154,14 @@ static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int ste
 {
     s_at = (lv_point_t) { x0, y0 };
     s_down = true;
-    lv_indev_read(s_ptr);
+    pointer_read();
     for (int step = 1; step <= steps; step++) {
         s_at = (lv_point_t) { x0 + dx * step / steps, y0 + dy * step / steps };
-        lv_indev_read(s_ptr);
+        pointer_read();
         frames(1);
     }
     s_down = false;
-    lv_indev_read(s_ptr);
+    pointer_read();
     frames(1);
     lumilang_refresh_now();
 }
@@ -278,7 +270,7 @@ static void sequence_setup(void)
     done = true;
     lumilang_focus_start(false, true);
     lumilang_on_event(event_seen);
-    lumilang_refresh_pause(true);   /* drawn once a step, by refresh(): a 3D scene is slow */
+    lv_timer_pause(lv_display_get_refr_timer(s_disp));   /* drawn once a step, by refresh(): a 3D scene is slow */
 }
 
 static void layouts_bounded(uint32_t before)
@@ -389,7 +381,7 @@ static void finger(lv_point_t point, bool down)
 {
     s_at = point;
     s_down = down;
-    lv_indev_read(s_ptr);
+    pointer_read();
 }
 
 static void tap_at(lv_point_t point)
@@ -431,7 +423,7 @@ static void hold(const char *text)
     for (long held = 0; held < ms && s_frames_left > 0; held += 200) {
         unsigned before = s_events + lumilang_set_debug_writes();
         advance(1, 200);
-        lv_indev_read(s_ptr);
+        pointer_read();
         acted += s_events + lumilang_set_debug_writes() != before;
     }
     finger(point, false);
