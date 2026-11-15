@@ -47,7 +47,6 @@ enum { S3T_NONE, S3T_BOX, S3T_PRISM, S3T_EXTRUDE, S3T_FACE, S3T_LINE, S3T_BILL, 
 enum { S3F_OPEN = 1, S3F_VIS = 2, S3F_UNDER = 4 };   /* UNDER: a decal covers all of it, so it is not filled */
 
 typedef struct { int16_t x, y; } s3_pt_t;
-typedef struct { int16_t x1, y1, x2, y2; } s3_box_t;   /* content px, x2 < x1: nothing */
 
 /* One face of a solid, or a decal's only face: its vertices in g->idx, its outward normal in the item's frame. */
 typedef struct {
@@ -136,7 +135,7 @@ typedef struct s3_s {
     s3_face_t *face;
     uint16_t *idx, *ord;           /* ord: top-level items in draw order */
     uint16_t *sort_tmp;            /* the depth sort's merge buffer, as long as ord */
-    s3_box_t *reach;               /* beside ord: what ord[o] and its decals paint, so a band skips them whole */
+    area16_t *reach;               /* content px, x2 < x1: nothing; beside ord: what ord[o] and its decals paint, so a band skips them whole */
     s3_dyn_t *dyn;
     s3_bill_t *bill;
     s3_flow_t *flow;
@@ -2004,7 +2003,7 @@ static void s3_side(s3_t *g, s3_item_t *it)
 }
 
 /* `box` joined to `reach`, clamped to int16 (a point off any glass is clamped there already, a margin may pass it). */
-static void s3_reach_add(s3_box_t *reach, const lv_area_t *box)
+static void s3_reach_add(area16_t *reach, const lv_area_t *box)
 {
     int32_t x1 = LV_MAX(box->x1, INT16_MIN), y1 = LV_MAX(box->y1, INT16_MIN);
     int32_t x2 = LV_MIN(box->x2, INT16_MAX), y2 = LV_MIN(box->y2, INT16_MAX);
@@ -2012,7 +2011,7 @@ static void s3_reach_add(s3_box_t *reach, const lv_area_t *box)
         x1 = LV_MIN(x1, reach->x1); y1 = LV_MIN(y1, reach->y1);
         x2 = LV_MAX(x2, reach->x2); y2 = LV_MAX(y2, reach->y2);
     }
-    *reach = (s3_box_t) { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
+    *reach = (area16_t) { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
 }
 
 /* Every item framed in draw order; what changed added to `dirty`, and each top item's reach. */
@@ -2022,7 +2021,7 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
     for (uint16_t o = 0; o < g->n_ord; o++) {
         uint16_t top = g->ord[o];
         bool hid = g->item[top].hidden;
-        g->reach[o] = (s3_box_t) { 0, 0, -1, -1 };
+        g->reach[o] = (area16_t) { 0, 0, -1, -1 };
         for (uint16_t k = top; k <= top + g->item[top].kids; k++) {
             s3_item_t *it = &g->item[k];
             uint32_t sig;
@@ -2147,7 +2146,8 @@ static void s3_settle_cb(lv_timer_t *t)
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_settles++;
 #endif
-    shapes_dirty_t d = { .n = 0 };
+    shapes_dirty_t d;
+    d.n = 0;
     for (uint16_t k = 0; k < g->n_item; k++) {   /* what drew faces: lines and boxes drew as ever */
         const s3_item_t *it = &g->item[k];
         if (it->kind != S3_LINE && it->kind != S3_BILL && !it->hidden && it->drawn.x2 >= it->drawn.x1) dirty_add(&d, &it->drawn);
@@ -2211,7 +2211,8 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     if (moved || all) s3_flow_pts(g);
     s3_under(g, turned);
     if (turned) s3_turned(g);
-    shapes_dirty_t dirty = { .n = 0 };
+    shapes_dirty_t dirty;
+    dirty.n = 0;
     s3_frame_all(g, all, cs, sn, &dirty);
     if (g->pub_due) s3_pub_arm(g);
     if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */
@@ -2450,7 +2451,7 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
     group_coords(g->host, NULL, &cc);
     const lv_area_t *clip = &layer->_clip_area;
     for (uint16_t o = 0; o < g->n_ord; o++) {
-        const s3_box_t *reach = &g->reach[o];
+        const area16_t *reach = &g->reach[o];
         if (reach->x2 < reach->x1 || reach->x1 + cc.x1 > clip->x2 || reach->x2 + cc.x1 < clip->x1
             || reach->y1 + cc.y1 > clip->y2 || reach->y2 + cc.y1 < clip->y1) continue;   /* nothing of it in this band */
         s3_draw_item(g, layer, &cc, g->ord[o]);
@@ -2653,7 +2654,7 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     const size_t sz[] = { sizeof(s3_t), sizeof(shapes_t), n[S3N_ITEMS] * sizeof(s3_item_t), n[S3N_VERTS] * sizeof(int16_t[3]),
                           n[S3N_VERTS] * sizeof(s3_pt_t), n[S3N_FACES] * sizeof(s3_face_t), n[S3N_IDX] * sizeof(uint16_t),
                           n[S3N_TOPS] * sizeof(uint16_t), n[S3N_DYN] * sizeof(s3_dyn_t), n[S3N_BILLS] * sizeof(s3_bill_t),
-                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(s3_box_t), n[S3N_TOPS] * sizeof(uint16_t),
+                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(area16_t), n[S3N_TOPS] * sizeof(uint16_t),
                           n[S3N_TEXTS] * sizeof(scene_text_t) };
     size_t off[sizeof sz / sizeof sz[0]], at = 0;
     for (unsigned i = 0; i < sizeof sz / sizeof sz[0]; i++) {
@@ -2673,7 +2674,7 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     g->dyn = (s3_dyn_t *) (b + off[8]);
     g->bill = (s3_bill_t *) (b + off[9]);
     g->flow = (s3_flow_t *) (b + off[10]);
-    g->reach = (s3_box_t *) (b + off[11]);
+    g->reach = (area16_t *) (b + off[11]);
     g->sort_tmp = (uint16_t *) (b + off[12]);
     g->texts = (scene_text_t *) (b + off[13]);
     return g;
