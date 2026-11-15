@@ -10,8 +10,8 @@
 #ifdef TREE_FOCUS_STATE
 /* ----------------------------------------------------------------------------------- the focused record (focus) -- */
 
-/* A stop the keys can reach: an object of the group, or a record of a tree (`obj` NULL). */
-typedef struct { lv_obj_t *obj; tree_t *tree; uint16_t record; } focus_stop_t;
+/* A stop the keys can reach: a record of a tree. */
+typedef struct { tree_t *tree; uint16_t record; } focus_stop_t;
 
 /* The one record focus is on, whether a key put it there (LV_STATE_FOCUS_KEY: the ring shows) and the screen whose
  * trees hold stops (focus_end's). */
@@ -146,7 +146,7 @@ static bool tree_focus_came(void)
     return came;
 }
 
-static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }
+static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, 0 }; }
 
 /* Whether a tree's stops are on the list: alive, with records, on the screen focus_end named, or a sheet's held. */
 static bool tree_focus_holds(const tree_t *tree)
@@ -180,7 +180,7 @@ static focus_stop_t tree_focus_at(uint32_t index)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next)
         for (uint16_t at = 0; tree_focus_holds(tree) && at < tree->count; at++)
-            if ((record_get_press_kind(&tree->n[at]) & TIN_STOP) && !index--) return (focus_stop_t) { NULL, tree, at };
+            if ((record_get_press_kind(&tree->n[at]) & TIN_STOP) && !index--) return (focus_stop_t) { tree, at };
     return tree_focus_none();
 }
 
@@ -222,9 +222,6 @@ static void tree_focus_coords(focus_stop_t stop, lv_area_t *area)
     tree_leave(was);
 }
 
-/* The object scrollers above a tree move for its stops: none, a whole document's tree is its screen. */
-static lv_obj_t *tree_focus_host(focus_stop_t stop) { (void) stop; return NULL; }
-
 /* @cost O(bytes) per call; as tree_node_id */
 static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap)
 {
@@ -238,7 +235,7 @@ static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap)
 /* The focused record, or none. */
 static focus_stop_t tree_focus_focused(void)
 {
-    return s_tree_focus.tree ? (focus_stop_t) { NULL, s_tree_focus.tree, s_tree_focus.record } : tree_focus_none();
+    return s_tree_focus.tree ? (focus_stop_t) { s_tree_focus.tree, s_tree_focus.record } : tree_focus_none();
 }
 
 /* A focused or edited state set or cleared on a record: its looks move (tree_state_set) and its box repaints for the ring. */
