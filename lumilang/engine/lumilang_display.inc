@@ -128,14 +128,14 @@ int lumilang_density(void)
 SURFACE_INLINE lv_display_t *surface_display(void) { return lv_display_get_default(); }
 SURFACE_INLINE int32_t surface_width(void) { return lv_display_get_horizontal_resolution(NULL); }
 SURFACE_INLINE int32_t surface_height(void) { return lv_display_get_vertical_resolution(NULL); }
-SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }
+/* @lv-obj-del UL1 surface_layout: lv_obj_update_layout -> surface_area */
+/* @lv-obj-del SF1 surface_room: lv_obj_get_content_coords -> surface_area */
+SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }   /* every layer's room too */
 SURFACE_INLINE void surface_dirty(const lv_area_t *area) { lv_inv_area(NULL, area); }
+SURFACE_INLINE void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
 SURFACE_INLINE lv_obj_t *surface_screen(void) { return lv_screen_active(); }
 SURFACE_INLINE lv_obj_t *surface_top(void) { return lv_layer_top(); }
 SURFACE_INLINE bool surface_shows(const lv_obj_t *screen) { return screen && screen == lv_screen_active(); }
-/* A sheet's container, LVGL's until step9's containers: laid out now, and its content box. */
-/* @lv-obj-del UL1 surface_layout: lv_obj_update_layout -> surface_room */
-SURFACE_INLINE void surface_room(const lv_obj_t *container, lv_area_t *room) { lv_obj_get_content_coords(container, room); }
 /* @lv-obj-del FJ1 tree_root_hook.arm: lv_obj_remove_flag -> surface_hook */
 /* A tree's object hears every event through `on`; LVGL neither scrolls nor presses it (presses are lumilang_input's). */
 SURFACE_INLINE void surface_hook(lv_obj_t *object, lv_event_cb_t on, void *tree)

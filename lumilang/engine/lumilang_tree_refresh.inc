@@ -221,13 +221,12 @@ static int layer_cover(void)
     return -1;
 }
 
-/* The entered sheet's container moved or resized since its records were laid out (a pane under its scrolled track, a
- * turned display): laid out again in its box. LVGL repaints the container's boxes, before and after, itself. */
+/* The entered layer's room, the glass, changed since its records were laid out (a turned display): laid out again. */
 /* @cost O(nodes x depth) per move; as tree_layout_all, only when the box moved */
 static void tree_container_follow(void)
 {
-    lv_area_t now, *room = sheet_room(s_tree.doc);
-    lv_obj_get_content_coords(s_tree.root, &now);
+    /* @lv-obj-del SF1 tree_container_follow.arm: lv_obj_get_content_coords -> surface_area */
+    lv_area_t now = surface_area(), *room = sheet_room(s_tree.doc);
     if (!room || !memcmp(&now, room, sizeof now)) return;
     *room = now;
     tree_layout_all();
