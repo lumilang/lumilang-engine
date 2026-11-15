@@ -187,7 +187,7 @@ struct luminode_doc {
     uint16_t         n;          /* nodes used, including the index-0 sentinel */
     uint16_t         n_unknown;
     uint16_t         node_chunks, pool_chunks;
-    uint32_t         serial;     /* one per parse: a cache keyed on a document knows it read this one */
+    uint32_t         serial;     /* one per parse and per luminode_drop(): a cache keyed on it knows its handles hold */
 };
 
 typedef uint16_t luminode_t_handle;
@@ -360,6 +360,11 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len);
 /* Find a member of an object by key id. 0 if absent. This is the operation
  * the representation exists for: an integer compare per member, no strcmp. */
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key);
+/* luminode_get(), also setting in `keys` (LUMINODE_KEY_WORDS words, one bit a key) the bit of every key `obj` states. */
+#define LUMINODE_KEY_WORDS 8u   /* a member's key is 8 bits */
+uint16_t luminode_get_keys(const luminode_doc_t *d, uint16_t obj, int key, uint32_t *keys);
+static inline bool luminode_keys_hold(const uint32_t *keys, int key)
+{ return (unsigned) key < LUMINODE_KEY_WORDS * 32u && (keys[(unsigned) key >> 5] >> ((unsigned) key & 31u) & 1u); }
 /* Member `name` (`len` bytes) of object `obj`, 0 if absent: by `key` when it is the format's word spelled exactly
  * (a word's members carry its id), else LUMIK_UNKNOWN and the members the document names compared as text. */
 uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len);
