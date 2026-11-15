@@ -43,6 +43,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.bound too: a row of a list in place past its array's end, hidden and kept for the array to grow back
  * into (tree_rows_fit()), as a list realised as it scrolls parks its slots past its window. */
 #define TREE_ROW_PARKED 0x0020u
+/* On tree_node_t.bound too: a container whose rows an `each` adds (tree_add_rows()), the one record a patch asks how
+ * its rows moved (tree_rows_fit()). */
+#define TREE_LIST 0x0010u
 /* On tree_node_t.bound as well: what else of the record its reader found to read the state, which a patch reads again:
  * its `hidden`, its text, its `disabled` or `checked`. */
 #define TREE_READS_HIDDEN 0x0800u
