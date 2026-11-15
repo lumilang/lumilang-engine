@@ -285,7 +285,6 @@ typedef struct {
     uint16_t *row565;         /* plain RGB565 at full opacity: the row's first pixel, its spans need no address or opacity work */
 } rast_target_t;
 
-#ifndef LUMILANG_LVGL_MOCK
 /* The 4x4 ordered threshold every dithered draw reads: a fill's ramp and marks, a glow's mix, two inks. */
 static const uint8_t PAINT_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 #define PAINT_BAYER_HELD 1
@@ -378,7 +377,6 @@ static void rast_span_put(const rast_target_t *t, int32_t x, int32_t y, int32_t 
     if (bpp == 2) rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
     else rast_span_888(row, n, t->color, a, bpp, t->cf == LV_COLOR_FORMAT_ARGB8888);
 }
-#endif
 
 /* A span LVGL draws, joined to the one before when it continues it at the same coverage. */
 struct rast_pend { int32_t x, y, n; lv_opa_t a; };
@@ -401,12 +399,10 @@ static void rast_pend_flush(const rast_target_t *t)
 /* @cost O(w) per span; w <= 800 px */
 static void rast_emit(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
-#ifndef LUMILANG_LVGL_MOCK
     if (t->base) {
         rast_span_put(t, x, y, n, a, lv_color_format_get_size(t->cf));
         return;
     }
-#endif
     struct rast_pend *p = t->pend;
     if (p->n && p->y == y && p->x + p->n == x && p->a == a) {
         p->n += n;
@@ -421,12 +417,10 @@ static void rast_emit(const rast_target_t *t, int32_t x, int32_t y, int32_t n, l
 /* @cost O(w) per span; w <= 800 px; bounded: the run loop and its scan share one sweep of the span */
 static void rast_span_slow(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
-#ifndef LUMILANG_LVGL_MOCK
     if (t->bpp) {
         rast_span_put(t, x, y, n, a, t->bpp);
         return;
     }
-#endif
     rast_clip_t *c = t->mask;
     if (!c || (y >= c->rect.y1 + c->rout && y <= c->rect.y2 - c->rout)) {
         rast_emit(t, x, y, n, a);
@@ -446,7 +440,6 @@ static void rast_span_slow(const rast_target_t *t, int32_t x, int32_t y, int32_t
     }
 }
 
-#ifndef LUMILANG_LVGL_MOCK
 /* Whether `t` is plain RGB565 (either byte order) in the layer's buffer at full opacity: rows written through t->row565. */
 /* Forced inline: a third caller (a lying label) outlined it, and every fill in every scene then paid the call. */
 __attribute__((always_inline))
@@ -460,13 +453,11 @@ static inline void rast_row_at(rast_target_t *t, int32_t y)
 {
     t->row565 = (uint16_t *) (t->base + (size_t) (y - t->clip.y1) * t->stride);
 }
-#endif
 
 /* Pixels [x, x+n) of the current row from the clip's left (x 0), n > 0, on a plain RGB565 target (t->row565). */
 /* @cost O(w) per span; w <= 800 px */
 static inline __attribute__((always_inline)) void rast_span_plain(const rast_target_t *t, int32_t x, int32_t n, lv_opa_t a)
 {
-#ifndef LUMILANG_LVGL_MOCK
     if (a <= LV_OPA_MIN) return;
     uint16_t *pixels = t->row565 + x;
     bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
@@ -476,34 +467,27 @@ static inline __attribute__((always_inline)) void rast_span_plain(const rast_tar
     }
     PIXEL_METER_SPAN(n);
     for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = a >= LV_OPA_MAX ? t->c16 : rast_mix565(t->c16, pixels[pixel], a);
-#else
-    (void) t; (void) x; (void) n; (void) a;
-#endif
 }
 
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
 /* @cost O(w) per span; w <= 800 px */
 static inline __attribute__((always_inline)) void rast_span(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
-#ifndef LUMILANG_LVGL_MOCK
     if (t->row565) {
         if (n > 0) rast_span_plain(t, x - t->clip.x1, n, a);
         return;
     }
-#endif
     if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
     if (a <= LV_OPA_MIN || n <= 0) return;
-#ifndef LUMILANG_LVGL_MOCK
     if (t->bpp == 2) {
         uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * 2;
         rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         return;
     }
-#endif
     rast_span_slow(t, x, y, n, a);
 }
 
-#if !LV_USE_OS && !defined(LUMILANG_LVGL_MOCK)
+#if !LV_USE_OS
 /* Whether a fill writes pixels of format `cf` itself: none of them has a palette. */
 static bool rast_format_direct(lv_color_format_t cf)
 {
@@ -517,7 +501,7 @@ static bool rast_format_direct(lv_color_format_t cf)
 /* @cost O(tasks) per fill; tasks = draw tasks queued on the layer this band */
 static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
 {
-#if LV_USE_OS || defined(LUMILANG_LVGL_MOCK)
+#if LV_USE_OS
     (void) layer; (void) t;
     return false;
 #else
@@ -707,9 +691,7 @@ static inline __attribute__((always_inline)) int32_t rast_walk_in(rast_row_t *r,
 static inline __attribute__((always_inline)) int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32_t j0,
                                                                   int32_t j1, int32_t sum)
 {
-#ifndef LUMILANG_LVGL_MOCK
     if (t->row565) return rast_walk_in(r, t, y, j0, j1, sum, true);
-#endif
     return rast_walk_in(r, t, y, j0, j1, sum, false);
 }
 
@@ -788,13 +770,9 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
 static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint16_t ne, int8_t in)
 {
-#ifndef LUMILANG_LVGL_MOCK
     bool plain = rast_plain(t);
-#endif
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
-#ifndef LUMILANG_LVGL_MOCK
         if (plain) rast_row_at(t, y);
-#endif
         r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
         r->t1 = r->run[0][1] = r->run[1][1] = -1;
         r->nt = 0;
@@ -808,7 +786,6 @@ static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_
 /* A row's crossings at its pixel centres, sorted, each with its edge's direction. */
 typedef struct { int32_t x; int8_t d; bool hard; } rast_cross_t;   /* hard: its edge a later polygon shares */
 
-#ifndef LUMILANG_LVGL_MOCK
 /* fg over bg at `level` quarters, by halving: (a & 0xF7DE) drops each channel's low bit so two add without a carry. */
 static inline uint16_t rast_quarter(uint16_t fg, uint16_t bg, int32_t level)
 {
@@ -844,7 +821,6 @@ static void rast_span_cheap(const rast_target_t *t, int32_t xl, int32_t xr, bool
     if (b >= a) rast_span_plain(t, a - t->clip.x1, b - a + 1, LV_OPA_COVER);
     rast_put_quarter(t, pr, hard_r && (xr & (RAST_PX - 1)) ? 4 : ((xr & (RAST_PX - 1)) + RAST_PX / 8) >> (RAST_FX - 2));
 }
-#endif
 
 typedef struct { int32_t x, rem, dq, dr, dy, y0, y1; int8_t d; bool hard; } rast_whole_edge_t;
 
@@ -923,27 +899,21 @@ static RAST_OWN_FRAME void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt
 {
     rast_whole_edge_t e[RAST_MAX_POINTS];
     uint8_t live = rast_whole_edges(t, pt, n, snap, e), active[RAST_MAX_POINTS], active_count = 0;
-#ifndef LUMILANG_LVGL_MOCK
     bool plain = rast_plain(t);
-#endif
     rast_cross_t c[RAST_MAX_POINTS];
     int32_t change = INT32_MIN;   /* the row where the edges crossing a row next change */
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
-#ifndef LUMILANG_LVGL_MOCK
         if (plain) rast_row_at(t, y);
-#endif
         if (y >= change) change = rast_whole_active(e, live, y, active, &active_count);
         uint8_t m = rast_whole_row(e, active, active_count, c);
         int32_t wind = 0;
         for (uint8_t i = 0; i + 1 < m; i++) {
             wind += c[i].d;
             if (!wind) continue;
-#ifndef LUMILANG_LVGL_MOCK
             if (t->cheap && t->row565) {
                 rast_span_cheap(t, c[i].x, c[i + 1].x, c[i].hard, c[i + 1].hard);
                 continue;
             }
-#endif
             /* pixels whose centre px*256+128 is in [c[i].x, c[i+1].x) */
             int32_t a = LV_MAX((c[i].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x1);   /* the first centre at or past x */
             int32_t b = LV_MIN((c[i + 1].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x2 + 1);
@@ -1013,7 +983,6 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     if (!t.bpp) rast_pend_flush(&t);
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
 /* A round cap's points from one side of a stroke round to the other: cos and sin of k*pi/(steps+1), k = 1..steps, in
  * Q15, a row for each step count stroke_cap_steps() picks; a `line`'s round caps read it. */
 static const struct { int16_t cosine; uint16_t sine; } STROKE_CAP[] = {
@@ -1085,4 +1054,3 @@ static void rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precis
     if (!n) return;
     rast_fill(layer, p, n, color, opa, 0, mask, -1);   /* convex, and wound so its inside sums negative */
 }
-#endif

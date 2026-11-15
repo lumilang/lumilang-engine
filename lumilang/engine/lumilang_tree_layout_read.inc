@@ -262,7 +262,7 @@ static bool tree_grid_read(ctx_t *context, tree_node_t *record, lumiv_t node, co
     return true;
 }
 
-/* `margin`, by margin_kept() as the objects read and refuse it. False: no room for its block. */
+/* `margin`, as margin_kept() reads and refuses it. False: no room for its block. */
 /* @cost O(1) per node; bounded: five keys */
 static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, const char *type_name, flow_t parent_flow)
 {

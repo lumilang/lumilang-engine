@@ -223,7 +223,6 @@ static void count_ignored_all(ctx_t *c, lumiv_t styles)
 
 /* ------------------------------------------------- reshaped boxes --- */
 
-#ifndef LUMILANG_LVGL_MOCK
 extern bool (*lv_obj_reshape_hook)(lv_obj_t *obj, const lv_area_t *from, const lv_area_t *to, bool after);   /* patches/lvgl/0004 */
 
 /* Whether `widget` has a draw hook of its own. */
@@ -294,9 +293,6 @@ static void reshape_hook(void)
 {
     lv_obj_reshape_hook = reshape_box;
 }
-#else
-static void reshape_hook(void) {}
-#endif
 
 /* ------------------------------------------------- one refresh per object -- */
 /* A sheet's container is themed exactly like a screen. */

@@ -12,10 +12,6 @@
 #ifndef LUMILANG_FILL
 #define LUMILANG_FILL 2
 #endif
-#ifdef LUMILANG_LVGL_MOCK
-#undef LUMILANG_FILL
-#define LUMILANG_FILL 0   /* the mock has no draw events: lumilang.c's decisions are tested without a fill */
-#endif
 /* A `box` in a `shapes` group whose class states `fill-glow` is a light this kernel draws; 0 draws it flat, named. */
 #if !defined(LUMILANG_LIGHTS) || !LUMILANG_FILL
 #undef LUMILANG_LIGHTS

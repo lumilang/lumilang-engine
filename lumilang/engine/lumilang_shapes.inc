@@ -921,7 +921,6 @@ static void run_pixels_load(const shapes_run_t *table, line_draw_t *line, uint32
         line->pt[point] = (lv_point_precise_t) { head[0] + near[2u * point], head[1] + near[2u * point + 1u] };
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* as its one caller, run_outside() */
 /* The box instance `instance`'s `points` pixels span, into `span`, read where a table keeps them from `head`
  * (run_pixels_head()). */
 /* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
@@ -939,7 +938,6 @@ static void run_pixels_span(const int16_t *head, uint8_t points, uint32_t instan
     }
     *span = (lv_area_t) { x1 + x, y1 + y, x2 + x, y2 + y };
 }
-#endif
 
 /* run_pixels_same() where both keep pixels. */
 /* @cost O(pts) per instance; as run_pixels_read */
@@ -2160,12 +2158,8 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
     if (shown != text) memmove(text, shown ? shown : "", length);
     text[length] = '\0';
     lv_point_t size = { 0, 0 };
-#ifndef LUMILANG_LVGL_MOCK
     /* @lv-obj-del D1b run_instance_text.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> lv_text_get_size */
     lv_text_get_size(&size, text, shape_text_font(group, record->t.role), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-#else
-    (void) record;
-#endif
     shape_at_box(context, group, node, size.x, size.y, placed->i, placed->total, &placed->box);
 }
 
@@ -3340,11 +3334,9 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
     const char *shown = lumiv_ok(text) ? node_text(context, LUMIVV_LABEL, text, scratch, sizeof scratch, NULL) : NULL;
     bool changed = shape_text_keep(group, record, shown ? shown : "", fresh);
     lv_point_t size = { 0, 0 };
-#ifndef LUMILANG_LVGL_MOCK
     /* @lv-obj-del D1b shape_text_read.arm: lv_obj_get_style_text_letter_space lv_obj_get_style_text_line_space -> lv_text_get_size */
     lv_text_get_size(&size, group->text + record->t.text, shape_text_font(group, record->t.role), 0, 0, LV_COORD_MAX,
                      LV_TEXT_FLAG_NONE);
-#endif
     record->x2 = to_i16(record->x1 + size.x - 1);
     record->y2 = to_i16(record->y1 + size.y - 1);
     return changed || was.t.role != record->t.role || !lv_color_eq(was.t.color, record->t.color) || was.t.opa != record->t.opa
@@ -4106,7 +4098,6 @@ LUMILANG_HOT static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *on
     return line_area_clip(&abs, clip) ? sh : NULL;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
 static uint32_t edge_hash(const shared_edge_t *k)
 {
     uint32_t h = (uint32_t) k->ax * 0x9E3779B1u ^ (uint32_t) k->ay * 0x85EBCA77u;
@@ -4565,26 +4556,6 @@ static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, cons
     h->n = ld->n;
     return true;
 }
-#else
-static void shapes_snap(shapes_t *g, const lv_area_t *cc) { (void) g; (void) cc; }
-static void shapes_snap_release(void) {}
-static void shapes_snap_forget(shapes_t *g) { (void) g; }
-typedef struct { uint8_t n; } held_fill_t;
-static void held_draw(held_fill_t *h, lv_layer_t *layer) { (void) h; (void) layer; }
-static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
-{
-    (void) h; (void) sh; (void) layer; (void) cc; (void) snap;
-    return false;
-}
-static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_area_t *clip) { (void) group, (void) content, (void) clip; }   /* lvmock: every band places its shapes */
-LUMILANG_HOT static shape_t *frame_in(const shapes_t *g, const struct shapes_frame *f, const frame_place_t *at, uint16_t k,
-                                   uint32_t t, shape_t *one, shape_ld_t *pts, const lv_area_t *cc, const lv_area_t *clip,
-                                   const run_paints_t *paints)
-{
-    (void) g, (void) f, (void) at, (void) k, (void) t, (void) one, (void) pts, (void) cc, (void) clip, (void) paints;
-    return NULL;
-}
-#endif
 
 /* Instance `instance` of run `shape` if it paints inside `clip`: as the refresh placed it (`paints` its run's), or placed
  * now without a frame. */
@@ -4610,7 +4581,6 @@ static inline uint32_t snap_slot(const shapes_t *group, uint16_t shape, const sh
     return run ? group->snap[shape] + instance : shape;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
 /* The run of `shape` when it is a template, else NULL. */
 static inline const shapes_rep_t *shape_run_of(const shapes_t *group, uint16_t shape)
 {
@@ -4734,7 +4704,6 @@ static void shapes_snap(shapes_t *group, const lv_area_t *content)
     free(slot);
     free(table.e);
 }
-#endif
 
 /* run_draw() of a text record, its font and colour read on the group; its `text` (NULL: none to draw), which stays
  * where it is until the refresh is drawn if `kept`, else is copied. */
@@ -4744,7 +4713,6 @@ static void shapes_snap(shapes_t *group, const lv_area_t *content)
 /* @lv-obj-del FH1 shape_text_draw.arm: lv_obj_get_style_text_decor lv_obj_get_style_text_opa lv_obj_init_draw_label_dsc -> none */
 static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, const shape_st_t *record, const char *text, bool kept, lv_layer_t *layer, const lv_area_t *content)
 {
-#ifndef LUMILANG_LVGL_MOCK
     lv_area_t box = { record->x1 + content->x1, record->y1 + content->y1, record->x2 + content->x1, record->y2 + content->y1 }, clip;
     if ((record->flags & ST_HIDDEN) || !text || !lv_area_intersect(&clip, &box, &layer->_clip_area)) return;
     lv_draw_label_dsc_t label;
@@ -4766,9 +4734,6 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
     label.text = text;
     label.text_static = kept;   /* a room moves only in an update, never while a refresh draws */
     draw_label_clipped(layer, &label, &box, &clip);
-#else
-    (void) group, (void) record, (void) text, (void) kept, (void) layer, (void) content;
-#endif
 }
 
 /* The shadow `shape` states, in the layer: a box's rounded rectangle, a line's capsule or an outline's hull. */
@@ -4976,7 +4941,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
     rast_release();
 }
 
-#if LUMILANG_CACHE_PART   /* groups draw directly where lvmock has no draw buffers or image draw, or an image has no external RAM */
+#if LUMILANG_CACHE_PART   /* groups draw directly where an image has no external RAM */
 /* lv_canvas_finish_layer()'s loop; shapes open no sub-layer. Drained per shape: the queued tasks live in LVGL's pool. */
 /* @cost O(tasks) per fill; tasks = draw tasks queued */
 static void cache_drain(lv_layer_t *layer)
