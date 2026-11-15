@@ -170,7 +170,7 @@ void lumilang_scroll_hold(bool hold)
 /* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_gather and tree_scroll_ends */
 unsigned lumilang_claims_at(int32_t x, int32_t y)
 {
-    tree_t *tree = tree_drawing(lv_screen_active());
+    tree_t *tree = surface_tree();
     if (!tree) return 0;
     tree_t *was = tree_enter(tree);
     tree_gather((lv_point_t) { x, y });
@@ -189,7 +189,7 @@ unsigned lumilang_claims_at(int32_t x, int32_t y)
 /* @cost O(trees + nodes x areas x areas) per call; as tree_drawing and tree_shift */
 void lumilang_screen_shift(int32_t dx)
 {
-    tree_t *tree = tree_drawing(lv_screen_active());
+    tree_t *tree = surface_tree();
     if (!tree || !tree->count) return;
     tree_t *was = tree_enter(tree);
     dx = tree_clamp(INT16_MIN, dx, INT16_MAX);
@@ -699,16 +699,12 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 
-/* Called once the screen is loaded and built, never before. build() hands each
- * node's id straight to lv_obj_set_user_data() and the dump reads it back, so
- * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
- * leaves those dangling, and it reads fine until something else allocates in
- * between: `espsim tree` reported names like "$E?$E?tle". */
+/* Called once the screen is loaded and built: records point into the document, so it must outlive the call. */
 /* @cost O(trees) per screen build; as tree_covers_delete */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
-    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
+        lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
 
     s_screen_described = true;   /* a build that gave up halfway never gets here */
@@ -1077,7 +1073,7 @@ static bool same_document(const char *json)
  * whose sheet caller must build. */
 static bool same_keys(void)
 {
-    return s_tracked_scr && s_tracked_scr == lv_screen_active() && s_have_last_report &&
+    return surface_shows(s_tracked_scr) && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
@@ -1263,13 +1259,6 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
 }
 
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
-
-/* The screen up is the retained document's, so it can be built again from that tree. */
-static bool retained_up(void)
-{
-    lv_obj_t *up = lv_screen_active();
-    return s_doc_owned && up && up == s_tracked_scr;
-}
 
 /* The retained document built again against a new state, its tree reused rather than its text parsed a second time
  * beside it (#3139); a refused build puts the previous state's screen back. @req DEV-3 @req DEV-9 */
@@ -1579,7 +1568,7 @@ static void recolour_records(const recolour_t *r)
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
-    if (s_doc_owned && s_tracked_scr == lv_screen_active()) {
+    if (retained_up()) {
         lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
         return true;
     }
@@ -1957,7 +1946,7 @@ static tree_t *pointer_target(lv_point_t point)
         tree_leave(was);
         if (takes) return tree;
     }
-    return tree_drawing(lv_screen_active());
+    return surface_tree();
 }
 
 /* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
