@@ -147,6 +147,8 @@ typedef struct {
     uint16_t pl;       /* payload: int16, pool offset, LUMIVV_*, or subtree size */
 } luminode_t;
 _Static_assert(sizeof(luminode_t) == 4, "luminode_t must stay compact");
+/* For the accessors -Os outlines though a call costs more than their loads. @req UI-163 */
+#define LUMINODE_INLINE static inline __attribute__((always_inline))
 static inline unsigned luminode_mt(const luminode_t *n) { return n->km >> 8; }
 static inline unsigned luminode_ky(const luminode_t *n) { return n->km & 0xFFu; }
 static inline void luminode_set_mt(luminode_t *n, unsigned m) { n->km = (uint16_t) ((n->km & 0xFFu) | m << 8); }
@@ -292,14 +294,14 @@ const char  *luminode_strerror(luminode_err_t e);
 /* The root value. 0 for an empty document. */
 static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 ? 1u : 0u; }
 
-static inline luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
+LUMINODE_INLINE luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
 { return &d->node[h >> LUMINODE_NODE_SHIFT][h & (LUMINODE_NODE_CHUNK - 1u)]; }
 static inline const char *luminode_pool_at(const luminode_doc_t *d, uint16_t off)
 { return (const char *) ((uintptr_t) d->pool[off >> LUMINODE_POOL_SHIFT] & ~(uintptr_t) 1)
          + (off & (LUMINODE_POOL_CHUNK - 1u)); }
 static inline const luminode_t *luminode_at(const luminode_doc_t *d, uint16_t h)
 { return luminode_nd(d, h); }
-static inline unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { return luminode_mt(luminode_at(d, h)); }
+LUMINODE_INLINE unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { return luminode_mt(luminode_at(d, h)); }
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }

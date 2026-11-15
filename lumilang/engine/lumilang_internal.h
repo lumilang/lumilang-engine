@@ -137,7 +137,7 @@ static lumiv_t lumis_param(lumiv_t v);
 /* `v`, or the value it names when it is a param read in an instance. */
 LUMIV_INLINE lumiv_t lumiv_val(lumiv_t v) { return v.s && v.d && v.h && luminode_type(v.d, v.h) == LUMIN_OBJECT ? lumis_param(v) : v; }
 
-static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
+LUMIV_INLINE bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
 static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
 static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
