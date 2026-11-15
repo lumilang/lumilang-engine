@@ -1094,7 +1094,7 @@
     "dragging",
     "edited"
   ],
-  "max_nodes": 180,
+  "max_nodes": 32767,
   "max_layers": 4,
   "each_max": 64,
   "pool_bytes": 86896,

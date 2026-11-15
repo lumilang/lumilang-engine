@@ -19,9 +19,12 @@ static int32_t ring_width(bool edited)
     return width < 2 ? 2 : width;
 }
 
-/* Shrinks the caller's `box`, the ring's own, to the band's place. `paper` is const: copied, it cost the host build two saved registers on every DRAW_POST. */
-static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t paper)
+/* The paper band inside the ring when `fill`, what the ring shows against, is too far from paper for `fg` alone to show
+ * (a black ring on a black fill changed no pixel); shrinks the caller's `box`, the ring's own, to the band's place. */
+static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t fill)
 {
+    lv_color_t paper = token_by_id(LUMIVV_BG);
+    if (LV_ABS((int) lv_color_brightness(fill) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
     lv_draw_rect_dsc_t band;
     lv_draw_rect_dsc_init(&band);
     band.bg_opa = LV_OPA_TRANSP;
@@ -30,10 +33,7 @@ static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int3
     band.border_width = width;
     band.border_side = LV_BORDER_SIDE_FULL;
     band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
-    box->x1 += width;
-    box->y1 += width;
-    box->x2 -= width;
-    box->y2 -= width;
+    lv_area_increase(box, -width, -width);
     lv_draw_rect(layer, &band, box);
 }
 
@@ -224,75 +224,3 @@ static void count_ignored_all(ctx_t *c, lumiv_t styles)
         if (lumiv_is_obj(comp)) count_ignored_styles(c, lumiv_get(comp, LUMIK_CLASSES));
 }
 
-/* ------------------------------------------------- reshaped boxes --- */
-
-extern bool (*lv_obj_reshape_hook)(lv_obj_t *obj, const lv_area_t *from, const lv_area_t *to, bool after);   /* patches/lvgl/0004 */
-
-/* Whether `widget` has a draw hook of its own. */
-/* @cost O(1) per call; bounded: a widget's event callbacks, a handful */
-static bool draw_hooked(lv_obj_t *widget)
-{
-    for (uint32_t handler_index = 0, handlers = lv_obj_get_event_count(widget); handler_index < handlers; handler_index++) {
-        uint32_t filter = lv_obj_get_event_dsc(widget, handler_index)->filter & ~(uint32_t) LV_EVENT_PREPROCESS;
-        if (filter == LV_EVENT_ALL || (filter >= LV_EVENT_DRAW_MAIN_BEGIN && filter <= LV_EVENT_DRAW_MAIN_END)) return true;
-    }
-    return false;
-}
-
-/* Whether `o` paints across its box: a gradient the change stretches, an image, a shadow, or its own drawing. */
-/* @cost O(1) per call; bounded: as draw_hooked */
-static bool paints_across(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
-{
-    const lv_part_t m = LV_PART_MAIN;
-    return draw_hooked(o) || !grad_holds(lv_obj_get_style_bg_grad_dir(o, m), a, b) || lv_obj_get_style_bg_image_src(o, m)
-        || (lv_obj_get_style_shadow_width(o, m) && lv_obj_get_style_shadow_opa(o, m) > LV_OPA_MIN)
-        || lv_obj_get_style_bitmap_mask_src(o, m);
-}
-
-/* Whether `o` is rotated, scaled or skewed: drawn over LVGL's transformed area, not its box. */
-static bool transformed(lv_obj_t *o)
-{
-    const lv_part_t m = LV_PART_MAIN;
-    return lv_obj_get_style_transform_rotation(o, m) || lv_obj_get_style_transform_scale_x(o, m) != LV_SCALE_NONE
-        || lv_obj_get_style_transform_scale_y(o, m) != LV_SCALE_NONE || lv_obj_get_style_transform_skew_x(o, m)
-        || lv_obj_get_style_transform_skew_y(o, m);
-}
-
-/* Whether `o` is drawn through a transform, a layer or a blend, which spread a change past its edges. */
-static bool drawn_through(lv_obj_t *o)
-{
-    const lv_part_t m = LV_PART_MAIN;
-    return transformed(o) || lv_obj_get_style_opa_layered(o, m) < LV_OPA_MAX
-        || lv_obj_get_style_blend_mode(o, m) != LV_BLEND_MODE_NORMAL;
-}
-
-/* How far in from an edge a plain box's pixels depend on where that edge is: its corner and border. 0: not a plain
- * box. */
-/* @cost O(1) per call; bounded: as draw_hooked */
-static int32_t plain_reach(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
-{
-    if (!lv_obj_check_type(o, &lv_obj_class) || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) || paints_across(o, a, b)
-        || drawn_through(o)) return 0;
-    int32_t r = held_radius(lv_obj_get_style_radius(o, LV_PART_MAIN), a, b);
-    return r < 0 ? 0 : LV_MAX(r, lv_obj_get_style_border_width(o, LV_PART_MAIN)) + 1;
-}
-
-/* A plain box resized or moved repaints only along the edges that moved; each call's invalidation is clipped to the
- * area the box holds then, so the two cover both sides. @req UI-92 */
-/* @cost O(1) per call; bounded: four edges */
-static bool reshape_box(lv_obj_t *o, const lv_area_t *from, const lv_area_t *to, bool after)
-{
-    (void) after;
-    if (lv_area_get_width(from) <= 1 || lv_area_get_height(from) <= 1) return false;   /* a first layout: nothing to save */
-    int32_t reach = plain_reach(o, from, to);
-    if (!reach) return false;
-    int32_t out = lv_obj_get_style_outline_width(o, LV_PART_MAIN) + LV_MAX(lv_obj_get_style_outline_pad(o, LV_PART_MAIN), 0) + 1;
-    lv_area_t e[4];
-    for (int i = 0, n = edge_strips(from, to, reach, out, e); i < n; i++) lv_obj_invalidate_area(o, &e[i]);
-    return true;
-}
-
-static void reshape_hook(void)
-{
-    lv_obj_reshape_hook = reshape_box;
-}
