@@ -459,12 +459,12 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
     }
 }
 
-/* One invalid area of refresh `f`, a paint area of record `at` (TREE_NONE: of none): in partial mode band by band, as
- * many rows as the draw buffer holds; else at once. */
+/* Invalid area `kept` of refresh `f`: in partial mode band by band, as many rows as the draw buffer holds; else at once. */
 /* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band and tree_hider */
-static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, const lv_area_t *area, uint16_t at, bool last)
+static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, uint16_t kept, bool last)
 {
-    uint16_t hider = f->covered ? TREE_NONE : tree_hider(at, area);   /* hides each band; the root: all of it draws */
+    const lv_area_t *area = &s_tree.inv[kept];
+    uint16_t hider = f->covered ? TREE_NONE : tree_hider(kept, area);   /* hides each band; the root: all of it draws */
     if (hider == TREE_NONE && !f->covered && !f->grounded) {
         lv_draw_rect_dsc_init(&f->ground);
         f->ground.bg_opa = tree_ground(&f->ground.bg_color, &f->screen);
@@ -526,7 +526,7 @@ static void tree_refresh(lv_display_t *d)
     f.grounded = false;
     if (!s_tree.fill_from) tree_fill_scan();   /* first after a build or a cut */
     for (uint16_t area = 0; area < s_tree.n_inv; area++)
-        if (!joined[area]) tree_refr_area(d, &c, &f, &s_tree.inv[area], tree_inv_at()[area], area == last);
+        if (!joined[area]) tree_refr_area(d, &c, &f, area, area == last);
     lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
     d->rendering_in_progress = false;
     lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
