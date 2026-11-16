@@ -696,12 +696,12 @@ static lumiv_t lumis_xr_put(const char *pre, unsigned plen, const char *name, un
 LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
-    uint8_t bucket;
     LUMILANG_COUNT(s_state_reads++);
     s_rd_last = KEY_NO_BUCKET;
     if (s_tr_g) s_trace_key_read(s, name, len, local);
-    if (global_of(lumis_globals(t), name, len, &g, &bucket)) {
-        if (keys_noting()) rd_bucket(bucket);   /* a host's feed moves it (lumilang_values_apply) */
+    unsigned global = global_of(lumis_globals(t), name, len, &g);
+    if (global) {
+        if (keys_noting()) rd_bucket((uint8_t) (global - 1));   /* a host's feed moves it (lumilang_values_apply) */
         return g;
     }
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);

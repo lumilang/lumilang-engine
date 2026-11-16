@@ -91,18 +91,17 @@ static void global_refresh(void)
     s_global_stale = false;
 }
 
-/* A name a document declares in `globals`: the host's value, else the declared default. `*bucket` is the key bucket the
- * read notes: 1 + the slot for a fed value, 0 for a default, which the key's first or last set moves (global_store). */
+/* A name a document declares in `globals`: the host's value, else the declared default. 0: not declared; else 1 + the
+ * key bucket the read notes (1 + the slot for a fed value, 0 for a default, which the key's first or last set moves). */
 /* @cost O(keys + slots) per call; as global_decl, global_slot */
-static bool global_of(lumiv_t globals, const char *name, unsigned length, lumiv_t *out, uint8_t *bucket)
+static unsigned global_of(lumiv_t globals, const char *name, unsigned length, lumiv_t *out)
 {
     lumiv_t declared = global_decl(globals, name, length);
-    if (!lumiv_ok(declared)) return false;
+    if (!lumiv_ok(declared)) return 0;
     const global_t *slot = s_global_document ? global_slot(name, length) : NULL;
     bool fed = slot && slot->node;
     *out = fed ? lumiv_of(s_global_document, slot->node) : declared;
-    *bucket = fed ? (uint8_t) (1 + (slot - s_global)) : 0;
-    return true;
+    return fed ? 2u + (unsigned) (slot - s_global) : 1u;
 }
 
 /* @cost O(keys) per call; as global_decl */
