@@ -725,10 +725,11 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
     r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y);   /* a scroll a patch takes away takes its lane with it, as in a build */
     c->cls_valid = false;
-    tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
+    lumiv_t size[2];
+    tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
     if (boxed) tree_repaint(c, r, node);
-    if (!tree_layout_read(c, r, node, pkind)) return false;
+    if (!tree_layout_read(c, r, node, pkind, size)) return false;
     r = &s_tree.n[at];
     bool moved = tree_box_differs(r, &was, &lay_was);
     *relayout |= moved;
@@ -811,6 +812,7 @@ static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayo
     record_set_picks(r, fold);
     if (r->bound & TREE_PICK_RESHAPE) return tree_reread(c, at, node, relayout, moved);
     bool hairline_was = tree_hairline(r);
+    c->cls_valid = false;   /* a picked class reads the state: resolved again */
     *moved = tree_paint(c, r, node);
     if (tree_hairline(r) != hairline_was) tree_border_read(c, r, node);   /* a paint that brings or drops the hairline moves the border */
     return true;

@@ -126,7 +126,8 @@ def renderer_node_props(src):
     assert reader and all(shape in reader.group(0) for shape in ("class_key_index(key) >= 0) return P(", "key == LUMIK_PADDING ? P(")), \
         "tree_key() no longer reads a layout key and padding off the node in the shape read here"
     off_node = renderer_table(src, "CLASS_IDX1") | {"padding"}
-    keyed = spell(re.findall(r'(?:tree_key|tree_length)\(\w+, node, (LUMIK_[A-Z0-9_]+)\)', src)) & off_node
+    # tree_length() takes the value an unstated key stands for as a fourth argument.
+    keyed = spell(re.findall(r'(?:tree_key|tree_length)\(\w+, node, (LUMIK_[A-Z0-9_]+)(?:, [^,()]+)?\)', src)) & off_node
     # KNOWN_KINDS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.
     known = set(re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', known_kinds_body(src)))
@@ -219,7 +220,7 @@ ONE_LINE_DEFINITION = re.compile(r"^[A-Za-z_][\w *]*?\b(\w+)\([^;{}\n]*\) \{ (.*
 CONSTANT_TABLE = re.compile(r"^static const [\w ]+?\b(\w+)\[[^\]]*\] = \{([^;]*?)\};", re.M)
 # A key read off a class: the last class stating it, a class under its `when`, or the class itself.
 CLASS_READS = re.compile("|".join((
-    r"(?:class_paint_key|tree_key|tree_length)\(\w+, [^,()]+(?:\([^()]*\))?, (LUMIK_[A-Z0-9_]+)\)",
+    r"(?:class_paint_key|tree_key|tree_length)\(\w+, [^,()]+(?:\([^()]*\))?, (LUMIK_[A-Z0-9_]+)(?:, [^,()]+)?\)",
     r"patched_in\(\w+, (?!node\b)\w+, \w+, (LUMIK_[A-Z0-9_]+)\)",
     r"patched\(\w+, (?!node\b)[^,()]+(?:\([^()]*\))?, (LUMIK_[A-Z0-9_]+)\)",
     # @req UI-66 - a class's `while` is read off the class alone, by the looks, not the paint read.
