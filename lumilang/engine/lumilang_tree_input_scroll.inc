@@ -269,7 +269,7 @@ static void tree_scroll_axis(tree_node_t *record, bool down)
     tree_scroll_t held = record->slot.scroller;
     record->slot.scroller = lay->other;
     lay->other = held;
-    lay->flags ^= TL_SLOT_DOWN;
+    record->justify ^= TREE_SLOT_ACROSS;
 }
 
 /* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the

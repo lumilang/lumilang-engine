@@ -64,6 +64,8 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
  * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
 #define TREE_JUST_SHOWN 0x40u
+/* On tree_node_t.justify, above its ALIGN_* place: a scroller's slot holds its offset across (tree_scroll_down()). */
+#define TREE_SLOT_ACROSS 0x80u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
@@ -214,7 +216,7 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 
 /* A record's fields outside its header are read and written through these alone, so where one sits changes in one
  * place; macros, so each read compiles to one load. @req UI-159 */
-#define record_get_justify(record) ((record)->justify)
+#define record_get_justify(record) ((uint8_t) ((record)->justify & ~TREE_SLOT_ACROSS))
 #define record_set_justify(record, value) ((record)->justify = (value))
 #define record_get_align(record) ((record)->align)
 #define record_set_align(record, value) ((record)->align = (value))

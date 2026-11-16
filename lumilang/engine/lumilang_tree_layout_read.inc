@@ -8,7 +8,7 @@
 
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
-enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16, TL_SLOT_DOWN = 32 };   /* TL_SLOT_DOWN: tree_scroll_down() */
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16 };
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is held in two bits");
 
@@ -50,10 +50,11 @@ static bool tree_scrolls(const tree_node_t *record) { return record->flags & (TF
 static bool tree_scrolls_both(const tree_node_t *record) { return (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
 
 /* The axis a scroller's slot holds, which a drag moves: across where it scrolls across, else down; a two-way one's
- * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block (tree_layout_read()). */
+ * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block (tree_layout_read()):
+ * TREE_SLOT_ACROSS on its justify, which tree_spacing() sets with TF_SCROLL_X. */
 static bool tree_scroll_down(const tree_node_t *record)
 {
-    return !(record->flags & TF_SCROLL_X) || (tree_scrolls_both(record) && (s_tree.lay[record_get_layout(record) - 1].flags & TL_SLOT_DOWN));
+    return !(record->justify & TREE_SLOT_ACROSS);
 }
 
 /* A two-way scroller's offset and content length on the axis its slot does not hold. */

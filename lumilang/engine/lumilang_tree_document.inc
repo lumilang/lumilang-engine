@@ -723,7 +723,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     tree_lay_t lay_was = record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1] : (tree_lay_t) { 0 };
     if (record_get_layout(r)) {   /* a two-way scroller keeps where it is on its other axis, as on the slot's */
         tree_lay_t *lay = &s_tree.lay[record_get_layout(r) - 1];
-        *lay = (tree_lay_t) { .flags = lay_was.flags & TL_SLOT_DOWN, .wrap_w = lay_was.wrap_w };
+        *lay = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
         if (tree_scrolls_both(r)) lay->other = lay_was.other;
     }
     int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
@@ -731,6 +731,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     c->cls_valid = false;
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);
+    if (tree_scrolls_both(r)) r->justify = (uint8_t) ((r->justify & ~TREE_SLOT_ACROSS) | (was.justify & TREE_SLOT_ACROSS));   /* the axis its slot holds */
     if (boxed) tree_repaint(c, r, node);
     if (!tree_layout_read(c, r, node, pkind)) return false;
     r = &s_tree.n[at];
