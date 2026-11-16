@@ -4102,74 +4102,67 @@ static void shapes_prefix(shapes_t *g)
 #define KEPT_FINE_SHIFT 7   /* a float's bounds in 1/128 %, a unit either side of it */
 #define KEPT_FINE_REACH (1 << 17)   /* past 1024 % or 8192 px a record is not culled: the products stay in 32 bits */
 
-/* A kept record's points' bounds, [axis] 0 across, 1 down, in `unit`ths of its box, the `slack` wider each way; false if they
- * are not bounded (a float far off the box). */
-typedef struct { int32_t low[2], high[2], unit, slack; } kept_bounds_t;
+/* A line record's points, a pair each: uint16 hundredths of a percent of its box, two floats, or int16 pixels. */
+enum { KEPT_HUNDREDTHS, KEPT_FLOATS, KEPT_PIXELS };
 
-/* @cost O(pts) per record; pts <= 32 */
-static bool kept_bounds(const uint16_t *pairs, unsigned points, bool fine, kept_bounds_t *bounds)
+/* The point value at `at` of pairs of `kind`, in its own unit (a float in 1/128 %). */
+LUMIV_INLINE int32_t kept_value(const uint16_t *pairs, unsigned at, unsigned kind)
 {
-    *bounds = (kept_bounds_t) { { INT32_MAX, INT32_MAX }, { INT32_MIN, INT32_MIN }, fine ? 100 << KEPT_FINE_SHIFT : 10000, fine };
-    for (unsigned at = 0; at < 2u * points; at++) {   /* x, y, x, y ... either way */
-        int32_t value = fine ? line_fixed(((const float *) pairs)[at], KEPT_FINE_SHIFT) : pairs[at];
-        if (LV_ABS(value) > KEPT_FINE_REACH) return false;
-        bounds->low[at & 1u] = LV_MIN(bounds->low[at & 1u], value - bounds->slack);
-        bounds->high[at & 1u] = LV_MAX(bounds->high[at & 1u], value + bounds->slack);
-    }
-    return true;
+    return kind == KEPT_FLOATS ? line_fixed(((const float *) pairs)[at], KEPT_FINE_SHIFT) : kind ? (int16_t) pairs[at] : pairs[at];
 }
 
-/* True if kept record `record`, at pair `at` of its group's, is unturned and paints nothing in `clip`: its points' bounds grown
- * by line_paint_box()'s margin and a pixel for rounding (two for floats), so a band it misses never loads it. */
-/* @cost O(pts) per record; pts <= 32 */
-static bool kept_outside(const shapes_t *group, const shape_st_t *record, int32_t at, const lv_area_t *content, const lv_area_t *clip)
-{
-    int32_t width = record->x2 - record->x1 + 1, height = record->y2 - record->y1 + 1;
-    uint32_t turn;
-    memcpy(&turn, &record->l.rot, sizeof turn);
-    if ((turn & 0x7FFFFFFFu) || width <= 0 || height <= 0 || !st_points(record)) return false;
-    bool fine = (at & KEPT_FINE) != 0;
-    kept_bounds_t within;
-    if ((fine && (width > 8192 || height > 8192))
-        || !kept_bounds(group_kept(group) + 2u * (uint32_t) (at & KEPT_AT_MAX), st_points(record), fine, &within)) return false;
-    int32_t margin = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2) + 1 + fine;
-    int32_t x = content->x1 + record->x1, y = content->y1 + record->y1, unit = within.unit;
-    return x + within.low[0] * width / unit - margin > clip->x2 || x + within.high[0] * width / unit + margin < clip->x1
-        || y + within.low[1] * height / unit - margin > clip->y2 || y + within.high[1] * height / unit + margin < clip->y1;
-}
-
-/* The box in `record`'s own pixels its slot's points span, when they were kept for its box and turn; false if not. */
-/* @cost O(pts) per record; pts <= 16 (a record's) */
-static bool record_pixels_span(const shape_st_t *record, const uint16_t *slot, lv_area_t *span)
-{
-    if (!slot_keyed(slot, slot_key(record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, record->l.rot))) return false;
-    const int16_t *kept = (const int16_t *) slot + TURN_HEAD;
-    *span = (lv_area_t) { INT16_MAX, INT16_MAX, INT16_MIN, INT16_MIN };
-    for (uint8_t point = 0; point < st_points(record); point++) {
-        span->x1 = LV_MIN(span->x1, kept[2 * point]);
-        span->x2 = LV_MAX(span->x2, kept[2 * point]);
-        span->y1 = LV_MIN(span->y1, kept[2 * point + 1]);
-        span->y2 = LV_MAX(span->y2, kept[2 * point + 1]);
-    }
-    return true;
-}
-
-/* True if `record` paints nothing in `clip`: by the pixels its slot keeps, else by its kept points (kept_outside()). */
-/* @cost O(pts) per record; pts <= 32 */
+/* True if `record` paints nothing in `clip`: it is hidden, or each of its points lies past the same side of `clip`, by
+ * line_paint_box()'s margin and a pixel for rounding (three for floats). Its points: the pixels its slot keeps for its
+ * box and turn, else, unturned, its kept pairs or its document's packed pairs, each placed in pixels from the box's
+ * corner by truncated division, so a record that meets `clip` stops at its first point inside it. */
+/* @cost O(pts) per record; pts <= 32, a record that meets the clip stops at its first point inside it */
 static inline bool record_kept_outside(const shapes_t *group, const shape_st_t *record, const lv_area_t *content,
                                        const lv_area_t *clip)
 {
-    const uint16_t *slot = record_slot(group, (uint16_t) (record - group->st));
-    lv_area_t span;
-    if (slot && record_pixels_span(record, slot, &span)) {
-        int32_t margin = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2) + 1;   /* line_paint_box()'s, and rounding */
-        int32_t x = content->x1 + record->x1, y = content->y1 + record->y1;
-        return x + span.x1 - margin > clip->x2 || x + span.x2 + margin < clip->x1 || y + span.y1 - margin > clip->y2
-            || y + span.y2 + margin < clip->y1;
+    int32_t width = record->x2 - record->x1 + 1, height = record->y2 - record->y1 + 1, unit = 1;
+    const uint16_t *pairs = record_slot(group, (uint16_t) (record - group->st));
+    const luminode_doc_t *doc = NULL;   /* its pairs are its document's */
+    unsigned kind = KEPT_PIXELS;
+    if (record->flags & ST_HIDDEN) return true;   /* it paints nothing anywhere */
+    if ((record->flags & ST_BOX) || !st_points(record)) return false;
+    if (clip->x1 <= content->x1 && clip->x2 >= content->x2 && clip->y1 <= content->y1 && clip->y2 >= content->y2)
+        return false;   /* `clip` holds the group's box: only a record painting off it could be culled */
+    if (pairs && slot_keyed(pairs, slot_key(width, height, record->l.rot))) {
+        pairs += TURN_HEAD;
+        width = height = 1;   /* pixels already */
+    } else {
+        uint32_t turn;
+        memcpy(&turn, &record->l.rot, sizeof turn);
+        if ((turn & 0x7FFFFFFFu) || width <= 0 || height <= 0) return false;
+        int32_t at = record_kept_at(record);
+        pairs = group_kept(group) + 2u * (uint32_t) (at & KEPT_AT_MAX);
+        if (at < 0) doc = group->doc;
+        kind = at > 0 && (at & KEPT_FINE) ? KEPT_FLOATS : KEPT_HUNDREDTHS;
+        if (kind && (width > 8192 || height > 8192)) return false;
+        unit = kind ? 100 << KEPT_FINE_SHIFT : 10000;
     }
-    int32_t at = record_kept_at(record);
-    return at >= 0 && kept_outside(group, record, at, content, clip);
+    int32_t fine = kind == KEPT_FLOATS, margin = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2) + 1 + 2 * fine;
+    int32_t x = content->x1 + record->x1, y = content->y1 + record->y1;
+    const int32_t left = clip->x1 - margin - x, right = clip->x2 + margin - x, top = clip->y1 - margin - y, bottom = clip->y2 + margin - y;
+    unsigned past = 15u;   /* bit k: every point so far is past side k */
+    for (unsigned done = 0, run; done < st_points(record); done += run) {   /* kept pairs or pixels: one run */
+        run = st_points(record) - done;
+        if (doc) {   /* its document's packed pairs, one run a node chunk: there a node lies as a kept pair does, x in km, y in pl */
+            uint32_t node = record->l.pts + 1u + done;
+            run = LV_MIN(run, LUMINODE_NODE_CHUNK - (node & (LUMINODE_NODE_CHUNK - 1u)));
+            pairs = &luminode_nd(doc, (uint16_t) node)->km;
+        }
+        for (unsigned at = 0; past && at < 2u * run; at += 2) {
+            int32_t across = kept_value(pairs, at, kind), down = kept_value(pairs, at + 1, kind);
+            if (fine && (LV_ABS(across) > KEPT_FINE_REACH || LV_ABS(down) > KEPT_FINE_REACH)) return false;   /* far off the box */
+            across = across * width / unit, down = down * height / unit;   /* pixels from the box's corner */
+            past &= (unsigned) (across < left) | (unsigned) (across > right) << 1 | (unsigned) (down < top) << 2 | (unsigned) (down > bottom) << 3;
+        }
+        if (!past) return false;
+    }
+    return true;
 }
+_Static_assert(sizeof(luminode_t) == 2 * sizeof(uint16_t), "a node is a pair as a kept pair is: x in km, y in pl");
 
 /* Shape `k` placed, if it paints inside `clip` (screen coordinates). */
 /* @cost O(pts) per shape; pts <= 32 */
