@@ -28,16 +28,16 @@ static void tree_scroll_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 /* The content out of sight before and after the view across or down: lv_obj_get_scroll_left() and _right(), or _top()
  * and _bottom(); none on an axis the record does not scroll. */
-static void tree_room(const tree_node_t *r, bool down, int32_t *before, int32_t *after)
+static void tree_room(const tree_node_t *record, bool down, int32_t *before, int32_t *after)
 {
-    const tree_scroll_t *axis = tree_axis(r, down);
-    int32_t view = (down ? r->h : r->w) - tree_pad_sum(r, !down);   /* less the border too: the layout's content box */
+    const tree_scroll_t *axis = tree_axis(record, down);
+    int32_t view = (down ? record->h : record->w) - tree_pad_sum(record, !down);   /* less the border too: the layout's content box */
     *before = axis ? axis->scroll : 0;
     *after = (axis ? axis->extent : 0) - *before - view;
 }
 
 /* The room along the axis a drag moves. */
-static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *after) { tree_room(r, tree_scroll_down(r), before, after); }
+static void tree_scroll_room(const tree_node_t *record, int32_t *before, int32_t *after) { tree_room(record, tree_scroll_down(record), before, after); }
 
 /* A snapping scroller's rest positions in turn, each from its content's start: a paged list's page starts, a view
  * apart (virt_view_pages() turns a page per view), else its shown children's starts. */
@@ -262,16 +262,16 @@ static void tree_press_into_view(int target)
 /* A two-way scroller's slot takes the axis `down` and its block the other, a sweep on the one it held put at its end; a
  * list realised as it scrolls keeps its own axis. */
 /* @cost O(nodes + areas x areas) per call; as tree_scroll_put, once a press reaches the slop */
-static void tree_scroll_axis(tree_node_t *r, bool down)
+static void tree_scroll_axis(tree_node_t *record, bool down)
 {
-    uint16_t at = (uint16_t) (r - s_tree.n);
-    if (!tree_scrolls_both(r) || !record_get_layout(r) || tree_scroll_down(r) == down || tree_virt_of(at)) return;
-    int32_t rest = tree_sweep_end(r);
-    lv_anim_delete(r, tree_sweep_step);
-    tree_scroll_put(r, rest);
-    tree_lay_t *lay = &s_tree.lay[record_get_layout(r) - 1];
-    tree_scroll_t held = r->slot.scroller;
-    r->slot.scroller = lay->other;
+    uint16_t at = (uint16_t) (record - s_tree.n);
+    if (!tree_scrolls_both(record) || !record_get_layout(record) || tree_scroll_down(record) == down || tree_virt_of(at)) return;
+    int32_t rest = tree_sweep_end(record);
+    lv_anim_delete(record, tree_sweep_step);
+    tree_scroll_put(record, rest);
+    tree_lay_t *lay = &s_tree.lay[record_get_layout(record) - 1];
+    tree_scroll_t held = record->slot.scroller;
+    record->slot.scroller = lay->other;
     lay->other = held;
     lay->flags ^= TL_SLOT_DOWN;
 }

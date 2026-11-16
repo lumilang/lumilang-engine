@@ -46,27 +46,27 @@ static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
 /* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
 static bool tree_floats(const tree_node_t *r) { return record_get_layout(r) && (s_tree.lay[record_get_layout(r) - 1].flags & TL_AT); }
 
-static bool tree_scrolls(const tree_node_t *r) { return r->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
-static bool tree_scrolls_both(const tree_node_t *r) { return (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
+static bool tree_scrolls(const tree_node_t *record) { return record->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
+static bool tree_scrolls_both(const tree_node_t *record) { return (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
 
 /* The axis a scroller's slot holds, which a drag moves: across where it scrolls across, else down; a two-way one's
  * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block. */
-static bool tree_scroll_down(const tree_node_t *r)
+static bool tree_scroll_down(const tree_node_t *record)
 {
-    return !(r->flags & TF_SCROLL_X) || (tree_scrolls_both(r) && record_get_layout(r) && (tree_lay(r)->flags & TL_SLOT_DOWN));
+    return !(record->flags & TF_SCROLL_X) || (tree_scrolls_both(record) && record_get_layout(record) && (tree_lay(record)->flags & TL_SLOT_DOWN));
 }
 
 /* A scroller's offset and content length across (`down` false) or down; NULL on an axis it does not scroll. */
-static tree_scroll_t *tree_axis(const tree_node_t *r, bool down)
+static tree_scroll_t *tree_axis(const tree_node_t *record, bool down)
 {
-    if (!(r->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) return NULL;
-    if (tree_scroll_down(r) == down) return (tree_scroll_t *) &r->slot.scroller;
-    return record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1].other : NULL;   /* none: a block it had no room for */
+    if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) return NULL;
+    if (tree_scroll_down(record) == down) return (tree_scroll_t *) &record->slot.scroller;
+    return record_get_layout(record) ? &s_tree.lay[record_get_layout(record) - 1].other : NULL;   /* none: a block it had no room for */
 }
 
-static int32_t tree_offset(const tree_node_t *r, bool down)
+static int32_t tree_offset(const tree_node_t *record, bool down)
 {
-    const tree_scroll_t *axis = tree_axis(r, down);
+    const tree_scroll_t *axis = tree_axis(record, down);
     return axis ? axis->scroll : 0;
 }
 
