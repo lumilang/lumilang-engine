@@ -231,6 +231,15 @@ static void tree_dump_placeholder(const tree_node_t *r, lumilang_dump_record_t *
     row->scroll_max = row->down_max = over;
 }
 
+/* A scroller's offset across or down and the farthest it goes there; 0 on an axis it does not scroll. */
+static void tree_dump_axis(const tree_node_t *record, bool down, int *at, int *most)
+{
+    int32_t before = 0, after = 0;
+    if (record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X)) tree_room(record, down, tree_axis(record, down), &before, &after);
+    *at = before;
+    *most = before + LV_MAX(after, 0);
+}
+
 /* A node's `note` for its dump row, read off the node as apply_note() reads it; NULL for none or an empty one. */
 /* @cost O(1) per row; bounded: a scoped name, as apply_note */
 static const char *tree_dump_note(ctx_t *c, lumiv_t node)
@@ -283,14 +292,9 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->scroll = AXES[r->flags & (TF_SCROLL_X | TF_SCROLL_Y)];
     row->snap = (record_get_press_kind(r) & TIN_SNAP) ? row->scroll : "";   /* a snapping scroller snaps along each axis it scrolls, as layout sets the object's */
     if (*row->scroll) {   /* input: where it is, how far it goes and whether a sweep still moves it */
-        int32_t before, after;
-        tree_room(r, true, &before, &after);
-        row->down_at = before;
-        row->down_max = before + LV_MAX(after, 0);
-        if (r->flags & TF_SCROLL_X) tree_room(r, false, &before, &after);
+        tree_dump_axis(r, true, &row->down_at, &row->down_max);
+        tree_dump_axis(r, !(r->flags & TF_SCROLL_X), &row->scroll_at, &row->scroll_max);   /* `scroll`'s first axis */
         row->scrollbar = true;
-        row->scroll_at = before;
-        row->scroll_max = before + LV_MAX(after, 0);
         row->scrolling = lv_anim_get((void *) r, tree_sweep_step) != NULL;
     }
     row->color = r->kind != TK_IMAGE ? tree_dump_color(r, true) : r->parent == TREE_NONE ? s_tree.color : tree_dump_color(&s_tree.n[r->parent], false);   /* an image's is the text colour around it, its tint apart */
