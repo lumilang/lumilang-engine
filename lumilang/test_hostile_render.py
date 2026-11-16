@@ -224,12 +224,12 @@ def main():
     # The same through the bound arm: two {"expr": "60%"} boxes beside a 20 px one grew without end (B-F03c).
     if (got := heights((CORPUS / "bf03c_bound_loop.lumi.json").read_text(), "abs")) != [12, 12, 20]:
         fails.append(f"two bound 60% boxes beside 20 px in a hugging col: {got}, not [12, 12, 20]")
-    # A tap 20 px past the 290 px track, times a range of 2^30, overflowed int32: the two ends swapped. A track its padding
-    # leaves no length (150) or less than none (160, 200) reports the end a tap lands on too.
-    for padding in (140, 150, 160, 200):
-        for x, want in ((100, -WIDEST), (380, WIDEST)):
+    # A reach times a 2^30 range overflowed int32, swapping the ends; padding insets children only: the track is the box.
+    for padding in (0, 150, 200):
+        for x in (90, 100, 380, 389):
+            want = -WIDEST + round((x - 90) * 2 * WIDEST / 300)
             if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
-                fails.append(f"a tap at x={x} on a slider of range +-{WIDEST}, padding {padding} on a 300 px track, reports {got}, not {want}")
+                fails.append(f"a tap at x={x} on a 300 px slider of range +-{WIDEST}, padding {padding}, reports {got}, not {want}")
     wide_range_fails()
     eased_jump_fails()
     for f in fails:
