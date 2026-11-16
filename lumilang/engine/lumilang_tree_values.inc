@@ -110,7 +110,7 @@ static void tree_fire_report(ctx_t *context, uint16_t at, lumiv_t node, int verb
     const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
     if (reading) want = bound_whole(reading->value, reading->shift);
     double value = number_to_double(number_of_int(want));   /* FMT-30: exact under 2^24, past it rounded as a value-language number */
-    lumiev_report(s_tree.root, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
+    lumiev_report(s_tree.doc, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
 }
 
 /* A tap's or a submit's `set` written where its document keeps state: the screen's local keys (set_write()), or a

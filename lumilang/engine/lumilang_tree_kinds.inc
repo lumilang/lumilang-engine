@@ -252,10 +252,10 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
  * shown, its box meeting the glass and every box above it (one off the glass fails at once). The draw lays out the
  * rest when it reaches them. @req UI-160 */
 /* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_cut_up and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
-static void tree_groups_layout(const lv_obj_t *root)
+static void tree_groups_layout(bool layered)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
-        if (tree->dead || tree->root != root || !tree->kinds.count) continue;
+        if (tree->dead || tree->layered != layered || !tree->kinds.count) continue;
         const lv_area_t glass = surface_area();
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */

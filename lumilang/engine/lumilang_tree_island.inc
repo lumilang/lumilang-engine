@@ -9,14 +9,14 @@
 
 /* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run), no area list until an area
  * is kept, no fade slots until a text fades. NULL: no memory. */
-static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root)
+static tree_t *tree_new(const luminode_doc_t *doc, bool layered)
 {
     tree_t *tree = lumilang_malloc(sizeof *tree);
     if (!tree) return NULL;
     memset(tree, 0, sizeof *tree);
     tree->press = tree->scroller = -1;
     tree->doc = doc;
-    tree->root = root;
+    tree->layered = layered;
     tree->next = s_tree_list;
     s_tree_list = tree;
     return tree;
@@ -242,7 +242,7 @@ static void tree_screen_drop(void)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->dead || tree->root) continue;
+        if (tree->dead || tree->layered) continue;
         tlook_carry_going(tree);
         tree_drop(tree);
         surface_dirty_glass();
@@ -251,9 +251,9 @@ static void tree_screen_drop(void)
 
 /* A screen's tree just built takes the refresh and the whole glass is drawn again; a layer's is drawn by layers_draw(). */
 /* @cost O(trees x areas) per build; as tree_refr_take */
-static void tree_screen_take(tree_t *tree, const lv_obj_t *parent)
+static void tree_screen_take(tree_t *tree)
 {
-    if (parent) return;
+    if (tree->layered) return;
     tree_refr_take(tree);
     surface_dirty_glass();
 }

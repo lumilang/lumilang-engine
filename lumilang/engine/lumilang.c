@@ -560,9 +560,9 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 /* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
 /* @cost O(trees x nodes + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
-static bool records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
+static bool records_root(ctx_t *context, bool layered, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
-    if (tree_whole(context, parent, doc, root, screen)) return true;
+    if (tree_whole(context, layered, doc, root, screen)) return true;
     tree_refusal();
     LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, s_tree_refusal);
     return false;
@@ -571,7 +571,7 @@ static bool records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parse
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
-static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
+static lumilang_err_t render_tree(bool layered, const parsed_t *p,
                              lumilang_report_t *report,
                              bool with_layers, bool record)
 {
@@ -612,7 +612,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
     /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
-    bool built = records_root(&c, parent, p, doc, root, record);
+    bool built = records_root(&c, layered, p, doc, root, record);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
     if (record) LUMILANG_COUNT(s_screen_builds++);
@@ -677,20 +677,51 @@ static void screen_forget(void)
     forget_document();
 }
 
-/* The display gone (a host opening a new one; a panel's lives as long as the panel): what it showed goes with it. */
-/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per display; as screen_forget */
+/* Sheet slot `slot` let go: its parsed set, a state its set left waiting and its container. */
+/* @cost O(compiles x tmpls + memos) per slot; as parsed_free */
+static void sheet_drop(int slot)
+{
+    parsed_free(&s_sheets[slot].p);
+    luminode_free(s_sheets[slot].later);
+    s_sheets[slot].later = NULL;
+}
+
+/* What no layer holds up: its trees and those layers' documents. */
+/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as tree_layers_drop and sheet_drop */
+static void layers_drop(void)
+{
+    tree_layers_drop();
+    for (int layer = 0; layer < LUMILANG_LAYERS; layer++)
+        if (s_sheets[layer].p.doc && !layer_up(layer)) sheet_drop(layer);
+}
+
+/* The display gone (a host opening a new one; a panel's lives as long as the panel): what it showed goes with it, the
+ * screen's document and every layer. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per display; as screen_forget and layers_drop */
 static void display_gone_cb(lv_event_t *event)
 {
     (void) event;
     screen_forget();
+    s_layers.up = 0;   /* first: layers_drop() then drops every layer's tree and document */
+    s_layers.drawn = false;
+    layers_drop();
+}
+
+/* The display's going watched, once however many screens and layers it shows: removed before it is added. */
+static void display_watch(void)
+{
+    lv_display_t *display = surface_display();
+    if (!display) return;
+    lv_display_remove_event_cb_with_user_data(display, display_gone_cb, NULL);
+    lv_display_add_event_cb(display, display_gone_cb, LV_EVENT_DELETE, NULL);
 }
 
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
  * memory verdict over the build and that layout. @req DEV-24 @req CAP-1 */
 /* @cost O(hosts x (depth + shapes x ptx x instr)) per build; as tree_groups_layout */
-static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
+static lumilang_err_t built_room(bool layered, int nodes, unsigned mark)
 {
-    if (s_mem_refused == mark) tree_groups_layout(root);   /* never a group half built */
+    if (s_mem_refused == mark) tree_groups_layout(layered);   /* never a group half built */
     /* @lv-obj-del FB1 part_radii: lv_obj_get_style_radius lv_obj_get_style_border_width -> mem_verdict */
     /* @lv-obj-del FB1 part_radii: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> mem_verdict */
     /* @lv-obj-del FB1 widget_radii,mask_bytes: lv_obj_is_hidden lv_obj_get_width lv_obj_get_height lv_obj_tree_walk*2 -> mem_verdict */
@@ -704,11 +735,11 @@ static lumilang_err_t build_screen(const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
     s_building++;
-    lumilang_err_t err = render_tree(NULL, p, report, true, true);
+    lumilang_err_t err = render_tree(false, p, report, true, true);
     /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK && (err = built_room(NULL, report->nodes, mark)) == LUMILANG_OK)
+    if (err == LUMILANG_OK && (err = built_room(false, report->nodes, mark)) == LUMILANG_OK)
         focus_end(p->doc, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
@@ -725,11 +756,7 @@ static void track_screen(const lumilang_report_t *report)
     /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
     /* @lv-obj-del SW1 track_screen.arm: lv_obj_add_event_cb -> s_screen_tracked */
     s_screen_tracked = true;
-    lv_display_t *display = surface_display();
-    if (display) {   /* removed before it is added: one hook on a display however many screens it shows */
-        lv_display_remove_event_cb_with_user_data(display, display_gone_cb, NULL);
-        lv_display_add_event_cb(display, display_gone_cb, LV_EVENT_DELETE, NULL);
-    }
+    display_watch();
 
     s_screen_described = true;   /* a build that gave up halfway never gets here */
 
@@ -900,7 +927,7 @@ static int line_compiles_up(const char *source, unsigned length)
     if (source && value_compile(source, length, &code, true) != VALUE_OK) return 0;
     const value_code_t *only = source ? &code : NULL;
     int count = line_compiles_in(s_scopes_owned, only) + (s_scopes_building != s_scopes_owned ? line_compiles_in(s_scopes_building, only) : 0);
-    for (int sheet = 0; sheet < LUMILANG_LAYERS; sheet++) count += s_sheets[sheet].at ? line_compiles_in(s_sheets[sheet].p.scopes, only) : 0;
+    for (int sheet = 0; sheet < LUMILANG_LAYERS; sheet++) count += s_sheets[sheet].p.doc ? line_compiles_in(s_sheets[sheet].p.scopes, only) : 0;
     value_free(&code);
     return count;
 }
@@ -1568,15 +1595,6 @@ void lumilang_resume(void)
 
 bool lumilang_unloaded(void) { return s_unloaded; }
 
-/* Sheet slot `slot` let go: its parsed set, a state its set left waiting and its container. */
-/* @cost O(compiles x tmpls + memos) per slot; as parsed_free */
-static void sheet_drop(int slot)
-{
-    parsed_free(&s_sheets[slot].p);
-    luminode_free(s_sheets[slot].later);
-    s_sheets[slot].later = NULL;
-    s_sheets[slot].at = NULL;
-}
 
 /* @lv-obj-del CF1 layer_load.arm,lumilang_load_parsed_into_local,render_into: lv_obj_clean*3 -> layer_build */
 /* @lv-obj-del SC1 render_into,sheet_clear: lv_obj_add_event_cb lv_obj_clean -> layer_build */
@@ -1586,14 +1604,13 @@ static void sheet_drop(int slot)
 static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t fingerprint, size_t length, const char *state_json,
                                lumilang_report_t *report)
 {
-    lv_obj_t *plane = s_layers.plane;
     s_layers.up &= (uint8_t) ~(1u << layer);   /* not held up while it builds: its old trees drop */
     if (s_unloaded) {
         memset(report, 0, sizeof(*report));
         luminode_free(doc);
         return LUMILANG_ERR_INVALID_STATE;
     }
-    tree_container_drop(plane);
+    tree_layers_drop();
     parsed_t p;
     s_loading_local = true;
     lumilang_err_t err = adopt_doc(doc, fingerprint, length, state_json, &p);
@@ -1605,14 +1622,13 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
     unsigned mark = s_mem_refused;
     s_layers.loading = (uint8_t) (layer + 1);   /* focus: the stops it builds are this layer's */
     s_building++;
-    err = render_tree(plane, &p, report, false, false);
+    err = render_tree(true, &p, report, false, false);
     /* @lv-obj-del UL1 layer_build.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p.scopes);
-    if (err == LUMILANG_OK) err = built_room(plane, report->nodes, mark);
+    if (err == LUMILANG_OK) err = built_room(true, report->nodes, mark);
     if (err == LUMILANG_OK) {
         sheet_drop(layer);   /* the old document's set, and a state it left waiting */
-        s_sheets[layer].at = plane;
         s_sheets[layer].p = p;
         s_doc_building = NULL;   /* kept in its slot: found there */
         s_scopes_building = NULL;
@@ -1622,7 +1638,7 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
         focus_end(p.doc, false);   /* once kept: a layer's records are stops only while it is held (tree_live()) */
         s_layers.up |= (uint8_t) (1u << layer);
     } else {
-        tree_container_drop(plane);   /* never records pointing into the document freed next */
+        tree_layers_drop();   /* never records pointing into the document freed next */
         parsed_free(&p);
     }
     s_layers.loading = 0;
@@ -1779,23 +1795,6 @@ lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count)
     return LUMILANG_OK;
 }
 
-/* What `plane` holds that no layer holds up: its trees and those layers' documents. */
-/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as tree_container_drop and sheet_drop */
-static void layers_drop(lv_obj_t *plane)
-{
-    tree_container_drop(plane);
-    for (int layer = 0; layer < LUMILANG_LAYERS; layer++)
-        if (s_sheets[layer].at && !layer_up(layer)) sheet_drop(layer);
-}
-
-/* The system layer deleted with its display: every layer goes with it. */
-/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as layers_drop */
-static void layer_plane_event(lv_event_t *event)
-{
-    s_layers.up = 0;
-    s_layers.plane = NULL;   /* first: tree_container_drop() then drops every tree on it */
-    layers_drop(lv_event_get_target_obj(event));
-}
 
 /* ----------------------------------------------------------------------------------------------- the pointer -- */
 
@@ -1942,7 +1941,7 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 static void layer_free(void *unused)
 {
     (void) unused;
-    if (s_layers.plane) layers_drop(s_layers.plane);   /* else its display went, and every layer with it */
+    if (s_layers.drawn) layers_drop();   /* else its display went, and every layer with it */
 }
 
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size lv_obj_remove_flag -> layer_load */
@@ -1952,13 +1951,13 @@ static void layer_free(void *unused)
 static lumilang_err_t layer_load(int layer, const char *label, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
     if (layer < 0 || !label || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
-    lv_obj_t *plane = s_layers.plane;
-    if (!plane && (plane = lv_layer_sys())) {
-        lv_obj_add_event_cb(plane, layer_plane_event, LV_EVENT_DELETE, NULL);
-        s_layers.plane = plane;
+    if (!surface_display()) return LUMILANG_ERR_INVALID_ARG;
+    /* @lv-obj-del LP1 layer_load.arm: lv_obj_add_event_cb -> display_watch */
+    if (!s_layers.drawn) {
+        s_layers.drawn = true;
+        display_watch();
         tree_frame_take();   /* layers_draw() draws them in LumiLang's frame only */
     }
-    if (!plane) return LUMILANG_ERR_INVALID_ARG;
     uint64_t fingerprint = 0;
     size_t length = 0;
     lumilang_err_t result;
@@ -1968,7 +1967,7 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
         result = layer_build(layer, doc, fingerprint, length, state_json, report);
     } else {
         s_layers.up &= (uint8_t) ~(1u << layer);
-        tree_container_drop(plane);   /* never records pointing into a freed document */
+        tree_layers_drop();   /* never records pointing into a freed document */
         memset(report, 0, sizeof(*report));
         broke_at(report, at);
     }
