@@ -159,6 +159,7 @@ typedef struct tree_s {
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
     tree_page_t page_mark;             /* how far its lists had come before `page` showed */
     uint16_t inv_from;                 /* refresh: the deepest record holding each record a dirty area is a paint area of (tree_inv_keep()), where tree_hider() starts; in the room ahead of `lay` */
+    uint16_t fill_from;                /* paint: the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet; in the same room */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -176,7 +177,6 @@ typedef struct tree_s {
     int16_t page_shift;                /* px the screen's root is laid out to the side of its room (lumilang_screen_shift()) */
     uint16_t page;                     /* 1 + the page its last show read, which goes when it hides; 0 none. A show outside its records, or a list grown outside a show, ends it */
     /* paint: */
-    uint16_t fill_from;                /* the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet */
     struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
     uint16_t n_paint, cap_paint;
     /* shapes: */
