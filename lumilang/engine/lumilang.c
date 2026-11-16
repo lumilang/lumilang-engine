@@ -1392,7 +1392,8 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 /* A local write the patch pass could not follow: the retained document and
  * state built again, with the device's own values read first. Deferred out
  * of the event that wrote it (lv_async_call), which may be on a widget this
- * deletes. @req UI-57 */
+ * deletes. `keep_controls` non-NULL: a theme's build, whose state is the same, so a control the person set stays.
+ * @req UI-57 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static void local_rebuild(void *keep_controls)
 {
