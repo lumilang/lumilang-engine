@@ -402,6 +402,9 @@ The forms, `expr` and state: §5, Coordinates.
   the bottom for `x`, whether or not the content overflows.
 - Children keep their sizes; a `fill` child shares the viewport, not the
   content. A trailing margin counts towards the end of the scroll.
+- The content runs as far as the children and their margins on each axis the
+  node scrolls; `both` scrolls each, a drag moving the one it leans along. An
+  `at` child stays where it is placed, adds no room and is no snap page.
 
 Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
 and no elastic overscroll (§9: a view still moving after the finger has gone

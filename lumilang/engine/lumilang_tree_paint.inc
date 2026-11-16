@@ -123,30 +123,40 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     lv_draw_rect(layer, &paint, &knob);
 }
 
-/* A scroller's bar: across, lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at
- * LV_DPI_DEF, x density as the theme's), faded by its looks; down, tree_scrollbar_down()'s. */
+/* The bar of a record that scrolls across, lv_obj_get_scrollbar_area()'s horizontal one with the default theme's
+ * scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's), `axis` its offset and content length
+ * across; false: none. */
+static bool tree_scrollbar_across(const tree_node_t *record, const tree_scroll_t *axis, lv_area_t *bar)
+{
+    int32_t content = axis->extent + record_get_side_padding(record, 1) + record_get_side_padding(record, 3);
+    if (content <= record->w) return false;
+    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
+    int32_t length = LV_MIN(LV_MAX((record->w - 2 * space) * record->w / content, LV_DPX(10)), record->w);
+    int32_t room = record->w - 2 * space - length, right = content - record->w - axis->scroll;
+    int32_t x = record->x + space + room - lumim_scale_truncated(room, right, content - record->w);
+    *bar = (lv_area_t) { x, record->y + record->h - space - thick, x + length - 1, record->y + record->h - 1 - space };
+    tree_bar_hold(record->x + space, record->x + record->w - 1 - space, LV_DPX(10), &bar->x1, &bar->x2);
+    return true;
+}
+
+/* A scroller's bar on each axis it scrolls, across first as lv_obj.c's draw_scrollbar() does: across faded by its
+ * looks, down tree_scrollbar_down()'s. */
 /* @cost O(depth x tracks) per draw; as tlook_fade */
 static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *record)
 {
-    lv_area_t bar;
-    bool across = record->flags & TF_SCROLL_X;
-    if (across) {
-        int32_t content = record_get_extent(record) + record_get_side_padding(record, 1) + record_get_side_padding(record, 3);
-        if (content <= record->w) return;
-        int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
-        int32_t length = LV_MIN(LV_MAX((record->w - 2 * space) * record->w / content, LV_DPX(10)), record->w);
-        int32_t room = record->w - 2 * space - length, right = content - record->w - record_get_scroll(record);
-        int32_t x = record->x + space + room - lumim_scale_truncated(room, right, content - record->w);
-        bar = (lv_area_t) { x, record->y + record->h - space - thick, x + length - 1, record->y + record->h - 1 - space };
-        tree_bar_hold(record->x + space, record->x + record->w - 1 - space, LV_DPX(10), &bar.x1, &bar.x2);
-    } else if (!tree_scrollbar_down(record, &bar)) return;
-    lv_draw_rect_dsc_t paint;
-    lv_draw_rect_dsc_init(&paint);
-    paint.bg_color = token_by_id(LUMIVV_MUTED);
-    paint.bg_opa = tree_bar_opacity(record, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
-    if (across) paint.bg_opa = tlook_fade(record, paint.bg_opa);
-    paint.radius = LV_RADIUS_CIRCLE;
-    lv_draw_rect(layer, &paint, &bar);
+    for (int down = 0; down < 2; down++) {
+        lv_area_t bar;
+        if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) continue;
+        const tree_scroll_t *axis = tree_axis(record, down);
+        if (!(down ? tree_scrollbar_down(record, axis, &bar) : tree_scrollbar_across(record, axis, &bar))) continue;
+        lv_draw_rect_dsc_t paint;
+        lv_draw_rect_dsc_init(&paint);
+        paint.bg_color = token_by_id(LUMIVV_MUTED);
+        paint.bg_opa = tree_bar_opacity(record, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
+        if (!down) paint.bg_opa = tlook_fade(record, paint.bg_opa);
+        paint.radius = LV_RADIUS_CIRCLE;
+        lv_draw_rect(layer, &paint, &bar);
+    }
 }
 
 #define TREE_UNFILLED ((1u << TK_SLIDER) | (1u << TK_BAR) | (1u << TK_TOGGLE) | (1u << TK_INPUT))   /* kinds that draw their box as a track */

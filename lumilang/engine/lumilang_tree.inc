@@ -63,12 +63,18 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
  * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
 #define TREE_JUST_SHOWN 0x40u
+/* On tree_node_t.justify, above its ALIGN_* place: a scroller's slot holds its offset across (tree_scroll_down());
+ * a flow's placement masks it (tree_place_track()). */
+#define TREE_SLOT_ACROSS 0x80u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - a percent in hundredths, so a written fraction needs no
  * layout block (a bound one up to 327 %) */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
 #define TS_PCT (-3)
 _Static_assert(TS_PCT - 32700 >= INT16_MIN, "a size spec holds a percent up to 327 % in hundredths");
+
+/* A scroller's offset along one axis and its content's length there. */
+typedef struct { int16_t scroll, extent; } tree_scroll_t;
 
 /* One drawn node: 68 B on a 32-bit target (wasm32), 72 B on a 64-bit host, looks and blocks outside it. */
 typedef struct {
@@ -92,7 +98,7 @@ typedef struct {
     union {                            /* by kind, never two at once */
         char *text;                    /* lumilang_malloc'd: a label's, a button's, an arc's, an image's caption (TREE_IMAGE_CAPTION) */
         const lv_image_dsc_t *picture; /* an image's */
-        struct { int16_t scroll, extent; } scroller;   /* a box's, a row's or a col's offset along its axis, its content's length */
+        tree_scroll_t scroller;        /* a box's, a row's or a col's along the axis a drag moves (tree_axis()) */
         int16_t value;                 /* a slider's value in steps from min */
     } slot;
     /* layout: */
