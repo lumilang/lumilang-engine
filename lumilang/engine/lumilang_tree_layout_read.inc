@@ -8,7 +8,7 @@
 
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
-enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16 };
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16, TL_SLOT_DOWN = 32 };   /* TL_SLOT_DOWN: tree_axis() */
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is held in two bits");
 
@@ -18,14 +18,19 @@ typedef struct tree_lay {
     int16_t pct100[2];    /* width, height: a written percent in hundredths where it is not a whole one; 0: none */
     int16_t px[2];        /* values: the px a bound size adds to its percent ("50% - 8"); 0 on a written one */
     uint8_t flags;        /* TL_* */
-    uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
     uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
     uint8_t place;        /* a grid's `justify` and `align` as its children's alignment in a cell: x | y << 2 */
     uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
-    uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
-    uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
-    uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
-    int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
+    union {               /* by kind: a label's or an image's, or a container's */
+        struct {
+            uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
+            uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
+            uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
+            uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
+            int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
+        };
+        tree_scroll_t other;      /* a two-way scroller's axis its slot does not hold */
+    };
     int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
 } tree_lay_t;
 
@@ -40,6 +45,30 @@ static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
 
 /* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
 static bool tree_floats(const tree_node_t *r) { return record_get_layout(r) && (s_tree.lay[record_get_layout(r) - 1].flags & TL_AT); }
+
+static bool tree_scrolls(const tree_node_t *r) { return r->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
+static bool tree_scrolls_both(const tree_node_t *r) { return (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
+
+/* The axis a scroller's slot holds, which a drag moves: across where it scrolls across, else down; a two-way one's
+ * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block. */
+static bool tree_scroll_down(const tree_node_t *r)
+{
+    return !(r->flags & TF_SCROLL_X) || (tree_scrolls_both(r) && record_get_layout(r) && (tree_lay(r)->flags & TL_SLOT_DOWN));
+}
+
+/* A scroller's offset and content length across (`down` false) or down; NULL on an axis it does not scroll. */
+static tree_scroll_t *tree_axis(const tree_node_t *r, bool down)
+{
+    if (!(r->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) return NULL;
+    if (tree_scroll_down(r) == down) return (tree_scroll_t *) &r->slot.scroller;
+    return record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1].other : NULL;   /* none: a block it had no room for */
+}
+
+static int32_t tree_offset(const tree_node_t *r, bool down)
+{
+    const tree_scroll_t *axis = tree_axis(r, down);
+    return axis ? axis->scroll : 0;
+}
 
 /* motion: whether the record is a routed line: over its parent's content, out of its flow, cells and measure, as
  * build_line_route() takes the line's object out of the layout at all of its parent. */

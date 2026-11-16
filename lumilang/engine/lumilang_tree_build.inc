@@ -76,6 +76,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
     int voc = lumiv_vocab(scroll);
     if (voc == LUMIVV_X || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_X;
     if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_Y;
+    if (voc == LUMIVV_BOTH) tree_lay_make(r);   /* its block keeps the axis its slot does not (tree_axis()); none: across alone */
     if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
 }
 

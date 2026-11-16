@@ -228,7 +228,7 @@ static void tree_dump_placeholder(const tree_node_t *r, lumilang_dump_record_t *
     if (over <= 0) return;
     row->scroll = "xy";
     row->scrollbar = true;
-    row->scroll_max = over;
+    row->scroll_max = row->down_max = over;
 }
 
 /* A node's `note` for its dump row, read off the node as apply_note() reads it; NULL for none or an empty one. */
@@ -280,15 +280,17 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->font = row->text_font = tree_font(r);
     row->text = tree_dump_text(r, number, sizeof number, &row->text_font);
     static const char *const AXES[] = { "", "x", "y", "xy" };   /* by TF_SCROLL_X | TF_SCROLL_Y */
-    row->down_still = (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y);
     row->scroll = AXES[r->flags & (TF_SCROLL_X | TF_SCROLL_Y)];
-    row->snap = (record_get_press_kind(r) & TIN_SNAP) ? row->scroll : "";   /* a snapping scroller snaps along its one axis, as layout sets the object's */
+    row->snap = (record_get_press_kind(r) & TIN_SNAP) ? row->scroll : "";   /* a snapping scroller snaps along each axis it scrolls, as layout sets the object's */
     if (*row->scroll) {   /* input: where it is, how far it goes and whether a sweep still moves it */
         int32_t before, after;
-        tree_scroll_room(r, &before, &after);
+        tree_room(r, true, &before, &after);
+        row->down_at = before;
+        row->down_max = before + LV_MAX(after, 0);
+        if (r->flags & TF_SCROLL_X) tree_room(r, false, &before, &after);
         row->scrollbar = true;
-        row->scroll_at = record_get_scroll(r);
-        row->scroll_max = record_get_scroll(r) + LV_MAX(after, 0);
+        row->scroll_at = before;
+        row->scroll_max = before + LV_MAX(after, 0);
         row->scrolling = lv_anim_get((void *) r, tree_sweep_step) != NULL;
     }
     row->color = r->kind != TK_IMAGE ? tree_dump_color(r, true) : r->parent == TREE_NONE ? s_tree.color : tree_dump_color(&s_tree.n[r->parent], false);   /* an image's is the text colour around it, its tint apart */
@@ -391,7 +393,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->color = tree_dump_color(r, false);   /* the caption keeps the button's colour, not the theme's for its checked state */
     row->scroll = "xy";   /* the objects' caption keeps LVGL's base scroll flags, resting */
     row->scrollbar = true;
-    row->scroll_at = row->scroll_max = 0;
+    row->scroll_at = row->scroll_max = row->down_at = row->down_max = 0;
     row->scrolling = false;
     row->parent = tree_dump_rows(at, false);
     row->depth++;
