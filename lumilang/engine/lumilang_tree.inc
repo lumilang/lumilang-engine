@@ -64,10 +64,12 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
  * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
 #define TREE_JUST_SHOWN 0x40u
-/* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
+/* A size as stated: px >= 0, else one of these, or TS_PCT - a percent in hundredths, so a written fraction needs no
+ * layout block (a bound one up to 327 %) */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
-#define TS_PCT (-1000)
+#define TS_PCT (-3)
+_Static_assert(TS_PCT - 32700 >= INT16_MIN, "a size spec holds a percent up to 327 % in hundredths");
 
 /* One drawn node: 68 B on a 32-bit target (wasm32), 72 B on a 64-bit host, looks and blocks outside it. */
 typedef struct {
@@ -406,7 +408,7 @@ static int16_t tree_size_spec(lumiv_t v, int16_t dflt)
     if (!lumiv_ok(v)) return dflt;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return TS_FILL;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_HUG) return TS_HUG;
-    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return (int16_t) (TS_PCT - luminode_int(v.d, v.h) / 100);
+    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return (int16_t) (TS_PCT - luminode_int(v.d, v.h));
     int32_t px = size_of(v, 0);
     return (int16_t) (px < 0 ? 0 : px > INT16_MAX ? INT16_MAX : px);
 }
