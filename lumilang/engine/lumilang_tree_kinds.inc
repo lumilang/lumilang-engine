@@ -71,6 +71,7 @@ static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_
 }
 
 /* The entry at `here` and the one before it trade places. */
+/* @cost O(stride) per call; stride <= 24 B */
 static void tree_side_swap(char *here, size_t stride)
 {
     char *before = here - stride;
