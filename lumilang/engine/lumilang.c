@@ -677,7 +677,7 @@ static void screen_forget(void)
     forget_document();
 }
 
-/* Sheet slot `slot` let go: its parsed set, a state its set left waiting and its container. */
+/* Sheet slot `slot` let go: its parsed set and a state its set left waiting. */
 /* @cost O(compiles x tmpls + memos) per slot; as parsed_free */
 static void sheet_drop(int slot)
 {
@@ -2040,7 +2040,9 @@ bool lumilang_display_size(int *width, int *height)
 void lumilang_redraw(void)
 {
     int width, height;
-    if (lumilang_display_size(&width, &height)) lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
+    if (!lumilang_display_size(&width, &height)) return;
+    tree_frame_take();   /* the frame is LumiLang's from boot: with no screen up it paints the ground */
+    lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
 }
 
 /* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per call; as refresh_frame_cb */
