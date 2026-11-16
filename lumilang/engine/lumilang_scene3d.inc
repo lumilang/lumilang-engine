@@ -2621,10 +2621,10 @@ static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *sce
     return true;
 }
 
+/* A scene laid out and read again for its new box; out of line, the draw calls it only when its box moved. */
 /* @cost O(items x (cls + faces) + verts) per resize; as s3_update */
-static inline __attribute__((always_inline)) void scene_layout_changed(s3_t *scene)
+static __attribute__((noinline)) void scene_relayout(s3_t *scene)
 {
-    if (!scene_record_resized(scene)) return;
     s3_layout(scene);
     s3_update(scene, s3_state(scene), true);
 }
@@ -2750,12 +2750,12 @@ static s3_t *scene_of_group(const shapes_t *group)
 
 /* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does; with
  * no layer laid out only, as the tree's other groups are at build (UI-160). */
-/* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_layout_changed and s3_draw */
-static bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
+/* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_relayout and s3_draw */
+static inline __attribute__((always_inline)) bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
 {
     s3_t *scene = scene_of_group(group);
     if (!scene) return false;
-    scene_layout_changed(scene);
+    if (scene_record_resized(scene)) scene_relayout(scene);
     if (layer) s3_draw(scene, layer);
     return true;
 }
