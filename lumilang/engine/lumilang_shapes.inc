@@ -3056,8 +3056,8 @@ static void shape_moving(shapes_t *g, uint16_t k, const shape_t *sh)
 
 /* -------------------------------------------------------- the update --- */
 
-/* The report a group's own reads write into: nobody reads it back. */
-static lumilang_report_t s_shapes_scratch;
+/* The report a read writes into when nobody reads it back: a group's own reads, and the records' (tree_ctx()). */
+static lumilang_report_t s_report_sink;
 
 static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
 {
@@ -3065,7 +3065,7 @@ static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
     c->doc = g->doc;
     c->styles = lumiv_get(lumiv_of(g->doc, luminode_root(g->doc)), LUMIK_CLASSES);
     c->state = state;
-    c->rep = &s_shapes_scratch;
+    c->rep = &s_report_sink;
     context_group_set(c, g);
     c->scopes = lumis_table_of(g->doc);
     c->fs = LUMIS_INDEX(g->scope);

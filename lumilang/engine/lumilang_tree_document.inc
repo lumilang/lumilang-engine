@@ -157,9 +157,9 @@ static unsigned tree_virt_settle(void)
 {
     bool moved = false;
     unsigned parked = 0;
-    for (int list = 0; list < LUMILANG_VIRT_MAX; list++) {
-        tree_virt_t *v = &s_tree_virt[list];
-        if (v->tree != s_tree_now || s_tree.n[v->record].first == TREE_NONE) continue;
+    for (uint16_t list = 0; list < s_tree.virt_count; list++) {
+        tree_virt_t *v = &s_tree.virt[list];
+        if (s_tree.n[v->record].first == TREE_NONE) continue;
         const tree_node_t *r = &s_tree.n[v->record], *first = &s_tree.n[r->first];
         bool row = r->kind == TK_ROW;
         int32_t along = LV_MAX(1, (row ? first->w : first->h) + tree_margin_sum(first, row));
