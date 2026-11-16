@@ -119,21 +119,11 @@ static uint64_t fingerprint(const char *text, size_t len)
     return lumilang_fnv64(LUMILANG_FNV64_BASIS, text, len);
 }
 
-/* fast_patch()'s state until its caller commits it: what it lays out inside reads this, not the old one (#3091). */
-static const luminode_doc_t *s_state_patching;
-static bool s_patching;
-
-/* The screen's live state: the committed one, or fast_patch()'s while it runs. */
-static const luminode_doc_t *live_state_doc(void)
-{
-    return s_patching ? s_state_patching : s_state_owned;
-}
-
-/* The live state (live_state_doc()) when `doc` is the screen's document, else `fallback`. */
+/* The screen's state when `doc` is the screen's document, else `fallback`. */
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
 {
-    const luminode_doc_t *st = doc == s_doc_owned ? live_state_doc() : fallback;
-    return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
+    const luminode_doc_t *state = doc == s_doc_owned ? s_state_owned : fallback;
+    return state ? lumiv_of(state, luminode_root(state)) : lumiv_none();
 }
 
 #define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
