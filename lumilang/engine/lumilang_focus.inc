@@ -110,7 +110,7 @@ static int okey_cmp(const okey_t *a, const okey_t *b)
 }
 
 /* The stop `want` stops on from `f` in tree order, `dir` +1 or -1: wrapping, or clamped to the last one reached;
- * none when there is none. @cost O(want * group * depth * siblings) per key; a group of a few dozen */
+ * none when there is none. @cost O(want x stops x (trees x nodes + depth x siblings)) per key; as stop_at and okey_of */
 static focus_stop_t stop_from(focus_stop_t f, int dir, int want, bool wrap)
 {
     focus_stop_t cur = f, to = tree_focus_none();
@@ -147,7 +147,7 @@ static uint32_t stop_score(const lv_area_t *from, const lv_area_t *to, lumilang_
 }
 
 /* Android's FocusFinder weighting: the nearest stop in the half-plane of `r`, 13 * major^2 + minor^2
- * between rectangles; no wrap. @cost O(stops x trees x nodes) per key; stops = the record stops, as stop_at */
+ * between rectangles; no wrap. @cost O(stops x (trees x nodes + nodes x depth)) per key; as stop_at and tree_focus_coords */
 /* @lv-obj-del FO1 stop_toward.arm: lv_obj_get_coords*2 -> stop_toward */
 /* @lv-obj-del FG1 stop_coords: lv_obj_get_coords -> stop_toward */
 static focus_stop_t stop_toward(focus_stop_t f, lumilang_key_role_t r)
@@ -210,7 +210,7 @@ static focus_stop_t member_find(uint32_t key, bool stop, const tree_t *on)
 }
 
 /* The first stop in tree order of `tree`: what a built screen or sheet hands focus to when it had none to return to. */
-/* @cost O(stops x trees x nodes) per call; stops = the record stops, as stop_at */
+/* @cost O(stops x (trees x nodes + depth x siblings)) per call; stops = the record stops, as stop_at and okey_of */
 static focus_stop_t stop_first(const tree_t *tree)
 {
     focus_stop_t first = tree_focus_none();
@@ -508,7 +508,7 @@ static void scope_update(focus_stop_t f)
     s_top = sheet_top();
 }
 
-/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
+/* @cost O(want x stops x (trees x nodes + depth x siblings)) per key; as stop_from */
 static void act_on(focus_stop_t f)
 {
     if (s_enter && is_group_stop(f)) {               /* the leave stop of a one-key board */
@@ -527,7 +527,7 @@ static void act_on(focus_stop_t f)
 }
 
 /* The stop a key moves focus to from `f`, or NULL. */
-/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
+/* @cost O(want x stops x (trees x nodes + depth x siblings)) per key; want <= 5, as stop_from and stop_toward */
 static focus_stop_t key_target(focus_stop_t f, lumilang_key_role_t role)
 {
     if (!is_stop(f)) {
@@ -539,7 +539,7 @@ static focus_stop_t key_target(focus_stop_t f, lumilang_key_role_t role)
     return steps ? stop_from(f, steps > 0 ? 1 : -1, LV_ABS(steps), LV_ABS(steps) == 1) : tree_focus_none();
 }
 
-/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
+/* @cost O(want x stops x (trees x nodes + depth x siblings)) per key; as key_target */
 uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     focus_stop_t f = focused();
