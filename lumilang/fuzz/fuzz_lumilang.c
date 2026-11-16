@@ -80,11 +80,12 @@ static void stages_count(lumilang_err_t result, const lumilang_report_t *report,
 }
 
 static uint32_t tick_cb(void) { return (uint32_t) s_ms; }
+void cost_probe_flushed(const lv_area_t *area) __attribute__((weak));   /* cost_probe.c's, in the targets that link it */
 static void flush_ready(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
-    (void) area;
     (void) pixels;
     s_flushes++;
+    if (cost_probe_flushed) cost_probe_flushed(area);
     lv_display_flush_ready(display);
 }
 

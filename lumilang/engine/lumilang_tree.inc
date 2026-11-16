@@ -422,11 +422,12 @@ static lumiv_t tree_key(ctx_t *c, lumiv_t node, int key)
     return lumiv_ok(value) ? value : class_paint_key(c, node, key);
 }
 
+/* A length as tree_key() finds it, `unstated` where it finds none. */
 /* @cost O(classes) per key; as tree_key */
-static int16_t tree_length(ctx_t *c, lumiv_t node, int key)
+static int16_t tree_length(ctx_t *c, lumiv_t node, int key, int16_t unstated)
 {
     lumiv_t v = tree_key(c, node, key);
-    return lumiv_ok(v) ? (int16_t) length_of(c, v, key, "node", 0) : 0;
+    return lumiv_ok(v) ? (int16_t) length_of(c, v, key, "node", 0) : unstated;
 }
 
 static uint8_t tree_place(lumiv_t v, uint8_t dflt)
