@@ -129,6 +129,9 @@ typedef struct {
  * false none; a scroller, NULL none; that scroller put at `offset` px held to its content, its last offset returned;
  * the records of the trees alive. */
 bool lumilang_tree_find_debug(const char *id, size_t length, lv_area_t *box);
+/* An internal tool's hit search (LUMILANG_DEBUG_HOOKS): the screen tree's record a press at (`x`, `y`) goes to and the
+ * scroller it would scroll (a dump row's `record`); -1 none, -2 another tree's; presses nothing. @req WEB-22 */
+int lumilang_tree_hit_debug(int32_t x, int32_t y, int *scroller);
 void *lumilang_tree_scroller_debug(const char *id, size_t length);
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
 uint32_t lumilang_tree_records_debug(void);
