@@ -348,7 +348,7 @@ static void tree_scroll_restore(ctx_t *context)
 }
 
 
-static bool tree_pages_show(ctx_t *c);
+static bool tree_pages_show(ctx_t *context);
 
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -1043,18 +1043,18 @@ static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
  * records' end and marked (tree_page_note); tree_build puts the scope back. False: a show turned back, which refuses
  * the build. @req UI-15 */
 /* @cost O(pages + shows) per build; pages <= TREE_PAGE_SHOWS, as tree_show */
-static bool tree_pages_show(ctx_t *c)
+static bool tree_pages_show(ctx_t *context)
 {
     if (!s_page_show_count) return true;
     uint32_t now = lv_tick_get();
     bool shown = true;
     for (uint8_t page = 0; page < s_page_show_count && shown; page++) {
         uint16_t at = s_page_shows[page];
-        tree_node_t *r = &s_tree.n[at];
-        r->flags &= (uint8_t) ~TF_HIDDEN;   /* as tree_hidden reads it: its build read it shown */
-        r->bound |= TREE_READS_HIDDEN;
-        scope_read_in(c, r->scope);
-        shown = tree_show(c, at, lumiv_at_scope(c->doc, r->node, r->scope), now, false);
+        tree_node_t *record = &s_tree.n[at];
+        record->flags &= (uint8_t) ~TF_HIDDEN;   /* as tree_hidden reads it: its build read it shown */
+        record->bound |= TREE_READS_HIDDEN;
+        scope_read_in(context, record->scope);
+        shown = tree_show(context, at, lumiv_at_scope(context->doc, record->node, record->scope), now, false);
     }
     s_page_show_count = 0;
     return shown;
