@@ -59,8 +59,10 @@ static void tree_cut(const tree_page_t *page)
 {
     uint16_t from = page->mark.count;
     tree_press_cut(from);
-    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
-        if (s_tree_virt[list].tree == s_tree_now && s_tree_virt[list].record >= from) s_tree_virt[list].tree = NULL;
+    uint16_t lists = 0;
+    for (uint16_t list = 0; list < s_tree.virt_count; list++)
+        if (s_tree.virt[list].record < from) s_tree.virt[lists++] = s_tree.virt[list];
+    s_tree.virt_count = lists;
     tree_slots_cut(from);
     tlook_swaps_cut(from);
     for (uint16_t record = from; record < s_tree.count; record++) {
@@ -114,6 +116,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.clip);
     free(s_tree.shadow);
     free(s_tree.key_sets);
+    free(s_tree.virt);
     if (s_tree.root && s_tree.root != s_layers.plane) tree_unhook(tree, unhook);   /* layers: the plane's hook is layer_plane_event's */
     *tree = (tree_t) { .font = tree->font, .color = tree->color, .press = -1, .scroller = -1, .next = tree->next, .doc = tree->doc,
                        .entered = tree->entered, .dead = true };   /* its clock and areas went with the refresh */
