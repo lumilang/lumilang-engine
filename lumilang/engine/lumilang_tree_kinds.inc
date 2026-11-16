@@ -198,6 +198,14 @@ tree_t *was;
     return answer;
 }
 
+/* motion: an animation started under record `at` (a flow, a group reading `tick`): no part above it is kept hidden,
+ * each stops its animations as it hides and starts them as it shows (tree_flows_gate()). */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static void tree_runs_mark(uint16_t at)
+{
+    for (uint16_t up = at; up != TREE_NONE; up = s_tree.n[up].parent) s_tree.n[up].bound |= TREE_RUNS;
+}
+
 /* Record `at`'s group, built by shapes_make() with no object, so with no event and no patch entry of its own: the tree
  * draws, patches, moves and frees it; a group with a `camera` built by lumilang_scene3d.inc with no object, its host group
  * kept here, which reads the state as its patch entry does. False: no room to keep the group. */
@@ -222,7 +230,10 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
     }
     if (dynamic) s_tree.n[at].flags |= TF_DYN;
     shapes_reach_read(c, group, node);   /* shapes: `overflow`, the room its object's ext draw size leaves */
-    if (group->tick) anim_every_frame(group, shapes_frame_cb);
+    if (group->tick) {
+        anim_every_frame(group, shapes_frame_cb);
+        tree_runs_mark(at);
+    }
     return true;
 }
 
@@ -526,8 +537,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (!tree_turn_tracked(c, line, node)) return false;
     lumiv_t motion = P(c, node, LUMIK_MOTION);
     if (lumiv_is_obj(motion)) apply_flow(c, line, motion, lumilang_theme_cfg()->display);   /* motion: the cover took a flow alone (TV_FLOW) */
-    for (uint16_t up = at; line->flow_active && line->x->flow_loop_ms && up != TREE_NONE; up = s_tree.n[up].parent)
-        s_tree.n[up].bound |= TREE_RUNS;   /* an animation started under each part above: none of them is parked */
+    if (line->flow_active && line->x->flow_loop_ms) tree_runs_mark(at);
     if (state_binding(lumiv_get(motion, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
     tree_line_style(c, line, node);
     record_set_color(&s_tree.n[at], s_box.theme_text);   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
