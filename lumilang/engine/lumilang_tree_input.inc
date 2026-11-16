@@ -53,7 +53,8 @@ static void tree_on_press(lv_point_t point)
     point.x += s_tree_input.shift.x;
     point.y += s_tree_input.shift.y;
     s_tree.scroller = s_tree_input.scroller;   /* tree_hit()'s walk, at the finger */
-    s_tree.down = point;
+    s_tree.down.x = (int16_t) point.x;
+    s_tree.down.y = (int16_t) point.y;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
     s_tree_run.sent = false;   /* controls: and a run's count from the press, as repeat_gate() hears it */

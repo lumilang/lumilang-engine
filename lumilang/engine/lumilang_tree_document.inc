@@ -470,12 +470,14 @@ static bool tree_moved_drew(uint16_t at)
 
 /* How far in from an edge that moved record `at`'s own pixels follow it, `was` to `now` as drawn: a box, row, col or
  * spacer whose fill holds (no paint kernel fill, a ramp across the edges that held, a corner radius both boxes clamp
- * alike) changes only there, its corner and its border; 0 where all it paints follows its box. @req UI-92 */
+ * alike) changes only there, its corner and its border; 0 where all it paints follows its box, or a shadow's room
+ * moves with it. @req UI-92 */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach */
 static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
 {
     const tree_node_t *r = &s_tree.n[at];
     if (r->kind > TK_SPACER || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || tree_focus_ringed(at)
-        || (s_tree.fades & TREE_SCALES)) return 0;
+        || (s_tree.fades & TREE_SCALES) || tree_shadow_reach(at)) return 0;
     const tree_paint_t *keys = tree_paint_of(r);
 #if LUMILANG_FILL
     if (keys && keys->fill) return 0;
@@ -485,19 +487,27 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
- * repaint, each grown by what it draws past its box; of a plain box (tree_edge_reach()) only the strip each moved
- * edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
-/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_shadow_reach, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX; bounded: at most four strips, each through tree_inv once */
+ * repaint, each grown by what it draws past its box at that size; of a plain box (tree_edge_reach()) only the strip
+ * each moved edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
+/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_reach_past, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX; bounded: at most four strips, each through tree_inv once */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
-    int32_t shadow = tree_shadow_reach(at), reach = LV_MAX(tree_shape_reach(at), shadow);   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
-    reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
+    tree_node_t *record = &s_tree.n[at];
+    int32_t grow = tlook_grow_of(record) + tree_shape_reach(at), reach = tree_reach_past(at, grow);   /* shapes: their reach passed in */
     lv_area_increase(now, reach, reach);
     if (was) {
+        int16_t width = record->w, height = record->h;
+        if (lv_area_get_width(was) != width || lv_area_get_height(was) != height) {   /* resized: the reach it drew `was` with */
+            record->w = (int16_t) lv_area_get_width(was);
+            record->h = (int16_t) lv_area_get_height(was);
+            reach = tree_reach_past(at, grow);
+            record->w = width;
+            record->h = height;
+        }
         lv_area_increase(was, reach, reach);
         bool apart = was->x1 > now->x2 || now->x1 > was->x2 || was->y1 > now->y2 || now->y1 > was->y2;   /* strips >= both boxes */
-        int32_t edge = shadow || apart ? 0 : tree_edge_reach(at, was, now);
+        int32_t edge = apart ? 0 : tree_edge_reach(at, was, now);
         lv_area_t strip[4];
         int strips = edge ? edge_strips(was, now, edge, strip) : 0;
         uint32_t swept = 0;
