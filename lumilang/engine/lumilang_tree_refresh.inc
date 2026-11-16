@@ -279,7 +279,7 @@ static void layers_draw(lv_layer_t *layer)
 
 _Static_assert(TREE_INV_MAX <= LV_INV_BUF_SIZE, "the joined areas are shown in the display's own list while they are drawn");
 
-/* The bands LVGL renders `area` in: one per draw buffer of the area's width in partial mode, else one (patch 0019). */
+/* The bands LumiLang's frame draws `area` in: one per draw buffer of the area's width in partial mode, else one. */
 static int32_t tree_bands(const lv_display_t *d, const lv_area_t *area)
 {
     if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL || !d->buf_1) return 1;
@@ -316,14 +316,16 @@ static bool tree_inv_pair(const lv_display_t *d, uint32_t slack, int32_t bands[T
     return true;
 }
 
-/* lv_refr_join_area() with patch 0019's slack: two areas join when their union is smaller than both, or when the
- * pixels it adds cost less than the bands it saves (the port's slack, lv_refr_join_slack_px, a band's cost in px).
- * Joined areas are marked, not removed, as LVGL keeps them. */
+static uint32_t s_join_slack;   /* what a band costs the port, in px (lumilang_set_join_slack) */
+
+void lumilang_set_join_slack(uint32_t px) { s_join_slack = px; }
+
+/* Two areas join when their union is smaller than both, or when the pixels it adds cost less than the bands it saves at
+ * the port's slack. Joined areas are marked, not removed, so the display's list shows them while they are drawn. */
 /* @cost O(areas x areas) per refresh; areas <= TREE_INV_MAX */
 static void tree_inv_join(const lv_display_t *d, bool joined[TREE_INV_MAX])
 {
-    extern uint32_t lv_refr_join_slack_px;
-    const uint32_t slack = lv_refr_join_slack_px;
+    const uint32_t slack = s_join_slack;
     int32_t bands[TREE_INV_MAX];
     if (slack)
         for (uint16_t area = 0; area < s_tree.n_inv; area++) bands[area] = tree_bands(d, &s_tree.inv[area]);
@@ -394,7 +396,7 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
     d->flushing = 1;
     d->flushing_last = last;
     lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
-    PIXEL_METER_FLUSHED(&offset);   /* patch 0020 counts call_flush_cb()'s area, which this flush bypasses */
+    PIXEL_METER_FLUSHED(&offset);
     if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
     if (double_buffered && (d->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || last))
         d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;

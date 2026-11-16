@@ -22,7 +22,7 @@ static uint8_t s_pixel_meter_kind = LUMILANG_PX_POLY;    /* what lumilang_poly_r
 #define PIXEL_METER_KIND(kind) (s_pixel_meter_kind = (uint8_t) (kind))
 #define PIXEL_METER_HINT(kind) (lv_pixel_meter_hint = (uint8_t) ((kind) + 1))
 #define PIXEL_METER_UNHINT() (lv_pixel_meter_hint = 0)
-#define PIXEL_METER_FLUSHED(area) (lv_pixel_meter_flushed += (uint64_t) lv_area_get_size(area))   /* a flush lv_refr.c did not send */
+#define PIXEL_METER_FLUSHED(area) (lv_pixel_meter_flushed += (uint64_t) lv_area_get_size(area))   /* the area a flush hands the port */
 #define pixel_meter_begin() lumilang_pixel_meter_reset()
 
 void lumilang_pixel_meter_reset(void)
