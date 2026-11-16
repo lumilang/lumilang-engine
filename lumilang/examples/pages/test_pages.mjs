@@ -7,7 +7,7 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
   console.log("usage: node lumilang/examples/pages/test_pages.mjs [render.wasm]\n"
@@ -27,13 +27,20 @@ if (!existsSync(wasm)) {
 const W = 480, H = 320, DPI = 165;
 const enc = new TextEncoder();
 const module = await WebAssembly.compile(readFileSync(wasm));
+const LUMILANGCHECK = join(ROOT, "lumilang-tools", "packages", "lumilangcheck");
+const { resolve: resolveUse } = await import(pathToFileURL(join(LUMILANGCHECK, "lumilanglib.js")));
+const { loadLibs } = await import(pathToFileURL(join(LUMILANGCHECK, "libload.js")));   // namecheck: ok libload.js exports loadLibs
+const libraries = loadLibs([join(ROOT, "lumilang", "lib")]);
 const lines = (out, tag) => out.split("\n").filter((l) => l.startsWith(`${tag} `)).map((l) => JSON.parse(l.slice(tag.length + 1)));
 const fail = [];
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) fail.push(what); };
 
-/* One resident renderer on `file`, its state re-sent each frame; a frame takes an optional touch "x,y,down". */
+/* One resident renderer on `file` as a sender resolves it (its `needle` and `ticks` lowered to std instances), its state
+ * re-sent each frame; a frame takes an optional touch "x,y,down". */
 async function open(file, state) {
-  const doc = readFileSync(file);
+  const resolved = resolveUse(JSON.parse(readFileSync(file, "utf8")), libraries);
+  if (resolved.problems.length) throw new Error(`${file}: ${JSON.stringify(resolved.problems)}`);
+  const doc = enc.encode(JSON.stringify(resolved.doc));
   const inst = await resident(module, { env: ["LUMILANG_THEME=hearth-dark", "LUMILANG_THEME_DISPLAY=colour"], files: new Map() });
   let booted = false;
   const s = { state };
