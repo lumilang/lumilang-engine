@@ -268,7 +268,7 @@ def check_page_key_sets(r):
 
 def check_page_builds(run):
     """A state change that shows a page and one that leaves it again patch, never building the screen again: the glass
-    is a fresh build's, and the page left holds nothing a walk that never showed it does not (UI-15)."""
+    is a fresh build's, and the walk ends with the records a fresh build of the last page holds (UI-15)."""
     for name, key, through, to in (("weather-epaper", "cond", 4, 1), ("pages_sheet", "page", 4, 1)):
         folder = ROOT / "lumilang" / "examples" / name
         doc = json.loads((folder / f"{name}.lumi.json").read_text())
@@ -283,7 +283,11 @@ def check_page_builds(run):
             walks[label] = len(json.loads(dump.read_text())["nodes"]) if dump.exists() else None
         if walks["through"] != walks["direct"]:
             fail(f"pages: {name}'s {key} page {through}, shown and left, keeps records: {walks['through']} against {walks['direct']}")
-        fresh = run.state(f"pb-{name}-fresh", {**state, key: to})
+        fresh, dump = run.state(f"pb-{name}-fresh", {**state, key: to}), run.tmp / f"pb-{name}-fresh-dump.json"
+        run.builds(doc, "--state", fresh, "--tick", 400, "--dump", dump)
+        built = len(json.loads(dump.read_text())["nodes"]) if dump.exists() else None
+        if walks["through"] != built:
+            fail(f"pages: {name}'s walk to {key} {to} ends with {walks['through']} records, a fresh build of that page with {built}")
         same(run, doc, ("--state", run.tmp / f"pb-{name}-through.json", "--step-ms", 100, "--tick", 400), ("--state", fresh, "--tick", 400),
              f"pages: {name} after its {key} moved is not drawn as a fresh build of that state")
 

@@ -348,6 +348,8 @@ static void tree_scroll_restore(ctx_t *context)
 }
 
 
+static bool tree_pages_show(ctx_t *c);
+
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t marks)
@@ -362,7 +364,9 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     uint16_t scope = c->fs, read = 0;
     s_tree_tried.record = s_tree_tried.dropped = 0;
     uint32_t layers = c->rep->layers;
-    bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
+    bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0
+        && (!c->record || tree_layers_add(c))   /* a sheet's layers: render_tree() names them unbuilt */
+        && (!s_page_show_count || tree_pages_show(c));   /* last: the last page's records end the tree */
     if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
@@ -371,6 +375,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     c->fs = scope;
     c->cls_valid = false;
     if (!built) {
+        s_page_show_count = 0;
         tree_drop(tree, false);
         tree_leave(was);
         return NULL;
@@ -782,10 +787,6 @@ static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayou
     return true;
 }
 
-#define TREE_PAGE_SHOWS 4u   /* the pages a walk shows as its last steps; one more shows where the walk meets it */
-static uint16_t s_page_shows[TREE_PAGE_SHOWS];
-static uint8_t s_page_show_count;
-
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
  * (tree_show), read from the classes it has now, and the tree is laid out again; a `grown` list's new rows likewise.
  * False: that show was turned back. */
@@ -799,10 +800,8 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
         return false;
     }
     if (tree_route_up()) return false;   /* motion: with a route up only a build routes again */
-    page_t page;
-    if (!grown && s_page_show_count < TREE_PAGE_SHOWS && page_of(node, &page)) {
+    if (!grown && tree_page_queue(at, node)) {
         s_tree.n[at].flags |= TF_HIDDEN;   /* read as the walk's last steps (tree_patch_one): what it grows lies before its records */
-        s_page_shows[s_page_show_count++] = at;
         return true;
     }
     if (!tree_show(context, at, node, now, grown)) return false;
@@ -1038,6 +1037,26 @@ static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
         s_page_show_count = TREE_PAGE_SHOWS;
     }
     return step < records ? step : step < records + *pages ? s_page_shows[step - records] : TREE_NONE;
+}
+
+/* The pages the build met shown (tree_hidden), shown now as a walk's last steps show them, so the last is at the
+ * records' end and marked (tree_page_note); tree_build puts the scope back. False: a show turned back, which refuses
+ * the build. @req UI-15 */
+/* @cost O(pages + shows) per build; pages <= TREE_PAGE_SHOWS, as tree_show */
+static bool tree_pages_show(ctx_t *c)
+{
+    uint32_t now = lv_tick_get();
+    bool shown = true;
+    for (uint8_t page = 0; page < s_page_show_count && shown; page++) {
+        uint16_t at = s_page_shows[page];
+        tree_node_t *r = &s_tree.n[at];
+        r->flags &= (uint8_t) ~TF_HIDDEN;   /* as tree_hidden reads it: its build read it shown */
+        r->bound |= TREE_READS_HIDDEN;
+        scope_read_in(c, r->scope);
+        shown = tree_show(c, at, lumiv_at_scope(c->doc, r->node, r->scope), now, false);
+    }
+    s_page_show_count = 0;
+    return shown;
 }
 
 /* Row `row` of a list in place parked past its array's end (`parked`), what it painted repainting now, or shown again
