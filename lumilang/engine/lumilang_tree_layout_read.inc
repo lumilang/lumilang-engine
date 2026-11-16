@@ -1,14 +1,14 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
  * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, an image's fit, a grid's
- * columns and a child's cell and margins, kept in a block beside the records that state one. Included by
- * lumilang_tree.inc ahead of the build. */
+ * columns, a child's cell and margins and a two-way scroller's other axis, kept in a block beside the records that
+ * state one. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
-enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16, TL_SLOT_DOWN = 32 };   /* TL_SLOT_DOWN: tree_axis() */
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASED = 16, TL_SLOT_DOWN = 32 };   /* TL_SLOT_DOWN: tree_scroll_down() */
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is held in two bits");
 
@@ -33,6 +33,7 @@ typedef struct tree_lay {
     };
     int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
 } tree_lay_t;
+_Static_assert(sizeof(tree_lay_t) == 32, "a block's index scales by a shift, not a multiply");
 
 static const tree_lay_t *tree_lay(const tree_node_t *r) { return record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1] : NULL; }
 
@@ -50,24 +51,26 @@ static bool tree_scrolls(const tree_node_t *record) { return record->flags & (TF
 static bool tree_scrolls_both(const tree_node_t *record) { return (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
 
 /* The axis a scroller's slot holds, which a drag moves: across where it scrolls across, else down; a two-way one's
- * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block. */
+ * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block (tree_layout_read()). */
 static bool tree_scroll_down(const tree_node_t *record)
 {
-    return !(record->flags & TF_SCROLL_X) || (tree_scrolls_both(record) && record_get_layout(record) && (tree_lay(record)->flags & TL_SLOT_DOWN));
+    return !(record->flags & TF_SCROLL_X) || (tree_scrolls_both(record) && (s_tree.lay[record_get_layout(record) - 1].flags & TL_SLOT_DOWN));
 }
 
-/* A scroller's offset and content length across (`down` false) or down; NULL on an axis it does not scroll. */
+/* A two-way scroller's offset and content length on the axis its slot does not hold. */
+static tree_scroll_t *tree_other(const tree_node_t *record) { return &s_tree.lay[record_get_layout(record) - 1].other; }
+
+/* A scroller's offset and content length across (`down` false) or down, on an axis it scrolls. */
 static tree_scroll_t *tree_axis(const tree_node_t *record, bool down)
 {
-    if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) return NULL;
-    if (tree_scroll_down(record) == down) return (tree_scroll_t *) &record->slot.scroller;
-    return record_get_layout(record) ? &s_tree.lay[record_get_layout(record) - 1].other : NULL;   /* none: a block it had no room for */
+    return tree_scroll_down(record) == down ? (tree_scroll_t *) &record->slot.scroller : tree_other(record);
 }
 
-static int32_t tree_offset(const tree_node_t *record, bool down)
+/* How far a scroller's offsets move its content box across and down. */
+static lv_point_t tree_scroll_shift(const tree_node_t *record)
 {
-    const tree_scroll_t *axis = tree_axis(record, down);
-    return axis ? axis->scroll : 0;
+    int32_t slot = record_get_scroll(record), other = tree_scrolls_both(record) ? tree_other(record)->scroll : 0;
+    return tree_scroll_down(record) ? (lv_point_t) { other, slot } : (lv_point_t) { slot, other };
 }
 
 /* motion: whether the record is a routed line: over its parent's content, out of its flow, cells and measure, as
@@ -307,7 +310,7 @@ static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, const char 
 /* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
 static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
-    if (!tree_box_read(c, r, node)) return false;
+    if (!tree_box_read(c, r, node) || (tree_scrolls_both(r) && !tree_lay_make(r))) return false;   /* a two-way scroller's other axis */
     tree_reserve_read(c, r, node);
     if (!tree_at_read(c, r, node, pkind) || !tree_percent_read(c, r, node) || !tree_route_read(c, r, node)
         || !tree_overflow_read(c, r, node) || !tree_fit_read(c, r, node)) return false;

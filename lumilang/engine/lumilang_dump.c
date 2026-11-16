@@ -40,7 +40,7 @@ static const char *tf(bool b) { return b ? "true" : "false"; }
 /* Where a scrolling node is and how far it goes, per axis it scrolls, and
  * whether a drag, momentum or animation is still moving it: absent on a node
  * that does not scroll. lumilang/TREEDUMP.md "Scroll state". @req UI-5 */
-static void scroll_fields(const char *scroll, const int32_t offset[2], const int32_t left[2], bool settled, char *out, size_t cap)
+static void scroll_fields(const char *scroll, const int offset[2], const int most[2], bool settled, char *out, size_t cap)
 {
     *out = '\0';
     if (!*scroll) return;
@@ -49,7 +49,7 @@ static void scroll_fields(const char *scroll, const int32_t offset[2], const int
         const char k = "xy"[a];
         if (strchr(scroll, k))
             p += snprintf(p, cap - (size_t) (p - out), ",\"scroll_%c\":%d,\"scroll_%c_max\":%d",
-                          k, (int) offset[a], k, (int) (offset[a] + LV_MAX(left[a], 0)));
+                          k, offset[a], k, most[a]);
     }
     snprintf(p, cap - (size_t) (p - out), ",\"settled\":%s", tf(settled));
 }
@@ -118,8 +118,8 @@ static void dump_row_body(const lumilang_dump_record_t *row, row_form_t form, FI
     bool in_template = form == ROW_TEMPLATE;
     char grid[24], pos[112] = "";
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
-    const int32_t at[2] = { row->scroll_at, row->down_at }, left[2] = { row->scroll_max - row->scroll_at, row->down_max - row->down_at };
-    if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);
+    const int at[2] = { row->scroll_at, row->down_at }, most[2] = { row->scroll_max, row->down_max };
+    if (!in_template) scroll_fields(row->scroll, at, most, !row->scrolling, pos, sizeof pos);
     char live[288] = ",\"state\":[";   /* the states a recycled row could carry wrongly, a focused row's ring, a list's window and a row's item */
     const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },
                                                                { row->dragging, "dragging" }, { row->edited, "edited" } };
