@@ -185,6 +185,17 @@ static int tree_dump_record(int index, bool top, int *part)
     return -1;
 }
 
+/* A press target's shape as the dump tells it: a shaped target's hit pieces, else a polygon target's drawn outline. */
+/* @cost O(lines) per record; as tree_line_of */
+static void tree_dump_shape(const tree_node_t *r, lumilang_dump_record_t *row)
+{
+    const tree_grab_t *grab = tree_grab(r);
+    row->hit = grab && grab->words ? grab->blob : NULL;   /* @req UI-88 */
+    const line_draw_t *line = !row->hit && r->kind == TK_POLYGON && tree_answers(r) ? tree_line_of((uint16_t) (r - s_tree.n)) : NULL;
+    row->outline = line ? line->pt : NULL;
+    row->outline_count = line ? line->n : 0;
+}
+
 /* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
  * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
  * over the 7 mm floor a press uses. */
@@ -198,11 +209,7 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
         row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(7000)) : -1;
-    const tree_grab_t *grab = tree_grab(r);
-    row->hit = grab && grab->words ? grab->blob : NULL;   /* @req UI-88 */
-    const line_draw_t *line = !row->hit && r->kind == TK_POLYGON && tree_answers(r) ? tree_line_of((uint16_t) (r - s_tree.n)) : NULL;
-    row->outline = line ? line->pt : NULL;
-    row->outline_count = line ? line->n : 0;
+    tree_dump_shape(r, row);
 }
 
 /* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
