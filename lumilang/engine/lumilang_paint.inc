@@ -194,28 +194,6 @@ static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA
 
 /* ----------------------------------------------------- the node's keys --- */
 
-/* Whether a class body states any of the fill's keys; a light's focus is one, so a class of its own still places it. */
-/* @cost O(keys) per class; keys <= 48 (schema $defs/style) */
-static bool fill_stated(lumiv_t body)
-{
-    LUMIV_FOREACH(value, body) {
-        int key = lumiv_key(value);
-        if ((key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_BLUR) || key == LUMIK_FILL_GLOW_AT) return true;
-    }
-    return false;
-}
-
-/* Whether a class, or any size class's patch of it, states a fill key: the node then paints itself. */
-/* @cost O(keys) per class; keys <= 48, six patches */
-static bool fill_states(lumiv_t style)
-{
-    lumiv_t when = lumiv_get(style, LUMIK_WHEN);
-    if (fill_stated(style)) return true;
-    for (int size_class = 0; lumiv_ok(when) && size_class < N_CLASSES; size_class++)
-        if (fill_stated(lumiv_get(when, LUMIK_CLASS_FIRST + size_class))) return true;
-    return false;
-}
-
 /* `paint` at a fill's defaults: a flat dithered `bg`, the ink `outline`, opaque. */
 static void paint_reset(paint_t *paint)
 {
@@ -371,5 +349,4 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 #else   /* an image without fills: the keys are known and drawn as nothing */
 typedef struct paint_s paint_t;
 
-static bool fill_states(lumiv_t style) { (void) style; return false; }
 #endif
