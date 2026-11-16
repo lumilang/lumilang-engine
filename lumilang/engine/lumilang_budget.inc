@@ -573,10 +573,10 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 }
 
 /* Records hold no widget in the pool, only one animation per running ease; their blocks are the heap's, refused whole
- * there (F110). The corpus' largest hold plus 1/8 (984 B wasm32, 1,688 B host), measured with a screen object since gone,
- * so it errs high. @req CAP-1 @req UI-157 */
-#define LUMILANG_RECORDS_POOL_BYTES LUMILANG_BYTES(1120, 1904)
+ * there (F110). The corpus' largest hold plus 1/8 (812 B wasm32, 1,336 B host). @req CAP-1 @req UI-157 */
+#define LUMILANG_RECORDS_POOL_BYTES LUMILANG_BYTES(928, 1504)
 
+/* The walk's bytes are not the charge: it runs for the nodes, depth and pages it counts. */
 /* @cost O(subtree + classes + components x classes) per document; the screen's and each layer's subtree walked once by cost_walk(), the rest as cost_ctx_init */
 static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
@@ -585,15 +585,12 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
     s_cost_most = 0;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
-    size_t bytes = LUMILANG_SCREEN_BYTES
-                 + cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
+    cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) {
         *nodes += 3;
-        bytes += 3 * node_bytes(LUMIVV_BOX)
-               + cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
+        cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
-    bytes = LUMILANG_RECORDS_POOL_BYTES;   /* the walk still counts the nodes, the depth and the pages */
-    return bytes;
+    return LUMILANG_RECORDS_POOL_BYTES;
 }
 
 /* Test-only (test_lumilang_scope): the widget levels `d` nests as cost_walk() counts them, an instance one,
