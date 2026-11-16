@@ -3152,6 +3152,7 @@ static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
 static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 {
     uint8_t moved = 0;
+    if (!group->n_bind) return 0;
     context->group_own = true;
     bool sized = group->layout_width >= 0;   /* before its first layout `w` and `h` read 0, never a state key */
     s_group_width = sized ? group->layout_width : 0, s_group_height = sized ? group->layout_height : 0;
