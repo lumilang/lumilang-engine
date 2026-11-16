@@ -20,7 +20,7 @@ static uint16_t s_tree_inv_at = TREE_NONE;   /* the record whose paint area tree
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static uint16_t tree_common(uint16_t a, uint16_t b)
 {
-    while (a != b && a != TREE_NONE && b != TREE_NONE) {
+    while (a != b && a < s_tree.count && b < s_tree.count) {   /* TREE_NONE, a record a cut let go of, or another tree's */
         if (a > b) a = s_tree.n[a].parent;
         else b = s_tree.n[b].parent;
     }
