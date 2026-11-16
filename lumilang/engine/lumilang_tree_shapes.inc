@@ -76,7 +76,7 @@ static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
     const tree_node_t *record = tree_host_record(line);
     bool shown = record && tree_shown_up((uint16_t) (record - s_tree.n));
     if (shown && !area) {
-        tree_invalidate(record, 0);
+        tree_invalidate(record, line_ext_draw(line));
     } else if (shown) {
         s_tree_compose.copy_touch((uint16_t) (record - s_tree.n));
         tree_inv(area);

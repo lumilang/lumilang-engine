@@ -154,26 +154,24 @@ static int32_t tlook_grow_of(const tree_node_t *r)
     return 0;
 }
 
-static int32_t tree_shape_reach(uint16_t at);
-
-/* How far record `at` draws past its box: by `grow`, a slider's knob, a line's or an arc's edge and a fitted or turned
- * picture's overhang, or by its shadow's room where that is more, as its object's ext draw size has it. The draw clips
- * to it (tree_reach()), and every repaint of the record is grown by it. */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_shadow_reach */
+/* How far record `at` draws past its box: by `grow`, which holds a shape's reach where the caller passes it in
+ * (tree_shape_reach()), by a slider's or an arc's knob and a fitted or turned picture's overhang, or by its shadow's
+ * room where that is more, as its object's ext draw size has it. The draw clips to it (tree_reach()), and every repaint
+ * of the record is grown by it. */
+/* @cost O(log shadows) per call; as tree_shadow_reach */
 static int32_t tree_reach_past(uint16_t at, int32_t grow)
 {
     const tree_node_t *record = &s_tree.n[at];
     switch (record->kind) {   /* every draw and repaint asks: only the kinds that draw past their box look further */
     case TK_IMAGE: grow += tree_fit_reach(record); break;
     case TK_SLIDER: case TK_ARC: grow += tree_knob_draw_reach(record); break;
-    case TK_SHAPES: case TK_LINE: case TK_POLYGON: grow += tree_shape_reach(at); break;
     default: break;
     }
     return s_tree.shadow_count ? LV_MAX(grow, s_tree_compose.shadow_reach(at)) : grow;   /* compose: with its shadow's room */
 }
 
 /* A record's box grown by what its press look may add, by `grow` and by what it draws past its box. */
-/* @cost O(tracks + log shadows + trees x hosts) per call; as tlook_grow_of and tree_reach_past */
+/* @cost O(tracks + log shadows) per call; as tlook_grow_of and tree_reach_past */
 static void tree_paint_area(const tree_node_t *record, int32_t grow, lv_area_t *area)
 {
     tree_area(record, area);
