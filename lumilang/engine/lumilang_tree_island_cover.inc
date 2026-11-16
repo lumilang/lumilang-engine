@@ -79,17 +79,16 @@ bool lumilang_records_reason_debug(unsigned index, const char **name, unsigned *
 
 /* -------------------------------------------------------------------------------------------------------- kinds -- */
 
-/* The kinds, by TK_*: the document's word for each, its bit in KNOWN_KINDS (which keys it reads), and the type a dump
- * gives the object it stands for. */
-static const struct { uint16_t type, reads; const char *name, *dumped; } TREE_KIND[] = {
-    [TK_BOX] = { LUMIVV_BOX, K_BOX, "box", "obj" },             [TK_ROW] = { LUMIVV_ROW, K_ROW, "row", "obj" },
-    [TK_COL] = { LUMIVV_COL, K_ROW, "col", "obj" },             [TK_SPACER] = { LUMIVV_SPACER, K_SPACER, "spacer", "obj" },
-    [TK_LABEL] = { LUMIVV_LABEL, K_LABEL, "label", "label" },   [TK_BUTTON] = { LUMIVV_BUTTON, K_BUTTON, "button", "button" },
-    [TK_IMAGE] = { LUMIVV_IMAGE, K_IMAGE, "image", "image" },   [TK_SLIDER] = { LUMIVV_SLIDER, K_SLIDER, "slider", "slider" },
-    [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes", "obj" }, [TK_BAR] = { LUMIVV_BAR, K_BAR, "bar", "bar" },
-    [TK_LINE] = { LUMIVV_LINE, K_LINE, "line", "obj" },         [TK_POLYGON] = { LUMIVV_POLYGON, K_POLYGON, "polygon", "obj" },   /* shapes */
-    [TK_ARC] = { LUMIVV_ARC, K_ARC, "arc", "arc" },             [TK_TOGGLE] = { LUMIVV_TOGGLE, K_TOGGLE, "toggle", "toggle" },
-    [TK_INPUT] = { LUMIVV_INPUT, K_INPUT, "input", "input" },   /* controls */
+/* The kinds, by TK_*: the document's word for each and its bit in KNOWN_KINDS (which keys it reads). */
+static const struct { uint16_t type, reads; const char *name; } TREE_KIND[] = {
+    [TK_BOX] = { LUMIVV_BOX, K_BOX, "box" },             [TK_ROW] = { LUMIVV_ROW, K_ROW, "row" },
+    [TK_COL] = { LUMIVV_COL, K_ROW, "col" },             [TK_SPACER] = { LUMIVV_SPACER, K_SPACER, "spacer" },
+    [TK_LABEL] = { LUMIVV_LABEL, K_LABEL, "label" },     [TK_BUTTON] = { LUMIVV_BUTTON, K_BUTTON, "button" },
+    [TK_IMAGE] = { LUMIVV_IMAGE, K_IMAGE, "image" },     [TK_SLIDER] = { LUMIVV_SLIDER, K_SLIDER, "slider" },
+    [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes" }, [TK_BAR] = { LUMIVV_BAR, K_BAR, "bar" },
+    [TK_LINE] = { LUMIVV_LINE, K_LINE, "line" },         [TK_POLYGON] = { LUMIVV_POLYGON, K_POLYGON, "polygon" },   /* shapes */
+    [TK_ARC] = { LUMIVV_ARC, K_ARC, "arc" },             [TK_TOGGLE] = { LUMIVV_TOGGLE, K_TOGGLE, "toggle" },
+    [TK_INPUT] = { LUMIVV_INPUT, K_INPUT, "input" },     /* controls */
 };
 
 /* @cost O(kinds) per node; kinds <= 15 */
