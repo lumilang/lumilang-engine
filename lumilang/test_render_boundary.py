@@ -269,7 +269,6 @@ RENDERER = [
     "lumilang/engine/lumilang_math.h",
     "lumilang/include/lumilang_imath.h",
     "lumilang/engine/lumilang_drag_math.h",
-    "lumilang/engine/lumilang_zone.inc",
     "lumilang/engine/lumilang_zone_math.h",
     "lumilang/engine/lumilang_dump.c",
     "lumilang/include/lumilang_dump.h",
