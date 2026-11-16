@@ -756,6 +756,7 @@ static __attribute__((noinline)) unsigned lumis_memo_bucket(lumis_pm_t *memo, co
 }
 
 /* A memo hit while keys_noting() notes its slot's bucket, learnt here when the slot has none. @req UI-57 */
+/* @cost O(plen + len) once per slot, O(1) per later hit; as lumis_memo_bucket */
 LUMIV_INLINE void lumis_memo_note(lumis_pm_t *memo, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     s_rd_keys |= 1u << (memo->bk != KEY_NO_BUCKET ? memo->bk : lumis_memo_bucket(memo, t, s, name, len, local));
