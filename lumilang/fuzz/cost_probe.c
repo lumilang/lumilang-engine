@@ -67,9 +67,6 @@ static void display_event(lv_event_t *event)
         s_refreshing = true;
         s_frame = 0;
         break;
-    case LV_EVENT_FLUSH_START:
-        s_frame += area_pixels(lv_event_get_param(event));
-        break;
     case LV_EVENT_REFR_READY:
         s_refreshing = false;
         s_drawn += s_frame;
@@ -79,6 +76,11 @@ static void display_event(lv_event_t *event)
     default:
         break;
     }
+}
+
+void cost_probe_flushed(const lv_area_t *area)
+{
+    s_frame += area_pixels(area);
 }
 
 void cost_probe_attach(lv_display_t *display)

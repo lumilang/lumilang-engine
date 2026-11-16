@@ -544,17 +544,3 @@ static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, ui
     }
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
-
-/* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh; the ground first. */
-/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw event; as tree_draw */
-static void tree_draw_cb(lv_event_t *e)
-{
-    lv_layer_t *layer = lv_event_get_layer(e);
-    lv_draw_rect_dsc_t ground;
-    lv_draw_rect_dsc_init(&ground);
-    lv_area_t box;
-    ground.bg_opa = tree_ground(&ground.bg_color, &box);
-    if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &box);
-    ctx_t c = tree_ctx();
-    tree_draw_all(layer, &c, &layer->_clip_area, TREE_NONE);
-}
