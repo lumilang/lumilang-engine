@@ -770,7 +770,7 @@ static void tree_arc_read(ctx_t *c, uint16_t at, lumiv_t node)
 static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
 {
     tree_arc_t *arc = tree_host_of(at);
-    if (arc && tree_arc_style(c, arc, node)) tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+    if (arc && tree_arc_style(c, arc, node)) tree_invalidate(&s_tree.n[at], 0);
 }
 
 /* A state change at record `at`: with `classes`, its classes laid over its line again (a picked class; without, a

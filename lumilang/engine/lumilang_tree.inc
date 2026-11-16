@@ -136,7 +136,7 @@ typedef struct tree_s {
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
-    lv_point_t down;
+    struct { int16_t x, y; } down;     /* the press point, px on the glass: 16 bits a coordinate, room for any screen */
     uint32_t down_ms;
     int16_t theme_gap;                 /* the gap a container states none of: the card's (s_box) */
     bool dragging, held;               /* held: the hold fired on this press */
@@ -158,6 +158,8 @@ typedef struct tree_s {
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
     tree_page_t page_mark;             /* how far its lists had come before `page` showed */
+    uint16_t inv_from;                 /* refresh: the deepest record holding each record a dirty area is a paint area of (tree_inv_keep()), where tree_hider() starts; in the room ahead of `lay` */
+    uint16_t fill_from;                /* paint: the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet; in the same room */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -333,8 +335,8 @@ static bool s_tree_showing;   /* a part is being added at its first show: the re
 /* Whether a tree's entry points may run: alive, and the document its records read is held: the screen's, a sheet's. */
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
 
-/* A tree drawn into a container (a sheet: the bar, the settings sheet, a pane, an overlay), not onto a screen. */
-static bool tree_contained(const tree_t *tree) { return tree->root && (tree->root->parent || tree->root == s_layers.plane); }
+/* A layer's tree (the bar, a sheet, an overlay), drawn from the layer table over the screen's. */
+static bool tree_contained(const tree_t *tree) { return tree->root && tree->root == s_layers.plane; }
 
 /* The tree that draws in place of `object`'s children, when its entry points may run. */
 /* @cost O(trees) per object; trees = the trees alive */
@@ -344,6 +346,10 @@ static tree_t *tree_drawing(const lv_obj_t *object)
         if (tree->root == object && tree_live(tree)) return tree;
     return NULL;
 }
+
+/* The document's tree on the glass, NULL with none: what the surface shows. */
+/* @cost O(trees) per call; as tree_drawing */
+static tree_t *surface_tree(void) { return tree_drawing(surface_screen()); }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
