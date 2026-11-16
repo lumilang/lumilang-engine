@@ -66,6 +66,9 @@ typedef struct {
     int32_t blur_soft;                /* fill-blur in phase units: 0 keeps the hard step */
     int32_t grain_gain;               /* the grain's noise gain: grain * 11 */
     int32_t base[2][3], gain[2][3];   /* each segment's near stop and its far-minus-near, per channel (5-6-5 levels, base with eight fraction bits) */
+    bool clamp;                       /* a channel can leave its range: grain near a stop at a channel's end */
+    int32_t level_key;                /* the row `level` holds times 4 plus its first lane's column phase, INT32_MIN none */
+    uint16_t level[4 * 32];           /* a row of one colour: its pixel by lane (column phase from the first) and grain level */
 } paint_frame_t;
 
 #ifndef PAINT_BAYER_HELD   /* the engine's is lumilang_poly_raster.inc's, one table for fills and shadows */
@@ -90,6 +93,13 @@ static inline uint32_t paint_hash_end(uint32_t hashed)
 static inline uint32_t paint_hash(int32_t first, int32_t second, int32_t seed)
 {
     return paint_hash_end((uint32_t) first * PAINT_HASH_FIRST ^ paint_hash_second(second, seed));
+}
+
+/* paint_hash_end(key) >> 27, the grain's level: the end's last mixing moves no bit above the 20th, so it is left out. */
+static inline uint32_t paint_grain_level(uint32_t key)
+{
+    key ^= key >> 15;
+    return key * 0x2c1b3c6dU >> 27;
 }
 
 /* The turn clockwise from twelve o'clock to (dx, dy), screen y down, in 1/1024 turns: atan(x) as x (1 + 0.348 (1 - x)),
@@ -147,12 +157,28 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
         frame->gain[segment][2] = (far_colour & 31) - (near_colour & 31);
     }
     frame->grain_gain = recipe->grain * 11;
+    frame->level_key = INT32_MIN;
+    frame->clamp = false;
+    for (int32_t channel = 0; recipe->grain && channel < 3; channel++) {   /* a ramp stays within its stops' levels; grain moves +-3.4 */
+        const int32_t shift = channel == 0 ? 11 : channel == 1 ? 5 : 0, top = channel == 1 ? 63 : 31, times = channel == 1 ? 2 : 1;
+        int32_t low = top, high = 0;
+        for (int32_t stop_index = 0; stop_index < 3; stop_index++) {
+            int32_t level = (frame->colour[stop_index] >> shift) & top;
+            low = level < low ? level : low;
+            high = level > high ? level : high;
+        }
+        if (low * 256 + times * ((-16 * frame->grain_gain) >> 2) + 8 < 0 || (high * 256 + times * ((15 * frame->grain_gain) >> 2) + 248) >> 8 > top)
+            frame->clamp = true;
+    }
     frame->blur_soft = recipe->blur ? (frame->period * recipe->blur) / 200 : 0;
     if (recipe->blur && frame->blur_soft < 1) frame->blur_soft = 1;
 }
 
+/* A helper a pixel's loop calls: always inlined, so -Os keeps no call a pixel. */
+#define PAINT_PIXEL_PART static inline __attribute__((always_inline))
+
 /* The ramp's colour at parameter `parameter`, each channel in 5-6-5 units with eight fraction bits. */
-static inline void paint_ramp(const paint_frame_t *frame, int32_t parameter, int32_t *red, int32_t *green, int32_t *blue)
+PAINT_PIXEL_PART void paint_ramp(const paint_frame_t *frame, int32_t parameter, int32_t *red, int32_t *green, int32_t *blue)
 {
     int32_t segment = frame->recipe->stops > 2 && parameter > frame->place[1];
     int32_t mix = ((parameter - frame->place[segment]) * frame->inverse[segment]) >> 14;   /* 0..4096 */
@@ -173,14 +199,15 @@ static void paint_linear_run(const paint_frame_t *frame, int32_t column, int32_t
     for (int32_t index = 0; index < count; index++) out[index] = ((column + index) * frame->step_x) >> 12;
 }
 
-/* The distance from the box's centre in half pixels, stepped along the row: it moves by at most 2 a pixel. */
-static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, int32_t *out)
+/* The distance from the box's centre in half pixels, stepped along the row: it moves by at most 2 a pixel; `ramp`, the
+ * radial ramp's parameter of it instead. */
+static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, int32_t *out, bool ramp)
 {
     int32_t dy = 2 * row - (frame->height - 1), dx = 2 * column - (frame->width - 1);
     int32_t square = dx * dx + dy * dy, root = (int32_t) lumim_isqrt((uint32_t) square);
     int32_t below = root * root, above = below + 2 * root + 1;   /* root squared and root + 1 squared, moved by their differences */
     for (int32_t index = 0; index < count; index++, dx += 2) {
-        out[index] = root;
+        out[index] = ramp ? ((root < frame->reach ? root : frame->reach) * frame->step_r) >> 12 : root;
         square += 4 * dx + 4;
         while (above <= square) { root++; below = above; above += 2 * root + 1; }
         while (below > square) { above = below; below -= 2 * root - 1; root--; }
@@ -365,40 +392,37 @@ static uint16_t paint_pixel_inks(const paint_frame_t *frame, int32_t column, int
 }
 #endif
 
-/* The 5-6-5 pixel at the box's (column, row) given the ramp parameter `parameter` and the mark's alpha; `grain_key` is the grain's
- * hash before its last mixing, column * PAINT_HASH_FIRST ^ paint_hash_second(row, seed). */
-static inline uint16_t paint_pixel(const paint_frame_t *frame, int32_t column, int32_t row, int32_t parameter, int32_t mark,
-                                   uint32_t grain_key)
+/* The 5-6-5 pixel of channels with the grain and the rounding added (5-6-5 levels, eight fraction bits), held to range. */
+PAINT_PIXEL_PART uint16_t paint_pack(const paint_frame_t *frame, int32_t red, int32_t green, int32_t blue)
 {
-    const paint_recipe_t *recipe = frame->recipe;
-    const int32_t threshold = PAINT_BAYER[(row & 3) * 4 + (column & 3)];
-    uint16_t colour;
-#if PAINT_WITH_INKS
-    if (recipe->flags & PAINT_INKS) return paint_pixel_inks(frame, column, row, parameter, mark, grain_key);
-#endif
-    int32_t red, green, blue;
-    paint_ramp(frame, parameter, &red, &green, &blue);
-    if (recipe->grain) {
-        int32_t noise = ((int32_t) (paint_hash_end(grain_key) >> 27) - 16) * frame->grain_gain >> 2;
-        red += noise;
-        green += 2 * noise;
-        blue += noise;
+    red >>= 8;
+    green >>= 8;
+    blue >>= 8;
+    if (frame->clamp) {   /* one unsigned test a channel: a level below 0 is as far out as one above the top */
+        if ((uint32_t) red > 31) red = red < 0 ? 0 : 31;
+        if ((uint32_t) green > 63) green = green < 0 ? 0 : 63;
+        if ((uint32_t) blue > 31) blue = blue < 0 ? 0 : 31;
     }
-    int32_t round_by = recipe->flags & PAINT_DITHER ? threshold * 16 + 8 : 128;   /* 1/32 steps of a level, centred */
-    red = (red + round_by) >> 8;
-    green = (green + round_by) >> 8;
-    blue = (blue + round_by) >> 8;
-    red = red < 0 ? 0 : red > 31 ? 31 : red;
-    green = green < 0 ? 0 : green > 63 ? 63 : green;
-    blue = blue < 0 ? 0 : blue > 31 ? 31 : blue;
-    colour = (uint16_t) (red << 11 | green << 5 | blue);
-    if (mark > 0) {   /* the ink over it at `mark` / 255, 5-6-5 mixed as LVGL blends */
-        uint32_t weight = ((uint32_t) mark + 4) >> 3;
-        uint32_t back = (colour | ((uint32_t) colour << 16)) & 0x7E0F81FU, front = (frame->ink | ((uint32_t) frame->ink << 16)) & 0x7E0F81FU;
-        uint32_t mixed = ((((front - back) * weight) >> 5) + back) & 0x7E0F81FU;
-        colour = (uint16_t) ((mixed >> 16) | mixed);
-    }
-    return colour;
+    return (uint16_t) (red << 11 | green << 5 | blue);
+}
+
+/* The grain's offset at its level `noise` (0..31) in 5-6-5 levels with eight fraction bits; green moves twice as far. */
+PAINT_PIXEL_PART int32_t paint_noise(const paint_frame_t *frame, int32_t noise) { return (noise - 16) * frame->grain_gain >> 2; }
+
+/* Row `row`'s rounding at each column phase: the ordered threshold's 1/32 steps of a level, centred, or a half undithered. */
+static void paint_round_row(const paint_frame_t *frame, int32_t row, int32_t round_by[4])
+{
+    for (int32_t phase = 0; phase < 4; phase++)
+        round_by[phase] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
+}
+
+/* The ink over `colour` at `mark` / 255, 5-6-5 mixed as LVGL blends. */
+PAINT_PIXEL_PART uint16_t paint_ink_over(const paint_frame_t *frame, uint16_t colour, int32_t mark)
+{
+    uint32_t weight = ((uint32_t) mark + 4) >> 3;
+    uint32_t back = (colour | ((uint32_t) colour << 16)) & 0x7E0F81FU, front = (frame->ink | ((uint32_t) frame->ink << 16)) & 0x7E0F81FU;
+    uint32_t mixed = ((((front - back) * weight) >> 5) + back) & 0x7E0F81FU;
+    return (uint16_t) ((mixed >> 16) | mixed);
 }
 
 /* The ramp parameter of `length` pixels from column `at` of row `row`. */
@@ -407,11 +431,7 @@ static void paint_ramp_chunk(const paint_frame_t *frame, int32_t at, int32_t row
     switch (frame->recipe->ramp) {
     case PAINT_RAMP_LINEAR_X: case PAINT_RAMP_LINEAR_Y: paint_linear_run(frame, at, row, length, ramp); break;
     case PAINT_RAMP_RADIAL:
-        paint_radius_run(frame, at, row, length, ramp);
-        for (int32_t index = 0; index < length; index++) {
-            int32_t radius = ramp[index] < frame->reach ? ramp[index] : frame->reach;
-            ramp[index] = (radius * frame->step_r) >> 12;
-        }
+        paint_radius_run(frame, at, row, length, ramp, true);
         break;
 #if PAINT_WITH_CONIC
     case PAINT_RAMP_CONIC:
@@ -427,7 +447,7 @@ static void paint_ramp_chunk(const paint_frame_t *frame, int32_t at, int32_t row
 static void paint_ring_mark(const paint_frame_t *frame, int32_t at, int32_t row, int32_t length, uint8_t *mark)
 {
     int32_t radius[PAINT_CHUNK];
-    paint_radius_run(frame, at, row, length, radius);
+    paint_radius_run(frame, at, row, length, radius, false);
     paint_ring_run(frame, radius, length, mark);
 }
 #endif
@@ -462,22 +482,81 @@ static void paint_mark_chunk(const paint_frame_t *frame, int32_t at, int32_t row
     }
 }
 
-/* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`. */
-/* @cost O(count) per call; count <= 800 */
-static void paint_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
+/* Row `row`'s pixels where its colour is one along it (a flat fill, a ramp down, not two inks), lane `lane` (0..3) at
+ * column phase `phase` + `lane` and grain level `noise` at level[lane * 32 + noise], so a pixel is a hash and a lookup. */
+/* @cost O(1) per row; 128 pixels packed with grain, 4 without */
+static void paint_level_make(paint_frame_t *frame, int32_t row, int32_t phase)
 {
-    int32_t ramp[PAINT_CHUNK];
+    const paint_recipe_t *recipe = frame->recipe;
+    int32_t red, green, blue, round_by[4];
+    paint_ramp(frame, recipe->ramp == PAINT_RAMP_LINEAR_Y ? (row * frame->step_y) >> 12 : 0, &red, &green, &blue);
+    paint_round_row(frame, row, round_by);
+    for (int32_t lane = 0; lane < 4; lane++)
+        for (int32_t noise = 0; noise < (recipe->grain ? 32 : 1); noise++) {
+            int32_t by = round_by[(phase + lane) & 3], shift = paint_noise(frame, noise);
+            frame->level[lane * 32 + noise] = paint_pack(frame, red + shift + by, green + 2 * shift + by, blue + shift + by);
+        }
+    frame->level_key = row * 4 + phase;
+}
+
+/* One pixel of a row of one colour, lane `lane`: the grain's level picks it, and the hash steps to the next column. */
+#define PAINT_LEVEL_PIXEL(lane) (frame->level[(lane) * 32 + (int32_t) paint_grain_level(across ^ second)]); across += PAINT_HASH_FIRST
+
+/* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`: a row of one colour by its level
+ * table, else each pixel's ramp, grain, rounding and ink in one loop a chunk. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
+{
+    const paint_recipe_t *recipe = frame->recipe;
+    int32_t ramp[PAINT_CHUNK], round_by[4];
     uint8_t mark[PAINT_CHUNK];
-    if (!frame->recipe->ramp && !frame->recipe->grain && !frame->recipe->mark) {   /* flat: paint_pixel() is the near stop */
+    if (!recipe->ramp && !recipe->grain && !recipe->mark) {   /* flat: every pixel is the near stop */
         for (int32_t index = 0; index < count; index++) out[index] = frame->colour[0];
         return;
     }
-    uint32_t across = (uint32_t) column * PAINT_HASH_FIRST, second = paint_hash_second(row, frame->recipe->seed);
+    const bool inks = PAINT_WITH_INKS && (recipe->flags & PAINT_INKS);
+    uint32_t across = (uint32_t) column * PAINT_HASH_FIRST, second = paint_hash_second(row, recipe->seed);
+    if ((recipe->ramp == PAINT_RAMP_FLAT || recipe->ramp == PAINT_RAMP_LINEAR_Y) && !inks) {   /* one colour along the row */
+        if (frame->level_key != row * 4 + (column & 3)) paint_level_make(frame, row, column & 3);
+        int32_t index = 0;
+        for (; recipe->grain && index + 4 <= count; index += 4) {   /* four lanes a step: each reads its own quarter */
+            out[index] = PAINT_LEVEL_PIXEL(0);
+            out[index + 1] = PAINT_LEVEL_PIXEL(1);
+            out[index + 2] = PAINT_LEVEL_PIXEL(2);
+            out[index + 3] = PAINT_LEVEL_PIXEL(3);
+        }
+        for (; recipe->grain && index < count; index++, across += PAINT_HASH_FIRST)
+            out[index] = frame->level[(index & 3) * 32 + (int32_t) paint_grain_level(across ^ second)];
+        for (; index < count; index++) out[index] = frame->level[(index & 3) * 32];
+        for (int32_t done = 0; recipe->mark && done < count; done += PAINT_CHUNK) {
+            int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
+            paint_mark_chunk(frame, column + done, row, length, mark);
+            for (int32_t index = 0; index < length; index++)
+                if (mark[index]) out[done + index] = paint_ink_over(frame, out[done + index], mark[index]);
+        }
+        return;
+    }
+    paint_round_row(frame, row, round_by);
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
         paint_ramp_chunk(frame, at, row, length, ramp);
-        paint_mark_chunk(frame, at, row, length, mark);
-        for (int32_t index = 0; index < length; index++, across += PAINT_HASH_FIRST)
-            out[done + index] = paint_pixel(frame, at + index, row, frame->recipe->ramp ? ramp[index] : 0, mark[index], across ^ second);
+        if (recipe->mark) paint_mark_chunk(frame, at, row, length, mark);
+#if PAINT_WITH_INKS
+        for (int32_t index = 0; inks && index < length; index++)
+            out[done + index] = paint_pixel_inks(frame, at + index, row, recipe->ramp ? ramp[index] : 0, recipe->mark ? mark[index] : 0,
+                                                 (across + (uint32_t) index * PAINT_HASH_FIRST) ^ second);
+        if (inks) {
+            across += (uint32_t) length * PAINT_HASH_FIRST;
+            continue;
+        }
+#endif
+        for (int32_t index = 0; index < length; index++, across += PAINT_HASH_FIRST) {
+            int32_t parameter = ramp[index], alpha = recipe->mark ? mark[index] : 0;
+            int32_t red, green, blue, noise = recipe->grain ? paint_noise(frame, (int32_t) paint_grain_level(across ^ second)) : 0;
+            int32_t by = round_by[(at + index) & 3];
+            paint_ramp(frame, parameter, &red, &green, &blue);
+            uint16_t colour = paint_pack(frame, red + noise + by, green + 2 * noise + by, blue + noise + by);
+            out[done + index] = alpha ? paint_ink_over(frame, colour, alpha) : colour;
+        }
     }
 }
