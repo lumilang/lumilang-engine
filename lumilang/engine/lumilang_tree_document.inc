@@ -366,7 +366,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0
         && (!c->record || tree_layers_add(c))   /* a sheet's layers: render_tree() names them unbuilt */
-        && (!s_page_show_count || tree_pages_show(c));   /* last: the last page's records end the tree */
+        && tree_pages_show(c);   /* last: the last page's records end the tree */
     if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
@@ -1045,6 +1045,7 @@ static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
 /* @cost O(pages + shows) per build; pages <= TREE_PAGE_SHOWS, as tree_show */
 static bool tree_pages_show(ctx_t *c)
 {
+    if (!s_page_show_count) return true;
     uint32_t now = lv_tick_get();
     bool shown = true;
     for (uint8_t page = 0; page < s_page_show_count && shown; page++) {
