@@ -40,7 +40,7 @@ static lv_area_t bar_fill_in(const lv_area_t *box, int32_t value, int32_t min, i
 /* A fill lv_bar drew on a layer of its own: `clipped` to the track `box`'s rounding, or a `ramp` laid over the whole of
  * `inner` (the track less its padding) and masked to the fill's own rounding. */
 static void bar_draw_masked(lv_layer_t *layer, lv_draw_rect_dsc_t paint, const lv_area_t *fill, const lv_area_t *box,
-                            const lv_area_t *inner, bool hor, int32_t track_radius, int32_t fill_radius, bool clipped, bool ramp)
+                            const lv_area_t *inner, bool along, int32_t track_radius, int32_t fill_radius, bool clipped, bool ramp)
 {
     if (!clipped) {   /* the shadow alone, at the fill */
         lv_draw_rect_dsc_t shadow = paint;
@@ -54,7 +54,7 @@ static void bar_draw_masked(lv_layer_t *layer, lv_draw_rect_dsc_t paint, const l
     body.border_opa = body.outline_opa = body.shadow_opa = 0;
     lv_area_t drawn = *fill;
     if (ramp) {   /* the ramp over the fill's whole travel, cut to the fill below */
-        if (hor) {
+        if (along) {
             drawn.x1 = inner->x1;
             drawn.x2 = inner->x2;
         } else {
@@ -89,12 +89,12 @@ static void bar_draw_masked(lv_layer_t *layer, lv_draw_rect_dsc_t paint, const l
 /* A `fill` with `paint` in a track `box` rounded by `radius` as stated, its padding leaving `inner`, drawn directly
  * unless lv_bar gave it a layer: a fill rounder than its track, or a gradient along it. */
 static void bar_draw_in(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, const lv_area_t *fill, const lv_area_t *box,
-                        const lv_area_t *inner, bool hor, int32_t radius)
+                        const lv_area_t *inner, bool along, int32_t radius)
 {
     int32_t track_radius = LV_MIN(radius, LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) >> 1);
     int32_t fill_radius = LV_MIN(paint->radius, LV_MIN(lv_area_get_width(fill), lv_area_get_height(fill)) >> 1);
-    bool ramp = (hor ? paint->bg_grad.dir == LV_GRAD_DIR_HOR : paint->bg_grad.dir == LV_GRAD_DIR_VER) || paint->bg_image_src;
+    bool ramp = (along ? paint->bg_grad.dir == LV_GRAD_DIR_HOR : paint->bg_grad.dir == LV_GRAD_DIR_VER) || paint->bg_image_src;
     bool clipped = fill_radius < track_radius && !lv_area_is_in(fill, box, track_radius);
     if (!clipped && !ramp) lv_draw_rect(layer, paint, fill);
-    else bar_draw_masked(layer, *paint, fill, box, inner, hor, track_radius, fill_radius, clipped, ramp);
+    else bar_draw_masked(layer, *paint, fill, box, inner, along, track_radius, fill_radius, clipped, ramp);
 }
