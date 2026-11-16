@@ -399,16 +399,14 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = clip_was;
 }
 
-static lumilang_report_t s_tree_rep;
-
-/* The screen document read against its state (screen_ctx()), with its classes and this part's report. */
+/* The screen document read against its state (screen_ctx()), with its classes; its reads' report is the sink nobody reads. */
 /* The entered tree's document read as the records read it: owned, or still being built (a stop found at settle). */
 static ctx_t tree_ctx(void)
 {
     const luminode_doc_t *doc = s_tree.doc ? s_tree.doc : s_doc_owned;
     ctx_t c = doc_ctx(doc, 0);
     c.styles = lumiv_get(lumiv_of(doc, luminode_root(doc)), LUMIK_CLASSES);
-    c.rep = &s_tree_rep;
+    c.rep = &s_report_sink;
     return c;
 }
 
