@@ -252,6 +252,19 @@ def check_patched_flips(run):
         fail(f"patch: a look moving in goes on from where it was across a `hidden` flip: {flipped_pixel} {kept_pixel}")
 
 
+def check_page_key_sets(r):
+    """A record older than a shown page that comes to read the page's key set keeps it once the page hides (UI-15)."""
+    doc = {"lumilang": 1, "id": "page_keys", "globals": {"g.time.hour": 12}, "root": {"type": "col", "children": [
+        {"type": "box", "width": 20, "height": 10, "hidden": "{alpha == 1}"},
+        {"type": "label", "text": "{show}"},
+        {"type": "col", "hidden": "{show != 1}", "children": [{"type": "label", "text": "{g.time.hour}"}]}]}}
+    steps = [{"alpha": 0, "show": 0}, {"alpha": 0, "show": 1}, {"alpha": 1, "show": 1}, {"alpha": 1, "show": 0}]
+    patched = r.png(doc, "--state", r.state("pk", steps), "--step-ms", 100)
+    fresh = r.png(doc, "--state", r.state("pk-fresh", steps[-1]))
+    if patched and fresh and patched.read_bytes() != fresh.read_bytes():
+        fail("page keys: the page hidden again draws other than a fresh build of that state")
+
+
 def check_state_flip(run):
     """A patch that flips the box's `checked` and moves the key its `while` reads draws a fresh build's look."""
     look = [{"state": read("held"), "background-color": "danger", "duration": 120}]
@@ -674,6 +687,7 @@ def main():
     check_patched_flips(r)
     check_state_flip(r)
     check_tap_gate(r)
+    check_page_key_sets(r)
     check_counted(r, c, args.print)
     check_per_property(r, c)
     check_pressed(r, c)
