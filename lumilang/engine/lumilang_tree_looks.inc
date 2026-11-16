@@ -738,14 +738,16 @@ static uint8_t tlook_names(const tlook_kind_t *kind, bool *named)
     return n_tracks;
 }
 
-/* The document properties the scratch sets name into `own_lp`, in order of first appearance as look_block() makes its tracks; how many. */
+/* The document properties the scratch sets name into `own_lp`, in order of first appearance as look_block() makes its
+ * tracks, and with `opacity` the opacity if none names it (a reveal's, tlook_reveal()); how many. */
 /* @cost O(sets) per node; sets = s_n_scr_set, the node's document sets */
-static uint8_t tlook_own_names(uint8_t *own_lp)
+static uint8_t tlook_own_names(uint8_t *own_lp, bool opacity)
 {
     bool own_named[LP__N] = { false };
     uint8_t n_own_tracks = 0;
     for (uint16_t i = 0; i < s_n_scr_set; i++)
         if (!own_named[s_scr_set[i].lp]) { own_named[s_scr_set[i].lp] = true; own_lp[n_own_tracks++] = s_scr_set[i].lp; }
+    if (opacity && !own_named[LP_OPA]) own_lp[n_own_tracks++] = LP_OPA;
     return n_own_tracks;
 }
 
@@ -1241,11 +1243,42 @@ static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
     for (uint8_t i = 0; i < n.n_tracks; i++) n.track[i].base = base[i];
 }
 
+/* The reveal record `node` asks for (UI-35): its `motion`'s, timed for the class (no time where it does not animate);
+ * none in a document whose walk marked no reveal (TREE_REVEALS). */
+/* @cost O(len) per node; as motion_reveals, on a document with a reveal only */
+static lumilang_motion_t tlook_reveal_of(lumiv_t node)
+{
+    if (!(s_tree.marks & TREE_REVEALS) || !motion_reveals(lumiv_get(node, LUMIK_MOTION))) return (lumilang_motion_t) { 0 };
+    return lumilang_motion_for(LUMILANG_MOTION_REVEAL, lumilang_theme_cfg()->display, 0);
+}
+
+/* Whether a record needs no look block: no native looks, no document ones, its stated opacity whole and no reveal. */
+static bool tlook_unneeded(uint8_t native, lv_opa_t opa, lumilang_motion_t reveal)
+{
+    return !native && !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms;
+}
+
 /* @req UI-35 `reveal`: the record's first appearance, its opacity track moving in from nothing to its own opacity, the
  * i-th of its parent's children (those linked before it) starting the theme's stagger later; snapped where the class
  * does not animate (no block). */
+/* The heartbeat samples from now on. */
+/* @cost O(looks) per call; as tree_timer_run */
+static void tlook_run(void)
+{
+    tlook_frames();
+    s_tree_looks.timer_run();
+    if (!s_tree.tl_running && s_tree.timer) lv_timer_ready(s_tree.timer);   /* from rest a move's first pass is the next timer round, as the object path's paused timer resumes */
+    s_tree.tl_running = true;
+}
+
+/* @cost O(looks) per move; as tree_timer_run */
+static void tlook_move(tlook_t *l)
+{
+    l->moving = true;
+    tlook_run();
+}
+
 /* @cost O(siblings) per revealed record; as tlook_move */
-static void tlook_move(tlook_t *l);
 static void tlook_reveal(tlook_t *l, const tree_node_t *r, lumilang_motion_t m)
 {
     uint32_t index = 0;
@@ -1267,12 +1300,10 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lv_opa_t opa = tlook_stated_opacity(c, node);
     uint8_t native = tlook_scratch(c, r, node);
-    lumilang_motion_t reveal = { 0 };
-    if ((s_tree.marks & TREE_REVEALS) && motion_reveals(lumiv_get(node, LUMIK_MOTION))) reveal = lumilang_motion_for(LUMILANG_MOTION_REVEAL, lumilang_theme_cfg()->display, 0);
-    if (!native && !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms) return;
+    lumilang_motion_t reveal = tlook_reveal_of(node);
+    if (tlook_unneeded(native, opa, reveal)) return;
     bool named[TLP__N] = { false };
-    uint8_t own_lp[LP__N], n_tracks = tlook_names(native ? &s_tl_kind[native - 1] : NULL, named), n_own_tracks = tlook_own_names(own_lp);
-    if (reveal.ms && !memchr(own_lp, LP_OPA, n_own_tracks)) own_lp[n_own_tracks++] = LP_OPA;
+    uint8_t own_lp[LP__N], n_tracks = tlook_names(native ? &s_tl_kind[native - 1] : NULL, named), n_own_tracks = tlook_own_names(own_lp, reveal.ms != 0);
     size_t bytes = 0;
     tlook_t *l = tlook_block(c, native, n_tracks, n_own_tracks, tlook_turns(r, own_lp, n_own_tracks), tlook_share_definition(c, r), &bytes);
     if (!l) return;
@@ -1529,23 +1560,6 @@ static void tlook_want(tlook_t *l, uint8_t entry, bool on, uint32_t now)
     if (on == ((tlook_nat(l)->holds & bit) != 0)) return;
     tlook_nat(l)->holds ^= bit;
     tlook_resolve(l, now);
-}
-
-/* The heartbeat samples from now on. */
-/* @cost O(looks) per call; as tree_timer_run */
-static void tlook_run(void)
-{
-    tlook_frames();
-    s_tree_looks.timer_run();
-    if (!s_tree.tl_running && s_tree.timer) lv_timer_ready(s_tree.timer);   /* from rest a move's first pass is the next timer round, as the object path's paused timer resumes */
-    s_tree.tl_running = true;
-}
-
-/* @cost O(looks) per move; as tree_timer_run */
-static void tlook_move(tlook_t *l)
-{
-    l->moving = true;
-    tlook_run();
 }
 
 /* After a record's document entries were read at `now`: a block new to the glass shows each property's owner at once;
