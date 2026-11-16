@@ -411,7 +411,7 @@ static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bo
     if (!lumiv_ok(own) || !tint_read(context, own, &now)) {
         if (lumiv_ok(own) && !build) return answer;
         lumiv_t classed = class_paint_key(context, node, LUMIK_TINT);
-        now = lumiv_ok(classed) ? token_of(classed) : lumiv_ok(own) ? lv_style_prop_get_default(LV_STYLE_IMAGE_RECOLOR).color : token_by_id(LUMIVV_FG);
+        now = lumiv_ok(classed) ? token_of(classed) : lumiv_ok(own) ? lv_color_black() : token_by_id(LUMIVV_FG);
     }
     record_set_color(record, now);
     if (record_get_look(record)) tlook_rebase_field(record, s_tree.look[record_get_look(record) - 1], LP_TINT, false);   /* the tint alone: tree_paint() rebased the rest */

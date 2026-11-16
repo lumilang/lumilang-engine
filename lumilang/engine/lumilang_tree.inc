@@ -131,7 +131,7 @@ typedef struct {
 typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
-    lv_obj_t *root;                    /* the layer plane its records draw on (s_layers.plane), NULL on the screen */
+    bool layered;                      /* its records draw on the layers, else on the screen */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
@@ -336,14 +336,14 @@ static bool s_tree_showing;   /* a part is being added at its first show: the re
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && (tree->doc == s_doc_owned || sheet_holding(tree->doc)); }
 
 /* A layer's tree (the bar, a sheet, an overlay), drawn from the layer table over the screen's. */
-static bool tree_contained(const tree_t *tree) { return tree->root != NULL; }
+static bool tree_contained(const tree_t *tree) { return tree->layered; }
 
 /* The document's tree on the glass, NULL with none: what the surface shows. At most one screen tree is live. */
 /* @cost O(trees) per call; trees = the trees alive */
 static tree_t *surface_tree(void)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (!tree->root && tree_live(tree)) return tree;
+        if (!tree->layered && tree_live(tree)) return tree;
     return NULL;
 }
 

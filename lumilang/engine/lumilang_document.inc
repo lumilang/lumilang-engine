@@ -140,20 +140,19 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 
 /* The layers' documents, layer n's in slot n. */
 static struct sheet_slot {
-    lv_obj_t *at;
     luminode_doc_t *later;   /* a set's state only a build takes, built after the press (patch_flip()): it still walks the old records */
     parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
     lv_area_t room;   /* the system layer's content box its records were laid out in */
 } s_sheets[LUMILANG_LAYERS];
 
 /* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
- * whose records LVGL's system layer draws and presses through layer_plane_event(), with no object of their own. */
+ * whose records LumiLang's frame draws over the screen's (layers_draw()), with no object of their own. */
 static struct {
     const char *const *name;   /* the host's table, which outlives every layer */
     const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
     uint8_t up;   /* bit n: layer n holds its document up, in sheet slot n */
     uint8_t count, pressed, loading;   /* plus one each: the layer a press went to, the layer building */
-    lv_obj_t *plane;   /* the system layer, hooked from the first load until its display goes */
+    bool drawn;   /* LumiLang's frame draws the layers: from the first load until the display goes */
 } s_layers;
 
 /* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
@@ -172,7 +171,7 @@ static bool layer_up(int layer) { return s_layers.up >> layer & 1; }
 static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
 {
     for (int slot = 0; slot < LUMILANG_LAYERS; slot++)
-        if (s_sheets[slot].at && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
+        if (doc && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
     return NULL;
 }
 

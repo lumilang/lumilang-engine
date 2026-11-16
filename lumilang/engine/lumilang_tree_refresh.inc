@@ -349,7 +349,7 @@ static bool tree_refr_drawable(const lv_display_t *d) { return d->buf_act && d->
  * pixel of either is drawn opaque, so a display format with alpha needs no clearing first. */
 static bool tree_refr_whole_screen(const lv_display_t *d)
 {
-    return tree_active() && s_doc_owned && !s_tree.root && tree_refr_drawable(d);
+    return tree_active() && s_doc_owned && !s_tree.layered && tree_refr_drawable(d);
 }
 
 /* wait_for_flushing() without its two events, which no port hears: the port's last flush done before its buffer is reused. */
@@ -458,7 +458,7 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
         if (tree_active()) tree_draw_all(layer, c, band, hider);
         else ground_words(layer);
     }
-    if (s_layers.plane) layers_draw(layer);
+    if (s_layers.drawn) layers_draw(layer);
     layer->all_tasks_added = true;
     while (layer->draw_task_head) {
         lv_draw_dispatch_wait_for_request();
@@ -637,7 +637,7 @@ static void tree_refr_hand_over(lv_display_t *d)
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
 /* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()): period, pause, the wake on
- * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
+ * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's; with no objects (patch 0029) it has no other callback. */
 
 /* The frame's records: the tree that owns the refresh, entered, draws its screen when the whole of it is up and says so;
  * any other frame gets this file's areas, which the ground draws. */

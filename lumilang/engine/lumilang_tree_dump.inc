@@ -418,7 +418,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
 static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_record_t *row)
 {
     static char verb[LUMILANG_TEXT_MAX], name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+    row->color = lv_color_black();
     row->font = NULL;
     row->depth = hold ? 1 : 2;
     ctx_t c = tree_ctx();
@@ -489,7 +489,7 @@ static bool tree_dump_keyboard(int part, int rows, lumilang_dump_record_t *row)
     row->type = "obj";
     row->id = part ? "sys_kb.sheet" : "sys_kb";
     row->text = row->scroll = "";
-    row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+    row->color = lv_color_black();
     row->clickable = row->enabled = true;
     row->parent = part ? rows : -1;
     row->depth = 1 + part;
@@ -531,7 +531,7 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
             row->type = "obj";
             row->id = s_layers.label[layer];
             row->text = row->scroll = "";
-            row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+            row->color = lv_color_black();
             row->enabled = true;
             row->parent = -1;
             row->depth = 1;
@@ -571,8 +571,8 @@ void lumilang_dump_plane(bool top, lumilang_dump_record_t *row)
     row->parent = -1;
     row->grab_pad = row->item = row->record = -1;
     row->enabled = row->grounded = true;
-    row->ground = row->ground_far = top ? lv_style_prop_get_default(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_BG);
-    row->color = top ? lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color : token_by_id(LUMIVV_FG);
+    row->ground = row->ground_far = top ? lv_color_white() : token_by_id(LUMIVV_BG);
+    row->color = top ? lv_color_black() : token_by_id(LUMIVV_FG);
     row->font = top ? NULL : font_role_v(scaled_role_v(LUMIVV_BODY));
 }
 
@@ -644,7 +644,7 @@ bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
     lumilang_dump_record_t row, under;
     bool listed = tree_dump_item_zero(list, &c, &item, &child, of, sizeof of, &box, &under);
     tree_leave(was);
-    tree_t *scratch = listed ? tree_new(c.doc, NULL) : NULL;
+    tree_t *scratch = listed ? tree_new(c.doc, false) : NULL;
     if (!scratch) return false;
     was = tree_enter(scratch);
     c.scope = item;

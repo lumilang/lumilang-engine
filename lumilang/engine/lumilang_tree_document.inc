@@ -348,12 +348,12 @@ static void tree_scroll_restore(ctx_t *context)
 }
 
 
-/* A tree of its own on `parent`, a layer's plane, or the screen's with NULL: false when a limit refused the build, its
+/* A tree of its own on the layers (`layered`) or the screen: false when a limit refused the build, its
  * reason filed. The screen's tree takes the refresh at once and the whole glass is drawn again. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static bool tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t marks)
+static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
 {
-    tree_t *tree = tree_new(c->doc, parent);
+    tree_t *tree = tree_new(c->doc, layered);
     if (!tree) {
         tree_refused("memory");
         return false;
@@ -383,7 +383,7 @@ static bool tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t marks)
     c->fs = scope;
     c->cls_valid = false;
     if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
-    tree_screen_take(tree, parent);
+    tree_screen_take(tree);
     tree_leave(was);
     return true;
 }
@@ -571,26 +571,26 @@ static void tree_relayout(void)
     }
 }
 
-/* render_tree()'s build in the records-only build: the document whole from records on the screen (`parent` NULL) or a
- * layer's plane (`record` false), or false with its reasons filed (tree_refusal()): no root, a kind the records do not
+/* render_tree()'s build in the records-only build: the document whole from records on the screen or the layers
+ * (`layered`, `record` false), or false with its reasons filed (tree_refusal()): no root, a kind the records do not
  * draw, a limit. The document is walked once before a record is built (tree_walk_document()). A tree left from a
  * document no longer held, the screen's or a sheet's, or the screen's when the screen is built, goes first; the same screen built again first
  * keeps its looks as the glass shows them (tlook_carry_take). */
 /* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_walk_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static bool tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
+static bool tree_whole(ctx_t *c, bool layered, lumiv_t doc, lumiv_t root, bool record)
 {
     bool whole = lumiv_ok(root);
     if (whole && record && !s_trig_fresh) tlook_carry_take();
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if ((!parent && !tree->root) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree);
+        if ((!layered && !tree->layered) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree);
     }
     tree_reasons_reset();
     if (!whole) {
         tree_reason_once("doc", "no-root");
         return false;
     }
-    bool built = tree_build(c, parent, root, tree_walk_document(c, doc, root));
+    bool built = tree_build(c, layered, root, tree_walk_document(c, doc, root));
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -1246,14 +1246,13 @@ static void tree_turns_eased(uint16_t binding, uint16_t instance)
     }
 }
 
-/* The trees on `container` dropped with the objects lumilang.c cleans from it: none reads the document freed next. On the
- * system layer, those of the documents no layer holds up. */
+/* The layers' trees of the documents no layer holds up dropped: none reads the document freed next. */
 /* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per call; as layer_holds and tree_drop */
-static void tree_container_drop(const lv_obj_t *container)
+static void tree_layers_drop(void)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->root == container && !(container == s_layers.plane && layer_holds(tree->doc))) tree_drop(tree);
+        if (tree->layered && !layer_holds(tree->doc)) tree_drop(tree);
     }
 }
 
