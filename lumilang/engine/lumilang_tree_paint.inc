@@ -156,7 +156,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
         paint->bg_color = tree_recolored(record_get_background(record), recolor);
         if (keys && keys->ramp != LV_GRAD_DIR_NONE && !tree_valued(record)) tree_ramp_stops(paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, recolor);
     }
-    paint->border_width = tree_border_width(record);
+    paint->border_width = tree_edge_width(record);
     if (paint->border_width) {
         paint->border_opa = tlook_fade(record, LV_OPA_COVER);
         paint->border_color = tree_recolored(tree_border_color(record), recolor);
@@ -460,7 +460,7 @@ static bool tree_bar_clear(const tree_node_t *r, const lv_area_t *clip)
  * press look grows. */
 static bool tree_border_clear(const tree_node_t *r, const lv_area_t *clip)
 {
-    int32_t in = tree_border_width(r);
+    int32_t in = tree_edge_width(r);
     if (!in) return true;
     if (record_get_look(r) || (in += record_get_radius(r)) > LV_MIN(r->w, r->h) / 2) return false;
     return clip->x1 >= r->x + in && clip->y1 >= r->y + in && clip->x2 < r->x + r->w - in && clip->y2 < r->y + r->h - in;

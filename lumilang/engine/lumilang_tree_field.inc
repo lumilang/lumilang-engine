@@ -38,7 +38,7 @@ static const char *tree_field_id(ctx_t *c, uint16_t at, bool framed, char *out, 
 /* What lies inside a field record's padding and edge, as lv_obj_get_content_coords() gives the object's. */
 static void tree_field_content(const tree_node_t *r, lv_area_t *content)
 {
-    int32_t inset = record_get_padding(r) + tree_border_width(r);
+    int32_t inset = record_get_padding(r) + tree_edge_width(r);
     tree_area(r, content);
     content->x1 += inset;
     content->y1 += inset;
