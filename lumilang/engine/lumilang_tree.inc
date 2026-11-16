@@ -136,7 +136,7 @@ typedef struct tree_s {
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
-    lv_point_t down;
+    struct { int16_t x, y; } down;     /* the press point, px on the glass: 16 bits a coordinate, room for any screen */
     uint32_t down_ms;
     int16_t theme_gap;                 /* the gap a container states none of: the card's (s_box) */
     bool dragging, held;               /* held: the hold fired on this press */
@@ -158,6 +158,8 @@ typedef struct tree_s {
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
     tree_page_t page_mark;             /* how far its lists had come before `page` showed */
+    uint16_t inv_from;                 /* refresh: the deepest record holding each record a dirty area is a paint area of (tree_inv_keep()), where tree_hider() starts; in the room ahead of `lay` */
+    uint16_t fill_from;                /* paint: the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet; in the same room */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;

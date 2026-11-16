@@ -25,18 +25,20 @@ typedef struct tree_paint {
 static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record_get_paint(record) ? &s_tree.paint[record_get_paint(record) - 1] : NULL; }
 static bool tree_hairline(const tree_node_t *record) { const tree_paint_t *paint = tree_paint_of(record); return paint && (paint->flags & TP_HAIRLINE); }
 
-/* Whether the record's own fill hides all that lies under its box: cache_opaque()'s question of a record. */
-/* @lv-obj-del CA1 cache_opaque,paint_opaque: lv_obj_get_ext_draw_size*2 lv_obj_get_style_radius*2 lv_obj_get_style_bg_opa -> tree_fill_covers */
-/* @lv-obj-del CA1 cache_opaque: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_grad_opa lv_obj_get_style_bg_main_opa -> tree_fill_covers */
-static bool tree_fill_covers(const tree_node_t *record)
+/* Whether the record's own fill is opaque where it paints: its paint's fill, else its colour. */
+static bool tree_fill_opaque(const tree_node_t *record)
 {
-    if (record_get_radius(record)) return false;
 #if LUMILANG_FILL
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill) return paint_covers(paint->fill);
 #endif
     return record_get_background_opacity(record) >= LV_OPA_MAX;
 }
+
+/* Whether the record's own fill hides all that lies under its box: cache_opaque()'s question of a record. */
+/* @lv-obj-del CA1 cache_opaque,paint_opaque: lv_obj_get_ext_draw_size*2 lv_obj_get_style_radius*2 lv_obj_get_style_bg_opa -> tree_fill_covers */
+/* @lv-obj-del CA1 cache_opaque: lv_obj_get_style_bg_grad_dir lv_obj_get_style_bg_grad_opa lv_obj_get_style_bg_main_opa -> tree_fill_covers */
+static bool tree_fill_covers(const tree_node_t *record) { return !record_get_radius(record) && tree_fill_opaque(record); }
 
 /* The record's block, made at its first use; NULL with no room for one. */
 static tree_paint_t *tree_paint_make(tree_node_t *record)
@@ -98,6 +100,7 @@ static bool tree_fill_differs(const paint_t *was, const paint_t *now)
 /* What the classes of one record say, read in order. */
 typedef struct {
     tree_paint_t keys;
+    paint_t *spare;     /* the read before's fill, reset: the first class stating a fill takes it */
     lumiv_t opacity;       /* `background-opacity` of the last class stating it */
     bool coloured;      /* a class states `background-color` */
 } tree_paint_read_t;
@@ -136,7 +139,7 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
     lv_grad_dir_t direction;
 #if LUMILANG_FILL
     if (states == TPC_FILL) {
-        if (!read->keys.fill) read->keys.fill = paint_new();
+        if (!read->keys.fill) read->keys.fill = read->spare ? read->spare : paint_new();
         if (read->keys.fill) apply_fill_to(context, read->keys.fill, style, when);
     } else
 #endif
@@ -228,9 +231,12 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
     tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL
-    read.keys.fill = was.fill;
     paint_t fill_was;
-    if (was.fill) fill_was = *was.fill;
+    if (was.fill) {   /* a fill is read whole each time: an earlier class's keys never carry over */
+        fill_was = *was.fill;
+        paint_reset(was.fill);
+        read.spare = was.fill;
+    }
 #endif
     lumiv_t value = tree_key(context, node, LUMIK_BORDER_COLOR);
     if (lumiv_ok(value)) {
@@ -244,7 +250,8 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     bool moved = box_opacity != record_get_background_opacity(record);
     record_set_background_opacity(record, box_opacity);
 #if LUMILANG_FILL
-    moved |= read.keys.fill && (!was.fill || tree_fill_differs(&fill_was, read.keys.fill));
+    if (was.fill && !read.keys.fill) free(was.fill);   /* no class states a fill now */
+    moved |= read.keys.fill ? !was.fill || tree_fill_differs(&fill_was, read.keys.fill) : was.fill != NULL;
 #endif
     return tree_paint_store(record, &was, &read.keys, moved);
 }
