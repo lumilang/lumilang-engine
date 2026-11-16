@@ -278,7 +278,7 @@ static void sequence_setup(void)
     done = true;
     lumilang_focus_start(false, true);
     lumilang_on_event(event_seen);
-    lumilang_refresh_pause(true);   /* drawn once a step, by refresh(): a 3D scene is slow */
+    lv_timer_pause(lv_display_get_refr_timer(s_disp));   /* drawn once a step, by refresh(): a 3D scene is slow */
 }
 
 static void layouts_bounded(uint32_t before)
