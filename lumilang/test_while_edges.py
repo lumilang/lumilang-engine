@@ -149,6 +149,7 @@ def check_keys(r):
     a = r.png(keypad_doc(), "--state", rb, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     b = r.png(keypad_doc(), "--state", same, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     if not (a and b):
+        fail(f"keys: a render was refused, so nothing was checked (rebuilt {'drawn' if a else 'refused'}, kept {'drawn' if b else 'refused'})")
         return
     if (r.builds(keypad_doc(), "--state", rb, "--step-ms", 150, "--tick", 300) or 0) < 2:
         fail("keys: the verb change with a row more did build the screen again (the check would prove nothing)")
