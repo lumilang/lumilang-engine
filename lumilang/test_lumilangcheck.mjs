@@ -7,7 +7,7 @@ import * as fnames from "@lumilang/check/lumilangnames";
 import { expand } from "@lumilang/check/lumilangexpand";
 import { resolve } from "@lumilang/check/lumilanglib";
 import { loadLibs } from "@lumilang/check/libload";
-import { HIT_BYTES_BASE, HIT_PIECE_BYTES, hitBytes, hitContains, hitRingStatus } from "@lumilang/check/hitshape";
+import { hitContains, hitRingStatus } from "@lumilang/check/hitshape";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.dirname(HERE);
@@ -1132,74 +1132,31 @@ function testHitShapes() {
   if (wrong) fail(`hitContains disagrees with the reference on ${wrong} of 1000 random pixels`);
   if (hitContains({ shape: "circle", at: [50, 50], radius: 50 }, 160, 60, 20, 30) || !hitContains({ shape: "circle", at: [50, 50], radius: 50 }, 160, 60, 80, 30)) fail("a circle is round in a wide box");
 
-  /* the pool: lumilangcheck charges the panel's own base, and a shaped node costs more than a plain one */
-  const inc = read(`${HERE}/../lumilang/engine/lumilang_budget.inc`);
-  if (Number((/#define LUMILANG_HIT_BYTES_BASE\s+(\d+)/.exec(inc) || [])[1]) !== HIT_BYTES_BASE) fail("HIT_BYTES_BASE is not LUMILANG_HIT_BYTES_BASE");
-  if (Number((/#define LUMILANG_HIT_PIECE_BYTES\s+(\d+)/.exec(inc) || [])[1]) !== HIT_PIECE_BYTES) fail("HIT_PIECE_BYTES is not LUMILANG_HIT_PIECE_BYTES");
-  const cost = (hit) => problems(fc.checkBudget, node(hit), { pool_bytes: 1 }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
-  if (cost(pieces) - cost(undefined) !== hitBytes(pieces) || hitBytes(pieces) !== 48 + 3 * 36) fail(`a U's pool charge is ${cost(pieces) - cost(undefined)} / ${hitBytes(pieces)}, want 156`);
 }
 
-/* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants, both
- * columns of LUMILANG_BYTES(32-bit, 64-bit); a manifest's `pointer_bytes: 8` picks the 64-bit one. */
+/* @req CAP-1 - the pool lumilangcheck charges is the panel's own flat figure, both columns of LUMILANG_RECORDS_POOL_BYTES, and
+ * LUMILANG_POOL_RESERVE; a manifest's `pointer_bytes: 8` picks the 64-bit column. Widgets are counted as cost_children() counts them. */
 function testPoolBudget() {
   const h = read(`${HERE}/include/lumilang.h`), inc = read(`${HERE}/engine/lumilang_budget.inc`);
-  const pair = (src, name) => (new RegExp(`#define ${name}\\s+LUMILANG_BYTES\\((\\d+), (\\d+)\\)`).exec(src) || []).slice(1).map(Number);
-  const def = (src, name) => Number((new RegExp(`#define ${name}\\s+(\\d+)`).exec(src) || [])[1]);
-  for (const [col, fcBudget] of [[0, fc.BUDGET_BYTES], [1, fc.BUDGET_BYTES_64]]) {
-    const want = { node_max: pair(h, "LUMILANG_NODE_BYTES_MAX")[col], screen: pair(h, "LUMILANG_SCREEN_BYTES")[col],
-      reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
-      text_key: def(inc, "LUMILANG_TEXT_KEY_BYTES"),
-      expr_text: def(inc, "LUMILANG_TEXT_EXPRESSION_BYTES"), text_template_max: def(inc, "LUMILANG_TEXT_TEMPLATE_MAX_BYTES"),
-      at: pair(inc, "LUMILANG_AT_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col],
-      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col], action: pair(inc, "LUMILANG_ACTION_BYTES")[col],
-      hit_items: pair(inc, "LUMILANG_HIT_ITEMS_BYTES")[col] };
-    if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
-  }
-  const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
-  let pending = [];
-  for (const line of body.split("\n")) {
-    for (const m of line.matchAll(/case LUMIVV_(\w+):/g)) pending.push(m[1].toLowerCase());
-    const r = /return (?:LUMILANG_BYTES\((\d+), (\d+)\)|(\w+));/.exec(line);
-    if (r && pending.length) {
-      const both = r[1] ? [Number(r[1]), Number(r[2])] : pair(h, r[3]);
-      for (const k of pending) [tables[0][k], tables[1][k]] = both;
-      pending = [];
-    }
-  }
-  for (const [col, fcNodes] of [[0, fc.NODE_BYTES], [1, fc.NODE_BYTES_64]]) {
-    if (JSON.stringify(Object.entries(fcNodes).sort()) !== JSON.stringify(Object.entries(tables[col]).sort())) {
-      fail(`NODE_BYTES[${col}] ${JSON.stringify(fcNodes)} != node_bytes() ${JSON.stringify(tables[col])}`);
-    }
-  }
-  // #1007: 40 labels fit the node limit and not the pool; the pool is what refuses.
+  const both = (/#define LUMILANG_RECORDS_POOL_BYTES\s+LUMILANG_BYTES\((\d+), (\d+)\)/.exec(inc) || []).slice(1).map(Number);
+  if (fc.RECORDS_POOL_BYTES[4] !== both[0] || fc.RECORDS_POOL_BYTES[8] !== both[1]) fail(`RECORDS_POOL_BYTES ${JSON.stringify(fc.RECORDS_POOL_BYTES)} != LUMILANG_RECORDS_POOL_BYTES ${both}`);
+  if (fc.POOL_RESERVE !== Number((/#define LUMILANG_POOL_RESERVE\s+(\d+)/.exec(h) || [])[1])) fail("POOL_RESERVE is not LUMILANG_POOL_RESERVE");
   const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
-  const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 16000 });   // they cost 16,206 + 2,048 on a board
-  if (!over.some((f) => f.severity === "error" && f.rule === "budget" && f.message.startsWith("the widgets need") && f.data?.pool === 16000 && f.data.bytes > 16000)) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
-  if (problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 40000 }).length) fail("a document within pool_bytes is refused");
-  const bytes = (root, classes, manifest = {}) => problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
-    { pool_bytes: 1, ...manifest }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
-  const grid = (child, extra = {}) => bytes({ type: "row", columns: 2, children: [child], ...extra });
-  const box = { type: "box" };
-  if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (fc.NODE_BYTES.box + 64)) fail("a repeat in a grid is charged one cell, not one a copy");
-  if (bytes({ type: "label", text: "a\nb°" }) !== fc.BUDGET_BYTES.screen + fc.NODE_BYTES.label + 11) fail("a label's text is not charged as sent, escapes included");
-  // #1445: three pages on one key, 1/3/2 spacers, are charged the dearest:
-  // 2,496 B (512 + 416 + 416 + 3 x 384).
+  const refused = (pool, pointer_bytes) => problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: pool, pointer_bytes })
+    .some((f) => f.severity === "error" && f.rule === "budget");
+  for (const [width, need] of [[4, both[0]], [8, both[1]]]) {
+    if (refused(need + fc.POOL_RESERVE, width)) fail(`${width}-byte pointers: 40 labels are refused at the flat charge`);
+    if (!refused(need + fc.POOL_RESERVE - 1, width)) fail(`${width}-byte pointers: a pool one byte short is not refused`);
+  }
+  const widgets = (root, classes) => {
+    const f = problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes }, { max_nodes: 1 }).find((x) => x.rule === "budget" && x.severity === "error");
+    return f ? Number(/has (\d+) widgets/.exec(f.message)[1]) : 1;
+  };
+  // #1445: three pages on one key, 1/3/2 spacers, count the page with the most.
   const pg = (n, k) => ({ type: "col", hidden: `{page != ${n}}`, children: Array.from({ length: k }, () => ({ type: "spacer" })) });
-  const pages = { type: "col", children: [pg(0, 1), pg(1, 3), pg(2, 2)] };
-  if (bytes(pages, undefined, { pointer_bytes: 8 }) !== 2496) fail("pages on one key are not charged their dearest, as the panel charges them");
-  if (bytes(pages) !== fc.BUDGET_BYTES.screen + 2 * fc.NODE_BYTES.col + 3 * fc.NODE_BYTES.spacer) fail("a board's manifest is not charged the 32-bit table");
-  const list = (extra, classes) => bytes({ type: "col", each: { $: "xs", limit: 64 }, children: [box], ...extra }, classes);
+  if (widgets({ type: "col", children: [pg(0, 1), pg(1, 3), pg(2, 2)] }) !== 5) fail("pages on one key are not counted at their largest, as the panel counts them");
+  const list = (extra, classes) => widgets({ type: "col", each: { $: "xs", limit: 64 }, children: [{ type: "box" }], ...extra }, classes);
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
-  // #3360: `at`, its own or a size class's, costs each widget its align, x and y and each box one hook, as box_charged_bytes() charges it.
-  const B = fc.BUDGET_BYTES, kids = (...list) => bytes({ type: "box", children: list });
-  const label = { type: "label", text: "x" }, held = { type: "box" };
-  if (kids({ ...label, at: [0, 0] }) - kids(label) !== B.at + B.at_box) fail("a placed label is not charged as a box is");
-  if (kids({ ...held, when: { wide: { at: [50, 50] } } }) - kids(held) !== B.at + B.at_box) fail("a size class's `at` is not charged");
-  if (kids({ ...held, at: [0, 0] }, { ...held, at: [9, 9] }) - kids(held, held) !== 2 * B.at + B.at_box) fail("a box's record is charged more than once");
-  if (kids({ ...held, width: "50.5%" }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a fractional size is not charged its box's hook alone");
-  if (kids({ ...held, width: "{50.5%}" }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a bound percent is not charged its box's hook");
-  if (kids({ ...held, width: "50.5%", at: [0, 0] }) !== kids({ ...held, width: "50%", at: [0, 0] })) fail("a placed fractional size pays its box's hook twice");
 }
 
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testPressTrackRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,
