@@ -875,7 +875,7 @@ static int32_t tree_place_track(const tree_node_t *r, const tree_flow_t *f, cons
                                 int32_t track_at, align_t cross)
 {
     int32_t gap = 0;
-    runs_place((align_t) record_get_justify(r), f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
+    runs_place((align_t) (record_get_justify(r) & ~TREE_SLOT_ACROSS), f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
     gap += record_get_gap(r);
     int32_t from = start;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k)) {
