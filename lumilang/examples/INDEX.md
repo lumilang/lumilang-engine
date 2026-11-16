@@ -89,7 +89,7 @@ this and see what it looks like".
   reader's clock as a panel's firmware does.
 - `system_monitor/` — the panel's own health, the way a task manager shows
   a computer's: free internal memory with its lowest point and largest
-  free block, free PSRAM, the last half minute as a trend and the chip's
+  free block, free PSRAM, the last half minute as a trend, the cores' load and the chip's
   temperature. Each figure is a `g.sys.*` global the panel's firmware
   feeds once a second while the screen declares one, read in text, a
   `bar` and a `poc-trend`; where a panel has no such figure the declared

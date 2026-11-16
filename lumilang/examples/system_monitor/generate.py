@@ -18,7 +18,7 @@ NO_SENSOR = -40          # the contract's floor: no die reads it indoors, so it 
 
 # What a renderer with no firmware shows: a running panel's figures for memory, none for PSRAM and the sensor.
 GLOBALS = {"g.sys.heap": 142_336, "g.sys.heap_min": 98_304, "g.sys.block": 65_536, "g.sys.psram": 0,
-           "g.sys.temp": NO_SENSOR}
+           "g.sys.temp": NO_SENSOR, "g.sys.cpu": 12}
 
 
 def kib(key):
@@ -37,10 +37,10 @@ def figure_row(name, *figures):
             "children": [{"type": "label", "class": "muted", "text": name}, *labels]}
 
 
-def card(share, *children):
-    """A panel of the screen: `share` of the row's width, as tall as the row."""
-    return {"type": "col", "grow": share, "height": "fill", "gap": "0.6mm", "align": "start", "class": "card",
-            "children": list(children)}
+def card(share, *children, tall=True):
+    """A panel of the screen: `share` of its row's width and as tall as the row, or of its column's height and as wide."""
+    return {"type": "col", "grow": share, **({"height": "fill"} if tall else {"width": "fill"}), "gap": "0.6mm",
+            "align": "start", "class": "card", "children": list(children)}
 
 
 def build_doc():
@@ -82,11 +82,15 @@ def build_doc():
                         {"type": "bar", "id": "psram_bar", "width": "fill", "height": 10,
                          "value": {"$": "g.sys.psram", "min": 0, "max": PSRAM_FULL}},
                     ),
-                    card(
-                        2, heading("Internal, 30 s"),
-                        {"type": "line", "id": "heap_trend", "width": "fill", "grow": 1,
-                         "poc-trend": {"value": {"$": "g.sys.heap"}, "count": TREND_SAMPLES, "min": 0, "max": INTERNAL_FULL}},
-                    ),
+                    {"type": "col", "grow": 2, "height": "fill", "gap": "1mm", "children": [
+                        card(1, heading("Internal, 30 s"),
+                             {"type": "line", "id": "heap_trend", "width": "fill", "grow": 1,
+                              "poc-trend": {"value": {"$": "g.sys.heap"}, "count": TREND_SAMPLES, "min": 0,
+                                            "max": INTERNAL_FULL}}, tall=False),
+                        card(0, heading("Load"), figure_row("Cores", ("cpu", "{g.sys.cpu} %", "100 %", None)),
+                             {"type": "bar", "id": "cpu_bar", "width": "fill", "height": 10,
+                              "value": {"$": "g.sys.cpu", "min": 0, "max": 100}}, tall=False),
+                    ]},
                 ]},
             ],
         },
