@@ -17,6 +17,13 @@ typedef struct { int32_t x, y; } hit_pt_t;
 /* The blob: int16 words. [0] the piece count, then per piece a header (kind | n << 4) and its data -
  * poly: n x,y pairs of a convex ring in either winding (lumilangcheck is the gate); ellipse: cx, cy, rx, ry; circle: cx, cy, r (of the shorter side). */
 
+/* The words of the piece whose header is `header`, past the header. */
+static inline int hit_piece_words(int16_t header)
+{
+    int kind = header & 15;
+    return kind == HIT_POLY ? 2 * (header >> 4) : kind == HIT_CIRCLE ? 3 : 4;
+}
+
 /* The pixel (px, py) of a w x h box, by its centre, in box units; 32 bits hold it for any box a panel has. */
 static inline hit_pt_t hit_unit(int32_t px, int32_t py, int32_t w, int32_t h)
 {
@@ -61,11 +68,10 @@ static inline bool hit_test(const int16_t *blob, int32_t w, int32_t h, int32_t p
                 neg |= side < 0;
             }
             if (!(pos && neg)) return true;
-            q += 2 * n;
-        } else {
-            if (hit_round(q, kind, u, w, h)) return true;
-            q += kind == HIT_CIRCLE ? 3 : 4;
+        } else if (hit_round(q, kind, u, w, h)) {
+            return true;
         }
+        q += hit_piece_words(q[-1]);
     }
     return false;
 }
