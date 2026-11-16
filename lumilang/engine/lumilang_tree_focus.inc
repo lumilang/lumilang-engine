@@ -22,17 +22,6 @@ static bool tree_focus_ringed(uint16_t at)
     return s_tree_focus.tree == s_tree_now && s_tree_focus.record == at && s_tree_focus.key && s_ring_seen;
 }
 
-/* The record's rounding the ring follows, as the object's style radius: a bar's or a slider's is its track's (round
- * unless it states a `border-radius`, tree_draw_reading), any other's its own. */
-/* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
-static int32_t tree_focus_radius(uint16_t at)
-{
-    const tree_node_t *r = &s_tree.n[at];
-    if (r->kind != TK_SLIDER && r->kind != TK_BAR) return record_get_radius(r);
-    const tree_reading_t *reading = tree_reading_of(at);
-    return reading && reading->own_radius ? record_get_radius(r) : LV_RADIUS_CIRCLE;
-}
-
 /* Whether a record draws anything of its own: a leaf, or a container with a fill. */
 static bool tree_paints(const tree_node_t *r) { return (r->kind > TK_SPACER && r->kind != TK_REPEAT) || record_get_background_opacity(r) > LV_OPA_MIN; }
 
@@ -62,18 +51,17 @@ static bool tree_face(uint16_t at, lv_area_t *box)
 
 /* @lv-obj-del NB1 focus_ring,ring_paint: lv_obj_add_style*2 lv_obj_add_event_cb lv_obj_report_style_change*2 -> tree_draw_ring */
 /* The focus ring on record `at`, as the ring style draws it on an object: `fg` (recoloured as its fill is), inside the
- * box its press look grew (outline_pad is minus the width), 1.2 mm while edited; over the record's own fill and under
- * what its kind draws, so on a bar or a slider after its track (`on_track`), where the object's outline follows its bg. */
-/* @cost O(readings) per draw; as tree_focus_radius; bounded: a binary search */
-static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, lv_color_t fg, bool on_track)
+ * box its press look grew (outline_pad is minus the width), 1.2 mm while edited, round as the record is; over the
+ * record's own fill (a control's ground) and under what its kind draws. */
+static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, lv_color_t fg)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (on_track != (r->kind == TK_SLIDER || r->kind == TK_BAR || r->kind == TK_TOGGLE || r->kind == TK_INPUT) || !tree_focus_ringed(at)) return;   /* controls: a toggle's too, under its track's fill and its knob; a field's over its edge */
+    if (!tree_focus_ringed(at)) return;
     lv_draw_rect_dsc_t ring;
     lv_draw_rect_dsc_init(&ring);
     ring.base.layer = layer;
     ring.bg_opa = LV_OPA_TRANSP;
-    ring.radius = tree_focus_radius(at);
+    ring.radius = record_get_radius(r);
     ring.outline_width = ring_width(r->state & TST_EDITED);
     ring.outline_pad = -ring.outline_width;
     ring.outline_color = fg;
@@ -99,7 +87,7 @@ static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_are
     lv_area_t ground;
     if (painted) fill = record_get_background(painted);
     else if (tree_ground(&fill, &ground) < LV_OPA_50) fill = token_by_id(LUMIVV_BG);
-    ring_band_in(layer, box, tree_focus_radius(at), ring_width(record->state & TST_EDITED), fill);
+    ring_band_in(layer, box, record_get_radius(record), ring_width(record->state & TST_EDITED), fill);
 }
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */

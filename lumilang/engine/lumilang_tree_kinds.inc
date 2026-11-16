@@ -26,7 +26,6 @@ typedef struct {
     lv_color_t ramp_to;   /* `gradient-to`: the far stop of the fill's ramp */
     uint8_t ramp;         /* LV_GRAD_DIR_NONE, or the way that ramp runs */
     uint8_t ease;         /* 1 + the ease slot its value sweeps on (ease_slot_of()); 0: no `ease`, or no slot was free and it snaps */
-    bool own_radius;      /* a `border-radius` is stated: the track's rounding is the record's, not the round default */
 } tree_reading_t;
 
 typedef struct {
@@ -390,7 +389,7 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
         tree_refused("memory");
         return false;
     }
-    *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
+    *have = (tree_reading_t) { .record = at, .max = 100 };
     if (lumiv_ok(ramp_to) && !ramp_flat(c)) {
         have->ramp_to = token_of(ramp_to);
         have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
