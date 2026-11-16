@@ -94,6 +94,7 @@ static void tree_cut(const tree_page_t *page)
 static void tree_drop(tree_t *tree, bool unhook)
 {
     if (tree->dead) return;
+    if (s_pointer.tree == tree) s_pointer.tree = NULL;   /* the press on it hears nothing more */
     tree_t *was = tree_enter(tree);
     tree_cut(&(tree_page_t) { 0 });   /* focus first, its id read while its records stand */
     tree_refr_own(false);

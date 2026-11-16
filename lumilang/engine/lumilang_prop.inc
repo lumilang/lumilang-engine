@@ -632,8 +632,6 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
 static bool s_local_pass;
 /* ... and past an `ease` too when a finger writes it; a tap's `set` is timed by the `ease` it names. */
 static bool s_local_finger;
-/* A patch left a gate holding the pressed or dragged widget as it was: the lift flips it (zone_read). */
-static bool s_flip_held;
 /* A finger's or a server's pass (s_wr_on): the key buckets it moved; an entry whose `keys` miss them all is passed over. @req UI-57 */
 static bool s_wr_on;
 static bool s_server_pass;   /* kind_read_by_server()'s kinds are read whatever moved */

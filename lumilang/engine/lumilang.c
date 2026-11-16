@@ -58,13 +58,14 @@ static const char *TAG = "lumilang";
 #pragma GCC optimize("Os")
 #endif
 /* The pointer as LumiLang's dispatch (lumilang_input()) keeps it: the finger, its last move and the moves the release speed
- * is read from, as LVGL's input device kept them (LV_INDEV_VECT_HIST_SIZE). */
+ * is read from, as LVGL's input device kept them (LV_INDEV_VECT_HIST_SIZE), and the press's tree to the lift. */
 #define POINTER_MOVES 8
 static struct {
     lv_point_t at, move, moves[POINTER_MOVES];
     uint32_t ms, moved_ms[POINTER_MOVES];
     uint8_t next;
     bool down, lost, sending;   /* sending: inside a dispatch, where a tap is a finger's */
+    struct tree_s *tree;   /* kept wherever the finger goes, as LVGL's PRESS_LOCK kept it */
 } s_pointer;
 static bool s_keys_reading;   /* inside the port's key read: a focus move is a key's (key_moves) */
 
@@ -1852,7 +1853,6 @@ static void layer_plane_event(lv_event_t *event)
 
 #define LUMILANG_INPUT_FILTERS 3   /* the control channel's strokes, the gesture strips, the board-settings test's taps */
 static lumilang_input_filter_t s_input_filters[LUMILANG_INPUT_FILTERS];
-static tree_t *s_pointer_tree;   /* the press's, kept to the lift wherever the finger goes, as LVGL's PRESS_LOCK kept it */
 
 bool lumilang_input_filter(lumilang_input_filter_t filter)
 {
@@ -1919,9 +1919,8 @@ bool lumilang_keys_start(lumilang_keys_read_t read)
 /* @cost O(trees + nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as tree_touch; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void pointer_send(lv_event_code_t code)
 {
-    tree_t *tree = s_tree_list;
-    while (tree && tree != s_pointer_tree) tree = tree->next;
-    if (!tree || tree->dead) return;
+    tree_t *tree = s_pointer.tree;
+    if (!tree) return;
     tree_t *was = tree_enter(tree);
     if (tree_live(tree)) {
         if (tree_contained(tree)) tree_container_follow();
@@ -1947,43 +1946,47 @@ static tree_t *pointer_target(lv_point_t point)
     return surface_tree();
 }
 
-/* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
-/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
+/* A press's sample or its lift, rotated, to the press's tree; out of line, so an idle read saves only the filter loop's registers. */
+/* @cost O(trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static __attribute__((noinline)) void pointer_sample(const lumilang_sample_t *sample)
 {
-    lumilang_sample_t sample = { x, y, ms, down };
-    for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
-    zone_filter(&sample);   /* last: the flip sees the lift the filters leave */
-    if (!sample.down && !s_pointer.down) {   /* an idle read: no press to rotate or send */
-        s_pointer.lost = false;
-        return;
-    }
-    lv_point_t point = { sample.x, sample.y };
+    lv_point_t point = { sample->x, sample->y };
     lv_display_t *display = lv_display_get_default();
     if (display) lv_display_rotate_point(display, &point);
     bool was_down = s_pointer.down;
-    s_pointer.down = sample.down;
-    if (!sample.down) {
+    s_pointer.down = sample->down;
+    if (!sample->down) {
         s_pointer.at = point;
-        if (was_down) pointer_send(s_pointer.lost ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
-        s_pointer_tree = NULL;
+        pointer_send(s_pointer.lost ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
+        s_pointer.tree = NULL;
         s_pointer.lost = false;
         return;
     }
     if (s_pointer.lost) return;
     if (!was_down) {
         s_pointer.at = point;
-        s_pointer_tree = pointer_target(point);
+        s_pointer.tree = pointer_target(point);
         pointer_send(LV_EVENT_PRESSED);
         if (s_pointer.lost) return;
     }
-    s_pointer.move = (lv_point_t) { point.x - s_pointer.at.x, point.y - s_pointer.at.y };
+    lv_point_t move = { point.x - s_pointer.at.x, point.y - s_pointer.at.y };
+    s_pointer.move = move;
     s_pointer.at = point;
-    s_pointer.ms = sample.ms;
-    s_pointer.moves[s_pointer.next] = s_pointer.move;
-    s_pointer.moved_ms[s_pointer.next] = sample.ms;
+    s_pointer.ms = sample->ms;
+    s_pointer.moves[s_pointer.next] = move;
+    s_pointer.moved_ms[s_pointer.next] = sample->ms;
     s_pointer.next = (uint8_t) ((s_pointer.next + 1) % POINTER_MOVES);
     pointer_send(LV_EVENT_PRESSING);
+}
+
+/* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
+/* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_sample; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
+{
+    lumilang_sample_t sample = { x, y, ms, down };
+    for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
+    if (sample.down || s_pointer.down) pointer_sample(&sample);
+    else s_pointer.lost = false;   /* an idle read: no press to rotate or send */
 }
 
 /* Out of the event that closed a layer, or after a refused load: what the system layer holds that no layer holds up. */

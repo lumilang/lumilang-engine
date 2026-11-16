@@ -117,7 +117,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - the LVGL callbacks a verb becomes; emit and value callbacks; swipes
   - the names arena ids, notes and verbs are copied into
 - `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into the words a record's grab holds; not a grab pad (a shaped node takes none) or which record a press lands on (`lumilang_tree_input_zone.inc`).
-- `lumilang_zone.inc` — the 7 mm grab floor and the pointer read that flips a held widget at the lift; not which record a press lands on (`lumilang_tree_input_zone.inc`) or the drag itself.
+- `lumilang_zone.inc` — the 7 mm grab floor; not which record a press lands on (`lumilang_tree_input_zone.inc`) or the drag itself.
 - `lumilang_drag.inc` — the drag gesture and `bind`, a control's one-part drag: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
