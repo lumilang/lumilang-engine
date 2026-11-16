@@ -1258,9 +1258,6 @@ static bool tlook_unneeded(uint8_t native, lv_opa_t opa, lumilang_motion_t revea
     return !native && !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms;
 }
 
-/* @req UI-35 `reveal`: the record's first appearance, its opacity track moving in from nothing to its own opacity, the
- * i-th of its parent's children (those linked before it) starting the theme's stagger later; snapped where the class
- * does not animate (no block). */
 /* The heartbeat samples from now on. */
 /* @cost O(looks) per call; as tree_timer_run */
 static void tlook_run(void)
@@ -1278,6 +1275,9 @@ static void tlook_move(tlook_t *l)
     tlook_run();
 }
 
+/* @req UI-35 `reveal`: the record's first appearance, its opacity track moving in from nothing to its own opacity, the
+ * i-th of its parent's children (those linked before it) starting the theme's stagger later; snapped where the class
+ * does not animate (no block). */
 /* @cost O(siblings) per revealed record; as tlook_move */
 static void tlook_reveal(tlook_t *l, const tree_node_t *r, lumilang_motion_t m)
 {
