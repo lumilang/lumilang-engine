@@ -91,23 +91,17 @@ static void global_refresh(void)
     s_global_stale = false;
 }
 
-/* A declared global's value, the host's else `declared`, and 1 + the key bucket its read notes: 1 + the slot for a fed
- * value, 0 for a default, which the key's first or last set moves. Out of line: lumis_state's other reads keep registers. */
-/* @cost O(slots) per call; as global_slot */
-static __attribute__((noinline)) unsigned global_value(lumiv_t declared, const char *name, unsigned length, lumiv_t *out)
+/* A name a document declares in `globals`: the host's value, else the declared default. 0: not declared; else 1 + the
+ * key bucket the read notes (1 + the slot for a fed value, 0 for a default, which the key's first or last set moves). */
+/* @cost O(keys + slots) per call; as global_decl, global_slot */
+static unsigned global_of(lumiv_t globals, const char *name, unsigned length, lumiv_t *out)
 {
+    lumiv_t declared = global_decl(globals, name, length);
+    if (!lumiv_ok(declared)) return 0;
     const global_t *slot = s_global_document ? global_slot(name, length) : NULL;
     bool fed = slot && slot->node;
     *out = fed ? lumiv_of(s_global_document, slot->node) : declared;
     return fed ? 2u + (unsigned) (slot - s_global) : 1u;
-}
-
-/* A name a document declares in `globals`, as global_value; 0 when it declares none. */
-/* @cost O(keys + slots) per call; as global_decl, global_value */
-static unsigned global_of(lumiv_t globals, const char *name, unsigned length, lumiv_t *out)
-{
-    lumiv_t declared = global_decl(globals, name, length);
-    return lumiv_ok(declared) ? global_value(declared, name, length, out) : 0;
 }
 
 /* @cost O(keys) per call; as global_decl */
