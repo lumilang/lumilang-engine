@@ -52,7 +52,7 @@ static tree_rests_t tree_rests(const tree_node_t *r)
 }
 
 /* @cost O(children) per walk, a call each; children <= TREE_MAX, the scroller's own, or its pages <= 64 (LUMILANG_EACH_LIMIT_MAX) */
-static bool tree_rest(tree_rests_t *rests, int32_t *offset)
+static __attribute__((noinline)) bool tree_rest(tree_rests_t *rests, int32_t *offset)   /* inlined into both callers it costs flash */
 {
     if (rests->pages) {
         *offset = rests->page * rests->view;
