@@ -157,9 +157,9 @@ class Renderers:
         p.write_text(json.dumps(d))
         return p
 
-    def harness(self, d):
+    def harness(self, d, *argv):
         p, out = self._doc(d), self.tmp / f"h{self.n}.png"
-        r = subprocess.run([str(HARNESS), "--doc", str(p), "--size", f"{W}x{H}", "--out", str(out)],
+        r = subprocess.run([str(HARNESS), "--doc", str(p), "--size", f"{W}x{H}", "--out", str(out), *argv],
                            capture_output=True, text=True)
         if r.returncode:
             sys.exit(f"render_harness: {r.returncode}\n{r.stderr}")
@@ -346,6 +346,18 @@ def check_fit(renderers):
                  f"{width} x {height}: its cells show {'; '.join(wrong)}")
 
 
+def check_fit_patched(r):
+    """A `cover` picture a patch moves or shrinks repaints what it drew past its box, in the board's bands, as a fresh build draws it."""
+    picture = {"data": lvimg("RGB565", 64, 8, 128, rgb565(RED) * 512)}
+    node = image({"src": picture, "fit": "cover", "width": "{side}", "height": "{side}", "at": {"x": "{px}", "y": 50}})
+    d = {"lumilang": 1, "id": "image", "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}
+    for what, steps in (("moved", [{"px": 30, "side": 24}, {"px": 70, "side": 24}]),
+                        ("shrunk", [{"px": 50, "side": 48}, {"px": 50, "side": 24}])):
+        patched = r.harness(d, "--partial", "--step-ms", "100", "--state", str(r._doc(steps)))
+        if patched != r.harness(d, "--partial", "--state", str(r._doc(steps[-1]))):
+            fail(f"fit: a cover picture {what} by a patch leaves pixels a fresh build does not draw")
+
+
 def check_radius(renderers):
     """A radius of none, 0, 1, a mid value and one past half the side each cut the picture as a box's is cut."""
     side, frames = 16, set()
@@ -374,7 +386,7 @@ def main():
             Path(a.keep).mkdir(parents=True, exist_ok=True)
         r = Renderers(a.keep or tmp)
         for check in (check_formats, check_mdi, check_tint_follows_theme, check_placeholders, check_arrival,
-                      check_fit, check_radius):
+                      check_fit, check_fit_patched, check_radius):
             check(r)
     print(f"{'FAILED' if FAILS else 'all passed'} ({r.n} renders)")
     return 1 if FAILS else 0
