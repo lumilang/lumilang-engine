@@ -1,7 +1,7 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
- * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, an image's fit, a grid's
- * columns, a child's cell and margins and a two-way scroller's other axis, kept in a block beside the records that
- * state one. Included by lumilang_tree.inc ahead of the build. */
+ * hundredths, a border's inset, a label's lines, overflow and reserved width, an image's fit, a grid's columns, a
+ * child's cell and margins and a two-way scroller's other axis, kept in a block beside the records that state one; a
+ * label's alignment, on its record. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -23,7 +23,6 @@ typedef struct tree_lay {
     uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
     union {               /* by kind: a label's or an image's, or a container's */
         struct {
-            uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
             uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
             uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
             uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
@@ -164,20 +163,18 @@ static void tree_border_read(ctx_t *context, tree_node_t *record, lumiv_t node)
     record_set_border(record, (uint8_t) (tree_hairline(record) ? LUMILANG_PX(1) : tree_clamp(0, border, UINT8_MAX)));
 }
 
-/* The border, and `text-align` on a label, which places its text in a box wider than it. False: no room for its block. */
+/* The border, and `text-align` on a label, which places its text in a box wider than it: kept in the label's `justify`,
+ * which places no children. */
 /* @cost O(classes) per node; as tree_length */
-static bool tree_box_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+static void tree_box_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    tree_border_read(c, r, node);
-    lumiv_t align = r->kind == TK_LABEL ? P(c, node, LUMIK_TEXT_ALIGN) : lumiv_none();
-    if (!lumiv_is_str(align)) return true;
-    tree_lay_t *lay = tree_lay_make(r);
-    if (!lay) return false;
-    lay->text_align = (uint8_t) text_align_of(align);
-    return true;
+    tree_border_read(context, record, node);
+    if (record->kind != TK_LABEL) return;
+    lumiv_t align = P(context, node, LUMIK_TEXT_ALIGN);
+    record_set_justify(record, (uint8_t) (lumiv_is_str(align) ? text_align_of(align) : LV_TEXT_ALIGN_AUTO));
 }
 
-static lv_text_align_t tree_text_align(const tree_node_t *r) { return record_get_layout(r) ? (lv_text_align_t) s_tree.lay[record_get_layout(r) - 1].text_align : LV_TEXT_ALIGN_AUTO; }
+static lv_text_align_t tree_text_align(const tree_node_t *record) { return (lv_text_align_t) record_get_justify(record); }
 
 /* `max-lines` and `text-overflow` on a label, build_label_text()'s reading by its label_lines_of() and
  * label_mode_of(); one line with an ellipsis, the default, needs no block. False: no room for its block. */
@@ -310,7 +307,8 @@ static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, const char 
 /* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
 static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
-    if (!tree_box_read(c, r, node) || (tree_scrolls_both(r) && !tree_lay_make(r))) return false;   /* a two-way scroller's other axis */
+    tree_box_read(c, r, node);
+    if (tree_scrolls_both(r) && !tree_lay_make(r)) return false;   /* a two-way scroller's other axis */
     tree_reserve_read(c, r, node);
     if (!tree_at_read(c, r, node, pkind) || !tree_percent_read(c, r, node) || !tree_route_read(c, r, node)
         || !tree_overflow_read(c, r, node) || !tree_fit_read(c, r, node)) return false;
