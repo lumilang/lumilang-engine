@@ -1422,7 +1422,9 @@ reading of 21.5 on 10..30 stands at 21.5. The numbers are rounded once to a step
 range keeps under 2^18 steps and its ends under 2^29, so 0..1 has 65,536 steps, 0..100 has 204,800 (n = 11), 0..100000 has
 200,000 (n = 1) and a range of 131,072 units or more has whole units. A reading or an end past 2^29 steps is held there and
 counted in `lumilang_guard().sizes_clamped`. A bar's or slider's fill is a whole number of pixels, floor(width x fraction), and
-an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do. This is for drawing only:
+an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do. A bar's or slider's `padding`
+insets the fill on every side, floor((width - 2 x padding) x fraction) long, and a slider's knob, as thick as the box, travels
+over the inset; the track stays the whole box, and a press in the padding reads `min` or `max`. The fractions are for drawing only:
 a finger or a key moves an `arc` or `slider` with a bound `value` in steps and a change reports the nearest whole number, so such an `arc` or `slider`
 over a range with fractional ends, or one unit wide, is counted in `sizes_clamped` and logged (F176) at the 1st, 2nd and
 4th. A `toggle` is on for any whole number but 0 (a fraction reads off), and a `scale` prints whole numbers. A `min` or `max`

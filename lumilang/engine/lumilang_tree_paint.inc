@@ -74,9 +74,9 @@ static void tree_ramp_stops(lv_draw_rect_dsc_t *paint, lv_grad_dir_t direction, 
     paint->bg_grad.stops[1] = (lv_grad_stop_t) { .color = tree_recolored(to, recolor), .opa = LV_OPA_COVER, .frac = 255 };
 }
 
-/* A bar's or a slider's track, the fill its reading reaches (lumilang_bar.inc's bar_fill_in() and bar_draw_in(), which
- * the bar object draws with) and a slider's knob (lumilang_slider.inc's slider_knob_in()), in the kinds' default paints:
- * a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
+/* A bar's or a slider's track, the fill its reading reaches inside the track's padding (lumilang_bar.inc's bar_fill_in()
+ * and bar_draw_in()) and a slider's knob on the fill's end (lumilang_slider.inc's slider_knob_in()), in the kinds' default
+ * paints: a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
 /* @cost O(readings + depth x tracks) per draw; as tree_reading_of and tlook_fade */
 /* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
 static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
@@ -105,13 +105,15 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     paint.outline_opa = LV_OPA_TRANSP;
     paint.border_width = 0;
     tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
+    lv_area_t inner = *box;
+    lv_area_increase(&inner, -record_get_padding(r), -record_get_padding(r));
     bool along;
-    lv_area_t fill = bar_fill_in(box, reading->value, reading->min, reading->max, reading->reversed, &along);
+    lv_area_t fill = bar_fill_in(&inner, reading->value, reading->min, reading->max, reading->reversed, &along);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
     paint.radius = LV_RADIUS_CIRCLE;
     if (reading->ramp) tree_ramp_stops(&paint, (lv_grad_dir_t) reading->ramp, reading->ramp_to, rc);
     if ((along ? lv_area_get_width(&fill) : lv_area_get_height(&fill)) > 1)
-        bar_draw_in(layer, &paint, &fill, box, along, track_radius);
+        bar_draw_in(layer, &paint, &fill, box, &inner, along, track_radius);
     if (r->kind != TK_SLIDER) return;
     paint.bg_grad.dir = LV_GRAD_DIR_NONE;
     int32_t grow = tlook_grow_of(r);   /* looks: the press look's, on the knob alone */
