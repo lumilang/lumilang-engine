@@ -696,7 +696,7 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
     s_building--;
     lumis_trim(p->scopes);
     if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
-        focus_end(scr, true);   /* after the windows: a list's rows are stops too */
+        focus_end(p->doc, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
 }
@@ -1643,7 +1643,7 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
         s_state_building = NULL;
         /* @lv-obj-del SF1 layer_build.arm: lv_obj_get_content_coords -> surface_area */
         s_sheets[layer].room = surface_area();   /* the room tree_root_size() read */
-        focus_end(plane, false);   /* once kept: a layer's records are stops only while it is held (tree_live()) */
+        focus_end(p.doc, false);   /* once kept: a layer's records are stops only while it is held (tree_live()) */
         s_layers.up |= (uint8_t) (1u << layer);
     } else {
         tree_container_drop(plane);   /* never records pointing into the document freed next */

@@ -443,8 +443,7 @@ static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_recor
 }
 
 /* layers: a row of the top plane: its parent row there (-1 for a hold). Nothing under the plane paints: where no record
- * above paints, a scrim, a sheet and a button are their own ground, as the dump's ground_of() starts from an object's
- * own colour. */
+ * above paints, a scrim, a sheet and a button are their own ground. */
 /* @cost O(nodes x depth + keys + bytes) per row; as tree_dump_rows and tree_dump_scrim */
 static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
 {
@@ -558,35 +557,31 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
 }
 
 /* @lv-obj-del DP1 ground_at,ground_of: lv_obj_get_parent lv_obj_get_style_bg_opa lv_obj_get_style_bg_color*2 -> lumilang_dump_plane */
-/* The row of plane `object`, the screen or the top layer, which no record draws: the ground, text colour and font
- * LumiLang paints a screen in (tree_ground()), taking a press no record takes; the top plane paints nothing, takes no
- * press and lets the layers it holds pass its box. */
+/* The row of the screen or the `top` plane, which no record draws: the ground, text colour and font a screen is drawn
+ * with (tree_ground(), the theme's body text); neither plane takes a press (lumilang_input's), and the top plane paints
+ * nothing and lets the layers it holds pass its box. */
 /* @cost O(1) per call; bounded: one font lookup */
-void lumilang_dump_plane(lv_obj_t *object, lumilang_dump_record_t *row)
+void lumilang_dump_plane(bool top, lumilang_dump_record_t *row)
 {
-    bool top = object == lv_layer_top();
     memset(row, 0, sizeof *row);
     row->type = "obj";
     row->id = row->text = row->snap = "";
     row->scroll = top ? "xy" : "";
-    row->area = (lv_area_t) { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 };
+    row->area = surface_area();
     row->parent = -1;
     row->grab_pad = row->item = row->record = -1;
     row->enabled = row->grounded = true;
-    row->clickable = !top;
     row->ground = row->ground_far = top ? lv_style_prop_get_default(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_BG);
     row->color = top ? lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color : token_by_id(LUMIVV_FG);
     row->font = top ? NULL : font_role_v(scaled_role_v(LUMIVV_BODY));
 }
 
-/* lumilang_dump.c's question per plane: its `index`th record as a dump row. A whole document's root record is the first
- * row under its object; the layers that are up are rows under the top layer's object, as the objects build them there,
- * after them the keyboard's, then the host's layers (tree_dump_layers()). */
+/* lumilang_dump.c's question per plane: its `index`th record as a dump row. The screen's first row is its document's root
+ * record; the top plane's are the layers that are up, then the keyboard's, then the host's layers (tree_dump_layers()). */
 /* @cost O(layers x (trees + nodes x depth + classes)) per row; layers <= LUMILANG_LAYERS, as tree_dump_record, tree_dump_fields and tree_dump_layers */
-bool lumilang_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
+bool lumilang_dump_row(bool top, int index, lumilang_dump_record_t *row)
 {
-    bool top = object == surface_top();
-    tree_t *tree = tree_drawing(top ? surface_screen() : object);
+    tree_t *tree = surface_tree();   /* the layers up are records of the screen's tree */
     if (index < 0) return false;
     if (!tree) return top && tree_dump_layers(index, 0, row);
     tree_t *was = tree_enter(tree);
@@ -633,13 +628,13 @@ static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *chil
     return true;
 }
 
-/* lumilang_dump.c's template of list record `list` under `object`: its item 0 built as a tree of its own on no object, as
+/* lumilang_dump.c's template of the screen tree's list record `list`: its item 0 built as a tree of its own on no object, as
  * virt_template() builds it in a holder on the screen (no look, no focus stop), laid out at its own origin in the
  * list's content box, its rows handed to `emit` after its head, then the tree dropped. False: no item, or no build. */
 /* @cost O(nodes x classes x items x keys + nodes x nodes x depth) per list; nodes = item 0's records, as tree_add, tree_layout_twice and tree_dump_fill */
-bool lumilang_dump_template(lv_obj_t *object, int list, lumilang_dump_emit_fn emit)
+bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
 {
-    tree_t *tree = tree_drawing(object == surface_top() ? surface_screen() : object);   /* layers: a sheet's list is the screen tree's */
+    tree_t *tree = surface_tree();   /* layers: a sheet's list is the screen tree's */
     if (!tree) return false;
     tree_t *was = tree_enter(tree);
     ctx_t c = tree_ctx();

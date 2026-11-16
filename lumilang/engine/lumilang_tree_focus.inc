@@ -13,9 +13,9 @@
 /* A stop the keys can reach: a record of a tree. */
 typedef struct { tree_t *tree; uint16_t record; } focus_stop_t;
 
-/* The one record focus is on, whether a key put it there (LV_STATE_FOCUS_KEY: the ring shows) and the screen whose
- * trees hold stops (focus_end's). */
-static struct { tree_t *tree; uint16_t record; bool key, came; lv_obj_t *screen; } s_tree_focus;   /* came: a first show marked a stop (tree_focus_shown) */
+/* The one record focus is on, whether a key put it there (LV_STATE_FOCUS_KEY: the ring shows) and the screen's tree
+ * whose stops are on the list (focus_end's). */
+static struct { tree_t *tree; uint16_t record; bool key, came; const tree_t *page; } s_tree_focus;   /* came: a first show marked a stop (tree_focus_shown) */
 
 static bool tree_focus_ringed(uint16_t at)
 {
@@ -155,11 +155,21 @@ static bool tree_focus_came(void)
 
 static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, 0 }; }
 
-/* Whether a tree's stops are on the list: alive, with records, on the screen focus_end named, or a sheet's held. */
+/* @lv-obj-del TF1 tree_focus_holds.arm: lv_obj_get_screen -> tree_focus_holds */
+/* Whether a tree's stops are on the list: alive, with records, the screen's tree focus_end named, or a layer's held. */
 static bool tree_focus_holds(const tree_t *tree)
 {
     if (tree_contained(tree)) return tree_live(tree);
-    return !tree->dead && tree->n && s_tree_focus.screen && lv_obj_get_screen(tree->root) == s_tree_focus.screen;
+    return !tree->dead && tree->n && tree == s_tree_focus.page;
+}
+
+/* The tree a build just made for `doc`: not live yet, as its document is adopted after focus_end. */
+/* @cost O(trees) per call; trees = the trees alive */
+static const tree_t *tree_focus_built(const luminode_doc_t *doc)
+{
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->doc == doc && !tree->dead && tree->n) return tree;
+    return NULL;
 }
 
 /* Whether the tree holds a stop: a sheet of them confines focus as a sheet of objects does (scope_update). */
@@ -191,13 +201,11 @@ static focus_stop_t tree_focus_at(uint32_t index)
     return tree_focus_none();
 }
 
-static lv_obj_t *tree_focus_root(focus_stop_t stop) { return stop.tree->root; }
-
-/* plain(): shown with every record above it and its sheet's container, and not disabled. */
+/* @lv-obj-del TF1 tree_focus_plain.arm: lv_obj_is_hidden -> none */
+/* plain(): shown with every record above it, and not disabled. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_focus_plain(focus_stop_t stop)
 {
-    if (tree_contained(stop.tree) && lv_obj_is_hidden(stop.tree->root)) return false;
     const tree_node_t *records = stop.tree->n;
     for (const tree_node_t *r = &records[stop.record]; r; r = r->parent == TREE_NONE ? NULL : &records[r->parent])
         if (!tree_shown(r)) return false;
@@ -284,12 +292,14 @@ static void tree_focus_repaint(void)
     if (on.tree) tree_focus_state(on, 0, false);
 }
 
-/* The screen whose trees hold stops, at a screen's build; focus off a record of any other (focus_prune's drop). */
+/* The screen's tree whose stops are on the list, at a screen's build; focus off a record of any other tree, a layer's
+ * too (focus_prune's drop). */
 /* @cost O(looks x entries x tracks x node_sets) per screen build; as tree_focus_take */
-static void tree_focus_screen(lv_obj_t *screen)
+/* @lv-obj-del TF1 tree_focus_screen: lv_obj_get_screen -> tree_focus_page */
+static void tree_focus_page(const tree_t *page)
 {
-    s_tree_focus.screen = screen;
-    if (s_tree_focus.tree && lv_obj_get_screen(s_tree_focus.tree->root) != screen) tree_focus_take(tree_focus_none(), false);
+    s_tree_focus.page = page;
+    if (s_tree_focus.tree && s_tree_focus.tree != page) tree_focus_take(tree_focus_none(), false);
 }
 
 /* ACT on a record: pressed and released as LVGL's ENTER presses the focused object, then its tap's `set` fires and its
