@@ -1054,7 +1054,9 @@ static bool tree_pages_show(ctx_t *context)
         record->flags &= (uint8_t) ~TF_HIDDEN;   /* as tree_hidden reads it: its build read it shown */
         record->bound |= TREE_READS_HIDDEN;
         scope_read_in(context, record->scope);
+        uint32_t noted = tree_keys_open();   /* its own reads: no trial noted them */
         shown = tree_show(context, at, lumiv_at_scope(context->doc, record->node, record->scope), now, false);
+        tree_keys_close(at, noted);
     }
     s_page_show_count = 0;
     return shown;
