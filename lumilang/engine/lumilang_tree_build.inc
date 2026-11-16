@@ -38,10 +38,13 @@ static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     lumiv_t grow = P(c, node, LUMIK_GROW);
     int16_t *along = pkind == TK_ROW ? &r->w_spec : &r->h_spec;
     bool fills = *along == TS_FILL;
-    int32_t weight = lumiv_ok(grow) ? lumiv_int(grow, 0) : fills;
+    int32_t weight = fills;
+    if (lumiv_ok(grow)) {   /* only a stated grow can take a fill's weight away */
+        weight = lumiv_int(grow, 0);
+        if (fills && !weight && r->kind != TK_SPACER && (pkind == TK_ROW || pkind == TK_COL)) *along = TS_HUG;   /* `grow: 0` on a fill: it hugs */
+    }
     record_set_grow(r, (uint8_t) tree_clamp(0, weight, 255));
     if (r->kind == TK_SPACER && fills) record_set_grow(r, 1);
-    else if (fills && !weight && (pkind == TK_ROW || pkind == TK_COL)) *along = TS_HUG;   /* `grow: 0` takes a fill's weight away: it hugs */
 }
 
 /* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs (a root too,
