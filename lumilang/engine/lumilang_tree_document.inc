@@ -788,7 +788,7 @@ static uint8_t s_page_show_count;
 
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
  * (tree_show), read from the classes it has now, and the tree is laid out again; a `grown` list's new rows likewise.
- * False: that show was turned back. */
+ * False: that show was turned back, or a route is up and only a build shows it. */
 /* @cost O(texts + instr + nodes x classes x items x keys + records x anims) per record; as tree_hidden and tree_show; bounded: tree_show's looks are the shown subtree's */
 static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32_t now, bool *relayout, bool grown)
 {
