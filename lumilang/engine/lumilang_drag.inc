@@ -29,21 +29,23 @@ typedef struct {
     int8_t      thr_part, thr_side;   /* the part with a threshold, else -1; the side the press began on */
     uint8_t     hist_n;
     bool        past_on;
-    double      rest[2], threshold, cur[2];   /* cur: where a release sweep stands */
+    double      rest[2], threshold;   /* as the document states them */
+    float       cur[2];   /* where a release sweep stands */
     uint32_t    hist_ms[4];   /* the last moves, for a fling's speed */
     float       hist[4][2];
     drag_axis_t axis[2];
     const char *key[2];
     char        keys[2][LUMILANG_LOCAL_KEY];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
-    double      v[2], v0[2], to[2], from_press[2];   /* the release sweep runs v0 to `to` */
-    double      run[2];   /* v unclamped: a finger past an end comes back across what it overran */
+    float       v[2], v0[2], from_press[2];   /* single precision, as the drag's arithmetic gives them */
+    double      to[2];   /* the release sweep runs v0 to `to`, a `rest` as the document states it */
+    float       run[2];   /* v unclamped: a finger past an end comes back across what it overran */
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_VAL];   /* `pressed`, composed, "" none; and what it replaced */
     char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_VAL];   /* `past`, the same */
     float       previous[4];         /* the last sample's coordinates in the node's box as it now stands, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
-    double      emitted[2];
+    float       emitted[2];
 } drag_live_t;
 static drag_live_t s_drag;
 /* `key` back to `before`, the local value the press replaced; "" drops it, so the server's or the default shows. */
@@ -239,10 +241,10 @@ static drag_pt_t drag_point(lv_obj_t *o)
 }
 
 /* One part's new value at this point. */
-static double drag_value_at(int k, const drag_pt_t *f)
+static float drag_value_at(int k, const drag_pt_t *f)
 {
     const drag_axis_t *a = &s_drag.axis[k];
-    float c = f->c[a->kind], v = (float) s_drag.run[k];
+    float c = f->c[a->kind], v = s_drag.run[k];
     if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.previous[a->kind]) : drag_absolute(a, c);
     float turn = drag_turn(s_drag.previous[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
@@ -298,7 +300,7 @@ static void drag_history(void)
         s_drag.hist_n = 3;
     }
     s_drag.hist_ms[s_drag.hist_n] = lv_tick_get();
-    for (int k = 0; k < s_drag.n; k++) s_drag.hist[s_drag.hist_n][k] = (float) s_drag.run[k];
+    for (int k = 0; k < s_drag.n; k++) s_drag.hist[s_drag.hist_n][k] = s_drag.run[k];
     s_drag.hist_n++;
 }
 
@@ -361,7 +363,7 @@ static void drag_track(void)
     bool moved = false;
     for (int k = 0; k < s_drag.n; k++) {
         s_drag.run[k] = drag_value_at(k, &f);
-        double v = drag_written(&s_drag.axis[k], s_drag.relative, (float) s_drag.run[k]);
+        float v = drag_written(&s_drag.axis[k], s_drag.relative, s_drag.run[k]);
         moved |= v != s_drag.v[k];
         s_drag.v[k] = v;
     }
@@ -381,7 +383,7 @@ static void drag_track(void)
     lumiv_t node = drag_node();
     const char *verb = drag_verb(node, LUMIK_DRAG);
     for (int k = 0; verb && k < s_drag.n; k++) {
-        double v = drag_snap(&s_drag.axis[k], s_drag.v[k]);
+        float v = drag_snap(&s_drag.axis[k], s_drag.v[k]);
         if (v == s_drag.emitted[k]) continue;
         drag_report(verb, s_drag.key[k], v);
         s_drag.emitted[k] = v;
@@ -412,7 +414,7 @@ static void drag_landed(void)
     if (s_drag.flinging) {
         const char *verb = drag_verb(drag_node(), LUMIK_DRAG_END);
         for (int k = 0; k < s_drag.n; k++) {
-            double v = drag_snap(&s_drag.axis[k], s_drag.cur[k]);
+            float v = drag_snap(&s_drag.axis[k], s_drag.cur[k]);
             local_put_num(s_drag.key[k], v, false);
             drag_report(verb, s_drag.key[k], v);
         }
@@ -445,7 +447,7 @@ static void drag_fling_cb(void *var, int32_t t)
         return;
     }
     for (int k = 0; k < s_drag.n; k++) {
-        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at((float) s_drag.v0[k], (float) s_drag.to[k], t, s_drag.fling_ms));
+        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at(s_drag.v0[k], (float) s_drag.to[k], t, s_drag.fling_ms));
         local_put_num(s_drag.key[k], s_drag.cur[k], false);
     }
     local_repaint(true, true);
@@ -654,8 +656,8 @@ static void drag_sweep_off(void)
         double vel = drag_speed(k);
         s_drag.v0[k] = s_drag.cur[k] = s_drag.run[k] = s_drag.v[k];
         s_drag.to[k] = spring ? (s_drag.has_rest[k] ? s_drag.rest[k] : s_drag.from_press[k])
-                     : drag_fling_target(a, (float) s_drag.v[k], (float) vel);
-        if (!spring) ms = LV_MAX(ms, drag_fling_ms(a, (float) s_drag.v[k], (float) s_drag.to[k]));
+                     : drag_fling_target(a, s_drag.v[k], (float) vel);
+        if (!spring) ms = LV_MAX(ms, drag_fling_ms(a, s_drag.v[k], (float) s_drag.to[k]));
     }
     if (!spring) m = (lumilang_motion_t) { (uint32_t) ms, LUMILANG_CURVE_LINEAR };   /* time: drag_fling_cb shapes it */
     s_drag.spring_back = spring;
@@ -706,7 +708,7 @@ static void drag_snap_off(void)
     lumilang_motion_t m = drag_release_motion(node);
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
-        double to = drag_snap(a, s_drag.v[k]);
+        float to = drag_snap(a, s_drag.v[k]);
         s_drag.v0[k] = s_drag.v[k];
         s_drag.to[k] = drag_ease_target(a, s_drag.v[k], to);
         s_drag.v[k] = to;
