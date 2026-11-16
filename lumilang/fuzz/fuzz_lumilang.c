@@ -768,7 +768,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     return 0;
 }
 
-#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE) || defined(FUZZ_TARGET_PATCHPERF)
+#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE)
 /* @req CI-33
  *
  * perf keeps an input that raises a cost_probe.h counter per byte past every earlier input; estimate one that
@@ -813,7 +813,6 @@ static void reset_to_blank(void)
     render("{\"lumilang\":1,\"root\":{\"type\":\"col\"}}", NULL);
 }
 
-#if !defined(FUZZ_TARGET_PATCHPERF)
 static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
 {
     reset_to_blank();
@@ -841,7 +840,6 @@ static void print_counts(const uint64_t counts[COST_COUNTERS], size_t bytes)
     }
     fputs("}\n", stderr);
 }
-#endif
 
 #if defined(FUZZ_TARGET_PERF)
 /* FUZZ_LUMILANG_PERF_FLOOR=COUNTER:RATIO aborts an input at or past RATIO of COUNTER per byte: triage.py minimises
@@ -908,12 +906,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
         over_estimate("nodes", counts[COST_NODES], counts[COST_NODES_ESTIMATE], counts);
     return 0;
 }
-#else
-#include "patch_cost.inc"
 #endif
 
 #else
-#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE|PATCHPERF>"
+#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
 #endif
 
 #if FUZZ_LUMILANG_REPLAY
