@@ -55,26 +55,12 @@ static int32_t s_safe_inset;
 /* ------------------------------------------- what survives a rebuild ------ */
 
 /* Each scrolling view kept as the item it showed and the pixels into it, by
- * tree_scroll_keep(), and a control the person set, by tree_controls_keep(): one
- * block sized to the screen's scrollers and controls, freed as the build that
+ * tree_scroll_keep(): one block sized to the views kept, freed as the build that
  * reads it ends. @req HA-2 */
 #define KEY_BY_INDEX 1u           /* an `each` item with no key in state: its index */
-typedef struct { uint32_t box, item; int32_t idx, off; int16_t x, y; } scroll_pos_t;   /* x, y: a record's scroll is int16 (record_set_scroll) */
+typedef struct { uint32_t box, item; int32_t idx, off, x, y; } scroll_pos_t;
 static scroll_pos_t *s_keep;
-static uint16_t s_n_keep;
-
-static void scroll_keep_free(void)
-{
-    free(s_keep);
-    s_keep = NULL;
-    s_n_keep = 0;
-}
-
-/* A keep that holds nothing given back at once. */
-static void scroll_keep_spent(void)
-{
-    if (!s_n_keep) scroll_keep_free();
-}
+static int s_n_keep;
 
 /* ------------------------------------- a refresh that changed nothing ----- */
 
