@@ -67,10 +67,12 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.justify, above its ALIGN_* place: a scroller's slot holds its offset across (tree_scroll_down());
  * a flow's placement masks it (tree_place_track()). */
 #define TREE_SLOT_ACROSS 0x80u
-/* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
+/* A size as stated: px >= 0, else one of these, or TS_PCT - a percent in hundredths, so a written fraction needs no
+ * layout block (a bound one up to 327 %) */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
-#define TS_PCT (-1000)
+#define TS_PCT (-3)
+_Static_assert(TS_PCT - 32700 >= INT16_MIN, "a size spec holds a percent up to 327 % in hundredths");
 
 /* A scroller's offset along one axis and its content's length there. */
 typedef struct { int16_t scroll, extent; } tree_scroll_t;
@@ -412,7 +414,7 @@ static int16_t tree_size_spec(lumiv_t v, int16_t dflt)
     if (!lumiv_ok(v)) return dflt;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return TS_FILL;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_HUG) return TS_HUG;
-    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return (int16_t) (TS_PCT - luminode_int(v.d, v.h) / 100);
+    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return (int16_t) (TS_PCT - luminode_int(v.d, v.h));
     int32_t px = size_of(v, 0);
     return (int16_t) (px < 0 ? 0 : px > INT16_MAX ? INT16_MAX : px);
 }
