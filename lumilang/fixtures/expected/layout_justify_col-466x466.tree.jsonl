@@ -1,5 +1,5 @@
 {"panel":{"w":466,"h":466,"dpi":461,"shape":"round","classes":["round","compact","landscape"],"safe":0,"nav":"gesture","bar":0}}
-{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":466,"h":466,"hidden":false,"clickable":true,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":466,"h":466,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":1,"type":"obj","name":"","x":0,"y":0,"w":466,"h":466,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":2,"type":"obj","name":"jc_band_under","x":4,"y":4,"w":137,"h":96,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":3,"type":"obj","name":"jc_under_start","x":4,"y":4,"w":32,"h":96,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
