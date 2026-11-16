@@ -65,6 +65,7 @@ static bool tree_painted(const tree_node_t *record)
  * the second, as their objects drew it; a class paints over it as over a box's. */
 #define TREE_CONTROLS ((1u << TK_SLIDER) | (1u << TK_BAR) | (1u << TK_TOGGLE) | (1u << TK_INPUT))
 static bool tree_control(const tree_node_t *record) { return (1u << record->kind) & TREE_CONTROLS; }
+static bool tree_valued(const tree_node_t *record) { return record->kind == TK_SLIDER || record->kind == TK_BAR; }
 static int32_t tree_corner_of(const tree_node_t *record) { return !tree_control(record) ? 0 : record->kind == TK_INPUT ? mm_milli_px(1000) : LV_RADIUS_CIRCLE; }
 static void tree_ground_set(tree_node_t *record)
 {
@@ -115,7 +116,6 @@ typedef struct {
     paint_t *spare;     /* the read before's fill, reset: the first class stating a fill takes it */
     lumiv_t opacity;       /* `background-opacity` of the last class stating it */
     bool coloured;      /* a class states `background-color` */
-    bool valued;        /* a bar or a slider: LVGL's ramp is its value fill's (tree_reading_t), not its ground's */
 } tree_paint_read_t;
 
 enum { TPC_NONE, TPC_BOX, TPC_FILL };   /* what a class states of the paint keys: none; a colour, its opacity or a ramp; a fill key */
@@ -141,7 +141,7 @@ static int tree_class_paints(lumiv_t style, lumiv_t when)
 
 /* One class onto the read, over an earlier class's, as apply_style_obj() lays it on the object: a class with a fill key
  * goes to the paint kernel (apply_fill_to, as apply_fill), else its `gradient-to` is LVGL's ramp (apply_gradient_read,
- * as apply_grad_style); the no-ladder hairline where a card colour has no border (hairline_wanted). */
+ * as apply_grad_style), a bar's or a slider's over its value fill (tree_valued()); the no-ladder hairline where a card colour has no border (hairline_wanted). */
 /* @cost O(keys) per class; keys <= 48, as apply_fill_to */
 static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *read)
 {
@@ -158,7 +158,7 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
 #endif
     {
         apply_gradient_read(context, style, when, &to, &direction);
-        if (direction != LV_GRAD_DIR_NONE && !read->valued) {
+        if (direction != LV_GRAD_DIR_NONE) {
             read->keys.ramp_to = to;
             read->keys.ramp = (uint8_t) direction;
         }
@@ -221,7 +221,7 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (!tree_painted(record)) return false;
     tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
-    tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none(), .valued = record->kind == TK_SLIDER || record->kind == TK_BAR };
+    tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL
     paint_t fill_was;
     if (was.fill) {   /* a fill is read whole each time: an earlier class's keys never carry over */
