@@ -24,7 +24,7 @@ static lv_point_t tree_text_size(const tree_node_t *r)
     return size;
 }
 
-/* A written percent that is not a whole one, in px of `room` by size_px(), the objects' rounding; -1 when the record
+/* A bound percent the layout block carries, in px of `room` by size_px(), the objects' rounding; -1 when the record
  * carries none on this axis. */
 static int32_t tree_carried_px(const tree_node_t *r, bool horizontal, int32_t room)
 {
@@ -39,8 +39,9 @@ static int32_t tree_round_closest(int32_t dividend, int32_t divisor) { return (d
 static int32_t tree_spec_px(int16_t spec, int32_t room)
 {
     if (spec >= 0) return spec;
-    if (spec <= TS_PCT) return room * (TS_PCT - spec) / 100;
-    return -1;
+    if (spec > TS_PCT) return -1;
+    int32_t pct100 = TS_PCT - spec;   /* a whole percent is LVGL's, which truncates, a fraction is LumiLang's, which rounds */
+    return pct100 % 100 ? size_px((size_val_t) { 0, pct100, true }, room) : room * pct100 / 10000;
 }
 
 /* Whether `r` lays its children out along this axis, and its padding across it. */
@@ -228,7 +229,7 @@ static bool tree_percent(const tree_node_t *parent, const tree_node_t *r, bool h
     bool fills = spec == TS_FILL && !tree_flows_along(parent, horizontal);
     if (!fills && spec > TS_PCT) return false;
     int16_t fraction = record_get_layout(r) ? s_tree.lay[record_get_layout(r) - 1].pct100[horizontal ? 0 : 1] : 0;
-    *size = (size_val_t) { 0, fraction ? fraction : fills ? 10000 : to_i16((TS_PCT - spec) * 100), true };
+    *size = (size_val_t) { 0, fraction ? fraction : fills ? 10000 : TS_PCT - spec, true };
     return true;
 }
 
