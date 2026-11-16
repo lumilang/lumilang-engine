@@ -287,14 +287,11 @@ static TREE_LEAF void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_ar
     }
 }
 
-/* How far record `at` draws: its box grown by its press look, a slider's knob, a line's or an arc's edge and a fitted
- * picture's overhang, or by its shadow's room where that is more, as its object's ext draw size has it. */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_shadow_reach */
+/* How far record `at` draws: its box grown by its press look's `grow` and by what it draws past its box. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_reach_past */
 static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_t *reach)
 {
-    const tree_node_t *record = &s_tree.n[at];
-    int32_t own = grow + tree_knob_draw_reach(record) + tree_shape_reach(at) + tree_fit_reach(record);   /* shapes: a line's or an arc's ext draw size; layout: a fitted picture's */
-    int32_t past = s_tree.shadow_count ? LV_MAX(own, s_tree_compose.shadow_reach(at)) : own;   /* compose: a shadow's, when the tree holds one */
+    int32_t past = tree_reach_past(at, grow + tree_shape_reach(at));   /* shapes: a line's caps or a group's overflow */
     *reach = *box;
     lv_area_increase(reach, past, past);
 }
@@ -548,11 +545,16 @@ static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, ui
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
 
-/* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */
+/* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh; the ground first. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw event; as tree_draw */
 static void tree_draw_cb(lv_event_t *e)
 {
     lv_layer_t *layer = lv_event_get_layer(e);
+    lv_draw_rect_dsc_t ground;
+    lv_draw_rect_dsc_init(&ground);
+    lv_area_t box;
+    ground.bg_opa = tree_ground(&ground.bg_color, &box);
+    if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &box);
     ctx_t c = tree_ctx();
     tree_draw_all(layer, &c, &layer->_clip_area, TREE_NONE);
 }
