@@ -742,6 +742,7 @@ static void track_screen(const lumilang_report_t *report)
     s_key_bar = s_bar_inset;
     s_key_scale = s_scale;
     s_key_round = s_round;
+    s_local_keys = 0;   /* the build read every record with the local writes up */
 #if LUMILANG_DEBUG_HOOKS
     if (lumilang_built_hook) lumilang_built_hook();
 #endif
