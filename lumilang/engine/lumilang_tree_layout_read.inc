@@ -63,7 +63,7 @@ static bool tree_scroll_down(const tree_node_t *record)
 static tree_scroll_t *tree_other(const tree_node_t *record) { return &s_tree.lay[record_get_layout(record) - 1].other; }
 
 /* A scroller's offset and content length across (`down` false) or down, on an axis it scrolls. */
-static tree_scroll_t *tree_axis(const tree_node_t *record, bool down)
+LUMIV_INLINE tree_scroll_t *tree_axis(const tree_node_t *record, bool down)
 {
     return tree_scroll_down(record) == down ? (tree_scroll_t *) &record->slot.scroller : tree_other(record);
 }
