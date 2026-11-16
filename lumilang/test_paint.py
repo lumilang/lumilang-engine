@@ -8,7 +8,7 @@ KERNEL: lumilang_paint_math.h's pixels, drawn whole and from other columns, hash
 (fixtures/paint_kernel.golden; `--write` replaces it). BANDS: one document of every kind, rounded and translucent
 ones too, renders to the same PNG in bands of 1, 7, 80 lines and whole, a label patched over a fill equals the same
 frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUND: the tree dump gives a label over a fill its near and far stop. KINDS: a class paints a bar's, slider's, toggle's,
-input's and shapes group's ground as it paints a box's, where the kind draws nothing over it. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
+input's, shapes group's, line's and polygon's ground as it paints a box's, where the kind draws nothing over it. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
 than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks, and each middle stop it drops is named and counted. REFUSE: a key out of range is refused by
 lumilangcheck. Needs `python3 lumilang/render_harness/build.py`.
 """
@@ -244,13 +244,14 @@ def ground(scratch):
 
 KIND_GROUNDS = {**{name: FILLS[name] for name in ("ramp", "sweep", "lines", "rings", "spokes", "round", "faint")},
                 "edge": {"background-color": "#304050", "border-width": 3, "border-color": "#e0e0e0", "border-radius": 8},
-                "half": {"background-color": "#d03030", "background-opacity": 40}}
-EMPTY = {"bar": {"value": 0}, "slider": {"value": 0}, "toggle": {"value": 0}, "input": {"value": ""}, "shapes": {"children": []}}
+                "half": {"background-color": "#d03030", "background-opacity": 40}, "bare": {"fill-pattern": "spokes", "fill-count": 12}}
+EMPTY = {"bar": {"value": 0}, "slider": {"value": 0}, "toggle": {"value": 0}, "input": {"value": ""}, "shapes": {"children": []},
+         "line": {"points": [[0, 0], [0, 100]]}, "polygon": {"points": [[0, 0], [10, 0], [0, 10]]}}
 
 
 def kinds(scratch):
     """Each kind beside a box of the same class: the right 40 % of the two, where the kind's knob, fill or text is not, match."""
-    width, height, side = 180, 40, 480
+    width, height, side = 180, 36, 480
     for kind, empty in EMPTY.items():
         rows = [{"type": "row", "gap": 60, "height": height, "children": [box(name, width, height, id=f"box_{name}"),
                  {"type": kind, "id": f"kind_{name}", "class": name, "width": width, "height": height, **empty}]} for name in KIND_GROUNDS]
