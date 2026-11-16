@@ -22,7 +22,8 @@ static const tree_node_t *tree_route_record(uint16_t anchor)
 /* @cost O(nodes x (depth + frames + len)) per end; as tree_named; once per end, which the glue keeps */
 static uint16_t tree_route_find(const line_draw_t *line, const char *id, unsigned length)
 {
-    tree_t *was = tree_enter_of_host(line);
+    tree_t *was;
+    tree_enter_of_host(line, &was);
     uint16_t found = tree_named(id, length, false);
     tree_leave(was);
     return found == TREE_NONE ? 0 : (uint16_t) (found + 1u);
@@ -37,7 +38,8 @@ static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *
         tree_line_box(line, box);
         return;
     }
-    tree_t *was = tree_enter_of_host(line);
+    tree_t *was;
+    tree_enter_of_host(line, &was);
     const tree_node_t *record = tree_route_record(anchor);
     *box = (lv_area_t) { 0, 0, -1, -1 };
     if (record) tree_area(record, box);
@@ -48,7 +50,8 @@ static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *
 /* @cost O(trees x hosts + frames) per call; as tree_enter_of_host and tree_frame_enter */
 static const char *tree_route_id(const line_draw_t *line, uint16_t anchor)
 {
-    tree_t *was = tree_enter_of_host(line);
+    tree_t *was;
+    tree_enter_of_host(line, &was);
     const tree_node_t *record = tree_route_record(anchor);
     const char *id = NULL;
     if (record) {
