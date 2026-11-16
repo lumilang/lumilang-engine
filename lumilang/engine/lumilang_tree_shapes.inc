@@ -98,7 +98,7 @@ static bool tree_flows_restart(uint16_t at, bool restart)
         line_flow_retime(line, loop, false);
         runs = loop != 0;
     }
-    shapes_t *group = s_tree.n[at].kind == TK_SHAPES ? tree_group_of(at) : NULL;
+    shapes_t *group = (s_tree.n[at].bound & TREE_RUNS) && s_tree.n[at].kind == TK_SHAPES ? tree_group_of(at) : NULL;   /* a `tick` marked it (tree_runs_mark()) */
     if (group && group->tick) {
         lv_anim_delete(group, shapes_frame_cb);
         if (restart) anim_every_frame(group, shapes_frame_cb);
