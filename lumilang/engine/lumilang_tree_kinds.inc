@@ -119,24 +119,26 @@ static const tree_node_t *tree_host_record(const void *hosted)
     return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
 }
 
-/* The tree that hosts `hosted` (a group, a line) entered, else the one entered again: lumilang_shapes.inc asks a
- * group's questions from LVGL's refresh start and an ease's frame too, outside every tree. */
-/* @cost O(trees x hosts) per call; trees = the trees alive, hosts = each one's groups and lines */
-static tree_t *tree_enter_of_host(const void *hosted)
+/* The record hosting `hosted` (a group, a line), its tree entered, else the one entered again and, while a group is
+ * built, the record it is built for: lumilang_shapes.inc asks a group's questions from LVGL's refresh start and an ease's
+ * frame too, outside every tree. A tree off the list (none, or dropped) hosts nothing. The tree entered before goes to `was`. */
+/* @cost O(trees x hosts) per call; trees = the trees alive, hosts = each one's groups and lines; stops at the host */
+static const tree_node_t *tree_enter_of_host(const void *hosted, tree_t **was)
 {
-    tree_t *holder = s_tree_now;
-    for (tree_t *tree = s_tree_list; tree && holder == s_tree_now; tree = tree->next)
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
         for (uint16_t i = 0; i < tree->kinds.count; i++)
-            if (tree->kinds.host[i].hosted == hosted) holder = tree;
-    return tree_enter(holder);
+            if (tree->kinds.host[i].hosted == hosted) {
+                *was = tree_enter(tree);
+                return &s_tree.n[tree->kinds.host[i].record];
+            }
+    *was = tree_enter(s_tree_now);
+    return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
 }
 
-/* A hosted group's box: its record's, and that inside its padding. */
-/* @cost O(hosts) per call; as tree_group_record */
+/* A hosted group's box: its record `r`'s, and that inside its padding. */
 /* @lv-obj-del FH1 tree_group_coords_in.arm: lv_obj_get_content_coords lv_obj_get_coords -> none */
-static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
+static void tree_group_coords_in(const tree_node_t *r, lv_area_t *outer, lv_area_t *content)
 {
-    const tree_node_t *r = tree_host_record(group);
     lv_area_t box = { 0, 0, -1, -1 };
     if (r) tree_area(r, &box);
     if (outer) *outer = box;
@@ -148,63 +150,50 @@ static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_are
  * of them is hidden or while the group is being drawn. Into the owned refresh's list only from that refresh's own
  * frame step; anywhere else (a patch, LVGL's own refresh start) into LVGL's list, which a refresh by LVGL
  * draws and an owned refresh collects. */
-/* @cost O(hosts + depth + areas x areas) per call; as tree_group_record and tree_inv; depth <= LUMILANG_MAX_DEPTH */
+/* @cost O(depth + areas x areas) per call; as tree_cut_up and tree_inv; depth <= LUMILANG_MAX_DEPTH */
 /* @lv-obj-del FH1 tree_group_invalidate_in.arm: lv_obj_invalidate_area -> none */
-static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *area)
+static void tree_group_invalidate_in(const tree_node_t *r, const lv_area_t *area)
 {
     if (s_tree_kinds.drawing) return;
     lv_area_t cut = *area;
-    const tree_node_t *r = tree_host_record(group);
     if (!r || !tree_cut_up(r, &cut)) return;
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
     else surface_dirty(&cut);
 }
 
-/* The text font and colour a hosted group's texts inherit: its record's. */
-/* @cost O(hosts + depth) per call; as tree_group_record and tree_font */
-static const lv_font_t *tree_group_font_in(const shapes_t *group)
-{
-    return tree_font(tree_host_record(group));
-}
-
-/* @cost O(hosts) per call; as tree_group_record */
-static lv_color_t tree_group_color_in(const shapes_t *group)
-{
-    const tree_node_t *r = tree_host_record(group);
-    return r ? record_get_color(r) : s_tree.color;
-}
-
 /* @cost O(trees x hosts) per call; as tree_enter_of_group, then tree_group_coords_in in the group's tree */
 static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
-    tree_t *was = tree_enter_of_host(group);
-    tree_group_coords_in(group, outer, content);
+    tree_t *was;
+    tree_group_coords_in(tree_enter_of_host(group, &was), outer, content);
     tree_leave(was);
 }
 
 /* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_group, then tree_group_invalidate_in in the group's tree */
 static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
-    tree_t *was = tree_enter_of_host(group);
-    tree_group_invalidate_in(group, area);
+    tree_t *was;
+    tree_group_invalidate_in(tree_enter_of_host(group, &was), area);
     tree_leave(was);
 }
 
-/* @cost O(trees x hosts + depth) per call; as tree_enter_of_group, then tree_group_font_in in the group's tree */
+/* The text font and colour a hosted group's texts inherit: its record's. */
+/* @cost O(trees x hosts + depth) per call; as tree_enter_of_host and tree_font */
 static const lv_font_t *tree_group_font(const shapes_t *group)
 {
-    tree_t *was = tree_enter_of_host(group);
-    const lv_font_t *answer = tree_group_font_in(group);
+    tree_t *was;
+    const lv_font_t *answer = tree_font(tree_enter_of_host(group, &was));
     tree_leave(was);
     return answer;
 }
 
-/* @cost O(trees x hosts) per call; as tree_enter_of_group, then tree_group_color_in in the group's tree */
+/* @cost O(trees x hosts) per call; as tree_enter_of_host */
 static lv_color_t tree_group_color(const shapes_t *group)
 {
-    tree_t *was = tree_enter_of_host(group);
-    lv_color_t answer = tree_group_color_in(group);
+tree_t *was;
+    const tree_node_t *r = tree_enter_of_host(group, &was);
+    lv_color_t answer = r ? record_get_color(r) : s_tree.color;
     tree_leave(was);
     return answer;
 }
@@ -424,10 +413,10 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 #define TK_SHAPE_KIND(kind) ((kind) == TK_LINE || (kind) == TK_POLYGON)   /* shapes: the kinds lumilang_tree_shapes.inc hosts */
 
 /* controls: a toggle's sides where none is stated: 52 by 28 px (kind_size_default()). */
-static void tree_toggle_sizes(ctx_t *c, tree_node_t *r, lumiv_t node)
+static void tree_toggle_sizes(tree_node_t *r, const lumiv_t size[2])
 {
-    if (!lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(52);
-    if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(28);
+    if (!lumiv_ok(size[0])) r->w_spec = (int16_t) LUMILANG_PX(52);
+    if (!lumiv_ok(size[1])) r->h_spec = (int16_t) LUMILANG_PX(28);
 }
 
 /* controls: a field's sides where none is stated: 40 by 9 mm (size_default()). */
@@ -437,15 +426,16 @@ static void tree_field_sizes(tree_node_t *r)
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) mm_milli_px(9000);
 }
 
-static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+/* `size`: the stated width and height (tree_sizes()). */
+static void tree_kind_sizes(tree_node_t *r, const lumiv_t size[2], int pkind)
 {
-    if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
-    if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
+    if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(size[0], TS_FILL);
+    if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(size[1], TS_FILL);
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
-    if (r->kind == TK_TOGGLE) tree_toggle_sizes(c, r, node);   /* controls */
+    if (r->kind == TK_TOGGLE) tree_toggle_sizes(r, size);   /* controls */
     if (r->kind == TK_INPUT) tree_field_sizes(r);   /* controls */
-    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
-    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
+    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(size[0])) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
+    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(size[1])) r->h_spec = (int16_t) LUMILANG_PX(24);
 }
 
 /* The node's classes laid over its line in apply_styles()' order, the node's own `style` last: stroke colour and

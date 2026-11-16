@@ -1,21 +1,8 @@
 #pragma once
-/* A picture's fit, place, turn and scale as lv_image had them, which image records are drawn by; and the setters a
- * look still calls on an image object. A part of lumilang.c. @req UI-124 @req UI-60 */
+/* A picture's fit, place, turn and scale as lv_image had them, which image records are drawn by. A part of lumilang.c. @req UI-124 @req UI-60 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-
-typedef struct {
-    lv_obj_t base;
-    const lv_image_dsc_t *source;
-    lv_point_t offset;
-    lv_point_t pivot;          /* lv_image's: pixels, or LV_PCT() of the picture */
-    int32_t width, height;     /* the picture's; the object's own until it has one, 0 once it lost one */
-    int32_t rotation;          /* 0.1 degree, 0..3599 */
-    int32_t scale_x, scale_y;  /* of LV_SCALE_NONE */
-    uint8_t align;             /* lv_image_align_t */
-    bool scaled;               /* its draws are kept scaled (scaled_watch()) */
-} lumilang_image_t;
 
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 

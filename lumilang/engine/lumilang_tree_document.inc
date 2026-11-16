@@ -468,11 +468,27 @@ static bool tree_moved_drew(uint16_t at)
     return true;
 }
 
-/* How far in from an edge that moved record `at`'s own pixels follow it, `was` to `now` as drawn: a box, row, col or
- * spacer whose fill holds (no paint kernel fill, a ramp across the edges that held, a corner radius both boxes clamp
- * alike) changes only there, its corner and its border; 0 where all it paints follows its box, or a shadow's room
- * moves with it. @req UI-92 */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach */
+/* Whether edge_strips() of a box moved `from` to `to`, `reach` in from each moved edge, cover fewer pixels than the
+ * two boxes and than the one box holding both, which areas that overlap are joined into. */
+/* @cost O(1) per call; bounded: four sides */
+static bool tree_strips_pay(const lv_area_t *from, const lv_area_t *to, int32_t reach)
+{
+    const int32_t *was = &from->x1, *now = &to->x1;
+    uint32_t span[2] = { (uint32_t) (LV_MAX(from->x2, to->x2) - LV_MIN(from->x1, to->x1) + 1),
+                         (uint32_t) (LV_MAX(from->y2, to->y2) - LV_MIN(from->y1, to->y1) + 1) };
+    uint32_t across[2] = { 0, 0 };   /* the x strips' widths, the y strips' heights: each spans the joined box */
+    for (int side = 0; side < 4; side++)
+        if (was[side] != now[side]) across[side & 1] += (uint32_t) (LV_ABS(was[side] - now[side]) + reach + 1);
+    if (across[0] >= span[0] || across[1] >= span[1]) return false;   /* one axis's strips hold the joined box */
+    uint32_t swept = lumim_area_px(across[0], span[1]) + lumim_area_px(span[0], across[1]);
+    return swept < lumim_area_px(span[0], span[1]) && swept < line_area_px(from) + line_area_px(to);
+}
+
+/* How far in from an edge that moved record `at`'s own pixels follow it, `was` to `now` as drawn, where repainting
+ * only those strips costs less (tree_strips_pay()): a box, row, col or spacer whose fill holds (no paint kernel fill,
+ * a ramp across the edges that held, a corner radius both boxes clamp alike) changes only there, its corner and its
+ * border; 0 where it repaints whole, as where a shadow's room moves with it. @req UI-92 */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach and tree_strips_pay */
 static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
 {
     const tree_node_t *r = &s_tree.n[at];
@@ -483,12 +499,13 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
     if (keys && keys->fill) return 0;
 #endif
     if (keys && !grad_holds(keys->ramp, was, now)) return 0;
-    return edge_reach(record_get_radius(r), tree_border_width(r), was, now);
+    int32_t reach = edge_reach(record_get_radius(r), tree_border_width(r), was, now);
+    return reach && tree_strips_pay(was, now, reach) ? reach : 0;
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
  * repaint, each grown by what it draws past its box at that size; of a plain box (tree_edge_reach()) only the strip
- * each moved edge swept, unless the strips cover more than the two boxes (a far slide). @req UI-92 */
+ * each moved edge swept, where the strips cost less than the boxes (tree_strips_pay()). @req UI-92 */
 /* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_reach_past, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX; bounded: at most four strips, each through tree_inv once */
 static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
 {
@@ -510,12 +527,8 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
         int32_t edge = apart ? 0 : tree_edge_reach(at, was, now);
         lv_area_t strip[4];
         int strips = edge ? edge_strips(was, now, edge, strip) : 0;
-        uint32_t swept = 0;
-        for (int i = 0; i < strips; i++) swept += line_area_px(&strip[i]);
-        if (strips && swept < line_area_px(was) + line_area_px(now)) {
-            for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
-            return;
-        }
+        for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
+        if (strips) return;
         tree_inv(was);
     }
     tree_inv(now);
@@ -729,11 +742,12 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
     r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y);   /* a scroll a patch takes away takes its lane with it, as in a build */
     c->cls_valid = false;
-    tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
+    lumiv_t size[2];
+    tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
     if (tree_scrolls_both(r)) r->justify = (uint8_t) ((r->justify & ~TREE_SLOT_ACROSS) | (was.justify & TREE_SLOT_ACROSS));   /* the axis its slot holds */
     if (boxed) tree_repaint(c, r, node);
-    if (!tree_layout_read(c, r, node, pkind)) return false;
+    if (!tree_layout_read(c, r, node, pkind, size)) return false;
     r = &s_tree.n[at];
     bool moved = tree_box_differs(r, &was, &lay_was);
     *relayout |= moved;
@@ -816,6 +830,7 @@ static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayo
     record_set_picks(r, fold);
     if (r->bound & TREE_PICK_RESHAPE) return tree_reread(c, at, node, relayout, moved);
     bool hairline_was = tree_hairline(r);
+    c->cls_valid = false;   /* a picked class reads the state: resolved again */
     *moved = tree_paint(c, r, node);
     if (tree_hairline(r) != hairline_was) tree_border_read(c, r, node);   /* a paint that brings or drops the hairline moves the border */
     return true;

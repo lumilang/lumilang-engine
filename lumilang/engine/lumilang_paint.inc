@@ -368,6 +368,4 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 typedef struct paint_s paint_t;
 
 static bool fill_states(lumiv_t style) { (void) style; return false; }
-static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
 #endif

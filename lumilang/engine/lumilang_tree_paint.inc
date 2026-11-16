@@ -386,11 +386,11 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (s_tree.fades && (!tlook_fade(r, LV_OPA_COVER) || ((s_tree.fades & TREE_SCALES) && tree_draw_layered(layer, c, at, clip, rc, tree_draw)))) return;   /* looks: under an opacity, or through a box's layer */
     lv_area_t box, here;
     tree_area(r, &box);
-    rc = tree_recolor_under(rc, tlook_darken_of(r));
     int32_t grow = tlook_grow_of(r);
     lv_area_t reach;
     tree_reach(at, &box, grow, &reach);
     if (!lv_area_intersect(&here, &reach, clip)) return;
+    rc = tree_recolor_under(rc, tlook_darken_of(r));
     if (s_tree_compose.copy_shown(layer, c, at, &box, &reach, &here, lv_color_to_32(rc.color, rc.opa))) return;   /* compose: a `cache` record from its copy */
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
@@ -553,18 +553,4 @@ static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, ui
         k = s_tree.n[at].next;
     }
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
-}
-
-/* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh; the ground first. */
-/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw event; as tree_draw */
-static void tree_draw_cb(lv_event_t *e)
-{
-    lv_layer_t *layer = lv_event_get_layer(e);
-    lv_draw_rect_dsc_t ground;
-    lv_draw_rect_dsc_init(&ground);
-    lv_area_t box;
-    ground.bg_opa = tree_ground(&ground.bg_color, &box);
-    if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &box);
-    ctx_t c = tree_ctx();
-    tree_draw_all(layer, &c, &layer->_clip_area, TREE_NONE);
 }

@@ -66,15 +66,15 @@ typedef struct {
     const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
     int item;                 /* a row of such a list: the item it stands for; -1 none */
 } lumilang_dump_record_t;
-/* Row `index` of the records drawn on `object` (the screen, the top layer or a container a document was loaded into);
- * false past the last. lumilang_tree_dump.inc. */
-bool lumilang_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row);
-/* The own row of plane `object`, the screen or the top layer: what it lays under the rows no record grounds. */
-void lumilang_dump_plane(lv_obj_t *object, lumilang_dump_record_t *row);
-/* The item template of list record `record` drawn on `object`: `emit` once with no row, then once a row, `of` the list's
- * id; false: no item to lay out. */
+/* Row `index` of the records drawn on the screen, or with `top` on the top plane (the layers up, the keyboard, the
+ * host's layers); false past the last. lumilang_tree_dump.inc. */
+bool lumilang_dump_row(bool top, int index, lumilang_dump_record_t *row);
+/* The own row of the screen, or with `top` of the top plane: what it lays under the rows no record grounds. */
+void lumilang_dump_plane(bool top, lumilang_dump_record_t *row);
+/* The item template of the screen's list record `record`: `emit` once with no row, then once a row, `of` the list's id;
+ * false: no item to lay out. */
 typedef void (*lumilang_dump_emit_fn)(const char *of, const lumilang_dump_record_t *row);
-bool lumilang_dump_template(lv_obj_t *object, int record, lumilang_dump_emit_fn emit);
+bool lumilang_dump_template(int record, lumilang_dump_emit_fn emit);
 /* Extra fields appended to every row but a template's, set by a tool that links one (tools/lumilangdump); NULL in a shipped
  * image. A row under no record (`parent` -1) carries its plane's box and scroll in `parent_box` and `parent_scrolls`. */
 extern void (*lumilang_dump_extra_fn)(const lumilang_dump_record_t *row, FILE *out);   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it

@@ -341,18 +341,12 @@ PORT_NAMES = {
     # lv_display_set_buffers() and LV_COLOR_FORMAT_* above it, not a draw
     # call - nothing is rendered here.
     "lv_draw_buf_width_to_stride",
-    # PWR-2. A waking e-paper sends nothing while its screen comes in, then asks for one more whole-screen render.
-    "lv_obj_invalidate",
-    # HW-176. A controller blanked in sleep gets its first frame rendered synchronously before display-on (0x29).
-    "lv_refr_now",
     # A display's colour format and an indexed one's palette in front of the pixels a flush hands over.
     "lv_color_format_t", "LV_COLOR_INDEXED_PALETTE_SIZE", "lv_color32_t",
     # lvhook/lv_assert_hook.c: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
     # lv_host_pool.h: the pool a 64-bit host brings LVGL up with, so it admits what a board admits (CAP-1).
     "LV_MEM_SIZE",
-    # UI-127 (patch 0019). How many pixels a join may add to save a band: the board's bus and CPU price it, a port fact.
-    "lv_refr_join_slack_px",
 }
 
 # 3. Host tests whose LVGL names are how they reach what a build carries, not a use of LVGL.
