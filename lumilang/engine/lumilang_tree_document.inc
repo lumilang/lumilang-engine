@@ -152,7 +152,7 @@ static bool tree_virt_park(const tree_virt_t *v)
 /* After a build's first layout: each list realised as it scrolls measured from its first row, its window worked out at
  * its start (slot k holds item k, as built) and the tree laid out again where a slot went. The records its parked slots
  * hold, which no node counts: a build realises the window alone. */
-/* @cost O(lists x (slots + frames) + nodes x depth) per build; as tree_virt_park and tree_virt_frame over the tree's lists, tree_layout_all once */
+/* @cost O(lists x slots x frames + nodes x depth) per build; as tree_virt_park and tree_virt_frame over the tree's lists, tree_layout_all once */
 static unsigned tree_virt_settle(void)
 {
     bool moved = false;
