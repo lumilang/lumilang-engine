@@ -131,7 +131,7 @@ static const char *tree_dump_text(const tree_node_t *r, char *number, size_t roo
 
 /* Whether a dump shows record `at`: the objects build nothing for a node hidden as the build comes to it, nor under one
  * (TREE_UNBUILT: no record under it); a subtree its own `hidden` hid again stays built and is listed hidden (SPEC.md,
- * #1769; TREEDUMP.md), unless a flow started in it (TREE_RUNS: torn down), it is a page (tree_unbuild) or it is a
+ * #1769; TREEDUMP.md), unless a flow or a `tick` started in it (TREE_RUNS: torn down), it is a page (tree_unbuild) or it is a
  * list's row parked (tree_parked). */
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH; bounded: tree_parked's slots, a list's rows, are asked of a hidden record only */
 static bool tree_dumped(int at)
