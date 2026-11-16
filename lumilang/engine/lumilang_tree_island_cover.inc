@@ -170,12 +170,13 @@ static bool tree_walk_nameless(lumiv_t style)
     return false;
 }
 
-/* Whether `motion` asks for its node's entrance, `reveal` (tlook_reveal()). */
-/* @cost O(len) per call; as lumiv_span */
+/* Whether `motion` asks for its node's entrance, `reveal` (tlook_reveal()). Its `kind` is read alone: lumiv_get() would
+ * take one of the two key index slots the walk's node reads keep (MEMBER_INDEX_SLOTS). */
+/* @cost O(keys) per call; keys = the motion's members, a handful */
 static bool motion_reveals(lumiv_t motion)
 {
     unsigned length = 0;
-    lumiv_t kind = lumiv_get(motion, LUMIK_KIND);
+    lumiv_t kind = lumiv_in(motion, luminode_get(motion.d, motion.h, LUMIK_KIND));
     const char *name = lumiv_is_str(kind) ? lumiv_span(kind, &length) : NULL;
     return name && length == 6 && !memcmp(name, "reveal", 6);
 }
