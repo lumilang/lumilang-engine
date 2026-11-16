@@ -72,6 +72,7 @@ static bool tree_value_follows(int target, lv_point_t point, bool lifted)
     s_tree_held.follows = !lifted;
     lv_area_t box;
     tree_area(record, &box);
+    lv_area_increase(&box, -record_get_padding(record), -record_get_padding(record));
     int32_t length, reach = slider_reach_in(&box, finger, reading->reversed, &length);
     int32_t value = slider_value_at(reach, length, reading->min, reading->max);
     if (value == reading->value) return false;
