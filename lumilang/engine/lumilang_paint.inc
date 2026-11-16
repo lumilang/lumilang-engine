@@ -27,7 +27,6 @@
 #endif
 
 #if LUMILANG_FILL
-LUMILANG_HOT_BEGIN   /* what a draw runs: -O2 on a LUMILANG_LEAN board; the keys below, read once a build, -Os */
 #include "lumilang_paint_math.h"
 
 /* What a node that states a fill keeps: 29 B (32 allocated) on a 32-bit target, and two event records. */
@@ -193,8 +192,6 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
 
-LUMILANG_HOT_END
-static bool fill_stated(lumiv_t body);   /* also ends the marker for tools that read declarations */
 /* ----------------------------------------------------- the node's keys --- */
 
 /* Whether a class body states any of the fill's keys; a light's focus is one, so a class of its own still places it. */
