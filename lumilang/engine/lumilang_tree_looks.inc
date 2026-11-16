@@ -227,12 +227,14 @@ static void tlook_timing(const tlook_t *l, uint8_t lp, bool pressed, uint16_t *m
 
 /* ---- a document's looks: lumilang_look.inc's entries, sets and tracks, written to a record ---- */
 
-/* The border's colour: `border-color`, the hairline's `outline`, else what LVGL gives the kind (the card's grey, black). */
+/* The border's colour: a field's accent while the keys type into it, `border-color`, the hairline's `outline`, else what
+ * LVGL gives the kind (the card's grey, a field's `outline`, black). */
 static lv_color_t tree_border_color(const tree_node_t *r)
 {
     const tree_paint_t *paint = tree_paint_of(r);
+    if (r->kind == TK_INPUT && (r->state & TST_EDITED)) return token_by_id(LUMIVV_ACCENT);
     if (paint && (paint->flags & TP_BORDER_COLOR)) return paint->border;
-    if (paint && (paint->flags & TP_HAIRLINE)) return token_by_id(LUMIVV_OUTLINE);
+    if ((paint && (paint->flags & TP_HAIRLINE)) || r->kind == TK_INPUT) return token_by_id(LUMIVV_OUTLINE);
     return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_style_prop_get_default(LV_STYLE_BORDER_COLOR).color;
 }
 

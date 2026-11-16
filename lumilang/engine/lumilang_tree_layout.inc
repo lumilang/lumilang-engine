@@ -54,8 +54,12 @@ static bool tree_layout_sizes(const tree_node_t *r, bool horizontal)
     return parent && ((tree_flows_along(parent, horizontal) && record_get_grow(r)) || tree_stretched(r, horizontal));
 }
 
-/* The border a record's box has on every side, as LVGL draws it and its layout counts it (tree_border_read). */
-static int32_t tree_border_width(const tree_node_t *record) { return record_get_border(record); }
+/* The border a record's box has on every side, as LVGL draws it and its layout counts it (tree_border_read); a field's
+ * widens while the keys type into it, as its object's edited look outranks a class. */
+static int32_t tree_border_width(const tree_node_t *record)
+{
+    return record->kind == TK_INPUT && (record->state & TST_EDITED) ? LV_MAX(2, mm_milli_px(500)) : record_get_border(record);
+}
 
 /* What a side takes off the content box: the padding and the border, as LVGL's space of a side. */
 static int32_t tree_inset(const tree_node_t *record, int side) { return record_get_side_padding(record, side) + tree_border_width(record); }
