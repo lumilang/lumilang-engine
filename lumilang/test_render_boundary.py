@@ -418,8 +418,6 @@ BENCHMARK = [
     "panel/test/pool_s3/main/test_pool_s3.c",
     # The renderer's fuzz targets (DEV-21): real LVGL under ASan is half of what a hostile document reaches.
     "lumilang/fuzz/fuzz_lumilang.c",
-    # #included by it for patchperf: LVGL's own invalidations and widget creations are what it counts (CI-33).
-    "lumilang/fuzz/patch_cost.inc",
     # LVGL's pool for them, a malloc per block so ASan sees each, the board's 96 KB still its limit.
     "lumilang/fuzz/lv_mem_core_fuzz.c",
     # LVGL's own invalidations, flushes and pool are what it counts for them and render_harness (MEA-8).
