@@ -171,11 +171,9 @@ static bool tree_press_box(const tree_node_t *r, lv_area_t *area, lv_area_t *see
 /* @cost O(pts) per call; pts <= LUMILANG_LINE_MAX_POINTS */
 static bool tree_outline_holds(const tree_node_t *r, lv_point_t p, int32_t pad)
 {
+    _Static_assert((lv_value_precise_t) 0.5 == 0 && sizeof(lv_point_precise_t) == 2 * sizeof(int32_t), "the line's points are int32 x, y pairs");
     const line_draw_t *line = tree_line_of((uint16_t) (r - s_tree.n));
-    hit_pt_t ring[LUMILANG_LINE_MAX_POINTS];
-    int count = line ? LV_MIN(line->n, LUMILANG_LINE_MAX_POINTS) : 0;
-    for (int vertex = 0; vertex < count; vertex++) ring[vertex] = (hit_pt_t) { 2 * (int32_t) line->pt[vertex].x, 2 * (int32_t) line->pt[vertex].y };
-    return count >= 3 && hit_outline(ring, count, (hit_pt_t) { 2 * (p.x - r->x) + 1, 2 * (p.y - r->y) + 1 }, 2 * pad);
+    return line && line->n >= 3 && hit_outline(&line->pt[0].x, line->n, (hit_pt_t) { 2 * (p.x - r->x) + 1, 2 * (p.y - r->y) + 1 }, 2 * pad);
 }
 
 /* Whether p lands on what the record draws, or within `pad` px of it: `visible`, its box cut by its ancestors', and its
