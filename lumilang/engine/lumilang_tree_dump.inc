@@ -649,7 +649,7 @@ bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
     was = tree_enter(scratch);
     c.scope = item;
     c.scope_idx = 0;
-    bool built = tree_open(NULL) && tree_add(&c, child, TREE_NONE, box.row ? TK_ROW : TK_COL) >= 0;
+    bool built = tree_open() && tree_add(&c, child, TREE_NONE, box.row ? TK_ROW : TK_COL) >= 0;
     if (built) {
         tree_node_t *root = &s_tree.n[0];
         root->x = root->y = 0;
@@ -670,7 +670,7 @@ bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
             }
         s_dump_item = lumiv_none();
     }
-    tree_drop(scratch, false);
+    tree_drop(scratch);
     tree_leave(was);
     return built;
 }

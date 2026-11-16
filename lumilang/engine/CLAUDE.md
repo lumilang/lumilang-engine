@@ -54,7 +54,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 
 - `lumilang.c` — mixed: split pending
   - document parse, adoption, given state
-  - screen build/replace and sheet slots: the `lumilang_render*` entry points; the held document released when its screen is deleted
+  - screen build/replace and sheet slots: the `lumilang_render*` entry points; the held document released when its screen's tree goes
   - the frame hook: once per LVGL refresh, the fresh gates, shapes, caches, routes and line repaints in order (`line_frame_*`)
   - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`), what a local write and an eased frame patch (`s_patch_hooks`), and the host's feed patched in (`lumilang_values_apply`)
   - the python capability's ready answer (`lumilang_python_ready`) and the capability list
@@ -63,11 +63,11 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `../include/lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, a shapes group's named values, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
-- `lumilang_display.inc` — the display's shape, dpi and density, a millimetre in pixels (`mm_to_px`), the range a size is held to and the counters of what was held (`s_guard`), and the surface the engine draws on (`surface_*`: the display, its size, a dirty area, the screen shown), the one place outside refresh and input that names LVGL's display or screen; not a length read from a node (`lumilang_layout.inc`).
+- `lumilang_display.inc` — the display's shape, dpi and density, a millimetre in pixels (`mm_to_px`), the range a size is held to and the counters of what was held (`s_guard`), and the surface the engine draws on (`surface_*`: the display, its size, a dirty area), the one place outside refresh and input that names LVGL's display or screen; not a length read from a node (`lumilang_layout.inc`).
 - `lumilang_pixel_meter.inc` — the pixel meter: the one-line counters the drawing parts call (nothing unless LUMILANG_PIXEL_METER), the first, last and total draw it files at each refresh, and the JSON of them (`lumilang/fuzz/README.md`); not what is drawn.
 - `lumilang_value.inc` — the value language (FMT-29), its one evaluator: a value string or bare expression compiled to one program (keys interned, refcounted), run on a float32 stack with a typed result, its templates, texts and functions, and the keys one evaluation has read (`s_xr`); not where a value goes.
 - `lumilang_value_number.inc` — the evaluator's float32 arithmetic in integers from the float's bits: a decimal read and written exactly, holding at +-3.4e38, square root, log2, 2^x, atan2 and sine, rand's hash, mm and percent; included by `lumilang_value.inc` after its opcode enum; not parsing.
-- `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the scope table's and the fragment's types and the screen they built (`s_tracked_scr`); the live-state reads over them and the document fingerprint; not building or patching one.
+- `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the scope table's and the fragment's types and whether the screen shows the held document's tree (`s_screen_tracked`); the live-state reads over them and the document fingerprint; not building or patching one.
 - `lumilang_claim.inc` — a press that became a drag: the claim, its release one timer pass late, and `press_answer`, which a tap or hold asks before it answers.
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
@@ -166,7 +166,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_tree_input_scroll.inc` — records: a scroller under a moving press: which one and when, one page per press, the sweep after the lift, a col's scrollbar, a bar's opacity while scrolled; not the offset's layout.
 - `lumilang_tree_input.inc` — records: the one object's press events turned into a record's tap, hold, drag (a bound slider's too) and scroll; not what a press sets (`lumilang_set.inc`).
 - `lumilang_tree_focus.inc` — records: which records are keypad stops, their tree order, box and id for `lumilang_focus.inc`'s one list, the focused record's states and ring, a key's act and a slider record's edit mode; included twice (the focused record before paint, the stops after input); not the key roles.
-- `lumilang_tree_island.inc` — records: the trees alive at one time and the one entered, and a document's tree on its one object; not what a tree draws. No record island under a host object is built.
+- `lumilang_tree_island.inc` — records: the trees alive at one time and the one entered, and the screen's tree the surface shows, dropped by the entry part; not what a tree draws. No record island under a host object is built.
 - `lumilang_tree_dump.inc` — records: the records a plane draws as rows of a dump, and each plane's own row; not writing a row (`lumilang_dump.c`).
 - `lumilang_tree_document.inc` — records: a document's tree built whole or refused (`tree_whole`), its unread parts held to the build's checks by a trial and read when they first show (`tree_show`), laid out again, patched and freed; the views a new tree keeps (`tree_scroll_keep`, HA-2); its layers that are up as records beside its root (a scrim, a sheet, the layer's root), held at a patch and dismissed by Back; not one record.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.

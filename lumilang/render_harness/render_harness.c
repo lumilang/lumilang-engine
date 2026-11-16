@@ -1151,9 +1151,9 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
             snprintf(stage, sizeof(stage), err == ESP_OK ? "doc%d" : "doc%d-%s", i, esp_err_to_name(err));
             mem_line(c, stage);
         }
-        lv_obj_t *old = lv_screen_active(), *blank = lv_obj_create(NULL);
-        lv_screen_load(blank);
-        lv_obj_delete(old);
+        /* @lv-obj-del SW1 run_cycle.arm: lv_obj_create lv_obj_delete -> lumilang_unload */
+        lumilang_unload();   /* the document and its trees dropped, as an update clears the glass */
+        lumilang_resume();
         mem_line(c, "clear");
     }
     return 0;

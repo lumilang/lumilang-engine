@@ -166,7 +166,7 @@ void lumilang_scroll_hold(bool hold)
 
 /* @lv-obj-del GS1 any_at: lv_obj_get_coords lv_obj_get_child_count lv_obj_get_child -> lumilang_claims_at */
 /* @lv-obj-del GS1 scrolls_sideways: lv_obj_has_flag lv_obj_get_scroll_dir lv_obj_get_scroll_left lv_obj_get_scroll_right -> lumilang_claims_at */
-/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_gather and tree_scroll_ends */
+/* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as surface_tree, tree_gather and tree_scroll_ends */
 unsigned lumilang_claims_at(int32_t x, int32_t y)
 {
     tree_t *tree = surface_tree();
@@ -185,7 +185,7 @@ unsigned lumilang_claims_at(int32_t x, int32_t y)
 }
 
 /* @lv-obj-del GS1 slide: lv_obj_get_child_count lv_obj_get_child lv_obj_set_style_translate_x -> lumilang_screen_shift */
-/* @cost O(trees + nodes x areas x areas) per call; as tree_drawing and tree_shift */
+/* @cost O(trees + nodes x areas x areas) per call; as surface_tree and tree_shift */
 void lumilang_screen_shift(int32_t dx)
 {
     tree_t *tree = surface_tree();
@@ -410,7 +410,7 @@ static lumilang_err_t mem_verdict(unsigned mark, int nodes)
 /* A payload that produced no nodes is what a silently-rejected document looks
  * like, refused rather than replacing a working screen with a blank one (DEV-5);
  * so is one an allocation failed in. */
-static lumilang_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
+static lumilang_err_t built_verdict(bool built, int nodes, unsigned mark)
 {
     if (!built) return LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
     return nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
@@ -560,13 +560,12 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 /* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
 /* @cost O(trees x nodes + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
-static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
+static bool records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
-    lv_obj_t *built = tree_whole(context, parent, doc, root, screen);
-    if (built) return built;
+    if (tree_whole(context, parent, doc, root, screen)) return true;
     tree_refusal();
     LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, s_tree_refusal);
-    return NULL;
+    return false;
 }
 
 /* The parsed document stays the CALLER's: the widgets point into it for their
@@ -586,7 +585,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* Before anything is built, so a refusal costs a log line. Whether the
      * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
-    lumilang_err_t fit = budget_check(p, parent);
+    lumilang_err_t fit = budget_check(p);
     if (fit != LUMILANG_OK) {
         look_stop();   /* the collect scratch goes; the carry stays with the screen that stays */
         return fit;
@@ -613,7 +612,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
     /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
-    lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
+    bool built = records_root(&c, parent, p, doc, root, record);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
     if (record) LUMILANG_COUNT(s_screen_builds++);
@@ -634,7 +633,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     return LUMILANG_OK;
 }
 
-/* Where the screen is gone or unbuildable; on_screen_deleted() carries the argument for why each of these is safe to let go. */
+/* Where the screen is gone or unbuildable: its trees go first, so no record reads what this lets go of. */
 /* @cost O(eases + keys + compiles x tmpls + memos) per document; as eases_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
 static void forget_document(void)
 {
@@ -660,17 +659,31 @@ static void forget_document(void)
     memset(s_swipe, 0, sizeof(s_swipe));
 }
 
-/* A tracked screen deleted by somebody but lumilang_load() (a render clears s_tracked_scr first): no DELETE callback reads the document, so freeing it is safe; s_last_report stays. */
-/* @cost O(fp + eases + keys + compiles x tmpls + memos) per deleted screen; as forget_document */
-static void on_screen_deleted(lv_event_t *e)
+/* The screen's tree goes, untracked first: the retained set stays, to put it back if the replacement is refused. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per swap; as tree_screen_drop */
+static void swap_out(void)
 {
-    if (lv_event_get_target(e) == s_tracked_scr) {
-        s_tracked_scr = NULL;
-        forget_document();
-    }
+    s_screen_tracked = false;
+    /* @lv-obj-del L1 replace_beside,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> tree_screen_drop */
+    /* @lv-obj-del SW1 screen_replace,replace_beside: lv_obj_enable_style_refresh*2 lv_obj_delete*3 -> tree_screen_drop */
+    tree_screen_drop();
 }
 
-static const lv_event_cb_t s_tree_screen_gone = on_screen_deleted;
+/* The screen's tree and the document it read let go of: an update clearing the glass, or the display going. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per call; as swap_out and forget_document */
+static void screen_forget(void)
+{
+    swap_out();
+    forget_document();
+}
+
+/* The display gone (a host opening a new one; a panel's lives as long as the panel): what it showed goes with it. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per display; as screen_forget */
+static void display_gone_cb(lv_event_t *event)
+{
+    (void) event;
+    screen_forget();
+}
 
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
  * memory verdict over the build and that layout. @req DEV-24 @req CAP-1 */
@@ -684,18 +697,18 @@ static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
     return mem_verdict(mark, nodes);
 }
 
-/* The screen is the caller's - loaded or not, kept or deleted - and on failure may hold whatever build() managed
- * before it gave up; the state's name index given back after: it lives for a pass, not between passes (UI-84). */
+/* The screen's tree built from `p`; on failure the tree may hold whatever the build managed before it gave up, which
+ * the next screen build drops. The state's name index given back after: it lives for a pass, not between passes (UI-84). */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t build_screen(const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
     s_building++;
-    lumilang_err_t err = render_tree(scr, p, report, true, true);
+    lumilang_err_t err = render_tree(NULL, p, report, true, true);
     /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
+    if (err == LUMILANG_OK && (err = built_room(NULL, report->nodes, mark)) == LUMILANG_OK)
         focus_end(p->doc, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
@@ -705,15 +718,18 @@ static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_re
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 
-/* Called once the screen is loaded and built. The records read their ids out of the document, so THE DOCUMENT MUST OUTLIVE THE CALL. */
-/* @cost O(trees) per screen build; as tree_covers_delete */
+/* Called once the screen's tree is built and shown. The records read their ids out of the document, so THE DOCUMENT MUST OUTLIVE THE CALL. */
 /* @lv-obj-del FU1 track_screen.arm: lv_obj_set_user_data -> none */
-static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
+static void track_screen(const lumilang_report_t *report)
 {
     /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
-    if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
-        lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
-    s_tracked_scr = scr;
+    /* @lv-obj-del SW1 track_screen.arm: lv_obj_add_event_cb -> s_screen_tracked */
+    s_screen_tracked = true;
+    lv_display_t *display = surface_display();
+    if (display) {   /* removed before it is added: one hook on a display however many screens it shows */
+        lv_display_remove_event_cb_with_user_data(display, display_gone_cb, NULL);
+        lv_display_add_event_cb(display, display_gone_cb, LV_EVENT_DELETE, NULL);
+    }
 
     s_screen_described = true;   /* a build that gave up halfway never gets here */
 
@@ -732,7 +748,7 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 }
 
 /* @cost O(compiles x tmpls + memos + bytes) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
-static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
+static void adopt_screen(parsed_t *p, const lumilang_report_t *report)
 {
     /* Tree and names move across together: ONE LIFETIME, see parsed_t. */
     luminode_free(s_doc_owned);
@@ -753,7 +769,7 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     s_doc_local = p->local;
     memset(p, 0, sizeof(*p));
     swipes_adopt(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), s_names_owned, s_scopes_owned);
-    track_screen(scr, report);
+    track_screen(report);
 }
 
 const char *lumilang_err_name(lumilang_err_t code)
@@ -781,6 +797,18 @@ static void ground_say(const char *text)
 
 #if LUMILANG_TREE_DUMP
 const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
+
+/* Dump builds: the screen's tree up as an address to compare (NULL: the ground), and how many trees are allocated. */
+/* @cost O(trees) per call; as surface_tree */
+const void *lumilang_screen_debug(void) { return surface_tree(); }
+
+/* @cost O(trees) per call; trees = the trees allocated */
+int lumilang_trees_debug(void)
+{
+    int trees = 0;
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next) trees++;
+    return trees;
+}
 #endif
 
 /* The floor under DEV-9: the screen that was up is gone, its replacement was
@@ -788,11 +816,11 @@ const char *lumilang_ground_said(void) { return s_said ? s_said : ""; }
  * alone, which is what an all-but-empty pool can still afford. What a technician
  * reads instead of a dead device. */
 /* @cost O(bytes) per call; bytes = the message, as ground_say */
-static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
+static void reason_screen(lumilang_err_t refused, lumilang_err_t restore)
 {
-    lv_obj_clean(screen);
     snprintf(lumilang_text_scratch, LUMILANG_TEXT_MAX + 1, "Screen refused: %s\nPrevious screen not restored: %s",
              lumilang_err_name(refused), lumilang_err_name(restore));
+    /* @lv-obj-del SW1 reason_screen.arm: lv_obj_clean -> ground_say */
     ground_say(lumilang_text_scratch);
 }
 
@@ -1050,7 +1078,7 @@ static bool same_document(const char *json)
  * whose sheet caller must build. */
 static bool same_keys(void)
 {
-    return s_tracked_scr && s_tracked_scr == surface_screen() && s_have_last_report &&
+    return s_screen_tracked && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
@@ -1149,94 +1177,51 @@ static parsed_t retained_parsed(void)
 /* The previous compact tree back up in the refused replacement's place, laid out
  * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
+static void restore_screen(lumilang_err_t err)
 {
-    lv_obj_clean(scr);
     parsed_t q = retained_parsed();
     lumilang_report_t back;
-    lumilang_err_t restore = build_screen(scr, &q, &back);
+    /* @lv-obj-del SW1 restore_screen.arm: lv_obj_clean lv_obj_add_event_cb -> build_screen */
+    lumilang_err_t restore = build_screen(&q, &back);
     if (restore == LUMILANG_OK) {
         LUMILOG(W, 6, "the previous screen is back up (%d nodes) after "
                       "its replacement was refused (%s)",
                  back.nodes, lumilang_err_name(err));
-        track_screen(scr, &back);
+        track_screen(&back);
         return;
     }
     LUMILOG(E, 7, "the previous screen would not go back up either "
                   "(%s); saying so on the glass", lumilang_err_name(restore));
-    reason_screen(scr, err, restore);
+    reason_screen(err, restore);
     /* The held tree no longer describes a screen that fits, and the report no
      * longer describes the glass. */
     forget_document();
     s_have_last_report = false;
-    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
-    s_tracked_scr = scr;
 }
 
-/* `screen` loaded and `old` deleted, unless it is `screen`. Loaded first: LVGL answers a deleted active screen with NULL. */
-/* @lv-obj-del L1 replace_beside.arm,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> screen_replace */
-static void screen_replace(lv_obj_t *screen, lv_obj_t *old)
-{
-    if (old == screen || (old && event_list_running(old))) {
-        if (old != screen) lv_obj_delete(old);   /* the load would move its event list, which its running event frees by a stale copy */
-        old = NULL;
-    }
-    lv_obj_enable_style_refresh(false);   /* the load's set_pos(0, 0) of both screens, where they are: nothing to lay out */
-    lv_screen_load(screen);
-    lv_obj_enable_style_refresh(true);
-    if (old) lv_obj_delete(old);
-}
-
-/* Somebody else's screen: the replacement is built beside it, then swapped in. */
+/* The screen built from `p` goes up. ONE QUESTION picks what a refusal leaves: whether this file can put the screen on
+ * the glass back. It can: the tree up goes FIRST, the compact tree stays only to build it again. It cannot: the ground
+ * stays. @req CAP-1 @req DEV-9 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static lumilang_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t screen_build(parsed_t *p, lumilang_report_t *report)
 {
-    lumilang_err_t err = build_screen(scr, p, report);
-    if (err != LUMILANG_OK) {
-        parsed_free(p);
-        lv_obj_delete(scr);
-        return err;
-    }
-    /* The old screen stops being the tracked one here: on_screen_deleted() clears
-     * whatever layers exist when a tracked screen dies, and those are the new
-     * document's now. */
-    s_tracked_scr = NULL;
-    screen_replace(scr, old);
-    return LUMILANG_OK;
-}
-
-/* Untracked first, so on_screen_deleted() keeps the retained set. */
-static void swap_out(lv_obj_t *scr, lv_obj_t *old)
-{
-    s_tracked_scr = NULL;
-    screen_replace(scr, old);
-}
-
-/* A screen this file built and can rebuild: its widgets go FIRST, the compact
- * tree stays only to put it back if the replacement is refused. */
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
-{
-    swap_out(scr, old);
-    lumilang_err_t err = build_screen(scr, p, report);
-    if (err != LUMILANG_OK) {
-        parsed_free(p);
-        restore_screen(scr, err);
-    }
+    bool restorable = retained_up();
+    swap_out();
+    lumilang_err_t err = build_screen(p, report);
+    if (err == LUMILANG_OK) return LUMILANG_OK;
+    if (!restorable) tree_screen_drop();   /* before its document goes: no record reads it freed */
+    parsed_free(p);
+    if (restorable) restore_screen(err);
     return err;
 }
 
-/* An empty screen, grounded by tree_ground(); `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
-/* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
-static lv_obj_t *fresh_screen(lv_obj_t *old)
+/* The screen's scroll offsets kept for the records' tree_scroll_restore(). */
+/* @cost O(nodes + scrollers x (children + bytes)) per build; as tree_scroll_keep */
+static void screen_keep(void)
 {
     s_n_keep = 0;
-    if (old) tree_scroll_keep(old);
-    lv_mem_monitor_t pool;
-    lv_mem_monitor(&pool);
-    lv_obj_t *scr = lv_obj_create(NULL);
-    budget_screen(scr, pool.free_size);
-    return scr;
+    /* @lv-obj-del SW1 fresh_screen: lv_obj_create -> tree_scroll_keep */
+    tree_scroll_keep();
 }
 
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
@@ -1246,23 +1231,22 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t *report)
 {
-    lv_obj_t *old = lv_screen_active();
     parsed_t q = retained_parsed();
     bool nomem;
     luminode_doc_t *st = q.state = parse_state(state_json, &nomem);
     if (nomem) return LUMILANG_ERR_NO_MEM;   /* before the screen up is touched */
     local_on_server(st);
-    lv_obj_t *scr = fresh_screen(old);
-    swap_out(scr, old);
-    lumilang_err_t err = build_screen(scr, &q, report);
+    screen_keep();
+    swap_out();
+    lumilang_err_t err = build_screen(&q, report);
     if (err != LUMILANG_OK) {
         luminode_free(st);
-        restore_screen(scr, err);
+        restore_screen(err);
         return err;
     }
     luminode_free(s_state_owned);
     s_state_owned = st;
-    track_screen(scr, report);
+    track_screen(report);
     return LUMILANG_OK;
 }
 
@@ -1346,9 +1330,7 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 {
-    lumilang_err_t err;
-    lv_obj_t *old = lv_screen_active();
-    lv_obj_t *scr = fresh_screen(old);
+    screen_keep();
     /* Local state is the document's: another document starts without it. */
     if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) {
         drag_stop();
@@ -1361,14 +1343,10 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     }
     if (!s_grown) local_on_server(p->state);   /* a grown document's state is the one up, not news */
 
-    /* ONE QUESTION picks the ordering: can this file put the screen on the glass
-     * back if the replacement is refused? @req CAP-1 @req DEV-9 */
-    bool restorable = old && old == s_tracked_scr && s_doc_owned;
-    err = restorable ? replace_in_place(scr, old, p, report)
-                     : replace_beside(scr, old, p, report);
+    lumilang_err_t err = screen_build(p, report);
     if (err != LUMILANG_OK) return err;
 
-    adopt_screen(scr, p, report);
+    adopt_screen(p, report);
 #if PANEL_PYTHON
     if (s_python_hook) s_python_hook(PYTHON_START, NULL);
 #endif
@@ -1400,19 +1378,18 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 static void local_rebuild(void *unused)
 {
     (void) unused;
-    lv_obj_t *old = lv_screen_active();
     if (!retained_up()) return;
     when_memo_clear();
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
-    lv_obj_t *scr = fresh_screen(old);
-    swap_out(scr, old);
-    lumilang_err_t err = build_screen(scr, &q, &report);
+    screen_keep();
+    swap_out();
+    lumilang_err_t err = build_screen(&q, &report);
     if (err != LUMILANG_OK) {
-        restore_screen(scr, err);
+        restore_screen(err);
         return;
     }
-    track_screen(scr, &report);
+    track_screen(&report);
 }
 
 /* The patch pass over what local state moved. */
@@ -1561,12 +1538,11 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 }
 
 /* @req OTA-14 */
-/* @cost O(icons + masks) per update; each as its own reclaim and images_drop_all */
+/* @cost O(icons + masks + trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per update; as screen_forget, its own reclaim and images_drop_all */
 void lumilang_unload(void)
 {
-    lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
-    screen_replace(screen, old);   /* ours: on_screen_deleted() forgets the document */
-    if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
+    /* @lv-obj-del SW1 lumilang_unload.arm: lv_obj_create lv_obj_delete -> screen_forget */
+    screen_forget();   /* the ground alone is the screen up */
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();
@@ -1951,7 +1927,7 @@ static __attribute__((noinline)) void pointer_sample(const lumilang_sample_t *sa
     pointer_send(LV_EVENT_PRESSING);
 }
 
-/* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
+/* @lv-obj-del PT1 layer_load.arm,tree_root_hook,tree_unhook: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
 /* @cost O(filters + trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_sample; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 {

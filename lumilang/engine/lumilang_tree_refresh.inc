@@ -349,7 +349,7 @@ static bool tree_refr_drawable(const lv_display_t *d) { return d->buf_act && d->
  * pixel of either is drawn opaque, so a display format with alpha needs no clearing first. */
 static bool tree_refr_whole_screen(const lv_display_t *d)
 {
-    return tree_active() && s_doc_owned && s_tree.root && d->act_scr == s_tree.root && tree_refr_drawable(d);
+    return tree_active() && s_doc_owned && !s_tree.root && tree_refr_drawable(d);
 }
 
 /* wait_for_flushing() without its two events, which no port hears: the port's last flush done before its buffer is reused. */

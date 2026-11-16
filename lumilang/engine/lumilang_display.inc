@@ -123,7 +123,7 @@ int lumilang_density(void)
 }
 #endif
 
-/* The glass LumiLang draws on: LVGL's default display and active screen until LumiLang's surface replaces them. */
+/* The glass LumiLang draws on: LVGL's default display; what it shows is the screen tree's (surface_tree()) or the ground. */
 #define SURFACE_INLINE static inline __attribute__((always_inline))   /* each one call into LVGL, as before the seam */
 SURFACE_INLINE lv_display_t *surface_display(void) { return lv_display_get_default(); }
 SURFACE_INLINE int32_t surface_width(void) { return lv_display_get_horizontal_resolution(NULL); }
@@ -133,16 +133,6 @@ SURFACE_INLINE int32_t surface_height(void) { return lv_display_get_vertical_res
 SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }   /* every layer's room too */
 SURFACE_INLINE void surface_dirty(const lv_area_t *area) { lv_inv_area(NULL, area); }
 SURFACE_INLINE void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
-SURFACE_INLINE lv_obj_t *surface_screen(void) { return lv_screen_active(); }
-SURFACE_INLINE lv_obj_t *surface_top(void) { return lv_layer_top(); }
-/* @lv-obj-del FJ1 tree_root_hook.arm: lv_obj_remove_flag -> surface_hook */
-/* A tree's object hears every event through `on`; LVGL neither scrolls nor presses it (presses are lumilang_input's). */
-SURFACE_INLINE void surface_hook(lv_obj_t *object, lv_event_cb_t on, void *tree)
-{
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(object, on, LV_EVENT_ALL, tree);
-}
-SURFACE_INLINE void surface_unhook(lv_obj_t *object, void *tree) { lv_obj_remove_event_cb_with_user_data(object, NULL, tree); }
 
 /* A frame is owed: the display's refresh timer sleeps while nothing is. */
 SURFACE_INLINE void surface_frame_request(void)
