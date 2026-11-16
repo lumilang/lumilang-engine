@@ -216,11 +216,3 @@ static void surface_mark(const lv_area_t *area, uint16_t from)
 
 SURFACE_INLINE void surface_dirty(const lv_area_t *area) { surface_mark(area, SURFACE_NO_RECORD); }
 SURFACE_INLINE void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
-/* The display's frames held back (e-paper: a burst of keys draws once) or let go. */
-SURFACE_INLINE void surface_hold(bool held)
-{
-    lv_display_t *display = surface_display();
-    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
-    if (refresh && held) lv_timer_pause(refresh);
-    else if (refresh) lv_timer_resume(refresh);
-}
