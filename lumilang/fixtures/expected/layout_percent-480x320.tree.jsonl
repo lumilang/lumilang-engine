@@ -1,5 +1,5 @@
 {"panel":{"w":480,"h":320,"dpi":165,"shape":"rect","classes":["regular","landscape"],"safe":0,"nav":"gesture","bar":0}}
-{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":480,"h":320,"hidden":false,"clickable":true,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":480,"h":320,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":1,"type":"obj","name":"","x":0,"y":0,"w":480,"h":320,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":2,"type":"obj","name":"pc_50_gap","x":4,"y":4,"w":472,"h":16,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":3,"type":"obj","name":"pc_50_gap_1","x":4,"y":4,"w":236,"h":16,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
