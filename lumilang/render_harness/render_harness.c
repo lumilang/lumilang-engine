@@ -217,6 +217,7 @@ size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t 
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
 static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
 bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* a record held or let go as --press holds an object */
+bool lumilang_tree_pressed_debug(char *id, size_t id_room, char *verb, size_t verb_room);   /* what the finger holds: --probe */
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
 /* @@EVENT <kind> <verb> <from> <value>: a tap's verb, or a change's number in the document's own unit. */
@@ -692,7 +693,7 @@ static void usage(void)
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
-        "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
+        "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE pixel, tree and touch hashes, ignored_props, reads)\n");
 }
 
 /* --dump's own write, kept out of run_cli() so a failure there (a bad path,
@@ -732,7 +733,7 @@ static int run_cli(const char *doc_path, const char *size, int dpi,
 }
 
 /* ---------------------------------------------------------------- probe -- */
-/* --probe: per document line, the pixels' and tree's hashes, ignored_props and (-trace) each key's reads. @req FMT-24 */
+/* --probe: per document line, the pixels', tree's and touch's hashes, ignored_props and (-trace) each key's reads. @req FMT-24 */
 #define PROBE_KEYS 512
 static uint32_t s_reads[PROBE_KEYS];
 
@@ -756,6 +757,61 @@ static uint32_t dump_hash(void)
     return hash;
 }
 
+/* --probe's touch reading: a key a renderer reads only when a finger is down (`hit`, `zone`, `drag`, `touch-action`)
+ * changes no build, so a press on a grid over the screen, a drag and a hold from the probe's centre are hashed: what
+ * took each press, what claims it, what the document reported, and the tree the gestures leave. */
+#define PROBE_TOUCH_STEP 20   /* px; a hit shape under 20 px across can fall between two points */
+static uint32_t s_probe_touch;
+
+static void probe_mix(const void *bytes, size_t length) { s_probe_touch = lumim_fnv(s_probe_touch, bytes, length); }
+
+static void probe_event(const lumilang_event_t *event)
+{
+    char line[160];
+    int length = snprintf(line, sizeof line, "%d %s %s %.6g %s", (int) event->kind, event->verb ? event->verb : "",
+                          event->from ? event->from : "", event->value, event->text && !event->secret ? event->text : "");
+    probe_mix(line, length > 0 ? (size_t) length : 0);
+}
+
+/* One finger down at (x, y) for `hold_ms`, moved by (dx, dy) in 8 px steps, then lifted; the clock where it leaves it. */
+static int64_t probe_gesture(int64_t now, int32_t x, int32_t y, int32_t dx, int32_t dy, int64_t hold_ms)
+{
+    char id[64], verb[64];
+    lumilang_input(x, y, true, (uint32_t) now);
+    bool held = lumilang_tree_pressed_debug(id, sizeof id, verb, sizeof verb);
+    unsigned claims = lumilang_claims_at(x, y);
+    probe_mix(&claims, sizeof claims);
+    probe_mix(held ? id : "-", held ? strlen(id) : 1);
+    probe_mix(held ? verb : "", held ? strlen(verb) : 0);
+    if (hold_ms) now = pump_ms(now, now + hold_ms);
+    int steps = (abs(dx) > abs(dy) ? abs(dx) : abs(dy)) / 8;
+    for (int step = 1; step <= steps; step++) {
+        now = pump_ms(now, now + 16);
+        lumilang_input(x + dx * step / steps, y + dy * step / steps, true, (uint32_t) now);
+    }
+    lumilang_input(x + dx, y + dy, false, (uint32_t) now);
+    lumilang_keyboard_back();   /* a field's keyboard would take every press after it */
+    return now;
+}
+
+static uint32_t probe_touch(int width, int height)
+{
+    s_probe_touch = LUMIM_FNV0;
+    lumilang_on_event(probe_event);
+    int64_t now = s_tick_ms;
+    for (int32_t y = PROBE_TOUCH_STEP / 2; y < height; y += PROBE_TOUCH_STEP)
+        for (int32_t x = PROBE_TOUCH_STEP / 2; x < width; x += PROBE_TOUCH_STEP) now = probe_gesture(now, x, y, 0, 0, 0);
+    lv_area_t box = { 0, 0, width - 1, height - 1 };
+    (void) lumilang_tree_find_debug("probe", 5, &box);
+    int32_t x = (box.x1 + box.x2) / 2, y = (box.y1 + box.y2) / 2;
+    now = probe_gesture(now, x, y, 40, 24, 0);
+    now = probe_gesture(now, x, y, 0, 0, LONG_PRESS);
+    lumilang_on_event(NULL);
+    uint32_t tree = dump_hash();
+    probe_mix(&tree, sizeof tree);
+    return s_probe_touch;
+}
+
 static int run_probe(const char *probe_path, const char *size, int dpi, const char *shape)
 {
     int width = 0, height = 0;
@@ -770,9 +826,10 @@ static int run_probe(const char *probe_path, const char *size, int dpi, const ch
         memset(s_reads, 0, sizeof s_reads);
         bool ok = render_document(line, width, height, dpi, shape, NULL, NULL, NULL, NULL, NULL);
         const lumilang_report_t *report = lumilang_last_report();
-        printf("@@PROBE %d %s %08x %08x %d", index, ok ? "ok" : "failed",
-               (unsigned) (ok ? lumim_fnv(LUMIM_FNV0, s_rgb, (size_t) width * height * 3) : 0),
-               (unsigned) (ok ? dump_hash() : 0), report ? report->ignored_props : -1);
+        int ignored = report ? report->ignored_props : -1;
+        uint32_t pixels = ok ? lumim_fnv(LUMIM_FNV0, s_rgb, (size_t) width * height * 3) : 0, tree = ok ? dump_hash() : 0;
+        printf("@@PROBE %d %s %08x %08x %08x %d", index, ok ? "ok" : "failed", (unsigned) pixels, (unsigned) tree,
+               (unsigned) (ok ? probe_touch(width, height) : 0), ignored);
         for (int key = 0; key < PROBE_KEYS; key++)
             if (s_reads[key]) printf(" %d:%u", key, (unsigned) s_reads[key]);
         printf("\n");
