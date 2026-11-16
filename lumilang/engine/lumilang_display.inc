@@ -134,11 +134,20 @@ SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface
 SURFACE_INLINE void surface_dirty(const lv_area_t *area) { lv_inv_area(NULL, area); }
 SURFACE_INLINE void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
 
-/* A frame is owed: the display's refresh timer sleeps while nothing is. */
+#if LUMILANG_TEST_HOOKS
+static unsigned s_frames_asked;   /* test-only: lumilang_frames_asked_debug() */
+#endif
+
+/* A frame is owed: the display's refresh timer, which sleeps while nothing is, woken as LVGL's answer to
+ * LV_EVENT_REFR_REQUEST wakes it, with no event walked through the display's listeners. */
 SURFACE_INLINE void surface_frame_request(void)
 {
     lv_display_t *display = surface_display();
-    if (display) lv_display_send_event(display, LV_EVENT_REFR_REQUEST, NULL);
+    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
+#if LUMILANG_TEST_HOOKS
+    s_frames_asked += refresh != NULL;
+#endif
+    if (refresh) lv_timer_resume(refresh);
 }
 /* The display's frames held back (e-paper: a burst of keys draws once) or let go. */
 SURFACE_INLINE void surface_hold(bool held)

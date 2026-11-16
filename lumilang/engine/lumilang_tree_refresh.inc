@@ -90,8 +90,8 @@ static bool tree_inv_keep(const lv_area_t *area)
 
 /* An area of a record's, taken as lv_inv_area() takes an object's: cut to the screen, on whole bytes across on a 1-bit
  * display, the whole screen on a display that draws full frames (an e-paper), shown to the port, which may round it
- * (LV_EVENT_INVALIDATE_AREA: a DMA chunk, an even window, a strip under rotation), kept, and the refresh asked for:
- * LV_EVENT_REFR_REQUEST wakes the display's refresh timer, which sleeps while nothing is owed. */
+ * (LV_EVENT_INVALIDATE_AREA: a DMA chunk, an even window, a strip under rotation), kept, and a frame asked for
+ * (surface_frame_request()). */
 /* @cost O(areas x areas) per invalidation; as tree_inv_keep */
 static void tree_inv_add(const lv_area_t *area)
 {
@@ -112,7 +112,7 @@ static void tree_inv_add(const lv_area_t *area)
         s_tree.inv_from = TREE_NONE;
         s_tree.n_inv = 1;
     } else if (lv_display_send_event(d, LV_EVENT_INVALIDATE_AREA, &a) != LV_RESULT_OK || !tree_inv_keep(&a)) return;
-    lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);
+    surface_frame_request();
 }
 
 /* What a record's repaint marks: the display's list, or this file's under an owned refresh. */
@@ -636,8 +636,9 @@ static void tree_refr_hand_over(lv_display_t *d)
 
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
-/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()): period, pause, the wake on
- * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
+/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()) and woken by LumiLang's marks
+ * (surface_frame_request()): period, pause and the delete with the display stay LVGL's until the display is created
+ * with no timer. */
 
 /* The frame's records: the tree that owns the refresh, entered, draws its screen when the whole of it is up and says so;
  * any other frame gets this file's areas, which the ground draws. */
