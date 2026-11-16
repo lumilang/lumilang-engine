@@ -6,7 +6,8 @@
     "g.sys.heap_min": 98304,
     "g.sys.block": 65536,
     "g.sys.psram": 0,
-    "g.sys.temp": -40
+    "g.sys.temp": -40,
+    "g.sys.cpu": 12
   },
   "classes": {
     "card": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
@@ -168,22 +169,64 @@
             "type": "col",
             "grow": 2,
             "height": "fill",
-            "gap": "0.6mm",
-            "align": "start",
-            "class": "card",
+            "gap": "1mm",
             "children": [
-              { "type": "label", "class": "heading", "text": "Internal, 30 s" },
               {
-                "type": "line",
-                "id": "heap_trend",
-                "width": "fill",
+                "type": "col",
                 "grow": 1,
-                "poc-trend": {
-                  "value": { "$": "g.sys.heap" },
-                  "count": 30,
-                  "min": 0,
-                  "max": 327680
-                }
+                "width": "fill",
+                "gap": "0.6mm",
+                "align": "start",
+                "class": "card",
+                "children": [
+                  { "type": "label", "class": "heading", "text": "Internal, 30 s" },
+                  {
+                    "type": "line",
+                    "id": "heap_trend",
+                    "width": "fill",
+                    "grow": 1,
+                    "poc-trend": {
+                      "value": { "$": "g.sys.heap" },
+                      "count": 30,
+                      "min": 0,
+                      "max": 327680
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "grow": 0,
+                "width": "fill",
+                "gap": "0.6mm",
+                "align": "start",
+                "class": "card",
+                "children": [
+                  { "type": "label", "class": "heading", "text": "Load" },
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "justify": "space-between",
+                    "align": "center",
+                    "children": [
+                      { "type": "label", "class": "muted", "text": "Cores" },
+                      {
+                        "type": "label",
+                        "id": "cpu",
+                        "class": "figure",
+                        "text": "{g.sys.cpu} %",
+                        "reserve": "100 %"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "bar",
+                    "id": "cpu_bar",
+                    "width": "fill",
+                    "height": 10,
+                    "value": { "$": "g.sys.cpu", "min": 0, "max": 100 }
+                  }
+                ]
               }
             ]
           }
