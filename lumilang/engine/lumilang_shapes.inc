@@ -4155,7 +4155,7 @@ LUMIV_INLINE int kept_run_past(const kept_walk_t *walk, const uint16_t *pairs, u
 
 /* True if each of `record`'s points lies past the same side of `side`, read in runs: kept pairs or pixels one run, its
  * document's packed pairs one run a node chunk. */
-/* @cost O(pts) per record; pts <= 32, a record that meets the clip stops at its first point inside it */
+/* @cost O(pts) per record; pts <= 32, a record that meets the clip stops at its first point inside it; bounded: the runs split the points, each scanned once by kept_run_past */
 LUMIV_INLINE bool kept_points_past(const shape_st_t *record, const kept_walk_t *walk, const int32_t side[4])
 {
     const uint16_t *pairs = walk->pairs;
