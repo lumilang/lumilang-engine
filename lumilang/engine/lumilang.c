@@ -1035,11 +1035,13 @@ int lumilang_fast_debug(int *eases)
     return s_screen_described ? 0 : -1;
 }
 
+#if LUMILANG_TEST_HOOKS
 /* Test-only (lumilang_records_rig.c): the frames LumiLang's marks asked for since boot (surface_frame_request()). */
 unsigned lumilang_frames_asked_debug(void)
 {
     return s_frames_asked;
 }
+#endif
 
 #if LUMILANG_TEST_COUNTERS
 /* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
