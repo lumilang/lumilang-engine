@@ -265,25 +265,13 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
     return found;
 }
 
-/* The keep grown by a slot for each record `is` holds; false where none is, or the block is refused (counted by
- * lumilang_mem). */
-/* @cost O(nodes) per call */
-static bool scroll_keep_grow(bool (*is)(const tree_node_t *record))
-{
-    uint32_t more = 0;
-    for (uint16_t at = 0; at < s_tree.count; at++) more += is(&s_tree.n[at]);
-    scroll_pos_t *grown = more ? lumilang_realloc(s_keep, (s_n_keep + more) * sizeof *s_keep) : NULL;
-    if (grown) s_keep = grown;
-    return grown != NULL;
-}
-
 /* @lv-obj-del SK1 scroll_key,scrolls_x: lv_obj_get_child*3 lv_obj_get_child_count*3 lv_obj_get_class lv_obj_get_content_coords*2 -> tree_scroll_keep */
 /* @lv-obj-del SK1 keeps,first_in_view: lv_obj_get_coords*2 lv_obj_get_scroll_bottom lv_obj_get_scroll_dir lv_obj_get_scroll_right -> tree_scroll_keep */
 /* @lv-obj-del SK1 keep_one,anchor_px: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 lv_obj_has_flag*2 lv_obj_has_flag_any -> tree_scroll_keep */
 /* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
 /* Before a new tree replaces `screen`'s: each scroller with room kept in s_keep as the item it shows and the pixels
  * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
-/* @cost O(nodes + scrollers x (children + bytes)) per screen replace; as scroll_keep_grow, tree_first_in_view and tree_keep_key */
+/* @cost O(nodes + scrollers x (children + bytes + keeps)) per screen replace; as tree_first_in_view and tree_keep_key, a slot grown per view kept */
 static void tree_scroll_keep(lv_obj_t *screen)
 {
     tree_t *tree = tree_drawing(screen);
@@ -291,17 +279,19 @@ static void tree_scroll_keep(lv_obj_t *screen)
     tree_t *was = tree_enter(tree);
     ctx_t context = tree_ctx();
     uint32_t scrollers = 0;
-    bool room = scroll_keep_grow(tree_scrolls);
-    for (uint16_t at = 0; room && at < s_tree.count; at++) {
+    for (uint16_t at = 0; at < s_tree.count; at++) {
         const tree_node_t *record = &s_tree.n[at];
         if (!tree_scrolls(record)) continue;
         uint32_t box = tree_keep_key(&context, at, scrollers++);
         int32_t before, after;
         tree_scroll_room(record, &before, &after);
         if (!before && after <= 0) continue;
+        scroll_pos_t *grown = lumilang_realloc(s_keep, (s_n_keep + 1u) * sizeof *s_keep);
+        if (!grown) break;   /* refused: counted by lumilang_mem */
+        s_keep = grown;
         bool down = tree_scroll_down(record);
-        scroll_pos_t *kept = &s_keep[s_n_keep++];
-        *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = (int16_t) (down ? 0 : before), .y = (int16_t) (down ? before : 0) };
+        scroll_pos_t *kept = &grown[s_n_keep++];
+        *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = down ? 0 : before, .y = down ? before : 0 };
         const tree_virt_t *list = tree_virt_measured(record);
         if (list && list->pub.items > 0) {
             lumilang_virt_state_t view = tree_virt_state(list, record);
@@ -315,51 +305,50 @@ static void tree_scroll_keep(lv_obj_t *screen)
             if (child_at != TREE_NONE) kept->item = tree_keep_key(&context, child_at, place);
         }
     }
-    scroll_keep_spent();
     tree_leave(was);
 }
 
-#define KEPT_CONTROL -2   /* an s_keep slot's idx: a control's shown value in `off`, not a scroller's view */
+/* A toggle's TST_CHECKED, a slider's or arc's value as shown, or a flowing line's place in its loop, and the node it was
+ * built from. */
+typedef struct { uint16_t node; int32_t value; } theme_kept_t;
 
-static bool tree_control(const tree_node_t *record) { return record->kind == TK_TOGGLE || record->kind == TK_SLIDER || record->kind == TK_ARC; }
-
-/* Before a theme's build of the same document at the same state: each toggle, slider or arc kept by key as it is
- * shown, after the views (tree_scroll_keep()); one the person did not set reads the same again. @req UI-61 */
-/* @cost O(nodes + controls x (bytes + hosts)) per retheme; as scroll_keep_grow, tree_keep_key and tree_reading_of */
-static void tree_controls_keep(lv_obj_t *screen)
+/* What a theme's build would start again, carried across it in record order (the same document at the same state
+ * builds the same records, each from the same node): each control as shown and each flow's place in its loop. `put`
+ * false: `screen`'s tree read into `*kept` before the build, returning how many (a refused block keeps those before it,
+ * counted by lumilang_mem); true: the `n` kept put on the new tree after it, up to a record not built from the node kept.
+ * @req UI-61 */
+/* @cost O(nodes x (hosts + anims + kept) + kept x areas x areas) per retheme; as tree_reading_of, tree_line_of, lv_anim_get and tree_reading_moved, a slot grown per record kept */
+static uint32_t tree_theme_carry(lv_obj_t *screen, theme_kept_t **kept, uint32_t n, bool put)
 {
     tree_t *tree = tree_drawing(screen);
-    if (!tree) return;
+    if (!tree) return 0;
     tree_t *was = tree_enter(tree);
-    ctx_t context = tree_ctx();
-    uint32_t controls = 0;
-    bool room = scroll_keep_grow(tree_control);   /* refused: the state's values drawn */
-    for (uint16_t at = 0; room && at < s_tree.count; at++) {
-        const tree_node_t *record = &s_tree.n[at];
-        if (!tree_control(record)) continue;
-        const tree_reading_t *reading = tree_reading_of(at);
-        s_keep[s_n_keep++] = (scroll_pos_t) { .box = tree_keep_key(&context, at, controls++), .idx = KEPT_CONTROL,
-                                              .off = reading ? reading->value : (record->state & TST_CHECKED) != 0 };
+    uint32_t done = 0;
+    for (uint32_t at = 0; at < s_tree.count && (!put || done < n); at++) {
+        tree_node_t *record = &s_tree.n[at];
+        bool toggle = record->kind == TK_TOGGLE;
+        tree_reading_t *reading = record->kind == TK_SLIDER || record->kind == TK_ARC ? tree_reading_of((uint16_t) at) : NULL;
+        line_draw_t *line = toggle || reading ? NULL : tree_line_of((uint16_t) at);
+        lv_anim_t *flow = line && line->flow_active ? lv_anim_get(line, line_flow_anim_exec_cb) : NULL;
+        if (!toggle && !reading && !flow) continue;
+        if (!put) {
+            theme_kept_t *grown = lumilang_realloc(*kept, (done + 1u) * sizeof *grown);
+            if (!grown) break;
+            *kept = grown;
+            grown[done++] = (theme_kept_t) { record->node, toggle ? record->state & TST_CHECKED
+                                                           : reading ? reading->value : flow->start_value + flow->act_time };
+            continue;
+        }
+        const theme_kept_t *shown = &(*kept)[done++];
+        if (shown->node != record->node) break;
+        if (toggle) record->state = (uint8_t) ((record->state & ~TST_CHECKED) | shown->value);   /* at rest: a build eases nothing */
+        else if (reading) {
+            reading->value = shown->value;
+            tree_reading_moved(record);
+        } else flow->act_time = (int32_t) ((uint32_t) shown->value % (uint32_t) flow->duration);   /* on in its loop where it was */
     }
-    scroll_keep_spent();
     tree_leave(was);
-}
-
-/* Control `at` (the `place`-th) shown as it was before the build, where a slot kept it. */
-/* @cost O(bytes + keeps + hosts + areas x areas) per control; as tree_keep_key, tree_reading_of and tree_reading_moved */
-static void tree_control_restore(ctx_t *context, uint16_t at, uint32_t place)
-{
-    uint32_t key = tree_keep_key(context, at, place);
-    const scroll_pos_t *kept = s_keep;
-    while (kept < s_keep + s_n_keep && (kept->idx != KEPT_CONTROL || kept->box != key)) kept++;
-    if (kept == s_keep + s_n_keep) return;
-    tree_node_t *record = &s_tree.n[at];
-    tree_reading_t *reading = tree_reading_of(at);
-    if (record->kind == TK_TOGGLE) record->state = (uint8_t) (kept->off ? record->state | TST_CHECKED : record->state & ~TST_CHECKED);   /* at rest: a build eases nothing */
-    else if (reading) {
-        reading->value = kept->off;
-        tree_reading_moved(record);
-    }
+    return done;
 }
 
 /* Where view `kept` starts in scroller `at`, no list realised as it scrolls: its item's start plus the pixels into
@@ -387,15 +376,13 @@ static int32_t tree_kept_offset(ctx_t *context, uint16_t at, const scroll_pos_t 
 /* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to */
 static void tree_scroll_restore(ctx_t *context)
 {
-    uint32_t scrollers = 0, controls = 0;
-    bool any_control = s_keep[s_n_keep - 1].idx == KEPT_CONTROL;   /* tree_controls_keep() appends after the views */
+    uint32_t scrollers = 0;
     for (uint16_t at = 0; at < s_tree.count; at++) {
         tree_node_t *record = &s_tree.n[at];
-        if (any_control && tree_control(record)) tree_control_restore(context, at, controls++);
         if (!tree_scrolls(record)) continue;
         uint32_t box = tree_keep_key(context, at, scrollers++);
         const scroll_pos_t *kept = s_keep;
-        while (kept < s_keep + s_n_keep && (kept->idx == KEPT_CONTROL || kept->box != box)) kept++;
+        while (kept < s_keep + s_n_keep && kept->box != box) kept++;
         if (kept == s_keep + s_n_keep) continue;
         const tree_virt_t *list = tree_virt_measured(record);
         if (list && kept->item) {
@@ -403,7 +390,9 @@ static void tree_scroll_restore(ctx_t *context)
             tree_layout(at);
         } else tree_scroll_to(record, tree_kept_offset(context, at, kept));
     }
-    scroll_keep_free();
+    free(s_keep);
+    s_keep = NULL;
+    s_n_keep = 0;
 }
 
 

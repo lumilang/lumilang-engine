@@ -690,7 +690,6 @@ static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
-    if (p->doc != s_doc_owned) s_flow_born = lv_tick_get();
     s_building++;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
     /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
@@ -1227,7 +1226,7 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
 /* @cost O(nodes + scrollers x (children + bytes)) per build; as tree_scroll_keep */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
-    scroll_keep_free();   /* a build refused before it read its keep */
+    s_n_keep = 0;   /* a refused build's block, if any, is grown again by the next keep */
     if (old) tree_scroll_keep(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
@@ -1392,10 +1391,11 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 /* A local write the patch pass could not follow: the retained document and
  * state built again, with the device's own values read first. Deferred out
  * of the event that wrote it (lv_async_call), which may be on a widget this
- * deletes. `keep_controls` non-NULL: a theme's build, whose state is the same, so a control the person set stays.
+ * deletes. `themed` non-NULL: a theme's build of the same state, across which each control stays as shown and each
+ * flow runs on in its loop (tree_theme_carry()).
  * @req UI-57 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static void local_rebuild(void *keep_controls)
+static void local_rebuild(void *themed)
 {
     lv_obj_t *old = lv_screen_active();
     if (!retained_up()) return;
@@ -1403,9 +1403,14 @@ static void local_rebuild(void *keep_controls)
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
     lv_obj_t *scr = fresh_screen(old);
-    if (keep_controls) tree_controls_keep(old);
+    theme_kept_t *kept = NULL;
+    uint32_t n = themed ? tree_theme_carry(old, &kept, 0, false) : 0;
     swap_out(scr, old);
     lumilang_err_t err = build_screen(scr, &q, &report);
+    if (kept) {
+        if (err == LUMILANG_OK) tree_theme_carry(scr, &kept, n, true);
+        free(kept);
+    }
     if (err != LUMILANG_OK) {
         restore_screen(scr, err);
         return;
@@ -1548,7 +1553,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     if (retained_up()) {
-        lv_async_call(local_rebuild, &s_keep);   /* not nested under the caller's stack; the same state, so what the person set stays */
+        lv_async_call(local_rebuild, &s_keep);   /* not nested under the caller's stack; non-NULL: themed */
         return true;
     }
     recolour_t r = {from, to, n};
