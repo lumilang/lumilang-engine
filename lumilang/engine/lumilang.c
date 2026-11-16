@@ -90,8 +90,8 @@ LUMILANG_HOT_END
 #include "lumilang_route.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_poly_raster.inc"
+#include "lumilang_paint.inc"
 LUMILANG_HOT_END
-#include "lumilang_paint.inc"   /* its kernel is hot, its keys -Os */
 #include "lumilang_path.inc"
 #include "lumilang_native.inc"
 #include "lumilang_arc.inc"
