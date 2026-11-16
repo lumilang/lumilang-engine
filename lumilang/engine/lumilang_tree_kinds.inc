@@ -47,7 +47,7 @@ typedef struct {
 /* What a hosted group that is a 3D scene asks of lumilang_scene3d.inc, which comes after every part; lumilang.c fills the
  * table. Each answers false (NULL) for a group or a line that is no scene's. @req CI-31 */
 typedef struct {
-    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw() */
+    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw(); no layer: laid out only */
     bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
     bool (*free)(shapes_t *group);                            /* scene_record_free() */
     bool (*owns)(const shapes_t *group);                      /* scene_record_owns() */
@@ -271,9 +271,9 @@ static void tree_groups_layout(bool layered)
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
-            if (host->kind != TK_SHAPES || host->group->tick || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws, a tick's shapes again at each frame */
+            if (host->kind != TK_SHAPES || host->group->tick) continue;   /* a tick's shapes lay out again at each frame */
             lv_area_t seen = glass;
-            if (tree_cut_up(&s_tree.n[host->record], &seen)) shapes_layout(host->group);
+            if (tree_cut_up(&s_tree.n[host->record], &seen) && !s_tree_scene.draw(host->group, NULL)) shapes_layout(host->group);
         }
         s_tree_kinds.drawing = false;
         tree_leave(was);
