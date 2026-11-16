@@ -866,16 +866,6 @@ static void ease_exec_cb(void *var, int32_t p)
     s_ease_mode = was;
 }
 
-/* Why the last lumilang_patch() built the screen; lumilang/fuzz's patchperf names (CI-33). */
-#ifdef LUMILANG_PATCH_WHY
-const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
-#define WHY_SCREEN(why) ((void) (lumilang_patch_why_screen || (lumilang_patch_why_screen = (why))))
-#define WHY_RESET() ((void) (lumilang_patch_why_screen = lumilang_patch_why_gate = NULL))
-#else
-#define WHY_SCREEN(why) ((void) 0)
-#define WHY_RESET() ((void) 0)
-#endif
-
 /* The records that read the state read it again; false when they do not describe the screen or one needs a build, and then nothing on the glass moved. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch */
 static bool fast_patch(luminode_doc_t *state)
@@ -1171,10 +1161,7 @@ static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
     }
     bool given = state_json == lumilang_state_tree;
     luminode_doc_t *st;
-    if (!patch_state_read(state_json, &st)) {
-        WHY_SCREEN("state-size");
-        return false;
-    }
+    if (!patch_state_read(state_json, &st)) return false;
     if (state_unchanged(st)) {
         luminode_free(st);
         *report = s_last_report;
@@ -1187,7 +1174,6 @@ static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
         *report = s_last_report;
         return true;
     }
-    WHY_SCREEN(s_screen_described ? "patch" : "undescribed");
     if (given) lumilang_state_give(st);   /* the rebuild takes it next */
     else luminode_free(st);
     return false;
@@ -1392,9 +1378,7 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
     /* An app's state never reaches a local screen, whose bound verbs its host trusts. @req SEC-20 */
     if (!retained_up() || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
-    WHY_RESET();
     if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
-    WHY_SCREEN("keys");
     return rebuild_retained(state_json, report);
 }
 

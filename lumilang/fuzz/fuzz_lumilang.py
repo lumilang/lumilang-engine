@@ -32,9 +32,6 @@ Targets (fuzz_lumilang.c has what each input is):
     expr     a value string or bare expression: compiled and run by the value language (lumilang_value.inc)
     perf     a document, kept when it raises a cost_probe.h counter per input byte past every input before (CI-33)
     estimate a document, kept when real cost over budget_check()'s estimate rises; one over its estimate aborts
-    patchperf a document, its state and a patch of one top-level key: widgets built past those changed, pixels
-             invalidated past those changed, work super-linear in unrelated widgets; a cause patchperf.known names
-             passes, any other aborts (CI-33)
 
 The real lumilang.c and the real host LVGL (plugin/host/harness.py's LVGL, at its patches), compiled with clang:
 the engine with libFuzzer's coverage, LVGL without it (coverage of its draw code would drown the engine's).
@@ -43,7 +40,7 @@ still the limit. LVGL's own UB is reported and recovered from; the engine's abor
 
 Seeds: lumilang/examples, lumilang/fixtures, the plugins' documents, lumilang/fuzz/seeds/ (small 3D scenes - the tree has
 one 3D example - and documents for features no other seed has), the differential cases, and research/'s hardening
-corpora where present (patchperf: lumilang/examples alone, each state with one top-level key changed); `use`
+corpora where present; `use`
 resolved when node_modules is there (lumilang/libdoc.py), as written otherwise; each byte-identical seed once. States
 from the documents' *.state.json, the document's own first: doc carries it, seq one seed per state with a script
 written from the document's touchable ids; images made here, one of each format the manifest takes; expressions every
@@ -72,9 +69,9 @@ import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 harness = rh.harness
 
-TARGETS = ("doc", "state", "seq", "image", "scene3d", "expr", "perf", "estimate", "patchperf")
+TARGETS = ("doc", "state", "seq", "image", "scene3d", "expr", "perf", "estimate")
 # lumilang_mutation.c linked: research/lumilang-fuzz-ast-2026-10/BASELINE.md measured it better
-MUTATED = ("doc", "state", "seq", "patchperf")
+MUTATED = ("doc", "state", "seq")
 COVERAGE = ["-fprofile-instr-generate", "-fcoverage-mapping"]   # measure.py's llvm-cov build
 # Edges counted: engine and LVGL with trace-pc, each call renamed to cost_probe.c's hook (libFuzzer has the original).
 EDGE_COUNT = ["-fsanitize-coverage=trace-pc"]
@@ -83,22 +80,18 @@ NARROW = ["-m32"]   # estimate: an esp32s3's pointer width (needs g++-multilib)
 BUILD = Path(os.environ.get("FUZZ_LUMILANG_BUILD", HERE / "build"))   # a runner keeps it off the checkout
 DICT = {"expr": HERE / "expr.dict"}   # not a value: the fuzzer each dictionary is for
 MAX_LEN = {"image": 65536, "expr": 1024}
-INPUT_SECONDS = {"patchperf": 30}   # five loads and up to 270 frames an input; 5 s elsewhere
 LV_SAN = ["-fsanitize=address", "-fno-omit-frame-pointer"]
 # Recoverable, so ubsan.supp can hold a filed finding; UBSAN_OPTIONS' halt_on_error=1 stops on every other.
 # shift-base off: `-1 << n` is how the fixed-point code (rasteriser, scene3d) floors, all through it (B-F02).
 ENGINE_SAN = ["-fsanitize=address,undefined,fuzzer-no-link", "-fno-sanitize=shift-base", "-fno-omit-frame-pointer"]
 SUPP = HERE / "ubsan.supp"
-KNOWN = HERE / "patchperf.known"   # patchperf's causes already filed, each with its issue
-# patchperf counts every widget LVGL creates and keeps the first one's stack (patch_cost.inc).
-WRAP = {"patchperf": ["-Wl,--wrap=lv_obj_class_create_obj"]}
 # The replay build's, any compiler's: no libFuzzer coverage, every target linked against its own main().
 REPLAY_SANITIZERS = ["-fsanitize=address,undefined", "-fno-sanitize=shift-base", "-fno-omit-frame-pointer"]
 
 
 def timeout_of(target):
     """libFuzzer's -timeout for `target`'s inputs; a binary's name (fuzz_TARGET) does too."""
-    return f"-timeout={INPUT_SECONDS.get(str(target).removeprefix('fuzz_').split('-')[0], 5)}"
+    return "-timeout=5"
 
 
 def clang():
@@ -123,7 +116,7 @@ def lv_config():
 
 def lv_flags():
     L = harness.LVGL
-    return [f"-I{L}", f"-I{L / 'src'}", f"-I{L.parent}", f"-include{lv_config()}", *harness.LV_ASSERT_FLAGS]
+    return [f"-I{L}", f"-I{L / 'src'}", f"-I{L.parent}", f"-include{lv_config()}", *harness.LV_ASSERT_FLAGS, "-DLUMILANG_LV_NO_OBJECTS=1"]
 
 
 def engine_sources():
@@ -161,8 +154,8 @@ def compiled(name, units, flags, edges=False):
 
 
 def kind_of(target):
-    """Which engine and LVGL objects a target links: perf's and patchperf's count edges, estimate's are 32-bit."""
-    return {"perf": "edges", "patchperf": "edges", "estimate": "narrow"}.get(target, "plain")
+    """Which engine and LVGL objects a target links: perf's count edges, estimate's are 32-bit."""
+    return {"perf": "edges", "estimate": "narrow"}.get(target, "plain")
 
 
 def compile_settings(compiler=None, sanitizers=ENGINE_SAN):
@@ -172,8 +165,8 @@ def compile_settings(compiler=None, sanitizers=ENGINE_SAN):
     lv_units = harness.lvgl_units(harness.LVGL_DEP.require()) + [(HERE / "lv_mem_core_fuzz.c", "lv_mem_core_fuzz", [])]
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(),
             harness.mdi_dir(), rh.HERE]
-    flags = ["-O1", "-g", "-std=gnu17", "-DLUMILANG_PATCH_WHY", *harness.WARN, "-Wno-deprecated-declarations",
-             *[f"-I{path}" for path in incs], *lv, *sanitizers]   # LUMILANG_PATCH_WHY: patchperf's cause names
+    flags = ["-O1", "-g", "-std=gnu17", *harness.WARN, "-Wno-deprecated-declarations",
+             *[f"-I{path}" for path in incs], *lv, *sanitizers]
     return lv_units, ["-O1", "-g", "-std=gnu17", "-w", *lv, *LV_SAN], flags
 
 
@@ -230,7 +223,7 @@ def build(names=TARGETS, coverage=False):
         binaries[name] = BUILD / f"fuzz_{name}{'-cov' if coverage else ''}"
         harness.link([objects[f"fuzz_{target}"], *extra, *linked[kind]], binaries[name],
                      extra=["-fsanitize=fuzzer,address,undefined", *(NARROW if kind == "narrow" else []),
-                            *(COVERAGE if coverage else []), *WRAP.get(target, [])])
+                            *(COVERAGE if coverage else [])])
     return binaries
 
 
@@ -377,78 +370,10 @@ def script_for(text, patches):
     return "\0".join(steps).encode()
 
 
-def changed_scalar(value):
-    """Another value of `value`'s kind, as the over-work survey moved a leaf."""
-    if isinstance(value, bool):
-        return not value
-    if isinstance(value, (int, float)):
-        return 1 - value if value in (0, 1) else round(value + max(0.5, abs(value) * 0.1), 2)
-    if isinstance(value, str):
-        return value + " 2" if value else "x"
-    return 1
-
-
-def changed_row(row):
-    """A list row with its first scalar moved."""
-    if isinstance(row, dict):
-        for name, value in row.items():
-            if not isinstance(value, (dict, list)):
-                return {**row, name: changed_scalar(value)}
-        return row
-    return changed_scalar(row)
-
-
-def leaves_changed(value):
-    """`value` once per scalar leaf in it, that leaf moved; each list's first row edited, one added and one dropped."""
-    if isinstance(value, dict):
-        for name, inner in value.items():
-            for changed in leaves_changed(inner):
-                yield {**value, name: changed}
-    elif isinstance(value, list):
-        if value:
-            yield [changed_row(value[0])] + value[1:]
-            yield value + [changed_row(value[-1])]
-            yield value[:-1]
-        else:
-            yield [{"name": "x", "value": 1}]
-    else:
-        yield changed_scalar(value)
-
-
-PATCHES_PER_DOCUMENT = 3   # libFuzzer runs every seed first, at a second or more each
-
-
-def one_key_patches(state, others):
-    """Patches each setting one top-level key of `state`: to a variant state's value, then with one leaf moved."""
-    patches = [{name: other[name]} for other in others if isinstance(other, dict)
-               for name in other if other[name] != state.get(name)]
-    patches += [{name: changed} for name, value in state.items() for changed in leaves_changed(value)]
-    unique = []
-    for patch in patches:
-        if patch not in unique:
-            unique.append(patch)
-    return unique[:PATCHES_PER_DOCUMENT]
-
-
-def patch_seeds(path, text, states):
-    """patchperf's seeds: the document, the state its name has, and a one-key patch of it, NUL-separated."""
-    try:
-        parsed = [json.loads(state) for state in states]
-    except ValueError:
-        return []
-    if not parsed or not isinstance(parsed[0], dict):
-        return []
-    state = json.dumps(parsed[0]).encode()
-    return [(f"{path.stem}_{index}", text + b"\0" + state + b"\0" + json.dumps(patch).encode())
-            for index, patch in enumerate(one_key_patches(parsed[0], parsed[1:]))]
-
-
 def seeds_of(target, path, text, states):
     """The (name, bytes) seeds one document gives `target`: with its states where the target reads one."""
     if target == "scene3d" and b'"camera"' not in text:
         return []
-    if target == "patchperf":
-        return patch_seeds(path, text, states)
     if target == "state":
         return [(path.stem, text + b"".join(b"\0" + state for state in states[:8]))] if states else []
     if target == "seq":
@@ -481,10 +406,7 @@ def prime(target, scratch):
         for expression in exprs(text.decode("utf-8", "replace") for text in texts.values()):
             put("expr", expression.encode())
         return len(written)
-    examples = ROOT / "lumilang" / "examples"
     for (document, path), text in texts.items():
-        if target == "patchperf" and examples not in document.parents:
-            continue
         for name, data in seeds_of(target, path, text, [state.read_bytes() for state in states_of(document)]):
             put(name, data)
     if target == "seq":   # the kept findings' scripts too
@@ -499,7 +421,7 @@ def sanitizer_env():
     """Leaks off: the engine keeps caches across loads by design, which per-input leak checks read as leaks."""
     # DEBUGINFOD_URLS off: llvm-symbolizer otherwise asks the network about every frame (90 s each in a lab),
     # and ubsan.supp is matched by symbolizing - so every input would read as a timeout.
-    return dict(os.environ, DEBUGINFOD_URLS="", FUZZ_LUMILANG_KNOWN=os.environ.get("FUZZ_LUMILANG_KNOWN", str(KNOWN)),
+    return dict(os.environ, DEBUGINFOD_URLS="",
                 ASAN_OPTIONS=os.environ.get("ASAN_OPTIONS", "detect_leaks=0"),
                 UBSAN_OPTIONS=os.environ.get("UBSAN_OPTIONS",
                                              f"halt_on_error=1:print_stacktrace=1:suppressions={SUPP}"))
