@@ -45,7 +45,7 @@ typedef struct {
 
 /* lv_obj_get_coords() of a line with no object: its record's box, in the tree that hosts it. lumilang_line_frame.inc
  * asks from a patch, an expression's frame and the draw, outside every tree. */
-/* @cost O(trees x hosts) per call; as tree_enter_of_host and tree_host_record */
+/* @cost O(trees x hosts) per call; as tree_enter_of_host */
 static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 {
     const shapes_t *scene = s_tree_scene.flow_group(line);
@@ -53,8 +53,8 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
         group_coords(scene, box, NULL);
         return;
     }
-    tree_t *was = tree_enter_of_host(line);
-    const tree_node_t *r = tree_host_record(line);
+    tree_t *was;
+    const tree_node_t *r = tree_enter_of_host(line, &was);
     *box = (lv_area_t) { 0, 0, -1, -1 };
     if (r) tree_area(r, box);
     tree_leave(was);
@@ -72,8 +72,8 @@ static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
         tree_group_invalidate(scene, area ? area : &box);
         return;
     }
-    tree_t *was = tree_enter_of_host(line);
-    const tree_node_t *record = tree_host_record(line);
+    tree_t *was;
+    const tree_node_t *record = tree_enter_of_host(line, &was);
     bool shown = record && tree_shown_up((uint16_t) (record - s_tree.n));
     if (shown && !area) {
         tree_invalidate(record, line_ext_draw(line));
