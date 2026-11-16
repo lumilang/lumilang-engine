@@ -115,6 +115,8 @@ RULES = [
     ("a margin in when", page("row", {**box("a", 40, 20), "margin-left": 2, "when": {"compact": {"margin-left": 9}}}), {"a": (9, 0, 40, 20)}),
     ("a margin does not turn with the axes", page("row", box("a", 40, 20, margin_left=10), align="start", when={"compact": {"type": "col"}}), {"a": (10, 0, 40, 20)}),
     ("an unsized spacer grows, its other axis 1 px", page("row", box("a", 40, 20), GROW, box("b", 40, 20)), {"s": (40, 9, 240, 1), "b": (280, 0, 40, 20)}),
+    ("a min in % is of the content box", page("col", box("a", 20, 20, min_width="50%"), box("b", 20, 20, min_height="25%"), padding=10, align="start"), {"a": (10, 10, 150, 20), "b": (10, 30, 20, 55)}),
+    ("a max in % is of the content box", page("row", box("a", "fill", 20, max_width="50%"), box("b", 20, "fill", max_height="10%"), padding=10, align="start", gap=0), {"a": (10, 10, 150, 20), "b": (160, 10, 20, 22)}),
     ("a max caps a spacer", page("row", box("a", 40, 20), {**GROW, "max-width": 30}, box("b", 40, 20)), {"s": (40, 9, 30, 1)}),
     ("a sized spacer does not grow and keeps its margin", page("row", box("a", 40, 20), {**GROW, "width": 30, "margin-left": 6, "margin-right": 4}, box("b", 40, 20), gap=2), {"s": (48, 9, 30, 1), "b": (84, 0, 40, 20)}),
     ("along a col too, a spacer", page("col", box("a", 40, 20), {**GROW, "height": 30, "margin-top": 6}, box("b", 40, 20), align="start", gap=2), {"s": (0, 28, 1, 30), "b": (0, 60, 40, 20)}),
