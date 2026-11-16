@@ -275,7 +275,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->change = tree_kind_changes(r->kind) ? tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_CHANGE), change, sizeof change) : NULL;
     repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
-    row->type = TREE_KIND[r->kind].dumped;
+    row->type = TCK(r->kind) & (TCK(TK_BOX) | TCK(TK_ROW) | TCK(TK_COL) | TCK(TK_SPACER) | TCK(TK_SHAPES) | TCK_SHAPE) ? "obj" : TREE_KIND[r->kind].name;   /* a container and a shape dump as the plain object they stood for */
     row->id = id;
     row->font = row->text_font = tree_font(r);
     row->text = tree_dump_text(r, number, sizeof number, &row->text_font);
