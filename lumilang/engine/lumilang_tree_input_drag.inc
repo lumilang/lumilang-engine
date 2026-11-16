@@ -1,15 +1,15 @@
-/* POC, not for merge. The record path, a drag on a record: lumilang_drag.inc's one gesture runs with the screen as its
- * object, and this part answers what it reads off an object - the box, the finger, the `dragging` state, a tap over
+/* POC, not for merge. The record path, a drag on a record: lumilang_drag.inc's one gesture runs with the tree as its
+ * owner, and this part answers what it reads off its owner - the box, the finger, the `dragging` state, a tap over
  * it - and sends it the press. Declared in lumilang_tree_input_seam.inc. Included by lumilang_tree_input.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* The drag part's gesture is on a record: every read of its object is this part's to answer. */
-static bool tree_drag_hosts(const lv_obj_t *object)
+/* The drag part's gesture is on a record: every read of its owner is this part's to answer. */
+static bool tree_drag_hosts(const void *owner)
 {
     const tree_t *tree = s_tree_pointer;
-    return tree && tree_live(tree) && object == tree->root && s_tree_input.host >= 0;
+    return tree && tree_live(tree) && owner == tree && s_tree_input.host >= 0;
 }
 
 /* The press landed on a tap inside or over the drag record, not on it (drag_on_tap()). */
@@ -77,9 +77,9 @@ static drag_box_t tree_drag_area(void)
 }
 
 /* The finger as the pointer reads it, moved by a grab pad's win. */
-static void tree_drag_shift(const lv_obj_t *object, lv_point_t *point)
+static void tree_drag_shift(const void *owner, lv_point_t *point)
 {
-    if (!tree_drag_hosts(object)) return;
+    if (!tree_drag_hosts(owner)) return;
     point->x += s_tree_input.shift.x;
     point->y += s_tree_input.shift.y;
 }
@@ -106,7 +106,7 @@ static drag_pt_t tree_drag_point_at(lv_point_t point)
 static void tree_drag_send(lv_event_code_t code)
 {
     const tree_node_t *r = &s_tree.n[s_tree_input.host];
-    drag_on(s_tree.root, code, (void *) (uintptr_t) (r->node | (uint32_t) r->scope << 16));
+    drag_on(s_tree_now, code, (void *) (uintptr_t) (r->node | (uint32_t) r->scope << 16));
 }
 
 /* The drag record a press on `target` reaches: itself or the nearest drag it is in, else `under`, the drag a tap is handed over to; -1 none. */
@@ -126,7 +126,7 @@ static void tree_drag_press(int target, int under)
     if (host >= 0 && host == target && (s_tree.n[host].state & TST_DISABLED)) host = -1;   /* a disabled record takes no press (SPEC section 5): a bound slider or arc that is disabled is not dragged */
     s_tree_input.hears = host >= 0;
     if (host < 0) return;
-    if (drag_obj() == s_tree.root) drag_settle();
+    if (drag_owner() == s_tree_now) drag_settle();
     s_tree_input.host = (int16_t) host;
     tree_drag_send(LV_EVENT_PRESSED);
 }
@@ -146,7 +146,7 @@ static void tree_drag_end(lv_event_code_t code)
 static bool tree_drag_blocks(int scroller, bool across)
 {
     if (tree_value_holds(across)) return true;   /* controls: a slider with a `value` has the finger (lumilang_tree_input_value.inc) */
-    if (!s_tree_input.hears || drag_obj() != s_tree.root) return false;
+    if (!s_tree_input.hears || drag_owner() != s_tree_now) return false;
     if (s_drag.claimed && !s_drag.yielded) return true;
     if (scroller != s_tree_input.host && !tree_is_above(scroller, s_tree_input.host)) return false;
     if (s_tree.n[s_tree_input.host].kind == TK_SLIDER) return false;   /* a bound slider keeps its chain flags (apply_drag()) */
@@ -158,5 +158,5 @@ static bool tree_drag_blocks(int scroller, bool across)
 /* @cost O(parts x locals) per free; as drag_cancel; bounded: the delete event only cancels, no move, patch or report runs */
 static void tree_drag_free(void)
 {
-    if (s_tree_input.host >= 0 && drag_obj() == s_tree.root) tree_drag_send(LV_EVENT_DELETE);
+    if (s_tree_input.host >= 0 && drag_owner() == s_tree_now) tree_drag_send(LV_EVENT_DELETE);
 }
