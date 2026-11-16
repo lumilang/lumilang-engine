@@ -1041,6 +1041,12 @@ void lumilang_dirty_debug(const lv_area_t *area)
     surface_dirty(area);
 }
 
+/* Test-only (lumilang_records_rig.c): the frames LumiLang's marks asked for since boot (surface_frame_request()). */
+unsigned lumilang_frames_asked_debug(void)
+{
+    return s_frames_asked;
+}
+
 #if LUMILANG_TEST_COUNTERS
 /* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
 /* @cost O(trees x looks) per call; test-only, as tlook_debug */
