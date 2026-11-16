@@ -100,7 +100,12 @@ static int32_t px_versus_tenth_millimetres(int32_t px, int32_t tenths)
 static int32_t mm_milli_px(uint32_t milli)
 {
     uint32_t dpi = (uint32_t) s_dpi;
-    if (milli > LUMILANG_SIZE_MAX * 25400u / dpi) return mm_to_px(milli / 1000.0);   /* held, as it says */
+    if (milli > LUMILANG_SIZE_MAX * 25400u / dpi) {   /* past LUMILANG_SIZE_MAX px: held there, as size_in_range() holds mm_to_px()'s */
+        s_guard.sizes_clamped++;
+        LUMILOG(W, 129, "a size or length of %u px is outside %d..%d: %d used", (unsigned) (milli / 25400u * dpi + milli % 25400u * dpi / 25400u),
+             0, LUMILANG_SIZE_MAX, LUMILANG_SIZE_MAX);
+        return LUMILANG_PX(LUMILANG_SIZE_MAX);
+    }
     return LUMILANG_PX((int32_t) lumim_millimetres_px(milli, dpi));
 }
 
