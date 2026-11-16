@@ -1134,13 +1134,24 @@ function testHitShapes() {
 
 }
 
-/* @req CAP-1 - the pool lumilangcheck charges is the panel's own flat figure, both columns of LUMILANG_RECORDS_POOL_BYTES, and
- * LUMILANG_POOL_RESERVE; a manifest's `pointer_bytes: 8` picks the 64-bit column. Widgets are counted as cost_children() counts them. */
+/* @req CAP-1 - the pool lumilangcheck charges is the panel's own: both columns of LUMILANG_RECORDS_POOL_BYTES and of
+ * LUMILANG_EASE_POOL_BYTES, a sweep for each eased copy, and LUMILANG_POOL_RESERVE; a manifest's `pointer_bytes: 8` picks the
+ * 64-bit column. Widgets are counted as cost_children() counts them. */
 function testPoolBudget() {
   const h = read(`${HERE}/include/lumilang.h`), inc = read(`${HERE}/engine/lumilang_budget.inc`);
   const both = (/#define LUMILANG_RECORDS_POOL_BYTES\s+LUMILANG_BYTES\((\d+), (\d+)\)/.exec(inc) || []).slice(1).map(Number);
   if (fc.RECORDS_POOL_BYTES[4] !== both[0] || fc.RECORDS_POOL_BYTES[8] !== both[1]) fail(`RECORDS_POOL_BYTES ${JSON.stringify(fc.RECORDS_POOL_BYTES)} != LUMILANG_RECORDS_POOL_BYTES ${both}`);
   if (fc.POOL_RESERVE !== Number((/#define LUMILANG_POOL_RESERVE\s+(\d+)/.exec(h) || [])[1])) fail("POOL_RESERVE is not LUMILANG_POOL_RESERVE");
+  const sweep = (/#define LUMILANG_EASE_POOL_BYTES\s+LUMILANG_BYTES\((\d+), (\d+)\)/.exec(inc) || []).slice(1).map(Number);
+  if (sweep.length !== 2) fail("lumilang_budget.inc charges no LUMILANG_EASE_POOL_BYTES for a running ease");
+  else if (fc.EASE_POOL_BYTES?.[4] !== sweep[0] || fc.EASE_POOL_BYTES?.[8] !== sweep[1]) fail(`EASE_POOL_BYTES ${JSON.stringify(fc.EASE_POOL_BYTES)} != LUMILANG_EASE_POOL_BYTES ${sweep}`);
+  // sunburst's shape: sixteen copies of a repeat whose binding eases hold sixteen animations while they sweep.
+  const rays = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "repeat", count: 16,
+    binding: { value: { $: "levels", ease: "follow" } }, children: [{ type: "box" }] }] } };
+  for (const [width, need] of [[4, both[0] + 16 * (sweep[0] || 0)], [8, both[1] + 16 * (sweep[1] || 0)]]) {
+    if (!problems(fc.checkBudget, rays, { max_nodes: 180, pool_bytes: need + fc.POOL_RESERVE - 1, pointer_bytes: width })
+      .some((f) => f.severity === "error" && f.rule === "budget")) fail(`${width}-byte pointers: sixteen eased copies are not charged a sweep each`);
+  }
   const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
   const refused = (pool, pointer_bytes) => problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: pool, pointer_bytes })
     .some((f) => f.severity === "error" && f.rule === "budget");
