@@ -931,41 +931,72 @@ static bool tree_list_follow(ctx_t *context, lumiv_t was, uint16_t at, lumiv_t n
     return true;
 }
 
-/* Whether a side list's entry `at` (its record first, as tree_side_place reads it), the first past a page's mark, is
- * none or one of the page's: in record order, another record's entry past the mark would lie there. */
+/* Whether a list's entry `at` (its record first), the first past a page's mark, is none or one of the page's records':
+ * the repeat frames, appended and never filed in record order. */
 static bool tree_side_past(const void *list, size_t stride, uint16_t at, uint16_t count, uint16_t before)
 {
     return at >= count || *(const uint16_t *) (const void *) ((const char *) list + at * stride) >= before;
 }
 
-/* Whether all past `mark` is its page's: the records and blocks past it are, as only the page's show grew a list since
- * (tree_page_note, tree_block_add); a side list holds the page record's own entry or one it moved there. */
-static bool tree_page_owns(const tree_page_t *mark)
+/* Whether a side list kept in record order holds, of the records before `before`, only `mark` entries besides those of
+ * the page record `page`, which its show filed in record order (tree_side_place); `cut`: those moved past the others,
+ * where the page's cut takes them with its records' own. */
+/* @cost O(count x stride) per list; count <= TREE_MAX, the page's own entries moved up past the others; stride <= 24 B */
+static bool tree_side_own(void *list, size_t stride, uint16_t mark, uint16_t count, uint16_t page, uint16_t before, bool cut)
 {
-    uint16_t before = mark->mark.count;
-    return tree_side_past(s_tree_kinds.host, sizeof *s_tree_kinds.host, mark->hosts, s_tree_kinds.count, before) &&
-           tree_side_past(s_tree_kinds.reading, sizeof *s_tree_kinds.reading, mark->mark.readings, s_tree_kinds.readings, before) &&
-           tree_side_past(s_tree_shapes.frame, sizeof *s_tree_shapes.frame, mark->frames, s_tree_shapes.frames, before) &&
+    uint16_t older = 0, own = 0, first = 0;
+    for (; older < count; older++) {
+        uint16_t record = *(const uint16_t *) (const void *) ((const char *) list + older * stride);
+        if (record >= before) break;
+        if (record == page && !own++) first = older;
+    }
+    if (older - own != mark) return false;
+    for (; cut && own; own--)
+        for (uint16_t at = (uint16_t) (first + 1u); at < older; at++) tree_side_swap((char *) list + at * stride, stride);
+    return true;
+}
+
+/* Where a tree holds each side list kept in record order, its count, and its count in a page's mark. */
+typedef struct { uint16_t list, count, mark, stride; } tree_side_t;
+static const tree_side_t s_tree_sides[] = {
+    { offsetof(tree_t, kinds.host), offsetof(tree_t, kinds.count), offsetof(tree_page_t, hosts), sizeof(tree_host_t) },
+    { offsetof(tree_t, kinds.reading), offsetof(tree_t, kinds.readings), offsetof(tree_page_t, mark.readings), sizeof(tree_reading_t) },
 #if LUMILANG_CACHE_PART
-           tree_side_past(s_tree.copy, sizeof *s_tree.copy, mark->copies, s_tree.copy_count, before) &&
+    { offsetof(tree_t, copy), offsetof(tree_t, copy_count), offsetof(tree_page_t, copies), sizeof(struct tree_copy) },
 #endif
 #if LUMILANG_SHADOW
-           tree_side_past(s_tree.shadow, sizeof *s_tree.shadow, mark->shadows, s_tree.shadow_count, before) &&
+    { offsetof(tree_t, shadow), offsetof(tree_t, shadow_count), offsetof(tree_page_t, shadows), sizeof(struct tree_shadow) },
 #endif
-           tree_side_past(s_tree.clip, sizeof *s_tree.clip, mark->clips, s_tree.clip_count, before);
+    { offsetof(tree_t, clip), offsetof(tree_t, clip_count), offsetof(tree_page_t, clips), sizeof(uint16_t) },
+};
+
+/* Whether all past `mark` is page `page`'s, once its own side entries are past it (`cut`: moved there): the records and
+ * blocks past it are, as only the page's show grew a list since (tree_page_note, tree_block_add). */
+static bool tree_page_owns(const tree_page_t *mark, uint16_t page, bool cut)
+{
+    uint16_t before = mark->mark.count;
+    const char *tree = (const char *) s_tree_now, *marks = (const char *) mark;
+    for (unsigned side = 0; side < sizeof s_tree_sides / sizeof s_tree_sides[0]; side++) {
+        const tree_side_t *s = &s_tree_sides[side];
+        if (!tree_side_own(*(void *const *) (const void *) (tree + s->list), s->stride, *(const uint16_t *) (const void *) (marks + s->mark),
+                           *(const uint16_t *) (const void *) (tree + s->count), page, before, cut))
+            return false;
+    }
+    return tree_side_past(s_tree_shapes.frame, sizeof *s_tree_shapes.frame, mark->frames, s_tree_shapes.frames, before);
 }
 
 /* The page shown last, hidden now, back to unbuilt (UI-15: a page is not kept): what it painted repaints, its records and
  * all they hold go (tree_cut), and its next show reads it as the first did. False: a side entry of another record came
- * past its marks, and it stays built. @req UI-15 */
+ * past its marks, and it stays built, its mark kept. @req UI-15 */
 /* @cost O(nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per page; as tree_ink_repaint and tree_cut */
 static bool tree_unbuild(void)
 {
     tree_page_t mark = s_tree.page_mark;
     uint16_t at = (uint16_t) (s_tree.page - 1u);
-    s_tree.page = 0;
     mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */
-    if (!tree_page_owns(&mark)) return false;
+    if (!tree_page_owns(&mark, at, false)) return false;
+    tree_page_owns(&mark, at, true);
+    s_tree.page = 0;
     tree_ink_repaint(at);
     tree_cut(&mark);
     tree_node_t *page = &s_tree.n[at];

@@ -265,6 +265,29 @@ def check_page_key_sets(r):
         fail("page keys: the page hidden again draws other than a fresh build of that state")
 
 
+
+def check_page_builds(run):
+    """A state change that shows a page and one that leaves it again patch, never building the screen again: the glass
+    is a fresh build's, and the page left holds nothing a walk that never showed it does not (UI-15)."""
+    for name, key, through, to in (("weather-epaper", "cond", 4, 1), ("pages_sheet", "page", 4, 1)):
+        folder = ROOT / "lumilang" / "examples" / name
+        doc = json.loads((folder / f"{name}.lumi.json").read_text())
+        state = json.loads((folder / f"{name}.state.json").read_text())
+        walks = {}
+        for label, values in (("through", (through, to)), ("direct", (to,))):
+            steps = run.state(f"pb-{name}-{label}", [state] + [{**state, key: value} for value in values])
+            dump = run.tmp / f"pb-{name}-{label}-dump.json"
+            walks[label] = run.builds(doc, "--state", steps, "--step-ms", 100, "--tick", 400, "--dump", dump)
+            if walks[label] != 1:
+                fail(f"pages: {name}'s {key} {state[key]} -> {' -> '.join(map(str, values))} built the screen {walks[label]} times, not once")
+            walks[label] = len(json.loads(dump.read_text())["nodes"]) if dump.exists() else None
+        if walks["through"] != walks["direct"]:
+            fail(f"pages: {name}'s {key} page {through}, shown and left, keeps records: {walks['through']} against {walks['direct']}")
+        fresh = run.state(f"pb-{name}-fresh", {**state, key: to})
+        same(run, doc, ("--state", run.tmp / f"pb-{name}-through.json", "--step-ms", 100, "--tick", 400), ("--state", fresh, "--tick", 400),
+             f"pages: {name} after its {key} moved is not drawn as a fresh build of that state")
+
+
 def check_state_flip(run):
     """A patch that flips the box's `checked` and moves the key its `while` reads draws a fresh build's look."""
     look = [{"state": read("held"), "background-color": "danger", "duration": 120}]
@@ -688,6 +711,7 @@ def main():
     check_state_flip(r)
     check_tap_gate(r)
     check_page_key_sets(r)
+    check_page_builds(r)
     check_counted(r, c, args.print)
     check_per_property(r, c)
     check_pressed(r, c)
