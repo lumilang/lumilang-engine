@@ -222,30 +222,42 @@ static void s3_knots(const s3_t *g, s3_ramp_t *r)
     }
 }
 
+/* The members of `styles` named `name` ([0]) and `name0` to `name7` ([1 + step]), the first of each name as lumiv_get_name()
+ * finds it, 0 for none, in one walk: a ramp's lookups no longer walk the classes once per step. */
+/* @cost O(keys) per call; keys = the document's classes (turntable_house_3d 96) */
+static void scene_ramp_classes(lumiv_t styles, const char *name, unsigned length, uint16_t found[1 + S3_STEPS])
+{
+    memset(found, 0, (1 + S3_STEPS) * sizeof *found);
+    if (!lumiv_ok(styles) || luminode_type(styles.d, styles.h) != LUMIN_OBJECT) return;
+    for (uint16_t member = luminode_first(styles.d, styles.h); member; member = luminode_next(styles.d, member)) {
+        unsigned key_length = 0;
+        const char *key = luminode_key_span(styles.d, member, &key_length);
+        unsigned at = key_length == length ? 0u : key_length == length + 1u ? (unsigned) (key[length] - '0') + 1u : ~0u;
+        if (key && at <= S3_STEPS && !found[at] && !memcmp(key, name, length)) found[at] = member;
+    }
+}
+
 /* A ramp made from `name0`, `name1`... when `name0` is a class; -1 when it is none, or past S3_RAMPS (F118). */
 /* @cost O(steps x keys) per ramp; steps <= 8 */
 static int scene_ramp_make(s3_t *scene, const ctx_t *context, const char *name, unsigned length)
 {
-    char step_name[32];
-    if (length >= sizeof step_name - 1 || scene->n_ramp == S3_RAMPS) {
+    if (length >= 31u || scene->n_ramp == S3_RAMPS) {
         if (!scene->ramp_full) LUMILOG(W, 118, "a 3D scene names more than %d shade ramps; the rest draw flat", S3_RAMPS);
         scene->ramp_full = true;
         return -1;
     }
-    memcpy(step_name, name, length);
+    uint16_t found[1 + S3_STEPS];
+    scene_ramp_classes(context->styles, name, length, found);
+    const luminode_doc_t *doc = context->styles.d;
     s3_ramp_t ramp = { .len = (uint8_t) length };
     unsigned key_length;   /* a name is held as its class's key, which outlives a class value's pick */
-    for (int step = 0; step < S3_STEPS; step++) {
-        step_name[length] = (char) ('0' + step);
-        lumiv_t style = lumiv_get_name(context->styles, step_name, length + 1);
-        if (!lumiv_ok(style)) break;
-        if (!step) ramp.name = luminode_key_span(style.d, style.h, &key_length);
-        ramp.col[ramp.n++] = token_of(lumiv_get(style, LUMIK_FILL_COLOR));
+    for (int step = 0; step < S3_STEPS && found[1 + step]; step++) {
+        if (!step) ramp.name = luminode_key_span(doc, found[1], &key_length);
+        ramp.col[ramp.n++] = token_of(lumiv_get(lumiv_in(context->styles, found[1 + step]), LUMIK_FILL_COLOR));
     }
-    if (!ramp.n) {
-        lumiv_t plain = lumiv_get_name(context->styles, name, length);   /* a name that is no class is not held */
-        if (lumiv_ok(plain) && scene->n_flat < S3_RAMPS * 2)
-            scene->flat[scene->n_flat++] = (typeof(scene->flat[0])) { luminode_key_span(plain.d, plain.h, &key_length), (uint8_t) length };
+    if (!ramp.n) {   /* a name that is no class is not held */
+        if (found[0] && scene->n_flat < S3_RAMPS * 2)
+            scene->flat[scene->n_flat++] = (typeof(scene->flat[0])) { luminode_key_span(doc, found[0], &key_length), (uint8_t) length };
         return -1;
     }
     s3_knots(scene, &ramp);
@@ -2598,7 +2610,7 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 /* records: whether a scene's box inside its record's padding, as an object's content box, is not the size last kept,
  * which then keeps the new one (shapes_resized()). */
 /* @cost O(trees x hosts) per call; as group_coords */
-static bool scene_record_resized(s3_t *scene)
+static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *scene)
 {
     lv_area_t content;
     group_coords(scene->host, NULL, &content);
@@ -2610,7 +2622,7 @@ static bool scene_record_resized(s3_t *scene)
 }
 
 /* @cost O(items x (cls + faces) + verts) per resize; as s3_update */
-static void scene_layout_changed(s3_t *scene)
+static inline __attribute__((always_inline)) void scene_layout_changed(s3_t *scene)
 {
     if (!scene_record_resized(scene)) return;
     s3_layout(scene);
@@ -2736,14 +2748,15 @@ static s3_t *scene_of_group(const shapes_t *group)
     return NULL;
 }
 
-/* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does. */
+/* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does; with
+ * no layer laid out only, as the tree's other groups are at build (UI-160). */
 /* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_layout_changed and s3_draw */
 static bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
 {
     s3_t *scene = scene_of_group(group);
     if (!scene) return false;
     scene_layout_changed(scene);
-    s3_draw(scene, layer);
+    if (layer) s3_draw(scene, layer);
     return true;
 }
 
