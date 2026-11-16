@@ -79,6 +79,7 @@ static void tree_cut(const tree_page_t *page)
     s_tree.n_look = page->look;
     tree_hosts_cut(page->hosts);
     tree_paint_cut(page->paint);
+    s_tree.fill_from = 0;   /* looked for again at the next refresh (tree_fill_scan()) */
     for (uint16_t grab = page->grab; grab < s_tree.n_grab; grab++) free(s_tree.grab[grab]);
     s_tree.n_grab = page->grab;
     tree_compose_cut(page->copies, page->clips, page->shadows);
@@ -312,5 +313,5 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
     if (parent == s_layers.plane) return;   /* layers: drawn and pressed through layer_plane_event() */
     surface_hook(parent, tree_contained(tree) ? tree_sheet_event : tree_root_event, tree);
-    if (surface_shows(parent)) tree_refr_take(tree);
+    if (parent == surface_screen()) tree_refr_take(tree);
 }
