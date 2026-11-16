@@ -158,8 +158,8 @@ static bool tree_copy_base(uint16_t at, const lv_area_t *box, lv_color_t *base)
 /* @cost O(trees x hosts + depth x siblings x tracks) per call; as tree_enter_of_host, tlook_fade and tree_copy_base */
 static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *box, lv_color_t *base)
 {
-    tree_t *was = tree_enter_of_host(group);
-    const tree_node_t *record = tree_host_record(group);
+    tree_t *was;
+    const tree_node_t *record = tree_enter_of_host(group, &was);
     bool found = record && layer->opa >= LV_OPA_MAX && tlook_fade(record, LV_OPA_COVER) >= LV_OPA_MAX && !tlook_darken_of(record).opa;
     if (found && tree_copy_plain(record, box)) *base = record_get_background(record);
     else if (found) found = !tree_copy_paints((uint16_t) (record - s_tree.n)) && tree_copy_base((uint16_t) (record - s_tree.n), box, base);
@@ -171,8 +171,8 @@ static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, cons
 /* @cost O(trees x hosts + bytes) per refusal; as tree_enter_of_host and tree_node_id */
 static const char *tree_group_name(const shapes_t *group, char *out, size_t capacity)
 {
-    tree_t *was = tree_enter_of_host(group);
-    const tree_node_t *record = tree_host_record(group);
+    tree_t *was;
+    const tree_node_t *record = tree_enter_of_host(group, &was);
     ctx_t context = tree_ctx();
     if (record) tree_node_id(&context, record, out, capacity);
     tree_leave(was);
@@ -309,8 +309,8 @@ static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **c
 /* @cost O(trees x hosts + depth x log copies) per repaint; as tree_enter_of_host and tree_copy_touch */
 static void tree_line_touch(const line_draw_t *line)
 {
-    tree_t *was = tree_enter_of_host(line);
-    const tree_node_t *record = tree_host_record(line);
+    tree_t *was;
+    const tree_node_t *record = tree_enter_of_host(line, &was);
     if (record) tree_copy_touch((uint16_t) (record - s_tree.n));
     tree_leave(was);
 }
