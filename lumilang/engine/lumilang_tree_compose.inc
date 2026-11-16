@@ -15,6 +15,7 @@ typedef struct {
     bool (*copy_shown)(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
                        const lv_area_t *here, lv_color32_t above);                         /* tree_copy_shown() */
     void (*copy_touch)(uint16_t at);                                                       /* tree_copy_touch() */
+    bool (*copy_held)(uint16_t at);                                                        /* tree_copy_held() */
     int32_t (*clip_of)(uint16_t parent, lv_area_t *box, const lv_area_t **cut);            /* tree_clip_of() */
     int32_t (*shadow_reach)(uint16_t at);                                                  /* tree_shadow_reach() */
     void (*shadow_draw)(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor);   /* tree_shadow_draw() */
@@ -75,6 +76,9 @@ static void tree_copy_touch(uint16_t at)
         if (found >= 0) surf_stale(&s_tree.copy[found].surface);
     }
 }
+
+/* @cost O(copies) per call; as tree_side_of; copies = the tree's `cache` records */
+static bool tree_copy_held(uint16_t at) { return tree_side_of(s_tree.copy, sizeof *s_tree.copy, s_tree.copy_count, at) >= 0; }
 
 /* The tree was laid out again with no record of what moved: every copy is stale. */
 /* @cost O(copies) per relayout; copies = the tree's `cache` records */
@@ -265,6 +269,7 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
 }
 
 static void tree_copy_touch(uint16_t at) { (void) at; }
+static bool tree_copy_held(uint16_t at) { (void) at; return false; }
 static void tree_copy_moved(void) {}
 static void tree_copy_cut(uint16_t from) { (void) from; }
 #endif
@@ -321,7 +326,7 @@ struct tree_shadow {
 
 /* Record `at`'s shadow, or NULL: none stated, or one with no opacity, which draws none and asks for no room. */
 /* @cost O(shadows) per call; as tree_side_of; shadows = the tree's records with a shadow; bounded: a binary search, log shadows steps */
-static const shadow_t *tree_shadow_of(uint16_t at)
+LUMIV_INLINE const shadow_t *tree_shadow_of(uint16_t at)
 {
     int found = s_tree.shadow_count ? tree_side_of(s_tree.shadow, sizeof *s_tree.shadow, s_tree.shadow_count, at) : -1;
     return found >= 0 && s_tree.shadow[found].shadow.opacity ? &s_tree.shadow[found].shadow : NULL;
