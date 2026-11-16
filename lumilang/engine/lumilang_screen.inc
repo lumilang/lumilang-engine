@@ -58,7 +58,7 @@ static int32_t s_safe_inset;
  * tree_scroll_keep(). A fixed table, never per node. @req HA-2 */
 #define LUMILANG_MAX_SCROLL_KEEP 8
 #define KEY_BY_INDEX 1u           /* an `each` item with no key in state: its index */
-typedef struct { uint32_t box, item; int32_t idx, off, x, y; } scroll_pos_t;
+typedef struct { uint32_t box, item; int32_t idx, off; int16_t x, y; } scroll_pos_t;   /* x, y: a record's scroll is int16 (record_set_scroll) */
 static scroll_pos_t s_keep[LUMILANG_MAX_SCROLL_KEEP];
 static int s_n_keep;
 

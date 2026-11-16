@@ -288,7 +288,7 @@ static void tree_scroll_keep(lv_obj_t *screen)
         if (!before && after <= 0) continue;
         bool down = tree_scroll_down(record);
         scroll_pos_t *kept = &s_keep[s_n_keep++];
-        *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = down ? 0 : before, .y = down ? before : 0 };
+        *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = (int16_t) (down ? 0 : before), .y = (int16_t) (down ? before : 0) };
         const tree_virt_t *list = tree_virt_measured(record);
         if (list && list->pub.items > 0) {
             lumilang_virt_state_t view = tree_virt_state(list, record);
@@ -303,6 +303,66 @@ static void tree_scroll_keep(lv_obj_t *screen)
         }
     }
     tree_leave(was);
+}
+
+#define KEPT_CONTROL -2   /* an s_keep slot's idx: a control's shown value in `off`, not a scroller's view */
+
+static bool tree_control(const tree_node_t *record) { return record->kind == TK_TOGGLE || record->kind == TK_SLIDER || record->kind == TK_ARC; }
+
+/* Control `at`'s shown value in `*shown` (a toggle's checked, else its reading); true where the person set it, so it
+ * differs from what its `value` reads. */
+/* @cost O(names + len + depth) per control; as tree_reading_set and tree_toggle_reading */
+static bool tree_control_set(ctx_t *context, uint16_t at, int32_t *shown)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    tree_reading_t *reading = tree_reading_of(at);
+    if (record->kind != TK_TOGGLE && !reading) return false;
+    repeat_scope_t frame = tree_frame_enter(context, at);
+    scope_read_in(context, record->scope);
+    lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
+    lumiv_t value = reading ? tree_reading_source(context, record, node, NULL) : P(context, node, LUMIK_VALUE);
+    tree_reading_t read = reading ? *reading : (tree_reading_t) { 0 };
+    *shown = reading ? reading->value : (record->state & TST_CHECKED) != 0;
+    if (reading && lumiv_ok(value)) tree_reading_set(context, &read, value, false);
+    else if (!reading) read.value = lumiv_ok(value) && tree_toggle_reading(context, value);
+    repeat_scope_swap(context, &frame);
+    return reading && !lumiv_ok(value) ? false : read.value != *shown;
+}
+
+/* Before a theme's build of the same document at the same state: each toggle, slider or arc the person set kept by
+ * key in the slots the scrollers left, as a view is (tree_scroll_keep()). @req UI-61 */
+/* @cost O(nodes + controls x (bytes + names + len + depth)) per retheme; as tree_keep_key and tree_control_set; bounded: s_keep holds <= LUMILANG_MAX_SCROLL_KEEP */
+static void tree_controls_keep(lv_obj_t *screen)
+{
+    tree_t *tree = tree_drawing(screen);
+    if (!tree) return;
+    tree_t *was = tree_enter(tree);
+    ctx_t context = tree_ctx();
+    uint32_t controls = 0;
+    int32_t shown;
+    for (uint16_t at = 0; at < s_tree.count && s_n_keep < LUMILANG_MAX_SCROLL_KEEP; at++) {
+        if (!tree_control(&s_tree.n[at])) continue;
+        uint32_t key = tree_keep_key(&context, at, controls++);
+        if (tree_control_set(&context, at, &shown)) s_keep[s_n_keep++] = (scroll_pos_t) { .box = key, .idx = KEPT_CONTROL, .off = shown };
+    }
+    tree_leave(was);
+}
+
+/* Control `at` (the `place`-th) shown as the person set it before the build, where a slot kept it. */
+/* @cost O(bytes + keeps + hosts + anims + areas x areas) per control; as tree_keep_key and tree_toggle_turn; bounded: keeps <= LUMILANG_MAX_SCROLL_KEEP */
+static void tree_control_restore(ctx_t *context, uint16_t at, uint32_t place)
+{
+    uint32_t key = tree_keep_key(context, at, place);
+    const scroll_pos_t *kept = s_keep;
+    while (kept < s_keep + s_n_keep && (kept->idx != KEPT_CONTROL || kept->box != key)) kept++;
+    if (kept == s_keep + s_n_keep) return;
+    tree_reading_t *reading = tree_reading_of(at);
+    if (!reading) {
+        if (kept->off != !!(s_tree.n[at].state & TST_CHECKED)) tree_toggle_turn(at, kept->off != 0);
+        return;
+    }
+    reading->value = kept->off;
+    tree_reading_moved(&s_tree.n[at]);
 }
 
 /* Where view `kept` starts in scroller `at`, no list realised as it scrolls: its item's start plus the pixels into
@@ -330,13 +390,15 @@ static int32_t tree_kept_offset(ctx_t *context, uint16_t at, const scroll_pos_t 
 /* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to; bounded: keeps <= LUMILANG_MAX_SCROLL_KEEP */
 static void tree_scroll_restore(ctx_t *context)
 {
-    uint32_t scrollers = 0;
+    uint32_t scrollers = 0, controls = 0;
+    bool any_control = s_keep[s_n_keep - 1].idx == KEPT_CONTROL;   /* tree_controls_keep() appends after the views */
     for (uint16_t at = 0; at < s_tree.count; at++) {
         tree_node_t *record = &s_tree.n[at];
+        if (any_control && tree_control(record)) tree_control_restore(context, at, controls++);
         if (!tree_scrolls(record)) continue;
         uint32_t box = tree_keep_key(context, at, scrollers++);
         const scroll_pos_t *kept = s_keep;
-        while (kept < s_keep + s_n_keep && kept->box != box) kept++;
+        while (kept < s_keep + s_n_keep && (kept->idx == KEPT_CONTROL || kept->box != box)) kept++;
         if (kept == s_keep + s_n_keep) continue;
         const tree_virt_t *list = tree_virt_measured(record);
         if (list && kept->item) {
