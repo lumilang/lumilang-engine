@@ -55,12 +55,24 @@ static int32_t s_safe_inset;
 /* ------------------------------------------- what survives a rebuild ------ */
 
 /* Each scrolling view kept as the item it showed and the pixels into it, by
- * tree_scroll_keep(): one block sized to the views kept, freed as the build that
- * reads it ends. @req HA-2 */
+ * tree_scroll_keep(), in one block grown to the most views a screen has kept,
+ * never per node. @req HA-2 */
 #define KEY_BY_INDEX 1u           /* an `each` item with no key in state: its index */
 typedef struct { uint32_t box, item; int32_t idx, off, x, y; } scroll_pos_t;
 static scroll_pos_t *s_keep;
-static int s_n_keep;
+static int s_n_keep, s_room_keep;   /* views kept now, and the slots the block holds */
+
+/* The next view's slot, the block grown past the most views kept; NULL when it is refused (counted by lumilang_mem). */
+static scroll_pos_t *scroll_keep_slot(void)
+{
+    if (s_n_keep == s_room_keep) {
+        scroll_pos_t *grown = lumilang_realloc(s_keep, (s_room_keep + 1u) * sizeof *s_keep);
+        if (!grown) return NULL;
+        s_keep = grown;
+        s_room_keep++;
+    }
+    return &s_keep[s_n_keep++];
+}
 
 /* ------------------------------------- a refresh that changed nothing ----- */
 
