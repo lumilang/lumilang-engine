@@ -12,7 +12,7 @@
  * taken, first the kept areas another holds go (the same pixels in fewer areas), then, still full, every kept area and
  * the new one join into the box that holds them all, never the whole screen for a change inside one card. Whether the
  * area was kept. The list is none until its first area and grows to the areas kept at once (tree_inv_room). */
-static uint32_t s_tree_inv_joined;   /* how often this screen's full list was joined into one box; the first is logged */
+static bool s_tree_inv_joined;   /* this screen's full list was joined into one box, which is logged the first time */
 static uint16_t s_tree_inv_at = TREE_NONE;   /* the record whose paint area tree_inv() was last handed (tree_invalidate()); TREE_NONE: LVGL's */
 
 /* The deepest record holding records `a` and `b`, TREE_NONE (LVGL's) for the root: records come after their ancestors,
@@ -79,7 +79,8 @@ static bool tree_inv_keep(const lv_area_t *area)
     }
     if (s_tree.n_inv >= TREE_INV_MAX) {
         tree_inv_as_one(&a);
-        if (!s_tree_inv_joined++) LUMILOG(W, 204, "tree POC: more than %u invalid areas at once, joined into one box", TREE_INV_MAX);
+        if (!s_tree_inv_joined) LUMILOG(W, 204, "tree POC: more than %u invalid areas at once, joined into one box", TREE_INV_MAX);
+        s_tree_inv_joined = true;
     }
     if (!tree_inv_slot(&a)) return false;
     s_tree.inv_from = from;
@@ -698,7 +699,7 @@ static void tree_refr_own(bool own)
     if (own && d && !s_tree.refr_owned) {
         tree_frame_take();
         s_tree.refr_owned = true;
-        s_tree_inv_joined = 0;
+        s_tree_inv_joined = false;
     } else if (!own && s_tree.refr_owned) {
         s_tree.refr_owned = false;
         if (d) tree_refr_hand_over(d);

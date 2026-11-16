@@ -155,11 +155,10 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
 /* --------------------------------------------------------------------------------------- the keyboard's hooks -- */
 
 /* The field record whose block is `field`, in the tree that holds it, entered; -1 none. */
-/* @cost O(trees x hosts) per call; as tree_enter_of_host and tree_host_record */
+/* @cost O(trees x hosts) per call; as tree_enter_of_host */
 static int tree_field_enter(const input_field_t *field, tree_t **was)
 {
-    *was = tree_enter_of_host(field);
-    const tree_node_t *r = tree_host_record(field);
+    const tree_node_t *r = tree_enter_of_host(field, was);
     return r && r->kind == TK_INPUT ? (int) (r - s_tree.n) : -1;
 }
 

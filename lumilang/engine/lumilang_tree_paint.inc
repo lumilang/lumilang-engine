@@ -376,11 +376,11 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (s_tree.fades && (!tlook_fade(r, LV_OPA_COVER) || ((s_tree.fades & TREE_SCALES) && tree_draw_layered(layer, c, at, clip, rc, tree_draw)))) return;   /* looks: under an opacity, or through a box's layer */
     lv_area_t box, here;
     tree_area(r, &box);
-    rc = tree_recolor_under(rc, tlook_darken_of(r));
     int32_t grow = tlook_grow_of(r);
     lv_area_t reach;
     tree_reach(at, &box, grow, &reach);
     if (!lv_area_intersect(&here, &reach, clip)) return;
+    rc = tree_recolor_under(rc, tlook_darken_of(r));
     if (s_tree_compose.copy_shown(layer, c, at, &box, &reach, &here, lv_color_to_32(rc.color, rc.opa))) return;   /* compose: a `cache` record from its copy */
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
