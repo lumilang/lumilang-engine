@@ -576,8 +576,8 @@ static void tree_refr_start_cb(lv_event_t *e)
 
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
-/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_refr_own()): period, pause, the wake on
- * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
+/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_refr_own(), tree_frames_hold()): period, pause,
+ * the wake on LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
 
 /* Whether the tree that owns the display's refresh has a whole record screen up, which its REFR_START draws. */
 /* @cost O(trees) per frame; trees = the trees alive; bounded: tree_leave walks the trees only for one dropped while entered */
@@ -612,6 +612,17 @@ static void refresh_frame_cb(lv_timer_t *timer)
     lv_draw_sw_mask_age();
 #endif
     lv_display_send_event(display, LV_EVENT_REFR_READY, NULL);
+}
+
+/* The display's frames held back (e-paper: a burst of keys draws once) or let go with the frame held. Held, the timer
+ * runs lv_timer_pause: each invalidation resumes it. A screen that takes the refresh meanwhile draws at once. */
+static void tree_frames_hold(bool held)
+{
+    lv_display_t *display = surface_display();
+    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
+    if (!refresh) return;
+    lv_timer_set_cb(refresh, held ? lv_timer_pause : refresh_frame_cb);
+    if (!held) lv_timer_resume(refresh);
 }
 
 /* The display's refresh taken for a record screen, and given back when the screen goes; the display's clock is
