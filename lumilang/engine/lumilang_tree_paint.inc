@@ -136,15 +136,15 @@ static bool tree_scrollbar_across(const tree_node_t *record, const tree_scroll_t
     return true;
 }
 
-/* A scroller's bar on its slot's axis, then a two-way one's on the other: across faded by its looks, down
- * tree_scrollbar_down()'s. */
+/* A scroller's bar on each axis it scrolls, across first as lv_obj.c's draw_scrollbar() does: across faded by its
+ * looks, down tree_scrollbar_down()'s. */
 /* @cost O(depth x tracks) per draw; as tlook_fade */
 static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *record)
 {
-    bool down = tree_scroll_down(record);
-    const tree_scroll_t *axis = &record->slot.scroller;
-    for (int bars = 1 + tree_scrolls_both(record); bars--; down = !down, axis = tree_other(record)) {
+    for (int down = 0; down < 2; down++) {
         lv_area_t bar;
+        if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) continue;
+        const tree_scroll_t *axis = tree_axis(record, down);
         if (!(down ? tree_scrollbar_down(record, axis, &bar) : tree_scrollbar_across(record, axis, &bar))) continue;
         lv_draw_rect_dsc_t paint;
         lv_draw_rect_dsc_init(&paint);
