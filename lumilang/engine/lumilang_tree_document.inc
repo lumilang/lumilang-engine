@@ -361,10 +361,11 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
     tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
+    unsigned refused = s_mem_refused;
     s_tree_tried.record = s_tree_tried.dropped = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
-    if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
+    if (!built && !s_tree_reasons.count) tree_refused(s_mem_refused != refused ? "memory" : "unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
         if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */

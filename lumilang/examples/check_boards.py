@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every example on every board in boards/*.yml: lumilangcheck against the board's manifest and the sanitised renderer at
-its own screen, density, shape, pixels and LVGL pool. @req SEC-22
+its own screen, density, shape, pixels, LVGL pool and LumiLang heap. @req SEC-22
 
     python3 lumilang/examples/check_boards.py [--all | --changed REF] [--boards ID,...] [--jobs N]
     python3 lumilang/examples/check_boards.py --all --write      record every outcome in boards.json
@@ -11,7 +11,9 @@ inlined, its own state (lumilangcheck reads <name>.state.json; the renderer draw
 before it), against
 tools/fleetboards.py's profile of the board. The board's manifest is manifest.example.json with the board's panel,
 size classes and display kind, and the max_nodes, pool_bytes and pointer_bytes the renderer reports at the board's
-pool (differential.py's manifest_for(), so the two judges count one budget).
+pool (differential.py's manifest_for(), so the two judges count one budget). The renderer holds LumiLang's heap at the
+board's room (fleetboards' `heap`), so a document the board cannot hold is the renderer's own refusal,
+`render:ESP_ERR_NO_MEM`, recorded like any other; lumilangcheck charges no heap yet (#4231). @req CAP-2
 
 An outcome is `ok` (lumilangcheck accepts, the renderer builds it), `check:RULE,...` (lumilangcheck refuses it on that board:
 it is never sent), `render:ERR` (lumilangcheck accepts and the renderer refuses it cleanly) or `crash` (a sanitizer report,
