@@ -75,33 +75,6 @@ static inline uint32_t lumim_scale_floor(uint32_t value, uint32_t multiplier, ui
     return value / divisor * multiplier + value % divisor * multiplier / divisor;
 }
 
-/* floor(`factor` x `magnitude` / `whole`) modulo 2^32 in 32 bits, for 0 < `whole` < 2^31: the multiplier split at the
- * divisor, then the remainder's share in a restoring step for each of `factor`'s bits. */
-static inline uint32_t lumim_scale_magnitude(uint32_t factor, uint32_t magnitude, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
-{
-    uint32_t rest = magnitude % whole, quotient = factor * (magnitude / whole), share = 0, carried = 0;
-    if ((factor | rest) < 1u << 16) {
-        share = factor * rest / whole;   /* both under 2^16: the product fits */
-    } else {
-        for (int bit = 31 - __builtin_clz(factor | 1u); bit >= 0; bit--) {   /* carried < divisor < 2^31, so doubling it and adding rest fit */
-            share <<= 1;
-            carried <<= 1;
-            if (carried >= whole) carried -= whole, share++;
-            if (factor >> bit & 1) carried += rest;
-            if (carried >= whole) carried -= whole, share++;
-        }
-    }
-    return quotient + share;
-}
-
-/* trunc(`value` x `multiplier` / `divisor`) modulo 2^32, as a 64-bit product's cast gives it, in 32 bits, for `divisor` > 0. */
-static inline int32_t lumim_scale_truncated(int32_t value, int32_t multiplier, int32_t divisor)   // namecheck: ok lumim_ is this header's prefix
-{
-    uint32_t factor = value < 0 ? 0u - (uint32_t) value : (uint32_t) value;
-    uint32_t quotient = lumim_scale_magnitude(factor, multiplier < 0 ? 0u - (uint32_t) multiplier : (uint32_t) multiplier, (uint32_t) divisor);
-    return (int32_t) ((value < 0) != (multiplier < 0) ? 0u - quotient : quotient);
-}
-
 /* floor(255 x `part` / `whole`) for `part` < `whole` < 2^31, exactly in 32 bits: 256 x part / whole in eight
  * restoring steps, one less where the remainder fell under `part` (255 x part = 256 x part - part). */
 static inline uint32_t lumim_share_of_255(uint32_t part, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
