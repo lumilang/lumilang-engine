@@ -163,6 +163,9 @@ bool lumilang_display_size(int *width, int *height);
 void lumilang_redraw(void);
 /* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
 void lumilang_refresh_now(void);
+/* What one more band costs the port, in pixels drawn and sent: two dirty areas a frame draws as one when the pixels
+ * their union adds cost less than the bands it saves; 0 (the default) joins only areas whose union is smaller. @req UI-127 */
+void lumilang_set_join_slack(uint32_t px);
 /* Node `id`, shown on the screen or a sheet: brought into view (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px; its
  * box and the part of it its ancestors leave on the glass in *seen (x2 < x1: none). False: no such node. @req LAB-13 */
 #define LUMILANG_INTO_VIEW INT32_MIN
