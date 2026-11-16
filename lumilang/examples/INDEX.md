@@ -287,6 +287,37 @@ this and see what it looks like".
   course, speed and kind arrays drawn as course-turned triangles with
   six-minute vectors, a coastline and rings that one `range` key rescales,
   and one `up` key turning the chart between head-up and north-up.
+- `parking_apron/` — a garage parking aid as an airport marshaller at night,
+  the first of six `parking_*` screens that read one key, `d` (cm to the stop
+  line), in the same four zones, each with a state file per zone
+  (`_parking.py`): his lit wands swing from a green V through amber to a red
+  cross by expressions of `d`, ten bar lamps light from one `repeat`, the
+  readout is drawn in seven polygons a digit, and the night behind him is
+  one `cache`d box. Refused where the firmware has no patterns (`boards.json`).
+- `parking_tennis/` — the same aid as the tennis ball on a string, seen from
+  the side: the car's place is a sum of `clamp`s of `d`, the ball's a sum of
+  products of comparisons, the room's light is stacked `fill-glow` boxes, and
+  a drawn road sign changes shape with the zone. No `shadow-*` key: every
+  cast shadow is an offset shape. Refused where the firmware has no patterns.
+- `parking_chart/` — as a harbour pilot's chart: a launch eases along a
+  leading line to her fender, mooring lines pull taut, a red stamp says STOP,
+  and past the line a `while` loop on the root throbs the table under the
+  sheet. Paper in hex, the same in both themes. Refused where the firmware
+  has no shadows or patterns (`boards.json`).
+- `parking_gauge/` — as one machined dashboard instrument cropped by the
+  panel: a needle turned by `rotate` on an eased binding over a scale that
+  opens up through the last metre, nickel from conic ramps under `fill-pattern`
+  rings and spokes, a ruby lamp whose glow is a coloured shadow, odometer
+  drums. Refused where the firmware has no shadows or patterns, and on a
+  32 KB pool for its budget (`boards.json`).
+- `parking_hud/` — as a phosphor docking scope: tunnel frames, chevrons and
+  cross bars from `repeat`s whose points are expressions of eased bindings, in
+  units of the glass's shorter side, a port that grows as the car closes and
+  an alarm on `g.uptime` past the line. Draws on every board.
+- `parking_diorama/` — as a 3D night diorama: three `shapes` groups sharing one
+  `camera` hold the garage, the car and the lamp in metres; the car's group
+  moves by its camera's `position`, each surface picks one of three light
+  moods by `d`, and the sign's word lies on its case with `on-face`.
 - `std-instrument/` — the round cookbook's thermostat I1 written on the
   `std` library (`"use": {"ui": "std@2"}`): bezel, shadowed batons and
   lance, and dome are one instance each, their colours passed as parameters;
