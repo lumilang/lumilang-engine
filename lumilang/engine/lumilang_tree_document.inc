@@ -887,6 +887,14 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (moved) tree_invalidate(r, 0);
 }
 
+/* Whether a finger's or a server's pass (s_wr_on) moved none of the key buckets record `r` is known to read. */
+/* @cost O(members + unknowns) per record; as write_mask, at a pass's first call */
+static bool tree_keys_missed(const tree_node_t *r)
+{
+    uint32_t keys = s_wr_on ? record_get_keys(r) : 0u;
+    return keys && !(keys & write_mask());
+}
+
 /* Whether a finger's or a server's pass (s_wr_on) passes record `at` over: the key buckets its patches read (`keys`,
  * as patch_keyed() has an entry's) miss every bucket the pass moved; its hosted group alone reads on, by its own keys.
  * Never a record whose keys are not known (0), nor a control a finger moves (a slider, a toggle, an arc), which the
@@ -895,8 +903,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 static bool tree_passed_over(uint16_t at, lumiv_t state)
 {
     const tree_node_t *r = &s_tree.n[at];
-    uint32_t keys = s_wr_on ? record_get_keys(r) : 0u;
-    if (!keys || (keys & write_mask())) return false;
+    if (!tree_keys_missed(r)) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
     const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
     if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
@@ -1013,13 +1020,15 @@ static bool tree_unbuild(void)
 }
 
 /* Before the walk: the page shown last, hidden by this state, goes (tree_unbuild), so the page the walk shows in its
- * place takes the records' end again. Kept, it hides in the walk as any part does. True: it went. */
+ * place takes the records' end again; a pass that moved none of its keys keeps it unread. Kept, it hides in the walk
+ * as any part does. True: it went. */
 /* @cost O(texts + instr + frames + nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per patch; as tree_hidden, tree_frame_enter and tree_unbuild */
 static bool tree_page_leave(ctx_t *c)
 {
     if (!s_tree.page || tree_route_up()) return false;   /* motion: a route keeps the elements it found */
     uint16_t at = (uint16_t) (s_tree.page - 1u);
     tree_node_t *r = &s_tree.n[at];
+    if (tree_keys_missed(r)) return false;   /* its `hidden` reads no key the pass moved */
     scope_read_in(c, r->scope);
     repeat_scope_t frame = tree_frame_enter(c, at);
     bool went = tree_hidden(c, r, lumiv_at_scope(c->doc, r->node, r->scope)) && tree_unbuild();
