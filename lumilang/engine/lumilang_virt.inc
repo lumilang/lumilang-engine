@@ -43,12 +43,6 @@ typedef struct {
                                     * fixed once the container has a layout */
     int page_items, page_count;   /* only meaningful when pub.paged */
 
-    lv_obj_t *holder;             /* hidden, holds the template item */
-    lv_obj_t *tmpl_root;          /* the template item itself, item 0 */
-    lv_obj_t *sizer;              /* invisible child at the list's true end, so
-                                    * LVGL's own scroll bound is the whole list
-                                    * and not just what happens to be realised */
-
     lumilang_report_t rep_scratch;   /* a rebuild past the first has no caller-
                                     * owned report left to add to */
 } lumilang_virt_state_t;

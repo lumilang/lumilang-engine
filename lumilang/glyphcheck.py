@@ -352,7 +352,7 @@ def load_fallbacks(faces):
 # A node's font comes from a *style*, never from the node (apply_style_obj in
 # lumilang.c reads "font" off the style object), and LVGL inherits text_font from
 # the parent. So the role a string is drawn in is the nearest `font` at or above
-# it, and the ground is `body` (style_ground). A conditional `class` may take either
+# it, and the ground is `body` (the records' tree font). A conditional `class` may take either
 # branch at runtime, so both count: a glyph that is only in one branch's face is
 # a box the moment the state flips.
 def _load(p):
@@ -412,7 +412,7 @@ def walk_doc(doc, on_text, on_state_role):
             for i, k in enumerate(kids):
                 rec(k, roles, f"{path}.children[{i}]")
 
-    # style_ground: the document's ground is `body`, and every node inherits it
+    # The document's ground is `body`, and every node inherits it
     # until a style says otherwise.
     rec(doc.get("root"), {"body"}, "root")
 

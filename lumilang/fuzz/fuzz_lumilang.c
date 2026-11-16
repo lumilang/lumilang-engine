@@ -80,11 +80,12 @@ static void stages_count(lumilang_err_t result, const lumilang_report_t *report,
 }
 
 static uint32_t tick_cb(void) { return (uint32_t) s_ms; }
+void cost_probe_flushed(const lv_area_t *area) __attribute__((weak));   /* cost_probe.c's, in the targets that link it */
 static void flush_ready(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
-    (void) area;
     (void) pixels;
     s_flushes++;
+    if (cost_probe_flushed) cost_probe_flushed(area);
     lv_display_flush_ready(display);
 }
 
@@ -331,12 +332,12 @@ typedef struct {
     int count;
 } targets_t;
 
-/* Every shown clickable record row `host` draws, as the dump lists them: what `#N` counts. */
-static void targets_collect(lv_obj_t *host, targets_t *targets)
+/* Every shown clickable record row of the screen or the `top` plane, as the dump lists them: what `#N` counts. */
+static void targets_collect(bool top, targets_t *targets)
 {
     lumilang_dump_record_t row;
     /* @lv-obj-del FZ1 targets_collect.arm: lv_obj_has_flag*2 lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_row */
-    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_row(host, index, &row); index++)
+    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_row(top, index, &row); index++)
         if (row.clickable && !row.hidden) targets->areas[targets->count++] = row.area;
 }
 
@@ -364,8 +365,8 @@ static bool aim(const char **text, lv_point_t *point)
     if (*start == '#') {
         static targets_t targets;
         targets.count = 0;
-        targets_collect(lv_screen_active(), &targets);
-        targets_collect(lv_layer_top(), &targets);
+        targets_collect(false, &targets);
+        targets_collect(true, &targets);
         unsigned long index = (unsigned long) strtol(start + 1, NULL, 10);
         found = targets.count > 0;
         if (found) area = targets.areas[index % (unsigned) targets.count];

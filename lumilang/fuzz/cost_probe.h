@@ -41,8 +41,10 @@ typedef enum {
 
 extern const char *const cost_counter_names[COST_COUNTERS];
 
-/* Counts this display's invalidations and flushes from now on. */
+/* Counts this display's invalidations and frames from now on; their bands come through cost_probe_flushed(). */
 void cost_probe_attach(lv_display_t *display);
+/* A band the display's flush sends, from its flush callback: LumiLang's frame sends no flush event. */
+void cost_probe_flushed(const lv_area_t *area);
 /* Starts a measurement: pixel and work counts zeroed, the engine's counters and the pool read. */
 void cost_probe_begin(void);
 /* Ends it: every counter, each the change since cost_probe_begin(). */
