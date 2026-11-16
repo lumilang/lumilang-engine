@@ -611,7 +611,7 @@ static void tree_refr_ground(lv_display_t *d)
     lv_area_t box = d->inv_areas[0];
     for (uint32_t kept = 1; kept < d->inv_p; kept++) lv_area_join(&box, &box, &d->inv_areas[kept]);
     if (tree_refr_syncs(d)) tree_refr_sync_owed(d);
-    tree_t *was = tree_enter(&s_tree_none);   /* a caller inside a tree: its records are not the ground's */
+    tree_t *was = tree_enter((tree_t *) &s_tree_none);   /* a caller inside a tree: its records are not the ground's */
     ctx_t none = { 0 };
     tree_refr_t f = { .covered = layer_cover() >= 0 };
     tree_refr_areas(d, &none, &f, &box, &(bool) { false }, 0);
