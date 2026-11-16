@@ -221,7 +221,7 @@ static void apply_flow(ctx_t *c, line_draw_t *ld, lumiv_t mo, lumilang_display_t
     line_flow_init(ld, (uint8_t) cnt, range, reading);
 }
 
-/* An ambient kind nothing draws here, named and counted (the records' cover names it too, tree_cover_declared()). */
+/* An ambient kind nothing draws here, named and counted (the records' walk names it too, tree_walk_key()). */
 static inline __attribute__((always_inline)) void motion_declared(ctx_t *c, const char *ks, unsigned klen, lumilang_display_t disp)
 {
     char kb[24];
