@@ -198,6 +198,11 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
         row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(7000)) : -1;
+    const tree_grab_t *grab = tree_grab(r);
+    row->hit = grab && grab->words ? grab->blob : NULL;   /* @req UI-88 */
+    const line_draw_t *line = !row->hit && r->kind == TK_POLYGON && tree_answers(r) ? tree_line_of((uint16_t) (r - s_tree.n)) : NULL;
+    row->outline = line ? line->pt : NULL;
+    row->outline_count = line ? line->n : 0;
 }
 
 /* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
@@ -300,7 +305,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->span = lay && r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? lay->cell & 15 : 0;
     row->enabled = !(r->state & TST_DISABLED);
     row->checked = (r->state & TST_CHECKED) != 0;
-    row->pressed = (r->state & TST_PRESSED) != 0;
+    row->pressed = at == s_tree.press;   /* the press is the tree's, not a record bit */
     row->focused = (r->state & TST_FOCUSED) != 0;   /* focus: the states the keys set, and the ring an object's row shows */
     row->edited = (r->state & TST_EDITED) != 0;
     row->dragging = (r->state & TST_DRAGGING) != 0;
