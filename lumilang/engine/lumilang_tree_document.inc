@@ -798,7 +798,10 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
         s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
         return false;
     }
-    if (tree_route_up()) return false;   /* motion: with a route up only a build routes again */
+    if (tree_route_up()) {   /* motion: with a route up only a build routes again */
+        if (!grown) s_tree.n[at].flags |= TF_HIDDEN;   /* hidden still, so the pass that builds again finds `hidden` moved */
+        return false;
+    }
     page_t page;
     if (!grown && s_page_show_count < TREE_PAGE_SHOWS && page_of(node, &page)) {
         s_tree.n[at].flags |= TF_HIDDEN;   /* read as the walk's last steps (tree_patch_one): what it grows lies before its records */
