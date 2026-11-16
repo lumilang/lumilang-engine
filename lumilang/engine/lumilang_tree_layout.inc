@@ -964,28 +964,28 @@ __attribute__((noinline)) static int32_t tree_virt_place(const tree_virt_t *v, c
 /* @lv-obj-del D2b runs_gap: lv_obj_get_style_pad_column lv_obj_get_style_pad_row -> tree_place_flow */
 /* @lv-obj-del D2b runs_track_place: lv_obj_get_style_height lv_obj_get_style_width lv_obj_get_style_flex_track_place -> tree_place_flow */
 /* @lv-obj-del D2b runs_lay: lv_obj_get_content_coords lv_obj_get_style_flex_main_place lv_obj_get_style_flex_cross_place -> tree_place_flow */
-static int32_t tree_place_flow(tree_node_t *r, const tree_flow_t *f)
+static int32_t tree_place_flow(tree_node_t *record, const tree_flow_t *flow)
 {
-    int32_t room = f->row ? f->cw : f->ch, cross_room = f->row ? f->ch : f->cw;
-    bool unstated = record_get_align(r) == 0xFF;
-    align_t cross = unstated ? ALIGN_CENTER : (align_t) record_get_align(r);
-    bool hugs_across = (f->row ? r->h_spec : r->w_spec) == TS_HUG && !tree_layout_sizes(r, !f->row);   /* as lv_flex reads w_layout */
+    int32_t room = flow->row ? flow->cw : flow->ch, cross_room = flow->row ? flow->ch : flow->cw;
+    bool unstated = record_get_align(record) == 0xFF;
+    align_t cross = unstated ? ALIGN_CENTER : (align_t) record_get_align(record);
+    bool hugs_across = (flow->row ? record->h_spec : record->w_spec) == TS_HUG && !tree_layout_sizes(record, !flow->row);   /* as lv_flex reads w_layout */
     align_t tracks_place = unstated || hugs_across ? ALIGN_START : cross;
     int32_t count = 0;
-    uint16_t first = tree_first_shown(r);
-    int32_t total = tree_tracks_total(r, f, first, room, &count);
-    int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
+    uint16_t first = tree_first_shown(record);
+    int32_t total = tree_tracks_total(record, flow, first, room, &count);
+    int32_t track_at = flow->row ? flow->cy : flow->cx, track_gap = 0;
     runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
-    track_gap += record_get_gap(r);
-    const tree_virt_t *v = tree_virt_measured(r);
-    int32_t lead = 0, start = f->row ? f->cx : f->cy;
-    if (v) {   /* the window's first line, down a wrapping list's lines; its length is the whole list's, not its window's reach */
-        record_set_extent(r, (int16_t) tree_virt_place(v, r, &lead));
-        if (tree_scrolls_across(r)) track_at += lead;
+    track_gap += record_get_gap(record);
+    const tree_virt_t *list = tree_virt_measured(record);
+    int32_t lead = 0, start = flow->row ? flow->cx : flow->cy;
+    if (list) {   /* the window's first line, down a wrapping list's lines; its length is the whole list's, not its window's reach */
+        record_set_extent(record, (int16_t) tree_virt_place(list, record, &lead));
+        if (tree_scrolls_across(record)) track_at += lead;
         else start += lead;
     }
-    int32_t placed = tree_place_tracks(r, f, first, room, start, track_at, track_gap, cross);
-    return v ? -1 : placed;
+    int32_t placed = tree_place_tracks(record, flow, first, room, start, track_at, track_gap, cross);
+    return list ? -1 : placed;
 }
 
 /* The content width a label of more than one line was given, kept for the next measure of its height: -1 for none,
