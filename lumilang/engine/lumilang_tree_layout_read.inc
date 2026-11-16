@@ -113,7 +113,7 @@ static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 /* @cost O(classes) per node; as tree_length */
 static void tree_border_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    int32_t border = tree_length(context, node, LUMIK_BORDER_WIDTH, 0);   /* read under a hairline too: a width from a param marks the record */
+    int32_t border = tree_length(context, node, LUMIK_BORDER_WIDTH, record->kind == TK_INPUT);   /* read under a hairline too: a width from a param marks the record; a field's edge is 1 px */
     record_set_border(record, (uint8_t) (tree_hairline(record) ? LUMILANG_PX(1) : tree_clamp(0, border, UINT8_MAX)));
 }
 

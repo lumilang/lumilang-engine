@@ -69,7 +69,8 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, lumiv_
 /* @cost O(classes) per node; as tree_length */
 static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    record_set_padding(r, tree_length(c, node, LUMIK_PADDING, 0));
+    int32_t inset = r->kind == TK_INPUT ? mm_milli_px(1500) : 0;   /* controls: a field's 1.5 mm */
+    record_set_padding(r, tree_length(c, node, LUMIK_PADDING, inset));
     record_set_gap(r, tree_length(c, node, LUMIK_GAP, s_tree.theme_gap));
     record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), ALIGN_START));
     record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
