@@ -115,7 +115,6 @@ LUMILANG_HOT_END
 #include "lumilang_set.inc"
 #include "lumilang_action.inc"
 #include "lumilang_hit.inc"
-#include "lumilang_zone.inc"
 #include "lumilang_drag.inc"
 #include "lumilang_trigger.inc"
 #include "lumilang_look.inc"
