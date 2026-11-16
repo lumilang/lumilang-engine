@@ -622,15 +622,15 @@ static bool look_lookup(void *user, const char *name, unsigned len, value_result
     return value_lookup(user, name, len, out);
 }
 
-/* A `while` entry's condition, the value string in its `state`, read now; `c` NULL on an interaction event, where a
- * key of the state reads as absent. @req FMT-29 */
+/* A `while` entry's condition, the value string in its `state`, read now; `c` NULL where no pass reads it (a press, a
+ * record's states moved), and then in the state the entry's own document holds: the screen's or a layer's. @req FMT-29 */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes */
 static bool look_holds(const ctx_t *c, const look_entry_t *en)
 {
     ctx_t at;
-    if (!c) {   /* a press: the state as the screen holds it, in the entry's scope and instance */
+    if (!c) {
         look_scope_t scope = s_look_record_scope();
-        at = screen_ctx(scope.fs);
+        at = doc_ctx(en->en.d, scope.fs);
         repeat_scope_swap(&at, &scope.rs);
         c = &at;
     }
