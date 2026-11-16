@@ -695,8 +695,6 @@ static int32_t tree_cell_offset(align_t fit, int32_t cell, int32_t size, int32_t
 /* Whether a row scrolls down alone, across its flow: a list's wrapping lines (tree_virt_add()). */
 static bool tree_scrolls_across(const tree_node_t *r) { return r->kind == TK_ROW && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == TF_SCROLL_Y; }
 
-static void tree_invalidate(const tree_node_t *record, int32_t grow);
-
 /* A scroller's content across or down: its shown children's far edge with their margins from its content's start, the
  * offset already in it (lv_obj_get_scroll_right() and _bottom() read the objects' the same way); `at` adds none. */
 /* @cost O(children) per layout; bounded: tree_next_shown skips hidden children only */
@@ -712,14 +710,14 @@ static int32_t tree_content_reach(const tree_node_t *record, const tree_flow_t *
 
 /* A scroller's content length on each axis it scrolls: `placed`, a flow's longest track, along its flow, else its
  * children's reach; a two-way one repaints whole where its other axis's moved (tree_relayout() compares the slot's). */
-/* @cost O(children) per layout of a scroller and axis; as tree_content_reach */
+/* @cost O(children + areas x areas) per layout of a scroller and axis; as tree_content_reach and tree_invalidate */
 static void tree_lengths_keep(tree_node_t *record, const tree_flow_t *flow, int32_t placed)
 {
     for (int down = 0; down < 2; down++) {
         if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) continue;
         tree_scroll_t *axis = tree_axis(record, down);
         int32_t length = placed >= 0 && flow->row != down ? placed : tree_content_reach(record, flow, down);
-        if (axis != &record->slot.scroller && axis->extent != length) tree_invalidate(record, 0);
+        if (axis != &record->slot.scroller && axis->extent != length) s_tree_looks.invalidate(record, 0);
         axis->extent = (int16_t) length;
     }
 }
