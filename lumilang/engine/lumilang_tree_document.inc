@@ -271,7 +271,7 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
 /* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
 /* Before a new tree replaces `screen`'s: each scroller with room kept in s_keep as the item it shows and the pixels
  * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
-/* @cost O(nodes + scrollers x (children + bytes)) per screen replace; as tree_first_in_view and tree_keep_key; bounded: s_keep holds <= LUMILANG_MAX_SCROLL_KEEP */
+/* @cost O(nodes + scrollers x (children + bytes)) per screen replace; as tree_first_in_view and tree_keep_key */
 static void tree_scroll_keep(lv_obj_t *screen)
 {
     tree_t *tree = tree_drawing(screen);
@@ -279,7 +279,10 @@ static void tree_scroll_keep(lv_obj_t *screen)
     tree_t *was = tree_enter(tree);
     ctx_t context = tree_ctx();
     uint32_t scrollers = 0;
-    for (uint16_t at = 0; at < s_tree.count && s_n_keep < LUMILANG_MAX_SCROLL_KEEP; at++) {
+    for (uint16_t at = 0; at < s_tree.count; at++) scrollers += tree_scrolls(&s_tree.n[at]);
+    s_keep = scrollers ? lumilang_malloc(scrollers * sizeof *s_keep) : NULL;   /* NULL is counted (lumilang_mem): no view kept */
+    scrollers = 0;
+    for (uint16_t at = 0; s_keep && at < s_tree.count; at++) {
         const tree_node_t *record = &s_tree.n[at];
         if (!tree_scrolls(record)) continue;
         uint32_t box = tree_keep_key(&context, at, scrollers++);
@@ -302,6 +305,7 @@ static void tree_scroll_keep(lv_obj_t *screen)
             if (child_at != TREE_NONE) kept->item = tree_keep_key(&context, child_at, place);
         }
     }
+    if (!s_n_keep) scroll_keep_free();
     tree_leave(was);
 }
 
@@ -330,8 +334,8 @@ static bool tree_control_set(ctx_t *context, uint16_t at, int32_t *shown)
 }
 
 /* Before a theme's build of the same document at the same state: each toggle, slider or arc the person set kept by
- * key in the slots the scrollers left, as a view is (tree_scroll_keep()). @req UI-61 */
-/* @cost O(nodes + controls x (bytes + names + len + depth)) per retheme; as tree_keep_key and tree_control_set; bounded: s_keep holds <= LUMILANG_MAX_SCROLL_KEEP */
+ * key after the views (tree_scroll_keep()), the keep grown by the screen's controls. @req UI-61 */
+/* @cost O(nodes + controls x (bytes + names + len + depth)) per retheme; as tree_keep_key and tree_control_set */
 static void tree_controls_keep(lv_obj_t *screen)
 {
     tree_t *tree = tree_drawing(screen);
@@ -339,17 +343,22 @@ static void tree_controls_keep(lv_obj_t *screen)
     tree_t *was = tree_enter(tree);
     ctx_t context = tree_ctx();
     uint32_t controls = 0;
+    for (uint16_t at = 0; at < s_tree.count; at++) controls += tree_control(&s_tree.n[at]);
+    scroll_pos_t *grown = controls ? lumilang_realloc(s_keep, (s_n_keep + controls) * sizeof *s_keep) : NULL;   /* NULL is counted (lumilang_mem): the state's values drawn */
+    if (grown) s_keep = grown;
+    controls = 0;
     int32_t shown;
-    for (uint16_t at = 0; at < s_tree.count && s_n_keep < LUMILANG_MAX_SCROLL_KEEP; at++) {
+    for (uint16_t at = 0; grown && at < s_tree.count; at++) {
         if (!tree_control(&s_tree.n[at])) continue;
         uint32_t key = tree_keep_key(&context, at, controls++);
         if (tree_control_set(&context, at, &shown)) s_keep[s_n_keep++] = (scroll_pos_t) { .box = key, .idx = KEPT_CONTROL, .off = shown };
     }
+    if (!s_n_keep) scroll_keep_free();
     tree_leave(was);
 }
 
 /* Control `at` (the `place`-th) shown as the person set it before the build, where a slot kept it. */
-/* @cost O(bytes + keeps + hosts + anims + areas x areas) per control; as tree_keep_key and tree_toggle_turn; bounded: keeps <= LUMILANG_MAX_SCROLL_KEEP */
+/* @cost O(bytes + keeps + areas x areas) per control; as tree_keep_key and tree_reading_moved */
 static void tree_control_restore(ctx_t *context, uint16_t at, uint32_t place)
 {
     uint32_t key = tree_keep_key(context, at, place);
@@ -358,7 +367,7 @@ static void tree_control_restore(ctx_t *context, uint16_t at, uint32_t place)
     if (kept == s_keep + s_n_keep) return;
     tree_reading_t *reading = tree_reading_of(at);
     if (!reading) {
-        if (kept->off != !!(s_tree.n[at].state & TST_CHECKED)) tree_toggle_turn(at, kept->off != 0);
+        s_tree.n[at].state = (uint8_t) (kept->off ? s_tree.n[at].state | TST_CHECKED : s_tree.n[at].state & ~TST_CHECKED);   /* at rest: a build eases nothing */
         return;
     }
     reading->value = kept->off;
@@ -387,7 +396,7 @@ static int32_t tree_kept_offset(ctx_t *context, uint16_t at, const scroll_pos_t 
 /* The screen's new tree, entered, as its build ends: each scroller that kept a view (tree_scroll_keep()) put back on
  * it, a list realised as it scrolls led by its item again, read with the build's own document and state; the views
  * kept are spent. @req HA-2 */
-/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to; bounded: keeps <= LUMILANG_MAX_SCROLL_KEEP */
+/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to */
 static void tree_scroll_restore(ctx_t *context)
 {
     uint32_t scrollers = 0, controls = 0;
@@ -406,7 +415,7 @@ static void tree_scroll_restore(ctx_t *context)
             tree_layout(at);
         } else tree_scroll_to(record, tree_kept_offset(context, at, kept));
     }
-    s_n_keep = 0;
+    scroll_keep_free();
 }
 
 

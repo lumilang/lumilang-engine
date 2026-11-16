@@ -1224,10 +1224,10 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
 }
 
 /* An empty screen, grounded by tree_ground(); `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
-/* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
+/* @cost O(nodes + scrollers x (children + bytes)) per build; as tree_scroll_keep */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
-    s_n_keep = 0;
+    scroll_keep_free();   /* a build refused before it read its keep */
     if (old) tree_scroll_keep(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
@@ -1548,7 +1548,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     if (retained_up()) {
-        lv_async_call(local_rebuild, s_keep);   /* not nested under the caller's stack; the same state, so what the person set stays */
+        lv_async_call(local_rebuild, &s_keep);   /* not nested under the caller's stack; the same state, so what the person set stays */
         return true;
     }
     recolour_t r = {from, to, n};

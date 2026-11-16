@@ -55,12 +55,20 @@ static int32_t s_safe_inset;
 /* ------------------------------------------- what survives a rebuild ------ */
 
 /* Each scrolling view kept as the item it showed and the pixels into it, by
- * tree_scroll_keep(). A fixed table, never per node. @req HA-2 */
-#define LUMILANG_MAX_SCROLL_KEEP 8
+ * tree_scroll_keep(), and a control the person set, by tree_controls_keep(): one
+ * block sized to the screen's scrollers and controls, freed as the build that
+ * reads it ends. @req HA-2 */
 #define KEY_BY_INDEX 1u           /* an `each` item with no key in state: its index */
 typedef struct { uint32_t box, item; int32_t idx, off; int16_t x, y; } scroll_pos_t;   /* x, y: a record's scroll is int16 (record_set_scroll) */
-static scroll_pos_t s_keep[LUMILANG_MAX_SCROLL_KEEP];
-static int s_n_keep;
+static scroll_pos_t *s_keep;
+static uint16_t s_n_keep;
+
+static void scroll_keep_free(void)
+{
+    free(s_keep);
+    s_keep = NULL;
+    s_n_keep = 0;
+}
 
 /* ------------------------------------- a refresh that changed nothing ----- */
 
