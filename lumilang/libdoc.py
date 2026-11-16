@@ -12,15 +12,22 @@ specialise.js), as every sender writes them.
 """
 import json
 from pathlib import Path
-from subprocess import run
+from subprocess import TimeoutExpired, run
 
 ROOT = Path(__file__).resolve().parent.parent
 LIB = ROOT / "lumilang" / "lib"
 
 
+NODE_SECONDS = 120   # a tool's longest answer: resolve of the largest corpus document takes about 2 s on a loaded node
+
+
 def _node(tool, args, feed=None):
-    """What node_modules/.bin/<tool> prints for `args`; a refusal stops the caller."""
-    done = run(["node", str(ROOT / "node_modules" / ".bin" / tool), *args], input=feed, capture_output=True, text=True)
+    """What node_modules/.bin/<tool> prints for `args`; a refusal, or no answer in NODE_SECONDS, stops the caller."""
+    try:
+        done = run(["node", str(ROOT / "node_modules" / ".bin" / tool), *args], input=feed, capture_output=True, text=True,
+                   timeout=NODE_SECONDS)
+    except TimeoutExpired:
+        raise SystemExit(f"{tool} {' '.join(args)} gave no answer in {NODE_SECONDS} s") from None
     if done.returncode:
         raise SystemExit(f"{tool} {' '.join(args)} refused:\n{done.stderr}")
     return done.stdout
