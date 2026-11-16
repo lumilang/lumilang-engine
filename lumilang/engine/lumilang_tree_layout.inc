@@ -728,22 +728,26 @@ static void tree_reach_keep(tree_node_t *record, const tree_flow_t *flow)
 /* @cost O(children) per layout; twice where the box scrolls (tree_reach_keep) */
 static void tree_place_box(tree_node_t *record, const tree_flow_t *flow)
 {
-    int32_t x = flow->cx - tree_offset(record, false), y = flow->cy - tree_offset(record, true);
-    for (uint16_t k = record->first; k != TREE_NONE; k = s_tree.n[k].next) {
-        tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q)) continue;
-        if (tree_floats(q)) {
-            tree_at_place(q, flow);
+    int32_t x = flow->cx, y = flow->cy;
+    if (tree_scrolls(record)) {
+        x -= tree_offset(record, false);
+        y -= tree_offset(record, true);
+    }
+    for (uint16_t child_at = record->first; child_at != TREE_NONE; child_at = s_tree.n[child_at].next) {
+        tree_node_t *child = &s_tree.n[child_at];
+        if (!tree_shown(child)) continue;
+        if (tree_floats(child)) {
+            tree_at_place(child, flow);
             continue;
         }
         if (record->kind == TK_ARC) {
-            tree_centre(q, flow, 0, 0);
+            tree_centre(child, flow, 0, 0);
             continue;
         }
-        q->x = (int16_t) x;
-        q->y = (int16_t) y;
+        child->x = (int16_t) x;
+        child->y = (int16_t) y;
     }
-    tree_reach_keep(record, flow);
+    if (tree_scrolls(record)) tree_reach_keep(record, flow);
 }
 
 /* A grid's placement: equal columns over the content's width, each shown child in the cell grid_place() gives it,
