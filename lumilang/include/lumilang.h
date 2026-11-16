@@ -302,27 +302,12 @@ bool lumilang_python_ready(void);
  *    check a document against for absurdity. What fits is the heap's to say
  *    (F110). lumilang_set_max_nodes() lowers it for a test or a harness; zero
  *    puts it back.
- *  - `lumilang_fit_nodes()` is the effective ceiling and it is the number a
- *    document should be written against. It is what is free right now, less
- *    the reserve, in average widgets - and asked with the app's own screen
- *    already up, which is when a refresh asks it, it is about *half* the
- *    stated ceiling. It also moves with the chrome: the bar's own widgets come
- *    out of this pool, so a panel in `nav: gesture` carries about 9% more
- *    document than the same panel in `nav: buttons`.
- *    lumilang_load() builds the replacement screen before
- *    deleting the one it replaces, so a document redrawing itself is charged
- *    against a pool that still holds the copy on the glass. That ordering is
- *    what makes a refusal survivable and this is its price.
- *  - the per-kind cost below, which is what the check actually spends. One
- *    number for every widget was twice what a label costs and less than a
- *    slider costs; lumilang_budget.inc's node_bytes() has the measurements.
+ *  - `lumilang_fit_nodes()` is that ceiling while the pool holds the records'
+ *    own charge (the screen and its draw; no widget lives in the pool), and
+ *    0 when it does not: what a document of any size may count on now.
  */
 /* A 32-bit board's charge, or a 64-bit build's (the host tier): pointers, and so LVGL's objects, differ. */
 #define LUMILANG_BYTES(b32, b64) (UINTPTR_MAX > 0xffffffffu ? (b64) : (b32))
-#define LUMILANG_NODE_BYTES_MIN      LUMILANG_BYTES(240, 384)   /* the cheapest widget: a bare spacer */
-#define LUMILANG_NODE_BYTES_TYPICAL  LUMILANG_BYTES(352, 576)   /* the average one in this tree       */
-#define LUMILANG_NODE_BYTES_MAX      LUMILANG_BYTES(656, 896)   /* the dearest: a styled slider       */
-#define LUMILANG_SCREEN_BYTES        LUMILANG_BYTES(192, 512)   /* the screen a document is built on  */
 #define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
 /* The widgets one screen builds at most, on every board: a widget is one record in LumiLang's heap, and one tree indexes
  * at most this many (an int16 in `press` and `scroller`; lumilang_tree.inc's TREE_MAX). What fits is the heap's to say,
