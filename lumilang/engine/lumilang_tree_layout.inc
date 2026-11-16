@@ -687,7 +687,7 @@ static int32_t tree_cell_offset(align_t fit, int32_t cell, int32_t size, int32_t
 /* Whether a row scrolls down alone, across its flow: a list's wrapping lines (tree_virt_add()). */
 static bool tree_scrolls_across(const tree_node_t *r) { return r->kind == TK_ROW && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == TF_SCROLL_Y; }
 
-static void tree_bar_invalidate(const tree_node_t *r);
+static void tree_bar_invalidate(const tree_node_t *record);
 
 /* A scroller's content length along x or down kept; one off its slot repaints its bar where it moved (tree_relayout()
  * compares the slot's). */
