@@ -491,15 +491,15 @@ static bool tree_strips_pay(const lv_area_t *from, const lv_area_t *to, int32_t 
 static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (r->kind > TK_SPACER) return 0;
-    int32_t reach = edge_reach(record_get_radius(r), tree_border_width(r), was, now);
-    if (!reach || !tree_strips_pay(was, now, reach) || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER)
-        || tree_focus_ringed(at) || (s_tree.fades & TREE_SCALES)) return 0;
+    if (r->kind > TK_SPACER || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || tree_focus_ringed(at)
+        || (s_tree.fades & TREE_SCALES)) return 0;
     const tree_paint_t *keys = tree_paint_of(r);
 #if LUMILANG_FILL
     if (keys && keys->fill) return 0;
 #endif
-    return keys && !grad_holds(keys->ramp, was, now) ? 0 : reach;
+    if (keys && !grad_holds(keys->ramp, was, now)) return 0;
+    int32_t reach = edge_reach(record_get_radius(r), tree_border_width(r), was, now);
+    return reach && tree_strips_pay(was, now, reach) ? reach : 0;
 }
 
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
@@ -514,7 +514,8 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
     lv_area_increase(now, reach, reach);
     if (was) {
         lv_area_increase(was, reach, reach);
-        int32_t edge = shadow ? 0 : tree_edge_reach(at, was, now);
+        bool apart = was->x1 > now->x2 || now->x1 > was->x2 || was->y1 > now->y2 || now->y1 > was->y2;   /* strips >= both boxes */
+        int32_t edge = shadow || apart ? 0 : tree_edge_reach(at, was, now);
         lv_area_t strip[4];
         int strips = edge ? edge_strips(was, now, edge, strip) : 0;
         for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
