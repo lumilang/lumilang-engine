@@ -220,6 +220,8 @@ static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const
 static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (!tree_painted(record)) return false;
+    resolve_node_classes(context, node);
+    if (!context->n_cls && !record_get_paint(record)) return false;   /* no class: no key to read, no block to let go */
     tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
     tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL
@@ -235,7 +237,6 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
         read.keys.border = token_of(value);
         read.keys.flags |= TP_BORDER_COLOR;
     }
-    resolve_node_classes(context, node);
     for (int class_index = 0; class_index < context->n_cls; class_index++) tree_paint_class(context, cls_node(context, class_index), &read);
     if (record->kind == TK_LABEL) read.keys.flags &= (uint8_t) ~TP_HAIRLINE;   /* a label is text, not a card: no hairline stands in for its depth (UI-11) */
     lv_opa_t box_opacity = tree_paint_opacity(context, record, &read);
