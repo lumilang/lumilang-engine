@@ -71,7 +71,7 @@ static bool tree_layers_add(ctx_t *c)
         int anchor = lumiv_is_str(word) ? lumiv_vocab(word) : (int) LUMIVV_CENTER;
         bool edge = anchor == LUMIVV_TOP || anchor == LUMIVV_BOTTOM || anchor == LUMIVV_FILL;
         int scrim = tree_layer_part(layer, TREE_NONE, width, height);
-        int sheet = scrim < 0 ? -1 : tree_layer_part(layer, (uint16_t) scrim, (int16_t) (TS_PCT - (edge ? 100 : 80)), (int16_t) (anchor == LUMIVV_FILL ? TS_PCT - 100 : TS_HUG));
+        int sheet = scrim < 0 ? -1 : tree_layer_part(layer, (uint16_t) scrim, (int16_t) (TS_PCT - (edge ? 10000 : 8000)), (int16_t) (anchor == LUMIVV_FILL ? TS_PCT - 10000 : TS_HUG));
         if (sheet < 0) return false;
         tree_node_t *over = &s_tree.n[scrim];
         over->w = width;
