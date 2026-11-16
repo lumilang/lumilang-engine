@@ -106,12 +106,17 @@ static void tree_inv(const lv_area_t *a)
     else lv_inv_area(NULL, a);
 }
 
-/* The ground the tree's object lays under its records, style_ground()'s: its colour, its box, and its opacity returned. */
+/* @lv-obj-del SG1 style_ground: lv_obj_set_style_bg_color lv_obj_set_style_bg_opa lv_obj_set_style_text_color -> tree_ground */
+/* @lv-obj-del SG1 style_ground: lv_obj_set_style_text_font lv_obj_get_parent lv_obj_set_style_border_width -> tree_ground */
+/* @lv-obj-del SG1 style_ground: lv_obj_set_style_radius lv_obj_set_style_pad_all lv_obj_remove_flag -> tree_ground */
+/* @lv-obj-del SG1 tree_ground.arm: lv_obj_get_style_bg_color lv_obj_get_coords lv_obj_get_style_bg_opa -> tree_ground */
+/* The ground under the tree's records, its colour, box and opacity: the theme's background over the glass for a
+ * screen, none for the layers' plane. No object holds it. */
 static lv_opa_t tree_ground(lv_color_t *colour, lv_area_t *box)
 {
-    *colour = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
-    lv_obj_get_coords(s_tree.root, box);
-    return lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
+    *colour = token_by_id(LUMIVV_BG);
+    *box = surface_area();
+    return tree_contained(&s_tree) ? LV_OPA_TRANSP : LV_OPA_COVER;
 }
 
 /* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,
@@ -228,13 +233,12 @@ static int layer_cover(void)
     return -1;
 }
 
-/* The entered sheet's container moved or resized since its records were laid out (a pane under its scrolled track, a
- * turned display): laid out again in its box. LVGL repaints the container's boxes, before and after, itself. */
+/* The entered layer's room, the glass, changed since its records were laid out (a turned display): laid out again. */
 /* @cost O(nodes x depth) per move; as tree_layout_all, only when the box moved */
 static void tree_container_follow(void)
 {
-    lv_area_t now, *room = sheet_room(s_tree.doc);
-    lv_obj_get_content_coords(s_tree.root, &now);
+    /* @lv-obj-del SF1 tree_container_follow.arm: lv_obj_get_content_coords -> surface_area */
+    lv_area_t now = surface_area(), *room = sheet_room(s_tree.doc);
     if (!room || !memcmp(&now, room, sizeof now)) return;
     *room = now;
     tree_layout_all();
@@ -527,16 +531,12 @@ static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
     return last;
 }
 
-/* One refresh of the record screen, at the REFR_START of a frame of LumiLang's clock (refresh_frame_cb): the layouts of
- * the screen and the display's layers, the areas LVGL was asked for and this file's, joined, each drawn band by band
- * and flushed. */
+/* One refresh of the record screen, at the REFR_START of a frame of LumiLang's clock (refresh_frame_cb): the areas LVGL
+ * was asked for and this file's, joined, each drawn band by band and flushed. */
 /* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_area */
 static void tree_refresh(lv_display_t *d)
 {
-    lv_obj_update_layout(d->act_scr);
-    lv_obj_update_layout(d->bottom_layer);
-    lv_obj_update_layout(d->top_layer);
-    lv_obj_update_layout(d->sys_layer);
+    /* @lv-obj-del UL1 tree_refresh.arm: lv_obj_update_layout*4 -> none */
     bool joined[TREE_INV_MAX] = { false };
     int last = tree_refr_collect(d, joined);
     if (last < 0) return;

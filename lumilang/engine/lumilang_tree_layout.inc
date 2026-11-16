@@ -1012,13 +1012,13 @@ static void tree_layout(uint16_t at)
 }
 
 /* A document root's box: its own size against its room (`fill` is the room), placed where it floats. The room is the
- * screen above the bar, or a sheet's container's content box (its slot keeps it: tree_container_follow). */
+ * screen above the bar, or the whole glass for a layer (its slot keeps it: tree_container_follow). */
 /* @cost O(nodes x depth) per layout; as tree_measure */
 static void tree_root_size(void)
 {
     tree_node_t *root = &s_tree.n[0];
     lv_area_t room = { 0, 0, surface_width() - 1, surface_height() - s_bar_inset - 1 };
-    if (tree_contained(&s_tree)) surface_room(s_tree.root, &room);
+    if (tree_contained(&s_tree)) room = surface_area();
     room.x1 += s_tree.page_shift;   /* a page drag: a layout while the finger is down keeps the screen under it */
     room.x2 += s_tree.page_shift;
     int32_t room_width = room.x2 - room.x1 + 1, room_height = room.y2 - room.y1 + 1;
