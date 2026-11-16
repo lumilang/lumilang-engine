@@ -69,6 +69,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TS_FILL (-2)
 #define TS_PCT (-1000)
 
+/* A scroller's offset along one axis and its content's length there. */
+typedef struct { int16_t scroll, extent; } tree_scroll_t;
+
 /* One drawn node: 68 B on a 32-bit target (wasm32), 72 B on a 64-bit host, looks and blocks outside it. */
 typedef struct {
     uint16_t node, scope;              /* the document node and the scope it is read in */
@@ -91,7 +94,7 @@ typedef struct {
     union {                            /* by kind, never two at once */
         char *text;                    /* lumilang_malloc'd: a label's, a button's, an arc's, an image's caption (TREE_IMAGE_CAPTION) */
         const lv_image_dsc_t *picture; /* an image's */
-        struct { int16_t scroll, extent; } scroller;   /* a box's, a row's or a col's offset along its axis, its content's length */
+        tree_scroll_t scroller;        /* a box's, a row's or a col's along the axis a drag moves (tree_axis()) */
         int16_t value;                 /* a slider's value in steps from min */
     } slot;
     /* layout: */

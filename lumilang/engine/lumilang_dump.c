@@ -118,9 +118,8 @@ static void dump_row_body(const lumilang_dump_record_t *row, row_form_t form, FI
     bool in_template = form == ROW_TEMPLATE;
     char grid[24], pos[112] = "";
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
-    const int32_t down = !row->down_still, room = row->scroll_max - row->scroll_at;
-    const int32_t at[2] = { row->scroll_at, row->scroll_at * down }, left[2] = { room, room * down };
-    if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);   /* a record's one axis, or a caption's resting two */
+    const int32_t at[2] = { row->scroll_at, row->down_at }, left[2] = { row->scroll_max - row->scroll_at, row->down_max - row->down_at };
+    if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);
     char live[288] = ",\"state\":[";   /* the states a recycled row could carry wrongly, a focused row's ring, a list's window and a row's item */
     const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },
                                                                { row->dragging, "dragging" }, { row->edited, "edited" } };

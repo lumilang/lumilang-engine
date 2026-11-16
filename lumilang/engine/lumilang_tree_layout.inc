@@ -646,28 +646,6 @@ static void tree_at_place(tree_node_t *q, const tree_flow_t *f)
     tree_centre(q, f, dx, dy);
 }
 
-/* A box's or a button's children at its content's start, as the objects stack them (a button centres its own text,
- * not its children), one with `at` where that puts it; an arc's centred, as lv_obj_center() puts them (shapes). */
-/* @cost O(children) per layout */
-static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
-{
-    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
-        tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q)) continue;
-        if (tree_floats(q)) {
-            tree_at_place(q, f);
-            continue;
-        }
-        if (r->kind == TK_ARC) {
-            tree_centre(q, f, 0, 0);
-            continue;
-        }
-        q->x = (int16_t) f->cx;
-        q->y = (int16_t) f->cy;
-    }
-}
-
-
 /* The next shown child after `k` its flow places, or TREE_NONE. */
 /* @cost O(children) per call; bounded: skips hidden children and routed lines only */
 static uint16_t tree_next_shown(uint16_t k)
@@ -706,36 +684,72 @@ static int32_t tree_cell_offset(align_t fit, int32_t cell, int32_t size, int32_t
     return fit == ALIGN_END ? cell - size - after : before;
 }
 
-/* Whether a row scrolls down, across its flow (`scroll: y` on a row: its wrapped tracks, or its one track's height); a
- * row scrolling `both` scrolls along it alone. */
+/* Whether a row scrolls down alone, across its flow: a list's wrapping lines (tree_virt_add()). */
 static bool tree_scrolls_across(const tree_node_t *r) { return r->kind == TK_ROW && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == TF_SCROLL_Y; }
 
-/* A row's content down its box where it scrolls across its flow: its shown children's far edge with their margins, from
- * the content's start at no offset (lv_obj_get_scroll_bottom() reads the objects' the same way). */
-/* @cost O(children) per layout; bounded: tree_next_shown skips hidden children only */
-static int32_t tree_reach_down(const tree_node_t *r, const tree_flow_t *f)
+static void tree_length_keep(tree_node_t *r, bool down, int32_t length)
 {
-    int32_t reach = 0;
+    tree_scroll_t *axis = tree_axis(r, down);
+    if (axis) axis->extent = (int16_t) length;
+}
+
+/* A scroller's content across or down: its shown children's far edge with their margins, from the content's start at
+ * no offset (lv_obj_get_scroll_right() and _bottom() read the objects' the same way); one placed by `at` floats. */
+/* @cost O(children) per layout; bounded: tree_next_shown skips hidden children only */
+static int32_t tree_scroll_reach(const tree_node_t *r, const tree_flow_t *f, bool down)
+{
+    int32_t reach = 0, start = (down ? f->cy : f->cx) - tree_offset(r, down);
     for (uint16_t k = tree_first_shown(r); k != TREE_NONE; k = tree_next_shown(k)) {
         const tree_node_t *q = &s_tree.n[k];
-        if (!tree_floats(q)) reach = LV_MAX(reach, q->y + q->h + tree_margin(q, 2) - (f->cy - record_get_scroll(r)));
+        if (!tree_floats(q)) reach = LV_MAX(reach, (down ? q->y + q->h : q->x + q->w) + tree_margin(q, down ? 2 : 1) - start);
     }
     return reach;
 }
 
-/* A scroller's content length kept once its children are placed: `longest`, its longest track along the flow, or a
- * row's reach down where it scrolls across. */
-/* @cost O(children) per layout; as tree_reach_down */
-static void tree_extent_keep(tree_node_t *r, const tree_flow_t *f, int32_t longest)
+/* A flow's content length on each axis it scrolls: `placed`, its longest track, along it, its children's reach across. */
+/* @cost O(children) per layout; as tree_scroll_reach */
+static void tree_flow_keep(tree_node_t *r, const tree_flow_t *f, int32_t placed)
 {
-    if (tree_scrolls_across(r)) record_set_extent(r, (int16_t) tree_reach_down(r, f));
-    else if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) record_set_extent(r, (int16_t) longest);
+    tree_length_keep(r, !f->row, placed);
+    if (r->flags & (f->row ? TF_SCROLL_Y : TF_SCROLL_X)) tree_length_keep(r, f->row, tree_scroll_reach(r, f, f->row));
+}
+
+/* A box's or a grid's content length on each axis it scrolls, once its children are placed. */
+/* @cost O(children) per layout and axis it scrolls; as tree_scroll_reach */
+static void tree_reach_keep(tree_node_t *r, const tree_flow_t *f)
+{
+    for (int down = 0; down < 2; down++)
+        if (r->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X)) tree_length_keep(r, down, tree_scroll_reach(r, f, down));
+}
+
+/* A box's or a button's children at its content's start less its scroll, as the objects stack them (a button centres
+ * its own text, not its children), one with `at` where that puts it; an arc's centred, as lv_obj_center() puts them
+ * (shapes). */
+/* @cost O(children) per layout; twice where the box scrolls (tree_reach_keep) */
+static void tree_place_box(tree_node_t *r, const tree_flow_t *f)
+{
+    int32_t x = f->cx - tree_offset(r, false), y = f->cy - tree_offset(r, true);
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
+        tree_node_t *q = &s_tree.n[k];
+        if (!tree_shown(q)) continue;
+        if (tree_floats(q)) {
+            tree_at_place(q, f);
+            continue;
+        }
+        if (r->kind == TK_ARC) {
+            tree_centre(q, f, 0, 0);
+            continue;
+        }
+        q->x = (int16_t) x;
+        q->y = (int16_t) y;
+    }
+    tree_reach_keep(r, f);
 }
 
 /* A grid's placement: equal columns over the content's width, each shown child in the cell grid_place() gives it,
  * as wide as its cell where it stretches; then the rows (tree_grid_rows), each child as high as its row where it
  * stretches, else placed in the cell by the grid's alignment. A stretch is the cell's size whatever a bound says. The tracks start at the content's start, less the offset of a grid that scrolls down its rows. */
-/* @cost O(nodes x depth) per layout; as tree_grid_rows; the children walked twice, a third time where the grid scrolls (tree_reach_down); bounded: tree_measure walks each child's subtree, together the grid's */
+/* @cost O(nodes x depth) per layout; as tree_grid_rows; the children walked twice, once more per axis it scrolls (tree_reach_keep); bounded: tree_measure walks each child's subtree, together the grid's */
 static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
 {
     int columns = tree_lay(r)->columns;
@@ -748,19 +762,18 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
             q->w = (int16_t) (tree_tracks_span(width, widths.placed_column, widths.span, record_get_gap(r)) - tree_margin_sum(q, true));
     }
     int rows = tree_grid_rows((uint16_t) (r - s_tree.n), f->ch, height);
-    bool scrolls = r->flags & TF_SCROLL_Y;
-    int32_t top = f->cy - (scrolls ? record_get_scroll(r) : 0);
+    int32_t left = f->cx - tree_offset(r, false), top = f->cy - tree_offset(r, true);
     for (uint16_t k = tree_cell_walk(r, TREE_NONE, columns, &cells); k != TREE_NONE; k = tree_cell_walk(r, k, columns, &cells)) {
         tree_node_t *q = &s_tree.n[k];
         int placed_row = LV_MIN(cells.placed_row, rows - 1);
         int32_t cell_w = tree_tracks_span(width, cells.placed_column, cells.span, record_get_gap(r)), cell_h = height[placed_row];
         q->h = (int16_t) (tree_cell_fit(q, false) == ALIGN_STRETCH ? cell_h - tree_margin_sum(q, false) : tree_measure(k, false, f->ch));
-        q->x = (int16_t) (f->cx + tree_track_start(width, cells.placed_column, record_get_gap(r))
+        q->x = (int16_t) (left + tree_track_start(width, cells.placed_column, record_get_gap(r))
                           + tree_cell_offset(tree_cell_fit(q, true), cell_w, q->w, tree_margin(q, 3), tree_margin(q, 1)));
         q->y = (int16_t) (top + tree_track_start(height, placed_row, record_get_gap(r))
                           + tree_cell_offset(tree_cell_fit(q, false), cell_h, q->h, tree_margin(q, 0), tree_margin(q, 2)));
     }
-    if (scrolls) record_set_extent(r, (int16_t) tree_reach_down(r, f));
+    tree_reach_keep(r, f);
 }
 
 /* lv_flex's one-item fallback in a wrapping flow: a weight whose minimum alone is past the room is a track of its own,
@@ -938,8 +951,8 @@ __attribute__((noinline)) static int32_t tree_virt_place(const tree_virt_t *v, c
 /* lv_flex's placement: the children broken into tracks (one unless `wrap`), the tracks placed across by `align`
  * (start when unstated, and start on a container hugging across its flow) with the gap between them, each child in its
  * track by `align` (centred when unstated, on lv_flex.c's even track), `justify` along the flow; a scroller's offset
- * applied along the flow, or to a row's tracks where it scrolls down across it. */
-/* @cost O(children) per layout; the children walked twice, once per pass over the tracks, and once more where a row scrolls down (tree_reach_down); bounded: tree_track reads each child once a pass */
+ * along the flow to the children and across it to the tracks, on each axis it scrolls. */
+/* @cost O(children) per layout; the children walked twice, once per pass over the tracks, and once more where it scrolls across its flow (tree_scroll_reach); bounded: tree_track reads each child once a pass */
 /* @lv-obj-del D2b runs_gap: lv_obj_get_style_pad_column lv_obj_get_style_pad_row -> tree_place_flow */
 /* @lv-obj-del D2b runs_track_place: lv_obj_get_style_height lv_obj_get_style_width lv_obj_get_style_flex_track_place -> tree_place_flow */
 /* @lv-obj-del D2b runs_lay: lv_obj_get_content_coords lv_obj_get_style_flex_main_place lv_obj_get_style_flex_cross_place -> tree_place_flow */
@@ -956,14 +969,14 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
     runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
     track_gap += record_get_gap(r);
-    bool down = tree_scrolls_across(r);
-    int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? record_get_scroll(r) : 0;
     const tree_virt_t *v = tree_virt_measured(r);
-    int32_t lead = 0, length = v ? tree_virt_place(v, r, &lead) : 0;   /* lead: the window's first line, down a wrapping list's lines */
-    int32_t start0 = (f->row ? f->cx : f->cy) - (down ? 0 : shift - lead);
-    int32_t placed = tree_place_tracks(r, f, first, room, start0, track_at - (down ? shift - lead : 0), track_gap, cross);
+    int32_t lead = 0, length = v ? tree_virt_place(v, r, &lead) : 0;   /* lead: the window's first line, on its slot's axis */
+    int32_t along = tree_offset(r, !f->row), across = tree_offset(r, f->row);
+    if (tree_scroll_down(r) == f->row) across -= lead;
+    else along -= lead;
+    int32_t placed = tree_place_tracks(r, f, first, room, (f->row ? f->cx : f->cy) - along, track_at - across, track_gap, cross);
     if (v) record_set_extent(r, (int16_t) length);   /* the whole list's, not its window's reach */
-    else tree_extent_keep(r, f, placed);
+    else tree_flow_keep(r, f, placed);
 }
 
 /* The content width a label of more than one line was given, kept for the next measure of its height: -1 for none,
