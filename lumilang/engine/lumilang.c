@@ -1035,6 +1035,12 @@ int lumilang_fast_debug(int *eases)
     return s_screen_described ? 0 : -1;
 }
 
+/* Test-only (test_lumilang_shapes): `area` marked on the glass's list as the ground and the layers mark one. @req UI-92 */
+void lumilang_dirty_debug(const lv_area_t *area)
+{
+    surface_dirty(area);
+}
+
 #if LUMILANG_TEST_COUNTERS
 /* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
 /* @cost O(trees x looks) per call; test-only, as tlook_debug */
@@ -2040,8 +2046,7 @@ bool lumilang_display_size(int *width, int *height)
 
 void lumilang_redraw(void)
 {
-    int width, height;
-    if (lumilang_display_size(&width, &height)) lv_inv_area(NULL, &(lv_area_t) { 0, 0, width - 1, height - 1 });
+    surface_dirty_glass();
 }
 
 /* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per call; as refresh_frame_cb */

@@ -11,11 +11,10 @@
 
 #include "lumilang_dump.h"   /* the record dump hook */
 
-#define TREE_NONE 0xFFFFu
+#define TREE_NONE SURFACE_NO_RECORD
 #define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
 _Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() states the records' own ceiling (CAP-1)");
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
-#define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_LEAF __attribute__((noinline))   /* off tree_draw()'s frame, which recurses a record level each */
@@ -143,9 +142,8 @@ typedef struct tree_s {
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
     lv_timer_t *timer;                 /* the looks' heartbeat */
-    lv_area_t *inv, *sync;             /* held while this tree owns the refresh (tree_refr_own), each from its first use: the dirty areas of the next refresh (tree_inv_room), and what the last one drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
-    uint8_t n_inv, n_sync;             /* <= TREE_INV_MAX */
-    uint8_t cap_inv, cap_sync;         /* the areas each list has room for */
+    lv_area_t *sync;                   /* held while this tree owns the refresh (tree_refr_own), from its first use: what the last refresh drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
+    uint8_t n_sync, cap_sync;          /* <= TREE_INV_MAX; the areas it has room for */
     /* trees: */
     struct tree_s *next;               /* the trees alive, the newest first */
     const luminode_doc_t *doc;            /* the document its records read; its entry points wait until that is the one held */
@@ -158,8 +156,7 @@ typedef struct tree_s {
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
     tree_page_t page_mark;             /* how far its lists had come before `page` showed */
-    uint16_t inv_from;                 /* refresh: the deepest record holding each record a dirty area is a paint area of (tree_inv_keep()), where tree_hider() starts; in the room ahead of `lay` */
-    uint16_t fill_from;                /* paint: the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet; in the same room */
+    uint16_t fill_from;                /* paint: the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet; in the room ahead of `lay` */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
