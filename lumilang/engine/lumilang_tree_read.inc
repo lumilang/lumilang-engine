@@ -172,13 +172,41 @@ static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node)
     return was != r->state;
 }
 
-/* `hidden`, as truthy; whether it moved. */
-/* @cost O(texts + instr) per read; as truthy */
+#define TREE_PAGE_SHOWS 4u   /* the pages a walk or a build shows as its last steps; one more shows where it meets it */
+static uint16_t s_page_shows[TREE_PAGE_SHOWS];
+static uint8_t s_page_show_count;
+
+/* Whether record `at` is a page (page_of) queued to show as a walk's or a build's last steps; false: none, or full. */
+/* @cost O(len) per call; as page_of */
+static __attribute__((noinline)) bool tree_page_queue(uint16_t at, lumiv_t node)
+{
+    page_t page;
+    if (s_page_show_count >= TREE_PAGE_SHOWS || !page_of(node, &page)) return false;
+    s_page_shows[s_page_show_count++] = at;
+    return true;
+}
+
+/* Whether the build, at record `r` that its `hidden` shows, leaves it unbuilt for tree_pages_show(): a page of a
+ * screen's tree (page_of), not the root, nor in a repeat instance or a list's row, nor under a trial or a show. */
+/* @cost O(len) per call; as tree_page_queue */
+static bool tree_page_later(const ctx_t *c, const tree_node_t *r, lumiv_t node)
+{
+    return !(r->bound & (TREE_READS_HIDDEN | TREE_UNBUILT) || s_tree_trial || s_tree_showing || r == s_tree.n || !c->record
+             || c->in_repeat || c->scope.d)
+        && tree_page_queue((uint16_t) (r - s_tree.n), node);
+}
+
+/* `hidden`, as truthy; whether it moved. A page the build meets shown reads as hidden (tree_page_later). */
+/* @cost O(texts + instr + len) per read; as truthy and tree_page_later */
 static bool tree_hidden(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t hv = P(c, node, LUMIK_HIDDEN);
     bool was = r->flags & TF_HIDDEN, hidden = lumiv_ok(hv) && (lumiv_is_true(hv) || truthy(c, hv));
-    if (state_binding(hv) || expr_reads(c, hv)) { r->flags |= TF_DYN; r->bound |= TREE_READS_HIDDEN; }
+    if (state_binding(hv) || expr_reads(c, hv)) {
+        hidden = hidden || tree_page_later(c, r, node);
+        r->flags |= TF_DYN;
+        r->bound |= TREE_READS_HIDDEN;
+    }
     r->flags = (uint8_t) (hidden ? r->flags | TF_HIDDEN : r->flags & ~TF_HIDDEN);
     return was != hidden;
 }
