@@ -394,16 +394,15 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
 }
 
 /* A `line`'s tick/resize re-evaluation
- * (lumilang_line_frame.inc) has no ctx_t of its own and reads the screen's live
- * state (live_state_doc()) instead. Both triggers
+ * (lumilang_line_frame.inc) has no ctx_t of its own and reads the screen's
+ * state (s_state_owned) instead. Both triggers
  * recompute EVERY dynamic run on the line: through a flat state lookup, a
  * binding name read 0 on every frame once another point used `progress` or
  * a geometry name. @req UI-43 @req UI-51 */
 /* @cost O(names) per read; names = state names (turntable 22), as lumiv_get_name and lumis_state_num */
 static bool lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i, const char *name, unsigned len, float *out)
 {
-    const luminode_doc_t *live = live_state_doc();
-    lumiv_t state = live ? lumiv_of(live, luminode_root(live)) : lumiv_none();
+    lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
     bool local = false;
     if (!s_scopes_owned) return false;   /* no screen: nothing to read */
     if (lumiv_ok(binding)) {

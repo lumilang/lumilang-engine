@@ -292,13 +292,24 @@ static const uint8_t PAINT_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9,
 /* RGB565 mixing as LVGL's own blend does it (lv_draw_sw_blend_to_rgb565.c), each channel rounded by `dither`, the
  * pixel's ordered threshold (1..31 of 32) in each packed channel, or down at 0: a changing alpha (a glow) dithered
  * never bands, and a channel moves by at most one level. @req UI-134 */
+#define RAST_SPREAD 0x7E0F81FU   /* RGB565's channels spread apart in 32 bits, each with room for its product */
+
+static inline __attribute__((always_inline)) uint32_t rast_spread(uint16_t c)
+{
+    return (c | ((uint32_t) c << 16)) & RAST_SPREAD;
+}
+
+/* `bg` mixed toward the spread colour `f` by weight `m` (0..32); equal colours give `bg` back at any dither. */
+static inline __attribute__((always_inline)) uint16_t rast_mix_spread(uint32_t f, uint16_t bg, uint32_t m, uint32_t dither)
+{
+    uint32_t b = rast_spread(bg), res = ((((f - b) * m + dither) >> 5) + b) & RAST_SPREAD;
+    return (uint16_t) ((res >> 16) | res);
+}
+
 static inline uint16_t rast_mix565d(uint16_t fg, uint16_t bg, lv_opa_t a, uint32_t dither)
 {
     if (fg == bg) return fg;
-    uint32_t m = ((uint32_t) a + 4) >> 3;
-    uint32_t b = (bg | ((uint32_t) bg << 16)) & 0x7E0F81FU, f = (fg | ((uint32_t) fg << 16)) & 0x7E0F81FU;
-    uint32_t res = ((((f - b) * m + dither) >> 5) + b) & 0x7E0F81FU;
-    return (uint16_t) ((res >> 16) | res);
+    return rast_mix_spread(rast_spread(fg), bg, ((uint32_t) a + 4) >> 3, dither);
 }
 
 static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a) { return rast_mix565d(fg, bg, a, 0); }
@@ -330,10 +341,14 @@ static void rast_span_565(uint8_t *row, int32_t n, uint16_t c, lv_opa_t a, bool 
         if (n & 1) p[n - 1] = cs;
         return;
     }
+    uint32_t f = rast_spread(c), m = ((uint32_t) a + 4) >> 3;   /* the span's colour and weight, once */
+    if (!swap) {   /* an edge's pixels, most of all: no byte order to test a pixel */
+        for (int32_t i = 0; i < n; i++) p[i] = rast_mix_spread(f, p[i], m, 0);
+        return;
+    }
     for (int32_t i = 0; i < n; i++) {
-        uint16_t bg = swap ? (uint16_t) ((p[i] >> 8) | (p[i] << 8)) : p[i];
-        uint16_t v = rast_mix565(c, bg, a);
-        p[i] = swap ? (uint16_t) ((v >> 8) | (v << 8)) : v;
+        uint16_t v = rast_mix_spread(f, (uint16_t) ((p[i] >> 8) | (p[i] << 8)), m, 0);
+        p[i] = (uint16_t) ((v >> 8) | (v << 8));
     }
 }
 
@@ -461,12 +476,12 @@ static inline __attribute__((always_inline)) void rast_span_plain(const rast_tar
     if (a <= LV_OPA_MIN) return;
     uint16_t *pixels = t->row565 + x;
     bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
-    if (n >= 16 || swap) {   /* as rast_span_565() writes it: a byte-swapped panel's pixels too */
+    if (n >= 16 || swap || a < LV_OPA_MAX) {   /* as rast_span_565() writes it: a byte-swapped panel's pixels too, and every mix */
         rast_span_565((uint8_t *) pixels, n, t->c16, a, swap);
         return;
     }
     PIXEL_METER_SPAN(n);
-    for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = a >= LV_OPA_MAX ? t->c16 : rast_mix565(t->c16, pixels[pixel], a);
+    for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = t->c16;
 }
 
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
