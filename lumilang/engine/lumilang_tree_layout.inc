@@ -715,13 +715,13 @@ static int32_t tree_content_reach(const tree_node_t *record, const tree_flow_t *
 /* @cost O(children) per layout of a scroller and axis; as tree_content_reach */
 static void tree_lengths_keep(tree_node_t *record, const tree_flow_t *flow, int32_t placed)
 {
-    bool down = tree_scroll_down(record);
-    record_set_extent(record, (int16_t) (placed >= 0 && flow->row != down ? placed : tree_content_reach(record, flow, down)));
-    if (!tree_scrolls_both(record)) return;
-    tree_scroll_t *other = tree_other(record);
-    int32_t length = placed >= 0 && flow->row == down ? placed : tree_content_reach(record, flow, !down);
-    if (other->extent != length) tree_invalidate(record, 0);
-    other->extent = (int16_t) length;
+    for (int down = 0; down < 2; down++) {
+        if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) continue;
+        tree_scroll_t *axis = tree_axis(record, down);
+        int32_t length = placed >= 0 && flow->row != down ? placed : tree_content_reach(record, flow, down);
+        if (axis != &record->slot.scroller && axis->extent != length) tree_invalidate(record, 0);
+        axis->extent = (int16_t) length;
+    }
 }
 
 /* A box's or a button's children at its content's start, as the objects stack them (a button centres its own text,
