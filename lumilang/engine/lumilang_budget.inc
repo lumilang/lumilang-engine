@@ -84,16 +84,59 @@ static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
 
 static void cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
+/* An `ease` keeps one LVGL animation in the pool while it sweeps: lv_anim_start()'s list node, lv_anim_t (136 B on the
+ * 64-bit host, 96 B on esp32c3 and esp32s3), two links and the pool's block header; sunburst's 16 hold 2,560 B [host].
+ * lumilangcheck's EASE_POOL_BYTES. @req CAP-1 @req UI-49 */
+#define LUMILANG_EASE_POOL_BYTES LUMILANG_BYTES(108, 160)
+
+/* The values the walk has met that an `ease` sweeps, once a copy they are built in, held at LUMILANG_EASE_SLOTS: past it
+ * they snap, so no more sweep at once. */
+static int s_cost_eases;
+
+/* @cost O(1) per call */
+static void eases_add(int n)
+{
+    s_cost_eases = s_cost_eases + n < LUMILANG_EASE_SLOTS ? s_cost_eases + n : LUMILANG_EASE_SLOTS;
+}
+
+/* What the walk met since `from`, `times` over: held at the slots at every step, the sum is the held count. */
+/* @cost O(1) per call */
+static void eases_times(int from, int times)
+{
+    int met = s_cost_eases - from;
+    s_cost_eases = from;
+    eases_add(met * (times < LUMILANG_EASE_SLOTS ? times : LUMILANG_EASE_SLOTS));
+}
+
+/* A node's own eased values: any of its keys, each binding and `at` entry, a needle's value. lumilangcheck's nodeEases(). */
+/* @cost O(keys + entries) per node; keys = its members, entries = its `binding` and `at` members */
+static int node_eases(lumiv_t node)
+{
+    int n = 0;
+    LUMIV_FOREACH(v, node) {
+        int key = lumiv_key(v);
+        if (key == LUMIK_BINDING || key == LUMIK_AT) {
+            LUMIV_FOREACH(entry, v) n += lumiv_is_obj(entry) && lumiv_eased(entry);
+            continue;
+        }
+        lumiv_t value = key == LUMIK_NEEDLE ? lumiv_get(v, LUMIK_VALUE) : v;
+        n += lumiv_is_obj(value) && lumiv_eased(value);
+    }
+    return n;
+}
+
 /* A `repeat` is no widget: its children, `count` times. @req UI-51 */
 /* @cost O(subtree) per repeat; its children walked once by cost_walk(), the count multiplies and walks nothing */
 static void cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)
 {
-    int one = 0;
+    int one = 0, eases = s_cost_eases, count = repeat_count(node);
+    eases_add(node_eases(node));   /* its own `binding`, once a copy */
     cost_ctx_t copy = *cc;   /* a repeat of instances: its copies count as copy 0 does */
     uint16_t c0 = lumis_copy(cc->t, node.h, cc->fs, 0);
     if (c0) copy.fs = c0;
     LUMIV_FOREACH(k, kids) cost_walk(&copy, k, &one);
-    *nodes += one * repeat_count(node);
+    *nodes += one * count;
+    eases_times(eases, count);
 }
 
 /* The realised window, not `max`, and IT CANNOT UNDER-ESTIMATE: DECLARED by virt_window(), ENFORCED by virt_resync().
@@ -237,9 +280,10 @@ static void cost_children(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
 {
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {
-        int one = 0;
+        int one = 0, eases = s_cost_eases, items = each_charge(cc, node, each);
         cost_walk(cc, lumiv_at(kids, 0), &one);
-        *nodes += one * each_charge(cc, node, each);
+        *nodes += one * items;
+        eases_times(eases, items);
         return;
     }
     LUMIV_FOREACH(k, kids) {
@@ -269,22 +313,25 @@ static void cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
         cost_repeat(cc, node, kids, nodes);
         return;
     }
+    eases_add(node_eases(node));
     *nodes += 1 + (lumiv_ok(lumiv_get(node, LUMIK_TEXT)) && (type == LUMIVV_BUTTON || type == LUMIVV_ARC));
     if (type != LUMIVV_SHAPES) cost_children(cc, node, kids, nodes);   /* @req UI-59 */
 }
 
-/* Records hold no widget in the pool, only the screen, its hooks and one animation per running ease; their blocks are the
- * heap's, refused whole there (F110). The corpus' largest hold plus 1/8 (984 B wasm32, 1,688 B host). lumilangcheck charges
- * the same. @req CAP-1 @req UI-157 */
+/* Records hold no widget in the pool, only the screen and its hooks, beside the running eases charged apiece
+ * (LUMILANG_EASE_POOL_BYTES); their blocks are the heap's, refused whole there (F110). The corpus' largest hold with no ease
+ * running plus 1/8 (984 B wasm32, 1,688 B host). lumilangcheck charges the same. @req CAP-1 @req UI-157 */
 #define LUMILANG_RECORDS_POOL_BYTES LUMILANG_BYTES(1120, 1904)
 
-/* The document's widgets in `*nodes`, and its pool charge. */
+/* The document's widgets in `*nodes`, and its pool charge: the records' own and one animation a value its eases can sweep
+ * at once. */
 /* @cost O(subtree + classes + components x classes) per document; the screen's and each layer's subtree walked once by cost_walk(), the rest as cost_ctx_init */
 static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
     s_cost_deep = false;
     s_cost_most = 0;
+    s_cost_eases = 0;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
     cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
@@ -292,7 +339,7 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
         *nodes += 3;
         cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
-    return LUMILANG_RECORDS_POOL_BYTES;
+    return LUMILANG_RECORDS_POOL_BYTES + (size_t) s_cost_eases * LUMILANG_EASE_POOL_BYTES;
 }
 
 /* Test-only (test_lumilang_scope): the widget levels `d` nests as cost_walk() counts them, an instance one,
