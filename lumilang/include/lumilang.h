@@ -205,7 +205,8 @@ uint64_t lumilang_doc_id(void);
 
 
 /* Global state (SPEC.md "Global state", lumilang-tools globals.json): keys the host feeds, read where a
- * document declares them in `globals`. UI task only. A set only stores; false: refused and logged. @req UI-89 */
+ * document declares them in `globals`. UI task only. A set only stores; false: refused and logged.
+ * The first set of a key keeps `key` itself, not a copy: pass a string that outlives the panel (a literal). @req UI-89 */
 bool lumilang_value_set_number(const char *key, double value);
 bool lumilang_value_set_string(const char *key, const char *text);
 bool lumilang_value_clear(const char *key);
@@ -217,7 +218,7 @@ bool lumilang_value_wanted(const char *key);
  * value, so a host feeding from it is read by that build. */
 void lumilang_values_on_want(void (*cb)(void));
 /* A harness's values as one JSON object, each member set (null clears); how many were taken,
- * -1 when it is not an object. Then lumilang_values_apply(), as after any set. */
+ * -1 when it is not an object. Then lumilang_values_apply(), as after any set. A host's: a chip build has none. */
 int  lumilang_values_set_json(const char *json);
 
 /* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), a change carrying a number
