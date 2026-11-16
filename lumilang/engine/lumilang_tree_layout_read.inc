@@ -43,8 +43,10 @@ static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
     return horizontal ? tree_margin(r, 3) + tree_margin(r, 1) : tree_margin(r, 0) + tree_margin(r, 2);
 }
 
-/* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
-static bool tree_floats(const tree_node_t *r) { return record_get_layout(r) && (s_tree.lay[record_get_layout(r) - 1].flags & TL_AT); }
+/* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING); in place where
+ * a leaf asks (tree_rest()), else one copy (tree_floats()). */
+LUMIV_INLINE bool tree_floats_in_place(const tree_node_t *record) { return record_get_layout(record) && (s_tree.lay[record_get_layout(record) - 1].flags & TL_AT); }
+static bool tree_floats(const tree_node_t *record) { return tree_floats_in_place(record); }
 
 static bool tree_scrolls(const tree_node_t *record) { return record->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
 static bool tree_scrolls_both(const tree_node_t *record) { return (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
