@@ -46,7 +46,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | 1 | value | `lumilang_value.inc` `lumilang_value_number.inc` `lumilang_value_use.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_path.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
-| 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_tree_input_seam.inc` `lumilang_drag.inc` |
+| 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_hit.inc` `lumilang_tree_input_seam.inc` `lumilang_drag.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_focus.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_tree_values.inc` `lumilang_tree_island_cover.inc` `lumilang_tree_read.inc` `lumilang_tree_layout_read.inc` `lumilang_tree_paint_read.inc` `lumilang_tree_build.inc` `lumilang_tree_layout.inc` `lumilang_tree_refresh.inc` `lumilang_tree_kinds.inc` `lumilang_tree_paint.inc` `lumilang_tree_repeat.inc` `lumilang_tree_shapes.inc` `lumilang_tree_toggle.inc` `lumilang_tree_field.inc` `lumilang_tree_input_value.inc` `lumilang_tree_looks.inc` `lumilang_tree_compose.inc` `lumilang_tree_values_bound.inc` `lumilang_tree_route.inc` `lumilang_tree_input_zone.inc` `lumilang_tree_input_drag.inc` `lumilang_tree_input_scroll.inc` `lumilang_tree_input.inc` `lumilang_tree_focus.inc` `lumilang_tree_island.inc` `lumilang_tree_dump.inc` `lumilang_tree_document.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
@@ -119,7 +119,6 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - the LVGL callbacks a verb becomes; emit and value callbacks; swipes
   - the names arena ids, notes and verbs are copied into
 - `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into the words a record's grab holds; not a grab pad (a shaped node takes none) or which record a press lands on (`lumilang_tree_input_zone.inc`).
-- `lumilang_zone.inc` — the 7 mm grab floor and the pointer read that flips a held widget at the lift; not which record a press lands on (`lumilang_tree_input_zone.inc`) or the drag itself.
 - `lumilang_drag.inc` — the drag gesture and `bind`, a control's one-part drag: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
@@ -173,7 +172,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.
-- `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
+- `lumilang_zone_math.h` — a grab area's geometry and the 7 mm grab floor, LVGL-free; not which record a press lands on (`lumilang_tree_input_zone.inc`) or a drag's value.
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_math.h` — the sine table and trig, a drag's roots, log2 and exp2 in Q16 fixed point, a document's decimal as a double, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
