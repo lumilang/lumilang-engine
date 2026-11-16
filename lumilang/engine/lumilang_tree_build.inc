@@ -74,7 +74,10 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
     if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
     int voc = lumiv_vocab(scroll);
-    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_X;
+    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) {   /* its slot starts across */
+        r->flags |= TF_SCROLL_X;
+        r->justify |= TREE_SLOT_ACROSS;
+    }
     if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_Y;
     if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
 }
