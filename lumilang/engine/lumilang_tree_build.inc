@@ -194,7 +194,7 @@ static int tree_rows_listed(ctx_t *context, const tree_node_t *record, lumiv_t n
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
  * the window's most (virt_window()), a wrapping list's every item (virt_clamp() keeps its window whole); 0 for an empty
  * one. -1, named: a ninth list on one tree, one in a hidden part, or no memory for its window. */
-/* @cost O(reasons x len) per list; as tree_reason_once; bounded: 8 slots looked at first */
+/* @cost O(reasons x len) per list; as tree_reason_once; one realloc of the tree's windows a list */
 static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed, bool wrap)
 {
     bool paged;
