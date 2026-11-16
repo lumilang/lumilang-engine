@@ -509,8 +509,8 @@ def check_layer_guard(r, c):
     corner = [(3, 2), (3, 102)]   # inside each 17 mm box's corner, which an 80% scale leaves empty
 
     def render(widths):
-        # lv_host_pool.h grows a 64-bit host pool for wider structs, not pixels: 72,000 B keeps a layer's edge on this screen.
-        png = r.png(held_boxes(widths), "--partial", "--state", on, "--tick", 100, "--pool", 72000)
+        # 60,000 B is 76,048 B here (lv_host_pool.h): below a 54 mm layer's 85 KB with its reserve, so the edge stays on screen.
+        png = r.png(held_boxes(widths), "--partial", "--state", on, "--tick", 100, "--pool", 60000)
         if not png:
             return None, 0
         rows = tw.read_png(png)[2]

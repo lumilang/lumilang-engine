@@ -20,7 +20,7 @@ static uint16_t s_tree_inv_at = TREE_NONE;   /* the record whose paint area tree
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static uint16_t tree_common(uint16_t a, uint16_t b)
 {
-    while (a != b && a != TREE_NONE && b != TREE_NONE) {
+    while (a != b && a < s_tree.count && b < s_tree.count) {   /* TREE_NONE, a record a cut let go of, or another tree's */
         if (a > b) a = s_tree.n[a].parent;
         else b = s_tree.n[b].parent;
     }
@@ -636,8 +636,9 @@ static void tree_refr_hand_over(lv_display_t *d)
 
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
-/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()): period, pause, the wake on
- * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
+/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take(), tree_frame_clock()): period,
+ * pause, the wake on LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created
+ * with no timer. */
 
 /* The frame's records: the tree that owns the refresh, entered, draws its screen when the whole of it is up and says so;
  * any other frame gets this file's areas, which the ground draws. */
@@ -684,6 +685,17 @@ static void tree_frame_take(void)
     lv_display_t *display = surface_display();
     lv_timer_t *timer = display ? lv_display_get_refr_timer(display) : NULL;
     if (timer) lv_timer_set_cb(timer, refresh_frame_cb);
+}
+
+/* The display's frame held back (FRAME lv_timer_pause, which each invalidation's wake runs: an e-paper key burst draws
+ * once) or let go (refresh_frame_cb, and the frame held back comes). A screen that takes the refresh meanwhile draws at once. */
+static void tree_frame_clock(lv_timer_cb_t frame)
+{
+    lv_display_t *display = surface_display();
+    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
+    if (!refresh) return;
+    lv_timer_set_cb(refresh, frame);
+    lv_timer_resume(refresh);
 }
 
 /* The display's refresh taken for a record screen, and given back when the screen goes. The area lists come with their
