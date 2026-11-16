@@ -1241,15 +1241,38 @@ static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
     for (uint8_t i = 0; i < n.n_tracks; i++) n.track[i].base = base[i];
 }
 
-/* The record's native looks, then its document's, into one block; a record that states an `opacity` gets one too. */
+/* @req UI-35 `reveal`: the record's first appearance, its opacity track moving in from nothing to its own opacity, the
+ * i-th of its parent's children (those linked before it) starting the theme's stagger later; snapped where the class
+ * does not animate (no block). */
+/* @cost O(siblings) per revealed record; as tlook_move */
+static void tlook_move(tlook_t *l);
+static void tlook_reveal(tlook_t *l, const tree_node_t *r, lumilang_motion_t m)
+{
+    uint32_t index = 0;
+    if (r->parent != TREE_NONE)
+        for (uint16_t at = s_tree.n[r->parent].first; at != TREE_NONE; at = s_tree.n[at].next) index++;
+    look_track_t *t = tlook_own_track(l, LP_OPA);
+    t->tw_from.num = LV_OPA_TRANSP;
+    t->drawn = t->tw_from;   /* nothing drawn before its first frame */
+    t->tw_t0 = lv_tick_get() + lumilang_motion_reveal_delay_ms(lumilang_theme_cfg()->display, index);
+    t->tw_ms = m.ms;
+    t->tw_curve = (uint8_t) m.curve;
+    t->flags |= LT_TWEEN | LT_DRAWN;
+    tlook_move(l);
+}
+
+/* The record's native looks, then its document's, into one block; a record that states an `opacity` or reveals gets one too. */
 /* @cost O(classes x items x keys + sets + carry) per node; as tlook_scratch, tlook_turns and tlook_restore */
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lv_opa_t opa = tlook_stated_opacity(c, node);
     uint8_t native = tlook_scratch(c, r, node);
-    if (!native && !s_n_scr_entry && opa >= LV_OPA_MAX) return;
+    lumilang_motion_t reveal = { 0 };
+    if ((s_tree.marks & TREE_REVEALS) && motion_reveals(lumiv_get(node, LUMIK_MOTION))) reveal = lumilang_motion_for(LUMILANG_MOTION_REVEAL, lumilang_theme_cfg()->display, 0);
+    if (!native && !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms) return;
     bool named[TLP__N] = { false };
     uint8_t own_lp[LP__N], n_tracks = tlook_names(native ? &s_tl_kind[native - 1] : NULL, named), n_own_tracks = tlook_own_names(own_lp);
+    if (reveal.ms && !memchr(own_lp, LP_OPA, n_own_tracks)) own_lp[n_own_tracks++] = LP_OPA;
     size_t bytes = 0;
     tlook_t *l = tlook_block(c, native, n_tracks, n_own_tracks, tlook_turns(r, own_lp, n_own_tracks), tlook_share_definition(c, r), &bytes);
     if (!l) return;
@@ -1266,6 +1289,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     tlook_restore(l, c, node);
     tlook_listen(r);
     if (l->n_tracks) tlook_transition(c, l, node);
+    if (reveal.ms) tlook_reveal(l, r, reveal);
     tlook_frames();   /* a snap owed to a forced frame is handed to it too */
     for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++)
         if (s_scr_entry[entry_index].cond == LC_BIND || s_scr_entry[entry_index].cond == LC_CHANGE) r->flags |= TF_DYN;
