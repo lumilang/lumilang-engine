@@ -63,7 +63,7 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_o
 
 /* Row `y` of a layer LVGL will not let us write: runs of one colour and coverage, each one `lv_draw_rect()`. */
 /* @cost O(w) per row, one LVGL task a run; w <= 800; bounded: the run scan shares the row's one sweep */
-static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
+static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
                            int32_t count, const lv_opa_t *cover, lv_opa_t opacity)
 {
     uint16_t *pixels = lv_malloc((size_t) count * sizeof *pixels);
@@ -87,7 +87,7 @@ static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const 
 
 /* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
 /* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
-static void paint_row_direct(const paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y,
+static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y,
                              const lv_opa_t *cover, lv_opa_t opacity)
 {
     int32_t x = target->clip.x1, count = target->clip.x2 - x + 1;
@@ -166,17 +166,21 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
         bool direct = target.base && target.bpp == 2
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
+        if (full_count < PAINT_LEVEL_MIN) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a level table */
         lv_opa_t *glow_coverage = recipe.light.glow ? lv_malloc((size_t) full_count) : NULL;
         const lv_opa_t blend = paint_cover_opacity(&recipe, glow_coverage, opacity);
         int32_t rows = 0;   /* rows the kernel ran: the meter counts the node once, not each row */
-        for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
-            int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
-            const lv_opa_t *cover;
-            if (!paint_row_cover(&frame, box, clip, glow_coverage, x, y, count, opacity, &cover)) continue;
-            if (direct) paint_row_direct(&frame, &target, box, y, cover, blend);
-            else paint_row_runs(layer, &frame, box, x, y, count, cover, blend);
-            rows++;
-        }
+        /* Every fourth row a pass: a row writes only its own pixels, and a flat fill's level table (one a row phase) is
+         * made at most four times a draw. */
+        for (int32_t pass = 0; pass < 4; pass++)
+            for (int32_t y = target.clip.y1 + pass; y <= target.clip.y2; y += 4) {
+                int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
+                const lv_opa_t *cover;
+                if (!paint_row_cover(&frame, box, clip, glow_coverage, x, y, count, opacity, &cover)) continue;
+                if (direct) paint_row_direct(&frame, &target, box, y, cover, blend);
+                else paint_row_runs(layer, &frame, box, x, y, count, cover, blend);
+                rows++;
+            }
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
         if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */
         (void) rows;
