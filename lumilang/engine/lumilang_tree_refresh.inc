@@ -409,7 +409,32 @@ typedef struct {
     lv_area_t screen;
 } tree_refr_t;
 
-static void ground_words(lv_layer_t *layer);   /* lumilang.c's, beside what the ground says */
+static char *s_said;   /* what the ground says with no record screen up, in the pool: kept for the next one, freed by lumilang_resume() */
+
+/* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_words */
+/* The ground's words, if it says any, centred and wrapping in 90 % of the glass, in its body font and ink. */
+/* @cost O(bytes) per band; as lv_text_get_size and lv_draw_label */
+static void ground_words(lv_layer_t *layer)
+{
+    if (!s_said) return;
+    lv_area_t glass = surface_area();
+    lv_draw_label_dsc_t label;
+    lv_draw_label_dsc_init(&label);
+    label.base.layer = layer;
+    label.font = font_role_v(scaled_role_v(LUMIVV_BODY));
+    label.color = token_by_id(LUMIVV_FG);
+    label.align = LV_TEXT_ALIGN_CENTER;
+    label.text = s_said;
+    label.text_static = 1;
+    int32_t width = lv_area_get_width(&glass) * 90 / 100;
+    lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
+    lv_area_t box;
+    box.x1 = glass.x1 + lv_area_get_width(&glass) / 2 - width / 2;   /* centred as LVGL centres a child: each half truncated */
+    box.y1 = glass.y1 + lv_area_get_height(&glass) / 2 - label.text_size.y / 2;
+    box.x2 = box.x1 + width - 1;
+    box.y2 = box.y1 + label.text_size.y - 1;
+    lv_draw_label(layer, &label, &box);
+}
 
 /* One band of an area drawn into the display's buffer and flushed: unless a layer covers the glass (`covered`), white
  * where the screen's ground does not cover it (LVGL's bottom layer) and the ground unless a record's fill hides the area
