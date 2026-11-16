@@ -308,16 +308,28 @@ static void tree_scroll_keep(lv_obj_t *screen)
     tree_leave(was);
 }
 
-/* A toggle's TST_CHECKED, a slider's or arc's value as shown, or a flowing line's place in its loop, and the node it was
- * built from. */
+/* A toggle's TST_CHECKED, a slider's or arc's value as shown, or the tick a flowing line's loop began, and the node it
+ * was built from. */
 typedef struct { uint16_t node; int32_t value; } theme_kept_t;
 
+/* Whether record `at` carries a value across a theme's build: in `*reading` a slider's or arc's, in `*flow` a flowing
+ * line's animation, neither a toggle's. */
+/* @cost O(log hosts + anims) per record; as tree_reading_of, tree_line_of and lv_anim_get */
+static bool tree_carries(uint16_t at, tree_reading_t **reading, lv_anim_t **flow)
+{
+    uint8_t kind = s_tree.n[at].kind;
+    *reading = kind == TK_SLIDER || kind == TK_ARC ? tree_reading_of(at) : NULL;
+    line_draw_t *line = kind == TK_TOGGLE || *reading ? NULL : tree_line_of(at);
+    *flow = line && line->flow_active ? lv_anim_get(line, line_flow_anim_exec_cb) : NULL;
+    return kind == TK_TOGGLE || *reading || *flow;
+}
+
 /* What a theme's build would start again, carried across it in record order (the same document at the same state
- * builds the same records, each from the same node): each control as shown and each flow's place in its loop. `put`
- * false: `screen`'s tree read into `*kept` before the build, returning how many (a refused block keeps those before it,
- * counted by lumilang_mem); true: the `n` kept put on the new tree after it, up to a record not built from the node kept.
- * @req UI-61 */
-/* @cost O(nodes x (hosts + anims + kept) + kept x areas x areas) per retheme; as tree_reading_of, tree_line_of, lv_anim_get and tree_reading_moved, a slot grown per record kept */
+ * builds the same records, each from the same node): each control as shown, and each flow on in its loop as if never
+ * started again (kept as the tick its loop began: its animation's last run less its place). `put` false: `screen`'s
+ * tree read into `*kept` before the build, returning how many (a refused block keeps those before it, counted by
+ * lumilang_mem); true: the `n` kept put on the new tree after it, up to a record not built from the node kept. @req UI-61 */
+/* @cost O(nodes x (log hosts + anims + kept) + kept x areas x areas) per retheme; as tree_carries and tree_reading_moved, a slot grown per record kept */
 static uint32_t tree_theme_carry(lv_obj_t *screen, theme_kept_t **kept, uint32_t n, bool put)
 {
     tree_t *tree = tree_drawing(screen);
@@ -326,26 +338,25 @@ static uint32_t tree_theme_carry(lv_obj_t *screen, theme_kept_t **kept, uint32_t
     uint32_t done = 0;
     for (uint32_t at = 0; at < s_tree.count && (!put || done < n); at++) {
         tree_node_t *record = &s_tree.n[at];
-        bool toggle = record->kind == TK_TOGGLE;
-        tree_reading_t *reading = record->kind == TK_SLIDER || record->kind == TK_ARC ? tree_reading_of((uint16_t) at) : NULL;
-        line_draw_t *line = toggle || reading ? NULL : tree_line_of((uint16_t) at);
-        lv_anim_t *flow = line && line->flow_active ? lv_anim_get(line, line_flow_anim_exec_cb) : NULL;
-        if (!toggle && !reading && !flow) continue;
+        tree_reading_t *reading;
+        lv_anim_t *flow;
+        if (!tree_carries((uint16_t) at, &reading, &flow)) continue;
         if (!put) {
             theme_kept_t *grown = lumilang_realloc(*kept, (done + 1u) * sizeof *grown);
             if (!grown) break;
             *kept = grown;
-            grown[done++] = (theme_kept_t) { record->node, toggle ? record->state & TST_CHECKED
-                                                           : reading ? reading->value : flow->start_value + flow->act_time };
+            grown[done++] = (theme_kept_t) { record->node, reading ? reading->value
+                                             : flow ? (int32_t) (flow->last_timer_run - (uint32_t) flow->start_value - (uint32_t) flow->act_time)
+                                             : record->state & TST_CHECKED };
             continue;
         }
         const theme_kept_t *shown = &(*kept)[done++];
         if (shown->node != record->node) break;
-        if (toggle) record->state = (uint8_t) ((record->state & ~TST_CHECKED) | shown->value);   /* at rest: a build eases nothing */
-        else if (reading) {
+        if (reading) {
             reading->value = shown->value;
             tree_reading_moved(record);
-        } else flow->act_time = (int32_t) ((uint32_t) shown->value % (uint32_t) flow->duration);   /* on in its loop where it was */
+        } else if (flow) flow->act_time = (int32_t) ((flow->last_timer_run - (uint32_t) shown->value) % (uint32_t) flow->duration);   /* from its start, as LVGL runs it on */
+        else record->state = (uint8_t) ((record->state & ~TST_CHECKED) | shown->value);   /* at rest: a build eases nothing */
     }
     tree_leave(was);
     return done;
