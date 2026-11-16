@@ -265,10 +265,6 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
     return found;
 }
 
-/* @lv-obj-del SK1 scroll_key,scrolls_x: lv_obj_get_child*3 lv_obj_get_child_count*3 lv_obj_get_class lv_obj_get_content_coords*2 -> tree_scroll_keep */
-/* @lv-obj-del SK1 keeps,first_in_view: lv_obj_get_coords*2 lv_obj_get_scroll_bottom lv_obj_get_scroll_dir lv_obj_get_scroll_right -> tree_scroll_keep */
-/* @lv-obj-del SK1 keep_one,anchor_px: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 lv_obj_has_flag*2 lv_obj_has_flag_any -> tree_scroll_keep */
-/* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
 /* The keep grown by a slot for each record `is` holds; false where none is, or the block is refused (counted by
  * lumilang_mem). */
 /* @cost O(nodes) per call */
@@ -281,6 +277,10 @@ static bool scroll_keep_grow(bool (*is)(const tree_node_t *record))
     return grown != NULL;
 }
 
+/* @lv-obj-del SK1 scroll_key,scrolls_x: lv_obj_get_child*3 lv_obj_get_child_count*3 lv_obj_get_class lv_obj_get_content_coords*2 -> tree_scroll_keep */
+/* @lv-obj-del SK1 keeps,first_in_view: lv_obj_get_coords*2 lv_obj_get_scroll_bottom lv_obj_get_scroll_dir lv_obj_get_scroll_right -> tree_scroll_keep */
+/* @lv-obj-del SK1 keep_one,anchor_px: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 lv_obj_has_flag*2 lv_obj_has_flag_any -> tree_scroll_keep */
+/* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
 /* Before a new tree replaces `screen`'s: each scroller with room kept in s_keep as the item it shows and the pixels
  * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
 /* @cost O(nodes + scrollers x (children + bytes)) per screen replace; as scroll_keep_grow, tree_first_in_view and tree_keep_key */
