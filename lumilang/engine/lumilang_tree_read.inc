@@ -186,14 +186,14 @@ static __attribute__((noinline)) bool tree_page_queue(uint16_t at, lumiv_t node)
     return true;
 }
 
-/* Whether the build, at record `r` that its `hidden` shows, leaves it unbuilt for tree_pages_show(): a page of a
+/* Whether the build, at `record` that its `hidden` shows, leaves it unbuilt for tree_pages_show(): a page of a
  * screen's tree (page_of), not the root, nor in a repeat instance or a list's row, nor under a trial or a show. */
 /* @cost O(len) per call; as tree_page_queue */
-static bool tree_page_later(const ctx_t *c, const tree_node_t *r, lumiv_t node)
+static bool tree_page_later(const ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
-    return !(r->bound & (TREE_READS_HIDDEN | TREE_UNBUILT) || s_tree_trial || s_tree_showing || r == s_tree.n || !c->record
-             || c->in_repeat || c->scope.d)
-        && tree_page_queue((uint16_t) (r - s_tree.n), node);
+    return !(record->bound & (TREE_READS_HIDDEN | TREE_UNBUILT) || s_tree_trial || s_tree_showing || record == s_tree.n
+             || !context->record || context->in_repeat || context->scope.d)
+        && tree_page_queue((uint16_t) (record - s_tree.n), node);
 }
 
 /* `hidden`, as truthy; whether it moved. A page the build meets shown reads as hidden (tree_page_later). */
