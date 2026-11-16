@@ -60,7 +60,7 @@ static __attribute__((noinline)) bool tree_rest(tree_rests_t *rests, int32_t *of
     }
     for (; rests->child != TREE_NONE; rests->child = s_tree.n[rests->child].next) {
         const tree_node_t *kid = &s_tree.n[rests->child];
-        if ((kid->flags & TF_HIDDEN) || tree_floats(kid)) continue;   /* `at` takes a child out of the flow: no page */
+        if ((kid->flags & TF_HIDDEN) || tree_floats_in_place(kid)) continue;   /* `at` takes a child out of the flow: no page */
         *offset = (tree_scroll_down(rests->r) ? kid->y : kid->x) - rests->first;
         rests->child = kid->next;
         return true;
