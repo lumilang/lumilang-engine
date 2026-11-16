@@ -125,6 +125,18 @@ def main():
     same(render(tmp, "after", doc(STYLED), "--press", "k", "--release", "500", "--tick", "700"), rest,
          "200 ms after the release the node is at rest (press_up is 120 ms)")
 
+    # A class picked by state is read whole: a fill another class stated before does not stay.
+    fills = {"ramp": {"gradient-shape": "linear", "background-color": "accent", "gradient-to": "danger", "gradient-angle": 90},
+             "lit": {"gradient-shape": "linear", "background-color": "accent"}, "flat": {"background-color": "success"}}
+    picked = {"lumilang": 1, "id": "fills", "classes": fills, "root": {"type": "col", "padding": "2mm", "children": [
+        {"type": "box", "class": "{on == 1 ? 'ramp' : on == 2 ? 'lit' : 'flat'}", "width": "30mm", "height": "15mm"}]}}
+    for to, what in ((0, "a class with no fill"), (2, "a fill class without gradient-to")):
+        (tmp / f"fill-{to}.json").write_text(json.dumps([{"on": 1}, {"on": to}]))
+        (tmp / f"fill-{to}-fresh.json").write_text(json.dumps({"on": to}))
+        same(render(tmp, f"fill-{to}", picked, "--state", str(tmp / f"fill-{to}.json")),
+             render(tmp, f"fill-{to}-fresh", picked, "--state", str(tmp / f"fill-{to}-fresh.json")),
+             f"a state that picks {what} after a ramp draws as a fresh build of it")
+
     print(f"test_states: {'FAIL' if FAILS else 'ok'} ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0
 

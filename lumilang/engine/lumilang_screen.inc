@@ -118,5 +118,5 @@ const char *lumilang_nav(void)
 
 uint64_t lumilang_doc_id(void)
 {
-    return s_doc_owned && surface_shows(s_tracked_scr) ? s_doc_fingerprint : 0;
+    return retained_up() ? s_doc_fingerprint : 0;
 }

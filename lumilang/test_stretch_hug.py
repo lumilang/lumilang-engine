@@ -157,6 +157,31 @@ def check_content_patch(run):
             fail(f"a hugging col patched at {key} keeps its old size (px, as built): {off}")
 
 
+def wrap_doc(wrapping, outer="fill", box="{side}"):
+    """Six chips in a wrapping row `wrapping` beside a box `box` wide, in a row `outer` wide that hugs their height."""
+    chips = [{"type": "box", "id": f"c{chip}", "width": "10mm", "height": "5mm"} for chip in range(6)]
+    return {"lumilang": 1, "id": "wraps", "root": {"type": "col", "width": "fill", "children": [
+        {"type": "row", "width": outer, "children": [
+            {"type": "row", "id": "r", "wrap": True, **wrapping, "children": chips},
+            {"type": "box", "width": box, "height": "5mm"}]}]}}
+
+
+def check_wrap_tracks(run):
+    """A wrapping row is as high as its tracks at its width, built, and after a patch that widens it so it wraps less:
+    a weight its max-width holds, a free weight, and a row a percent of its parent wide."""
+    held, free = {"grow": 1, "max-width": "25mm"}, {"grow": 1}
+    for what, doc, steps in (("held built", wrap_doc(held), [{"side": 20}]), ("held patched", wrap_doc(held), [{"side": 200}, {"side": 20}]),
+                             ("free patched", wrap_doc(free), [{"side": 200}, {"side": 150}]),
+                             ("percent patched", wrap_doc({"width": "50%"}, "{side}", "5mm"), [{"side": 180}, {"side": 300}])):
+        named, _ = boxes(run, doc, steps)
+        if "r" not in named:
+            fail(f"wrap {what}: no row in the dump")
+            continue
+        row, bottom = named["r"], max(named[f"c{chip}"]["y"] + named[f"c{chip}"]["h"] for chip in range(6))
+        if abs(row["y"] + row["h"] - bottom) > 1:
+            fail(f"wrap {what}: the row is {row['h']} px high, its tracks end {bottom - row['y']} px down")
+
+
 def main():
     if not tw.BIN.exists():
         print(f"test_stretch_hug: {tw.BIN} is not built - run python3 lumilang/render_harness/build.py")
@@ -177,6 +202,7 @@ def main():
         check_max_and_scroll(r)
         check_bound(r)
         check_content_patch(r)
+        check_wrap_tracks(r)
     print(f"stretch into hug: {len(tw.FAILS)} failure(s)")
     return 1 if tw.FAILS else 0
 
