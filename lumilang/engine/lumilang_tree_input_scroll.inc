@@ -258,18 +258,20 @@ static void tree_press_into_view(int target)
     if (f && (f->kind == TK_BUTTON || f->kind == TK_SLIDER || f->kind == TK_TOGGLE)) tree_into_view(f, false);
 }
 
-/* A two-way scroller's slot takes the axis `down` and its block the other, its sweep stopped where it is as a press
- * stops one (indev_proc_press()); a list realised as it scrolls keeps its own axis. */
+/* Whether the scroller's slot holds the axis `down`, a two-way one's taking it and its block the other, its sweep
+ * stopped where it is as a press stops one (indev_proc_press()); a list realised as it scrolls keeps its own axis. */
 /* @cost O(LUMILANG_VIRT_MAX) per call; as tree_virt_of, once a press reaches the slop */
-static void tree_scroll_axis(tree_node_t *record, bool down)
+static bool tree_scroll_axis(tree_node_t *record, bool down)
 {
-    if (!tree_scrolls_both(record) || tree_scroll_down(record) == down || tree_virt_of((uint16_t) (record - s_tree.n))) return;
+    if (tree_scroll_down(record) == down) return true;
+    if (!tree_scrolls_both(record) || tree_virt_of((uint16_t) (record - s_tree.n))) return false;
     lv_anim_delete(record, tree_sweep_step);   /* it moves the slot's axis */
     tree_lay_t *lay = &s_tree.lay[record_get_layout(record) - 1];
     tree_scroll_t held = record->slot.scroller;
     record->slot.scroller = lay->other;
     lay->other = held;
     record->justify ^= TREE_SLOT_ACROSS;
+    return true;
 }
 
 /* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the
@@ -284,9 +286,8 @@ static int tree_scroll_find(void)
     const tree_node_t *r = from >= 0 ? &s_tree.n[from] : NULL;
     while (r && !tree_scrolls(r)) r = tree_parent(r);
     if (!r || LV_ABS(across ? s_tree_scroll.sum.x : s_tree_scroll.sum.y) < tree_slop()) return -1;
-    tree_scroll_axis(&s_tree.n[r - s_tree.n], !across);
     int scroller = (int) (r - s_tree.n);
-    if (tree_scroll_down(r) == across || tree_drag_blocks(scroller, across)) return -1;
+    if (!tree_scroll_axis(&s_tree.n[scroller], !across) || tree_drag_blocks(scroller, across)) return -1;
     int32_t before, after;
     tree_scroll_ends(r, &before, &after);
     return before > 0 || after > 0 ? scroller : -1;
