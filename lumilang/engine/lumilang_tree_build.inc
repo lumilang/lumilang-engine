@@ -1,6 +1,6 @@
 /* POC, not for merge. The record path, building: a node's bounds, sizes and spacing read into one record,
  * and a subtree's records added to the entered tree, which grows as they come; a build a limit turns back is counted
- * by name (lumilang_tree_island_cover.inc). Included by lumilang_tree.inc. */
+ * by name (tree_reason_once()). Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -176,20 +176,16 @@ static bool tree_run_built(uint16_t first)
     return true;
 }
 
-/* How a list's rows moved: the items of its array, held to the list's room (each_room()), against its children, one a
- * row. 1: more, in place, which a patch reads in (tree_rows_more); -1: fewer, or a list realised as it scrolls, which
- * only a build takes; 0: the same, or a record that is no list, or not read yet. */
-/* @cost O(children) per patch of a container that reads the state; children = the list's rows, <= 64 */
-static int tree_rows_moved(ctx_t *context, const tree_node_t *record, lumiv_t node)
+/* The rows a list's array asks: its items, held to the list's room (each_room()); -1 for a record that is no list, or
+ * not read yet. */
+/* @cost O(keys) per patch of a list; as bound */
+static int tree_rows_listed(ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
     lumiv_t each = record->kind <= TK_COL && tree_built(record) ? lumiv_get_out(node, LUMIK_EACH) : lumiv_none();
-    if (!lumiv_is_obj(each)) return 0;
+    if (!lumiv_is_obj(each)) return -1;
     lumiv_t items = bound(context, each);
-    int rows = 0, listed = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
-    listed = LV_MIN(listed, each_room(each, lumiv_is_true(P(context, node, LUMIK_WRAP))));
-    for (uint16_t row = record->first; row != TREE_NONE; row = s_tree.n[row].next) rows++;
-    if (rows == listed) return 0;
-    return rows < listed && !tree_virt_of((uint16_t) (record - s_tree.n)) ? 1 : -1;
+    int listed = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
+    return LV_MIN(listed, each_room(each, lumiv_is_true(P(context, node, LUMIK_WRAP))));
 }
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
@@ -240,7 +236,8 @@ static bool tree_add_rows(ctx_t *context, uint16_t at, lumiv_t node, lumiv_t eac
         return false;
     }
     s_tree.n[at].flags |= TF_DYN;
-    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one reads its rows in (tree_rows_moved()) */
+    s_tree.n[at].bound |= TREE_LIST;
+    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list; with no array the objects keep no window either, and a patch that brings one reads its rows in (tree_rows_fit()) */
     int count = tree_rows_count(context, at, node, each, (int) lumiv_len(items));
     if (count < from) return false;
     bool added = true;
@@ -288,17 +285,21 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
- * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER, in a grid a cell of its own (DEC-265 1). -1: the
- * records do not draw it. */
+ * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER, in a grid a cell of its own (DEC-265 1). -1,
+ * named: the records do not draw it. */
 /* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
 static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
 {
     lumiv_t type = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     (void) parent;
-    if (kind >= 0 || !lumiv_is_str(type) || node_kind_known(lumiv_vocab(type))) return kind;
-    *marks = TREE_PLACEHOLDER;
-    return TK_SPACER;
+    if (kind >= 0) return kind;
+    if (lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type))) {
+        *marks = TREE_PLACEHOLDER;
+        return TK_SPACER;
+    }
+    tree_reason_once("kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL);
+    return -1;
 }
 
 /* One more record at the records' end, blank but for its node, its links and its kind. -1, counted by name: TREE_MAX
@@ -334,13 +335,13 @@ static void record_set_keys(tree_node_t *record, uint32_t keys)
         record->keys = (uint8_t) (1 + __builtin_ctz(keys));
         return;
     }
-    uint16_t page = s_tree.page.record, at = (uint16_t) (record - s_tree.n);
-    bool own = at >= s_tree.page.mark.count || at + 1u == page;
-    uint16_t lowest = page && !own ? s_tree.page.key_sets : 0, slot = s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
+    uint16_t page = s_tree.page, at = (uint16_t) (record - s_tree.n);
+    bool own = at >= s_tree.page_mark.mark.count || at + 1u == page;
+    uint16_t lowest = page && !own ? s_tree.page_mark.key_sets : 0, slot = s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
     while (slot > lowest && s_tree.key_sets[slot - 1] != keys) slot--;
     if (slot == lowest) {
         uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
-        if (own) s_tree.page.record = page;   /* the page's own slot, which its cut takes with it */
+        if (own) s_tree.page = page;   /* the page's own slot, which its cut takes with it */
         if (!kept) {
             record->keys = UINT8_MAX;
             return;

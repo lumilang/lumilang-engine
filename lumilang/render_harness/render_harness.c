@@ -521,19 +521,18 @@ static void verdict_print(esp_err_t result, const lumilang_report_t *report, con
             need, pool->free_size > now.free_size ? pool->free_size - now.free_size : 0, (int) sizeof(void *));
 }
 
-/* The pool cut to `limit` bytes as a board with that pool has it: the rest held, the node ceiling scaled alike. */
+/* The pool cut to `limit` bytes as a board with that pool has it: the rest held. The node ceiling is the records' own
+ * (lumilang_max_nodes()), the same whatever the pool. */
 static void pool_hold(size_t limit)
 {
     lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
     limit = limit ? (size_t) HOST_POOL_BYTES((uint64_t) limit) : 0;   /* a board's pool, grown as lv_host_pool.h grows it */
     if (!limit || limit >= monitor.total_size) return;
-    int ceiling = lumilang_max_nodes();   /* derived from the whole pool, once */
     if (!lv_malloc(monitor.total_size - limit)) {
         fprintf(stderr, "render_harness: --pool %zu: could not hold the rest of the pool\n", limit);
         exit(2);
     }
-    lumilang_set_max_nodes((int) ((uint64_t) ceiling * limit / monitor.total_size));
 }
 
 bool lumilang_records_reason_debug(unsigned index, const char **name, unsigned *nodes);
@@ -695,14 +694,14 @@ static void usage(void)
 
 /* --dump's own write, kept out of run_cli() so a failure there (a bad path,
  * a full disk) is its own message rather than read as the render itself
- * having failed. Walks lv_screen_active() - render_document() just loaded
- * it there - not lumilang_dump_tree(): no top layer, no @@TEMPLATE blocks, the
+ * having failed. The screen's plane - render_document() just loaded it
+ * there - not lumilang_dump_tree(): no top layer, no @@TEMPLATE blocks, the
  * one tree this tool ever has. */
 static bool write_dump(const char *dump_path)
 {
     FILE *f = fopen(dump_path, "wb");
     if (!f) { fprintf(stderr, "render_harness: cannot write %s\n", dump_path); return false; }
-    lumilang_dump_json(lv_screen_active(), f);
+    lumilang_dump_json(f);
     bool ok = fclose(f) == 0;
     if (!ok) fprintf(stderr, "render_harness: could not write %s\n", dump_path);
     return ok;
@@ -747,7 +746,7 @@ static uint32_t dump_hash(void)
     size_t length = 0;
     FILE *stream = open_memstream(&text, &length);
     if (!stream) return 0;
-    lumilang_dump_json(lv_screen_active(), stream);
+    lumilang_dump_json(stream);
     fclose(stream);
     uint32_t hash = lumim_fnv(LUMIM_FNV0, text, length);
     free(text);
