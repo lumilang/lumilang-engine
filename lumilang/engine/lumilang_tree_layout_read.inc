@@ -1,6 +1,6 @@
-/* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
- * hundredths, a border's inset, a label's lines, overflow and reserved width, an image's fit, a grid's columns, a
- * child's cell and margins and a two-way scroller's other axis, kept in a block beside the records that state one; a
+/* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a bound percent's
+ * hundredths and px, a border's inset, a label's lines, overflow and reserved width, an image's fit, a grid's columns,
+ * a child's cell and margins and a two-way scroller's other axis, kept in a block beside the records that state one; a
  * label's alignment, on its record. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -15,7 +15,7 @@ _Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is h
 /* What only some records state: one block each, by tree_node_t.lay - 1. */
 typedef struct tree_lay {
     uint32_t at;          /* at_pos()'s packed position */
-    int16_t pct100[2];    /* width, height: a written percent in hundredths where it is not a whole one; 0: none */
+    int16_t pct100[2];    /* width, height: a bound percent in hundredths but a bare 100 %; 0: none (a written one is its spec) */
     int16_t px[2];        /* values: the px a bound size adds to its percent ("50% - 8"); 0 on a written one */
     uint8_t flags;        /* TL_* */
     uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
@@ -138,21 +138,6 @@ static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
             lay->flags |= TL_AT_EASED;
             s_tree.eased_at = true;
         }
-    }
-    return true;
-}
-
-/* A written percent that is not a whole one keeps its hundredths, resolve_size()'s split: a whole percent is LVGL's,
- * which truncates, a fraction is LumiLang's, which rounds (size_px()). False: no room for its block. */
-static bool tree_percent_read(tree_node_t *r, const lumiv_t size[2])
-{
-    for (int axis = 0; axis < 2; axis++) {
-        lumiv_t v = size[axis];
-        int32_t pct100 = lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT ? (int32_t) luminode_int(v.d, v.h) : 0;
-        if (pct100 % 100 == 0) continue;
-        tree_lay_t *lay = tree_lay_make(r);
-        if (!lay) return false;
-        lay->pct100[axis] = to_i16(pct100);
     }
     return true;
 }
@@ -314,7 +299,7 @@ static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, 
     tree_box_read(c, r, node);
     if (tree_scrolls_both(r) && !tree_lay_make(r)) return false;   /* a two-way scroller's other axis */
     tree_reserve_read(c, r, node);
-    if (!tree_at_read(c, r, node, pkind) || !tree_percent_read(r, size) || !tree_route_read(c, r, node)
+    if (!tree_at_read(c, r, node, pkind) || !tree_route_read(c, r, node)
         || !tree_overflow_read(c, r, node) || !tree_fit_read(c, r, node)) return false;
     const char *type_name = TREE_KIND[r->kind].name;   /* its `type` as the document writes it: the word its kind was found by */
     flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);

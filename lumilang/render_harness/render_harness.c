@@ -44,6 +44,8 @@
 #include "lumilang_imath.h"   /* lumim_fnv(): the probe's hashes */
 #include "lumibundle.h"
 #include "lumilazy.h"
+#include "luminode.h"   /* luminode_heap_free, LUMINODE_HEAP_RESERVE: --heap */
+#include "../../panel/test/lvglcmp/cmp_heap.h"   /* LumiLang's own heap, counted: --heap */
 #include "png_write.h"
 #include "fb_format.h"
 #include "dither.h"
@@ -538,6 +540,31 @@ static void pool_hold(size_t limit)
     }
 }
 
+/* --heap: LumiLang's heap with BYTES of room above LUMINODE_HEAP_RESERVE, as a board with that much free for documents has
+ * it. A records build keeps its records there, not in the pool, so that is where it refuses a document past its room
+ * (F110). LumiLang's own bytes are cmp_heap.c's count, which a --sanitize build does not link. @req CAP-1 @req CAP-6 */
+static size_t s_heap_room;
+#pragma weak cmp_heap_read_lumilang
+
+static size_t heap_held_free(void)
+{
+    cmp_heap_t lumilang;
+    cmp_heap_read_lumilang(&lumilang);
+    size_t cap = s_heap_room + LUMINODE_HEAP_RESERVE;
+    return cap > lumilang.live ? cap - lumilang.live : 0;
+}
+
+static void heap_hold(size_t room)
+{
+    if (!room) return;
+    if (!cmp_heap_read_lumilang) {
+        fprintf(stderr, "render_harness: --heap %zu: this build counts no heap (--sanitize)\n", room);
+        exit(2);
+    }
+    s_heap_room = room;
+    luminode_heap_free = heap_held_free;
+}
+
 bool lumilang_records_reason_debug(unsigned index, const char **name, unsigned *nodes);
 
 /* @@RECORDS, one line on stderr for a script after every load: the documents the records-only build refused since the
@@ -691,6 +718,7 @@ static void usage(void)
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
+        "                      [--heap BYTES]  (LumiLang's heap with BYTES of room above its reserve, where records live)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
         "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
 }
@@ -1222,6 +1250,7 @@ static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // n
 {
     if (!strcmp(a, "--verdict"))              { s_verdict = true; return i; }
     if (!strcmp(a, "--pool") && i + 1 < argc) { s_pool_limit = (size_t) atol(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--heap") && i + 1 < argc) { s_heap_room = (size_t) atol(argv[i + 1]); return i + 1; }
     return -1;
 }
 
@@ -1266,6 +1295,7 @@ int main(int argc, char **argv)
     lv_init();
     lv_tick_set_cb(tick_cb);
     pool_hold(s_pool_limit);
+    heap_hold(s_heap_room);
 
     if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape);
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
