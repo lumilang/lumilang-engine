@@ -11,7 +11,8 @@ entry that sets it, and an entry that stops holding moves its properties back
 to what lies beneath. A counted entry plays its passes and holds; -1 plays
 while its condition holds; a condition back mid-revert goes on forward from
 where it is. `on` motions play once per trigger. A condition change is patched,
-never built again (@@BUILDS). A label's or an image's picked content fades
+never built again (@@BUILDS), into a fresh build's glass, a `checked` flipped
+beside it too. A label's or an image's picked content fades
 through in place. The grey class snaps every look (tier 2's render,
 which reads LUMILANG_THEME_DISPLAY).
 Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
@@ -262,6 +263,19 @@ def check_page_key_sets(r):
     fresh = r.png(doc, "--state", r.state("pk-fresh", steps[-1]))
     if patched and fresh and patched.read_bytes() != fresh.read_bytes():
         fail("page keys: the page hidden again draws other than a fresh build of that state")
+
+
+def check_state_flip(run):
+    """A patch that flips the box's `checked` and moves the key its `while` reads draws a fresh build's look."""
+    look = [{"state": read("held"), "background-color": "danger", "duration": 120}]
+    doc = box_doc(look, extra={"checked": read("on", eq=1)})
+    pairs = (({"on": 1, "held": 1}, {"on": 0, "held": 0}), ({"on": 0, "held": 0}, {"on": 1, "held": 1}),
+             ({"on": 1, "held": 1}, {"on": 1, "held": 0}))   # the last moves the `while` key alone
+    for index, (was, now) in enumerate(pairs):
+        patched, fresh = run.state(f"flip{index}", [was, now]), run.state(f"fresh{index}", [now, now])
+        same(run, doc, ("--state", patched, "--step-ms", 100, "--tick", 600),
+             ("--state", fresh, "--step-ms", 100, "--tick", 600),
+             f"patch: {was} -> {now} (`checked` and the `while` key) leaves glass a fresh build of {now} does not draw")
 
 
 def check_tap_gate(harness):
@@ -671,6 +685,7 @@ def main():
     check_layers(r, c, args.print)
     check_loop(r, c, args.print)
     check_patched_flips(r)
+    check_state_flip(r)
     check_tap_gate(r)
     check_page_key_sets(r)
     check_counted(r, c, args.print)

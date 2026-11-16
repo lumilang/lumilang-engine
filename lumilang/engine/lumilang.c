@@ -801,7 +801,7 @@ static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err
 static void ease_exec_cb(void *var, int32_t p)
 {
     ease_slot_t *s = (ease_slot_t *) var;
-    /* Also swallows lv_anim_start()'s early frame, before fast_patch() adopts the new state. */
+    /* Also swallows lv_anim_start()'s early frame, at the value already drawn. */
     if (s->p == p) return;
     s->p = (int16_t) p;
     uint8_t was = s_ease_mode;
@@ -821,15 +821,12 @@ const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
 #define WHY_RESET() ((void) 0)
 #endif
 
-/* The records that read the state read it again; false when they do not describe the screen or one needs a build, and then nothing on the glass moved. */
+/* The records that read the screen's state read it again, `was` the state it replaced; false when they do not describe
+ * the screen or one needs a build, and then nothing on the glass moved. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch */
-static bool fast_patch(luminode_doc_t *state)
+static bool fast_patch(const luminode_doc_t *was)
 {
     if (!s_screen_described) return false;
-    const luminode_doc_t *outer = s_state_patching;
-    bool patching = s_patching;
-    s_state_patching = state;   /* what a record laid out in here reads (#3091) */
-    s_patching = true;
     /* @lv-obj-del D3b ink_set_hidden,node_ink: lv_obj_get_display -> tree_patch */
     /* @lv-obj-del D3b ink_set_hidden,subtree_ink: lv_obj_has_flag*2 lv_obj_get_coords lv_obj_get_child_count lv_obj_get_child -> tree_patch */
     /* @lv-obj-del D3b ink_set_hidden,ink_transformed: lv_obj_get_style_translate_x lv_obj_get_style_translate_y -> tree_patch */
@@ -847,11 +844,9 @@ static bool fast_patch(luminode_doc_t *state)
     /* @lv-obj-del CF1 input_patch,list_restate: lv_obj_has_flag*3 lv_obj_has_state*3 lv_obj_invalidate*2 lv_obj_move_to_index -> tree_patch */
     /* @lv-obj-del CF1 list_restate: lv_obj_remove_flag lv_obj_remove_local_style_prop lv_obj_set_state*2 lv_obj_set_style_bg_opa*2 -> tree_patch */
     /* @lv-obj-del CF1 list_restate: lv_obj_set_style_text_color lv_obj_update_layout*3 -> tree_patch */
-    bool ok = tree_patch(s_doc_owned, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
+    bool ok = tree_patch(s_doc_owned, was);
     if (ok) focus_stops_came();   /* the stops a first show brought */
     else luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
-    s_state_patching = outer;
-    s_patching = patching;
     return ok;
 }
 
@@ -1080,18 +1075,18 @@ static bool patch_state_read(const char *state_json, luminode_doc_t **out)
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as fast_patch */
 static bool server_pass(luminode_doc_t *state)
 {
+    luminode_doc_t *was = s_state_owned;
     s_wr_on = s_server_pass = true;
-    s_wr_mask = state && s_state_owned ? s_local_keys : LUMIP_KEYS_ALL;
-    s_write_was = s_state_owned;
-    s_write_now = state && s_state_owned ? state : NULL;
-    bool patched = fast_patch(state);
+    s_wr_mask = state && was ? s_local_keys : LUMIP_KEYS_ALL;
+    s_write_was = was;
+    s_write_now = state && was ? state : NULL;
+    s_state_owned = state;   /* held from the start, as a sheet's is: every read in the pass is of the new state (#4220) */
+    bool patched = fast_patch(was);
     if (patched) {
-        luminode_doc_t *was = s_state_owned;
-        s_state_owned = state;
         trig_restate();
         luminode_free(was);   /* only now: a look's write_mask() may still diff it */
         s_local_keys = 0;
-    }
+    } else s_state_owned = was;   /* the caller frees `state` */
     s_write_now = NULL;
     s_wr_on = s_server_pass = false;
     return patched;
@@ -1692,7 +1687,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
         s_wr_mask = state && was ? 0 : LUMIP_KEYS_ALL;   /* a sheet writes no local key */
         s_write_was = was;
         s_write_now = state && was ? state : NULL;
-        bool patched = tree_patch(sheet->doc, state ? lumiv_of(state, luminode_root(state)) : lumiv_none());
+        bool patched = tree_patch(sheet->doc, was);
         s_write_now = NULL;
         s_wr_on = s_server_pass = false;
         if (patched) {
