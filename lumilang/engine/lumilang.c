@@ -143,7 +143,7 @@ static const group_hooks_t s_group_hooks = {
 #endif
 };
 static const tree_compose_hooks_t s_tree_compose = {
-    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .clip_of = tree_clip_of,
+    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .copy_held = tree_copy_held, .clip_of = tree_clip_of,
     .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw, .copy_moved = tree_copy_moved,
 };
 static const tree_looks_hooks_t s_tree_looks = {
@@ -169,7 +169,7 @@ void lumilang_scroll_hold(bool hold)
 /* @cost O(trees + nodes x (depth + pieces x vertices)) per call; as tree_drawing, tree_gather and tree_scroll_ends */
 unsigned lumilang_claims_at(int32_t x, int32_t y)
 {
-    tree_t *tree = tree_drawing(lv_screen_active());
+    tree_t *tree = surface_tree();
     if (!tree) return 0;
     tree_t *was = tree_enter(tree);
     tree_gather((lv_point_t) { x, y });
@@ -188,7 +188,7 @@ unsigned lumilang_claims_at(int32_t x, int32_t y)
 /* @cost O(trees + nodes x areas x areas) per call; as tree_drawing and tree_shift */
 void lumilang_screen_shift(int32_t dx)
 {
-    tree_t *tree = tree_drawing(lv_screen_active());
+    tree_t *tree = surface_tree();
     if (!tree || !tree->count) return;
     tree_t *was = tree_enter(tree);
     dx = tree_clamp(INT16_MIN, dx, INT16_MAX);
@@ -607,15 +607,12 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_all(&c, c.styles);
 
-    /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
-     * the flow lays out inside it; not the layers' plane, whose every layer has the whole glass. @req UI-4 @req UI-162 */
-    lv_obj_set_style_pad_bottom(parent, parent == s_layers.plane ? 0 : s_bar_inset, LV_PART_MAIN);
-
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     /* @lv-obj-del BL2 batch_begin,batch_finish,batch_end: lv_obj_enable_style_refresh*4 lv_obj_refresh_style*2 -> records_root */
     /* @lv-obj-del BL2 batch_rearm: lv_obj_class_init_obj lv_obj_destructor lv_obj_refresh_ext_draw_size lv_obj_update_layer_type -> records_root */
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
+    /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
     lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
@@ -693,10 +690,9 @@ static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
-    s_theme_literal = false;
     s_building++;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
-    if (err == LUMILANG_OK) lv_obj_update_layout(scr);
+    /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p->scopes);
     if (err == LUMILANG_OK && (err = built_room(scr, report->nodes, mark)) == LUMILANG_OK)
@@ -714,8 +710,9 @@ void (*lumilang_built_hook)(void) = NULL;
 /* @lv-obj-del FU1 track_screen.arm: lv_obj_set_user_data -> none */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
+    /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
     if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
-    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
+        lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
 
     s_screen_described = true;   /* a build that gave up halfway never gets here */
@@ -776,11 +773,16 @@ const char *lumilang_err_name(lumilang_err_t code)
 static char *s_said;   /* what a ground says, in the pool: kept for the next one, freed by lumilang_resume() */
 
 /* @lv-obj-del FN1 ground_label: lv_obj_set_width lv_obj_set_style_text_align lv_obj_center -> ground_draw */
-/* The ground's words, centred and wrapping in 90 % of the screen, drawn in its body font and ink. */
+/* The ground, the theme's background, and its words, centred and wrapping in 90 % of the screen, in its body font and ink. */
 /* @cost O(bytes) per draw; as lv_text_get_size and lv_draw_label */
 static void ground_draw(lv_event_t *event)
 {
     lv_obj_t *screen = lv_event_get_current_target(event);
+    const lv_area_t *glass = &screen->coords;
+    lv_draw_rect_dsc_t ground;
+    lv_draw_rect_dsc_init(&ground);
+    ground.bg_color = token_by_id(LUMIVV_BG);
+    lv_draw_rect(lv_event_get_layer(event), &ground, glass);
     if (!s_said) return;
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
@@ -790,7 +792,6 @@ static void ground_draw(lv_event_t *event)
     label.align = LV_TEXT_ALIGN_CENTER;
     label.text = s_said;
     label.text_static = 1;
-    const lv_area_t *glass = &screen->coords;
     int32_t width = lv_area_get_width(glass) * 90 / 100;
     lv_text_get_size(&label.text_size, s_said, label.font, 0, 0, width, LV_TEXT_FLAG_NONE);
     lv_area_t box;
@@ -805,7 +806,6 @@ static void ground_draw(lv_event_t *event)
 /* @cost O(bytes) per call; as text_keep */
 static void ground_say(lv_obj_t *screen, const char *text)
 {
-    style_ground(screen);
     lv_obj_add_event_cb(screen, ground_draw, LV_EVENT_DRAW_MAIN, NULL);
     text_keep(&s_said, text);
 }
@@ -1081,7 +1081,7 @@ static bool same_document(const char *json)
  * whose sheet caller must build. */
 static bool same_keys(void)
 {
-    return s_tracked_scr && s_tracked_scr == lv_screen_active() && s_have_last_report &&
+    return s_tracked_scr && s_tracked_scr == surface_screen() && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
@@ -1183,7 +1183,6 @@ static parsed_t retained_parsed(void)
 static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 {
     lv_obj_clean(scr);
-    style_ground(scr);
     parsed_t q = retained_parsed();
     lumilang_report_t back;
     lumilang_err_t restore = build_screen(scr, &q, &back);
@@ -1258,7 +1257,7 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
     return err;
 }
 
-/* An empty themed screen; `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
+/* An empty screen, grounded by tree_ground(); `old`'s scroll offsets kept for the records' tree_scroll_restore(). */
 /* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
@@ -1267,19 +1266,11 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
-    style_ground(scr);
     budget_screen(scr, pool.free_size);
     return scr;
 }
 
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
-
-/* The screen up is the retained document's, so it can be built again from that tree. */
-static bool retained_up(void)
-{
-    lv_obj_t *up = lv_screen_active();
-    return s_doc_owned && up && up == s_tracked_scr;
-}
 
 /* The retained document built again against a new state, its tree reused rather than its text parsed a second time
  * beside it (#3139); a refused build puts the previous state's screen back. @req DEV-3 @req DEV-9 */
@@ -1492,48 +1483,6 @@ static bool recolour(const recolour_t *r, lv_color_t *c)
     return false;
 }
 
-/* The colour properties build() writes, and the parts and states it writes them under: a native control's own pressed and checked too. */
-static const lv_state_t RETHEME_STATE[] = { LV_STATE_DEFAULT, LV_STATE_PRESSED, LV_STATE_CHECKED };
-static const lv_style_prop_t RETHEME_PROP[] = {
-    LV_STYLE_BG_COLOR, LV_STYLE_BG_GRAD_COLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OUTLINE_COLOR,
-    LV_STYLE_SHADOW_COLOR, LV_STYLE_IMAGE_RECOLOR, LV_STYLE_LINE_COLOR, LV_STYLE_ARC_COLOR,
-    LV_STYLE_TEXT_COLOR,
-};
-static const lv_part_t RETHEME_PART[] = {
-    LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB, LV_PART_SCROLLBAR, LV_PART_ITEMS,
-};
-
-/* @cost O(tokens) per widget; bounded: 5 parts x 3 states x 9 colour properties = 135 local-style reads, recolour() walks the theme's few tokens */
-static void recolour_styles(lv_obj_t *o, const recolour_t *r)
-{
-    for (unsigned p = 0; p < sizeof RETHEME_PART / sizeof RETHEME_PART[0]; p++) {
-        for (unsigned s = 0; s < sizeof RETHEME_STATE / sizeof RETHEME_STATE[0]; s++) {
-            lv_style_selector_t sel = RETHEME_PART[p] | RETHEME_STATE[s];
-            for (unsigned k = 0; k < sizeof RETHEME_PROP / sizeof RETHEME_PROP[0]; k++) {
-                lv_style_value_t v;
-                if (lv_obj_get_local_style_prop(o, RETHEME_PROP[k], &v, sel) == LV_STYLE_RES_FOUND &&
-                    recolour(r, &v.color))
-                    lv_obj_set_local_style_prop(o, RETHEME_PROP[k], v, sel);
-            }
-        }
-    }
-}
-
-/* A fill's stops and ink, from their tokens' new colours. */
-/* @cost O(1) per widget; bounded: three stops */
-static void paint_recolour(lv_obj_t *widget, const recolour_t *colours)
-{
-#if LUMILANG_FILL
-    paint_t *paint = paint_of(widget);
-    if (!paint) return;
-    bool moved = recolour(colours, &paint->ink);
-    for (int stop = 0; stop < 3; stop++) moved |= recolour(colours, &paint->stop[stop]);
-    if (moved) lv_obj_invalidate(widget);
-#else
-    (void) widget; (void) colours;
-#endif
-}
-
 /* A shapes group's shadows, from their tokens' new colours: both builds' groups keep them. */
 /* @cost O(SHAPES_SHADOWS + groups) per group; bounded: six entries, group_shadows, recolour() walks the theme's few tokens */
 static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colours)
@@ -1602,19 +1551,12 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
     return moved;
 }
 
-/* An object's styles and fill, and every child's: the panel's own objects; a record recolours in recolour_records(). */
-/* @cost O(widgets) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
-static void recolour_tree(lv_obj_t *o, const recolour_t *r)
-{
-    recolour_styles(o, r);
-    paint_recolour(o, r);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
-}
-
 /* What the records' hosts paint from their own copies: a group's shapes and
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
 /* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
-/* @lv-obj-del DC1 recolour_tree.arm: lv_obj_invalidate -> recolour_records */
+/* @lv-obj-del DC1 recolour_tree: lv_obj_invalidate -> recolour_records */
+/* @lv-obj-del RT1 recolour_styles,recolour_tree: lv_obj_get_local_style_prop lv_obj_set_local_style_prop -> recolour_records */
+/* @lv-obj-del RT1 paint_recolour,recolour_tree: lv_obj_invalidate lv_obj_get_child_count lv_obj_get_child -> recolour_records */
 static void recolour_records(const recolour_t *r)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -1632,28 +1574,22 @@ static void recolour_records(const recolour_t *r)
     }
 }
 
-/* @cost O(tokens^2 + widgets x (shapes + runs x looks)) per retheme; tokens = n, widgets as recolour_tree; bounded: recolour() walks the theme's few tokens, recolour_records as recolour_tree */
+/* The retained document built again at this state, which draws the new theme (records keep no copy of each colour to
+ * recolour, DEC-264); with none up, the live trees' hosts recoloured and the glass repainted for the ground. */
+/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x (shapes + runs x looks)) per retheme; as lumilang_refresh_now and recolour_records */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
-    /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
-    bool split = s_theme_literal || LUMILANG_RECORDS;   /* records keep no copy of each colour to recolour: a fresh build at this state draws the theme (DEC-264) */
-    for (int i = 0; i < n && !split; i++)
-        for (int j = i + 1; j < n && !split; j++) split = from[i] == from[j] && to[i] != to[j];
-    if (split && s_doc_owned && s_tracked_scr == lv_screen_active()) {
+    if (retained_up()) {
         lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
         return true;
     }
     recolour_t r = {from, to, n};
-    recolour_tree(lv_screen_active(), &r);
-    recolour_tree(lv_layer_top(), &r);
-    recolour_tree(lv_layer_sys(), &r);
     recolour_records(&r);
+    surface_dirty_glass();   /* the ground is token_by_id(LUMIVV_BG) at draw time */
     lumilang_refresh_now();
     return false;
 }
-
-static bool s_hid_top;   /* lumilang_unload() hid the top layer, so lumilang_resume() shows it */
 
 /* @req OTA-14 */
 /* @cost O(icons + masks) per update; each as its own reclaim and images_drop_all */
@@ -1665,8 +1601,7 @@ void lumilang_unload(void)
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();
-    s_hid_top = !lv_obj_has_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
+    /* @lv-obj-del SF1 lumilang_unload.arm: lv_obj_has_flag lv_obj_add_flag -> none */
     ground_say(screen, "");   /* after the document's widgets went, so its words are not between them in the pool */
     s_unloaded = true;
 }
@@ -1674,7 +1609,8 @@ void lumilang_unload(void)
 /* @lv-obj-del FN1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
 void lumilang_unload_notice(const char *notice)
 {
-    if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) lv_obj_invalidate(lv_screen_active());
+    /* @lv-obj-del SF1 lumilang_unload_notice.arm: lv_obj_invalidate -> surface_dirty_glass */
+    if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) surface_dirty_glass();
 }
 
 void lumilang_resume(void)
@@ -1682,8 +1618,7 @@ void lumilang_resume(void)
     s_unloaded = false;
     lv_free(s_said);
     s_said = NULL;
-    if (s_hid_top) lv_obj_remove_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
-    s_hid_top = false;
+    /* @lv-obj-del SF1 lumilang_resume.arm: lv_obj_remove_flag -> none */
 }
 
 bool lumilang_unloaded(void) { return s_unloaded; }
@@ -1726,7 +1661,7 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
     s_layers.loading = (uint8_t) (layer + 1);   /* focus: the stops it builds are this layer's */
     s_building++;
     err = render_tree(plane, &p, report, false, false);
-    if (err == LUMILANG_OK) lv_obj_update_layout(plane);
+    /* @lv-obj-del UL1 layer_build.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p.scopes);
     if (err == LUMILANG_OK) err = built_room(plane, report->nodes, mark);
@@ -1737,7 +1672,8 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
         s_doc_building = NULL;   /* kept in its slot: found there */
         s_scopes_building = NULL;
         s_state_building = NULL;
-        lv_obj_get_content_coords(plane, &s_sheets[layer].room);   /* the room tree_root_size() read */
+        /* @lv-obj-del SF1 layer_build.arm: lv_obj_get_content_coords -> surface_area */
+        s_sheets[layer].room = surface_area();   /* the room tree_root_size() read */
         focus_end(plane, false);   /* once kept: a layer's records are stops only while it is held (tree_live()) */
         s_layers.up |= (uint8_t) (1u << layer);
     } else {
@@ -1791,7 +1727,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
         s_wr_on = s_server_pass = false;
         if (patched) {
             luminode_free(was);   /* only now: write_mask() diffs it */
-            lv_obj_update_layout(s_sheets[slot].at);
+            /* @lv-obj-del UL1 sheet_patch.arm: lv_obj_update_layout -> none */
             return LUMILANG_OK;
         }
         sheet->state = was;   /* records the failed patch left may point into it: the build frees it */
@@ -2019,7 +1955,7 @@ static tree_t *pointer_target(lv_point_t point)
         tree_leave(was);
         if (takes) return tree;
     }
-    return tree_drawing(lv_screen_active());
+    return surface_tree();
 }
 
 /* @lv-obj-del PT1 layer_load.arm,tree_root_hook.arm,tree_unhook.arm: lv_obj_add_flag*4 lv_obj_is_clickable lv_obj_is_adv_hittest -> lumilang_input */
@@ -2097,7 +2033,8 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     }
     if (result != LUMILANG_OK) lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.label[layer] = label;
-    if (plane) lv_obj_invalidate(plane);   /* the layer's room is the whole glass */
+    /* @lv-obj-del SF1 layer_load.arm: lv_obj_invalidate -> surface_dirty_glass */
+    surface_dirty_glass();   /* the layer's room is the whole glass */
     return result;
 }
 
@@ -2133,7 +2070,8 @@ void lumilang_layer_close(const char *name)
     if (layer < 0 || !layer_up(layer)) return;
     s_layers.up &= (uint8_t) ~(1u << layer);
     lv_async_call(layer_free, NULL);
-    lv_obj_invalidate(s_layers.plane);
+    /* @lv-obj-del SF1 lumilang_layer_close.arm: lv_obj_invalidate -> surface_dirty_glass */
+    surface_dirty_glass();
 }
 
 /* The display test's and the board check's document: the layer `sys_overlay`, the dump naming it `name`. */
