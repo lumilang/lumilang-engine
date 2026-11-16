@@ -159,7 +159,8 @@ lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
-/* The whole glass, every layer included, drawn again by the next frame: for a display that kept no picture. */
+/* The whole glass, every layer included, drawn again by LumiLang's next frame (the ground with no screen up): for a display
+ * that kept no picture, and at boot. */
 void lumilang_redraw(void);
 /* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
 void lumilang_refresh_now(void);
