@@ -143,7 +143,7 @@ static const group_hooks_t s_group_hooks = {
 #endif
 };
 static const tree_compose_hooks_t s_tree_compose = {
-    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .clip_of = tree_clip_of,
+    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .copy_held = tree_copy_held, .clip_of = tree_clip_of,
     .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw, .copy_moved = tree_copy_moved,
 };
 static const tree_looks_hooks_t s_tree_looks = {
@@ -1081,7 +1081,7 @@ static bool same_document(const char *json)
  * whose sheet caller must build. */
 static bool same_keys(void)
 {
-    return surface_shows(s_tracked_scr) && s_have_last_report &&
+    return s_tracked_scr && s_tracked_scr == surface_screen() && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
@@ -1586,13 +1586,10 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
     }
     recolour_t r = {from, to, n};
     recolour_records(&r);
-    lv_area_t glass = surface_area();
-    surface_dirty(&glass);   /* the ground is token_by_id(LUMIVV_BG) at draw time */
+    surface_dirty_glass();   /* the ground is token_by_id(LUMIVV_BG) at draw time */
     lumilang_refresh_now();
     return false;
 }
-
-static bool s_hid_top;   /* lumilang_unload() hid the top layer, so lumilang_resume() shows it */
 
 /* @req OTA-14 */
 /* @cost O(icons + masks) per update; each as its own reclaim and images_drop_all */
@@ -1604,8 +1601,7 @@ void lumilang_unload(void)
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();
-    s_hid_top = !lv_obj_has_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
+    /* @lv-obj-del SF1 lumilang_unload.arm: lv_obj_has_flag lv_obj_add_flag -> none */
     ground_say(screen, "");   /* after the document's widgets went, so its words are not between them in the pool */
     s_unloaded = true;
 }
@@ -1613,7 +1609,8 @@ void lumilang_unload(void)
 /* @lv-obj-del FN1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
 void lumilang_unload_notice(const char *notice)
 {
-    if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) lv_obj_invalidate(lv_screen_active());
+    /* @lv-obj-del SF1 lumilang_unload_notice.arm: lv_obj_invalidate -> surface_dirty_glass */
+    if (s_unloaded && s_said && strcmp(s_said, notice) && text_keep(&s_said, notice)) surface_dirty_glass();
 }
 
 void lumilang_resume(void)
@@ -1621,8 +1618,7 @@ void lumilang_resume(void)
     s_unloaded = false;
     lv_free(s_said);
     s_said = NULL;
-    if (s_hid_top) lv_obj_remove_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
-    s_hid_top = false;
+    /* @lv-obj-del SF1 lumilang_resume.arm: lv_obj_remove_flag -> none */
 }
 
 bool lumilang_unloaded(void) { return s_unloaded; }
@@ -1676,7 +1672,8 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
         s_doc_building = NULL;   /* kept in its slot: found there */
         s_scopes_building = NULL;
         s_state_building = NULL;
-        lv_obj_get_content_coords(plane, &s_sheets[layer].room);   /* the room tree_root_size() read */
+        /* @lv-obj-del SF1 layer_build.arm: lv_obj_get_content_coords -> surface_area */
+        s_sheets[layer].room = surface_area();   /* the room tree_root_size() read */
         focus_end(p.doc, false);   /* once kept: a layer's records are stops only while it is held (tree_live()) */
         s_layers.up |= (uint8_t) (1u << layer);
     } else {
@@ -2036,7 +2033,8 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     }
     if (result != LUMILANG_OK) lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.label[layer] = label;
-    if (plane) lv_obj_invalidate(plane);   /* the layer's room is the whole glass */
+    /* @lv-obj-del SF1 layer_load.arm: lv_obj_invalidate -> surface_dirty_glass */
+    surface_dirty_glass();   /* the layer's room is the whole glass */
     return result;
 }
 
@@ -2072,7 +2070,8 @@ void lumilang_layer_close(const char *name)
     if (layer < 0 || !layer_up(layer)) return;
     s_layers.up &= (uint8_t) ~(1u << layer);
     lv_async_call(layer_free, NULL);
-    lv_obj_invalidate(s_layers.plane);
+    /* @lv-obj-del SF1 lumilang_layer_close.arm: lv_obj_invalidate -> surface_dirty_glass */
+    surface_dirty_glass();
 }
 
 /* The display test's and the board check's document: the layer `sys_overlay`, the dump naming it `name`. */
