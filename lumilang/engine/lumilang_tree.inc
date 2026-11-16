@@ -13,6 +13,7 @@
 
 #define TREE_NONE 0xFFFFu
 #define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
+_Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() states the records' own ceiling (CAP-1)");
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
 #define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
@@ -23,7 +24,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
-enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the cover walk found in the document */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -36,6 +37,12 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * such a part when its own `hidden` hides it (gate_park(): PARK_OK needs a build that started no animation): it is torn
  * down and built again at its next show, so its flows stop and start over (tree_flows_gate()). */
 #define TREE_RUNS 0x1000u
+/* On tree_node_t.bound too: a row of a list in place past its array's end, hidden and kept for the array to grow back
+ * into (tree_rows_fit()), as a list realised as it scrolls parks its slots past its window. */
+#define TREE_ROW_PARKED 0x0020u
+/* On tree_node_t.bound too: a container whose rows an `each` adds (tree_add_rows()), the one record a patch asks how
+ * its rows moved (tree_rows_fit()). */
+#define TREE_LIST 0x0010u
 /* On tree_node_t.bound as well: what else of the record its reader found to read the state, which a patch reads again:
  * its `hidden`, its text, its `disabled` or `checked`. */
 #define TREE_READS_HIDDEN 0x0800u
@@ -112,11 +119,9 @@ _Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record
 /* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
 typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
 
-/* The page shown last (1 + its record; 0 none) and how far every list its show adds to had come before it, in
- * s_tree_marked's order: hidden again, all past these goes (tree_cut). A show outside its records, or a list grown
- * outside a show, ends it. @req UI-15 */
+/* How far every list the shown page's show adds to had come before it, in s_tree_marked's order: hidden again, all
+ * past these goes (tree_cut). @req UI-15 */
 typedef struct {
-    uint16_t record;
     union {
         struct { tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows, key_sets; };
         uint16_t count[14];
@@ -152,8 +157,9 @@ typedef struct tree_s {
     bool dead;
     bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     bool unbuilt;                      /* its build left a part unread (TREE_UNBUILT): its lists grow when that part first shows */
-    tree_page_t page;                  /* the page its last show read, which goes when it hides */
+    tree_page_t page_mark;             /* how far its lists had come before `page` showed */
     uint16_t inv_from;                 /* refresh: the deepest record holding each record a dirty area is a paint area of (tree_inv_keep()), where tree_hider() starts; in the room ahead of `lay` */
+    uint16_t fill_from;                /* paint: the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet; in the same room */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -169,8 +175,8 @@ typedef struct tree_s {
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
     int16_t page_shift;                /* px the screen's root is laid out to the side of its room (lumilang_screen_shift()) */
+    uint16_t page;                     /* 1 + the page its last show read, which goes when it hides; 0 none. A show outside its records, or a list grown outside a show, ends it */
     /* paint: */
-    uint16_t fill_from;                /* the lowest record under the root holding a fill when tree_fill_scan() looked; 0 not yet */
     struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
     uint16_t n_paint, cap_paint;
     /* shapes: */
@@ -187,8 +193,9 @@ typedef struct tree_s {
     uint16_t key_set_count, key_set_room;
 } tree_t;
 
-/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
-static tree_t s_tree_none = { .press = -1, .scroller = -1 };
+/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
+ * All zero, in .bss: its press and scroller of 0 are never read, as only a tree with records is pressed or dragged. */
+static tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
@@ -459,7 +466,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     }
     void *block = (char *) list + size * (*count)++;
     memset(block, 0, size);
-    if (!s_tree_showing) s_tree.page.record = 0;   /* grown outside a show: what is past the page's mark is not all its own */
+    if (!s_tree_showing) s_tree.page = 0;   /* grown outside a show: what is past the page's mark is not all its own */
     return block;
 }
 
@@ -521,10 +528,12 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
+/* Whether record `at` is a list's row parked, hidden whatever it reads: a row of a list in place past its array's end
+ * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls past its window. */
 /* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
-static bool tree_virt_parked(uint16_t at)
+static bool tree_parked(uint16_t at)
 {
+    if (s_tree.n[at].bound & TREE_ROW_PARKED) return true;
     uint16_t list = s_tree.n[at].parent;
     const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
     int slot = 0;
@@ -533,7 +542,7 @@ static bool tree_virt_parked(uint16_t at)
 }
 
 #define TREE_VALUES_COVER
-#include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
+#include "lumilang_tree_values.inc"     /* the forms of `on` and `motion` a record reads */
 #undef TREE_VALUES_COVER
 #define TREE_COMPOSE_SEAMS
 #include "lumilang_tree_compose.inc"    /* what the other record parts call */
@@ -574,8 +583,6 @@ static bool tree_virt_parked(uint16_t at)
 #include "lumilang_tree_island.inc"
 #if LUMILANG_TREE_DUMP
 #include "lumilang_tree_dump.inc"
-#else
-static void tree_dump_hooked(void) {}   /* LAB-13: no dump in this image, nothing to hook */
 #endif
 #include "lumilang_tree_document.inc"
 

@@ -51,7 +51,7 @@ static tree_paint_t *tree_paint_make(tree_node_t *record)
 
 /* The kinds whose box paints a border, a ramp or a fill a class states: a card (box, row, col, spacer), a button, a
  * label, whose box is its text's, and an arc, whose box lies behind its ring (SPEC.md section 5: a class paints the node
- * it is on); an image, a line and a polygon where a class of the document paints their box (TV_KIND_PAINT), as any object
+ * it is on); an image, a line and a polygon where a class of the document paints their box (tree_walk_paints()), as any object
  * takes apply_box_paint(). A card and a button start from a look of their kind; the others from none. A bar takes none. */
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
 static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
