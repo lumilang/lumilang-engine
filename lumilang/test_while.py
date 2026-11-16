@@ -265,7 +265,6 @@ def check_page_key_sets(r):
         fail("page keys: the page hidden again draws other than a fresh build of that state")
 
 
-
 def check_page_builds(run):
     """A state change that shows a page and one that leaves it again patch, never building the screen again: the glass
     is a fresh build's, and the walk ends with the records a fresh build of the last page holds (UI-15). A walk
