@@ -181,27 +181,28 @@ static bool tree_focus_any(const tree_t *tree)
     return false;
 }
 
+/* The `*index`th record stop, trees newest first and records in tree order; none past the last, `*index` then less
+ * the stops passed. */
 /* @cost O(trees x nodes) per call; trees = the trees alive, nodes <= TREE_MAX each */
-static uint32_t tree_focus_count(void)
-{
-    uint32_t count = 0;
-    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (tree_focus_holds(tree))
-            for (uint16_t at = 0; at < tree->count; at++)
-                if (record_get_press_kind(&tree->n[at]) & TIN_STOP) count++;
-    return count;
-}
-
-/* The `index`th record stop, trees newest first and records in tree order; none past the last. */
-/* @cost O(trees x nodes) per call; as tree_focus_count */
-static focus_stop_t tree_focus_at(uint32_t index)
+static focus_stop_t tree_focus_walk(uint32_t *index)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next)
         if (tree_focus_holds(tree))
             for (uint16_t at = 0; at < tree->count; at++)
-                if ((record_get_press_kind(&tree->n[at]) & TIN_STOP) && !index--) return (focus_stop_t) { tree, at };
+                if ((record_get_press_kind(&tree->n[at]) & TIN_STOP) && !(*index)--) return (focus_stop_t) { tree, at };
     return tree_focus_none();
 }
+
+/* @cost O(trees x nodes) per call; as tree_focus_walk */
+static uint32_t tree_focus_count(void)
+{
+    uint32_t left = UINT32_MAX;   /* past every stop */
+    tree_focus_walk(&left);
+    return UINT32_MAX - left;
+}
+
+/* @cost O(trees x nodes) per call; as tree_focus_walk */
+static focus_stop_t tree_focus_at(uint32_t index) { return tree_focus_walk(&index); }
 
 /* @lv-obj-del TF1 tree_focus_plain.arm: lv_obj_is_hidden -> none */
 /* plain(): shown with every record above it, and not disabled. */
