@@ -43,13 +43,6 @@ static bool tree_answers(const tree_node_t *r) { return tree_takes_press(r) || (
 static const tree_grab_t *tree_grab(const tree_node_t *r) { return record_get_zone(r) ? s_tree.grab[record_get_zone(r) - 1] : NULL; }
 static bool tree_drags(const tree_node_t *r) { return (record_get_press_kind(r) & TIN_DRAG) || r->kind == TK_SLIDER; }   /* a press that may move it */
 
-/* Whether the record's own shape or 3D items, not its box, take a press. */
-static bool tree_shaped(const tree_node_t *r)
-{
-    const tree_grab_t *grab = tree_grab(r);
-    return grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS));
-}
-
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_is_above(int ancestor, int record)
 {
@@ -157,7 +150,7 @@ static int32_t tree_knob_reach(const tree_node_t *r) { return r->kind == TK_SLID
 static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
 {
     const tree_grab_t *grab = tree_grab(r);
-    if (tree_shaped(r)) return 0;
+    if (grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS))) return 0;   /* the shape or 3D items alone */
     if (grab && grab->pad >= 0) return grab->pad;
     if (r->kind == TK_TOGGLE || r->kind == TK_POLYGON) return 0;   /* a control's or a polygon's drawn area alone, but a stated pad */
     return zone_pad_auto(r->w, r->h + 2 * tree_knob_reach(r), floor);
@@ -185,16 +178,16 @@ static bool tree_outline_holds(const tree_node_t *r, lv_point_t p, int32_t pad)
     return count >= 3 && hit_outline(ring, count, (hit_pt_t) { 2 * (p.x - r->x) + 1, 2 * (p.y - r->y) + 1 }, 2 * pad);
 }
 
-/* Whether p lands on what the record draws: `visible`, its box cut by its ancestors', and its hit shape, 3D items or
- * polygon outline. */
+/* Whether p lands on what the record draws, or within `pad` px of it: `visible`, its box cut by its ancestors', and its
+ * hit shape, 3D items or polygon outline (tree_grab_pad() gives a shape and 3D items none). */
 /* @cost O(pieces x vertices) per record; as hit_test and tree_outline_holds */
-static bool tree_lands(const tree_node_t *record, zone_box_t visible, lv_point_t point)
+static bool tree_lands(const tree_node_t *record, zone_box_t visible, lv_point_t point, int32_t pad)
 {
     const tree_grab_t *grab = tree_grab(record);
-    if (!zone_holds(visible, 0, point.x, point.y)) return false;
+    if (!zone_holds(visible, pad, point.x, point.y)) return false;
     if (record_get_press_kind(record) & TIN_ITEMS) return s_scene_hit && s_scene_hit(grab->items, point.x, point.y);
     if (grab && grab->words) return hit_test(grab->blob, record->w, record->h, point.x - record->x, point.y - record->y);
-    return record->kind != TK_POLYGON || tree_outline_holds(record, point, 0);
+    return record->kind != TK_POLYGON || tree_outline_holds(record, point, pad);
 }
 
 /* The farthest a press may lie outside a target's box and reach it: the auto pad's most, the largest stated one, a knob. */
@@ -225,13 +218,13 @@ static void tree_consider(uint16_t at, lv_point_t p, int32_t floor)
     lv_area_t area, seen;
     if (!tree_press_box(r, &area, &seen)) return;
     zone_box_t visible = { seen.x1, seen.y1, seen.x2, seen.y2 };
-    bool exact = tree_lands(r, visible, p);
+    bool exact = tree_lands(r, visible, p, 0);
     if (exact && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y))) s_tree_input.scroller = (int16_t) at;
     s_tree_input.claimed |= exact && (record_get_press_kind(r) & (TIN_DRAG | TIN_CLAIM));
     if (!tree_answers(r)) return;
     if (!exact) {
         int32_t pad = tree_grab_pad(r, floor);
-        if (tree_shaped(r) || !zone_holds(visible, pad, p.x, p.y) || (r->kind == TK_POLYGON && !tree_outline_holds(r, p, pad))) return;
+        if (!pad || !tree_lands(r, visible, p, pad)) return;
     }
     if (exact) s_tree_input.top = (int16_t) at;
     if (s_tree_input.n_candidates == TREE_CANDIDATES) s_tree_input.full = true;
