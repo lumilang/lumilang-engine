@@ -554,11 +554,11 @@ static bool tree_parked(uint16_t at)
 #include "lumilang_tree_repeat.inc"    /* what the layout, paint, hit test and stops ask of a TK_REPEAT */
 #undef TREE_REPEAT_SEAMS
 #include "lumilang_tree_layout.inc"
-#include "lumilang_tree_input_zone.inc"
 #define TREE_REFRESH_AREAS
 #include "lumilang_tree_refresh.inc"    /* the invalid areas */
 #undef TREE_REFRESH_AREAS
 #include "lumilang_tree_kinds.inc"
+#include "lumilang_tree_input_zone.inc"   /* after the kinds: a polygon target reads its line */
 #define TREE_FOCUS_STATE
 #include "lumilang_tree_focus.inc"      /* the focused record and its ring */
 #undef TREE_FOCUS_STATE

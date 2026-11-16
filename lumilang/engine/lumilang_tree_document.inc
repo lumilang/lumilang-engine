@@ -1084,7 +1084,7 @@ static void tree_patch_one(lumiv_t was)
 /* ------------------------------------------------------------------------------------------- a list's window moved -- */
 
 /* List slot `frame` bound to `item`: its frame says the item, every record of its run that reads the state reads it in
- * that item (tree_patch_record()), its looks stand as new to the glass and no press or focus stays: no state travels. */
+ * that item (tree_patch_record()), its looks stand as new to the glass and no focus stays: no state travels. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per slot; nodes = the slot's run, as tree_patch_record */
 static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now, bool *relayout)
 {
@@ -1092,7 +1092,7 @@ static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now
     frame->packed = 1 + item;
     for (uint16_t at = frame->first; at < frame->end; at++) {
         tree_node_t *r = &s_tree.n[at];
-        r->state &= (uint8_t) ~(TST_PRESSED | TST_FOCUSED);
+        r->state &= (uint8_t) ~TST_FOCUSED;
         if (r->flags & TF_DYN) {
             lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
             scope_read_in(c, r->scope);

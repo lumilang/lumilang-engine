@@ -190,6 +190,19 @@ static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
 }
 static bool tree_flexible(int16_t spec) { return spec == TS_FILL || spec <= TS_PCT; }
 static bool tree_shown(const tree_node_t *r) { return !(r->flags & TF_HIDDEN); }
+static const tree_node_t *tree_parent(const tree_node_t *r) { return r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]; }
+
+/* `cut` cut by record `r`'s box and every box above it, as a draw clips a container's children; false when one of them
+ * is hidden or nothing is left. A NULL `r`: the root's parent, nothing to cut. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_cut_up(const tree_node_t *r, lv_area_t *cut)
+{
+    for (; r; r = tree_parent(r)) {
+        const lv_area_t box = { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 };
+        if (!tree_shown(r) || !lv_area_intersect(cut, cut, &box)) return false;
+    }
+    return true;
+}
 
 /* Whether record `at` and every record above it is shown: what the object path has built and has not parked. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
