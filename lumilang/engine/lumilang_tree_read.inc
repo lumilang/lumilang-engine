@@ -203,7 +203,10 @@ static bool tree_hidden(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumiv_t hv = P(c, node, LUMIK_HIDDEN);
     bool was = r->flags & TF_HIDDEN, hidden = lumiv_ok(hv) && (lumiv_is_true(hv) || truthy(c, hv));
     if (state_binding(hv) || expr_reads(c, hv)) {
-        hidden = hidden || tree_page_later(c, r, node);
+        if (!hidden && tree_page_later(c, r, node)) {
+            hidden = true;
+            r->bound |= TREE_UNBUILT;   /* read once, at its show (tree_add_read): no trial */
+        }
         r->flags |= TF_DYN;
         r->bound |= TREE_READS_HIDDEN;
     }
