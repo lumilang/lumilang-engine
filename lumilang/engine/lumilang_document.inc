@@ -96,6 +96,13 @@ static const luminode_doc_t *s_state_building;   /* the state it is built from: 
  * long as the widgets that can emit it. */
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static lv_obj_t *s_tracked_scr;   // namecheck: ok moved from lumilang_screen.inc with its uses; the screen the held document built, NULL with none
+
+/* The screen up is the retained document's, so it can be built again from that tree. */
+static bool retained_up(void)
+{
+    lv_obj_t *up = surface_screen();   /* the tracked screen read after LVGL's call: held across it, it costs a register */
+    return s_doc_owned && up && up == s_tracked_scr;
+}
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 static lumilang_scopes_t *s_scopes_owned;
 /* The globals the document on the glass declares (UI-89); a field read, so this part calls nothing of lumilang_scope.inc. */

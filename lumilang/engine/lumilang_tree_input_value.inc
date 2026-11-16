@@ -48,7 +48,7 @@ static bool tree_arc_follows(uint16_t at, lv_point_t point, bool landed)
     if (value == reading->value && !block->unset) return false;
     reading->value = value;
     block->unset = false;
-    tree_invalidate(record, tree_shape_reach(at));
+    tree_invalidate(record, 0);
     return true;
 }
 

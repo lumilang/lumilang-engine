@@ -212,16 +212,22 @@ static bool fill_states(lumiv_t style)
     return false;
 }
 
-/* A fill at its defaults, lumilang_calloc'd: a flat dithered `bg`, the ink `outline`, opaque; NULL with no memory. */
-static paint_t *paint_new(void)
+/* `paint` at a fill's defaults: a flat dithered `bg`, the ink `outline`, opaque. */
+static void paint_reset(paint_t *paint)
 {
-    paint_t *paint = lumilang_calloc(1, sizeof *paint);
-    if (!paint) return NULL;
+    memset(paint, 0, sizeof *paint);
     paint->recipe = (paint_recipe_t) { .stops = 1, .level = 25, .pitch = 6, .angle_step = 1, .alpha = 100, .count = 16, .via_at = 50,
                                    .flags = PAINT_DITHER };
     paint->stop[0] = paint->stop[1] = paint->stop[2] = token_by_id(LUMIVV_BG);
     paint->ink = token_by_id(LUMIVV_OUTLINE);
     paint->opacity = LV_OPA_COVER;
+}
+
+/* A fill at its defaults; NULL with no memory. */
+static paint_t *paint_new(void)
+{
+    paint_t *paint = lumilang_malloc(sizeof *paint);
+    if (paint) paint_reset(paint);
     return paint;
 }
 
@@ -365,6 +371,3 @@ static bool fill_states(lumiv_t style) { (void) style; return false; }
 static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
 #endif
-
-/* No object holds a fill: a record's is the tree's (tree_paint_of()). */
-static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }
