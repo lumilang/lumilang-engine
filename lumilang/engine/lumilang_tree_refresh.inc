@@ -538,8 +538,9 @@ static void tree_refr_hand_over(lv_display_t *d)
 
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
-/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()): period, pause, the wake on
- * LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created with no timer. */
+/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take()) and woken by LumiLang's marks
+ * (surface_frame_request()): period, pause and the delete with the display stay LVGL's until the display is created
+ * with no timer. */
 
 /* The frame's records: the tree that owns the refresh, entered, draws its screen when the whole of it is up and says so;
  * any other frame the ground draws. */

@@ -132,11 +132,20 @@ SURFACE_INLINE int32_t surface_height(void) { return lv_display_get_vertical_res
 /* @lv-obj-del SF1 surface_room: lv_obj_get_content_coords -> surface_area */
 SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }   /* every layer's room too */
 
-/* A frame is owed: the display's refresh timer sleeps while nothing is. */
+#if LUMILANG_TEST_HOOKS
+static unsigned s_frames_asked;   /* test-only: lumilang_frames_asked_debug() */
+#endif
+
+/* A frame is owed: the display's refresh timer, which sleeps while nothing is, woken as LVGL's answer to
+ * LV_EVENT_REFR_REQUEST wakes it, with no event walked through the display's listeners. */
 SURFACE_INLINE void surface_frame_request(void)
 {
     lv_display_t *display = surface_display();
-    if (display) lv_display_send_event(display, LV_EVENT_REFR_REQUEST, NULL);
+    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
+#if LUMILANG_TEST_HOOKS
+    s_frames_asked += refresh != NULL;
+#endif
+    if (refresh) lv_timer_resume(refresh);
 }
 
 /* The glass's one dirty-area list is the display's own (inv_areas, inv_p), kept by surface_keep()'s rule. `from`: the
@@ -202,7 +211,7 @@ static void surface_mark(const lv_area_t *area, uint16_t from)
         d->inv_p = 1;
         s_dirty.from = SURFACE_NO_RECORD;
     } else if (lv_display_send_event(d, LV_EVENT_INVALIDATE_AREA, &a) != LV_RESULT_OK || !surface_keep(d, &a, from)) return;
-    lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);
+    surface_frame_request();
 }
 
 SURFACE_INLINE void surface_dirty(const lv_area_t *area) { surface_mark(area, SURFACE_NO_RECORD); }
