@@ -75,7 +75,8 @@ static void tree_ground_set(tree_node_t *record)
 
 /* Whether the record's object has a text colour of its own where the node states none: a card, a shapes group, a
  * button and a field start from the theme's `fg` (s_box, container_defaults()), so no colour above passes through one. */
-static bool tree_color_stops(const tree_node_t *record) { return tree_boxed(record) || record->kind == TK_SHAPES || record->kind == TK_INPUT; }
+#define TREE_OWN_COLOR ((1u << TK_BOX) | (1u << TK_ROW) | (1u << TK_COL) | (1u << TK_SPACER) | (1u << TK_BUTTON) | (1u << TK_SHAPES) | (1u << TK_INPUT))
+static bool tree_color_stops(const tree_node_t *record) { return (1u << record->kind) & TREE_OWN_COLOR; }
 
 /* The text colour a record hands to what is under it: its own, but a checked button that states a `color` hands down
  * the checked style's white, which outranks the class on the object while its caption keeps the class's. */
@@ -131,7 +132,7 @@ static int tree_class_paints(lumiv_t style, lumiv_t when)
         LUMIV_FOREACH(value, body) {
             int key = lumiv_key(value);
 #if LUMILANG_FILL
-            if ((key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_BLUR) || key == LUMIK_FILL_GLOW_AT) return TPC_FILL;
+            if (fill_key(key)) return TPC_FILL;
 #endif
             if (key == LUMIK_BACKGROUND_COLOR || key == LUMIK_BACKGROUND_OPACITY || key == LUMIK_GRADIENT_TO) states = TPC_BOX;
         }
