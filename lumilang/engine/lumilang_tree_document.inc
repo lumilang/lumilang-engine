@@ -271,7 +271,7 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
 /* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
 /* Before a new tree replaces `screen`'s: each scroller with room kept in s_keep as the item it shows and the pixels
  * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
-/* @cost O(nodes + scrollers x (children + bytes + keeps)) per screen replace; as tree_first_in_view and tree_keep_key, a slot grown per view kept */
+/* @cost O(nodes + scrollers x (children + bytes + keeps)) per screen replace; as tree_first_in_view, tree_keep_key and scroll_keep_slot */
 static void tree_scroll_keep(lv_obj_t *screen)
 {
     tree_t *tree = tree_drawing(screen);
@@ -286,11 +286,9 @@ static void tree_scroll_keep(lv_obj_t *screen)
         int32_t before, after;
         tree_scroll_room(record, &before, &after);
         if (!before && after <= 0) continue;
-        scroll_pos_t *grown = lumilang_realloc(s_keep, (s_n_keep + 1u) * sizeof *s_keep);
-        if (!grown) break;   /* refused: counted by lumilang_mem */
-        s_keep = grown;
+        scroll_pos_t *kept = scroll_keep_slot();
+        if (!kept) break;   /* refused: counted by lumilang_mem */
         bool down = tree_scroll_down(record);
-        scroll_pos_t *kept = &grown[s_n_keep++];
         *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = down ? 0 : before, .y = down ? before : 0 };
         const tree_virt_t *list = tree_virt_measured(record);
         if (list && list->pub.items > 0) {
@@ -401,8 +399,6 @@ static void tree_scroll_restore(ctx_t *context)
             tree_layout(at);
         } else tree_scroll_to(record, tree_kept_offset(context, at, kept));
     }
-    free(s_keep);
-    s_keep = NULL;
     s_n_keep = 0;
 }
 

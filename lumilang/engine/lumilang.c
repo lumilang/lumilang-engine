@@ -1226,7 +1226,7 @@ static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p
 /* @cost O(nodes + scrollers x (children + bytes)) per build; as tree_scroll_keep */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
-    s_n_keep = 0;   /* a refused build's block, if any, is grown again by the next keep */
+    s_n_keep = 0;
     if (old) tree_scroll_keep(old);
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
