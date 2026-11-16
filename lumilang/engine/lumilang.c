@@ -421,7 +421,6 @@ static lumilang_err_t built_verdict(bool built, int nodes, unsigned mark)
 /* @cost O(routes x pts^2 + groups x shapes x ptx x instr) per frame; routes = connector lines, groups pended this frame */
 static void line_frame_cb(lv_event_t *e)
 {
-    (void) e;
     pixel_meter_refresh_start(lv_event_get_target(e));
     shapes_snap_release();   /* masks a draw outside a refresh left */
     cache_refresh_start();
@@ -448,17 +447,26 @@ static void line_frame_ready_cb(lv_event_t *e)
     if (s_frame) lumis_frame_refreshed(frame_follows());   /* param finds and answers: kept while one runs on */
 }
 
-/* Hooked once per render (render_tree()), on the display, which outlives every
- * screen but not always the hook: removing before adding stays idempotent when a
- * new display lands where the old one was. @req UI-37 */
+static void screen_forget(void);
+
+/* LumiLang's one listener on the display: every display event walks every listener, so one entry, not one per code. */
+/* @cost O(routes x pts^2 + groups x shapes x ptx x instr) per frame, as line_frame_cb; per display going, as screen_forget */
+static void display_event_cb(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_REFR_START) line_frame_cb(e);
+    else if (code == LV_EVENT_REFR_READY) line_frame_ready_cb(e);
+    else if (code == LV_EVENT_DELETE) screen_forget();   /* a host opening a new display: what it showed goes with it */
+}
+
+/* Hooked once per render (render_tree()), on the display, which outlives every screen but not always the hook:
+ * removing before adding stays idempotent when a new display lands where the old one was. @req UI-37 */
 static void line_frame_hook(void)
 {
-    lv_display_t *disp = lv_display_get_default();
-    if (!disp) return;
-    lv_display_remove_event_cb_with_user_data(disp, line_frame_cb, NULL);
-    lv_display_remove_event_cb_with_user_data(disp, line_frame_ready_cb, NULL);
-    lv_display_add_event_cb(disp, line_frame_cb, LV_EVENT_REFR_START, NULL);
-    lv_display_add_event_cb(disp, line_frame_ready_cb, LV_EVENT_REFR_READY, NULL);
+    lv_display_t *display = surface_display();
+    if (!display) return;
+    lv_display_remove_event_cb_with_user_data(display, display_event_cb, NULL);
+    lv_display_add_event_cb(display, display_event_cb, LV_EVENT_ALL, NULL);
 }
 
 /* What LumiLang asks of LVGL while a screen is up: the frame hook. */
@@ -677,14 +685,6 @@ static void screen_forget(void)
     forget_document();
 }
 
-/* The display gone (a host opening a new one; a panel's lives as long as the panel): what it showed goes with it. */
-/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per display; as screen_forget */
-static void display_gone_cb(lv_event_t *event)
-{
-    (void) event;
-    screen_forget();
-}
-
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
  * memory verdict over the build and that layout. @req DEV-24 @req CAP-1 */
 /* @cost O(hosts x (depth + shapes x ptx x instr)) per build; as tree_groups_layout */
@@ -725,11 +725,6 @@ static void track_screen(const lumilang_report_t *report)
     /* @lv-obj-del TS1 track_screen.arm: lv_obj_set_user_data -> none */
     /* @lv-obj-del SW1 track_screen.arm: lv_obj_add_event_cb -> s_screen_tracked */
     s_screen_tracked = true;
-    lv_display_t *display = surface_display();
-    if (display) {   /* removed before it is added: one hook on a display however many screens it shows */
-        lv_display_remove_event_cb_with_user_data(display, display_gone_cb, NULL);
-        lv_display_add_event_cb(display, display_gone_cb, LV_EVENT_DELETE, NULL);
-    }
 
     s_screen_described = true;   /* a build that gave up halfway never gets here */
 
