@@ -20,13 +20,13 @@ static bool s_bound_refused;   /* a patch met a value only a build can take: fas
 
 /* ---------------------------------------------------------------------------------------------- width and height -- */
 
-/* What a read size is held as on a record: px or a whole percent. `carried` takes the hundredths of a percent that is
+/* What a read size is held as on a record: px or a percent in hundredths. `carried` takes the hundredths of a percent that is
  * LumiLang's own (size_px() places it), 0 for px and for a bare 100 %. */
 static int16_t tree_size_held(size_val_t size, int16_t *carried)
 {
     bool percent = size.pct && size.pct100, whole = percent && !size.px && size.pct100 == 10000;
     *carried = percent && !whole ? to_i16(size.pct100) : 0;
-    return percent ? (int16_t) (TS_PCT - tree_clamp(0, size.pct100 / 100, 327)) : (int16_t) tree_clamp(0, size.px, INT16_MAX);
+    return percent ? (int16_t) (TS_PCT - tree_clamp(0, size.pct100, 32700)) : (int16_t) tree_clamp(0, size.px, INT16_MAX);
 }
 
 /* A read size put on its record's `axis` (0 its width, 1 its height), a carried percent and its px part in the layout

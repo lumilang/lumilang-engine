@@ -559,7 +559,7 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
 /* @lv-obj-del DP1 ground_at,ground_of: lv_obj_get_parent lv_obj_get_style_bg_opa lv_obj_get_style_bg_color*2 -> lumilang_dump_plane */
 /* The row of the screen or the `top` plane, which no record draws: the ground, text colour and font a screen is drawn
  * with (tree_ground(), the theme's body text); neither plane takes a press (lumilang_input's), and the top plane paints
- * nothing and lets the layers it holds pass its box. */
+ * nothing and lets the layers it holds pass its box, so a row it grounds is on the screen's ground, the theme's bg. */
 /* @cost O(1) per call; bounded: one font lookup */
 void lumilang_dump_plane(bool top, lumilang_dump_record_t *row)
 {
@@ -571,7 +571,7 @@ void lumilang_dump_plane(bool top, lumilang_dump_record_t *row)
     row->parent = -1;
     row->grab_pad = row->item = row->record = -1;
     row->enabled = row->grounded = true;
-    row->ground = row->ground_far = top ? lv_color_white() : token_by_id(LUMIVV_BG);
+    row->ground = row->ground_far = token_by_id(LUMIVV_BG);
     row->color = top ? lv_color_black() : token_by_id(LUMIVV_FG);
     row->font = top ? NULL : font_role_v(scaled_role_v(LUMIVV_BODY));
 }
