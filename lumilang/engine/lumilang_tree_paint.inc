@@ -144,14 +144,14 @@ static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *
 /* The box lv_obj_draw() gives the record's object, as lv_obj_init_draw_rect_dsc() fills it: its colour under its
  * `background-opacity`, its ramp (a bar's or a slider's is its value fill's), its radius and its border, each faded by its looks and under the recolour. A card's
  * border (box, row, col, spacer) is drawn after its children (the theme's border_post): the first draw keeps the
- * border's width, which insets a rounded fill by a pixel, and draws none; `after` draws the border alone. */
+ * border's width, which insets a rounded fill by a pixel, and draws none (tree_draw_border_after() draws it). */
 /* @cost O(depth x tracks) per call; as tlook_fade */
-static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record, tree_recolor_t recolor, bool after)
+static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record, tree_recolor_t recolor)
 {
     const tree_paint_t *keys = tree_paint_of(record);
     lv_draw_rect_dsc_init(paint);
     paint->radius = record_get_radius(record);
-    paint->bg_opa = after ? LV_OPA_TRANSP : tlook_fade(record, record_get_background_opacity(record));
+    paint->bg_opa = tlook_fade(record, record_get_background_opacity(record));
     if (paint->bg_opa > LV_OPA_MIN) {
         paint->bg_color = tree_recolored(record_get_background(record), recolor);
         if (keys && keys->ramp != LV_GRAD_DIR_NONE && !tree_valued(record)) tree_ramp_stops(paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, recolor);
@@ -160,7 +160,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
     if (paint->border_width) {
         paint->border_opa = tlook_fade(record, LV_OPA_COVER);
         paint->border_color = tree_recolored(tree_border_color(record), recolor);
-        paint->border_post = !after && tree_border_after(record);
+        paint->border_post = tree_border_after(record);
     }
 }
 
@@ -192,20 +192,25 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
     }
 #endif
     lv_draw_rect_dsc_t paint;
-    tree_box_paint(&paint, record, recolor, false);
+    tree_box_paint(&paint, record, recolor);
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }
 
-/* A bordered card's border over its children, as lv_obj_draw()'s DRAW_POST draws it after the scrollbar. */
-/* @cost O(depth x tracks) per call; as tree_box_paint */
+/* A bordered card's border over its children, as lv_obj_draw()'s DRAW_POST draws it after the scrollbar: the border
+ * task lv_draw_rect() would add for it alone. */
+/* @cost O(depth x tracks) per call; as tlook_fade */
 static TREE_LEAF void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (!tree_border_after(record)) return;
-    lv_draw_rect_dsc_t paint;
-    tree_box_paint(&paint, record, recolor, true);
+    if (!tree_border_after(record) || !tree_edge_width(record)) return;
+    lv_draw_border_dsc_t border;
+    lv_draw_border_dsc_init(&border);
+    border.radius = record_get_radius(record);
+    border.width = tree_edge_width(record);
+    border.opa = tlook_fade(record, LV_OPA_COVER);
+    border.color = tree_recolored(tree_border_color(record), recolor);
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
-    lv_draw_rect(layer, &paint, &grown);
+    lv_draw_border(layer, &border, &grown);
 }
 
 /* An image record's picture, fitted in its box as lv_image fitted its own: scaled
@@ -422,9 +427,11 @@ static bool tree_fill_hides(const tree_node_t *r, const lv_area_t *clip)
     if (!record_get_look(r) && !record_get_radius(r)) return true;   /* no press grow, no corners: its box is its fill */
     lv_area_t box;
     tree_area(r, &box);
-    int32_t grow = tlook_grow_of(r);
+    int32_t grow = tlook_grow_of(r), radius = record_get_radius(r);
     lv_area_increase(&box, grow, grow);
-    return lv_area_is_in(clip, &box, record_get_radius(r));
+    bool corner = (clip->x1 == box.x1 || clip->x2 == box.x2) && (clip->y1 == box.y1 || clip->y2 == box.y2);
+    if (corner && radius > 0 && box.x2 > box.x1 && box.y2 > box.y1) return false;   /* the corner pixel lies outside any rounding, as lv_area_is_in() finds */
+    return lv_area_is_in(clip, &box, radius);
 }
 
 /* Whether record `r` holds an opaque colour or a paint block: a fill that may hide what lies under it. */

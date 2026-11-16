@@ -52,17 +52,17 @@ static __attribute__((noinline)) void tree_draw_toggle(lv_layer_t *layer, uint16
     if (!toggle) return;
     bool checked = record->state & TST_CHECKED;
     tval_t track = tree_toggle_track(toggle, checked);
-    lv_draw_rect_dsc_t paint;
-    lv_draw_rect_dsc_init(&paint);
+    lv_draw_fill_dsc_t paint;   /* plain fills: no rectangle's border, outline or shadow to describe */
+    lv_draw_fill_dsc_init(&paint);
     paint.base.layer = layer;
     paint.radius = LV_RADIUS_CIRCLE;
-    paint.bg_color = tree_recolored(track.color, recolor);
-    paint.bg_opa = tlook_fade(record, track.num);
-    lv_draw_rect(layer, &paint, box);
+    paint.color = tree_recolored(track.color, recolor);
+    paint.opa = tlook_fade(record, track.num);
+    lv_draw_fill(layer, &paint, box);
     lv_area_t knob = toggle_knob_in(*box, toggle->travel, checked);
-    paint.bg_color = tree_recolored(token_by_id(checked ? LUMIVV_ON_ACCENT : LUMIVV_MUTED), recolor);
-    paint.bg_opa = tlook_fade(record, LV_OPA_COVER);
-    lv_draw_rect(layer, &paint, &knob);
+    paint.color = tree_recolored(token_by_id(checked ? LUMIVV_ON_ACCENT : LUMIVV_MUTED), recolor);
+    paint.opa = tlook_fade(record, LV_OPA_COVER);
+    lv_draw_fill(layer, &paint, &knob);
     toggle->drawn = true;
 }
 
