@@ -151,11 +151,3 @@ SURFACE_INLINE void surface_frame_request(void)
     lv_display_t *display = surface_display();
     if (display) lv_display_send_event(display, LV_EVENT_REFR_REQUEST, NULL);
 }
-/* The display's frames held back (e-paper: a burst of keys draws once) or let go. */
-SURFACE_INLINE void surface_hold(bool held)
-{
-    lv_display_t *display = surface_display();
-    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
-    if (refresh && held) lv_timer_pause(refresh);
-    else if (refresh) lv_timer_resume(refresh);
-}

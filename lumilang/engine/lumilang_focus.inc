@@ -386,12 +386,12 @@ static lv_timer_t *s_epd_settle;
 static void epd_settle_cb(lv_timer_t *t)
 {
     lv_timer_pause(t);
-    surface_hold(false);
+    tree_frames_hold(false);
 }
 
 static void epd_hold_refresh(void)
 {
-    if (!s_focus_anim && surface_display() && timer_restart(&s_epd_settle, epd_settle_cb, LUMILANG_EPD_SETTLE_MS)) surface_hold(true);
+    if (!s_focus_anim && timer_restart(&s_epd_settle, epd_settle_cb, LUMILANG_EPD_SETTLE_MS)) tree_frames_hold(true);
 }
 
 void lumilang_focus_start(bool animate, bool can_back)
