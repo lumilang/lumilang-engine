@@ -63,7 +63,7 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_o
 
 /* Row `y` of a layer LVGL will not let us write: runs of one colour and coverage, each one `lv_draw_rect()`. */
 /* @cost O(w) per row, one LVGL task a run; w <= 800; bounded: the run scan shares the row's one sweep */
-static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
+static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
                            int32_t count, const lv_opa_t *cover, lv_opa_t opacity)
 {
     uint16_t *pixels = lv_malloc((size_t) count * sizeof *pixels);
@@ -87,7 +87,7 @@ static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const 
 
 /* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
 /* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
-static void paint_row_direct(const paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y,
+static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y,
                              const lv_opa_t *cover, lv_opa_t opacity)
 {
     int32_t x = target->clip.x1, count = target->clip.x2 - x + 1;
