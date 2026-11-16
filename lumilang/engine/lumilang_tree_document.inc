@@ -324,11 +324,11 @@ static bool tree_carries(uint16_t at, tree_reading_t **reading, lv_anim_t **flow
     return kind == TK_TOGGLE || *reading || *flow;
 }
 
-/* What a theme's build would start again, carried across it in record order (the same document at the same state
- * builds the same records, each from the same node): each control as shown, and each flow on in its loop as if never
- * started again (kept as the tick its loop began: its animation's last run less its place). `put` false: `screen`'s
- * tree read into `*kept` before the build, returning how many (a refused block keeps those before it, counted by
- * lumilang_mem); true: the `n` kept put on the new tree after it, up to a record not built from the node kept. @req UI-61 */
+/* Across a theme's build, in record order (the same document and state build the same records from the same nodes):
+ * each control as shown, each flow on in its loop (kept as the tick its loop began: its last run less its place).
+ * `put` false: `screen`'s tree read into `*kept` before the build, returning how many (a refused block keeps those
+ * before it, counted by lumilang_mem); true: the `n` kept put on the new tree, up to a record from another node.
+ * @req UI-61 */
 /* @cost O(nodes x (log hosts + anims + kept) + kept x areas x areas) per retheme; as tree_carries and tree_reading_moved, a slot grown per record kept */
 static uint32_t tree_theme_carry(lv_obj_t *screen, theme_kept_t **kept, uint32_t n, bool put)
 {
