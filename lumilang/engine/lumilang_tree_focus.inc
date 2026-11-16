@@ -38,7 +38,7 @@ static bool tree_paints(const tree_node_t *r) { return (r->kind > TK_SPACER && r
 
 /* The box record `at` shows on the glass: its own, or for a container that paints nothing (a layer's root that only
  * places the bar), what the shown records under it paint; false when they paint nothing. */
-/* @cost O(nodes x depth) per call; nodes <= TREE_MAX, depth <= LUMILANG_MAX_DEPTH */
+/* @cost O(nodes x depth) per call on a record that paints nothing, else O(1); nodes = the whole tree's, <= TREE_MAX */
 static bool tree_face(uint16_t at, lv_area_t *box)
 {
     tree_area(&s_tree.n[at], box);
