@@ -42,22 +42,24 @@ static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (r->kind == TK_SPACER && fills) record_set_grow(r, 1);
 }
 
-/* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs, a spacer
- * fills along it, a slider is 14 px high; `min_*`/`max_*` bound a worked-out size; `grow` is a flex weight, `fill`
- * along the flow is a weight of 1; `wrap` breaks a row or col into tracks. */
-static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool root)
+/* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs (a root too,
+ * as apply_size() leaves LV_SIZE_CONTENT where none is stated), a spacer fills along it, a slider is 14 px high;
+ * `min_*`/`max_*` bound a worked-out size; `grow` is a flex weight, `fill` along the flow is a weight of 1; `wrap`
+ * breaks a row or col into tracks. `size` gets the stated `width` and `height`, read once for the readers after it. */
+static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, lumiv_t size[2])
 {
     bool box = r->kind <= TK_COL || r->kind == TK_BUTTON;   /* a container stretches across the flow (apply_size()'s cross_default), a button too */
     int16_t cross = box ? TS_FILL : TS_HUG;
-    (void) root;   /* a root hugs as any node outside a flow does (apply_size(): LV_SIZE_CONTENT where none is stated) */
-    r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), pkind == TK_COL ? cross : TS_HUG);
-    r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), pkind == TK_ROW ? cross : TS_HUG);
+    size[0] = P(c, node, LUMIK_WIDTH);
+    size[1] = P(c, node, LUMIK_HEIGHT);
+    r->w_spec = tree_size_spec(size[0], pkind == TK_COL ? cross : TS_HUG);
+    r->h_spec = tree_size_spec(size[1], pkind == TK_ROW ? cross : TS_HUG);
     if (r->kind == TK_SPACER) {   /* spacer_defaults(): 1 px where no size is stated, growing along the flow */
-        if (!lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = pkind == TK_ROW ? TS_FILL : (int16_t) LUMILANG_PX(1);
-        if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
+        if (!lumiv_ok(size[0])) r->w_spec = pkind == TK_ROW ? TS_FILL : (int16_t) LUMILANG_PX(1);
+        if (!lumiv_ok(size[1])) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
     }
     if (r->kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
-    tree_kind_sizes(c, r, node, pkind);   /* kinds: a group's and a bar's default sizes */
+    tree_kind_sizes(r, size, pkind);   /* kinds: a group's and a bar's default sizes */
     tree_bounds(c, r, node);
     tree_grow(c, r, node, pkind);
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
@@ -67,8 +69,8 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool r
 /* @cost O(classes) per node; as tree_length */
 static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    record_set_padding(r, (int16_t) tree_length(c, node, LUMIK_PADDING));
-    record_set_gap(r, lumiv_ok(tree_key(c, node, LUMIK_GAP)) ? tree_length(c, node, LUMIK_GAP) : s_tree.theme_gap);
+    record_set_padding(r, tree_length(c, node, LUMIK_PADDING, 0));
+    record_set_gap(r, tree_length(c, node, LUMIK_GAP, s_tree.theme_gap));
     record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), ALIGN_START));
     record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
@@ -82,9 +84,9 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks;
  * its `hidden` is read before this (tree_add, tree_patch_one). False: its picture or a bound size refused the build. */
 /* @cost O(classes x items x keys) per node; as tlook_collect */
-static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node, const lumiv_t size[2])
 {
-    if (!tree_bound_build(c, r, node)) return false;   /* values: the keys a state change reads again */
+    if (!tree_bound_build(c, r, node, size)) return false;   /* values: the keys a state change reads again */
     if (r->kind == TK_IMAGE) tree_image(r);
     if (s_tree_trial) return true;
     if (r->kind == TK_LABEL || tree_captioned(r->kind)) tree_text(c, r, node, NULL);
@@ -151,18 +153,19 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     if (s_reach_hook && !s_tree_trial && !(r->flags & TF_HIDDEN)) reach(node);   /* a split document's screen reached (lumilazy.h) */
     record_set_color(r, r->parent == TREE_NONE ? s_tree.color : tree_color_down(&s_tree.n[r->parent]));
     if (record_get_press_kind(r) & TREE_PLACEHOLDER) return tree_placeholder_read(c, r, node);
-    tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
+    lumiv_t size[2];
+    tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
     if (s_tree_trial) tree_font_read(c, r, node);
     else {
         tree_paint(c, r, node);
         tree_picks_read(c, r, node);
     }
-    if (!tree_kind_read(c, r, node)) return false;
+    if (!tree_kind_read(c, r, node, size)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
     arc_look_rebase(&s_tree.n[at], false);   /* looks: an arc's strokes exist only now */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
-    bool read = tree_layout_read(c, &s_tree.n[at], node, pkind);
+    bool read = tree_layout_read(c, &s_tree.n[at], node, pkind, size);
     if (s_param_read) s_tree.n[at].bound |= TREE_READS_PARAM;
     return read;
 }
