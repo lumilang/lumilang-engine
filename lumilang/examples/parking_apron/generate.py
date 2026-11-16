@@ -618,12 +618,14 @@ def led():
                    (cx - tv, cy + hv - 0.05), (cx - tv, cy - hv + 0.05)]
         return {'type': 'polygon', 'class': cls, 'points': [[r1(x0 + px * w), r1(py * 100)] for px, py in pts]}
     s.append(seg(0, 13, 0.5, 0.5, 'h', "{d<0?'on':'off'}"))
-    for k, (name, gate) in enumerate((('h', '&&abs(d)>=100'), ('t', '&&abs(d)>=10'), ('o', ''))):
+    # a shapes group reads a binding named w or h as its own size, so the digits are named for their place
+    digits = (('hundreds', '&&abs(d)>=100'), ('tens', '&&abs(d)>=10'), ('ones', ''))
+    for digit_index, (name, gate) in enumerate(digits):
         for (cx, cy), kind, rule in SEG.values():
             test = rule % ((name,) * rule.count('%s'))
-            s.append(seg(17 + k * 29.5, 24, cx, cy, kind, "{(%s)%s?'on':'off'}" % (test, gate)))
-    return sized({'type': 'shapes', 'binding': {'h': '{wrap(floor(abs(d)/100),10)}',
-                                                't': '{wrap(floor(abs(d)/10),10)}', 'o': '{wrap(abs(d),10)}'},
+            s.append(seg(17 + digit_index * 29.5, 24, cx, cy, kind, "{(%s)%s?'on':'off'}" % (test, gate)))
+    return sized({'type': 'shapes', 'binding': {'hundreds': '{wrap(floor(abs(d)/100),10)}',
+                                                'tens': '{wrap(floor(abs(d)/10),10)}', 'ones': '{wrap(abs(d),10)}'},
                   'children': s}, width=(52, 76, 100), height=(18, 32, 42))
 
 

@@ -2449,9 +2449,9 @@
                       {
                         "type": "shapes",
                         "binding": {
-                          "h": "{wrap(floor(abs(d)/100),10)}",
-                          "t": "{wrap(floor(abs(d)/10),10)}",
-                          "o": "{wrap(abs(d),10)}"
+                          "hundreds": "{wrap(floor(abs(d)/100),10)}",
+                          "tens": "{wrap(floor(abs(d)/10),10)}",
+                          "ones": "{wrap(abs(d),10)}"
                         },
                         "children": [
                           {
@@ -2468,12 +2468,12 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h!=1&&h!=4)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds!=1&&hundreds!=4)&&abs(d)>=100?'on':'off'}",
                             "points": [[20.8, 6], [23, 1], [35, 1], [37.2, 6], [35, 11], [23, 11]]
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h>1&&h!=7)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds>1&&hundreds!=7)&&abs(d)>=100?'on':'off'}",
                             "points": [
                               [20.8, 50],
                               [23, 45],
@@ -2485,7 +2485,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h!=1&&h!=4&&h!=7)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds!=1&&hundreds!=4&&hundreds!=7)&&abs(d)>=100?'on':'off'}",
                             "points": [
                               [20.8, 94],
                               [23, 89],
@@ -2497,7 +2497,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h!=1&&h!=2&&h!=3&&h!=7)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds!=1&&hundreds!=2&&hundreds!=3&&hundreds!=7)&&abs(d)>=100?'on':'off'}",
                             "points": [
                               [19.2, 9],
                               [21.3, 14],
@@ -2509,7 +2509,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h!=5&&h!=6)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds!=5&&hundreds!=6)&&abs(d)>=100?'on':'off'}",
                             "points": [
                               [38.8, 9],
                               [41, 14],
@@ -2521,7 +2521,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h==0||h==2||h==6||h==8)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds==0||hundreds==2||hundreds==6||hundreds==8)&&abs(d)>=100?'on':'off'}",
                             "points": [
                               [19.2, 53],
                               [21.3, 58],
@@ -2533,7 +2533,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(h!=2)&&abs(d)>=100?'on':'off'}",
+                            "class": "{(hundreds!=2)&&abs(d)>=100?'on':'off'}",
                             "points": [
                               [38.8, 53],
                               [41, 58],
@@ -2545,7 +2545,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t!=1&&t!=4)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens!=1&&tens!=4)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [50.3, 6],
                               [52.5, 1],
@@ -2557,7 +2557,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t>1&&t!=7)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens>1&&tens!=7)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [50.3, 50],
                               [52.5, 45],
@@ -2569,7 +2569,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t!=1&&t!=4&&t!=7)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens!=1&&tens!=4&&tens!=7)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [50.3, 94],
                               [52.5, 89],
@@ -2581,7 +2581,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t!=1&&t!=2&&t!=3&&t!=7)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens!=1&&tens!=2&&tens!=3&&tens!=7)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [48.7, 9],
                               [50.8, 14],
@@ -2593,7 +2593,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t!=5&&t!=6)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens!=5&&tens!=6)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [68.3, 9],
                               [70.5, 14],
@@ -2605,7 +2605,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t==0||t==2||t==6||t==8)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens==0||tens==2||tens==6||tens==8)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [48.7, 53],
                               [50.8, 58],
@@ -2617,7 +2617,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(t!=2)&&abs(d)>=10?'on':'off'}",
+                            "class": "{(tens!=2)&&abs(d)>=10?'on':'off'}",
                             "points": [
                               [68.3, 53],
                               [70.5, 58],
@@ -2629,12 +2629,12 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o!=1&&o!=4)?'on':'off'}",
+                            "class": "{(ones!=1&&ones!=4)?'on':'off'}",
                             "points": [[79.8, 6], [82, 1], [94, 1], [96.2, 6], [94, 11], [82, 11]]
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o>1&&o!=7)?'on':'off'}",
+                            "class": "{(ones>1&&ones!=7)?'on':'off'}",
                             "points": [
                               [79.8, 50],
                               [82, 45],
@@ -2646,7 +2646,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o!=1&&o!=4&&o!=7)?'on':'off'}",
+                            "class": "{(ones!=1&&ones!=4&&ones!=7)?'on':'off'}",
                             "points": [
                               [79.8, 94],
                               [82, 89],
@@ -2658,7 +2658,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o!=1&&o!=2&&o!=3&&o!=7)?'on':'off'}",
+                            "class": "{(ones!=1&&ones!=2&&ones!=3&&ones!=7)?'on':'off'}",
                             "points": [
                               [78.2, 9],
                               [80.3, 14],
@@ -2670,7 +2670,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o!=5&&o!=6)?'on':'off'}",
+                            "class": "{(ones!=5&&ones!=6)?'on':'off'}",
                             "points": [
                               [97.8, 9],
                               [100, 14],
@@ -2682,7 +2682,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o==0||o==2||o==6||o==8)?'on':'off'}",
+                            "class": "{(ones==0||ones==2||ones==6||ones==8)?'on':'off'}",
                             "points": [
                               [78.2, 53],
                               [80.3, 58],
@@ -2694,7 +2694,7 @@
                           },
                           {
                             "type": "polygon",
-                            "class": "{(o!=2)?'on':'off'}",
+                            "class": "{(ones!=2)?'on':'off'}",
                             "points": [
                               [97.8, 53],
                               [100, 58],
