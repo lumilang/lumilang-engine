@@ -595,7 +595,7 @@ static void heap_hold(size_t room)
         fprintf(stderr, "render_harness: --heap %zu: this build counts no heap\n", room);
         exit(2);
     }
-    s_heap_room = room;
+    s_heap_room = (size_t) HOST_HEAP_BYTES((uint64_t) room);   /* a board's room, grown as lv_host_pool.h grows it */
     luminode_heap_free = heap_held_free;
 }
 
@@ -753,7 +753,7 @@ static void usage(void)
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
-        "                      [--heap BYTES]  (LumiLang's heap with BYTES of room above its reserve, where records live)\n"
+        "                      [--heap BYTES]  (LumiLang's heap with a board's BYTES of room above its reserve, where records live)\n"
         "                      [--psram-free BYTES]  (PSRAM free for `cache` copies; 0 as a board with none, which keeps none)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
         "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
