@@ -1050,11 +1050,10 @@ static int tree_rows_fit(uint16_t at, int listed, bool *relayout)
  * pages it shows are its last steps, so the last is at the records' end. What a first show adds is as its build left
  * it, its looks snapped as a build's are. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_passed_over, tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static void tree_patch_one(lumiv_t state)
+static void tree_patch_one(lumiv_t was)
 {
     ctx_t context = tree_ctx(), *c = &context;
-    lumiv_t was = context.state;   /* the screen's until the patch holds; a sheet holds its new one already */
-    context.state = state;
+    lumiv_t state = context.state;   /* the pass's own: the screen and a sheet hold it from the pass's start */
     surface_classes(context.active);   /* a key a `when` patches is read patched, as the build read it */
     uint32_t now = lv_tick_get();
     bool woke = tree_page_leave(c), relayout = woke;   /* what lies past a page that went is read as past one that hid */
@@ -1280,18 +1279,19 @@ static bool tree_layers_back(void)
     return went;
 }
 
-/* A state change: every tree of `doc` (the screen's, or a layer's: lumilang_layer_patch()) patched in its turn.
- * False: a record met a value only a build can take (values), or a first show was turned back, and the caller builds
- * the document again. */
+/* A state change: every tree of `doc` (the screen's, or a layer's: lumilang_layer_patch()) patched in its turn from
+ * `replaced` to the state `doc` holds. False: a record met a value only a build can take (values), or a first show was
+ * turned back, and the caller builds the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
-static bool tree_patch(const luminode_doc_t *doc, lumiv_t state)
+static bool tree_patch(const luminode_doc_t *doc, const luminode_doc_t *replaced)
 {
+    lumiv_t from = replaced ? lumiv_of(replaced, luminode_root(replaced)) : lumiv_none();
     s_bound_refused = false;
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
         if (!tree_live(tree) || tree->doc != doc) continue;
         tree_t *was = tree_enter(tree);
-        tree_patch_one(state);
+        tree_patch_one(from);
         tree_leave(was);
     }
     return !s_bound_refused;
