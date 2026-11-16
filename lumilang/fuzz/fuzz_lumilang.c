@@ -840,7 +840,6 @@ static void print_counts(const uint64_t counts[COST_COUNTERS], size_t bytes)
     }
     fputs("}\n", stderr);
 }
-#endif
 
 #if defined(FUZZ_TARGET_PERF)
 /* FUZZ_LUMILANG_PERF_FLOOR=COUNTER:RATIO aborts an input at or past RATIO of COUNTER per byte: triage.py minimises
@@ -907,6 +906,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
         over_estimate("nodes", counts[COST_NODES], counts[COST_NODES_ESTIMATE], counts);
     return 0;
 }
+#endif
 
 #else
 #error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
