@@ -12,30 +12,29 @@ void lumilang_on_event(lumilang_event_cb_t cb)
     s_event_cb = cb;
 }
 
-/* Whether the document whose tree `root` is (NULL or the screen: the screen's) shipped with the host
- * (lumilang_load_local()); a sheet's tree is rooted on the container its slot holds. Every event says so; what a verb may
+/* Whether document `doc` (NULL or the screen's: the screen's) shipped with the host (lumilang_load_local()); a layer's
+ * says its own sheet slot's. Every event says so; what a verb may
  * do is the host's. @req SEC-20 */
 /* @lv-obj-del FC1 built_locally.arm: lv_obj_get_parent -> built_locally */
 /* @cost O(sheets) per emit; sheets = LUMILANG_LAYERS */
-static bool built_locally(const lv_obj_t *root)
+static bool built_locally(const luminode_doc_t *doc)
 {
-    for (int slot = 0; root && slot < LUMILANG_LAYERS; slot++)
-        if (s_sheets[slot].at == root) return s_sheets[slot].p.local;
-    return s_doc_local;
+    const struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? sheet->p.local : s_doc_local;
 }
 
 /* A verb's event, to lumilang_on_event()'s listener. */
 /* @cost O(sheets) per emit; as built_locally */
-static void verb_report(const lv_obj_t *object, const char *verb, const char *from)
+static void verb_report(const luminode_doc_t *doc, const char *verb, const char *from)
 {
     if (s_event_cb)
-        s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VERB, .verb = verb, .from = from, .local = built_locally(object) });
+        s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VERB, .verb = verb, .from = from, .local = built_locally(doc) });
 }
 
 /* One gesture, one callback: a valued report never also calls the verb one,
  * or a plugin publishes the gesture twice. @req PLG-92 */
 /* @cost O(sheets) per emit; as built_locally */
-static void lumiev_report(const lv_obj_t *object, const char *verb, const char *from, const double *value)
+static void lumiev_report(const luminode_doc_t *doc, const char *verb, const char *from, const double *value)
 {
     char val[32] = "";
     if (value) snprintf(val, sizeof val, ",\"value\":%.6g", *value);
@@ -43,7 +42,7 @@ static void lumiev_report(const lv_obj_t *object, const char *verb, const char *
     fflush(stdout);
     if (s_event_cb) {
         lumilang_event_t event = { .kind = value ? LUMILANG_EVENT_VALUE : LUMILANG_EVENT_VERB, .verb = verb, .from = from,
-                                .value = value ? *value : 0.0, .local = built_locally(object) };
+                                .value = value ? *value : 0.0, .local = built_locally(doc) };
         s_event_cb(&event);
     }
 #if PANEL_PYTHON

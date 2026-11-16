@@ -572,10 +572,11 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     return own;
 }
 
-/* Records hold no widget in the pool, only the screen, its hooks and one animation per running ease; their blocks are the
- * heap's, refused whole there (F110). The corpus' largest hold plus 1/8 (984 B wasm32, 1,688 B host). @req CAP-1 @req UI-157 */
-#define LUMILANG_RECORDS_POOL_BYTES LUMILANG_BYTES(1120, 1904)
+/* Records hold no widget in the pool, only one animation per running ease; their blocks are the heap's, refused whole
+ * there (F110). The corpus' largest hold plus 1/8 (812 B wasm32, 1,336 B host). @req CAP-1 @req UI-157 */
+#define LUMILANG_RECORDS_POOL_BYTES LUMILANG_BYTES(928, 1504)
 
+/* The walk's bytes are not the charge: it runs for the nodes, depth and pages it counts. */
 /* @cost O(subtree + classes + components x classes) per document; the screen's and each layer's subtree walked once by cost_walk(), the rest as cost_ctx_init */
 static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
@@ -584,15 +585,12 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
     s_cost_most = 0;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
-    size_t bytes = LUMILANG_SCREEN_BYTES
-                 + cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
+    cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) {
         *nodes += 3;
-        bytes += 3 * node_bytes(LUMIVV_BOX)
-               + cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
+        cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
-    bytes = LUMILANG_RECORDS_POOL_BYTES;   /* the walk still counts the nodes, the depth and the pages */
-    return bytes;
+    return LUMILANG_RECORDS_POOL_BYTES;
 }
 
 /* Test-only (test_lumilang_scope): the widget levels `d` nests as cost_walk() counts them, an instance one,
@@ -635,15 +633,6 @@ int lumilang_fit_nodes(void)
  * that much is free, so a state that moves every second does not rebuild and refuse it every second. @req CAP-1 */
 static uint64_t s_refused_fingerprint;
 static size_t s_refused_want;
-static const lv_obj_t *s_built_screen;   /* fresh_screen()'s screen, made before the check and charged in its `need` */
-static size_t s_built_from;              /* the pool before it was made */
-
-static void budget_screen(const lv_obj_t *screen, size_t free_before)
-{
-    s_built_screen = screen;
-    s_built_from = free_before;
-}
-
 static bool refused_again(uint64_t fingerprint)
 {
     if (!fingerprint || fingerprint != s_refused_fingerprint) return false;
@@ -658,18 +647,13 @@ static bool refused_again(uint64_t fingerprint)
  * not yet drawn, so a document admitted with nothing to spare would build and
  * then halt in the draw. @req CAP-1 */
 /* @cost O(subtree + components x classes) per document; the second cost_doc() pass with every page charged, as cost_doc */
-static lumilang_err_t budget_check(const parsed_t *p, const lv_obj_t *parent)
+static lumilang_err_t budget_check(const parsed_t *p)
 {
     int nodes = p->node_count;
     size_t need = p->pool_bytes, want = need + LUMILANG_POOL_RESERVE;
 
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
-    /* The screen this build made is in `need` and already out of the pool: held against the pool before it, as
-     * lumilangcheck holds the charge against the board's free pool, not counted twice. */
-    size_t made = parent == s_built_screen && s_built_from > m.free_size ? s_built_from - m.free_size : 0;
-    s_built_screen = NULL;
-    want = want > made ? want - made : 0;
     /* Frees pool only where the icon store keeps its bytes in it. @req UI-71 */
     if (want > m.free_size && icons_reclaim(want - m.free_size)) lv_mem_monitor(&m);
     if (want > m.free_size) {

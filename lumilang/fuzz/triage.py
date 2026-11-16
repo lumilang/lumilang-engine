@@ -26,9 +26,7 @@ lumilangcheck accepts it against the 4848S040 manifest; its signature is the cou
 minimised document holds, and its issue is labelled `fuzz` and `perf`. `perf` measures every corpus input in a
 process of its own, keeps the TOP worst per counter by count per input byte, minimises the worst (a floor at its
 ratio made a crash, FUZZ_LUMILANG_PERF_FLOOR) and names its hottest engine function: perf.json and perf.md in DIR,
-deduplicated by counter and function. Not filed: a worst case is a ranking, not a defect (CI-33). A `patchperf` finding
-(a one-key patch doing more work than it changes, patch_cost.inc) is signed by its cause alone, minimised against that
-cause only (FUZZ_LUMILANG_PATCHPERF_ONLY) and kept whole when minimising loses it; its issue is labelled `fuzz` and `perf`.
+deduplicated by counter and function. Not filed: a worst case is a ranking, not a defect (CI-33).
 """
 import concurrent.futures
 import hashlib
@@ -134,26 +132,12 @@ def estimate_finding(found, small, trace):
     return found
 
 
-def hashed(key):
-    """A signature's id and its key: one root cause, whatever stack the abort had."""
-    return hashlib.sha1(key.encode()).hexdigest()[:12], key
-
-
-def kept_input(binary, artifact, out, seconds, kind, cause):
-    """The input a finding keeps and its trace: a crash, timeout or OOM minimised, a patchperf one against its cause
-    alone, and the input as found when minimising kept another cause."""
+def kept_input(binary, artifact, out, seconds, kind):
+    """The input a finding keeps and its trace: a crash, timeout or OOM minimised, any other as found."""
     if kind not in ("crash", "timeout", "oom"):
         return artifact, replay(binary, artifact)
-    environment = dict(fuzz_lumilang.sanitizer_env(), FUZZ_LUMILANG_PATCHPERF_ONLY=cause) if cause else None
-    small = minimise(binary, artifact, out / f"min-{artifact.name}", seconds, environment)
-    trace = replay(binary, small)
-    return (artifact, replay(binary, artifact)) if cause and patch_cause(trace) != cause else (small, trace)
-
-
-def patch_cause(trace):
-    """A patchperf finding's signature as patch_cost.inc printed it; None for any other report."""
-    match = re.search(r"ERROR: lumilang-patchperf: (\S+): ", trace)
-    return match and match[1]
+    small = minimise(binary, artifact, out / f"min-{artifact.name}", seconds)
+    return small, replay(binary, small)
 
 
 def kind_of(name):
@@ -183,22 +167,19 @@ def triage(target, art, out, seconds):   # namecheck: ok an English word
         if trace.startswith("exit 0\n"):   # it failed in a long-running worker only; nothing to file or keep
             print(f"triage: {artifact.name}: passes in a fresh process, not a finding")
             continue
-        cause = patch_cause(trace)
-        signature_id, key = signature(kind, trace) if not cause else hashed(f"patchperf|{cause}")
+        signature_id, key = signature(kind, trace)
         over = error_type(trace).startswith("lumilang-estimate")
         if signature_id in found and not over:   # deduped on the input as found: only a stack's first is minimised
             found[signature_id]["count"] += 1
             continue
-        small, trace = kept_input(binary, artifact, out, seconds, kind, cause)
-        if not over and not cause:   # two inputs of one bug reach it by different paths; minimised, their stacks meet
+        small, trace = kept_input(binary, artifact, out, seconds, kind)
+        if not over:   # two inputs of one bug reach it by different paths; minimised, their stacks meet
             signature_id, key = signature(kind, trace)
             if signature_id in found:
                 found[signature_id]["count"] += 1
                 continue
         finding = {"kind": kind, "target": target, "error": error_type(trace), "frames": frames(trace), "count": 1,
                    "bytes": small.stat().st_size}
-        if cause:
-            finding.update(cause=cause, measured=re.search(r"ERROR: lumilang-patchperf: \S+: (.*)", trace)[1])
         if over:   # one estimate signature per counter and widget kinds
             kept = estimate_signature(binary, finding, artifact, small, trace)
             if not kept:
@@ -302,17 +283,6 @@ def estimate_body(finding, input_text, run_url):
             f"Run: {run_url}\n")
 
 
-def patch_body(finding, input_text, run_url):
-    """A patchperf finding's issue: over-work, not a crash; how to suppress it once it is understood."""
-    return (f"A nightly lumilang fuzz run found a one-key state patch that does more work than it changes: "
-            f"`{finding['cause']}` ({finding['measured']}). The input is a document, its state and the patch, "
-            f"NUL-separated (CI-33).\n\nfuzz-signature: {finding['sig']}\n\n"
-            f"Input:\n{input_text}\n\nReproduce: save it as `case` and run\n"
-            f"`FUZZ_LUMILANG_COUNTERS=1 python3 lumilang/fuzz/fuzz_lumilang.py patchperf --repro case`\n\n"
-            f"Once this cause is tracked, a line `{finding['cause']} #<this issue> <reason>` in "
-            f"lumilang/fuzz/patchperf.known stops the target stopping on it.\n\nRun: {run_url}\n")
-
-
 def body_of(finding, run_url):
     data = (Path(finding["dir"]) / "input").read_bytes()
     trace = (Path(finding["dir"]) / "trace.txt").read_text()
@@ -320,8 +290,6 @@ def body_of(finding, run_url):
     tail = "\n".join(trace.splitlines()[-60:])
     if finding.get("kinds"):
         return estimate_body(finding, input_text, run_url)
-    if finding.get("cause"):
-        return patch_body(finding, input_text, run_url)
     return (f"A nightly lumilang fuzz run found a {finding['kind']} in target `{finding['target']}`: "
             f"{finding['error']}.\n\nfuzz-signature: {finding['sig']}\n\n"
             f"Stack (the tree's own frames): `{' > '.join(finding['frames']) or '-'}`\n\n"
@@ -361,9 +329,6 @@ def file_issues(findings, unfiled):
             if finding.get("kinds"):
                 title = f"fuzz: {finding['counter']} over budget_check's estimate for " \
                         f"{', '.join(finding['kinds'])} (CAP-1)"
-                labels.append("perf")
-            if finding.get("cause"):
-                title = f"fuzz: A one-key patch does more work than it changes: {finding['cause']}."
                 labels.append("perf")
             response = api("POST", f"/repos/{repository}/issues",
                            {"title": title[:200], "body": body_of(finding, run_url), "labels": labels})

@@ -960,12 +960,12 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
     if (text) snprintf(field->placeholder, sizeof field->placeholder, "%.*s", (int) length, text);
 }
 
-/* records: what enter or a segment reports from a field record (input_submitted()); `root` its tree's object, which
- * says whether the document shipped with the host, `from` its id. */
+/* records: what enter or a segment reports from a field record (input_submitted()); `doc` its tree's document, which
+ * says whether it shipped with the host, `from` its id. */
 /* @cost O(chars + depth x sheets) per submit; chars <= LUMILANG_INPUT_CHARS, depth x sheets as built_locally */
-static void input_report(const lv_obj_t *root, const input_field_t *field, const char *from)
+static void input_report(const luminode_doc_t *doc, const input_field_t *field, const char *from)
 {
-    INPUT_REPORT(root, field, from);
+    INPUT_REPORT(doc, field, from);
 }
 
 /* records: a field read from its node as build_input() reads one: its kind, lengths, options and placeholder, and the
