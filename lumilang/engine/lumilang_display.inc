@@ -214,5 +214,7 @@ static void surface_mark(const lv_area_t *area, uint16_t from)
     surface_frame_request();
 }
 
+/* @cost O(areas x areas) per call; as surface_mark */
 SURFACE_INLINE void surface_dirty(const lv_area_t *area) { surface_mark(area, SURFACE_NO_RECORD); }
+/* @cost O(areas x areas) per call; as surface_dirty */
 SURFACE_INLINE void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
