@@ -70,6 +70,12 @@ static void scroll_keep_free(void)
     s_n_keep = 0;
 }
 
+/* A keep that holds nothing given back at once. */
+static void scroll_keep_spent(void)
+{
+    if (!s_n_keep) scroll_keep_free();
+}
+
 /* ------------------------------------- a refresh that changed nothing ----- */
 
 /* What produced the screen that is up, so rendering it again is nothing: a rebuild between a press and its release loses the tap; DEV-9 rebuilds from the retained document. */
