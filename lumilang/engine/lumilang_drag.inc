@@ -747,14 +747,6 @@ static void drag_yielded_on(lv_event_code_t code)
     if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST || code == LV_EVENT_DELETE) drag_let_go(false);
 }
 
-/* A scroll took the stroke: LVGL goes on sending PRESSING, not PRESS_LOST. */
-static lv_event_code_t drag_scroll_lost(lv_event_code_t code)
-{
-    lv_indev_t *indev = lv_indev_active();
-    bool scrolled = indev && lv_indev_get_scroll_obj(indev);
-    return scrolled && (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED) ? LV_EVENT_PRESS_LOST : code;
-}
-
 /* A press event on the drag record (tree_drag_send()), `ud` its node and scope: the configuration is read from the
  * held document at event time. @req UI-57 */
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; its worst branch is drag_release; the patch term as local_patch */
@@ -769,7 +761,6 @@ static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
         drag_yielded_on(code);
         return;
     }
-    code = drag_scroll_lost(code);
     if (code == LV_EVENT_PRESSING) drag_move();
     else if (code == LV_EVENT_RELEASED) drag_release();
     else if (code == LV_EVENT_PRESS_LOST) drag_cancel(s_drag.claimed, s_drag.claimed || s_drag.wrote);
