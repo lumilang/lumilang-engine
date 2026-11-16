@@ -1,6 +1,7 @@
 /* One dump, shared by every producer, so what a consumer judges does not
  * depend on which tier laid the screen out. @req PLG-21 @req LAB-13 */
 #include "lumilang_dump.h"
+#include "lumilang_hit_math.h"
 
 #include "lumilang.h"
 #include "lumilang_debug.h"
@@ -89,6 +90,30 @@ static void dump_fields(const node_fields_t *fields, FILE *out)
            fields->ground_far.red, fields->ground_far.green, fields->ground_far.blue, fields->font, fields->live, fields->position);
 }
 
+/* A shaped target's pieces in box units, or a polygon target's outline in px of its box and its pad (TREEDUMP.md), so
+ * uicheck and the MCP grade it by its shape. @req UI-88 */
+static void dump_shape(const lumilang_dump_record_t *row, FILE *out)
+{
+    if (row->outline) {
+        fputs(",\"outline\":[", out);
+        for (int vertex = 0; vertex < row->outline_count; vertex++)
+            fprintf(out, "%s%d,%d", vertex ? "," : "", (int) row->outline[vertex].x, (int) row->outline[vertex].y);
+        fprintf(out, "],\"pad\":%d", row->grab_pad);
+        return;
+    }
+    if (!row->hit) return;
+    fputs(",\"hit\":[", out);
+    const int16_t *word = row->hit + 1;
+    for (int piece = 0; piece < row->hit[0]; piece++) {
+        int kind = word[0] & 15, count = hit_piece_words(word[0]);
+        fprintf(out, "%s{\"%s\":[", piece ? "," : "", kind == HIT_POLY ? "poly" : kind == HIT_CIRCLE ? "circle" : "ellipse");
+        for (int at = 1; at <= count; at++) fprintf(out, "%s%d", at > 1 ? "," : "", word[at]);
+        fputs("]}", out);
+        word += 1 + count;
+    }
+    fputc(']', out);
+}
+
 /* The window of a list realised as it scrolls and the item a row of one stands for, into `out`. */
 static void record_window(const lumilang_dump_record_t *row, char *out, size_t cap)
 {
@@ -135,6 +160,7 @@ static void dump_row_body(const lumilang_dump_record_t *row, row_form_t form, FI
     lumilang_json_escape(fields.note, sizeof fields.note, row->note);
     /* @lv-obj-del RD1 scroll_of,dump_node_body: lv_obj_get_scroll_snap_x lv_obj_get_scroll_snap_y lv_obj_has_flag -> dump_fields */
     dump_fields(&fields, out);
+    if (!in_template) dump_shape(row, out);
     if (form != ROW_PLANE) fputs(",\"record\":true", out);
     /* @lv-obj-del CF1 dump_node_body: lv_obj_get_parent -> lumilang_dump_extra_fn */
     if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(row, out);
