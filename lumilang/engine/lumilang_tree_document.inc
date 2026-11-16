@@ -430,7 +430,7 @@ static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
     lv_area_t in;
     if (record->bound & TREE_UNBUILT) return false;
     if (tree_paints_self(at)) {
-        tree_paint_area(record, 0, &in);
+        tree_paint_area(record, tree_shape_reach(at), &in);
         if (lv_area_intersect(&in, &in, clip)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &in);
         return true;
     }
@@ -450,7 +450,7 @@ static void tree_ink_repaint(uint16_t at)
     static const lv_area_t everywhere = { LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MAX, LV_COORD_MAX };
     tree_ink_t ink = { .count = 0 };
     if (!tree_ink(at, &everywhere, &ink)) {
-        tree_invalidate(&s_tree.n[at], 0);
+        tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
         return;
     }
     tree_copy_touch(at);   /* compose: the copies holding it are stale */
@@ -494,7 +494,7 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     tree_node_t *record = &s_tree.n[at];
-    int32_t grow = tlook_grow_of(record), reach = tree_reach_past(at, grow);
+    int32_t grow = tlook_grow_of(record) + tree_shape_reach(at), reach = tree_reach_past(at, grow);   /* shapes: their reach passed in */
     lv_area_increase(now, reach, reach);
     if (was) {
         int16_t width = record->w, height = record->h;

@@ -786,7 +786,7 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes, b
         bound_range_t range = { line->x->trend_min, line->x->trend_max, line->x->trend_shift };
         line_trend_push(line, bound_reading(bound(c, lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)), range, range.min));
     }
-    if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], 0);
+    if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
     bool parked = lumiv_ok(turn) && lumiv_eased(turn) && !tree_shown_up(at);   /* motion: a hidden part's entries are not read (gate_park()), so its sweep starts as it shows */
