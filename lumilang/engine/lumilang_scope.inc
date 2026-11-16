@@ -590,9 +590,9 @@ LUMILANG_HOT static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repe
 
 /* The scope a state key or verb `*p` read in scope `s` takes its prefix from:
  * the document for `/k` (the slash dropped), `.k` (an item's) and a `local`
- * binding name, neither of which a verb is. Without `components`, `s` as written. */
-static uint16_t lumis_name(const lumilang_scopes_t *t, uint16_t s, const char **p, unsigned *n,
-                        bool verb, bool local)
+ * binding name, neither of which a verb is. Without `components`, `s` as written. In line in every
+ * reader: a state read takes it each time. */
+LUMIV_INLINE uint16_t lumis_name(const lumilang_scopes_t *t, uint16_t s, const char **p, unsigned *n, bool verb, bool local)
 {
     if (!t->rewrites) return 0;
     if (*n && **p == '/') { (*p)++; (*n)--; return 0; }
@@ -744,16 +744,6 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
     return pre ? lumis_xr_put(pre, plen, nm, nlen, v) : v;
 }
 
-/* A memo hit notes its slot's bucket while keys_noting(); false for a slot whose bucket is still unknown. @req UI-57 */
-LUMIV_INLINE bool lumis_memo_hit(const lumis_pm_t *memo)
-{
-    if (!keys_noting()) return true;
-    if (memo->bk == KEY_NO_BUCKET) return false;
-    s_rd_keys |= 1u << memo->bk;
-    return true;
-}
-
-#ifndef LUMILANG_READ_TRACE
 /* The bucket of a memo slot kept while nothing noted (a layout's, a cover's), which would note every bucket: its key
  * hashed once, at the slot's first noting hit, as lumis_state notes it. Out of line: a hit stays short. @req UI-57 */
 /* @cost O(plen + len) once per slot; as key_hash_bucket */
@@ -765,6 +755,13 @@ static __attribute__((noinline)) unsigned lumis_memo_bucket(lumis_pm_t *memo, co
     return memo->bk = memo->inl ? 0 : key_hash_bucket(pre, plen, name, len);
 }
 
+/* A memo hit while keys_noting() notes its slot's bucket, learnt here when the slot has none. @req UI-57 */
+LUMIV_INLINE void lumis_memo_note(lumis_pm_t *memo, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
+{
+    s_rd_keys |= 1u << (memo->bk != KEY_NO_BUCKET ? memo->bk : lumis_memo_bucket(memo, t, s, name, len, local));
+}
+
+#ifndef LUMILANG_READ_TRACE
 /* The memo slot keeps `node`, read at `epoch`, and the bucket the last state read noted for it. */
 LUMIV_INLINE void lumis_memo_keep(lumis_pm_t *memo, lumiv_t state, lumiv_t node, uint32_t epoch, bool local)
 {
@@ -794,7 +791,7 @@ LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t 
     uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
     if (memo && pm->ep == ep && pm->loc == local) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* a memo hit reads no key */
-        if (!lumis_memo_hit(pm)) s_rd_keys |= 1u << lumis_memo_bucket(pm, t, s, name, len, local);
+        if (keys_noting()) lumis_memo_note(pm, t, s, name, len, local);
         n = lumis_memo_node(pm, state, ld);
     } else
 #endif
@@ -1500,8 +1497,9 @@ static bool ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned
         local = lumiv_ok(lumiv_get_name(c->repeat_binding, name, len));
     }
     if (ctx_group_local(c, s) && group_bind_lookup(c, name, len, &group)) return *out = number_of_double(group), true;
-    if (ctx_memo_num(c, pm, local, &found, out) && lumis_memo_hit(pm)) {   /* else lumis_state_num learns the bucket */
+    if (ctx_memo_num(c, pm, local, &found, out)) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* answered without a key read */
+        if (keys_noting()) lumis_memo_note(pm, c->scopes, s, name, len, local);
         return found;
     }
     return lumis_state_num(c->state, c->scopes, s, name, len, local, pm, out);
