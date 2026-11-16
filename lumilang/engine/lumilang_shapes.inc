@@ -180,7 +180,7 @@ struct shapes_s {
     bool tick, pending, child_eased, active[N_CLASSES];
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
-    int16_t layout_width, layout_height;   /* the box it was laid out in (shapes_box()); -1 before its first layout */
+    int16_t layout_width, layout_height;   /* the box it was laid out in (shapes_box()); 0 while it builds, then -1 until laid out */
     int16_t inset_x, inset_y;         /* that box's top left from the object's, as the last layout found it */
     lv_color_t outline;
     uint16_t reach;                   /* `overflow`: how far past its box it paints, px (a scale's numbers) */
@@ -3152,10 +3152,8 @@ static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
 static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 {
     uint8_t moved = 0;
-    if (!group->n_bind) return 0;
     context->group_own = true;
-    bool sized = group->layout_width >= 0;   /* before its first layout `w` and `h` read 0, never a state key */
-    s_group_width = sized ? group->layout_width : 0, s_group_height = sized ? group->layout_height : 0;
+    s_group_width = group->layout_width, s_group_height = group->layout_height;
     for (uint8_t index = 0; index < group->n_bind; index++) {
         shapes_bind_t *named = &group_bind(group)[index];
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
@@ -5955,7 +5953,7 @@ static shapes_t *shapes_new(ctx_t *c, lumiv_t node)
         return NULL;
     }
     *g = (shapes_t) { .doc = c->doc, .state = c->state.d, .node = node.h,
-                      .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1,
+                      .end = luminode_end(node.d, node.h),
                       .outline = token_by_id(LUMIVV_OUTLINE), .scope = node.s,
                       .cap_bind = (uint8_t) nb,
                       .cap_runs = (uint8_t) templates,
@@ -6015,7 +6013,8 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lumiv_t n
     uint32_t tick = context->tick;
     context_group_set(context, group);
     context->tick = lv_tick_get();
-    shapes_bindings(context, group, false);
+    shapes_bindings(context, group, false);   /* still 0 x 0: `w` and `h` read 0, never a state key */
+    group->layout_width = group->layout_height = -1;
     s_points_unsized = true;   /* its first layout (shapes_layout()) evaluates every point reading its box */
     shapes_children(context, group, lumiv_get(node, LUMIK_CHILDREN));
     s_points_unsized = false;
