@@ -79,8 +79,10 @@ static keyboard_live_t *s_live;
 static input_field_t *keyboard_field(void) { return s_kb.typing; }
 /* @lv-obj-del FI1 keyboard_sheet_box.arm,keyboard_repaint.arm: lv_obj_get_coords lv_obj_invalidate_area -> keyboard_sheet_box */
 static void keyboard_sheet_box(lv_area_t *box) { *box = s_kb.box; }
+/* @cost O(areas x areas) per repaint; as surface_dirty */
 static void keyboard_repaint(const lv_area_t *area) { surface_dirty(area); }
 /* @lv-obj-del FI1 keyboard_repaint_all.arm,keyboard_field_repaint.arm: lv_obj_invalidate*2 -> keyboard_repaint_all */
+/* @cost O(areas x areas) per repaint; as surface_dirty */
 static void keyboard_repaint_all(void) { surface_dirty(&s_kb.box); }
 static void keyboard_field_repaint(void) { if (s_kb.typing) s_keyboard_hooks.repaint(s_kb.typing); }
 /* The keyboard's live block could not be made; one message for both paths. */
@@ -288,6 +290,7 @@ static void draft_drop(void)
 /* Closes the keyboard; the field keeps what was typed, unsent. */
 /* The field record leaves its `edited` state, and what lay under the sheet is drawn again. */
 /* @lv-obj-del FI1 keyboard_close.arm: lv_obj_remove_state lv_obj_invalidate lv_obj_delete_async -> keyboard_close */
+/* @cost O(areas x areas) per close; as keyboard_repaint_all */
 static void keyboard_close(void)
 {
     draft_drop();
@@ -299,6 +302,7 @@ static void keyboard_close(void)
 }
 
 /* After a rebuild: a typed field no successor took closes its keyboard and its draft is wiped. */
+/* @cost O(areas x areas) per rebuild; as keyboard_close */
 static void keyboard_orphaned(void *unused)
 {
     (void) unused;
@@ -419,6 +423,7 @@ static void keyboard_key_area(int index, lv_area_t *area)
 }
 
 /* Only the key that changed is drawn again: on e-paper that is the partial refresh. */
+/* @cost O(areas x areas) per key; as keyboard_repaint */
 static void keyboard_invalidate_key(int index)
 {
     if (KEYBOARD_DOWN || index < 0 || index >= s_live->plan.count) return;
@@ -427,6 +432,7 @@ static void keyboard_invalidate_key(int index)
     keyboard_repaint(&area);
 }
 
+/* @cost O(areas x areas) per change; as keyboard_repaint */
 static void keyboard_invalidate_preview(void)
 {
     lv_area_t sheet;
@@ -665,7 +671,7 @@ static void input_toggle(input_field_t *field, int index)
     field->typed = true;
 }
 
-/* @cost O(chars + options) per enter; as input_complete */
+/* @cost O(chars + options + areas x areas) per enter; as input_complete and keyboard_invalidate_preview */
 static void keyboard_submit(input_field_t *field)
 {
     if (!input_complete(field)) {
@@ -681,6 +687,7 @@ static void keyboard_submit(input_field_t *field)
     keyboard_close();                /* and wipes a draft the rebuild left */
 }
 
+/* @cost O(areas x areas) per page change; as keyboard_repaint_all */
 static void keyboard_page(uint8_t page)
 {
     s_live->page = page;
@@ -777,6 +784,7 @@ static void keyboard_lifted(lv_event_code_t code)
 
 /* records: the keyboard opened on the field record whose block is `field` (its id `id`), or moved there, as
  * keyboard_show() opens it on an object; the record takes the `edited` state while it types. */
+/* @cost O(areas x areas) per field; as keyboard_repaint_all */
 static void keyboard_show_field(input_field_t *field, const char *id)
 {
     bool opening = !s_live;
@@ -803,6 +811,7 @@ static void keyboard_show_field(input_field_t *field, const char *id)
     keyboard_repaint_all();
 }
 
+/* @cost O(areas x areas) per back; as keyboard_close */
 bool lumilang_keyboard_back(void)
 {
     if (KEYBOARD_DOWN) return false;

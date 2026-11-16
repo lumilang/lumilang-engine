@@ -447,7 +447,78 @@ static void line_frame_ready_cb(lv_event_t *e)
     if (s_frame) lumis_frame_refreshed(frame_follows());   /* param finds and answers: kept while one runs on */
 }
 
-static void display_gone(void);
+/* Where the screen is gone or unbuildable: its trees go first, so no record reads what this lets go of. */
+/* @cost O(eases + keys + compiles x tmpls + memos) per document; as eases_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
+static void forget_document(void)
+{
+    eases_stop();
+    trig_forget();
+    drag_stop();
+#if PANEL_PYTHON
+    if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
+#endif
+    local_clear();
+    /* @lv-obj-del OL1 layers_clear: lv_obj_delete -> tree_free */
+    tree_free();
+    luminode_free(s_doc_owned);
+    luminode_free(s_state_owned);
+    s_doc_owned = s_state_owned = NULL;
+    names_free(&s_names_owned);
+    lumis_free(&s_scopes_owned);
+    s_pool_bytes = 0;
+    s_node_count = 0;
+    s_doc_fingerprint = 0;
+    s_doc_len = 0;
+    s_screen_described = false;
+    memset(s_swipe, 0, sizeof(s_swipe));
+}
+
+/* The screen's tree goes, untracked first: the retained set stays, to put it back if the replacement is refused. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per swap; as tree_screen_drop */
+static void swap_out(void)
+{
+    s_screen_tracked = false;
+    /* @lv-obj-del L1 replace_beside,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> tree_screen_drop */
+    /* @lv-obj-del SW1 screen_replace,replace_beside: lv_obj_enable_style_refresh*2 lv_obj_delete*3 -> tree_screen_drop */
+    tree_screen_drop();
+}
+
+/* The screen's tree and the document it read let go of: an update clearing the glass, or the display going. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per call; as swap_out and forget_document */
+static void screen_forget(void)
+{
+    swap_out();
+    forget_document();
+}
+
+/* Sheet slot `slot` let go: its parsed set and a state its set left waiting. */
+/* @cost O(compiles x tmpls + memos) per slot; as parsed_free */
+static void sheet_drop(int slot)
+{
+    parsed_free(&s_sheets[slot].p);
+    luminode_free(s_sheets[slot].later);
+    s_sheets[slot].later = NULL;
+}
+
+/* What no layer holds up: its trees and those layers' documents. */
+/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as tree_layers_drop and sheet_drop */
+static void layers_drop(void)
+{
+    tree_layers_drop();
+    for (int layer = 0; layer < LUMILANG_LAYERS; layer++)
+        if (s_sheets[layer].p.doc && !layer_up(layer)) sheet_drop(layer);
+}
+
+/* The display gone (a host opening a new one; a panel's lives as long as the panel): what it showed goes with it, the
+ * screen's document and every layer. */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per display; as screen_forget and layers_drop */
+static void display_gone(void)
+{
+    screen_forget();
+    s_layers.up = 0;   /* first: layers_drop() then drops every layer's tree and document */
+    s_layers.drawn = false;
+    layers_drop();
+}
 
 /* LumiLang's one listener on the display: every display event walks every listener, so one entry, not one per code. */
 /* @cost O(routes x pts^2 + groups x shapes x ptx x instr) per frame, as line_frame_cb; per display going, as display_gone */
@@ -639,79 +710,6 @@ static lumilang_err_t render_tree(bool layered, const parsed_t *p,
     }
     look_stop();
     return LUMILANG_OK;
-}
-
-/* Where the screen is gone or unbuildable: its trees go first, so no record reads what this lets go of. */
-/* @cost O(eases + keys + compiles x tmpls + memos) per document; as eases_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
-static void forget_document(void)
-{
-    eases_stop();
-    trig_forget();
-    drag_stop();
-#if PANEL_PYTHON
-    if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
-#endif
-    local_clear();
-    /* @lv-obj-del OL1 layers_clear: lv_obj_delete -> tree_free */
-    tree_free();
-    luminode_free(s_doc_owned);
-    luminode_free(s_state_owned);
-    s_doc_owned = s_state_owned = NULL;
-    names_free(&s_names_owned);
-    lumis_free(&s_scopes_owned);
-    s_pool_bytes = 0;
-    s_node_count = 0;
-    s_doc_fingerprint = 0;
-    s_doc_len = 0;
-    s_screen_described = false;
-    memset(s_swipe, 0, sizeof(s_swipe));
-}
-
-/* The screen's tree goes, untracked first: the retained set stays, to put it back if the replacement is refused. */
-/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per swap; as tree_screen_drop */
-static void swap_out(void)
-{
-    s_screen_tracked = false;
-    /* @lv-obj-del L1 replace_beside,swap_out.arm,lumilang_unload.arm: lv_obj_delete -> tree_screen_drop */
-    /* @lv-obj-del SW1 screen_replace,replace_beside: lv_obj_enable_style_refresh*2 lv_obj_delete*3 -> tree_screen_drop */
-    tree_screen_drop();
-}
-
-/* The screen's tree and the document it read let go of: an update clearing the glass, or the display going. */
-/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per call; as swap_out and forget_document */
-static void screen_forget(void)
-{
-    swap_out();
-    forget_document();
-}
-
-/* Sheet slot `slot` let go: its parsed set and a state its set left waiting. */
-/* @cost O(compiles x tmpls + memos) per slot; as parsed_free */
-static void sheet_drop(int slot)
-{
-    parsed_free(&s_sheets[slot].p);
-    luminode_free(s_sheets[slot].later);
-    s_sheets[slot].later = NULL;
-}
-
-/* What no layer holds up: its trees and those layers' documents. */
-/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as tree_layers_drop and sheet_drop */
-static void layers_drop(void)
-{
-    tree_layers_drop();
-    for (int layer = 0; layer < LUMILANG_LAYERS; layer++)
-        if (s_sheets[layer].p.doc && !layer_up(layer)) sheet_drop(layer);
-}
-
-/* The display gone (a host opening a new one; a panel's lives as long as the panel): what it showed goes with it, the
- * screen's document and every layer. */
-/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks)) + eases + keys + compiles x tmpls + memos) per display; as screen_forget and layers_drop */
-static void display_gone(void)
-{
-    screen_forget();
-    s_layers.up = 0;   /* first: layers_drop() then drops every layer's tree and document */
-    s_layers.drawn = false;
-    layers_drop();
 }
 
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
@@ -1056,6 +1054,7 @@ int lumilang_fast_debug(int *eases)
 
 #if LUMILANG_TEST_HOOKS
 /* Test-only (test_lumilang_shapes): `area` marked on the glass's list as the ground and the layers mark one. @req UI-92 */
+/* @cost O(areas x areas) per call; as surface_dirty */
 void lumilang_dirty_debug(const lv_area_t *area)
 {
     surface_dirty(area);
@@ -1580,6 +1579,7 @@ void lumilang_unload(void)
 }
 
 /* @lv-obj-del FN1 lumilang_unload_notice.arm: lv_obj_get_child -> text_keep */
+/* @cost O(areas x areas) per notice; as surface_dirty_glass */
 void lumilang_unload_notice(const char *notice)
 {
     /* @lv-obj-del SF1 lumilang_unload_notice.arm: lv_obj_invalidate -> surface_dirty_glass */
@@ -2061,6 +2061,7 @@ bool lumilang_display_size(int *width, int *height)
     return true;
 }
 
+/* @cost O(areas x areas) per redraw; as surface_dirty_glass */
 void lumilang_redraw(void)
 {
     tree_frame_take();   /* the frame is LumiLang's from boot: with no screen up it paints the ground */
