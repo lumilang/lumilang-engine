@@ -345,6 +345,7 @@ typedef struct {
 } patch_cost_t;
 
 extern const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
+int lumilang_builds_debug(void);   /* lumilang.c: the screens built so far (LUMILANG_TEST_COUNTERS) */
 
 /* Frames until QUIET_FRAMES in a row flush nothing, at most `most`; the frames run. */
 static unsigned settled(unsigned most)
@@ -391,7 +392,7 @@ static bool patch_measured(const char *doc, const char *before, const char *afte
     static descriptions_t was, now;
     memset(cost, 0, sizeof *cost);
     if (!loaded_fresh(doc, before, full)) return false;
-    lv_obj_t *screen = lv_screen_active();
+    int builds = lumilang_builds_debug();
     uint32_t layer_children = lv_obj_get_child_count(lv_layer_top());
     if (full) screen_described(&was);
     s_union_pixels = s_changed_pixels = 0;
@@ -410,7 +411,7 @@ static bool patch_measured(const char *doc, const char *before, const char *afte
     cost->union_pixels = s_union_pixels;
     cost->changed_pixels = s_changed_pixels;
     cost->built = s_built;
-    cost->screen_rebuilt = lv_screen_active() != screen;
+    cost->screen_rebuilt = lumilang_builds_debug() != builds;
     cost->layer_moved = lv_obj_get_child_count(lv_layer_top()) != layer_children;
     if (!full) return true;
     screen_described(&now);
