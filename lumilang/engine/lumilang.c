@@ -1394,15 +1394,15 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
  * of the event that wrote it (lv_async_call), which may be on a widget this
  * deletes. @req UI-57 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static void local_rebuild(void *unused)
+static void local_rebuild(void *keep_controls)
 {
-    (void) unused;
     lv_obj_t *old = lv_screen_active();
     if (!retained_up()) return;
     when_memo_clear();
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
     lv_obj_t *scr = fresh_screen(old);
+    if (keep_controls) tree_controls_keep(old);
     swap_out(scr, old);
     lumilang_err_t err = build_screen(scr, &q, &report);
     if (err != LUMILANG_OK) {
@@ -1547,7 +1547,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     if (retained_up()) {
-        lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
+        lv_async_call(local_rebuild, s_keep);   /* not nested under the caller's stack; the same state, so what the person set stays */
         return true;
     }
     recolour_t r = {from, to, n};
