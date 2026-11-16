@@ -2203,7 +2203,9 @@ is refused *before it is sent*.
 
 **3 · Budget.** Each kind of widget costs its own bytes of LVGL pool. The
 manifest carries `max_nodes` and `pool_bytes`; the validator counts widgets
-and bytes as the panel does and refuses either over. A widget costs a 32-bit
+and bytes as the panel does and refuses either over. `max_nodes` is the
+records' own ceiling, 32,767 on every board (a widget is a record in the
+panel's heap, not in the pool). A widget costs a 32-bit
 board less than a 64-bit build of the renderer, so the table is the board's
 unless the manifest says `pointer_bytes: 8`. A parent that holds a page (a child
 hidden by `"{KEY != N}"`, with no `when`) has at most 128 children: the panel

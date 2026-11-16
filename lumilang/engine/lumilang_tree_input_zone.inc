@@ -77,14 +77,14 @@ static tree_grab_t *tree_grab_new(ctx_t *c, tree_node_t *r, int words)
     }
     *grab = (tree_grab_t) { .pad = -1, .words = (uint8_t) words, .items = lumiv_none() };
     s_tree.grab[s_tree.n_grab++] = grab;
-    if (!s_tree_showing) s_tree.page.record = 0;   /* as tree_block_add */
+    if (!s_tree_showing) s_tree.page = 0;   /* as tree_block_add */
     record_set_zone(r, (uint8_t) s_tree.n_grab);
     return grab;
 }
 
 /* `drag` on a box, row or col: the record takes the finger and hears every press inside it (apply_drag()); a `bind`
  * that binds nothing (beside `value`, on another kind) is logged and counted as bind_refused() does it; another kind
- * looks it up only in a document whose cover walk met one (TREE_BIND_IGNORED). */
+ * looks it up only in a document whose walk met one (TREE_BIND_IGNORED, tree_walk_mark()). */
 /* @cost O(depth) per node; the ancestors asked for a drag */
 static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -105,7 +105,7 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 /* `touch-action: none` claims the node's gesture strip back as a drag does, counted once a node; read only in a
- * document whose cover walk met the key (TREE_STRIP_CLAIM, tree_input_read()). @req UI-4 */
+ * document whose walk met the key (TREE_STRIP_CLAIM, tree_input_read()). @req UI-4 */
 static void tree_claim_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (record_get_press_kind(record) & TIN_DRAG) return;

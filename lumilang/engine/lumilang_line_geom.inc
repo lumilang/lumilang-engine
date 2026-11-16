@@ -209,28 +209,32 @@ static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
     return dir == LV_GRAD_DIR_NONE;
 }
 
-/* A box from `from` to `to` whose fill holds (grad_holds()): its pixels differ only from each edge that moved to where it went, `reach` (its
- * corner and border) in from it and `out` (an outline) beyond; the edges that did not move change nothing. Returns how
- * many of `e` it filled. @req UI-92 */
-/* `r` as LVGL draws a box's corners, clamped to half its shorter side; -1 when `a` and `b` clamp it differently, which
- * reshapes the corners of an edge that held too. */
-static int32_t held_radius(int32_t r, const lv_area_t *a, const lv_area_t *b)
+/* How far in from an edge that moved, `a` to `b`, a box's pixels follow it: its corner radius `r` as LVGL draws it,
+ * clamped to half its shorter side, or its `border` where wider, and a pixel; 0 when `a` and `b` clamp `r` differently,
+ * which reshapes the corners of an edge that held too. */
+static int32_t edge_reach(int32_t r, int32_t border, const lv_area_t *a, const lv_area_t *b)
 {
-    int32_t ra = LV_MIN(r, LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2);
-    int32_t rb = LV_MIN(r, LV_MIN(lv_area_get_width(b), lv_area_get_height(b)) / 2);
-    return ra == rb ? ra : -1;
+    int32_t side_a = LV_MIN(a->x2 - a->x1, a->y2 - a->y1) + 1, side_b = LV_MIN(b->x2 - b->x1, b->y2 - b->y1) + 1;
+    int32_t ra = LV_MIN(r, side_a / 2), rb = LV_MIN(r, side_b / 2);
+    return ra == rb ? LV_MAX(ra, border) + 1 : 0;
 }
 
-static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach, int32_t out, lv_area_t e[4])
+/* A box from `from` to `to` whose fill holds (grad_holds()): its pixels differ only from each edge that moved to where it went, `reach` (its
+ * corner and border, edge_reach()) in from it; the edges that did not move change nothing. Returns how many of `e` it filled, in the
+ * order x1, x2, y1, y2. @req UI-92 */
+static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach, lv_area_t e[4])
 {
+    _Static_assert(offsetof(lv_area_t, y2) == 3 * sizeof(int32_t), "edge_strips() reads an area's sides by index");
     lv_area_t u = *from;
     area_join(&u, to);
-    u.x1 -= out; u.y1 -= out; u.x2 += out; u.y2 += out;
+    const int32_t *was = &from->x1, *now = &to->x1;
     int n = 0;
-    if (from->x1 != to->x1) { e[n] = u; e[n++].x2 = LV_MAX(from->x1, to->x1) + reach; }
-    if (from->x2 != to->x2) { e[n] = u; e[n++].x1 = LV_MIN(from->x2, to->x2) - reach; }
-    if (from->y1 != to->y1) { e[n] = u; e[n++].y2 = LV_MAX(from->y1, to->y1) + reach; }
-    if (from->y2 != to->y2) { e[n] = u; e[n++].y1 = LV_MIN(from->y2, to->y2) - reach; }
+    for (int strip = 0; strip < 4; strip++) {
+        int side = (strip >> 1) | (strip & 1) << 1;   /* x1, x2, y1, y2: index 0, 2, 1, 3 */
+        if (was[side] == now[side]) continue;
+        e[n] = u;
+        (&e[n++].x1)[side ^ 2] = side < 2 ? LV_MAX(was[side], now[side]) + reach : LV_MIN(was[side], now[side]) - reach;
+    }
     return n;
 }
 
