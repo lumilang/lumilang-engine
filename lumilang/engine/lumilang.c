@@ -690,6 +690,7 @@ static lumilang_err_t built_room(lv_obj_t *root, int nodes, unsigned mark)
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
+    if (p->doc != s_doc_owned) s_flow_born = lv_tick_get();
     s_building++;
     lumilang_err_t err = render_tree(scr, p, report, true, true);
     /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */

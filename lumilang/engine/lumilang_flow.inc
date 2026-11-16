@@ -343,6 +343,9 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     }
 }
 
+/* The tick a screen's flows count from; a build of the document already up keeps it (UI-61). */
+static uint32_t s_flow_born;
+
 /* One loop of `loop_ms`, forever (SPEC 9's ambient class never settles); an unchanged loop is no retune. The phase
  * carries over as a fraction of the loop, rounded, not floored: a live value retunes often enough for flooring to lose
  * ~300 ms in 200 retunes (test_flow_continuity.js). `whole` false: the caller repaints the line's own box. @req UI-36 */
@@ -352,6 +355,7 @@ static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
     if (loop_ms == ld->x->flow_loop_ms) return;
     _Static_assert(LUMILANG_FLOW_LOOP_MS_MIN <= 46340 && LUMILANG_FLOW_LOOP_MS_MAX <= 46340, "a phase under two loops times a loop must fit uint32");
     uint32_t phase = ld->x->flow_loop_ms ? (ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2) / ld->x->flow_loop_ms : 0;
+    uint32_t lead = ld->x->flow_loop_ms || !s_building ? 0 : lv_tick_get() - s_flow_born;
     ld->x->flow_loop_ms = loop_ms;
     ld->x->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
     lv_anim_delete(ld, line_flow_anim_exec_cb);
@@ -368,6 +372,7 @@ static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
     lv_anim_set_values(&a, (int32_t) ld->x->flow_phase_ms, (int32_t) (ld->x->flow_phase_ms + loop_ms));
     lv_anim_set_duration(&a, loop_ms);
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    a.act_time = (int32_t) (lead % loop_ms);   /* a build again runs on as if from the screen's start */
     lv_anim_start(&a);
 }
 
