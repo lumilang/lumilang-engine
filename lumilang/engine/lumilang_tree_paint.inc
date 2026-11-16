@@ -102,7 +102,8 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     lv_area_t fill = bar_fill_in(box, reading->value, reading->min, reading->max, reading->reversed, &along);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
     paint.radius = LV_RADIUS_CIRCLE;
-    if (reading->ramp) tree_ramp_stops(&paint, (lv_grad_dir_t) reading->ramp, reading->ramp_to, rc);
+    const tree_paint_t *keys = tree_paint_of(r);
+    if (keys && keys->ramp != LV_GRAD_DIR_NONE) tree_ramp_stops(&paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, rc);
     if ((along ? lv_area_get_width(&fill) : lv_area_get_height(&fill)) > 1)
         bar_draw_in(layer, &paint, &fill, box, along, track_radius);
     if (r->kind != TK_SLIDER) return;
@@ -141,7 +142,7 @@ static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *
 
 
 /* The box lv_obj_draw() gives the record's object, as lv_obj_init_draw_rect_dsc() fills it: its colour under its
- * `background-opacity`, its ramp, its radius and its border, each faded by its looks and under the recolour. A card's
+ * `background-opacity`, its ramp (a bar's or a slider's is its value fill's), its radius and its border, each faded by its looks and under the recolour. A card's
  * border (box, row, col, spacer) is drawn after its children (the theme's border_post): the first draw keeps the
  * border's width, which insets a rounded fill by a pixel, and draws none; `after` draws the border alone. */
 /* @cost O(depth x tracks) per call; as tlook_fade */
@@ -153,7 +154,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
     paint->bg_opa = after ? LV_OPA_TRANSP : tlook_fade(record, record_get_background_opacity(record));
     if (paint->bg_opa > LV_OPA_MIN) {
         paint->bg_color = tree_recolored(record_get_background(record), recolor);
-        if (keys && keys->ramp != LV_GRAD_DIR_NONE) tree_ramp_stops(paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, recolor);
+        if (keys && keys->ramp != LV_GRAD_DIR_NONE && !tree_valued(record)) tree_ramp_stops(paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, recolor);
     }
     paint->border_width = tree_border_width(record);
     if (paint->border_width) {
@@ -263,7 +264,7 @@ static TREE_LEAF void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_ar
     const tree_node_t *record = &s_tree.n[at];
     if (record->kind == TK_LABEL) tree_draw_text(layer, record, box, false, recolor);
     else if (record->kind == TK_BUTTON) tree_draw_text(layer, record, box, true, recolor);
-    else if (record->kind == TK_SLIDER || record->kind == TK_BAR) tree_draw_reading(layer, record, box, recolor);
+    else if (tree_valued(record)) tree_draw_reading(layer, record, box, recolor);
     else if (record->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(recolor.color, recolor.opa), tlook_layer_opa(layer, record));   /* compose: under its ancestors' opacity */
     else if (TK_SHAPE_KIND(record->kind)) tree_draw_line(layer, at, lv_color_to_32(recolor.color, recolor.opa));   /* shapes */
     else if (record->kind == TK_ARC) {

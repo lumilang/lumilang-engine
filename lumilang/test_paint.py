@@ -8,7 +8,8 @@ KERNEL: lumilang_paint_math.h's pixels, drawn whole and from other columns, hash
 (fixtures/paint_kernel.golden; `--write` replaces it). BANDS: one document of every kind, rounded and translucent
 ones too, renders to the same PNG in bands of 1, 7, 80 lines and whole, a label patched over a fill equals the same
 frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUND: the tree dump gives a label over a fill its near and far stop. KINDS: a class paints a bar's, slider's, toggle's,
-input's, shapes group's, line's and polygon's ground as it paints a box's, where the kind draws nothing over it. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
+input's, shapes group's, line's and polygon's ground as it paints a box's, where the kind draws nothing over it, and its
+`gradient-to` ramps a bar's or slider's value fill only where the class states no fill key. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
 than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks, and each middle stop it drops is named and counted. REFUSE: a key out of range is refused by
 lumilangcheck. Needs `python3 lumilang/render_harness/build.py`.
 """
@@ -267,6 +268,24 @@ def kinds(scratch):
             apart = ours is None or sum(rgb[3 * ((theirs["y"] + y) * side + theirs["x"] + x):][:3] != rgb[3 * ((ours["y"] + y) * side + ours["x"] + x):][:3] for x, y in spots)
             if apart:
                 fail(f"class {name} paints a {kind} unlike a box: {apart} of {len(spots)} pixels differ")
+    value_fills(scratch, width, height, side)
+
+
+def value_fills(scratch, width, height, side):
+    """A bar's or slider's value fill ramps under a class's `gradient-to` only where the class states no fill key, as main draws it."""
+    for name, ramps in (("filled", False), ("plain", True)):
+        for kind in ("bar", "slider"):
+            look = {"background-color": "#202020", "gradient-to": "#ff0000", **({} if ramps else {"fill-dither": False})}
+            doc = {"lumilang": 1, "id": "v", "classes": {name: look}, "root": {"type": "col", "padding": 10, "children": [
+                {"type": kind, "id": "valued", "class": name, "width": width, "height": height, "value": 60}]}}
+            if not draw(scratch, doc, f"value_{name}_{kind}", f"{side}x{side}", "--dump", str(scratch / f"value_{kind}.json")):
+                continue
+            rgb, dump = png_rgb(scratch / f"value_{name}_{kind}.png", side, side), json.loads((scratch / f"value_{kind}.json").read_text())
+            ours = next(node for node in (dump["nodes"] if isinstance(dump, dict) else dump) if node.get("name") == "valued")
+            row = 3 * ((ours["y"] + height // 2) * side + ours["x"])
+            colours = {bytes(rgb[row + 3 * x:row + 3 * x + 3]) for x in range(int(width * 0.15), int(width * 0.4))}
+            if (len(colours) > 1) != ramps:
+                fail(f"class {name} draws a {kind}'s value fill {'flat' if ramps else 'ramped'}: {len(colours)} colours along it")
 
 
 def cached(scratch):
