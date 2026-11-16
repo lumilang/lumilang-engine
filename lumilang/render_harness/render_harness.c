@@ -45,6 +45,7 @@
 #include "lumibundle.h"
 #include "lumilazy.h"
 #include "luminode.h"   /* luminode_heap_free, LUMINODE_HEAP_RESERVE: --heap */
+#include "lumilang_port_host.h"   /* lumilang_cache_psram: --psram-free */
 #include "../../panel/test/lvglcmp/cmp_heap.h"   /* LumiLang's own heap, counted: --heap */
 #include "png_write.h"
 #include "fb_format.h"
@@ -542,23 +543,56 @@ static void pool_hold(size_t limit)
 
 /* --heap: LumiLang's heap with BYTES of room above LUMINODE_HEAP_RESERVE, as a board with that much free for documents has
  * it. A records build keeps its records there, not in the pool, so that is where it refuses a document past its room
- * (F110). LumiLang's own bytes are cmp_heap.c's count, which a --sanitize build does not link. @req CAP-1 @req CAP-6 */
+ * (F110). LumiLang's own bytes are cmp_heap.c's count; a --sanitize build links none and counts every allocation since the
+ * load began, a little more than LumiLang's. @req CAP-1 @req CAP-6 */
 static size_t s_heap_room;
+#if !defined(__SANITIZE_ADDRESS__) && defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define __SANITIZE_ADDRESS__ 1   /* clang names ASan here only */
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__)
+size_t __sanitizer_get_current_allocated_bytes(void);   /* ASan's allocator, which gcc ships no header for */
+static size_t s_heap_base;
+
+static size_t heap_live(void)
+{
+    size_t now = __sanitizer_get_current_allocated_bytes();
+    return now > s_heap_base ? now - s_heap_base : 0;
+}
+
+static void heap_mark(void)
+{
+    s_heap_base = __sanitizer_get_current_allocated_bytes();
+}
+
+static bool heap_counted(void) { return true; }
+#else
 #pragma weak cmp_heap_read_lumilang
 
-static size_t heap_held_free(void)
+static size_t heap_live(void)
 {
     cmp_heap_t lumilang;
     cmp_heap_read_lumilang(&lumilang);
-    size_t cap = s_heap_room + LUMINODE_HEAP_RESERVE;
-    return cap > lumilang.live ? cap - lumilang.live : 0;
+    return lumilang.live;
+}
+
+static void heap_mark(void) {}
+
+static bool heap_counted(void) { return cmp_heap_read_lumilang != NULL; }
+#endif
+
+static size_t heap_held_free(void)
+{
+    size_t cap = s_heap_room + LUMINODE_HEAP_RESERVE, live = heap_live();
+    return cap > live ? cap - live : 0;
 }
 
 static void heap_hold(size_t room)
 {
     if (!room) return;
-    if (!cmp_heap_read_lumilang) {
-        fprintf(stderr, "render_harness: --heap %zu: this build counts no heap (--sanitize)\n", room);
+    if (!heap_counted()) {
+        fprintf(stderr, "render_harness: --heap %zu: this build counts no heap\n", room);
         exit(2);
     }
     s_heap_room = room;
@@ -586,6 +620,7 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     lv_mem_monitor_t pool_before;
     lv_mem_monitor(&pool_before);
     unsigned refused_before = lumilang_records_refused(NULL);
+    heap_mark();
     if (s_keys) keypad_open();
     esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
                                : lumilang_load(doc_json, s_state_json, report);
@@ -719,6 +754,7 @@ static void usage(void)
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
         "                      [--heap BYTES]  (LumiLang's heap with BYTES of room above its reserve, where records live)\n"
+        "                      [--psram-free BYTES]  (PSRAM free for `cache` copies; 0 as a board with none, which keeps none)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
         "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
 }
@@ -1251,6 +1287,7 @@ static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // n
     if (!strcmp(a, "--verdict"))              { s_verdict = true; return i; }
     if (!strcmp(a, "--pool") && i + 1 < argc) { s_pool_limit = (size_t) atol(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--heap") && i + 1 < argc) { s_heap_room = (size_t) atol(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--psram-free") && i + 1 < argc) { lumilang_cache_psram = strtoull(argv[i + 1], NULL, 10); return i + 1; }
     return -1;
 }
 
