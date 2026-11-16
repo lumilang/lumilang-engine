@@ -81,7 +81,8 @@ static void tree_ramp_stops(lv_draw_rect_dsc_t *paint, lv_grad_dir_t direction, 
 /* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
 static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
 {
-    const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
+    uint16_t at = (uint16_t) (r - s_tree.n);
+    const tree_reading_t *reading = tree_reading_of(at);
     if (!reading) return;
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
@@ -90,7 +91,7 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     paint.bg_color = tree_recolored(record_get_background_opacity(r) > LV_OPA_MIN ? record_get_background(r) : token_by_id(LUMIVV_SURFACE_3), rc);
     paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = track_radius;
-    if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed((uint16_t) (r - s_tree.n))) {   /* controls: the outline that shows a key editing it where no ring does (the ring outranks it) */
+    if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed(at)) {   /* controls: the outline that shows a key editing it where no ring does (the ring outranks it) */
         paint.outline_color = tree_recolored(lv_palette_main(LV_PALETTE_RED), rc);
         paint.outline_width = LUMILANG_PX(lv_dpx(3));
         paint.outline_opa = tlook_fade(r, LV_OPA_50);
@@ -104,7 +105,7 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     lv_draw_rect(layer, &paint, box);
     paint.outline_opa = LV_OPA_TRANSP;
     paint.border_width = 0;
-    tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
+    if (tree_focus_ringed(at)) tree_draw_ring(layer, at, box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
     lv_area_t inner = *box;
     lv_area_increase(&inner, -record_get_padding(r), -record_get_padding(r));
     bool along;
@@ -388,7 +389,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = here;
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, grow, rc);
-    tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
+    if (tree_focus_ringed(at)) tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
     if (container) {
