@@ -146,7 +146,7 @@ static bool tree_open(lv_obj_t *from)
         return false;
     }
     (void) from;
-    s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's, as style_ground() gives a document's screen, no object asked */
+    s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's body font, no object asked */
     s_tree.color = token_by_id(LUMIVV_FG);
     card_values_set();   /* every record reader of s_box runs under an opened tree */
     s_tree.theme_gap = s_box.gap;
@@ -312,5 +312,5 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
     if (parent == s_layers.plane) return;   /* layers: drawn and pressed through layer_plane_event() */
     surface_hook(parent, tree_contained(tree) ? tree_sheet_event : tree_root_event, tree);
-    if (surface_shows(parent)) tree_refr_take(tree);
+    if (parent == surface_screen()) tree_refr_take(tree);
 }

@@ -444,7 +444,7 @@ static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_recor
 
 /* layers: a row of the top plane: its parent row there (-1 for a hold). Nothing under the plane paints: where no record
  * above paints, a scrim, a sheet and a button are their own ground, as the dump's ground_of() starts from an object's
- * own colour (the sheet's is style_ground()'s). */
+ * own colour. */
 /* @cost O(nodes x depth + keys + bytes) per row; as tree_dump_rows and tree_dump_scrim */
 static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
 {
@@ -559,9 +559,9 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
 
 /* @lv-obj-del DP1 ground_at,ground_of: lv_obj_get_parent lv_obj_get_style_bg_opa lv_obj_get_style_bg_color*2 -> lumilang_dump_plane */
 /* The row of plane `object`, the screen or the top layer, which no record draws: the ground, text colour and font
- * style_ground() gives a screen, taking a press no record takes; the top plane paints nothing, takes no press and lets
- * the layers it holds pass its box. */
-/* @cost O(1) per call; bounded: style_ground()'s one font lookup */
+ * LumiLang paints a screen in (tree_ground()), taking a press no record takes; the top plane paints nothing, takes no
+ * press and lets the layers it holds pass its box. */
+/* @cost O(1) per call; bounded: one font lookup */
 void lumilang_dump_plane(lv_obj_t *object, lumilang_dump_record_t *row)
 {
     bool top = object == lv_layer_top();
