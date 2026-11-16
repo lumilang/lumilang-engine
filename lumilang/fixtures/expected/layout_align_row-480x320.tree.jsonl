@@ -1,5 +1,5 @@
 {"panel":{"w":480,"h":320,"dpi":165,"shape":"rect","classes":["regular","landscape"],"safe":0,"nav":"gesture","bar":0}}
-{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":480,"h":320,"hidden":false,"clickable":true,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":480,"h":320,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":1,"type":"obj","name":"","x":0,"y":0,"w":480,"h":320,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":2,"type":"obj","name":"ar_band_short","x":4,"y":4,"w":200,"h":56,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":3,"type":"obj","name":"ar_short_start","x":4,"y":4,"w":64,"h":56,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
