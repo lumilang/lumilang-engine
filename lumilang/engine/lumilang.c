@@ -1894,6 +1894,30 @@ static tree_t *pointer_target(lv_point_t point)
     return surface_tree();
 }
 
+#if LUMILANG_DEBUG_HOOKS
+/* The screen tree's record a press at (`x`, `y`) goes to, as a press finds it, and in `*scroller` the scroller it would
+ * scroll; -1 none, -2 another tree's. Presses nothing: a finger that is down keeps what its press found. @req WEB-22 */
+/* @cost O(layers x (nodes x depth + cands x cands x depth)) per call; as pointer_target and tree_hit */
+int lumilang_tree_hit_debug(int32_t x, int32_t y, int *scroller)
+{
+    static __typeof__(s_tree_input) kept;
+    lv_point_t point = { x, y }, shift;
+    int hit = -1, under;
+    kept = s_tree_input;
+    tree_t *tree = pointer_target(point), *screen = surface_tree();
+    *scroller = -1;
+    if (tree && tree != screen) hit = -2;
+    else if (tree) {
+        tree_t *was = tree_enter(tree);
+        hit = tree_hit(point, &shift, &under);
+        *scroller = s_tree_input.scroller;
+        tree_leave(was);
+    }
+    s_tree_input = kept;
+    return hit;
+}
+#endif
+
 /* A press's sample or its lift, rotated, to the press's tree; out of line, so an idle read saves only the filter loop's registers. */
 /* @cost O(trees + layers x (nodes x depth + cands x cands x depth) + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per sample; as pointer_target and pointer_send; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static __attribute__((noinline)) void pointer_sample(const lumilang_sample_t *sample)
