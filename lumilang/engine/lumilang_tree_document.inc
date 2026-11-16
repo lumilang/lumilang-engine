@@ -887,11 +887,11 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (moved) tree_invalidate(r, 0);
 }
 
-/* Whether a finger's or a server's pass (s_wr_on) moved none of the key buckets record `r` is known to read. */
+/* Whether a finger's or a server's pass (s_wr_on) moved none of the key buckets `record` is known to read. */
 /* @cost O(members + unknowns) per record; as write_mask, at a pass's first call */
-static bool tree_keys_missed(const tree_node_t *r)
+static bool tree_keys_missed(const tree_node_t *record)
 {
-    uint32_t keys = s_wr_on ? record_get_keys(r) : 0u;
+    uint32_t keys = s_wr_on ? record_get_keys(record) : 0u;
     return keys && !(keys & write_mask());
 }
 
@@ -982,10 +982,10 @@ static bool tree_page_owns(const tree_page_t *mark, uint16_t page, bool cut)
 {
     uint16_t before = mark->mark.count;
     const char *tree = (const char *) s_tree_now, *marks = (const char *) mark;
-    for (unsigned side = 0; side < sizeof s_tree_sides / sizeof s_tree_sides[0]; side++) {
-        const tree_side_t *s = &s_tree_sides[side];
-        if (!tree_side_own(*(void *const *) (const void *) (tree + s->list), s->stride, *(const uint16_t *) (const void *) (marks + s->mark),
-                           *(const uint16_t *) (const void *) (tree + s->count), page, before, cut))
+    for (unsigned at = 0; at < sizeof s_tree_sides / sizeof s_tree_sides[0]; at++) {
+        const tree_side_t *side = &s_tree_sides[at];
+        if (!tree_side_own(*(void *const *) (const void *) (tree + side->list), side->stride, *(const uint16_t *) (const void *) (marks + side->mark),
+                           *(const uint16_t *) (const void *) (tree + side->count), page, before, cut))
             return false;
     }
     return tree_side_past(s_tree_shapes.frame, sizeof *s_tree_shapes.frame, mark->frames, s_tree_shapes.frames, before);
