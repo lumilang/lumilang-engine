@@ -140,6 +140,7 @@ typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
     bool layered;                      /* its records draw on the layers, else on the screen */
+    uint16_t virt_count;               // namecheck: ok an existing field, read as s_tree.virt_count in four parts; the lists in `virt`
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
@@ -199,7 +200,6 @@ typedef struct tree_s {
     uint16_t key_set_count, key_set_room;
     /* lists: */
     struct tree_virt *virt;            /* its lists realised as they scroll (tree_virt_add()), in record order */
-    uint16_t virt_count;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
