@@ -54,7 +54,6 @@ static tree_paint_t *tree_paint_make(tree_node_t *record)
  * under what its kind draws; an image, a line and a polygon where a class of the document paints their box
  * (tree_walk_paints()). A card, a button and a control start from a look of their kind; the others from none. */
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
-static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
 static bool tree_painted(const tree_node_t *record)
 {
     bool unboxed = (1u << record->kind) & ((1u << TK_IMAGE) | (1u << TK_LINE) | (1u << TK_POLYGON));
