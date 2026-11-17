@@ -273,9 +273,10 @@ static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32
         const look_entry_t *en = &n->entry[t->owner];
         *moving = en->repeat && en->tl.phase == LE_ON && look_set_of(n, en, t->lp)->ms_pass;
     }
-    if ((t->flags & LT_TWEEN) && now - t->tw_t0 < t->tw_ms) {
+    int32_t in = (int32_t) (now - t->tw_t0);   /* below 0: a move that starts later (a reveal's stagger) holds its `tw_from` */
+    if ((t->flags & LT_TWEEN) && in < (int32_t) t->tw_ms) {
         if (t->tw_fin && t->tw_fin <= n->n) v = look_set_of(n, &n->entry[t->tw_fin - 1], t->lp)->to;
-        v = look_mix(t->lp, t->tw_from, v, trig_curve(t->tw_curve, now - t->tw_t0, t->tw_ms));
+        v = in < 0 ? t->tw_from : look_mix(t->lp, t->tw_from, v, trig_curve(t->tw_curve, (uint32_t) in, t->tw_ms));
         *moving = true;
     }
     return v;
@@ -309,7 +310,7 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 {
     bool moving;
     lv_style_value_t v = look_shows(n, t, now, &moving);
-    if ((t->flags & LT_TWEEN) && now - t->tw_t0 >= t->tw_ms) {
+    if ((t->flags & LT_TWEEN) && (int32_t) (now - t->tw_t0) >= (int32_t) t->tw_ms) {
         t->flags &= (uint8_t) ~LT_TWEEN;
         if (t->tw_fin && t->tw_fin <= n->n) ((look_set_t *) look_set_of(n, &n->entry[t->tw_fin - 1], t->lp))->u0 = 0;   /* its pass is done: on again starts a new one */
         t->tw_fin = 0;
