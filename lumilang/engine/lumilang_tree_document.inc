@@ -850,7 +850,7 @@ static uint8_t s_page_show_count;
 
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
  * (tree_show), read from the classes it has now, and the tree is laid out again; a `grown` list's new rows likewise.
- * False: that show was turned back. */
+ * False: that show was turned back, or a route is up and only a build shows it. */
 /* @cost O(texts + instr + nodes x classes x items x keys + records x anims) per record; as tree_hidden and tree_show; bounded: tree_show's looks are the shown subtree's */
 static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32_t now, bool *relayout, bool grown)
 {
@@ -860,7 +860,10 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
         s_tree.n[at].flags |= TF_HIDDEN;   /* a show turned back once stays hidden on this tree */
         return false;
     }
-    if (tree_route_up()) return false;   /* motion: with a route up only a build routes again */
+    if (tree_route_up()) {   /* motion: with a route up only a build routes again */
+        if (!grown) s_tree.n[at].flags |= TF_HIDDEN;   /* hidden still, so the pass that builds again finds `hidden` moved */
+        return false;
+    }
     page_t page;
     if (!grown && s_page_show_count < TREE_PAGE_SHOWS && page_of(node, &page)) {
         s_tree.n[at].flags |= TF_HIDDEN;   /* read as the walk's last steps (tree_patch_one): what it grows lies before its records */
