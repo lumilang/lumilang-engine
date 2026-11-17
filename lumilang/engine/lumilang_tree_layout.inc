@@ -62,6 +62,17 @@ static int32_t tree_border_width(const tree_node_t *record) { return record_get_
 static int32_t tree_inset(const tree_node_t *record, int side) { return record_get_side_padding(record, side) + tree_border_width(record); }
 static int32_t tree_pad_sum(const tree_node_t *r, bool horizontal) { return horizontal ? tree_inset(r, 1) + tree_inset(r, 3) : tree_inset(r, 0) + tree_inset(r, 2); }
 
+/* A floor or a ceiling in px: a percent (a size spec's code) is its share of the parent's content box less the record's margins; a root has none. */
+static int32_t tree_limit(const tree_node_t *record, bool horizontal, bool maximum)
+{
+    int32_t bound = maximum ? (horizontal ? record->max_w : record->max_h) : (horizontal ? record->min_w : record->min_h);
+    if (bound >= 0) return bound;
+    if (record->parent == TREE_NONE) return maximum ? INT16_MAX : 0;
+    const tree_node_t *parent = &s_tree.n[record->parent];
+    int32_t room = (horizontal ? parent->w : parent->h) - tree_pad_sum(parent, horizontal);
+    return LV_MAX(tree_spec_px((int16_t) bound, LV_MAX(room, 0)) - tree_margin_sum(record, horizontal), 0);
+}
+
 /* Whether a label's width is its text's: stated as content and given by no flow's share or grid's cell (the text
  * object's LV_SIZE_CONTENT with no w_layout). */
 static bool tree_text_hugs(const tree_node_t *r)
@@ -217,10 +228,14 @@ static bool tree_shown_up(uint16_t at)
 /* @cost O(depth) per call; as tree_font, for a label's line height */
 static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
 {
-    if (horizontal) return tree_clamp(record_get_min_width(r), size, record_get_max_width(r));
-    int32_t max = record_get_max_height(r), lines = r->kind == TK_LABEL ? tree_text_lines(r) : 0;
+    int32_t min = horizontal ? r->min_w : r->min_h, max = horizontal ? r->max_w : r->max_h;
+    if ((min | max) < 0) {   /* a percent */
+        min = tree_limit(r, horizontal, false);
+        max = tree_limit(r, horizontal, true);
+    }
+    int32_t lines = horizontal || r->kind != TK_LABEL ? 0 : tree_text_lines(r);
     if (lines) max = LV_MIN(max, lines * lv_font_get_line_height(tree_font(r)) + 2 * (record_get_padding(r) + tree_border_width(r)));   /* label_max_lines(): its lines' height, whatever it states */
-    return tree_clamp(record_get_min_height(r), size, max);
+    return tree_clamp(min, size, max);
 }
 
 /* Whether a record hugs its content on an axis, up the tree: a stated length never does, content does
@@ -307,7 +322,7 @@ static bool tree_floored(const tree_node_t *r, bool horizontal)
     bool flows = (parent->kind == TK_ROW || parent->kind == TK_COL) && !tree_grid(parent);   /* a grid stretches by its cells */
     size_val_t size;
     if (!flows || tree_flows_along(parent, horizontal) || (parent->flags & TF_WRAP) || !tree_asks(parent, r, horizontal, &size)) return false;
-    return floor_stretches(size_whole(size), horizontal ? record_get_min_width(r) : record_get_min_height(r));
+    return floor_stretches(size_whole(size), tree_limit(r, horizontal, false));
 }
 
 /* A grid child's span, held to the grid's columns; 1 for a record with no cell read. */
@@ -419,7 +434,7 @@ static tree_counts_t tree_counts(const tree_node_t *r, const tree_node_t *q, boo
 static int32_t tree_child_along(uint16_t k, bool horizontal)
 {
     const tree_node_t *q = &s_tree.n[k];
-    if (record_get_grow(q)) return horizontal ? record_get_min_width(q) : record_get_min_height(q);
+    if (record_get_grow(q)) return tree_limit(q, horizontal, false);
     return tree_flexible(horizontal ? q->w_spec : q->h_spec) ? 0 : s_tree_measure(k, horizontal, 0);
 }
 
@@ -431,7 +446,7 @@ static bool tree_child_across(const tree_node_t *r, uint16_t k, bool horizontal,
     const tree_node_t *q = &s_tree.n[k];
     tree_counts_t counts = tree_counts(r, q, horizontal);
     if (counts == TREE_COUNTS_NOT) return false;
-    *extent = (counts == TREE_COUNTS_MINIMUM ? (horizontal ? record_get_min_width(q) : record_get_min_height(q)) : s_tree_measure(k, horizontal, 0)) + tree_margin_sum(q, horizontal);
+    *extent = (counts == TREE_COUNTS_MINIMUM ? tree_limit(q, horizontal, false) : s_tree_measure(k, horizontal, 0)) + tree_margin_sum(q, horizontal);
     return true;
 }
 
@@ -495,7 +510,7 @@ static int32_t tree_content(uint16_t at, bool horizontal)
         int32_t size = tree_margin_sum(q, horizontal);
         if (counts == TREE_COUNTS_MEASURE) size += s_tree_measure(k, horizontal, 0);
         else if (counts == TREE_COUNTS_CONTENT) size += tree_content(k, horizontal);
-        else size += horizontal ? record_get_min_width(q) : record_get_min_height(q);
+        else size += tree_limit(q, horizontal, false);
         along += size;
         across = LV_MAX(across, size);
         count++;
@@ -789,7 +804,7 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
  * at no length and with no share. Both passes over the tracks answer the same: the weight and the minimum stay. */
 static bool tree_track_alone(tree_node_t *q, bool row, int32_t room)
 {
-    if (!record_get_grow(q) || (row ? record_get_min_width(q) : record_get_min_height(q)) <= room) return false;
+    if (!record_get_grow(q) || tree_limit(q, row, false) <= room) return false;
     q->flags = (uint8_t) (q->flags & ~TF_GROW);
     if (row) q->w = 0;
     else q->h = 0;
@@ -805,7 +820,7 @@ static tree_track_t tree_track(const tree_node_t *r, const tree_flow_t *f, uint1
     bool wrap = r->flags & TF_WRAP;
     for (uint16_t k = first; k != TREE_NONE; k = tree_next_shown(k)) {
         tree_node_t *q = &s_tree.n[k];
-        int32_t min = f->row ? record_get_min_width(q) : record_get_min_height(q);
+        int32_t min = tree_limit(q, f->row, false);
         bool alone = wrap && !t.n && tree_track_alone(q, f->row, room);
         int32_t size = (q->flags & TF_GROW) ? min : f->row ? q->w : q->h;
         int32_t need = size + tree_margin_sum(q, f->row) + (t.n ? record_get_gap(r) : 0);
@@ -829,7 +844,7 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
     int32_t fixed = t->fixed;
     if (!t->grow) return fixed;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
-        if (s_tree.n[k].flags & TF_GROW) fixed -= f->row ? record_get_min_width(&s_tree.n[k]) : record_get_min_height(&s_tree.n[k]);   /* the minimum counted in fixed */
+        if (s_tree.n[k].flags & TF_GROW) fixed -= tree_limit(&s_tree.n[k], f->row, false);   /* the minimum counted in fixed */
     bool whole = !lv_display_get_antialiasing(surface_display());
     for (bool held_one = true; held_one;) {
         held_one = false;
