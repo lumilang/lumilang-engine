@@ -348,46 +348,6 @@ static void tree_scroll_restore(ctx_t *context)
 }
 
 
-/* A tree of its own on the layers (`layered`) or the screen: false when a limit refused the build, its
- * reason filed. The screen's tree takes the refresh at once and the whole glass is drawn again. */
-/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
-{
-    tree_t *tree = tree_new(c->doc, layered);
-    if (!tree) {
-        tree_refused("memory");
-        return false;
-    }
-    tree->marks = marks;
-    tree_t *was = tree_enter(tree);
-    uint16_t scope = c->fs, read = 0;
-    s_tree_tried.record = s_tree_tried.dropped = 0;
-    uint32_t layers = c->rep->layers;
-    bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
-    if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
-    for (uint16_t at = 0; built && at < s_tree.count; at++) {
-        read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
-        if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
-    }
-    c->fs = scope;
-    c->cls_valid = false;
-    if (!built) {
-        tree_drop(tree);
-        tree_leave(was);
-        return false;
-    }
-    tree_layout_all();
-    read -= tree_virt_settle();   /* a list's slots past its window: no row realised */
-    c->rep->nodes += read - 2u * (c->rep->layers - layers);   /* a record not read yet is no node built, as a hidden node's object is none; layers: nor is a layer's scrim or sheet */
-    tree_settle(c);
-    c->fs = scope;
-    c->cls_valid = false;
-    if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
-    tree_screen_take(tree);
-    tree_leave(was);
-    return true;
-}
-
 /* Whether record `at` paints anything itself, as tree_draw() draws it: a kind other than a box, row, col, spacer or
  * group (its shapes are tree_ink()'s), a look, a fill or border, a shadow, a scrollbar, a placeholder's bars or a focus ring. */
 /* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach */
@@ -569,30 +529,6 @@ static void tree_relayout(void)
         record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) & ~TREE_JUST_SHOWN));
         if (tree_shown_up(at)) tree_ink_repaint(at);
     }
-}
-
-/* render_tree()'s build in the records-only build: the document whole from records on the screen or the layers
- * (`layered`, `record` false), or false with its reasons filed (tree_refusal()): no root, a kind the records do not
- * draw, a limit. The document is walked once before a record is built (tree_walk_document()). A tree left from a
- * document no longer held, the screen's or a sheet's, or the screen's when the screen is built, goes first; the same screen built again first
- * keeps its looks as the glass shows them (tlook_carry_take). */
-/* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_walk_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static bool tree_whole(ctx_t *c, bool layered, lumiv_t doc, lumiv_t root, bool record)
-{
-    bool whole = lumiv_ok(root);
-    if (whole && record && !s_trig_fresh) tlook_carry_take();
-    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
-        next = tree->next;
-        if ((!layered && !tree->layered) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree);
-    }
-    tree_reasons_reset();
-    if (!whole) {
-        tree_reason_once("doc", "no-root");
-        return false;
-    }
-    bool built = tree_build(c, layered, root, tree_walk_document(c, doc, root));
-    if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
-    return built;
 }
 
 /* ------------------------------------------------------------------------------------------ a page hidden again -- */
@@ -783,10 +719,6 @@ static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayou
     return true;
 }
 
-#define TREE_PAGE_SHOWS 4u   /* the pages a walk shows as its last steps; one more shows where the walk meets it */
-static uint16_t s_page_shows[TREE_PAGE_SHOWS];
-static uint8_t s_page_show_count;
-
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
  * (tree_show), read from the classes it has now, and the tree is laid out again; a `grown` list's new rows likewise.
  * False: that show was turned back. */
@@ -800,10 +732,8 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
         return false;
     }
     if (tree_route_up()) return false;   /* motion: with a route up only a build routes again */
-    page_t page;
-    if (!grown && s_page_show_count < TREE_PAGE_SHOWS && page_of(node, &page)) {
+    if (!grown && tree_page_queue(at, node)) {
         s_tree.n[at].flags |= TF_HIDDEN;   /* read as the walk's last steps (tree_patch_one): what it grows lies before its records */
-        s_page_shows[s_page_show_count++] = at;
         return true;
     }
     if (!tree_show(context, at, node, now, grown)) return false;
@@ -889,6 +819,14 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (moved) tree_invalidate(r, 0);
 }
 
+/* Whether a finger's or a server's pass (s_wr_on) moved none of the key buckets `record` is known to read. */
+/* @cost O(members + unknowns) per record; as write_mask, at a pass's first call */
+static bool tree_keys_missed(const tree_node_t *record)
+{
+    uint32_t keys = s_wr_on ? record_get_keys(record) : 0u;
+    return keys && !(keys & write_mask());
+}
+
 /* Whether a finger's or a server's pass (s_wr_on) passes record `at` over: the key buckets its patches read (`keys`,
  * as patch_keyed() has an entry's) miss every bucket the pass moved; its hosted group alone reads on, by its own keys.
  * Never a record whose keys are not known (0), nor a control a finger moves (a slider, a toggle, an arc), which the
@@ -897,8 +835,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 static bool tree_passed_over(uint16_t at, lumiv_t state)
 {
     const tree_node_t *r = &s_tree.n[at];
-    uint32_t keys = s_wr_on ? record_get_keys(r) : 0u;
-    if (!keys || (keys & write_mask())) return false;
+    if (!tree_keys_missed(r)) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
     const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
     if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
@@ -932,41 +869,73 @@ static bool tree_list_follow(ctx_t *context, lumiv_t was, uint16_t at, lumiv_t n
     return true;
 }
 
-/* Whether a side list's entry `at` (its record first, as tree_side_place reads it), the first past a page's mark, is
- * none or one of the page's: in record order, another record's entry past the mark would lie there. */
+/* Whether a list's entry `at` (its record first), the first past a page's mark, is none or one of the page's records':
+ * the repeat frames, appended and never filed in record order. */
 static bool tree_side_past(const void *list, size_t stride, uint16_t at, uint16_t count, uint16_t before)
 {
     return at >= count || *(const uint16_t *) (const void *) ((const char *) list + at * stride) >= before;
 }
 
-/* Whether all past `mark` is its page's: the records and blocks past it are, as only the page's show grew a list since
- * (tree_page_note, tree_block_add); a side list holds the page record's own entry or one it moved there. */
-static bool tree_page_owns(const tree_page_t *mark)
+/* Whether a side list kept in record order holds, of the records before `before`, only `mark` entries besides those of
+ * the page record `page`, which its show filed in record order (tree_side_place); `cut`: those moved past the others,
+ * where the page's cut takes them with its records' own. */
+/* @cost O(own x count x stride) per list; own <= count <= TREE_MAX, stride <= 24 B; bounded: own is the page record's entries only, each moved once past the others */
+static bool tree_side_own(void *list, size_t stride, uint16_t mark, uint16_t count, uint16_t page, uint16_t before, bool cut)
 {
-    uint16_t before = mark->mark.count;
-    return tree_side_past(s_tree_kinds.host, sizeof *s_tree_kinds.host, mark->hosts, s_tree_kinds.count, before) &&
-           tree_side_past(s_tree_kinds.reading, sizeof *s_tree_kinds.reading, mark->mark.readings, s_tree_kinds.readings, before) &&
-           tree_side_past(s_tree_shapes.frame, sizeof *s_tree_shapes.frame, mark->frames, s_tree_shapes.frames, before) &&
+    uint16_t older = 0, own = 0, first = 0;
+    for (; older < count; older++) {
+        uint16_t record = *(const uint16_t *) (const void *) ((const char *) list + older * stride);
+        if (record >= before) break;
+        if (record == page && !own++) first = older;
+    }
+    if (older - own != mark) return false;
+    for (; cut && own; own--)
+        for (uint16_t at = (uint16_t) (first + 1u); at < older; at++) tree_side_swap((char *) list + at * stride, stride);
+    return true;
+}
+
+/* Where a tree holds each side list kept in record order, its count, and its count in a page's mark. */
+typedef struct { uint16_t list, count, mark, stride; } tree_side_t;
+static const tree_side_t s_tree_sides[] = {
+    { offsetof(tree_t, kinds.host), offsetof(tree_t, kinds.count), offsetof(tree_page_t, hosts), sizeof(tree_host_t) },
+    { offsetof(tree_t, kinds.reading), offsetof(tree_t, kinds.readings), offsetof(tree_page_t, mark.readings), sizeof(tree_reading_t) },
 #if LUMILANG_CACHE_PART
-           tree_side_past(s_tree.copy, sizeof *s_tree.copy, mark->copies, s_tree.copy_count, before) &&
+    { offsetof(tree_t, copy), offsetof(tree_t, copy_count), offsetof(tree_page_t, copies), sizeof(struct tree_copy) },
 #endif
 #if LUMILANG_SHADOW
-           tree_side_past(s_tree.shadow, sizeof *s_tree.shadow, mark->shadows, s_tree.shadow_count, before) &&
+    { offsetof(tree_t, shadow), offsetof(tree_t, shadow_count), offsetof(tree_page_t, shadows), sizeof(struct tree_shadow) },
 #endif
-           tree_side_past(s_tree.clip, sizeof *s_tree.clip, mark->clips, s_tree.clip_count, before);
+    { offsetof(tree_t, clip), offsetof(tree_t, clip_count), offsetof(tree_page_t, clips), sizeof(uint16_t) },
+};
+
+/* Whether all past `mark` is page `page`'s, once its own side entries are past it (`cut`: moved there): the records and
+ * blocks past it are, as only the page's show grew a list since (tree_page_note, tree_block_add). */
+/* @cost O(own x count x stride) per page; as tree_side_own, over the side lists of s_tree_sides */
+static bool tree_page_owns(const tree_page_t *mark, uint16_t page, bool cut)
+{
+    uint16_t before = mark->mark.count;
+    const char *tree = (const char *) s_tree_now, *marks = (const char *) mark;
+    for (unsigned at = 0; at < sizeof s_tree_sides / sizeof s_tree_sides[0]; at++) {
+        const tree_side_t *side = &s_tree_sides[at];
+        if (!tree_side_own(*(void *const *) (const void *) (tree + side->list), side->stride, *(const uint16_t *) (const void *) (marks + side->mark),
+                           *(const uint16_t *) (const void *) (tree + side->count), page, before, cut))
+            return false;
+    }
+    return tree_side_past(s_tree_shapes.frame, sizeof *s_tree_shapes.frame, mark->frames, s_tree_shapes.frames, before);
 }
 
 /* The page shown last, hidden now, back to unbuilt (UI-15: a page is not kept): what it painted repaints, its records and
  * all they hold go (tree_cut), and its next show reads it as the first did. False: a side entry of another record came
- * past its marks, and it stays built. @req UI-15 */
+ * past its marks, and it stays built, its mark kept. @req UI-15 */
 /* @cost O(nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per page; as tree_ink_repaint and tree_cut */
 static bool tree_unbuild(void)
 {
     tree_page_t mark = s_tree.page_mark;
     uint16_t at = (uint16_t) (s_tree.page - 1u);
-    s_tree.page = 0;
     mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */
-    if (!tree_page_owns(&mark)) return false;
+    if (!tree_page_owns(&mark, at, false)) return false;
+    tree_page_owns(&mark, at, true);
+    s_tree.page = 0;
     tree_ink_repaint(at);
     tree_cut(&mark);
     tree_node_t *page = &s_tree.n[at];
@@ -984,13 +953,15 @@ static bool tree_unbuild(void)
 }
 
 /* Before the walk: the page shown last, hidden by this state, goes (tree_unbuild), so the page the walk shows in its
- * place takes the records' end again. Kept, it hides in the walk as any part does. True: it went. */
+ * place takes the records' end again; a pass that moved none of its keys keeps it unread. Kept, it hides in the walk
+ * as any part does. True: it went. */
 /* @cost O(texts + instr + frames + nodes x anims + looks + hosts x (dyn x ptx) + icons + blocks x masks) per patch; as tree_hidden, tree_frame_enter and tree_unbuild */
 static bool tree_page_leave(ctx_t *c)
 {
     if (!s_tree.page || tree_route_up()) return false;   /* motion: a route keeps the elements it found */
     uint16_t at = (uint16_t) (s_tree.page - 1u);
     tree_node_t *r = &s_tree.n[at];
+    if (tree_keys_missed(r)) return false;   /* its `hidden` reads no key the pass moved */
     scope_read_in(c, r->scope);
     repeat_scope_t frame = tree_frame_enter(c, at);
     bool went = tree_hidden(c, r, lumiv_at_scope(c->doc, r->node, r->scope)) && tree_unbuild();
@@ -1008,6 +979,96 @@ static uint16_t tree_walk_at(uint16_t step, uint16_t records, uint16_t *pages)
         s_page_show_count = TREE_PAGE_SHOWS;
     }
     return step < records ? step : step < records + *pages ? s_page_shows[step - records] : TREE_NONE;
+}
+
+/* The pages the build met shown (tree_hidden), shown now as a walk's last steps show them, so the last is at the
+ * records' end and marked (tree_page_note); tree_build puts the scope back. False: a show turned back, which refuses
+ * the build. @req UI-15 */
+/* @cost O(pages x nodes x classes x items x keys + pages x records x anims + pages x looks x entries x tracks x entries x sets) per build; as tree_show, once per page; bounded: pages <= TREE_PAGE_SHOWS, entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static bool tree_pages_show(ctx_t *context)
+{
+    if (!s_page_show_count) return true;
+    uint32_t now = lv_tick_get();
+    bool shown = true;
+    for (uint8_t page = 0; page < s_page_show_count && shown; page++) {
+        uint16_t at = s_page_shows[page];
+        tree_node_t *record = &s_tree.n[at];
+        record->flags &= (uint8_t) ~TF_HIDDEN;   /* as tree_hidden reads it: its build read it shown */
+        record->bound |= TREE_READS_HIDDEN;
+        scope_read_in(context, record->scope);
+        uint32_t noted = tree_keys_open();   /* its own reads: no trial noted them */
+        shown = tree_show(context, at, lumiv_at_scope(context->doc, record->node, record->scope), now, false);
+        tree_keys_close(at, noted);
+    }
+    s_page_show_count = 0;
+    return shown;
+}
+
+/* A tree of its own on the layers (`layered`) or the screen: false when a limit refused the build, its
+ * reason filed. The screen's tree takes the refresh at once and the whole glass is drawn again. */
+/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
+{
+    tree_t *tree = tree_new(c->doc, layered);
+    if (!tree) {
+        tree_refused("memory");
+        return false;
+    }
+    tree->marks = marks;
+    tree_t *was = tree_enter(tree);
+    uint16_t scope = c->fs, read = 0;
+    s_tree_tried.record = s_tree_tried.dropped = 0;
+    uint32_t layers = c->rep->layers;
+    bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0
+        && (!c->record || tree_layers_add(c))   /* a sheet's layers: render_tree() names them unbuilt */
+        && tree_pages_show(c);   /* last: the last page's records end the tree */
+    if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
+    for (uint16_t at = 0; built && at < s_tree.count; at++) {
+        read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
+        if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
+    }
+    c->fs = scope;
+    c->cls_valid = false;
+    if (!built) {
+        s_page_show_count = 0;
+        tree_drop(tree);
+        tree_leave(was);
+        return false;
+    }
+    tree_layout_all();
+    read -= tree_virt_settle();   /* a list's slots past its window: no row realised */
+    c->rep->nodes += read - 2u * (c->rep->layers - layers);   /* a record not read yet is no node built, as a hidden node's object is none; layers: nor is a layer's scrim or sheet */
+    tree_settle(c);
+    c->fs = scope;
+    c->cls_valid = false;
+    if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
+    tree_screen_take(tree);
+    tree_leave(was);
+    return true;
+}
+
+/* render_tree()'s build in the records-only build: the document whole from records on the screen or the layers
+ * (`layered`, `record` false), or false with its reasons filed (tree_refusal()): no root, a kind the records do not
+ * draw, a limit. The document is walked once before a record is built (tree_walk_document()). A tree left from a
+ * document no longer held, the screen's or a sheet's, or the screen's when the screen is built, goes first; the same screen built again first
+ * keeps its looks as the glass shows them (tlook_carry_take). */
+/* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_walk_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static bool tree_whole(ctx_t *c, bool layered, lumiv_t doc, lumiv_t root, bool record)
+{
+    bool whole = lumiv_ok(root);
+    if (whole && record && !s_trig_fresh) tlook_carry_take();
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
+        next = tree->next;
+        if ((!layered && !tree->layered) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree);
+    }
+    tree_reasons_reset();
+    if (!whole) {
+        tree_reason_once("doc", "no-root");
+        return false;
+    }
+    bool built = tree_build(c, layered, root, tree_walk_document(c, doc, root));
+    if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
+    return built;
 }
 
 /* Row `row` of a list in place parked past its array's end (`parked`), what it painted repainting now, or shown again

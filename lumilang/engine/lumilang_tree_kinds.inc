@@ -70,6 +70,18 @@ static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_
     return -1;
 }
 
+/* The entry at `here` and the one before it trade places. */
+/* @cost O(stride) per call; stride <= 24 B */
+static void tree_side_swap(char *here, size_t stride)
+{
+    char *before = here - stride;
+    for (size_t byte = 0; byte < stride; byte++) {
+        char kept = here[byte];
+        here[byte] = before[byte];
+        before[byte] = kept;
+    }
+}
+
 /* The last entry of such a list moved down to its place in record order, and where that is: a record that first shows
  * after the build (tree_show), or takes a shadow at a patch, has its own entry added after those of later records. */
 /* @cost O(count x stride) per call; count <= TREE_MAX, the entries after its place moved up one; stride <= 24 B */
