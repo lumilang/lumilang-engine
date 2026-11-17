@@ -353,6 +353,7 @@ DOUBLE = [
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
     "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_expand.c's class, a swipe's release read off the faked scroller
+    "panel/test/test_lumilang_scroll_room.c",  # UI-5: test_lumilang_snap.c's class, a swipe and a scroll-to through lumilang_node_reveal()
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness the faked-tree tests (test_lumilang_expand.c among them) share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
