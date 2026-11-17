@@ -70,7 +70,7 @@ typedef struct {
     uint8_t tw_fin;               /* 1 + the entry whose pass this move finishes, 0 none: it ends on that pass's end (UI-67) */
 } look_track_t;
 
-enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_AWAY = 32 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_AWAY: a transform off its identity */
+enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_DIRTY = 8, LT_AWAY = 32 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_DIRTY: look_frame wants the record written, the caller writes it and calls look_written; LT_AWAY: a transform off its identity */
 
 /* A record's document looks as lumilang_look.inc reads them (tlook_open(), tlook_carried()); a carry copies it with its block. */
 typedef struct {
@@ -81,10 +81,10 @@ typedef struct {
     uint32_t sig;                 /* its looks: each entry's node, condition and properties - a carry matches it too */
     uint8_t n, n_tracks;
     uint8_t states;               /* the record's TST bits its `while` entries read: set where a pass reads them (tlook_states, tlook_binds) */
+    look_value_t shown;           /* what look_frame leaves to write while a track is LT_DIRTY */
     bool image, arc;              /* the record draws a picture's tint, or an arc's lit and unlit strokes */
 } look_node_t;
 
-static void (*s_look_record_put)(look_track_t *track, look_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
 static bool s_layer_said, s_layer_dirty;
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_look_frames, s_look_visits;   /* test-only: frames drawn, and the nodes they visited */
@@ -294,9 +294,16 @@ static bool look_move_unseen(look_node_t *n, const look_track_t *t, look_value_t
            && (t->owner < 0 || !n->entry[t->owner].repeat) && look_unseen(t->lp, look_target(n, t->lp, t->owner, now));
 }
 
-/* A property's frame at `now`; whether it still moves. Set only when the glass would show it differently from the last
- * one set; a move ends where it stops showing. */
-/* @cost O(node_sets + ptx x instr + depth x surfs + looks + slots + bytes) per property per frame; as look_shows and tlook_own_put */
+/* Whether a property rests: no entry owns it and no move is in flight. */
+static bool look_settled(const look_track_t *track)
+{
+    return track->owner < 0 && !(track->flags & LT_TWEEN);
+}
+
+/* A property's frame at `now`; whether it still moves. Marked LT_DIRTY only when the glass would show it differently
+ * from the last one set (the record is written with `n->shown`, or its own look back, before look_written); a move
+ * ends where it stops showing. */
+/* @cost O(node_sets) per property per frame; as look_shows */
 static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 {
     bool moving;
@@ -310,17 +317,27 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
         t->flags &= (uint8_t) ~LT_TWEEN;
         v = look_shows(n, t, now, &moving);
     }
-    if (t->owner < 0 && !(t->flags & LT_TWEEN)) {
-        if (t->flags & LT_DRAWN) s_look_record_put(t, t->base, true);
-        t->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD);
+    if (look_settled(t)) {
+        if (t->flags & LT_DRAWN) t->flags |= LT_DIRTY;
+        else t->flags &= (uint8_t) ~LT_HELD;
         return false;
     }
     if (!(t->flags & LT_DRAWN) || (t->flags & LT_HELD) || !look_shown_same(t->lp, v, t->drawn)) {   /* held: `drawn` is where the move began, not what the glass shows */
-        s_look_record_put(t, v, false);
-        t->drawn = v;
-        t->flags = (uint8_t) ((t->flags | LT_DRAWN) & ~LT_HELD);
+        n->shown = v;
+        t->flags |= LT_DIRTY;
     }
     return moving;
+}
+
+/* The record has been written for a track look_frame marked LT_DIRTY: the track stands as drawn, or, settled, gone. The write reads the track as it was, so this follows it. */
+static void look_written(const look_node_t *node, look_track_t *track)
+{
+    if (look_settled(track)) {
+        track->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD | LT_DIRTY);
+        return;
+    }
+    track->drawn = node->shown;
+    track->flags = (uint8_t) ((track->flags | LT_DRAWN) & ~(LT_HELD | LT_DIRTY));
 }
 
 /* Where a property is at `now`: what the glass shows, or showed before a rebuild made the widget again. */
@@ -387,7 +404,7 @@ static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner,
 /* ----------------------------------------------------------- heartbeat --- */
 
 /* One track's owner found again and its frame at `now`: `snap` takes a new owner at once and drops a move in flight, else the change is retimed as a move; whether it still moves. */
-/* @cost O(node_sets) per track; the write terms as look_frame; bounded: tlook_own_put's shape and image terms reach the rotate and scale tracks only */
+/* @cost O(node_sets) per track; as look_frame */
 static bool look_track_settle(look_node_t *node, look_track_t *track, bool snap, uint32_t now)
 {
     int owner = look_owner_below(node, track->lp, node->n);
@@ -398,15 +415,6 @@ static bool look_track_settle(look_node_t *node, look_track_t *track, bool snap,
         look_retime(node, track, track->owner, owner, now);
     }
     return look_frame(node, track, now);
-}
-
-/* After any entry's condition changed: each property's owner again, and a move where it changed; whether it moves. */
-/* @cost O(tracks x node_sets) per condition change; the write terms as look_frame; bounded: tlook_own_put's shape and image terms reach the rotate and scale tracks only */
-static bool look_resolve(look_node_t *n, uint32_t now)
-{
-    bool moving = false;
-    for (uint8_t track_index = 0; track_index < n->n_tracks; track_index++) moving |= look_track_settle(n, &n->track[track_index], false, now);
-    return moving;
 }
 
 /* How far apart two values are: a number's difference, a colour's largest channel difference. */
