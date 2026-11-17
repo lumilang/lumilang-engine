@@ -272,6 +272,8 @@ static inline uint32_t record_get_keys(const tree_node_t *record)
 #define record_get_picks(record) ((record)->picks)
 #define record_set_picks(record, value) ((record)->picks = (value))
 #define record_get_text(record) ((record)->slot.text)
+#define record_scrolls(record) ((record)->flags & (TF_SCROLL_X | TF_SCROLL_Y))   /* a scrolling button's slot is its scroller: no caption */
+#define tree_bar_space(record) ((record)->kind == TK_BUTTON ? 0 : LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)))   /* the theme's scrollbar pad: a button's object takes none */
 #define record_set_text(record, value) ((record)->slot.text = (value))
 #define record_get_picture(record) ((record)->slot.picture)
 #define record_set_picture(record, value) ((record)->slot.picture = (value))
@@ -447,7 +449,7 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 static bool tree_captioned(uint8_t kind) { return kind == TK_BUTTON || kind == TK_ARC; }
 
 /* Whether the record's slot holds a text it owns: a label's, a captioned kind's, an image's caption. */
-static bool tree_holds_text(const tree_node_t *record) { return record->kind == TK_LABEL || tree_captioned(record->kind) || (record_get_press_kind(record) & TREE_IMAGE_CAPTION); }
+static bool tree_holds_text(const tree_node_t *record) { return record->kind == TK_LABEL || (tree_captioned(record->kind) && !record_scrolls(record)) || (record_get_press_kind(record) & TREE_IMAGE_CAPTION); }
 
 /* The picture an image shows: none while its slot holds its caption. */
 static const lv_image_dsc_t *tree_picture_of(const tree_node_t *record) { return (record_get_press_kind(record) & TREE_IMAGE_CAPTION) ? NULL : record_get_picture(record); }

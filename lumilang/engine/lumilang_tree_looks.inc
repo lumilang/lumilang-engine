@@ -1337,7 +1337,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 static bool tlook_pressed(const tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (tree_answers(r)) return (int) (r - s_tree.n) == s_tree.press;
+        if (tree_answers(r) || (r->kind == TK_BUTTON && record_scrolls(r))) return (int) (r - s_tree.n) == s_tree.press;
     return false;
 }
 
