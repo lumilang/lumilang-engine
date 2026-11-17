@@ -199,7 +199,7 @@ bool lumilang_value_wanted(const char *key)
 
 void lumilang_values_on_want(void (*callback)(void)) { s_global_want_callback = callback; }
 
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS   /* the host harness and the fuzzer set values from JSON; a board image links no caller */
 /* @cost O(members x slots + len) per call; members = the object's keys, slots <= LUMILANG_GLOBAL_MAX, len = the JSON's bytes */
 int lumilang_values_set_json(const char *json)
 {
