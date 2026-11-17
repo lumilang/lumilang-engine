@@ -1,0 +1,27 @@
+{
+  "lumilang": 1,
+  "id": "oracle_scroll",
+  "classes": {
+    "cell": { "background-color": "surface-1", "color": "fg", "font": "body", "border-radius": "1mm", "padding": "1mm" }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "2mm",
+    "children": [
+      { "type": "slider", "id": "s_drag", "width": "fill", "value": { "$": "level", "min": 0, "max": 100 } },
+      { "type": "col", "id": "list", "width": "fill", "height": "fill", "scroll": "y", "gap": "1mm", "children": [
+        { "type": "label", "id": "r0", "height": "10mm", "width": "fill", "class": "cell", "text": "row 0" },
+        { "type": "label", "id": "r1", "height": "10mm", "width": "fill", "class": "cell", "text": "row 1" },
+        { "type": "label", "id": "r2", "height": "10mm", "width": "fill", "class": "cell", "text": "row 2" },
+        { "type": "label", "id": "r3", "height": "10mm", "width": "fill", "class": "cell", "text": "row 3" },
+        { "type": "label", "id": "r4", "height": "10mm", "width": "fill", "class": "cell", "text": "row 4" },
+        { "type": "label", "id": "r5", "height": "10mm", "width": "fill", "class": "cell", "text": "row 5" },
+        { "type": "label", "id": "r6", "height": "10mm", "width": "fill", "class": "cell", "text": "row 6" },
+        { "type": "label", "id": "r7", "height": "10mm", "width": "fill", "class": "cell", "text": "row 7" },
+        { "type": "label", "id": "r8", "height": "10mm", "width": "fill", "class": "cell", "text": "row 8" },
+        { "type": "label", "id": "r9", "height": "10mm", "width": "fill", "class": "cell", "text": "row 9" },
+        { "type": "label", "id": "r10", "height": "10mm", "width": "fill", "class": "cell", "text": "row 10" },
+        { "type": "label", "id": "r11", "height": "10mm", "width": "fill", "class": "cell", "text": "row 11" }
+      ] }
+    ]
+  }
+}

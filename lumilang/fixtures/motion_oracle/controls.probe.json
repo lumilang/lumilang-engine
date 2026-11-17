@@ -1,0 +1,39 @@
+{
+  "lumilang": 1,
+  "id": "oracle_controls",
+  "classes": {
+    "key": { "background-color": "surface-1", "color": "fg", "font": "body", "border-radius": "1mm", "padding": "1mm" },
+    "cap": { "font": "label", "color": "muted" }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "1.5mm",
+    "children": [
+      { "type": "label", "text": "buttons: plain, while pressed, transition-property, disabled", "class": "cap", "width": "fill" },
+      { "type": "row", "gap": "2mm", "width": "fill", "children": [
+        { "type": "button", "id": "b_plain", "height": "8mm", "class": "key", "text": "plain", "on": { "tap": { "emit": "plain" } } },
+        { "type": "button", "id": "b_while", "height": "8mm", "class": "key", "text": "while",
+          "while": [ { "state": "pressed", "background-color": "accent", "color": "bg", "duration": [60, 240], "timing-function": "ease-out" } ],
+          "on": { "tap": { "emit": "while" } } },
+        { "type": "button", "id": "b_trans", "height": "8mm", "class": "key", "text": "trans",
+          "transition-property": "background-color", "transition-duration": 180, "on": { "tap": { "emit": "trans" } } },
+        { "type": "button", "id": "b_off", "height": "8mm", "class": "key", "text": "off", "disabled": true, "on": { "tap": { "emit": "off" } } }
+      ] },
+      { "type": "label", "text": "sliders: plain, while pressed (scale), bound ease", "class": "cap", "width": "fill" },
+      { "type": "slider", "id": "s_plain", "width": "fill", "value": { "$": "vol", "min": 0, "max": 100 } },
+      { "type": "slider", "id": "s_while", "width": "fill", "value": { "$": "vol2", "min": 0, "max": 100, "ease": { "duration": 300 } },
+        "while": [ { "state": "pressed", "opacity": 70, "duration": 150 } ] },
+      { "type": "label", "text": "toggles: plain, with a while on checked", "class": "cap", "width": "fill" },
+      { "type": "row", "gap": "4mm", "width": "fill", "children": [
+        { "type": "toggle", "id": "t_plain", "value": { "$": "wifi" }, "on": { "change": "wifi" } },
+        { "type": "toggle", "id": "t_while", "value": { "$": "bt" }, "on": { "change": "bt" },
+          "while": [ { "state": "checked", "background-color": "ok", "duration": 200 } ] }
+      ] },
+      { "type": "label", "text": "an arc on an ease, and a while on data", "class": "cap", "width": "fill" },
+      { "type": "row", "gap": "4mm", "width": "fill", "children": [
+        { "type": "arc", "id": "a_ease", "width": "20mm", "height": "20mm", "value": { "$": "dial", "min": 0, "max": 100, "ease": { "duration": 500 } } },
+        { "type": "box", "id": "w_data", "width": "20mm", "height": "10mm", "class": "key",
+          "while": [ { "state": "{wifi}", "background-color": "warn", "duration": 300 } ] }
+      ] }
+    ]
+  }
+}
