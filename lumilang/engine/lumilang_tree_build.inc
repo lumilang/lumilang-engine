@@ -194,25 +194,30 @@ static int tree_rows_listed(ctx_t *context, const tree_node_t *record, lumiv_t n
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
  * the window's most (virt_window()), a wrapping list's every item (virt_clamp() keeps its window whole); 0 for an empty
- * one. -1, named: a ninth list on one tree, or one in a hidden part. */
-/* @cost O(reasons x len) per list; as tree_reason_once; bounded: 8 slots looked at first */
+ * one. -1, named: a ninth list on one tree, one in a hidden part, or no memory for its window. */
+/* @cost O(reasons x len) per list; as tree_reason_once; one realloc of the tree's windows a list */
 static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed, bool wrap)
 {
     bool paged;
     int margin, max = each_params(each, &paged, &margin);
-    tree_virt_t *v = NULL;
-    for (int list = 0; list < LUMILANG_VIRT_MAX && !v; list++)
-        if (!s_tree_virt[list].tree) v = &s_tree_virt[list];
-    if (!v || s_tree_tried.record || s_tree_showing) {   /* a part hidden at the build is tried and dropped, then read anew at its first show */
-        tree_reason_once("key", v ? "each=hidden" : "each=lists");
+    bool full = s_tree.virt_count >= LUMILANG_VIRT_MAX;
+    if (full || s_tree_tried.record || s_tree_showing) {   /* a part hidden at the build is tried and dropped, then read anew at its first show */
+        tree_reason_once("key", full ? "each=lists" : "each=hidden");
         return -1;
     }
+    tree_virt_t *v = lumilang_realloc(s_tree.virt, sizeof *v * (s_tree.virt_count + 1u));
+    if (!v) {
+        tree_refused("memory");
+        return -1;
+    }
+    s_tree.virt = v;
+    v += s_tree.virt_count++;
     if (listed > max) {
         c->rep->truncated += listed - max;
         LUMILOG(W, 225, "each: %d item(s) past limit %d were dropped", listed - max, max);
     }
     int items = LV_MIN(listed, max);
-    *v = (tree_virt_t) { .tree = s_tree_now, .record = at, .slots = (uint16_t) (wrap ? items : LV_MIN(items, virt_window(margin))),
+    *v = (tree_virt_t) { .record = at, .slots = (uint16_t) (wrap ? items : LV_MIN(items, virt_window(margin))),
                          .wrap = wrap, .ipl = 1, .pub = { .paged = paged, .items = items, .margin = margin } };
     return v->slots;
 }

@@ -190,11 +190,15 @@ typedef struct tree_s {
     /* patch: */
     uint32_t *key_sets;                /* the key buckets of each record that reads several, at its tree_node_t.keys - TREE_KEYS_SLOT */
     uint16_t key_set_count, key_set_room;
+    /* lists: */
+    struct tree_virt *virt;            /* its lists realised as they scroll (tree_virt_add()), in record order */
+    uint16_t virt_count;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
- * All zero, in .bss: its press and scroller of 0 are never read, as only a tree with records is pressed or dragged. */
-static tree_t s_tree_none;
+ * All zero and const, in flash: a write to it faults, and tree_enter() counts no entry on it. Its press and scroller of
+ * 0 are never read, as only a tree with records is pressed or dragged. */
+static const tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
@@ -203,7 +207,7 @@ static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree
                                           offsetof(tree_t, clip_count), offsetof(tree_t, shadow_count),
                                           offsetof(tree_t, key_set_count) };
 _Static_assert(sizeof s_tree_marked / sizeof s_tree_marked[0] == sizeof ((tree_page_t *) 0)->count / sizeof(uint16_t), "a mark holds every count");
-static tree_t *s_tree_now = &s_tree_none;
+static tree_t *s_tree_now = (tree_t *) &s_tree_none;
 #define s_tree (*s_tree_now)
 
 static bool tree_active(void) { return s_tree.n != NULL; }
@@ -350,7 +354,7 @@ static tree_t *surface_tree(void)
 static tree_t *tree_enter(tree_t *tree)
 {
     tree_t *was = s_tree_now;
-    tree->entered++;
+    if (tree != &s_tree_none) tree->entered++;
     s_tree_now = tree;
     return was;
 }
@@ -372,7 +376,7 @@ static void tree_leave(tree_t *was)
 {
     tree_t *tree = s_tree_now;
     s_tree_now = was;
-    if (--tree->entered == 0 && tree->dead) tree_release(tree);
+    if (tree != &s_tree_none && --tree->entered == 0 && tree->dead) tree_release(tree);
 }
 
 /* The tree whose records hold `record` entered, else the one entered again: LVGL's animation timer runs a record's
@@ -498,8 +502,7 @@ static void tree_blocks_close(uint16_t from)
  * `slots` records built once, as many as its window may hold, each bound to the item it shows by its run's frame, linked in
  * the items' order; a slot past the window is hidden. `pitch` (a row's extent along the scroll with the gap) and `row` (without it) are measured
  * once, from the first row as laid out; 0 until then. The view and the window are the dump's (`pub`). @req UI-15 */
-typedef struct {
-    const tree_t *tree;
+typedef struct tree_virt {
     uint16_t record, slots;
     uint16_t frame0;          /* slot k's run is frame frame0 + k (tree_row_note(), in build order); item i lives in slot i mod slots */
     int16_t pitch, row;       /* a wrapping list's along its lines: a line's extent down the scroll */
@@ -508,14 +511,13 @@ typedef struct {
     uint8_t ipl;              /* items a line, measured with `pitch`; 1 for any other list */
     lumilang_virt_t pub;
 } tree_virt_t;
-static tree_virt_t s_tree_virt[LUMILANG_VIRT_MAX];
 
 /* Record `at`'s list window in the entered tree, NULL for a record that is none. */
-/* @cost O(LUMILANG_VIRT_MAX) per call; bounded: 8 slots */
+/* @cost O(LUMILANG_VIRT_MAX) per call; bounded: the entered tree's lists, at most 8 */
 static tree_virt_t *tree_virt_of(uint16_t at)
 {
-    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
-        if (s_tree_virt[list].tree == s_tree_now && s_tree_virt[list].record == at) return &s_tree_virt[list];
+    for (uint16_t list = 0; list < s_tree.virt_count; list++)
+        if (s_tree.virt[list].record == at) return &s_tree.virt[list];
     return NULL;
 }
 
