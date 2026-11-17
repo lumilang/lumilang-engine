@@ -178,6 +178,15 @@ static void tree_sweep_gone(lv_anim_t *sweep)
     tree_leave(was);
 }
 
+/* Sweep first, then fade (a sweep's end starts one): LVGL holds both by the record's address, and a sweep frame writes its slot, a button's caption once the scroll is off. */
+/* @cost O(anims + areas x areas) per call; as lv_anim_delete and tree_sweep_gone */
+static void tree_scroll_off(tree_node_t *r)
+{
+    lv_anim_delete(r, tree_sweep_step);
+    lv_anim_delete(r, tree_bar_step);
+    r->state &= (uint8_t) ~TST_SCROLLED;
+}
+
 /* Where the scroller comes to rest: a running sweep's end, else where it is (lv_obj_get_scroll_end()). */
 static int32_t tree_sweep_end(tree_node_t *r)
 {
@@ -190,7 +199,7 @@ static int32_t tree_sweep_end(tree_node_t *r)
 /* @cost O(nodes + areas x areas) per sweep; its first step, as tree_scroll_put, and tree_scrolled */
 static void tree_sweep(tree_node_t *r, int32_t to)
 {
-    if (to == record_get_scroll(r)) return;
+    if (to == record_get_scroll(r) || !tree_scrolls(r)) return;   /* a patch took the scroll away under a finger: its lift sweeps nowhere */
     /* @lv-obj-del FW1 tree_sweep.arm: lv_obj_get_display -> lv_display_get_default */
     lv_display_t *display = lv_display_get_default();
     int32_t side = tree_scroll_down(r) ? lv_display_get_vertical_resolution(display) : lv_display_get_horizontal_resolution(display);
