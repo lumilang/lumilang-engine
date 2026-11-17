@@ -14,7 +14,7 @@
 #define LUMILANG_MSG_9 "F9"
 #define LUMILANG_MSG_10 "F10\037%.*s"
 #define LUMILANG_MSG_12 "F12\037%.*s\037%s"
-#define LUMILANG_MSG_15 "F15\037%d\037%u\037%u\037%u\037%u\037%u\037%d"
+#define LUMILANG_MSG_15 "F15\037%d\037%u\037%u\037%u\037%u\037%u"
 #define LUMILANG_MSG_20 "F20\037%.*s"
 #define LUMILANG_MSG_21 "F21"
 #define LUMILANG_MSG_22 "F22\037%s\037%s"

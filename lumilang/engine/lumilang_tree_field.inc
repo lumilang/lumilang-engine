@@ -35,13 +35,10 @@ static const char *tree_field_id(ctx_t *c, uint16_t at, bool framed, char *out, 
     return out;
 }
 
-/* The edge the object's look gives a field: 1 px of `outline`, wider in the accent while the keys type into it. */
-static int32_t tree_field_edge(const tree_node_t *r) { return (r->state & TST_EDITED) ? LV_MAX(2, mm_milli_px(500)) : 1; }
-
 /* What lies inside a field record's padding and edge, as lv_obj_get_content_coords() gives the object's. */
 static void tree_field_content(const tree_node_t *r, lv_area_t *content)
 {
-    int32_t inset = record_get_padding(r) + tree_field_edge(r);
+    int32_t inset = record_get_padding(r) + tree_edge_width(r);
     tree_area(r, content);
     content->x1 += inset;
     content->y1 += inset;
@@ -49,21 +46,15 @@ static void tree_field_content(const tree_node_t *r, lv_area_t *content)
     content->y2 -= inset;
 }
 
-/* Record `at`'s field, kept beside it as build_input() keeps an object's, read by lumilang_input.inc's own readers; the
- * look the object's kind gives a field (the second surface, 1 mm round, 1.5 mm in, the body text in `fg`); it takes a
- * tap and is a keypad stop. A field the keyboard typed into before a rebuild carries the typing over. A trial hosts
+/* Record `at`'s field, kept beside it as build_input() keeps an object's, read by lumilang_input.inc's own readers (its
+ * look, the second surface, 1 mm round, 1.5 mm in, the body text in `fg`, is read as its paint); it takes a tap and is a
+ * keypad stop. A field the keyboard typed into before a rebuild carries the typing over. A trial hosts
  * nothing. False: no room to keep it. */
 /* @cost O(options + chars + bytes) per build; as input_read, input_record_carry and tree_field_id; bounded: a refusal is counted as tree_reason, reasons <= TREE_REASONS */
 static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     tree_node_t *r = &s_tree.n[at];
     r->flags |= TF_TAP;
-    record_set_background(r, token_by_id(LUMIVV_SURFACE_2));
-    record_set_background_opacity(r, LV_OPA_COVER);
-    record_set_radius(r, (int16_t) mm_milli_px(1000));
-    record_set_padding(r, (int16_t) mm_milli_px(1500));
-    record_set_font(r, LUMIVV_BODY);
-    record_set_color(r, token_by_id(LUMIVV_FG));
     if (state_binding(P(c, node, LUMIK_VALUE))) r->flags |= TF_DYN;
     if (s_tree_trial) return true;
     input_field_t *field = lumilang_calloc(1, sizeof *field);
@@ -88,26 +79,12 @@ static void tree_field_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (state_binding(value) && input_value(field, bound(c, value))) tree_invalidate(&s_tree.n[at], 0);
 }
 
-/* A field record as its object draws: its fill, the keypad's ring, its edge over the ring, then what it shows inside
- * its padding and edge (input_draw()), the caret while the keys type into it. */
-/* @cost O(options x chars + depth x tracks) per draw; as input_draw_at, tlook_fade and tree_draw_ring */
-static void tree_draw_field(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t recolor)
+/* What a field record shows inside its padding and edge (input_draw()), the caret while the keys type into it; its
+ * ground, the keypad's ring and its edge over the ring are any box's (tree_draw_fill(), tree_draw_border_after()). */
+/* @cost O(options x chars) per draw; as input_draw_at */
+static void tree_draw_field(lv_layer_t *layer, uint16_t at, tree_recolor_t recolor)
 {
     const tree_node_t *r = &s_tree.n[at];
-    lv_draw_rect_dsc_t paint;
-    lv_draw_rect_dsc_init(&paint);
-    paint.base.layer = layer;
-    paint.radius = record_get_radius(r);
-    paint.bg_color = tree_recolored(record_get_background(r), recolor);
-    paint.bg_opa = tlook_fade(r, record_get_background_opacity(r));
-    paint.border_color = tree_recolored(token_by_id((r->state & TST_EDITED) ? LUMIVV_ACCENT : LUMIVV_OUTLINE), recolor);
-    paint.border_width = tree_field_edge(r);
-    paint.border_post = true;   /* the fill first, as lv_draw_rect() sizes it under its edge */
-    lv_draw_rect(layer, &paint, box);
-    tree_draw_ring(layer, at, box, 0, tree_recolored(token_by_id(LUMIVV_FG), recolor), true);   /* focus: under the edge, as on the object */
-    paint.bg_opa = LV_OPA_TRANSP;
-    paint.border_post = false;
-    lv_draw_rect(layer, &paint, box);
     const input_field_t *field = tree_field_of(at);
     if (!field) return;
     lv_area_t content;

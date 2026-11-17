@@ -23,10 +23,7 @@ typedef struct {
     uint8_t shift;
     bool reversed;
     int32_t value, min, max;
-    lv_color_t ramp_to;   /* `gradient-to`: the far stop of the fill's ramp */
-    uint8_t ramp;         /* LV_GRAD_DIR_NONE, or the way that ramp runs */
     uint8_t ease;         /* 1 + the ease slot its value sweeps on (ease_slot_of()); 0: no `ease`, or no slot was free and it snaps */
-    bool own_radius;      /* a `border-radius` is stated: the track's rounding is the record's, not the round default */
 } tree_reading_t;
 
 typedef struct {
@@ -47,7 +44,7 @@ typedef struct {
 /* What a hosted group that is a 3D scene asks of lumilang_scene3d.inc, which comes after every part; lumilang.c fills the
  * table. Each answers false (NULL) for a group or a line that is no scene's. @req CI-31 */
 typedef struct {
-    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw() */
+    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw(); no layer: laid out only */
     bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
     bool (*free)(shapes_t *group);                            /* scene_record_free() */
     bool (*owns)(const shapes_t *group);                      /* scene_record_owns() */
@@ -68,6 +65,18 @@ static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_
         else high = middle;
     }
     return -1;
+}
+
+/* The entry at `here` and the one before it trade places. */
+/* @cost O(stride) per call; stride <= 24 B */
+static void tree_side_swap(char *here, size_t stride)
+{
+    char *before = here - stride;
+    for (size_t byte = 0; byte < stride; byte++) {
+        char kept = here[byte];
+        here[byte] = before[byte];
+        before[byte] = kept;
+    }
 }
 
 /* The last entry of such a list moved down to its place in record order, and where that is: a record that first shows
@@ -271,9 +280,9 @@ static void tree_groups_layout(bool layered)
         tree_t *was = tree_enter(tree);
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
-            if (host->kind != TK_SHAPES || host->group->tick || s_tree_scene.owns(host->group)) continue;   /* a scene lays out as it draws, a tick's shapes again at each frame */
+            if (host->kind != TK_SHAPES || host->group->tick) continue;   /* a tick's shapes lay out again at each frame */
             lv_area_t seen = glass;
-            if (tree_cut_up(&s_tree.n[host->record], &seen)) shapes_layout(host->group);
+            if (tree_cut_up(&s_tree.n[host->record], &seen) && !s_tree_scene.draw(host->group, NULL)) shapes_layout(host->group);
         }
         s_tree_kinds.drawing = false;
         tree_leave(was);
@@ -386,26 +395,21 @@ static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     return have && state_binding(value) && tree_reading_set(c, have, value, true);
 }
 
-/* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts; and what its classes
- * give the fill and the track (apply_grad_style()). A state-bound value with an `ease` is tracked on its slot as
- * lumip_add_value() tracks an object's; a part first shown at a patch cannot make the slot (tree_show() turns it back, as
- * gate_build() fails), and a trial tracks none. False, refused by name: no room. A ramp on a panel of inks is flat (ramp_flat()). */
-/* @cost O(names + len + classes + eases + reasons x len) per build; as tree_reading_set, tree_key and ease_track; a refusal counted as tree_reason_once */
+/* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts (its fill's ramp is its
+ * classes', tree_paint_class()). A state-bound value with an `ease` is tracked on its slot as lumip_add_value() tracks an
+ * object's; a part first shown at a patch cannot make the slot (tree_show() turns it back, as gate_build() fails), and
+ * a trial tracks none. False, refused by name: no room. */
+/* @cost O(names + len + eases + reasons x len) per build; as tree_reading_set and ease_track; a refusal counted as tree_reason_once */
 static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     int stands_in = 0;
     lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
-    lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
     tree_reading_t *have = tree_block_add(&s_tree_kinds.reading, &s_tree_kinds.readings, &s_tree_kinds.readings_cap, sizeof *have);
     if (!have) {
         tree_refused("memory");
         return false;
     }
-    *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
-    if (lumiv_ok(ramp_to) && !ramp_flat(c)) {
-        have->ramp_to = token_of(ramp_to);
-        have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
-    }
+    *have = (tree_reading_t) { .record = at, .max = 100 };
     if (!lumiv_ok(value)) return true;
     if (s_tree.n[at].kind != TK_BAR && !stands_in) whole_reports(bound_range_of(value));   /* a slider's or an arc's, as apply_bound_value() */
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
@@ -612,7 +616,7 @@ static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     uint8_t kind = s_tree.n[at].kind;
     if (kind == TK_SHAPES) return tree_group_build(c, at, node);
-    if (kind == TK_BAR || kind == TK_SLIDER) return tree_reading_build(c, at, node);
+    if (tree_valued(&s_tree.n[at])) return tree_reading_build(c, at, node);
     if (TK_SHAPE_KIND(kind)) return tree_line_build(c, at, node);   /* shapes */
     if (kind == TK_ARC) return tree_reading_build(c, at, node) && tree_arc_build(c, at, node);   /* shapes: its value as a bar's, its ring */
     return true;
@@ -813,7 +817,7 @@ static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state, 
     if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node, classes, true);   /* shapes */
     if (r->kind == TK_ARC && classes) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
     if (r->kind == TK_ARC) tree_arc_read(c, at, node);   /* its value sweeps (the value role) */
-    if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node)) tree_reading_moved(r);
+    if (tree_valued(r) && tree_reading_read(c, r, node)) tree_reading_moved(r);
 }
 
 /* A hosted group freed: a 3D scene with its own block (lumilang_scene3d.inc), any other by shapes_free(). */

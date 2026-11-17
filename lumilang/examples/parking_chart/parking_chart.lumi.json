@@ -1,0 +1,1725 @@
+{
+  "lumilang": 1,
+  "id": "parking_chart",
+  "_doc": "d is the distance to the stop line in cm: above 0 still to go, below 0 past the line.",
+  "classes": {
+    "hair": { "stroke-color": "#1c2733", "stroke-width": 1 },
+    "blue": { "stroke-color": "#4f89a3", "stroke-width": 1 },
+    "pencil": { "stroke-color": "#5f7f9b", "stroke-width": 2 },
+    "mag": { "stroke-color": "#a23b77", "stroke-width": 1 },
+    "cap": { "font": "caption", "color": "#1c2733" },
+    "capg": { "font": "caption", "color": "#56616b" },
+    "snd": { "font": "caption", "color": "#45778e" },
+    "wall": {
+      "background-color": "#e4d2a0",
+      "fill-pattern": "lines",
+      "fill-angle": 45,
+      "fill-pitch": 5,
+      "fill-level": 28,
+      "fill-color": "#1c2733",
+      "border-width": 1,
+      "border-color": "#1c2733"
+    },
+    "grad_h": {
+      "background-color": "#f1e8d0",
+      "fill-pattern": "lines",
+      "fill-angle": 90,
+      "fill-pitch": 22,
+      "fill-level": 50,
+      "fill-color": "#1c2733",
+      "border-width": 1,
+      "border-color": "#1c2733"
+    },
+    "grad_v": {
+      "background-color": "#f1e8d0",
+      "fill-pattern": "lines",
+      "fill-angle": 0,
+      "fill-pitch": 22,
+      "fill-level": 50,
+      "fill-color": "#1c2733",
+      "border-width": 1,
+      "border-color": "#1c2733"
+    },
+    "dot": { "background-color": "#1c2733", "border-radius": 4, "opacity": 55 },
+    "ink": { "background-color": "#1c2733", "border-radius": 60 },
+    "fender_hit": { "background-color": "#c5362a" },
+    "void": { "background-color": "#e4d2a0", "border-radius": 2, "opacity": 80 },
+    "rope": { "stroke-color": "#5b4424", "stroke-width": "0.45mm" },
+    "slack": { "stroke-color": "#5b4424", "stroke-width": "0.3mm" },
+    "strain": { "stroke-color": "#c5362a", "stroke-width": 2 },
+    "wake": { "stroke-color": "#3f7a96", "stroke-width": 1 },
+    "w_come": {
+      "stroke-color": "#56616b",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 3 } }
+    },
+    "w_slow": {
+      "stroke-color": "#1c2733",
+      "stroke-width": 3,
+      "when": { "regular": { "stroke-width": 4 }, "wide": { "stroke-width": 7 } }
+    },
+    "w_stamp": {
+      "stroke-color": "#c5362a",
+      "stroke-width": 6,
+      "when": { "regular": { "stroke-width": 8 }, "wide": { "stroke-width": 12 } }
+    },
+    "w_frame": {
+      "stroke-color": "#c5362a",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 4 } }
+    },
+    "w_frame2": { "stroke-color": "#c5362a", "stroke-width": 1 },
+    "word": {
+      "width": "22mm",
+      "height": "9.1mm",
+      "when": {
+        "regular": { "width": "32mm", "height": "13.2mm" },
+        "wide": { "width": "57mm", "height": "23.6mm" }
+      }
+    }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1mm",
+    "when": { "regular": { "padding": "2mm" } },
+    "style": { "background-color": "bg" },
+    "while": [
+      { "state": "{d < -15}", "repeat": -1, "duration": 450, "background-color": "danger" }
+    ],
+    "children": [
+      {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "box",
+            "at": [50, 50],
+            "width": "98.2%",
+            "height": "96.9%",
+            "style": { "border-width": 2, "border-color": "#1c2733" }
+          },
+          {
+            "type": "box",
+            "class": "grad_h",
+            "at": [50, 2.55],
+            "width": "96.14%",
+            "height": "1.3%"
+          },
+          {
+            "type": "box",
+            "class": "grad_h",
+            "at": [50, 97.45],
+            "width": "96.14%",
+            "height": "1.3%"
+          },
+          {
+            "type": "box",
+            "class": "grad_v",
+            "at": [1.42, 50],
+            "width": "0.78%",
+            "height": "93.45%"
+          },
+          {
+            "type": "box",
+            "class": "grad_v",
+            "at": [98.58, 50],
+            "width": "0.78%",
+            "height": "93.45%"
+          },
+          {
+            "type": "box",
+            "at": [50, 50],
+            "width": "96.14%",
+            "height": "93.45%",
+            "style": { "border-width": 1, "border-color": "#1c2733" },
+            "children": [
+              {
+                "type": "shapes",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [36.1, 0],
+                      [37.43, 6.65],
+                      [36.38, 13.75],
+                      [36.03, 20.08],
+                      [38.26, 25.9],
+                      [39.65, 33.36],
+                      [40.32, 42.62],
+                      [40.21, 52.98],
+                      [39.36, 62.94],
+                      [37.99, 70.33],
+                      [35.91, 76.83],
+                      [36, 83.58],
+                      [36.44, 91.48],
+                      [34.49, 100],
+                      [100, 100],
+                      [100, 0]
+                    ],
+                    "style": { "fill-color": "#d2e2dd" }
+                  },
+                  {
+                    "type": "line",
+                    "class": "blue",
+                    "points": [
+                      [36.1, 0],
+                      [37.43, 6.65],
+                      [36.38, 13.75],
+                      [36.03, 20.08],
+                      [38.26, 25.9],
+                      [39.65, 33.36],
+                      [40.32, 42.62],
+                      [40.21, 52.98],
+                      [39.36, 62.94],
+                      [37.99, 70.33],
+                      [35.91, 76.83],
+                      [36, 83.58],
+                      [36.44, 91.48],
+                      [34.49, 100]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "blue",
+                    "points": [
+                      [27.54, 0],
+                      [28.64, 5.11],
+                      [29.23, 11.46],
+                      [27.67, 17.2],
+                      [26.98, 22.89],
+                      [28.56, 28.31],
+                      [29.96, 35.02],
+                      [30.86, 43.4],
+                      [30.9, 51.99],
+                      [30.09, 60.67],
+                      [28.69, 67.58],
+                      [27.04, 73.24],
+                      [27.36, 79.71],
+                      [28.36, 86.54],
+                      [27.15, 94],
+                      [25.53, 100]
+                    ]
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [22.99, 35.28],
+                      [22.95, 37.09],
+                      [20.87, 38.18],
+                      [17.88, 38.52],
+                      [15.09, 38.55],
+                      [12.17, 38.42],
+                      [9.42, 37.74],
+                      [8.33, 36.24],
+                      [9.1, 34.32],
+                      [10.45, 32.82],
+                      [12.17, 32.14],
+                      [14.95, 32.01],
+                      [18.13, 32.04],
+                      [20.34, 32.38],
+                      [21.79, 33.47]
+                    ],
+                    "style": {
+                      "fill-color": "#d2e2dd",
+                      "stroke-color": "#4f89a3",
+                      "stroke-width": 1
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [42.51, 0],
+                      [43.98, 7.94],
+                      [41.98, 16.36],
+                      [44.92, 22.9],
+                      [46.79, 27.34],
+                      [46.79, 30.14],
+                      [89.57, 30.14],
+                      [89.57, 65.19],
+                      [46.79, 65.19],
+                      [46.79, 67.99],
+                      [44.79, 75.23],
+                      [41.84, 82.24],
+                      [43.58, 91.12],
+                      [40.91, 100],
+                      [100, 100],
+                      [100, 0]
+                    ],
+                    "style": {
+                      "fill-color": "#e4d2a0",
+                      "stroke-color": "#1c2733",
+                      "stroke-width": 1
+                    }
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{43.18 + 1.47 * rand(i * 7 + 13) + 6.15 * rand(i * 13 + 14) * rand(i * 3 + 15)}",
+                          "y": "{0 + 7.94 * rand(i * 7 + 13)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{44.65 + -2.01 * rand(i * 7 + 23) + 6.15 * rand(i * 13 + 24) * rand(i * 3 + 25)}",
+                          "y": "{7.94 + 8.41 * rand(i * 7 + 23)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{42.65 + 2.94 * rand(i * 7 + 33) + 6.15 * rand(i * 13 + 34) * rand(i * 3 + 35)}",
+                          "y": "{16.36 + 6.54 * rand(i * 7 + 33)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{45.59 + 1.87 * rand(i * 7 + 43) + 6.15 * rand(i * 13 + 44) * rand(i * 3 + 45)}",
+                          "y": "{22.9 + 4.44 * rand(i * 7 + 43)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{47.46 + -2.01 * rand(i * 7 + 53) + 6.15 * rand(i * 13 + 54) * rand(i * 3 + 55)}",
+                          "y": "{67.99 + 7.24 * rand(i * 7 + 53)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{45.45 + -2.94 * rand(i * 7 + 63) + 6.15 * rand(i * 13 + 64) * rand(i * 3 + 65)}",
+                          "y": "{75.23 + 7.01 * rand(i * 7 + 63)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{42.51 + 1.74 * rand(i * 7 + 73) + 6.15 * rand(i * 13 + 74) * rand(i * 3 + 75)}",
+                          "y": "{82.24 + 8.88 * rand(i * 7 + 73)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 14,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "dot",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{44.25 + -2.67 * rand(i * 7 + 83) + 6.15 * rand(i * 13 + 84) * rand(i * 3 + 85)}",
+                          "y": "{91.12 + 8.88 * rand(i * 7 + 83)}"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [81.82, 47.66],
+                "width": "57.22%",
+                "height": "100%",
+                "style": {
+                  "background-color": "#fffaf0",
+                  "background-opacity": 45,
+                  "fill-glow": 100
+                }
+              },
+              {
+                "type": "box",
+                "class": "wall",
+                "at": [68.98, 28.74],
+                "width": "44.39%",
+                "height": "2.8%"
+              },
+              {
+                "type": "box",
+                "class": "wall",
+                "at": [68.98, 66.59],
+                "width": "44.39%",
+                "height": "2.8%"
+              },
+              {
+                "type": "box",
+                "class": "wall",
+                "at": [90.37, 47.66],
+                "width": "1.6%",
+                "height": "40.65%"
+              },
+              {
+                "type": "box",
+                "at": [81.02, 47.66],
+                "width": "17.11%",
+                "height": "34.58%",
+                "style": {
+                  "background-color": "#d2e2dd",
+                  "fill-pattern": "lines",
+                  "fill-angle": 135,
+                  "fill-pitch": 9,
+                  "fill-level": 10,
+                  "fill-color": "#a23b77"
+                },
+                "hidden": "{d > 100 || d <= 15}"
+              },
+              {
+                "type": "box",
+                "at": [57.75, 47.66],
+                "width": 2,
+                "height": "34.58%",
+                "style": {
+                  "background-color": "#d2e2dd",
+                  "fill-pattern": "lines",
+                  "fill-angle": 0,
+                  "fill-pitch": 8,
+                  "fill-level": 55,
+                  "fill-color": "#56616b"
+                }
+              },
+              {
+                "type": "box",
+                "at": [72.46, 47.66],
+                "width": 2,
+                "height": "34.58%",
+                "style": {
+                  "background-color": "#d2e2dd",
+                  "fill-pattern": "lines",
+                  "fill-angle": 0,
+                  "fill-pitch": 8,
+                  "fill-level": 55,
+                  "fill-color": "#a23b77"
+                }
+              },
+              {
+                "type": "box",
+                "at": [46.79, 28.74],
+                "width": "2.67%",
+                "height": "4.67%",
+                "style": {
+                  "background-color": "#f1e8d0",
+                  "border-width": 1,
+                  "border-color": "#1c2733",
+                  "border-radius": 60
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [50, 50],
+                    "width": "45%",
+                    "height": "45%",
+                    "style": { "background-color": "#c5362a", "border-radius": 60 }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [46.79, 66.59],
+                "width": "2.67%",
+                "height": "4.67%",
+                "style": {
+                  "background-color": "#f1e8d0",
+                  "border-width": 1,
+                  "border-color": "#1c2733",
+                  "border-radius": 60
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [50, 50],
+                    "width": "45%",
+                    "height": "45%",
+                    "style": { "background-color": "#2f8a57", "border-radius": 60 }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  { "type": "line", "class": "hair", "points": [[0, 47.66], [87.17, 47.66]] },
+                  { "type": "line", "class": "hair", "points": [[43.05, 45.79], [43.05, 49.53]] },
+                  {
+                    "type": "line",
+                    "points": [[87.17, 32.24], [87.17, 63.08]],
+                    "style": { "stroke-color": "#c5362a", "stroke-width": 1 }
+                  },
+                  {
+                    "type": "polygon",
+                    "style": { "fill-color": "#c5362a" },
+                    "points": [[86.36, 30.14], [87.97, 30.14], [87.17, 32.71]]
+                  },
+                  {
+                    "type": "polygon",
+                    "style": { "fill-color": "#c5362a" },
+                    "points": [[86.36, 65.19], [87.97, 65.19], [87.17, 62.62]]
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "hidden": "{d <= 15 && d >= -15}",
+                "children": [
+                  { "type": "line", "class": "pencil", "points": [[61.99, 41.8], [62.68, 41.03]] },
+                  { "type": "line", "class": "pencil", "points": [[63.7, 40.61], [66.06, 40.13]] },
+                  { "type": "line", "class": "pencil", "points": [[67.4, 39.94], [69.08, 39.84]] },
+                  { "type": "line", "class": "pencil", "points": [[70.2, 39.78], [71.87, 39.68]] },
+                  { "type": "line", "class": "pencil", "points": [[72.97, 39.7], [74.57, 39.84]] },
+                  { "type": "line", "class": "pencil", "points": [[75.63, 39.94], [77.23, 40.08]] },
+                  { "type": "line", "class": "pencil", "points": [[78.17, 40.27], [79.39, 40.71]] },
+                  { "type": "line", "class": "pencil", "points": [[80.21, 41], [81.43, 41.43]] },
+                  { "type": "line", "class": "pencil", "points": [[82.44, 42.02], [84.27, 43.37]] },
+                  { "type": "line", "class": "pencil", "points": [[85.34, 44.38], [86.71, 46.06]] },
+                  { "type": "line", "class": "pencil", "points": [[87.17, 47.04], [87.17, 48.29]] },
+                  { "type": "line", "class": "pencil", "points": [[86.71, 49.27], [85.34, 50.95]] },
+                  { "type": "line", "class": "pencil", "points": [[84.27, 51.96], [82.44, 53.31]] },
+                  { "type": "line", "class": "pencil", "points": [[81.43, 53.9], [80.21, 54.33]] },
+                  { "type": "line", "class": "pencil", "points": [[79.39, 54.62], [78.17, 55.05]] },
+                  { "type": "line", "class": "pencil", "points": [[77.23, 55.24], [75.63, 55.39]] },
+                  { "type": "line", "class": "pencil", "points": [[74.57, 55.49], [72.97, 55.63]] },
+                  { "type": "line", "class": "pencil", "points": [[71.87, 55.65], [70.2, 55.55]] },
+                  { "type": "line", "class": "pencil", "points": [[69.08, 55.49], [67.4, 55.39]] },
+                  { "type": "line", "class": "pencil", "points": [[66.06, 55.2], [63.7, 54.72]] },
+                  { "type": "line", "class": "pencil", "points": [[62.68, 54.3], [61.99, 53.53]] },
+                  { "type": "line", "class": "pencil", "points": [[61.76, 52.15], [61.76, 48.79]] },
+                  { "type": "line", "class": "pencil", "points": [[61.76, 46.54], [61.76, 43.18]] }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [14.97, 75.23],
+                "width": "14mm",
+                "height": "14mm",
+                "when": {
+                  "compact": { "hidden": true },
+                  "wide": { "width": "28mm", "height": "28mm" }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [50, 50],
+                    "width": "92%",
+                    "height": "92%",
+                    "style": { "border-width": 1, "border-color": "#a23b77", "border-radius": 256 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [50, 50],
+                    "width": "66%",
+                    "height": "66%",
+                    "style": { "border-width": 1, "border-color": "#a23b77", "border-radius": 256 }
+                  },
+                  {
+                    "type": "line",
+                    "class": "mag",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "ticks": { "count": 12, "from": 270, "to": 270, "inner": 39.5, "outer": 46 }
+                  },
+                  {
+                    "type": "line",
+                    "class": "mag",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "ticks": { "count": 12, "from": 280, "to": 280, "inner": 42, "outer": 46 }
+                  },
+                  {
+                    "type": "line",
+                    "class": "mag",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "ticks": { "count": 12, "from": 290, "to": 290, "inner": 42, "outer": 46 }
+                  },
+                  {
+                    "type": "shapes",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "style": {
+                          "fill-color": "#f1e8d0",
+                          "stroke-color": "#a23b77",
+                          "stroke-width": 1
+                        },
+                        "points": [
+                          [50, 4],
+                          [53.06, 42.61],
+                          [66.26, 33.74],
+                          [57.39, 46.94],
+                          [90, 50],
+                          [57.39, 53.06],
+                          [66.26, 66.26],
+                          [53.06, 57.39],
+                          [50, 90],
+                          [46.94, 57.39],
+                          [33.74, 66.26],
+                          [42.61, 53.06],
+                          [10, 50],
+                          [42.61, 46.94],
+                          [33.74, 33.74],
+                          [46.94, 42.61]
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[50, 4], [50, 50], [53.06, 42.61]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[66.26, 33.74], [50, 50], [57.39, 46.94]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[90, 50], [50, 50], [57.39, 53.06]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[66.26, 66.26], [50, 50], [53.06, 57.39]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[50, 90], [50, 50], [46.94, 57.39]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[33.74, 66.26], [50, 50], [42.61, 53.06]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[10, 50], [50, 50], [42.61, 46.94]]
+                      },
+                      {
+                        "type": "polygon",
+                        "style": { "fill-color": "#a23b77" },
+                        "points": [[33.74, 33.74], [50, 50], [46.94, 42.61]]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "at": [18.18, 13.55],
+                "width": "30.75%",
+                "align": "start",
+                "gap": 3,
+                "when": { "compact": { "hidden": true } },
+                "children": [
+                  { "type": "label", "class": "capg", "text": "P I L O T ' S   C H A R T" },
+                  {
+                    "type": "label",
+                    "text": "Garage Harbour",
+                    "style": {
+                      "font": "body",
+                      "color": "#1c2733",
+                      "when": { "wide": { "font": "title" } }
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "width": "100%",
+                    "height": 1,
+                    "style": { "background-color": "#1c2733" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "capg",
+                    "text": "Berth No 1 · distances in cm",
+                    "hidden": true,
+                    "when": { "wide": { "hidden": false } }
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "class": "capg",
+                "at": [12.3, 45.09],
+                "text": "Leading line 090°",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [5.08, 28.5],
+                "text": "16",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [15.78, 35.28],
+                "text": "7",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [25.4, 28.5],
+                "text": "13",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [6.68, 60.28],
+                "text": "12",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [33.69, 29.44],
+                "text": "9",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [32.62, 75.23],
+                "text": "8",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [40.64, 12.15],
+                "text": "5",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "snd",
+                "at": [40.11, 92.52],
+                "text": "4",
+                "hidden": true,
+                "when": { "wide": { "hidden": false } }
+              },
+              {
+                "type": "label",
+                "class": "cap",
+                "at": [43.05, 51.87],
+                "text": "3 m",
+                "when": { "compact": { "hidden": true } }
+              },
+              {
+                "type": "label",
+                "class": "cap",
+                "at": [55.75, 62.38],
+                "text": "2 m",
+                "when": { "compact": { "hidden": true } }
+              },
+              {
+                "type": "label",
+                "class": "cap",
+                "at": [70.45, 62.38],
+                "text": "1 m",
+                "when": { "compact": { "hidden": true } }
+              },
+              {
+                "type": "shapes",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "binding": { "d": { "$": "d", "ease": "follow" } },
+                "children": [
+                  { "type": "box", "class": "ink", "at": [85.56, 30.14], "width": 8, "height": 8 },
+                  { "type": "box", "class": "ink", "at": [85.56, 65.19], "width": 8, "height": 8 },
+                  { "type": "box", "class": "ink", "at": [59.63, 30.14], "width": 8, "height": 8 },
+                  { "type": "box", "class": "ink", "at": [59.63, 65.19], "width": 8, "height": 8 },
+                  {
+                    "type": "box",
+                    "class": "ink",
+                    "at": [88.37, 38.79],
+                    "width": "2.41%",
+                    "height": "6.07%"
+                  },
+                  {
+                    "type": "box",
+                    "class": "ink",
+                    "at": [88.37, 56.54],
+                    "width": "2.41%",
+                    "height": "6.07%"
+                  },
+                  {
+                    "type": "line",
+                    "class": "wake",
+                    "hidden": "{d <= 100}",
+                    "points": [
+                      ["{87.17 - 0.1471 * max(d, 0) - 8.02}", 42.52],
+                      [
+                        "{87.17 - 0.1471 * max(d, 0) - 8.02 - min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0))}",
+                        "{42.52 - 0.4544 * min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0))}"
+                      ]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "wake",
+                    "hidden": "{d <= 100}",
+                    "points": [
+                      ["{87.17 - 0.1471 * max(d, 0) - 20.05}", 46.26],
+                      [
+                        "{max(87.17 - 0.1471 * max(d, 0) - 20.05 - 0.75 * min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0)), 0.4)}",
+                        "{46.26 - 0.2621 * min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0))}"
+                      ]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "wake",
+                    "hidden": "{d <= 100}",
+                    "points": [
+                      ["{87.17 - 0.1471 * max(d, 0) - 8.02}", 52.8],
+                      [
+                        "{87.17 - 0.1471 * max(d, 0) - 8.02 - min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0))}",
+                        "{52.8 + 0.4544 * min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0))}"
+                      ]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "wake",
+                    "hidden": "{d <= 100}",
+                    "points": [
+                      ["{87.17 - 0.1471 * max(d, 0) - 20.05}", 49.07],
+                      [
+                        "{max(87.17 - 0.1471 * max(d, 0) - 20.05 - 0.75 * min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0)), 0.4)}",
+                        "{49.07 + 0.2621 * min(6.15 + min(max(d - 100, 0), 200) * 0.0668, 78.61 - 0.1471 * max(d, 0))}"
+                      ]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "slack",
+                    "hidden": "{d > 100 || d <= 15}",
+                    "points": [
+                      ["{81.55 - 0.1471 * max(d, 0)}", 42.99],
+                      ["{81.62 - 0.1225 * max(d, 0)}", 40.15],
+                      ["{81.85 - 0.098 * max(d, 0)}", 37.49],
+                      ["{82.36 - 0.0735 * max(d, 0)}", 35.16],
+                      ["{83.18 - 0.049 * max(d, 0)}", 33.21],
+                      ["{84.29 - 0.0245 * max(d, 0)}", 31.58],
+                      [85.56, 30.14]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "rope",
+                    "hidden": "{d > 15 || d < -15}",
+                    "points": [
+                      ["{81.55 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}", 42.99],
+                      [85.56, 30.14]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "rope",
+                    "hidden": "{d > 15 || d < -15}",
+                    "points": [
+                      ["{63.37 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}", 41.36],
+                      [59.63, 30.14]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "slack",
+                    "hidden": "{d > 100 || d <= 15}",
+                    "points": [
+                      ["{81.55 - 0.1471 * max(d, 0)}", 52.34],
+                      ["{81.62 - 0.1225 * max(d, 0)}", 55.18],
+                      ["{81.85 - 0.098 * max(d, 0)}", 57.83],
+                      ["{82.36 - 0.0735 * max(d, 0)}", 60.16],
+                      ["{83.18 - 0.049 * max(d, 0)}", 62.12],
+                      ["{84.29 - 0.0245 * max(d, 0)}", 63.75],
+                      [85.56, 65.19]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "rope",
+                    "hidden": "{d > 15 || d < -15}",
+                    "points": [
+                      ["{81.55 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}", 52.34],
+                      [85.56, 65.19]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "rope",
+                    "hidden": "{d > 15 || d < -15}",
+                    "points": [
+                      ["{63.37 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}", 53.97],
+                      [59.63, 65.19]
+                    ]
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [0, 15.7],
+                      [4.5, 7.86],
+                      [20, 2.96],
+                      [42, 1],
+                      [63, 3.94],
+                      [79, 12.76],
+                      [91, 26.48],
+                      [100, 43.63],
+                      [100, 56.37],
+                      [91, 73.52],
+                      [79, 87.24],
+                      [63, 96.06],
+                      [42, 99],
+                      [20, 97.04],
+                      [4.5, 92.14],
+                      [0, 84.3]
+                    ],
+                    "style": {
+                      "fill-color": "#1c2733",
+                      "shadow-x": 2,
+                      "shadow-y": 3,
+                      "shadow-blur": 5,
+                      "shadow-opacity": 40
+                    },
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [4, 22.56],
+                      [8.07, 16.29],
+                      [22.1, 12.37],
+                      [42.01, 10.8],
+                      [61.02, 13.15],
+                      [75.5, 20.21],
+                      [86.36, 31.18],
+                      [94.5, 44.9],
+                      [94.5, 55.1],
+                      [86.36, 68.82],
+                      [75.5, 79.79],
+                      [61.02, 86.85],
+                      [42.01, 89.2],
+                      [22.1, 87.63],
+                      [8.07, 83.71],
+                      [4, 77.44]
+                    ],
+                    "style": { "fill-color": "#f7f1e0" },
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [27, 29],
+                      [30, 25],
+                      [53, 25],
+                      [56.5, 33],
+                      [56.5, 67],
+                      [53, 75],
+                      [30, 75],
+                      [27, 71]
+                    ],
+                    "style": { "fill-color": "#1c2733" },
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[30.5, 33], [45.5, 33], [45.5, 67], [30.5, 67]],
+                    "style": { "fill-color": "#30405a" },
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[49, 33], [53.5, 36], [53.5, 64], [49, 67]],
+                    "style": { "fill-color": "#f7f1e0" },
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "polygon",
+                    "style": { "fill-color": "#c5362a" },
+                    "points": [[43, 17], [47, 17], [47, 23], [43, 23]],
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "polygon",
+                    "style": { "fill-color": "#2f8a57" },
+                    "points": [[43, 77], [47, 77], [47, 83], [43, 83]],
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "line",
+                    "class": "hair",
+                    "points": [[9, 50], [24, 50]],
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "line",
+                    "class": "hair",
+                    "points": [[60, 50], [86, 50]],
+                    "at": {
+                      "x": "{74.47 - 0.1471 * max(d, 0) - 0.0468 * max(min(d, 0), -40)}",
+                      "y": 47.66
+                    },
+                    "width": "25.4%",
+                    "height": "16.36%"
+                  },
+                  {
+                    "type": "box",
+                    "class": ["ink", "{d < -15 ? 'fender_hit' : ''}"],
+                    "at": {
+                      "x": "{89.57 - (2.41 + 0.0468 * max(min(d, 0), -40)) / 2}",
+                      "y": 47.66
+                    },
+                    "width": "{(2.41 + 0.0468 * max(min(d, 0), -40)) * 1%}",
+                    "height": "{(6.07 - 0.0701 * max(min(d, 0), -40)) * 1%}"
+                  },
+                  {
+                    "type": "line",
+                    "class": "strain",
+                    "hidden": "{d >= -15}",
+                    "points": [[86.5, 43.46], [85.16, 40.89]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "strain",
+                    "hidden": "{d >= -15}",
+                    "points": [[87.43, 42.29], [86.63, 39.02]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "strain",
+                    "hidden": "{d >= -15}",
+                    "points": [[86.5, 51.87], [85.16, 54.44]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "strain",
+                    "hidden": "{d >= -15}",
+                    "points": [[87.43, 53.04], [86.63, 56.31]]
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "class": "word",
+                "at": [73.8, 84.11],
+                "hidden": "{d <= 100}",
+                "children": [
+                  {
+                    "type": "line",
+                    "class": "w_come",
+                    "points": [
+                      [21.7, 66.68],
+                      [19.99, 70.09],
+                      [18.04, 71.68],
+                      [16.04, 71.3],
+                      [14.16, 68.98],
+                      [12.58, 64.94],
+                      [11.43, 59.55],
+                      [10.84, 53.28],
+                      [10.84, 46.72],
+                      [11.43, 40.45],
+                      [12.58, 35.06],
+                      [14.16, 31.02],
+                      [16.04, 28.7],
+                      [18.04, 28.32],
+                      [19.99, 29.91],
+                      [21.7, 33.32]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_come",
+                    "points": [
+                      [46.4, 50],
+                      [46.12, 56.13],
+                      [45.31, 61.77],
+                      [44.04, 66.46],
+                      [42.4, 69.81],
+                      [40.53, 71.55],
+                      [38.59, 71.55],
+                      [36.72, 69.81],
+                      [35.08, 66.46],
+                      [33.81, 61.77],
+                      [33, 56.13],
+                      [32.72, 50]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_come",
+                    "points": [
+                      [32.72, 50],
+                      [33, 43.87],
+                      [33.81, 38.23],
+                      [35.08, 33.54],
+                      [36.72, 30.19],
+                      [38.59, 28.45],
+                      [40.53, 28.45],
+                      [42.4, 30.19],
+                      [44.04, 33.54],
+                      [45.31, 38.23],
+                      [46.12, 43.87],
+                      [46.4, 50]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_come",
+                    "points": [
+                      [55.4, 71.77],
+                      [55.4, 28.23],
+                      [62.96, 55.23],
+                      [70.52, 28.23],
+                      [70.52, 71.77]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_come",
+                    "points": [[89.24, 28.23], [79.52, 28.23], [79.52, 71.77], [89.24, 71.77]]
+                  },
+                  { "type": "line", "class": "w_come", "points": [[79.52, 50], [87.44, 50]] }
+                ]
+              },
+              {
+                "type": "shapes",
+                "class": "word",
+                "at": [73.8, 84.11],
+                "hidden": "{d > 100 || d <= 15}",
+                "children": [
+                  {
+                    "type": "line",
+                    "class": "w_slow",
+                    "points": [
+                      [20.34, 32.23],
+                      [19.01, 29.31],
+                      [17.28, 27.68],
+                      [15.42, 27.56],
+                      [13.66, 28.98],
+                      [12.25, 31.73],
+                      [11.39, 35.44],
+                      [11.19, 39.6],
+                      [11.68, 43.64],
+                      [12.79, 47],
+                      [14.38, 49.22],
+                      [16.21, 50]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_slow",
+                    "points": [
+                      [16.21, 50],
+                      [18.05, 50.78],
+                      [19.63, 53],
+                      [20.75, 56.36],
+                      [21.24, 60.4],
+                      [21.04, 64.56],
+                      [20.18, 68.27],
+                      [18.77, 71.02],
+                      [17.01, 72.44],
+                      [15.14, 72.32],
+                      [13.42, 70.69],
+                      [12.08, 67.77]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_slow",
+                    "points": [[29.47, 27.42], [29.47, 72.58], [38.8, 72.58]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_slow",
+                    "points": [
+                      [61.2, 50],
+                      [60.91, 56.36],
+                      [60.07, 62.21],
+                      [58.75, 67.07],
+                      [57.05, 70.54],
+                      [55.12, 72.35],
+                      [53.1, 72.35],
+                      [51.16, 70.54],
+                      [49.46, 67.07],
+                      [48.14, 62.21],
+                      [47.3, 56.36],
+                      [47.01, 50]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_slow",
+                    "points": [
+                      [47.01, 50],
+                      [47.3, 43.64],
+                      [48.14, 37.79],
+                      [49.46, 32.93],
+                      [51.16, 29.46],
+                      [53.1, 27.65],
+                      [55.12, 27.65],
+                      [57.05, 29.46],
+                      [58.75, 32.93],
+                      [60.07, 37.79],
+                      [60.91, 43.64],
+                      [61.2, 50]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_slow",
+                    "points": [
+                      [69.41, 27.42],
+                      [74.27, 72.58],
+                      [79.12, 40.97],
+                      [83.97, 72.58],
+                      [88.83, 27.42]
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "class": "word",
+                "at": [73.8, 84.11],
+                "hidden": "{d > 15 || d < -15}",
+                "children": [
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [24.75, 37.1],
+                      [23.38, 34.5],
+                      [21.68, 33.21],
+                      [19.88, 33.41],
+                      [18.23, 35.05],
+                      [16.95, 37.93],
+                      [16.22, 41.64],
+                      [16.15, 45.68],
+                      [16.73, 49.48],
+                      [17.9, 52.53],
+                      [19.48, 54.41],
+                      [21.27, 54.86]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [21.27, 54.86],
+                      [23.06, 55.31],
+                      [24.64, 57.19],
+                      [25.81, 60.24],
+                      [26.39, 64.04],
+                      [26.32, 68.08],
+                      [25.59, 71.79],
+                      [24.31, 74.67],
+                      [22.66, 76.32],
+                      [20.86, 76.51],
+                      [19.16, 75.22],
+                      [17.79, 72.62]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[33.03, 31.04], [44.88, 29.04]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[38.96, 30.04], [40.21, 73.48]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [66.7, 47.17],
+                      [66.6, 53.34],
+                      [65.96, 59.1],
+                      [64.82, 63.99],
+                      [63.28, 67.61],
+                      [61.47, 69.67],
+                      [59.53, 69.99],
+                      [57.61, 68.57],
+                      [55.88, 65.5],
+                      [54.48, 61.04],
+                      [53.51, 55.56],
+                      [53.05, 49.48]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [53.05, 49.48],
+                      [53.15, 43.32],
+                      [53.8, 37.56],
+                      [54.93, 32.67],
+                      [56.47, 29.05],
+                      [58.28, 26.99],
+                      [60.23, 26.66],
+                      [62.14, 28.09],
+                      [63.87, 31.16],
+                      [65.28, 35.61],
+                      [66.25, 41.1],
+                      [66.7, 47.17]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [74.87, 67.62],
+                      [73.61, 24.18],
+                      [78.1, 23.42],
+                      [79.78, 23.85],
+                      [81.3, 25.64],
+                      [82.47, 28.57],
+                      [83.16, 32.3],
+                      [83.27, 36.38],
+                      [82.81, 40.3],
+                      [81.82, 43.61],
+                      [80.42, 45.89],
+                      [78.78, 46.88],
+                      [74.29, 47.64]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_frame",
+                    "points": [
+                      [92.11, 4.07],
+                      [94.14, 5.03],
+                      [95.71, 8.31],
+                      [96.38, 13.05],
+                      [98.06, 70.97],
+                      [97.66, 75.89],
+                      [96.3, 79.67],
+                      [94.34, 81.3],
+                      [7.89, 95.93],
+                      [5.86, 94.97],
+                      [4.29, 91.69],
+                      [3.62, 86.95],
+                      [1.94, 29.03],
+                      [2.34, 24.11],
+                      [3.7, 20.33],
+                      [5.66, 18.7]
+                    ]
+                  },
+                  { "type": "line", "class": "w_frame", "points": [[5.66, 18.7], [92.11, 4.07]] },
+                  {
+                    "type": "line",
+                    "class": "w_frame2",
+                    "points": [
+                      [91.74, 8.58],
+                      [93.1, 9.22],
+                      [94.14, 11.41],
+                      [94.59, 14.57],
+                      [96.19, 70.08],
+                      [95.93, 73.35],
+                      [95.02, 75.87],
+                      [93.72, 76.96],
+                      [8.26, 91.42],
+                      [6.9, 90.78],
+                      [5.86, 88.59],
+                      [5.41, 85.43],
+                      [3.81, 29.92],
+                      [4.07, 26.65],
+                      [4.98, 24.13],
+                      [6.28, 23.04]
+                    ]
+                  },
+                  { "type": "line", "class": "w_frame2", "points": [[6.28, 23.04], [91.74, 8.58]] },
+                  {
+                    "type": "repeat",
+                    "count": 26,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "void",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{9 + 82 * rand(i * 7 + 1)}",
+                          "y": "{18 + 64 * rand(i * 11 + 2)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 12,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "void",
+                        "width": 3,
+                        "height": 2,
+                        "at": {
+                          "x": "{9 + 82 * rand(i * 7 + 51)}",
+                          "y": "{18 + 64 * rand(i * 11 + 52)}"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "class": "word",
+                "at": [73.8, 84.11],
+                "hidden": "{d >= -15}",
+                "children": [
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [23.71, 53.64],
+                      [23.15, 34.33],
+                      [27.14, 33.66],
+                      [28.75, 34.12],
+                      [30.16, 35.99],
+                      [31.15, 38.97],
+                      [31.58, 42.61],
+                      [31.37, 46.36],
+                      [30.56, 49.64],
+                      [29.27, 51.96],
+                      [27.7, 52.96],
+                      [23.71, 53.64]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [23.71, 53.64],
+                      [24.31, 74.56],
+                      [28.63, 73.83],
+                      [30.39, 72.73],
+                      [31.84, 70.2],
+                      [32.75, 66.64],
+                      [32.99, 62.58],
+                      [32.52, 58.64],
+                      [31.41, 55.41],
+                      [29.83, 53.4],
+                      [28.03, 52.91],
+                      [23.71, 53.64]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[40.27, 71.86], [46.09, 30.45], [54.24, 69.49]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[42.54, 57.73], [51.18, 56.27]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [
+                      [71.19, 61.9],
+                      [69.7, 65.32],
+                      [67.94, 67.09],
+                      [66.08, 67.05],
+                      [64.29, 65.2],
+                      [62.72, 61.72],
+                      [61.52, 56.91],
+                      [60.8, 51.22],
+                      [60.62, 45.16],
+                      [61.01, 39.28],
+                      [61.92, 34.11],
+                      [63.27, 30.14],
+                      [64.94, 27.7],
+                      [66.79, 27.04],
+                      [68.63, 28.2],
+                      [70.3, 31.08]
+                    ]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[79.01, 24.88], [80.18, 65.11]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[88.66, 23.25], [79.71, 49.02]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_stamp",
+                    "points": [[82.83, 41.21], [90.15, 63.42]]
+                  },
+                  {
+                    "type": "line",
+                    "class": "w_frame",
+                    "points": [
+                      [92.11, 4.07],
+                      [94.14, 5.03],
+                      [95.71, 8.31],
+                      [96.38, 13.05],
+                      [98.06, 70.97],
+                      [97.66, 75.89],
+                      [96.3, 79.67],
+                      [94.34, 81.3],
+                      [20.52, 93.79],
+                      [2.78, 57.99],
+                      [18.29, 16.56],
+                      [92.11, 4.07]
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 26,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "void",
+                        "width": 2,
+                        "height": 2,
+                        "at": {
+                          "x": "{9 + 82 * rand(i * 7 + 1)}",
+                          "y": "{18 + 64 * rand(i * 11 + 2)}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 12,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": "void",
+                        "width": 3,
+                        "height": 2,
+                        "at": {
+                          "x": "{9 + 82 * rand(i * 7 + 51)}",
+                          "y": "{18 + 64 * rand(i * 11 + 52)}"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "at": [75.4, 14.02],
+                "width": "45.99%",
+                "align": "end",
+                "gap": 2,
+                "children": [
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "align": "end",
+                    "justify": "end",
+                    "gap": "1mm",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "{fixed(abs(d), 0)}",
+                        "reserve": "400",
+                        "style": {
+                          "font": "numeral",
+                          "color": "#1c2733",
+                          "text-align": "end",
+                          "when": { "wide": { "font": "display" } }
+                        }
+                      },
+                      {
+                        "type": "label",
+                        "style": { "font": "body", "color": "#56616b" },
+                        "text": "cm",
+                        "margin-bottom": 6
+                      }
+                    ]
+                  },
+                  {
+                    "type": "col",
+                    "align": "end",
+                    "when": { "compact": { "hidden": true } },
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "capg",
+                        "text": "to the mark · way on",
+                        "hidden": "{d <= 100}"
+                      },
+                      {
+                        "type": "label",
+                        "class": "capg",
+                        "text": "to the mark · lines ready",
+                        "hidden": "{d > 100 || d <= 15}"
+                      },
+                      {
+                        "type": "label",
+                        "class": "capg",
+                        "text": "on the mark · made fast",
+                        "hidden": "{d > 15 || d < -15}"
+                      },
+                      {
+                        "type": "label",
+                        "class": "capg",
+                        "text": "past the mark · fender pressed",
+                        "hidden": "{d >= -15}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "style": {
+          "background-color": "#f1e8d0",
+          "gradient-to": "#e3d6b4",
+          "gradient-shape": "radial",
+          "fill-grain": 4,
+          "fill-seed": 5,
+          "fill-dither": true,
+          "shadow-y": 3,
+          "shadow-blur": "2mm",
+          "shadow-opacity": 75
+        }
+      }
+    ]
+  }
+}

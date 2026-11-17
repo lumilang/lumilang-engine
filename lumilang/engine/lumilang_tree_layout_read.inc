@@ -1,7 +1,7 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a bound percent's
- * hundredths and px, a border's inset, a label's alignment, lines, overflow and reserved width, an image's fit, a grid's
- * columns and a child's cell and margins, kept in a block beside the records that state one. Included by
- * lumilang_tree.inc ahead of the build. */
+ * hundredths and px, a border's inset, a label's lines, overflow and reserved width, an image's fit, a grid's columns,
+ * a child's cell and margins and a two-way scroller's other axis, kept in a block beside the records that state one; a
+ * label's alignment, on its record. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -18,16 +18,21 @@ typedef struct tree_lay {
     int16_t pct100[2];    /* width, height: a bound percent in hundredths but a bare 100 %; 0: none (a written one is its spec) */
     int16_t px[2];        /* values: the px a bound size adds to its percent ("50% - 8"); 0 on a written one */
     uint8_t flags;        /* TL_* */
-    uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
     uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
     uint8_t place;        /* a grid's `justify` and `align` as its children's alignment in a cell: x | y << 2 */
     uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
-    uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
-    uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
-    uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
-    int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
+    union {               /* by kind: a label's or an image's, or a container's */
+        struct {
+            uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
+            uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
+            uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
+            int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
+        };
+        tree_scroll_t other;      /* a two-way scroller's axis its slot does not hold */
+    };
     int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
 } tree_lay_t;
+_Static_assert(sizeof(tree_lay_t) == 32, "a block's index scales by a shift, not a multiply");
 
 static const tree_lay_t *tree_lay(const tree_node_t *r) { return record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1] : NULL; }
 
@@ -38,8 +43,37 @@ static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
     return horizontal ? tree_margin(r, 3) + tree_margin(r, 1) : tree_margin(r, 0) + tree_margin(r, 2);
 }
 
-/* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
-static bool tree_floats(const tree_node_t *r) { return record_get_layout(r) && (s_tree.lay[record_get_layout(r) - 1].flags & TL_AT); }
+/* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING); in place where
+ * a leaf asks (tree_rest()), else one copy (tree_floats()). */
+LUMIV_INLINE bool tree_floats_in_place(const tree_node_t *record) { return record_get_layout(record) && (s_tree.lay[record_get_layout(record) - 1].flags & TL_AT); }
+static bool tree_floats(const tree_node_t *record) { return tree_floats_in_place(record); }
+
+static bool tree_scrolls(const tree_node_t *record) { return record->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
+static bool tree_scrolls_both(const tree_node_t *record) { return (record->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y); }
+
+/* The axis a scroller's slot holds, which a drag moves: across where it scrolls across, else down; a two-way one's
+ * is the axis it was last dragged along (tree_scroll_axis()), the other kept in its block (tree_layout_read()):
+ * TREE_SLOT_ACROSS on its justify, which tree_spacing() sets with TF_SCROLL_X. */
+static bool tree_scroll_down(const tree_node_t *record)
+{
+    return !(record->justify & TREE_SLOT_ACROSS);
+}
+
+/* A two-way scroller's offset and content length on the axis its slot does not hold. */
+static tree_scroll_t *tree_other(const tree_node_t *record) { return &s_tree.lay[record_get_layout(record) - 1].other; }
+
+/* A scroller's offset and content length across (`down` false) or down, on an axis it scrolls. */
+LUMIV_INLINE tree_scroll_t *tree_axis(const tree_node_t *record, bool down)
+{
+    return tree_scroll_down(record) == down ? (tree_scroll_t *) &record->slot.scroller : tree_other(record);
+}
+
+/* How far a scroller's offsets move its content box across and down. */
+static lv_point_t tree_scroll_shift(const tree_node_t *record)
+{
+    int32_t slot = record_get_scroll(record), other = tree_scrolls_both(record) ? tree_other(record)->scroll : 0;
+    return tree_scroll_down(record) ? (lv_point_t) { other, slot } : (lv_point_t) { slot, other };
+}
 
 /* motion: whether the record is a routed line: over its parent's content, out of its flow, cells and measure, as
  * build_line_route() takes the line's object out of the layout at all of its parent. */
@@ -113,24 +147,22 @@ static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 /* @cost O(classes) per node; as tree_length */
 static void tree_border_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    int32_t border = tree_length(context, node, LUMIK_BORDER_WIDTH, 0);   /* read under a hairline too: a width from a param marks the record */
+    int32_t border = tree_length(context, node, LUMIK_BORDER_WIDTH, record->kind == TK_INPUT);   /* read under a hairline too: a width from a param marks the record; a field's edge is 1 px */
     record_set_border(record, (uint8_t) (tree_hairline(record) ? LUMILANG_PX(1) : tree_clamp(0, border, UINT8_MAX)));
 }
 
-/* The border, and `text-align` on a label, which places its text in a box wider than it. False: no room for its block. */
+/* The border, and `text-align` on a label, which places its text in a box wider than it: kept in the label's `justify`,
+ * which places no children. */
 /* @cost O(classes) per node; as tree_length */
-static bool tree_box_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+static void tree_box_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    tree_border_read(c, r, node);
-    lumiv_t align = r->kind == TK_LABEL ? P(c, node, LUMIK_TEXT_ALIGN) : lumiv_none();
-    if (!lumiv_is_str(align)) return true;
-    tree_lay_t *lay = tree_lay_make(r);
-    if (!lay) return false;
-    lay->text_align = (uint8_t) text_align_of(align);
-    return true;
+    tree_border_read(context, record, node);
+    if (record->kind != TK_LABEL) return;
+    lumiv_t align = P(context, node, LUMIK_TEXT_ALIGN);
+    record_set_justify(record, (uint8_t) (lumiv_is_str(align) ? text_align_of(align) : LV_TEXT_ALIGN_AUTO));
 }
 
-static lv_text_align_t tree_text_align(const tree_node_t *r) { return record_get_layout(r) ? (lv_text_align_t) s_tree.lay[record_get_layout(r) - 1].text_align : LV_TEXT_ALIGN_AUTO; }
+static lv_text_align_t tree_text_align(const tree_node_t *record) { return (lv_text_align_t) record_get_justify(record); }
 
 /* `max-lines` and `text-overflow` on a label, build_label_text()'s reading by its label_lines_of() and
  * label_mode_of(); one line with an ellipsis, the default, needs no block. False: no room for its block. */
@@ -264,7 +296,8 @@ static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, const char 
 /* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
 static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, const lumiv_t size[2])
 {
-    if (!tree_box_read(c, r, node)) return false;
+    tree_box_read(c, r, node);
+    if (tree_scrolls_both(r) && !tree_lay_make(r)) return false;   /* a two-way scroller's other axis */
     tree_reserve_read(c, r, node);
     if (!tree_at_read(c, r, node, pkind) || !tree_route_read(c, r, node)
         || !tree_overflow_read(c, r, node) || !tree_fit_read(c, r, node)) return false;

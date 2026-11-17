@@ -16,28 +16,26 @@ static void tree_image(tree_node_t *r)
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, h) : IMAGE_SIDE);
 }
 
-/* A stated bound on a size, else `dflt`, held to int16. */
-static int16_t tree_bound(lumiv_t v, int32_t dflt)
-{
-    int32_t px = lumiv_ok(v) ? size_of(v, dflt) : dflt;
-    return (int16_t) tree_clamp(0, px, INT16_MAX);
-}
-
 /* `min_*` and `max_*`: a floor and a ceiling on a worked-out size. */
 static void tree_bounds(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    record_set_min_width(r, tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0));
-    record_set_min_height(r, tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0));
-    record_set_max_width(r, tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX));
-    record_set_max_height(r, tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX));
+    record_set_min_width(r, tree_size_spec(P(c, node, LUMIK_MIN_WIDTH), 0));
+    record_set_min_height(r, tree_size_spec(P(c, node, LUMIK_MIN_HEIGHT), 0));
+    record_set_max_width(r, tree_size_spec(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX));
+    record_set_max_height(r, tree_size_spec(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX));
 }
 
 /* `grow` as a flex weight along the parent's flow; `fill` along it is a weight of 1, as is a spacer's. */
 static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     lumiv_t grow = P(c, node, LUMIK_GROW);
-    bool fills = (pkind == TK_ROW ? r->w_spec : r->h_spec) == TS_FILL;
-    int32_t weight = lumiv_ok(grow) ? lumiv_int(grow, 0) : fills;
+    int16_t *along = pkind == TK_ROW ? &r->w_spec : &r->h_spec;
+    bool fills = *along == TS_FILL;
+    int32_t weight = fills;
+    if (lumiv_ok(grow)) {   /* only a stated grow can take a fill's weight away */
+        weight = lumiv_int(grow, 0);
+        if (fills && !weight && r->kind != TK_SPACER && (pkind == TK_ROW || pkind == TK_COL)) *along = TS_HUG;   /* `grow: 0` on a fill: it hugs */
+    }
     record_set_grow(r, (uint8_t) tree_clamp(0, weight, 255));
     if (r->kind == TK_SPACER && fills) record_set_grow(r, 1);
 }
@@ -69,14 +67,18 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, lumiv_
 /* @cost O(classes) per node; as tree_length */
 static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    record_set_padding(r, tree_length(c, node, LUMIK_PADDING, 0));
+    int32_t inset = r->kind == TK_INPUT ? mm_milli_px(1500) : 0;   /* controls: a field's 1.5 mm */
+    record_set_padding(r, tree_length(c, node, LUMIK_PADDING, inset));
     record_set_gap(r, tree_length(c, node, LUMIK_GAP, s_tree.theme_gap));
     record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), ALIGN_START));
     record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
     if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
     int voc = lumiv_vocab(scroll);
-    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_X;
+    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) {   /* its slot starts across */
+        r->flags |= TF_SCROLL_X;
+        r->justify |= TREE_SLOT_ACROSS;
+    }
     if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_Y;
     if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
 }
@@ -193,25 +195,30 @@ static int tree_rows_listed(ctx_t *context, const tree_node_t *record, lumiv_t n
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
  * the window's most (virt_window()), a wrapping list's every item (virt_clamp() keeps its window whole); 0 for an empty
- * one. -1, named: a ninth list on one tree, or one in a hidden part. */
-/* @cost O(reasons x len) per list; as tree_reason_once; bounded: 8 slots looked at first */
+ * one. -1, named: a ninth list on one tree, one in a hidden part, or no memory for its window. */
+/* @cost O(reasons x len) per list; as tree_reason_once; one realloc of the tree's windows a list */
 static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed, bool wrap)
 {
     bool paged;
     int margin, max = each_params(each, &paged, &margin);
-    tree_virt_t *v = NULL;
-    for (int list = 0; list < LUMILANG_VIRT_MAX && !v; list++)
-        if (!s_tree_virt[list].tree) v = &s_tree_virt[list];
-    if (!v || s_tree_tried.record || s_tree_showing) {   /* a part hidden at the build is tried and dropped, then read anew at its first show */
-        tree_reason_once("key", v ? "each=hidden" : "each=lists");
+    bool full = s_tree.virt_count >= LUMILANG_VIRT_MAX;
+    if (full || s_tree_tried.record || s_tree_showing) {   /* a part hidden at the build is tried and dropped, then read anew at its first show */
+        tree_reason_once("key", full ? "each=lists" : "each=hidden");
         return -1;
     }
+    tree_virt_t *v = lumilang_realloc(s_tree.virt, sizeof *v * (s_tree.virt_count + 1u));
+    if (!v) {
+        tree_refused("memory");
+        return -1;
+    }
+    s_tree.virt = v;
+    v += s_tree.virt_count++;
     if (listed > max) {
         c->rep->truncated += listed - max;
         LUMILOG(W, 225, "each: %d item(s) past limit %d were dropped", listed - max, max);
     }
     int items = LV_MIN(listed, max);
-    *v = (tree_virt_t) { .tree = s_tree_now, .record = at, .slots = (uint16_t) (wrap ? items : LV_MIN(items, virt_window(margin))),
+    *v = (tree_virt_t) { .record = at, .slots = (uint16_t) (wrap ? items : LV_MIN(items, virt_window(margin))),
                          .wrap = wrap, .ipl = 1, .pub = { .paged = paged, .items = items, .margin = margin } };
     return v->slots;
 }
@@ -330,8 +337,8 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
 
 /* Record `record`'s key buckets (not 0): one in its byte, several in a slot of the tree's key sets, which every record
  * reading the same buckets shares (a repeat's instances read alike: one slot, not one each), a record older than the
- * shown page only one before its mark; with no slot left or no memory, every bucket from then on (a later patch may
- * read fewer keys than its build did). */
+ * shown page only one before its mark; with no such slot, no slot left or no memory, every bucket from then on (a later
+ * patch may read fewer keys than its build did). */
 /* @cost O(sets) per call; sets < UINT8_MAX - TREE_KEYS_SLOT (223); bounded: the newest first, where a run's last instance left it */
 static void record_set_keys(tree_node_t *record, uint32_t keys)
 {
@@ -340,12 +347,12 @@ static void record_set_keys(tree_node_t *record, uint32_t keys)
         return;
     }
     uint16_t page = s_tree.page, at = (uint16_t) (record - s_tree.n);
-    bool own = at >= s_tree.page_mark.mark.count || at + 1u == page;
-    uint16_t slot = page && !own ? s_tree.page_mark.key_sets : s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
+    bool older = page && at < s_tree.page_mark.mark.count && at + 1u != page;   /* its slot past the mark would go with the page's cut */
+    uint16_t slot = older ? s_tree.page_mark.key_sets : s_tree.key_set_count;
     while (slot && s_tree.key_sets[slot - 1] != keys) slot--;
     if (!slot) {
-        uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
-        s_tree.page = own ? page : 0;   /* the page's own slot goes with its cut; an older record's ends the page */
+        uint32_t *kept = !older && s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
+        s_tree.page = page;   /* the page's own slot goes with its cut */
         if (!kept) {
             record->keys = UINT8_MAX;
             return;
@@ -385,7 +392,7 @@ LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16
     s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
     if (!tree_hidden(context, r, node) || parent == TREE_NONE || s_tree_trial)
         return tree_read(context, at, node, parent_kind) && tree_children(context, at, node) ? at : -1;
-    if (s_tree_showing) {   /* under a part first shown: the build's trial read it */
+    if (s_tree_showing || r->bound & TREE_UNBUILT) {   /* under a part first shown, whose build's trial read it; a page the build shows last */
         r->bound = (uint16_t) (TREE_UNBUILT | (s_param_read ? TREE_READS_PARAM : 0u));   /* what its `hidden` read */
         return at;
     }

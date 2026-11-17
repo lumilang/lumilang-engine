@@ -52,8 +52,8 @@ typedef struct {
     lv_color_t color, ground, ground_far;   /* `ground` at the row's two ends along the ground's ramp */
     int parent, depth;
     int cols, span;   /* a grid's columns, a grid child's span; 0 none */
-    int scroll_at, scroll_max;   /* a scroller's offset along `scroll` and the farthest it goes */
-    bool down_still;  /* `scroll` "xy" on a row, which scrolls along its flow alone: down it 0 and no room */
+    int scroll_at, scroll_max;   /* a scroller's offset along `scroll`'s first axis and the farthest it goes */
+    int down_at, down_max;       /* its offset down and the farthest it goes there; 0 where it does not scroll down */
     bool hidden, clickable, enabled, checked, pressed, grounded;
     bool focused, edited, dragging;   /* the keypad's focus is on it, its value is being edited, a drag has it */
     int ring;         /* the focus ring's width while it shows, as an object's row has it; 0 none */
