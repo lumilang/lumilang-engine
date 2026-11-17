@@ -237,7 +237,7 @@ static lv_color_t tree_border_color(const tree_node_t *r)
     if (r->kind == TK_INPUT && (r->state & TST_EDITED)) return token_by_id(LUMIVV_ACCENT);
     if (paint && (paint->flags & TP_BORDER_COLOR)) return paint->border;
     if ((paint && (paint->flags & TP_HAIRLINE)) || r->kind == TK_INPUT) return token_by_id(LUMIVV_OUTLINE);
-    return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_color_black();
+    return tree_card(r) ? TREE_CARD_EDGE : lv_color_black();
 }
 
 /* Arc record `record`'s hosted block, which keeps its lit and unlit strokes; NULL for any other record. */
@@ -701,7 +701,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     look_node_t one = { .image = r->kind == TK_IMAGE, .arc = r->kind == TK_ARC };
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
-    if (s_n_scr_entry && !colored && tree_card(r)) record_set_background(r, tree_card_look(LV_STYLE_BG_COLOR).color);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
+    if (s_n_scr_entry && !colored && tree_card(r)) record_set_background(r, TREE_CARD_FILL);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
     return r->kind == TK_SLIDER ? 2 : r->kind == TK_BUTTON;
 }

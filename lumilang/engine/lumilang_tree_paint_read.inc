@@ -85,12 +85,9 @@ static lv_color_t tree_color_down(const tree_node_t *record)
     return checked ? lv_color_white() : record_get_color(record);
 }
 
-/* The card's colours and border order (s_box): white under a grey border drawn over the children. */
-static lv_style_value_t tree_card_look(lv_style_prop_t property)
-{
-    if (property == LV_STYLE_BORDER_POST) return (lv_style_value_t) { .num = 1 };
-    return (lv_style_value_t) { .color = lv_color_hex(property == LV_STYLE_BG_COLOR ? 0xFFFFFF : 0xE0E0E0) };
-}
+/* The card's colours (s_box): white under a grey border, drawn over the children. */
+#define TREE_CARD_FILL lv_color_hex(0xFFFFFF)
+#define TREE_CARD_EDGE lv_color_hex(0xE0E0E0)
 
 /* A look's `border-color` laid over the record (tlook_field_set). */
 static void tree_border_set(tree_node_t *record, lv_color_t color)
@@ -182,7 +179,7 @@ static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_pai
     lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record_get_background_opacity(record);
     if (lumiv_ok(read->opacity) && !read->coloured && (record->kind == TK_ARC || record->kind == TK_LABEL)) box_opacity = LV_OPA_TRANSP;   /* an arc's or a label's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
     else if (lumiv_ok(read->opacity) && !read->coloured && !tree_control(record))
-        record_set_background(record, tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2));
+        record_set_background(record, tree_card(record) ? TREE_CARD_FILL : token_by_id(LUMIVV_SURFACE_2));
 #if LUMILANG_FILL
     if (read->keys.fill) {
         paint_settle_in(context, read->keys.fill, lumiv_ok(read->opacity) ? box_opacity : LV_OPA_COVER);
