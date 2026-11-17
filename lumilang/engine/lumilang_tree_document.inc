@@ -661,8 +661,12 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
         return false;
     }
     if (record_get_look(&s_tree.n[at]) && !grown) tlook_binds(c, &s_tree.n[at], now);
-    for (uint16_t added = records; added < s_tree.count; added++)
-        if (record_get_look(&s_tree.n[added])) tlook_binds(c, &s_tree.n[added], now);
+    for (uint16_t added = records; added < s_tree.count; added++) {
+        if (!record_get_look(&s_tree.n[added])) continue;
+        uint32_t noted = tree_keys_open();   /* the keys a look reads are its record's, not the page's that shows */
+        tlook_binds(c, &s_tree.n[added], now);
+        tree_keys_close(added, noted);
+    }
     tree_focus_shown(c, at, records);   /* focus: the stops among what came */
     return true;
 }
@@ -736,6 +740,10 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     lumiv_t size[2];
     tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
+    if ((r->flags ^ was.flags) & (TF_SCROLL_X | TF_SCROLL_Y)) {
+        tree_scroll_off(r);
+        if (r->kind == TK_BUTTON) memset(&r->slot, 0, sizeof r->slot);   /* a button's slot turns between its scroller and an empty caption */
+    }
     if (tree_scrolls_both(r)) r->justify = (uint8_t) ((r->justify & ~TREE_SLOT_ACROSS) | (was.justify & TREE_SLOT_ACROSS));   /* the axis its slot holds */
     if (boxed) tree_repaint(c, r, node);
     if (!tree_layout_read(c, r, node, pkind, size)) return false;
@@ -1183,7 +1191,7 @@ static void tree_patch_one(lumiv_t was)
     lumiv_t state = context.state;   /* the pass's own: the screen and a sheet hold it from the pass's start */
     surface_classes(context.active);   /* a key a `when` patches is read patched, as the build read it */
     uint32_t now = lv_tick_get();
-    bool woke = tree_page_leave(c), relayout = woke;   /* what lies past a page that went is read as past one that hid */
+    bool relayout = tree_page_leave(c), woke = false;   /* a page that went leaves no record to wake: only a hide in the walk wakes the rest */
     uint16_t records = s_tree.count, looks = s_tree.n_look, pages = 0;
     for (uint16_t step = 0, at; (at = tree_walk_at(step, records, &pages)) != TREE_NONE; step++) {
         if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;

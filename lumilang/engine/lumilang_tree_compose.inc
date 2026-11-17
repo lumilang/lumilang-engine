@@ -210,16 +210,11 @@ static void tree_copy_draw(lv_layer_t *layer)
     tree_draw(layer, s_tree_copy.context, s_tree_copy.record, s_tree_copy.box, (tree_recolor_t) { 0 });
 }
 
-/* tree_draw()'s question: record `at` drawn from its copy over `box`, made now if it is due (surf_show), the blit under
- * the darken `above` it as a layer's recolour. False: it draws directly, which it does while a copy is being drawn,
- * under an opacity from above (each part blends alone there), and once the store refused it: a layer of its own, no
- * one plain colour under it, or no room, told once by its id. */
-/* @cost O(depth x siblings x tracks + w x h + tasks) per draw; as tree_copy_ground, tlook_fade and surf_show */
-/* @lv-obj-del CA1 surf_redraw,surf_object_shown: lv_obj_get_coords lv_obj_redraw lv_obj_refr*2 -> tree_copy_shown */
-static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
-                            const lv_area_t *here, lv_color32_t above)
+/* Out of line: inlined, its id and ground would widen every level of tree_draw()'s recursion. */
+/* @cost O(depth x siblings x tracks + w x h + tasks) per draw; as tree_copy_shown */
+static TREE_LEAF bool tree_copy_show(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
+                                     const lv_area_t *here, lv_color32_t above)
 {
-    if (!s_tree.copy_count || s_surf_filling) return false;
     int found = tree_side_of(s_tree.copy, sizeof *s_tree.copy, s_tree.copy_count, at);
     surf_t *surface = found < 0 ? NULL : &s_tree.copy[found].surface;
     const tree_node_t *record = &s_tree.n[at];
@@ -244,6 +239,18 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
         surf_tell(id[0] ? id : "(no id)", &ground, box);
     }
     return shown;
+}
+
+/* tree_draw()'s question: record `at` drawn from its copy over `box`, made now if it is due (surf_show), the blit under
+ * the darken `above` it as a layer's recolour. False: it draws directly, which it does while a copy is being drawn,
+ * under an opacity from above (each part blends alone there), and once the store refused it: a layer of its own, no
+ * one plain colour under it, or no room, told once by its id. */
+/* @cost O(depth x siblings x tracks + w x h + tasks) per draw; as tree_copy_ground, tlook_fade and surf_show */
+/* @lv-obj-del CA1 surf_redraw,surf_object_shown: lv_obj_get_coords lv_obj_redraw lv_obj_refr*2 -> tree_copy_shown */
+static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
+                            const lv_area_t *here, lv_color32_t above)
+{
+    return s_tree.copy_count && !s_surf_filling && tree_copy_show(layer, context, at, box, reach, here, above);
 }
 
 #else

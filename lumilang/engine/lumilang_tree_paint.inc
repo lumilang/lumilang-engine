@@ -124,7 +124,7 @@ static bool tree_scrollbar_across(const tree_node_t *record, const tree_scroll_t
 {
     int32_t content = axis->extent + record_get_side_padding(record, 1) + record_get_side_padding(record, 3);
     if (content <= record->w) return false;
-    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
+    int32_t space = tree_bar_space(record), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     int32_t length = LV_MIN(LV_MAX((record->w - 2 * space) * record->w / content, LV_DPX(10)), record->w);
     int32_t room = record->w - 2 * space - length, right = content - record->w - axis->scroll;
     int32_t x = record->x + space + room - lumim_scale_truncated(room, right, content - record->w);
@@ -146,7 +146,8 @@ static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *
         lv_draw_rect_dsc_t paint;
         lv_draw_rect_dsc_init(&paint);
         paint.bg_color = token_by_id(LUMIVV_MUTED);
-        paint.bg_opa = tree_bar_opacity(record, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
+        lv_opa_t rest = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70;
+        paint.bg_opa = record->kind == TK_BUTTON ? rest : tree_bar_opacity(record, rest);   /* a button's object takes no theme scrolled bar */
         if (!down) paint.bg_opa = tlook_fade(record, paint.bg_opa);
         paint.radius = LV_RADIUS_CIRCLE;
         lv_draw_rect(layer, &paint, &bar);
@@ -281,7 +282,9 @@ static TREE_LEAF void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_ar
 {
     const tree_node_t *record = &s_tree.n[at];
     if (record->kind == TK_LABEL) tree_draw_text(layer, record, box, false, recolor);
-    else if (record->kind == TK_BUTTON) tree_draw_text(layer, record, box, true, recolor);
+    else if (record->kind == TK_BUTTON) {
+        if (!record_scrolls(record)) tree_draw_text(layer, record, box, true, recolor);
+    }
     else if (tree_valued(record)) tree_draw_reading(layer, record, box, recolor);
     else if (record->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(recolor.color, recolor.opa), tlook_layer_opa(layer, record));   /* compose: under its ancestors' opacity */
     else if (TK_SHAPE_KIND(record->kind)) tree_draw_line(layer, at, lv_color_to_32(recolor.color, recolor.opa));   /* shapes */
@@ -375,6 +378,13 @@ static inline void tree_draw_over(lv_layer_t *layer, uint16_t at, const tree_nod
     if (tree_focus_ringed(at)) tree_draw_ring_band(layer, at, box);   /* focus: the ring's paper band on 1-bit glass */
 }
 
+/* focus: the keypad's ring under what its kind draws, for a ringed record only; its descriptor stays out of line. */
+/* @cost O(nodes x depth) per draw of the focused record that paints nothing, else O(1); as tree_draw_ring */
+static inline void tree_draw_ring_if_ringed(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, tree_recolor_t rc)
+{
+    if (tree_focus_ringed(at)) tree_draw_ring(layer, at, box, grow, tree_recolored(token_by_id(LUMIVV_FG), rc));
+}
+
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_kind */
@@ -396,7 +406,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     int32_t box_grow = r->kind == TK_SLIDER ? 0 : grow;   /* looks: a slider's press look grows its knob alone */
     if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, box_grow, rc);
-    tree_draw_ring(layer, at, &box, box_grow, tree_recolored(token_by_id(LUMIVV_FG), rc));   /* focus: the keypad's ring */
+    tree_draw_ring_if_ringed(layer, at, &box, box_grow, rc);
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
     if (container) {

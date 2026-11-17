@@ -144,7 +144,7 @@ static const tree_node_t *tree_enter_of_host(const void *hosted, tree_t **was)
     return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
 }
 
-/* A hosted group's box: its record `r`'s, and that inside its padding. */
+/* A hosted group's box: its record `r`'s, and that inside its padding and a scroller's lane. */
 /* @lv-obj-del FH1 tree_group_coords_in.arm: lv_obj_get_content_coords lv_obj_get_coords -> none */
 static void tree_group_coords_in(const tree_node_t *r, lv_area_t *outer, lv_area_t *content)
 {
@@ -152,7 +152,7 @@ static void tree_group_coords_in(const tree_node_t *r, lv_area_t *outer, lv_area
     if (r) tree_area(r, &box);
     if (outer) *outer = box;
     int32_t padding = r ? record_get_padding(r) : 0;
-    if (content) *content = (lv_area_t) { box.x1 + padding, box.y1 + padding, box.x2 - padding, box.y2 - padding };
+    if (content) *content = (lv_area_t) { box.x1 + padding, box.y1 + padding, box.x2 - (r ? record_get_side_padding(r, 1) : 0), box.y2 - (r ? record_get_side_padding(r, 2) : 0) };   /* a scroller's lane narrows it */
 }
 
 /* A hosted group's repaint: the area cut by its record's box and every ancestor's, nothing while one
