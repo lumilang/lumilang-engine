@@ -76,6 +76,7 @@ typedef struct {
     uint16_t parent, first, next;      /* record indexes; TREE_NONE: none */
     uint8_t kind, flags, justify, align;
     int16_t w_spec, h_spec;            /* TS_* or px */
+    /* a bound that is a percent holds a size spec's code, which tree_limit() reads */
     int16_t min_w, min_h, max_w, max_h;   /* a floor and a ceiling on a worked-out size; 0 and INT16_MAX unstated */
     int16_t x, y, w, h;                /* the box on the screen, scroll applied */
     int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_side_padding) */
@@ -214,13 +215,13 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 #define record_set_justify(record, value) ((record)->justify = (value))
 #define record_get_align(record) ((record)->align)
 #define record_set_align(record, value) ((record)->align = (value))
-#define record_get_min_width(record) ((record)->min_w)
+#define record_get_min_width(record) tree_limit((record), true, false)
 #define record_set_min_width(record, value) ((record)->min_w = (value))
-#define record_get_min_height(record) ((record)->min_h)
+#define record_get_min_height(record) tree_limit((record), false, false)
 #define record_set_min_height(record, value) ((record)->min_h = (value))
-#define record_get_max_width(record) ((record)->max_w)
+#define record_get_max_width(record) tree_limit((record), true, true)
 #define record_set_max_width(record, value) ((record)->max_w = (value))
-#define record_get_max_height(record) ((record)->max_h)
+#define record_get_max_height(record) tree_limit((record), false, true)
 #define record_set_max_height(record, value) ((record)->max_h = (value))
 /* The scrollbar lane apply_scroll() adds to a scroller's padding (2.5 mm at the panel's dpi): right for y, bottom for x. */
 static int16_t s_scroll_lane;
@@ -402,7 +403,7 @@ static int16_t tree_size_spec(lumiv_t v, int16_t dflt)
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return TS_FILL;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_HUG) return TS_HUG;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return (int16_t) (TS_PCT - luminode_int(v.d, v.h));
-    int32_t px = size_of(v, 0);
+    int32_t px = size_of(v, dflt);
     return (int16_t) (px < 0 ? 0 : px > INT16_MAX ? INT16_MAX : px);
 }
 
