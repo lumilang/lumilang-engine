@@ -149,16 +149,6 @@ static lumiv_t repeat_copy_children(const ctx_t *c, lumiv_t rep, int32_t index)
 
 typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
 
-/* @req UI-35 - a native button's release, one static descriptor shared by every button: 0 B per button. */
-static const lv_style_prop_t PRESS_PROPS[] = {
-    LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_TEXT_COLOR,
-    LV_STYLE_BORDER_COLOR, LV_STYLE_OPA, LV_STYLE_ARC_COLOR, 0,
-};
-static const lv_style_transition_dsc_t PRESS_UP = {
-    .props = PRESS_PROPS, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_UP_CURVE),
-    .time = LUMILANG_ROLE_PRESS_UP_MS,
-};
-
 static bool press_animates(void)
 {
     return lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, lumilang_theme_cfg()->display, 0).ms != 0;

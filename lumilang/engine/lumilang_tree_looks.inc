@@ -206,7 +206,7 @@ static void tlook_native_slider(void)
 
 /* How a native property moves when a state turns, as LVGL picks a button's transition (obj_transition_states()): into
  * a state with pressed on, the pressed style's own (which names no text colour); else the document's
- * `transition_property` for its one property, or without one the release's (PRESS_UP) for the fill, its opacity and the text;
+ * `transition_property` for its one property, or without one the release's for the fill, its opacity and the text;
  * what is left over, the rest style's delayed way back, which names no text colour either. */
 static void tlook_timing(const tlook_t *l, uint8_t lp, bool pressed, uint16_t *ms, uint16_t *delay, uint8_t *curve)
 {
