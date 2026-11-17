@@ -1400,18 +1400,25 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 /* A local write the patch pass could not follow: the retained document and
  * state built again, with the device's own values read first. Deferred out
  * of the event that wrote it (lv_async_call), which may be on a widget this
- * deletes. @req UI-57 */
+ * deletes. `themed` non-NULL: a theme's build of the same state, across which each control stays as shown and each
+ * flow runs on in its loop (tree_theme_carry()).
+ * @req UI-57 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static void local_rebuild(void *unused)
+static void local_rebuild(void *themed)
 {
-    (void) unused;
     if (!retained_up()) return;
     when_memo_clear();
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
     screen_keep();
+    theme_kept_t *kept = NULL;
+    uint32_t n = themed ? tree_theme_carry(&kept, 0, false) : 0;
     swap_out();
     lumilang_err_t err = build_screen(&q, &report);
+    if (kept) {
+        if (err == LUMILANG_OK) tree_theme_carry(&kept, n, true);
+        free(kept);
+    }
     if (err != LUMILANG_OK) {
         restore_screen(err);
         return;
@@ -1554,7 +1561,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     if (retained_up()) {
-        lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
+        lv_async_call(local_rebuild, &s_keep);   /* not nested under the caller's stack; non-NULL: themed */
         return true;
     }
     recolour_t r = {from, to, n};
