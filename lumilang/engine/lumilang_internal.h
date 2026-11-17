@@ -548,8 +548,9 @@ __attribute__((noinline)) static void repeat_scope_swap(ctx_t *c, repeat_scope_t
 LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
 { return lumiv_at_scope(c->doc, c->cls[i], c->cls_own && i == c->n_cls - 1 ? c->cls_own_s : 0); }
 
-/* The `dragging` interaction state: LVGL's first user state. @req UI-57 */
-#define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
+/* A record's own states, as bits; the look engine's `pressed`, `checked` ... read them too. @req UI-57 */
+enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
+enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* What the parts below ask of lumilang.c's patch pass and of an ease: lumilang.c fills the table, so none of them calls up. @req CI-31 */
 typedef struct {
     bool (*local_patch)(bool finger);   /* patch_local() */
