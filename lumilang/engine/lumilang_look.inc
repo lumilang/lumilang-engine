@@ -24,9 +24,15 @@ static const struct { unsigned char key; lv_style_prop_t prop; lv_part_t part; b
     [LP_SCALE]  = { LUMIK_SCALE,              LV_STYLE_TRANSFORM_SCALE_X,  LV_PART_MAIN,      false },
 };
 
+/* A look's value: a colour or a number, by its property. */
+typedef union {
+    int32_t num;   // namecheck: ok the field name the look files read as v.num, as LVGL's style value had it
+    lv_color_t color;
+} look_value_t;
+
 /* One property an entry sets: its look, and the pass or the move that takes it there. */
 typedef struct {
-    lv_style_value_t to, from;
+    look_value_t to, from;
     uint32_t u0;                  /* a loop's phase in this property's own cycle, as its entry last stood */
     uint16_t ms_in, ms_out, ms_pass;  /* entering on top, leaving, one pass: 0 snaps and holds `to` */
     uint16_t back_ms;             /* how long its move back takes, set when its entry drops */
@@ -67,7 +73,7 @@ typedef struct {
 
 /* One property a node's looks name: its own look, what is drawn, and a move in flight. */
 typedef struct {
-    lv_style_value_t base, drawn, tw_from;
+    look_value_t base, drawn, tw_from;
     uint32_t tw_t0;
     uint16_t tw_ms;
     int8_t owner;                 /* the entry that has it, -1 none */
@@ -88,7 +94,7 @@ typedef struct {
     bool image, arc;              /* the record draws a picture's tint, or an arc's lit and unlit strokes */
 } look_node_t;
 
-static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
+static void (*s_look_record_put)(look_track_t *track, look_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
 static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
 static look_scope_t (*s_look_record_scope)(void);                                /* and its entries' scope; set with its first block */
 static bool s_layer_said, s_layer_dirty;
@@ -179,9 +185,9 @@ static int32_t look_frac(const look_entry_t *en, const look_set_t *s, uint32_t u
     return (!en->alternate || !(k & 1)) ? p : TRIG_SPAN - p;
 }
 
-static lv_style_value_t look_mix(uint8_t lp, lv_style_value_t a, lv_style_value_t b, int32_t p)
+static look_value_t look_mix(uint8_t lp, look_value_t a, look_value_t b, int32_t p)
 {
-    lv_style_value_t v;
+    look_value_t v;
     if (LOOK_OF[lp].colour) {
         int32_t m = p * 255 / TRIG_SPAN;
         v.color = lv_color_mix(b.color, a.color, (uint8_t) (m < 0 ? 0 : m > 255 ? 255 : m));
@@ -194,7 +200,7 @@ static lv_style_value_t look_mix(uint8_t lp, lv_style_value_t a, lv_style_value_
     return v;
 }
 
-static bool look_same(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+static bool look_same(uint8_t lp, look_value_t a, look_value_t b)
 {
     return LOOK_OF[lp].colour ? lv_color_eq(a.color, b.color) : a.num == b.num;
 }
@@ -234,13 +240,13 @@ static look_track_t *look_track(look_node_t *n, uint8_t lp)
 
 /* The look `lp` settles to under entry `i` and down, at `now`: its `to`, a pass, or the node's own. */
 /* @cost O(node_sets + tracks) per call; each recursion level starts below the owner look_owner_below found, so the walk scans every entry once */
-static lv_style_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t now)
+static look_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t now)
 {
     if (i < 0) return look_track(n, lp)->base;
     const look_entry_t *en = &n->entry[i];
     const look_set_t *s = look_set_of(n, en, lp);
     if (!en->repeat || !s->ms_pass) return s->to;   /* held, or a duration of 0: it snaps and holds `to` */
-    lv_style_value_t from = s->from_given ? s->from : look_target(n, lp, look_owner_below(n, lp, i), now);
+    look_value_t from = s->from_given ? s->from : look_target(n, lp, look_owner_below(n, lp, i), now);
     /* A class that does not animate: a count shows its end; a loop is not drawn. */
     if (!look_animates()) return en->repeat > 0 ? look_mix(lp, from, s->to, look_frac(en, s, look_span(en, s))) : from;
     return look_mix(lp, from, s->to, look_frac(en, s, look_su(n, en, s, now)));
@@ -253,7 +259,7 @@ static lv_style_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t 
 
 /* A look's turn of a shape, drawn through its points. */
 /* @cost O(ptx x instr + depth x surfs) per write; as line_layout and line_repaint */
-static void look_turn_shape(line_draw_t *shape, lv_style_value_t v)
+static void look_turn_shape(line_draw_t *shape, look_value_t v)
 {
     int moved = 0;
     shape->spin = (float) v.num / 10.0f;
@@ -265,9 +271,9 @@ static void look_turn_shape(line_draw_t *shape, lv_style_value_t v)
 
 /* What `t` shows at `now` under its owner, a move included; `*moving` whether it will move again. */
 /* @cost O(node_sets) per call; as look_target */
-static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32_t now, bool *moving)
+static look_value_t look_shows(look_node_t *n, const look_track_t *t, uint32_t now, bool *moving)
 {
-    lv_style_value_t v = look_target(n, t->lp, t->owner, now);
+    look_value_t v = look_target(n, t->lp, t->owner, now);
     *moving = false;
     if (t->owner >= 0 && look_animates()) {
         const look_entry_t *en = &n->entry[t->owner];
@@ -283,13 +289,13 @@ static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32
 }
 
 /* Whether `v` of `lp` draws nothing: an opacity LVGL's draw skips (LV_OPA_MIN and under). */
-static bool look_unseen(uint8_t lp, lv_style_value_t v)
+static bool look_unseen(uint8_t lp, look_value_t v)
 {
     return (lp == LP_BG_OPA || lp == LP_OPA) && v.num <= LV_OPA_MIN;
 }
 
 /* Whether the glass shows `a` and `b` of `lp` alike. */
-static bool look_shown_same(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+static bool look_shown_same(uint8_t lp, look_value_t a, look_value_t b)
 {
     return look_same(lp, a, b) || (look_unseen(lp, a) && look_unseen(lp, b));
 }
@@ -297,7 +303,7 @@ static bool look_shown_same(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
 /* Whether `t`'s move, at `v` now, draws nothing more: on a curve that does not overshoot, to a look that holds still
  * and draws nothing either. */
 /* @cost O(node_sets + tracks) per call; as look_target */
-static bool look_move_unseen(look_node_t *n, const look_track_t *t, lv_style_value_t v, uint32_t now)
+static bool look_move_unseen(look_node_t *n, const look_track_t *t, look_value_t v, uint32_t now)
 {
     return (t->flags & LT_TWEEN) && !t->tw_fin && t->tw_curve < LUMILANG_CURVE_OVERSHOOT && look_unseen(t->lp, v)
            && (t->owner < 0 || !n->entry[t->owner].repeat) && look_unseen(t->lp, look_target(n, t->lp, t->owner, now));
@@ -309,7 +315,7 @@ static bool look_move_unseen(look_node_t *n, const look_track_t *t, lv_style_val
 static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 {
     bool moving;
-    lv_style_value_t v = look_shows(n, t, now, &moving);
+    look_value_t v = look_shows(n, t, now, &moving);
     if ((t->flags & LT_TWEEN) && (int32_t) (now - t->tw_t0) >= (int32_t) t->tw_ms) {
         t->flags &= (uint8_t) ~LT_TWEEN;
         if (t->tw_fin && t->tw_fin <= n->n) ((look_set_t *) look_set_of(n, &n->entry[t->tw_fin - 1], t->lp))->u0 = 0;   /* its pass is done: on again starts a new one */
@@ -334,7 +340,7 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 
 /* Where a property is at `now`: what the glass shows, or showed before a rebuild made the widget again. */
 /* @cost O(node_sets) per call; as look_shows */
-static lv_style_value_t look_now(look_node_t *n, const look_track_t *t, uint32_t now)
+static look_value_t look_now(look_node_t *n, const look_track_t *t, uint32_t now)
 {
     bool moving;
     return (t->flags & LT_HELD) ? t->drawn : look_shows(n, t, now, &moving);
@@ -342,7 +348,7 @@ static lv_style_value_t look_now(look_node_t *n, const look_track_t *t, uint32_t
 
 /* How long a move to a new owner takes, and the set that times it: the entry arriving on top, else the one leaving; a move turning back takes the time it had run, so in and out stay symmetric. */
 /* @cost O(sets) per call; as look_set_of */
-static uint16_t look_move_ms(look_node_t *n, const look_track_t *t, int was, int now_owner, lv_style_value_t to, uint32_t now,
+static uint16_t look_move_ms(look_node_t *n, const look_track_t *t, int was, int now_owner, look_value_t to, uint32_t now,
                              const look_set_t **by_set)
 {
     const look_entry_t *by = now_owner > was ? &n->entry[now_owner] : was >= 0 ? &n->entry[was] : NULL;
@@ -372,9 +378,9 @@ static uint16_t look_finish_ms(const look_node_t *n, int was, const look_set_t *
 static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner, uint32_t now)
 {
     t->owner = (int8_t) was;
-    lv_style_value_t from = look_now(n, t, now);
+    look_value_t from = look_now(n, t, now);
     t->owner = (int8_t) now_owner;
-    lv_style_value_t to = look_target(n, t->lp, now_owner, now);
+    look_value_t to = look_target(n, t->lp, now_owner, now);
     const look_set_t *s;
     uint16_t ms = look_move_ms(n, t, was, now_owner, to, now, &s);
     uint16_t fin_ms = s && now_owner < was ? look_finish_ms(n, was, s) : 0;
@@ -419,7 +425,7 @@ static bool look_resolve(look_node_t *n, uint32_t now)
 }
 
 /* How far apart two values are: a number's difference, a colour's largest channel difference. */
-static int32_t look_gap(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+static int32_t look_gap(uint8_t lp, look_value_t a, look_value_t b)
 {
     if (!LOOK_OF[lp].colour) return a.num > b.num ? a.num - b.num : b.num - a.num;
     uint32_t x = lv_color_to_u32(a.color), y = lv_color_to_u32(b.color);
@@ -436,8 +442,8 @@ static int32_t look_gap(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
 static uint16_t look_back_ms(look_node_t *n, int i, const look_set_t *s, uint32_t now)
 {
     if (!s->ms_pass) return s->ms_out;
-    lv_style_value_t shows = look_target(n, s->lp, i, now), under = look_target(n, s->lp, look_owner_below(n, s->lp, i), now);
-    lv_style_value_t from = s->from_given ? s->from : under;
+    look_value_t shows = look_target(n, s->lp, i, now), under = look_target(n, s->lp, look_owner_below(n, s->lp, i), now);
+    look_value_t from = s->from_given ? s->from : under;
     int32_t away = look_gap(s->lp, shows, under), span = LV_MAX(look_gap(s->lp, s->to, under), look_gap(s->lp, from, under));
     if (!away || !span) return 0;
     uint32_t ms = (uint32_t) (s->split ? s->ms_out : s->ms_pass) * (uint32_t) LV_MIN(away, span) / (uint32_t) span;
@@ -695,9 +701,9 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
 
 /* A document's value in LVGL's units: tenths of a degree for a turn, a share of 256 for a scale. */
 /* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
-static lv_style_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
+static look_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
 {
-    lv_style_value_t out = { 0 };
+    look_value_t out = { 0 };
     if (LOOK_OF[lp].colour) out.color = token_of(v);
     else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0);
     else if (lp == LP_SCALE) out.num = clampi(lumiv_int(v, 100), -LOOK_SCALE_MAX, LOOK_SCALE_MAX) * LV_SCALE_NONE / 100;
