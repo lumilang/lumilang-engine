@@ -131,7 +131,7 @@ static const char *tree_dump_text(const tree_node_t *r, char *number, size_t roo
 
 /* Whether a dump shows record `at`: the objects build nothing for a node hidden as the build comes to it, nor under one
  * (TREE_UNBUILT: no record under it); a subtree its own `hidden` hid again stays built and is listed hidden (SPEC.md,
- * #1769; TREEDUMP.md), unless a flow started in it (TREE_RUNS: torn down), it is a page (tree_unbuild) or it is a
+ * #1769; TREEDUMP.md), unless a flow or a `tick` started in it (TREE_RUNS: torn down), it is a page (tree_unbuild) or it is a
  * list's row parked (tree_parked). */
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH; bounded: tree_parked's slots, a list's rows, are asked of a hidden record only */
 static bool tree_dumped(int at)
@@ -185,9 +185,21 @@ static int tree_dump_record(int index, bool top, int *part)
     return -1;
 }
 
+/* A press target's shape as the dump tells it: a shaped target's hit pieces, else a polygon target's drawn outline. */
+/* @cost O(lines) per record; as tree_line_of */
+static void tree_dump_shape(const tree_node_t *r, lumilang_dump_record_t *row)
+{
+    const tree_grab_t *grab = tree_grab(r);
+    row->hit = grab && grab->words ? grab->blob : NULL;   /* @req UI-88 */
+    const line_draw_t *line = !row->hit && r->kind == TK_POLYGON && tree_answers(r) ? tree_line_of((uint16_t) (r - s_tree.n)) : NULL;
+    row->outline = line ? line->pt : NULL;
+    row->outline_count = line ? line->n : 0;
+}
+
 /* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
  * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
  * over the 7 mm floor a press uses. */
+/* @cost O(lines) per record; as tree_dump_shape */
 static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
     row->drag = (record_get_press_kind(r) & TIN_DRAG) != 0;
@@ -198,6 +210,7 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
         row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(7000)) : -1;
+    tree_dump_shape(r, row);
 }
 
 /* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
@@ -300,7 +313,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->span = lay && r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? lay->cell & 15 : 0;
     row->enabled = !(r->state & TST_DISABLED);
     row->checked = (r->state & TST_CHECKED) != 0;
-    row->pressed = (r->state & TST_PRESSED) != 0;
+    row->pressed = at == s_tree.press;   /* the press is the tree's, not a record bit */
     row->focused = (r->state & TST_FOCUSED) != 0;   /* focus: the states the keys set, and the ring an object's row shows */
     row->edited = (r->state & TST_EDITED) != 0;
     row->dragging = (r->state & TST_DRAGGING) != 0;
@@ -418,7 +431,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
 static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_record_t *row)
 {
     static char verb[LUMILANG_TEXT_MAX], name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+    row->color = lv_color_black();
     row->font = NULL;
     row->depth = hold ? 1 : 2;
     ctx_t c = tree_ctx();
@@ -489,7 +502,7 @@ static bool tree_dump_keyboard(int part, int rows, lumilang_dump_record_t *row)
     row->type = "obj";
     row->id = part ? "sys_kb.sheet" : "sys_kb";
     row->text = row->scroll = "";
-    row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+    row->color = lv_color_black();
     row->clickable = row->enabled = true;
     row->parent = part ? rows : -1;
     row->depth = 1 + part;
@@ -531,7 +544,7 @@ static bool tree_dump_layers(int index, int base, lumilang_dump_record_t *row)
             row->type = "obj";
             row->id = s_layers.label[layer];
             row->text = row->scroll = "";
-            row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
+            row->color = lv_color_black();
             row->enabled = true;
             row->parent = -1;
             row->depth = 1;
@@ -572,7 +585,7 @@ void lumilang_dump_plane(bool top, lumilang_dump_record_t *row)
     row->grab_pad = row->item = row->record = -1;
     row->enabled = row->grounded = true;
     row->ground = row->ground_far = token_by_id(LUMIVV_BG);
-    row->color = top ? lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color : token_by_id(LUMIVV_FG);
+    row->color = top ? lv_color_black() : token_by_id(LUMIVV_FG);
     row->font = top ? NULL : font_role_v(scaled_role_v(LUMIVV_BODY));
 }
 
@@ -644,12 +657,12 @@ bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
     lumilang_dump_record_t row, under;
     bool listed = tree_dump_item_zero(list, &c, &item, &child, of, sizeof of, &box, &under);
     tree_leave(was);
-    tree_t *scratch = listed ? tree_new(c.doc, NULL) : NULL;
+    tree_t *scratch = listed ? tree_new(c.doc, false) : NULL;
     if (!scratch) return false;
     was = tree_enter(scratch);
     c.scope = item;
     c.scope_idx = 0;
-    bool built = tree_open(NULL) && tree_add(&c, child, TREE_NONE, box.row ? TK_ROW : TK_COL) >= 0;
+    bool built = tree_open() && tree_add(&c, child, TREE_NONE, box.row ? TK_ROW : TK_COL) >= 0;
     if (built) {
         tree_node_t *root = &s_tree.n[0];
         root->x = root->y = 0;
@@ -670,7 +683,7 @@ bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
             }
         s_dump_item = lumiv_none();
     }
-    tree_drop(scratch, false);
+    tree_drop(scratch);
     tree_leave(was);
     return built;
 }

@@ -8,12 +8,8 @@
 #ifdef TREE_REFRESH_AREAS
 /* ------------------------------------------------------------------------------------------ invalid areas (refr) -- */
 
-/* The list's policy, lv_inv_area()'s with patches 0012 and 0014: an area inside a kept one is dropped; with every slot
- * taken, first the kept areas another holds go (the same pixels in fewer areas), then, still full, every kept area and
- * the new one join into the box that holds them all, never the whole screen for a change inside one card. Whether the
- * area was kept. The list is none until its first area and grows to the areas kept at once (tree_inv_room). */
-static bool s_tree_inv_joined;   /* this screen's full list was joined into one box, which is logged the first time */
-static uint16_t s_tree_inv_at = TREE_NONE;   /* the record whose paint area tree_inv() was last handed (tree_invalidate()); TREE_NONE: LVGL's */
+/* The record whose paint area tree_inv() was last handed (tree_invalidate()); TREE_NONE: no record's. */
+static uint16_t s_tree_inv_at = TREE_NONE;
 
 /* The deepest record holding records `a` and `b`, TREE_NONE (LVGL's) for the root: records come after their ancestors,
  * so the later of two is never the other's ancestor and climbs. */
@@ -27,100 +23,13 @@ static uint16_t tree_common(uint16_t a, uint16_t b)
     return a == b ? a : TREE_NONE;
 }
 
-/* Room for one more area in the entered tree's list: none until its first area, TREE_INV_FIRST then, doubled as it fills
- * up to TREE_INV_MAX. False: no memory for more, the list as it was. */
-static bool tree_inv_room(void)
-{
-    if (s_tree.n_inv < s_tree.cap_inv) return true;
-    uint8_t room = (uint8_t) (s_tree.cap_inv ? LV_MIN(s_tree.cap_inv * 2u, TREE_INV_MAX) : TREE_INV_FIRST);
-    lv_area_t *more = room > s_tree.cap_inv ? lumilang_realloc(s_tree.inv, sizeof(lv_area_t) * room) : NULL;
-    if (!more) return false;
-    s_tree.inv = more;
-    s_tree.cap_inv = room;
-    return true;
-}
-
-/* The kept areas joined with `*area` into the box that holds them all, the list emptied for it. */
-/* @cost O(areas) per call; areas <= TREE_INV_MAX */
-static void tree_inv_as_one(lv_area_t *area)
-{
-    for (uint16_t kept = 0; kept < s_tree.n_inv; kept++) lv_area_join(area, area, &s_tree.inv[kept]);
-    s_tree.n_inv = 0;
-}
-
-/* A slot for one more area: the list's room, or with no memory for more (counted by the allocator) the kept areas and
- * `*area` as one box in the room there is. False: the tree has no list yet and no memory for one. */
-/* @cost O(areas) per call; as tree_inv_as_one */
-static bool tree_inv_slot(lv_area_t *area)
-{
-    if (tree_inv_room()) return true;
-    if (!s_tree.cap_inv) return false;
-    tree_inv_as_one(area);
-    return true;
-}
-
-/* @cost O(areas x areas) per invalidation; areas <= TREE_INV_MAX */
-static bool tree_inv_keep(const lv_area_t *area)
-{
-    lv_area_t a = *area;
-    for (uint16_t kept = 0; kept < s_tree.n_inv; kept++)
-        if (lv_area_is_in(&a, &s_tree.inv[kept], 0)) return false;
-    uint16_t from = s_tree.n_inv ? tree_common(s_tree.inv_from, s_tree_inv_at) : s_tree_inv_at;   /* also the joined box's */
-    if (s_tree.n_inv >= TREE_INV_MAX) {
-        uint8_t count = 0;
-        for (uint16_t one = 0; one < s_tree.n_inv; one++) {
-            bool held = lv_area_is_in(&s_tree.inv[one], &a, 0);
-            for (uint16_t other = 0; !held && other < s_tree.n_inv; other++)
-                held = other != one && lv_area_is_in(&s_tree.inv[one], &s_tree.inv[other], 0) &&
-                       (!lv_area_is_in(&s_tree.inv[other], &s_tree.inv[one], 0) || other < one);
-            if (!held) s_tree.inv[count++] = s_tree.inv[one];
-        }
-        s_tree.n_inv = count;
-    }
-    if (s_tree.n_inv >= TREE_INV_MAX) {
-        tree_inv_as_one(&a);
-        if (!s_tree_inv_joined) LUMILOG(W, 204, "tree POC: more than %u invalid areas at once, joined into one box", TREE_INV_MAX);
-        s_tree_inv_joined = true;
-    }
-    if (!tree_inv_slot(&a)) return false;
-    s_tree.inv_from = from;
-    s_tree.inv[s_tree.n_inv++] = a;
-    return true;
-}
-
-/* An area of a record's, taken as lv_inv_area() takes an object's: cut to the screen, on whole bytes across on a 1-bit
- * display, the whole screen on a display that draws full frames (an e-paper), shown to the port, which may round it
- * (LV_EVENT_INVALIDATE_AREA: a DMA chunk, an even window, a strip under rotation), kept, and the refresh asked for:
- * LV_EVENT_REFR_REQUEST wakes the display's refresh timer, which sleeps while nothing is owed. */
-/* @cost O(areas x areas) per invalidation; as tree_inv_keep */
-static void tree_inv_add(const lv_area_t *area)
-{
-    lv_display_t *d = lv_display_get_default();
-    if (!d || !lv_display_is_invalidation_enabled(d)) return;
-    if (!s_tree.cap_inv && !tree_inv_room()) {   /* no memory for this tree's list: LVGL's keeps the area, and LVGL's walk draws it */
-        lv_inv_area(d, area);
-        return;
-    }
-    lv_area_t screen = { 0, 0, lv_display_get_horizontal_resolution(d) - 1, lv_display_get_vertical_resolution(d) - 1 }, a;
-    if (!lv_area_intersect(&a, area, &screen)) return;
-    if (d->color_format == LV_COLOR_FORMAT_I1) {
-        a.x1 &= ~0x7;
-        a.x2 |= 0x7;
-    }
-    if (d->render_mode == LV_DISPLAY_RENDER_MODE_FULL) {
-        s_tree.inv[0] = screen;
-        s_tree.inv_from = TREE_NONE;
-        s_tree.n_inv = 1;
-    } else if (lv_display_send_event(d, LV_EVENT_INVALIDATE_AREA, &a) != LV_RESULT_OK || !tree_inv_keep(&a)) return;
-    lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);
-}
-
-/* What a record's repaint marks: the display's list, or this file's under an owned refresh. */
-/* @cost O(areas x areas) per call; as tree_inv_add */
+/* What a record's repaint marks on the glass's list, with its record under an owned refresh (surface_keep()'s `from`). */
+/* @cost O(depth + areas x areas) per call; as tree_common and surface_mark */
 static void tree_inv(const lv_area_t *a)
 {
-    if (s_tree.refr_owned) tree_inv_add(a);
-    else lv_inv_area(NULL, a);
+    const lv_display_t *d = surface_display();
+    uint16_t at = s_tree.refr_owned ? s_tree_inv_at : TREE_NONE;
+    surface_mark(a, d && d->inv_p ? tree_common(s_dirty.from, at) : at);
 }
 
 /* @lv-obj-del SG1 style_ground: lv_obj_set_style_bg_color lv_obj_set_style_bg_opa lv_obj_set_style_text_color -> tree_ground */
@@ -298,13 +207,13 @@ static bool tree_inv_worth(int32_t extra, uint32_t slack, int32_t bands)
 
 /* Whether `from` joins into `into`: their union is smaller than both, or, with a slack, the pixels it adds cost less
  * than the bands it saves; joined, `into` is the union and its bands are counted again. The areas lie on the screen
- * (tree_inv_add), whose pixels are far under 2^30: the sizes' difference is exact in 32 bits. */
-static bool tree_inv_pair(const lv_display_t *d, uint32_t slack, int32_t bands[TREE_INV_MAX], uint16_t into, uint16_t from)
+ * (surface_mark), whose pixels are far under 2^30: the sizes' difference is exact in 32 bits. */
+static bool tree_inv_pair(lv_display_t *d, uint32_t slack, int32_t bands[TREE_INV_MAX], uint16_t into, uint16_t from)
 {
-    if (slack == 0 && !lv_area_is_on(&s_tree.inv[into], &s_tree.inv[from])) return false;
+    if (slack == 0 && !lv_area_is_on(&d->inv_areas[into], &d->inv_areas[from])) return false;
     lv_area_t u;
-    lv_area_join(&u, &s_tree.inv[into], &s_tree.inv[from]);
-    int32_t extra = (int32_t) (lv_area_get_size(&u) - lv_area_get_size(&s_tree.inv[into]) - lv_area_get_size(&s_tree.inv[from]));
+    lv_area_join(&u, &d->inv_areas[into], &d->inv_areas[from]);
+    int32_t extra = (int32_t) (lv_area_get_size(&u) - lv_area_get_size(&d->inv_areas[into]) - lv_area_get_size(&d->inv_areas[from]));
     bool join = extra < 0;
     int32_t joined_bands = 0;
     if (!join && slack && tree_inv_worth(extra, slack, LV_MIN(bands[into], bands[from]))) {
@@ -312,7 +221,7 @@ static bool tree_inv_pair(const lv_display_t *d, uint32_t slack, int32_t bands[T
         join = tree_inv_worth(extra, slack, bands[into] + bands[from] - joined_bands);
     }
     if (!join) return false;
-    s_tree.inv[into] = u;
+    d->inv_areas[into] = u;
     if (slack) bands[into] = joined_bands ? joined_bands : tree_bands(d, &u);
     return true;
 }
@@ -324,15 +233,15 @@ void lumilang_set_join_slack(uint32_t px) { s_join_slack = px; }
 /* Two areas join when their union is smaller than both, or when the pixels it adds cost less than the bands it saves at
  * the port's slack. Joined areas are marked, not removed, so the display's list shows them while they are drawn. */
 /* @cost O(areas x areas) per refresh; areas <= TREE_INV_MAX */
-static void tree_inv_join(const lv_display_t *d, bool joined[TREE_INV_MAX])
+static void tree_inv_join(lv_display_t *d, bool joined[TREE_INV_MAX])
 {
     const uint32_t slack = s_join_slack;
     int32_t bands[TREE_INV_MAX];
     if (slack)
-        for (uint16_t area = 0; area < s_tree.n_inv; area++) bands[area] = tree_bands(d, &s_tree.inv[area]);
-    for (uint16_t into = 0; into < s_tree.n_inv; into++) {
+        for (uint16_t area = 0; area < d->inv_p; area++) bands[area] = tree_bands(d, &d->inv_areas[area]);
+    for (uint16_t into = 0; into < d->inv_p; into++) {
         if (joined[into]) continue;
-        for (uint16_t from = 0; from < s_tree.n_inv; from++)
+        for (uint16_t from = 0; from < d->inv_p; from++)
             if (!joined[from] && from != into && tree_inv_pair(d, slack, bands, into, from)) joined[from] = true;
     }
 }
@@ -349,7 +258,7 @@ static bool tree_refr_drawable(const lv_display_t *d) { return d->buf_act && d->
  * pixel of either is drawn opaque, so a display format with alpha needs no clearing first. */
 static bool tree_refr_whole_screen(const lv_display_t *d)
 {
-    return tree_active() && s_doc_owned && s_tree.root && d->act_scr == s_tree.root && tree_refr_drawable(d);
+    return tree_active() && s_doc_owned && !s_tree.layered && tree_refr_drawable(d);
 }
 
 /* wait_for_flushing() without its two events, which no port hears: the port's last flush done before its buffer is reused. */
@@ -458,7 +367,7 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
         if (tree_active()) tree_draw_all(layer, c, band, hider);
         else ground_words(layer);
     }
-    if (s_layers.plane) layers_draw(layer);
+    if (s_layers.drawn) layers_draw(layer);
     layer->all_tasks_added = true;
     while (layer->draw_task_head) {
         lv_draw_dispatch_wait_for_request();
@@ -522,12 +431,12 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 {
     tree_refr_sync_owed(d);
     uint8_t drawn = 0;
-    for (uint16_t area = 0; area < s_tree.n_inv; area++) drawn += !joined[area];
+    for (uint16_t area = 0; area < d->inv_p; area++) drawn += !joined[area];
     bool room = tree_sync_room(drawn);   /* counted by the allocator where there is none */
-    for (uint16_t area = 0; area < s_tree.n_inv; area++) {
+    for (uint16_t area = 0; area < d->inv_p; area++) {
         if (joined[area]) continue;
         lv_area_t *kept = room ? &s_tree.sync[s_tree.n_sync++] : lv_ll_ins_tail(&d->sync_areas);
-        if (kept) *kept = s_tree.inv[area];
+        if (kept) *kept = d->inv_areas[area];
     }
 }
 
@@ -550,25 +459,19 @@ static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, const lv_a
     }
 }
 
-/* The areas of this refresh: what objects asked LVGL for (the one object, and whatever its layers hold) and this
- * file's, joined; the last one to draw, -1 when there is nothing. The display's own list shows them while they are
+/* The areas of this refresh, joined; the last one to draw, -1 when there is nothing. The list shows them while they are
  * drawn, as it does under LVGL's walk, to a host that reads it at the frame's first flush (host_inval.inc). */
-/* @cost O(areas x areas) per refresh; as tree_inv_keep for each area LVGL kept and tree_inv_join; bounded: both lists hold at most TREE_INV_MAX areas */
+/* @cost O(areas x areas) per refresh; as tree_inv_join; bounded: the list holds at most TREE_INV_MAX areas */
 static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
 {
-    if (d->inv_p && !s_tree.cap_inv && !tree_inv_room()) return -1;   /* no memory for this tree's list: the areas wait in LVGL's */
-    s_tree_inv_at = TREE_NONE;   /* LVGL's areas are no record's: the root alone may hide them */
-    for (uint32_t kept = 0; kept < d->inv_p; kept++) tree_inv_keep(&d->inv_areas[kept]);
-    d->inv_p = 0;
-    if (!s_tree.n_inv) return -1;
+    s_tree_inv_at = TREE_NONE;   /* a record handed after this frame is the next frame's */
+    if (!d->inv_p) return -1;
     tree_inv_join(d, joined);
     int last = -1;
-    for (uint16_t area = 0; area < s_tree.n_inv; area++) {
-        d->inv_areas[area] = s_tree.inv[area];
+    for (uint16_t area = 0; area < d->inv_p; area++) {
         d->inv_area_joined[area] = joined[area];
         if (!joined[area]) last = area;
     }
-    d->inv_p = s_tree.n_inv;
     return last;
 }
 
@@ -583,6 +486,7 @@ static void tree_refr_areas(lv_display_t *d, ctx_t *c, tree_refr_t *f, const lv_
     d->rendering_in_progress = false;
     lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
     d->inv_p = 0;
+    s_dirty.from = SURFACE_NO_RECORD;
 }
 
 /* One refresh of the record screen, in a frame of LumiLang's clock (refresh_frame_cb): the areas LVGL
@@ -598,8 +502,7 @@ static void tree_refresh(lv_display_t *d)
     if (tree_refr_syncs(d)) tree_refr_sync(d, joined);
     tree_refr_t f = { .covered = layer_cover() >= 0 };
     if (!s_tree.fill_from) tree_fill_scan();   /* first after a build or a cut */
-    tree_refr_areas(d, &c, &f, s_tree.inv, joined, last);
-    s_tree.n_inv = 0;
+    tree_refr_areas(d, &c, &f, d->inv_areas, joined, last);
 }
 
 /* A frame with no record screen up (boot, the update's ground, a refused screen's reason): the areas in LVGL's list as one
@@ -620,13 +523,12 @@ static void tree_refr_ground(lv_display_t *d)
     if (drawn) *drawn = box;
 }
 
-/* Every area this file is owed, and on a double-buffered direct display what its last refresh drew, made LVGL's list's:
- * the ground draws this frame, or the screen is going. */
+/* The ground draws this frame, or the screen is going: no record of this tree holds the glass's areas any more, and on
+ * a double-buffered direct display what its last refresh drew is LVGL's sync list's. */
 /* @cost O(areas) per call; areas <= TREE_INV_MAX */
 static void tree_refr_hand_over(lv_display_t *d)
 {
-    for (uint16_t owed = 0; owed < s_tree.n_inv; owed++) lv_inv_area(d, &s_tree.inv[owed]);
-    s_tree.n_inv = 0;
+    s_dirty.from = SURFACE_NO_RECORD;
     for (uint16_t drawn = 0; tree_refr_syncs(d) && drawn < s_tree.n_sync; drawn++) {
         lv_area_t *kept = lv_ll_ins_tail(&d->sync_areas);
         if (kept) *kept = s_tree.sync[drawn];
@@ -636,12 +538,12 @@ static void tree_refr_hand_over(lv_display_t *d)
 
 /* ----------------------------------------------------------------------------------------- the display's frame -- */
 
-/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take(), tree_frame_clock()): period,
- * pause, the wake on LV_EVENT_REFR_REQUEST and the delete with the display stay LVGL's until the display is created
- * with no timer. */
+/* LumiLang's frame runs on LVGL's refresh timer, its callback replaced (tree_frame_take(), tree_frame_clock()) and
+ * woken by LumiLang's marks (surface_frame_request()): period, pause and the delete with the display stay LVGL's; with
+ * no objects (patch 0029) it has no other callback. */
 
 /* The frame's records: the tree that owns the refresh, entered, draws its screen when the whole of it is up and says so;
- * any other frame gets this file's areas, which the ground draws. */
+ * any other frame the ground draws. */
 /* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per frame; as tree_refresh; bounded: tree_leave walks the trees only for one dropped while entered */
 static bool tree_frame_records(lv_display_t *d)
 {
@@ -698,8 +600,8 @@ static void tree_frame_clock(lv_timer_cb_t frame)
     lv_timer_resume(refresh);
 }
 
-/* The display's refresh taken for a record screen, and given back when the screen goes. The area lists come with their
- * first area. Given back, the looks' clock stops, what this file was owed is LVGL's list's and the lists go. */
+/* The display's refresh taken for a record screen, and given back when the screen goes. The sync list comes with its
+ * first area. Given back, the looks' clock stops and the sync list goes. */
 /* @cost O(areas) per call; as tree_refr_hand_over */
 static void tree_refr_own(bool own)
 {
@@ -711,16 +613,15 @@ static void tree_refr_own(bool own)
     if (own && d && !s_tree.refr_owned) {
         tree_frame_take();
         s_tree.refr_owned = true;
-        s_tree_inv_joined = false;
+        s_dirty.joined = false;
     } else if (!own && s_tree.refr_owned) {
         s_tree.refr_owned = false;
         if (d) tree_refr_hand_over(d);
     }
     if (!own) {
-        free(s_tree.inv);
         free(s_tree.sync);
-        s_tree.inv = s_tree.sync = NULL;
-        s_tree.cap_inv = s_tree.cap_sync = 0;
+        s_tree.sync = NULL;
+        s_tree.cap_sync = 0;
     }
 }
 

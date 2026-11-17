@@ -85,7 +85,8 @@ static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
 }
 
 /* motion: the flows of the lines in record `at`'s subtree stopped, and with `restart` started over from their first
- * phase at the magnitude each keeps; whether one runs. A part inside that is hidden is built again at its own show. */
+ * phase at the magnitude each keeps; a group reading `tick` stops its frames and with `restart` starts them again;
+ * whether one runs. A part inside that is hidden is built again at its own show. */
 /* @cost O(nodes x log hosts) per flip; nodes = the record's subtree, each once, as tree_line_of; bounded: the recursion is the subtree's depth, <= LUMILANG_MAX_DEPTH */
 static bool tree_flows_restart(uint16_t at, bool restart)
 {
@@ -97,6 +98,12 @@ static bool tree_flows_restart(uint16_t at, bool restart)
         line_flow_retime(line, loop, false);
         runs = loop != 0;
     }
+    shapes_t *group = (s_tree.n[at].bound & TREE_RUNS) && s_tree.n[at].kind == TK_SHAPES ? tree_group_of(at) : NULL;   /* a `tick` marked it (tree_runs_mark()) */
+    if (group && group->tick) {
+        lv_anim_delete(group, shapes_frame_cb);
+        if (restart) anim_every_frame(group, shapes_frame_cb);
+        runs |= restart;
+    }
     for (uint16_t child = s_tree.n[at].first; child != TREE_NONE; child = s_tree.n[child].next) {
         tree_node_t *part = &s_tree.n[child];
         bool hidden = !tree_shown(part);
@@ -106,7 +113,7 @@ static bool tree_flows_restart(uint16_t at, bool restart)
     return runs;
 }
 
-/* motion: record `at` hid or showed again where it was built. A part whose build started a flow (TREE_RUNS) is torn
+/* motion: record `at` hid or showed again where it was built. A part whose build started a flow or a `tick` (TREE_RUNS) is torn
  * down by the object path as it hides and built again as it shows (gate_park() parks no gate whose build started an
  * animation): what of that the glass shows is its flows stopping and starting over, and the build's verdict again. */
 /* @cost O(nodes x log hosts) per flip; as tree_flows_restart */

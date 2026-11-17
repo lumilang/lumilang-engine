@@ -233,7 +233,7 @@ static lv_color_t tree_border_color(const tree_node_t *r)
     const tree_paint_t *paint = tree_paint_of(r);
     if (paint && (paint->flags & TP_BORDER_COLOR)) return paint->border;
     if (paint && (paint->flags & TP_HAIRLINE)) return token_by_id(LUMIVV_OUTLINE);
-    return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_style_prop_get_default(LV_STYLE_BORDER_COLOR).color;
+    return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_color_black();
 }
 
 /* Arc record `record`'s hosted block, which keeps its lit and unlit strokes; NULL for any other record. */
@@ -1135,15 +1135,12 @@ static size_t tlook_debug(int *nodes, int *moving)
 }
 #endif
 
-/* One tree's frame: its looks sampled, what they repaint handed to LVGL's walk. */
-/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and surface_dirty */
+/* One tree's frame: its looks sampled; what they repaint is on the glass's list already. */
+/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick */
 static void tlook_frame_one(lv_display_t *display)
 {
     if (s_tree.refr_owned && s_tree_looks.refr_whole_screen(display)) return;   /* the owned refresh samples them at its own start */
     tlook_tick(lv_tick_get());
-    if (!s_tree.refr_owned) return;
-    for (uint16_t area_index = 0; area_index < s_tree.n_inv; area_index++) surface_dirty(&s_tree.inv[area_index]);
-    s_tree.n_inv = 0;
 }
 
 /* @cost O(trees x (looks x entries x tracks x node_sets + areas x areas)) per frame LVGL draws; as tlook_frame_one for each tree */

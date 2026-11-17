@@ -13,7 +13,7 @@ static void tree_free(void)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->doc == s_doc_owned) tree_drop(tree, true);
+        if (tree->doc == s_doc_owned) tree_drop(tree);
     }
 }
 
@@ -269,12 +269,12 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
 /* @lv-obj-del SK1 keeps,first_in_view: lv_obj_get_coords*2 lv_obj_get_scroll_bottom lv_obj_get_scroll_dir lv_obj_get_scroll_right -> tree_scroll_keep */
 /* @lv-obj-del SK1 keep_one,anchor_px: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 lv_obj_has_flag*2 lv_obj_has_flag_any -> tree_scroll_keep */
 /* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
-/* Before a new tree replaces `screen`'s: each scroller with room kept in s_keep as the item it shows and the pixels
+/* Before a new tree replaces the screen's: each scroller with room kept in s_keep as the item it shows and the pixels
  * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
 /* @cost O(nodes + scrollers x (children + bytes)) per screen replace; as tree_first_in_view and tree_keep_key; bounded: s_keep holds <= LUMILANG_MAX_SCROLL_KEEP */
-static void tree_scroll_keep(lv_obj_t *screen)
+static void tree_scroll_keep(void)
 {
-    tree_t *tree = tree_drawing(screen);
+    tree_t *tree = surface_tree();
     if (!tree) return;
     tree_t *was = tree_enter(tree);
     ctx_t context = tree_ctx();
@@ -348,21 +348,22 @@ static void tree_scroll_restore(ctx_t *context)
 }
 
 
-/* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
+/* A tree of its own on the layers (`layered`) or the screen: false when a limit refused the build, its
+ * reason filed. The screen's tree takes the refresh at once and the whole glass is drawn again. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t marks)
+static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
 {
-    tree_t *tree = tree_new(c->doc, parent);
+    tree_t *tree = tree_new(c->doc, layered);
     if (!tree) {
         tree_refused("memory");
-        return NULL;
+        return false;
     }
     tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
     s_tree_tried.record = s_tree_tried.dropped = 0;
     uint32_t layers = c->rep->layers;
-    bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
+    bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0 && (!c->record || tree_layers_add(c));   /* a sheet's layers: render_tree() names them unbuilt */
     if (!built && !s_tree_reasons.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
@@ -371,9 +372,9 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     c->fs = scope;
     c->cls_valid = false;
     if (!built) {
-        tree_drop(tree, false);
+        tree_drop(tree);
         tree_leave(was);
-        return NULL;
+        return false;
     }
     tree_layout_all();
     read -= tree_virt_settle();   /* a list's slots past its window: no row realised */
@@ -382,9 +383,9 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, uint8_t ma
     c->fs = scope;
     c->cls_valid = false;
     if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
-    tree_root_hook(tree, parent);
+    tree_screen_take(tree);
     tree_leave(was);
-    return parent;
+    return true;
 }
 
 /* Whether record `at` paints anything itself, as tree_draw() draws it: a kind other than a box, row, col, spacer or
@@ -570,26 +571,26 @@ static void tree_relayout(void)
     }
 }
 
-/* render_tree()'s build in the records-only build: the document whole from records on `parent`, a screen or a sheet's
- * container (`record` false), or NULL with its reasons filed (tree_refusal()): no root, a kind the records do not
+/* render_tree()'s build in the records-only build: the document whole from records on the screen or the layers
+ * (`layered`, `record` false), or false with its reasons filed (tree_refusal()): no root, a kind the records do not
  * draw, a limit. The document is walked once before a record is built (tree_walk_document()). A tree left from a
- * document no longer held, the screen's or a sheet's, or on `parent`, goes first; the same screen built again first
+ * document no longer held, the screen's or a sheet's, or the screen's when the screen is built, goes first; the same screen built again first
  * keeps its looks as the glass shows them (tlook_carry_take). */
 /* @cost O(trees x nodes + trees x looks x (node_sets + tracks) + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tlook_carry_take, tree_walk_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
+static bool tree_whole(ctx_t *c, bool layered, lumiv_t doc, lumiv_t root, bool record)
 {
     bool whole = lumiv_ok(root);
     if (whole && record && !s_trig_fresh) tlook_carry_take();
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if ((tree->root == parent && parent != s_layers.plane) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree, true);
+        if ((!layered && !tree->layered) || (tree->doc != s_doc_owned && !sheet_holding(tree->doc))) tree_drop(tree);
     }
     tree_reasons_reset();
     if (!whole) {
         tree_reason_once("doc", "no-root");
-        return NULL;
+        return false;
     }
-    lv_obj_t *built = tree_build(c, parent, root, tree_walk_document(c, doc, root));
+    bool built = tree_build(c, layered, root, tree_walk_document(c, doc, root));
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -1083,7 +1084,7 @@ static void tree_patch_one(lumiv_t was)
 /* ------------------------------------------------------------------------------------------- a list's window moved -- */
 
 /* List slot `frame` bound to `item`: its frame says the item, every record of its run that reads the state reads it in
- * that item (tree_patch_record()), its looks stand as new to the glass and no press or focus stays: no state travels. */
+ * that item (tree_patch_record()), its looks stand as new to the glass and no focus stays: no state travels. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per slot; nodes = the slot's run, as tree_patch_record */
 static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now, bool *relayout)
 {
@@ -1091,7 +1092,7 @@ static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now
     frame->packed = 1 + item;
     for (uint16_t at = frame->first; at < frame->end; at++) {
         tree_node_t *r = &s_tree.n[at];
-        r->state &= (uint8_t) ~(TST_PRESSED | TST_FOCUSED);
+        r->state &= (uint8_t) ~TST_FOCUSED;
         if (r->flags & TF_DYN) {
             lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
             scope_read_in(c, r->scope);
@@ -1244,14 +1245,13 @@ static void tree_turns_eased(uint16_t binding, uint16_t instance)
     }
 }
 
-/* The trees on `container` dropped with the objects lumilang.c cleans from it: none reads the document freed next. On the
- * system layer, those of the documents no layer holds up. */
+/* The layers' trees of the documents no layer holds up dropped: none reads the document freed next. */
 /* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per call; as layer_holds and tree_drop */
-static void tree_container_drop(const lv_obj_t *container)
+static void tree_layers_drop(void)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->root == container && !(container == s_layers.plane && layer_holds(tree->doc))) tree_drop(tree, true);
+        if (tree->layered && !layer_holds(tree->doc)) tree_drop(tree);
     }
 }
 

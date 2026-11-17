@@ -159,7 +159,8 @@ lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
-/* The whole glass, every layer included, drawn again by the next frame: for a display that kept no picture. */
+/* The whole glass, every layer included, drawn again by LumiLang's next frame (the ground with no screen up): for a display
+ * that kept no picture, and at boot. */
 void lumilang_redraw(void);
 /* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
 void lumilang_refresh_now(void);
@@ -204,7 +205,8 @@ uint64_t lumilang_doc_id(void);
 
 
 /* Global state (SPEC.md "Global state", lumilang-tools globals.json): keys the host feeds, read where a
- * document declares them in `globals`. UI task only. A set only stores; false: refused and logged. @req UI-89 */
+ * document declares them in `globals`. UI task only. A set only stores; false: refused and logged.
+ * The first set of a key keeps `key` itself, not a copy: pass a string that outlives the panel (a literal). @req UI-89 */
 bool lumilang_value_set_number(const char *key, double value);
 bool lumilang_value_set_string(const char *key, const char *text);
 bool lumilang_value_clear(const char *key);
@@ -216,7 +218,7 @@ bool lumilang_value_wanted(const char *key);
  * value, so a host feeding from it is read by that build. */
 void lumilang_values_on_want(void (*cb)(void));
 /* A harness's values as one JSON object, each member set (null clears); how many were taken,
- * -1 when it is not an object. Then lumilang_values_apply(), as after any set. */
+ * -1 when it is not an object. Then lumilang_values_apply(), as after any set. A host's: a chip build has none. */
 int  lumilang_values_set_json(const char *json);
 
 /* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), a change carrying a number

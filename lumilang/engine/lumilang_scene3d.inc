@@ -2503,9 +2503,12 @@ static void s3_free(s3_t *g);   /* also ends the marker for tools that read decl
 /* @cost O(pts) per face; pts <= 32 */
 static bool s3_face_holds(const s3_t *g, const s3_face_t *f, hit_pt_t u)
 {
-    hit_pt_t corners[SCENE_CORNERS_MAX];
+    int32_t corners[2 * SCENE_CORNERS_MAX];
     uint8_t count = (uint8_t) LV_MIN(f->n, SCENE_CORNERS_MAX);
-    for (uint8_t corner = 0; corner < count; corner++) corners[corner] = (hit_pt_t) { 2 * g->sv[g->idx[f->i0 + corner]].x, 2 * g->sv[g->idx[f->i0 + corner]].y };
+    for (uint8_t corner = 0; corner < count; corner++) {
+        corners[2 * corner] = g->sv[g->idx[f->i0 + corner]].x;
+        corners[2 * corner + 1] = g->sv[g->idx[f->i0 + corner]].y;
+    }
     return count >= 3 && hit_outline(corners, count, u, 0);
 }
 
