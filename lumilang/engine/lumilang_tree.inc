@@ -23,7 +23,7 @@ _Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() sta
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
-enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REVEALS = 8 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -140,6 +140,7 @@ typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
     bool layered;                      /* its records draw on the layers, else on the screen */
+    uint16_t virt_count;               // namecheck: ok an existing field, read as s_tree.virt_count in four parts; the lists in `virt`
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
@@ -175,7 +176,7 @@ typedef struct tree_s {
     uint8_t fades;                     /* TREE_FADES: a record states an `opacity` or a look names one, tlook_fade() walks the ancestors; TREE_SCALES: a look names a box's `scale` as well, tree_draw() asks for a layer */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
-    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()), TREE_STRIP_CLAIM, a `touch-action` (tree_claim_read()) */
+    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()), TREE_STRIP_CLAIM, a `touch-action` (tree_claim_read()); looks: TREE_REVEALS, a node's `motion` is a reveal (tlook_collect()) */
     tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
@@ -199,7 +200,6 @@ typedef struct tree_s {
     uint16_t key_set_count, key_set_room;
     /* lists: */
     struct tree_virt *virt;            /* its lists realised as they scroll (tree_virt_add()), in record order */
-    uint16_t virt_count;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
@@ -272,6 +272,8 @@ static inline uint32_t record_get_keys(const tree_node_t *record)
 #define record_get_picks(record) ((record)->picks)
 #define record_set_picks(record, value) ((record)->picks = (value))
 #define record_get_text(record) ((record)->slot.text)
+#define record_scrolls(record) ((record)->flags & (TF_SCROLL_X | TF_SCROLL_Y))   /* a scrolling button's slot is its scroller: no caption */
+#define tree_bar_space(record) ((record)->kind == TK_BUTTON ? 0 : LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)))   /* the theme's scrollbar pad: a button's object takes none */
 #define record_set_text(record, value) ((record)->slot.text = (value))
 #define record_get_picture(record) ((record)->slot.picture)
 #define record_set_picture(record, value) ((record)->slot.picture = (value))
@@ -447,7 +449,7 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 static bool tree_captioned(uint8_t kind) { return kind == TK_BUTTON || kind == TK_ARC; }
 
 /* Whether the record's slot holds a text it owns: a label's, a captioned kind's, an image's caption. */
-static bool tree_holds_text(const tree_node_t *record) { return record->kind == TK_LABEL || tree_captioned(record->kind) || (record_get_press_kind(record) & TREE_IMAGE_CAPTION); }
+static bool tree_holds_text(const tree_node_t *record) { return record->kind == TK_LABEL || (tree_captioned(record->kind) && !record_scrolls(record)) || (record_get_press_kind(record) & TREE_IMAGE_CAPTION); }
 
 /* The picture an image shows: none while its slot holds its caption. */
 static const lv_image_dsc_t *tree_picture_of(const tree_node_t *record) { return (record_get_press_kind(record) & TREE_IMAGE_CAPTION) ? NULL : record_get_picture(record); }

@@ -198,7 +198,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_vocabulary_refusal.py     # FMT-22; a closed vocabulary refuses a word it does not define
     node test_keyword_words.mjs            # FMT-22; the words no other test names, in fixtures/keyword_words.json; colour_sweep.py --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
-    python3 ../tools/kindkeys.py check     # FMT-24; which keys each kind reads, against kind-keys.json; render_harness/build.py --trace first
+    python3 ../tools/kindkeys.py check     # FMT-24, FMT-32; which keys each kind reads, against kind-keys.json, up to the named debt RATCHET; render_harness/build.py --trace first
 
 `test_lumilang.py` keeps schema, renderer reads and manifest from drifting
 apart (UI-7).
