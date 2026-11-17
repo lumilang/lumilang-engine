@@ -77,7 +77,7 @@ typedef struct {
  * its native entries and sets are its kind's table. */
 typedef struct {
     uint16_t rec;
-    uint16_t states;         /* the states its document looks last read: tlook_lv_states() sets no bit above 1 << 15 */
+    uint8_t states;          /* the TST bits its document looks last read (tlook_look_states) */
     uint16_t at_own, n_own_sets;   /* where its document's entries begin in the block, and its document's sets */
     uint16_t fs;             /* the scope its document's entries were collected in */
     uint8_t n_tracks;
@@ -364,7 +364,7 @@ static void tlook_field_set(tree_node_t *r, uint8_t lp, look_value_t v)
 static bool tlook_filtered(const tlook_t *l)
 {
     const look_track_t *track = tlook_own_tracks(l);
-    for (uint8_t i = 0; l->states != LV_STATE_DEFAULT && i < l->n_own_tracks; i++)
+    for (uint8_t i = 0; l->states && i < l->n_own_tracks; i++)
         if ((track[i].flags & LT_DRAWN) && LOOK_IS_COLOUR(track[i].lp)) return true;
     return false;
 }
@@ -600,40 +600,10 @@ static void tlook_own_put(look_track_t *t, look_value_t v, bool settled)
     tree_invalidate(r, 0);
 }
 
-/* The states a record's looks read: its own, and those of the record its press goes to (itself, or its nearest
- * ancestor that takes one). */
-/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
-static lv_state_t tlook_lv_states(const tree_node_t *r)
-{
-    uint8_t own = r->state;
-    bool pressed = false;
-    for (const tree_node_t *q = r; q; q = q->parent == TREE_NONE ? NULL : &s_tree.n[q->parent]) {
-        if (!tree_answers(q)) continue;
-        own |= q->state;
-        pressed = (int) (q - s_tree.n) == s_tree.press;
-        break;
-    }
-    return (lv_state_t) ((pressed ? LV_STATE_PRESSED : 0) | (own & TST_CHECKED ? LV_STATE_CHECKED : 0) | (own & TST_DISABLED ? LV_STATE_DISABLED : 0) |
-                         (own & TST_FOCUSED ? LV_STATE_FOCUSED : 0) | (own & TST_DRAGGING ? LUMILANG_STATE_DRAGGING : 0) | (own & TST_EDITED ? LV_STATE_EDITED : 0));
-}
-
-_Static_assert((LV_STATE_PRESSED | LV_STATE_CHECKED | LV_STATE_DISABLED | LV_STATE_FOCUSED | LUMILANG_STATE_DRAGGING | LV_STATE_EDITED) <= UINT16_MAX,
-               "tlook_t.states keeps every state tlook_lv_states() reads");
-
-/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, as tlook_lv_states */
-/* @lv-obj-del PI2 look_state_on: lv_obj_has_state*2 -> tlook_own_state */
-static bool tlook_own_state(lv_state_t state) { return (tlook_lv_states(&s_tree.n[s_tl_on->rec]) & state) != 0; }
-
 /* A scoped block's repeat instance, ahead of its turn. */
 static repeat_scope_t *tlook_rs(const tlook_t *l)
 {
     return (repeat_scope_t *) ((char *) l + l->at_own - (l->turns ? sizeof(tlook_turn_t) : 0)) - 1;
-}
-
-/* The scope and instance the open record's document entries were collected in: a press reads a value condition there (look_holds()). */
-static look_scope_t tlook_scope(void)
-{
-    return (look_scope_t) { s_tl_on->fs, s_tl_on->scoped ? *tlook_rs(s_tl_on) : (repeat_scope_t) { 0 } };
 }
 
 /* The definition whose entries and sets a block of shared looks reads, holding that block's state: the copy that held
@@ -659,14 +629,13 @@ static tlook_t *tlook_share_take(tlook_t *l)
     return definition;
 }
 
-/* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close(). */
+/* The record's document looks as lumilang_look.inc reads a node, its writes the record's until tlook_close(). */
 /* @cost O(entries) per open of a copy another copy opened last; entries <= LOOK_NODE_ENTRIES, as tlook_share_take */
 static look_node_t tlook_open(tlook_t *l)
 {
     const tlook_t *definition = l->shares ? tlook_share_take(l) : l;
     s_tl_on = l;
     s_look_record_put = tlook_own_put;
-    s_look_record_state = tlook_own_state;
     return (look_node_t) { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .track = tlook_own_tracks(l),
                            .n = l->n_own, .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
@@ -675,7 +644,6 @@ static void tlook_close(void)
 {
     s_tl_on = NULL;
     s_look_record_put = NULL;
-    s_look_record_state = NULL;
 }
 
 /* A native look's property over the record's own: under a document look of the same property it becomes that look's base. */
@@ -881,7 +849,6 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t 
     l->scoped = scoped;
     l->fs = c->fs;
     if (scoped) *tlook_rs(l) = (repeat_scope_t) { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding };
-    s_look_record_scope = tlook_scope;
     if (turns) *((tlook_turn_t *) ((char *) l + at_own) - 1) = (tlook_turn_t) { .scale = LV_SCALE_NONE };
     *size = bytes;
     if (definition >= 0) {
@@ -937,6 +904,27 @@ static tree_node_t *tlook_control(tree_node_t *r)
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
         if (tree_answers(r)) return r;
     return NULL;
+}
+
+/* The states a record's looks read: its own and those of the record its press goes to, and `pressed` while that record holds the press. */
+#define TREE_LOOK_STATES (TST_DISABLED | TST_CHECKED | TST_FOCUSED | TST_EDITED | TST_DRAGGING)
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, as tlook_control */
+/* @lv-obj-del PI2 look_state_on: lv_obj_has_state*2 -> tlook_look_states */
+static uint8_t tlook_look_states(tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
+{
+    const tree_node_t *control = tlook_control(record);
+    uint8_t own = (uint8_t) (record->state | (control ? control->state : 0));
+    return (uint8_t) ((own & TREE_LOOK_STATES) | (control && (int) (control - s_tree.n) == s_tree.press ? TST_PRESSED : 0));
+}
+
+/* A `while` entry's value string, read where its record's entries were collected (its scope and repeat instance): a press has no pass's ctx_t. */
+/* @cost O(program) per read; as look_holds */
+static bool tlook_state_holds(const tlook_t *look, const look_node_t *node, const look_entry_t *entry)   // namecheck: ok tlook_ is this file's prefix
+{
+    ctx_t at = doc_ctx(entry->en.d, look->fs);
+    repeat_scope_t instance = look->scoped ? *tlook_rs(look) : (repeat_scope_t) { 0 };
+    repeat_scope_swap(&at, &instance);
+    return look_holds(node, &at, entry);
 }
 
 /* A tap or a hold one-shot of the scratch entries is heard where the record's press goes, as look_listen() hears an
@@ -1623,19 +1611,20 @@ static void tlook_states(uint32_t now)
 {
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
-        const tree_node_t *r = &s_tree.n[l->rec];
+        tree_node_t *r = &s_tree.n[l->rec];
         uint8_t state = (uint8_t) (r->state | (tlook_pressed(r) ? TST_PRESSED : 0));
         const tlook_kind_t *kind = tlook_kind(l);
         tlook_darken_clear(l);
         for (uint8_t k = 0; kind && k < TLOOK_KIND_ENTRIES; k++) tlook_want(l, k, (state & kind->entry[k].state) != 0, now);
-        uint16_t states = (uint16_t) tlook_lv_states(r);
+        uint8_t states = tlook_look_states(r);
         if (l->n_own && (l->fresh || states != l->states)) {
             look_node_t n = tlook_open(l);
+            n.states = states;
             bool any = false;
             for (uint8_t k = 0; k < n.n && !l->fresh; k++) {   /* as look_state_moved() reads them; a fresh block's stood in tlook_binds() */
                 look_entry_t *en = &n.entry[k];
                 if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
-                else if (en->cond == LC_BIND) any |= look_want(&n, en, look_holds(NULL, en), now);
+                else if (en->cond == LC_BIND) any |= look_want(&n, en, tlook_state_holds(l, &n, en), now);
             }
             tlook_own_resolve(l, &n, any, now);
             tlook_close();
@@ -1695,6 +1684,7 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
         bool any = false;
         for (uint8_t k = 0; k < n.n; k++) {
             look_entry_t *en = &n.entry[k];
+            if (en->cond == LC_BIND || (l->fresh && en->cond == LC_STATE)) n.states = tlook_look_states(r);   /* live: this pass may have moved the record's state before tlook_states() */
             if (l->fresh) look_stand(c, &n, en, now);
             else if (en->cond == LC_BIND || en->cond == LC_CHANGE) any |= look_eval(&n, en, c, now);
         }

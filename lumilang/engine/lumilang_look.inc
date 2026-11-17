@@ -41,7 +41,7 @@ typedef struct {
     uint8_t phase;
 } look_time_t;
 
-/* One entry of a node; its scope and instance are its record's (s_look_record_scope()). */
+/* One entry of a node. */
 typedef struct {
     lumiv_t en;                      /* re-read after a patch, in its node's scope */
     uint16_t ms, min;             /* the entry's own pass; the least it stays once on (`min`) */
@@ -49,7 +49,7 @@ typedef struct {
     int16_t repeat;               /* 0: held; N passes; -1 until it drops */
     union {
         struct {
-            lv_state_t state;     /* LC_STATE */
+            uint8_t state;        /* LC_STATE: a TST bit */
             uint32_t since;       /* LC_STATE, LC_BIND: when it last came on */
         };
         uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits copied in and out: no 8-byte alignment */
@@ -59,12 +59,6 @@ typedef struct {
     uint8_t keys;                 /* the key buckets its last restate read (s_rd_keys, UI-57) */
     look_time_t tl;
 } look_entry_t;
-
-/* The scope and instance a node's entries are read in: one for all of them, as look_collect() reads one ctx. */
-typedef struct {
-    uint16_t fs;
-    repeat_scope_t rs;
-} look_scope_t;
 
 /* One property a node's looks name: its own look, what is drawn, and a move in flight. */
 typedef struct {
@@ -86,12 +80,11 @@ typedef struct {
     uint32_t key;                 /* 0: not carried across a rebuild */
     uint32_t sig;                 /* its looks: each entry's node, condition and properties - a carry matches it too */
     uint8_t n, n_tracks;
+    uint8_t states;               /* the record's TST bits its `while` entries read: set where a pass reads them (tlook_states, tlook_binds) */
     bool image, arc;              /* the record draws a picture's tint, or an arc's lit and unlit strokes */
 } look_node_t;
 
 static void (*s_look_record_put)(look_track_t *track, look_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
-static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
-static look_scope_t (*s_look_record_scope)(void);                                /* and its entries' scope; set with its first block */
 static bool s_layer_said, s_layer_dirty;
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_look_frames, s_look_visits;   /* test-only: frames drawn, and the nodes they visited */
@@ -248,9 +241,6 @@ static look_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t now)
 }
 
 /* ------------------------------------------------------------- glass --- */
-
-/* The states a touch passes through; checked and disabled are the node's own, and stay. */
-#define LOOK_TRANSIENT (LV_STATE_PRESSED | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY | LV_STATE_HOVERED | LV_STATE_EDITED | LV_STATE_SCROLLED)
 
 /* A look's turn of a shape, drawn through its points. */
 /* @cost O(ptx x instr + depth x surfs) per write; as line_layout and line_repaint */
@@ -606,11 +596,15 @@ static void look_layer_said(uint32_t need, uint32_t free_biggest)
 
 /* ------------------------------------------------------------ triggers --- */
 
-static const lv_state_t STATE_LV[] = { LV_STATE_PRESSED, LV_STATE_CHECKED, LV_STATE_DISABLED, LV_STATE_FOCUSED,
-                                       LUMILANG_STATE_DRAGGING, LV_STATE_EDITED };
+static const uint8_t LOOK_STATE_BITS[] = { TST_PRESSED, TST_CHECKED, TST_DISABLED, TST_FOCUSED, TST_DRAGGING, TST_EDITED };
 static const char LOOK_NAMES[] = "pressed checked disabled focused dragging edited ";
 
-/* An interaction state as a read-only name (STATE_LV's order), else the context's key; none without a context. */
+typedef struct {
+    value_user_t user;
+    uint8_t states;   /* the node's TST bits */
+} look_user_t;
+
+/* An interaction state as a read-only name (LOOK_STATE_BITS's order, in the node's states), else the context's key. */
 /* @cost O(1) per lookup; bounded: six names, then as value_lookup */
 static bool look_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
@@ -618,28 +612,20 @@ static bool look_lookup(void *user, const char *name, unsigned len, value_result
     unsigned k = 0;
     for (const char *sp; (sp = strchr(f, ' ')); f = sp + 1, k++) {
         if ((unsigned) (sp - f) != len || memcmp(f, name, len)) continue;
-        *out = (value_result_t) { .number = s_look_record_state(STATE_LV[k]) ? 1.0f : 0.0f };
+        *out = (value_result_t) { .number = ((const look_user_t *) user)->states & LOOK_STATE_BITS[k] ? 1.0f : 0.0f };
         return true;
     }
     return value_lookup(user, name, len, out);
 }
 
-/* A `while` entry's condition, the value string in its `state`, read now; `c` NULL where no pass reads it (a press, a
- * record's states moved), and then in the state the entry's own document holds: the screen's or a layer's. @req FMT-29 */
+/* A `while` entry's condition, the value string in its `state`, read in `c` against the node's states. @req FMT-29 */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes */
-static bool look_holds(const ctx_t *c, const look_entry_t *en)
+static bool look_holds(const look_node_t *node, const ctx_t *c, const look_entry_t *en)
 {
-    ctx_t at;
-    if (!c) {
-        look_scope_t scope = s_look_record_scope();
-        at = doc_ctx(en->en.d, scope.fs);
-        repeat_scope_swap(&at, &scope.rs);
-        c = &at;
-    }
     lumiv_t st = lumiv_get(en->en, LUMIK_STATE);
     value_context_t x;
     value_result_t r;
-    value_user_t user = { c, st.s, NULL };
+    look_user_t user = { { c, st.s, NULL }, node->states };
     return value_read(c, st, repeat_i_of(c), repeat_total_of(c), &x, &r, NULL, look_lookup, &user) && (r.is_text ? r.length != 0 : number_nonzero(r.number));
 }
 
@@ -678,7 +664,7 @@ static bool look_watch_moved(const look_entry_t *entry, double value)
 static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
 {
     if (en->cond == LC_BIND) {
-        return look_want(n, en, look_holds(c, en), now);
+        return look_want(n, en, look_holds(n, c, en), now);
     }
     if (en->cond != LC_CHANGE || !en->repeat || !is_cond_ref(en->en)) return false;
     double v;
@@ -806,7 +792,7 @@ static bool look_state_of(ctx_t *c, look_entry_t *en, lumiv_t obj)
     lumiv_t st = lumiv_get(obj, LUMIK_STATE);
     if (value_is(st)) return en->cond = LC_BIND, true;
     for (unsigned i = 0; i < sizeof STATE_KEY; i++)
-        if (lumiv_is_str(st) && lumiv_vocab(st) == STATE_KEY[i]) en->state = STATE_LV[i];
+        if (lumiv_is_str(st) && lumiv_vocab(st) == STATE_KEY[i]) en->state = LOOK_STATE_BITS[i];
     if (en->state) return true;
     LUMILOG(W, 61, "a while entry's state is not one of pressed, checked, disabled, focused, dragging, edited");
     if (c->rep) c->rep->ignored_props++;
@@ -841,7 +827,7 @@ static bool look_kind(ctx_t *c, look_entry_t *en, lumiv_t obj)
 static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *out, uint8_t *curve)
 {
     lumilang_motion_t st = trig_state_motion();
-    bool press = en->state == LV_STATE_PRESSED;
+    bool press = en->state == TST_PRESSED;
     lumilang_display_t disp = lumilang_theme_cfg()->display;
     *in = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_DOWN, disp, 0).ms : (uint16_t) st.ms;
     *out = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, disp, 0).ms : (uint16_t) st.ms;
@@ -987,7 +973,7 @@ static bool look_restore(look_node_t *n)
 static void look_stand(ctx_t *c, look_node_t *n, look_entry_t *en, uint32_t now)
 {
     if (en->cond == LC_STATE || en->cond == LC_BIND) {
-        bool on = en->cond == LC_STATE ? s_look_record_state(en->state) : look_holds(c, en);
+        bool on = en->cond == LC_STATE ? (n->states & en->state) != 0 : look_holds(n, c, en);
         if (on && !en->holds) en->since = now;
         en->wants = on;
         bool carried = en->holds && !on && now - en->since < look_min_ms(n, en);   /* a press carried across the rebuild, still inside `min` */
