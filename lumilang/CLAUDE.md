@@ -120,6 +120,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
 - `tools/corpus_parity.py --base A --head B [--shape round]` — every tracked document drawn by two harnesses, pictures and dumps compared; a records-only head's refusals ranked by reason and its drawn documents counted identical or wrong; `selftest` shows it fail (UI-156).
+- `tools/motion_oracle.py record|compare|selftest|list` — the frames of every document that moves, and of the probe documents in `fixtures/motion_oracle/` (a theme change or a rebuild while a control moves, mono, round, a scripted drag, two controls at once, every 16 ms tick of a 600 ms motion), drawn at matched ticks of the harness's virtual clock on a base head and again on a later one; `compare` names each differing frame with its pixels and box and each arm's counts, `selftest` shows it fail; it sees no frame between two sampled ticks and no board timing (UI-165).
 - `fuzz/` — the renderer's libFuzzer targets and triage (CI-32; `seq` runs scripts of state, time, touch and
   keys under rules, CI-35), `measure.py` a campaign's numbers, `differential.py` lumilangcheck against the renderer
   (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8), `test_regress.py`
