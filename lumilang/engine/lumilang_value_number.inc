@@ -628,7 +628,7 @@ static float number_map(const float *values)
          : number_hold(values[3] + number_hold((values[0] - values[1]) * (values[4] - values[3])) / (values[2] - values[1]));
 }
 
-/* `mm` millimetres as pixels, as mm_to_px() places them, from whole thousandths: no double. */
+/* `mm` millimetres as pixels, as mm_milli_px() places them, from whole thousandths: no double. */
 static float number_of_mm(float mm)
 {
     uint32_t dpi = (uint32_t) s_dpi;

@@ -63,6 +63,9 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 /* On tree_node_t.press_kind too: the record showed in this patch and never drew where it stands, which a hidden record
  * is not laid out to; tree_relayout() repaints what it paints once laid out, and clears it. */
 #define TREE_JUST_SHOWN 0x40u
+/* On tree_node_t.justify, above its ALIGN_* place: a scroller's slot holds its offset across (tree_scroll_down());
+ * a flow's placement masks it (tree_place_track()). */
+#define TREE_SLOT_ACROSS 0x80u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - a percent in hundredths, so a written fraction needs no
  * layout block (a bound one up to 327 %) */
 #define TS_HUG (-1)
@@ -70,12 +73,16 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TS_PCT (-3)
 _Static_assert(TS_PCT - 32700 >= INT16_MIN, "a size spec holds a percent up to 327 % in hundredths");
 
+/* A scroller's offset along one axis and its content's length there. */
+typedef struct { int16_t scroll, extent; } tree_scroll_t;
+
 /* One drawn node: 68 B on a 32-bit target (wasm32), 72 B on a 64-bit host, looks and blocks outside it. */
 typedef struct {
     uint16_t node, scope;              /* the document node and the scope it is read in */
     uint16_t parent, first, next;      /* record indexes; TREE_NONE: none */
     uint8_t kind, flags, justify, align;
     int16_t w_spec, h_spec;            /* TS_* or px */
+    /* a bound that is a percent holds a size spec's code, which tree_limit() reads */
     int16_t min_w, min_h, max_w, max_h;   /* a floor and a ceiling on a worked-out size; 0 and INT16_MAX unstated */
     int16_t x, y, w, h;                /* the box on the screen, scroll applied */
     int16_t padding, gap;              /* every side's; a scroller's lane adds to its right or bottom (record_get_side_padding) */
@@ -92,7 +99,7 @@ typedef struct {
     union {                            /* by kind, never two at once */
         char *text;                    /* lumilang_malloc'd: a label's, a button's, an arc's, an image's caption (TREE_IMAGE_CAPTION) */
         const lv_image_dsc_t *picture; /* an image's */
-        struct { int16_t scroll, extent; } scroller;   /* a box's, a row's or a col's offset along its axis, its content's length */
+        tree_scroll_t scroller;        /* a box's, a row's or a col's along the axis a drag moves (tree_axis()) */
         int16_t value;                 /* a slider's value in steps from min */
     } slot;
     /* layout: */
@@ -190,11 +197,15 @@ typedef struct tree_s {
     /* patch: */
     uint32_t *key_sets;                /* the key buckets of each record that reads several, at its tree_node_t.keys - TREE_KEYS_SLOT */
     uint16_t key_set_count, key_set_room;
+    /* lists: */
+    struct tree_virt *virt;            /* its lists realised as they scroll (tree_virt_add()), in record order */
+    uint16_t virt_count;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
- * All zero, in .bss: its press and scroller of 0 are never read, as only a tree with records is pressed or dragged. */
-static tree_t s_tree_none;
+ * All zero and const, in flash: a write to it faults, and tree_enter() counts no entry on it. Its press and scroller of
+ * 0 are never read, as only a tree with records is pressed or dragged. */
+static const tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
@@ -203,7 +214,7 @@ static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree
                                           offsetof(tree_t, clip_count), offsetof(tree_t, shadow_count),
                                           offsetof(tree_t, key_set_count) };
 _Static_assert(sizeof s_tree_marked / sizeof s_tree_marked[0] == sizeof ((tree_page_t *) 0)->count / sizeof(uint16_t), "a mark holds every count");
-static tree_t *s_tree_now = &s_tree_none;
+static tree_t *s_tree_now = (tree_t *) &s_tree_none;
 #define s_tree (*s_tree_now)
 
 static bool tree_active(void) { return s_tree.n != NULL; }
@@ -214,13 +225,13 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 #define record_set_justify(record, value) ((record)->justify = (value))
 #define record_get_align(record) ((record)->align)
 #define record_set_align(record, value) ((record)->align = (value))
-#define record_get_min_width(record) ((record)->min_w)
+#define record_get_min_width(record) tree_limit((record), true, false)
 #define record_set_min_width(record, value) ((record)->min_w = (value))
-#define record_get_min_height(record) ((record)->min_h)
+#define record_get_min_height(record) tree_limit((record), false, false)
 #define record_set_min_height(record, value) ((record)->min_h = (value))
-#define record_get_max_width(record) ((record)->max_w)
+#define record_get_max_width(record) tree_limit((record), true, true)
 #define record_set_max_width(record, value) ((record)->max_w = (value))
-#define record_get_max_height(record) ((record)->max_h)
+#define record_get_max_height(record) tree_limit((record), false, true)
 #define record_set_max_height(record, value) ((record)->max_h = (value))
 /* The scrollbar lane apply_scroll() adds to a scroller's padding (2.5 mm at the panel's dpi): right for y, bottom for x. */
 static int16_t s_scroll_lane;
@@ -350,7 +361,7 @@ static tree_t *surface_tree(void)
 static tree_t *tree_enter(tree_t *tree)
 {
     tree_t *was = s_tree_now;
-    tree->entered++;
+    if (tree != &s_tree_none) tree->entered++;
     s_tree_now = tree;
     return was;
 }
@@ -372,7 +383,7 @@ static void tree_leave(tree_t *was)
 {
     tree_t *tree = s_tree_now;
     s_tree_now = was;
-    if (--tree->entered == 0 && tree->dead) tree_release(tree);
+    if (tree != &s_tree_none && --tree->entered == 0 && tree->dead) tree_release(tree);
 }
 
 /* The tree whose records hold `record` entered, else the one entered again: LVGL's animation timer runs a record's
@@ -402,7 +413,7 @@ static int16_t tree_size_spec(lumiv_t v, int16_t dflt)
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return TS_FILL;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_HUG) return TS_HUG;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return (int16_t) (TS_PCT - luminode_int(v.d, v.h));
-    int32_t px = size_of(v, 0);
+    int32_t px = size_of(v, dflt);
     return (int16_t) (px < 0 ? 0 : px > INT16_MAX ? INT16_MAX : px);
 }
 
@@ -498,8 +509,7 @@ static void tree_blocks_close(uint16_t from)
  * `slots` records built once, as many as its window may hold, each bound to the item it shows by its run's frame, linked in
  * the items' order; a slot past the window is hidden. `pitch` (a row's extent along the scroll with the gap) and `row` (without it) are measured
  * once, from the first row as laid out; 0 until then. The view and the window are the dump's (`pub`). @req UI-15 */
-typedef struct {
-    const tree_t *tree;
+typedef struct tree_virt {
     uint16_t record, slots;
     uint16_t frame0;          /* slot k's run is frame frame0 + k (tree_row_note(), in build order); item i lives in slot i mod slots */
     int16_t pitch, row;       /* a wrapping list's along its lines: a line's extent down the scroll */
@@ -508,14 +518,13 @@ typedef struct {
     uint8_t ipl;              /* items a line, measured with `pitch`; 1 for any other list */
     lumilang_virt_t pub;
 } tree_virt_t;
-static tree_virt_t s_tree_virt[LUMILANG_VIRT_MAX];
 
 /* Record `at`'s list window in the entered tree, NULL for a record that is none. */
-/* @cost O(LUMILANG_VIRT_MAX) per call; bounded: 8 slots */
+/* @cost O(LUMILANG_VIRT_MAX) per call; bounded: the entered tree's lists, at most 8 */
 static tree_virt_t *tree_virt_of(uint16_t at)
 {
-    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
-        if (s_tree_virt[list].tree == s_tree_now && s_tree_virt[list].record == at) return &s_tree_virt[list];
+    for (uint16_t list = 0; list < s_tree.virt_count; list++)
+        if (s_tree.virt[list].record == at) return &s_tree.virt[list];
     return NULL;
 }
 

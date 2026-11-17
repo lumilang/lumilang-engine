@@ -148,7 +148,7 @@ static const tree_compose_hooks_t s_tree_compose = {
 };
 static const tree_looks_hooks_t s_tree_looks = {
     .relayout = tree_relayout, .timer_run = tree_timer_run, .window = tree_virt_window,
-    .refr_whole_screen = tree_refr_whole_screen,
+    .refr_whole_screen = tree_refr_whole_screen, .invalidate = tree_invalidate,
 };
 static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
 static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost };
@@ -412,7 +412,7 @@ static lumilang_err_t mem_verdict(unsigned mark, int nodes)
  * so is one an allocation failed in. */
 static lumilang_err_t built_verdict(bool built, int nodes, unsigned mark)
 {
-    if (!built) return LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
+    if (!built) return s_mem_refused != mark ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
     return nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
 }
 
@@ -1400,18 +1400,25 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 /* A local write the patch pass could not follow: the retained document and
  * state built again, with the device's own values read first. Deferred out
  * of the event that wrote it (lv_async_call), which may be on a widget this
- * deletes. @req UI-57 */
+ * deletes. `themed` non-NULL: a theme's build of the same state, across which each control stays as shown and each
+ * flow runs on in its loop (tree_theme_carry()).
+ * @req UI-57 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static void local_rebuild(void *unused)
+static void local_rebuild(void *themed)
 {
-    (void) unused;
     if (!retained_up()) return;
     when_memo_clear();
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
     screen_keep();
+    theme_kept_t *kept = NULL;
+    uint32_t n = themed ? tree_theme_carry(&kept, 0, false) : 0;
     swap_out();
     lumilang_err_t err = build_screen(&q, &report);
+    if (kept) {
+        if (err == LUMILANG_OK) tree_theme_carry(&kept, n, true);
+        free(kept);
+    }
     if (err != LUMILANG_OK) {
         restore_screen(err);
         return;
@@ -1554,7 +1561,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     if (retained_up()) {
-        lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
+        lv_async_call(local_rebuild, &s_keep);   /* not nested under the caller's stack; non-NULL: themed */
         return true;
     }
     recolour_t r = {from, to, n};

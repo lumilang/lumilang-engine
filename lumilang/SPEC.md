@@ -247,7 +247,7 @@ stretches across it takes its own content, as below; a layer's root alike.
   or not, and a `max-width`, a scroll or a bound `%` at 100% stretches the
   same way, built or patched.
 - **`min-width` / `min-height` / `max-width` / `max-height` bound the result**,
-  and a share they cut goes to the siblings; `min` wins over `max`.
+  a length or a whole percent of the parent's content box, and a share they cut goes to the siblings; `min` wins over `max`.
   `{"height": "fill", "min-height": "7mm"}` is "share the space, never
   smaller than a finger", which neither `fill` nor a fixed size says alone
   (`TOUCH.md` rule 1).
@@ -402,6 +402,9 @@ The forms, `expr` and state: §5, Coordinates.
   the bottom for `x`, whether or not the content overflows.
 - Children keep their sizes; a `fill` child shares the viewport, not the
   content. A trailing margin counts towards the end of the scroll.
+- The content runs as far as the children and their margins on each axis the
+  node scrolls; `both` scrolls each, a drag moving the one it leans along. An
+  `at` child stays where it is placed, adds no room and is no snap page.
 
 Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
 and no elastic overscroll (§9: a view still moving after the finger has gone
@@ -1029,7 +1032,8 @@ where the contrast reaches zero however well the two ends grade.
 A node whose class states any key below paints its own box in LumiLang's kernel instead of LVGL's gradient, so a glow, a
 sweep, grain, brushed metal or a ring pattern is **one node**, not one node per line. Every pixel is a function of its
 place in the node's box and of these keys alone: the same document draws the same pixels whole, in bands, redrawn over a
-changed label or on another panel of the same colour depth. A node that states none of them draws as before.
+changed label or on another panel of the same colour depth. A node that states none of them draws as before. On a `bar` or
+`slider` such a class paints the box behind the value: its `gradient-to` ramps that box, and the value fill stays flat in `accent`.
 
 | key | means |
 |---|---|
