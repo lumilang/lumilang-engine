@@ -327,7 +327,7 @@ static bool tree_carries(uint16_t at, tree_reading_t **reading, lv_anim_t **flow
  * `put` false: the surface's tree read into `*kept` before the build, returning how many (a refused block keeps those
  * before it, counted by lumilang_mem); true: the `n` kept put on the new tree, up to a record from another node.
  * @req UI-61 */
-/* @cost O(nodes x (log hosts + anims + kept) + kept x areas x areas) per retheme; as tree_carries and tree_reading_moved, a slot grown per record kept */
+/* @cost O(nodes x (log hosts + anims + kept) + kept x areas x areas) per retheme; as tree_carries and tree_reading_moved, a slot grown per record kept; bounded: kept <= nodes, one per record */
 static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put)
 {
     tree_t *tree = surface_tree();
@@ -382,7 +382,7 @@ static int32_t tree_kept_offset(ctx_t *context, uint16_t at, const scroll_pos_t 
 /* The screen's new tree, entered, as its build ends: each scroller that kept a view (tree_scroll_keep()) put back on
  * it, a list realised as it scrolls led by its item again, read with the build's own document and state; the views
  * kept are spent. @req HA-2 */
-/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to */
+/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to; bounded: keeps <= scrollers, one view kept for each scroller with room */
 static void tree_scroll_restore(ctx_t *context)
 {
     uint32_t scrollers = 0;
