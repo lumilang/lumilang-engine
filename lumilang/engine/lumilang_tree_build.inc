@@ -16,20 +16,13 @@ static void tree_image(tree_node_t *r)
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, h) : IMAGE_SIDE);
 }
 
-/* A stated bound on a size, else `dflt`, held to int16. */
-static int16_t tree_bound(lumiv_t v, int32_t dflt)
-{
-    int32_t px = lumiv_ok(v) ? size_of(v, dflt) : dflt;
-    return (int16_t) tree_clamp(0, px, INT16_MAX);
-}
-
 /* `min_*` and `max_*`: a floor and a ceiling on a worked-out size. */
 static void tree_bounds(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    record_set_min_width(r, tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0));
-    record_set_min_height(r, tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0));
-    record_set_max_width(r, tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX));
-    record_set_max_height(r, tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX));
+    record_set_min_width(r, tree_size_spec(P(c, node, LUMIK_MIN_WIDTH), 0));
+    record_set_min_height(r, tree_size_spec(P(c, node, LUMIK_MIN_HEIGHT), 0));
+    record_set_max_width(r, tree_size_spec(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX));
+    record_set_max_height(r, tree_size_spec(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX));
 }
 
 /* `grow` as a flex weight along the parent's flow; `fill` along it is a weight of 1, as is a spacer's. */

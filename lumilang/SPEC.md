@@ -247,7 +247,7 @@ stretches across it takes its own content, as below; a layer's root alike.
   or not, and a `max-width`, a scroll or a bound `%` at 100% stretches the
   same way, built or patched.
 - **`min-width` / `min-height` / `max-width` / `max-height` bound the result**,
-  and a share they cut goes to the siblings; `min` wins over `max`.
+  a length or a whole percent of the parent's content box, and a share they cut goes to the siblings; `min` wins over `max`.
   `{"height": "fill", "min-height": "7mm"}` is "share the space, never
   smaller than a finger", which neither `fill` nor a fixed size says alone
   (`TOUCH.md` rule 1).
