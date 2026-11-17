@@ -220,13 +220,15 @@ static void tree_walk_key(ctx_t *c, lumiv_t member, int kind)
     if (LUMILANG_IGNORED_COUNT && lumiv_ok(value)) tree_walk_unread(c, key, value, kind);
 }
 
-/* Whether class `style` paints a box under a node of `kind`, a picture, a line or a polygon (apply_box_paint()). */
+/* Whether class `style` paints a box under a node of `kind`, a picture, a line or a polygon (apply_box_paint(), or a
+ * fill key, fill_key()). */
 /* @cost O(keys) per class */
 static bool tree_class_box(lumiv_t style, int kind)
 {
     if (lumiv_is_obj(style)) LUMIV_FOREACH(member, style) {
         int key = lumiv_key(member);
-        bool paints = key == LUMIK_BACKGROUND_COLOR || key == LUMIK_BORDER_COLOR || key == LUMIK_GRADIENT_TO || key == LUMIK_GRADIENT_VIA || (key == LUMIK_FILL_COLOR && kind == TK_IMAGE);
+        if (fill_key(key)) return true;
+        bool paints = key == LUMIK_BACKGROUND_COLOR || key == LUMIK_BORDER_COLOR || key == LUMIK_GRADIENT_TO || (key == LUMIK_FILL_COLOR && kind == TK_IMAGE);
         if (paints && lumiv_ok(lumiv_val(member))) return true;
     }
     return false;
