@@ -412,7 +412,7 @@ static lumilang_err_t mem_verdict(unsigned mark, int nodes)
  * so is one an allocation failed in. */
 static lumilang_err_t built_verdict(bool built, int nodes, unsigned mark)
 {
-    if (!built) return LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
+    if (!built) return s_mem_refused != mark ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
     return nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
 }
 

@@ -122,8 +122,8 @@ typedef struct {
 enum { TPC_NONE, TPC_BOX, TPC_FILL };   /* what a class states of the paint keys: none; a colour, its opacity or a ramp; a fill key */
 
 /* What a class states of the keys tree_paint_class() reads, in one pass over it and over its size classes' patches: a
- * fill key (fill_states()'s answer), else a colour, its opacity or a ramp, else none, as most classes of a text. */
-/* @cost O(keys) per class; keys <= 48, as fill_states; bounded: the outer loop is the class and its six size classes' patches, whose keys are counted in keys */
+ * fill key, else a colour, its opacity or a ramp, else none, as most classes of a text. */
+/* @cost O(keys) per class; keys <= 48; bounded: the outer loop is the class and its six size classes' patches, whose keys are counted in keys */
 static int tree_class_paints(lumiv_t style, lumiv_t when)
 {
     int states = TPC_NONE;
