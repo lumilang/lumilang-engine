@@ -6,9 +6,9 @@ two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, 
 20 px one are 12/12, where they grew without end, and a `min-height` or a grid leaves such a share a share, and a box that
 centres or ends its children sizes a 100% across it from the start (30 px beside a 30 px sibling, where the centred one drew 41 and the
 end-aligned one never settled), and a share that grows holds the size its row gave it while the row is measured, and a slider
-of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
-scale over a range of millions draws what the same range scaled down draws, and an arc, bar, slider or needle that
-eases across a jump of millions settles on the value it was given.
+of the widest range reports the end a tap in its padding is past (not the other) and, across the box less its padding, the
+tap's share of it, and an arc or a scale over a range of millions draws what the same range scaled down draws, and an arc,
+bar, slider or needle that eases across a jump of millions settles on the value it was given.
 
     python3 lumilang/test_hostile_render.py      (`python3 lumilang/render_harness/build.py` first)
 
@@ -66,6 +66,7 @@ def heights(text, names):
 
 
 WIDEST = 536870911   # LUMILANG_BOUND_MAX, the end of a bound range
+SLIDER_PADDINGS, SLIDER_TAPS = (0, 140, 150, 160, 200), (90, 100, 380, 389)
 SLIDER = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","justify":"center","align":"center","children":'
           '[{"type":"slider","id":"s","width":300,"height":60,"padding":%d,'
           '"value":{"$":"v","min":-%d,"max":%d},"on":{"change":{"emit":"s.set"}}}]}}')
@@ -155,6 +156,17 @@ SHARES = (
 )
 
 
+def wide_slider_fails():
+    # A reach times a 2^30 range overflowed int32, swapping the ends. SPEC.md "Range and reading": the knob travels over the
+    # box less its padding (`length` px from x = 90 + padding) and a press in the padding reads the end it is past.
+    for padding in SLIDER_PADDINGS:
+        for x in SLIDER_TAPS:
+            reach, length = x - 90 - padding, 300 - 2 * padding
+            want = -WIDEST if reach <= 0 else WIDEST if reach >= length else -WIDEST + round(reach * 2 * WIDEST / length)
+            if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
+                fails.append(f"a tap at x={x} on a 300 px slider of range +-{WIDEST}, padding {padding}, reports {got}, not {want}")
+
+
 def wide_range_fails():
     # lv_map's (value - min) * angles wrapped int32: 400 M of 500 M swept nothing, where 200 of 250 sweeps four fifths.
     for mode in ("normal", "reverse", "symmetrical"):
@@ -224,17 +236,12 @@ def main():
     # The same through the bound arm: two {"expr": "60%"} boxes beside a 20 px one grew without end (B-F03c).
     if (got := heights((CORPUS / "bf03c_bound_loop.lumi.json").read_text(), "abs")) != [12, 12, 20]:
         fails.append(f"two bound 60% boxes beside 20 px in a hugging col: {got}, not [12, 12, 20]")
-    # A reach times a 2^30 range overflowed int32, swapping the ends; padding insets children only: the track is the box.
-    for padding in (0, 150, 200):
-        for x in (90, 100, 380, 389):
-            want = -WIDEST + round((x - 90) * 2 * WIDEST / 300)
-            if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
-                fails.append(f"a tap at x={x} on a 300 px slider of range +-{WIDEST}, padding {padding}, reports {got}, not {want}")
+    wide_slider_fails()
     wide_range_fails()
     eased_jump_fails()
     for f in fails:
         print(f"FAIL  {f}")
-    print(f"test_hostile_render: {31 + len(SHARES) + 2 + 8} renders, {len(fails)} failure(s)")
+    print(f"test_hostile_render: {31 + len(SHARES) + 2 + len(SLIDER_PADDINGS) * len(SLIDER_TAPS)} renders, {len(fails)} failure(s)")
     return 1 if fails else 0
 
 
