@@ -13,6 +13,11 @@
 #define S3_ONCE
 #endif
 #define SCENE_INLINE static inline __attribute__((always_inline))   /* a helper for code written out at each use: no call */
+#ifdef CONFIG_COMPILER_OPTIMIZATION_DEBUG
+#define SCENE_HOOK_INLINE static inline   /* at -Og, always_inline on a function the hook table reaches is a compile error */
+#else
+#define SCENE_HOOK_INLINE SCENE_INLINE
+#endif
 #define S3_FX 8                  /* world units and screen pixels in 1/256 */
 #define S3_ONE (1 << S3_FX)
 #define S3_NONE 0xFFFFu
@@ -2754,7 +2759,7 @@ static s3_t *scene_of_group(const shapes_t *group)
 /* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does; with
  * no layer laid out only, as the tree's other groups are at build (UI-160). */
 /* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_relayout and s3_draw */
-static inline __attribute__((always_inline)) bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
+SCENE_HOOK_INLINE bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
 {
     s3_t *scene = scene_of_group(group);
     if (!scene) return false;
