@@ -518,17 +518,17 @@
     "issue": 3217
    }
   },
-  "lumilang/examples/torture_home/over_budget/torture_home_full.lumi.json": {
+  "lumilang/examples/torture_home/torture_home.lumi.json": {
    "lumilangcheck:budget": {
     "count": 1,
     "issue": 2998
    },
    "lumilangcheck:component": {
-    "count": 2,
+    "count": 3,
     "issue": 2997
    },
    "lumilangcheck:percent-of-hug": {
-    "count": 2,
+    "count": 1,
     "issue": 2997
    },
    "lumilangcheck:scroll-id": {
@@ -548,17 +548,17 @@
     "issue": "lumilang-tools#308"
    }
   },
-  "lumilang/examples/torture_home/torture_home.lumi.json": {
+  "lumilang/examples/torture_home_full/torture_home_full.lumi.json": {
    "lumilangcheck:budget": {
     "count": 1,
     "issue": 2998
    },
    "lumilangcheck:component": {
-    "count": 3,
+    "count": 2,
     "issue": 2997
    },
    "lumilangcheck:percent-of-hug": {
-    "count": 1,
+    "count": 2,
     "issue": 2997
    },
    "lumilangcheck:scroll-id": {
