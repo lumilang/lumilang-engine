@@ -1029,7 +1029,8 @@ where the contrast reaches zero however well the two ends grade.
 A node whose class states any key below paints its own box in LumiLang's kernel instead of LVGL's gradient, so a glow, a
 sweep, grain, brushed metal or a ring pattern is **one node**, not one node per line. Every pixel is a function of its
 place in the node's box and of these keys alone: the same document draws the same pixels whole, in bands, redrawn over a
-changed label or on another panel of the same colour depth. A node that states none of them draws as before.
+changed label or on another panel of the same colour depth. A node that states none of them draws as before. On a `bar` or
+`slider` such a class paints the box behind the value: its `gradient-to` ramps that box, and the value fill stays flat in `accent`.
 
 | key | means |
 |---|---|
