@@ -82,6 +82,12 @@ static tree_grab_t *tree_grab_new(ctx_t *c, tree_node_t *r, int words)
     return grab;
 }
 
+/* A drag on a kind that is no box, row, col or polygon is refused unless a `bind` takes it or it is a shapes group's own node. */
+static bool tree_drag_refused(const tree_node_t *r, lumiv_t node, bool bound)
+{
+    return r->kind > TK_COL && r->kind != TK_POLYGON && !bound && !(r->kind == TK_SHAPES && lumiv_ok(node_member(node, LUMIK_DRAG)));
+}
+
 /* `drag` on a box, row, col, or a shapes group's own node: the record takes the finger and hears every press inside it (apply_drag()); a `bind`
  * that binds nothing (beside `value`, on another kind) is logged and counted as bind_refused() does it; another kind
  * looks it up only in a document whose walk met one (TREE_BIND_IGNORED, tree_walk_mark()). */
@@ -95,7 +101,7 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!lumiv_ok(P(c, node, LUMIK_DRAG)) && !bound) return;
     bool inside = false;
     for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = record_get_press_kind(above) & TIN_DRAG;
-    if ((r->kind > TK_COL && r->kind != TK_POLYGON && !(r->kind == TK_SHAPES && lumiv_ok(node_member(node, LUMIK_DRAG))) && !bound) || inside) {
+    if (tree_drag_refused(r, node, bound) || inside) {
         LUMILOG(W, 197, "tree POC: 'drag' on a node that is no box, row, col or polygon, or in another drag: not a drag");
         c->rep->ignored_props++;
         return;
