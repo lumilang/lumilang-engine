@@ -170,15 +170,29 @@ static bool tree_walk_nameless(lumiv_t style)
     return false;
 }
 
-/* An ambient `motion` on a box, a row or a col, which nothing draws there: named in the log and counted as
- * apply_ambient() names it; `none` and `reveal` are no ambient kind. */
-/* @cost O(len) per key; as lumiv_span */
-static void tree_walk_motion(ctx_t *c, lumiv_t motion)
+/* Whether `motion` asks for its node's entrance, `reveal` (tlook_reveal()). Its `kind` is read alone: lumiv_get() would
+ * take one of the two key index slots the walk's node reads keep (MEMBER_INDEX_SLOTS). */
+/* @cost O(keys) per call; keys = the motion's members, a handful */
+static bool motion_reveals(lumiv_t motion)
 {
     unsigned length = 0;
-    lumiv_t kind = lumiv_get(motion, LUMIK_KIND);
+    lumiv_t kind = lumiv_is_obj(motion) ? lumiv_in(motion, luminode_get(motion.d, motion.h, LUMIK_KIND)) : lumiv_none();
     const char *name = lumiv_is_str(kind) ? lumiv_span(kind, &length) : NULL;
-    if (!name || (lumiv_vocab(kind) != LUMIVV_NONE && !(length == 6 && !memcmp(name, "reveal", 6)))) motion_declared(c, name, length, lumilang_theme_cfg()->display);
+    return name && length == 6 && !memcmp(name, "reveal", 6);
+}
+
+/* A node's `motion`: a reveal marks the document (TREE_REVEALS); an ambient kind on a box, a row or a col, which nothing
+ * draws there, is named in the log and counted as apply_ambient() names it; `none` is no ambient kind. */
+/* @cost O(len) per key; as lumiv_span */
+static uint8_t tree_walk_motion(ctx_t *c, lumiv_t motion, int kind)
+{
+    if (motion_reveals(motion)) return TREE_REVEALS;
+    if (kind > TK_COL) return 0;
+    unsigned length = 0;
+    lumiv_t name = lumiv_get(motion, LUMIK_KIND);
+    const char *text = lumiv_is_str(name) ? lumiv_span(name, &length) : NULL;
+    if (!text || lumiv_vocab(name) != LUMIVV_NONE) motion_declared(c, text, length, lumilang_theme_cfg()->display);
+    return 0;
 }
 
 /* An `on.change` on a kind without a value of its own, unless it watches a state key (look_eval() plays it). */
@@ -208,15 +222,15 @@ static void tree_walk_unread(ctx_t *c, int key, lumiv_t value, int kind)
     }
 }
 
-/* Node key `member` of a node of `kind`: counted if no record reads it (tree_walk_count(), tree_walk_unread()); on a box,
- * a row or a col its ambient `motion` named (tree_walk_motion()). */
+/* Node key `member` of a node of `kind`: counted if no record reads it (tree_walk_count(), tree_walk_unread()); its
+ * `motion` read (tree_walk_motion()), a reveal marking the document in `*marks`. */
 /* @cost O(keys) per key; as tree_walk_unread */
-static void tree_walk_key(ctx_t *c, lumiv_t member, int kind)
+static void tree_walk_key(ctx_t *c, lumiv_t member, int kind, uint8_t *marks)
 {
     int key = lumiv_key(member);
     if (LUMILANG_IGNORED_COUNT) tree_walk_count(c, member, kind);
     lumiv_t value = lumiv_val(member);
-    if (key == LUMIK_MOTION && kind <= TK_COL && lumiv_is_obj(value)) tree_walk_motion(c, value);
+    if (key == LUMIK_MOTION && lumiv_is_obj(value)) *marks |= tree_walk_motion(c, value, kind);
     if (LUMILANG_IGNORED_COUNT && lumiv_ok(value)) tree_walk_unread(c, key, value, kind);
 }
 
@@ -269,7 +283,7 @@ static TREE_LEAF int tree_walk_own(ctx_t *c, lumiv_t node, uint8_t *marks)
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind < 0) return lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type)) ? TK_SPACER : -1;
     LUMIV_FOREACH(member, node) {
-        tree_walk_key(c, member, kind);
+        tree_walk_key(c, member, kind, marks);
         *marks |= tree_walk_mark(member, kind);
     }
     if (!(*marks & TREE_BOX_PAINT) && tree_walk_paints(c, node, kind)) *marks |= TREE_BOX_PAINT;
