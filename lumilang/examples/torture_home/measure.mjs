@@ -27,8 +27,8 @@ const MODULE = await WebAssembly.compile(readFileSync(join(BUNDLE, "render.wasm"
 
 const DOCUMENTS = [
   ["torture_home", join(HERE, "torture_home.lumi.json"), join(HERE, "torture_home.state.json")],
-  ["torture_home_full", join(HERE, "over_budget/torture_home_full.lumi.json"),
-   join(HERE, "over_budget/torture_home_full.state.json")],
+  ["torture_home_full", join(HERE, "../torture_home_full/torture_home_full.lumi.json"),
+   join(HERE, "../torture_home_full/torture_home_full.state.json")],
 ];
 const PAGES = [1, 2, 3, 4, 5, 6];
 // one geometry per board class the fleet ships: the size classes a document patches against, and e-paper

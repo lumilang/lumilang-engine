@@ -319,4 +319,4 @@ DOC, STATE = build()
 EXTRA = {f"torture_home-p{number}.state.json": {**STATE, "page": number} for number in range(2, len(PAGES) + 1)}
 
 if __name__ == "__main__":
-    sys.exit(main(__file__, lambda: DOC, STATE, extra=EXTRA, over_budget={"torture_home_full": build(full=True)}))
+    sys.exit(main(__file__, lambda: DOC, STATE, extra=EXTRA))
