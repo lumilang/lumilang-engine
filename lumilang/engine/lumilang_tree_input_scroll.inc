@@ -377,7 +377,7 @@ static void tree_scroll_on_move(void)
         int scroller = s_tree_scroll_held ? -1 : tree_scroll_find();
         if (scroller < 0) return;
         tree_scroll_begin(scroller);
-    }
+    } else if (s_tree.scroller < 0) return;   /* the page that held the scroller was hidden: the press stays a spent drag, no record to read */
     tree_scroll_move(vect);
 }
 
