@@ -563,9 +563,11 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   and climate card, energy_house beside a 14-breaker fuse box built from one `breaker` component, the
   turntable house, audio_mixer, flight_controls, weather-epaper), every imported document a component used once so
   its ids, keys and classes are scoped by its instance; a header menu `set`s `/page` from inside a `menu_key`
-  component. Its dearest page is charged 77.9 KB of the 84.8 KB pool. `over_budget/torture_home_full` puts every
-  ha_widgets_* card on the overview and is refused on its budget (390 widgets, 213 KB). `measure.mjs` takes each
+  component. Its dearest page is charged 77.9 KB of the 84.8 KB pool. `torture_home_full/` puts every
+  ha_widgets_* card on the overview (390 widgets, 213 KB). `measure.mjs` takes each
   page's figures on five board classes, a menu tap and a turntable drag from a pinned render.wasm bundle.
+- `torture_home_full/` — `torture_home/` with every ha_widgets_* card on the overview, 390 widgets in a 213 KB document;
+  lumilangcheck accepts it, and the boards with too little heap to build it hold the refusal in `boards.json` (#4259).
 
 ## Art
 
