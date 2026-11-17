@@ -442,7 +442,7 @@ static bool tree_scrollbar_down(const tree_node_t *record, const tree_scroll_t *
     int32_t before, after;
     tree_room(record, true, axis, &before, &after);
     if (before <= 0 && after <= 0) return false;
-    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = mm_milli_px(1500), least = LV_DPX(10);
+    int32_t space = tree_bar_space(record), thick = mm_milli_px(1500), least = LV_DPX(10);
     int32_t track = record->h - 2 * space, content = record->h + before + after;
     int32_t length = LV_MIN(LV_MAX(track * record->h / LV_MAX(content, 1), least), record->h), spare = track - length;
     int32_t top = record->y + space, bottom = record->y + record->h - 1 - space;
@@ -462,7 +462,7 @@ static void tree_bar_invalidate(const tree_node_t *r)
 {
     lv_area_t lane;
     tree_area(r, &lane);
-    int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7));
+    int32_t space = tree_bar_space(r);
     if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
     else if (!(r->flags & TF_SCROLL_X)) lane.x1 = lane.x2 + 1 - space - mm_milli_px(1500);
     tree_inv(&lane);

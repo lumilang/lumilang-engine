@@ -117,7 +117,7 @@ static const char *tree_dump_text(const tree_node_t *r, char *number, size_t roo
         return tree_dump_caption_shown(r, NULL);
     }
     if (r->kind == TK_INPUT) return tree_field_shown((uint16_t) (r - s_tree.n));   /* controls: what a field shows */
-    if (tree_captioned(r->kind) && record_get_text(r)) return record_get_text(r);
+    if (tree_captioned(r->kind) && !record_scrolls(r) && record_get_text(r)) return record_get_text(r);
     const tree_reading_t *reading = r->kind == TK_SLIDER ? tree_reading_of((uint16_t) (r - s_tree.n)) : NULL;
     if (reading) {   /* the whole number lumilang_node_value() gives an object's slider */
         snprintf(number, room, "%d", (int) bound_whole(reading->value, reading->shift));
@@ -148,7 +148,7 @@ static bool tree_dumped(int at)
 static int tree_dump_own(int at)
 {
     const tree_node_t *r = &s_tree.n[at];
-    return !tree_dumped(at) ? 0 : (tree_captioned(r->kind) && record_get_text(r)) || tree_dump_captioned(r) ? 2 : 1;
+    return !tree_dumped(at) ? 0 : (tree_captioned(r->kind) && !record_scrolls(r) && record_get_text(r)) || tree_dump_captioned(r) ? 2 : 1;
 }
 
 /* The dump rows of the records before record `end` on the screen or (`top`) the top plane, in the order the tree is
