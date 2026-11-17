@@ -51,7 +51,7 @@ static bool any_class_wraps(const cost_ctx_t *cc, lumiv_t ref, int depth)
     return false;   /* a class value names its class at run time */
 }
 
-/* @cost O(classes) per document; classes = its `classes` (voxel 130), as states_wrap */
+/* @cost O(classes) per document; classes = its `classes` (voxel 130), as states_wrap; bounded: states_wrap reads one class's `when` keys, patches <= 48 */
 static bool any_class_states_wrap(lumiv_t styles)
 {
     LUMIV_FOREACH(st, styles)
@@ -109,7 +109,7 @@ static void eases_times(int from, int times)
 }
 
 /* A node's own eased values: any of its keys, each binding and `at` entry, a needle's value. lumilangcheck's nodeEases(). */
-/* @cost O(keys + entries) per node; keys = its members, entries = its `binding` and `at` members */
+/* @cost O(keys + entries) per node; keys = its members, entries = its `binding` and `at` members; bounded: the inner loop reads one `binding` or `at` object, each entry once */
 static int node_eases(lumiv_t node)
 {
     int n = 0;
