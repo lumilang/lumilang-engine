@@ -246,9 +246,9 @@ static tree_arc_t *arc_block_of(const tree_node_t *record) { return record->kind
 
 /* A property of the record's own paint, as a look's value; a property with no field (opacity, scale) at its identity. */
 /* @cost O(hosts) per call; as arc_block_of */
-static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
+static look_value_t tlook_field(const tree_node_t *r, uint8_t lp)
 {
-    lv_style_value_t v = { .num = 0 };
+    look_value_t v = { .num = 0 };
     switch (lp) {
     case LP_BG: v.color = record_get_background(r); break;
     case LP_TEXT: case LP_TINT: v.color = record_get_color(r); break;
@@ -339,7 +339,7 @@ static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
 }
 
 /* @cost O(nodes x tracks + areas x areas) per write; as tree_tint_children, on a text colour only, and tlook_scale_repaint */
-static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
+static void tlook_field_set(tree_node_t *r, uint8_t lp, look_value_t v)
 {
     switch (lp) {
     case LP_BG: record_set_background(r, v.color); break;
@@ -559,7 +559,7 @@ static void tlook_layer_guard(void)
  * that settles gives the fit back, which draws a fitted picture unturned at its fit (picture_fit()) and leaves one
  * that only lies in its box (`fit: none`) its own turn and scale. What it covered and what it covers now repaint. */
 /* @cost O(tracks + areas x areas) per write; as tlook_scale_drawn and tree_invalidate */
-static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t *t, lv_style_value_t v, bool settled)
+static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t *t, look_value_t v, bool settled)
 {
     tlook_turn_t *turn = (tlook_turn_t *) ((char *) l + l->at_own) - 1;
     bool fitted = picture_align_fits(tree_fit(r));
@@ -581,7 +581,7 @@ static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t 
 
 /* lumilang_look.inc's write of a look, on a record: its field, and a repaint; `settled`: the look gone, its own given back. */
 /* @cost O(nodes x tracks + areas x areas) per write; as tlook_field_set, tlook_turn_put and tree_invalidate */
-static void tlook_own_put(look_track_t *t, lv_style_value_t v, bool settled)
+static void tlook_own_put(look_track_t *t, look_value_t v, bool settled)
 {
     tree_node_t *r = &s_tree.n[s_tl_on->rec];
     if (s_tl_on->turns && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) {
@@ -684,7 +684,7 @@ static void tlook_put(tree_node_t *r, uint8_t lp, tval_t v)
 {
     if (lp != TLP_BG && lp != TLP_TEXT && lp != TLP_BG_OPA) return;   /* DARKEN and GROW are read off the track at draw */
     uint8_t own = lp == TLP_BG ? LP_BG : lp == TLP_TEXT ? LP_TEXT : LP_BG_OPA;
-    lv_style_value_t value = { .num = v.num };
+    look_value_t value = { .num = v.num };
     if (TLOOK_COLOUR[lp]) value.color = v.color;
     look_track_t *over = record_get_look(r) ? tlook_own_track(s_tree.look[record_get_look(r) - 1], own) : NULL;
     if (over) over->base = value;
@@ -1237,7 +1237,7 @@ static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
     *tlook_key(l) = key;
     if (!s_n_carry || !key) return;
     look_node_t n = tlook_carried(l);
-    lv_style_value_t base[LP__N];
+    look_value_t base[LP__N];
     for (uint8_t i = 0; i < n.n_tracks; i++) base[i] = n.track[i].base;
     if (!look_restore(&n)) return;
     l->carried = true;
@@ -1501,7 +1501,7 @@ static bool tlook_patch_writes(const tree_node_t *r, uint8_t lp, bool filled)
 }
 
 /* The record's new own under a native track: its base, and where no look shows or a move runs back to the record's own, that too. */
-static void tlook_native_rebase(const tlook_t *l, tlook_track_t *under, bool under_on, uint8_t lp, lv_style_value_t field)
+static void tlook_native_rebase(const tlook_t *l, tlook_track_t *under, bool under_on, uint8_t lp, look_value_t field)
 {
     under->base = lp == LP_BG_OPA ? tlook_val(lv_color_black(), field.num) : tlook_val(field.color, 0);
     if (!under_on) under->drawn = under->to = under->base;
@@ -1509,9 +1509,9 @@ static void tlook_native_rebase(const tlook_t *l, tlook_track_t *under, bool und
 }
 
 /* What a native track drew, as the document property's style value. */
-static lv_style_value_t tlook_native_shows(const tlook_track_t *under, uint8_t lp)
+static look_value_t tlook_native_shows(const tlook_track_t *under, uint8_t lp)
 {
-    lv_style_value_t native = { .num = 0 };
+    look_value_t native = { .num = 0 };
     if (lp == LP_BG_OPA) native.num = under->drawn.num;
     else native.color = under->drawn.color;
     return native;
@@ -1525,8 +1525,8 @@ static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp, bool fill
     tlook_track_t *under = tlook_under(l, lp);
     if (!over && !under) return;
     bool over_on = over && (over->flags & LT_DRAWN), under_on = tlook_native_on(under), looked = over_on || under_on;
-    lv_style_value_t field = tlook_field(r, lp), native = under_on ? tlook_native_shows(under, lp) : (lv_style_value_t) { .num = 0 };
-    lv_style_value_t shows = over_on ? over->drawn : native;
+    look_value_t field = tlook_field(r, lp), native = under_on ? tlook_native_shows(under, lp) : (look_value_t) { .num = 0 };
+    look_value_t shows = over_on ? over->drawn : native;
     if (looked && !tlook_patch_writes(r, lp, filled) && look_same(lp, field, shows)) return;
     if (under) tlook_native_rebase(l, under, under_on, lp, field);
     if (over) over->base = under_on ? native : field;
