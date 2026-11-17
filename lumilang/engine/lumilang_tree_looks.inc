@@ -106,12 +106,14 @@ typedef struct {
 
 static tlook_nat_t *tlook_nat(const tlook_t *l) { return (tlook_nat_t *) (l + 1); }
 
-/* What the looks ask of the refresh and the document parts, which come after them; lumilang.c fills the table. @req CI-31 */
+/* What the looks and the layout ask of the refresh and the document parts, which come after them; lumilang.c fills the
+ * table. @req CI-31 */
 typedef struct {
     void (*relayout)(void);                                   /* tree_relayout() */
     void (*timer_run)(void);                                  /* tree_timer_run() */
     bool (*window)(ctx_t *reading, uint16_t list);            /* tree_virt_window(): a scrolled list's slots bound to its window, read in `reading` (NULL: tree_ctx()) */
     bool (*refr_whole_screen)(const lv_display_t *d);         /* tree_refr_whole_screen() */
+    void (*invalidate)(const tree_node_t *record, int32_t grow);   /* tree_invalidate(): a two-way scroller's other axis moved */
 } tree_looks_hooks_t;
 static const tree_looks_hooks_t s_tree_looks;
 

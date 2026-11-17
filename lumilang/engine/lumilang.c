@@ -148,7 +148,7 @@ static const tree_compose_hooks_t s_tree_compose = {
 };
 static const tree_looks_hooks_t s_tree_looks = {
     .relayout = tree_relayout, .timer_run = tree_timer_run, .window = tree_virt_window,
-    .refr_whole_screen = tree_refr_whole_screen,
+    .refr_whole_screen = tree_refr_whole_screen, .invalidate = tree_invalidate,
 };
 static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
 static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost };

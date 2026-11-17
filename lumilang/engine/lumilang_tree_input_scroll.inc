@@ -17,9 +17,6 @@ static struct {
 } s_tree_scroll;
 static bool s_tree_scroll_held;   /* lumilang_scroll_hold(): no scroller takes the press */
 
-/* A record scrolls on the one axis the layout offsets: a row along x or down across its flow, a col or a box along y. */
-static bool tree_scroll_down(const tree_node_t *r) { return !(r->flags & TF_SCROLL_X); }
-static bool tree_scrolls(const tree_node_t *r) { return r->flags & (TF_SCROLL_X | TF_SCROLL_Y); }
 static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(r) ? r->y + tree_inset(r, 0) : r->x + tree_inset(r, 3); }
 
 /* `scroll-snap: child`: every child is a rest position. */
@@ -29,13 +26,17 @@ static void tree_scroll_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if ((r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) record_set_press_kind(r, (uint8_t) (record_get_press_kind(r) | TIN_SNAP));
 }
 
-/* The content out of sight before and after the view: lv_obj_get_scroll_left() and _right(), or _top() and _bottom(). */
-static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *after)
+/* The content out of sight before and after the view across or down, `axis` the record's offset and content length
+ * there: lv_obj_get_scroll_left() and _right(), or _top() and _bottom(). */
+static void tree_room(const tree_node_t *record, bool down, const tree_scroll_t *axis, int32_t *before, int32_t *after)
 {
-    int32_t view = (tree_scroll_down(r) ? r->h : r->w) - tree_pad_sum(r, !tree_scroll_down(r));   /* less the border too: the layout's content box */
-    *before = record_get_scroll(r);
-    *after = record_get_extent(r) - record_get_scroll(r) - view;
+    int32_t view = (down ? record->h : record->w) - tree_pad_sum(record, !down);   /* less the border too: the layout's content box */
+    *before = axis->scroll;
+    *after = axis->extent - axis->scroll - view;
 }
+
+/* The room along the axis a drag moves. */
+static void tree_scroll_room(const tree_node_t *record, int32_t *before, int32_t *after) { tree_room(record, tree_scroll_down(record), &record->slot.scroller, before, after); }
 
 /* A snapping scroller's rest positions in turn, each from its content's start: a paged list's page starts, a view
  * apart (virt_view_pages() turns a page per view), else its shown children's starts. */
@@ -51,7 +52,7 @@ static tree_rests_t tree_rests(const tree_node_t *r)
 }
 
 /* @cost O(children) per walk, a call each; children <= TREE_MAX, the scroller's own, or its pages <= 64 (LUMILANG_EACH_LIMIT_MAX) */
-static bool tree_rest(tree_rests_t *rests, int32_t *offset)
+static __attribute__((noinline)) bool tree_rest(tree_rests_t *rests, int32_t *offset)   /* inlined into both callers it costs flash */
 {
     if (rests->pages) {
         *offset = rests->page * rests->view;
@@ -59,7 +60,7 @@ static bool tree_rest(tree_rests_t *rests, int32_t *offset)
     }
     for (; rests->child != TREE_NONE; rests->child = s_tree.n[rests->child].next) {
         const tree_node_t *kid = &s_tree.n[rests->child];
-        if (kid->flags & TF_HIDDEN) continue;
+        if ((kid->flags & TF_HIDDEN) || tree_floats_in_place(kid)) continue;   /* `at` takes a child out of the flow: no page */
         *offset = (tree_scroll_down(rests->r) ? kid->y : kid->x) - rests->first;
         rests->child = kid->next;
         return true;
@@ -257,22 +258,39 @@ static void tree_press_into_view(int target)
     if (f && (f->kind == TK_BUTTON || f->kind == TK_SLIDER || f->kind == TK_TOGGLE)) tree_into_view(f, false);
 }
 
+/* Whether the scroller's slot holds the axis `down`, a two-way one's taking it and its block the other, its sweep
+ * stopped where it is as a press stops one (indev_proc_press()); a list realised as it scrolls keeps its own axis. */
+/* @cost O(LUMILANG_VIRT_MAX) per call; as tree_virt_of, once a press reaches the slop */
+static bool tree_scroll_axis(tree_node_t *record, bool down)
+{
+    if (tree_scroll_down(record) == down) return true;
+    if (!tree_scrolls_both(record) || tree_virt_of((uint16_t) (record - s_tree.n))) return false;
+    lv_anim_delete(record, tree_sweep_step);   /* it moves the slot's axis */
+    tree_lay_t *lay = &s_tree.lay[record_get_layout(record) - 1];
+    tree_scroll_t held = record->slot.scroller;
+    record->slot.scroller = lay->other;
+    lay->other = held;
+    record->justify ^= TREE_SLOT_ACROSS;
+    return true;
+}
+
 /* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the
- * press if the travel leans along its axis, reached the slop, it has room or pages left, and no drag holds that axis. */
-/* @cost O(depth + children) per move; depth <= LUMILANG_MAX_DEPTH, as tree_is_above and tree_scroll_ends */
+ * press if the travel reached the slop leaning along an axis it scrolls, it has room or pages left there, and no drag
+ * holds that axis. */
+/* @cost O(depth + children) per move; depth <= LUMILANG_MAX_DEPTH, as tree_is_above, tree_scroll_ends and tree_scroll_axis */
 static int tree_scroll_find(void)
 {
     bool across = LV_ABS(s_tree_scroll.sum.x) > LV_ABS(s_tree_scroll.sum.y);
     int from = s_tree_input.target;
     if (from < 0 || (s_tree.scroller >= 0 && tree_is_above(from, s_tree.scroller))) from = s_tree.scroller;
     const tree_node_t *r = from >= 0 ? &s_tree.n[from] : NULL;
-    while (r && !(r->flags & (TF_SCROLL_X | TF_SCROLL_Y))) r = tree_parent(r);
-    if (!r || !tree_scrolls(r) || tree_scroll_down(r) == across) return -1;
+    while (r && !tree_scrolls(r)) r = tree_parent(r);
+    if (!r || LV_ABS(across ? s_tree_scroll.sum.x : s_tree_scroll.sum.y) < tree_slop()) return -1;
     int scroller = (int) (r - s_tree.n);
-    if (tree_drag_blocks(scroller, across)) return -1;
-    int32_t before, after, travel = across ? s_tree_scroll.sum.x : s_tree_scroll.sum.y;
+    if (!tree_scroll_axis(&s_tree.n[scroller], !across) || tree_drag_blocks(scroller, across)) return -1;
+    int32_t before, after;
     tree_scroll_ends(r, &before, &after);
-    return (before > 0 || after > 0) && LV_ABS(travel) >= tree_slop() ? scroller : -1;
+    return before > 0 || after > 0 ? scroller : -1;
 }
 
 /* The scroller has the finger: the travel counts from here, a snapping scroller is held to the pages beside it
@@ -417,12 +435,12 @@ static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *fro
     }
 }
 
-/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one: the default theme's pad 7, apply_scroll()'s 1.5 mm width; false: none. */
-static bool tree_scrollbar_down(const tree_node_t *record, lv_area_t *bar)
+/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one, `axis` its offset and
+ * content length down: the default theme's pad 7, apply_scroll()'s 1.5 mm width; false: none. */
+static bool tree_scrollbar_down(const tree_node_t *record, const tree_scroll_t *axis, lv_area_t *bar)
 {
     int32_t before, after;
-    if (!tree_scroll_down(record) || !tree_scrolls(record)) return false;
-    tree_scroll_room(record, &before, &after);
+    tree_room(record, true, axis, &before, &after);
     if (before <= 0 && after <= 0) return false;
     int32_t space = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)), thick = mm_milli_px(1500), least = LV_DPX(10);
     int32_t track = record->h - 2 * space, content = record->h + before + after;
