@@ -1112,7 +1112,7 @@ static void tree_patch_one(lumiv_t was)
     lumiv_t state = context.state;   /* the pass's own: the screen and a sheet hold it from the pass's start */
     surface_classes(context.active);   /* a key a `when` patches is read patched, as the build read it */
     uint32_t now = lv_tick_get();
-    bool woke = tree_page_leave(c), relayout = woke;   /* what lies past a page that went is read as past one that hid */
+    bool relayout = tree_page_leave(c), woke = false;   /* a page that went leaves no record to wake: only a hide in the walk wakes the rest */
     uint16_t records = s_tree.count, looks = s_tree.n_look, pages = 0;
     for (uint16_t step = 0, at; (at = tree_walk_at(step, records, &pages)) != TREE_NONE; step++) {
         if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
