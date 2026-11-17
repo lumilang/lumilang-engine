@@ -11,12 +11,12 @@
 /* ------------------------------------------------------------------------------------------- the forms of `on` -- */
 
 /* looks: a key of a tap's or a hold's action that belongs to its one-shot motion and not to what the press does: a look
- * (LOOK_OF) or what times and repeats it. look_collect() makes the entry on both builds. */
+ * (LOOK_KEY) or what times and repeats it. look_collect() makes the entry on both builds. */
 /* @cost O(looks) per key; looks = LP__N, 11 */
 static bool tree_action_look(int key)
 {
     for (uint8_t look = 0; look < LP__N; look++)
-        if (LOOK_OF[look].key == key) return true;
+        if (LOOK_KEY[look] == key) return true;
     return key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION || key == LUMIK_REPEAT || key == LUMIK_ALTERNATE || key == LUMIK_FROM;
 }
 

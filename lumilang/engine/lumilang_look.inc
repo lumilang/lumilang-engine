@@ -10,19 +10,14 @@ enum { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_RADIUS, LP_OPA, LP_ARC,
 enum { LC_STATE, LC_BIND, LC_TAP, LC_HOLD, LC_CHANGE };   /* what an entry's condition is */
 enum { LE_IDLE, LE_ON, LE_DONE };                         /* a timeline: off, running, a count played out and held */
 
-static const struct { unsigned char key; lv_style_prop_t prop; lv_part_t part; bool colour; } LOOK_OF[LP__N] = {
-    [LP_BG]     = { LUMIK_BACKGROUND_COLOR,   LV_STYLE_BG_COLOR,           LV_PART_MAIN,      true },
-    [LP_BG_OPA] = { LUMIK_BACKGROUND_OPACITY, LV_STYLE_BG_OPA,             LV_PART_MAIN,      false },
-    [LP_TEXT]   = { LUMIK_COLOR,              LV_STYLE_TEXT_COLOR,         LV_PART_MAIN,      true },
-    [LP_TINT]   = { LUMIK_TINT,               LV_STYLE_IMAGE_RECOLOR,      LV_PART_MAIN,      true },
-    [LP_BORDER] = { LUMIK_BORDER_COLOR,       LV_STYLE_BORDER_COLOR,       LV_PART_MAIN,      true },
-    [LP_RADIUS] = { LUMIK_BORDER_RADIUS,      LV_STYLE_RADIUS,             LV_PART_MAIN,      false },
-    [LP_OPA]    = { LUMIK_OPACITY,            LV_STYLE_OPA,                LV_PART_MAIN,      false },
-    [LP_ARC]    = { LUMIK_ARC_COLOR,          LV_STYLE_ARC_COLOR,          LV_PART_INDICATOR, true },
-    [LP_TRACK]  = { LUMIK_TRACK_COLOR,        LV_STYLE_ARC_COLOR,          LV_PART_MAIN,      true },
-    [LP_ROTATE] = { LUMIK_ROTATE,             LV_STYLE_TRANSFORM_ROTATION, LV_PART_MAIN,      false },
-    [LP_SCALE]  = { LUMIK_SCALE,              LV_STYLE_TRANSFORM_SCALE_X,  LV_PART_MAIN,      false },
+/* The document key each look is stated under, and which looks are colours (the rest are numbers). */
+static const unsigned char LOOK_KEY[LP__N] = {
+    [LP_BG] = LUMIK_BACKGROUND_COLOR, [LP_BG_OPA] = LUMIK_BACKGROUND_OPACITY, [LP_TEXT] = LUMIK_COLOR, [LP_TINT] = LUMIK_TINT,
+    [LP_BORDER] = LUMIK_BORDER_COLOR, [LP_RADIUS] = LUMIK_BORDER_RADIUS, [LP_OPA] = LUMIK_OPACITY, [LP_ARC] = LUMIK_ARC_COLOR,
+    [LP_TRACK] = LUMIK_TRACK_COLOR, [LP_ROTATE] = LUMIK_ROTATE, [LP_SCALE] = LUMIK_SCALE,
 };
+#define LOOK_COLOURS (1u << LP_BG | 1u << LP_TEXT | 1u << LP_TINT | 1u << LP_BORDER | 1u << LP_ARC | 1u << LP_TRACK)
+#define LOOK_IS_COLOUR(lp) ((LOOK_COLOURS >> (lp)) & 1u)
 
 /* A look's value: a colour or a number, by its property. */
 typedef union {
@@ -188,21 +183,21 @@ static int32_t look_frac(const look_entry_t *en, const look_set_t *s, uint32_t u
 static look_value_t look_mix(uint8_t lp, look_value_t a, look_value_t b, int32_t p)
 {
     look_value_t v;
-    if (LOOK_OF[lp].colour) {
+    if (LOOK_IS_COLOUR(lp)) {
         int32_t m = p * 255 / TRIG_SPAN;
         v.color = lv_color_mix(b.color, a.color, (uint8_t) (m < 0 ? 0 : m > 255 ? 255 : m));
         return v;
     }
     int32_t gap = b.num - a.num;   /* hazard: exact while b - a fits int32 (look_value()'s clamps) and |p| < 2^21 (a curve's) */
     v.num = (int32_t) ((uint32_t) a.num + (uint32_t) (gap / TRIG_SPAN) * (uint32_t) p + (uint32_t) (gap % TRIG_SPAN * p / TRIG_SPAN));
-    if (LOOK_OF[lp].prop == LV_STYLE_BG_OPA || LOOK_OF[lp].prop == LV_STYLE_OPA) v.num = v.num < 0 ? 0 : v.num > 255 ? 255 : v.num;
+    if (lp == LP_BG_OPA || lp == LP_OPA) v.num = v.num < 0 ? 0 : v.num > 255 ? 255 : v.num;
     else if (lp != LP_ROTATE && v.num < 0) v.num = 0;
     return v;
 }
 
 static bool look_same(uint8_t lp, look_value_t a, look_value_t b)
 {
-    return LOOK_OF[lp].colour ? lv_color_eq(a.color, b.color) : a.num == b.num;
+    return LOOK_IS_COLOUR(lp) ? lv_color_eq(a.color, b.color) : a.num == b.num;
 }
 
 /* ------------------------------------------------------------ resolve --- */
@@ -427,7 +422,7 @@ static bool look_resolve(look_node_t *n, uint32_t now)
 /* How far apart two values are: a number's difference, a colour's largest channel difference. */
 static int32_t look_gap(uint8_t lp, look_value_t a, look_value_t b)
 {
-    if (!LOOK_OF[lp].colour) return a.num > b.num ? a.num - b.num : b.num - a.num;
+    if (!LOOK_IS_COLOUR(lp)) return a.num > b.num ? a.num - b.num : b.num - a.num;
     uint32_t x = lv_color_to_u32(a.color), y = lv_color_to_u32(b.color);
     int32_t m = 0;
     for (int sh = 0; sh < 24; sh += 8) {
@@ -704,7 +699,7 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
 static look_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
 {
     look_value_t out = { 0 };
-    if (LOOK_OF[lp].colour) out.color = token_of(v);
+    if (LOOK_IS_COLOUR(lp)) out.color = token_of(v);
     else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0);
     else if (lp == LP_SCALE) out.num = clampi(lumiv_int(v, 100), -LOOK_SCALE_MAX, LOOK_SCALE_MAX) * LV_SCALE_NONE / 100;
     else if (lp == LP_ROTATE) out.num = clampi(lumiv_int(v, 0), -LOOK_ROTATE_MAX, LOOK_ROTATE_MAX) * 10;
@@ -826,7 +821,7 @@ static bool look_kind(ctx_t *c, look_entry_t *en, lumiv_t obj)
     LUMIV_FOREACH(v, obj) {
         int k = lumiv_key(v);
         bool look = false;
-        for (uint8_t lp = 0; lp < LP__N; lp++) look |= LOOK_OF[lp].key == k;
+        for (uint8_t lp = 0; lp < LP__N; lp++) look |= LOOK_KEY[lp] == k;
         if (look || key_in(LOOK_KEYS, sizeof LOOK_KEYS, k)) continue;
         unsigned klen = 0;
         const char *ks = luminode_key_span(v.d, v.h, &klen);
@@ -876,7 +871,7 @@ static void look_fill_opaque(ctx_t *context, look_entry_t *entry, uint16_t in, u
 static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, uint16_t in, uint16_t out, uint8_t curve)
 {
     for (uint8_t lp = 0; lp < LP__N; lp++) {
-        lumiv_t v = lumiv_get(obj, LOOK_OF[lp].key);
+        lumiv_t v = lumiv_get(obj, LOOK_KEY[lp]);
         bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) && ((lp != LP_ARC && lp != LP_TRACK) || n->arc);
         if (drawn && !look_set(c, en, lp, v, in, out, curve)) return;
     }
@@ -907,7 +902,7 @@ static const uint8_t ON_COND[] = { LC_TAP, LC_HOLD, LC_CHANGE };
 static bool look_moves(lumiv_t act)
 {
     for (uint8_t lp = 0; lumiv_is_obj(act) && lp < LP__N; lp++)
-        if (lumiv_ok(lumiv_get(act, LOOK_OF[lp].key))) return true;
+        if (lumiv_ok(lumiv_get(act, LOOK_KEY[lp]))) return true;
     return false;
 }
 

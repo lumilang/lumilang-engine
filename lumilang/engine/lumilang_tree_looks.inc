@@ -365,7 +365,7 @@ static bool tlook_filtered(const tlook_t *l)
 {
     const look_track_t *track = tlook_own_tracks(l);
     for (uint8_t i = 0; l->states != LV_STATE_DEFAULT && i < l->n_own_tracks; i++)
-        if ((track[i].flags & LT_DRAWN) && LOOK_OF[track[i].lp].colour) return true;
+        if ((track[i].flags & LT_DRAWN) && LOOK_IS_COLOUR(track[i].lp)) return true;
     return false;
 }
 
