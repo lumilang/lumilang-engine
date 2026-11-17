@@ -1066,6 +1066,13 @@ static bool tree_pages_show(ctx_t *context)
     return shown;
 }
 
+/* A build that turns back is counted by a name, whatever turned it: memory when the pool refused since `refused`. */
+/* @cost O(reasons x len) per call; as tree_refused */
+static void tree_turned_back(unsigned refused)
+{
+    if (!s_tree_reasons.count) tree_refused(s_mem_refused != refused ? "memory" : "unnamed");
+}
+
 /* A tree of its own on the layers (`layered`) or the screen: false when a limit refused the build, its
  * reason filed. The screen's tree takes the refresh at once and the whole glass is drawn again. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -1085,7 +1092,6 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
     bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0
         && (!c->record || tree_layers_add(c))   /* a sheet's layers: render_tree() names them unbuilt */
         && tree_pages_show(c);   /* last: the last page's records end the tree */
-    if (!built && !s_tree_reasons.count) tree_refused(s_mem_refused != refused ? "memory" : "unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
         if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */
@@ -1093,6 +1099,7 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
     c->fs = scope;
     c->cls_valid = false;
     if (!built) {
+        tree_turned_back(refused);
         s_page_show_count = 0;
         tree_drop(tree);
         tree_leave(was);
