@@ -374,7 +374,6 @@ static inline void tree_draw_over(lv_layer_t *layer, uint16_t at, const tree_nod
 static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!tree_shown(r)) return;
     if (tree_repeat_draw(layer, c, at, clip, rc)) return;   /* repeat: a TK_REPEAT draws the band's index window */
     if (s_tree.fades && (!tlook_fade(r, LV_OPA_COVER) || ((s_tree.fades & TREE_SCALES) && tree_draw_layered(layer, c, at, clip, rc, tree_draw)))) return;   /* looks: under an opacity, or through a box's layer */
     lv_area_t box, here;
@@ -395,7 +394,8 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (container) {
         lv_area_t kids;
         if (lv_area_intersect(&kids, &box, clip))
-            for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, rc);
+            for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next)
+                if (tree_shown(&s_tree.n[child])) tree_draw(layer, c, child, &kids, rc);
         layer->_clip_area = here;
     }
     tree_draw_over(layer, at, r, container, &box, grow, rc);
@@ -539,11 +539,12 @@ LUMIV_INLINE uint16_t tree_hider(const lv_area_t *clip)
 static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, uint16_t hider)
 {
     uint16_t at = hider == TREE_NONE ? 0 : hider;
-    for (uint16_t k = at;;) {
-        for (; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, clip, (tree_recolor_t) { 0 });
+    for (uint16_t sibling = at;;) {
+        for (; sibling != TREE_NONE; sibling = s_tree.n[sibling].next)
+            if (tree_shown(&s_tree.n[sibling])) tree_draw(layer, c, sibling, clip, (tree_recolor_t) { 0 });
         if (!at) break;   /* the layers were beside the root */
         at = s_tree.n[at].parent;
-        k = s_tree.n[at].next;
+        sibling = s_tree.n[at].next;
     }
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
