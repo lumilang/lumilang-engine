@@ -22,7 +22,7 @@ INLINE_MAX = 30000
 ATTEMPTS = 4
 REQUEST_FAILURES = (urllib.error.URLError, TimeoutError, ConnectionError)   # HTTPError is a URLError
 NUMBER = re.compile(r"[-+]?(?:\b\d[\w.+-]*|\b(?:nan|inf)\b)", re.I)
-ERRORS = (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: (lumilang-seq: [\w-]+)", r"ERROR: (lumilang-patchperf: \S+): ",
+ERRORS = (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: (lumilang-seq: [\w-]+)",
           r"ERROR: AddressSanitizer: ([\w-]+)",
           r"runtime error: ([^:\n]+?)(?: of| for| at|:|\n|$)", r"(LVGL assert) at \S*?([\w.]+):\d+",
           r"ERROR: libFuzzer: ([\w-]+)", r"ERROR: LeakSanitizer")

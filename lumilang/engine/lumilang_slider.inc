@@ -28,8 +28,8 @@ static lv_area_t slider_knob_in(lv_area_t knob, const lv_area_t *fill, bool back
     return knob;
 }
 
-/* How far along the track `box` a finger at `at` is, and the track's `length`, as lv_slider's update_knob_pos() read
- * them: from the far end when `backwards`. */
+/* How far along `box` (the track less its padding) a finger at `at` is, and the box's `length`, as lv_slider's
+ * update_knob_pos() read them: from the far end when `backwards`. */
 /* @lv-obj-del D1 slider_value_under: lv_obj_get_style_pad_left lv_obj_get_style_pad_right lv_obj_get_width -> slider_reach_in */
 /* @lv-obj-del D1 slider_value_under: lv_obj_get_style_pad_top lv_obj_get_style_pad_bottom lv_obj_get_height -> slider_reach_in */
 static int32_t slider_reach_in(const lv_area_t *box, lv_point_t at, bool backwards, int32_t *length)

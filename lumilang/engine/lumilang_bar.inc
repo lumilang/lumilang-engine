@@ -6,8 +6,9 @@
 
 enum { BAR_THINNEST = 4 };   /* lv_bar's LV_BAR_SIZE_MIN: a fill drawn at least this thick */
 
-/* The box the fill takes in the track `box` at `value` over `min`..`max`, as lv_bar's draw_indic() placed it: at least
- * BAR_THINNEST thick, from the low end (the high one when `reversed`) to the value. `*along`: it runs along the width. */
+/* The box the fill takes in `box` (the track less its padding) at `value` over `min`..`max`, as lv_bar's draw_indic()
+ * placed it: at least BAR_THINNEST thick about its middle, from the low end (the high one when `reversed`) to the value.
+ * `*along`: it runs along the width. */
 /* @lv-obj-del WG1 bar_bounds,bar_draw,bar_event,bar_far_ends,bar_fill_at,bar_init: lv_obj_add_style*2 lv_obj_calculate_ext_draw_size*2 -> bar_fill_in */
 /* @lv-obj-del WG1 bar_range_set,bar_repaint,bar_round_of,bar_value,bar_value_set: lv_obj_get_style_base_dir lv_obj_get_style_pad_bottom*3 -> bar_fill_in */
 /* @lv-obj-del WG1 bar_value_set: lv_obj_get_style_pad_left*3 lv_obj_get_style_pad_right*3 lv_obj_get_style_pad_top*3 -> bar_fill_in */
@@ -20,11 +21,11 @@ static lv_area_t bar_fill_in(const lv_area_t *box, int32_t value, int32_t min, i
     bool horizontal = width >= height;
     *along = horizontal;
     lv_area_t fill = *box;
-    if (horizontal && height < BAR_THINNEST) {
-        fill.y1 = box->y1 + height / 2 - BAR_THINNEST / 2;
+    if (horizontal && height < BAR_THINNEST) {   /* a padding past half the box leaves it below 0: >>, not /, keeps the box's middle */
+        fill.y1 = box->y1 + (height >> 1) - BAR_THINNEST / 2;
         fill.y2 = fill.y1 + BAR_THINNEST;
     } else if (!horizontal && width < BAR_THINNEST) {
-        fill.x1 = box->x1 + width / 2 - BAR_THINNEST / 2;
+        fill.x1 = box->x1 + (width >> 1) - BAR_THINNEST / 2;
         fill.x2 = fill.x1 + BAR_THINNEST;
     }
     int32_t span = horizontal ? lv_area_get_width(&fill) : lv_area_get_height(&fill);
@@ -36,29 +37,20 @@ static lv_area_t bar_fill_in(const lv_area_t *box, int32_t value, int32_t min, i
     return fill;
 }
 
-/* A fill lv_bar drew on a layer of its own: `clipped` to the track's rounding, or a `ramp` laid over the whole track
- * `box` and masked to the fill's own rounding. */
-static void bar_draw_masked(lv_layer_t *layer, lv_draw_rect_dsc_t paint, const lv_area_t *fill, const lv_area_t *box,
-                            bool hor, int32_t track_radius, int32_t fill_radius, bool clipped, bool ramp)
+/* A fill lv_bar drew on a layer of its own: `clipped` to the track `box`'s rounding, or a `ramp` laid over the whole of
+ * `inner` (the track less its padding) and masked to the fill's own rounding. */
+static void bar_draw_masked(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, const lv_area_t *fill, const lv_area_t *box,
+                            const lv_area_t *inner, bool along, int32_t track_radius, int32_t fill_radius, bool clipped, bool ramp)
 {
-    if (!clipped) {   /* the shadow alone, at the fill */
-        lv_draw_rect_dsc_t shadow = paint;
-        shadow.border_opa = shadow.outline_opa = shadow.bg_opa = shadow.bg_image_opa = 0;
-        lv_draw_rect(layer, &shadow, fill);
-    } else {
-        paint.border_opa = paint.outline_opa = 0;
-    }
-    paint.shadow_opa = 0;
-    lv_draw_rect_dsc_t body = paint;
-    body.border_opa = body.outline_opa = body.shadow_opa = 0;
+    lv_draw_rect_dsc_t body = *paint;   /* no shadow, border or outline is drawn here: tree_draw_reading() gives a fill none */
     lv_area_t drawn = *fill;
-    if (ramp) {   /* the ramp over the whole track, cut to the fill below */
-        if (hor) {
-            drawn.x1 = box->x1;
-            drawn.x2 = box->x2;
+    if (ramp) {   /* the ramp over the fill's whole travel, cut to the fill below */
+        if (along) {
+            drawn.x1 = inner->x1;
+            drawn.x2 = inner->x2;
         } else {
-            drawn.y1 = box->y1;
-            drawn.y2 = box->y2;
+            drawn.y1 = inner->y1;
+            drawn.y2 = inner->y2;
         }
         body.radius = 0;
     }
@@ -80,20 +72,17 @@ static void bar_draw_masked(lv_layer_t *layer, lv_draw_rect_dsc_t paint, const l
     lv_draw_image_dsc_init(&blit);
     blit.src = own;
     lv_draw_layer(layer, &blit, &drawn);
-    body = paint;   /* the border and outline, at the fill */
-    body.bg_opa = body.bg_image_opa = 0;
-    lv_draw_rect(layer, &body, fill);
 }
 
-/* A `fill` with `paint` in a track `box` rounded by `radius` as stated, drawn directly unless lv_bar gave it a layer: a
- * fill rounder than its track, or a gradient along it. */
+/* A `fill` with `paint` in a track `box` rounded by `radius` as stated, its padding leaving `inner`, drawn directly
+ * unless lv_bar gave it a layer: a fill rounder than its track, or a gradient along it. */
 static void bar_draw_in(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, const lv_area_t *fill, const lv_area_t *box,
-                        bool hor, int32_t radius)
+                        const lv_area_t *inner, bool along, int32_t radius)
 {
     int32_t track_radius = LV_MIN(radius, LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) >> 1);
     int32_t fill_radius = LV_MIN(paint->radius, LV_MIN(lv_area_get_width(fill), lv_area_get_height(fill)) >> 1);
-    bool ramp = (hor ? paint->bg_grad.dir == LV_GRAD_DIR_HOR : paint->bg_grad.dir == LV_GRAD_DIR_VER) || paint->bg_image_src;
+    bool ramp = along ? paint->bg_grad.dir == LV_GRAD_DIR_HOR : paint->bg_grad.dir == LV_GRAD_DIR_VER;
     bool clipped = fill_radius < track_radius && !lv_area_is_in(fill, box, track_radius);
     if (!clipped && !ramp) lv_draw_rect(layer, paint, fill);
-    else bar_draw_masked(layer, *paint, fill, box, hor, track_radius, fill_radius, clipped, ramp);
+    else bar_draw_masked(layer, paint, fill, box, inner, along, track_radius, fill_radius, clipped, ramp);
 }

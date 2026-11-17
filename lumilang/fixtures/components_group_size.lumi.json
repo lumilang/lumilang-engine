@@ -1,0 +1,66 @@
+{
+  "lumilang": 1,
+  "id": "components_group_size",
+  "components": {
+    "gauge": {
+      "params": {
+        "parts": 2
+      },
+      "classes": {
+        "lit": {
+          "background-color": "accent"
+        }
+      },
+      "root": {
+        "type": "col",
+        "children": [
+          {
+            "type": "shapes",
+            "width": 60,
+            "height": 30,
+            "binding": {
+              "across": "{w / parts}",
+              "down": "{h - 6}"
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": 6,
+                "height": 6,
+                "class": "lit",
+                "at": {
+                  "x": "{across}",
+                  "y": "{down}"
+                }
+              },
+              {
+                "type": "box",
+                "width": 4,
+                "height": 4,
+                "class": "lit",
+                "at": {
+                  "x": "{w / 4}",
+                  "y": 50
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "children": [
+      {
+        "type": "gauge",
+        "id": "a"
+      },
+      {
+        "type": "gauge",
+        "id": "b",
+        "parts": 3
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@ enum { TOGGLE_AT_REST = -1, TOGGLE_TRAVEL = 256 };   /* lv_switch's anim_state: 
 enum { TOGGLE_SLIDE_MS = 120 };   /* the theme's anim_fast */
 
 /* The knob's padding, the theme's switch_knob: negative, so the knob sits inside the track; doubled where the host
- * draws at density 2 (density_theme.c's twin). */
+ * draws at density 2. */
 static int32_t toggle_knob_pad(void)
 {
     return -LUMILANG_PX(lv_dpx(4));

@@ -17,6 +17,13 @@ typedef struct { int32_t x, y; } hit_pt_t;
 /* The blob: int16 words. [0] the piece count, then per piece a header (kind | n << 4) and its data -
  * poly: n x,y pairs of a convex ring in either winding (lumilangcheck is the gate); ellipse: cx, cy, rx, ry; circle: cx, cy, r (of the shorter side). */
 
+/* The words of the piece whose header is `header`, past the header. */
+static inline int hit_piece_words(int16_t header)
+{
+    int kind = header & 15;
+    return kind == HIT_POLY ? 2 * (header >> 4) : kind == HIT_CIRCLE ? 3 : 4;
+}
+
 /* The pixel (px, py) of a w x h box, by its centre, in box units; 32 bits hold it for any box a panel has. */
 static inline hit_pt_t hit_unit(int32_t px, int32_t py, int32_t w, int32_t h)
 {
@@ -61,33 +68,32 @@ static inline bool hit_test(const int16_t *blob, int32_t w, int32_t h, int32_t p
                 neg |= side < 0;
             }
             if (!(pos && neg)) return true;
-            q += 2 * n;
-        } else {
-            if (hit_round(q, kind, u, w, h)) return true;
-            q += kind == HIT_CIRCLE ? 3 : 4;
+        } else if (hit_round(q, kind, u, w, h)) {
+            return true;
         }
+        q += hit_piece_words(q[-1]);
     }
     return false;
 }
 
-/* Whether u is inside the ring p[0..n) by the even-odd rule (any ring, concave or crossing itself) or within r of its outline.
- * One pass over the edges does both. Units are half pixels of a box under 1000 px, so a cross product is under 2^23, a squared
- * length under 2^23 too, and the distance to an edge's line is compared as |cross| * 16 <= r * floor(16 * length): 32 bits hold
- * it all, and the length is exact to 1/16 of a half pixel. */
-static inline bool hit_outline(const hit_pt_t *p, int n, hit_pt_t u, int32_t r)
+/* Whether u lies in the ring of n px points at xy (x, y pairs; even-odd, any ring) or within r of its outline, in one pass;
+ * u and r are half px, so a pixel is its centre. In a box under 1000 px each product is under 2^23, and an edge's distance
+ * is compared as |cross| * 16 <= r * floor(16 * length): 32 bits hold it all. */
+static inline bool hit_outline(const int32_t *xy, int n, hit_pt_t u, int32_t r)
 {
     bool in = false;
     for (int i = 0, j = n - 1; i < n; j = i++) {
-        int32_t dx = p[i].x - p[j].x, dy = p[i].y - p[j].y, ux = u.x - p[j].x, uy = u.y - p[j].y, cr = dx * uy - dy * ux;
-        if ((p[j].y > u.y) != (p[i].y > u.y) && (p[j].y > p[i].y ? cr < 0 : cr > 0)) in = !in;
+        hit_pt_t a = { 2 * xy[2 * j], 2 * xy[2 * j + 1] }, b = { 2 * xy[2 * i], 2 * xy[2 * i + 1] };
+        int32_t dx = b.x - a.x, dy = b.y - a.y, ux = u.x - a.x, uy = u.y - a.y, cr = dx * uy - dy * ux;
+        if ((a.y > u.y) != (b.y > u.y) && (a.y > b.y ? cr < 0 : cr > 0)) in = !in;
         if (r <= 0) continue;
         int32_t len2 = dx * dx + dy * dy, t = ux * dx + uy * dy;
         if (t > 0 && t < len2) {
             if ((cr < 0 ? -cr : cr) * 16 <= r * (int32_t) lumim_isqrt((uint32_t) len2 << 8)) return true;
         } else {
             if (t >= len2 && len2) {
-                ux = u.x - p[i].x;
-                uy = u.y - p[i].y;
+                ux = u.x - b.x;
+                uy = u.y - b.y;
             }
             if (ux * ux + uy * uy <= r * r) return true;
         }

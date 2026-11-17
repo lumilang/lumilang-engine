@@ -91,7 +91,7 @@ static void line_dirty_add(const lv_area_t *a)
 }
 
 /* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */
-/* @cost O(areas) per frame; areas <= 4 (LINE_DIRTY) */
+/* @cost O(lines x areas x areas) per frame; lines <= 4 (LINE_DIRTY), areas <= LV_INV_BUF_SIZE; as surface_dirty */
 static void line_dirty_flush(void)
 {
     /* @lv-obj-del FH1 line_dirty_flush.arm: lv_obj_invalidate_area -> surface_dirty */

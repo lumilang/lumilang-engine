@@ -1,5 +1,5 @@
 /* The record path, its trees: more than one alive at a time (a screen and the one replacing it), each entered around
- * its entry points (`s_tree` is the one entered), and a document's tree hooked on its one object. A record island under
+ * its entry points (`s_tree` is the one entered), and the screen's tree, which the surface shows. A record island under
  * a host object is not built in the records-only build. Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -9,26 +9,17 @@
 
 /* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run), no area list until an area
  * is kept, no fade slots until a text fades. NULL: no memory. */
-static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root)
+static tree_t *tree_new(const luminode_doc_t *doc, bool layered)
 {
     tree_t *tree = lumilang_malloc(sizeof *tree);
     if (!tree) return NULL;
     memset(tree, 0, sizeof *tree);
     tree->press = tree->scroller = -1;
     tree->doc = doc;
-    tree->root = root;
+    tree->layered = layered;
     tree->next = s_tree_list;
     s_tree_list = tree;
     return tree;
-}
-
-/* With `own`, the callback a tree hung on its object taken off: the object lives on without its records; an object
- * being deleted drops its own. */
-/* @cost O(events) per unhook; events = the object's callbacks */
-static void tree_unhook(tree_t *tree, bool own)
-{
-    if (!own) return;
-    surface_unhook(tree->root, tree);
 }
 
 /* The press and the focus let go of where they are on the records from `from` on (all, from 0). */
@@ -90,9 +81,9 @@ static void tree_cut(const tree_page_t *page)
 }
 
 /* A tree's records and all they hold let go of (tree_cut from nothing) and the refresh handed back; the tree itself
- * goes when no entry point is still running on it. `unhook`: its object lives on. */
-/* @cost O(nodes + looks + icons + events + trees + hosts x dyn x ptx) per drop; nodes <= TREE_MAX, as tree_cut */
-static void tree_drop(tree_t *tree, bool unhook)
+ * goes when no entry point is still running on it. */
+/* @cost O(nodes + looks + icons + trees + hosts x dyn x ptx) per drop; nodes <= TREE_MAX, as tree_cut */
+static void tree_drop(tree_t *tree)
 {
     if (tree->dead) return;
     if (s_pointer.tree == tree) s_pointer.tree = NULL;   /* the press on it hears nothing more */
@@ -114,7 +105,6 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.clip);
     free(s_tree.shadow);
     free(s_tree.key_sets);
-    if (s_tree.root && s_tree.root != s_layers.plane) tree_unhook(tree, unhook);   /* layers: the plane's hook is layer_plane_event's */
     *tree = (tree_t) { .font = tree->font, .color = tree->color, .press = -1, .scroller = -1, .next = tree->next, .doc = tree->doc,
                        .entered = tree->entered, .dead = true };   /* its clock and areas went with the refresh */
     tree_leave(was);
@@ -137,9 +127,9 @@ static void tree_refr_take(tree_t *tree)
     tree_leave(was);
 }
 
-/* The entered tree's first records' room and what every record inherits from `from`. */
+/* The entered tree's first records' room and what every record inherits. */
 /* @cost O(reasons x len) per build; as tree_refused, when there is no room */
-static bool tree_open(lv_obj_t *from)
+static bool tree_open(void)
 {
     s_tree.cap = 16;   /* most documents' records: one doubling fewer, cut back by tree_records_fit */
     s_tree.n = lumilang_malloc(sizeof(tree_node_t) * s_tree.cap);
@@ -147,7 +137,6 @@ static bool tree_open(lv_obj_t *from)
         tree_refused("memory");
         return false;
     }
-    (void) from;
     s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's body font, no object asked */
     s_tree.color = token_by_id(LUMIVV_FG);
     card_values_set();   /* every record reader of s_box runs under an opened tree */
@@ -242,46 +231,29 @@ static void tree_settle(ctx_t *c)
     if (!s_tree.unbuilt) tree_lists_fit();   /* last: the looks' binds join key sets; a part shown later grows them in a patch */
 }
 
-/* ----------------------------------------------------------------------------------- a whole document's object -- */
+/* ------------------------------------------------------------------------------------------- the screen's tree -- */
 
-/* A live tree hung on `screen`: its DELETE reaches the screen's tracker, so none is added there. */
-/* @cost O(trees) per screen tracked; as tree_drop */
-static bool tree_covers_delete(const lv_obj_t *screen)
+/* @lv-obj-del FJ1 tree_root_hook: lv_obj_remove_flag -> tree_screen_drop */
+/* @lv-obj-del SW1 tree_root_hook,tree_unhook: lv_obj_remove_flag lv_obj_add_event_cb lv_obj_remove_event_cb_with_user_data -> tree_screen_drop */
+/* The screen's tree let go of by the entry part, which LVGL's DELETE told before: its looks kept for the build that
+ * replaces it (tlook_carry_going), the glass owed to what comes next. A layer's tree stays (UI-162). */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tlook_carry_going and tree_drop */
+static void tree_screen_drop(void)
 {
-    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
-        if (!tree->dead && tree->root == screen) return true;
-    return false;
-}
-
-/* What the tree asks of the entry part when its screen goes: forget the document (on_screen_deleted(), set in lumilang.c). */
-static const lv_event_cb_t s_tree_screen_gone;
-
-/* A screen tree's one object: gone, shown and hidden. LumiLang's frame draws it and lumilang_input presses it. */
-/* @cost O(hosts x dyn x ptx + trees x areas + nodes + looks x (node_sets + tracks)) per event; as tree_drop, tlook_carry_going and tree_refr_take */
-static void tree_root_event(lv_event_t *event)
-{
-    tree_t *tree = lv_event_get_user_data(event);
-    lv_event_code_t code = lv_event_get_code(event);
-    if (code == LV_EVENT_DELETE) {
-        tlook_carry_going(tree);   /* looks: for the build that replaces a screen */
-        tree_drop(tree, false);
-        s_tree_screen_gone(event);   /* after the records: the document's forgetting frees what they read */
-        return;
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
+        next = tree->next;
+        if (tree->dead || tree->layered) continue;
+        tlook_carry_going(tree);
+        tree_drop(tree);
+        surface_dirty_glass();
     }
-    if (tree->dead) return;
-    if (code == LV_EVENT_SCREEN_LOADED) tree_refr_take(tree);
-    if (code != LV_EVENT_SCREEN_UNLOADED) return;
-    tree_t *was = tree_enter(tree);
-    tree_refr_own(false);
-    tree_leave(was);
 }
 
-/* The entered tree hung on its screen; a screen shown already takes the refresh, else when it loads. A layer's tree
- * hangs on nothing: layers_draw() draws it. */
+/* A screen's tree just built takes the refresh and the whole glass is drawn again; a layer's is drawn by layers_draw(). */
 /* @cost O(trees x areas) per build; as tree_refr_take */
-static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
+static void tree_screen_take(tree_t *tree)
 {
-    if (parent == s_layers.plane) return;
-    surface_hook(parent, tree_root_event, tree);
-    if (parent == surface_screen()) tree_refr_take(tree);
+    if (tree->layered) return;
+    tree_refr_take(tree);
+    surface_dirty_glass();
 }
