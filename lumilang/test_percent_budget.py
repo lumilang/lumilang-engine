@@ -2,9 +2,10 @@
 # @req CAP-1
 """A `%` size LVGL cannot hold (fractional or an expression's) and `at` are charged at least the pool they take: each
 case built beside the same document without it, the charge's difference never below the pool's, at one copy and at
-sixteen. With a 32 KB pool and 32 KB of LumiLang's heap, where a records build keeps its rows, rows of them are refused,
-never halted in LV_ASSERT_MALLOC, and fractional rows fit as many as whole ones. 64-bit render_harness; esp32c3's
-figures are benchmarks/object-record.yml.
+sixteen. With a 32 KB pool and 16 KB of LumiLang's heap, where a records build keeps its rows, rows of them are refused,
+never halted in LV_ASSERT_MALLOC, and fractional rows fit as many as whole ones. 64-bit render_harness: a row takes
+128 B of heap, so 16 KB of room binds at 126 rows, under the 200 the walk stops at; esp32c3's figures are
+benchmarks/object-record.yml.
 Needs lumilang/render_harness/build/render_harness (build.py)."""
 import json
 import re
@@ -18,7 +19,7 @@ from lumilangvalues import calc  # noqa: E402
 HERE = Path(__file__).resolve().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 POOL = "32768"
-ROOM = "32768"   # --heap: LumiLang's heap above its reserve, where the records are
+ROOM = "16384"   # --heap: LumiLang's heap above its reserve, where the records are
 REFUSED = 3   # ESP_ERR_NO_MEM, render_harness's exit for a refused document
 KINDS = ("box", "row", "label", "button", "toggle", "input")
 WHOLE = {"width": "50%", "height": "50%"}
