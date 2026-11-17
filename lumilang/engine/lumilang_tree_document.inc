@@ -736,6 +736,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     lumiv_t size[2];
     tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
+    if (r->kind == TK_BUTTON && ((r->flags ^ was.flags) & (TF_SCROLL_X | TF_SCROLL_Y))) memset(&r->slot, 0, sizeof r->slot);   /* a button's slot turns between its scroller and an empty caption */
     if (tree_scrolls_both(r)) r->justify = (uint8_t) ((r->justify & ~TREE_SLOT_ACROSS) | (was.justify & TREE_SLOT_ACROSS));   /* the axis its slot holds */
     if (boxed) tree_repaint(c, r, node);
     if (!tree_layout_read(c, r, node, pkind, size)) return false;

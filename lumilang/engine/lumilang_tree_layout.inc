@@ -138,7 +138,7 @@ static int32_t tree_label_width(const tree_node_t *r)
 /* @cost O(bytes + depth) per call; as tree_text_size */
 static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 {
-    if (!record_get_text(r) || (r->kind != TK_LABEL && r->kind != TK_BUTTON)) return 0;
+    if (!record_get_text(r) || (r->kind != TK_LABEL && r->kind != TK_BUTTON) || record_scrolls(r)) return 0;
     if (r->kind == TK_LABEL) return horizontal ? tree_label_width(r) : tree_label_height(r);
     lv_point_t size = tree_text_size(r);
     return horizontal ? size.x : size.y;

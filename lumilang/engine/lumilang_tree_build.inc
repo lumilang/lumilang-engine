@@ -63,7 +63,8 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, lumiv_
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
 }
 
-/* Padding, gap, placement, and a scroller's 2.5 mm scrollbar lane added to its padding (apply_scroll()). */
+/* Padding, gap, placement, and a scroller's 2.5 mm scrollbar lane added to its padding (apply_scroll()): a box, row,
+ * col, uncaptioned button or, from a class, shapes group scrolls. */
 /* @cost O(classes) per node; as tree_length */
 static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -73,7 +74,9 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
     record_set_justify(r, tree_place(P(c, node, LUMIK_JUSTIFY), ALIGN_START));
     record_set_align(r, tree_place(P(c, node, LUMIK_ALIGN), 0xFF));   /* 0xFF: unstated, items centre in a track at the start */
     lumiv_t scroll = P(c, node, LUMIK_SCROLL);
-    if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
+    if (!lumiv_is_str(scroll) || (r->kind > TK_COL && r->kind != TK_BUTTON && r->kind != TK_SHAPES)) return;
+    if (r->kind == TK_SHAPES && lumiv_ok(patched_node(c, node, LUMIK_SCROLL))) return;   /* a group reads it from a class only (kind-keys.json) */
+    if (r->kind == TK_BUTTON && lumiv_ok(P(c, node, LUMIK_TEXT))) return;   /* its slot holds the caption: no scroll */
     int voc = lumiv_vocab(scroll);
     if (voc == LUMIVV_X || voc == LUMIVV_BOTH) {   /* its slot starts across */
         r->flags |= TF_SCROLL_X;
