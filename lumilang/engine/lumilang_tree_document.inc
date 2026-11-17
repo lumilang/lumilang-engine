@@ -607,8 +607,12 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
         return false;
     }
     if (record_get_look(&s_tree.n[at]) && !grown) tlook_binds(c, &s_tree.n[at], now);
-    for (uint16_t added = records; added < s_tree.count; added++)
-        if (record_get_look(&s_tree.n[added])) tlook_binds(c, &s_tree.n[added], now);
+    for (uint16_t added = records; added < s_tree.count; added++) {
+        if (!record_get_look(&s_tree.n[added])) continue;
+        uint32_t noted = tree_keys_open();   /* the keys a look reads are its record's, not the page's that shows */
+        tlook_binds(c, &s_tree.n[added], now);
+        tree_keys_close(added, noted);
+    }
     tree_focus_shown(c, at, records);   /* focus: the stops among what came */
     return true;
 }
