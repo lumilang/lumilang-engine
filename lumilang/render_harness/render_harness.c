@@ -39,6 +39,7 @@
 #include "lumilang.h"
 #include "lumilang_debug.h"
 #include "lumilang_icons.h"
+#include "lumilang_colors.h"   /* lumilang_retheme(): --theme-at */
 #include "lumilang_input.h"
 #include "lumilang_dump.h"
 #include "lumilang_imath.h"   /* lumim_fnv(): the probe's hashes */
@@ -292,7 +293,8 @@ static int64_t press_and_release(int64_t now)
     return now;
 }
 
-/* --tap / --hold / --down / --move / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
+/* --tap / --hold / --down / --move / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it.
+ * --theme-at NAME@MS and --rebuild-at DPI@MS ride the same timeline: a theme message and a size-class change while something moves. @req UI-66 */
 #define MAX_TOUCHES 24   /* input2's longest case: a long press, 23 touches */
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
@@ -421,10 +423,43 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
     return false;
 }
 
+/* --theme-at NAME@MS: the theme NAME (--theme's DIRECTION or DIRECTION-MODE) derived at MS and the live screen recoloured, as a server's theme message does (plug_view.c). @req UI-165 */
+static int64_t theme_one(int64_t now, const struct touch *theme)
+{
+    char name[32];
+    snprintf(name, sizeof name, "%.*s", (int) theme->len, theme->id);
+    char *dash = strrchr(name, '-');
+    lumilang_mode_t mode = LUMILANG_MODE_DARK;
+    if (dash && lumilang_theme_mode_from(dash + 1, &mode)) *dash = '\0';
+    uint32_t before[LUMILANG_THEME_MAX], after[LUMILANG_THEME_MAX];
+    int count = lumilang_theme_count();
+    for (int token = 0; token < count; token++) before[token] = lumilang_theme_rgb_at(token);
+    if (!lumilang_theme_set(name, LUMILANG_SEED_DEFAULT, mode, lumilang_theme_cfg()->display, NULL)) {
+        fprintf(stderr, "render_harness: --theme-at: no theme '%s'\n", name);
+        return now;
+    }
+    for (int token = 0; token < count; token++) after[token] = lumilang_theme_rgb_at(token);
+    lumilang_retheme(before, after, count);
+    return now;
+}
+
+static const char *s_loaded_doc, *s_loaded_state;   /* what --rebuild-at loads again: the document and the last state it was given */
+
+/* --rebuild-at DPI@MS: the dpi becomes DPI and the document is loaded again; the keys `when` reads moved, so the same document is built again with its looks carried. */
+static int64_t rebuild_one(int64_t now, const struct touch *rebuild)
+{
+    lumilang_report_t report;
+    lumilang_set_dpi(atoi(rebuild->id));
+    if (lumilang_load(s_loaded_doc, s_loaded_state, &report) != ESP_OK) fprintf(stderr, "render_harness: --rebuild-at: the document was refused\n");
+    return now;
+}
+
 static int64_t touch_one(int64_t now, const struct touch *t)
 {
     if (t->code == LV_EVENT_KEY) return key_one(now, t);
     if (t->code == LV_EVENT_FOCUSED) return focus_one(now, t);
+    if (t->code == LV_EVENT_STYLE_CHANGED) return theme_one(now, t);
+    if (t->code == LV_EVENT_SIZE_CHANGED) return rebuild_one(now, t);
     if (!touch_point(t, &s_pointer_at)) {
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
         return now;
@@ -627,6 +662,8 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
                                : lumilang_load(doc_json, s_state_json, report);
     for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
         result = render_step(doc_json, step, report, now);
+    s_loaded_doc = doc_json;
+    s_loaded_state = s_n_state_steps ? s_state_step[s_n_state_steps - 1] : s_state_json;
     if (s_verdict) verdict_print(result, report, &guard_before, &pool_before);
     records_report(refused_before);
     return result;
@@ -748,6 +785,8 @@ static void usage(void)
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
         "                      [--move ID@MS[,...]]  (the finger, still down, moves there at MS: a drag, swipe or scroll)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
+        "                      [--theme-at NAME@MS[,...]]  (the theme NAME, as --theme says it, derived at MS and the live screen recoloured)\n"
+        "                      [--rebuild-at DPI@MS[,...]]  (the dpi becomes DPI and the document is loaded again at MS: a size-class change, its looks carried)\n"
         "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
         "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles group; focus starts animated)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
@@ -1319,6 +1358,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     static const struct { const char *name; lv_event_code_t code; } touches[] = {
         { "--tap", LV_EVENT_CLICKED }, { "--hold", LV_EVENT_LONG_PRESSED }, { "--down", LV_EVENT_PRESSED },
         { "--move", LV_EVENT_PRESSING }, { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY }, { "--focus", LV_EVENT_FOCUSED },
+        { "--theme-at", LV_EVENT_STYLE_CHANGED }, { "--rebuild-at", LV_EVENT_SIZE_CHANGED },
     };
     for (size_t flag = 0; flag < sizeof touches / sizeof touches[0]; flag++) {
         if (!strcmp(a, touches[flag].name) && i + 1 < argc) {
