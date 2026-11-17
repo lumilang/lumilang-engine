@@ -62,7 +62,8 @@ static void tree_on_press(lv_point_t point)
     s_repeat.steps = 0;
     s_tree_scroll.sum = (lv_point_t) { 0, 0 };
     s_tree_input.target = (int16_t) hit;
-    tree_pressed((int16_t) hit);
+    int scroller = s_tree_input.scroller;   /* a scrolling button over the target is the object LVGL presses */
+    tree_pressed((int16_t) (scroller > hit && s_tree.n[scroller].kind == TK_BUTTON ? scroller : hit));
     tree_press_into_view(hit);
     tree_drag_press(hit, under);
 }
