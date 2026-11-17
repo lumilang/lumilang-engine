@@ -337,8 +337,8 @@ static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
 
 /* Record `record`'s key buckets (not 0): one in its byte, several in a slot of the tree's key sets, which every record
  * reading the same buckets shares (a repeat's instances read alike: one slot, not one each), a record older than the
- * shown page only one before its mark; with no slot left or no memory, every bucket from then on (a later patch may
- * read fewer keys than its build did). */
+ * shown page only one before its mark; with no such slot, no slot left or no memory, every bucket from then on (a later
+ * patch may read fewer keys than its build did). */
 /* @cost O(sets) per call; sets < UINT8_MAX - TREE_KEYS_SLOT (223); bounded: the newest first, where a run's last instance left it */
 static void record_set_keys(tree_node_t *record, uint32_t keys)
 {
@@ -347,12 +347,12 @@ static void record_set_keys(tree_node_t *record, uint32_t keys)
         return;
     }
     uint16_t page = s_tree.page, at = (uint16_t) (record - s_tree.n);
-    bool own = at >= s_tree.page_mark.mark.count || at + 1u == page;
-    uint16_t slot = page && !own ? s_tree.page_mark.key_sets : s_tree.key_set_count;   /* a slot past the page's mark goes with its cut */
+    bool older = page && at < s_tree.page_mark.mark.count && at + 1u != page;   /* its slot past the mark would go with the page's cut */
+    uint16_t slot = older ? s_tree.page_mark.key_sets : s_tree.key_set_count;
     while (slot && s_tree.key_sets[slot - 1] != keys) slot--;
     if (!slot) {
-        uint32_t *kept = s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
-        s_tree.page = own ? page : 0;   /* the page's own slot goes with its cut; an older record's ends the page */
+        uint32_t *kept = !older && s_tree.key_set_count < UINT8_MAX - TREE_KEYS_SLOT ? tree_block_add(&s_tree.key_sets, &s_tree.key_set_count, &s_tree.key_set_room, sizeof *kept) : NULL;
+        s_tree.page = page;   /* the page's own slot goes with its cut */
         if (!kept) {
             record->keys = UINT8_MAX;
             return;
@@ -392,7 +392,7 @@ LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16
     s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
     if (!tree_hidden(context, r, node) || parent == TREE_NONE || s_tree_trial)
         return tree_read(context, at, node, parent_kind) && tree_children(context, at, node) ? at : -1;
-    if (s_tree_showing) {   /* under a part first shown: the build's trial read it */
+    if (s_tree_showing || r->bound & TREE_UNBUILT) {   /* under a part first shown, whose build's trial read it; a page the build shows last */
         r->bound = (uint16_t) (TREE_UNBUILT | (s_param_read ? TREE_READS_PARAM : 0u));   /* what its `hidden` read */
         return at;
     }
