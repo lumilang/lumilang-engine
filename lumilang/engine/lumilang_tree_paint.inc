@@ -396,7 +396,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     int32_t box_grow = r->kind == TK_SLIDER ? 0 : grow;   /* looks: a slider's press look grows its knob alone */
     if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, box_grow, rc);
-    tree_draw_ring(layer, at, &box, box_grow, tree_recolored(token_by_id(LUMIVV_FG), rc));   /* focus: the keypad's ring */
+    if (tree_focus_ringed(at)) tree_draw_ring(layer, at, &box, box_grow, tree_recolored(token_by_id(LUMIVV_FG), rc));   /* focus: the keypad's ring */
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
     if (container) {

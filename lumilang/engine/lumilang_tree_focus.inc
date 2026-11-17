@@ -54,10 +54,10 @@ static bool tree_face(uint16_t at, lv_area_t *box)
  * box its press look grew (outline_pad is minus the width), 1.2 mm while edited, round as the record is; over the
  * record's own fill (a control's ground) and under what its kind draws. */
 /* @cost O(nodes x depth) per draw of the focused record that paints nothing, else O(1); as tree_face */
-static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, lv_color_t fg)
+/* Out of line: inlined, its descriptor would widen every level of tree_draw()'s recursion; the caller asks tree_focus_ringed(). */
+static TREE_LEAF void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, lv_color_t fg)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!tree_focus_ringed(at)) return;
     lv_draw_rect_dsc_t ring;
     lv_draw_rect_dsc_init(&ring);
     ring.base.layer = layer;
