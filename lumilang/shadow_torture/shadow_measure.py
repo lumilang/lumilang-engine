@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE))
 import generate  # noqa: E402
 import runner  # noqa: E402
 
-NEED = re.compile(r"the widgets need (\d+) B")
+NEED = re.compile(r"the screen needs (\d+) B")
 
 
 def counters(session, doc, name, board="rect480", *extra):
