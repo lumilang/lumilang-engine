@@ -10,23 +10,24 @@ enum { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_RADIUS, LP_OPA, LP_ARC,
 enum { LC_STATE, LC_BIND, LC_TAP, LC_HOLD, LC_CHANGE };   /* what an entry's condition is */
 enum { LE_IDLE, LE_ON, LE_DONE };                         /* a timeline: off, running, a count played out and held */
 
-static const struct { unsigned char key; lv_style_prop_t prop; lv_part_t part; bool colour; } LOOK_OF[LP__N] = {
-    [LP_BG]     = { LUMIK_BACKGROUND_COLOR,   LV_STYLE_BG_COLOR,           LV_PART_MAIN,      true },
-    [LP_BG_OPA] = { LUMIK_BACKGROUND_OPACITY, LV_STYLE_BG_OPA,             LV_PART_MAIN,      false },
-    [LP_TEXT]   = { LUMIK_COLOR,              LV_STYLE_TEXT_COLOR,         LV_PART_MAIN,      true },
-    [LP_TINT]   = { LUMIK_TINT,               LV_STYLE_IMAGE_RECOLOR,      LV_PART_MAIN,      true },
-    [LP_BORDER] = { LUMIK_BORDER_COLOR,       LV_STYLE_BORDER_COLOR,       LV_PART_MAIN,      true },
-    [LP_RADIUS] = { LUMIK_BORDER_RADIUS,      LV_STYLE_RADIUS,             LV_PART_MAIN,      false },
-    [LP_OPA]    = { LUMIK_OPACITY,            LV_STYLE_OPA,                LV_PART_MAIN,      false },
-    [LP_ARC]    = { LUMIK_ARC_COLOR,          LV_STYLE_ARC_COLOR,          LV_PART_INDICATOR, true },
-    [LP_TRACK]  = { LUMIK_TRACK_COLOR,        LV_STYLE_ARC_COLOR,          LV_PART_MAIN,      true },
-    [LP_ROTATE] = { LUMIK_ROTATE,             LV_STYLE_TRANSFORM_ROTATION, LV_PART_MAIN,      false },
-    [LP_SCALE]  = { LUMIK_SCALE,              LV_STYLE_TRANSFORM_SCALE_X,  LV_PART_MAIN,      false },
+/* The document key each look is stated under, and which looks are colours (the rest are numbers). */
+static const unsigned char LOOK_KEY[LP__N] = {
+    [LP_BG] = LUMIK_BACKGROUND_COLOR, [LP_BG_OPA] = LUMIK_BACKGROUND_OPACITY, [LP_TEXT] = LUMIK_COLOR, [LP_TINT] = LUMIK_TINT,
+    [LP_BORDER] = LUMIK_BORDER_COLOR, [LP_RADIUS] = LUMIK_BORDER_RADIUS, [LP_OPA] = LUMIK_OPACITY, [LP_ARC] = LUMIK_ARC_COLOR,
+    [LP_TRACK] = LUMIK_TRACK_COLOR, [LP_ROTATE] = LUMIK_ROTATE, [LP_SCALE] = LUMIK_SCALE,
 };
+#define LOOK_COLOURS (1u << LP_BG | 1u << LP_TEXT | 1u << LP_TINT | 1u << LP_BORDER | 1u << LP_ARC | 1u << LP_TRACK)
+#define LOOK_IS_COLOUR(lp) ((LOOK_COLOURS >> (lp)) & 1u)
+
+/* A look's value: a colour or a number, by its property. */
+typedef union {
+    int32_t num;   // namecheck: ok the field name the look files read as v.num, as LVGL's style value had it
+    lv_color_t color;
+} look_value_t;
 
 /* One property an entry sets: its look, and the pass or the move that takes it there. */
 typedef struct {
-    lv_style_value_t to, from;
+    look_value_t to, from;
     uint32_t u0;                  /* a loop's phase in this property's own cycle, as its entry last stood */
     uint16_t ms_in, ms_out, ms_pass;  /* entering on top, leaving, one pass: 0 snaps and holds `to` */
     uint16_t back_ms;             /* how long its move back takes, set when its entry drops */
@@ -40,7 +41,7 @@ typedef struct {
     uint8_t phase;
 } look_time_t;
 
-/* One entry of a node; its scope and instance are its record's (s_look_record_scope()). */
+/* One entry of a node. */
 typedef struct {
     lumiv_t en;                      /* re-read after a patch, in its node's scope */
     uint16_t ms, min;             /* the entry's own pass; the least it stays once on (`min`) */
@@ -48,26 +49,20 @@ typedef struct {
     int16_t repeat;               /* 0: held; N passes; -1 until it drops */
     union {
         struct {
-            lv_state_t state;     /* LC_STATE */
+            uint8_t state;        /* LC_STATE: a TST bit */
             uint32_t since;       /* LC_STATE, LC_BIND: when it last came on */
         };
         uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits copied in and out: no 8-byte alignment */
     };
     uint8_t cond, dir, n_sets;
-    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
+    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1, names_state : 1;   /* wants: the condition itself; holds: the entry, kept on through `min`; names_state: its value string names an interaction state */
     uint8_t keys;                 /* the key buckets its last restate read (s_rd_keys, UI-57) */
     look_time_t tl;
 } look_entry_t;
 
-/* The scope and instance a node's entries are read in: one for all of them, as look_collect() reads one ctx. */
-typedef struct {
-    uint16_t fs;
-    repeat_scope_t rs;
-} look_scope_t;
-
 /* One property a node's looks name: its own look, what is drawn, and a move in flight. */
 typedef struct {
-    lv_style_value_t base, drawn, tw_from;
+    look_value_t base, drawn, tw_from;
     uint32_t tw_t0;
     uint16_t tw_ms;
     int8_t owner;                 /* the entry that has it, -1 none */
@@ -75,7 +70,7 @@ typedef struct {
     uint8_t tw_fin;               /* 1 + the entry whose pass this move finishes, 0 none: it ends on that pass's end (UI-67) */
 } look_track_t;
 
-enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_AWAY = 32 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_AWAY: a transform off its identity */
+enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_DIRTY = 8, LT_AWAY = 32 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_DIRTY: look_frame wants the record written, the caller writes it and calls look_written; LT_AWAY: a transform off its identity */
 
 /* A record's document looks as lumilang_look.inc reads them (tlook_open(), tlook_carried()); a carry copies it with its block. */
 typedef struct {
@@ -85,12 +80,11 @@ typedef struct {
     uint32_t key;                 /* 0: not carried across a rebuild */
     uint32_t sig;                 /* its looks: each entry's node, condition and properties - a carry matches it too */
     uint8_t n, n_tracks;
+    uint8_t states;               /* the record's TST bits its `while` entries read: set where a pass reads them (tlook_states, tlook_binds) */
+    look_value_t shown;           /* what look_frame leaves to write while a track is LT_DIRTY */
     bool image, arc;              /* the record draws a picture's tint, or an arc's lit and unlit strokes */
 } look_node_t;
 
-static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
-static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
-static look_scope_t (*s_look_record_scope)(void);                                /* and its entries' scope; set with its first block */
 static bool s_layer_said, s_layer_dirty;
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_look_frames, s_look_visits;   /* test-only: frames drawn, and the nodes they visited */
@@ -179,24 +173,24 @@ static int32_t look_frac(const look_entry_t *en, const look_set_t *s, uint32_t u
     return (!en->alternate || !(k & 1)) ? p : TRIG_SPAN - p;
 }
 
-static lv_style_value_t look_mix(uint8_t lp, lv_style_value_t a, lv_style_value_t b, int32_t p)
+static look_value_t look_mix(uint8_t lp, look_value_t a, look_value_t b, int32_t p)
 {
-    lv_style_value_t v;
-    if (LOOK_OF[lp].colour) {
+    look_value_t v;
+    if (LOOK_IS_COLOUR(lp)) {
         int32_t m = p * 255 / TRIG_SPAN;
         v.color = lv_color_mix(b.color, a.color, (uint8_t) (m < 0 ? 0 : m > 255 ? 255 : m));
         return v;
     }
     int32_t gap = b.num - a.num;   /* hazard: exact while b - a fits int32 (look_value()'s clamps) and |p| < 2^21 (a curve's) */
     v.num = (int32_t) ((uint32_t) a.num + (uint32_t) (gap / TRIG_SPAN) * (uint32_t) p + (uint32_t) (gap % TRIG_SPAN * p / TRIG_SPAN));
-    if (LOOK_OF[lp].prop == LV_STYLE_BG_OPA || LOOK_OF[lp].prop == LV_STYLE_OPA) v.num = v.num < 0 ? 0 : v.num > 255 ? 255 : v.num;
+    if (lp == LP_BG_OPA || lp == LP_OPA) v.num = v.num < 0 ? 0 : v.num > 255 ? 255 : v.num;
     else if (lp != LP_ROTATE && v.num < 0) v.num = 0;
     return v;
 }
 
-static bool look_same(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+static bool look_same(uint8_t lp, look_value_t a, look_value_t b)
 {
-    return LOOK_OF[lp].colour ? lv_color_eq(a.color, b.color) : a.num == b.num;
+    return LOOK_IS_COLOUR(lp) ? lv_color_eq(a.color, b.color) : a.num == b.num;
 }
 
 /* ------------------------------------------------------------ resolve --- */
@@ -234,13 +228,13 @@ static look_track_t *look_track(look_node_t *n, uint8_t lp)
 
 /* The look `lp` settles to under entry `i` and down, at `now`: its `to`, a pass, or the node's own. */
 /* @cost O(node_sets + tracks) per call; each recursion level starts below the owner look_owner_below found, so the walk scans every entry once */
-static lv_style_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t now)
+static look_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t now)
 {
     if (i < 0) return look_track(n, lp)->base;
     const look_entry_t *en = &n->entry[i];
     const look_set_t *s = look_set_of(n, en, lp);
     if (!en->repeat || !s->ms_pass) return s->to;   /* held, or a duration of 0: it snaps and holds `to` */
-    lv_style_value_t from = s->from_given ? s->from : look_target(n, lp, look_owner_below(n, lp, i), now);
+    look_value_t from = s->from_given ? s->from : look_target(n, lp, look_owner_below(n, lp, i), now);
     /* A class that does not animate: a count shows its end; a loop is not drawn. */
     if (!look_animates()) return en->repeat > 0 ? look_mix(lp, from, s->to, look_frac(en, s, look_span(en, s))) : from;
     return look_mix(lp, from, s->to, look_frac(en, s, look_su(n, en, s, now)));
@@ -248,12 +242,9 @@ static lv_style_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t 
 
 /* ------------------------------------------------------------- glass --- */
 
-/* The states a touch passes through; checked and disabled are the node's own, and stay. */
-#define LOOK_TRANSIENT (LV_STATE_PRESSED | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY | LV_STATE_HOVERED | LV_STATE_EDITED | LV_STATE_SCROLLED)
-
 /* A look's turn of a shape, drawn through its points. */
 /* @cost O(ptx x instr + depth x surfs) per write; as line_layout and line_repaint */
-static void look_turn_shape(line_draw_t *shape, lv_style_value_t v)
+static void look_turn_shape(line_draw_t *shape, look_value_t v)
 {
     int moved = 0;
     shape->spin = (float) v.num / 10.0f;
@@ -265,9 +256,9 @@ static void look_turn_shape(line_draw_t *shape, lv_style_value_t v)
 
 /* What `t` shows at `now` under its owner, a move included; `*moving` whether it will move again. */
 /* @cost O(node_sets) per call; as look_target */
-static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32_t now, bool *moving)
+static look_value_t look_shows(look_node_t *n, const look_track_t *t, uint32_t now, bool *moving)
 {
-    lv_style_value_t v = look_target(n, t->lp, t->owner, now);
+    look_value_t v = look_target(n, t->lp, t->owner, now);
     *moving = false;
     if (t->owner >= 0 && look_animates()) {
         const look_entry_t *en = &n->entry[t->owner];
@@ -283,13 +274,13 @@ static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32
 }
 
 /* Whether `v` of `lp` draws nothing: an opacity LVGL's draw skips (LV_OPA_MIN and under). */
-static bool look_unseen(uint8_t lp, lv_style_value_t v)
+static bool look_unseen(uint8_t lp, look_value_t v)
 {
     return (lp == LP_BG_OPA || lp == LP_OPA) && v.num <= LV_OPA_MIN;
 }
 
 /* Whether the glass shows `a` and `b` of `lp` alike. */
-static bool look_shown_same(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+static bool look_shown_same(uint8_t lp, look_value_t a, look_value_t b)
 {
     return look_same(lp, a, b) || (look_unseen(lp, a) && look_unseen(lp, b));
 }
@@ -297,19 +288,26 @@ static bool look_shown_same(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
 /* Whether `t`'s move, at `v` now, draws nothing more: on a curve that does not overshoot, to a look that holds still
  * and draws nothing either. */
 /* @cost O(node_sets + tracks) per call; as look_target */
-static bool look_move_unseen(look_node_t *n, const look_track_t *t, lv_style_value_t v, uint32_t now)
+static bool look_move_unseen(look_node_t *n, const look_track_t *t, look_value_t v, uint32_t now)
 {
     return (t->flags & LT_TWEEN) && !t->tw_fin && t->tw_curve < LUMILANG_CURVE_OVERSHOOT && look_unseen(t->lp, v)
            && (t->owner < 0 || !n->entry[t->owner].repeat) && look_unseen(t->lp, look_target(n, t->lp, t->owner, now));
 }
 
-/* A property's frame at `now`; whether it still moves. Set only when the glass would show it differently from the last
- * one set; a move ends where it stops showing. */
-/* @cost O(node_sets + ptx x instr + depth x surfs + looks + slots + bytes) per property per frame; as look_shows and tlook_own_put */
+/* Whether a property rests: no entry owns it and no move is in flight. */
+static bool look_settled(const look_track_t *track)
+{
+    return track->owner < 0 && !(track->flags & LT_TWEEN);
+}
+
+/* A property's frame at `now`; whether it still moves. Marked LT_DIRTY only when the glass would show it differently
+ * from the last one set (the record is written with `n->shown`, or its own look back, before look_written); a move
+ * ends where it stops showing. */
+/* @cost O(node_sets) per property per frame; as look_shows */
 static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 {
     bool moving;
-    lv_style_value_t v = look_shows(n, t, now, &moving);
+    look_value_t v = look_shows(n, t, now, &moving);
     if ((t->flags & LT_TWEEN) && (int32_t) (now - t->tw_t0) >= (int32_t) t->tw_ms) {
         t->flags &= (uint8_t) ~LT_TWEEN;
         if (t->tw_fin && t->tw_fin <= n->n) ((look_set_t *) look_set_of(n, &n->entry[t->tw_fin - 1], t->lp))->u0 = 0;   /* its pass is done: on again starts a new one */
@@ -319,22 +317,32 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
         t->flags &= (uint8_t) ~LT_TWEEN;
         v = look_shows(n, t, now, &moving);
     }
-    if (t->owner < 0 && !(t->flags & LT_TWEEN)) {
-        if (t->flags & LT_DRAWN) s_look_record_put(t, t->base, true);
-        t->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD);
+    if (look_settled(t)) {
+        if (t->flags & LT_DRAWN) t->flags |= LT_DIRTY;
+        else t->flags &= (uint8_t) ~LT_HELD;
         return false;
     }
     if (!(t->flags & LT_DRAWN) || (t->flags & LT_HELD) || !look_shown_same(t->lp, v, t->drawn)) {   /* held: `drawn` is where the move began, not what the glass shows */
-        s_look_record_put(t, v, false);
-        t->drawn = v;
-        t->flags = (uint8_t) ((t->flags | LT_DRAWN) & ~LT_HELD);
+        n->shown = v;
+        t->flags |= LT_DIRTY;
     }
     return moving;
 }
 
+/* The record has been written for a track look_frame marked LT_DIRTY: the track stands as drawn, or, settled, gone. The write reads the track as it was, so this follows it. */
+static void look_written(const look_node_t *node, look_track_t *track)
+{
+    if (look_settled(track)) {
+        track->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD | LT_DIRTY);
+        return;
+    }
+    track->drawn = node->shown;
+    track->flags = (uint8_t) ((track->flags | LT_DRAWN) & ~(LT_HELD | LT_DIRTY));
+}
+
 /* Where a property is at `now`: what the glass shows, or showed before a rebuild made the widget again. */
 /* @cost O(node_sets) per call; as look_shows */
-static lv_style_value_t look_now(look_node_t *n, const look_track_t *t, uint32_t now)
+static look_value_t look_now(look_node_t *n, const look_track_t *t, uint32_t now)
 {
     bool moving;
     return (t->flags & LT_HELD) ? t->drawn : look_shows(n, t, now, &moving);
@@ -342,7 +350,7 @@ static lv_style_value_t look_now(look_node_t *n, const look_track_t *t, uint32_t
 
 /* How long a move to a new owner takes, and the set that times it: the entry arriving on top, else the one leaving; a move turning back takes the time it had run, so in and out stay symmetric. */
 /* @cost O(sets) per call; as look_set_of */
-static uint16_t look_move_ms(look_node_t *n, const look_track_t *t, int was, int now_owner, lv_style_value_t to, uint32_t now,
+static uint16_t look_move_ms(look_node_t *n, const look_track_t *t, int was, int now_owner, look_value_t to, uint32_t now,
                              const look_set_t **by_set)
 {
     const look_entry_t *by = now_owner > was ? &n->entry[now_owner] : was >= 0 ? &n->entry[was] : NULL;
@@ -372,9 +380,9 @@ static uint16_t look_finish_ms(const look_node_t *n, int was, const look_set_t *
 static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner, uint32_t now)
 {
     t->owner = (int8_t) was;
-    lv_style_value_t from = look_now(n, t, now);
+    look_value_t from = look_now(n, t, now);
     t->owner = (int8_t) now_owner;
-    lv_style_value_t to = look_target(n, t->lp, now_owner, now);
+    look_value_t to = look_target(n, t->lp, now_owner, now);
     const look_set_t *s;
     uint16_t ms = look_move_ms(n, t, was, now_owner, to, now, &s);
     uint16_t fin_ms = s && now_owner < was ? look_finish_ms(n, was, s) : 0;
@@ -396,7 +404,7 @@ static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner,
 /* ----------------------------------------------------------- heartbeat --- */
 
 /* One track's owner found again and its frame at `now`: `snap` takes a new owner at once and drops a move in flight, else the change is retimed as a move; whether it still moves. */
-/* @cost O(node_sets) per track; the write terms as look_frame; bounded: tlook_own_put's shape and image terms reach the rotate and scale tracks only */
+/* @cost O(node_sets) per track; as look_frame */
 static bool look_track_settle(look_node_t *node, look_track_t *track, bool snap, uint32_t now)
 {
     int owner = look_owner_below(node, track->lp, node->n);
@@ -409,19 +417,10 @@ static bool look_track_settle(look_node_t *node, look_track_t *track, bool snap,
     return look_frame(node, track, now);
 }
 
-/* After any entry's condition changed: each property's owner again, and a move where it changed; whether it moves. */
-/* @cost O(tracks x node_sets) per condition change; the write terms as look_frame; bounded: tlook_own_put's shape and image terms reach the rotate and scale tracks only */
-static bool look_resolve(look_node_t *n, uint32_t now)
-{
-    bool moving = false;
-    for (uint8_t track_index = 0; track_index < n->n_tracks; track_index++) moving |= look_track_settle(n, &n->track[track_index], false, now);
-    return moving;
-}
-
 /* How far apart two values are: a number's difference, a colour's largest channel difference. */
-static int32_t look_gap(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+static int32_t look_gap(uint8_t lp, look_value_t a, look_value_t b)
 {
-    if (!LOOK_OF[lp].colour) return a.num > b.num ? a.num - b.num : b.num - a.num;
+    if (!LOOK_IS_COLOUR(lp)) return a.num > b.num ? a.num - b.num : b.num - a.num;
     uint32_t x = lv_color_to_u32(a.color), y = lv_color_to_u32(b.color);
     int32_t m = 0;
     for (int sh = 0; sh < 24; sh += 8) {
@@ -436,8 +435,8 @@ static int32_t look_gap(uint8_t lp, lv_style_value_t a, lv_style_value_t b)
 static uint16_t look_back_ms(look_node_t *n, int i, const look_set_t *s, uint32_t now)
 {
     if (!s->ms_pass) return s->ms_out;
-    lv_style_value_t shows = look_target(n, s->lp, i, now), under = look_target(n, s->lp, look_owner_below(n, s->lp, i), now);
-    lv_style_value_t from = s->from_given ? s->from : under;
+    look_value_t shows = look_target(n, s->lp, i, now), under = look_target(n, s->lp, look_owner_below(n, s->lp, i), now);
+    look_value_t from = s->from_given ? s->from : under;
     int32_t away = look_gap(s->lp, shows, under), span = LV_MAX(look_gap(s->lp, s->to, under), look_gap(s->lp, from, under));
     if (!away || !span) return 0;
     uint32_t ms = (uint32_t) (s->split ? s->ms_out : s->ms_pass) * (uint32_t) LV_MIN(away, span) / (uint32_t) span;
@@ -605,11 +604,15 @@ static void look_layer_said(uint32_t need, uint32_t free_biggest)
 
 /* ------------------------------------------------------------ triggers --- */
 
-static const lv_state_t STATE_LV[] = { LV_STATE_PRESSED, LV_STATE_CHECKED, LV_STATE_DISABLED, LV_STATE_FOCUSED,
-                                       LUMILANG_STATE_DRAGGING, LV_STATE_EDITED };
+static const uint8_t LOOK_STATE_BITS[] = { TST_PRESSED, TST_CHECKED, TST_DISABLED, TST_FOCUSED, TST_DRAGGING, TST_EDITED };
 static const char LOOK_NAMES[] = "pressed checked disabled focused dragging edited ";
 
-/* An interaction state as a read-only name (STATE_LV's order), else the context's key; none without a context. */
+typedef struct {
+    value_user_t user;
+    uint8_t states;   /* the node's TST bits */
+} look_user_t;
+
+/* An interaction state as a read-only name (LOOK_STATE_BITS's order, in the node's states), else the context's key. */
 /* @cost O(1) per lookup; bounded: six names, then as value_lookup */
 static bool look_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
@@ -617,28 +620,20 @@ static bool look_lookup(void *user, const char *name, unsigned len, value_result
     unsigned k = 0;
     for (const char *sp; (sp = strchr(f, ' ')); f = sp + 1, k++) {
         if ((unsigned) (sp - f) != len || memcmp(f, name, len)) continue;
-        *out = (value_result_t) { .number = s_look_record_state(STATE_LV[k]) ? 1.0f : 0.0f };
+        *out = (value_result_t) { .number = ((const look_user_t *) user)->states & LOOK_STATE_BITS[k] ? 1.0f : 0.0f };
         return true;
     }
     return value_lookup(user, name, len, out);
 }
 
-/* A `while` entry's condition, the value string in its `state`, read now; `c` NULL where no pass reads it (a press, a
- * record's states moved), and then in the state the entry's own document holds: the screen's or a layer's. @req FMT-29 */
+/* A `while` entry's condition, the value string in its `state`, read in `c` against the node's states. @req FMT-29 */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes */
-static bool look_holds(const ctx_t *c, const look_entry_t *en)
+static bool look_holds(const look_node_t *node, const ctx_t *c, const look_entry_t *en)
 {
-    ctx_t at;
-    if (!c) {
-        look_scope_t scope = s_look_record_scope();
-        at = doc_ctx(en->en.d, scope.fs);
-        repeat_scope_swap(&at, &scope.rs);
-        c = &at;
-    }
     lumiv_t st = lumiv_get(en->en, LUMIK_STATE);
     value_context_t x;
     value_result_t r;
-    value_user_t user = { c, st.s, NULL };
+    look_user_t user = { { c, st.s, NULL }, node->states };
     return value_read(c, st, repeat_i_of(c), repeat_total_of(c), &x, &r, NULL, look_lookup, &user) && (r.is_text ? r.length != 0 : number_nonzero(r.number));
 }
 
@@ -677,7 +672,7 @@ static bool look_watch_moved(const look_entry_t *entry, double value)
 static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
 {
     if (en->cond == LC_BIND) {
-        return look_want(n, en, look_holds(c, en), now);
+        return look_want(n, en, look_holds(n, c, en), now);
     }
     if (en->cond != LC_CHANGE || !en->repeat || !is_cond_ref(en->en)) return false;
     double v;
@@ -695,10 +690,10 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
 
 /* A document's value in LVGL's units: tenths of a degree for a turn, a share of 256 for a scale. */
 /* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
-static lv_style_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
+static look_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
 {
-    lv_style_value_t out = { 0 };
-    if (LOOK_OF[lp].colour) out.color = token_of(v);
+    look_value_t out = { 0 };
+    if (LOOK_IS_COLOUR(lp)) out.color = token_of(v);
     else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0);
     else if (lp == LP_SCALE) out.num = clampi(lumiv_int(v, 100), -LOOK_SCALE_MAX, LOOK_SCALE_MAX) * LV_SCALE_NONE / 100;
     else if (lp == LP_ROTATE) out.num = clampi(lumiv_int(v, 0), -LOOK_ROTATE_MAX, LOOK_ROTATE_MAX) * 10;
@@ -799,13 +794,29 @@ static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIV
 static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK_DURATION, LUMIK_MIN,
                                            LUMIK_TIMING_FUNCTION, LUMIK_REPEAT, LUMIK_ALTERNATE, LUMIK_DIRECTION, LUMIK_EMIT, LUMIK_NAV, LUMIK_SET };
 
-/* An entry's LVGL state, or a value string read as its condition; false, logged, when it names none of them. */
+/* Whether a value string names an interaction state, as text: only then does its condition read the record's states. */
+/* @cost O(len x names) per string; names = 6 */
+static bool look_names_state(lumiv_t value)
+{
+    unsigned len = 0;
+    const char *text = lumiv_span(value, &len);
+    const char *name = LOOK_NAMES;
+    for (const char *end; text && (end = strchr(name, ' ')); name = end + 1) {
+        unsigned size = (unsigned) (end - name);
+        for (unsigned at = 0; at + size <= len; at++)
+            if (!memcmp(text + at, name, size)) return true;
+    }
+    return false;
+}
+
+/* An entry's state bit, or a value string read as its condition; false, logged, when it names none of them. */
+/* @cost O(len x names) per entry; len = a value string's bytes, names = 6 */
 static bool look_state_of(ctx_t *c, look_entry_t *en, lumiv_t obj)
 {
     lumiv_t st = lumiv_get(obj, LUMIK_STATE);
-    if (value_is(st)) return en->cond = LC_BIND, true;
+    if (value_is(st)) return en->names_state = look_names_state(st), en->cond = LC_BIND, true;
     for (unsigned i = 0; i < sizeof STATE_KEY; i++)
-        if (lumiv_is_str(st) && lumiv_vocab(st) == STATE_KEY[i]) en->state = STATE_LV[i];
+        if (lumiv_is_str(st) && lumiv_vocab(st) == STATE_KEY[i]) en->state = LOOK_STATE_BITS[i];
     if (en->state) return true;
     LUMILOG(W, 61, "a while entry's state is not one of pressed, checked, disabled, focused, dragging, edited");
     if (c->rep) c->rep->ignored_props++;
@@ -820,7 +831,7 @@ static bool look_kind(ctx_t *c, look_entry_t *en, lumiv_t obj)
     LUMIV_FOREACH(v, obj) {
         int k = lumiv_key(v);
         bool look = false;
-        for (uint8_t lp = 0; lp < LP__N; lp++) look |= LOOK_OF[lp].key == k;
+        for (uint8_t lp = 0; lp < LP__N; lp++) look |= LOOK_KEY[lp] == k;
         if (look || key_in(LOOK_KEYS, sizeof LOOK_KEYS, k)) continue;
         unsigned klen = 0;
         const char *ks = luminode_key_span(v.d, v.h, &klen);
@@ -840,7 +851,7 @@ static bool look_kind(ctx_t *c, look_entry_t *en, lumiv_t obj)
 static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *out, uint8_t *curve)
 {
     lumilang_motion_t st = trig_state_motion();
-    bool press = en->state == LV_STATE_PRESSED;
+    bool press = en->state == TST_PRESSED;
     lumilang_display_t disp = lumilang_theme_cfg()->display;
     *in = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_DOWN, disp, 0).ms : (uint16_t) st.ms;
     *out = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, disp, 0).ms : (uint16_t) st.ms;
@@ -870,7 +881,7 @@ static void look_fill_opaque(ctx_t *context, look_entry_t *entry, uint16_t in, u
 static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, uint16_t in, uint16_t out, uint8_t curve)
 {
     for (uint8_t lp = 0; lp < LP__N; lp++) {
-        lumiv_t v = lumiv_get(obj, LOOK_OF[lp].key);
+        lumiv_t v = lumiv_get(obj, LOOK_KEY[lp]);
         bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) && ((lp != LP_ARC && lp != LP_TRACK) || n->arc);
         if (drawn && !look_set(c, en, lp, v, in, out, curve)) return;
     }
@@ -901,7 +912,7 @@ static const uint8_t ON_COND[] = { LC_TAP, LC_HOLD, LC_CHANGE };
 static bool look_moves(lumiv_t act)
 {
     for (uint8_t lp = 0; lumiv_is_obj(act) && lp < LP__N; lp++)
-        if (lumiv_ok(lumiv_get(act, LOOK_OF[lp].key))) return true;
+        if (lumiv_ok(lumiv_get(act, LOOK_KEY[lp]))) return true;
     return false;
 }
 
@@ -986,7 +997,7 @@ static bool look_restore(look_node_t *n)
 static void look_stand(ctx_t *c, look_node_t *n, look_entry_t *en, uint32_t now)
 {
     if (en->cond == LC_STATE || en->cond == LC_BIND) {
-        bool on = en->cond == LC_STATE ? s_look_record_state(en->state) : look_holds(c, en);
+        bool on = en->cond == LC_STATE ? (n->states & en->state) != 0 : look_holds(n, c, en);
         if (on && !en->holds) en->since = now;
         en->wants = on;
         bool carried = en->holds && !on && now - en->since < look_min_ms(n, en);   /* a press carried across the rebuild, still inside `min` */

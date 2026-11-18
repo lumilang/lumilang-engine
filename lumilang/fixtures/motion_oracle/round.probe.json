@@ -1,0 +1,21 @@
+{
+  "lumilang": 1,
+  "id": "oracle_round",
+  "classes": {
+    "key": { "background-color": "surface-1", "color": "fg", "font": "body", "border-radius": "1mm", "padding": "1mm" }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "3mm", "gap": "2mm", "align": "center", "justify": "center",
+    "children": [
+      { "type": "row", "gap": "2mm", "width": "fill", "justify": "center", "children": [
+        { "type": "button", "id": "r_a", "height": "8mm", "class": "key", "text": "a",
+          "while": [ { "state": "pressed", "background-color": "accent", "color": "bg", "duration": [60, 240] } ],
+          "on": { "tap": { "emit": "a" } } },
+        { "type": "button", "id": "r_b", "height": "8mm", "class": "key", "text": "b", "on": { "tap": { "emit": "b" } } }
+      ] },
+      { "type": "slider", "id": "r_s", "width": "30mm", "value": { "$": "level", "min": 0, "max": 100, "ease": { "duration": 300 } } },
+      { "type": "toggle", "id": "r_t", "value": { "$": "wifi" }, "on": { "change": "wifi" } },
+      { "type": "arc", "id": "r_arc", "width": "12mm", "height": "12mm", "value": { "$": "dial", "min": 0, "max": 100, "ease": { "duration": 500 } } }
+    ]
+  }
+}
