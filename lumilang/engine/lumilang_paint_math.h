@@ -698,6 +698,7 @@ static int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1, int32_
     high = high > frame->reach ? frame->reach : high;
     const int32_t roots = high - low + 1, pixels = (x2 - x1 + 1) * (y2 - y1 + 1);
     *lo = low;
+    if (frame->grain_gain > 20 * 11) return 0;   /* the clamp tables are sized for a grain of at most 20 % */
     return pixels >= roots * (frame->recipe->grain ? 2 : 8) ? roots : 0;
 }
 
@@ -721,6 +722,7 @@ PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root
 /* Takes `scratch` (paint_radial_bytes) as the table for the `roots` roots from `lo`, the box rectangle x1, y1, x2, y2. With
  * grain the channels of each root are made now; else the four colours of each root are made for a row phase when a row of it
  * is first drawn. */
+/* @cost O(roots) per draw; roots <= 800 */
 static void paint_radial_open(paint_frame_t *frame, void *scratch, int32_t lo, int32_t roots, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
     frame->radial = scratch;
