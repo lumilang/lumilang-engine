@@ -277,7 +277,6 @@ typedef struct { lv_opa_t *glow; uint16_t *kept, *whole; void *radial; bool kept
 /* @cost O(roots) per draw */
 static void paint_scratch_radial(paint_scratch_t *scratch, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box)
 {
-    if (!PAINT_WITH_RADIAL_TABLE) return;
     const int32_t x1 = target->clip.x1 - box->x1, y1 = target->clip.y1 - box->y1, x2 = target->clip.x2 - box->x1, y2 = target->clip.y2 - box->y1;
     int32_t lo, roots = paint_radial_roots(frame, x1, y1, x2, y2, &lo);
     if (roots && (scratch->radial = lv_malloc(paint_radial_bytes(frame, roots)))) paint_radial_open(frame, scratch->radial, lo, roots, x1, y1, x2, y2);
