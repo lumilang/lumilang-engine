@@ -334,6 +334,7 @@ static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put)
     if (!tree) return 0;
     tree_t *was = tree_enter(tree);
     uint32_t done = 0;
+    bool moved = false;
     for (uint32_t at = 0; at < s_tree.count && (!put || done < n); at++) {
         tree_node_t *record = &s_tree.n[at];
         tree_reading_t *reading;
@@ -354,8 +355,13 @@ static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put)
             reading->value = shown->value;
             tree_reading_moved(record);
         } else if (flow) flow->act_time = (int32_t) ((flow->last_timer_run - (uint32_t) shown->value) % (uint32_t) flow->duration);   /* from its start, as LVGL runs it on */
-        else record->state = (uint8_t) ((record->state & ~TST_CHECKED) | shown->value);   /* at rest: a build eases nothing */
+        else {
+            uint8_t before = record->state;
+            record->state = (uint8_t) ((record->state & ~TST_CHECKED) | shown->value);   /* at rest: a build eases nothing */
+            moved |= before != record->state && record_get_look(record);   /* its looks were settled at the state the build read: they follow the state shown */
+        }
     }
+    if (moved) tlook_states(lv_tick_get());
     tree_leave(was);
     return done;
 }

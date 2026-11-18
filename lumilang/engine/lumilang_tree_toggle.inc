@@ -76,23 +76,24 @@ static bool tree_toggle_reading(ctx_t *c, lumiv_t value)
     return lumiv_int(reading, 0) != 0;
 }
 
-/* Record `at`'s toggle: it takes the press whatever its `on` says, as its checkable object does, and starts off,
- * turned on by its `value` at once as apply_bound_value() adds the object's state. */
-/* @cost O(names) per build; as tree_toggle_reading */
+/* Record `at`'s toggle: it takes the press whatever its `on` says, as its checkable object does. Its state starts off,
+ * turned on by its `value` at once as apply_bound_value() adds the object's state (tree_toggle_patch()). */
+/* @cost O(1) per build */
 static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    lumiv_t value = P(c, node, LUMIK_VALUE);
     s_tree.n[at].flags |= TF_TAP;
-    if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
-    if (lumiv_ok(value) && tree_toggle_reading(c, value)) s_tree.n[at].state |= TST_CHECKED;
+    if (state_binding(P(c, node, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
     return true;
 }
 
-/* A state change at toggle record `at`: its state-bound `value` read again, the toggle turned where it differs, as
- * patch_toggle_value() sets an object's state. */
-/* @cost O(names + looks x entries x tracks) per patch; as tree_toggle_reading and tree_toggle_turn */
-static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node)
+/* The toggle's `value` read, from its build (the state is set at once) or from a patch (the toggle turned where it
+ * differs, as patch_toggle_value() sets an object's state). */
+/* @cost O(names + looks x entries x tracks) per read; as tree_toggle_reading and tree_toggle_turn */
+static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node, bool built)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);
-    if (state_binding(value)) tree_toggle_turn(at, tree_toggle_reading(c, value));
+    if (!lumiv_ok(value)) return;
+    bool on = tree_toggle_reading(c, value);
+    if (built && state_binding(value)) tree_toggle_turn(at, on);
+    else if (!built && on) s_tree.n[at].state |= TST_CHECKED;
 }
