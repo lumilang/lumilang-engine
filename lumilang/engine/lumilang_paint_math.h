@@ -72,6 +72,7 @@ typedef struct {
     void *radial;                     /* a radial ramp's table of this draw (paint_radial_open), NULL without one */
     int32_t radial_lo, radial_n;      /* the table's roots: radial_lo .. radial_lo + radial_n - 1, the last `reach` when any pixel passes it */
     int32_t radial_phase;             /* no grain: the row phase (row & 3) the table's colours are made for, -1 none */
+    bool linear_row;                  /* a ramp across with no grain or ink: paint_linear_row's, not the chunked row's */
     int32_t radial_box[4];            /* the box columns and rows the table was sized for: x1, y1, x2, y2 */
 } paint_frame_t;
 #define PAINT_LEVEL_NONE (-1)
@@ -179,6 +180,7 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
         frame->gain[segment][2] = (far_colour & 31) - (near_colour & 31);
     }
     frame->radial = NULL;
+    frame->linear_row = recipe->ramp == PAINT_RAMP_LINEAR_X && !recipe->grain && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
     frame->radial_n = 0;
     frame->radial_phase = -1;
     frame->grain_gain = recipe->grain * 11;
@@ -917,28 +919,20 @@ static void paint_radial_row(paint_frame_t *frame, int32_t column, int32_t row, 
     else paint_radial_walk(frame, column, row, count, out, false);
 }
 
-/* The rows whose colour moves along them or is the grain's: the level table's by hash, a radial ramp from the draw's table within
- * its rectangle, a ramp across by its own row, else pixel by pixel in chunks. */
-/* @cost O(count) per call; count <= 800 */
-static inline void paint_row_moving(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
-{
-    if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
-    else if (frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
-             && row <= frame->radial_box[3]) paint_radial_row(frame, column, row, count, out);
-    else if (!(PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS)) && !frame->recipe->grain && frame->recipe->ramp == PAINT_RAMP_LINEAR_X)
-        paint_linear_row(frame, column, row, count, out);
-    else paint_moving_row(frame, column, row, count, out);
-}
-
 /* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`: a row of one colour from its four
- * phases' colours, else pixel by pixel (a level table's with grain), then the mark over it. */
+ * phases' colours, else the rows whose colour moves along them or is the grain's: the level table's by hash, a radial ramp from
+ * the draw's table within its rectangle, a ramp across by its own row, or pixel by pixel in chunks; then the mark over it. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
     uint16_t one[4];
     const uint16_t *four = paint_phases(frame, row, one);
     if (four) paint_fill_phases(out, count, column, four);
-    else paint_row_moving(frame, column, row, count, out);
+    else if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
+    else if (frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
+             && row <= frame->radial_box[3]) paint_radial_row(frame, column, row, count, out);
+    else if (frame->linear_row) paint_linear_row(frame, column, row, count, out);
+    else paint_moving_row(frame, column, row, count, out);
 #if PAINT_WITH_MARKS
     if (frame->recipe->mark) paint_mark_row(frame, column, row, count, out);
 #endif
