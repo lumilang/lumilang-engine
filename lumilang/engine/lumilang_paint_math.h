@@ -29,6 +29,9 @@
 #ifndef PAINT_WITH_INKS
 #define PAINT_WITH_INKS 1      /* the two-ink path of a mono panel */
 #endif
+#ifndef PAINT_WITH_RADIAL_TABLE
+#define PAINT_WITH_RADIAL_TABLE 1   /* a radial ramp from the draw's table of roots; 0 draws it pixel by pixel, in less flash */
+#endif
 #define PAINT_NEEDS_TURN (PAINT_WITH_CONIC || PAINT_WITH_SPOKES)
 #define PAINT_NEEDS_TRACK (PAINT_WITH_LINES || PAINT_WITH_STREAKS || PAINT_WITH_RINGS || PAINT_WITH_SPOKES)
 #define PAINT_WITH_MARKS (PAINT_NEEDS_TRACK || PAINT_WITH_DOTS)
@@ -978,7 +981,7 @@ static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t
     const uint16_t *four = paint_phases(frame, row, one);
     if (four) paint_fill_phases(out, count, column, four);
     else if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
-    else if (frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
+    else if (PAINT_WITH_RADIAL_TABLE && frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
              && row <= frame->radial_box[3]) paint_radial_row(frame, column, row, count, out);
     else if (frame->linear_row) paint_linear_row(frame, column, row, count, out);
     else paint_moving_row(frame, column, row, count, out);
