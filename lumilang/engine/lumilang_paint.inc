@@ -53,6 +53,8 @@ static lv_color_t paint_color_of(uint16_t pixel)
 static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
                         lv_opa_t opacity, bool swap, int32_t x, int32_t y)
 {
+    uint32_t phases[4];   /* four colours repeating: spread once, not at every pixel */
+    if (repeat == 3) for (int32_t phase = 0; phase < 4; phase++) phases[phase] = rast_spread(fresh[(first + phase) & 3]);
     if (!cover && !swap) {   /* one weight for the row, and no dither */
         if (opacity <= LV_OPA_MIN) return;
         if (opacity >= LV_OPA_MAX) {
@@ -60,19 +62,49 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t re
             return;
         }
         const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
-        for (int32_t index = 0; index < count; index++)
-            destination[index] = rast_mix_spread(rast_spread(fresh[(first + index) & repeat]), destination[index], weight, 0);
+        int32_t index = 0;
+        if (repeat == 3) {   /* phases[index & 3] is pixel `index`'s colour */
+            for (; index + 4 <= count; index += 4) {
+                destination[index] = rast_mix_spread(phases[0], destination[index], weight, 0);
+                destination[index + 1] = rast_mix_spread(phases[1], destination[index + 1], weight, 0);
+                destination[index + 2] = rast_mix_spread(phases[2], destination[index + 2], weight, 0);
+                destination[index + 3] = rast_mix_spread(phases[3], destination[index + 3], weight, 0);
+            }
+            for (; index < count; index++) destination[index] = rast_mix_spread(phases[index & 3], destination[index], weight, 0);
+        } else {
+            for (; index < count; index++) destination[index] = rast_mix_spread(rast_spread(fresh[(first + index) & repeat]), destination[index], weight, 0);
+        }
         return;
     }
     uint32_t dither[4] = { 0, 0, 0, 0 };   /* the row's ordered dither at each column phase */
     for (int32_t phase = 0; cover && phase < 4; phase++) dither[phase] = (PAINT_BAYER[((y & 3) << 2) + phase] * 2u + 1u) * 0x200801U;
-    for (int32_t index = 0; index < count; index++) {
+    if (!swap) {   /* each pixel at its coverage under the opacity; its colour spread once per phase when four repeat */
+        uint32_t rotated[4];   /* the dither of pixel `index` is rotated[index & 3] */
+        for (int32_t phase = 0; phase < 4; phase++) rotated[phase] = dither[(x + phase) & 3];
+        if (repeat == 3) {
+            for (int32_t index = 0; index < count; index++) {
+                const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
+                if (alpha <= LV_OPA_MIN) continue;
+                if (alpha >= LV_OPA_MAX) destination[index] = fresh[(first + index) & 3];
+                else destination[index] = rast_mix_spread(phases[index & 3], destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+            }
+            return;
+        }
+        for (int32_t index = 0; index < count; index++) {
+            const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
+            if (alpha <= LV_OPA_MIN) continue;
+            if (alpha >= LV_OPA_MAX) destination[index] = fresh[(first + index) & repeat];
+            else destination[index] = rast_mix_spread(rast_spread(fresh[(first + index) & repeat]), destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+        }
+        return;
+    }
+    for (int32_t index = 0; index < count; index++) {   /* the panel takes its pixels byte-swapped */
         lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
         if (alpha <= LV_OPA_MIN) continue;
         uint16_t pixel = fresh[(first + index) & repeat];
-        uint16_t under = swap ? (uint16_t) ((destination[index] >> 8) | (destination[index] << 8)) : destination[index];
+        uint16_t under = (uint16_t) ((destination[index] >> 8) | (destination[index] << 8));
         uint16_t mixed = alpha >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), under, ((uint32_t) alpha + 4) >> 3, dither[(x + index) & 3]);
-        destination[index] = swap ? (uint16_t) ((mixed >> 8) | (mixed << 8)) : mixed;
+        destination[index] = (uint16_t) ((mixed >> 8) | (mixed << 8));
     }
 }
 
@@ -103,7 +135,7 @@ static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const lv_are
 /* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
 /* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
 static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y, int32_t x, int32_t count,
-                             const lv_opa_t *cover, lv_opa_t opacity, const uint16_t *kept)
+                             const lv_opa_t *cover, lv_opa_t opacity, const uint16_t *kept, uint16_t *whole)
 {
     uint16_t *destination = (uint16_t *) (target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride) + (x - target->clip.x1);
     bool swap = target->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
@@ -116,6 +148,11 @@ static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, 
     const uint16_t *four = kept || frame->recipe->mark ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
     if (kept || four) {   /* the whole row is there already: kept, or four colours by column phase */
         paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, x, y);
+        return;
+    }
+    if (whole) {   /* the draw's row buffer: the row made at once, not a chunk at a time */
+        paint_row(frame, x - box->x1, y - box->y1, count, whole);
+        paint_blend(destination, whole, -1, 0, cover, count, opacity, swap, x, y);
         return;
     }
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
@@ -181,16 +218,19 @@ static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ram
  * counts the node once, not each row. */
 /* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
 static int32_t paint_rows(lv_layer_t *layer, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, rast_clip_t *clip,
-                          lv_opa_t *glow_coverage, uint16_t *kept, bool direct, lv_opa_t opacity, lv_opa_t blend)
+                          lv_opa_t *glow_coverage, uint16_t *kept, bool kept_all, uint16_t *whole, bool direct, lv_opa_t opacity, lv_opa_t blend)
 {
     int32_t rows = 0;
+    const int32_t full = target->clip.x2 - target->clip.x1 + 1;
+    if (kept && kept_all) paint_linear_rows(frame, target->clip.x1 - box->x1, full, kept);   /* the four rows, made in one sweep */
     for (int32_t pass = 0; pass < 4; pass++)
         for (int32_t y = target->clip.y1 + pass, made = 0; y <= target->clip.y2; y += 4) {   /* made: the pass's kept row is there */
             int32_t x = target->clip.x1, count = target->clip.x2 - x + 1, from, to;
             const lv_opa_t *cover;
             if (!paint_row_cover(frame, box, clip, glow_coverage, x, y, count, opacity, &cover, &from, &to)) continue;
-            if (kept && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
-            if (to > from && direct) paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, kept);
+            if (kept && !kept_all && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
+            if (to > from && direct)
+                paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, kept_all ? kept + (size_t) ((y - box->y1) & 3) * (size_t) full : kept, whole);
             else if (to > from) paint_row_runs(layer, frame, box, x + from, y, to - from, cover ? cover + from : NULL, blend);
             rows++;
         }
@@ -217,13 +257,24 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
         if (full_count < PAINT_LEVEL_MIN) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a level table */
         lv_opa_t *glow_coverage = recipe.light.glow ? lv_malloc((size_t) full_count) : NULL;
         const lv_opa_t blend = paint_cover_opacity(&recipe, glow_coverage, opacity);
-        uint16_t *kept = direct && !glow_coverage && paint_row_repeats(&recipe) ? lv_malloc((size_t) full_count * sizeof *kept) : NULL;   /* a glow's rows differ in extent */
-        int32_t rows = paint_rows(layer, &frame, &target, box, clip, glow_coverage, kept, direct, opacity, blend);
+        const bool plain = !(PAINT_WITH_INKS && (recipe.flags & PAINT_INKS));
+        const bool kept_all = direct && !glow_coverage && paint_row_repeats(&recipe) && plain;   /* all four rows, made once a draw */
+        uint16_t *kept = direct && !glow_coverage && paint_row_repeats(&recipe) ? lv_malloc((size_t) full_count * sizeof *kept * (kept_all ? 4u : 1u)) : NULL;   /* a glow's rows differ in extent */
+        uint16_t *whole = direct && !kept && (blend < LV_OPA_MAX || glow_coverage) ? lv_malloc((size_t) full_count * sizeof *whole) : NULL;   /* a blended row made at once */
+        void *radial = NULL;   /* a radial ramp's table of the roots this clip reaches: colours made once a draw, not a pixel */
+        if (recipe.ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe.flags & PAINT_INKS))) {
+            const int32_t x1 = target.clip.x1 - box->x1, y1 = target.clip.y1 - box->y1, x2 = target.clip.x2 - box->x1, y2 = target.clip.y2 - box->y1;
+            int32_t lo, roots = paint_radial_roots(&frame, x1, y1, x2, y2, &lo);
+            if (roots && (radial = lv_malloc(paint_radial_bytes(&frame, roots)))) paint_radial_open(&frame, radial, lo, roots, x1, y1, x2, y2);
+        }
+        int32_t rows = paint_rows(layer, &frame, &target, box, clip, glow_coverage, kept, kept && kept_all, whole, direct, opacity, blend);
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
         if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */
         (void) rows;
         if (glow_coverage) lv_free(glow_coverage);
         if (kept) lv_free(kept);
+        if (whole) lv_free(whole);
+        if (radial) lv_free(radial);
     }
     line_fill_clip_free(clip);
 }

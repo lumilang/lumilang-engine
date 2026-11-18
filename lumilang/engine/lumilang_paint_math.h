@@ -69,6 +69,10 @@ typedef struct {
     int32_t base[2][3], gain[2][3];   /* each segment's near stop and its far-minus-near, per channel (5-6-5 levels, base with eight fraction bits) */
     int32_t level_key;                /* what `level` holds, paint_level_key(); PAINT_LEVEL_NONE nothing yet, PAINT_LEVEL_OFF never */
     uint16_t level[32 * 4];           /* a row of one colour: its pixel at level[grain level * 4 + column % 4] */
+    void *radial;                     /* a radial ramp's table of this draw (paint_radial_open), NULL without one */
+    int32_t radial_lo, radial_n;      /* the table's roots: radial_lo .. radial_lo + radial_n - 1, the last `reach` when any pixel passes it */
+    int32_t radial_phase;             /* no grain: the row phase (row & 3) the table's colours are made for, -1 none */
+    int32_t radial_box[4];            /* the box columns and rows the table was sized for: x1, y1, x2, y2 */
 } paint_frame_t;
 #define PAINT_LEVEL_NONE (-1)
 #define PAINT_LEVEL_OFF (-2)
@@ -174,6 +178,9 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
         frame->gain[segment][1] = ((far_colour >> 5) & 63) - ((near_colour >> 5) & 63);
         frame->gain[segment][2] = (far_colour & 31) - (near_colour & 31);
     }
+    frame->radial = NULL;
+    frame->radial_n = 0;
+    frame->radial_phase = -1;
     frame->grain_gain = recipe->grain * 11;
     frame->level_key = (recipe->ramp == PAINT_RAMP_FLAT || recipe->ramp == PAINT_RAMP_LINEAR_Y) && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS))
                        ? PAINT_LEVEL_NONE : PAINT_LEVEL_OFF;   /* rows of one colour */
@@ -532,7 +539,12 @@ static void paint_fill_phases(uint16_t *out, int32_t count, int32_t phase, const
     if (count > 0 && ((uintptr_t) out & 2)) { *out++ = four[phase++ & 3]; count--; }   /* a 32-bit store needs a 4-byte address */
     const uint32_t even = four[phase & 3] | (uint32_t) four[(phase + 1) & 3] << 16, odd = four[(phase + 2) & 3] | (uint32_t) four[(phase + 3) & 3] << 16;
     paint_pair_t *pair = (paint_pair_t *) out;
-    for (int32_t index = 0; index < count >> 2; index++, pair += 2) { pair[0] = even; pair[1] = odd; }
+    int32_t quads = count >> 2;   /* four pixels each: two stores */
+    for (; quads >= 4; quads -= 4, pair += 8) {   /* sixteen pixels a pass: the loop's own instructions are a third of a store loop's */
+        pair[0] = even; pair[1] = odd; pair[2] = even; pair[3] = odd;
+        pair[4] = even; pair[5] = odd; pair[6] = even; pair[7] = odd;
+    }
+    for (; quads > 0; quads--, pair += 2) { pair[0] = even; pair[1] = odd; }
     for (int32_t index = count & ~3; index < count; index++) out[index] = four[(phase + index) & 3];
 }
 
@@ -630,6 +642,292 @@ static void paint_mark_row(const paint_frame_t *frame, int32_t column, int32_t r
 }
 #endif
 
+/* A pixel of a ramp's channels (5-6-5 units, eight fraction bits, 0 up to the channel's maximum) rounded by the threshold `by`
+ * (under 256), exactly paint_pack's: the threshold carries into the level or it does not, so nothing is clamped. */
+PAINT_PIXEL_PART uint16_t paint_carry(int32_t red, int32_t green, int32_t blue, int32_t by)
+{
+    return (uint16_t) (((red >> 8) + (((red & 255) + by) >> 8)) << 11 | ((green >> 8) + (((green & 255) + by) >> 8)) << 5 | ((blue >> 8) + (((blue & 255) + by) >> 8)));
+}
+
+/* A horizontal ramp's row with no grain or ink: the ramp's colour held while its parameter stays, each pixel rounded by its
+ * column's threshold. The same pixels as paint_moving_row's, without its chunk arrays. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_linear_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
+{
+    int32_t round_by[4], red = 0, green = 0, blue = 0, held = -1;
+    for (int32_t phase = 0; phase < 4; phase++)
+        round_by[phase] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
+    for (int32_t index = 0; index < count; index++) {
+        const int32_t parameter = ((column + index) * frame->step_x) >> 12;
+        if (parameter != held) paint_ramp(frame, held = parameter, &red, &green, &blue);
+        out[index] = paint_carry(red, green, blue, round_by[(column + index) & 3]);
+    }
+}
+
+/* The four rows a horizontal ramp repeats on (a row's phase, row & 3: `rows` holds phase p's `count` pixels at rows[p * count]),
+ * made in one sweep: each column's ramp colour once, then its four roundings. Rows of the same phase are the same pixels. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_t count, uint16_t *rows)
+{
+    int32_t round_by[16], red = 0, green = 0, blue = 0, held = -1;
+    for (int32_t slot = 0; slot < 16; slot++) round_by[slot] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[slot] * 16 + 8 : 128;
+    for (int32_t index = 0; index < count; index++) {
+        const int32_t parameter = ((column + index) * frame->step_x) >> 12, phase = (column + index) & 3;
+        if (parameter != held) paint_ramp(frame, held = parameter, &red, &green, &blue);
+        for (int32_t down = 0; down < 4; down++) rows[down * count + index] = paint_carry(red, green, blue, round_by[down * 4 + phase]);
+    }
+}
+
+/* A radial ramp's colour is a function of the integer root alone (the half-pixel distance from the centre, held at `reach`),
+ * the dither's threshold and the grain: so a draw makes the colours of the roots its clip reaches once and each pixel is a
+ * lookup. The table is the draw's own scratch (paint_radial_bytes), nothing static. Past `reach` the colour is constant and the
+ * pixels in the row's tails are written without their root. */
+
+/* The roots the clip (box columns x1..x2, rows y1..y2) reaches, capped at `reach`: `*lo` and how many; 0 where a table
+ * does not pay for itself against the pixels (no grain: four colours a root for each of the four row phases). */
+static int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *lo)
+{
+    const int32_t dx1 = 2 * x1 - (frame->width - 1), dx2 = 2 * x2 - (frame->width - 1);
+    const int32_t dy1 = 2 * y1 - (frame->height - 1), dy2 = 2 * y2 - (frame->height - 1);
+    const int32_t near_x = dx1 > 0 ? dx1 : dx2 < 0 ? -dx2 : 0, near_y = dy1 > 0 ? dy1 : dy2 < 0 ? -dy2 : 0;
+    const int32_t far_x = (dx1 < 0 ? -dx1 : dx1) > (dx2 < 0 ? -dx2 : dx2) ? (dx1 < 0 ? -dx1 : dx1) : (dx2 < 0 ? -dx2 : dx2);
+    const int32_t far_y = (dy1 < 0 ? -dy1 : dy1) > (dy2 < 0 ? -dy2 : dy2) ? (dy1 < 0 ? -dy1 : dy1) : (dy2 < 0 ? -dy2 : dy2);
+    int32_t low = (int32_t) lumim_isqrt((uint32_t) (near_x * near_x + near_y * near_y));
+    int32_t high = (int32_t) lumim_isqrt((uint32_t) (far_x * far_x + far_y * far_y));
+    low = low > frame->reach ? frame->reach : low;
+    high = high > frame->reach ? frame->reach : high;
+    const int32_t roots = high - low + 1, pixels = (x2 - x1 + 1) * (y2 - y1 + 1);
+    *lo = low;
+    return pixels >= roots * (frame->recipe->grain ? 2 : 8) ? roots : 0;
+}
+
+/* A grain table's words after the channels: the grain's offsets of its 32 levels at each of the four column phases, twice (red and
+ * blue; green's), the 128 colours past the ramp's end, and the three channels' clamp tables (levels with a bias of 8). */
+#define PAINT_RADIAL_BIAS 8
+#define PAINT_RADIAL_LUT_RB 48
+#define PAINT_RADIAL_LUT_G 80
+#define PAINT_RADIAL_GRAIN_WORDS (128 * 3 + PAINT_RADIAL_LUT_RB * 2 + PAINT_RADIAL_LUT_G)
+
+/* The scratch a table of `roots` roots takes: three 16-bit channels a root, and with no grain four 16-bit colours more, with grain
+ * the grain's offsets of its 32 levels at each column phase, twice (red and blue; green's) after them. */
+static size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 14u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
+
+/* One root's ramp colour, its channels in 5-6-5 units with eight fraction bits. */
+PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root, int32_t *red, int32_t *green, int32_t *blue)
+{
+    paint_ramp(frame, ((root < frame->reach ? root : frame->reach) * frame->step_r) >> 12, red, green, blue);
+}
+
+/* Takes `scratch` (paint_radial_bytes) as the table for the `roots` roots from `lo`, the box rectangle x1, y1, x2, y2. With
+ * grain the channels of each root are made now; else the four colours of each root are made for a row phase when a row of it
+ * is first drawn. */
+static void paint_radial_open(paint_frame_t *frame, void *scratch, int32_t lo, int32_t roots, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    frame->radial = scratch;
+    frame->radial_lo = lo;
+    frame->radial_n = roots;
+    frame->radial_phase = -1;
+    frame->radial_box[0] = x1;
+    frame->radial_box[1] = y1;
+    frame->radial_box[2] = x2;
+    frame->radial_box[3] = y2;
+    int16_t *channel = scratch;
+    for (int32_t index = 0; index < roots; index++, channel += 3) {
+        int32_t red, green, blue;
+        paint_radial_ramp(frame, lo + index, &red, &green, &blue);
+        channel[0] = (int16_t) red;
+        channel[1] = (int16_t) green;
+        channel[2] = (int16_t) blue;
+    }
+    if (!frame->recipe->grain) return;
+    uint16_t *luts = (uint16_t *) ((int16_t *) scratch + 3 * roots + 128 * 3);   /* red, blue, green: the level a biased sum >> 8 is, held to range */
+    for (int32_t index = 0; index < PAINT_RADIAL_LUT_RB; index++) {
+        const int32_t level = index - PAINT_RADIAL_BIAS, held = level < 0 ? 0 : level > 31 ? 31 : level;
+        luts[index] = (uint16_t) (held << 11);
+        luts[PAINT_RADIAL_LUT_RB + index] = (uint16_t) held;
+    }
+    for (int32_t index = 0; index < PAINT_RADIAL_LUT_G; index++) {
+        const int32_t level = index - PAINT_RADIAL_BIAS, held = level < 0 ? 0 : level > 63 ? 63 : level;
+        luts[2 * PAINT_RADIAL_LUT_RB + index] = (uint16_t) (held << 5);
+    }
+}
+
+/* No grain: each root's four colours, one for each column phase, on a row whose phase is `phase` (row & 3), after the roots'
+ * channels. A channel (0 to its 5-6-5 maximum, eight fraction bits) plus the threshold, which is under 256, carries into the
+ * level above or not: the same pixel as paint_pack(), which this range never needs to clamp. */
+/* @cost O(roots) per call, four of them a draw's pass */
+static __attribute__((noinline)) void paint_radial_phase(paint_frame_t *frame, int32_t phase)
+{
+    int32_t round_by[4];
+    for (int32_t column = 0; column < 4; column++)
+        round_by[column] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
+    const int16_t *channel = frame->radial;
+    uint16_t *four = (uint16_t *) ((int16_t *) frame->radial + 3 * frame->radial_n);
+    for (int32_t index = 0; index < frame->radial_n; index++, four += 4, channel += 3) {
+        const int32_t red = channel[0], green = channel[1], blue = channel[2];
+        const int32_t whole = (red >> 8) << 11 | (green >> 8) << 5 | (blue >> 8), red_part = red & 255, green_part = green & 255, blue_part = blue & 255;
+        for (int32_t column = 0; column < 4; column++) {
+            const int32_t by = round_by[column];
+            four[column] = (uint16_t) (whole + (((red_part + by) >> 8) << 11) + (((green_part + by) >> 8) << 5) + ((blue_part + by) >> 8));
+        }
+    }
+    frame->radial_phase = phase;
+}
+
+/* Grain: what the grain level `level` (0..31) adds to a channel at a column phase on a row whose phase is `phase` (row & 3): the
+ * offset and the rounding threshold together, and the bias the clamp tables read, for red and blue (`first`) and for green,
+ * which moves twice as far (`second`); and the colour of each such pixel past the ramp's end, the last root's channels. */
+/* @cost O(128) per call, four of them a draw's pass */
+static __attribute__((noinline)) void paint_radial_offsets(paint_frame_t *frame, int32_t phase)
+{
+    int16_t *first = (int16_t *) frame->radial + 3 * frame->radial_n, *second = first + 128;
+    uint16_t *tail = (uint16_t *) second + 128;
+    const uint16_t *red_lut = tail + 128, *blue_lut = red_lut + PAINT_RADIAL_LUT_RB, *green_lut = blue_lut + PAINT_RADIAL_LUT_RB;
+    const int16_t *far = (const int16_t *) frame->radial + 3 * (frame->radial_n - 1);
+    for (int32_t column = 0; column < 4; column++) {
+        const int32_t by = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
+        for (int32_t level = 0; level < 32; level++) {
+            const int32_t shift = paint_noise(frame, level), slot = column * 32 + level;
+            first[slot] = (int16_t) (shift + by + (PAINT_RADIAL_BIAS << 8));
+            second[slot] = (int16_t) (2 * shift + by + (PAINT_RADIAL_BIAS << 8));
+            tail[slot] = (uint16_t) (red_lut[(far[0] + first[slot]) >> 8] | green_lut[(far[1] + second[slot]) >> 8] | blue_lut[(far[2] + first[slot]) >> 8]);
+        }
+    }
+    frame->radial_phase = phase;
+}
+
+/* The row's pixels inside the ramp (root below `reach`) are the box columns first..last; a row with `room` > 0 left under
+ * `reach` squared after its own vertical distance has them, the columns whose half-pixel offset squared is under it. */
+PAINT_PIXEL_PART void paint_radial_inside(const paint_frame_t *frame, int32_t room, int32_t *first, int32_t *last)
+{
+    *first = 0;
+    *last = -1;
+    if (room <= 0) return;
+    const int32_t half = (int32_t) lumim_isqrt((uint32_t) room - 1u);
+    *first = (frame->width - half) >> 1;       /* ceil((width - 1 - half) / 2) */
+    *last = (frame->width - 1 + half) >> 1;
+}
+
+/* What a radial row's pixel of a root needs besides the root's table entry: with grain the hash's row part and the row's rounding. */
+typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blue, *green; uint32_t hash_second; } paint_radial_ctx_t;   /* held in locals by paint_radial_walk */
+
+/* The pixel of box column `column` for the root whose table entry is `own`: its colour for the column's phase, or with grain
+ * the root's channels with the grain and the rounding added, packed: paint_pixels' arithmetic. */
+PAINT_PIXEL_PART uint16_t paint_radial_pixel(const int16_t *own, int32_t column, const bool grain, const int16_t *first, const int16_t *second,
+                                              const uint16_t *red, const uint16_t *green, const uint16_t *blue, uint32_t hash_second)
+{
+    if (!grain) return (uint16_t) own[column & 3];
+    const int32_t slot = (column & 3) << 5 | (int32_t) (paint_noise_byte((uint32_t) column * PAINT_HASH_FIRST ^ hash_second) >> 3);
+    const int32_t offset = first[slot];
+    return (uint16_t) (red[(own[0] + offset) >> 8] | green[(own[1] + second[slot]) >> 8] | blue[(own[2] + offset) >> 8]);
+}
+
+/* A pixel past the ramp's end with grain: its colour is the table's `tail`, a hash and a lookup. */
+PAINT_PIXEL_PART uint16_t paint_radial_past(const paint_radial_ctx_t *ctx, int32_t column)
+{
+    return ctx->tail[(column & 3) << 5 | (int32_t) (paint_noise_byte((uint32_t) column * PAINT_HASH_FIRST ^ ctx->hash_second) >> 3)];
+}
+
+/* `count` pixels of row `row` from column `column` of a radial ramp, from the draw's table: the colours of the same ramp,
+ * grain and rounding as paint_moving_row, which it stands in for within the table's rectangle. */
+/* @cost O(count) per call; count <= 800, a root's stepping a pixel inside the ramp and none past it */
+static inline __attribute__((always_inline)) void paint_radial_walk(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *__restrict out,
+                                                                    const bool grain)
+{
+    const int32_t dy = 2 * row - (frame->height - 1), room = frame->reach * frame->reach - dy * dy, roots = frame->radial_n;
+    int32_t first, last;
+    paint_radial_inside(frame, room, &first, &last);
+    int32_t start = first - column, stop = last + 1 - column;   /* this call's indexes inside the ramp */
+    start = start < 0 ? 0 : start > count ? count : start;
+    stop = stop < start ? start : stop > count ? count : stop;
+    paint_radial_ctx_t ctx = { NULL, NULL, NULL, NULL, NULL, NULL, 0 };   /* what a grain row's pixel reads, then held in locals */
+    const int16_t *table = frame->radial;
+    const int32_t stride = grain ? 3 : 4;   /* the entry's 16-bit words: a grain row's channels, else the four colours after them */
+    if (!grain) {
+        if (frame->radial_phase != (row & 3)) paint_radial_phase(frame, row & 3);
+        table += 3 * roots;
+    } else {
+        if (frame->radial_phase != (row & 3)) paint_radial_offsets(frame, row & 3);
+        ctx.first = table + 3 * roots;
+        ctx.second = ctx.first + 128;
+        ctx.tail = (const uint16_t *) ctx.second + 128;
+        ctx.red = ctx.tail + 128;
+        ctx.blue = ctx.red + PAINT_RADIAL_LUT_RB;
+        ctx.green = ctx.blue + PAINT_RADIAL_LUT_RB;
+        ctx.hash_second = paint_hash_second(row, frame->recipe->seed);
+    }
+    const int16_t *far = table + stride * (roots - 1), *first_offset = ctx.first, *second_offset = ctx.second;   /* far: the entry past `reach`, which is the ramp's end */
+    const uint16_t *red_lut = ctx.red, *green_lut = ctx.green, *blue_lut = ctx.blue;
+    const uint32_t hash_second = ctx.hash_second;
+    if (!grain) {   /* four colours repeating: a store of two pixels */
+        if (start > 0) paint_fill_phases(out, start, column, (const uint16_t *) far);
+        if (count > stop) paint_fill_phases(out + stop, count - stop, column + stop, (const uint16_t *) far);
+    } else {
+        for (int32_t index = 0; index < start; index++) out[index] = paint_radial_past(&ctx, column + index);
+        for (int32_t index = stop; index < count; index++) out[index] = paint_radial_past(&ctx, column + index);
+    }
+    if (stop <= start) return;
+    /* The row is the same either side of the box's centre: each root is stepped once for the pair of columns (r, width - 1 - r),
+     * r on the left, where the root only falls. The pairs with both in the call are the loop; the rest go one by one. */
+    const int32_t width = frame->width, left = (width - 1) >> 1, right = width >> 1, from = column + start, to = column + stop - 1, span = to - from;
+    const int32_t r_first = from < width - 1 - to ? from : width - 1 - to;
+    int32_t r_last = -1;
+    if (from <= left) r_last = to < left ? to : left;
+    if (to >= right) { const int32_t mirror = width - 1 - (from > right ? from : right); r_last = mirror > r_last ? mirror : r_last; }
+    int32_t pair_first = from > width - 1 - to ? from : width - 1 - to, pair_last = to < width - 1 - from ? to : width - 1 - from;
+    pair_last = pair_last < ((width - 2) >> 1) ? pair_last : (width - 2) >> 1;   /* r under its mirror */
+    int32_t dx = 2 * r_first - (width - 1), square = dx * dx + dy * dy, root = (int32_t) lumim_isqrt((uint32_t) square);
+    int32_t below = root * root, step = 2 * root - 1, r = r_first;
+    const int16_t *base = table - stride * frame->radial_lo;   /* the entry of root `root` is base + stride * root */
+    for (; r <= r_last && !(r >= pair_first && r <= pair_last); r++, dx += 2) {   /* before the pairs: one side of the pair */
+        const int16_t *own = base + stride * root;
+        const int32_t m = width - 1 - r;
+        if ((uint32_t) (r - from) <= (uint32_t) span) out[r - column] = paint_radial_pixel(own, r, grain, first_offset, second_offset, red_lut, green_lut, blue_lut, hash_second);
+        if (m != r && (uint32_t) (m - from) <= (uint32_t) span) out[m - column] = paint_radial_pixel(own, m, grain, first_offset, second_offset, red_lut, green_lut, blue_lut, hash_second);
+        square += 4 * dx + 4;
+        while (below > square) below -= step, step -= 2, root--;
+    }
+    if (r >= pair_first && r <= pair_last) {
+        uint16_t *left_out = out + (r - column), *right_out = out + (width - 1 - r - column);
+        int32_t m = width - 1 - r, increase = 4 * dx + 4;
+        for (; r <= pair_last; r++, m--, left_out++, right_out--, increase += 8) {
+            const int16_t *own = base + stride * root;
+            *left_out = paint_radial_pixel(own, r, grain, first_offset, second_offset, red_lut, green_lut, blue_lut, hash_second);
+            *right_out = paint_radial_pixel(own, m, grain, first_offset, second_offset, red_lut, green_lut, blue_lut, hash_second);
+            square += increase;
+            while (below > square) below -= step, step -= 2, root--;
+        }
+        dx = 2 * r - (width - 1);
+    }
+    for (; r <= r_last; r++, dx += 2) {   /* after the pairs: the centre column and what is left */
+        const int16_t *own = base + stride * root;
+        const int32_t m = width - 1 - r;
+        if ((uint32_t) (r - from) <= (uint32_t) span) out[r - column] = paint_radial_pixel(own, r, grain, first_offset, second_offset, red_lut, green_lut, blue_lut, hash_second);
+        if (m != r && (uint32_t) (m - from) <= (uint32_t) span) out[m - column] = paint_radial_pixel(own, m, grain, first_offset, second_offset, red_lut, green_lut, blue_lut, hash_second);
+        square += 4 * dx + 4;
+        while (below > square) below -= step, step -= 2, root--;
+    }
+}
+
+static void paint_radial_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
+{
+    if (frame->recipe->grain) paint_radial_walk(frame, column, row, count, out, true);
+    else paint_radial_walk(frame, column, row, count, out, false);
+}
+
+/* The rows whose colour moves along them or is the grain's: the level table's by hash, a radial ramp from the draw's table within
+ * its rectangle, a ramp across by its own row, else pixel by pixel in chunks. */
+/* @cost O(count) per call; count <= 800 */
+static inline void paint_row_moving(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
+{
+    if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
+    else if (frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
+             && row <= frame->radial_box[3]) paint_radial_row(frame, column, row, count, out);
+    else if (!(PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS)) && !frame->recipe->grain && frame->recipe->ramp == PAINT_RAMP_LINEAR_X)
+        paint_linear_row(frame, column, row, count, out);
+    else paint_moving_row(frame, column, row, count, out);
+}
+
 /* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`: a row of one colour from its four
  * phases' colours, else pixel by pixel (a level table's with grain), then the mark over it. */
 /* @cost O(count) per call; count <= 800 */
@@ -638,8 +936,7 @@ static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t
     uint16_t one[4];
     const uint16_t *four = paint_phases(frame, row, one);
     if (four) paint_fill_phases(out, count, column, four);
-    else if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
-    else paint_moving_row(frame, column, row, count, out);
+    else paint_row_moving(frame, column, row, count, out);
 #if PAINT_WITH_MARKS
     if (frame->recipe->mark) paint_mark_row(frame, column, row, count, out);
 #endif
