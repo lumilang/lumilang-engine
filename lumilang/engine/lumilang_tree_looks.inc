@@ -597,7 +597,7 @@ static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok 
 /* The node's entries into the scratch lists: its classes' `while` entries in class order, its
  * own, and its `on` motions, read by look_collect() as an object's are. */
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
-static void tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
+static void tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (r->kind == TK_BUTTON && record_get_background_opacity(r) <= LV_OPA_MIN) record_set_background(r, token_by_id(LUMIVV_SURFACE_2));   /* the colour a checked fill fades in from, as the object's */
     resolve_node_classes(c, node);
