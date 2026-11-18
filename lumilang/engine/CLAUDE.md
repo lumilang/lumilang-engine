@@ -95,7 +95,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer; not which edges it shares.
 - `lumilang_paint.inc` — a node's own fill: the keys a class states for it, its draw before the node's border and children, and what retheme and the dump read of it; not the pixel arithmetic (`lumilang_paint_math.h`) or a polygon's fill. `LUMILANG_FILL` 0/1/2 leaves the whole fill, the conic ramp and patterns out of an image (stubs at 0).
 - `lumilang_path.inc` — a shapes group's `path`: its `d` read once per node into packed commands and points, cut into edges at the drawn size and filled by covered area by its fill rule; not where it sits in the group (`lumilang_shapes.inc`).
-- `lumilang_native.inc` — the base an object kind is made from (no kind is made any more): the kind record its class heads, one event route, one value interface; a value's map to a range in 64 bits; and the eases and press look every control record shares; not a kind's own drawing or input.
+- `lumilang_native.inc` — the base an object kind is made from (no kind is made any more): the kind record its class heads, one event route, one value interface; a value's map to a range in 64 bits; and the toggle's ease; not a kind's own drawing or input.
 - `lumilang_arc.inc` — an `arc`'s ring with no object (`arc_shape_t`): its value, track, sweep, knob and drawing, and the finger turning it; not its record (`lumilang_tree_kinds.inc`), a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
 - `lumilang_shadow_math.h` — a shadow's alpha as a function of its place and the shape's distance, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_cache.inc` — `cache`: a record's surface copied once into PSRAM and blitted, the copies shapes groups keep, and the kept masks of scaled pictures; not drawing a node or which records a copy holds (`lumilang_tree_compose.inc`). An image with no external RAM builds the part out (`LUMILANG_CACHE` 0, set by `ports/esp-idf/lumilang/CMakeLists.txt` where `CONFIG_SPIRAM` is unset): its surfaces draw directly.
@@ -123,7 +123,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
   - the clock every look runs on and `lumilang_look.inc`'s build hooks
-- `lumilang_look.inc` — `while` looks layered in list order and `on` motions; not a style class or the drag gesture.
+- `lumilang_look.inc` — `while` looks layered in list order and `on` motions, with a built-in button's and slider's looks as the kind entries below them (`LOOK_KIND_SETS`, the rows; the tree resolves them once); not a style class or the drag gesture.
 - `lumilang_input.inc` — a text field (`input`) and the system keyboard it opens: the field's text, mask and caret, which field the keys type into, the keyboard's draw, press and key roles, submit; not the layouts or UTF-8 edits (`lumilang_keyboard_math.h`).
 - `lumilang_virt.inc` — what is built after the screen: a list's viewport and the knobs on its `each` that size it, and a gate (a subtree its own condition builds or removes); not a static `each`.
 - `lumilang_text_value.inc` — the text a bound value shows: a string, a number at its binding's `step` (a dragged value snapped), a text list joined, and a label's bound text; not the label or text object (`lumilang_text.inc`) or a node's size.

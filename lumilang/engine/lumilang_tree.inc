@@ -149,6 +149,7 @@ typedef struct tree_s {
     bool dragging, held;               /* held: the hold fired on this press */
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
+    look_set_t *kind_set;              /* the built-in buttons' and sliders' sets, resolved once for the theme (tlook_kind_resolve); NULL before the first */
     lv_timer_t *timer;                 /* the looks' heartbeat */
     lv_area_t *sync;                   /* held while this tree owns the refresh (tree_refr_own), from its first use: what the last refresh drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
     uint8_t n_sync, cap_sync;          /* <= TREE_INV_MAX; the areas it has room for */

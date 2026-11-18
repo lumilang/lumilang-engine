@@ -1,13 +1,11 @@
-/* The eases and press look every control record shares, and the value map arcs use. A part of lumilang.c. @req UI-124 */
+/* The toggle's ease and the value map arcs use. A part of lumilang.c. @req UI-124 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* The eases and the press look the kinds share, as lv_theme_default gave them; LumiLang's own numbers now. */
+/* The toggle's track ease, as lv_theme_default gave it; LumiLang's own number now. */
 enum {
     NATIVE_EASE_MS = 80,          /* transition_normal: into a state */
-    NATIVE_EASE_BACK_DELAY = 70,  /* transition_delayed: back out of it, after this */
-    NATIVE_DARKEN = 35,           /* pressed: black over the object and its children */
 };
 
 /* lv_map(), exact in 32 bits for ends within +-2^30 (bound ranges hold them to +-BOUND_END_STEPS). @req SEC-22 @req FMT-30 */

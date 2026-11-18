@@ -149,39 +149,35 @@ static lumiv_t repeat_copy_children(const ctx_t *c, lumiv_t rep, int32_t index)
 
 typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
 
-static bool press_animates(void)
-{
-    return lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, lumilang_theme_cfg()->display, 0).ms != 0;
-}
-
 /* @req UI-35 - a transition's timing is the state role's on this glass; a
  * document's `transition-duration` only shortens it. */
-/* The paint properties `transition-property` may name -
- * lumilang-tools/packages/lumilangcheck/motion.json's transition_props, the ones
- * LVGL repaints without a layout pass. 0: none. */
-static lv_style_prop_t transition_prop(lumiv_t prop)
+/* The look rows `transition-property` may name -
+ * lumilang-tools/packages/lumilangcheck/motion.json's transition_props, the ones LVGL repaints without a layout pass: a row of
+ * lumilang_look.inc, TRANSITION_STROKE for the two stroke names, which are accepted and ignored, TRANSITION_NONE else. */
+#define TRANSITION_STROKE 0xFEu
+#define TRANSITION_NONE 0xFFu
+static uint8_t transition_prop(lumiv_t property)   // namecheck: ok transition-property's own word
 {
-    switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
-    case LUMIVV_BACKGROUND_COLOR: return LV_STYLE_BG_COLOR;
-    case LUMIVV_BACKGROUND_OPACITY: return LV_STYLE_BG_OPA;
-    case LUMIVV_COLOR:            return LV_STYLE_TEXT_COLOR;
-    case LUMIVV_OPACITY:          return LV_STYLE_OPA;
-    case LUMIVV_BORDER_COLOR:     return LV_STYLE_BORDER_COLOR;
-    case LUMIVV_BORDER_RADIUS:    return LV_STYLE_RADIUS;
-    case LUMIVV_STROKE_COLOR:     return LV_STYLE_LINE_COLOR;
-    case LUMIVV_STROKE_WIDTH:     return LV_STYLE_LINE_WIDTH;
-    default:                   return 0;
+    switch (lumiv_is_str(property) ? lumiv_vocab(property) : (int) LUMIVV_FREE) {
+    case LUMIVV_BACKGROUND_COLOR: return LP_BG;
+    case LUMIVV_BACKGROUND_OPACITY: return LP_BG_OPA;
+    case LUMIVV_COLOR:            return LP_TEXT;
+    case LUMIVV_OPACITY:          return LP_OPA;
+    case LUMIVV_BORDER_COLOR:     return LP_BORDER;
+    case LUMIVV_BORDER_RADIUS:    return LP_RADIUS;
+    case LUMIVV_STROKE_COLOR: case LUMIVV_STROKE_WIDTH: return TRANSITION_STROKE;
+    default:                   return TRANSITION_NONE;
     }
 }
 
 /* False, logged and counted, when the pair is not a transition; the span is held to the motion cap. */
 /* @cost O(1) per node; bounded: a node's keys */
-static bool transition_read(ctx_t *context, lumiv_t property_name, lumiv_t duration, lumilang_motion_t role, lv_style_prop_t *named, int32_t *span_ms)
+static bool transition_read(ctx_t *context, lumiv_t property_name, lumiv_t duration, lumilang_motion_t role, uint8_t *row, int32_t *span_ms)
 {
-    *named = transition_prop(property_name);
+    *row = transition_prop(property_name);
     *span_ms = lumiv_is_num(duration) ? lumiv_int(duration, 0) : (int32_t) role.ms;
     if (*span_ms > (int32_t) lumilang_motion_cap_ms()) *span_ms = (int32_t) lumilang_motion_cap_ms();
-    if (*named && !(lumiv_ok(duration) && !lumiv_is_num(duration))) return true;
+    if (*row != TRANSITION_NONE && !(lumiv_ok(duration) && !lumiv_is_num(duration))) return true;
     unsigned plen = 0;
     const char *name_text = lumiv_span(property_name, &plen);
     LUMILOG(W, 20, "transition-property '%.*s' / transition-duration: not a transition here",

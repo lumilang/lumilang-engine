@@ -65,10 +65,7 @@ static void tree_cut(const tree_page_t *page)
         if (tree_holds_text(r)) free(record_get_text(r));
         if (r->kind == TK_REPEAT) s_tree_shapes.repeats--;
     }
-    for (uint16_t look = page->look; look < s_tree.n_look; look++) {
-        if (s_tree.look[look]->native) free(tlook_nat(s_tree.look[look])->move);
-        free(s_tree.look[look]);
-    }
+    for (uint16_t look = page->look; look < s_tree.n_look; look++) free(s_tree.look[look]);
     s_tree.n_look = page->look;
     tree_hosts_cut(page->hosts);
     tree_paint_cut(page->paint);
@@ -94,6 +91,7 @@ static void tree_drop(tree_t *tree)
     tree_refr_own(false);
     free(s_tree.n);
     free(s_tree.look);
+    free(s_tree.kind_set);
     free(s_tree.swap);
     free(s_tree.icons);
     free(s_tree.blocks);
@@ -190,17 +188,11 @@ static void tree_lists_fit(void)
 #endif
 }
 
-/* The look blocks from `from` to `to` shown where their native looks stand, no move played: they are new to the glass. */
-/* @cost O(looks x tracks) per call; looks = the look blocks from `from` to `to`, tracks <= TLP__N; bounded: tlook_put writes one field, and a tint goes down a subtree only where the colour moved */
+/* The look blocks from `from` to `to` shown where their built-in looks stand, no move played: they are new to the glass. */
+/* @cost O(looks x tracks x (tracks + nodes x tracks)) per call; looks = the look blocks from `from` to `to`, tracks <= LP__N, as tlook_snap; bounded: the subtree walk runs on a text colour that moved */
 static void tree_looks_snap(uint16_t from, uint16_t to)
 {
-    for (uint16_t at = from; at < to; at++)
-        for (uint8_t slot = 0; slot < s_tree.look[at]->n_tracks; slot++) {
-            tlook_track_t *track = &tlook_nat(s_tree.look[at])->track[slot];
-            track->tween = false;
-            track->drawn = track->to;
-            tlook_put(&s_tree.n[s_tree.look[at]->rec], track->lp, track->to);
-        }
+    for (uint16_t at = from; at < to; at++) tlook_snap(s_tree.look[at]);
 }
 
 /* The entered tree's records with no room past them, and its looks started in the scope, `repeat` instance and `each`
@@ -217,7 +209,7 @@ static void tree_settle(ctx_t *c)
         tree_node_t *r = &s_tree.n[at];
         if (!record_get_look(r)) continue;
         const tlook_t *l = s_tree.look[record_get_look(r) - 1];
-        if (l->fresh && !l->n_own) continue;
+        if (l->fresh && l->n_own == l->kind_count) continue;
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);
         uint32_t noted = tree_keys_open();   /* a look's binds join what its record's build read */
