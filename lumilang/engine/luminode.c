@@ -14,41 +14,14 @@
 #include "lumilang_imath.h"
 #include "lumilang_port.h"
 
-/* LwJSON's stream parser is one file with no other dependency, compiled into
- * this translation unit so a recipe that builds luminode.c needs only its
- * include path (panel/main/deps/lwjson.json, REG-7). */
-
-/* json_stream.c compiles its own lwjson copy (js_lwjson_*): each copy's limits are #defines that size its parser,
- * and the proof's 450 B heap goal cannot take luminode's (STRING_MAX_LEN 128, 2*LUMINODE_MAX_DEPTH+2). +1,242 B c3 (#3234). */
-#define LWJSON_IGNORE_USER_OPTS
-#define LWJSON_CFG_STREAM_STACK_SIZE        (2 * LUMINODE_MAX_DEPTH + 2)
-#define LWJSON_CFG_STREAM_KEY_MAX_LEN       1   /* names are read from the input, not its stack */
-#define LWJSON_CFG_STREAM_STRING_MAX_LEN    128
-#define LWJSON_CFG_STREAM_PRIMITIVE_MAX_LEN LUMINODE_MAX_NUMBER
-#include "lwjson/lwjson.h"
-
-/* LwJSON zeroes its 130 B buffer at every string, key and number, and every read of one is by its length: only the
- * counters restart (a ROM memset of it was 6 % of a c3 parse). Its one clear of the whole parser stays a memset. */
-#define STREAM_PARSER_OF(part) ((lwjson_stream_parser_t *) ((char *) (part) - offsetof(lwjson_stream_parser_t, data)))
-static inline void stream_clear(void *part, int value, size_t length)
-{
-    if (length == sizeof(((lwjson_stream_parser_t *) 0)->data.str)) {
-        STREAM_PARSER_OF(part)->data.str.buff_pos = 0;
-        STREAM_PARSER_OF(part)->data.str.buff_total_pos = 0;
-        STREAM_PARSER_OF(part)->data.str.is_last = 0;
-    } else if (length == sizeof(((lwjson_stream_parser_t *) 0)->data.prim)) {
-        STREAM_PARSER_OF(part)->data.prim.buff_pos = 0;
-    } else {
-        memset(part, value, length);   /* the whole parser, and any clear a LwJSON bump adds */
-    }
-}
-#undef LWJSON_MEMSET
-#define LWJSON_MEMSET(destination, value, length) stream_clear((destination), (value), (length))   // namecheck: ok LwJSON's own macro
-#include "../lwjson/lwjson_stream.c"
-_Static_assert(sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(((lwjson_stream_parser_t *) 0)->data.prim)
-               && sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(lwjson_stream_parser_t)
-               && sizeof(((lwjson_stream_parser_t *) 0)->data.prim) != sizeof(lwjson_stream_parser_t),
-               "stream_clear() tells LwJSON's three clears apart by size");
+/* The tokenizer below reads a document's bytes as RFC 8259 with LwJSON's own quirks kept (what it let through, where
+ * it refused and as which error: a first byte that is no `{` or `[`, a comma before a close, a number held whole up to
+ * LUMINODE_MAX_NUMBER bytes); the bytes it takes in runs it does not look at one by one. LwJSON's stream parser was this
+ * file's byte-at-a-time reader until then; panel/components/json_stream still compiles its own copy (REG-7). */
+#define TOK_PART  128u                    /* a key or string is handed on in parts of at most this many bytes */
+#define TOK_PRIM  LUMINODE_MAX_NUMBER        /* a number, `true`, `false` or `null` is held whole up to this */
+#define TOK_STACK (2 * LUMINODE_MAX_DEPTH + 2)   /* an object is an entry, and so is each of its names until its value ends */
+_Static_assert(TOK_PART == LUMINODE_MAX_NUMBER, "tbuf holds a part of a string or a primitive");
 
 /* The generated header sizes `key` and `vocab` at one byte each. If the schema
  * ever outgrows that, this fails at compile time rather than silently
@@ -258,7 +231,10 @@ typedef struct { uint16_t off, len; } slot_t;   /* len == 0xFFFF: empty */
 /* Everything a parse holds that the document does not keep. The document is
  * built in place, chunk by chunk, and nothing is copied at the end. @req CAP-6 */
 struct luminode_stream {
-    lwjson_stream_parser_t jsp;
+    uint8_t        ts, escaped, sp;      /* what the next byte may be (TS_*); a string's last byte was a backslash; the stack's depth */
+    uint16_t       tn;                   /* bytes held in tbuf: the part of a key or string, or the primitive, read so far */
+    uint8_t        stack[TOK_STACK];     /* the open objects, arrays and names, innermost last (TY_*) */
+    char           tbuf[TOK_PART];
     luminode_doc_t   *doc;
     luminode_err_t    err;
     luminode_pos_t    at, str_at, err_at;   /* the byte being read, the open quote, the refusal */
@@ -305,7 +281,7 @@ static luminode_pos_t along(luminode_pos_t pos, long n)
  * no raw newline, so it is on the open quote's line. */
 static int text_ok(luminode_stream_t *b, const char *p, unsigned n)
 {
-    if (b->replaying || b->plain) return 1;   /* string_run() let through no byte string_bad() refuses */
+    if (b->replaying || b->plain) return 1;   /* tok_string() saw no byte string_bad() refuses */
     unsigned bad = string_bad(p, n);
     return bad == n || fail_at(b, LUMINODE_E_SYNTAX, along(b->str_at, (long) bad + 1));
 }
@@ -1011,31 +987,35 @@ bool luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc
     return !stream->err;
 }
 
-/* ------------------------------------------------------- driving LwJSON */
+/* ------------------------------------------------------- the tokenizer */
 
-static int note_ok(luminode_stream_t *b, const char *p, lwjson_stream_type_t type, unsigned n)
+enum { TY_NONE, TY_OBJECT, TY_ARRAY, TY_KEY };                                   /* what an open stack entry is */
+enum { TS_FIRST, TS_VALUE, TS_STRING, TS_PRIM, TS_AFTER, TS_COLON };             /* what the next byte may be */
+enum { EV_OBJECT, EV_OBJECT_END, EV_ARRAY, EV_ARRAY_END, EV_KEY, EV_STRING, EV_NUMBER, EV_TRUE, EV_FALSE, EV_NULL };
+
+static int note_ok(luminode_stream_t *b, const char *p, unsigned type, unsigned n)
 {
-    if (type == LWJSON_STREAM_TYPE_STRING || type == LWJSON_STREAM_TYPE_KEY) return text_ok(b, p, n);
-    return type != LWJSON_STREAM_TYPE_NUMBER || number_ok(p, n) || fail_at(b, LUMINODE_E_SYNTAX, along(b->at, -(long) n));
+    if (type == EV_STRING || type == EV_KEY) return text_ok(b, p, n);
+    return type != EV_NUMBER || number_ok(p, n) || fail_at(b, LUMINODE_E_SYNTAX, along(b->at, -(long) n));
 }
 
 /* Inside a `_` member: its depth is counted and its text and numbers are read
  * for syntax, as anywhere; nothing is built and nothing is counted. */
-static void in_note(luminode_stream_t *b, lwjson_stream_type_t type, unsigned n, const char *p)
+static void in_note(luminode_stream_t *b, unsigned type, unsigned n, const char *p)
 {
     if (!note_ok(b, p, type, n)) return;
     switch (type) {
-    case LWJSON_STREAM_TYPE_OBJECT_END:
-    case LWJSON_STREAM_TYPE_ARRAY_END:
+    case EV_OBJECT_END:
+    case EV_ARRAY_END:
         if (b->skip < 2) fail(b, LUMINODE_E_SYNTAX);
         else if (--b->skip == 1) b->skip = 0;
         break;
-    case LWJSON_STREAM_TYPE_OBJECT:
-    case LWJSON_STREAM_TYPE_ARRAY:
+    case EV_OBJECT:
+    case EV_ARRAY:
         if (b->depth + b->skip > LUMINODE_MAX_DEPTH) fail(b, LUMINODE_E_TOO_DEEP);
         else b->skip++;
         break;
-    case LWJSON_STREAM_TYPE_KEY:
+    case EV_KEY:
         if (b->skip == 1) fail(b, LUMINODE_E_SYNTAX);
         break;
     default:
@@ -1043,13 +1023,13 @@ static void in_note(luminode_stream_t *b, lwjson_stream_type_t type, unsigned n,
     }
 }
 
-/* A key or string arrives in LwJSON-buffer-sized parts; it is gathered here
+/* A key or string arrives in parts of at most TOK_PART bytes; it is gathered here
  * whole, because a piece boundary may fall anywhere in it. */
 static int gather(luminode_stream_t *b, const char *p, unsigned n)
 {
     if (b->s_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     if (b->s_len + n > b->s_cap) {
-        unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * sizeof b->jsp.data.str.buff;
+        unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * TOK_PART;
         while (cap < b->s_len + n) cap *= 2u;
         char *t = mem(b, b->s, cap);
         if (!t) return 0;
@@ -1061,61 +1041,197 @@ static int gather(luminode_stream_t *b, const char *p, unsigned n)
     return 1;
 }
 
-static void on_text(luminode_stream_t *b, const lwjson_stream_parser_t *jsp, int key)
+/* A key or string, or a part of one (`last` unset), as the builder reads it. */
+static void on_text(luminode_stream_t *b, const char *p, unsigned n, bool last, bool key)
 {
-    const char *p = jsp->data.str.buff;
-    unsigned n = (unsigned) jsp->data.str.buff_pos;
-    if (b->s_len || !jsp->data.str.is_last) {       /* in parts: gather it whole */
-        if (!gather(b, p, n) || !jsp->data.str.is_last) return;
+    if (b->err) return;
+    if (b->s_len || !last) {       /* in parts: gather it whole */
+        if (!gather(b, p, n) || !last) return;
         p = b->s;
         n = b->s_len;
         b->s_len = 0;
     }
-    if (b->skip) in_note(b, key ? LWJSON_STREAM_TYPE_KEY : LWJSON_STREAM_TYPE_STRING, n, p);
+    if (b->skip) in_note(b, key ? EV_KEY : EV_STRING, n, p);
     else if (key) on_key(b, p, n);
     else on_string(b, p, n);
-    b->plain = false;
 }
 
-static void on_event(lwjson_stream_parser_t *jsp, lwjson_stream_type_t type)
+static void on_event(luminode_stream_t *b, unsigned type, const char *p, unsigned n)
 {
-    luminode_stream_t *b = lwjson_stream_get_user_data(jsp);
     if (b->err) return;
-    if (b->skip && type != LWJSON_STREAM_TYPE_KEY && type != LWJSON_STREAM_TYPE_STRING) {
-        in_note(b, type, (unsigned) jsp->data.prim.buff_pos, jsp->data.prim.buff);
+    if (b->skip) {
+        in_note(b, type, n, p);
         return;
     }
     switch (type) {
-    case LWJSON_STREAM_TYPE_OBJECT: on_container(b, 1); break;
-    case LWJSON_STREAM_TYPE_ARRAY:  on_container(b, 0); break;
-    case LWJSON_STREAM_TYPE_OBJECT_END:
-    case LWJSON_STREAM_TYPE_ARRAY_END: on_end(b); break;
-    case LWJSON_STREAM_TYPE_KEY:    on_text(b, jsp, 1); break;
-    case LWJSON_STREAM_TYPE_STRING: on_text(b, jsp, 0); break;
-    case LWJSON_STREAM_TYPE_NUMBER: on_number(b, jsp->data.prim.buff, (unsigned) jsp->data.prim.buff_pos); break;
-    case LWJSON_STREAM_TYPE_TRUE:  on_literal(b, LUMIN_TRUE); break;
-    case LWJSON_STREAM_TYPE_FALSE: on_literal(b, LUMIN_FALSE); break;
-    case LWJSON_STREAM_TYPE_NULL:  on_literal(b, LUMIN_NULL); break;
+    case EV_OBJECT: on_container(b, 1); break;
+    case EV_ARRAY:  on_container(b, 0); break;
+    case EV_OBJECT_END:
+    case EV_ARRAY_END: on_end(b); break;
+    case EV_NUMBER: on_number(b, p, n); break;
+    case EV_TRUE:  on_literal(b, LUMIN_TRUE); break;
+    case EV_FALSE: on_literal(b, LUMIN_FALSE); break;
+    case EV_NULL:  on_literal(b, LUMIN_NULL); break;
     default: break;
     }
 }
 
-/* What LwJSON lets through between tokens: a form feed, which RFC 8259 does
- * not count as white space, and a comma just before a close. @req SEC-7 */
-static int between_tokens_ok(char ch, char *last)
+LUMINODE_INLINE unsigned tok_top(const luminode_stream_t *b) { return b->sp ? b->stack[b->sp - 1] : (unsigned) TY_NONE; }
+
+LUMINODE_INLINE bool tok_push(luminode_stream_t *b, unsigned type)
 {
-    if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') return 1;
-    if (ch == '\f' || ((ch == '}' || ch == ']') && *last == ',')) return 0;
-    *last = ch;
-    return 1;
+    if (b->sp >= sizeof b->stack) return false;
+    b->stack[b->sp++] = (uint8_t) type;
+    return true;
 }
 
-static luminode_err_t stream_error(const lwjson_stream_parser_t *jsp, lwjsonr_t r)
+/* A `}` or `]`: the open object or array ends. */
+static void tok_close(luminode_stream_t *b, char ch)
 {
-    if (r == lwjsonERRMEM) return LUMINODE_E_TOO_DEEP;
-    if (jsp->parse_state == LWJSON_STREAM_STATE_PARSING_PRIMITIVE
-        && jsp->data.prim.buff_pos + 1 >= sizeof jsp->data.prim.buff) return LUMINODE_E_TOO_BIG;
-    return LUMINODE_E_SYNTAX;
+    unsigned top = tok_top(b);
+    if (b->ts == TS_COLON || b->ts == TS_FIRST || top != (ch == '}' ? TY_OBJECT : TY_ARRAY)) { fail(b, LUMINODE_E_SYNTAX); return; }
+    b->sp--;
+    on_event(b, ch == '}' ? EV_OBJECT_END : EV_ARRAY_END, NULL, 0);
+    if (tok_top(b) == TY_KEY) b->sp--;
+    b->ts = b->sp ? TS_AFTER : TS_FIRST;
+}
+
+/* A `{` or `[`: a value, which the name before it, or a comma, has made due. */
+static void tok_open(luminode_stream_t *b, char ch)
+{
+    if (b->ts == TS_COLON || b->ts == TS_AFTER || (b->ts == TS_VALUE && tok_top(b) == TY_OBJECT)) { fail(b, LUMINODE_E_SYNTAX); return; }
+    on_event(b, ch == '{' ? EV_OBJECT : EV_ARRAY, NULL, 0);
+    if (!tok_push(b, ch == '{' ? TY_OBJECT : TY_ARRAY)) { fail(b, LUMINODE_E_TOO_DEEP); return; }
+    b->ts = TS_VALUE;
+}
+
+/* A byte that begins a number, `true`, `false` or `null`. */
+static void tok_scalar(luminode_stream_t *b, char ch)
+{
+    if (b->ts != TS_VALUE || tok_top(b) == TY_OBJECT || !(ch == '-' || (ch >= '0' && ch <= '9') || ch == 't' || ch == 'f' || ch == 'n')) { fail(b, LUMINODE_E_SYNTAX); return; }
+    b->ts = TS_PRIM;
+    b->tbuf[0] = ch;
+    b->tn = 1;
+}
+
+/* One byte that is no blank, in a state that takes no string or number's: the byte that starts a token, or
+ * `,` `:` `}` `]`. Every refusal is where LwJSON's was, as it was: a byte the state does not take, a first byte that
+ * is no `{` or `[`, a value before its name, a name or value where a comma or a close was due. */
+static void tok_byte(luminode_stream_t *b, char ch)
+{
+    if (ch == '}' || ch == ']') tok_close(b, ch);
+    else if (ch == '{' || ch == '[') tok_open(b, ch);
+    else if (ch == ',' || ch == ':') {
+        if (b->ts != (ch == ',' ? TS_AFTER : TS_COLON)) fail(b, LUMINODE_E_SYNTAX);
+        else b->ts = TS_VALUE;
+    } else if (ch == '"' && b->ts == TS_VALUE) {
+        b->ts = TS_STRING;
+        b->escaped = 0;
+        b->tn = 0;
+        b->str_at = b->at;
+        b->plain = true;
+    } else tok_scalar(b, ch);
+}
+
+/* The primitive in tbuf ends at the byte now being read (never taken): `true`, `false`, `null` or a number. */
+static void tok_prim_end(luminode_stream_t *b)
+{
+    unsigned n = b->tn;
+    const char *s = b->tbuf;
+    unsigned top = tok_top(b);
+    if (n == 4 && !memcmp(s, "true", 4)) on_event(b, EV_TRUE, NULL, 0);
+    else if (n == 4 && !memcmp(s, "null", 4)) on_event(b, EV_NULL, NULL, 0);
+    else if (n == 5 && !memcmp(s, "false", 5)) on_event(b, EV_FALSE, NULL, 0);
+    else if (s[0] == '-' || (s[0] >= '0' && s[0] <= '9')) on_event(b, EV_NUMBER, s, n);
+    else fail(b, n >= TOK_PRIM ? LUMINODE_E_TOO_BIG : LUMINODE_E_SYNTAX);   /* a name that is none of the three, or one too long */
+    if (top == TY_KEY) b->sp--;
+    b->ts = TS_AFTER;
+}
+
+/* `n` bytes of a key or string taken, none of them a newline unless `lines`: where the next byte is. */
+static void tok_along(luminode_stream_t *b, const char *p, size_t n, bool lines)
+{
+    if (!lines) { b->at = along(b->at, (long) n); return; }
+    for (size_t k = 0; k < n; k++) b->at = p[k] == '\n' ? (luminode_pos_t) { b->at.line + 1, 1, b->at.offset + 1 } : along(b->at, 1);
+}
+
+/* A string ends: its last part is `text`. */
+static void tok_string_end(luminode_stream_t *b, const char *text, unsigned length)
+{
+    unsigned top = tok_top(b);
+    on_text(b, text, length, true, top == TY_OBJECT);
+    if (top == TY_OBJECT) {
+        if (!tok_push(b, TY_KEY)) fail(b, LUMINODE_E_TOO_DEEP);
+        b->ts = TS_COLON;
+    } else {
+        if (top == TY_KEY) b->sp--;
+        b->ts = TS_AFTER;
+    }
+}
+
+/* The run of an open key or string's bytes from `q`, at most `limit`: how many belong to it before its closing quote (`*closed`) or the limit; whether a
+ * newline is among them (`*lines`); a backslash at the limit is left open (`escaped`). A printable ASCII byte is never looked at twice and needs no SEC-7 check. */
+/* @cost O(limit) per call */
+static size_t tok_scan(luminode_stream_t *b, const unsigned char *q, size_t limit, bool *closed, bool *lines)
+{
+    size_t j = 0;
+    if (b->escaped) {                /* the byte after a backslash is part of the text whatever it is */
+        b->escaped = 0;
+        *lines = q[0] == '\n';
+        j = 1;
+    }
+    for (;;) {
+        while (j < limit && q[j] >= 0x20 && q[j] < 0x7F && q[j] != '"' && q[j] != '\\') j++;
+        if (j == limit) break;
+        if (q[j] == '"') { *closed = true; break; }
+        b->plain = false;
+        if (q[j] == '\\' && j + 1 == limit) { b->escaped = 1; j++; break; }
+        if (q[j] == '\\') j++;       /* its escaped byte goes with it */
+        *lines |= q[j] == '\n';
+        j++;
+    }
+    return j;
+}
+
+/* The bytes of an open key or string, from `p`: taken up to and with its closing quote, or all of them. How many. A
+ * part of TOK_PART bytes is handed on as it fills; the rest stays where it is read, or in tbuf across a piece. */
+/* @cost O(n) per call; n = the bytes */
+static size_t tok_string(luminode_stream_t *b, const char *p, size_t n)
+{
+    size_t i = 0;
+    while (i < n && !b->err) {
+        size_t room = TOK_PART - b->tn, limit = n - i < room ? n - i : room;
+        const unsigned char *q = (const unsigned char *) p + i;
+        bool closed = false, lines = false;
+        size_t j = tok_scan(b, q, limit, &closed, &lines);
+        const char *text = (const char *) q;
+        unsigned length = (unsigned) j;
+        bool full = !closed && b->tn + j == TOK_PART;
+        if (b->tn && (closed || full)) {   /* the part's first bytes came in an earlier piece: one run with them */
+            memcpy(b->tbuf + b->tn, q, j);
+            text = b->tbuf;
+            length += b->tn;
+        }
+        if (closed) {
+            tok_along(b, (const char *) q, j, lines);
+            tok_string_end(b, text, length);
+            b->tn = 0;
+            b->at = along(b->at, 1);   /* the quote */
+            return i + j + 1u;
+        }
+        if (full) {                    /* the part fills at its last byte: where a refusal of it is */
+            tok_along(b, (const char *) q, j - 1u, lines);
+            on_text(b, text, length, false, tok_top(b) == TY_OBJECT);
+            tok_along(b, (const char *) q + j - 1u, 1, lines);
+            b->tn = 0;
+        } else {                       /* the piece ends in it: kept for the next */
+            memcpy(b->tbuf + b->tn, q, j);
+            b->tn = (uint16_t) (b->tn + j);
+            tok_along(b, (const char *) q, j, lines);
+        }
+        i += j;
+    }
+    return i;
 }
 
 /* ----------------------------------------------------------- the stream */
@@ -1131,31 +1247,50 @@ luminode_stream_t *luminode_stream_new(void)
     d->serial = __atomic_add_fetch(&s_serial, 1u, __ATOMIC_RELAXED);
     d->n = 1;                                   /* index 0 is LUMIN_NONE */
     b->at = (luminode_pos_t) { 1, 1, 0 };
-    lwjson_stream_init(&b->jsp, on_event);
-    lwjson_stream_set_user_data(&b->jsp, b);
     return b;
 }
 
-/* The printable ASCII bytes that start `p` inside a key or string, put in LwJSON's buffer as lwjson_stream_parse() puts
- * them one at a time. A quote, a backslash, a byte under 0x20 or past 0x7E, an escaped byte and the byte that fills the
- * buffer stay LwJSON's. About half of a document's bytes are such runs; a text made of them alone needs no SEC-7 check. */
-/* @cost O(n) per call; n = the run, at most the buffer's 128 bytes */
-static size_t string_run(lwjson_stream_parser_t *parser, const char *bytes, size_t count)
+/* The space, tab, return and newline bytes that start `bytes` between tokens, taken as LwJSON takes them: a byte
+ * that LwJSON ignored in every state but a string's and a number's, and that is no refusal. About half of a document's bytes are such runs: indentation. A form feed stays LwJSON's. */
+/* @cost O(n) per call; n = the run */
+static size_t blank_run(luminode_stream_t *b, const char *bytes, size_t count)
 {
-    if (parser->parse_state != LWJSON_STREAM_STATE_PARSING_STRING || parser->is_escaped) return 0;
-    size_t room = sizeof parser->data.str.buff - 2u - parser->data.str.buff_pos, run = 0;
-    if (count > room) count = room;
-    while (run < count && bytes[run] >= 0x20 && bytes[run] < 0x7F && bytes[run] != '"' && bytes[run] != '\\') run++;
-    memcpy(parser->data.str.buff + parser->data.str.buff_pos, bytes, run);
-    parser->data.str.buff_pos += run;
-    parser->data.str.buff_total_pos += run;
+    size_t run = 0;
+    unsigned lines = 0;
+    size_t last_line = 0;
+    for (; run < count; run++) {
+        char ch = bytes[run];
+        if (ch == ' ') continue;   /* indentation: most of them */
+        if (ch == '\n') { lines++; last_line = run + 1u; }
+        else if (ch != '\t' && ch != '\r') break;
+    }
+    if (!run) return 0;
+    b->at.offset += run;
+    if (lines) { b->at.line += lines; b->at.col = (unsigned) (run - last_line) + 1u; }
+    else b->at.col += (unsigned) run;
     return run;
 }
 
-/* Whether LwJSON took the byte: still parsing, done, or still waiting for the document's first byte. */
-static inline bool stream_took(lwjsonr_t result)
+/* The bytes of a primitive open in tbuf, from `p`: how many are taken. It ends at a byte that is no part of it (not taken: the structure
+ * reads it next, and `last` is the byte before) or when it holds one byte more than it may; a form feed is no white space and refuses. */
+/* @cost O(n) per call; n = the bytes, at most TOK_PRIM */
+static size_t tok_prim(luminode_stream_t *b, const char *p, size_t n)
 {
-    return result == lwjsonSTREAMINPROG || result == lwjsonSTREAMDONE || result == lwjsonSTREAMWAITFIRSTCHAR;
+    size_t i = 0;
+    bool ended = false;
+    for (; i < n; i++) {
+        char ch = p[i];
+        ended = ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == '\f' || ch == ',' || ch == ']' || ch == '}';
+        if (ended || b->tn >= TOK_PRIM) break;
+        b->tbuf[b->tn++] = ch;
+    }
+    if (i) b->last = p[i - 1u];
+    b->at = along(b->at, (long) i);
+    if (i == n) return i;
+    if (!ended) fail(b, LUMINODE_E_TOO_BIG);
+    else if (p[i] == '\f') fail(b, LUMINODE_E_SYNTAX);
+    else tok_prim_end(b);
+    return i;
 }
 
 /* Refuses as early as the bytes allow: a limit, a syntax error or a SEC-7
@@ -1163,20 +1298,22 @@ static inline bool stream_took(lwjsonr_t result)
 bool luminode_stream_feed(luminode_stream_t *b, const char *p, size_t n)
 {
     if (b->err) return false;
-    for (size_t i = 0; i < n && !b->err; i++) {
-        size_t run = string_run(&b->jsp, p + i, n - i);
-        if (run) {
-            b->at = along(b->at, (long) run);
-            i += run - 1u;
-            continue;
+    for (size_t i = 0; i < n && !b->err;) {
+        if (b->ts == TS_STRING) { i += tok_string(b, p + i, n - i); continue; }
+        if (b->ts == TS_PRIM) { i += tok_prim(b, p + i, n - i); continue; }
+        char ch = p[i];
+        if (ch <= ' ') {
+            size_t blank = blank_run(b, p + i, n - i);
+            if (blank) {
+                i += blank;
+                continue;
+            }
         }
-        bool in_str = b->jsp.parse_state == LWJSON_STREAM_STATE_PARSING_STRING;
-        if (in_str && (p[i] != '"' || b->jsp.is_escaped)) b->plain = false;   /* a text's open quote marks it plain */
-        if (!in_str && !between_tokens_ok(p[i], &b->last)) return fail(b, LUMINODE_E_SYNTAX);
-        if (!in_str && p[i] == '"') { b->str_at = b->at; b->plain = true; }
-        lwjsonr_t r = lwjson_stream_parse(&b->jsp, p[i]);
-        if (!stream_took(r)) fail(b, stream_error(&b->jsp, r));
-        b->at = p[i] == '\n' ? (luminode_pos_t) { b->at.line + 1, 1, b->at.offset + 1 } : along(b->at, 1);
+        if ((ch == '}' || ch == ']') && b->last == ',') return fail(b, LUMINODE_E_SYNTAX);   /* a comma before a close: what LwJSON lets through @req SEC-7; a form feed is no token, tok_byte() refuses it */
+        b->last = ch;
+        tok_byte(b, ch);
+        b->at = along(b->at, 1);
+        i++;
     }
     return !b->err;
 }
