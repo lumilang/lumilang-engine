@@ -69,6 +69,11 @@ typedef struct {
     int32_t base[2][3], gain[2][3];   /* each segment's near stop and its far-minus-near, per channel (5-6-5 levels, base with eight fraction bits) */
     int32_t level_key;                /* what `level` holds, paint_level_key(); PAINT_LEVEL_NONE nothing yet, PAINT_LEVEL_OFF never */
     uint16_t level[32 * 4];           /* a row of one colour: its pixel at level[grain level * 4 + column % 4] */
+    uint8_t *grain_plane;             /* the grain's noise plane of this draw (paint_grain_open), NULL without one: the entries are computed */
+    uint16_t *grain_tails;            /* the plane as the colours of the row's table (a slot's colour), NULL where no row is made of them */
+    uint32_t grain_mask;              /* the plane's entries less one */
+    uint8_t grain_bits;               /* the plane has 1 << grain_bits entries: the box's width held to 9..11 bits */
+    bool tails_fresh;                 /* grain_tails holds the colours of the table now in the frame */
     void *radial;                     /* a radial ramp's table of this draw (paint_radial_open), NULL without one */
     int32_t radial_lo, radial_n;      /* the table's roots: radial_lo .. radial_lo + radial_n - 1, the last `reach` when any pixel passes it */
     int32_t radial_phase;             /* no grain: the row phase (row & 3) the table's colours are made for, -1 none */
@@ -105,12 +110,83 @@ static inline uint32_t paint_hash(int32_t first, int32_t second, int32_t seed)
     return paint_hash_end((uint32_t) first * PAINT_HASH_FIRST ^ paint_hash_second(second, seed));
 }
 
-/* paint_hash_end(key) >> 24, the grain's byte (its top five bits the level): the end's last mixing moves no bit above the
- * 20th, so it is left out. */
+/* paint_hash_end(key) >> 24, the byte of a two-ink glass's grain (a threshold between the inks, so all eight bits count): the end's
+ * last mixing moves no bit above the 20th, so it is left out. Every other grain is the plane's. */
 static inline __attribute__((always_inline)) uint32_t paint_noise_byte(uint32_t key)
 {
     key ^= key >> 15;
     return key * 0x2c1b3c6dU >> 24;
+}
+
+/* The grain's noise: a pixel's level is entry `column + its row's shift` of a plane of 1 << grain_bits slots (level << 2 | column phase), a
+ * function of its place and the seed alone, so a band, a stripe or a whole draw give the same pixels. Each column phase permutes the
+ * levels, so every phase holds every level equally. A draw keeps the plane in its scratch or computes the entries it reads; a plane as
+ * wide as the box never repeats within a row. */
+#define PAINT_GRAIN_BITS_MIN 9
+#define PAINT_GRAIN_BITS_MAX 11
+
+/* The hash of a row and the seed: the row's shift into the plane, or, on the rows below zero that no pixel has, a column phase's key. */
+static __attribute__((noinline)) uint32_t paint_grain_hash(int32_t seed, int32_t row) { return paint_hash_end(paint_hash_second(row, seed)); }
+
+/* The plane's size: the least power of two holding the box's width, within bits 9..11. */
+static void paint_grain_size(paint_frame_t *frame)
+{
+    uint32_t bits = PAINT_GRAIN_BITS_MIN;
+    while (bits < PAINT_GRAIN_BITS_MAX && (1 << bits) < frame->width) bits++;
+    frame->grain_bits = (uint8_t) bits;
+    frame->grain_mask = (1u << bits) - 1u;
+}
+
+/* Level (0..31) of position `position` in a phase's permutation of `width` bits (7..9): three rounds of xor-shift and an odd multiply
+ * held to `width` bits, each a bijection, the level its top five bits. */
+static inline __attribute__((always_inline)) uint32_t paint_grain_level(uint32_t key, uint32_t position, uint32_t width)
+{
+    const uint32_t mask = (1u << width) - 1u;
+    position ^= position >> 4;
+    position = position * (key | 1u) & mask;
+    position ^= position >> 3;
+    position = position * ((key >> 11) | 1u) & mask;
+    position ^= position >> 2;
+    position = position * ((key >> 21) | 1u) & mask;
+    return position >> (width - 5);
+}
+
+/* Row `row`'s shift into the plane: a multiple of four, from the row and the seed. */
+static inline uint32_t paint_grain_shift(const paint_frame_t *frame, int32_t row)
+{
+    return (paint_grain_hash(frame->recipe->seed, row) >> (32 - frame->grain_bits)) & ~3u;
+}
+
+/* The slots of `count` plane entries from entry `first` (wrapping), into `slots`: the plane is the slots of its entries from 0, a draw that
+ * has no plane computes the few entries a chunk of pixels reads. Each column phase has its own permutation of the levels, keyed by the seed. */
+/* @cost O(count) per call; count <= 2048, the plane's own, and four hashes */
+static void paint_grain_slots(const paint_frame_t *frame, uint32_t first, uint32_t count, uint8_t *__restrict slots)
+{
+    uint32_t key[4];
+    const uint32_t mask = frame->grain_mask, width = frame->grain_bits - 2u;
+    for (int32_t phase = 0; phase < 4; phase++) key[phase] = paint_grain_hash(frame->recipe->seed, -1 - phase);
+    for (uint32_t index = 0; index < count; index++) {
+        const uint32_t place = (first + index) & mask, phase = place & 3u;
+        slots[index] = (uint8_t) (paint_grain_level(key[phase], place >> 2, width) << 2 | phase);
+    }
+}
+
+/* Whether a draw of `pixels` pixels makes the plane: a grain that is not a two-ink glass's, and as many pixels as the plane has entries. */
+static inline bool paint_grain_wanted(const paint_frame_t *frame, int32_t pixels)
+{
+    return frame->recipe->grain && !(PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS)) && pixels >= (1 << frame->grain_bits);
+}
+
+/* The block the plane takes: its entries, and with `tails` the colours of them, two bytes an entry, after. */
+static inline size_t paint_grain_bytes(const paint_frame_t *frame, bool tails) { return (size_t) (tails ? 3u : 1u) << frame->grain_bits; }
+
+/* Takes `block` (paint_grain_bytes) as the plane of this draw, and makes it. */
+static inline void paint_grain_open(paint_frame_t *frame, void *block, bool tails)
+{
+    frame->grain_plane = block;
+    frame->grain_tails = tails ? (uint16_t *) (frame->grain_plane + (1u << frame->grain_bits)) : NULL;
+    frame->tails_fresh = false;
+    paint_grain_slots(frame, 0, 1u << frame->grain_bits, frame->grain_plane);
 }
 
 /* The turn clockwise from twelve o'clock to (dx, dy), screen y down, in 1/1024 turns: atan(x) as x (1 + 0.348 (1 - x)),
@@ -192,6 +268,10 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
         frame->gain[segment][2] = (far_colour & 31) - (near_colour & 31);
     }
     frame->grain_gain = recipe->grain * 11;
+    frame->grain_plane = NULL;
+    frame->grain_tails = NULL;
+    frame->tails_fresh = false;
+    if (recipe->grain) paint_grain_size(frame);
     paint_frame_rows(frame, recipe);
 }
 
@@ -519,8 +599,8 @@ static void paint_mark_chunk(const paint_frame_t *frame, int32_t at, int32_t row
 }
 
 
-/* `length` pixels from box column `at` of row `row`, not two inks: each one's ramp parameter and grain byte (`noise`, its
- * top five bits the level; none without grain) in 5-6-5, rounded by the row's ordered threshold at its column's phase;
+/* `length` pixels from box column `at` of row `row`, not two inks: each one's ramp parameter and grain level (`noise`, 0..31;
+ * none without grain) in 5-6-5, rounded by the row's ordered threshold at its column's phase;
  * the ramp's colour held while the parameter stays. The one copy of a pixel's arithmetic: the rows whose colour moves
  * along them and the level table (one parameter throughout) both call it. */
 /* @cost O(length) per call; length <= PAINT_CHUNK */
@@ -532,7 +612,7 @@ static __attribute__((noinline)) void paint_pixels(const paint_frame_t *frame, i
         round_by[phase] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
     int32_t red = 0, green = 0, blue = 0, held = -1;   /* the ramp's colour at parameter `held` */
     for (int32_t index = 0; index < length; index++) {
-        int32_t shift = paint_noise(frame, noise[index] >> 3), by = round_by[(at + index) & 3];
+        int32_t shift = paint_noise(frame, noise[index]), by = round_by[(at + index) & 3];
         if (ramp[index] != held) paint_ramp(frame, held = ramp[index], &red, &green, &blue);
         out[index] = paint_pack(red + shift + by, green + 2 * shift + by, blue + shift + by);
     }
@@ -564,10 +644,11 @@ static __attribute__((noinline)) void paint_level_make(paint_frame_t *frame, int
 {
     const int32_t ramp[4] = { key >> 2, key >> 2, key >> 2, key >> 2 };
     for (uint32_t level = 0; level < (frame->recipe->grain ? 32u : 1u); level++) {
-        const uint32_t noise = level * 0x08080808u;   /* the level's byte at each phase */
+        const uint32_t noise = level * 0x01010101u;   /* the level at each phase */
         paint_pixels(frame, 0, row, 4, ramp, (const uint8_t *) &noise, frame->level + level * 4);
     }
     frame->level_key = key;
+    frame->tails_fresh = false;
 }
 
 /* The level table of row `row`'s key (the ramp's parameter times 4 and the row's phase, the two its pixels depend on),
@@ -595,36 +676,95 @@ static const uint16_t *paint_phases(paint_frame_t *frame, int32_t row, uint16_t 
     return frame->level_key == PAINT_LEVEL_OFF ? NULL : paint_level_table(frame, row);
 }
 
-/* `count` pixels of row `row` from column `column` where the rows' colour is one along them but the grain moves it (not
- * two inks): each pixel its grain level's colour in the level table, by its hash and its column's phase. */
+/* `count` pixels from `from` to `out`, a word at a time where the addresses allow it: the destination is made whole first, then the source
+ * is read as words, or as halfwords packed two a word when it lies half a word off. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_copy_pixels(uint16_t *out, const uint16_t *from, int32_t count)
+{
+    if (count > 0 && ((uintptr_t) out & 2)) { *out++ = *from++; count--; }
+    paint_pair_t *pair = (paint_pair_t *) out;
+    if (!((uintptr_t) from & 2)) {
+        const paint_pair_t *words = (const paint_pair_t *) from;
+        for (; count >= 8; count -= 8, pair += 4, words += 4) { pair[0] = words[0]; pair[1] = words[1]; pair[2] = words[2]; pair[3] = words[3]; }
+        for (; count >= 2; count -= 2) *pair++ = *words++;
+        from = (const uint16_t *) words;
+    } else {
+        for (; count >= 2; count -= 2, from += 2) *pair++ = from[0] | (uint32_t) from[1] << 16;
+    }
+    if (count > 0) *(uint16_t *) pair = *from;
+}
+
+/* `count` pixels of a row from box column `column` whose shift into the plane is `shift`, the colours of the plane's slots in `table`: a copy of the
+ * grain's tails, made from the plane now when they hold another table's. */
+/* @cost O(count) per call, the plane's entries when it is made; count <= 800, entries <= 2048, four makes a draw */
+static void paint_tails_row(paint_frame_t *frame, const uint16_t *table, uint32_t shift, int32_t column, int32_t count, uint16_t *out)
+{
+    const uint32_t entries = frame->grain_mask + 1u;
+    if (!frame->tails_fresh) {
+        const uint8_t *plane = frame->grain_plane;
+        uint16_t *tails = frame->grain_tails;
+        for (uint32_t index = 0; index < entries; index++) tails[index] = table[plane[index]];
+        frame->tails_fresh = true;
+    }
+    uint32_t at = ((uint32_t) column + shift) & frame->grain_mask;
+    while (count > 0) {   /* the plane wraps: a row of it is a run or two */
+        const int32_t run = count < (int32_t) (entries - at) ? count : (int32_t) (entries - at);
+        paint_copy_pixels(out, frame->grain_tails + at, run);
+        out += run;
+        count -= run;
+        at = 0;
+    }
+}
+
+/* `count` pixels of row `row` from column `column` where the rows' colour is one along them but the grain moves it (not two inks), and the
+ * plane is made: a flat fill's row is a copy of its tails (the level table's colours at the plane's slots), a ramp down's a lookup a pixel,
+ * its table changing with the row. */
 /* @cost O(count) per call; count <= 800, the table O(1) */
 static void paint_level_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
-    const uint16_t *level = paint_level_table(frame, row), *end = out + count;
-    uint32_t across = (uint32_t) column * PAINT_HASH_FIRST, second = paint_hash_second(row, frame->recipe->seed);
-    if (count <= 0) return;
-    do *out = level[(paint_noise_byte(across ^ second) >> 3) << 2 | (column++ & 3)], across += PAINT_HASH_FIRST;
-    while (++out < end);
+    const uint16_t *level = paint_level_table(frame, row);
+    const uint32_t shift = paint_grain_shift(frame, row);
+    if (frame->grain_tails) {
+        paint_tails_row(frame, level, shift, column, count, out);
+        return;
+    }
+    for (int32_t index = 0; index < count; index++) out[index] = level[frame->grain_plane[((uint32_t) (column + index) + shift) & frame->grain_mask]];
+}
+
+/* The grain levels (0..31) of `length` pixels from box column `at`, the row's shift being `shift`: the plane's, or its entries computed. */
+/* @cost O(length) per call; length <= PAINT_CHUNK */
+static void paint_grain_levels(const paint_frame_t *frame, int32_t at, uint32_t shift, int32_t length, uint8_t *levels)
+{
+    const uint32_t first = (uint32_t) at + shift;
+    if (frame->grain_plane) {
+        for (int32_t index = 0; index < length; index++) levels[index] = frame->grain_plane[(first + (uint32_t) index) & frame->grain_mask];
+    } else {
+        paint_grain_slots(frame, first, (uint32_t) length, levels);
+    }
+    for (int32_t index = 0; index < length; index++) levels[index] >>= 2;
 }
 
 /* `count` pixels of row `row` from column `column` whose colour moves along it, or of two inks: by chunks, the ramp's
- * parameters and the grain's bytes by each pixel's hash, then paint_pixels() or the inks' thresholds. */
+ * parameters and the grain (the plane's levels, or on two inks each pixel's hashed byte), then paint_pixels() or the inks' thresholds. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_moving_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
     int32_t ramp[PAINT_CHUNK];
     uint8_t noise[PAINT_CHUNK];
+    const bool inks = PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS);
     uint32_t across = (uint32_t) column * PAINT_HASH_FIRST, second = paint_hash_second(row, frame->recipe->seed);
+    const uint32_t shift = frame->recipe->grain && !inks ? paint_grain_shift(frame, row) : 0;
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
         paint_ramp_chunk(frame, at, row, length, ramp);
         if (!frame->recipe->grain) memset(noise, 0, (size_t) length);
-        for (int32_t index = 0; frame->recipe->grain && index < length; index++, across += PAINT_HASH_FIRST)
+        else if (!inks) paint_grain_levels(frame, at, shift, length, noise);
+        for (int32_t index = 0; inks && frame->recipe->grain && index < length; index++, across += PAINT_HASH_FIRST)
             noise[index] = (uint8_t) paint_noise_byte(across ^ second);
 #if PAINT_WITH_INKS
-        for (int32_t index = 0; (frame->recipe->flags & PAINT_INKS) && index < length; index++)
+        for (int32_t index = 0; inks && index < length; index++)
             out[done + index] = paint_pixel_inks(frame, at + index, row, ramp[index], noise[index]);
-        if (frame->recipe->flags & PAINT_INKS) continue;
+        if (inks) continue;
 #endif
         paint_pixels(frame, at, row, length, ramp, noise, out + done);
     }
@@ -794,7 +934,8 @@ static __attribute__((noinline)) void paint_radial_phase(paint_frame_t *frame, i
 
 /* Grain: what the grain level `level` (0..31) adds to a channel at a column phase on a row whose phase is `phase` (row & 3): the
  * offset and the rounding threshold together, and the bias the clamp tables read, for red and blue (`first`) and for green,
- * which moves twice as far (`second`); and the colour of each such pixel past the ramp's end, the last root's channels. */
+ * which moves twice as far (`second`); and the colour of each such pixel past the ramp's end, the last root's channels. Each is
+ * indexed by a plane's slot, level * 4 + column phase. */
 /* @cost O(128) per call, four of them a draw's pass */
 static __attribute__((noinline)) void paint_radial_offsets(paint_frame_t *frame, int32_t phase)
 {
@@ -805,13 +946,14 @@ static __attribute__((noinline)) void paint_radial_offsets(paint_frame_t *frame,
     for (int32_t column = 0; column < 4; column++) {
         const int32_t by = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
         for (int32_t level = 0; level < 32; level++) {
-            const int32_t shift = paint_noise(frame, level), slot = column * 32 + level;
+            const int32_t shift = paint_noise(frame, level), slot = level * 4 + column;
             first[slot] = (int16_t) (shift + by + (PAINT_RADIAL_BIAS << 8));
             second[slot] = (int16_t) (2 * shift + by + (PAINT_RADIAL_BIAS << 8));
             tail[slot] = (uint16_t) (red_lut[(far[0] + first[slot]) >> 8] | green_lut[(far[1] + second[slot]) >> 8] | blue_lut[(far[2] + first[slot]) >> 8]);
         }
     }
     frame->radial_phase = phase;
+    frame->tails_fresh = false;
 }
 
 /* The row's pixels inside the ramp (root below `reach`) are the box columns first..last; a row with `room` > 0 left under
@@ -826,23 +968,18 @@ PAINT_PIXEL_PART void paint_radial_inside(const paint_frame_t *frame, int32_t ro
     *last = (frame->width - 1 + half) >> 1;
 }
 
-/* What a radial row's pixel of a root needs besides the root's table entry: with grain the tables of its row phase and the hash's row part. */
-typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blue, *green; uint32_t hash_second; } paint_radial_ctx_t;
+/* What a radial row's pixel of a root needs besides the root's table entry: with grain the tables of its row phase, the plane and
+ * the row's shift into it. */
+typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blue, *green; const uint8_t *plane; uint32_t shift, mask; } paint_radial_ctx_t;
 
 /* The pixel of box column `column` for the root whose table entry is `own`: its colour for the column's phase, or with grain
- * the root's channels with the grain and the rounding added, packed: paint_pixels' arithmetic. */
+ * the root's channels with the grain (the plane's slot) and the rounding added, packed: paint_pixels' arithmetic. */
 PAINT_PIXEL_PART uint16_t paint_radial_pixel(const paint_radial_ctx_t *ctx, const int16_t *own, int32_t column, const bool grain)
 {
     if (!grain) return (uint16_t) own[column & 3];
-    const int32_t slot = (column & 3) << 5 | (int32_t) (paint_noise_byte((uint32_t) column * PAINT_HASH_FIRST ^ ctx->hash_second) >> 3);
+    const int32_t slot = ctx->plane[((uint32_t) column + ctx->shift) & ctx->mask];
     const int32_t offset = ctx->first[slot];
     return (uint16_t) (ctx->red[(own[0] + offset) >> 8] | ctx->green[(own[1] + ctx->second[slot]) >> 8] | ctx->blue[(own[2] + offset) >> 8]);
-}
-
-/* A pixel past the ramp's end with grain: its colour is the table's `tail`, a hash and a lookup. */
-PAINT_PIXEL_PART uint16_t paint_radial_past(const paint_radial_ctx_t *ctx, int32_t column)
-{
-    return ctx->tail[(column & 3) << 5 | (int32_t) (paint_noise_byte((uint32_t) column * PAINT_HASH_FIRST ^ ctx->hash_second) >> 3)];
 }
 
 /* A row's own vertical offset `*dy` (half pixels) and the indexes `*start` .. `*stop` of this call's pixels inside the ramp. */
@@ -871,13 +1008,15 @@ PAINT_PIXEL_PART const int16_t *paint_radial_tables(paint_frame_t *frame, int32_
     ctx->red = ctx->tail + 128;
     ctx->blue = ctx->red + PAINT_RADIAL_LUT_RB;
     ctx->green = ctx->blue + PAINT_RADIAL_LUT_RB;
-    ctx->hash_second = paint_hash_second(row, frame->recipe->seed);
+    ctx->plane = frame->grain_plane;
+    ctx->shift = paint_grain_shift(frame, row);
+    ctx->mask = frame->grain_mask;
     return table;
 }
 
-/* The pixels before `start` and from `stop`, past the ramp's end: four colours repeating (a store of two pixels), or with grain a
- * hash and a lookup a pixel. */
-PAINT_PIXEL_PART void paint_radial_tails(uint16_t *out, int32_t column, int32_t start, int32_t stop, int32_t count, const int16_t *far,
+/* The pixels before `start` and from `stop`, past the ramp's end: four colours repeating (a store of two pixels), or with grain a copy of
+ * the plane's tails, the colours of the table's `tail`. */
+PAINT_PIXEL_PART void paint_radial_tails(paint_frame_t *frame, uint16_t *out, int32_t column, int32_t start, int32_t stop, int32_t count, const int16_t *far,
                                          const paint_radial_ctx_t *ctx, const bool grain)
 {
     if (!grain) {
@@ -885,8 +1024,8 @@ PAINT_PIXEL_PART void paint_radial_tails(uint16_t *out, int32_t column, int32_t 
         if (count > stop) paint_fill_phases(out + stop, count - stop, column + stop, (const uint16_t *) far);
         return;
     }
-    for (int32_t index = 0; index < start; index++) out[index] = paint_radial_past(ctx, column + index);
-    for (int32_t index = stop; index < count; index++) out[index] = paint_radial_past(ctx, column + index);
+    if (start > 0) paint_tails_row(frame, ctx->tail, ctx->shift, column, start, out);
+    if (count > stop) paint_tails_row(frame, ctx->tail, ctx->shift, column + stop, count - stop, out + stop);
 }
 
 /* The row is the same either side of the box's centre: its roots are stepped once for the pair of columns (r, width - 1 - r), r
@@ -964,12 +1103,12 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
 PAINT_PIXEL_PART void paint_radial_walk(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *__restrict out, const bool grain)
 {
     int32_t dy, start, stop;
-    paint_radial_ctx_t ctx = { NULL, NULL, NULL, NULL, NULL, NULL, 0 };
+    paint_radial_ctx_t radial = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0 };
     paint_radial_span(frame, column, row, count, &dy, &start, &stop);
-    const int16_t *table = paint_radial_tables(frame, row, grain, &ctx);
+    const int16_t *table = paint_radial_tables(frame, row, grain, &radial);
     const int32_t stride = grain ? 3 : 4;   /* the entry's 16-bit words: a grain row's channels, else its four colours */
-    paint_radial_tails(out, column, start, stop, count, table + stride * (frame->radial_n - 1), &ctx, grain);   /* the entry past `reach` is the ramp's end */
-    if (stop > start) paint_radial_sweep(out, column, frame->width, dy, column + start, column + stop - 1, table - stride * frame->radial_lo, stride, &ctx, grain);
+    paint_radial_tails(frame, out, column, start, stop, count, table + stride * (frame->radial_n - 1), &radial, grain);   /* the entry past `reach` is the ramp's end */
+    if (stop > start) paint_radial_sweep(out, column, frame->width, dy, column + start, column + stop - 1, table - stride * frame->radial_lo, stride, &radial, grain);
 }
 
 /* @cost O(count) per call; count <= 800, a root's stepping a pixel inside the ramp and none past it */
@@ -987,7 +1126,7 @@ static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t
     uint16_t one[4];
     const uint16_t *four = paint_phases(frame, row, one);
     if (four) paint_fill_phases(out, count, column, four);
-    else if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
+    else if (frame->level_key != PAINT_LEVEL_OFF && frame->grain_plane) paint_level_row(frame, column, row, count, out);
     else if (frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
              && row <= frame->radial_box[3]) paint_radial_row(frame, column, row, count, out);
     else if (frame->linear_row) paint_linear_row(frame, column, row, count, out);
