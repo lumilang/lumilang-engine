@@ -73,7 +73,7 @@ static inline __attribute__((always_inline)) uint32_t paint_mix_high(uint32_t ad
 
 /* Four colours repeating, `count` pixels at `weight` / 32 of them. */
 /* @cost O(count) per call; count <= 800; a few steps a row for the weighed colours */
-static void paint_blend_four(uint16_t *destination, const uint16_t *fresh, int32_t first, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
+__attribute__((noinline)) static void paint_blend_four(uint16_t *destination, const uint16_t *fresh, int32_t first, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
 {
     const uint32_t rest = 32 - weight;
     uint32_t added[4];   /* pixel `index`'s weighed colour and threshold is added[index & 3] */
@@ -117,7 +117,7 @@ static void paint_blend_four(uint16_t *destination, const uint16_t *fresh, int32
 /* A row of pixels, each its own colour, at `weight` / 32 over the destination: the same mix, the colour weighed a pixel, and a word of
  * two pixels over two colours both equal to those four pixels back is mixed once. A row of noise is mixed straight through. */
 /* @cost O(count) per call; count <= 800 */
-static void paint_blend_row(uint16_t *destination, const uint16_t *fresh, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
+__attribute__((noinline)) static void paint_blend_row(uint16_t *destination, const uint16_t *fresh, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
 {
     const uint32_t rest = 32 - weight;
     uint32_t thr[4];   /* pixel `index`'s threshold, over the weighed colour, is thr[index & 3] */
@@ -186,6 +186,13 @@ static void paint_blend_plain(uint16_t *destination, const uint16_t *fresh, int3
     paint_blend_four(destination, fresh, first, count, weight, ordered, x, y);
 }
 
+/* The pixel of colour `front` (spread) mixed into `under` by `weight` / 32, `dither` the row's threshold in each channel: LVGL's mix with the threshold added before the shift. */
+static inline __attribute__((always_inline)) uint16_t paint_mix_covered(uint32_t front, uint16_t under, uint32_t weight, uint32_t dither)
+{
+    const uint32_t back = (under * 0x10001U) & RAST_SPREAD, sum = ((((front - back) * weight + dither) >> 5) + back) & RAST_SPREAD;
+    return (uint16_t) ((sum * 0x10001U) >> 16);
+}
+
 /* Each pixel at its coverage under the opacity, dithered by its column's ordered threshold. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
@@ -198,15 +205,15 @@ static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, in
             const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
             if (alpha <= LV_OPA_MIN) continue;
             if (alpha >= LV_OPA_MAX) destination[index] = fresh[(first + index) & 3];
-            else destination[index] = rast_mix_spread(phases[index & 3], destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+            else destination[index] = paint_mix_covered(phases[index & 3], destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
         }
         return;
     }
     for (int32_t index = 0; index < count; index++) {
         const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
         if (alpha <= LV_OPA_MIN) continue;
-        const uint16_t pixel = fresh[(first + index) & repeat];
-        destination[index] = alpha >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+        const uint32_t pixel = fresh[(first + index) & repeat];
+        destination[index] = alpha >= LV_OPA_MAX ? (uint16_t) pixel : paint_mix_covered((pixel * 0x10001U) & RAST_SPREAD, destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
     }
 }
 
@@ -650,6 +657,9 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 
 #else   /* an image without fills: the keys are known and drawn as nothing */
 typedef struct paint_s paint_t;
+
+/* No kernel to draw a ramp: LVGL's own gradient drawer does. */
+static void paint_rect(lv_layer_t *layer, const lv_draw_rect_dsc_t *dsc, const lv_area_t *area) { lv_draw_rect(layer, dsc, area); }
 
 static bool fill_key(int key) { (void) key; return false; }
 #endif

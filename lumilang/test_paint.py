@@ -198,7 +198,11 @@ def levels(scratch):
             for body in flat["classes"].values():
                 for key in ("gradient-shape", "gradient-via", "gradient-via-at", "fill-dither", "fill-grain", "fill-seed", *PATTERN_KEYS):
                     body.pop(key, None)
-            if drawn != draw(scratch, flat, "level0_want", "240x240"):
+            draw(scratch, flat, "level0_want", "240x240")
+            # the full image draws a plain `gradient-to` with the kernel, banded; an image without fills leaves it to LVGL's drawer: the same ramp, a level apart at most
+            near, far = png_rgb(scratch / "level0.png", 240, 240), png_rgb(scratch / "level0_want.png", 240, 240)
+            apart = sum(1 for p, q in zip(near, far) if abs(p - q) > 17)   # two levels of red or blue; a rounded corner's edge is cut by the kernel's mask, not LVGL's
+            if apart > len(near) // 100:
                 fail("an image built without fills does not draw a fill's node as its near colour and gradient-to")
     if drawn == full:
         fail("the fill levels draw the same")
