@@ -54,14 +54,11 @@ static int32_t tree_knob_draw_reach(const tree_node_t *r)
     return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 + 2 : 0;
 }
 
-/* @cost O(tracks) per call; tracks <= TLP__N */
-static int32_t tlook_grow_of(const tree_node_t *r)
+/* @cost O(tracks) per call; tracks <= LP__N, as tlook_drawn */
+static int32_t tlook_grow_of(const tree_node_t *record)   // namecheck: ok tlook_ is the looks' prefix, as the function was named
 {
-    if (!record_get_look(r)) return 0;
-    const tlook_t *l = s_tree.look[record_get_look(r) - 1];
-    for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (tlook_nat(l)->track[i].lp == TLP_GROW) return tlook_nat(l)->track[i].drawn.num;
-    return 0;
+    const tlook_t *look = record_get_look(record) ? s_tree.look[record_get_look(record) - 1] : NULL;
+    return look && look->kind_count ? tlook_drawn(look, LP_GROW).num : 0;   /* only a built-in's press look grows a record */
 }
 
 /* How far record `at` draws past its box: by `grow`, which holds a shape's reach where the caller passes it in

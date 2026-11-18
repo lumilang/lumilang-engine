@@ -1,7 +1,7 @@
 /* POC, not for merge. The record path, looks: what a state or a condition changes about a record's paint, and the
- * move between two looks on LumiLang's own clock. A native button's looks are this file's own (LVGL's style transitions,
- * as the theme plays them); a document's looks (`while`, `on` motions) are parsed and timed by lumilang_look.inc, the
- * object path's own code, and only written to the record here. Included twice by lumilang_tree.inc: the types
+ * move between two looks on LumiLang's own clock. A built-in button's and slider's looks are rows of lumilang_look.inc's
+ * LOOK_KIND, entries of the same engine as a document's looks (`while`, `on` motions), which lumilang_look.inc parses and
+ * times and this file writes to the record. Included twice by lumilang_tree.inc: the types
  * (TREE_LOOKS_TYPES) ahead of the tree's state, the code after paint. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -10,46 +10,9 @@
 #ifdef TREE_LOOKS_TYPES
 /* ---- looks: what a state or a condition changes about a record's paint, and the move between two looks ---- */
 
-enum { TLP_BG, TLP_TEXT, TLP_DARKEN, TLP_GROW, TLP_BG_OPA, TLP__N };   /* a native look's properties; DARKEN: a recolour over the subtree; GROW: px each side */
-static const bool TLOOK_COLOUR[TLP__N] = { true, true, true, false, false };
+enum { TLP_BG, TLP_BG_OPA };   /* the toggle's track: its fill colour and its opacity, until it runs on the look engine */
 
-typedef struct { lv_color_t color; uint8_t num; } tval_t;   /* num: an opacity, or px grown */
-
-/* One property an entry sets. */
-typedef struct {
-    tval_t to;
-    uint8_t lp;
-} tlook_set_t;
-
-/* One native look: pressed, disabled or checked. */
-typedef struct {
-    uint8_t state, first_set, n_sets;
-} tlook_entry_t;
-
-/* A kind's native looks, one table for every record of the kind; which of them hold is the record's (tlook_t.holds). */
-#define TLOOK_KIND_ENTRIES 3u
-#define TLOOK_KIND_SETS 7u
-typedef struct {
-    tlook_entry_t entry[TLOOK_KIND_ENTRIES];
-    tlook_set_t set[TLOOK_KIND_SETS];
-    uint8_t n_sets;
-} tlook_kind_t;
-
-/* One property the record's native looks name: its own look, what is drawn and where it goes: 16 B. */
-typedef struct {
-    tval_t base, drawn, to;
-    int8_t owner;            /* the entry that has it, -1 the record's own */
-    uint8_t lp;
-    bool tween, queued;      /* queued: a move to `next` waits out its delay, what is in flight running on until then */
-} tlook_track_t;
-
-/* A native property's move in flight; a record has these, one a track, only while a native look of its moves. */
-typedef struct {
-    tval_t from, next;
-    uint32_t t0, t1;         /* the move's start; a queued move's, its delay over */
-    uint16_t ms, next_ms;
-    uint8_t curve;
-} tlook_move_t;
+typedef struct { lv_color_t color; uint8_t num; } tval_t;   /* num: an opacity */
 
 /* A label's picked text fading through to its next. */
 typedef struct {
@@ -72,39 +35,43 @@ typedef struct {
     bool freed;
 } tlook_turn_t;
 
-/* One record's looks: one block holds this, a native block's tlook_nat_t and native tracks, a repeat instance's scope, an
- * image's turn, then its document's tracks, key, entries and sets in lumilang_look.inc's types (tlook_own_tracks() and on);
- * its native entries and sets are its kind's table. */
+/* One record's looks: one block holds this, a repeat instance's scope, an image's turn, then its tracks, key, entries and
+ * sets in lumilang_look.inc's types (tlook_own_tracks() and on); its built-in kind's entries stand first, and their sets are
+ * the tree's (s_tree.kind_set). */
 typedef struct {
     uint16_t rec;
-    uint8_t states;          /* the TST bits its document looks last read (tlook_look_states) */
-    uint16_t at_own, n_own_sets;   /* where its document's entries begin in the block, and its document's sets */
+    uint16_t at_own, n_own_sets;   /* where its tracks begin in the block, and its document's sets */
     uint16_t fs;             /* the scope its document's entries were collected in */
-    uint8_t n_tracks;
-    uint8_t n_own, n_own_tracks;
+    uint16_t ease_ms;        /* `transition-property`: the time its property takes to a patched value; 0 none */
+    uint8_t states;          /* the TST bits its document looks last read (tlook_look_states) */
+    uint8_t n_own, n_own_tracks;   /* entries, the built-in's among them; tracks */
     uint8_t opa;             /* the record's stated `opacity`, cover without one */
-    uint8_t native : 2;      /* 1 + its kind's table (s_tl_kind); 0: no native looks, and no tlook_nat_t */
-    bool moving : 1, fresh : 1;   /* moving: its document looks; fresh: not on the glass yet, so a look that is on snaps */
-    bool carried : 1;        /* fresh, but its document looks run on from a rebuild's glass (tlook_restore) */
-    bool native_moving : 1;
-    bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
-    bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
-    bool scoped : 1;         /* built in a repeat instance with a value condition: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
-    bool shares : 1;         /* its document entries and sets are one copy's of its component, read by every copy (tlook_share_take()); a copy holds none: n_own_sets 0 */
-    bool unlayered : 1;      /* its scale's layer did not fit the pool, so it is drawn untransformed (tlook_layer_guard()) */
+    uint16_t kind_count : 2;     /* its built-in kind's entries: the first kind_count of n_own */
+    uint16_t ease_row : 4, ease_curve : 3;   /* the transitioned property's row and the curve of its move */
+    uint16_t moving : 1, fresh : 1;   /* moving: its looks; fresh: not on the glass yet, so a look that is on snaps */
+    uint16_t carried : 1;    /* fresh, but its document looks run on from a rebuild's glass (tlook_restore) */
+    uint16_t turns : 1;      /* an image a look turns or scales: a tlook_turn_t stands ahead of its tracks */
+    uint16_t scoped : 1;     /* built in a repeat instance with a value condition: its repeat_scope_t stands ahead of the turn (tlook_rs()) */
+    uint16_t shares : 1;     /* its document entries and sets are one copy's of its component, read by every copy (tlook_share_take()); a copy holds none: n_own_sets 0 */
+    uint16_t unlayered : 1;  /* its scale's layer did not fit the pool, so it is drawn untransformed (tlook_layer_guard()) */
 } tlook_t;
 _Static_assert(sizeof(tlook_t) <= 16, "every look block carries a tlook_t: a field past 16 B costs each one");
+_Static_assert(LP__N <= 16 && LOOK_KIND_ENTRY_MAX < 4, "tlook_t's ease_row holds a row in four bits and kind_count a count in two");
 
-/* What only native looks (a button's, a slider's) read, after the tlook_t of a block with `native`. */
-typedef struct {
-    tlook_move_t *move;      /* its native moves in flight, one a track; NULL at rest */
-    uint16_t ease_ms;
-    uint8_t holds;           /* the native entries that hold, a bit each */
-    uint8_t ease_lp, ease_curve;
-    tlook_track_t track[];
-} tlook_nat_t;
+/* @cost O(1) per call */
+static look_track_t *tlook_own_tracks(const tlook_t *l) { return (look_track_t *) ((char *) l + l->at_own); }
 
-static tlook_nat_t *tlook_nat(const tlook_t *l) { return (tlook_nat_t *) (l + 1); }
+/* What a look drew for a property the record keeps no field of (a recolour's colour and share, the px grown): its
+ * identity, 0, while no look has it. */
+/* @cost O(tracks) per call; tracks <= LP__N */
+static look_value_t tlook_drawn(const tlook_t *look, uint8_t row)   // namecheck: ok tlook_ is this file's prefix
+{
+    const look_track_t *track = tlook_own_tracks(look);
+    look_value_t none = { .num = 0 };
+    for (uint8_t at = 0; at < look->n_own_tracks; at++)
+        if (track[at].lp == row) return (track[at].flags & LT_DRAWN) ? track[at].drawn : none;
+    return none;
+}
 
 /* What the looks and the layout ask of the refresh and the document parts, which come after them; lumilang.c fills the
  * table. @req CI-31 */
@@ -121,110 +88,46 @@ static const tree_looks_hooks_t s_tree_looks;
 /* -------------------------------------------------------------------------------------------------------- looks -- */
 
 static lv_display_t *s_tl_display;   /* the display whose frames sample the looks */
-static bool s_tl_native;             /* the animation that samples the native moves runs */
 
 static tval_t tlook_val(lv_color_t color, int32_t num) { return (tval_t) { color, (uint8_t) tree_clamp(0, num, 255) }; }
-static bool tlook_same(uint8_t lp, tval_t a, tval_t b)
-{
-    if (lp == TLP_DARKEN) return lv_color_eq(a.color, b.color) && a.num == b.num;   /* a recolour and its opacity */
-    return TLOOK_COLOUR[lp] ? lv_color_eq(a.color, b.color) : a.num == b.num;
-}
 
-/* Where between `from` and `to` a native move is at `p` of 255, as LVGL's style transition mixes (trans_anim_cb(): a
+/* The toggle's mix of its track from `from` to `to` at `p` of 255, as LVGL's style transition mixes (trans_anim_cb(): a
  * colour by lv_color_mix, a number by (delta x p) >> 8). */
 static tval_t tlook_mix(uint8_t lp, tval_t from, tval_t to, int32_t p)
 {
     tval_t v = from;
-    if (TLOOK_COLOUR[lp]) v.color = p <= 0 ? from.color : p >= 255 ? to.color : lv_color_mix(to.color, from.color, (lv_opa_t) p);
-    if (!TLOOK_COLOUR[lp] || lp == TLP_DARKEN) v.num = (uint8_t) (p == 0 ? from.num : p >= 255 ? to.num : from.num + (((to.num - from.num) * p) >> 8));
+    if (lp == TLP_BG) v.color = p <= 0 ? from.color : p >= 255 ? to.color : lv_color_mix(to.color, from.color, (lv_opa_t) p);
+    else v.num = (uint8_t) (p == 0 ? from.num : p >= 255 ? to.num : from.num + (((to.num - from.num) * p) >> 8));
     return v;
 }
 
-/* How far a native move is `e` ms in, of 255, on its curve as LVGL's style transition runs it. */
-static int32_t tlook_at(const tlook_move_t *t, uint32_t e)
+/* The tree's built-in sets: LOOK_KIND_SETS resolved once for the theme the tree is built in (tokens, the state roles'
+ * times and curves, dpx) and read only after, every built-in entry of the tree reading the same ones; false, logged,
+ * without memory. */
+/* @cost O(rows) per tree; rows = LOOK_KIND_SETS */
+static bool tlook_kind_resolve(ctx_t *context)   // namecheck: ok tlook_ is this file's prefix
 {
-    if (!t->ms || e >= t->ms) return 255;
-    lv_anim_t a;
-    lv_anim_init(&a);
-    a.start_value = 0;
-    a.end_value = 255;
-    a.duration = (int32_t) t->ms;
-    a.act_time = (int32_t) e;
-    return anim_path_of((lumilang_curve_t) t->curve)(&a);
-}
-
-/* The native looks: [0] a button's, [1] a native slider's (its knob grown while pressed); filled as a build reads the kind. */
-static tlook_kind_t s_tl_kind[2];
-_Static_assert(sizeof s_tl_kind / sizeof s_tl_kind[0] < 4, "tlook_t's native holds 1 + a kind's index in two bits");
-
-static const tlook_kind_t *tlook_kind(const tlook_t *l) { return l->native ? &s_tl_kind[l->native - 1] : NULL; }
-
-/* Entry `entry` of a kind opens, for `state`; its sets follow. */
-static void tlook_add_entry(tlook_kind_t *kind, uint8_t entry, uint8_t state)
-{
-    kind->entry[entry] = (tlook_entry_t) { .state = state, .first_set = kind->n_sets };
-}
-
-/* One property entry `entry` sets. */
-static void tlook_add_set(tlook_kind_t *kind, uint8_t entry, uint8_t lp, tval_t to)
-{
-    kind->set[kind->n_sets++] = (tlook_set_t) { .to = to, .lp = lp };
-    kind->entry[entry].n_sets++;
-}
-
-/* A native button's looks (lumilang_button.inc, lumilang_native.inc, apply_kind_part_styles()), a later entry over an
- * earlier one as LVGL ranks the states: checked a covering fill of the secondary colour with white text; pressed the
- * third surface (seen where the button has a fill), darkened by 35 and grown 3 dpx; disabled a grey over half. */
-/* @lv-obj-del WG1 button_init: lv_obj_add_style*5 lv_obj_set_scroll_on_focus lv_obj_set_scrollable -> tlook_native */
-static void tlook_native(void)
-{
-    tlook_kind_t *kind = &s_tl_kind[0];
-    *kind = (tlook_kind_t) { .n_sets = 0 };
-    tlook_add_entry(kind, 0, TST_CHECKED);
-    tlook_add_set(kind, 0, TLP_BG, tlook_val(lv_color_make(0xF4, 0x43, 0x36), 0));
-    tlook_add_set(kind, 0, TLP_BG_OPA, tlook_val(lv_color_black(), LV_OPA_COVER));
-    tlook_add_set(kind, 0, TLP_TEXT, tlook_val(lv_color_make(0xFF, 0xFF, 0xFF), 0));   /* the checked style outranks a class's `color` too: tlook_put() */
-    tlook_add_entry(kind, 1, TST_PRESSED);
-    tlook_add_set(kind, 1, TLP_BG, tlook_val(token_by_id(LUMIVV_SURFACE_3), 0));
-    tlook_add_set(kind, 1, TLP_DARKEN, tlook_val(lv_color_black(), NATIVE_DARKEN));
-    tlook_add_set(kind, 1, TLP_GROW, tlook_val(lv_color_black(), LUMILANG_PX(lv_dpx(3))));
-    tlook_add_entry(kind, 2, TST_DISABLED);
-    tlook_add_set(kind, 2, TLP_DARKEN, tlook_val(lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50));
-}
-
-/* A native slider's one look: its knob grown 3 dpx while pressed, on the button's
- * pressed move. The knob alone grows; tree_draw_reading() reads the track. */
-static void tlook_native_slider(void)
-{
-    tlook_kind_t *kind = &s_tl_kind[1];
-    *kind = (tlook_kind_t) { .n_sets = 0 };
-    tlook_add_entry(kind, 0, TST_CHECKED);
-    tlook_add_entry(kind, 1, TST_PRESSED);
-    tlook_add_set(kind, 1, TLP_GROW, tlook_val(lv_color_black(), LUMILANG_PX(lv_dpx(3))));
-    tlook_add_entry(kind, 2, TST_DISABLED);
-}
-
-/* How a native property moves when a state turns, as LVGL picks a button's transition (obj_transition_states()): into
- * a state with pressed on, the pressed style's own (which names no text colour); else the document's
- * `transition_property` for its one property, or without one the release's for the fill, its opacity and the text;
- * what is left over, the rest style's delayed way back, which names no text colour either. */
-static void tlook_timing(const tlook_t *l, uint8_t lp, bool pressed, uint16_t *ms, uint16_t *delay, uint8_t *curve)
-{
-    *ms = NATIVE_EASE_MS;
-    *delay = 0;
-    *curve = LUMILANG_CURVE_LINEAR;
-    if (pressed && lp != TLP_TEXT) return;
-    if (l->eases && lp == tlook_nat(l)->ease_lp) {
-        *ms = tlook_nat(l)->ease_ms;
-        *curve = tlook_nat(l)->ease_curve;
-    } else if (!l->eases && press_animates() && (lp == TLP_BG || lp == TLP_TEXT || lp == TLP_BG_OPA)) {
-        *ms = LUMILANG_ROLE_PRESS_UP_MS;
-        *curve = LUMILANG_ROLE_PRESS_UP_CURVE;
-    } else if (lp == TLP_TEXT) {
-        *ms = 0;
-    } else {
-        *delay = NATIVE_EASE_BACK_DELAY;
+    if (s_tree.kind_set) return true;
+    s_tree.kind_set = lumilang_calloc(sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS, sizeof *s_tree.kind_set);
+    if (!s_tree.kind_set) {
+        LUMILOG(W, 201, "tree POC: no memory for the built-in looks (%u bytes); a button or slider is drawn without them", (unsigned) sizeof LOOK_KIND_SETS);
+        context->rep->ignored_props++;
+        return false;
     }
+    look_set_t *set = s_tree.kind_set;
+    for (unsigned entry = 0; entry < sizeof LOOK_KIND_ENTRIES / sizeof *LOOK_KIND_ENTRIES; entry++) {
+        uint16_t in, out;
+        uint8_t curve;
+        look_role(LOOK_KIND_ENTRIES[entry].state, &in, &out, &curve);
+        for (uint8_t at = 0; at < LOOK_KIND_ENTRIES[entry].n_sets; at++, set++) {
+            const look_kind_set_t *data = &LOOK_KIND_SETS[set - s_tree.kind_set];
+            *set = (look_set_t) { .lp = data->row, .ms_in = in, .ms_out = out, .curve = curve };
+            if (data->source == LK_COLOUR) set->to.color = lv_color_hex(data->value);
+            else if (data->source == LK_TOKEN) set->to.color = token_by_id((int) data->value);
+            else set->to.num = data->source == LK_DPX ? LUMILANG_PX(lv_dpx((int32_t) data->value)) : (int32_t) data->value;
+        }
+    }
+    return true;
 }
 
 /* ---- a document's looks: lumilang_look.inc's entries, sets and tracks, written to a record ---- */
@@ -276,7 +179,7 @@ static bool tlook_fielded(const tree_node_t *r, uint8_t lp)
 }
 
 /* A text colour down the records that state none of their own and whose object has none (an image keeps its tint); each repainted. */
-/* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= TLP__N; bounded: tree_invalidate reads one record's look block */
+/* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= LP__N; bounded: tree_invalidate reads one record's look block */
 static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint)
 {
     for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
@@ -291,13 +194,12 @@ static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint
 /* @cost O(nodes x tracks) per call; as tree_tint_below, each text it reaches repainted */
 static void tree_tint_children(const tree_node_t *r, lv_color_t color) { tree_tint_below(r, color, true); }
 
-/* The document's tracks in the record's block, after its native tracks; then, in a block with document entries, the
- * node instance's key a rebuild carries its looks by (look_node()'s; 0 none) and its entries and sets, last so that a
- * copy sharing its component's entries and sets (`shares`) ends at its tlook_share_t where they would begin. */
+/* The tracks in the record's block; then, in a block with entries, the node instance's key a rebuild carries its looks by
+ * (look_node()'s; 0 none) and its entries, a built-in's first, and their sets, last so that a copy sharing its component's
+ * entries and sets (`shares`) ends at its tlook_share_t where they would begin. */
 #define TLOOK_KEY_ROOM ((sizeof(uint32_t) + __alignof__(look_entry_t) - 1) / __alignof__(look_entry_t) * __alignof__(look_entry_t))
 _Static_assert(__alignof__(look_track_t) <= __alignof__(look_entry_t) && sizeof(look_track_t) % __alignof__(look_entry_t) == 0,
                "a block's entries follow its tracks and key aligned");
-static look_track_t *tlook_own_tracks(const tlook_t *l) { return (look_track_t *) ((char *) l + l->at_own); }
 static uint32_t *tlook_key(const tlook_t *l) { return (uint32_t *) (tlook_own_tracks(l) + l->n_own_tracks); }
 static look_entry_t *tlook_own_entries(const tlook_t *l) { return (look_entry_t *) ((char *) tlook_key(l) + TLOOK_KEY_ROOM); }
 static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlook_own_entries(l) + l->n_own); }
@@ -338,34 +240,49 @@ static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
     tree_scale_invalidate(r, LV_MAX(scale, was));
 }
 
-/* @cost O(nodes x tracks + areas x areas) per write; as tree_tint_children, on a text colour only, and tlook_scale_repaint */
-static void tlook_field_set(tree_node_t *r, uint8_t lp, look_value_t v)
+/* Whether a text colour written to the track only reaches the record's children: a built-in's look on a record that states
+ * a `color` of its own, which its caption keeps. */
+static bool tlook_tints_only(const tree_node_t *record, const look_track_t *track)   // namecheck: ok tlook_ is this file's prefix
 {
-    switch (lp) {
+    return track->lp == LP_TEXT && (track->flags & (LT_KIND | LT_SHARED)) == LT_KIND && (record->state & TST_OWN_COLOR);
+}
+
+/* @cost O(nodes x tracks + areas x areas) per write; as tree_tint_children, on a text colour only, and tlook_scale_repaint */
+static void tlook_field_set(tree_node_t *r, const look_track_t *t, look_value_t v)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
+{
+    switch (t->lp) {
     case LP_BG: record_set_background(r, v.color); break;
     case LP_BG_OPA: record_set_background_opacity(r, (lv_opa_t) tree_clamp(0, v.num, 255)); break;
-    case LP_TEXT: if (r->kind != TK_IMAGE) { record_set_color(r, v.color); tree_tint_children(r, v.color); } break;
+    case LP_TEXT:
+        if (r->kind == TK_IMAGE) break;
+        if (!tlook_tints_only(r, t)) record_set_color(r, v.color);
+        tree_tint_children(r, v.color);
+        break;
     case LP_TINT: record_set_color(r, v.color); break;
     case LP_RADIUS: record_set_radius(r, (int16_t) v.num); break;
     case LP_BORDER: tree_border_set(r, v.color); break;   /* paint */
     case LP_SCALE: tlook_scale_repaint(r, v.num); break;   /* a box's; a picture's is its turn's (tlook_turn_put()) */
     case LP_ARC: case LP_TRACK: {
         tree_arc_t *arc = arc_block_of(r);
-        if (arc) *(lp == LP_ARC ? &arc->sweep : &arc->track) = v.color;
+        if (arc) *(t->lp == LP_ARC ? &arc->sweep : &arc->track) = v.color;
         break;
     }
-    default: break;   /* opacity is read off the track at draw, as a box's scale is (tree_draw_layered()) */
+    case LP_GROW: tree_invalidate(r, LV_MAX(v.num - tlook_drawn(s_tree.look[record_get_look(r) - 1], LP_GROW).num, 0)); break;   /* where it grows to, past where it was drawn */
+    default: break;   /* opacity and a recolour are read off the track at draw, as a box's scale is (tree_draw_layered()) */
     }
 }
 
-/* Whether the record's own colour looks hide its native recolour: a colour look
- * written while the node is in a state lays a clear RECOLOR_OPA over that state's and stops its transition. */
+/* Whether a document's colour looks hide a built-in's recolour: a colour look written while the node is in a state lays a
+ * clear RECOLOR_OPA over that state's and stops its transition. A property a built-in names too counts while a document's
+ * entry has it, so the built-in's own fill, text and recolour never hide themselves. */
 /* @cost O(tracks) per call; tracks <= LP__N */
 static bool tlook_filtered(const tlook_t *l)
 {
     const look_track_t *track = tlook_own_tracks(l);
-    for (uint8_t i = 0; l->states && i < l->n_own_tracks; i++)
-        if ((track[i].flags & LT_DRAWN) && LOOK_IS_COLOUR(track[i].lp)) return true;
+    for (uint8_t at = 0; l->states && at < l->n_own_tracks; at++) {
+        bool document = !(track[at].flags & LT_KIND) || ((track[at].flags & LT_SHARED) && track[at].owner >= (int) l->kind_count);
+        if ((track[at].flags & LT_DRAWN) && track[at].lp < LP__DOC && LOOK_IS_COLOUR(track[at].lp) && document) return true;
+    }
     return false;
 }
 
@@ -433,19 +350,6 @@ static lv_opa_t tlook_stated_opacity(ctx_t *c, lumiv_t node)
 {
     lumiv_t opacity = tree_key(c, node, LUMIK_OPACITY);
     return lumiv_ok(opacity) ? opa_of_percent(lumiv_int(opacity, 100)) : LV_OPA_COVER;
-}
-
-/* After a patch the stated `opacity` is read again: what is drawn where no opacity look is on, and what that look moves from. */
-/* @cost O(classes + areas x areas) per patch; as tree_key and tree_invalidate */
-static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
-{
-    lv_opa_t opa = tlook_stated_opacity(c, lumiv_at_scope(c->doc, r->node, r->scope));
-    if (opa == l->opa) return;
-    l->opa = opa;
-    s_tree.fades |= TREE_FADES;
-    look_track_t *t = tlook_own_track(l, LP_OPA);
-    if (t) t->base.num = opa;
-    tree_invalidate(r, 0);
 }
 
 /* The scale look an image record shows, of LV_SCALE_NONE: none when it has none. */
@@ -592,9 +496,12 @@ static void tlook_own_put(tlook_t *look, look_track_t *t, look_value_t v, bool s
         return;
     }
 #if LUMILANG_TEST_COUNTERS
-    if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u own lp %u owner %d flags %u num %d\n", look->rec, t->lp, t->owner, (unsigned) (t->flags & ~LT_DIRTY), (int) v.num);
+    if (getenv("TREE_TRACE")) {   /* the owner counted among the document's entries, -3 a built-in's or a row only it names, so a document's lines read as before built-ins were entries */
+        int owner = (t->flags & (LT_KIND | LT_SHARED)) == LT_KIND || (t->owner >= 0 && t->owner < look->kind_count) ? -3 : t->owner < 0 ? -1 : t->owner - look->kind_count;
+        fprintf(stderr, "@@TLOOK rec %u own lp %u owner %d flags %u num %d\n", look->rec, t->lp, owner, (unsigned) (t->flags & ~(LT_DIRTY | LT_KIND | LT_SHARED)), (int) v.num);
+    }
 #endif
-    tlook_field_set(r, t->lp, v);
+    tlook_field_set(r, t, v);
     tree_invalidate(r, 0);
 }
 
@@ -648,48 +555,51 @@ static tlook_t *tlook_share_take(tlook_t *l)
 static look_node_t tlook_open(tlook_t *l)
 {
     const tlook_t *definition = l->shares ? tlook_share_take(l) : l;
-    return (look_node_t) { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .track = tlook_own_tracks(l),
-                           .n = l->n_own, .n_tracks = l->n_own_tracks, .image = s_tree.n[l->rec].kind == TK_IMAGE };
+    return (look_node_t) { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .kind_set = s_tree.kind_set,
+                           .track = tlook_own_tracks(l), .n = l->n_own, .n_tracks = l->n_own_tracks, .kind_count = (uint8_t) l->kind_count,
+                           .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
 
-/* A native look's property over the record's own: under a document look of the same property it becomes that look's base. */
-/* @cost O(nodes x tracks) per put; as tlook_field_set */
-static void tlook_put(tree_node_t *r, uint8_t lp, tval_t v)
+/* The node's `transition-property`, as transition_read() reads it: the row it names, which a patch moves over the time and
+ * curve in `*ms` and `*curve` (the `transition-duration`, else the state role's, on its curve); LP__N for none a look moves. */
+/* @cost O(1) per node; as transition_read */
+static uint8_t tlook_transition(ctx_t *context, lumiv_t node, uint16_t *ms, uint8_t *curve)   // namecheck: ok tlook_ is this file's prefix
 {
-    if (lp != TLP_BG && lp != TLP_TEXT && lp != TLP_BG_OPA) return;   /* DARKEN and GROW are read off the track at draw */
-    uint8_t own = lp == TLP_BG ? LP_BG : lp == TLP_TEXT ? LP_TEXT : LP_BG_OPA;
-    look_value_t value = { .num = v.num };
-    if (TLOOK_COLOUR[lp]) value.color = v.color;
-    look_track_t *over = record_get_look(r) ? tlook_own_track(s_tree.look[record_get_look(r) - 1], own) : NULL;
-    if (over) over->base = value;
-    if (over && (over->flags & LT_DRAWN)) return;
-    if (lp == TLP_TEXT && (r->state & TST_OWN_COLOR)) tree_tint_children(r, v.color);   /* a button that states a `color`: its caption keeps it, as the object's label does, and what is under it inherits the button's */
-    else tlook_field_set(r, own, value);
-}
-
-/* The document's `transition_property`, as apply_transition() reads it: the one property, its time and the state role's curve. */
-static void tlook_transition(ctx_t *c, tlook_t *l, lumiv_t node)
-{
-    lumiv_t prop = P(c, node, LUMIK_TRANSITION_PROPERTY), ms = P(c, node, LUMIK_TRANSITION_DURATION);
-    if (!lumiv_ok(prop)) return;
-    lv_style_prop_t named;
+    lumiv_t property = P(context, node, LUMIK_TRANSITION_PROPERTY);
+    if (!lumiv_ok(property)) return LP__N;
+    uint8_t row;
     int32_t span;
     lumilang_motion_t role = trig_state_motion();
-    if (!transition_read(c, prop, ms, role, &named, &span) || role.ms <= 0 || span <= 0) return;
-    l->eases = true;
-    tlook_nat(l)->ease_ms = (uint16_t) span;
-    tlook_nat(l)->ease_curve = (uint8_t) role.curve;
-    tlook_nat(l)->ease_lp = named == LV_STYLE_BG_COLOR ? TLP_BG : named == LV_STYLE_TEXT_COLOR ? TLP_TEXT : named == LV_STYLE_BG_OPA ? TLP_BG_OPA : TLP__N;
+    if (!transition_read(context, property, P(context, node, LUMIK_TRANSITION_DURATION), role, &row, &span) || role.ms <= 0 || span <= 0 || row >= LP__N) return LP__N;
+    *ms = (uint16_t) span;
+    *curve = (uint8_t) role.curve;
+    return row;
 }
 
-/* The node's native entries into its kind's table and its document's (its classes' `while` entries in class order,
- * its own, and its `on` motions, read by look_collect() as an object's are) into the scratch lists; 1 + the table, 0 none. */
+/* The built-in kind's state entries first into the scratch list, held, their sets the tree's; how many. */
+/* @cost O(entries) per button or slider; entries <= LOOK_KIND_ENTRY_MAX */
+static uint8_t tlook_kind_entries(ctx_t *context, const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
+{
+    bool slider = record->kind == TK_SLIDER;
+    if ((!slider && record->kind != TK_BUTTON) || !tlook_kind_resolve(context)) return 0;
+    uint16_t first_set = 0;
+    for (uint8_t entry = 0; entry < LOOK_KINDS[slider].first; entry++) first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[entry].n_sets);
+    for (uint8_t entry = 0; entry < LOOK_KINDS[slider].n; entry++) {
+        const uint8_t row = (uint8_t) (LOOK_KINDS[slider].first + entry);
+        if (!trig_grow((void **) &s_scr_entry, &s_cap_scr_entry, s_n_scr_entry, sizeof *s_scr_entry, 4)) return entry;
+        s_scr_entry[s_n_scr_entry++] = (look_entry_t) { .cond = LC_STATE, .state = LOOK_KIND_ENTRIES[row].state, .first_set = first_set,
+                                                        .n_sets = LOOK_KIND_ENTRIES[row].n_sets, .kind = true };
+        first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[row].n_sets);
+    }
+    return LOOK_KINDS[slider].n;
+}
+
+/* The node's entries into the scratch lists: a built-in's first, then its classes' `while` entries in class order, its
+ * own, and its `on` motions, read by look_collect() as an object's are; how many are the built-in's. */
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
 static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (r->kind == TK_BUTTON && record_get_background_opacity(r) <= LV_OPA_MIN) record_set_background(r, token_by_id(LUMIVV_SURFACE_2));   /* the colour a checked fill fades in from, as the object's */
-    if (r->kind == TK_BUTTON) tlook_native();
-    if (r->kind == TK_SLIDER) tlook_native_slider();
     resolve_node_classes(c, node);
     bool base_fill = c->base_fill, colored = false;
     c->base_fill = false;   /* as apply_styles() leaves it: whether a class of the node paints its fill */
@@ -700,32 +610,35 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     }
     look_node_t one = { .image = r->kind == TK_IMAGE, .arc = r->kind == TK_ARC };
     s_n_scr_entry = s_n_scr_set = 0;
+    uint8_t kind_count = tlook_kind_entries(c, r);
     look_collect(c, &one, node);
-    if (s_n_scr_entry && !colored && tree_card(r)) record_set_background(r, TREE_CARD_FILL);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
+    if (s_n_scr_entry > kind_count && !colored && tree_card(r)) record_set_background(r, TREE_CARD_FILL);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
-    return r->kind == TK_SLIDER ? 2 : r->kind == TK_BUTTON;
+    return kind_count;
 }
 
-/* How many native properties a kind's sets name, each marked in `named`. */
-/* @cost O(sets) per node; sets <= TLOOK_KIND_SETS */
-static uint8_t tlook_names(const tlook_kind_t *kind, bool *named)
+/* The rows the scratch entries' sets name into `own_rows`, a document's first in order of first appearance as look_block()
+ * makes its tracks, and with `opacity` the opacity if none names it (a reveal's, tlook_reveal()) and `ease_row` the transitioned row, then the rows only a
+ * built-in names; how many. `*kind` and `*document` have the rows each names, as bits. */
+/* @cost O(entries x sets) per node; sets = the node's sets, the document's and the built-in's; bounded: only a built-in's entries loop their sets, at most LOOK_KIND_ENTRY_MAX of them */
+static uint8_t tlook_own_names(uint8_t *own_rows, bool opacity, uint8_t ease_row, uint16_t *kind, uint16_t *document)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
-    uint8_t n_tracks = 0;
-    for (uint8_t i = 0; kind && i < kind->n_sets; i++)
-        if (!named[kind->set[i].lp]) { named[kind->set[i].lp] = true; n_tracks++; }
-    return n_tracks;
-}
-
-/* The document properties the scratch sets name into `own_lp`, in order of first appearance as look_block() makes its
- * tracks, and with `opacity` the opacity if none names it (a reveal's, tlook_reveal()); how many. */
-/* @cost O(sets) per node; sets = s_n_scr_set, the node's document sets */
-static uint8_t tlook_own_names(uint8_t *own_lp, bool opacity)
-{
-    bool own_named[LP__N] = { false };
+    uint16_t named = 0;
     uint8_t n_own_tracks = 0;
+    *kind = 0;
     for (uint16_t i = 0; i < s_n_scr_set; i++)
-        if (!own_named[s_scr_set[i].lp]) { own_named[s_scr_set[i].lp] = true; own_lp[n_own_tracks++] = s_scr_set[i].lp; }
-    if (opacity && !own_named[LP_OPA]) own_lp[n_own_tracks++] = LP_OPA;
+        if (!(named >> s_scr_set[i].lp & 1u)) { named |= (uint16_t) (1u << s_scr_set[i].lp); own_rows[n_own_tracks++] = s_scr_set[i].lp; }
+    if (opacity && !(named >> LP_OPA & 1u)) { named |= 1u << LP_OPA; own_rows[n_own_tracks++] = LP_OPA; }
+    if (ease_row < LP__N && !(named >> ease_row & 1u)) { named |= (uint16_t) (1u << ease_row); own_rows[n_own_tracks++] = ease_row; }
+    *document = named;
+    for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++) {
+        const look_entry_t *entry = &s_scr_entry[entry_index];
+        for (uint8_t at = 0; entry->kind && at < entry->n_sets; at++) {
+            uint8_t row = s_tree.kind_set[entry->first_set + at].lp;
+            *kind |= (uint16_t) (1u << row);
+            if (!(named >> row & 1u)) { named |= (uint16_t) (1u << row); own_rows[n_own_tracks++] = row; }
+        }
+    }
     return n_own_tracks;
 }
 
@@ -744,17 +657,11 @@ static bool tlook_scr_binds(void)
     return false;
 }
 
-/* Where a block's turn, instance and entries may begin: after its tlook_t, and a native block's tlook_nat_t and tracks. */
-static size_t tlook_head(uint8_t native, uint8_t n_tracks)
-{
-    return native ? sizeof(tlook_t) + offsetof(tlook_nat_t, track) + sizeof(tlook_track_t) * n_tracks : sizeof(tlook_t);
-}
-
 /* The look index of the definition an earlier copy of `r`'s component node reads, the nearest copy first; -1 none. */
 /* @cost O(looks) per record of a component with looks; looks = the blocks built before it */
 static int tlook_share_find(const ctx_t *c, const tree_node_t *r)
 {
-    if (!s_n_scr_entry || !scope_has_definition(c, r->scope)) return -1;
+    if (!s_n_scr_set || !scope_has_definition(c, r->scope)) return -1;   /* a definition holds a set: a block with none is a copy (tlook_share()) */
     for (int at = s_tree.n_look; at-- > 0;) {
         const tlook_t *l = s_tree.look[at];
         const tree_node_t *was = &s_tree.n[l->rec];
@@ -827,14 +734,14 @@ static int tlook_share_definition(const ctx_t *c, const tree_node_t *r)
     return definition >= 0 && tlook_share_same(s_tree.look[definition], c->fs) && tlook_share_begin((uint16_t) definition) ? definition : -1;
 }
 
-/* One zeroed block for that many native tracks, an image's turn, its document tracks and the scratch lists copied in, or,
- * for a copy of the definition at look index `definition` (-1 none), its tlook_share_t; NULL, logged and counted, without memory. */
+/* One zeroed block for an image's turn, its tracks and the scratch lists copied in, or, for a copy of the definition at look
+ * index `definition` (-1 none), its tlook_share_t; NULL, logged and counted, without memory. */
 /* @cost O(bytes) per node; bytes = the block's size */
-static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, int definition, size_t *size)
+static tlook_t *tlook_block(ctx_t *c, uint8_t n_own_tracks, bool turns, int definition, size_t *size)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
     bool scoped = tlook_scoped(c) && tlook_scr_binds();
     size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
-    size_t at_own = (tlook_head(native, n_tracks) + turn + shared - 1) & ~(shared - 1);
+    size_t at_own = (sizeof(tlook_t) + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_track_t) * n_own_tracks + tlook_own_bytes(definition >= 0);
     if (s_tree.n_look == s_tree.cap_look) {
         uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
@@ -868,32 +775,21 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t native, uint8_t n_tracks, uint8_t 
     return l;
 }
 
-/* A native track for each property in `named`, at the record's own paint. */
-/* @cost O(tracks) per node; tracks <= TLP__N */
-static void tlook_native_tracks(tlook_t *l, const tree_node_t *r, const bool *named)
-{
-    for (uint8_t lp = 0; lp < TLP__N; lp++) {
-        if (!named[lp]) continue;
-        tlook_track_t *t = &tlook_nat(l)->track[l->n_tracks++];
-        t->lp = lp;
-        t->owner = -1;
-        t->base = t->drawn = t->to = lp == TLP_BG ? tlook_val(record_get_background(r), 0) : lp == TLP_TEXT ? tlook_val(record_get_color(r), 0) : tlook_val(lv_color_black(), lp == TLP_BG_OPA ? record_get_background_opacity(r) : 0);
-    }
-}
-
-/* A document track for each property in `own_lp`, at the record's own paint; one a record cannot draw is logged and counted. */
+/* A track for each property in `own_rows`, at the record's own paint; one a record cannot draw is logged and counted. */
 /* @cost O(tracks) per node; tracks <= LP__N; bounded: tlook_field() looks up an arc's block only, one search of the hosts */
-static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const uint8_t *own_lp, uint8_t n_own_tracks)
+static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const uint8_t *own_rows, uint8_t n_own_tracks, uint16_t kind, uint16_t document)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
     look_track_t *track = tlook_own_tracks(l);
     for (uint8_t i = 0; i < n_own_tracks; i++) {
-        track[i] = (look_track_t) { .owner = -1, .lp = own_lp[i], .base = tlook_field(r, own_lp[i]) };
-        if (own_lp[i] == LP_OPA) {
+        uint16_t bit = (uint16_t) (1u << own_rows[i]);
+        track[i] = (look_track_t) { .owner = -1, .lp = own_rows[i], .base = tlook_field(r, own_rows[i]),
+                                    .flags = (uint8_t) ((kind & bit ? LT_KIND : 0) | (kind & document & bit ? LT_SHARED : 0)) };
+        if (own_rows[i] == LP_OPA) {
             track[i].base.num = l->opa;
             s_tree.fades |= TREE_FADES;
         }
-        if (own_lp[i] < LP_ROTATE || l->turns || (own_lp[i] == LP_ROTATE && TK_SHAPE_KIND(r->kind))) continue;   /* an image turns and scales by its own transform (tlook_turn_put), a shape turns through its points */
-        if (own_lp[i] == LP_SCALE) {
+        if (own_rows[i] < LP_ROTATE || own_rows[i] >= LP__DOC || l->turns || (own_rows[i] == LP_ROTATE && TK_SHAPE_KIND(r->kind))) continue;   /* an image turns and scales by its own transform (tlook_turn_put), a shape turns through its points */
+        if (own_rows[i] == LP_SCALE) {
             s_tree.fades |= TREE_FADES | TREE_SCALES;   /* another record's scale draws through a layer (tree_draw_layered()) */
             s_layer_dirty = true;   /* a rebuild's carried scale moves no track: the guard reads the new records */
             continue;
@@ -991,62 +887,6 @@ static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
     return !done;
 }
 
-/* The move of track `t`; only a track that moves or waits has one. */
-static tlook_move_t *tlook_move_of(const tlook_t *l, const tlook_track_t *t) { return &tlook_nat(l)->move[t - tlook_nat(l)->track]; }
-
-/* What `t` shows at `now`: its move, or its drawn look. */
-static tval_t tlook_shows(const tlook_t *l, const tlook_track_t *t, uint32_t now)
-{
-    if (!t->tween || !tlook_nat(l)->move) return t->to;
-    const tlook_move_t *move = tlook_move_of(l, t);
-    return tlook_mix(t->lp, move->from, t->to, tlook_at(move, now - move->t0));
-}
-
-/* A native property's frame at `now`: written and the record repainted only when the glass would show it differently; whether it still moves. */
-/* @cost O(nodes x tracks + areas x areas) per property per frame; as tlook_put and tree_invalidate; bounded: the subtree walk runs on a text colour that moved */
-static bool tlook_frame(tlook_t *l, tlook_track_t *t, uint32_t now)
-{
-    tree_node_t *r = &s_tree.n[l->rec];
-    tlook_move_t *move = tlook_nat(l)->move ? tlook_move_of(l, t) : NULL;
-    if (!move) t->tween = t->queued = false;
-    if (t->queued && (int32_t) (now - move->t1) >= 0) {   /* its delay over, a queued move starts from what the last frame drew */
-        move->from = t->drawn;
-        t->to = move->next;
-        move->t0 = move->t1;
-        move->ms = move->next_ms;
-        move->curve = LUMILANG_CURVE_LINEAR;   /* a delayed move is the rest style's */
-        t->queued = false;
-        t->tween = true;
-    }
-    tval_t shows = tlook_shows(l, t, now);
-    bool moving = t->tween && now - move->t0 < move->ms;
-    if (!moving && t->tween) { t->tween = false; shows = t->to; }
-    if (!tlook_same(t->lp, shows, t->drawn)) {
-#if LUMILANG_TEST_COUNTERS
-        if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u lp %u owner %d tween %d queued %d num %d->%d now %d\n", l->rec, t->lp, t->owner, t->tween,
-                                          t->queued, (int) t->drawn.num, (int) t->to.num, (int) shows.num);
-#endif
-        int32_t shrank = t->lp == TLP_GROW && t->drawn.num > shows.num ? t->drawn.num - shows.num : 0;   /* where it was drawn grown */
-        t->drawn = shows;
-        tlook_put(r, t->lp, shows);
-        tree_invalidate(r, shrank);
-    }
-    return moving || t->queued;
-}
-
-/* @cost O(tracks x (nodes x tracks + areas x areas)) per block per pass; tracks <= TLP__N, as tlook_frame */
-static bool tlook_native_frames(tlook_t *l, uint32_t now)
-{
-    bool moving = false;
-    for (uint8_t t = 0; t < l->n_tracks; t++) moving |= tlook_frame(l, &tlook_nat(l)->track[t], now);
-    l->native_moving = moving;
-    if (!moving) {   /* at rest again: the moves' room goes back */
-        free(tlook_nat(l)->move);
-        tlook_nat(l)->move = NULL;
-    }
-    return moving;
-}
-
 /* The heartbeat's looks, and a frame's: every moving block's document looks - its
  * timelines, an entry kept on through `min` let go, each property's frame. */
 /* @cost O(looks x entries x tracks x node_sets + looks x looks x depth x (tracks + depth)) per frame; as look_tick, look_release, look_track_settle, look_frame, tlook_own_write and tlook_layer_guard; bounded: entries <= LOOK_NODE_ENTRIES */
@@ -1064,16 +904,12 @@ static bool tlook_native_frames(tlook_t *l, uint32_t now)
 /* @lv-obj-del PI1 slot_mem,trig_apply,trig_dip,trig_dip_of,trig_disp_gone_cb: lv_obj_get_style_prop lv_obj_set_local_style_prop*2 -> tlook_tick */
 static bool tlook_tick(uint32_t now)
 {
-    bool running = false, native = false;
+    bool running = false;
 #if LUMILANG_TEST_COUNTERS
     uint32_t visits_before = s_look_visits;
 #endif
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
-        if (l->native_moving && !s_tl_native) {
-            native |= tlook_native_frames(l, now);
-            LUMILANG_COUNT(s_look_visits += !l->moving);   /* a look that moves counts once, below */
-        }
         if (!l->moving) continue;
         LUMILANG_COUNT(s_look_visits++);
         bool moving = false, ended = false;
@@ -1093,7 +929,7 @@ static bool tlook_tick(uint32_t now)
     s_look_frames += s_look_visits != visits_before;   /* a frame that ran a look, as look_draw() counts one */
 #endif
     tlook_layer_guard();   /* after the frame's looks are written, before a band allocates their layers */
-    return running || native;
+    return running;
 }
 
 #if LUMILANG_TEST_COUNTERS
@@ -1105,7 +941,7 @@ static size_t tlook_bytes(const tlook_t *l)
     return (size_t) (end - (const char *) l);
 }
 
-/* Test-only: one live tree's look blocks into the counts; their bytes with native moves in flight. */
+/* Test-only: one live tree's look blocks into the counts, and their bytes. */
 /* @cost O(looks) per call; test-only */
 static size_t tlook_tree_debug(tree_t *tree, int *nodes, int *moving)
 {
@@ -1113,9 +949,8 @@ static size_t tlook_tree_debug(tree_t *tree, int *nodes, int *moving)
     tree_t *was = tree_enter(tree);
     for (uint16_t look_index = 0; look_index < s_tree.n_look; look_index++) {
         const tlook_t *look = s_tree.look[look_index];
-        *moving += look->moving || look->native_moving;
+        *moving += look->moving;
         bytes += tlook_bytes(look);
-        if (look->native && tlook_nat(look)->move) bytes += sizeof(tlook_move_t) * look->n_tracks;
     }
     *nodes += s_tree.n_look;
     tree_leave(was);
@@ -1171,20 +1006,22 @@ static void tlook_frames(void)
 
 /* Whether a look turns or scales the image record `r`: one of its document tracks is a turn or a scale. */
 /* @cost O(tracks) per node; tracks <= LP__N */
-static bool tlook_turns(const tree_node_t *r, const uint8_t *own_lp, uint8_t n_own_tracks)
+static bool tlook_turns(const tree_node_t *r, const uint8_t *own_rows, uint8_t n_own_tracks)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
     bool turns = false;
-    for (uint8_t i = 0; r->kind == TK_IMAGE && i < n_own_tracks; i++) turns |= own_lp[i] == LP_ROTATE || own_lp[i] == LP_SCALE;
+    for (uint8_t i = 0; r->kind == TK_IMAGE && i < n_own_tracks; i++) turns |= own_rows[i] == LP_ROTATE || own_rows[i] == LP_SCALE;
     return turns;
 }
 
-/* A block's document looks as lumilang_look.inc's carry keeps a node: entries, sets, tracks, key and signature. */
-/* @cost O(node_sets + entries) per call; as look_sig and tlook_share_take */
+/* A block's document looks as lumilang_look.inc's carry keeps a node: entries, sets, tracks, key and signature. A built-in's
+ * entries and the rows only it names are not carried: a rebuild starts them at the state the new records are in. */
+/* @cost O(node_sets + entries + tracks) per call; as look_sig and tlook_share_take */
 static look_node_t tlook_carried(tlook_t *l)
 {
     const tlook_t *definition = l->shares ? tlook_share_take(l) : l;
-    look_node_t n = { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .track = tlook_own_tracks(l), .n = l->n_own,
-                      .n_tracks = l->n_own_tracks, .key = *tlook_key(l) };
+    look_node_t n = { .entry = tlook_own_entries(definition) + l->kind_count, .set = tlook_own_sets(definition), .track = tlook_own_tracks(l),
+                      .n = (uint8_t) (l->n_own - l->kind_count), .key = *tlook_key(l) };
+    while (n.n_tracks < l->n_own_tracks && (n.track[n.n_tracks].flags & (LT_KIND | LT_SHARED)) != LT_KIND) n.n_tracks++;
     n.sig = look_sig(&n);
     return n;
 }
@@ -1196,7 +1033,7 @@ static void tlook_carry_tree(tree_t *tree)
 {
     tree_t *was = tree_enter(tree);
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
-        if (!s_tree.look[i]->n_own || !*tlook_key(s_tree.look[i])) continue;
+        if (s_tree.look[i]->n_own == s_tree.look[i]->kind_count || !*tlook_key(s_tree.look[i])) continue;
         look_node_t n = tlook_carried(s_tree.look[i]);
         look_carry_add(&n);
     }
@@ -1227,7 +1064,7 @@ static void tlook_carry_going(tree_t *tree)
 /* @cost O(carry + node_sets + tracks) per node; as look_restore and tlook_carried */
 static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
 {
-    if (!l->n_own) return;
+    if (l->n_own == l->kind_count) return;
     uint32_t key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0;
     *tlook_key(l) = key;
     if (!s_n_carry || !key) return;
@@ -1248,10 +1085,10 @@ static lumilang_motion_t tlook_reveal_of(lumiv_t node)
     return lumilang_motion_for(LUMILANG_MOTION_REVEAL, lumilang_theme_cfg()->display, 0);
 }
 
-/* Whether a record needs no look block: no native looks, no document ones, its stated opacity whole and no reveal. */
-static bool tlook_unneeded(uint8_t native, lv_opa_t opa, lumilang_motion_t reveal)
+/* Whether a record needs no look block: no built-in looks, no document ones, its stated opacity whole, no reveal and no transition. */
+static bool tlook_unneeded(lv_opa_t opa, lumilang_motion_t reveal, uint8_t ease_row)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
-    return !native && !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms;
+    return !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms && ease_row >= LP__N;
 }
 
 /* The heartbeat samples from now on. */
@@ -1269,6 +1106,34 @@ static void tlook_move(tlook_t *l)
 {
     l->moving = true;
     tlook_run();
+}
+
+/* The transitioned property's track moves on to a patched value: from what is drawn to the track's new base over the
+ * transition's time, from where it stands. */
+/* @cost O(looks) per patched value; as tlook_move */
+static void tlook_ease(tlook_t *look, look_track_t *track, look_value_t shown)   // namecheck: ok tlook_ is this file's prefix
+{
+    track->tw_from = track->drawn = shown;
+    track->tw_t0 = lv_tick_get();
+    track->tw_ms = look->ease_ms;
+    track->tw_curve = (uint8_t) look->ease_curve;
+    track->tw_fin = 0;
+    track->flags |= LT_TWEEN | LT_DRAWN;
+    tlook_move(look);
+}
+
+/* After a patch the stated `opacity` is read again: what is drawn where no opacity look is on, and what that look moves from. */
+/* @cost O(classes + areas x areas) per patch; as tree_key and tree_invalidate */
+static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
+{
+    lv_opa_t opa = tlook_stated_opacity(c, lumiv_at_scope(c->doc, r->node, r->scope));
+    if (opa == l->opa) return;
+    l->opa = opa;
+    s_tree.fades |= TREE_FADES;
+    look_track_t *t = tlook_own_track(l, LP_OPA);
+    if (t && l->ease_ms && l->ease_row == LP_OPA && !(t->flags & LT_DRAWN)) tlook_ease(l, t, t->base);
+    if (t) t->base.num = opa;
+    tree_invalidate(r, 0);
 }
 
 /* @req UI-35 `reveal`: the record's first appearance, its opacity track moving in from nothing to its own opacity, the
@@ -1290,203 +1155,57 @@ static void tlook_reveal(tlook_t *l, const tree_node_t *r, lumilang_motion_t m)
     tlook_move(l);
 }
 
-/* The record's native looks, then its document's, into one block; a record that states an `opacity` or reveals gets one too. */
+/* The record's built-in looks, then its document's, into one block; a record that states an `opacity` or reveals gets one too. */
 /* @cost O(classes x items x keys + sets + carry) per node; as tlook_scratch, tlook_turns and tlook_restore */
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lv_opa_t opa = tlook_stated_opacity(c, node);
-    uint8_t native = tlook_scratch(c, r, node);
+    uint8_t kind_count = tlook_scratch(c, r, node);
     lumilang_motion_t reveal = tlook_reveal_of(node);
-    if (tlook_unneeded(native, opa, reveal)) return;
-    bool named[TLP__N] = { false };
-    uint8_t own_lp[LP__N], n_tracks = tlook_names(native ? &s_tl_kind[native - 1] : NULL, named), n_own_tracks = tlook_own_names(own_lp, reveal.ms != 0);
+    uint16_t ease_ms = 0;
+    uint8_t ease_curve = 0, ease_row = tlook_transition(c, node, &ease_ms, &ease_curve);
+    if (tlook_unneeded(opa, reveal, ease_row)) return;
+    uint8_t own_rows[LP__N], n_own_tracks;
+    uint16_t kind, document;
+    n_own_tracks = tlook_own_names(own_rows, reveal.ms != 0, ease_row, &kind, &document);
     size_t bytes = 0;
-    tlook_t *l = tlook_block(c, native, n_tracks, n_own_tracks, tlook_turns(r, own_lp, n_own_tracks), tlook_share_definition(c, r), &bytes);
+    tlook_t *l = tlook_block(c, n_own_tracks, tlook_turns(r, own_rows, n_own_tracks), tlook_share_definition(c, r), &bytes);
     if (!l) return;
     l->rec = (uint16_t) (r - s_tree.n);
     s_tree.look[s_tree.n_look++] = l;   /* ahead of tlook_restore(): a copy's tlook_share_take() finds itself by r->look */
     if (!s_tree_showing) s_tree.page = 0;   /* as tree_block_add */
     record_set_look(r, s_tree.n_look);
-    l->native = native;
+    l->kind_count = kind_count;
+    l->ease_ms = ease_ms;
+    l->ease_row = ease_row & 15u;
+    l->ease_curve = ease_curve & 7u;
     l->fresh = true;
     l->opa = opa;
     s_tree.fades |= opa < LV_OPA_MAX;
-    tlook_native_tracks(l, r, named);
-    tlook_own_tracks_make(c, l, r, own_lp, n_own_tracks);
+    tlook_own_tracks_make(c, l, r, own_rows, n_own_tracks, kind, document);
     tlook_restore(l, c, node);
     tlook_listen(r);
-    if (l->n_tracks) tlook_transition(c, l, node);
     if (reveal.ms) tlook_reveal(l, r, reveal);
     tlook_frames();   /* a snap owed to a forced frame is handed to it too */
     for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++)
         if (s_scr_entry[entry_index].cond == LC_BIND || s_scr_entry[entry_index].cond == LC_CHANGE) r->flags |= TF_DYN;
 #if LUMILANG_TEST_COUNTERS
-    if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOKBYTES rec %u kind %u bytes %u native %u/%u/%u own %u/%u/%u moving +%u\n", l->rec, r->kind, (unsigned) bytes,
-                                      native ? TLOOK_KIND_ENTRIES : 0, native ? s_tl_kind[native - 1].n_sets : 0, l->n_tracks, l->n_own, (unsigned) s_n_scr_set,
-                                      l->n_own_tracks, (unsigned) (sizeof(tlook_move_t) * l->n_tracks));
+    if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOKBYTES rec %u kind %u bytes %u entries %u/%u sets %u tracks %u\n", l->rec, r->kind, (unsigned) bytes,
+                                      (unsigned) l->kind_count, l->n_own, (unsigned) s_n_scr_set, l->n_own_tracks);
 #endif
 }
 
-/* The record whose `pressed` a native look reads: itself when it takes a press, else its nearest ancestor that does. */
+/* The states a built-in's looks read: its own checked and disabled, and `pressed` while the press is on the record it goes
+ * to: itself when it takes one (or is a scrolling button), else its nearest ancestor that does. The document's looks read
+ * the record's control's states instead (tlook_look_states): a button in a card answers for the card. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
-static bool tlook_pressed(const tree_node_t *r)
+static uint8_t tlook_kind_states(const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
-    for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (tree_answers(r) || (r->kind == TK_BUTTON && record_scrolls(r))) return (int) (r - s_tree.n) == s_tree.press;
-    return false;
+    uint8_t states = record->state & (TST_CHECKED | TST_DISABLED);
+    for (const tree_node_t *at = record; at; at = at->parent == TREE_NONE ? NULL : &s_tree.n[at->parent])
+        if (tree_answers(at) || (at->kind == TK_BUTTON && record_scrolls(at))) return (int) (at - s_tree.n) == s_tree.press ? states | TST_PRESSED : states;
+    return states;
 }
-
-/* The topmost native entry at or below `below` that holds and names `lp`; -1 the record's own. */
-/* @cost O(entries x sets) per call; entries <= TLOOK_KIND_ENTRIES, sets <= TLOOK_KIND_SETS */
-static int tlook_owner(const tlook_t *l, uint8_t lp, int below, const tlook_set_t **set)
-{
-    const tlook_kind_t *kind = tlook_kind(l);
-    for (int i = below - 1; kind && i >= 0; i--) {
-        const tlook_entry_t *en = &kind->entry[i];
-        if (!(tlook_nat(l)->holds & (1u << i))) continue;
-        for (uint8_t k = 0; k < en->n_sets; k++)
-            if (kind->set[en->first_set + k].lp == lp) { *set = &kind->set[en->first_set + k]; return i; }
-    }
-    *set = NULL;
-    return -1;
-}
-
-/* Room for the record's native moves, kept until the last of them ends; false, logged, without memory: the look snaps. */
-static bool tlook_move_room(tlook_t *l)
-{
-    tlook_nat_t *nat = tlook_nat(l);
-    if (nat->move) return true;
-    size_t bytes = sizeof(tlook_move_t) * l->n_tracks;
-    nat->move = lumilang_malloc(bytes);
-    if (!nat->move) {
-        LUMILOG(W, 201, "tree POC: no memory for a native look's move (%u bytes); it is shown at once", (unsigned) bytes);
-        return false;
-    }
-    memset(nat->move, 0, bytes);
-    return true;
-}
-
-/* Whether a native entry for `state` holds. */
-/* @cost O(entries) per call; entries <= TLOOK_KIND_ENTRIES */
-static bool tlook_holds(const tlook_t *l, uint8_t state)
-{
-    const tlook_kind_t *kind = tlook_kind(l);
-    for (uint8_t k = 0; kind && k < TLOOK_KIND_ENTRIES; k++)
-        if (kind->entry[k].state == state && (tlook_nat(l)->holds & (1u << k))) return true;
-    return false;
-}
-
-/* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lumilang_refresh_now()'s, ahead of a
- * forced frame): every native move's frame; with the last of them over, the animation ends on this pass. */
-/* @cost O(trees x looks x tracks x (nodes x tracks + areas x areas)) per pass; looks = records with a look block, as tlook_native_frames over the trees alive */
-static void tlook_native_pass(lv_anim_t *a, int32_t value)
-{
-    (void) value;
-    bool any = false;
-    uint32_t now = lv_tick_get();
-    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* every tree's, each entered */
-        next = tree->next;
-        if (!tree_live(tree)) continue;
-        tree_t *was = tree_enter(tree);
-        for (uint16_t i = 0; i < s_tree.n_look; i++)
-            if (s_tree.look[i]->native_moving) any |= tlook_native_frames(s_tree.look[i], now);
-        tree_leave(was);
-    }
-    if (any) return;
-    a->repeat_cnt = 1;
-    a->act_time = a->duration;
-}
-
-static void tlook_native_done(lv_anim_t *a)
-{
-    (void) a;
-    s_tl_native = false;
-}
-
-/* A native move starts: sampled by one animation of LVGL's while any runs; with no memory for it, by the heartbeat. */
-/* @cost O(looks) per call; as tree_timer_run */
-static void tlook_native_move(tlook_t *l)
-{
-    l->native_moving = true;
-    tlook_frames();
-    if (s_tl_native) return;
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, &s_tl_native);
-    lv_anim_set_custom_exec_cb(&a, tlook_native_pass);
-    lv_anim_set_deleted_cb(&a, tlook_native_done);
-    lv_anim_set_values(&a, 0, 1000);   /* a value new on every pass, so each one is run */
-    lv_anim_set_duration(&a, 1000);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_early_apply(&a, false);
-    s_tl_native = lv_anim_start(&a) != NULL;
-    if (!s_tl_native) s_tree_looks.timer_run();
-}
-
-/* Entry `owner` has `t` now, as LVGL makes a style transition: none where the two looks are equal, a snap where the
- * property has no transition or the block is not on the glass yet; a move from what the last frame drew, at once or -
- * what is in flight running on meanwhile - once its delay is over. */
-/* @cost O(entries x sets) per owner change; as tlook_owner */
-static void tlook_retime(tlook_t *l, tlook_track_t *t, int owner, uint32_t now)
-{
-    const tlook_set_t *s = NULL;
-    tval_t to = t->base;
-    if (owner >= 0 && tlook_owner(l, t->lp, owner + 1, &s) == owner) to = s->to;
-    uint16_t ms, delay;
-    uint8_t curve;
-    tlook_timing(l, t->lp, tlook_holds(l, TST_PRESSED), &ms, &delay, &curve);
-    t->owner = (int8_t) owner;
-    if (!l->fresh && tlook_same(t->lp, t->queued ? tlook_move_of(l, t)->next : t->to, to)) return;
-    if (l->fresh || !ms || trig_state_motion().ms == 0 || !tlook_move_room(l)) {
-        t->tween = t->queued = false;   /* a snap: the next frame puts `to` */
-        t->to = to;
-        return;
-    }
-    tlook_move_t *move = tlook_move_of(l, t);
-    if (delay) {
-        move->next = to;
-        move->t1 = now + delay;
-        move->next_ms = ms;
-        t->queued = true;
-        tlook_native_move(l);
-        return;
-    }
-    move->from = t->drawn;
-    t->to = to;
-    move->t0 = now;
-    move->ms = ms;
-    move->curve = curve;
-    t->tween = true;
-    t->queued = false;
-    tlook_native_move(l);
-}
-
-/* After any native entry turned: each property's owner again, a move where it changed. */
-/* @cost O(tracks x entries x sets) per condition change; as tlook_owner and tlook_frame */
-static void tlook_resolve(tlook_t *l, uint32_t now)
-{
-    for (uint8_t i = 0; i < l->n_tracks; i++) {
-        tlook_track_t *t = &tlook_nat(l)->track[i];
-        const tlook_set_t *s;
-        int owner = tlook_owner(l, t->lp, TLOOK_KIND_ENTRIES, &s);
-        if (owner != t->owner) tlook_retime(l, t, owner, now);
-        if (!t->tween && !t->queued) tlook_frame(l, t, now);   /* a snap is put now; a move's first frame is the next pass */
-    }
-}
-
-/* The native track of the property a document look names, or NULL. */
-/* @cost O(tracks) per call; tracks <= TLP__N */
-static tlook_track_t *tlook_under(tlook_t *l, uint8_t lp)
-{
-    uint8_t native = lp == LP_BG ? TLP_BG : lp == LP_TEXT ? TLP_TEXT : lp == LP_BG_OPA ? TLP_BG_OPA : TLP__N;
-    if (lp == LP_TEXT && (s_tree.n[l->rec].state & TST_OWN_COLOR)) return NULL;   /* its native text colour is what it hands down (tlook_put), not its own field */
-    for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (tlook_nat(l)->track[i].lp == native) return &tlook_nat(l)->track[i];
-    return NULL;
-}
-
-/* Whether a native look shows on the track: an entry has it, or a move runs or waits. */
-static bool tlook_native_on(const tlook_track_t *under) { return under && (under->owner >= 0 || under->tween || under->queued); }
 
 /* A patch always writes these fields: a radius, a text colour that is not an image's tint, and a fill with its opacity
  * where the record's classes state a `background-color` (`filled`), as patch_repaint() hands each to look_patched(). */
@@ -1495,37 +1214,22 @@ static bool tlook_patch_writes(const tree_node_t *r, uint8_t lp, bool filled)
     return lp == LP_RADIUS || (lp == LP_TEXT && r->kind != TK_IMAGE) || (filled && (lp == LP_BG || lp == LP_BG_OPA));
 }
 
-/* The record's new own under a native track: its base, and where no look shows or a move runs back to the record's own, that too. */
-static void tlook_native_rebase(const tlook_t *l, tlook_track_t *under, bool under_on, uint8_t lp, look_value_t field)
-{
-    under->base = lp == LP_BG_OPA ? tlook_val(lv_color_black(), field.num) : tlook_val(field.color, 0);
-    if (!under_on) under->drawn = under->to = under->base;
-    else if (under->owner < 0) *(under->queued ? &tlook_move_of(l, under)->next : &under->to) = under->base;   /* a move back to the record's own: its new own */
-}
-
-/* What a native track drew, as the document property's style value. */
-static look_value_t tlook_native_shows(const tlook_track_t *under, uint8_t lp)
-{
-    look_value_t native = { .num = 0 };
-    if (lp == LP_BG_OPA) native.num = under->drawn.num;
-    else native.color = under->drawn.color;
-    return native;
-}
-
 /* One field after a patch; see tlook_rebase(). */
-/* @cost O(tracks + nodes x tracks) per field; as tlook_own_track, tlook_under and tlook_field_set */
+/* @cost O(tracks + nodes x tracks) per field; as tlook_own_track and tlook_field_set */
 static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp, bool filled)
 {
     look_track_t *over = tlook_own_track(l, lp);
-    tlook_track_t *under = tlook_under(l, lp);
-    if (!over && !under) return;
-    bool over_on = over && (over->flags & LT_DRAWN), under_on = tlook_native_on(under), looked = over_on || under_on;
-    look_value_t field = tlook_field(r, lp), native = under_on ? tlook_native_shows(under, lp) : (look_value_t) { .num = 0 };
-    look_value_t shows = over_on ? over->drawn : native;
+    if (!over) return;
+    bool looked = over->flags & LT_DRAWN;
+    look_value_t field = tlook_field(r, lp), shows = looked ? over->drawn : field;
     if (looked && !tlook_patch_writes(r, lp, filled) && look_same(lp, field, shows)) return;
-    if (under) tlook_native_rebase(l, under, under_on, lp, field);
-    if (over) over->base = under_on ? native : field;
-    if (looked) tlook_field_set(r, lp, shows);   /* the look over the patch, as look_patched() keeps it */
+    look_value_t was = over->base;
+    over->base = field;
+    if (looked) tlook_field_set(r, over, shows);   /* the look over the patch, as look_patched() keeps it */
+    else if (l->ease_ms && l->ease_row == lp && !l->fresh && !look_same(lp, was, field)) {
+        tlook_field_set(r, over, was);   /* the glass still shows the old, which moves to the new */
+        tlook_ease(l, over, was);
+    }
 }
 
 /* The record's own paint read again (a patch may have written it): where a field no longer shows the look over it, it
@@ -1548,16 +1252,6 @@ static void arc_look_rebase(tree_node_t *record, bool held)
     if (record->kind == TK_ARC && !held && record_get_look(record)) tlook_rebase(record, false);
 }
 
-/* A native state turned at `now`. */
-/* @cost O(tracks x entries x sets) per turn; as tlook_resolve */
-static void tlook_want(tlook_t *l, uint8_t entry, bool on, uint32_t now)
-{
-    uint8_t bit = (uint8_t) (1u << entry);
-    if (on == ((tlook_nat(l)->holds & bit) != 0)) return;
-    tlook_nat(l)->holds ^= bit;
-    tlook_resolve(l, now);
-}
-
 /* After a record's document entries were read at `now`: a block new to the glass shows each property's owner at once;
  * else, where an entry turned, lumilang_look.inc finds the owners and the moves; the heartbeat runs what moves or waits out a `min`. */
 /* @cost O(tracks x node_sets + entries) per call; as look_track_settle and tlook_own_write; bounded: tlook_own_put's shape and image terms reach the rotate and scale tracks only */
@@ -1565,7 +1259,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
 {
     bool moving = false;
     for (uint8_t i = 0; (l->fresh || turned) && i < n->n_tracks; i++) {
-        moving |= look_track_settle(n, &n->track[i], l->fresh && !l->carried, now);   /* snapped, as a node new to the glass; a carried one moves on */
+        moving |= look_track_settle(n, &n->track[i], l->fresh && (!l->carried || (n->track[i].flags & (LT_KIND | LT_SHARED)) == LT_KIND), now);   /* snapped, as a node new to the glass; a carried one's document looks move on, a built-in's own rows start at their state */
         tlook_own_flush(l, n, &n->track[i]);
     }
     for (uint8_t entry_index = 0; entry_index < n->n; entry_index++) {   /* look_release()'s test inline */
@@ -1575,68 +1269,51 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     if (moving) tlook_move(l);
 }
 
-/* As a state turns on a record whose colour looks hide its native recolour (tlook_filtered): the transition LVGL makes
- * starts from the filter's clear value, so the track stands there. */
-/* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
-static void tlook_darken_clear(tlook_t *l)
+/* A block's built-in rows stand at their owner's look at once, no move played: it is new to the glass. */
+/* @cost O(tracks x node_sets + nodes x tracks) per call; as look_track_settle and tlook_own_write; bounded: the subtree walk runs on a text colour that moved */
+static void tlook_snap(tlook_t *look)   // namecheck: ok tlook_ is this file's prefix
 {
-    bool hidden = l->native && tlook_filtered(l);
-    for (uint8_t i = 0; hidden && i < l->n_tracks; i++) {
-        tlook_track_t *t = &tlook_nat(l)->track[i];
-        if (t->lp != TLP_DARKEN) continue;
-        t->to.num = 0;
-        t->tween = t->queued = false;
-        t->drawn = t->to;
+    if (!look->kind_count) return;
+    look_node_t node = tlook_open(look);
+    uint32_t now = lv_tick_get();
+    for (uint8_t at = 0; at < node.n_tracks; at++) {
+        if (!(node.track[at].flags & LT_KIND)) continue;
+        look_track_settle(&node, &node.track[at], true, now);
+        tlook_own_flush(look, &node, &node.track[at]);
     }
 }
 
-/* The record's native tracks once its document's looks are written for the states it is in now. A local write stops
- * the property's transition on the object (lv_obj_set_local_style_prop()): a native property a document look shows
- * stands at its owner's look, unmoving, and so does the recolour a colour look hides. */
-/* @cost O(tracks x (entries x sets + nodes x tracks)) per call; tracks <= TLP__N, as tlook_owner and tlook_put; bounded: tlook_own_track reads at most LP__N tracks, and the subtree walk runs on a text colour that moved */
-static void tlook_native_land(tlook_t *l, tree_node_t *r)
+/* One block's entries against the states it is in: a built-in's own, a document's only when its states `moved`; a fresh block's
+ * built-in entries stand there, its document entries stood in tlook_binds(). */
+/* @cost O(entries x tracks x node_sets) per block; as look_want and look_track_settle; bounded: entries <= LOOK_NODE_ENTRIES */
+static void tlook_block_states(tlook_t *l, uint8_t states, bool moved, uint32_t now)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
-    bool filtered = tlook_filtered(l);
-    for (uint8_t i = 0; l->n_own && i < l->n_tracks; i++) {
-        tlook_track_t *t = &tlook_nat(l)->track[i];
-        uint8_t own = t->lp == TLP_BG ? LP_BG : t->lp == TLP_TEXT ? LP_TEXT : t->lp == TLP_BG_OPA ? LP_BG_OPA : LP__N;
-        const look_track_t *over = own < LP__N ? tlook_own_track(l, own) : NULL;
-        const tlook_set_t *set = NULL;
-        if (!(t->lp == TLP_DARKEN ? filtered : over && (over->flags & LT_DRAWN))) continue;
-        t->owner = (int8_t) tlook_owner(l, t->lp, TLOOK_KIND_ENTRIES, &set);
-        t->to = set ? set->to : t->base;
-        t->tween = t->queued = false;
-        t->drawn = t->to;
-        tlook_put(r, t->lp, t->drawn);   /* the document look's base */
+    look_node_t n = tlook_open(l);
+    n.states = states;
+    uint8_t kind_states = l->kind_count ? tlook_kind_states(&s_tree.n[l->rec]) : 0;
+    bool any = false;
+    for (uint8_t k = 0; k < n.n; k++) {   /* as look_state_moved() reads them */
+        look_entry_t *en = &n.entry[k];
+        if (en->kind && l->fresh) en->holds = en->wants = (kind_states & en->state) != 0;
+        else if (en->kind) any |= look_want(&n, en, (kind_states & en->state) != 0, now);
+        else if (l->fresh || !moved) continue;
+        else if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
+        else if (en->cond == LC_BIND) any |= look_want(&n, en, tlook_state_holds(l, &n, en), now);
     }
+    if (l->fresh || moved || any) tlook_own_resolve(l, &n, any, now);
 }
 
 /* Every record's state entries against its states now (a press, a patch of disabled or checked, tree_state_set()). */
-/* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_want and look_track_settle; bounded: entries <= LOOK_NODE_ENTRIES, a record's document entries read only when its states moved */
+/* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_block_states */
 static void tlook_states(uint32_t now)
 {
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
-        tree_node_t *r = &s_tree.n[l->rec];
-        uint8_t state = (uint8_t) (r->state | (tlook_pressed(r) ? TST_PRESSED : 0));
-        const tlook_kind_t *kind = tlook_kind(l);
-        tlook_darken_clear(l);
-        for (uint8_t k = 0; kind && k < TLOOK_KIND_ENTRIES; k++) tlook_want(l, k, (state & kind->entry[k].state) != 0, now);
-        uint8_t states = tlook_look_states(r);
-        if (l->n_own && (l->fresh || states != l->states)) {
-            look_node_t n = tlook_open(l);
-            n.states = states;
-            bool any = false;
-            for (uint8_t k = 0; k < n.n && !l->fresh; k++) {   /* as look_state_moved() reads them; a fresh block's stood in tlook_binds() */
-                look_entry_t *en = &n.entry[k];
-                if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
-                else if (en->cond == LC_BIND) any |= look_want(&n, en, tlook_state_holds(l, &n, en), now);
-            }
-            tlook_own_resolve(l, &n, any, now);
-        }
+        uint8_t states = l->n_own > l->kind_count ? tlook_look_states(&s_tree.n[l->rec]) : 0;   /* only a document's entries read them */
+        bool moved = states != l->states;
+        if (l->n_own && (l->fresh || l->kind_count || moved)) tlook_block_states(l, states, moved, now);
         l->states = states;
         l->fresh = l->carried = false;
-        tlook_native_land(l, &s_tree.n[l->rec]);
     }
 }
 
@@ -1648,7 +1325,7 @@ static void tlook_trigger(const tree_node_t *pressed, uint8_t cond)
     uint32_t now = lv_tick_get();
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
-        if (!l->n_own || tlook_control(&s_tree.n[l->rec]) != pressed) continue;
+        if (l->n_own == l->kind_count || tlook_control(&s_tree.n[l->rec]) != pressed) continue;
         look_node_t n = tlook_open(l);
         bool played = false;
         for (uint8_t k = 0; k < n.n; k++) {
@@ -1688,6 +1365,7 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
         bool any = false;
         for (uint8_t k = 0; k < n.n; k++) {
             look_entry_t *en = &n.entry[k];
+            if (en->kind) continue;   /* a built-in's stand in tlook_states() */
             if ((en->cond == LC_BIND && en->names_state) || (l->fresh && en->cond == LC_STATE)) n.states = tlook_look_states(r);   /* live: this pass may have moved the record's state before tlook_states() */
             if (l->fresh) look_stand(c, &n, en, now);
             else if (en->cond == LC_BIND || en->cond == LC_CHANGE) any |= look_eval(&n, en, c, now);
