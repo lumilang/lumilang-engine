@@ -669,7 +669,7 @@ static void paint_linear_row(const paint_frame_t *frame, int32_t column, int32_t
 /* The four rows a horizontal ramp repeats on (a row's phase, row & 3: `rows` holds phase p's `count` pixels at rows[p * count]),
  * made in one sweep: each column's ramp colour once, then its four roundings. Rows of the same phase are the same pixels. */
 /* @cost O(count) per call; count <= 800 */
-static void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_t count, uint16_t *rows)
+static inline void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_t count, uint16_t *rows)
 {
     int32_t round_by[16], red = 0, green = 0, blue = 0, held = -1;
     for (int32_t slot = 0; slot < 16; slot++) round_by[slot] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[slot] * 16 + 8 : 128;
@@ -687,7 +687,7 @@ static void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_
 
 /* The roots the clip (box columns x1..x2, rows y1..y2) reaches, capped at `reach`: `*lo` and how many; 0 where a table
  * does not pay for itself against the pixels (no grain: four colours a root for each of the four row phases). */
-static int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *lo)
+static inline int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *lo)
 {
     const int32_t dx1 = 2 * x1 - (frame->width - 1), dx2 = 2 * x2 - (frame->width - 1);
     const int32_t dy1 = 2 * y1 - (frame->height - 1), dy2 = 2 * y2 - (frame->height - 1);
@@ -713,7 +713,7 @@ static int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1, int32_
 
 /* The scratch a table of `roots` roots takes: three 16-bit channels a root, and with no grain four 16-bit colours more, with grain
  * the grain's offsets of its 32 levels at each column phase, twice (red and blue; green's) after them. */
-static size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 14u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
+static inline size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 14u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
 
 /* One root's ramp colour, its channels in 5-6-5 units with eight fraction bits. */
 PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root, int32_t *red, int32_t *green, int32_t *blue)
@@ -725,7 +725,7 @@ PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root
  * grain the channels of each root are made now; else the four colours of each root are made for a row phase when a row of it
  * is first drawn. */
 /* @cost O(roots) per draw; roots <= 800 */
-static void paint_radial_open(paint_frame_t *frame, void *scratch, int32_t lo, int32_t roots, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+static inline void paint_radial_open(paint_frame_t *frame, void *scratch, int32_t lo, int32_t roots, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
     frame->radial = scratch;
     frame->radial_lo = lo;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-134
-"""The paint kernel's one transient block (a horizontal ramp's row, width x 2 B, kept for the four rows of a dither pass) may be refused.
+"""The paint kernel's one transient block (a horizontal ramp's four rows, width x 8 B, made once a draw and kept for the rows of its dither passes) may be refused.
 
     python3 lumilang/test_paint_alloc.py [--keep DIR]
 
@@ -62,7 +62,7 @@ def check(size, dpi, keep):
         doc, state = scratch / "d.lumi.json", scratch / "s.json"
         document(doc)
         state.write_text(json.dumps([{"v": step * 2} for step in range(32)]))
-        block = width * 2
+        block = width * 8   # four rows of width x 2 B
         normal = scratch / "normal.png"
         refused = scratch / "refused.png"
         a = run(doc, state, size, dpi, normal, {"LUMILANG_TEST_LV_WATCH_SIZE": str(block)})
