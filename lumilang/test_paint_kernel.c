@@ -5,6 +5,13 @@
 #include <string.h>
 #include "engine/lumilang_paint_math.h"
 
+static void glow_row(const paint_frame_t *frame, int from, int row, int count, uint8_t *out)   /* the span the kernel leaves clear is 0 */
+{
+    int32_t first, last;
+    memset(out, 0, (size_t) count);
+    paint_glow_row(frame, from, row, count, out, &first, &last);
+}
+
 typedef struct { const char *name; paint_recipe_t recipe; uint16_t stop[3]; uint16_t ink; } kernel_case_t;
 
 #define rgb565(red, green, blue) ((uint16_t) (((red) >> 3) << 11 | ((green) >> 2) << 5 | ((blue) >> 3)))
@@ -53,13 +60,13 @@ int main(void)
             paint_frame_t frame;
             paint_frame_make(&frame, &recipe->recipe, recipe->stop, recipe->ink, width, height);
             for (int y = 0; y < height; y++) paint_row(&frame, 0, y, width, whole + y * width);
-            for (int y = 0; y < height; y++) paint_glow_row(&frame, 0, y, width, glow_whole + y * width);
+            for (int y = 0; y < height; y++) glow_row(&frame, 0, y, width, glow_whole + y * width);
             for (int y = 0; y < height; y++) {   /* each row drawn from a different column: a clip stripe's left edge */
                 int from = (y * 37 + 11) % width;
                 paint_row(&frame, from, y, width - from, cut + y * width + from);
                 paint_row(&frame, 0, y, from, cut + y * width);
-                paint_glow_row(&frame, from, y, width - from, glow_cut + y * width + from);
-                paint_glow_row(&frame, 0, y, from, glow_cut + y * width);
+                glow_row(&frame, from, y, width - from, glow_cut + y * width + from);
+                glow_row(&frame, 0, y, from, glow_cut + y * width);
             }
             bool same = !memcmp(whole, cut, (size_t) width * height * 2) && !memcmp(glow_whole, glow_cut, (size_t) width * height);
             uint32_t hash = 2166136261u;

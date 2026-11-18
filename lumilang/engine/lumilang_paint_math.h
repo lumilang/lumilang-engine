@@ -224,32 +224,52 @@ static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t
 }
 
 /* `count` pixels of row `row`'s glow coverage from column `column`, 0..255 of the node's opacity: the soft profile
- * (1 - q)^2 of q, the squared distance in the ellipse inscribed in the box from its focus (centred across, `at` percent
- * down; it reaches the box's top above and its bottom below). `glow` percent fades out by the ellipse, the rest fills
- * the box. Half pixels, q in 1/2^30 stepped by its exact second difference, so any start column gives the same
- * values. 255 everywhere (a no-op) with no glow. */
+ * (1 - q)^2 of q, the squared distance in the ellipse inscribed in the box from its focus (`at` percent down).
+ * `glow` percent fades out by the ellipse, the rest fills the box. Half pixels, q in 1/2^30 stepped by its exact
+ * second difference, so any start column agrees; 255 with no glow. `*from` .. `*to` is the ellipse's columns
+ * where the margin is 0 (`glow` 100), the only ones written; else all. */
 /* @cost O(count) per call; count <= 800, two divisions a row and none a pixel */
-static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out)
+static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out, int32_t *from,
+                           int32_t *to)
 {
-    const int32_t glow = frame->recipe->light.glow, height = frame->height;
+    const int32_t glow = frame->recipe->light.glow, height = frame->height, width = frame->width;
+    *from = 0;
+    *to = count;
     if (!glow) {
         memset(out, 255, (size_t) count);
         return;
     }
     const int32_t focus = (2 * height * (frame->recipe->light.at ? frame->recipe->light.at : 50) + 50) / 100;
-    const int32_t down = 2 * row + 1 - focus, across = 2 * column - (frame->width - 1);
+    const int32_t down = 2 * row + 1 - focus;
     const uint32_t reach = (uint32_t) (down < 0 ? focus : 2 * height - focus);   /* >= 1: a row lies inside its box */
-    const uint32_t wide = (1u << 30) / ((uint32_t) frame->width * (uint32_t) frame->width);
-    uint32_t distance = (uint32_t) down * (uint32_t) down * ((1u << 30) / (reach * reach)) + (uint32_t) across * (uint32_t) across * wide;
+    const uint32_t wide = (1u << 30) / ((uint32_t) width * (uint32_t) width);
+    const uint32_t vertical = (uint32_t) down * (uint32_t) down * ((1u << 30) / (reach * reach));
+    const uint8_t outside = (uint8_t) (255 - 255 * glow / 100);   /* the coverage where the ellipse is not */
+    /* the columns with distance < 1 << 30: |2 c - (width - 1)| squared times `wide` stays under what the row leaves */
+    int32_t first = 0, last = -1;   /* box columns, inclusive */
+    if (vertical < 1u << 30 && wide) {
+        const int32_t half = (int32_t) lumim_isqrt(((1u << 30) - vertical - 1) / wide);
+        first = (width - half) >> 1;   /* ceil((width - 1 - half) / 2) */
+        last = (width - 1 + half) >> 1;
+    }
+    int32_t start = first - column, stop = last + 1 - column;   /* this call's indexes */
+    start = start < 0 ? 0 : start > count ? count : start;
+    stop = stop < start ? start : stop > count ? count : stop;
+    if (outside) {   /* the margin is a coverage of its own: written, and the caller's span stays whole */
+        memset(out, outside, (size_t) start);
+        memset(out + stop, outside, (size_t) (count - stop));
+    } else {
+        *from = start;
+        *to = stop;
+    }
+    const int32_t across = 2 * (column + start) - (width - 1);
+    uint32_t distance = vertical + (uint32_t) across * (uint32_t) across * wide;
     uint32_t step = (uint32_t) (4 * across + 4) * wide;   /* to the next column; wraps as the exact difference does */
-    for (int32_t index = 0; index < count; index++, distance += step, step += 8 * wide) {
-        int32_t soft = 0;
-        if (distance < 1u << 30) {   /* inside the ellipse */
-            const int32_t inside = 4096 - (int32_t) (distance >> 18);
-            soft = (inside * inside + 32768) >> 16;
-            soft = soft > 255 ? 255 : soft;
-        }
-        out[index] = (uint8_t) (255 - (255 - soft) * glow / 100);
+    for (int32_t index = start; index < stop; index++, distance += step, step += 8 * wide) {
+        const int32_t inside = 4096 - (int32_t) (distance >> 18);
+        int32_t soft = (inside * inside + 32768) >> 16;
+        soft = soft > 255 ? 255 : soft;
+        out[index] = (uint8_t) (glow == 100 ? soft : 255 - (255 - soft) * glow / 100);
     }
 }
 
