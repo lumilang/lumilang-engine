@@ -727,7 +727,7 @@ static inline int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1,
 #define PAINT_RADIAL_LUT_G 80
 #define PAINT_RADIAL_GRAIN_WORDS (128 * 3 + PAINT_RADIAL_LUT_RB * 2 + PAINT_RADIAL_LUT_G)
 
-/* The scratch a table of `roots` roots takes: three 16-bit channels a root, and with no grain four 16-bit colours more, with grain
+/* The scratch a table of `roots` roots takes: with no grain four 16-bit colours a root, with grain three 16-bit channels a root and
  * the grain's offsets of its 32 levels at each column phase, twice (red and blue; green's) after them. */
 static inline size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 8u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
 
@@ -738,7 +738,7 @@ PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root
 }
 
 /* Takes `scratch` (paint_radial_bytes) as the table for the `roots` roots from `lo`, the box rectangle x1, y1, x2, y2. With
- * grain the channels of each root are made now; else the four colours of each root are made for a row phase when a row of it
+ * grain the channels of each root are made now; else the four colours of each root are made, from the ramp, for a row phase when a row of it
  * is first drawn. */
 /* @cost O(roots) per draw; roots <= 800 */
 static inline void paint_radial_open(paint_frame_t *frame, void *scratch, int32_t lo, int32_t roots, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
@@ -773,8 +773,8 @@ static inline void paint_radial_open(paint_frame_t *frame, void *scratch, int32_
     }
 }
 
-/* No grain: each root's four colours, one for each column phase, on a row whose phase is `phase` (row & 3), after the roots'
- * channels. A channel (0 to its 5-6-5 maximum, eight fraction bits) plus the threshold, which is under 256, carries into the
+/* No grain: each root's four colours, one for each column phase, on a row whose phase is `phase` (row & 3), each made from the root's
+ * ramp colour (no channels are kept: 8 B a root, not 14). A channel (0 to its 5-6-5 maximum, eight fraction bits) plus the threshold, which is under 256, carries into the
  * level above or not: the same pixel as paint_pack(), which this range never needs to clamp. */
 /* @cost O(roots) per call, four of them a draw's pass */
 static __attribute__((noinline)) void paint_radial_phase(paint_frame_t *frame, int32_t phase)
@@ -959,7 +959,7 @@ PAINT_PIXEL_PART void paint_radial_walk(paint_frame_t *frame, int32_t column, in
     paint_radial_ctx_t ctx = { NULL, NULL, NULL, NULL, NULL, NULL, 0 };
     paint_radial_span(frame, column, row, count, &dy, &start, &stop);
     const int16_t *table = paint_radial_tables(frame, row, grain, &ctx);
-    const int32_t stride = grain ? 3 : 4;   /* the entry's 16-bit words: a grain row's channels, else the four colours after them */
+    const int32_t stride = grain ? 3 : 4;   /* the entry's 16-bit words: a grain row's channels, else its four colours */
     paint_radial_tails(out, column, start, stop, count, table + stride * (frame->radial_n - 1), &ctx, grain);   /* the entry past `reach` is the ramp's end */
     if (stop > start) paint_radial_sweep(out, column, frame->width, dy, column + start, column + stop - 1, table - stride * frame->radial_lo, stride, &ctx, grain);
 }
