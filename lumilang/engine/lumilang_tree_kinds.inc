@@ -834,7 +834,7 @@ static void tree_hosts_cut(uint16_t from)
     for (uint16_t i = from; i < s_tree_kinds.count; i++) {
         if (s_tree_kinds.host[i].kind == TK_SHAPES) tree_group_free(s_tree_kinds.host[i].group);
         else if (s_tree_kinds.host[i].kind == TK_INPUT) input_record_gone(s_tree_kinds.host[i].hosted);   /* controls: a field's typing may carry over */
-        else if (s_tree_kinds.host[i].kind == TK_ARC || s_tree_kinds.host[i].kind == TK_TOGGLE) {   /* an arc's sweep, a toggle's slide and ease stop with it */
+        else if (s_tree_kinds.host[i].kind == TK_ARC) {   /* an arc's sweep stops with it */
             lv_anim_delete(s_tree_kinds.host[i].hosted, NULL);
             free(s_tree_kinds.host[i].hosted);
         } else {
