@@ -535,6 +535,7 @@ static int node_link(luminode_stream_t *b, frame_t *f, uint16_t h, int key)
     if (!n) return 0;
     b->doc->n++;
     luminode_set_ky(n, (unsigned) key);
+    b->doc->keys_seen |= (uint16_t) (key == LUMIK_TRANSITION_PROPERTY ? LUMINODE_SEEN_TRANSITION : 0u);
     luminode_set_mt(n, (b->have_key && b->key_esc ? LUMINODE_F_KEY_ESC : 0u) | (f ? 0u : LUMINODE_F_LAST));
     if (f) f->prev = h;
     return 1;

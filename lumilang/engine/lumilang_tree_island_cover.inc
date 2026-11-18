@@ -273,19 +273,6 @@ static uint8_t tree_walk_mark(lumiv_t member, int kind)
     return lumiv_ok(lumiv_val(member)) ? (key == LUMIK_BIND ? TREE_BIND_IGNORED : TREE_STRIP_CLAIM) : 0;
 }
 
-/* Whether any node of the document carries member `key`, a class's, a `when` patch's or a node's own: one pass over the node chunks, so
- * a document that states none reads none per node (TREE_TRANSITIONS). A packed point's x in the key bits can match: the mark then only costs the read. */
-/* @cost O(nodes) per document walk; nodes <= LUMINODE_MAX_NODES */
-static bool tree_walk_states(const luminode_doc_t *doc, unsigned key)
-{
-    for (uint16_t chunk = 0; (uint32_t) chunk * LUMINODE_NODE_CHUNK < doc->n; chunk++) {
-        uint16_t count = (uint16_t) LV_MIN((uint32_t) LUMINODE_NODE_CHUNK, doc->n - (uint32_t) chunk * LUMINODE_NODE_CHUNK);
-        for (uint16_t at = 0; at < count; at++)
-            if (luminode_ky(&doc->node[chunk][at]) == key) return true;
-    }
-    return false;
-}
-
 /* Node `node`'s own keys, in its instance's scope: its kind, -1 for none of the table's, TK_SPACER for
  * build_placeholder()'s card, whose keys no record reads. `*marks`: what they mark the document for. */
 /* @cost O(keys x keys + classes x keys) per node; as tree_walk_key and tree_walk_paints */
@@ -328,7 +315,7 @@ static uint8_t tree_walk_document(ctx_t *c, lumiv_t doc, lumiv_t root)
 {
     uint8_t marks = 0;
     uint16_t scope = c->fs;
-    if (tree_walk_states(doc.d, LUMIK_TRANSITION_PROPERTY)) marks |= TREE_TRANSITIONS;
+    if (doc.d->keys_seen & LUMINODE_SEEN_TRANSITION) marks |= TREE_TRANSITIONS;   /* the parser noted one: a document that states none reads none per node */
     tree_walk(c, root, &marks);
     LUMIV_FOREACH(layer, lumiv_get(doc, LUMIK_LAYERS)) {
         lumiv_t top = lumiv_get(layer, LUMIK_ROOT);
