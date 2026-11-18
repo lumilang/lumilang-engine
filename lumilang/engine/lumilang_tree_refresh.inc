@@ -86,6 +86,9 @@ static void tree_paint_area(const tree_node_t *record, int32_t grow, lv_area_t *
     lv_area_increase(area, grow, grow);
 }
 
+enum { TREE_SEEN_MAX = 4, TREE_SEEN_MIN_PX = 8192 };   /* rectangles a fill is drawn or repainted in, at most; the smallest area worth the cover walk */
+static int tree_seen(uint16_t at, lv_area_t *list);
+
 /* A record's paint area repainted, the copies holding it stale. */
 /* @cost O(tracks + areas x areas) per call; as tree_paint_area and tree_inv */
 static void tree_invalidate(const tree_node_t *record, int32_t grow)
@@ -95,6 +98,24 @@ static void tree_invalidate(const tree_node_t *record, int32_t grow)
     if (s_tree.copy_count) s_tree_compose.copy_touch((uint16_t) (record - s_tree.n));   /* compose: the copies holding it are stale */
     s_tree_inv_at = (uint16_t) (record - s_tree.n);   /* the area's record, whose ancestors may hide it (tree_hider() asks each again) */
     tree_inv(&area);
+}
+
+/* A record's own fill colour moved: its paint area repainted less what a later opaque record hides (tree_seen(): at most TREE_SEEN_MAX
+ * rectangles, none when all of it is hidden), as the draw of the fill leaves the same pixels out. Only a pure change of the fill's colour is
+ * told this way; a record moved, resized, hidden or faded repaints all it can show (tree_invalidate()). */
+/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate */
+static void tree_invalidate_fill(const tree_node_t *record, int32_t grow)
+{
+    lv_area_t seen[TREE_SEEN_MAX];
+    const lv_display_t *d = surface_display();
+    tree_paint_area(record, grow, &seen[0]);
+    if (lv_area_get_size(&seen[0]) < TREE_SEEN_MIN_PX || s_tree.copy_count || (d && d->inv_p + TREE_SEEN_MAX > TREE_INV_MAX / 2)) {   /* a crowded list is joined into one box: the whole area */
+        tree_invalidate(record, grow);
+        return;
+    }
+    s_tree_inv_at = (uint16_t) (record - s_tree.n);
+    const int count = tree_seen((uint16_t) (record - s_tree.n), seen);
+    for (int one = 0; one < count; one++) tree_inv(&seen[one]);
 }
 
 /* looks: `area` as record `r`'s transform layer draws it at `scale` (of LV_SCALE_NONE), or with `back` the part of

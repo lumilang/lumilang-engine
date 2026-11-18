@@ -1,0 +1,38 @@
+{
+ "lumilang": 1,
+ "id": "occlusion_faded",
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "style": {
+   "background-color": "#101820"
+  },
+  "children": [
+   {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": {
+     "background-color": "#204060",
+     "gradient-to": "#a06020",
+     "gradient-direction": "to-bottom",
+     "fill-grain": 6
+    },
+    "children": [
+     {
+      "type": "box",
+      "width": "60%",
+      "height": "50%",
+      "style": {
+       "background-color": "#ffffff",
+       "opacity": 50
+      }
+     }
+    ],
+    "padding": "4mm"
+   }
+  ],
+  "padding": "6mm"
+ }
+}

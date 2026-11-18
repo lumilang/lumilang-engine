@@ -1,0 +1,199 @@
+{
+ "lumilang": 1,
+ "id": "oracle_scepticf",
+ "root": {
+  "type": "col",
+  "width": "fill",
+  "height": "fill",
+  "padding": "2mm",
+  "gap": "2mm",
+  "style": {
+   "background-color": "bg"
+  },
+  "children": [
+   {
+    "type": "row",
+    "width": "fill",
+    "height": "48%",
+    "gap": "2mm",
+    "children": [
+     {
+      "type": "box",
+      "width": "48%",
+      "height": "fill",
+      "style": {
+       "background-color": "surface-1"
+      },
+      "while": [
+       {
+        "state": "{d < -15}",
+        "repeat": -1,
+        "duration": 450,
+        "background-color": "danger"
+       }
+      ],
+      "children": [
+       {
+        "type": "button",
+        "id": "kb",
+        "at": [
+         50,
+         50
+        ],
+        "width": "60%",
+        "height": "40%",
+        "text": "k",
+        "style": {
+         "background-color": "#305070"
+        },
+        "on": {
+         "tap": {
+          "emit": "k"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "type": "box",
+      "width": "48%",
+      "height": "fill",
+      "style": {
+       "background-color": "surface-1"
+      },
+      "while": [
+       {
+        "state": "{d < -15}",
+        "repeat": -1,
+        "duration": 450,
+        "background-color": "danger"
+       }
+      ],
+      "children": [
+       {
+        "type": "box",
+        "at": [
+         50,
+         50
+        ],
+        "width": "60%",
+        "height": "60%",
+        "style": {
+         "background-color": "#305070"
+        },
+        "while": [
+         {
+          "state": "{d < -15}",
+          "scale": {
+           "to": 60,
+           "duration": 300
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "row",
+    "width": "fill",
+    "height": "48%",
+    "gap": "2mm",
+    "children": [
+     {
+      "type": "box",
+      "width": "48%",
+      "height": "fill",
+      "style": {
+       "background-color": "surface-1"
+      },
+      "while": [
+       {
+        "state": "{d < -15}",
+        "repeat": -1,
+        "duration": 450,
+        "background-color": "danger"
+       }
+      ],
+      "children": [
+       {
+        "type": "button",
+        "id": "ko",
+        "at": [
+         50,
+         50
+        ],
+        "width": "70%",
+        "height": "70%",
+        "text": "k",
+        "style": {
+         "background-color": "#304030"
+        },
+        "while": [
+         {
+          "state": "pressed",
+          "background-color": "accent",
+          "duration": [
+           60,
+           240
+          ]
+         }
+        ],
+        "on": {
+         "tap": {
+          "emit": "k"
+         }
+        },
+        "children": [
+         {
+          "type": "box",
+          "at": [
+           50,
+           50
+          ],
+          "width": "130%",
+          "height": "130%",
+          "style": {
+           "background-color": "#406040"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "box",
+      "width": "48%",
+      "height": "fill",
+      "style": {
+       "background-color": "surface-1"
+      },
+      "while": [
+       {
+        "state": "{d < -15}",
+        "repeat": -1,
+        "duration": 450,
+        "background-color": "danger"
+       }
+      ],
+      "children": [
+       {
+        "type": "box",
+        "at": [
+         50,
+         50
+        ],
+        "width": "60%",
+        "height": "60%",
+        "style": {
+         "background-color": "#305070"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
