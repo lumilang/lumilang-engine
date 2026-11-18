@@ -50,11 +50,7 @@ static lv_color_t paint_color_of(uint16_t pixel)
  * colours repeating by column phase (`repeat` 3, `first` the box column; `phases` their spread forms, made once). A coverage that
  * changes (a glow, a rounded edge) mixes dithered, so its levels never band. */
 
-/* A row of one weight and four colours repeating, over a destination that is often one colour: the colour's share is spread and
- * weighed once a column phase, with the row's ordered threshold added, so a pixel costs the destination's spread, one multiply,
- * a mask and one fold, rounded to the nearest level (the floor LVGL's mix takes is half a level low on every channel). A word of
- * two pixels equal to the word four pixels back, the same phases, has the same result: a flat or ramped ground is mixed once a
- * phase and copied after, and a row of noise, where no word repeats, is mixed straight through. */
+/* The pixels of a word are mixed at the nearest level, not floored (LVGL's floor is half a level low): one multiply and one fold a pixel. */
 typedef uint32_t __attribute__((may_alias)) paint_word_t;
 
 /* The weighed colour `added` over the pixel in the low half of `under`, whose share is `rest` / 32: the pixel, in the low half. */
