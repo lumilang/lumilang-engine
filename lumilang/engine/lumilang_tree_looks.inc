@@ -85,19 +85,19 @@ static const tree_looks_hooks_t s_tree_looks;
 
 static lv_display_t *s_tl_display;   /* the display whose frames sample the looks */
 
-/* The built-in sets: LOOK_KIND_SETS resolved for the theme (tokens, the state roles' times and curves, dpx) once a build, read only
- * after, every built-in entry of every tree reading the same ones. A block freed at rest leaves its slot to this. */
+/* The built-in sets: LOOK_KIND_SETS resolved for the theme (tokens, the state roles' times and curves, dpx), a kind's once a build at
+ * its first control, read only after, every built-in entry of every tree reading the same ones. A block freed at rest leaves its slot to this. */
 static look_set_t s_kind_set[sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS];
-static bool s_kind_stale = true;   /* a build starts: the theme may have moved */
+static uint8_t s_kind_done;   /* a bit per LOOK_KINDS row resolved since the build started: the theme may have moved */
 static tlook_t s_freed_look;       /* in the slot of a block freed at rest: no entries, no tracks, never moving */
 
-/* @cost O(rows) per build; rows = LOOK_KIND_SETS */
-static void tlook_kind_resolve(void)   // namecheck: ok tlook_ is this file's prefix
+/* @cost O(rows) per kind per build; rows = the kind's entries */
+static void tlook_kind_resolve(uint8_t kind, uint16_t first_set)   // namecheck: ok tlook_ is this file's prefix
 {
-    if (!s_kind_stale) return;
-    s_kind_stale = false;
-    look_set_t *set = s_kind_set;
-    for (unsigned entry = 0; entry < sizeof LOOK_KIND_ENTRIES / sizeof *LOOK_KIND_ENTRIES; entry++) {
+    if (s_kind_done & 1u << kind) return;
+    s_kind_done |= (uint8_t) (1u << kind);
+    look_set_t *set = s_kind_set + first_set;
+    for (unsigned entry = LOOK_KINDS[kind].first; entry < (unsigned) (LOOK_KINDS[kind].first + LOOK_KINDS[kind].n); entry++) {
         uint16_t in, out;
         uint8_t curve;
         look_role(LOOK_KIND_ENTRIES[entry].state, &in, &out, &curve);
@@ -572,6 +572,7 @@ static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok 
     s_n_scr_entry = (uint16_t) (s_n_scr_entry + count);
     uint16_t first_set = 0;
     for (uint8_t entry = 0; entry < LOOK_KINDS[kind].first; entry++) first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[entry].n_sets);
+    tlook_kind_resolve(kind, first_set);
     for (uint8_t entry = 0; entry < count; entry++) {
         const uint8_t row = (uint8_t) (LOOK_KINDS[kind].first + entry);
         s_scr_entry[entry] = (look_entry_t) { .cond = LC_STATE, .state = LOOK_KIND_ENTRIES[row].state, .first_set = first_set,
@@ -1208,7 +1209,6 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     uint8_t ease_curve = 0, ease_row = tlook_transition(c, node, &ease_ms, &ease_curve);
     if (tlook_unneeded(r, opa, reveal, ease_row)) return;
     uint8_t kind_count = tlook_kind_entries(r);
-    tlook_kind_resolve();
     uint8_t own_rows[LP__N], n_own_tracks;
     uint16_t kind, document;
     n_own_tracks = tlook_own_names(own_rows, reveal.ms != 0, ease_row, &kind, &document);
@@ -1348,7 +1348,6 @@ static void tlook_make(tree_node_t *record, bool fresh)   // namecheck: ok tlook
         l->kind_count = kind_count;
         l->opa = LV_OPA_COVER;
         l->fresh = fresh;   /* a toggle's: its next tlook_states() snaps it to the state it has now, the one it turns from */
-        tlook_kind_resolve();
         tlook_own_tracks_make(&context, l, record, own_rows, n_own_tracks, kind, document);
         tlook_frames();
     }

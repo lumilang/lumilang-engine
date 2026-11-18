@@ -89,11 +89,11 @@ static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
 /* The toggle's `value` read, from its build (the state is set at once) or from a patch (the toggle turned where it
  * differs, as patch_toggle_value() sets an object's state). */
 /* @cost O(names + looks x entries x tracks) per read; as tree_toggle_reading and tree_toggle_turn */
-static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node, bool built)
+static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node, bool patched)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);
     if (!lumiv_ok(value)) return;
     bool on = tree_toggle_reading(c, value);
-    if (built && state_binding(value)) tree_toggle_turn(at, on);
-    else if (!built && on) s_tree.n[at].state |= TST_CHECKED;
+    if (patched && state_binding(value)) tree_toggle_turn(at, on);
+    else if (!patched && on) s_tree.n[at].state |= TST_CHECKED;
 }

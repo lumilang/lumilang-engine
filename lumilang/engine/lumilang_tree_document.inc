@@ -888,7 +888,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     tree_control_patch(c, at, node);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
     arc_look_rebase(r, held);
-    if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) {
+    if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node, true)) {
         moved = true;
         tlook_wake(r);   /* a built-in's state moved: its block, if it has none */
     }
@@ -1153,7 +1153,7 @@ static bool tree_whole(ctx_t *c, bool layered, lumiv_t doc, lumiv_t root, bool r
         tree_reason_once("doc", "no-root");
         return false;
     }
-    s_kind_stale = true;   /* looks: the theme the built-ins' rows read may have moved */
+    s_kind_done = 0;   /* looks: the theme the built-ins' rows read may have moved */
     bool built = tree_build(c, layered, root, tree_walk_document(c, doc, root));
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;

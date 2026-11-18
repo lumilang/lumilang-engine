@@ -100,7 +100,7 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node, const lumiv_t
     if (tree_action_fires(lumiv_get(on, LUMIK_TAP))) r->flags |= TF_TAP;     /* values: a `set` to write or a verb to report */
     if (tree_action_fires(lumiv_get(on, LUMIK_HOLD))) r->flags |= TF_HOLD;
     tree_input_read(c, r, node);
-    tree_states(c, r, node);
+    tree_states(c, r, node, false);
     tlook_collect(c, r, node);
     if (r->kind == TK_INPUT) return tree_field_build(c, (uint16_t) (r - s_tree.n), node);   /* controls: a field's block, its look */
     return r->kind != TK_TOGGLE || tree_toggle_build(c, (uint16_t) (r - s_tree.n), node);   /* controls: its block, its state */
