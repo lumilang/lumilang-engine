@@ -201,7 +201,7 @@ def levels(scratch):
             draw(scratch, flat, "level0_want", "240x240")
             # the full image draws a plain `gradient-to` with the kernel, banded; an image without fills leaves it to LVGL's drawer: the same ramp, a level apart at most
             near, far = png_rgb(scratch / "level0.png", 240, 240), png_rgb(scratch / "level0_want.png", 240, 240)
-            apart = sum(1 for p, q in zip(near, far) if abs(p - q) > 17)   # two levels of red or blue; a rounded corner's edge is cut by the kernel's mask, not LVGL's
+            apart = sum(1 for kernel_level, lvgl_level in zip(near, far) if abs(kernel_level - lvgl_level) > 17)   # two levels of red or blue; a rounded corner's edge is cut by the kernel's mask, not LVGL's
             if apart > len(near) // 100:
                 fail("an image built without fills does not draw a fill's node as its near colour and gradient-to")
     if drawn == full:
@@ -223,11 +223,11 @@ def translucent(scratch):
             total = count = 0.0
             for y in range(0, size, 3):
                 for x in range(0, size, 3):
-                    t = (y if direction == "to-bottom" else x) / (size - 1)
+                    along = (y if direction == "to-bottom" else x) / (size - 1)
                     base = (y * size + x) * 3
                     for channel, scale in ((0, 31 / 255), (1, 63 / 255), (2, 31 / 255)):
                         under = ground[channel] * scale
-                        ideal = under + (255 * t * scale - under) * 0.62
+                        ideal = under + (255 * along * scale - under) * 0.62
                         step = (rgb[base + channel] >> (2 if channel == 1 else 3))
                         total += step - ideal
                         count += 1
