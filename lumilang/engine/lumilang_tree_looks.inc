@@ -101,33 +101,30 @@ static tval_t tlook_mix(uint8_t lp, tval_t from, tval_t to, int32_t p)
     return v;
 }
 
-/* The tree's built-in sets: LOOK_KIND_SETS resolved once for the theme the tree is built in (tokens, the state roles'
- * times and curves, dpx) and read only after, every built-in entry of the tree reading the same ones; false, logged,
- * without memory. */
-/* @cost O(rows) per tree; rows = LOOK_KIND_SETS */
-static bool tlook_kind_resolve(ctx_t *context)   // namecheck: ok tlook_ is this file's prefix
+/* The built-in sets: LOOK_KIND_SETS resolved for the theme (tokens, the state roles' times and curves, dpx) once a build, read only
+ * after, every built-in entry of every tree reading the same ones. A block freed at rest leaves its slot to this. */
+static look_set_t s_kind_set[sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS];
+static bool s_kind_stale = true;   /* a build starts: the theme may have moved */
+static tlook_t s_tlook_gone;       /* in the slot of a block freed at rest: no entries, no tracks, never moving */
+
+/* @cost O(rows) per build; rows = LOOK_KIND_SETS */
+static void tlook_kind_resolve(void)   // namecheck: ok tlook_ is this file's prefix
 {
-    if (s_tree.kind_set) return true;
-    s_tree.kind_set = lumilang_calloc(sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS, sizeof *s_tree.kind_set);
-    if (!s_tree.kind_set) {
-        LUMILOG(W, 201, "tree POC: no memory for the built-in looks (%u bytes); a button or slider is drawn without them", (unsigned) sizeof LOOK_KIND_SETS);
-        context->rep->ignored_props++;
-        return false;
-    }
-    look_set_t *set = s_tree.kind_set;
+    if (!s_kind_stale) return;
+    s_kind_stale = false;
+    look_set_t *set = s_kind_set;
     for (unsigned entry = 0; entry < sizeof LOOK_KIND_ENTRIES / sizeof *LOOK_KIND_ENTRIES; entry++) {
         uint16_t in, out;
         uint8_t curve;
         look_role(LOOK_KIND_ENTRIES[entry].state, &in, &out, &curve);
         for (uint8_t at = 0; at < LOOK_KIND_ENTRIES[entry].n_sets; at++, set++) {
-            const look_kind_set_t *data = &LOOK_KIND_SETS[set - s_tree.kind_set];
+            const look_kind_set_t *data = &LOOK_KIND_SETS[set - s_kind_set];
             *set = (look_set_t) { .lp = data->row, .ms_in = in, .ms_out = out, .curve = curve };
             if (data->source == LK_COLOUR) set->to.color = lv_color_hex(data->value);
             else if (data->source == LK_TOKEN) set->to.color = token_by_id((int) data->value);
             else set->to.num = data->source == LK_DPX ? LUMILANG_PX(lv_dpx((int32_t) data->value)) : (int32_t) data->value;
         }
     }
-    return true;
 }
 
 /* ---- a document's looks: lumilang_look.inc's entries, sets and tracks, written to a record ---- */
@@ -555,7 +552,7 @@ static tlook_t *tlook_share_take(tlook_t *l)
 static look_node_t tlook_open(tlook_t *l)
 {
     const tlook_t *definition = l->shares ? tlook_share_take(l) : l;
-    return (look_node_t) { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .kind_set = s_tree.kind_set,
+    return (look_node_t) { .entry = tlook_own_entries(definition), .set = tlook_own_sets(definition), .kind_set = s_kind_set,
                            .track = tlook_own_tracks(l), .n = l->n_own, .n_tracks = l->n_own_tracks, .kind_count = (uint8_t) l->kind_count,
                            .image = s_tree.n[l->rec].kind == TK_IMAGE };
 }
@@ -565,6 +562,7 @@ static look_node_t tlook_open(tlook_t *l)
 /* @cost O(1) per node; as transition_read */
 static uint8_t tlook_transition(ctx_t *context, lumiv_t node, uint16_t *ms, uint8_t *curve)   // namecheck: ok tlook_ is this file's prefix
 {
+    if (!(s_tree.marks & TREE_TRANSITIONS)) return LP__N;   /* no node or class of the document states one */
     lumiv_t property = P(context, node, LUMIK_TRANSITION_PROPERTY);
     if (!lumiv_ok(property)) return LP__N;
     uint8_t row;
@@ -578,10 +576,10 @@ static uint8_t tlook_transition(ctx_t *context, lumiv_t node, uint16_t *ms, uint
 
 /* The built-in kind's state entries first into the scratch list, held, their sets the tree's; how many. */
 /* @cost O(entries) per button or slider; entries <= LOOK_KIND_ENTRY_MAX */
-static uint8_t tlook_kind_entries(ctx_t *context, const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
+static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
     bool slider = record->kind == TK_SLIDER;
-    if ((!slider && record->kind != TK_BUTTON) || !tlook_kind_resolve(context)) return 0;
+    if (!slider && record->kind != TK_BUTTON) return 0;
     uint16_t first_set = 0;
     for (uint8_t entry = 0; entry < LOOK_KINDS[slider].first; entry++) first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[entry].n_sets);
     for (uint8_t entry = 0; entry < LOOK_KINDS[slider].n; entry++) {
@@ -610,7 +608,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     }
     look_node_t one = { .image = r->kind == TK_IMAGE, .arc = r->kind == TK_ARC };
     s_n_scr_entry = s_n_scr_set = 0;
-    uint8_t kind_count = tlook_kind_entries(c, r);
+    uint8_t kind_count = tlook_kind_entries(r);
     look_collect(c, &one, node);
     if (s_n_scr_entry > kind_count && !colored && tree_card(r)) record_set_background(r, TREE_CARD_FILL);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
@@ -634,7 +632,7 @@ static uint8_t tlook_own_names(uint8_t *own_rows, bool opacity, uint8_t ease_row
     for (uint16_t entry_index = 0; entry_index < s_n_scr_entry; entry_index++) {
         const look_entry_t *entry = &s_scr_entry[entry_index];
         for (uint8_t at = 0; entry->kind && at < entry->n_sets; at++) {
-            uint8_t row = s_tree.kind_set[entry->first_set + at].lp;
+            uint8_t row = LOOK_KIND_SETS[entry->first_set + at].row;
             *kind |= (uint16_t) (1u << row);
             if (!(named >> row & 1u)) { named |= (uint16_t) (1u << row); own_rows[n_own_tracks++] = row; }
         }
@@ -734,6 +732,49 @@ static int tlook_share_definition(const ctx_t *c, const tree_node_t *r)
     return definition >= 0 && tlook_share_same(s_tree.look[definition], c->fs) && tlook_share_begin((uint16_t) definition) ? definition : -1;
 }
 
+/* The slot of a block freed at rest, for the next block to take; -1 none, and always while a page is shown (its blocks are cut by slot). */
+/* @cost O(looks) per block built; looks = the slots */
+static int tlook_hole(void)   // namecheck: ok tlook_ is this file's prefix
+{
+    for (int at = 0; !s_tree.page && at < s_tree.n_look; at++)
+        if (s_tree.look[at] == &s_tlook_gone) return at;
+    return -1;
+}
+
+/* Block `l` takes a slot, a freed block's or the next, and its record points at it. */
+static void tlook_slot(tlook_t *l)   // namecheck: ok tlook_ is this file's prefix
+{
+    int hole = tlook_hole();
+    uint16_t slot = hole >= 0 ? (uint16_t) hole : s_tree.n_look++;
+    s_tree.look[slot] = l;
+    record_set_look(&s_tree.n[l->rec], (uint16_t) (slot + 1));
+}
+
+/* Whether a built-in's block holds nothing a pure function of its kind's rows and its record's states would not: it moves
+ * nothing, every entry is off and every track stands at its base. */
+/* @cost O(tracks + entries) per call; tracks <= LP__N, entries <= LOOK_KIND_ENTRY_MAX */
+static bool tlook_idle(const tlook_t *l)   // namecheck: ok tlook_ is this file's prefix
+{
+    if (!l->kind_count || l->n_own != l->kind_count || l->moving || l->fresh || l->opa < LV_OPA_MAX || l->ease_ms || l->turns || l->shares) return false;
+    const look_track_t *track = tlook_own_tracks(l);
+    for (uint8_t at = 0; at < l->n_own_tracks; at++)
+        if ((track[at].flags & (LT_KIND | LT_SHARED | LT_DRAWN | LT_TWEEN | LT_HELD)) != LT_KIND) return false;
+    const look_entry_t *entry = tlook_own_entries(l);
+    for (uint8_t at = 0; at < l->kind_count; at++)
+        if (entry[at].holds) return false;
+    return true;
+}
+
+/* Block `index` freed: its record keeps no look until a state moves it again (tlook_wake()); trailing slots left. */
+static void tlook_free(uint16_t index)   // namecheck: ok tlook_ is this file's prefix
+{
+    tlook_t *l = s_tree.look[index];
+    record_set_look(&s_tree.n[l->rec], 0);
+    free(l);
+    s_tree.look[index] = &s_tlook_gone;
+    while (s_tree.n_look && s_tree.look[s_tree.n_look - 1] == &s_tlook_gone) s_tree.n_look--;
+}
+
 /* One zeroed block for an image's turn, its tracks and the scratch lists copied in, or, for a copy of the definition at look
  * index `definition` (-1 none), its tlook_share_t; NULL, logged and counted, without memory. */
 /* @cost O(bytes) per node; bytes = the block's size */
@@ -743,12 +784,13 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t n_own_tracks, bool turns, int defi
     size_t shared = __alignof__(look_entry_t), turn = (turns ? sizeof(tlook_turn_t) : 0) + (scoped ? sizeof(repeat_scope_t) : 0);
     size_t at_own = (sizeof(tlook_t) + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_track_t) * n_own_tracks + tlook_own_bytes(definition >= 0);
-    if (s_tree.n_look == s_tree.cap_look) {
+    int hole = tlook_hole();
+    if (s_tree.n_look == s_tree.cap_look && hole < 0) {
         uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
         tlook_t **more = lumilang_realloc(s_tree.look, sizeof *more * cap);
         if (more) { s_tree.look = more; s_tree.cap_look = cap; }
     }
-    tlook_t *l = s_tree.n_look < s_tree.cap_look ? lumilang_malloc(bytes) : NULL;
+    tlook_t *l = s_tree.n_look < s_tree.cap_look || hole >= 0 ? lumilang_malloc(bytes) : NULL;
     if (!l) {
         LUMILOG(W, 199, "tree POC: no memory for a record's looks (%u bytes); it is drawn without them", (unsigned) bytes);
         c->rep->ignored_props++;
@@ -921,6 +963,7 @@ static bool tlook_tick(uint32_t now)
         }
         l->moving = moving;
         running |= moving;
+        if (!moving && tlook_idle(l)) tlook_free(i);
     }
     for (uint8_t i = 0; s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on) running |= tlook_swap_frame(&s_tree.swap[i], now);
@@ -1085,10 +1128,11 @@ static lumilang_motion_t tlook_reveal_of(lumiv_t node)
     return lumilang_motion_for(LUMILANG_MOTION_REVEAL, lumilang_theme_cfg()->display, 0);
 }
 
-/* Whether a record needs no look block: no built-in looks, no document ones, its stated opacity whole, no reveal and no transition. */
-static bool tlook_unneeded(lv_opa_t opa, lumilang_motion_t reveal, uint8_t ease_row)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
+/* Whether a record needs no look block: no document looks, its stated opacity whole, no reveal and no transition, and a built-in kind's looks off. */
+static bool tlook_unneeded(const tree_node_t *record, uint8_t kind_count, lv_opa_t opa, lumilang_motion_t reveal, uint8_t ease_row)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
-    return !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms && ease_row >= LP__N;
+    /* a built-in at rest in its plain state is a pure function of its kind's rows and its state: nothing is kept until a state moves it (tlook_wake()) */
+    return s_n_scr_entry == kind_count && opa >= LV_OPA_MAX && !reveal.ms && ease_row >= LP__N && !(record->state & (TST_CHECKED | TST_DISABLED));
 }
 
 /* The heartbeat samples from now on. */
@@ -1164,7 +1208,8 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumilang_motion_t reveal = tlook_reveal_of(node);
     uint16_t ease_ms = 0;
     uint8_t ease_curve = 0, ease_row = tlook_transition(c, node, &ease_ms, &ease_curve);
-    if (tlook_unneeded(opa, reveal, ease_row)) return;
+    if (tlook_unneeded(r, kind_count, opa, reveal, ease_row)) return;
+    tlook_kind_resolve();
     uint8_t own_rows[LP__N], n_own_tracks;
     uint16_t kind, document;
     n_own_tracks = tlook_own_names(own_rows, reveal.ms != 0, ease_row, &kind, &document);
@@ -1172,9 +1217,8 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     tlook_t *l = tlook_block(c, n_own_tracks, tlook_turns(r, own_rows, n_own_tracks), tlook_share_definition(c, r), &bytes);
     if (!l) return;
     l->rec = (uint16_t) (r - s_tree.n);
-    s_tree.look[s_tree.n_look++] = l;   /* ahead of tlook_restore(): a copy's tlook_share_take() finds itself by r->look */
+    tlook_slot(l);   /* ahead of tlook_restore(): a copy's tlook_share_take() finds itself by r->look */
     if (!s_tree_showing) s_tree.page = 0;   /* as tree_block_add */
-    record_set_look(r, s_tree.n_look);
     l->kind_count = kind_count;
     l->ease_ms = ease_ms;
     l->ease_row = ease_row & 15u;
@@ -1283,6 +1327,47 @@ static void tlook_snap(tlook_t *look)   // namecheck: ok tlook_ is this file's p
     }
 }
 
+/* A built-in control that has no block, its states moved (a press on it, a patch of `checked` or `disabled`): the block its
+ * looks move in, standing at the plain state it was drawn in. Heap lives only while a look is away from rest. */
+/* @cost O(classes x items x keys + areas x areas) per wake; as tlook_block */
+static void tlook_wake(tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
+{
+    if (record_get_look(record) || (record->kind != TK_BUTTON && record->kind != TK_SLIDER)) return;
+    ctx_t context = doc_ctx(s_tree.doc ? s_tree.doc : s_doc_owned, 0);   /* plain: a built-in kind reads no class */
+    context.rep = &s_report_sink;
+    s_n_scr_entry = s_n_scr_set = 0;
+    uint8_t kind_count = tlook_kind_entries(record);
+    uint8_t own_rows[LP__N];
+    uint16_t kind, document;
+    uint8_t n_own_tracks = tlook_own_names(own_rows, false, LP__N, &kind, &document);
+    size_t bytes = 0;
+    tlook_t *l = tlook_block(&context, n_own_tracks, false, -1, &bytes);
+    if (l) {
+        l->rec = (uint16_t) (record - s_tree.n);
+        tlook_slot(l);
+        l->kind_count = kind_count;
+        l->opa = LV_OPA_COVER;
+        tlook_kind_resolve();
+        tlook_own_tracks_make(&context, l, record, own_rows, n_own_tracks, kind, document);
+        tlook_frames();
+    }
+    look_stop();   /* the scratch the entries were made in */
+}
+
+/* The controls at or under `top` whose press now goes to `top`, woken (a block-less one takes the press look from the block). */
+/* @cost O(subtree) per press change */
+static void tlook_wake_under(uint16_t top)   // namecheck: ok tlook_ is this file's prefix
+{
+    for (uint16_t at = top;;) {
+        tree_node_t *record = &s_tree.n[at];
+        if (!record_get_look(record) && (record->kind == TK_BUTTON || record->kind == TK_SLIDER) && (tlook_kind_states(record) & TST_PRESSED)) tlook_wake(record);
+        if (record->first != TREE_NONE) { at = record->first; continue; }
+        while (at != top && s_tree.n[at].next == TREE_NONE) at = s_tree.n[at].parent;
+        if (at == top) return;
+        at = s_tree.n[at].next;
+    }
+}
+
 /* One block's entries against the states it is in: a built-in's own, a document's only when its states `moved`; a fresh block's
  * built-in entries stand there, its document entries stood in tlook_binds(). */
 /* @cost O(entries x tracks x node_sets) per block; as look_want and look_track_settle; bounded: entries <= LOOK_NODE_ENTRIES */
@@ -1314,6 +1399,7 @@ static void tlook_states(uint32_t now)
         if (l->n_own && (l->fresh || l->kind_count || moved)) tlook_block_states(l, states, moved, now);
         l->states = states;
         l->fresh = l->carried = false;
+        if (tlook_idle(l)) tlook_free(i);
     }
 }
 
@@ -1439,6 +1525,7 @@ static void tree_pressed(int16_t rec)
     if (rec >= 0 && (s_tree.n[rec].state & TST_DISABLED)) rec = -1;   /* LVGL sends a disabled object no press: it never takes the state */
     if (s_tree.press == rec) return;
     s_tree.press = rec;
+    if (rec >= 0) tlook_wake_under((uint16_t) rec);
     tlook_states(lv_tick_get());
 }
 

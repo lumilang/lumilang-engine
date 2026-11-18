@@ -273,9 +273,36 @@ static uint8_t tree_walk_mark(lumiv_t member, int kind)
     return lumiv_ok(lumiv_val(member)) ? (key == LUMIK_BIND ? TREE_BIND_IGNORED : TREE_STRIP_CLAIM) : 0;
 }
 
+/* Whether `member`, a key of a node or of a class's style, states `transition-property`: itself, in a `when` size's patch, or in the
+ * node's own `style`. The document is marked for it (TREE_TRANSITIONS), so a document that states none reads none per node. */
+/* @cost O(keys) per key; keys <= 48, one `when` or `style` level; bounded: the nested loops run for the one member that is a `when` or a `style` */
+static bool tree_walk_transitions(lumiv_t member)
+{
+    int key = lumiv_key(member);
+    lumiv_t value = lumiv_val(member);
+    if (key == LUMIK_TRANSITION_PROPERTY) return lumiv_ok(value);
+    if (key == LUMIK_STYLE && lumiv_is_obj(value)) LUMIV_FOREACH(inner, value)
+        if (tree_walk_transitions(inner)) return true;
+    if (key == LUMIK_WHEN && lumiv_is_obj(value)) LUMIV_FOREACH(size, value)
+        if (lumiv_is_obj(size)) LUMIV_FOREACH(patch, size) if (lumiv_key(patch) == LUMIK_TRANSITION_PROPERTY) return true;
+    return false;
+}
+
+/* Whether a class of `c`'s scope states `transition-property`; each set of classes is read once (`seen`). */
+/* @cost O(classes x keys) per set of classes; as tree_walk_transitions */
+static bool tree_walk_class_transitions(const ctx_t *c, lumiv_t *seen)
+{
+    if (!memcmp(seen, &c->styles, sizeof *seen)) return false;
+    *seen = c->styles;
+    LUMIV_FOREACH(style, c->styles)
+        if (lumiv_is_obj(style)) LUMIV_FOREACH(member, style) if (tree_walk_transitions(member)) return true;
+    return false;
+}
+
 /* Node `node`'s own keys, in its instance's scope: its kind, -1 for none of the table's, TK_SPACER for
  * build_placeholder()'s card, whose keys no record reads. `*marks`: what they mark the document for. */
 /* @cost O(keys x keys + classes x keys) per node; as tree_walk_key and tree_walk_paints */
+static lumiv_t s_walk_styles;   /* the classes the walk last looked for `transition-property` in */
 static TREE_LEAF int tree_walk_own(ctx_t *c, lumiv_t node, uint8_t *marks)
 {
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
@@ -284,9 +311,11 @@ static TREE_LEAF int tree_walk_own(ctx_t *c, lumiv_t node, uint8_t *marks)
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind < 0) return lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type)) ? TK_SPACER : -1;
+    if (!(*marks & TREE_TRANSITIONS) && tree_walk_class_transitions(c, &s_walk_styles)) *marks |= TREE_TRANSITIONS;
     LUMIV_FOREACH(member, node) {
         tree_walk_key(c, member, kind, marks);
         *marks |= tree_walk_mark(member, kind);
+        if (!(*marks & TREE_TRANSITIONS) && tree_walk_transitions(member)) *marks |= TREE_TRANSITIONS;
     }
     if (!(*marks & TREE_BOX_PAINT) && tree_walk_paints(c, node, kind)) *marks |= TREE_BOX_PAINT;
     return kind;
@@ -315,6 +344,7 @@ static uint8_t tree_walk_document(ctx_t *c, lumiv_t doc, lumiv_t root)
 {
     uint8_t marks = 0;
     uint16_t scope = c->fs;
+    s_walk_styles = lumiv_none();
     tree_walk(c, root, &marks);
     LUMIV_FOREACH(layer, lumiv_get(doc, LUMIK_LAYERS)) {
         lumiv_t top = lumiv_get(layer, LUMIK_ROOT);
