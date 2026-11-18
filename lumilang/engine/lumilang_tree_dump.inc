@@ -280,6 +280,13 @@ static repeat_scope_t tree_dump_enter(ctx_t *c, uint16_t at)
     return frame;
 }
 
+/* Whether the finger holds scroller `at` or the sweep it left still moves it: the dump's `settled` is the opposite. */
+/* @cost O(1) per call */
+static bool tree_dump_scrolling(int at)
+{
+    return (s_tree.dragging && s_tree.scroller == at) || lv_anim_get(&s_tree.n[at], tree_sweep_step) != NULL;
+}
+
 /* Record `at`'s own fields of its dump row; not inlined: wasmmeter.py maps a record's @@W line by its calls. */
 /* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
 static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_record_t *row)
@@ -304,11 +311,11 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     static const char *const AXES[] = { "", "x", "y", "xy" };   /* by TF_SCROLL_X | TF_SCROLL_Y */
     row->scroll = AXES[r->flags & (TF_SCROLL_X | TF_SCROLL_Y)];
     row->snap = (record_get_press_kind(r) & TIN_SNAP) ? row->scroll : "";   /* a snapping scroller snaps along each axis it scrolls, as layout sets the object's */
-    if (*row->scroll) {   /* input: where it is, how far it goes and whether a sweep still moves it */
+    if (*row->scroll) {   /* input: where it is, how far it goes and whether a finger or a sweep still moves it */
         tree_dump_axis(r, true, &row->down_at, &row->down_max);
         tree_dump_axis(r, !(r->flags & TF_SCROLL_X), &row->scroll_at, &row->scroll_max);   /* `scroll`'s first axis */
         row->scrollbar = true;
-        row->scrolling = lv_anim_get((void *) r, tree_sweep_step) != NULL;
+        row->scrolling = tree_dump_scrolling(at);
     }
     row->color = r->kind != TK_IMAGE ? tree_dump_color(r, true) : r->parent == TREE_NONE ? s_tree.color : tree_dump_color(&s_tree.n[r->parent], false);   /* an image's is the text colour around it, its tint apart */
     row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent, false);
