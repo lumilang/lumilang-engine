@@ -192,13 +192,7 @@ static bool tree_box_paints(const tree_node_t *record)
 static bool tree_box_ramp(paint_t *ramp, const tree_node_t *record, const tree_paint_t *keys, tree_recolor_t recolor)
 {
     if (tlook_fade(record, record_get_background_opacity(record)) <= LV_OPA_MIN) return false;
-    paint_reset(ramp);
-    ramp->recipe.ramp = keys->ramp == LV_GRAD_DIR_VER ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
-    ramp->recipe.stops = 2;
-    ramp->recipe.flags &= (uint8_t) ~PAINT_DITHER;   /* banded, as LVGL's ramp was */
-    ramp->stop[0] = tree_recolored(record_get_background(record), recolor);
-    ramp->stop[1] = ramp->stop[2] = tree_recolored(keys->ramp_to, recolor);
-    ramp->opacity = record_get_background_opacity(record);
+    paint_ramp_make(ramp, tree_recolored(record_get_background(record), recolor), tree_recolored(keys->ramp_to, recolor), keys->ramp == LV_GRAD_DIR_VER, record_get_background_opacity(record));
     return true;
 }
 #endif
