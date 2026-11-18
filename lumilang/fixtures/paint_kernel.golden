@@ -18,6 +18,10 @@ grid 240x240 709e8145
 streaks 240x240 c2efb0f2
 streaks_v 240x240 b436e35e
 radial_grain 240x240 9be24559
+radial_g2 240x240 55d2137d
+radial_g3_white 240x240 2c038dd8
+radial_g3_black 240x240 421dcf3d
+radial_g1_three 240x240 0911a43e
 radial_plain 240x240 25c92605
 radial_ends 240x240 93328289
 linear_x3 240x240 1e62568d
@@ -52,6 +56,10 @@ grid 466x466 de1b7906
 streaks 466x466 07b55b00
 streaks_v 466x466 f83b2301
 radial_grain 466x466 b51d391d
+radial_g2 466x466 828fc11b
+radial_g3_white 466x466 210a1c52
+radial_g3_black 466x466 aae890a5
+radial_g1_three 466x466 f75f6d43
 radial_plain 466x466 6fe46e75
 radial_ends 466x466 23dd2c6b
 linear_x3 466x466 369460b0
@@ -86,6 +94,10 @@ grid 320x240 59b4cbc5
 streaks 320x240 104daa18
 streaks_v 320x240 f7faccc1
 radial_grain 320x240 6b8399ef
+radial_g2 320x240 aef81d34
+radial_g3_white 320x240 c0e3b68c
+radial_g3_black 320x240 a91b3d9d
+radial_g1_three 320x240 9205ca85
 radial_plain 320x240 58973605
 radial_ends 320x240 48979d94
 linear_x3 320x240 ba406a7d
