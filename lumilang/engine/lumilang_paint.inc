@@ -449,7 +449,7 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
         bool direct = target.base && target.bpp == 2
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
-        if (full_count < PAINT_LEVEL_MIN) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a level table */
+        if (full_count < PAINT_LEVEL_MIN && recipe.grain) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
         lv_opa_t blend;
         paint_scratch_open(&scratch, &frame, &recipe, &target, box, direct, opacity, &blend);
         int32_t rows = paint_rows(layer, &frame, &target, box, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend);
