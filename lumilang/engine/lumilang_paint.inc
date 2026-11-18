@@ -517,28 +517,6 @@ static void paint_ramp_make(paint_t *ramp, lv_color_t from, lv_color_t to, bool 
     ramp->opacity = opacity;
 }
 
-/* `dsc` over `area` as lv_draw_rect() draws it, its horizontal or vertical two-stop ramp drawn by the kernel instead of LVGL's gradient
- * drawer, and what is left (a border, an outline, a shadow) LVGL's. An image that draws no fill leaves the ramp to LVGL. */
-/* @cost O(w x h) per draw; as paint_draw */
-static void paint_rect(lv_layer_t *layer, const lv_draw_rect_dsc_t *dsc, const lv_area_t *area)
-{
-    if (dsc->bg_grad.dir != LV_GRAD_DIR_HOR && dsc->bg_grad.dir != LV_GRAD_DIR_VER) return lv_draw_rect(layer, dsc, area);
-    if (dsc->bg_opa > LV_OPA_MIN) {
-        paint_t ramp;
-        paint_ramp_make(&ramp, dsc->bg_color, dsc->bg_grad.stops[1].color, dsc->bg_grad.dir == LV_GRAD_DIR_VER, dsc->bg_opa);
-        const lv_opa_t layer_opa = layer->opa;
-        layer->opa = LV_OPA_COVER;   /* lv_draw_rect() does not mix the layer's: the caller has, where it does */
-        paint_draw(layer, &ramp, area, dsc->radius);
-        layer->opa = layer_opa;
-    }
-    if (dsc->border_width || dsc->outline_width || dsc->shadow_width) {
-        lv_draw_rect_dsc_t rest = *dsc;
-        rest.bg_opa = LV_OPA_TRANSP;
-        rest.bg_grad.dir = LV_GRAD_DIR_NONE;
-        lv_draw_rect(layer, &rest, area);
-    }
-}
-
 static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
 {
     int32_t number = lumiv_ok(value) ? lumiv_int(value, fallback) : fallback;
@@ -676,7 +654,6 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 typedef struct paint_s paint_t;
 
 /* No kernel to draw a ramp: LVGL's own gradient drawer does. */
-static void paint_rect(lv_layer_t *layer, const lv_draw_rect_dsc_t *dsc, const lv_area_t *area) { lv_draw_rect(layer, dsc, area); }
 
 static bool fill_key(int key) { (void) key; return false; }
 #endif
