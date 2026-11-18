@@ -268,7 +268,14 @@ static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
 }
 
 #if LUMILANG_FILL
-/* A record's fill, in each rectangle of `here` that a later opaque record leaves visible (a kernel fill of some size only: its pixels cost). */
+/* Whether a fill costs enough a pixel for the cover walk to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105). */
+static bool tree_fill_dear(const paint_t *fill)
+{
+    const paint_recipe_t *recipe = &fill->recipe;
+    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || recipe->grain || recipe->light.glow;
+}
+
+/* A record's fill, in each rectangle of `here` that a later opaque record leaves visible (a dear kernel fill of some size only: its pixels cost). */
 /* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_seen */
 static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
                                           const lv_area_t *here)
@@ -277,7 +284,7 @@ static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const 
     lv_area_t seen[TREE_SEEN_MAX];
     int count = 1;
     seen[0] = *here;
-    if (keys && keys->fill && lv_area_get_size(here) >= TREE_SEEN_MIN_PX) count = tree_seen(at, seen);
+    if (keys && keys->fill && tree_fill_dear(keys->fill) && lv_area_get_size(here) >= TREE_SEEN_MIN_PX) count = tree_seen(at, seen);
     for (int one = 0; one < count; one++) {
         layer->_clip_area = seen[one];
         tree_draw_fill(layer, record, box, grow, recolor);
