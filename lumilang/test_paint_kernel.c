@@ -14,8 +14,39 @@ static void glow_row(const paint_frame_t *frame, int from, int row, int count, u
 
 typedef struct { const char *name; paint_recipe_t recipe; uint16_t stop[3]; uint16_t ink; } kernel_case_t;
 
-/* The radial table (a draw's own scratch) and the four rows of a horizontal ramp made in one sweep draw the pixels of the plain
- * rows `whole`: bands of 40 rows over the width and over a stripe, in the pass order the draw uses; returns the differing pixels. */
+/* The radial table, the grain's noise plane (a draw's own scratch, taken as paint_scratch_radial and paint_scratch_grain take it) and the
+ * four rows of a horizontal ramp made in one sweep draw the pixels of the plain rows `whole`, whose grain is computed a pixel: bands of
+ * 40 rows over the width and over a stripe, in the pass order the draw uses; returns the differing pixels, the plane's entries that
+ * are not the computed ones among them. */
+/* The draw's grain plane as paint_scratch_grain takes it (with the colours of its tails where the draw has rows made of them: a radial table,
+ * `radial`, or a flat fill's), or NULL; `*differing` counts the plane's entries that are not the computed ones. */
+static void *plane_make(paint_frame_t *frame, const kernel_case_t *recipe, bool radial, int pixels, long *differing)
+{
+    if (!paint_grain_wanted(frame, radial ? INT32_MAX : pixels)) return NULL;
+    const bool tails = radial || (recipe->recipe.ramp == PAINT_RAMP_FLAT && frame->level_key != PAINT_LEVEL_OFF);
+    void *plane = malloc(paint_grain_bytes(frame, tails));
+    paint_grain_open(frame, plane, tails);
+    for (uint32_t index = 0; index <= frame->grain_mask; index++) {
+        uint8_t computed;
+        paint_grain_slots(frame, index, 1, &computed);
+        *differing += frame->grain_plane[index] != computed;
+    }
+    return plane;
+}
+
+/* The radial table where one pays and the grain has its plane (`*plane`), both as the draw's scratch takes them; the table's block or NULL. */
+static void *tables_make(paint_frame_t *frame, const kernel_case_t *recipe, int x1, int x2, int y0, int y2, void **plane, long *differing)
+{
+    const bool inks = PAINT_WITH_INKS && (recipe->recipe.flags & PAINT_INKS);
+    int32_t first_root, roots = recipe->recipe.ramp == PAINT_RAMP_RADIAL && !inks ? paint_radial_roots(frame, x1, y0, x2, y2, &first_root) : 0;
+    *plane = plane_make(frame, recipe, roots != 0, (x2 - x1 + 1) * (y2 - y0 + 1), differing);
+    if (roots && frame->recipe->grain && !frame->grain_tails) roots = 0;
+    if (!roots) return NULL;
+    void *table = malloc(paint_radial_bytes(frame, roots));
+    paint_radial_open(frame, table, first_root, roots, x1, y0, x2, y2);
+    return table;
+}
+
 static long band_differs(const paint_frame_t *plain, const kernel_case_t *recipe, int width, int x1, int x2, int y0, int y2, const uint16_t *whole,
                          uint16_t *row, uint16_t *rows)
 {
@@ -23,12 +54,8 @@ static long band_differs(const paint_frame_t *plain, const kernel_case_t *recipe
     const bool inks = PAINT_WITH_INKS && (recipe->recipe.flags & PAINT_INKS);
     long differing = 0;
     paint_frame_t frame = *plain;
-    void *scratch = NULL;
-    int32_t lo, roots = recipe->recipe.ramp == PAINT_RAMP_RADIAL && !inks ? paint_radial_roots(&frame, x1, y0, x2, y2, &lo) : 0;
-    if (roots) {
-        scratch = malloc(paint_radial_bytes(&frame, roots));
-        paint_radial_open(&frame, scratch, lo, roots, x1, y0, x2, y2);
-    }
+    void *plane;
+    void *scratch = tables_make(&frame, recipe, x1, x2, y0, y2, &plane, &differing);
     if (recipe->recipe.ramp == PAINT_RAMP_LINEAR_X && !recipe->recipe.mark && !recipe->recipe.grain && !inks) {
         paint_linear_rows(&frame, x1, count, rows);
         for (int y = y0; y <= y2; y++) differing += memcmp(rows + (y & 3) * count, whole + y * width + x1, (size_t) count * 2) != 0;
@@ -39,6 +66,7 @@ static long band_differs(const paint_frame_t *plain, const kernel_case_t *recipe
             for (int x = 0; x < count; x++) differing += row[x] != whole[y * width + x1 + x];
         }
     free(scratch);
+    free(plane);
     return differing;
 }
 
@@ -66,6 +94,10 @@ static const kernel_case_t CASES[] = {
     { "radial",   { PAINT_RAMP_RADIAL, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(250, 220, 120), 0, rgb565(30, 20, 40) }, 0 },
     { "conic3",   { PAINT_RAMP_CONIC, 0, 3, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 30, { 0, 0 }, 0 }, { rgb565(220, 40, 40), rgb565(240, 220, 60), rgb565(40, 60, 220) }, 0 },
     { "grain",    { PAINT_RAMP_FLAT, 0, 1, 0, 12, 5, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(90, 90, 100), 0, rgb565(90, 90, 100) }, 0 },
+    { "grain_down", { PAINT_RAMP_LINEAR_Y, 0, 2, DITHER, 8, 3, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(30, 40, 60), 0, rgb565(180, 200, 220) }, 0 },
+    { "grain_across", { PAINT_RAMP_LINEAR_X, 0, 2, DITHER, 6, 7, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(30, 40, 60), 0, rgb565(180, 200, 220) }, 0 },
+    { "grain_conic", { PAINT_RAMP_CONIC, 0, 3, DITHER, 10, 1, 25, 6, 1, 0, 100, 16, 30, { 0, 0 }, 0 }, { rgb565(220, 40, 40), rgb565(240, 220, 60), rgb565(40, 60, 220) }, 0 },
+    { "grain_lines", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, DITHER, 5, 4, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
     { "lines",    { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
     { "lines_ramp", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_LINES, 2, DITHER, 0, 3, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, rgb565(200, 200, 210) },
     { "dots_ramp", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_DOTS, 2, DITHER, 0, 0, 40, 8, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(30, 60, 50), 0, rgb565(200, 230, 210) }, rgb565(250, 230, 120) },
