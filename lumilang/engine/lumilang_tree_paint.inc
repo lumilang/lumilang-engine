@@ -244,24 +244,38 @@ static uint16_t tree_next_drawn(uint16_t at, bool skip)
     return r->next;
 }
 
-/* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that hold an opaque fill, shown through
- * every ancestor, cut by the boxes above them and inside their rounding. A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
+/* The rectangle a later record `q` hides, in `cut`: it holds an opaque, unfaded box fill, is shown through every ancestor, and its
+ * box lies inside its rounding and every ancestor's box. */
+/* @cost O(depth x tracks) per call; as tlook_fade and tree_cut_up */
+static bool tree_cover_of(const tree_node_t *q, lv_area_t *cut)
+{
+    if (!tree_box_paints(q) || !tree_fill_opaque(q) || (s_tree.fades && tlook_fade(q, LV_OPA_COVER) != LV_OPA_COVER)) return false;
+    const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
+    *cut = (lv_area_t) { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
+    return cut->x2 >= cut->x1 && cut->y2 >= cut->y1 && tree_cut_up(q, cut);
+}
+
+/* Whether `at` or an ancestor is a repeat, whose instances are drawn by index. */
+/* @cost O(depth) per call */
+static bool tree_in_repeat(uint16_t at)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (s_tree.n[at].kind == TK_REPEAT) return true;
+    return false;
+}
+
+/* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that tree_cover_of() says cover it.
+ * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
 /* @cost O(nodes x depth) per call; one pass over the records after `at` */
 static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
 {
     int count = 1;
-    if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count) return count;
-    for (uint16_t up = at; up != TREE_NONE; up = s_tree.n[up].parent)
-        if (s_tree.n[up].kind == TK_REPEAT) return count;
-    uint16_t later = tree_next_drawn(at, false);
-    while (later != TREE_NONE && count) {
+    if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count || tree_in_repeat(at)) return count;
+    for (uint16_t later = tree_next_drawn(at, false); later != TREE_NONE && count;) {
         const tree_node_t *q = &s_tree.n[later];
         const bool whole = !tree_shown(q) || q->kind == TK_REPEAT;
-        if (!whole && tree_box_paints(q) && tree_fill_opaque(q) && (!s_tree.fades || tlook_fade(q, LV_OPA_COVER) == LV_OPA_COVER)) {
-            const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
-            lv_area_t cut = { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
-            if (cut.x2 >= cut.x1 && cut.y2 >= cut.y1 && tree_cut_up(q, &cut)) count = tree_seen_less(list, count, &cut);
-        }
+        lv_area_t cut;
+        if (!whole && tree_cover_of(q, &cut)) count = tree_seen_less(list, count, &cut);
         later = tree_next_drawn(later, whole);
     }
     return count;
@@ -296,10 +310,16 @@ static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const 
     }
     layer->_clip_area = *here;
 }
+/* A record's fill: in the rectangles a later opaque record leaves, or whole. */
+static inline __attribute__((always_inline)) void tree_draw_fill_in(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow,
+                                                                     tree_recolor_t recolor, const lv_area_t *here)
+{
+    if (tree_fill_walks(record, here)) tree_draw_fill_seen(layer, at, record, box, grow, recolor, here);
+    else tree_draw_fill(layer, record, box, grow, recolor);
+}
 #else
-static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *here) { (void) record; (void) here; return false; }
-static void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
-                                const lv_area_t *here)
+static inline void tree_draw_fill_in(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
+                                     const lv_area_t *here)
 {
     (void) at; (void) here;
     tree_draw_fill(layer, record, box, grow, recolor);
@@ -501,10 +521,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = here;
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     int32_t box_grow = r->kind == TK_SLIDER ? 0 : grow;   /* looks: a slider's press look grows its knob alone */
-    if (tree_box_paints(r)) {
-        if (tree_fill_walks(r, &here)) tree_draw_fill_seen(layer, at, r, &box, box_grow, rc, &here);
-        else tree_draw_fill(layer, r, &box, box_grow, rc);
-    }
+    if (tree_box_paints(r)) tree_draw_fill_in(layer, at, r, &box, box_grow, rc, &here);
     tree_draw_ring_if_ringed(layer, at, &box, box_grow, rc);
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
