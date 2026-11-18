@@ -223,17 +223,19 @@ static int32_t paint_rows(lv_layer_t *layer, paint_frame_t *frame, const rast_ta
     int32_t rows = 0;
     const int32_t full = target->clip.x2 - target->clip.x1 + 1;
     if (kept && kept_all) paint_linear_rows(frame, target->clip.x1 - box->x1, full, kept);   /* the four rows, made in one sweep */
-    for (int32_t pass = 0; pass < 4; pass++)
-        for (int32_t y = target->clip.y1 + pass, made = 0; y <= target->clip.y2; y += 4) {   /* made: the pass's kept row is there */
+    for (int32_t pass = 0; pass < 4; pass++) {
+        /* the pass's rows are all of one phase, so one of the four rows kept (made at once, or by the pass's first row) */
+        const uint16_t *pass_kept = kept_all ? kept + (size_t) ((target->clip.y1 + pass - box->y1) & 3) * (size_t) full : kept;
+        for (int32_t y = target->clip.y1 + pass, made = kept_all; y <= target->clip.y2; y += 4) {   /* made: the pass's kept row is there */
             int32_t x = target->clip.x1, count = target->clip.x2 - x + 1, from, to;
             const lv_opa_t *cover;
             if (!paint_row_cover(frame, box, clip, glow_coverage, x, y, count, opacity, &cover, &from, &to)) continue;
-            if (kept && !kept_all && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
-            if (to > from && direct)
-                paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, kept_all ? kept + (size_t) ((y - box->y1) & 3) * (size_t) full : kept, whole);
+            if (kept && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
+            if (to > from && direct) paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, pass_kept, whole);
             else if (to > from) paint_row_runs(layer, frame, box, x + from, y, to - from, cover ? cover + from : NULL, blend);
             rows++;
         }
+    }
     return rows;
 }
 
