@@ -13,7 +13,7 @@
 static tree_recolor_t tlook_darken_of(const tree_node_t *record)
 {
     tree_recolor_t darken = { 0 };
-    if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: a disabled toggle greyed, half over */
+    if (record->kind == TK_TOGGLE) return (record->state & TST_DISABLED) ? (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 } : darken;   /* controls: a disabled toggle greyed, half over; its shade row is its track's */
     if (!record_get_look(record)) return darken;
     const tlook_t *look = s_tree.look[record_get_look(record) - 1];
     if (!look->kind_count || tlook_filtered(look)) return darken;
@@ -176,15 +176,6 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
     }
 }
 
-/* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
-static bool tree_box_paints(const tree_node_t *record)
-{
-#if LUMILANG_FILL
-    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
-#endif
-    return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
-}
-
 #if LUMILANG_FILL
 /* The kernel's two-stop ramp of a record that states `gradient-to` and no fill key and a translucent colour: its colour to `to`, under the recolour and the record's
  * `background-opacity`, dithered as every fill is. False where the colour is not drawn (no opacity). */
@@ -228,6 +219,53 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
 #endif
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }
+
+
+#if LUMILANG_FILL
+/* Whether a fill costs enough a pixel for the cover walk to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105). */
+static bool tree_fill_dear(const paint_t *fill)
+{
+    const paint_recipe_t *recipe = &fill->recipe;
+    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || recipe->grain || recipe->light.glow;
+}
+
+/* Whether `record`'s fill in `here` is worth the cover walk: a dear kernel fill of TREE_SEEN_MIN_PX or more. */
+static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *here)
+{
+    const tree_paint_t *keys = tree_paint_of(record);
+    return keys && keys->fill && tree_fill_dear(keys->fill) && lv_area_get_size(here) >= TREE_SEEN_MIN_PX;
+}
+
+/* A record's fill, in each rectangle of `here` that a later opaque record leaves visible (a dear kernel fill of some size only: its pixels cost). */
+/* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_seen; bounded: at most TREE_SEEN_MAX rectangles are drawn */
+static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
+                                          const lv_area_t *here)
+{
+    lv_area_t seen[TREE_SEEN_MAX];
+    seen[0] = *here;
+    const int count = tree_seen(at, seen);
+    for (int one = 0; one < count; one++) {
+        layer->_clip_area = seen[one];
+        tree_draw_fill(layer, record, box, grow, recolor);
+    }
+    layer->_clip_area = *here;
+}
+/* A record's fill: in the rectangles a later opaque record leaves, or whole. */
+/* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_draw_fill_seen */
+static inline __attribute__((always_inline)) void tree_draw_fill_in(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow,
+                                                                     tree_recolor_t recolor, const lv_area_t *here)
+{
+    if (tree_fill_walks(record, here)) tree_draw_fill_seen(layer, at, record, box, grow, recolor, here);
+    else tree_draw_fill(layer, record, box, grow, recolor);
+}
+#else
+static inline void tree_draw_fill_in(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
+                                     const lv_area_t *here)
+{
+    (void) at; (void) here;
+    tree_draw_fill(layer, record, box, grow, recolor);
+}
+#endif
 
 /* A bordered card's border over its children, as lv_obj_draw()'s DRAW_POST draws it after the scrollbar: the border
  * task lv_draw_rect() would add for it alone. */
@@ -424,7 +462,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = here;
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     int32_t box_grow = r->kind == TK_SLIDER ? 0 : grow;   /* looks: a slider's press look grows its knob alone */
-    if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, box_grow, rc);
+    if (tree_box_paints(r)) tree_draw_fill_in(layer, at, r, &box, box_grow, rc, &here);
     tree_draw_ring_if_ringed(layer, at, &box, box_grow, rc);
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
