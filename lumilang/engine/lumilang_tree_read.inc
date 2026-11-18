@@ -161,8 +161,8 @@ static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 /* `disabled` and `checked`, as truthy; whether either moved. */
-/* @cost O(texts + instr + names + hosts + anims + areas x areas) per read; as truthy and tree_toggle_patch */
-static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node)
+/* @cost O(texts + instr + names + hosts + anims + areas x areas + looks x entries x tracks x node_sets) per read; as truthy and tree_toggle_patch */
+static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node, bool patched)
 {
     uint8_t was = r->state;
     lumiv_t dis = P(c, node, LUMIK_DISABLED), chk = P(c, node, LUMIK_CHECKED);
@@ -172,7 +172,7 @@ static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (state_binding(dis) || expr_reads(c, dis) || state_binding(chk) || expr_reads(c, chk)) { r->flags |= TF_DYN; r->bound |= TREE_READS_STATES; }
     if (r->kind != TK_TOGGLE) return was != r->state;
     r->bound |= TREE_READS_STATES;   /* controls: a toggle's value is read with its states, at every patch */
-    tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node);   /* controls: its value read again, the toggle turned */
+    tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node, patched);   /* controls: its value read, the toggle turned by a patch and set by its build */
     return was != r->state;
 }
 

@@ -10,10 +10,6 @@
 #ifdef TREE_LOOKS_TYPES
 /* ---- looks: what a state or a condition changes about a record's paint, and the move between two looks ---- */
 
-enum { TLP_BG, TLP_BG_OPA };   /* the toggle's track: its fill colour and its opacity, until it runs on the look engine */
-
-typedef struct { lv_color_t color; uint8_t num; } tval_t;   /* num: an opacity */
-
 /* A label's picked text fading through to its next. */
 typedef struct {
     uint32_t t0;
@@ -89,31 +85,19 @@ static const tree_looks_hooks_t s_tree_looks;
 
 static lv_display_t *s_tl_display;   /* the display whose frames sample the looks */
 
-static tval_t tlook_val(lv_color_t color, int32_t num) { return (tval_t) { color, (uint8_t) tree_clamp(0, num, 255) }; }
-
-/* The toggle's mix of its track from `from` to `to` at `p` of 255, as LVGL's style transition mixes (trans_anim_cb(): a
- * colour by lv_color_mix, a number by (delta x p) >> 8). */
-static tval_t tlook_mix(uint8_t lp, tval_t from, tval_t to, int32_t p)
-{
-    tval_t v = from;
-    if (lp == TLP_BG) v.color = p <= 0 ? from.color : p >= 255 ? to.color : lv_color_mix(to.color, from.color, (lv_opa_t) p);
-    else v.num = (uint8_t) (p == 0 ? from.num : p >= 255 ? to.num : from.num + (((to.num - from.num) * p) >> 8));
-    return v;
-}
-
-/* The built-in sets: LOOK_KIND_SETS resolved for the theme (tokens, the state roles' times and curves, dpx) once a build, read only
- * after, every built-in entry of every tree reading the same ones. A block freed at rest leaves its slot to this. */
+/* The built-in sets: LOOK_KIND_SETS resolved for the theme (tokens, the state roles' times and curves, dpx), a kind's once a build at
+ * its first control, read only after, every built-in entry of every tree reading the same ones. A block freed at rest leaves its slot to this. */
 static look_set_t s_kind_set[sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS];
-static bool s_kind_stale = true;   /* a build starts: the theme may have moved */
+static uint8_t s_kind_done;   /* a bit per LOOK_KINDS row resolved since the build started: the theme may have moved */
 static tlook_t s_freed_look;       /* in the slot of a block freed at rest: no entries, no tracks, never moving */
 
-/* @cost O(rows) per build; rows = LOOK_KIND_SETS */
-static void tlook_kind_resolve(void)   // namecheck: ok tlook_ is this file's prefix
+/* @cost O(entries x sets) per kind per build; entries = the kind's rows, sets = one entry's n_sets */
+static void tlook_kind_resolve(uint8_t kind, uint16_t first_set)   // namecheck: ok tlook_ is this file's prefix
 {
-    if (!s_kind_stale) return;
-    s_kind_stale = false;
-    look_set_t *set = s_kind_set;
-    for (unsigned entry = 0; entry < sizeof LOOK_KIND_ENTRIES / sizeof *LOOK_KIND_ENTRIES; entry++) {
+    if (s_kind_done & 1u << kind) return;
+    s_kind_done |= (uint8_t) (1u << kind);
+    look_set_t *set = s_kind_set + first_set;
+    for (unsigned entry = LOOK_KINDS[kind].first; entry < (unsigned) (LOOK_KINDS[kind].first + LOOK_KINDS[kind].n); entry++) {
         uint16_t in, out;
         uint8_t curve;
         look_role(LOOK_KIND_ENTRIES[entry].state, &in, &out, &curve);
@@ -151,6 +135,9 @@ static look_value_t tlook_field(const tree_node_t *r, uint8_t lp)
     look_value_t v = { .num = 0 };
     switch (lp) {
     case LP_BG: v.color = record_get_background(r); break;
+    case LP_SHADE:
+        if (r->kind == TK_TOGGLE) v.color = token_by_id(LUMIVV_SURFACE_3);   /* a toggle's track, clear over the third surface */
+        break;
     case LP_TEXT: case LP_TINT: v.color = record_get_color(r); break;
     case LP_BG_OPA: v.num = record_get_background_opacity(r); break;
     case LP_RADIUS: v.num = record_get_radius(r); break;
@@ -478,6 +465,107 @@ static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t 
     tree_invalidate(r, 0);
 }
 
+enum { TREE_SEEN_MAX = 4, TREE_SEEN_MIN_PX = 8192 };   /* rectangles a fill is drawn or repainted in, at most; the smallest area worth the cover walk */
+
+/* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
+static bool tree_box_paints(const tree_node_t *record)
+{
+#if LUMILANG_FILL
+    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
+#endif
+    return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
+}
+
+/* `list` (`count` rectangles) less `cut`: each rectangle `cut` meets becomes up to four bands. With more than TREE_SEEN_MAX left the list is
+ * left whole, which only draws more than it needs. */
+/* @cost O(count) per call; count <= TREE_SEEN_MAX */
+static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut)
+{
+    lv_area_t out[2 * TREE_SEEN_MAX + 2];
+    int made = 0;
+    for (int one = 0; one < count; one++) {
+        const lv_area_t v = list[one];
+        if (v.x2 < cut->x1 || v.x1 > cut->x2 || v.y2 < cut->y1 || v.y1 > cut->y2) { out[made++] = v; continue; }
+        if (v.y1 < cut->y1) out[made++] = (lv_area_t) { v.x1, v.y1, v.x2, cut->y1 - 1 };
+        if (v.y2 > cut->y2) out[made++] = (lv_area_t) { v.x1, cut->y2 + 1, v.x2, v.y2 };
+        const int32_t top = v.y1 > cut->y1 ? v.y1 : cut->y1, bottom = v.y2 < cut->y2 ? v.y2 : cut->y2;
+        if (v.x1 < cut->x1) out[made++] = (lv_area_t) { v.x1, top, cut->x1 - 1, bottom };
+        if (v.x2 > cut->x2) out[made++] = (lv_area_t) { cut->x2 + 1, top, v.x2, bottom };
+        if (made > TREE_SEEN_MAX) return count;
+    }
+    if (made > TREE_SEEN_MAX) return count;
+    for (int one = 0; one < made; one++) list[one] = out[one];
+    return made;
+}
+
+/* The next record in draw order after `at`, its subtree skipped when `skip`. */
+/* @cost O(depth) per call */
+static uint16_t tree_next_drawn(uint16_t at, bool skip)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!skip && r->first != TREE_NONE) return r->first;
+    while (r->next == TREE_NONE) {
+        if (r->parent == TREE_NONE) return TREE_NONE;
+        r = &s_tree.n[r->parent];
+    }
+    return r->next;
+}
+
+/* The rectangle a later record `q` hides, in `cut`: it holds an opaque, unfaded box fill, is shown through every ancestor, and its
+ * box lies inside its rounding and every ancestor's box. */
+/* @cost O(depth x tracks) per call; as tlook_fade and tree_cut_up */
+static bool tree_cover_of(const tree_node_t *q, lv_area_t *cut)
+{
+    if (!tree_box_paints(q) || !tree_fill_opaque(q) || (s_tree.fades && tlook_fade(q, LV_OPA_COVER) != LV_OPA_COVER)) return false;
+    const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
+    *cut = (lv_area_t) { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
+    return cut->x2 >= cut->x1 && cut->y2 >= cut->y1 && tree_cut_up(q, cut);
+}
+
+/* Whether `at` or an ancestor is a repeat, whose instances are drawn by index. */
+/* @cost O(depth) per call */
+static bool tree_in_repeat(uint16_t at)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (s_tree.n[at].kind == TK_REPEAT) return true;
+    return false;
+}
+
+/* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that tree_cover_of() says cover it.
+ * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
+/* @cost O(nodes x depth) per call; one pass over the records after `at`; bounded: a record's cover reads its ancestors and their looks, depth <= LUMILANG_MAX_DEPTH */
+static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
+{
+    int count = 1;
+    if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count || tree_in_repeat(at)) return count;
+    for (uint16_t later = tree_next_drawn(at, false); later != TREE_NONE && count;) {
+        const tree_node_t *q = &s_tree.n[later];
+        const bool whole = !tree_shown(q) || q->kind == TK_REPEAT;
+        lv_area_t cut;
+        if (!whole && tree_cover_of(q, &cut)) count = tree_seen_less(list, count, &cut);
+        later = tree_next_drawn(later, whole);
+    }
+    return count;
+}
+
+/* A record's own fill colour moved: its paint area repainted less what a later opaque record hides (tree_seen(): at most TREE_SEEN_MAX
+ * rectangles, none when all of it is hidden), as the draw of the fill leaves the same pixels out. Only a pure change of the fill's colour is
+ * told this way; a record moved, resized, hidden or faded repaints all it can show (tree_invalidate()). */
+/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate; bounded: at most TREE_SEEN_MAX rectangles, each joined once by tree_inv */
+static void tree_invalidate_fill(const tree_node_t *record, int32_t grow)
+{
+    lv_area_t seen[TREE_SEEN_MAX];
+    const lv_display_t *d = surface_display();
+    tree_paint_area(record, grow, &seen[0]);
+    if (lv_area_get_size(&seen[0]) < TREE_SEEN_MIN_PX || s_tree.copy_count || (d && d->inv_p + TREE_SEEN_MAX > TREE_INV_MAX / 2)) {   /* a crowded list is joined into one box: the whole area */
+        tree_invalidate(record, grow);
+        return;
+    }
+    s_tree_inv_at = (uint16_t) (record - s_tree.n);
+    const int count = tree_seen((uint16_t) (record - s_tree.n), seen);
+    for (int one = 0; one < count; one++) tree_inv(&seen[one]);
+}
+
 /* lumilang_look.inc's write of a look, on a record: its field, and a repaint; `settled`: the look gone, its own given back. */
 /* @cost O(nodes x tracks + areas x areas) per write; as tlook_field_set, tlook_turn_put and tree_invalidate */
 static void tlook_own_put(tlook_t *look, look_track_t *t, look_value_t v, bool settled)
@@ -499,7 +587,8 @@ static void tlook_own_put(tlook_t *look, look_track_t *t, look_value_t v, bool s
     }
 #endif
     tlook_field_set(r, t, v);
-    tree_invalidate(r, 0);
+    if (t->lp == LP_BG) tree_invalidate_fill(r, 0);   /* a fill colour moves: what an opaque record above hides stays */
+    else tree_invalidate(r, 0);
 }
 
 /* The write look_frame asked of a track marked LT_DIRTY: the record is given the look (or, settled, its own back), then the track says so; one copy, so the flush stays a flag test. */
@@ -575,18 +664,19 @@ static uint8_t tlook_transition(ctx_t *context, lumiv_t node, uint16_t *ms, uint
 }
 
 /* The built-in kind's state entries first into the scratch list, held, their sets the tree's; how many. */
-/* @cost O(entries) per button or slider; entries <= LOOK_KIND_ENTRY_MAX */
+/* @cost O(entries x sets) per button, slider or toggle; entries <= LOOK_KIND_ENTRY_MAX; as tlook_kind_resolve */
 static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
-    bool slider = record->kind == TK_SLIDER;
-    uint8_t count = LOOK_KINDS[slider].n;
-    if ((!slider && record->kind != TK_BUTTON) || !trig_grow((void **) &s_scr_entry, &s_cap_scr_entry, (uint16_t) (s_n_scr_entry + count - 1u), sizeof *s_scr_entry, 4)) return 0;
+    uint8_t kind = record->kind == TK_SLIDER ? 1 : record->kind == TK_TOGGLE ? 2 : 0;   /* the row of LOOK_KINDS */
+    uint8_t count = LOOK_KINDS[kind].n;
+    if ((!kind && record->kind != TK_BUTTON) || !trig_grow((void **) &s_scr_entry, &s_cap_scr_entry, (uint16_t) (s_n_scr_entry + count - 1u), sizeof *s_scr_entry, 4)) return 0;
     memmove(s_scr_entry + count, s_scr_entry, s_n_scr_entry * sizeof *s_scr_entry);   /* ahead of the document's */
     s_n_scr_entry = (uint16_t) (s_n_scr_entry + count);
     uint16_t first_set = 0;
-    for (uint8_t entry = 0; entry < LOOK_KINDS[slider].first; entry++) first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[entry].n_sets);
+    for (uint8_t entry = 0; entry < LOOK_KINDS[kind].first; entry++) first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[entry].n_sets);
+    tlook_kind_resolve(kind, first_set);
     for (uint8_t entry = 0; entry < count; entry++) {
-        const uint8_t row = (uint8_t) (LOOK_KINDS[slider].first + entry);
+        const uint8_t row = (uint8_t) (LOOK_KINDS[kind].first + entry);
         s_scr_entry[entry] = (look_entry_t) { .cond = LC_STATE, .state = LOOK_KIND_ENTRIES[row].state, .first_set = first_set,
                                               .n_sets = LOOK_KIND_ENTRIES[row].n_sets, .kind = true };
         first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[row].n_sets);
@@ -769,6 +859,7 @@ static void tlook_slot(tlook_t *block)   // namecheck: ok tlook_ is this file's 
 static bool tlook_idle(const tlook_t *l)   // namecheck: ok tlook_ is this file's prefix
 {
     if (!l->kind_count || l->n_own != l->kind_count || l->moving || l->fresh || l->opa < LV_OPA_MAX || l->ease_ms || l->turns || l->shares) return false;
+    if (s_tree.n[l->rec].kind == TK_TOGGLE) return true;   /* settled, its track and knob are what its state says: nothing to keep */
     const look_track_t *track = tlook_own_tracks(l);
     for (uint8_t at = 0; at < l->n_own_tracks; at++)
         if ((track[at].flags & (LT_KIND | LT_SHARED | LT_DRAWN | LT_TWEEN | LT_HELD)) != LT_KIND) return false;
@@ -1220,7 +1311,6 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     uint8_t ease_curve = 0, ease_row = tlook_transition(c, node, &ease_ms, &ease_curve);
     if (tlook_unneeded(r, opa, reveal, ease_row)) return;
     uint8_t kind_count = tlook_kind_entries(r);
-    tlook_kind_resolve();
     uint8_t own_rows[LP__N], n_own_tracks;
     uint16_t kind, document;
     n_own_tracks = tlook_own_names(own_rows, reveal.ms != 0, ease_row, &kind, &document);
@@ -1342,9 +1432,9 @@ static void tlook_snap(tlook_t *look)   // namecheck: ok tlook_ is this file's p
 /* A built-in control that has no block, its states moved (a press on it, a patch of `checked` or `disabled`): the block its
  * looks move in, standing at the plain state it was drawn in. Heap lives only while a look is away from rest. */
 /* @cost O(classes x items x keys + areas x areas) per wake; as tlook_block */
-static void tlook_wake(tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
+static void tlook_make(tree_node_t *record, bool fresh)   // namecheck: ok tlook_ is this file's prefix
 {
-    if (record_get_look(record) || (record->kind != TK_BUTTON && record->kind != TK_SLIDER)) return;
+    if (record_get_look(record)) return;
     ctx_t context = doc_ctx(s_tree.doc ? s_tree.doc : s_doc_owned, 0);   /* plain: a built-in kind reads no class */
     context.rep = &s_report_sink;
     s_n_scr_entry = s_n_scr_set = 0;
@@ -1359,11 +1449,18 @@ static void tlook_wake(tree_node_t *record)   // namecheck: ok tlook_ is this fi
         tlook_slot(l);
         l->kind_count = kind_count;
         l->opa = LV_OPA_COVER;
-        tlook_kind_resolve();
+        l->fresh = fresh;   /* a toggle's: its next tlook_states() snaps it to the state it has now, the one it turns from */
         tlook_own_tracks_make(&context, l, record, own_rows, n_own_tracks, kind, document);
         tlook_frames();
     }
     look_stop();   /* the scratch the entries were made in */
+}
+
+/* A built-in's state moved: its block, if it has none. */
+/* @cost O(classes x items x keys + areas x areas) per wake; as tlook_make */
+static void tlook_wake(tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
+{
+    if (record->kind == TK_BUTTON || record->kind == TK_SLIDER) tlook_make(record, false);
 }
 
 /* The controls at or under `top` whose press now goes to `top`, woken (a block-less one takes the press look from the block). */

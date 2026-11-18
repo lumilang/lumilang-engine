@@ -1560,13 +1560,13 @@ static void recolour_records(const recolour_t *r)
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
+    surface_dirty_glass();   /* the ground is token_by_id(LUMIVV_BG) at draw time; the whole glass repaints at once, not by what else is dirty: a flash's rim alone would leave the hidden pixels in the old theme */
     if (retained_up()) {
         lv_async_call(local_rebuild, &s_keep);   /* not nested under the caller's stack; non-NULL: themed */
         return true;
     }
     recolour_t r = {from, to, n};
     recolour_records(&r);
-    surface_dirty_glass();   /* the ground is token_by_id(LUMIVV_BG) at draw time */
     lumilang_refresh_now();
     return false;
 }
