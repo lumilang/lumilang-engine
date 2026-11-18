@@ -13,6 +13,10 @@ lines_back 240x240 949a26b5
 grid 240x240 709e8145
 streaks 240x240 c2efb0f2
 streaks_v 240x240 b436e35e
+radial_grain 240x240 07dda9a5
+radial_plain 240x240 25c92605
+radial_ends 240x240 f18f29fc
+linear_x3 240x240 1e62568d
 rings 240x240 eb7b0204
 spokes 240x240 3cd531c8
 dots 240x240 0240f505
@@ -39,6 +43,10 @@ lines_back 466x466 56732910
 grid 466x466 de1b7906
 streaks 466x466 07b55b00
 streaks_v 466x466 f83b2301
+radial_grain 466x466 29e04749
+radial_plain 466x466 6fe46e75
+radial_ends 466x466 52be49f5
+linear_x3 466x466 369460b0
 rings 466x466 5b392835
 spokes 466x466 c8208e3a
 dots 466x466 95c9476d
@@ -65,6 +73,10 @@ lines_back 320x240 5c9e9085
 grid 320x240 59b4cbc5
 streaks 320x240 104daa18
 streaks_v 320x240 f7faccc1
+radial_grain 320x240 17fd9cf8
+radial_plain 320x240 58973605
+radial_ends 320x240 dae0c590
+linear_x3 320x240 ba406a7d
 rings 320x240 e337c0d4
 spokes 320x240 3273424a
 dots 320x240 a427f6c5
