@@ -114,6 +114,52 @@ __attribute__((noinline)) static void paint_blend_four(uint16_t *destination, co
     for (; index < count; index++) destination[index] = (uint16_t) paint_mix_low(added[index & 3], destination[index], rest);
 }
 
+/* The pixels of the pair `colours` (spread, weighed, with each one's threshold) over the pair `under`: the pair. */
+static inline __attribute__((always_inline)) uint32_t paint_mix_two(uint32_t under, uint32_t colours, uint32_t weight, uint32_t thr_low, uint32_t thr_high, uint32_t rest)
+{
+    return paint_mix_low(((colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_low, under, rest)
+           | paint_mix_high(((colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_high, under, rest);
+}
+
+/* Of the first eight words of a row from pixel `index`, how many equal the word four pixels back over both colours. */
+/* @cost O(1) per call; eight words */
+static int32_t paint_row_repeats_in(const paint_word_t *words, const uint16_t *fresh, int32_t index, int32_t count)
+{
+    int32_t repeats = 0;
+    for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++) {
+        const uint16_t *colours = fresh + index + 2 * word;
+        repeats += (words[word] == words[word - 2]) & (colours[0] == colours[-4]) & (colours[1] == colours[-3]);
+    }
+    return repeats;
+}
+
+/* The words of a row from pixel `index` on, a word mixed once while it and its colours repeat the word four pixels back; the first pixel not mixed. */
+/* @cost O(count) per call; count <= 800 */
+static int32_t paint_blend_row_memo(uint16_t *destination, const uint16_t *fresh, int32_t index, int32_t count, uint32_t weight, const uint32_t *thr)
+{
+    const uint32_t rest = 32 - weight;
+    paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
+    const uint32_t thr_first = thr[index & 3], thr_second = thr[(index + 1) & 3], thr_third = thr[(index + 2) & 3], thr_fourth = thr[(index + 3) & 3];
+    uint32_t under_a = ~0U, over_a = 0, from_a = 0, under_b = ~0U, over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours */
+    for (; index + 4 <= count; index += 4, words += 2) {
+        const uint32_t first_word = words[0], second_word = words[1];
+        const uint32_t first_colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, second_colours = fresh[index + 2] | (uint32_t) fresh[index + 3] << 16;
+        if (first_word != under_a || first_colours != from_a) {
+            under_a = first_word;
+            from_a = first_colours;
+            over_a = paint_mix_two(first_word, first_colours, weight, thr_first, thr_second, rest);
+        }
+        if (second_word != under_b || second_colours != from_b) {
+            under_b = second_word;
+            from_b = second_colours;
+            over_b = paint_mix_two(second_word, second_colours, weight, thr_third, thr_fourth, rest);
+        }
+        words[0] = over_a;
+        words[1] = over_b;
+    }
+    return index;
+}
+
 /* A row of pixels, each its own colour, at `weight` / 32 over the destination: the same mix, the colour weighed a pixel, and a word of
  * two pixels over two colours both equal to those four pixels back is mixed once. A row of noise is mixed straight through. */
 /* @cost O(count) per call; count <= 800 */
@@ -128,39 +174,9 @@ __attribute__((noinline)) static void paint_blend_row(uint16_t *destination, con
         destination[0] = (uint16_t) paint_mix_low(((colour | colour << 16) & RAST_SPREAD) * weight + thr[0], destination[0], rest);
         index = 1;
     }
+    if (paint_row_repeats_in((const paint_word_t *) __builtin_assume_aligned(destination + index, 4), fresh, index, count) >= 3) index = paint_blend_row_memo(destination, fresh, index, count, weight, thr);
     paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
-    const uint32_t thr_first = thr[index & 3], thr_second = thr[(index + 1) & 3], thr_third = thr[(index + 2) & 3], thr_fourth = thr[(index + 3) & 3];
-    int32_t repeats = 0;   /* of the row's first eight words, those equal over both colours to the word four pixels back */
-    for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++)
-        repeats += words[word] == words[word - 2] && fresh[index + 2 * word] == fresh[index + 2 * word - 4] && fresh[index + 2 * word + 1] == fresh[index + 2 * word - 3];
-    if (repeats >= 3) {
-        uint32_t under_a = ~0U, over_a = 0, from_a = 0, under_b = ~0U, over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours */
-        for (; index + 4 <= count; index += 4, words += 2) {
-            const uint32_t first_word = words[0], second_word = words[1];
-            const uint32_t first_colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, second_colours = fresh[index + 2] | (uint32_t) fresh[index + 3] << 16;
-            if (first_word != under_a || first_colours != from_a) {
-                under_a = first_word;
-                from_a = first_colours;
-                over_a = paint_mix_low(((first_colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_first, first_word, rest)
-                         | paint_mix_high(((first_colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_second, first_word, rest);
-            }
-            if (second_word != under_b || second_colours != from_b) {
-                under_b = second_word;
-                from_b = second_colours;
-                over_b = paint_mix_low(((second_colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_third, second_word, rest)
-                         | paint_mix_high(((second_colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_fourth, second_word, rest);
-            }
-            words[0] = over_a;
-            words[1] = over_b;
-        }
-    }
-    for (; index + 2 <= count; index += 2, words++) {
-        const uint32_t word = *words, colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, odd = index & 1U;
-        const uint32_t thr_low = thr[index & 3], thr_high = thr[(index + 1) & 3];
-        (void) odd;
-        *words = paint_mix_low(((colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_low, word, rest)
-                 | paint_mix_high(((colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_high, word, rest);
-    }
+    for (; index + 2 <= count; index += 2, words++) *words = paint_mix_two(*words, fresh[index] | (uint32_t) fresh[index + 1] << 16, weight, thr[index & 3], thr[(index + 1) & 3], rest);
     for (; index < count; index++) {
         const uint32_t colour = fresh[index];
         destination[index] = (uint16_t) paint_mix_low(((colour | colour << 16) & RAST_SPREAD) * weight + thr[index & 3], destination[index], rest);
