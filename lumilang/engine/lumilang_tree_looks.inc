@@ -91,7 +91,7 @@ static look_set_t s_kind_set[sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS];
 static uint8_t s_kind_done;   /* a bit per LOOK_KINDS row resolved since the build started: the theme may have moved */
 static tlook_t s_freed_look;       /* in the slot of a block freed at rest: no entries, no tracks, never moving */
 
-/* @cost O(rows) per kind per build; rows = the kind's entries */
+/* @cost O(entries x sets) per kind per build; entries = the kind's rows, sets = one entry's n_sets */
 static void tlook_kind_resolve(uint8_t kind, uint16_t first_set)   // namecheck: ok tlook_ is this file's prefix
 {
     if (s_kind_done & 1u << kind) return;
@@ -465,6 +465,107 @@ static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t 
     tree_invalidate(r, 0);
 }
 
+enum { TREE_SEEN_MAX = 4, TREE_SEEN_MIN_PX = 8192 };   /* rectangles a fill is drawn or repainted in, at most; the smallest area worth the cover walk */
+
+/* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
+static bool tree_box_paints(const tree_node_t *record)
+{
+#if LUMILANG_FILL
+    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
+#endif
+    return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
+}
+
+/* `list` (`count` rectangles) less `cut`: each rectangle `cut` meets becomes up to four bands. With more than TREE_SEEN_MAX left the list is
+ * left whole, which only draws more than it needs. */
+/* @cost O(count) per call; count <= TREE_SEEN_MAX */
+static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut)
+{
+    lv_area_t out[2 * TREE_SEEN_MAX + 2];
+    int made = 0;
+    for (int one = 0; one < count; one++) {
+        const lv_area_t v = list[one];
+        if (v.x2 < cut->x1 || v.x1 > cut->x2 || v.y2 < cut->y1 || v.y1 > cut->y2) { out[made++] = v; continue; }
+        if (v.y1 < cut->y1) out[made++] = (lv_area_t) { v.x1, v.y1, v.x2, cut->y1 - 1 };
+        if (v.y2 > cut->y2) out[made++] = (lv_area_t) { v.x1, cut->y2 + 1, v.x2, v.y2 };
+        const int32_t top = v.y1 > cut->y1 ? v.y1 : cut->y1, bottom = v.y2 < cut->y2 ? v.y2 : cut->y2;
+        if (v.x1 < cut->x1) out[made++] = (lv_area_t) { v.x1, top, cut->x1 - 1, bottom };
+        if (v.x2 > cut->x2) out[made++] = (lv_area_t) { cut->x2 + 1, top, v.x2, bottom };
+        if (made > TREE_SEEN_MAX) return count;
+    }
+    if (made > TREE_SEEN_MAX) return count;
+    for (int one = 0; one < made; one++) list[one] = out[one];
+    return made;
+}
+
+/* The next record in draw order after `at`, its subtree skipped when `skip`. */
+/* @cost O(depth) per call */
+static uint16_t tree_next_drawn(uint16_t at, bool skip)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!skip && r->first != TREE_NONE) return r->first;
+    while (r->next == TREE_NONE) {
+        if (r->parent == TREE_NONE) return TREE_NONE;
+        r = &s_tree.n[r->parent];
+    }
+    return r->next;
+}
+
+/* The rectangle a later record `q` hides, in `cut`: it holds an opaque, unfaded box fill, is shown through every ancestor, and its
+ * box lies inside its rounding and every ancestor's box. */
+/* @cost O(depth x tracks) per call; as tlook_fade and tree_cut_up */
+static bool tree_cover_of(const tree_node_t *q, lv_area_t *cut)
+{
+    if (!tree_box_paints(q) || !tree_fill_opaque(q) || (s_tree.fades && tlook_fade(q, LV_OPA_COVER) != LV_OPA_COVER)) return false;
+    const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
+    *cut = (lv_area_t) { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
+    return cut->x2 >= cut->x1 && cut->y2 >= cut->y1 && tree_cut_up(q, cut);
+}
+
+/* Whether `at` or an ancestor is a repeat, whose instances are drawn by index. */
+/* @cost O(depth) per call */
+static bool tree_in_repeat(uint16_t at)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (s_tree.n[at].kind == TK_REPEAT) return true;
+    return false;
+}
+
+/* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that tree_cover_of() says cover it.
+ * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
+/* @cost O(nodes x depth) per call; one pass over the records after `at`; bounded: a record's cover reads its ancestors and their looks, depth <= LUMILANG_MAX_DEPTH */
+static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
+{
+    int count = 1;
+    if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count || tree_in_repeat(at)) return count;
+    for (uint16_t later = tree_next_drawn(at, false); later != TREE_NONE && count;) {
+        const tree_node_t *q = &s_tree.n[later];
+        const bool whole = !tree_shown(q) || q->kind == TK_REPEAT;
+        lv_area_t cut;
+        if (!whole && tree_cover_of(q, &cut)) count = tree_seen_less(list, count, &cut);
+        later = tree_next_drawn(later, whole);
+    }
+    return count;
+}
+
+/* A record's own fill colour moved: its paint area repainted less what a later opaque record hides (tree_seen(): at most TREE_SEEN_MAX
+ * rectangles, none when all of it is hidden), as the draw of the fill leaves the same pixels out. Only a pure change of the fill's colour is
+ * told this way; a record moved, resized, hidden or faded repaints all it can show (tree_invalidate()). */
+/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate; bounded: at most TREE_SEEN_MAX rectangles, each joined once by tree_inv */
+static void tree_invalidate_fill(const tree_node_t *record, int32_t grow)
+{
+    lv_area_t seen[TREE_SEEN_MAX];
+    const lv_display_t *d = surface_display();
+    tree_paint_area(record, grow, &seen[0]);
+    if (lv_area_get_size(&seen[0]) < TREE_SEEN_MIN_PX || s_tree.copy_count || (d && d->inv_p + TREE_SEEN_MAX > TREE_INV_MAX / 2)) {   /* a crowded list is joined into one box: the whole area */
+        tree_invalidate(record, grow);
+        return;
+    }
+    s_tree_inv_at = (uint16_t) (record - s_tree.n);
+    const int count = tree_seen((uint16_t) (record - s_tree.n), seen);
+    for (int one = 0; one < count; one++) tree_inv(&seen[one]);
+}
+
 /* lumilang_look.inc's write of a look, on a record: its field, and a repaint; `settled`: the look gone, its own given back. */
 /* @cost O(nodes x tracks + areas x areas) per write; as tlook_field_set, tlook_turn_put and tree_invalidate */
 static void tlook_own_put(tlook_t *look, look_track_t *t, look_value_t v, bool settled)
@@ -563,7 +664,7 @@ static uint8_t tlook_transition(ctx_t *context, lumiv_t node, uint16_t *ms, uint
 }
 
 /* The built-in kind's state entries first into the scratch list, held, their sets the tree's; how many. */
-/* @cost O(entries) per button, slider or toggle; entries <= LOOK_KIND_ENTRY_MAX */
+/* @cost O(entries x sets) per button, slider or toggle; entries <= LOOK_KIND_ENTRY_MAX; as tlook_kind_resolve */
 static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
     uint8_t kind = record->kind == TK_SLIDER ? 1 : record->kind == TK_TOGGLE ? 2 : 0;   /* the row of LOOK_KINDS */
@@ -1356,6 +1457,7 @@ static void tlook_make(tree_node_t *record, bool fresh)   // namecheck: ok tlook
 }
 
 /* A built-in's state moved: its block, if it has none. */
+/* @cost O(classes x items x keys + areas x areas) per wake; as tlook_make */
 static void tlook_wake(tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
     if (record->kind == TK_BUTTON || record->kind == TK_SLIDER) tlook_make(record, false);
