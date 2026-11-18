@@ -1688,7 +1688,7 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
         bool any = false;
         for (uint8_t k = 0; k < n.n; k++) {
             look_entry_t *en = &n.entry[k];
-            if (en->cond == LC_BIND || (l->fresh && en->cond == LC_STATE)) n.states = tlook_look_states(r);   /* live: this pass may have moved the record's state before tlook_states() */
+            if ((en->cond == LC_BIND && en->names_state) || (l->fresh && en->cond == LC_STATE)) n.states = tlook_look_states(r);   /* live: this pass may have moved the record's state before tlook_states() */
             if (l->fresh) look_stand(c, &n, en, now);
             else if (en->cond == LC_BIND || en->cond == LC_CHANGE) any |= look_eval(&n, en, c, now);
         }
