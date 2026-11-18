@@ -275,16 +275,21 @@ static bool tree_fill_dear(const paint_t *fill)
     return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || recipe->grain || recipe->light.glow;
 }
 
+/* Whether `record`'s fill in `here` is worth the cover walk: a dear kernel fill of TREE_SEEN_MIN_PX or more. */
+static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *here)
+{
+    const tree_paint_t *keys = tree_paint_of(record);
+    return keys && keys->fill && tree_fill_dear(keys->fill) && lv_area_get_size(here) >= TREE_SEEN_MIN_PX;
+}
+
 /* A record's fill, in each rectangle of `here` that a later opaque record leaves visible (a dear kernel fill of some size only: its pixels cost). */
 /* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_seen */
 static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
                                           const lv_area_t *here)
 {
-    const tree_paint_t *keys = tree_paint_of(record);
     lv_area_t seen[TREE_SEEN_MAX];
-    int count = 1;
     seen[0] = *here;
-    if (keys && keys->fill && tree_fill_dear(keys->fill) && lv_area_get_size(here) >= TREE_SEEN_MIN_PX) count = tree_seen(at, seen);
+    const int count = tree_seen(at, seen);
     for (int one = 0; one < count; one++) {
         layer->_clip_area = seen[one];
         tree_draw_fill(layer, record, box, grow, recolor);
@@ -292,6 +297,7 @@ static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const 
     layer->_clip_area = *here;
 }
 #else
+static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *here) { (void) record; (void) here; return false; }
 static void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
                                 const lv_area_t *here)
 {
@@ -495,7 +501,10 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = here;
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     int32_t box_grow = r->kind == TK_SLIDER ? 0 : grow;   /* looks: a slider's press look grows its knob alone */
-    if (tree_box_paints(r)) tree_draw_fill_seen(layer, at, r, &box, box_grow, rc, &here);
+    if (tree_box_paints(r)) {
+        if (tree_fill_walks(r, &here)) tree_draw_fill_seen(layer, at, r, &box, box_grow, rc, &here);
+        else tree_draw_fill(layer, r, &box, box_grow, rc);
+    }
     tree_draw_ring_if_ringed(layer, at, &box, box_grow, rc);
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
