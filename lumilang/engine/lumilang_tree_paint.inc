@@ -64,7 +64,7 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
 
 /* Whether the border is drawn after the record's children, as the theme's card draws it (border_post), and a field's
  * edge after its ring and its text. */
-static bool tree_border_after(const tree_node_t *r) { return (tree_card(r) && tree_card_look(LV_STYLE_BORDER_POST).num) || r->kind == TK_INPUT; }
+static bool tree_border_after(const tree_node_t *r) { return tree_card(r) || r->kind == TK_INPUT; }
 
 /* LVGL's two-stop ramp over a fill, as lv_obj_init_draw_rect_dsc() sets it from `bg_grad_dir` and `bg_grad_color`: the
  * fill's colour to `to`, both under the recolour. */

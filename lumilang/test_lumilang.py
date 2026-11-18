@@ -338,15 +338,15 @@ def test_schema_matches_renderer(fail):
 
 
 def test_looks_agree(fail):
-    """@req UI-66 - what a look may move is one list: the schema's, motion.json's and lumilang_look.inc's LOOK_OF."""
+    """@req UI-66 - what a look may move is one list: the schema's, motion.json's and lumilang_look.inc's LOOK_KEY."""
     src, defs = lumilang_src_and_schema()
-    looks = spell(re.findall(r"\[LP_\w+\]\s*=\s*\{ (LUMIK_[A-Z0-9_]+),", src))
+    looks = spell(re.findall(r"\[LP_\w+\]\s*=\s*(LUMIK_[A-Z0-9_]+),", src))
     motion = json.loads((SCHEMA.parent / "motion.json").read_text())["while"]["props"]
     for entry in defs["while_entry"]["oneOf"]:
         for k in sorted(set(motion) ^ (set(entry["properties"]) & (looks | set(motion)))):
             fail(f"look property '{k}' is in exactly one of a while entry's keys and motion.json while.props")
     for k in sorted(set(motion) ^ looks):
-        fail(f"look property '{k}' is in exactly one of motion.json while.props and lumilang_look.inc's LOOK_OF")
+        fail(f"look property '{k}' is in exactly one of motion.json while.props and lumilang_look.inc's LOOK_KEY")
     states = set(defs["while_entry"]["oneOf"][0]["properties"]["state"]["enum"])
     for k in sorted(states ^ set(json.loads(MANIFEST.read_text()).get("states", []))):
         fail(f"state '{k}' is in exactly one of a while entry's `state` and manifest.example.json's states")
