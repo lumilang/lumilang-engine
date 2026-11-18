@@ -5,6 +5,13 @@
 #include <string.h>
 #include "engine/lumilang_paint_math.h"
 
+static void glow_row(const paint_frame_t *frame, int from, int row, int count, uint8_t *out)   /* the span the kernel leaves clear is 0 */
+{
+    int32_t first, last;
+    memset(out, 0, (size_t) count);
+    paint_glow_row(frame, from, row, count, out, &first, &last);
+}
+
 typedef struct { const char *name; paint_recipe_t recipe; uint16_t stop[3]; uint16_t ink; } kernel_case_t;
 
 #define rgb565(red, green, blue) ((uint16_t) (((red) >> 3) << 11 | ((green) >> 2) << 5 | ((blue) >> 3)))
@@ -19,6 +26,9 @@ static const kernel_case_t CASES[] = {
     { "conic3",   { PAINT_RAMP_CONIC, 0, 3, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 30, { 0, 0 }, 0 }, { rgb565(220, 40, 40), rgb565(240, 220, 60), rgb565(40, 60, 220) }, 0 },
     { "grain",    { PAINT_RAMP_FLAT, 0, 1, 0, 12, 5, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(90, 90, 100), 0, rgb565(90, 90, 100) }, 0 },
     { "lines",    { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
+    { "lines_ramp", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_LINES, 2, DITHER, 0, 3, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, rgb565(200, 200, 210) },
+    { "dots_ramp", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_DOTS, 2, DITHER, 0, 0, 40, 8, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(30, 60, 50), 0, rgb565(200, 230, 210) }, rgb565(250, 230, 120) },
+    { "dither_ramp", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_DITHER, 3, DITHER, 0, 0, 50, 6, 0, 0, 60, 16, 40, { 0, 0 }, 0 }, { rgb565(20, 20, 60), rgb565(90, 20, 20), rgb565(230, 230, 100) }, rgb565(230, 230, 230) },
     { "lines_h",  { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 0, 40, 5, 0, 0, 50, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
     { "lines_back", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 3, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
     { "grid",     { PAINT_RAMP_FLAT, PAINT_MARK_GRID, 1, 0, 0, 3, 15, 10, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
@@ -53,13 +63,13 @@ int main(void)
             paint_frame_t frame;
             paint_frame_make(&frame, &recipe->recipe, recipe->stop, recipe->ink, width, height);
             for (int y = 0; y < height; y++) paint_row(&frame, 0, y, width, whole + y * width);
-            for (int y = 0; y < height; y++) paint_glow_row(&frame, 0, y, width, glow_whole + y * width);
+            for (int y = 0; y < height; y++) glow_row(&frame, 0, y, width, glow_whole + y * width);
             for (int y = 0; y < height; y++) {   /* each row drawn from a different column: a clip stripe's left edge */
                 int from = (y * 37 + 11) % width;
                 paint_row(&frame, from, y, width - from, cut + y * width + from);
                 paint_row(&frame, 0, y, from, cut + y * width);
-                paint_glow_row(&frame, from, y, width - from, glow_cut + y * width + from);
-                paint_glow_row(&frame, 0, y, from, glow_cut + y * width);
+                glow_row(&frame, from, y, width - from, glow_cut + y * width + from);
+                glow_row(&frame, 0, y, from, glow_cut + y * width);
             }
             bool same = !memcmp(whole, cut, (size_t) width * height * 2) && !memcmp(glow_whole, glow_cut, (size_t) width * height);
             uint32_t hash = 2166136261u;

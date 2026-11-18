@@ -224,32 +224,52 @@ static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t
 }
 
 /* `count` pixels of row `row`'s glow coverage from column `column`, 0..255 of the node's opacity: the soft profile
- * (1 - q)^2 of q, the squared distance in the ellipse inscribed in the box from its focus (centred across, `at` percent
- * down; it reaches the box's top above and its bottom below). `glow` percent fades out by the ellipse, the rest fills
- * the box. Half pixels, q in 1/2^30 stepped by its exact second difference, so any start column gives the same
- * values. 255 everywhere (a no-op) with no glow. */
+ * (1 - q)^2 of q, the squared distance in the ellipse inscribed in the box from its focus (`at` percent down).
+ * `glow` percent fades out by the ellipse, the rest fills the box. Half pixels, q in 1/2^30 stepped by its exact
+ * second difference, so any start column agrees; 255 with no glow. `*from` .. `*to` is the ellipse's columns
+ * where the margin is 0 (`glow` 100), the only ones written; else all. */
 /* @cost O(count) per call; count <= 800, two divisions a row and none a pixel */
-static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out)
+static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out, int32_t *from,
+                           int32_t *to)
 {
-    const int32_t glow = frame->recipe->light.glow, height = frame->height;
+    const int32_t glow = frame->recipe->light.glow, height = frame->height, width = frame->width;
+    *from = 0;
+    *to = count;
     if (!glow) {
         memset(out, 255, (size_t) count);
         return;
     }
     const int32_t focus = (2 * height * (frame->recipe->light.at ? frame->recipe->light.at : 50) + 50) / 100;
-    const int32_t down = 2 * row + 1 - focus, across = 2 * column - (frame->width - 1);
+    const int32_t down = 2 * row + 1 - focus;
     const uint32_t reach = (uint32_t) (down < 0 ? focus : 2 * height - focus);   /* >= 1: a row lies inside its box */
-    const uint32_t wide = (1u << 30) / ((uint32_t) frame->width * (uint32_t) frame->width);
-    uint32_t distance = (uint32_t) down * (uint32_t) down * ((1u << 30) / (reach * reach)) + (uint32_t) across * (uint32_t) across * wide;
+    const uint32_t wide = (1u << 30) / ((uint32_t) width * (uint32_t) width);
+    const uint32_t vertical = (uint32_t) down * (uint32_t) down * ((1u << 30) / (reach * reach));
+    const uint8_t outside = (uint8_t) (255 - 255 * glow / 100);   /* the coverage where the ellipse is not */
+    /* the columns with distance < 1 << 30: |2 c - (width - 1)| squared times `wide` stays under what the row leaves */
+    int32_t first = 0, last = -1;   /* box columns, inclusive */
+    if (vertical < 1u << 30 && wide) {
+        const int32_t half = (int32_t) lumim_isqrt(((1u << 30) - vertical - 1) / wide);
+        first = (width - half) >> 1;   /* ceil((width - 1 - half) / 2) */
+        last = (width - 1 + half) >> 1;
+    }
+    int32_t start = first - column, stop = last + 1 - column;   /* this call's indexes */
+    start = start < 0 ? 0 : start > count ? count : start;
+    stop = stop < start ? start : stop > count ? count : stop;
+    if (outside) {   /* the margin is a coverage of its own: written, and the caller's span stays whole */
+        memset(out, outside, (size_t) start);
+        memset(out + stop, outside, (size_t) (count - stop));
+    } else {
+        *from = start;
+        *to = stop;
+    }
+    const int32_t across = 2 * (column + start) - (width - 1);
+    uint32_t distance = vertical + (uint32_t) across * (uint32_t) across * wide;
     uint32_t step = (uint32_t) (4 * across + 4) * wide;   /* to the next column; wraps as the exact difference does */
-    for (int32_t index = 0; index < count; index++, distance += step, step += 8 * wide) {
-        int32_t soft = 0;
-        if (distance < 1u << 30) {   /* inside the ellipse */
-            const int32_t inside = 4096 - (int32_t) (distance >> 18);
-            soft = (inside * inside + 32768) >> 16;
-            soft = soft > 255 ? 255 : soft;
-        }
-        out[index] = (uint8_t) (255 - (255 - soft) * glow / 100);
+    for (int32_t index = start; index < stop; index++, distance += step, step += 8 * wide) {
+        const int32_t inside = 4096 - (int32_t) (distance >> 18);
+        int32_t soft = (inside * inside + 32768) >> 16;
+        soft = soft > 255 ? 255 : soft;
+        out[index] = (uint8_t) (glow == 100 ? soft : 255 - (255 - soft) * glow / 100);
     }
 }
 
@@ -502,10 +522,24 @@ static __attribute__((noinline)) void paint_pixels(const paint_frame_t *frame, i
     }
 }
 
+/* `count` pixels at `out` from a colour for each column phase (`four`, the first pixel's column mod 4 `phase`), two a store
+ * where the address allows it; the row of a flat fill or a ramp down, which is four colours repeating. */
+typedef uint32_t __attribute__((may_alias)) paint_pair_t;
+
+/* @cost O(count) per call; count <= 800 */
+static void paint_fill_phases(uint16_t *out, int32_t count, int32_t phase, const uint16_t *four)
+{
+    if (count > 0 && ((uintptr_t) out & 2)) { *out++ = four[phase++ & 3]; count--; }   /* a 32-bit store needs a 4-byte address */
+    const uint32_t even = four[phase & 3] | (uint32_t) four[(phase + 1) & 3] << 16, odd = four[(phase + 2) & 3] | (uint32_t) four[(phase + 3) & 3] << 16;
+    paint_pair_t *pair = (paint_pair_t *) out;
+    for (int32_t index = 0; index < count >> 2; index++, pair += 2) { pair[0] = even; pair[1] = odd; }
+    for (int32_t index = count & ~3; index < count; index++) out[index] = four[(phase + index) & 3];
+}
+
 /* The level table for key `key` on row `row`: every grain level's four column phases through paint_pixels(), so a
  * pixel of a row of one colour is a hash and a lookup. */
 /* @cost O(1) per row; 32 calls of 4 pixels with grain, 1 without */
-static void paint_level_make(paint_frame_t *frame, int32_t row, int32_t key)
+static __attribute__((noinline)) void paint_level_make(paint_frame_t *frame, int32_t row, int32_t key)
 {
     const int32_t ramp[4] = { key >> 2, key >> 2, key >> 2, key >> 2 };
     for (uint32_t level = 0; level < (frame->recipe->grain ? 32u : 1u); level++) {
@@ -515,23 +549,41 @@ static void paint_level_make(paint_frame_t *frame, int32_t row, int32_t key)
     frame->level_key = key;
 }
 
-/* `count` pixels of row `row` from column `column` where the rows' colour is one along them (a flat fill or a ramp down,
- * not two inks): the level table made for the row's key (the ramp's parameter times 4 and the row's phase, the two its
- * pixels depend on) when it holds another, then each pixel its grain level's by its hash, or its phase's alone. */
+/* The level table of row `row`'s key (the ramp's parameter times 4 and the row's phase, the two its pixels depend on),
+ * made when it holds another's. */
+/* @cost O(1) per row */
+static inline const uint16_t *paint_level_table(paint_frame_t *frame, int32_t row)
+{
+    const int32_t key = paint_down_parameter(frame, row) << 2 | (row & 3);   /* a flat fill's down step is 0 */
+    if (key != frame->level_key) paint_level_make(frame, row, key);
+    return frame->level;
+}
+
+/* The row's four colours, one for each column phase, when it is a row of one colour without grain (a flat fill or a ramp
+ * down, not two inks): the level table, or `one` for a flat fill that has no mark. NULL when the colour moves along the
+ * row or the grain moves it. The mark, if any, goes over it. */
+/* @cost O(1) per row */
+static const uint16_t *paint_phases(paint_frame_t *frame, int32_t row, uint16_t *one)
+{
+    const paint_recipe_t *recipe = frame->recipe;
+    if (recipe->grain) return NULL;
+    if (!recipe->ramp && !recipe->mark) {   /* flat: every pixel is the near stop */
+        one[0] = one[1] = one[2] = one[3] = frame->colour[0];
+        return one;
+    }
+    return frame->level_key == PAINT_LEVEL_OFF ? NULL : paint_level_table(frame, row);
+}
+
+/* `count` pixels of row `row` from column `column` where the rows' colour is one along them but the grain moves it (not
+ * two inks): each pixel its grain level's colour in the level table, by its hash and its column's phase. */
 /* @cost O(count) per call; count <= 800, the table O(1) */
 static void paint_level_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
-    const paint_recipe_t *recipe = frame->recipe;
-    const int32_t key = paint_down_parameter(frame, row) << 2 | (row & 3);   /* a flat fill's down step is 0 */
-    if (key != frame->level_key) paint_level_make(frame, row, key);
-    const uint16_t *level = frame->level, *end = out + count;
-    uint32_t across = (uint32_t) column * PAINT_HASH_FIRST, second = paint_hash_second(row, recipe->seed);
+    const uint16_t *level = paint_level_table(frame, row), *end = out + count;
+    uint32_t across = (uint32_t) column * PAINT_HASH_FIRST, second = paint_hash_second(row, frame->recipe->seed);
     if (count <= 0) return;
-    if (!recipe->grain)
-        do *out = level[column++ & 3]; while (++out < end);
-    else
-        do *out = level[(paint_noise_byte(across ^ second) >> 3) << 2 | (column++ & 3)], across += PAINT_HASH_FIRST;
-        while (++out < end);
+    do *out = level[(paint_noise_byte(across ^ second) >> 3) << 2 | (column++ & 3)], across += PAINT_HASH_FIRST;
+    while (++out < end);
 }
 
 /* `count` pixels of row `row` from column `column` whose colour moves along it, or of two inks: by chunks, the ramp's
@@ -578,19 +630,17 @@ static void paint_mark_row(const paint_frame_t *frame, int32_t column, int32_t r
 }
 #endif
 
-/* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`: a row of one colour from its
- * level table, else pixel by pixel, then the mark over it. */
+/* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`: a row of one colour from its four
+ * phases' colours, else pixel by pixel (a level table's with grain), then the mark over it. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
-    const paint_recipe_t *recipe = frame->recipe;
-    if (!recipe->ramp && !recipe->grain && !recipe->mark) {   /* flat: every pixel is the near stop */
-        for (int32_t index = 0; index < count; index++) out[index] = frame->colour[0];
-        return;
-    }
-    if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
+    uint16_t one[4];
+    const uint16_t *four = paint_phases(frame, row, one);
+    if (four) paint_fill_phases(out, count, column, four);
+    else if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
     else paint_moving_row(frame, column, row, count, out);
 #if PAINT_WITH_MARKS
-    if (recipe->mark) paint_mark_row(frame, column, row, count, out);
+    if (frame->recipe->mark) paint_mark_row(frame, column, row, count, out);
 #endif
 }

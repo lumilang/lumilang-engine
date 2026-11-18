@@ -86,6 +86,12 @@ def oracle_pixel(ink, ground, cover, opacity, two_inks, x, y):
 KERNEL_C = r"""
 #include <stdio.h>
 #include "engine/lumilang_paint_math.h"
+static void glow_row(const paint_frame_t *frame, int from, int row, int count, uint8_t *out)   /* what the kernel leaves clear is 0 */
+{
+    int32_t first, last;
+    memset(out, 0, (size_t) count);
+    paint_glow_row(frame, from, row, count, out, &first, &last);
+}
 int main(void)
 {
     static const int BOXES[][2] = { { 1, 1 }, { 2, 3 }, { 7, 5 }, { 40, 40 }, { 41, 40 }, { 120, 37 }, { 37, 120 }, { 195, 195 }, { 480, 320 } };
@@ -104,9 +110,9 @@ int main(void)
                 if (colour[0] != stop[0]) return 1;
                 for (int row = 0; row < height; row++) {
                     int from = (row * 37 + 11) % width;
-                    paint_glow_row(&frame, 0, row, width, whole);
-                    paint_glow_row(&frame, from, row, width - from, cut + from);
-                    paint_glow_row(&frame, 0, row, from, cut);
+                    glow_row(&frame, 0, row, width, whole);
+                    glow_row(&frame, from, row, width - from, cut + from);
+                    glow_row(&frame, 0, row, from, cut);
                     printf("%d %d %d %d %d", width, height, GLOWS[g], FOCUSES[f], row);
                     for (int column = 0; column < width; column++) printf(" %d %d", whole[column], cut[column]);
                     printf("\n");
