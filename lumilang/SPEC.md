@@ -2282,7 +2282,7 @@ finite class — a paint property eases to its new value and is then settled.
 `width`, `height`, `padding`, `gap` and `border-width` relayout every frame and are not
 transitionable, `arc-color`/`arc-width` live on the indicator part and are not
 either. A `pressed` look is timed by its own `while` entry, not by
-`transition-property`. `transition-duration` (ms) overrides the `state` role, capped at 1000;
+`transition-property`; a built-in `button`'s pressed, checked and disabled looks and a built-in `slider`'s grown press look are entries of that same list, beneath the node's own, on the same roles. `transition-duration` (ms) overrides the `state` role, capped at 1000;
 without it the role's duration holds. A value the device writes itself (a
 drag, a `set`) lands in the frame it is written, past any role: the finger
 is the motion. A drag lands past an `ease` too; a tap's `set` is timed by
