@@ -914,6 +914,24 @@ PAINT_PIXEL_PART void paint_radial_single(uint16_t *__restrict out, int32_t colu
     if (m != r && (uint32_t) (m - from) <= (uint32_t) (to - from)) out[m - column] = paint_radial_pixel(ctx, own, m, grain);
 }
 
+/* The pairs of a sweep, columns r.. through pair_last and their mirrors, the root stepped by adds: `*square`, `*below`, `*step` and `*root` carry the stepping on. */
+/* @cost O(pairs) per call; pairs <= 400 */
+PAINT_PIXEL_PART void paint_radial_pairs(uint16_t *__restrict out, int32_t column, int32_t width, int32_t *rp, int32_t pair_last, const int16_t *base, int32_t stride,
+                                         const paint_radial_ctx_t *ctx, const bool grain, int32_t dx, int32_t *square_p, int32_t *below_p, int32_t *step_p, int32_t *root_p)
+{
+    int32_t r = *rp, square = *square_p, below = *below_p, step = *step_p, root = *root_p;
+    uint16_t *left_out = out + (r - column), *right_out = out + (width - 1 - r - column);
+    int32_t m = width - 1 - r, increase = 4 * dx + 4;
+    for (; r <= pair_last; r++, m--, left_out++, right_out--, increase += 8) {
+        const int16_t *own = base + stride * root;
+        *left_out = paint_radial_pixel(ctx, own, r, grain);
+        *right_out = paint_radial_pixel(ctx, own, m, grain);
+        square += increase;
+        while (below > square) below -= step, step -= 2, root--;
+    }
+    *rp = r; *square_p = square; *below_p = below; *step_p = step; *root_p = root;
+}
+
 /* The pixels of columns from..to (box columns of this call's span inside the ramp) of a row at offset `dy`, root stepped by adds: the
  * pairs with both columns in the span, the rest one by one. `base` + stride * root is the table's entry of a root. */
 /* @cost O(span) per call; span <= 800, the pairs half a step each */
@@ -930,15 +948,8 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
         while (below > square) below -= step, step -= 2, root--;
     }
     if (r >= pair_first && r <= pair_last) {
-        uint16_t *left_out = out + (r - column), *right_out = out + (width - 1 - r - column);
-        int32_t m = width - 1 - r, increase = 4 * dx + 4;
-        for (; r <= pair_last; r++, m--, left_out++, right_out--, increase += 8) {
-            const int16_t *own = base + stride * root;
-            *left_out = paint_radial_pixel(ctx, own, r, grain);
-            *right_out = paint_radial_pixel(ctx, own, m, grain);
-            square += increase;
-            while (below > square) below -= step, step -= 2, root--;
-        }
+        if (grain) paint_radial_pairs(out, column, width, &r, pair_last, base, stride, ctx, true, dx, &square, &below, &step, &root);   /* the hot loop stays one kind a copy */
+        else paint_radial_pairs(out, column, width, &r, pair_last, base, stride, ctx, false, dx, &square, &below, &step, &root);
         dx = 2 * r - (width - 1);
     }
     for (; r <= r_last; r++, dx += 2) {   /* after the pairs: the centre column and what is left */
@@ -964,8 +975,7 @@ PAINT_PIXEL_PART void paint_radial_walk(paint_frame_t *frame, int32_t column, in
 /* @cost O(count) per call; count <= 800, a root's stepping a pixel inside the ramp and none past it */
 static void paint_radial_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
-    if (frame->recipe->grain) paint_radial_walk(frame, column, row, count, out, true);
-    else paint_radial_walk(frame, column, row, count, out, false);
+    paint_radial_walk(frame, column, row, count, out, frame->recipe->grain != 0);   /* one walk, the grain tested for each row */
 }
 
 /* `count` pixels of row `row` of the box from column `column`, opaque 5-6-5 into `out`: a row of one colour from its four
