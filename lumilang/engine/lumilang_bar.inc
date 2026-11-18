@@ -55,7 +55,7 @@ static void bar_draw_masked(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, 
         body.radius = 0;
     }
     lv_layer_t *own = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &drawn);
-    lv_draw_rect(own, &body, &drawn);
+    paint_rect(own, &body, &drawn);
     lv_draw_mask_rect_dsc_t mask;
     lv_draw_mask_rect_dsc_init(&mask);
     if (clipped) {
@@ -83,6 +83,6 @@ static void bar_draw_in(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, cons
     int32_t fill_radius = LV_MIN(paint->radius, LV_MIN(lv_area_get_width(fill), lv_area_get_height(fill)) >> 1);
     bool ramp = along ? paint->bg_grad.dir == LV_GRAD_DIR_HOR : paint->bg_grad.dir == LV_GRAD_DIR_VER;
     bool clipped = fill_radius < track_radius && !lv_area_is_in(fill, box, track_radius);
-    if (!clipped && !ramp) lv_draw_rect(layer, paint, fill);
+    if (!clipped && !ramp) paint_rect(layer, paint, fill);
     else bar_draw_masked(layer, paint, fill, box, inner, along, track_radius, fill_radius, clipped, ramp);
 }
