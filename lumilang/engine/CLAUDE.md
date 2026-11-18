@@ -24,7 +24,7 @@ edit its entry in the same commit.
   (`tools/lv-obj-deletions.tsv`).
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
-- lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
+- lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; `luminode.c` no longer calls it (its own tokenizer reads the bytes); only `panel/components/json_stream` compiles it.
 - Callers outside this list: `plug_view.c`, `plug_doc.c`, `ctrl_channel.c`, `sim_control.c`.
 - Maths (FMT-30, #4055): no 64-bit integer or double maths in the engine. Per frame, node, pixel, band or drag
   sample is 32-bit integer or fixed point; single float only outside those paths. `tools/mathhelpers.py` holds
@@ -183,7 +183,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_caps.h` — generated capability list (`tools/lumilangcaps.py`); not edited by hand.
 - `lumilang_msgs.h` — generated log-message table (`tools/lumilanglog.py`); not edited by hand.
 - `../include/luminode.h` — the flat node array, string pool and stream-parser API; not rendering.
-- `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7), and a parsed member replayed into that builder; not the renderer's meaning of a node.
+- `luminode.c` — the document's bytes, read by its own tokenizer, to node array, with the limits lwjson lacks (SEC-7), and a parsed member replayed into that builder; not the renderer's meaning of a node.
 - `luminode_merge.c` — a document written back as JSON, and two merged by replaying their members; not parsing, linked only where `plug_doc.c` is.
 - `luminode_depth_probe.c` — a host test main over the parser's depth counter; not shipped.
 - `generated/lumilang_ids.h` — generated key and value ids (`tools/lumilanggen.py`); not edited by hand.

@@ -123,7 +123,7 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
 #define LUMINODE_MAX_POOL   65535u
 #define LUMINODE_MAX_NODES  65534u
 #define LUMINODE_MAX_DEPTH  32
-#define LUMINODE_MAX_NUMBER 128u   /* LwJSON buffers a number whole */
+#define LUMINODE_MAX_NUMBER 128u   /* the tokenizer holds a number whole */
 
 /* Four bytes, two-byte aligned, nodes in preorder (index 0 the sentinel, the root 1), by `meta & LUMINODE_TYPE_MASK`:
  *
