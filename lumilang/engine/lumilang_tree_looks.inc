@@ -1257,6 +1257,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 static uint8_t tlook_kind_states(const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
     uint8_t states = record->state & (TST_CHECKED | TST_DISABLED);
+    if (s_tree.press < 0) return states;   /* no press, nothing pressed: no walk */
     for (const tree_node_t *at = record; at; at = at->parent == TREE_NONE ? NULL : &s_tree.n[at->parent])
         if (tree_answers(at) || (at->kind == TK_BUTTON && record_scrolls(at))) return (int) (at - s_tree.n) == s_tree.press ? states | TST_PRESSED : states;
     return states;
@@ -1379,6 +1380,17 @@ static void tlook_wake_under(uint16_t top)   // namecheck: ok tlook_ is this fil
     }
 }
 
+/* Whether a block's built-in entries already hold what `kind_states` asks: nothing to move. A copy that shares entries is read through tlook_open(). */
+/* @cost O(entries) per call; entries <= LOOK_KIND_ENTRY_MAX */
+static bool tlook_kind_same(const tlook_t *block, uint8_t kind_states)   // namecheck: ok tlook_ is this file's prefix
+{
+    if (block->shares) return false;
+    const look_entry_t *entry = tlook_own_entries(block);
+    for (uint8_t at = 0; at < block->kind_count; at++)
+        if (entry[at].holds != ((kind_states & entry[at].state) != 0)) return false;
+    return true;
+}
+
 /* One block's entries against the states it is in: a built-in's own, a document's only when its states `moved`; a fresh block's
  * built-in entries stand there, its document entries stood in tlook_binds(). */
 /* @cost O(entries x tracks x node_sets) per block; as look_want and look_track_settle; bounded: entries <= LOOK_NODE_ENTRIES */
@@ -1407,7 +1419,7 @@ static void tlook_states(uint32_t now)
         tlook_t *l = s_tree.look[i];
         uint8_t states = l->n_own > l->kind_count ? tlook_look_states(&s_tree.n[l->rec]) : 0;   /* only a document's entries read them */
         bool moved = states != l->states;
-        if (l->n_own && (l->fresh || l->kind_count || moved)) tlook_block_states(l, states, moved, now);
+        if (l->n_own && (l->fresh || moved || (l->kind_count && !tlook_kind_same(l, tlook_kind_states(&s_tree.n[l->rec]))))) tlook_block_states(l, states, moved, now);
         l->states = states;
         l->fresh = l->carried = false;
         if (tlook_idle(l)) tlook_free(i);
