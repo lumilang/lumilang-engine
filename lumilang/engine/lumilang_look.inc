@@ -55,7 +55,7 @@ typedef struct {
         uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits copied in and out: no 8-byte alignment */
     };
     uint8_t cond, dir, n_sets;
-    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
+    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1, names_state : 1;   /* wants: the condition itself; holds: the entry, kept on through `min`; names_state: its value string names an interaction state */
     uint8_t keys;                 /* the key buckets its last restate read (s_rd_keys, UI-57) */
     look_time_t tl;
 } look_entry_t;
@@ -794,11 +794,27 @@ static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIV
 static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK_DURATION, LUMIK_MIN,
                                            LUMIK_TIMING_FUNCTION, LUMIK_REPEAT, LUMIK_ALTERNATE, LUMIK_DIRECTION, LUMIK_EMIT, LUMIK_NAV, LUMIK_SET };
 
-/* An entry's LVGL state, or a value string read as its condition; false, logged, when it names none of them. */
+/* Whether a value string names an interaction state, as text: only then does its condition read the record's states. */
+/* @cost O(len x names) per string; names = 6 */
+static bool look_names_state(lumiv_t value)
+{
+    unsigned len = 0;
+    const char *text = lumiv_span(value, &len);
+    const char *name = LOOK_NAMES;
+    for (const char *end; text && (end = strchr(name, ' ')); name = end + 1) {
+        unsigned size = (unsigned) (end - name);
+        for (unsigned at = 0; at + size <= len; at++)
+            if (!memcmp(text + at, name, size)) return true;
+    }
+    return false;
+}
+
+/* An entry's state bit, or a value string read as its condition; false, logged, when it names none of them. */
+/* @cost O(len x names) per entry; len = a value string's bytes, names = 6 */
 static bool look_state_of(ctx_t *c, look_entry_t *en, lumiv_t obj)
 {
     lumiv_t st = lumiv_get(obj, LUMIK_STATE);
-    if (value_is(st)) return en->cond = LC_BIND, true;
+    if (value_is(st)) return en->names_state = look_names_state(st), en->cond = LC_BIND, true;
     for (unsigned i = 0; i < sizeof STATE_KEY; i++)
         if (lumiv_is_str(st) && lumiv_vocab(st) == STATE_KEY[i]) en->state = LOOK_STATE_BITS[i];
     if (en->state) return true;
