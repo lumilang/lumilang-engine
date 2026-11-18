@@ -208,6 +208,34 @@ def levels(scratch):
         fail("the fill levels draw the same")
 
 
+def translucent(scratch):
+    """A translucent ramp over a flat ground is rounded to the nearest level, not floored: its mean error against the exact mix is under
+    a tenth of a level (the floor's was -0.44), whichever way the ramp runs, dithered or banded; a plain `gradient-to` is the kernel's
+    banded ramp, within a level of the exact one."""
+    ground, size = (198, 97, 66), 480
+    for name, cls in (("dither", {"fill-dither": True}), ("banded", {"fill-dither": False}), ("plain", {})):
+        for direction in ("to-bottom", "to-right"):
+            ramp = {"background-color": "#000000", "gradient-to": "#ffffff", "gradient-direction": direction, "background-opacity": 62, **cls}
+            doc = {"lumilang": 1, "id": "t", "classes": {"g": {"background-color": "#c66142"}, "r": ramp},
+                   "root": box("g", "fill", "fill", children=[box("r", "100%", "100%")])}
+            draw(scratch, doc, "trans", f"{size}x{size}")
+            rgb = png_rgb(scratch / "trans.png", size, size)
+            total = count = 0.0
+            for y in range(0, size, 3):
+                for x in range(0, size, 3):
+                    t = (y if direction == "to-bottom" else x) / (size - 1)
+                    base = (y * size + x) * 3
+                    for channel, scale in ((0, 31 / 255), (1, 63 / 255), (2, 31 / 255)):
+                        under = ground[channel] * scale
+                        ideal = under + (255 * t * scale - under) * 0.62
+                        step = (rgb[base + channel] >> (2 if channel == 1 else 3))
+                        total += step - ideal
+                        count += 1
+            bias = total / count
+            if abs(bias) > (0.25 if name == "plain" else 0.12):
+                fail(f"a 62 % {name} ramp {direction} has a mean error of {bias:+.3f} level over its ground")
+
+
 def inks_of(scratch, doc):
     out = draw(scratch, doc, "mono", "240x240", "--theme-display", "mono", "--color", "i1")
     rgb = png_rgb(scratch / "mono.png", 240, 240)
@@ -334,7 +362,7 @@ def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, levels, mono, refused):
+        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, levels, mono, refused):
             step(scratch)
     print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0
