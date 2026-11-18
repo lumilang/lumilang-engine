@@ -496,7 +496,10 @@ static void tlook_own_put(tlook_t *look, look_track_t *t, look_value_t v, bool s
         return;
     }
 #if LUMILANG_TEST_COUNTERS
-    if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u own lp %u owner %d flags %u num %d\n", look->rec, t->lp, t->owner, (unsigned) (t->flags & ~LT_DIRTY), (int) v.num);
+    if (getenv("TREE_TRACE")) {   /* the owner counted among the document's entries, -3 a built-in's or a row only it names, so a document's lines read as before built-ins were entries */
+        int owner = (t->flags & (LT_KIND | LT_SHARED)) == LT_KIND || (t->owner >= 0 && t->owner < look->kind_count) ? -3 : t->owner < 0 ? -1 : t->owner - look->kind_count;
+        fprintf(stderr, "@@TLOOK rec %u own lp %u owner %d flags %u num %d\n", look->rec, t->lp, owner, (unsigned) (t->flags & ~(LT_DIRTY | LT_KIND | LT_SHARED)), (int) v.num);
+    }
 #endif
     tlook_field_set(r, t, v);
     tree_invalidate(r, 0);
@@ -1287,7 +1290,7 @@ static void tlook_states(uint32_t now)
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
         tree_node_t *r = &s_tree.n[l->rec];
-        uint8_t states = tlook_look_states(r);
+        uint8_t states = l->n_own > l->kind_count ? tlook_look_states(r) : 0;   /* only a document's entries read them */
         bool moved = states != l->states;
         if (l->n_own && (l->fresh || l->kind_count || moved)) {
             look_node_t n = tlook_open(l);
@@ -1302,7 +1305,7 @@ static void tlook_states(uint32_t now)
                 else if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
                 else if (en->cond == LC_BIND) any |= look_want(&n, en, tlook_state_holds(l, &n, en), now);
             }
-            tlook_own_resolve(l, &n, any, now);
+            if (l->fresh || moved || any) tlook_own_resolve(l, &n, any, now);
         }
         l->states = states;
         l->fresh = l->carried = false;
