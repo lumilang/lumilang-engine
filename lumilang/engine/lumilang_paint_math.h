@@ -726,7 +726,7 @@ static inline int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1,
 
 /* The scratch a table of `roots` roots takes: three 16-bit channels a root, and with no grain four 16-bit colours more, with grain
  * the grain's offsets of its 32 levels at each column phase, twice (red and blue; green's) after them. */
-static inline size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 14u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
+static inline size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 8u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
 
 /* One root's ramp colour, its channels in 5-6-5 units with eight fraction bits. */
 PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root, int32_t *red, int32_t *green, int32_t *blue)
@@ -748,6 +748,7 @@ static inline void paint_radial_open(paint_frame_t *frame, void *scratch, int32_
     frame->radial_box[1] = y1;
     frame->radial_box[2] = x2;
     frame->radial_box[3] = y2;
+    if (!frame->recipe->grain) return;   /* no grain: the four colours of a root are made from the ramp for each row phase */
     int16_t *channel = scratch;
     for (int32_t index = 0; index < roots; index++, channel += 3) {
         int32_t red, green, blue;
@@ -778,10 +779,10 @@ static __attribute__((noinline)) void paint_radial_phase(paint_frame_t *frame, i
     int32_t round_by[4];
     for (int32_t column = 0; column < 4; column++)
         round_by[column] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
-    const int16_t *channel = frame->radial;
-    uint16_t *four = (uint16_t *) ((int16_t *) frame->radial + 3 * frame->radial_n);
-    for (int32_t index = 0; index < frame->radial_n; index++, four += 4, channel += 3) {
-        const int32_t red = channel[0], green = channel[1], blue = channel[2];
+    uint16_t *four = frame->radial;
+    for (int32_t index = 0; index < frame->radial_n; index++, four += 4) {
+        int32_t red, green, blue;
+        paint_radial_ramp(frame, frame->radial_lo + index, &red, &green, &blue);
         const int32_t whole = (red >> 8) << 11 | (green >> 8) << 5 | (blue >> 8), red_part = red & 255, green_part = green & 255, blue_part = blue & 255;
         for (int32_t column = 0; column < 4; column++) {
             const int32_t by = round_by[column];
@@ -863,7 +864,7 @@ PAINT_PIXEL_PART const int16_t *paint_radial_tables(paint_frame_t *frame, int32_
         if (grain) paint_radial_offsets(frame, row & 3);
         else paint_radial_phase(frame, row & 3);
     }
-    if (!grain) return table + 3 * frame->radial_n;
+    if (!grain) return table;
     ctx->first = table + 3 * frame->radial_n;
     ctx->second = ctx->first + 128;
     ctx->tail = (const uint16_t *) ctx->second + 128;
