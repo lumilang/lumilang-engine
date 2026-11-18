@@ -77,6 +77,7 @@ typedef struct {
     void *radial;                     /* a radial ramp's table of this draw (paint_radial_open), NULL without one */
     int32_t radial_lo, radial_n;      /* the table's roots: radial_lo .. radial_lo + radial_n - 1, the last `reach` when any pixel passes it */
     int32_t radial_phase;             /* no grain: the row phase (row & 3) the table's colours are made for, -1 none */
+    bool radial_packed;               /* the table also holds the packed fractions of its roots (PAINT_PACKED_PAIRS) */
     bool linear_row;                  /* a ramp across with no grain or ink: paint_linear_row's, not the chunked row's */
     int32_t radial_box[4];            /* the box columns and rows the table was sized for: x1, y1, x2, y2 */
 } paint_frame_t;
@@ -864,15 +865,100 @@ static inline int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1,
 #define PAINT_RADIAL_LUT_G 80
 #define PAINT_RADIAL_GRAIN_WORDS (128 * 3 + PAINT_RADIAL_LUT_RB * 2 + PAINT_RADIAL_LUT_G)
 
+/* The packed pairs (PAINT_PACKED_PAIRS 1): a radial grain row's inside pairs are summed in three 10-bit fields of one word, the fractions of
+ * the root's channels plus the grain's offset, whose carries pick the pixel's change from the root's levels in a table of 64: the same
+ * pixels as the plane's pairs while the sum fits a field, a grain of at most 3 %. Past that the draw keeps the plane's pairs. A
+ * root's entry holds its fractions, its levels and its clamp class's table (up to PAINT_PACKED_CLASSES a draw). */
+#ifndef PAINT_PACKED_PAIRS
+#define PAINT_PACKED_PAIRS 0
+#endif
+#define PAINT_PACKED_GAIN 33
+#define PAINT_PACKED_CLASSES 16
+typedef struct { uint32_t fractions; uint16_t levels, table; } paint_radial_ent_t;
+
+/* Whether a draw of this frame's radial ramp with grain may use the packed pairs. */
+static inline bool paint_packed_fits(const paint_frame_t *frame) { return PAINT_PACKED_PAIRS && frame->recipe->grain && frame->grain_gain <= PAINT_PACKED_GAIN; }
+
 /* The scratch a table of `roots` roots takes: with no grain four 16-bit colours a root, with grain three 16-bit channels a root and
- * the grain's offsets of its 32 levels at each column phase, twice (red and blue; green's) after them. */
-static inline size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots) { return (size_t) roots * (frame->recipe->grain ? 6u : 8u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u); }
+ * the grain's offsets of its 32 levels at each column phase, twice (red and blue; green's) after them, then where the packed pairs may be
+ * used the 32-bit noise word of each of the 128 slots, the roots' entries and the clamp classes' tables. */
+static inline size_t paint_radial_bytes(const paint_frame_t *frame, int32_t roots)
+{
+    const size_t plain = (size_t) roots * (frame->recipe->grain ? 6u : 8u) + (frame->recipe->grain ? PAINT_RADIAL_GRAIN_WORDS * 2u : 0u);
+    return paint_packed_fits(frame) ? ((plain + 3u) & ~3u) + 128u * 4u + (size_t) roots * sizeof(paint_radial_ent_t) + PAINT_PACKED_CLASSES * 64u * 2u : plain;
+}
+
+/* The packed pairs' part of a table: the slots' noise words, then the roots' entries, then the clamp classes' tables. */
+static inline uint32_t *paint_packed_words(const paint_frame_t *frame)
+{
+    return (uint32_t *) ((uint8_t *) frame->radial + (((size_t) frame->radial_n * 6u + PAINT_RADIAL_GRAIN_WORDS * 2u + 3u) & ~3u));
+}
 
 /* One root's ramp colour, its channels in 5-6-5 units with eight fraction bits. */
 PAINT_PIXEL_PART void paint_radial_ramp(const paint_frame_t *frame, int32_t root, int32_t *red, int32_t *green, int32_t *blue)
 {
     paint_ramp(frame, ((root < frame->reach ? root : frame->reach) * frame->step_r) >> 12, red, green, blue);
 }
+
+#if PAINT_PACKED_PAIRS
+/* One root's entry from its channels: its fractions and levels, and the clamp class it falls in (returned). A class is which of its channels
+ * sit at the bottom of their range, one below the top, or at the top: the change a carry makes is held to range there. */
+static uint32_t paint_packed_entry(const int16_t *channel, paint_radial_ent_t *entry)
+{
+    static const int32_t maxima[3] = { 31, 63, 31 };   /* red, green, blue levels */
+    uint32_t kind = 0, fractions = 0, levels = 0;
+    for (int32_t part = 0; part < 3; part++) {
+        const int32_t level = channel[part] >> 8, top = maxima[part];
+        kind |= ((level == 0 ? 4u : 0u) | (level >= top ? 0u : level == top - 1 ? 1u : 2u)) << (3 * part);
+        fractions |= (uint32_t) (channel[part] & 255) << (part == 0 ? 20 : part == 1 ? 10 : 0);
+        levels |= (uint32_t) level << (part == 0 ? 11 : part == 1 ? 5 : 0);
+    }
+    entry->fractions = fractions;
+    entry->levels = (uint16_t) levels;
+    return kind;
+}
+
+/* The 64 changes of a class: what each combination of the three carries (0..3, one more than the carry) adds to the levels, held to range. */
+static void paint_packed_table(uint32_t kind, int16_t *table)
+{
+    for (int32_t index = 0; index < 64; index++) {
+        int32_t change = 0;
+        for (int32_t part = 0; part < 3; part++) {
+            const uint32_t code = kind >> (3 * part) & 7;
+            const int32_t carry = (part == 0 ? index >> 4 : part == 1 ? index >> 2 & 3 : index & 3) - 1, low = code & 4 ? 0 : -1, high = (code & 3) == 0 ? 0 : (code & 3) == 1 ? 1 : 2;
+            change += (carry < low ? low : carry > high ? high : carry) * (1 << (part == 0 ? 11 : part == 1 ? 5 : 0));
+        }
+        table[index] = (int16_t) change;
+    }
+}
+
+/* The roots' entries and the clamp classes' tables of the packed pairs, from the channels. False when a draw has more classes than the
+ * tables hold: its pairs are then the plane's. */
+/* @cost O(roots) per draw, and 64 entries a class; roots <= 800, classes <= 16 */
+static void paint_radial_packed_open(paint_frame_t *frame)
+{
+    const int16_t *channel = frame->radial;
+    paint_radial_ent_t *entry = (paint_radial_ent_t *) (paint_packed_words(frame) + 128);
+    int16_t *tables = (int16_t *) (entry + frame->radial_n);
+    uint32_t seen[PAINT_PACKED_CLASSES];
+    int32_t classes = 0;
+    for (int32_t root = 0; root < frame->radial_n; root++, channel += 3) {
+        const uint32_t kind = paint_packed_entry(channel, &entry[root]);
+        int32_t slot = 0;
+        while (slot < classes && seen[slot] != kind) slot++;
+        if (slot == classes) {
+            if (classes == PAINT_PACKED_CLASSES) {
+                frame->radial_packed = false;
+                return;
+            }
+            seen[classes++] = kind;
+            paint_packed_table(kind, tables + slot * 64);
+        }
+        entry[root].table = (uint16_t) (slot * 64);
+    }
+    frame->radial_packed = true;
+}
+#endif
 
 /* Takes `scratch` (paint_radial_bytes) as the table for the `roots` roots from `lo`, the box rectangle x1, y1, x2, y2. With
  * grain the channels of each root are made now; else the four colours of each root are made, from the ramp, for a row phase when a row of it
@@ -908,6 +994,10 @@ static inline void paint_radial_open(paint_frame_t *frame, void *scratch, int32_
         const int32_t level = index - PAINT_RADIAL_BIAS, held = level < 0 ? 0 : level > 63 ? 63 : level;
         luts[2 * PAINT_RADIAL_LUT_RB + index] = (uint16_t) (held << 5);
     }
+#if PAINT_PACKED_PAIRS
+    frame->radial_packed = false;
+    if (paint_packed_fits(frame)) paint_radial_packed_open(frame);
+#endif
 }
 
 /* No grain: each root's four colours, one for each column phase, on a row whose phase is `phase` (row & 3), each made from the root's
@@ -949,6 +1039,12 @@ static __attribute__((noinline)) void paint_radial_offsets(paint_frame_t *frame,
             const int32_t shift = paint_noise(frame, level), slot = level * 4 + column;
             first[slot] = (int16_t) (shift + by + (PAINT_RADIAL_BIAS << 8));
             second[slot] = (int16_t) (2 * shift + by + (PAINT_RADIAL_BIAS << 8));
+#if PAINT_PACKED_PAIRS
+            if (frame->radial_packed) {   /* three fields: the offsets (and a bias of 256) of red, green and blue */
+                const uint32_t across = (uint32_t) (shift + by + 256), down = (uint32_t) (2 * shift + by + 256);
+                paint_packed_words(frame)[slot] = across | down << 10 | across << 20;
+            }
+#endif
             tail[slot] = (uint16_t) (red_lut[(far[0] + first[slot]) >> 8] | green_lut[(far[1] + second[slot]) >> 8] | blue_lut[(far[2] + first[slot]) >> 8]);
         }
     }
@@ -970,7 +1066,8 @@ PAINT_PIXEL_PART void paint_radial_inside(const paint_frame_t *frame, int32_t ro
 
 /* What a radial row's pixel of a root needs besides the root's table entry: with grain the tables of its row phase, the plane and
  * the row's shift into it. */
-typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blue, *green; const uint8_t *plane; uint32_t shift, mask; } paint_radial_ctx_t;
+typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blue, *green; const uint8_t *plane; uint32_t shift, mask;
+                 const uint32_t *packed; const paint_radial_ent_t *entries; const int16_t *changes; } paint_radial_ctx_t;
 
 /* The pixel of box column `column` for the root whose table entry is `own`: its colour for the column's phase, or with grain
  * the root's channels with the grain (the plane's slot) and the rounding added, packed: paint_pixels' arithmetic. */
@@ -1011,6 +1108,13 @@ PAINT_PIXEL_PART const int16_t *paint_radial_tables(paint_frame_t *frame, int32_
     ctx->plane = frame->grain_plane;
     ctx->shift = paint_grain_shift(frame, row);
     ctx->mask = frame->grain_mask;
+#if PAINT_PACKED_PAIRS
+    ctx->packed = frame->radial_packed ? paint_packed_words(frame) : NULL;
+    if (ctx->packed) {
+        ctx->entries = (const paint_radial_ent_t *) (ctx->packed + 128) - frame->radial_lo;
+        ctx->changes = (const int16_t *) (ctx->entries + frame->radial_lo + frame->radial_n);
+    }
+#endif
     return table;
 }
 
@@ -1071,6 +1175,43 @@ PAINT_PIXEL_PART void paint_radial_pairs(uint16_t *__restrict out, int32_t colum
     *rp = r; *square_p = square; *below_p = below; *step_p = step; *root_p = root;
 }
 
+#if PAINT_PACKED_PAIRS
+/* paint_radial_pairs on the packed fractions: each pixel is its root's levels plus the change its carries pick, from one sum. The plane is read in
+ * runs that do not wrap, so the entries are pointers that step. */
+/* @cost O(pairs) per call; pairs <= 400 */
+PAINT_PIXEL_PART void paint_radial_packed_pairs(uint16_t *__restrict out, int32_t column, int32_t width, int32_t *next_column, int32_t pair_last, const paint_radial_ctx_t *tables,
+                                                int32_t dx, int32_t *square, int32_t *below, int32_t *step, int32_t *root)
+{
+    int32_t left_column = *next_column, square_now = *square, below_now = *below, step_now = *step;
+    uint16_t *left_out = out + (left_column - column), *right_out = out + (width - 1 - left_column - column);
+    int32_t right_column = width - 1 - left_column, increase = 4 * dx + 4;
+    const paint_radial_ent_t *entry = tables->entries + *root;
+    uint32_t left = ((uint32_t) left_column + tables->shift) & tables->mask, right = ((uint32_t) right_column + tables->shift) & tables->mask;
+    while (left_column <= pair_last) {
+        int32_t run = pair_last - left_column + 1;
+        if ((uint32_t) run > tables->mask + 1u - left) run = (int32_t) (tables->mask + 1u - left);
+        if ((uint32_t) run > right + 1u) run = (int32_t) (right + 1u);
+        const uint8_t *from_left = tables->plane + left, *from_right = tables->plane + right;
+        for (int32_t index = run; index > 0; index--) {
+            const uint32_t fractions = entry->fractions, levels = entry->levels;
+            const int16_t *changes = tables->changes + entry->table;
+            uint32_t sum = fractions + tables->packed[*from_left++];
+            *left_out++ = (uint16_t) (levels + changes[((sum & 0x300C0300u) * 0x40404u) >> 26]);
+            sum = fractions + tables->packed[*from_right--];
+            *right_out-- = (uint16_t) (levels + changes[((sum & 0x300C0300u) * 0x40404u) >> 26]);
+            square_now += increase;
+            increase += 8;
+            while (below_now > square_now) { below_now -= step_now; step_now -= 2; entry--; }
+        }
+        left_column += run;
+        right_column -= run;
+        left = (left + (uint32_t) run) & tables->mask;
+        right = (right - (uint32_t) run) & tables->mask;
+    }
+    *next_column = left_column; *square = square_now; *below = below_now; *step = step_now; *root = (int32_t) (entry - tables->entries);
+}
+#endif
+
 /* The pixels of columns from..to (box columns of this call's span inside the ramp) of a row at offset `dy`, root stepped by adds: the
  * pairs with both columns in the span, the rest one by one. `base` + stride * root is the table's entry of a root. */
 /* @cost O(span) per call; span <= 800, the pairs half a step each */
@@ -1087,6 +1228,10 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
         while (below > square) below -= step, step -= 2, root--;
     }
     if (r >= pair_first && r <= pair_last) {
+#if PAINT_PACKED_PAIRS
+        if (grain && ctx->packed) paint_radial_packed_pairs(out, column, width, &r, pair_last, ctx, dx, &square, &below, &step, &root);
+        else
+#endif
         if (grain) paint_radial_pairs(out, column, width, &r, pair_last, base, stride, ctx, true, dx, &square, &below, &step, &root);   /* the hot loop stays one kind a copy */
         else paint_radial_pairs(out, column, width, &r, pair_last, base, stride, ctx, false, dx, &square, &below, &step, &root);
         dx = 2 * r - (width - 1);
@@ -1103,7 +1248,7 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
 PAINT_PIXEL_PART void paint_radial_walk(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *__restrict out, const bool grain)
 {
     int32_t dy, start, stop;
-    paint_radial_ctx_t radial = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0 };
+    paint_radial_ctx_t radial = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL, NULL, NULL };
     paint_radial_span(frame, column, row, count, &dy, &start, &stop);
     const int16_t *table = paint_radial_tables(frame, row, grain, &radial);
     const int32_t stride = grain ? 3 : 4;   /* the entry's 16-bit words: a grain row's channels, else its four colours */
