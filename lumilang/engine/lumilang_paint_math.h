@@ -904,6 +904,15 @@ PAINT_PIXEL_PART void paint_radial_columns(int32_t width, int32_t from, int32_t 
     if (*pair_last > (width - 2) >> 1) *pair_last = (width - 2) >> 1;
 }
 
+/* Column `r` and its mirror `width - 1 - r`, each if inside the span from..to, from the root's entry `own`. */
+PAINT_PIXEL_PART void paint_radial_single(uint16_t *__restrict out, int32_t column, int32_t width, int32_t from, int32_t to, int32_t r,
+                                          const int16_t *own, const paint_radial_ctx_t *ctx, const bool grain)
+{
+    const int32_t m = width - 1 - r;
+    if ((uint32_t) (r - from) <= (uint32_t) (to - from)) out[r - column] = paint_radial_pixel(ctx, own, r, grain);
+    if (m != r && (uint32_t) (m - from) <= (uint32_t) (to - from)) out[m - column] = paint_radial_pixel(ctx, own, m, grain);
+}
+
 /* The pixels of columns from..to (box columns of this call's span inside the ramp) of a row at offset `dy`, root stepped by adds: the
  * pairs with both columns in the span, the rest one by one. `base` + stride * root is the table's entry of a root. */
 /* @cost O(span) per call; span <= 800, the pairs half a step each */
@@ -914,28 +923,27 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
     paint_radial_columns(width, from, to, &r, &r_last, &pair_first, &pair_last);
     int32_t dx = 2 * r - (width - 1), square = dx * dx + dy * dy, root = (int32_t) lumim_isqrt((uint32_t) square);
     int32_t below = root * root, step = 2 * root - 1;
-    while (r <= r_last) {
-        if (r >= pair_first && r <= pair_last) {   /* both columns of the pair are in the span */
-            uint16_t *left_out = out + (r - column), *right_out = out + (width - 1 - r - column);
-            int32_t m = width - 1 - r, increase = 4 * dx + 4;
-            for (; r <= pair_last; r++, m--, left_out++, right_out--, increase += 8) {
-                const int16_t *own = base + stride * root;
-                *left_out = paint_radial_pixel(ctx, own, r, grain);
-                *right_out = paint_radial_pixel(ctx, own, m, grain);
-                square += increase;
-                while (below > square) below -= step, step -= 2, root--;
-            }
-            dx = 2 * r - (width - 1);
-            continue;
-        }
-        const int16_t *own = base + stride * root;   /* one column of the pair, or the centre */
-        const int32_t m = width - 1 - r;
-        if ((uint32_t) (r - from) <= (uint32_t) (to - from)) out[r - column] = paint_radial_pixel(ctx, own, r, grain);
-        if (m != r && (uint32_t) (m - from) <= (uint32_t) (to - from)) out[m - column] = paint_radial_pixel(ctx, own, m, grain);
+    for (; r <= r_last && !(r >= pair_first && r <= pair_last); r++, dx += 2) {   /* before the pairs: one side of the pair */
+        paint_radial_single(out, column, width, from, to, r, base + stride * root, ctx, grain);
         square += 4 * dx + 4;
         while (below > square) below -= step, step -= 2, root--;
-        r++;
-        dx += 2;
+    }
+    if (r >= pair_first && r <= pair_last) {
+        uint16_t *left_out = out + (r - column), *right_out = out + (width - 1 - r - column);
+        int32_t m = width - 1 - r, increase = 4 * dx + 4;
+        for (; r <= pair_last; r++, m--, left_out++, right_out--, increase += 8) {
+            const int16_t *own = base + stride * root;
+            *left_out = paint_radial_pixel(ctx, own, r, grain);
+            *right_out = paint_radial_pixel(ctx, own, m, grain);
+            square += increase;
+            while (below > square) below -= step, step -= 2, root--;
+        }
+        dx = 2 * r - (width - 1);
+    }
+    for (; r <= r_last; r++, dx += 2) {   /* after the pairs: the centre column and what is left */
+        paint_radial_single(out, column, width, from, to, r, base + stride * root, ctx, grain);
+        square += 4 * dx + 4;
+        while (below > square) below -= step, step -= 2, root--;
     }
 }
 

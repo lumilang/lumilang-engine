@@ -82,12 +82,20 @@ static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, in
 {
     uint32_t rotated[4];   /* the dither of pixel `index` is rotated[index & 3] */
     for (int32_t phase = 0; phase < 4; phase++) rotated[phase] = (PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u) * 0x200801U;
+    if (repeat == 3) {   /* four colours repeating: the spread forms made once */
+        for (int32_t index = 0; index < count; index++) {
+            const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
+            if (alpha <= LV_OPA_MIN) continue;
+            if (alpha >= LV_OPA_MAX) destination[index] = fresh[(first + index) & 3];
+            else destination[index] = rast_mix_spread(phases[index & 3], destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+        }
+        return;
+    }
     for (int32_t index = 0; index < count; index++) {
         const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
         if (alpha <= LV_OPA_MIN) continue;
         const uint16_t pixel = fresh[(first + index) & repeat];
-        destination[index] = alpha >= LV_OPA_MAX ? pixel
-                             : rast_mix_spread(repeat == 3 ? phases[index & 3] : rast_spread(pixel), destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+        destination[index] = alpha >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
     }
 }
 
