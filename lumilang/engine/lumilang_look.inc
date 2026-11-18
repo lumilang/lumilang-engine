@@ -6,8 +6,8 @@
 
 #define LOOK_NODE_ENTRIES 35      /* a node's classes' entries and its own, and its built-in kind's three; the schema's while maxItems is 16 */
 
-/* The rows a document states, then the rows only a built-in kind's looks name: the recolour laid over a control and its opacity, and the px a press grows it. */
-enum { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_RADIUS, LP_OPA, LP_ARC, LP_TRACK, LP_ROTATE, LP_SCALE, LP__DOC, LP_SHADE = LP__DOC, LP_SHADE_OPA, LP_GROW, LP__N };
+/* The rows a document states, then the rows only a built-in kind's looks name: the recolour laid over a control and its opacity, the px a press grows it, and how far a toggle's knob has slid (a toggle's track is the recolour row's). */
+enum { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_RADIUS, LP_OPA, LP_ARC, LP_TRACK, LP_ROTATE, LP_SCALE, LP__DOC, LP_SHADE = LP__DOC, LP_SHADE_OPA, LP_GROW, LP_SLIDE, LP__N };
 enum { LC_STATE, LC_BIND, LC_TAP, LC_HOLD, LC_CHANGE };   /* what an entry's condition is */
 enum { LE_IDLE, LE_ON, LE_DONE };                         /* a timeline: off, running, a count played out and held */
 
@@ -814,12 +814,13 @@ static const look_kind_set_t LOOK_KIND_SETS[] = {
     { LP_BG, LK_TOKEN, LUMIVV_SURFACE_3 }, { LP_SHADE, LK_COLOUR, 0x000000 }, { LP_SHADE_OPA, LK_NUMBER, 35 }, { LP_GROW, LK_DPX, 3 },   /* pressed */
     { LP_SHADE, LK_COLOUR, 0xE0E0E0 }, { LP_SHADE_OPA, LK_NUMBER, LV_OPA_50 },   /* disabled */
     { LP_GROW, LK_DPX, 3 },   /* a slider's pressed knob */
+    { LP_SHADE, LK_TOKEN, LUMIVV_ACCENT }, { LP_SHADE_OPA, LK_NUMBER, LV_OPA_COVER }, { LP_SLIDE, LK_NUMBER, 256 },   /* a toggle's checked: the accent track covering, the knob across */
 };
 static const struct { uint8_t state, n_sets; } LOOK_KIND_ENTRIES[] = {
-    { TST_CHECKED, 3 }, { TST_PRESSED, 4 }, { TST_DISABLED, 2 }, { TST_PRESSED, 1 },
+    { TST_CHECKED, 3 }, { TST_PRESSED, 4 }, { TST_DISABLED, 2 }, { TST_PRESSED, 1 }, { TST_CHECKED, 3 },
 };
 #define LOOK_KIND_ENTRY_MAX 3u   /* the most entries a kind has */
-static const struct { uint8_t first, n; } LOOK_KINDS[] = { { 0, 3 }, { 3, 1 } };   /* a button's, a slider's */
+static const struct { uint8_t first, n; } LOOK_KINDS[] = { { 0, 3 }, { 3, 1 }, { 4, 1 } };   /* a button's, a slider's, a toggle's */
 
 /* Whether a value string names an interaction state, as text: only then does its condition read the record's states. */
 /* @cost O(len x names) per string; names = 6 */

@@ -1,12 +1,7 @@
-/* The toggle's ease and the value map arcs use. A part of lumilang.c. @req UI-124 */
+/* The value map arcs use. A part of lumilang.c. @req UI-124 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-
-/* The toggle's track ease, as lv_theme_default gave it; LumiLang's own number now. */
-enum {
-    NATIVE_EASE_MS = 80,          /* transition_normal: into a state */
-};
 
 /* lv_map(), exact in 32 bits for ends within +-2^30 (bound ranges hold them to +-BOUND_END_STEPS). @req SEC-22 @req FMT-30 */
 static int32_t native_value_map(int32_t value, int32_t in_min, int32_t in_max, int32_t out_min, int32_t out_max)
