@@ -179,7 +179,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 #if LUMILANG_FILL
 /* The kernel's two-stop ramp of a record that states `gradient-to` and no fill key and a translucent colour: its colour to `to`, under the recolour and the record's
  * `background-opacity`, banded as LVGL's gradient drew it. False where the colour is not drawn (no opacity). */
-/* @cost O(1) per call */
+/* @cost O(depth x tracks) per call; as tlook_fade */
 static bool tree_box_ramp(paint_t *ramp, const tree_node_t *record, const tree_paint_t *keys, tree_recolor_t recolor)
 {
     if (record_get_background_opacity(record) >= LV_OPA_COVER) return false;   /* LVGL's gradient fills a whole one cheaper than the kernel draws it */
