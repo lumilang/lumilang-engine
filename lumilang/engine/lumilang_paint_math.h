@@ -342,59 +342,22 @@ static inline int32_t paint_track_alpha(const paint_frame_t *frame, const paint_
 }
 
 #if PAINT_WITH_LINES || PAINT_WITH_STREAKS
-/* `run` pixels of one line from `phase` into it, `step` (0 or 1) a pixel, whose key is `key`: a streak is its alpha throughout; a hard mark is
- * `ink_alpha` over `mark_width` pixels from its stray `key` and 0 else, stepped without a test of the line; a blurred
- * edge asks paint_line_alpha() of each pixel. */
-/* @cost O(run) per call; run <= period <= 64 */
-static void paint_line_span(const paint_frame_t *frame, int32_t key, int32_t phase, int32_t run, int32_t step, uint8_t *out)
-{
-#if PAINT_WITH_STREAKS
-    if (frame->recipe->mark == PAINT_MARK_STREAKS) {
-        memset(out, key, (size_t) run);
-        return;
-    }
-#endif
-    if (frame->blur_soft) {
-        for (int32_t index = 0; index < run; index++) out[index] = (uint8_t) paint_line_alpha(frame, key, phase + index * step);
-        return;
-    }
-    const int32_t period = frame->period, width = frame->mark_width;
-    const uint8_t ink = (uint8_t) frame->ink_alpha;
-    int32_t into = phase - key;   /* the pixel's place in the mark, which wraps once a period */
-    if (into < 0) into += period;
-    for (int32_t index = 0; index < run; index++) {
-        out[index] = into < width ? ink : 0;
-        if ((into += step) == period) into = 0;   /* a row along its line stays at one place in it */
-    }
-}
-
-/* The mark's alpha on each of `count` pixels, 0..255: the families that step by one pixel along the row, a line at a time
- * (the row meets one line in `period` pixels, or in all of them when it runs along it). */
-/* @cost O(count) per call; count <= PAINT_CHUNK, one key a line */
+/* The mark's alpha on each of `count` pixels, 0..255: the families that step by one pixel along the row. */
 static void paint_family_run(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out)
 {
     const int32_t period = frame->period;
     int32_t offset = period * PAINT_DIAGONAL_OFFSET;
-    uint8_t second[PAINT_CHUNK];
     for (int32_t family = 0; family < (frame->recipe->mark == PAINT_MARK_GRID ? 2 : 1); family++) {
         int32_t angle = (frame->recipe->angle_step + family * 2) & 3;   /* a grid's second family is 90 degrees on */
         int32_t at = angle == 0 ? row : angle == 1 ? column + row : angle == 2 ? column : column - row + offset;
-        const bool along = angle == 0;   /* the row runs along its line */
-        uint8_t *into = family ? second : out;
+        int32_t by = angle == 0 ? 0 : 1;
         paint_track_t track;
         paint_key_t held = { INT32_MIN, 0 };
         paint_track_start(&track, at, period);
-        for (int32_t index = 0, run; index < count; index += run, track.index++, track.phase = 0) {
-            run = along ? count : period - track.phase;
-            run = run < count - index ? run : count - index;
-            if (track.index != held.index) {
-                held.index = track.index;
-                held.key = paint_line_key(frame, track.index);
-            }
-            paint_line_span(frame, held.key, track.phase, run, along ? 0 : 1, into + index);
+        for (int32_t index = 0; index < count; index++, paint_track_move(&track, by, period)) {
+            int32_t alpha = paint_track_alpha(frame, &track, &held);
+            if (family == 0 || alpha > out[index]) out[index] = (uint8_t) alpha;
         }
-        for (int32_t index = 0; family && index < count; index++)
-            if (second[index] > out[index]) out[index] = second[index];
     }
 }
 #endif
@@ -473,14 +436,11 @@ PAINT_PIXEL_PART uint16_t paint_pack(int32_t red, int32_t green, int32_t blue)
 /* The grain's offset at its level `noise` (0..31) in 5-6-5 levels with eight fraction bits; green moves twice as far. */
 PAINT_PIXEL_PART int32_t paint_noise(const paint_frame_t *frame, int32_t noise) { return (noise - 16) * frame->grain_gain >> 2; }
 
-/* The ink's channels spread apart in 32 bits, as paint_ink_over() takes them. */
-PAINT_PIXEL_PART uint32_t paint_ink_spread(const paint_frame_t *frame) { return (frame->ink | ((uint32_t) frame->ink << 16)) & 0x7E0F81FU; }
-
-/* The ink (`front`, spread) over `colour` at `mark` / 255, 5-6-5 mixed as LVGL blends. */
-PAINT_PIXEL_PART uint16_t paint_ink_over(uint32_t front, uint16_t colour, int32_t mark)
+/* The ink over `colour` at `mark` / 255, 5-6-5 mixed as LVGL blends. */
+PAINT_PIXEL_PART uint16_t paint_ink_over(const paint_frame_t *frame, uint16_t colour, int32_t mark)
 {
     uint32_t weight = ((uint32_t) mark + 4) >> 3;
-    uint32_t back = (colour | ((uint32_t) colour << 16)) & 0x7E0F81FU;
+    uint32_t back = (colour | ((uint32_t) colour << 16)) & 0x7E0F81FU, front = (frame->ink | ((uint32_t) frame->ink << 16)) & 0x7E0F81FU;
     uint32_t mixed = ((((front - back) * weight) >> 5) + back) & 0x7E0F81FU;
     return (uint16_t) ((mixed >> 16) | mixed);
 }
@@ -651,25 +611,19 @@ static void paint_moving_row(const paint_frame_t *frame, int32_t column, int32_t
 
 #if PAINT_WITH_MARKS
 /* The mark over `count` pixels of row `row` from column `column`, by chunks: its ink at its alpha, or on two inks the
- * ink where the alpha passes the ordered threshold. `four`: the row's colours by column phase where it is that (paint_phases()),
- * else NULL. */
+ * ink where the alpha passes the ordered threshold. */
 /* @cost O(count) per call; count <= 800 */
-static void paint_mark_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out, const uint16_t *four)
+static void paint_mark_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *out)
 {
     uint8_t mark[PAINT_CHUNK];
     const bool inks = PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS);
-    const uint32_t front = paint_ink_spread(frame);
-    uint16_t inked[4];   /* a hard mark over four colours has four inked ones: a pixel of it is a lookup */
-    const bool held = four && !inks && !frame->blur_soft && frame->recipe->mark != PAINT_MARK_STREAKS;
-    for (int32_t phase = 0; held && phase < 4; phase++) inked[phase] = paint_ink_over(front, four[phase], frame->ink_alpha);
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
         paint_mark_chunk(frame, at, row, length, mark);
         for (int32_t index = 0; index < length; index++) {
             uint16_t *pixel = out + done + index;
             if (!mark[index]) continue;
-            if (held) *pixel = inked[(at + index) & 3];
-            else if (!inks) *pixel = paint_ink_over(front, *pixel, mark[index]);
+            if (!inks) *pixel = paint_ink_over(frame, *pixel, mark[index]);
             else if (mark[index] > PAINT_BAYER[(row & 3) * 4 + ((at + index) & 3)] * 16 + 8) *pixel = frame->ink;
         }
     }
@@ -687,6 +641,6 @@ static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t
     else if (frame->level_key != PAINT_LEVEL_OFF) paint_level_row(frame, column, row, count, out);
     else paint_moving_row(frame, column, row, count, out);
 #if PAINT_WITH_MARKS
-    if (frame->recipe->mark) paint_mark_row(frame, column, row, count, out, four);
+    if (frame->recipe->mark) paint_mark_row(frame, column, row, count, out);
 #endif
 }
