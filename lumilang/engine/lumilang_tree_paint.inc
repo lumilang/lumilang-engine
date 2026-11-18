@@ -208,6 +208,104 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }
 
+
+/* `list` (`count` rectangles) less `cut`: each rectangle `cut` meets becomes up to four bands. With more than TREE_SEEN_MAX left the list is
+ * left whole, which only draws more than it needs. */
+/* @cost O(count) per call; count <= TREE_SEEN_MAX */
+static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut)
+{
+    lv_area_t out[2 * TREE_SEEN_MAX + 2];
+    int made = 0;
+    for (int one = 0; one < count; one++) {
+        const lv_area_t v = list[one];
+        if (v.x2 < cut->x1 || v.x1 > cut->x2 || v.y2 < cut->y1 || v.y1 > cut->y2) { out[made++] = v; continue; }
+        if (v.y1 < cut->y1) out[made++] = (lv_area_t) { v.x1, v.y1, v.x2, cut->y1 - 1 };
+        if (v.y2 > cut->y2) out[made++] = (lv_area_t) { v.x1, cut->y2 + 1, v.x2, v.y2 };
+        const int32_t top = v.y1 > cut->y1 ? v.y1 : cut->y1, bottom = v.y2 < cut->y2 ? v.y2 : cut->y2;
+        if (v.x1 < cut->x1) out[made++] = (lv_area_t) { v.x1, top, cut->x1 - 1, bottom };
+        if (v.x2 > cut->x2) out[made++] = (lv_area_t) { cut->x2 + 1, top, v.x2, bottom };
+        if (made > TREE_SEEN_MAX) return count;
+    }
+    if (made > TREE_SEEN_MAX) return count;
+    for (int one = 0; one < made; one++) list[one] = out[one];
+    return made;
+}
+
+/* The next record in draw order after `at`, its subtree skipped when `skip`. */
+/* @cost O(depth) per call */
+static uint16_t tree_next_drawn(uint16_t at, bool skip)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!skip && r->first != TREE_NONE) return r->first;
+    while (r->next == TREE_NONE) {
+        if (r->parent == TREE_NONE) return TREE_NONE;
+        r = &s_tree.n[r->parent];
+    }
+    return r->next;
+}
+
+/* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that hold an opaque fill, shown through
+ * every ancestor, cut by the boxes above them and inside their rounding. A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
+/* @cost O(nodes x depth) per call; one pass over the records after `at` */
+static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
+{
+    int count = 1;
+    if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count) return count;
+    for (uint16_t up = at; up != TREE_NONE; up = s_tree.n[up].parent)
+        if (s_tree.n[up].kind == TK_REPEAT) return count;
+    uint16_t later = tree_next_drawn(at, false);
+    while (later != TREE_NONE && count) {
+        const tree_node_t *q = &s_tree.n[later];
+        const bool whole = !tree_shown(q) || q->kind == TK_REPEAT;
+        if (!whole && tree_box_paints(q) && tree_fill_opaque(q) && (!s_tree.fades || tlook_fade(q, LV_OPA_COVER) == LV_OPA_COVER)) {
+            const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
+            lv_area_t cut = { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
+            if (cut.x2 >= cut.x1 && cut.y2 >= cut.y1 && tree_cut_up(q, &cut)) count = tree_seen_less(list, count, &cut);
+        }
+        later = tree_next_drawn(later, whole);
+    }
+    return count;
+}
+
+#if LUMILANG_FILL
+/* Whether a fill costs enough a pixel for the cover walk to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105). */
+static bool tree_fill_dear(const paint_t *fill)
+{
+    const paint_recipe_t *recipe = &fill->recipe;
+    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || recipe->grain || recipe->light.glow;
+}
+
+/* Whether `record`'s fill in `here` is worth the cover walk: a dear kernel fill of TREE_SEEN_MIN_PX or more. */
+static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *here)
+{
+    const tree_paint_t *keys = tree_paint_of(record);
+    return keys && keys->fill && tree_fill_dear(keys->fill) && lv_area_get_size(here) >= TREE_SEEN_MIN_PX;
+}
+
+/* A record's fill, in each rectangle of `here` that a later opaque record leaves visible (a dear kernel fill of some size only: its pixels cost). */
+/* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_seen */
+static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
+                                          const lv_area_t *here)
+{
+    lv_area_t seen[TREE_SEEN_MAX];
+    seen[0] = *here;
+    const int count = tree_seen(at, seen);
+    for (int one = 0; one < count; one++) {
+        layer->_clip_area = seen[one];
+        tree_draw_fill(layer, record, box, grow, recolor);
+    }
+    layer->_clip_area = *here;
+}
+#else
+static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *here) { (void) record; (void) here; return false; }
+static void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
+                                const lv_area_t *here)
+{
+    (void) at; (void) here;
+    tree_draw_fill(layer, record, box, grow, recolor);
+}
+#endif
+
 /* A bordered card's border over its children, as lv_obj_draw()'s DRAW_POST draws it after the scrollbar: the border
  * task lv_draw_rect() would add for it alone. */
 /* @cost O(depth x tracks) per call; as tlook_fade */
@@ -403,7 +501,10 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = here;
     s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     int32_t box_grow = r->kind == TK_SLIDER ? 0 : grow;   /* looks: a slider's press look grows its knob alone */
-    if (tree_box_paints(r)) tree_draw_fill(layer, r, &box, box_grow, rc);
+    if (tree_box_paints(r)) {
+        if (tree_fill_walks(r, &here)) tree_draw_fill_seen(layer, at, r, &box, box_grow, rc, &here);
+        else tree_draw_fill(layer, r, &box, box_grow, rc);
+    }
     tree_draw_ring_if_ringed(layer, at, &box, box_grow, rc);
     if (r->kind > TK_SPACER) tree_draw_kind(layer, at, &box, rc);   /* a box, row, col or spacer draws only its fill */
     bool container = tree_container(r);
