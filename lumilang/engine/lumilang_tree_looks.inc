@@ -620,7 +620,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* The rows the scratch entries' sets name into `own_rows`, a document's first in order of first appearance as look_block()
  * makes its tracks, and with `opacity` the opacity if none names it (a reveal's, tlook_reveal()) and `ease_row` the transitioned row, then the rows only a
  * built-in names; how many. `*kind` and `*document` have the rows each names, as bits. */
-/* @cost O(sets) per node; sets = the node's sets, the document's and the built-in's */
+/* @cost O(entries x sets) per node; sets = the node's sets, the document's and the built-in's; bounded: only a built-in's entries loop their sets, at most LOOK_KIND_ENTRY_MAX of them */
 static uint8_t tlook_own_names(uint8_t *own_rows, bool opacity, uint8_t ease_row, uint16_t *kind, uint16_t *document)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
     uint16_t named = 0;
@@ -1110,7 +1110,7 @@ static void tlook_move(tlook_t *l)
 
 /* The transitioned property's track moves on to a patched value: from what is drawn to the track's new base over the
  * transition's time, from where it stands. */
-/* @cost O(1) per patched value; as tlook_move */
+/* @cost O(looks) per patched value; as tlook_move */
 static void tlook_ease(tlook_t *look, look_track_t *track, look_value_t shown)   // namecheck: ok tlook_ is this file's prefix
 {
     track->tw_from = track->drawn = shown;
@@ -1270,7 +1270,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
 }
 
 /* A block's built-in rows stand at their owner's look at once, no move played: it is new to the glass. */
-/* @cost O(tracks x node_sets) per call; as look_track_settle and tlook_own_write */
+/* @cost O(tracks x node_sets + nodes x tracks) per call; as look_track_settle and tlook_own_write; bounded: the subtree walk runs on a text colour that moved */
 static void tlook_snap(tlook_t *look)   // namecheck: ok tlook_ is this file's prefix
 {
     if (!look->kind_count) return;
