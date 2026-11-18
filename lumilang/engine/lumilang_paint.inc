@@ -46,17 +46,30 @@ static lv_color_t paint_color_of(uint16_t pixel)
 }
 
 /* `fresh` mixed into `destination`, the panel's pixels from (x, y), at each pixel's coverage under the node's opacity;
- * `cover` NULL is whole. A coverage that changes (a glow, a rounded edge) mixes dithered, so its levels never band. */
-/* @cost O(count) per call; count <= PAINT_CHUNK */
-static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_opa_t *cover, int32_t count, lv_opa_t opacity, bool swap,
-                        int32_t x, int32_t y)
+ * `cover` NULL is whole. The pixel `index` takes `fresh[(first + index) & repeat]`: a row of pixels (`repeat` -1), or four
+ * colours repeating by column phase (`repeat` 3, `first` the box column). A coverage that changes (a glow, a rounded edge)
+ * mixes dithered, so its levels never band. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
+                        lv_opa_t opacity, bool swap, int32_t x, int32_t y)
 {
+    if (!cover && !swap) {   /* one weight for the row, and no dither */
+        if (opacity <= LV_OPA_MIN) return;
+        const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
+        for (int32_t index = 0; index < count; index++) {
+            uint16_t pixel = fresh[(first + index) & repeat];
+            destination[index] = opacity >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), destination[index], weight, 0);
+        }
+        return;
+    }
+    uint32_t dither[4] = { 0, 0, 0, 0 };   /* the row's ordered dither at each column phase */
+    for (int32_t phase = 0; cover && phase < 4; phase++) dither[phase] = (PAINT_BAYER[((y & 3) << 2) + phase] * 2u + 1u) * 0x200801U;
     for (int32_t index = 0; index < count; index++) {
         lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
         if (alpha <= LV_OPA_MIN) continue;
-        uint32_t dither = cover ? (PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 2u + 1u) * 0x200801U : 0;
+        uint16_t pixel = fresh[(first + index) & repeat];
         uint16_t under = swap ? (uint16_t) ((destination[index] >> 8) | (destination[index] << 8)) : destination[index];
-        uint16_t mixed = alpha >= LV_OPA_MAX ? fresh[index] : rast_mix565d(fresh[index], under, alpha, dither);
+        uint16_t mixed = alpha >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), under, ((uint32_t) alpha + 4) >> 3, dither[(x + index) & 3]);
         destination[index] = swap ? (uint16_t) ((mixed >> 8) | (mixed << 8)) : mixed;
     }
 }
@@ -97,11 +110,16 @@ static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, 
         paint_row(frame, x - box->x1, y - box->y1, count, destination);
         return;
     }
-    uint16_t fresh[PAINT_CHUNK];
+    uint16_t one[4], fresh[PAINT_CHUNK];
+    const uint16_t *four = frame->recipe->mark ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
+    if (four) {   /* the whole row is there already: four colours by column phase */
+        paint_blend(destination, four, 3, x - box->x1, cover, count, opacity, swap, x, y);
+        return;
+    }
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t span = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
         paint_row(frame, x + done - box->x1, y - box->y1, span, fresh);
-        paint_blend(destination + done, fresh, cover ? cover + done : NULL, span, opacity, swap, x + done, y);
+        paint_blend(destination + done, fresh, -1, 0, cover ? cover + done : NULL, span, opacity, swap, x + done, y);
     }
 }
 
