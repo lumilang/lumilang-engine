@@ -105,7 +105,7 @@ static tval_t tlook_mix(uint8_t lp, tval_t from, tval_t to, int32_t p)
  * after, every built-in entry of every tree reading the same ones. A block freed at rest leaves its slot to this. */
 static look_set_t s_kind_set[sizeof LOOK_KIND_SETS / sizeof *LOOK_KIND_SETS];
 static bool s_kind_stale = true;   /* a build starts: the theme may have moved */
-static tlook_t s_tlook_gone;       /* in the slot of a block freed at rest: no entries, no tracks, never moving */
+static tlook_t s_freed_look;       /* in the slot of a block freed at rest: no entries, no tracks, never moving */
 
 /* @cost O(rows) per build; rows = LOOK_KIND_SETS */
 static void tlook_kind_resolve(void)   // namecheck: ok tlook_ is this file's prefix
@@ -597,7 +597,7 @@ static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok 
 /* The node's entries into the scratch lists: its classes' `while` entries in class order, its
  * own, and its `on` motions, read by look_collect() as an object's are. */
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
-static void tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
+static void tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
     if (r->kind == TK_BUTTON && record_get_background_opacity(r) <= LV_OPA_MIN) record_set_background(r, token_by_id(LUMIVV_SURFACE_2));   /* the colour a checked fill fades in from, as the object's */
     resolve_node_classes(c, node);
@@ -737,17 +737,30 @@ static int tlook_share_definition(const ctx_t *c, const tree_node_t *r)
 static int tlook_hole(void)   // namecheck: ok tlook_ is this file's prefix
 {
     for (int at = 0; !s_tree.page && at < s_tree.n_look; at++)
-        if (s_tree.look[at] == &s_tlook_gone) return at;
+        if (s_tree.look[at] == &s_freed_look) return at;
     return -1;
 }
 
+/* Room in the slot list for one more block: a hole's, else the list grown; false without memory. */
+/* @cost O(1) per block built; as lumilang_realloc */
+static bool tlook_room(int hole)   // namecheck: ok tlook_ is this file's prefix
+{
+    if (s_tree.n_look == s_tree.cap_look && hole < 0) {
+        uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
+        tlook_t **more = lumilang_realloc(s_tree.look, sizeof *more * cap);
+        if (more) { s_tree.look = more; s_tree.cap_look = cap; }
+    }
+    return s_tree.n_look < s_tree.cap_look || hole >= 0;
+}
+
 /* Block `l` takes a slot, a freed block's or the next, and its record points at it. */
-static void tlook_slot(tlook_t *l)   // namecheck: ok tlook_ is this file's prefix
+/* @cost O(looks) per block built; as tlook_hole */
+static void tlook_slot(tlook_t *block)   // namecheck: ok tlook_ is this file's prefix
 {
     int hole = tlook_hole();
     uint16_t slot = hole >= 0 ? (uint16_t) hole : s_tree.n_look++;
-    s_tree.look[slot] = l;
-    record_set_look(&s_tree.n[l->rec], (uint16_t) (slot + 1));
+    s_tree.look[slot] = block;
+    record_set_look(&s_tree.n[block->rec], (uint16_t) (slot + 1));
 }
 
 /* Whether a built-in's block holds nothing a pure function of its kind's rows and its record's states would not: it moves
@@ -766,13 +779,14 @@ static bool tlook_idle(const tlook_t *l)   // namecheck: ok tlook_ is this file'
 }
 
 /* Block `index` freed: its record keeps no look until a state moves it again (tlook_wake()); trailing slots left. */
+/* @cost O(looks) per block freed; bounded: the trim stops at the first slot that holds a block */
 static void tlook_free(uint16_t index)   // namecheck: ok tlook_ is this file's prefix
 {
-    tlook_t *l = s_tree.look[index];
-    record_set_look(&s_tree.n[l->rec], 0);
-    free(l);
-    s_tree.look[index] = &s_tlook_gone;
-    while (s_tree.n_look && s_tree.look[s_tree.n_look - 1] == &s_tlook_gone) s_tree.n_look--;
+    tlook_t *block = s_tree.look[index];
+    record_set_look(&s_tree.n[block->rec], 0);
+    free(block);
+    s_tree.look[index] = &s_freed_look;
+    while (s_tree.n_look && s_tree.look[s_tree.n_look - 1] == &s_freed_look) s_tree.n_look--;
 }
 
 /* One zeroed block for an image's turn, its tracks and the scratch lists copied in, or, for a copy of the definition at look
@@ -785,12 +799,7 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t n_own_tracks, bool turns, int defi
     size_t at_own = (sizeof(tlook_t) + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_track_t) * n_own_tracks + tlook_own_bytes(definition >= 0);
     int hole = tlook_hole();
-    if (s_tree.n_look == s_tree.cap_look && hole < 0) {
-        uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
-        tlook_t **more = lumilang_realloc(s_tree.look, sizeof *more * cap);
-        if (more) { s_tree.look = more; s_tree.cap_look = cap; }
-    }
-    tlook_t *l = s_tree.n_look < s_tree.cap_look || hole >= 0 ? lumilang_malloc(bytes) : NULL;
+    tlook_t *l = tlook_room(hole) ? lumilang_malloc(bytes) : NULL;
     if (!l) {
         LUMILOG(W, 199, "tree POC: no memory for a record's looks (%u bytes); it is drawn without them", (unsigned) bytes);
         c->rep->ignored_props++;
@@ -1357,7 +1366,7 @@ static void tlook_wake(tree_node_t *record)   // namecheck: ok tlook_ is this fi
 }
 
 /* The controls at or under `top` whose press now goes to `top`, woken (a block-less one takes the press look from the block). */
-/* @cost O(subtree) per press change */
+/* @cost O(subtree x (classes x items x keys + areas x areas)) per press change; as tlook_wake; bounded: only a control with no block wakes, once */
 static void tlook_wake_under(uint16_t top)   // namecheck: ok tlook_ is this file's prefix
 {
     for (uint16_t at = top;;) {

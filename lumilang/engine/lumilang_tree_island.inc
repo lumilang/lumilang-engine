@@ -66,7 +66,7 @@ static void tree_cut(const tree_page_t *page)
         if (r->kind == TK_REPEAT) s_tree_shapes.repeats--;
     }
     for (uint16_t look = page->look; look < s_tree.n_look; look++)
-        if (s_tree.look[look] != &s_tlook_gone) free(s_tree.look[look]);
+        if (s_tree.look[look] != &s_freed_look) free(s_tree.look[look]);
     s_tree.n_look = page->look;
     tree_hosts_cut(page->hosts);
     tree_paint_cut(page->paint);
