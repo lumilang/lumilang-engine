@@ -55,11 +55,13 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t re
 {
     if (!cover && !swap) {   /* one weight for the row, and no dither */
         if (opacity <= LV_OPA_MIN) return;
-        const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
-        for (int32_t index = 0; index < count; index++) {
-            uint16_t pixel = fresh[(first + index) & repeat];
-            destination[index] = opacity >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), destination[index], weight, 0);
+        if (opacity >= LV_OPA_MAX) {
+            for (int32_t index = 0; index < count; index++) destination[index] = fresh[(first + index) & repeat];
+            return;
         }
+        const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
+        for (int32_t index = 0; index < count; index++)
+            destination[index] = rast_mix_spread(rast_spread(fresh[(first + index) & repeat]), destination[index], weight, 0);
         return;
     }
     uint32_t dither[4] = { 0, 0, 0, 0 };   /* the row's ordered dither at each column phase */
