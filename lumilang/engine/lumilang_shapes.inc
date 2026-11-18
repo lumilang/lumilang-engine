@@ -4001,7 +4001,7 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
         d.bg_opa = LV_OPA_MIX2(d.bg_opa, opacity);
         d.border_opa = LV_OPA_MIX2(d.border_opa, opacity);
     }
-    paint_rect(layer, &d, a);
+    lv_draw_rect(layer, &d, a);
 }
 
 #if LUMILANG_LIGHTS
