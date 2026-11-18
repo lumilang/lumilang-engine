@@ -13,10 +13,10 @@
 static tree_recolor_t tlook_darken_of(const tree_node_t *record)
 {
     tree_recolor_t darken = { 0 };
-    if (record->kind == TK_TOGGLE && (record->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: a disabled toggle greyed, half over */
+    if (record->kind == TK_TOGGLE) return (record->state & TST_DISABLED) ? (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 } : darken;   /* controls: a disabled toggle greyed, half over; its shade row is its track's */
     if (!record_get_look(record)) return darken;
     const tlook_t *look = s_tree.look[record_get_look(record) - 1];
-    if (!look->kind_count || record->kind == TK_TOGGLE || tlook_filtered(look)) return darken;   /* a toggle's recolour row is its track's */
+    if (!look->kind_count || tlook_filtered(look)) return darken;
     return (tree_recolor_t) { tlook_drawn(look, LP_SHADE).color, (lv_opa_t) tree_clamp(0, tlook_drawn(look, LP_SHADE_OPA).num, 255) };
 }
 
