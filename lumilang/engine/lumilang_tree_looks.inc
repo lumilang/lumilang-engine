@@ -1283,30 +1283,35 @@ static void tlook_snap(tlook_t *look)   // namecheck: ok tlook_ is this file's p
     }
 }
 
+/* One block's entries against the states it is in: a built-in's own, a document's only when its states `moved`; a fresh block's
+ * built-in entries stand there, its document entries stood in tlook_binds(). */
+/* @cost O(entries x tracks x node_sets) per block; as look_want and look_track_settle; bounded: entries <= LOOK_NODE_ENTRIES */
+static void tlook_block_states(tlook_t *l, uint8_t states, bool moved, uint32_t now)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
+{
+    look_node_t n = tlook_open(l);
+    n.states = states;
+    uint8_t kind_states = l->kind_count ? tlook_kind_states(&s_tree.n[l->rec]) : 0;
+    bool any = false;
+    for (uint8_t k = 0; k < n.n; k++) {   /* as look_state_moved() reads them */
+        look_entry_t *en = &n.entry[k];
+        if (en->kind && l->fresh) en->holds = en->wants = (kind_states & en->state) != 0;
+        else if (en->kind) any |= look_want(&n, en, (kind_states & en->state) != 0, now);
+        else if (l->fresh || !moved) continue;
+        else if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
+        else if (en->cond == LC_BIND) any |= look_want(&n, en, tlook_state_holds(l, &n, en), now);
+    }
+    if (l->fresh || moved || any) tlook_own_resolve(l, &n, any, now);
+}
+
 /* Every record's state entries against its states now (a press, a patch of disabled or checked, tree_state_set()). */
-/* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as look_want and look_track_settle; bounded: entries <= LOOK_NODE_ENTRIES, a record's document entries read only when its states moved */
+/* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_block_states */
 static void tlook_states(uint32_t now)
 {
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
-        tree_node_t *r = &s_tree.n[l->rec];
-        uint8_t states = l->n_own > l->kind_count ? tlook_look_states(r) : 0;   /* only a document's entries read them */
+        uint8_t states = l->n_own > l->kind_count ? tlook_look_states(&s_tree.n[l->rec]) : 0;   /* only a document's entries read them */
         bool moved = states != l->states;
-        if (l->n_own && (l->fresh || l->kind_count || moved)) {
-            look_node_t n = tlook_open(l);
-            n.states = states;
-            uint8_t kind_states = l->kind_count ? tlook_kind_states(r) : 0;
-            bool any = false;
-            for (uint8_t k = 0; k < n.n; k++) {   /* as look_state_moved() reads them; a fresh block's document entries stood in tlook_binds() */
-                look_entry_t *en = &n.entry[k];
-                if (en->kind && l->fresh) en->holds = en->wants = (kind_states & en->state) != 0;
-                else if (en->kind) any |= look_want(&n, en, (kind_states & en->state) != 0, now);
-                else if (l->fresh || !moved) continue;
-                else if (en->cond == LC_STATE) any |= look_want(&n, en, (states & en->state) != 0, now);
-                else if (en->cond == LC_BIND) any |= look_want(&n, en, tlook_state_holds(l, &n, en), now);
-            }
-            if (l->fresh || moved || any) tlook_own_resolve(l, &n, any, now);
-        }
+        if (l->n_own && (l->fresh || l->kind_count || moved)) tlook_block_states(l, states, moved, now);
         l->states = states;
         l->fresh = l->carried = false;
     }
