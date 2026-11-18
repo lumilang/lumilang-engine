@@ -189,7 +189,7 @@ static void tree_lists_fit(void)
 }
 
 /* The look blocks from `from` to `to` shown where their built-in looks stand, no move played: they are new to the glass. */
-/* @cost O(looks x tracks) per call; looks = the look blocks from `from` to `to`, tracks <= LP__N, as tlook_snap */
+/* @cost O(looks x tracks x (tracks + nodes x tracks)) per call; looks = the look blocks from `from` to `to`, tracks <= LP__N, as tlook_snap; bounded: the subtree walk runs on a text colour that moved */
 static void tree_looks_snap(uint16_t from, uint16_t to)
 {
     for (uint16_t at = from; at < to; at++) tlook_snap(s_tree.look[at]);
