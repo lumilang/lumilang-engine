@@ -23,7 +23,7 @@ _Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() sta
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
-enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REVEALS = 8 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
+enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REVEALS = 8, TREE_TRANSITIONS = 16 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
  * not shown since holds its node, its links and `hidden` and nothing else (tree_add); it is read, and its children
  * are added, when it first shows (tree_show), as the object path builds a hidden node at its first show. REFUSED: that
@@ -149,7 +149,6 @@ typedef struct tree_s {
     bool dragging, held;               /* held: the hold fired on this press */
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
-    look_set_t *kind_set;              /* the built-in buttons' and sliders' sets, resolved once for the theme (tlook_kind_resolve); NULL before the first */
     lv_timer_t *timer;                 /* the looks' heartbeat */
     lv_area_t *sync;                   /* held while this tree owns the refresh (tree_refr_own), from its first use: what the last refresh drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
     uint8_t n_sync, cap_sync;          /* <= TREE_INV_MAX; the areas it has room for */
@@ -175,7 +174,7 @@ typedef struct tree_s {
     uint8_t fades;                     /* TREE_FADES: a record states an `opacity` or a look names one, tlook_fade() walks the ancestors; TREE_SCALES: a look names a box's `scale` as well, tree_draw() asks for a layer */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
-    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()), TREE_STRIP_CLAIM, a `touch-action` (tree_claim_read()); looks: TREE_REVEALS, a node's `motion` is a reveal (tlook_collect()) */
+    uint8_t marks;                     /* paint: TREE_BOX_PAINT, a class of its document paints a box under a picture, a line or a polygon (tree_painted()); input: TREE_BIND_IGNORED, a node states a `bind` its kind ignores (tree_drag_read()), TREE_STRIP_CLAIM, a `touch-action` (tree_claim_read()); looks: TREE_REVEALS, a node's `motion` is a reveal (tlook_collect()), TREE_TRANSITIONS, a node or a class states `transition-property` (tlook_transition()) */
     tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */

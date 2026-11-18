@@ -65,7 +65,8 @@ static void tree_cut(const tree_page_t *page)
         if (tree_holds_text(r)) free(record_get_text(r));
         if (r->kind == TK_REPEAT) s_tree_shapes.repeats--;
     }
-    for (uint16_t look = page->look; look < s_tree.n_look; look++) free(s_tree.look[look]);
+    for (uint16_t look = page->look; look < s_tree.n_look; look++)
+        if (s_tree.look[look] != &s_freed_look) free(s_tree.look[look]);
     s_tree.n_look = page->look;
     tree_hosts_cut(page->hosts);
     tree_paint_cut(page->paint);
@@ -91,7 +92,6 @@ static void tree_drop(tree_t *tree)
     tree_refr_own(false);
     free(s_tree.n);
     free(s_tree.look);
-    free(s_tree.kind_set);
     free(s_tree.swap);
     free(s_tree.icons);
     free(s_tree.blocks);
