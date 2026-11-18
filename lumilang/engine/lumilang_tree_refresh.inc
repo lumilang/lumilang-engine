@@ -103,7 +103,7 @@ static void tree_invalidate(const tree_node_t *record, int32_t grow)
 /* A record's own fill colour moved: its paint area repainted less what a later opaque record hides (tree_seen(): at most TREE_SEEN_MAX
  * rectangles, none when all of it is hidden), as the draw of the fill leaves the same pixels out. Only a pure change of the fill's colour is
  * told this way; a record moved, resized, hidden or faded repaints all it can show (tree_invalidate()). */
-/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate */
+/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate; bounded: at most TREE_SEEN_MAX rectangles, each joined once by tree_inv */
 static void tree_invalidate_fill(const tree_node_t *record, int32_t grow)
 {
     lv_area_t seen[TREE_SEEN_MAX];
