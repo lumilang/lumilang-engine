@@ -504,38 +504,39 @@ static paint_t *paint_new(void)
     return paint;
 }
 
+/* A two-stop ramp of `from` to `to`, down or across, as LVGL's gradient drew it: banded, the rounding to the nearest level and no noise added. */
+/* @cost O(1) per call */
+static void paint_ramp_make(paint_t *ramp, lv_color_t from, lv_color_t to, bool vertical, lv_opa_t opacity)
+{
+    paint_reset(ramp);
+    ramp->recipe.ramp = vertical ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+    ramp->recipe.stops = 2;
+    ramp->recipe.flags &= (uint8_t) ~PAINT_DITHER;
+    ramp->stop[0] = from;
+    ramp->stop[1] = ramp->stop[2] = to;
+    ramp->opacity = opacity;
+}
+
 /* `dsc` over `area` as lv_draw_rect() draws it, its horizontal or vertical two-stop ramp drawn by the kernel instead of LVGL's gradient
- * drawer: the ramp as every fill is, dithered, and what is left (a border, an outline, a shadow) LVGL's. An image that draws no fill
- * leaves the ramp to LVGL. */
+ * drawer, and what is left (a border, an outline, a shadow) LVGL's. An image that draws no fill leaves the ramp to LVGL. */
 /* @cost O(w x h) per draw; as paint_draw */
 static void paint_rect(lv_layer_t *layer, const lv_draw_rect_dsc_t *dsc, const lv_area_t *area)
 {
-#if LUMILANG_FILL
-    if (dsc->bg_grad.dir == LV_GRAD_DIR_HOR || dsc->bg_grad.dir == LV_GRAD_DIR_VER) {
-        if (dsc->bg_opa > LV_OPA_MIN) {
-            paint_t ramp;
-            paint_reset(&ramp);
-            ramp.recipe.ramp = dsc->bg_grad.dir == LV_GRAD_DIR_VER ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
-            ramp.recipe.stops = 2;
-            ramp.recipe.flags &= (uint8_t) ~PAINT_DITHER;   /* banded as LVGL's ramp is: rounded to the nearest level, no noise added */
-            ramp.stop[0] = dsc->bg_color;
-            ramp.stop[1] = ramp.stop[2] = dsc->bg_grad.stops[1].color;
-            ramp.opacity = dsc->bg_opa;
-            const lv_opa_t layer_opa = layer->opa;
-            layer->opa = LV_OPA_COVER;   /* lv_draw_rect() does not mix the layer's: the caller has, where it does */
-            paint_draw(layer, &ramp, area, dsc->radius);
-            layer->opa = layer_opa;
-        }
-        if (dsc->border_width || dsc->outline_width || dsc->shadow_width) {
-            lv_draw_rect_dsc_t rest = *dsc;
-            rest.bg_opa = LV_OPA_TRANSP;
-            rest.bg_grad.dir = LV_GRAD_DIR_NONE;
-            lv_draw_rect(layer, &rest, area);
-        }
-        return;
+    if (dsc->bg_grad.dir != LV_GRAD_DIR_HOR && dsc->bg_grad.dir != LV_GRAD_DIR_VER) return lv_draw_rect(layer, dsc, area);
+    if (dsc->bg_opa > LV_OPA_MIN) {
+        paint_t ramp;
+        paint_ramp_make(&ramp, dsc->bg_color, dsc->bg_grad.stops[1].color, dsc->bg_grad.dir == LV_GRAD_DIR_VER, dsc->bg_opa);
+        const lv_opa_t layer_opa = layer->opa;
+        layer->opa = LV_OPA_COVER;   /* lv_draw_rect() does not mix the layer's: the caller has, where it does */
+        paint_draw(layer, &ramp, area, dsc->radius);
+        layer->opa = layer_opa;
     }
-#endif
-    lv_draw_rect(layer, dsc, area);
+    if (dsc->border_width || dsc->outline_width || dsc->shadow_width) {
+        lv_draw_rect_dsc_t rest = *dsc;
+        rest.bg_opa = LV_OPA_TRANSP;
+        rest.bg_grad.dir = LV_GRAD_DIR_NONE;
+        lv_draw_rect(layer, &rest, area);
+    }
 }
 
 static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
