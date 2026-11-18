@@ -139,16 +139,16 @@ static void paint_grain_size(paint_frame_t *frame)
 }
 
 /* Level (0..31) of position `position` in a phase's permutation of `width` bits (7..9): three rounds of xor-shift and an odd multiply
- * held to `width` bits, each a bijection, the level its top five bits. */
-static inline __attribute__((always_inline)) uint32_t paint_grain_level(uint32_t key, uint32_t position, uint32_t width)
+ * (`odd`) held to `width` bits, each a bijection, the level its top five bits. */
+static inline __attribute__((always_inline)) uint32_t paint_grain_level(const uint32_t *odd, uint32_t position, uint32_t width)
 {
     const uint32_t mask = (1u << width) - 1u;
     position ^= position >> 4;
-    position = position * (key | 1u) & mask;
+    position = position * odd[0] & mask;
     position ^= position >> 3;
-    position = position * ((key >> 11) | 1u) & mask;
+    position = position * odd[1] & mask;
     position ^= position >> 2;
-    position = position * ((key >> 21) | 1u) & mask;
+    position = position * odd[2] & mask;
     return position >> (width - 5);
 }
 
@@ -163,12 +163,11 @@ static inline uint32_t paint_grain_shift(const paint_frame_t *frame, int32_t row
 /* @cost O(count) per call; count <= 2048, the plane's own, and four hashes */
 static void paint_grain_slots(const paint_frame_t *frame, uint32_t first, uint32_t count, uint8_t *__restrict slots)
 {
-    uint32_t key[4];
     const uint32_t mask = frame->grain_mask, width = frame->grain_bits - 2u;
-    for (int32_t phase = 0; phase < 4; phase++) key[phase] = paint_grain_hash(frame->recipe->seed, -1 - phase);
-    for (uint32_t index = 0; index < count; index++) {
-        const uint32_t place = (first + index) & mask, phase = place & 3u;
-        slots[index] = (uint8_t) (paint_grain_level(key[phase], place >> 2, width) << 2 | phase);
+    for (uint32_t phase = 0; phase < 4; phase++) {   /* a phase at a time: its multipliers are made once */
+        const uint32_t key = paint_grain_hash(frame->recipe->seed, -1 - (int32_t) phase), odd[3] = { key | 1u, (key >> 11) | 1u, (key >> 21) | 1u };
+        for (uint32_t index = (phase - first) & 3u; index < count; index += 4)
+            slots[index] = (uint8_t) (paint_grain_level(odd, ((first + index) & mask) >> 2, width) << 2 | phase);
     }
 }
 
