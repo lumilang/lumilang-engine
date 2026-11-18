@@ -579,23 +579,25 @@ static uint8_t tlook_transition(ctx_t *context, lumiv_t node, uint16_t *ms, uint
 static uint8_t tlook_kind_entries(const tree_node_t *record)   // namecheck: ok tlook_ is this file's prefix
 {
     bool slider = record->kind == TK_SLIDER;
-    if (!slider && record->kind != TK_BUTTON) return 0;
+    uint8_t count = LOOK_KINDS[slider].n;
+    if ((!slider && record->kind != TK_BUTTON) || !trig_grow((void **) &s_scr_entry, &s_cap_scr_entry, (uint16_t) (s_n_scr_entry + count - 1u), sizeof *s_scr_entry, 4)) return 0;
+    memmove(s_scr_entry + count, s_scr_entry, s_n_scr_entry * sizeof *s_scr_entry);   /* ahead of the document's */
+    s_n_scr_entry = (uint16_t) (s_n_scr_entry + count);
     uint16_t first_set = 0;
     for (uint8_t entry = 0; entry < LOOK_KINDS[slider].first; entry++) first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[entry].n_sets);
-    for (uint8_t entry = 0; entry < LOOK_KINDS[slider].n; entry++) {
+    for (uint8_t entry = 0; entry < count; entry++) {
         const uint8_t row = (uint8_t) (LOOK_KINDS[slider].first + entry);
-        if (!trig_grow((void **) &s_scr_entry, &s_cap_scr_entry, s_n_scr_entry, sizeof *s_scr_entry, 4)) return entry;
-        s_scr_entry[s_n_scr_entry++] = (look_entry_t) { .cond = LC_STATE, .state = LOOK_KIND_ENTRIES[row].state, .first_set = first_set,
-                                                        .n_sets = LOOK_KIND_ENTRIES[row].n_sets, .kind = true };
+        s_scr_entry[entry] = (look_entry_t) { .cond = LC_STATE, .state = LOOK_KIND_ENTRIES[row].state, .first_set = first_set,
+                                              .n_sets = LOOK_KIND_ENTRIES[row].n_sets, .kind = true };
         first_set = (uint16_t) (first_set + LOOK_KIND_ENTRIES[row].n_sets);
     }
-    return LOOK_KINDS[slider].n;
+    return count;
 }
 
-/* The node's entries into the scratch lists: a built-in's first, then its classes' `while` entries in class order, its
- * own, and its `on` motions, read by look_collect() as an object's are; how many are the built-in's. */
+/* The node's entries into the scratch lists: its classes' `while` entries in class order, its
+ * own, and its `on` motions, read by look_collect() as an object's are. */
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
-static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
+static void tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (r->kind == TK_BUTTON && record_get_background_opacity(r) <= LV_OPA_MIN) record_set_background(r, token_by_id(LUMIVV_SURFACE_2));   /* the colour a checked fill fades in from, as the object's */
     resolve_node_classes(c, node);
@@ -608,11 +610,9 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     }
     look_node_t one = { .image = r->kind == TK_IMAGE, .arc = r->kind == TK_ARC };
     s_n_scr_entry = s_n_scr_set = 0;
-    uint8_t kind_count = tlook_kind_entries(r);
     look_collect(c, &one, node);
-    if (s_n_scr_entry > kind_count && !colored && tree_card(r)) record_set_background(r, TREE_CARD_FILL);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
+    if (s_n_scr_entry && !colored && tree_card(r)) record_set_background(r, TREE_CARD_FILL);   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
-    return kind_count;
 }
 
 /* The rows the scratch entries' sets name into `own_rows`, a document's first in order of first appearance as look_block()
@@ -1129,10 +1129,11 @@ static lumilang_motion_t tlook_reveal_of(lumiv_t node)
 }
 
 /* Whether a record needs no look block: no document looks, its stated opacity whole, no reveal and no transition, and a built-in kind's looks off. */
-static bool tlook_unneeded(const tree_node_t *record, uint8_t kind_count, lv_opa_t opa, lumilang_motion_t reveal, uint8_t ease_row)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
+static bool tlook_unneeded(const tree_node_t *record, lv_opa_t opa, lumilang_motion_t reveal, uint8_t ease_row)   // namecheck: ok tlook_ is this file's prefix; the parameters are the file's long-standing names
 {
     /* a built-in at rest in its plain state is a pure function of its kind's rows and its state: nothing is kept until a state moves it (tlook_wake()) */
-    return s_n_scr_entry == kind_count && opa >= LV_OPA_MAX && !reveal.ms && ease_row >= LP__N && !(record->state & (TST_CHECKED | TST_DISABLED));
+    bool control = record->kind == TK_BUTTON || record->kind == TK_SLIDER;
+    return !s_n_scr_entry && opa >= LV_OPA_MAX && !reveal.ms && ease_row >= LP__N && !(control && (record->state & (TST_CHECKED | TST_DISABLED)));
 }
 
 /* The heartbeat samples from now on. */
@@ -1204,11 +1205,12 @@ static void tlook_reveal(tlook_t *l, const tree_node_t *r, lumilang_motion_t m)
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lv_opa_t opa = tlook_stated_opacity(c, node);
-    uint8_t kind_count = tlook_scratch(c, r, node);
+    tlook_scratch(c, r, node);
     lumilang_motion_t reveal = tlook_reveal_of(node);
     uint16_t ease_ms = 0;
     uint8_t ease_curve = 0, ease_row = tlook_transition(c, node, &ease_ms, &ease_curve);
-    if (tlook_unneeded(r, kind_count, opa, reveal, ease_row)) return;
+    if (tlook_unneeded(r, opa, reveal, ease_row)) return;
+    uint8_t kind_count = tlook_kind_entries(r);
     tlook_kind_resolve();
     uint8_t own_rows[LP__N], n_own_tracks;
     uint16_t kind, document;
