@@ -499,7 +499,8 @@ static void tlook_own_put(tlook_t *look, look_track_t *t, look_value_t v, bool s
     }
 #endif
     tlook_field_set(r, t, v);
-    tree_invalidate(r, 0);
+    if (t->lp == LP_BG) tree_invalidate_fill(r, 0);   /* a fill colour moves: what an opaque record above hides stays */
+    else tree_invalidate(r, 0);
 }
 
 /* The write look_frame asked of a track marked LT_DIRTY: the record is given the look (or, settled, its own back), then the track says so; one copy, so the flush stays a flag test. */
