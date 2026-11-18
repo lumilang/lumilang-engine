@@ -5,5 +5,5 @@
   "patches": [],
   "license": "MIT",
   "source": "https://github.com/MaJerle/lwjson/releases/tag/v1.9.0",
-  "why": "the stream parser luminode.c reads LumiLang documents with"
+  "why": "the stream parser panel/components/json_stream reads path queries with (luminode.c read documents with it until its own tokenizer replaced it; test_luminode_quirks.py holds what it did)"
 }
