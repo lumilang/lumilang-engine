@@ -50,7 +50,7 @@ static __attribute__((noinline)) void tree_draw_toggle(lv_layer_t *layer, uint16
 
 /* Toggle record `at` turns to `on`: its block is made at the state it has (snapped there), then the state flips and the
  * look engine moves the track and the knob; a block that cannot be had leaves the turn showing at once. */
-/* @cost O(looks x entries x tracks) per turn; as tlook_states */
+/* @cost O(looks x entries x tracks x node_sets) per turn; as tlook_make and tree_state_set */
 /* @req UI-166 */
 static void tree_toggle_turn(uint16_t at, bool on)
 {
@@ -78,7 +78,7 @@ static bool tree_toggle_reading(ctx_t *c, lumiv_t value)
 
 /* Record `at`'s toggle: it takes the press whatever its `on` says, as its checkable object does. Its state starts off,
  * turned on by its `value` at once as apply_bound_value() adds the object's state (tree_toggle_patch()). */
-/* @cost O(1) per build */
+/* @cost O(len) per build; as state_binding */
 static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     s_tree.n[at].flags |= TF_TAP;
@@ -88,7 +88,7 @@ static bool tree_toggle_build(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* The toggle's `value` read, from its build (the state is set at once) or from a patch (the toggle turned where it
  * differs, as patch_toggle_value() sets an object's state). */
-/* @cost O(names + looks x entries x tracks) per read; as tree_toggle_reading and tree_toggle_turn */
+/* @cost O(names + looks x entries x tracks x node_sets) per read; as tree_toggle_reading and tree_toggle_turn */
 static void tree_toggle_patch(ctx_t *c, uint16_t at, lumiv_t node, bool patched)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);

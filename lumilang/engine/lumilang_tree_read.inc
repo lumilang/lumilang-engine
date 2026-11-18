@@ -161,7 +161,7 @@ static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 /* `disabled` and `checked`, as truthy; whether either moved. */
-/* @cost O(texts + instr + names + hosts + anims + areas x areas) per read; as truthy and tree_toggle_patch */
+/* @cost O(texts + instr + names + hosts + anims + areas x areas + looks x entries x tracks x node_sets) per read; as truthy and tree_toggle_patch */
 static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node, bool patched)
 {
     uint8_t was = r->state;

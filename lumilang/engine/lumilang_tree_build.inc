@@ -88,7 +88,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks;
  * its `hidden` is read before this (tree_add, tree_patch_one). False: its picture or a bound size refused the build. */
-/* @cost O(classes x items x keys) per node; as tlook_collect */
+/* @cost O(classes x items x keys + looks x entries x tracks x node_sets) per node; as tlook_collect and tree_states */
 static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node, const lumiv_t size[2])
 {
     if (!tree_bound_build(c, r, node, size)) return false;   /* values: the keys a state change reads again */

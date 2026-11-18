@@ -176,15 +176,6 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
     }
 }
 
-/* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
-static bool tree_box_paints(const tree_node_t *record)
-{
-#if LUMILANG_FILL
-    if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
-#endif
-    return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
-}
-
 /* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
  * from the paint kernel where a class states a fill key (paint_draw, as the object's DRAW_MAIN_BEGIN), then LVGL's
  * rectangle: its colour or ramp, and its border unless that comes after the children. A label's is its text object's
@@ -208,78 +199,6 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }
 
-
-/* `list` (`count` rectangles) less `cut`: each rectangle `cut` meets becomes up to four bands. With more than TREE_SEEN_MAX left the list is
- * left whole, which only draws more than it needs. */
-/* @cost O(count) per call; count <= TREE_SEEN_MAX */
-static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut)
-{
-    lv_area_t out[2 * TREE_SEEN_MAX + 2];
-    int made = 0;
-    for (int one = 0; one < count; one++) {
-        const lv_area_t v = list[one];
-        if (v.x2 < cut->x1 || v.x1 > cut->x2 || v.y2 < cut->y1 || v.y1 > cut->y2) { out[made++] = v; continue; }
-        if (v.y1 < cut->y1) out[made++] = (lv_area_t) { v.x1, v.y1, v.x2, cut->y1 - 1 };
-        if (v.y2 > cut->y2) out[made++] = (lv_area_t) { v.x1, cut->y2 + 1, v.x2, v.y2 };
-        const int32_t top = v.y1 > cut->y1 ? v.y1 : cut->y1, bottom = v.y2 < cut->y2 ? v.y2 : cut->y2;
-        if (v.x1 < cut->x1) out[made++] = (lv_area_t) { v.x1, top, cut->x1 - 1, bottom };
-        if (v.x2 > cut->x2) out[made++] = (lv_area_t) { cut->x2 + 1, top, v.x2, bottom };
-        if (made > TREE_SEEN_MAX) return count;
-    }
-    if (made > TREE_SEEN_MAX) return count;
-    for (int one = 0; one < made; one++) list[one] = out[one];
-    return made;
-}
-
-/* The next record in draw order after `at`, its subtree skipped when `skip`. */
-/* @cost O(depth) per call */
-static uint16_t tree_next_drawn(uint16_t at, bool skip)
-{
-    const tree_node_t *r = &s_tree.n[at];
-    if (!skip && r->first != TREE_NONE) return r->first;
-    while (r->next == TREE_NONE) {
-        if (r->parent == TREE_NONE) return TREE_NONE;
-        r = &s_tree.n[r->parent];
-    }
-    return r->next;
-}
-
-/* The rectangle a later record `q` hides, in `cut`: it holds an opaque, unfaded box fill, is shown through every ancestor, and its
- * box lies inside its rounding and every ancestor's box. */
-/* @cost O(depth x tracks) per call; as tlook_fade and tree_cut_up */
-static bool tree_cover_of(const tree_node_t *q, lv_area_t *cut)
-{
-    if (!tree_box_paints(q) || !tree_fill_opaque(q) || (s_tree.fades && tlook_fade(q, LV_OPA_COVER) != LV_OPA_COVER)) return false;
-    const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
-    *cut = (lv_area_t) { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
-    return cut->x2 >= cut->x1 && cut->y2 >= cut->y1 && tree_cut_up(q, cut);
-}
-
-/* Whether `at` or an ancestor is a repeat, whose instances are drawn by index. */
-/* @cost O(depth) per call */
-static bool tree_in_repeat(uint16_t at)
-{
-    for (; at != TREE_NONE; at = s_tree.n[at].parent)
-        if (s_tree.n[at].kind == TK_REPEAT) return true;
-    return false;
-}
-
-/* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that tree_cover_of() says cover it.
- * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
-/* @cost O(nodes x depth) per call; one pass over the records after `at`; bounded: a record's cover reads its ancestors and their looks, depth <= LUMILANG_MAX_DEPTH */
-static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
-{
-    int count = 1;
-    if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count || tree_in_repeat(at)) return count;
-    for (uint16_t later = tree_next_drawn(at, false); later != TREE_NONE && count;) {
-        const tree_node_t *q = &s_tree.n[later];
-        const bool whole = !tree_shown(q) || q->kind == TK_REPEAT;
-        lv_area_t cut;
-        if (!whole && tree_cover_of(q, &cut)) count = tree_seen_less(list, count, &cut);
-        later = tree_next_drawn(later, whole);
-    }
-    return count;
-}
 
 #if LUMILANG_FILL
 /* Whether a fill costs enough a pixel for the cover walk to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105). */
