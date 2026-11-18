@@ -14,6 +14,41 @@ static void glow_row(const paint_frame_t *frame, int from, int row, int count, u
 
 typedef struct { const char *name; paint_recipe_t recipe; uint16_t stop[3]; uint16_t ink; } kernel_case_t;
 
+/* The radial table (a draw's own scratch) and the four rows of a horizontal ramp made in one sweep draw the pixels of the plain
+ * rows `whole`: bands of 40 rows over the width and over a stripe, in the pass order the draw uses; returns the differing pixels. */
+static long table_rows(const paint_frame_t *plain, const kernel_case_t *recipe, int width, int height, const uint16_t *whole)
+{
+    long differing = 0;
+    const bool inks = PAINT_WITH_INKS && (recipe->recipe.flags & PAINT_INKS);
+    uint16_t *row = malloc((size_t) width * 2), *rows = malloc((size_t) width * 8);
+    for (int stripe = 0; stripe < 2; stripe++)
+        for (int y0 = 0; y0 < height; y0 += 40) {
+            const int x1 = stripe ? width / 5 : 0, x2 = stripe ? width - 1 - width / 7 : width - 1, y2 = y0 + 39 < height ? y0 + 39 : height - 1, count = x2 - x1 + 1;
+            paint_frame_t frame = *plain;
+            void *scratch = NULL;
+            int32_t lo, roots = recipe->recipe.ramp == PAINT_RAMP_RADIAL && !inks ? paint_radial_roots(&frame, x1, y0, x2, y2, &lo) : 0;
+            if (roots) {
+                scratch = malloc(paint_radial_bytes(&frame, roots));
+                paint_radial_open(&frame, scratch, lo, roots, x1, y0, x2, y2);
+            }
+            if (recipe->recipe.ramp == PAINT_RAMP_LINEAR_X && !recipe->recipe.mark && !recipe->recipe.grain && !inks) {
+                paint_linear_rows(&frame, x1, count, rows);
+                for (int phase = 0; phase < 4; phase++)
+                    for (int y = y0; y <= y2; y++)
+                        if ((y & 3) == phase) differing += memcmp(rows + phase * count, whole + y * width + x1, (size_t) count * 2) != 0;
+            }
+            for (int pass = 0; pass < 4; pass++)
+                for (int y = y0 + pass; y <= y2; y += 4) {
+                    paint_row(&frame, x1, y, count, row);
+                    for (int x = 0; x < count; x++) differing += row[x] != whole[y * width + x1 + x];
+                }
+            free(scratch);
+        }
+    free(row);
+    free(rows);
+    return differing;
+}
+
 #define rgb565(red, green, blue) ((uint16_t) (((red) >> 3) << 11 | ((green) >> 2) << 5 | ((blue) >> 3)))
 
 #define DITHER PAINT_DITHER
@@ -34,6 +69,10 @@ static const kernel_case_t CASES[] = {
     { "grid",     { PAINT_RAMP_FLAT, PAINT_MARK_GRID, 1, 0, 0, 3, 15, 10, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
     { "streaks",  { PAINT_RAMP_LINEAR_X, PAINT_MARK_STREAKS, 2, DITHER, 0, 9, 60, 2, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(110, 115, 120), 0, rgb565(170, 175, 180) }, rgb565(255, 255, 255) },
     { "streaks_v", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_STREAKS, 2, DITHER, 0, 9, 60, 1, 2, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(110, 115, 120), 0, rgb565(170, 175, 180) }, rgb565(255, 255, 255) },
+    { "radial_grain", { PAINT_RAMP_RADIAL, 0, 3, DITHER, 4, 5, 25, 6, 1, 0, 100, 16, 40, { 0, 0 }, 0 }, { rgb565(250, 220, 120), rgb565(200, 40, 40), rgb565(30, 20, 40) }, 0 },
+    { "radial_plain", { PAINT_RAMP_RADIAL, 0, 2, 0, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(250, 220, 120), 0, rgb565(30, 20, 40) }, 0 },
+    { "radial_ends", { PAINT_RAMP_RADIAL, 0, 2, DITHER, 20, 9, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(255, 255, 255), 0, rgb565(0, 0, 0) }, 0 },
+    { "linear_x3", { PAINT_RAMP_LINEAR_X, 0, 3, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 70, { 0, 0 }, 0 }, { rgb565(20, 24, 40), rgb565(250, 20, 20), rgb565(120, 140, 180) }, 0 },
     { "rings",    { PAINT_RAMP_RADIAL, PAINT_MARK_RINGS, 2, DITHER, 0, 4, 20, 7, 0, 20, 60, 16, 50, { 0, 0 }, 0 }, { rgb565(60, 60, 70), 0, rgb565(20, 20, 30) }, rgb565(230, 230, 240) },
     { "spokes",   { PAINT_RAMP_FLAT, PAINT_MARK_SPOKES, 1, 0, 0, 4, 30, 6, 0, 10, 100, 24, 50, { 0, 0 }, 0 }, { rgb565(30, 30, 40), 0, rgb565(30, 30, 40) }, rgb565(240, 200, 80) },
     { "dots",     { PAINT_RAMP_FLAT, PAINT_MARK_DOTS, 1, 0, 0, 0, 40, 8, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(30, 60, 50), 0, rgb565(30, 60, 50) }, rgb565(200, 230, 210) },
@@ -72,6 +111,8 @@ int main(void)
                 glow_row(&frame, 0, y, from, glow_cut + y * width);
             }
             bool same = !memcmp(whole, cut, (size_t) width * height * 2) && !memcmp(glow_whole, glow_cut, (size_t) width * height);
+            const long table_differs = table_rows(&frame, recipe, width, height, whole);
+            if (table_differs) { fprintf(stderr, "FAIL %s %dx%d: the table rows differ from the plain rows in %ld pixels\n", recipe->name, width, height, table_differs); bad++; }
             uint32_t hash = 2166136261u;
             for (int pixel = 0; pixel < width * height; pixel++) {
                 hash = (hash ^ (whole[pixel] & 255u)) * 16777619u;
