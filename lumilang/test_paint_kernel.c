@@ -16,34 +16,40 @@ typedef struct { const char *name; paint_recipe_t recipe; uint16_t stop[3]; uint
 
 /* The radial table (a draw's own scratch) and the four rows of a horizontal ramp made in one sweep draw the pixels of the plain
  * rows `whole`: bands of 40 rows over the width and over a stripe, in the pass order the draw uses; returns the differing pixels. */
+static long band_differs(const paint_frame_t *plain, const kernel_case_t *recipe, int width, int x1, int x2, int y0, int y2, const uint16_t *whole,
+                         uint16_t *row, uint16_t *rows)
+{
+    const int count = x2 - x1 + 1;
+    const bool inks = PAINT_WITH_INKS && (recipe->recipe.flags & PAINT_INKS);
+    long differing = 0;
+    paint_frame_t frame = *plain;
+    void *scratch = NULL;
+    int32_t lo, roots = recipe->recipe.ramp == PAINT_RAMP_RADIAL && !inks ? paint_radial_roots(&frame, x1, y0, x2, y2, &lo) : 0;
+    if (roots) {
+        scratch = malloc(paint_radial_bytes(&frame, roots));
+        paint_radial_open(&frame, scratch, lo, roots, x1, y0, x2, y2);
+    }
+    if (recipe->recipe.ramp == PAINT_RAMP_LINEAR_X && !recipe->recipe.mark && !recipe->recipe.grain && !inks) {
+        paint_linear_rows(&frame, x1, count, rows);
+        for (int y = y0; y <= y2; y++) differing += memcmp(rows + (y & 3) * count, whole + y * width + x1, (size_t) count * 2) != 0;
+    }
+    for (int pass = 0; pass < 4; pass++)
+        for (int y = y0 + pass; y <= y2; y += 4) {
+            paint_row(&frame, x1, y, count, row);
+            for (int x = 0; x < count; x++) differing += row[x] != whole[y * width + x1 + x];
+        }
+    free(scratch);
+    return differing;
+}
+
 static long table_rows(const paint_frame_t *plain, const kernel_case_t *recipe, int width, int height, const uint16_t *whole)
 {
     long differing = 0;
-    const bool inks = PAINT_WITH_INKS && (recipe->recipe.flags & PAINT_INKS);
     uint16_t *row = malloc((size_t) width * 2), *rows = malloc((size_t) width * 8);
     for (int stripe = 0; stripe < 2; stripe++)
-        for (int y0 = 0; y0 < height; y0 += 40) {
-            const int x1 = stripe ? width / 5 : 0, x2 = stripe ? width - 1 - width / 7 : width - 1, y2 = y0 + 39 < height ? y0 + 39 : height - 1, count = x2 - x1 + 1;
-            paint_frame_t frame = *plain;
-            void *scratch = NULL;
-            int32_t lo, roots = recipe->recipe.ramp == PAINT_RAMP_RADIAL && !inks ? paint_radial_roots(&frame, x1, y0, x2, y2, &lo) : 0;
-            if (roots) {
-                scratch = malloc(paint_radial_bytes(&frame, roots));
-                paint_radial_open(&frame, scratch, lo, roots, x1, y0, x2, y2);
-            }
-            if (recipe->recipe.ramp == PAINT_RAMP_LINEAR_X && !recipe->recipe.mark && !recipe->recipe.grain && !inks) {
-                paint_linear_rows(&frame, x1, count, rows);
-                for (int phase = 0; phase < 4; phase++)
-                    for (int y = y0; y <= y2; y++)
-                        if ((y & 3) == phase) differing += memcmp(rows + phase * count, whole + y * width + x1, (size_t) count * 2) != 0;
-            }
-            for (int pass = 0; pass < 4; pass++)
-                for (int y = y0 + pass; y <= y2; y += 4) {
-                    paint_row(&frame, x1, y, count, row);
-                    for (int x = 0; x < count; x++) differing += row[x] != whole[y * width + x1 + x];
-                }
-            free(scratch);
-        }
+        for (int y0 = 0; y0 < height; y0 += 40)
+            differing += band_differs(plain, recipe, width, stripe ? width / 5 : 0, stripe ? width - 1 - width / 7 : width - 1, y0,
+                                      y0 + 39 < height ? y0 + 39 : height - 1, whole, row, rows);
     free(row);
     free(rows);
     return differing;
