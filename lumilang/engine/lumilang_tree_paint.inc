@@ -266,7 +266,7 @@ static bool tree_in_repeat(uint16_t at)
 
 /* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that tree_cover_of() says cover it.
  * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
-/* @cost O(nodes x depth) per call; one pass over the records after `at` */
+/* @cost O(nodes x depth) per call; one pass over the records after `at`; bounded: a record's cover reads its ancestors and their looks, depth <= LUMILANG_MAX_DEPTH */
 static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
 {
     int count = 1;
@@ -297,7 +297,7 @@ static inline bool tree_fill_walks(const tree_node_t *record, const lv_area_t *h
 }
 
 /* A record's fill, in each rectangle of `here` that a later opaque record leaves visible (a dear kernel fill of some size only: its pixels cost). */
-/* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_seen */
+/* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_seen; bounded: at most TREE_SEEN_MAX rectangles are drawn */
 static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor,
                                           const lv_area_t *here)
 {
@@ -311,6 +311,7 @@ static TREE_LEAF void tree_draw_fill_seen(lv_layer_t *layer, uint16_t at, const 
     layer->_clip_area = *here;
 }
 /* A record's fill: in the rectangles a later opaque record leaves, or whole. */
+/* @cost O(nodes x depth) per kernel fill of TREE_SEEN_MIN_PX or more, else O(1); as tree_draw_fill_seen */
 static inline __attribute__((always_inline)) void tree_draw_fill_in(lv_layer_t *layer, uint16_t at, const tree_node_t *record, const lv_area_t *box, int32_t grow,
                                                                      tree_recolor_t recolor, const lv_area_t *here)
 {
