@@ -213,7 +213,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 /* @req CI-35
  *
  * A document loaded with its state, then a script, one step a part: `{...}` a patch, `values {...}`, `shared {...}`
- * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES` (T an id, `#N` the n-th touchable widget,
+ * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES [PATCH]` (T an id, `#N` the n-th touchable widget,
  * `@X,Y` in thousandths), `key ROLE`, `turn N`, `type TEXT`, `back`, `keyback`, `swipe DIR`, `reload`, `unload`
  * (lumilang/fuzz/README.md). A rule a script must never break aborts as `lumilang-seq: RULE`.
  */
@@ -432,11 +432,14 @@ static void hold(const char *text)
     if (acted > HOLD_STEPS_MAX) violation("hold-flood", "one hold emitted or set on %d reads", acted);
 }
 
+static void patch(const char *json);
+
 static void drag_by(const char *text)
 {
     lv_point_t from;
     if (!aim(&text, &from)) return;
     long dx = number_after(&text, -WIDTH, WIDTH), dy = number_after(&text, -HEIGHT, HEIGHT), moves = number_after(&text, 1, 16);
+    const char *midway = strchr(text, '{');   /* a patch the finger meets halfway, with the press down */
     s_dragged = true;
     finger(from, true);
     advance(1, 16);
@@ -444,6 +447,7 @@ static void drag_by(const char *text)
         finger((lv_point_t) { clamped(from.x + (int32_t) (dx * move / moves), WIDTH),
                               clamped(from.y + (int32_t) (dy * move / moves), HEIGHT) }, true);
         advance(1, 16);
+        if (midway && move == (moves + 1) / 2) patch(midway);
     }
     finger(s_at, false);
     advance(2, 16);
