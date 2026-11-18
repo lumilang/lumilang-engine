@@ -185,6 +185,24 @@ static bool tree_box_paints(const tree_node_t *record)
     return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
 }
 
+#if LUMILANG_FILL
+/* The kernel's two-stop ramp of a record that states `gradient-to` and no fill key: its colour to `to`, under the recolour and the record's
+ * `background-opacity`, dithered as every fill is. False where the colour is not drawn (no opacity). */
+/* @cost O(1) per call */
+static bool tree_box_ramp(paint_t *ramp, const tree_node_t *record, const tree_paint_t *keys, tree_recolor_t recolor)
+{
+    if (tlook_fade(record, record_get_background_opacity(record)) <= LV_OPA_MIN) return false;
+    paint_reset(ramp);
+    ramp->recipe.ramp = keys->ramp == LV_GRAD_DIR_VER ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+    ramp->recipe.stops = 2;
+    ramp->recipe.flags &= (uint8_t) ~PAINT_DITHER;   /* banded, as LVGL's ramp was */
+    ramp->stop[0] = tree_recolored(record_get_background(record), recolor);
+    ramp->stop[1] = ramp->stop[2] = tree_recolored(keys->ramp_to, recolor);
+    ramp->opacity = record_get_background_opacity(record);
+    return true;
+}
+#endif
+
 /* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
  * from the paint kernel where a class states a fill key (paint_draw, as the object's DRAW_MAIN_BEGIN), then LVGL's
  * rectangle: its colour or ramp, and its border unless that comes after the children. A label's is its text object's
@@ -196,15 +214,23 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
     const tree_paint_t *keys = tree_paint_of(record);
-    if (keys && keys->fill) {   /* the fill's own opacity under the node's, mixed once: a second mix by a whole 255 drops a level */
+    paint_t ramp;   /* a `gradient-to` no fill key goes with: the kernel's ramp, over the record's colour, not LVGL's */
+    const bool ramped = keys && !keys->fill && keys->ramp != LV_GRAD_DIR_NONE && !tree_valued(record) && tree_box_ramp(&ramp, record, keys, recolor);
+    if (keys && (keys->fill || ramped)) {   /* the fill's own opacity under the node's, mixed once: a second mix by a whole 255 drops a level */
         lv_opa_t opa_was = layer->opa;
         layer->opa = tlook_layer_opa(layer, record);
-        paint_draw(layer, keys->fill, &grown, record_get_radius(record));
+        paint_draw(layer, ramped ? &ramp : keys->fill, &grown, record_get_radius(record));
         layer->opa = opa_was;
     }
 #endif
     lv_draw_rect_dsc_t paint;
     tree_box_paint(&paint, record, recolor);
+#if LUMILANG_FILL
+    if (ramped) {   /* what is left for LVGL is the border */
+        paint.bg_opa = LV_OPA_TRANSP;
+        paint.bg_grad.dir = LV_GRAD_DIR_NONE;
+    }
+#endif
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }
 

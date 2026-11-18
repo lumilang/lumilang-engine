@@ -50,10 +50,127 @@ static lv_color_t paint_color_of(uint16_t pixel)
  * colours repeating by column phase (`repeat` 3, `first` the box column; `phases` their spread forms, made once). A coverage that
  * changes (a glow, a rounded edge) mixes dithered, so its levels never band. */
 
+/* A row of one weight and four colours repeating, over a destination that is often one colour: the colour's share is spread and
+ * weighed once a column phase, with the row's ordered threshold added, so a pixel costs the destination's spread, one multiply,
+ * a mask and one fold, rounded to the nearest level (the floor LVGL's mix takes is half a level low on every channel). A word of
+ * two pixels equal to the word four pixels back, the same phases, has the same result: a flat or ramped ground is mixed once a
+ * phase and copied after, and a row of noise, where no word repeats, is mixed straight through. */
+typedef uint32_t __attribute__((may_alias)) paint_word_t;
+
+/* The weighed colour `added` over the pixel in the low half of `under`, whose share is `rest` / 32: the pixel, in the low half. */
+static inline __attribute__((always_inline)) uint32_t paint_mix_low(uint32_t added, uint32_t under, uint32_t rest)
+{
+    const uint32_t sum = ((added + (((under & 0xFFFFU) * 0x10001U) & RAST_SPREAD) * rest) >> 5) & RAST_SPREAD;
+    return (sum * 0x10001U) >> 16;   /* the fields are apart, so the sum of the two halves folds them */
+}
+
+/* The same for the pixel in the high half of `under`: the pixel, in the high half. */
+static inline __attribute__((always_inline)) uint32_t paint_mix_high(uint32_t added, uint32_t under, uint32_t rest)
+{
+    const uint32_t sum = ((added + (((under >> 16) * 0x10001U) & RAST_SPREAD) * rest) >> 5) & RAST_SPREAD;
+    return (sum * 0x10001U) & 0xFFFF0000U;
+}
+
+/* Four colours repeating, `count` pixels at `weight` / 32 of them. */
+/* @cost O(count) per call; count <= 800; a few steps a row for the weighed colours */
+static void paint_blend_four(uint16_t *destination, const uint16_t *fresh, int32_t first, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
+{
+    const uint32_t rest = 32 - weight;
+    uint32_t added[4];   /* pixel `index`'s weighed colour and threshold is added[index & 3] */
+    for (int32_t phase = 0; phase < 4; phase++) {
+        const uint32_t colour = fresh[(first + phase) & 3], thr = ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u;
+        added[phase] = ((colour | colour << 16) & RAST_SPREAD) * weight + thr * 0x200801U;
+    }
+    int32_t index = 0;
+    if (count > 0 && ((uintptr_t) destination & 2U)) {   /* the words below are whole */
+        destination[0] = (uint16_t) paint_mix_low(added[0], destination[0], rest);
+        index = 1;
+    }
+    paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
+    const uint32_t added_first = added[index & 3], added_second = added[(index + 1) & 3], added_third = added[(index + 2) & 3], added_fourth = added[(index + 3) & 3];
+    int32_t repeats = 0;   /* of the row's first eight words, those equal to the word four pixels back */
+    for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++) repeats += words[word] == words[word - 2];
+    if (repeats >= 3) {
+        uint32_t under_a = ~0U, over_a = 0, under_b = ~0U, over_b = 0;   /* the words four pixels back, as they were, and as mixed */
+        for (; index + 4 <= count; index += 4, words += 2) {
+            const uint32_t first_word = words[0], second_word = words[1];
+            if (first_word != under_a) {
+                under_a = first_word;
+                over_a = paint_mix_low(added_first, first_word, rest) | paint_mix_high(added_second, first_word, rest);
+            }
+            if (second_word != under_b) {
+                under_b = second_word;
+                over_b = paint_mix_low(added_third, second_word, rest) | paint_mix_high(added_fourth, second_word, rest);
+            }
+            words[0] = over_a;
+            words[1] = over_b;
+        }
+    }
+    for (; index + 4 <= count; index += 4, words += 2) {
+        const uint32_t first_word = words[0], second_word = words[1];
+        words[0] = paint_mix_low(added_first, first_word, rest) | paint_mix_high(added_second, first_word, rest);
+        words[1] = paint_mix_low(added_third, second_word, rest) | paint_mix_high(added_fourth, second_word, rest);
+    }
+    for (; index < count; index++) destination[index] = (uint16_t) paint_mix_low(added[index & 3], destination[index], rest);
+}
+
+/* A row of pixels, each its own colour, at `weight` / 32 over the destination: the same mix, the colour weighed a pixel, and a word of
+ * two pixels over two colours both equal to those four pixels back is mixed once. A row of noise is mixed straight through. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_blend_row(uint16_t *destination, const uint16_t *fresh, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
+{
+    const uint32_t rest = 32 - weight;
+    uint32_t thr[4];   /* pixel `index`'s threshold, over the weighed colour, is thr[index & 3] */
+    for (int32_t phase = 0; phase < 4; phase++) thr[phase] = (ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u) * 0x200801U;
+    int32_t index = 0;
+    if (count > 0 && ((uintptr_t) destination & 2U)) {   /* the words below are whole */
+        const uint32_t colour = fresh[0];
+        destination[0] = (uint16_t) paint_mix_low(((colour | colour << 16) & RAST_SPREAD) * weight + thr[0], destination[0], rest);
+        index = 1;
+    }
+    paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
+    const uint32_t thr_first = thr[index & 3], thr_second = thr[(index + 1) & 3], thr_third = thr[(index + 2) & 3], thr_fourth = thr[(index + 3) & 3];
+    int32_t repeats = 0;   /* of the row's first eight words, those equal over both colours to the word four pixels back */
+    for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++)
+        repeats += words[word] == words[word - 2] && fresh[index + 2 * word] == fresh[index + 2 * word - 4] && fresh[index + 2 * word + 1] == fresh[index + 2 * word - 3];
+    if (repeats >= 3) {
+        uint32_t under_a = ~0U, over_a = 0, from_a = 0, under_b = ~0U, over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours */
+        for (; index + 4 <= count; index += 4, words += 2) {
+            const uint32_t first_word = words[0], second_word = words[1];
+            const uint32_t first_colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, second_colours = fresh[index + 2] | (uint32_t) fresh[index + 3] << 16;
+            if (first_word != under_a || first_colours != from_a) {
+                under_a = first_word;
+                from_a = first_colours;
+                over_a = paint_mix_low(((first_colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_first, first_word, rest)
+                         | paint_mix_high(((first_colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_second, first_word, rest);
+            }
+            if (second_word != under_b || second_colours != from_b) {
+                under_b = second_word;
+                from_b = second_colours;
+                over_b = paint_mix_low(((second_colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_third, second_word, rest)
+                         | paint_mix_high(((second_colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_fourth, second_word, rest);
+            }
+            words[0] = over_a;
+            words[1] = over_b;
+        }
+    }
+    for (; index + 2 <= count; index += 2, words++) {
+        const uint32_t word = *words, colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, odd = index & 1U;
+        const uint32_t thr_low = thr[index & 3], thr_high = thr[(index + 1) & 3];
+        (void) odd;
+        *words = paint_mix_low(((colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + thr_low, word, rest)
+                 | paint_mix_high(((colours >> 16) * 0x10001U & RAST_SPREAD) * weight + thr_high, word, rest);
+    }
+    for (; index < count; index++) {
+        const uint32_t colour = fresh[index];
+        destination[index] = (uint16_t) paint_mix_low(((colour | colour << 16) & RAST_SPREAD) * weight + thr[index & 3], destination[index], rest);
+    }
+}
+
 /* One weight for the row, and no dither. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_blend_plain(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, int32_t count, lv_opa_t opacity,
-                              const uint32_t *phases)
+                              bool ordered, int32_t x, int32_t y)
 {
     if (opacity <= LV_OPA_MIN) return;
     int32_t index = 0;
@@ -63,16 +180,10 @@ static void paint_blend_plain(uint16_t *destination, const uint16_t *fresh, int3
     }
     const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
     if (repeat != 3) {
-        for (; index < count; index++) destination[index] = rast_mix_spread(rast_spread(fresh[(first + index) & repeat]), destination[index], weight, 0);
+        paint_blend_row(destination, fresh + first, count, weight, ordered, x, y);
         return;
     }
-    for (; index + 4 <= count; index += 4) {   /* phases[index & 3] is pixel `index`'s colour */
-        destination[index] = rast_mix_spread(phases[0], destination[index], weight, 0);
-        destination[index + 1] = rast_mix_spread(phases[1], destination[index + 1], weight, 0);
-        destination[index + 2] = rast_mix_spread(phases[2], destination[index + 2], weight, 0);
-        destination[index + 3] = rast_mix_spread(phases[3], destination[index + 3], weight, 0);
-    }
-    for (; index < count; index++) destination[index] = rast_mix_spread(phases[index & 3], destination[index], weight, 0);
+    paint_blend_four(destination, fresh, first, count, weight, ordered, x, y);
 }
 
 /* Each pixel at its coverage under the opacity, dithered by its column's ordered threshold. */
@@ -118,13 +229,13 @@ static void paint_blend_swapped(uint16_t *destination, const uint16_t *fresh, in
 
 /* @cost O(count) per call; count <= 800 */
 static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
-                        lv_opa_t opacity, bool swap, int32_t x, int32_t y)
+                        lv_opa_t opacity, bool swap, bool ordered, int32_t x, int32_t y)
 {
     uint32_t phases[4] = { 0, 0, 0, 0 };   /* four colours repeating: spread once, not at every pixel */
     for (int32_t phase = 0; repeat == 3 && phase < 4; phase++) phases[phase] = rast_spread(fresh[(first + phase) & 3]);
     if (swap) paint_blend_swapped(destination, fresh, repeat, first, cover, count, opacity, x, y);
     else if (cover) paint_blend_covered(destination, fresh, repeat, first, cover, count, opacity, x, y, phases);
-    else paint_blend_plain(destination, fresh, repeat, first, count, opacity, phases);
+    else paint_blend_plain(destination, fresh, repeat, first, count, opacity, ordered, x, y);
 }
 
 /* Row `y` of a layer LVGL will not let us write: runs of one colour and coverage, each one `lv_draw_rect()`. */
@@ -160,13 +271,13 @@ static void paint_row_blended(paint_frame_t *frame, const lv_area_t *box, int32_
     uint16_t fresh[PAINT_CHUNK];
     if (whole) {   /* the draw's row buffer: the row made at once, not a chunk at a time */
         paint_row(frame, x - box->x1, y - box->y1, count, whole);
-        paint_blend(destination, whole, -1, 0, cover, count, opacity, swap, x, y);
+        paint_blend(destination, whole, -1, 0, cover, count, opacity, swap, false, x, y);
         return;
     }
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t span = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
         paint_row(frame, x + done - box->x1, y - box->y1, span, fresh);
-        paint_blend(destination + done, fresh, -1, 0, cover ? cover + done : NULL, span, opacity, swap, x + done, y);
+        paint_blend(destination + done, fresh, -1, 0, cover ? cover + done : NULL, span, opacity, swap, false, x + done, y);
     }
 }
 
@@ -185,7 +296,7 @@ static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, 
     uint16_t one[4];
     const uint16_t *four = kept || frame->recipe->mark ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
     if (kept || four) {   /* the whole row is there already: kept, or four colours by column phase */
-        paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, x, y);
+        paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, frame->recipe->flags & PAINT_DITHER, x, y);
         return;
     }
     paint_row_blended(frame, box, y, x, count, destination, cover, opacity, swap, whole);
@@ -368,6 +479,40 @@ static paint_t *paint_new(void)
     paint_t *paint = lumilang_malloc(sizeof *paint);
     if (paint) paint_reset(paint);
     return paint;
+}
+
+/* `dsc` over `area` as lv_draw_rect() draws it, its horizontal or vertical two-stop ramp drawn by the kernel instead of LVGL's gradient
+ * drawer: the ramp as every fill is, dithered, and what is left (a border, an outline, a shadow) LVGL's. An image that draws no fill
+ * leaves the ramp to LVGL. */
+/* @cost O(w x h) per draw; as paint_draw */
+static void paint_rect(lv_layer_t *layer, const lv_draw_rect_dsc_t *dsc, const lv_area_t *area)
+{
+#if LUMILANG_FILL
+    if (dsc->bg_grad.dir == LV_GRAD_DIR_HOR || dsc->bg_grad.dir == LV_GRAD_DIR_VER) {
+        if (dsc->bg_opa > LV_OPA_MIN) {
+            paint_t ramp;
+            paint_reset(&ramp);
+            ramp.recipe.ramp = dsc->bg_grad.dir == LV_GRAD_DIR_VER ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+            ramp.recipe.stops = 2;
+            ramp.recipe.flags &= (uint8_t) ~PAINT_DITHER;   /* banded as LVGL's ramp is: rounded to the nearest level, no noise added */
+            ramp.stop[0] = dsc->bg_color;
+            ramp.stop[1] = ramp.stop[2] = dsc->bg_grad.stops[1].color;
+            ramp.opacity = dsc->bg_opa;
+            const lv_opa_t layer_opa = layer->opa;
+            layer->opa = LV_OPA_COVER;   /* lv_draw_rect() does not mix the layer's: the caller has, where it does */
+            paint_draw(layer, &ramp, area, dsc->radius);
+            layer->opa = layer_opa;
+        }
+        if (dsc->border_width || dsc->outline_width || dsc->shadow_width) {
+            lv_draw_rect_dsc_t rest = *dsc;
+            rest.bg_opa = LV_OPA_TRANSP;
+            rest.bg_grad.dir = LV_GRAD_DIR_NONE;
+            lv_draw_rect(layer, &rest, area);
+        }
+        return;
+    }
+#endif
+    lv_draw_rect(layer, dsc, area);
 }
 
 static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
