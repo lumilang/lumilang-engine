@@ -1004,13 +1004,9 @@ becomes a ramp between them:
 | `gradient-to` | the **far** stop. The near stop is the fill's own colour: `background-color` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
 | `gradient-direction` | `to-right` across the fill (the default) or `to-bottom` down it. |
 
-Two stops and one axis is the whole of what LVGL draws, and that is not a rationing of the
-idea (a longer or non-linear ramp is painted by LumiLang's own kernel, below): the panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
-`LV_USE_DRAW_SW_COMPLEX_GRADIENTS` off, so two stops on one axis is every
-gradient the device can draw. Expressed that way it also costs an object
-**16 bytes** — two style properties — rather than the descriptor a longer or
-non-linear ramp would make LVGL own. While the fill is being drawn it takes a
-further **4 bytes per pixel of the ramp's extent**, released when the frame is.
+Two stops and one axis is what this key states (a longer or non-linear ramp is stated with the keys below). LumiLang's own
+paint kernel draws it, undithered; the panel's LVGL carries no gradient drawer (`LUMILANG_LV_NO_GRADIENT`). An image built
+with `PANEL_FILL` 0 has no kernel, and draws it flat in the near colour, named in the report.
 
 `gradient-direction` without `gradient-to` names an axis for a ramp with no far end, and
 `gradient-to` without `background-color` on anything but a `bar` or `slider` is a ramp with one

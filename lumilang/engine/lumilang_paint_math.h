@@ -678,6 +678,12 @@ static const uint16_t *paint_phases(paint_frame_t *frame, int32_t row, uint16_t 
         one[0] = one[1] = one[2] = one[3] = frame->colour[0];
         return one;
     }
+    if (recipe->ramp == PAINT_RAMP_LINEAR_Y && !recipe->mark && !(recipe->flags & (PAINT_DITHER | PAINT_INKS))) {   /* a plain ramp down: one colour a row, no table */
+        int32_t red, green, blue;
+        paint_ramp(frame, paint_down_parameter(frame, row), &red, &green, &blue);
+        one[0] = one[1] = one[2] = one[3] = paint_pack(red + 128, green + 128, blue + 128);
+        return one;
+    }
     return frame->level_key == PAINT_LEVEL_OFF ? NULL : paint_level_table(frame, row);
 }
 

@@ -1,5 +1,5 @@
 /* POC, not for merge. The record path, what paint reads off a node's classes beyond its colours, radius and font: a
- * border's colour, LVGL's two-stop ramp, the fill the paint kernel draws and `background-opacity`, read by the object
+ * border's colour, the two-stop ramp the paint kernel draws, the fill the paint kernel draws and `background-opacity`, read by the object
  * path's own class readers (lumilang_style.inc, lumilang_paint.inc) and kept in a block beside the records that state one.
  * Included by lumilang_tree.inc ahead of the reads; what is drawn of them is lumilang_tree_paint.inc's. */
 #ifndef LUMILANG_AMALGAMATION
@@ -13,7 +13,7 @@ enum { TP_BORDER_COLOR = 1, TP_HAIRLINE = 2 };   /* `border-color` stated; the n
 /* What only some records state: one block each, by tree_node_t.paint - 1. */
 typedef struct tree_paint {
     lv_color_t border;      /* `border-color`; without TP_BORDER_COLOR the kind's own, as LVGL has it */
-    lv_color_t ramp_to;     /* `gradient-to`: the far stop of LVGL's two-stop ramp over the record's fill */
+    lv_color_t ramp_to;     /* `gradient-to`: the far stop of the two-stop ramp over the record's fill */
     uint8_t ramp;           /* LV_GRAD_DIR_NONE, or the way that ramp runs */
     uint8_t flags;          /* TP_* */
 #if LUMILANG_FILL
@@ -137,7 +137,7 @@ static int tree_class_paints(lumiv_t style, lumiv_t when)
 }
 
 /* One class onto the read, over an earlier class's, as apply_style_obj() lays it on the object: a class with a fill key
- * goes to the paint kernel (apply_fill_to, as apply_fill), else its `gradient-to` is LVGL's ramp (apply_gradient_read,
+ * goes to the paint kernel (apply_fill_to, as apply_fill), else its `gradient-to` is a two-stop ramp (apply_gradient_read,
  * as apply_grad_style), a bar's or a slider's over its value fill (tree_valued()); the no-ladder hairline where a card colour has no border (hairline_wanted). */
 /* @cost O(keys) per class; keys <= 48, as apply_fill_to */
 static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *read)

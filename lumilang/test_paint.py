@@ -17,6 +17,7 @@ its pixels byte-swapped draws a translucent fill as a plain one does. Needs `pyt
 from functools import lru_cache
 from pathlib import Path
 import argparse
+import hashlib
 import json
 import sys
 import subprocess
@@ -178,7 +179,7 @@ def lacking(doc, keep):
 
 
 def levels(scratch):
-    """An image built with LUMILANG_FILL 1 draws ramps as the full one does and the rest as its ramp; 0 draws none."""
+    """An image built with LUMILANG_FILL 1 draws ramps as the full one does and the rest as its ramp; 0 draws none, a ramp as its near colour."""
     doc = every_kind()
     full = draw(scratch, doc, "level2", "240x240")
     for level in (0, 1):
@@ -198,14 +199,10 @@ def levels(scratch):
         else:
             flat = json.loads(json.dumps(doc))
             for body in flat["classes"].values():
-                for key in ("gradient-shape", "gradient-via", "gradient-via-at", "fill-dither", "fill-grain", "fill-seed", *PATTERN_KEYS):
+                for key in ("gradient-to", "gradient-direction", "gradient-shape", "gradient-via", "gradient-via-at", "fill-dither", "fill-grain", "fill-seed", *PATTERN_KEYS):
                     body.pop(key, None)
-            draw(scratch, flat, "level0_want", "240x240")
-            # the full image draws a plain `gradient-to` with the kernel, banded; an image without fills leaves it to LVGL's drawer: the same ramp, a level apart at most
-            near, far = png_rgb(scratch / "level0.png", 240, 240), png_rgb(scratch / "level0_want.png", 240, 240)
-            apart = sum(1 for kernel_level, lvgl_level in zip(near, far) if abs(kernel_level - lvgl_level) > 17)   # two levels of red or blue; a rounded corner's edge is cut by the kernel's mask, not LVGL's
-            if apart > len(near) // 100:
-                fail("an image built without fills does not draw a fill's node as its near colour and gradient-to")
+            if drawn != draw(scratch, flat, "level0_want", "240x240"):
+                fail("an image built without fills does not draw a fill's node, and a gradient-to ramp, as its near colour")
     if drawn == full:
         fail("the fill levels draw the same")
 
@@ -402,6 +399,52 @@ def refused(scratch):
         fail("lumilangcheck refuses fill-grain 8")
 
 
+ROUNDED = HERE / "fixtures" / "paint_rounded.golden"
+ROUNDED_SIZES = ((40, 40, 1), (40, 40, 2), (40, 40, 7), (40, 40, 20), (1, 40, 0), (40, 1, 0), (33, 27, 7), (31, 31, 15), (17, 9, 4), (9, 9, 4))
+
+
+def rounded_doc(ramp):
+    classes, rows = {}, []
+    for index, (width, height, radius) in enumerate(ROUNDED_SIZES):
+        classes[f"r{index}"] = {"background-color": "#3a6ea5", "border-radius": radius, "fill-dither": True, **({"gradient-to": "#e0c070", "gradient-direction": "to-bottom"} if ramp else {})}   # fill-dither: a flat fill is the kernel's only so
+        if index % 5 == 0:
+            rows.append({"type": "row", "width": "fill", "height": 44, "children": []})
+        rows[-1]["children"].append(box(f"r{index}", width, height))
+    return {"lumilang": 1, "id": "rounded", "classes": classes, "root": {"type": "col", "width": "fill", "height": "fill", "children": rows}}
+
+
+def rounded(scratch):
+    """An opaque rounded fill, flat or a plain ramp down, is the pixels the blend of every row gave: its whole stretch is written, its edges mixed at the same weights.
+    The golden holds the hashes of the frames drawn before the row was written whole between its edges (RGB565 native); native and byte-swapped boards must draw it alike, the swapped one blending every row."""
+    want = dict(line.split() for line in ROUNDED.read_text().splitlines())
+    for name, ramp in (("flat", False), ("ramp", True)):
+        doc = rounded_doc(ramp)
+        if draw(scratch, doc, f"rounded_{name}", "240x240", "--color", "rgb565") != draw(scratch, doc, f"rounded_{name}_swapped", "240x240", "--color", "rgb565s"):
+            fail(f"an opaque rounded {name} fill draws differently on a byte-swapped board, which blends every row")
+        got = hashlib.sha256(png_rgb(scratch / f"rounded_{name}.png", 240, 240)).hexdigest()
+        if got != want.get(name):
+            fail(f"an opaque rounded {name} fill is not the pixels of the blended rows ({got[:12]}, golden {str(want.get(name))[:12]})")
+
+
+def shapes_flat(scratch):
+    """An image built without fills draws a shapes box's gradient-to as its near colour and says so: one warning and one ignored property."""
+    cell = {"type": "box", "style": {"background-color": "#3a6ea5", "gradient-to": "#e0c070", "gradient-direction": "to-bottom"}, "at": {"x": 10, "y": 10}}
+    doc = {"lumilang": 1, "id": "shapes_flat", "classes": {}, "root": {"type": "shapes", "width": 100, "height": 100, "children": [cell]}}
+    executable = HERE / "render_harness" / "build" / "render_harness-fill0"
+    build = subprocess.run([sys.executable, str(HERE / "render_harness" / "build.py"), "--fill", "0"], capture_output=True, text=True)
+    if build.returncode or not executable.exists():
+        return fail(f"render_harness --fill 0 does not build:\n{build.stderr[-400:]}")
+    draw(scratch, doc, "shapes_flat", "240x240", executable=executable)
+    run = subprocess.run([str(executable), "--doc", str(scratch / "shapes_flat.lumi.json"), "--size", "240x240", "--out", str(scratch / "shapes_flat.png"), "--verdict"],
+                         capture_output=True, text=True)
+    if run.returncode:
+        return fail(f"shapes_flat: render_harness exit {run.returncode}")
+    log = run.stdout + run.stderr
+    verdict = next((json.loads(line.split(" ", 1)[1]) for line in log.splitlines() if line.startswith("@@VERDICT ")), {})
+    if log.count("this panel has no ramp to draw") != 1 or verdict.get("ignored_props") != 1:
+        fail(f"a shapes box's gradient-to on an image without fills is named {log.count('this panel has no ramp to draw')} times and counted {verdict.get('ignored_props')}; want 1 and 1")
+
+
 def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--keep")
@@ -413,7 +456,7 @@ def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, translucent_grounds, swapped, levels, mono, refused):
+        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, translucent_grounds, swapped, levels, mono, refused, rounded, shapes_flat):
             step(scratch)
     print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0
