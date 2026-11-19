@@ -59,6 +59,8 @@ A check only one example needs sits beside it and runs in CI's `os-e2e`
 
 CI's per-example checks run the examples in `representative.json` (one per kind of behaviour) and those a change touches; add an example there only when it exercises something no listed one does.
 
+`check_docs.py` (CI validate, `--help`) runs lumilangcheck over every document `doclist.py` lists; the panel's own screens are checked as `screenpack.py` packs them, as system documents.
+
 ## An AI learns LumiLang from these documents (FMT-20)
 
 They, and `plugin/plugins/`'s, are how LumiLang looks to a model, so they follow best practice:

@@ -47,9 +47,9 @@ extern int lumilang_density_d;
 #define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, text, ##__VA_ARGS__)
 #endif
 
-/* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): lvmock has no draw buffers or image draw, and an image
- * with no external RAM (LUMILANG_CACHE 0) never enables a cache policy. */
-#if defined(LUMILANG_LVGL_MOCK) || !LUMILANG_CACHE
+/* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): an image with no external RAM (LUMILANG_CACHE 0) never
+ * enables a cache policy. */
+#if !LUMILANG_CACHE
 #define LUMILANG_CACHE_PART 0
 #else
 #define LUMILANG_CACHE_PART 1
@@ -95,7 +95,7 @@ static bool s_grown;
 
 /* A document AND an index into it: a handle indexes one particular node array,
  * so the array travels with it or document and state handles are silently
- * interchangeable. `lumip_entry_t.binding` is the one bare index. `s`: the
+ * interchangeable. `s`: the
  * component scope it is read in (lumilang_scope.inc), 0 the document; a member
  * inherits it, and one that is `{"param": ...}` reads as the value it names.
  * @req FMT-2 @req CAP-3 @req UI-58 */
@@ -137,10 +137,13 @@ static lumiv_t lumis_param(lumiv_t v);
 /* `v`, or the value it names when it is a param read in an instance. */
 LUMIV_INLINE lumiv_t lumiv_val(lumiv_t v) { return v.s && v.d && v.h && luminode_type(v.d, v.h) == LUMIN_OBJECT ? lumis_param(v) : v; }
 
-static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
+LUMIV_INLINE bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
 static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
 static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
+static inline bool lumiv_is_program(lumiv_t v) { return lumiv_type(v) == LUMIN_PROGRAM; }
+/* Not a literal: an object (`$`, `expr`, a pick) or a value program. */
+static inline bool lumiv_is_bound(lumiv_t v) { return (unsigned) (lumiv_type(v) - LUMIN_OBJECT) <= LUMIN_PROGRAM - LUMIN_OBJECT; }
 /* A `points` array the parser packed (luminode_pack_points): its pair count, else 0; the pairs are luminode_packed_pair()'s. */
 static inline unsigned lumiv_packed_len(lumiv_t v) { return lumiv_ok(v) && luminode_packed(v.d, v.h) ? luminode_packed_len(v.d, v.h) : 0u; }
 static inline bool lumiv_is_arr(lumiv_t v)  { return lumiv_type(v) == LUMIN_ARRAY; }
@@ -155,10 +158,32 @@ static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? luminode_key(
 void lumilang_key_trace(int key);
 #endif
 
+/* The keys of the last objects lumiv_get() read, so a key one of them lacks costs no walk: a build asks each node for
+ * every key it might state. Keyed by the document's serial; the engine runs on one task. @req UI-163 */
+#define MEMBER_INDEX_SLOTS 2
+static struct { uint32_t serial; uint16_t object; uint32_t keys[LUMINODE_KEY_WORDS]; } s_member_index[MEMBER_INDEX_SLOTS];
+static uint8_t s_member_index_next;
+
+/* @cost O(1) per lookup; bounded: MEMBER_INDEX_SLOTS slots, then luminode_get()'s walk of the members */
+static uint16_t member_get(const luminode_doc_t *d, uint16_t object, int key)
+{
+    uint32_t serial = d->serial;
+    for (unsigned slot = 0; slot < MEMBER_INDEX_SLOTS; slot++) {
+        if (s_member_index[slot].object != object || s_member_index[slot].serial != serial) continue;
+        return luminode_keys_hold(s_member_index[slot].keys, key) ? luminode_get(d, object, key) : 0;
+    }
+    unsigned slot = s_member_index_next;
+    s_member_index_next = (uint8_t) (slot + 1u < MEMBER_INDEX_SLOTS ? slot + 1u : 0u);
+    s_member_index[slot].serial = serial;
+    s_member_index[slot].object = object;
+    for (unsigned word = 0; word < LUMINODE_KEY_WORDS; word++) s_member_index[slot].keys[word] = 0;   /* memset is a call at -Os */
+    return luminode_get_keys(d, object, key, s_member_index[slot].keys);
+}
+
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
     if (!lumiv_ok(obj)) return lumiv_none();
-    uint16_t h = luminode_get(obj.d, obj.h, key);
+    uint16_t h = member_get(obj.d, obj.h, key);
     if (!h) return lumiv_none();
 #ifdef LUMILANG_KEY_TRACE
     lumilang_key_trace(key);
@@ -401,11 +426,6 @@ typedef struct {
      * `each` array comes out of the STATE. */
     lumiv_t scope;
     int scope_idx;
-    /* Saved and restored round build_children(), so a grid nested in a grid
-     * does not finish its parent's line. `grid_cols` 0 means the parent is no
-     * grid. */
-    int grid_cols, grid_col, grid_row;
-    lv_grid_align_t grid_x, grid_y;
     /* The parent now building its children hugs that axis, so a stretch into it hugs too (#1117). */
     bool hug_w, hug_h;
     /* The parent now building its children is sized by itself, or by children none of which can stretch into it, and so is
@@ -482,24 +502,17 @@ typedef struct {
 } ctx_t;
 
 /* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
-static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
 
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
                       const char *name, char *out, size_t cap);
-/* Defined in lumilang.c and lumilang_drag.inc; test-only. */
+/* Defined in lumilang.c; test-only. */
 int lumilang_fast_debug(int *eases);
-int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
-static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
-static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
-static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node);   /* lumilang_scale.inc: a `scale` written as a group */
+static void s3_build(ctx_t *c, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
-/* lumilang_scene3d.inc's retheme, set once a scene is built: whether `o` is a scene, its paint then resolved again. */
-static bool (*s_scene_retheme)(lv_obj_t *o);
-static bool s3_patch(lv_obj_t *o, lumiv_t state, int *moved);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
 static void shapes_snap_forget(struct shapes_s *g);
 
@@ -509,7 +522,7 @@ static lumiv_t lumis_state(lumiv_t state, const struct lumilang_scopes_s *t, uin
 /* What a name of a compiled expression read in one scope resolved to (kept in the shared table, see lumilang_scope.inc):
  * `st` 0 not yet, 1 a param at `h`/`s` (3: a whole number there), 2 no param; `sh` the key it read in read epoch `ep`
  * (lumis_read_epoch()), in the state document or, with `inl`, in the device keys' document. */
-typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1, bk : 3; } lumis_pm_t;   /* bk: key_bucket(), KEY_NO_BUCKET unknown */
+typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1, bk : 5; } lumis_pm_t;   /* bk: key_bucket(), KEY_NO_BUCKET unknown */
 _Static_assert(sizeof(lumis_pm_t) == 12, "a memo slot is 12 B");
 
 /* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
@@ -535,14 +548,18 @@ __attribute__((noinline)) static void repeat_scope_swap(ctx_t *c, repeat_scope_t
 LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
 { return lumiv_at_scope(c->doc, c->cls[i], c->cls_own && i == c->n_cls - 1 ? c->cls_own_s : 0); }
 
-/* The `dragging` interaction state: LVGL's first user state. @req UI-57 */
-#define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
+/* A record's own states, as bits; the look engine's `pressed`, `checked` ... read them too. @req UI-57 */
+enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
+enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* What the parts below ask of lumilang.c's patch pass and of an ease: lumilang.c fills the table, so none of them calls up. @req CI-31 */
 typedef struct {
-    bool (*local_patch)(bool finger, bool flips);   /* patch_local() */
-    void (*local_flip)(void *unused);               /* patch_flip() */
+    bool (*local_patch)(bool finger);   /* patch_local() */
+    void (*local_flip)(void *sheet);                /* patch_flip(): the screen, or a sheet's slot */
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
-    double (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
+    float (*ease_name)(uint16_t entry, int32_t inst, lumiv_t el);   /* ease_name(): an eased binding's value */
+#if LUMILANG_RECORDS
+    bool (*sheet_set)(const ctx_t *context, lumiv_t set, const char *verb);   /* sheet_set(): a sheet's tap or submit `set`; true: `verb` reported it */
+#endif
 } patch_hooks_t;
 static const patch_hooks_t s_patch_hooks;   /* defined in lumilang.c, once its functions are */
 #if PANEL_PYTHON
@@ -605,17 +622,18 @@ LUMIV_INLINE lumiv_t lumis_memo_node(const lumis_pm_t *memo, lumiv_t state, cons
     return memo->sh ? lumiv_of(memo->inl ? device_keys : state.d, memo->sh) : lumiv_none();
 }
 
-/* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything, a global among them); noted while
- * s_rd_on, so a finger's write passes over entries that read none of the keys it wrote. @req UI-57 */
-#define KEY_BUCKETS 7u
-#define KEY_NO_BUCKET 7u
-#define LUMIP_KEYS_ALL 0x7Fu
-static bool s_rd_on;
-static uint8_t s_rd_keys;
-/* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 1, or all for a key made or dropped. */
-static uint8_t s_local_keys;
+/* The state keys an entry read, as one bit per key_bucket() (a global: 1 + its slot; LUMIP_KEYS_ALL: anything); noted while
+ * keys_noting(), so a write passes over entries that read none of the keys it wrote. @req UI-57 */
+#define KEY_BUCKETS 31u
+#define KEY_NO_BUCKET 31u
+#define LUMIP_KEYS_ALL 0x7FFFFFFFu
+#define KEYS_NOTING 0x80000000u   /* s_rd_keys' top bit, over the buckets: noting is on */
+static uint32_t s_rd_keys;
+static inline bool keys_noting(void) { return s_rd_keys & KEYS_NOTING; }
+/* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 0, or all for a key made or dropped. */
+static uint32_t s_local_keys;
 
-static inline void rd_bucket(uint8_t bk) { s_rd_keys |= (uint8_t) (bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL); }
+static inline void rd_bucket(uint8_t bk) { s_rd_keys |= bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL; }
 
 /* The shapes group whose shape is being read: every state key it reads is noted (lumilang_shapes.inc). @req UI-59 */
 static struct shapes_s *s_tr_g;
@@ -656,17 +674,13 @@ static bool outer_name(const luminode_doc_t *d, uint16_t as, const char *name, u
     return len == al || *total;
 }
 
-/* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt, ge, le}.
- * Schema-scoped to $defs/bound_size (a box's own `height`) and $defs/flag
- * (`hidden`, `disabled`), which truthy() reads. @req UI-41 */
+/* A value program, or a kept `{"expr": "...", min, max, ease}` with a text. @req UI-41 */
 static inline bool lumiv_is_expr_binding(lumiv_t v)
 {
-    if (!lumiv_is_obj(v)) return false;
-    lumiv_t e = lumiv_get(v, LUMIK_EXPR);
-    if (!lumiv_is_str(e)) return false;
-    unsigned len = 0;
-    lumiv_span(e, &len);
-    return len > 0;
+    if (lumiv_is_program(v)) return true;
+    lumiv_t text = lumiv_is_obj(v) ? lumiv_get(v, LUMIK_EXPR) : lumiv_none();
+    const char *chars = lumiv_is_str(text) ? lumiv_span(text, NULL) : NULL;
+    return chars && *chars;
 }
 
 /* READ_STATE | READ_TICK for a value read in scope `s`: a param that is a number reads nothing, as it is a literal in
@@ -679,13 +693,17 @@ static uint8_t s_building;   /* a screen or sheet build is open: what it alone r
 static bool value_number(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, float *out, bool *reads);   /* lumilang_value_use.inc: a parameter's value read inside a value */
 static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s, int depth);   /* lumilang_scope.inc */
 
-/* Whether `v` is a value string: an `expr` holding a brace. */
-static inline bool value_is(lumiv_t v)
+/* Node `node`'s program text, for a scan by node: a value program's, or an `expr` string's span; else NULL. */
+static inline const char *luminode_program_text(const luminode_doc_t *doc, uint16_t node, unsigned *length)
 {
-    unsigned len = 0;
-    const char *src = lumiv_is_obj(v) ? lumiv_span(lumiv_get(v, LUMIK_EXPR), &len) : NULL;
-    return src && memchr(src, '{', len);
+    const char *program = luminode_program(doc, node);
+    if (!program) return luminode_key(doc, node) == LUMIK_EXPR ? luminode_span(doc, node, length) : NULL;
+    *length = (unsigned) strlen(program);
+    return program;
 }
+
+/* Whether `v` is a value string: a kept `expr` is a bare expression, even one holding a brace. */
+static inline bool value_is(lumiv_t v) { return lumiv_is_program(v); }
 
 /* A percentage held to 0-100, NaN to 0: a polar `at` placed from a radius and an angle. @req UI-43 */
 static inline double line_pt_clamp_pct(double pct)
@@ -695,56 +713,9 @@ static inline double line_pt_clamp_pct(double pct)
     return pct;
 }
 
-/* An object's event descriptors as lv_obj_get_event_count()/lv_obj_get_event_dsc() count them, read in place on LVGL. */
-#ifndef LUMILANG_LVGL_MOCK
-static inline uint32_t event_dsc_count(const lv_obj_t *obj)
+/* Whether one of the object's own events is being sent now. */
+static inline bool event_list_running(const lv_obj_t *object)
 {
-    return obj && obj->spec_attr ? obj->spec_attr->event_list.array.size : 0;
+    return object->spec_attr && object->spec_attr->event_list.is_traversing;
 }
 
-static inline lv_event_dsc_t *event_dsc_at(const lv_obj_t *obj, uint32_t index)
-{
-    return ((lv_event_dsc_t **) obj->spec_attr->event_list.array.data)[index];
-}
-
-static inline lv_event_cb_t event_dsc_cb(const lv_event_dsc_t *d)
-{
-    return d->cb;
-}
-#else
-static inline uint32_t event_dsc_count(lv_obj_t *obj)
-{
-    return obj ? lv_obj_get_event_count(obj) : 0;
-}
-
-static inline lv_event_dsc_t *event_dsc_at(lv_obj_t *obj, uint32_t index)
-{
-    return lv_obj_get_event_dsc(obj, index);
-}
-
-static inline lv_event_cb_t event_dsc_cb(lv_event_dsc_t *d)
-{
-    return lv_event_dsc_get_cb(d);
-}
-#endif
-
-/* THE CALLBACK POINTER IS THE TAG: LVGL publishes no getter for an event
- * descriptor's filter, so which FUNCTION is registered is the only way to read
- * back a verb, a `note`, an item index or a line's draw state. */
-/* @cost O(1) per call; bounded: a widget's event callbacks, a handful lumilang adds */
-static inline lv_event_dsc_t *event_dsc_of(lv_obj_t *obj, lv_event_cb_t cb)
-{
-    uint32_t count = event_dsc_count(obj);
-    for (uint32_t index = 0; index < count; index++) {
-        lv_event_dsc_t *d = event_dsc_at(obj, index);
-        if (d && event_dsc_cb(d) == cb) return d;
-    }
-    return NULL;
-}
-
-/* @cost O(1) per call; bounded: event_dsc_of's handful */
-static inline void *event_user_data(lv_obj_t *obj, lv_event_cb_t cb)
-{
-    lv_event_dsc_t *d = event_dsc_of(obj, cb);
-    return d ? lv_event_dsc_get_user_data(d) : NULL;
-}

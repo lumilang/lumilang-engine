@@ -13,7 +13,6 @@ Nine libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480x
 | `expr` | an expression, compiled and evaluated |
 | `perf` | a document, kept when it raises a counter below, per input byte, past every earlier input |
 | `estimate` | a document, kept when real cost over budget_check()'s estimate rises; one over it aborts |
-| `patchperf` | a document, its state and a patch of one top-level key, NUL-separated; one that does more work than it changes aborts (below) |
 
 ## Running one
 
@@ -37,7 +36,7 @@ The dictionary `lumilang.dict` is not committed: every run writes it from the sc
 
 Each step is one NUL-separated part: `{...}` a patch, `values {...}` global values, `shared {...}` a message with
 `~o`/`~n` through `lumilang_stamp_admit()`, `echo` the panel's last emit sent back with its stamp, `time MS`,
-`tap T`, `hold T MS`, `drag T DX DY MOVES`, `key ROLE` (`NEXT`, `ACT`, `BACK`, ...), `turn N`, `type TEXT` (the
+`tap T`, `hold T MS`, `drag T DX DY MOVES [{...}]` (a patch after the moves is applied halfway along them, the finger down), `key ROLE` (`NEXT`, `ACT`, `BACK`, ...), `turn N`, `type TEXT` (the
 open keyboard's keys), `back`, `keyback`, `swipe DIR`, `reload`, `unload`. A target `T` is a node id, `#N` the n-th
 touchable widget, or `@X,Y` in thousandths of the screen, so a script keeps its aim when the document changes. The
 screen is drawn once a step, and an input stops after 300 frames or 2.5 s. A broken rule aborts as `lumilang-seq:
@@ -163,30 +162,14 @@ of the corpus's first-draw instructions, 81 a pixel against 1 for a plain blit) 
 count in LVGL's image path and a kind in the struct, so the owner's flash go if a board is to report it. A per-example overdraw limit is the next
 gate: `perf` holds one for work units. `python3 tools/pixel_meter_fit.py gen DIR && collect ... && fit --write && chips --write` redoes the prices.
 
-## What one patch costs past what it changes (`patchperf`, CI-33)
+## What one patch costs past what it changes (retired)
 
-`patch_cost.inc` measures a patch as the 2026-10-22 over-work survey did, on the host and counted, never timed: the
-widgets it built (every `lv_obj_class_create_obj`, through `-Wl,--wrap`) against those whose class, box or label text
-are new; the pixels flushed against those that changed, summed over the frames until four in a row draw nothing (at
-most 60), the excess of as many idle frames after it taken off; and its work units. A patch of 250,000 work units or
-more is patched again, without frames, beside 0, 16, 32 and 48 unrelated labels. A finding aborts as
-`lumilang-patchperf: SIGNATURE`, one signature per root cause:
-
-| signature | when |
-|---|---|
-| `screen-rebuilt:layer`, `:keys`, `:unseen:WHY`, `:value:WHY` | the screen was built again, 4 widgets or more past those changed: a layer moved, the key set changed, no widget changed, or another value; WHY is the engine's reason the patch fell back (`route`, `ease`, `verb`, `text`, `cond`, ...) |
-| `built-past-change:HANDLER:same-tree`, `:tree-moved` | the same inside the screen: HANDLER is the patch handler under `lumilang_patch()` the first widget hangs from (`gate_flip`, `list_patch`); a class pick keeps the widget count, a visibility or repeat change moves it; a `gate_flip` that moves it adds the engine's WHY (`shown`, `pick`, `hide-unparkable`, `inner-hidden`, ...) |
-| `invalidated-past-change:CALLER<ENGINE>` | nothing built, 10 % of the screen or more invalidated past what changed and over 16 times it; the stack that asked for the most pixels, named as `tools/invalscan.py` names it |
-| `super-linear:COUNTER` | the second and third 16 labels each add over twice the first's work, and a quarter of the patch's own; COUNTER grew most so |
-
-The bounds come from the survey's 7,066 steps: 4 widgets is met by 88 % of its class picks that rebuild (#3100) and
-by every layer rebuild (#3099); 16 times flags the shapes (#1797), list (#373) and clock-hand (#3104) causes and keeps
-the repaints it called proportionate under. WHY comes from `lumilang.c` built with `-DLUMILANG_PATCH_WHY`, which only the
-fuzz build defines, so one known cause does not hide another that ends in the same rebuild. `patchperf.known` lists
-the signatures already filed, each with its issue:
-those pass, logged to `FUZZ_LUMILANG_KNOWN_LOG` (the nightly summary counts them). `FUZZ_LUMILANG_COUNTERS=1` prints an
-input's `@@PATCHPERF` line; `FUZZ_LUMILANG_PATCHPERF_ONLY=SIGNATURE` stops on that one alone (triage minimises with it;
-a name no finding has measures without stopping), and an abort lists the frames it was signed by.
+The `patchperf` target counted the LVGL objects a one-key patch built (`lv_obj_class_create_obj` wrapped) and walked
+the screen and top layer; with LVGL's objects out of the link (DEC-294, #4145) it has nothing to count and was
+deleted with `patch_cost.inc` and `patchperf.known`. What it checked is held on records: a patch that redraws past
+what it changed by tools/invalscan.py and test_narrow_repaint.py (UI-92, CI step "A change redraws what it changes,
+not the whole screen"); a patch that builds again instead of patching by the patch-path checks of
+panel/test/test_lumilang_templates.py and test_lumilang_repeat.c; work per input by the `perf` target here.
 
 ## Every night
 

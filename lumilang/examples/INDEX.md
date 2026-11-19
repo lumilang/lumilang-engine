@@ -87,6 +87,13 @@ this and see what it looks like".
   with fireflies. Cats blink and a tail flicks from `g.uptime`, a step at a
   time through one `binding` per widget. No state: the docs page feeds the
   reader's clock as a panel's firmware does.
+- `system_monitor/` — the panel's own health, the way a task manager shows
+  a computer's: free internal memory with its lowest point and largest
+  free block, free PSRAM, the last half minute as a trend, the cores' load and the chip's
+  temperature. Each figure is a `g.sys.*` global the panel's firmware
+  feeds once a second while the screen declares one, read in text, a
+  `bar` and a `poc-trend`; where a panel has no such figure the declared
+  default shows.
 - `energy-flow/` — three sources feeding a house: every link is a `line`
   with a `route` (UI-37), so the document names no coordinate and the same
   file draws at 320x240 and 480x320, and each link carries a `flow`
@@ -556,9 +563,11 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   and climate card, energy_house beside a 14-breaker fuse box built from one `breaker` component, the
   turntable house, audio_mixer, flight_controls, weather-epaper), every imported document a component used once so
   its ids, keys and classes are scoped by its instance; a header menu `set`s `/page` from inside a `menu_key`
-  component. Its dearest page is charged 77.9 KB of the 84.8 KB pool. `over_budget/torture_home_full` puts every
-  ha_widgets_* card on the overview and is refused on its budget (390 widgets, 213 KB). `measure.mjs` takes each
+  component. Its dearest page is charged 77.9 KB of the 84.8 KB pool. `torture_home_full/` puts every
+  ha_widgets_* card on the overview (390 widgets, 213 KB). `measure.mjs` takes each
   page's figures on five board classes, a menu tap and a turntable drag from a pinned render.wasm bundle.
+- `torture_home_full/` — `torture_home/` with every ha_widgets_* card on the overview, 390 widgets in a 213 KB document;
+  lumilangcheck accepts it, and the boards with too little heap to build it hold the refusal in `boards.json` (#4259).
 
 ## Art
 

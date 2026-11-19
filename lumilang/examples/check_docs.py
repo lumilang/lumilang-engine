@@ -5,16 +5,31 @@
 
 The same choice and the same `lumilangcheck DOC --lib lumilang/lib` as a shell loop over doclist.py, with one node process
 for all of them: a process per document spent most of its time starting node and compiling the schema.
+The panel's own screens (panel/main/screens/) are checked as screenpack.py packs them and as system documents:
+the example manifest with kind "system", so the system's own way out (sys.home) is theirs to draw.
 A refused document is printed as `::error file=DOC::` and its output; exit 1 when any is refused or none is listed.
 """
+import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import _served  # noqa: E402
 from check_examples import ROOT, lumilangcheck_server, scope_parser  # noqa: E402
 from doclist import documents  # noqa: E402
+
+SCREENS = "panel/main/screens/"
+sys.path.insert(0, str(ROOT / SCREENS))
+import screenpack  # noqa: E402
+
+
+def system_screen(doc, scratch):
+    """lumilangcheck's arguments for the panel screen `doc`: its packed text in `scratch`, held to the system manifest there."""
+    packed = Path(scratch, Path(doc).name)
+    packed.write_text(screenpack.substituted(Path(doc).read_text(encoding="utf-8")), encoding="utf-8")
+    return [str(packed), "--manifest", str(Path(scratch, "system.json"))]
 
 
 def main():
@@ -24,9 +39,12 @@ def main():
         print("::error::git ls-files found no lumilang document")
         return 1
     bad = 0
-    with lumilangcheck_server() as served:
+    with lumilangcheck_server() as served, tempfile.TemporaryDirectory() as scratch:
+        manifest = json.loads(Path("lumilang/manifest.example.json").read_text(encoding="utf-8"))
+        Path(scratch, "system.json").write_text(json.dumps({**manifest, "kind": "system"}), encoding="utf-8")
         for doc in docs:
-            reply = _served(served["LUMILANGCHECK_SOCKET"], [doc, "--lib", "lumilang/lib"])
+            args = system_screen(doc, scratch) if doc.startswith(SCREENS) else [doc]
+            reply = _served(served["LUMILANGCHECK_SOCKET"], [*args, "--lib", "lumilang/lib"])
             if reply.returncode != 0:
                 bad = 1
                 print(f"::error file={doc}::lumilangcheck refused it")

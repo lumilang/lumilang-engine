@@ -185,7 +185,8 @@ calculator; `columns` states it, with no width, height, millimetre or `when`.
   `justify: "space-between"` is refused (the columns are already even).
 - **Row heights follow `height`.** A definite height (`fill`, `%`, mm, px, or
   cross-axis stretch) gives **equal rows** after the gaps; a hugging grid has
-  rows as tall as their tallest child. **A scrolling grid takes content rows
+  rows as tall as their tallest child. So has a grid stretched by a parent
+  that hugs: its height is its content's. **A scrolling grid takes content rows
   whatever its `height` says**: equal rows would leave nothing to scroll to.
   A row never grows to rescue a too-tall cell: equal rows clip; content rows
   grow and the nearest definite-height ancestor clips.
@@ -223,8 +224,8 @@ about width or height.
 | `"50%"` | a share of the parent's content box: above 0, at most 100, up to two decimals (`"1.5%"`), rounded to a pixel | the same | the same |
 
 A grid cell has its own rule, above. The root's parent is the screen, so a
-root without `"width": "fill", "height": "fill"` hugs, and its stretching
-children are then 0 wide.
+root without `"width": "fill", "height": "fill"` hugs, and a child that
+stretches across it takes its own content, as below; a layer's root alike.
 
 ```json
 { "type": "row", "id": "shares", "width": "fill", "height": "7mm", "gap": "1mm", "children": [
@@ -246,7 +247,7 @@ children are then 0 wide.
   or not, and a `max-width`, a scroll or a bound `%` at 100% stretches the
   same way, built or patched.
 - **`min-width` / `min-height` / `max-width` / `max-height` bound the result**,
-  and a share they cut goes to the siblings; `min` wins over `max`.
+  a length or a whole percent of the parent's content box, and a share they cut goes to the siblings; `min` wins over `max`.
   `{"height": "fill", "min-height": "7mm"}` is "share the space, never
   smaller than a finger", which neither `fill` nor a fixed size says alone
   (`TOUCH.md` rule 1).
@@ -401,6 +402,9 @@ The forms, `expr` and state: §5, Coordinates.
   the bottom for `x`, whether or not the content overflows.
 - Children keep their sizes; a `fill` child shares the viewport, not the
   content. A trailing margin counts towards the end of the scroll.
+- The content runs as far as the children and their margins on each axis the
+  node scrolls; `both` scrolls each, a drag moving the one it leans along. An
+  `at` child stays where it is placed, adds no room and is no snap page.
 
 Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
 and no elastic overscroll (§9: a view still moving after the finger has gone
@@ -446,7 +450,8 @@ overflow the col, which stays 100 px). A parent hugs an axis whenever its size t
 such a share too, at every value a patch gives it, built before its name had one or not (its `min` until then). A `col` or `row` that `align`s `center` or `end` and is stretched by its parent takes a `100%` child across it as a share too (sized from the start, then set back): placed by the
 size it had a pass ago, a centred pair settles taller than the sibling that stretches it and an end-aligned one grows without end. In a wrapping row or col
 that hugs, a `%` child - `"fill"` across its lines among them - is its own
-content instead: its lines are what the parent is measured by. lumilangcheck warns on a `%` child of a hugging
+content instead: its lines are what the parent is measured by. A wrapping row stretched across a parent that hugs is as
+tall as all its lines; none is cut. lumilangcheck warns on a `%` child of a hugging
 parent; the panel resolves it this way and counts it (`SEC-22`).
 
 ## 4. Size classes
@@ -498,9 +503,8 @@ A reference may be **conditional on state**, in the comparison form a
 "class": ["row", "{on == 1 ? 'lit' : 'dim'}"]
 ```
 
-`then` and `else` are style references (a name, a list, another condition);
-either may be omitted. Evaluated at render; a state update re-evaluates.
-`expr` in place of `$` tests an expression (§6), `"{level > i ? 'lit' : 'dim'}"`; `i` and `total` read the enclosing `repeat`.
+The value names the class. Evaluated at render; a state update re-evaluates.
+`i` and `total` read the enclosing `repeat`: `"{level > i ? 'lit' : 'dim'}"`.
 
 A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
@@ -792,7 +796,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | Light | A `box` whose class states `fill-glow` (1-100) draws the node glow's soft light instead of a flat box: at `fill-glow` 100 the ellipse inscribed in its box (below 100 the rest of the opacity fills the whole box, its edge a hard line, so a light states 100), in its `background-color` at its fill opacity (`opacity` over the colour), densest at `fill-glow-at`, dithered, a stipple on two inks. It draws no ramp, border, corner, shadow or hairline (lumilangcheck warns); moved or resized, it repaints whole. The fill's own kernel draws it, so it needs `fill_ramp`, which every board image has, and lumilangcheck refuses it on a panel without. A record keeps it (`fill-glow` in its free byte, `fill-glow-at` in its bits), so a run of lights is one record. A run of 40-60 thin lights is an aurora curtain; one light behind a round control is its glow. A shapes child is never its own cache surface. Cost: about 70 host instructions a pixel of its box over the flat box, every pixel of the box (callgrind, -Os native renderer: a 140 px light 1.38 M, a 20 x 140 px ray at 50 % 0.19 M; an aurora curtain of 56 at 320x240 6.3 M, 2.3 C3 frames at 0.92 x host) (UI-134). |
 | Label | A `label` child is one line of text: `text` a string or a value string, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget; a `repeat` of one label of up to 240 instances, its class without a condition, is one record and about 8 bytes an instance (place, size, text). |
-| `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
+| `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. An entry may read the group's size as `w` and `h` (px), read again when the group is resized: `"r": "{floor(min(w, h) / 2)}"` is the radius of a dial the group fills. |
 | `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
 | Refused | An `id` on a child outside a camera group, `on` or `drag` on a child, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
@@ -1028,7 +1032,8 @@ where the contrast reaches zero however well the two ends grade.
 A node whose class states any key below paints its own box in LumiLang's kernel instead of LVGL's gradient, so a glow, a
 sweep, grain, brushed metal or a ring pattern is **one node**, not one node per line. Every pixel is a function of its
 place in the node's box and of these keys alone: the same document draws the same pixels whole, in bands, redrawn over a
-changed label or on another panel of the same colour depth. A node that states none of them draws as before.
+changed label or on another panel of the same colour depth. A node that states none of them draws as before. On a `bar` or
+`slider` such a class paints the box behind the value: its `gradient-to` ramps that box, and the value fill stays flat in `accent`.
 
 | key | means |
 |---|---|
@@ -1130,7 +1135,7 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 | `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
-| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -1365,13 +1370,16 @@ inside each brace.
 { "type": "arc",   "value": { "$": "setpoint", "min": 5, "max": 30 } }
 ```
 
+A range may run high to low (`min` above `max`). The value maps linearly, `min` at the start of the sweep.
+
 **The language.** Only a document is read so: state, a patch, a theme and globals never are. Outside a brace is text, where
 `\{`, `\}` and `\\` are the letters. Inside a brace is one expression:
 
 - a number (`12`, `0.5`), a unit after a number: `mm`, `%` (of the box), `px`, `deg`;
 - a name: a state key (`temp`, `g.time.hour`), `/key` the document's own key inside a component, `.key` a field of the
   `each` item, a component's parameter, a repeat's `binding` name, `i` and `total` (a repeat's index and count, so no state
-  key may be called that) and `g.uptime` (milliseconds since boot);
+  key may be called that), `g.uptime` (milliseconds since boot) and, in a `shapes` group's `binding`, a child's `at`
+  and `points`, `w` and `h`: the group's laid-out width and height in pixels;
 - a quoted text `'...'`, itself a template (`'{n}px'`), nested at most four deep;
 - the operators, loosest first: `c ? a : b`, `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %` (a `%` after an operand is
   the remainder, after a number the unit), and the unary `-` and `!`;
@@ -1418,7 +1426,9 @@ reading of 21.5 on 10..30 stands at 21.5. The numbers are rounded once to a step
 range keeps under 2^18 steps and its ends under 2^29, so 0..1 has 65,536 steps, 0..100 has 204,800 (n = 11), 0..100000 has
 200,000 (n = 1) and a range of 131,072 units or more has whole units. A reading or an end past 2^29 steps is held there and
 counted in `lumilang_guard().sizes_clamped`. A bar's or slider's fill is a whole number of pixels, floor(width x fraction), and
-an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do. This is for drawing only:
+an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do. A bar's or slider's `padding`
+insets the fill on every side, floor((width - 2 x padding) x fraction) long, and a slider's knob, as thick as the box, travels
+over the inset; the track stays the whole box, and a press in the padding reads `min` or `max`. The fractions are for drawing only:
 a finger or a key moves an `arc` or `slider` with a bound `value` in steps and a change reports the nearest whole number, so such an `arc` or `slider`
 over a range with fractional ends, or one unit wide, is counted in `sizes_clamped` and logged (F176) at the 1st, 2nd and
 4th. A `toggle` is on for any whole number but 0 (a fraction reads off), and a `scale` prints whole numbers. A `min` or `max`
@@ -1612,7 +1622,7 @@ picked by it, builds or removes only the subtree it decides, in place as the
 finger moves (#1639), when a node at or above it has a size of its own and
 does not hold the dragged node; otherwise the change waits for the release
 and `lumilangcheck` warns. A subtree its own `hidden` hides again stays built, hidden,
-and shows again without a build, unless something in it animates (#1769). The live value is continuous, so a condition on it
+and shows again without a build, unless something in it animates (#1769) or it is a page. The live value is continuous, so a condition on it
 reads `floor()` or `<`, not `==`. A history scrub:
 
 ```json
@@ -1876,7 +1886,8 @@ refused by lumilangcheck and dropped on the device; a state key of a global's
 name is ignored (a warning). LumiLang itself knows no global's meaning: the
 firmware feeds what the document on the glass declares and nothing else, so a
 document with no `globals` costs nothing, and a key nothing reads moves
-nothing. A moved global is one patch pass, as a state change is.
+nothing. A moved global is one patch pass over the parts that read it, as a
+state change is.
 
 The keys form a published contract between firmware and documents, kept in
 lumilang-tools `globals.json` (shape: `contract.schema.json`; `version` and
@@ -1992,7 +2003,9 @@ point:
    left across its axis) leaves the owner its tap; a tap-only owner with no drag
    node under it keeps a press that moves, as a tap. A drag node drawn over a tap
    node keeps every press, and a drag node that holds the tap node is its
-   container's drag, as before.
+   container's drag, as before. A press that begins where no node takes a
+   press (tap, hold, drag or scroll) belongs to nobody: sliding onto a list or
+   a control later starts nothing.
 
 ### An action starts only from an input (`FMT-16`)
 
@@ -2002,7 +2015,7 @@ with anything its writes start.
 
 - **Only an input runs an action.** `set`, `emit` and `nav` sit on `tap`, `hold`, `repeat`, `submit`,
   `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
-  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (`$` or `expr`) move paint only; an
+  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (a `$`) move paint only; an
   action beside a watched change is refused.
 - **Every iteration is capped before it runs.** A `repeat` count is a literal 0-255, an `each` its `limit`,
   components never recurse, and a held `repeat` runs at the device's rate, at most 50 steps, while the
@@ -2196,7 +2209,9 @@ is refused *before it is sent*.
 
 **3 · Budget.** Each kind of widget costs its own bytes of LVGL pool. The
 manifest carries `max_nodes` and `pool_bytes`; the validator counts widgets
-and bytes as the panel does and refuses either over. A widget costs a 32-bit
+and bytes as the panel does and refuses either over. `max_nodes` is the
+records' own ceiling, 32,767 on every board (a widget is a record in the
+panel's heap, not in the pool). A widget costs a 32-bit
 board less than a 64-bit build of the renderer, so the table is the board's
 unless the manifest says `pointer_bytes: 8`. A parent that holds a page (a child
 hidden by `"{KEY != N}"`, with no `when`) has at most 128 children: the panel
@@ -2267,7 +2282,7 @@ finite class — a paint property eases to its new value and is then settled.
 `width`, `height`, `padding`, `gap` and `border-width` relayout every frame and are not
 transitionable, `arc-color`/`arc-width` live on the indicator part and are not
 either. A `pressed` look is timed by its own `while` entry, not by
-`transition-property`. `transition-duration` (ms) overrides the `state` role, capped at 1000;
+`transition-property`; a built-in `button`'s pressed, checked and disabled looks and a built-in `slider`'s grown press look are entries of that same list, beneath the node's own, on the same roles. `transition-duration` (ms) overrides the `state` role, capped at 1000;
 without it the role's duration holds. A value the device writes itself (a
 drag, a `set`) lands in the frame it is written, past any role: the finger
 is the motion. A drag lands past an `ease` too; a tap's `set` is timed by
@@ -2485,8 +2500,8 @@ settings sheet:
 | `buttons` | an opaque bar across the bottom: back, home, settings, each 7 mm | the bar's height, 8 mm |
 | `edge` | one pill hugging the bottom edge, 12 x 7 mm, centred | none |
 
-The bar and the pill are a LumiLang document, rendered by the runtime onto the
-top layer under a holder named `sys_nav`, tokens only. A tap on the pill goes
+The bar and the pill are one LumiLang document in the runtime's layer
+`sys_nav`, shown by its state, tokens only. A tap on the pill goes
 home; a hold (`on.hold`) expands the full bar transiently, retracting after a
 choice or 4 s. Gestures work in every mode. In `edge` mode nothing is inset
 (a full-width inset for a 12 mm tab would waste the bottom of every screen),
@@ -2571,10 +2586,15 @@ tools/globalsdoc.py write`. The time keys come from the panel's own clock in
 the zone Home Assistant gives it (`HA-40`). The battery keys come from the
 board's own measurement of its cell, taken once per wake before the first
 frame on e-paper; a board that measures none feeds `g.batt.present` 0 and
-the other keys show their declared defaults (`UI-125`).
+the other keys show their declared defaults (`UI-125`). The system keys are
+the panel's own figures, read once a second and only while the document on
+the glass declares one: free internal RAM, its lowest since boot, its largest
+free block, free PSRAM, the chip's die temperature (label it "chip", not
+the room) and the cores' load; a board or image without a figure leaves its
+key at the declared default (`UI-164`).
 
 <!-- globals table: generated by tools/globalsdoc.py from lumilang-tools globals.json -->
-Contract version 3.
+Contract version 4.
 
 | key | type | range | unit | cadence | hysteresis | when unknown | since | stability | notes |
 |---|---|---|---|---|---|---|---|---|---|
@@ -2592,4 +2612,10 @@ Contract version 3.
 | `g.batt.state` | integer | 0..4 | enum | on change | fed once the readings agree for 10 s | 0 | 3 | experimental | 0 unknown, 1 on battery, 2 charging, 3 full on external power, 4 external power with charge unknown; a board that cannot read charging feeds only 0 or 1 |
 | `g.batt.alert` | integer | 0..2 | enum | on change | leaving low or critical takes 3 points above its threshold | 0 | 3 | experimental | 0 none, 1 low (at or below the panel's saver threshold, 20 % preset), 2 critical (8 %); the warning is the document's to show |
 | `g.batt.est` | integer | 0..2 | enum | on change | none | 1 | 3 | experimental | how g.batt.level is known: 0 measured (gauge or calibrated counter), 1 estimated from the voltage, 2 learning (counter not calibrated yet; the level is the voltage estimate) |
+| `g.sys.heap` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | internal RAM free now, the heap DMA and the stacks draw on |
+| `g.sys.heap_min` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | the lowest internal RAM free since boot: how close the panel came to running out |
+| `g.sys.psram` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | PSRAM free now; cleared on a board without PSRAM, so a document hides its bar |
+| `g.sys.block` | integer | 0..2147483647 | B | second | none | cleared | 4 | experimental | the largest free block of internal RAM: the biggest single allocation that can succeed now; reading it walks the heap with interrupts masked |
+| `g.sys.temp` | integer | -40..125 | °C | second | none | cleared | 4 | experimental | the chip's own die temperature in whole degrees, not the room's: label it chip; fed only by an image built with its chip sensor (esp32c3, esp32s3, esp32p4), which no shipped image is: cleared otherwise; the sensor runs only while declared |
+| `g.sys.cpu` | integer | 0..100 | % | second | none | cleared | 4 | experimental | the cores' load over the last second, from their idle tasks' run time, averaged over the cores; fed by an image built with run-time statistics, as every shipped image is: cleared otherwise |
 <!-- end globals table -->

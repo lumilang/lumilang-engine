@@ -165,7 +165,7 @@ static void text_draw(lv_event_t *event)
     lv_draw_label_dsc_t text;
     lv_draw_label_dsc_init(&text);
     lv_obj_init_draw_label_dsc(object, LV_PART_MAIN, &text);
-    text.text = lumilang_obj_id(object);
+    text.text = lv_obj_get_user_data(object);   /* label() hangs the string there */
     text.text_static = 1;
     lv_area_t area;
     lv_obj_get_coords(object, &area);

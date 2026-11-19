@@ -15,10 +15,6 @@
 #if !LUMILANG_SHADOW
 #define SHADOW_REFUSED 1
 #endif
-#ifdef LUMILANG_LVGL_MOCK
-#undef LUMILANG_SHADOW
-#define LUMILANG_SHADOW 0   /* the mock has no draw events: lumilang.c's decisions are tested without a shadow */
-#endif
 
 /* What a node that states a shadow keeps: 10 B and one event record on a 32-bit target. */
 typedef struct {
@@ -202,14 +198,14 @@ static inline shadow_point_t shadow_point_at(const lv_area_t *box, lv_point_prec
 }
 
 /* A line's shadow: the capsule its two points and its width draw, or a closed outline's convex hull; a polyline of more
- * points, `ticks` and an outline of more than SHADOW_POINTS_MAX are named and left unshadowed. */
+ * points and an outline of more than SHADOW_POINTS_MAX are named and left unshadowed. */
 /* @cost O(w x h + pts^2) per draw; the shadow's pixels in this band, pts <= SHADOW_POINTS_MAX */
 static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *box, const line_draw_t *line)
 {
     static bool told;
     bool capsule = !line->closed;
     if (line->n < 2 || (capsule && line->n > 2) || line->n > SHADOW_POINTS_MAX) {
-        if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points, or ticks, draws none; use two points or a polygon", (int) line->n);
+        if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points draws none; use two points or a polygon", (int) line->n);
         told |= line->n >= 2;
         return;
     }
@@ -243,6 +239,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
 }
 
 /* A key's length in px held to its range; one past it is named, not taken quietly. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static int32_t shadow_number(ctx_t *context, lumiv_t value, int key, int32_t fallback, int32_t low, int32_t high)
 {
     if (!lumiv_ok(value)) return fallback;
@@ -253,8 +250,8 @@ static int32_t shadow_number(ctx_t *context, lumiv_t value, int key, int32_t fal
     return number < low ? low : high;
 }
 
-/* A shadow nothing is stated of: 40 % black, no offset, no blur. */
-static void shadow_default(shadow_t *shadow)
+/* A shadow nothing is stated of: 40 % black, no offset, no blur; out of line, cheaper than inlined into a shape. */
+static __attribute__((noinline)) void shadow_default(shadow_t *shadow)
 {
     *shadow = (shadow_t) { .opacity = SHADOW_OPACITY_DEFAULT, .color = lv_color_black() };
 }
@@ -275,67 +272,28 @@ static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shad
     }
 }
 
-/* The widget's one callback, for every event: the shadow before the class's own handler and every other callback (so
- * under the node's fill, border and children), the room it asks for round the box, and its free. */
+/* A node's shadow under `box`: `line`'s capsule or hull, or with no line the box's rounded rectangle of `radius`. */
 /* @cost O(w x h) per draw; as shadow_rows, and line_settle() per patch */
-static void shadow_event(lv_event_t *event)
+static void shadow_draw(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *box, line_draw_t *line, int32_t radius)
 {
-    shadow_t *shadow = lv_event_get_user_data(event);
-    switch (lv_event_get_code(event)) {
-    case LV_EVENT_DRAW_MAIN_BEGIN: {
-        lv_obj_t *widget = lv_event_get_target_obj(event);
-        line_draw_t *line = line_draw_of(widget);
-        if (!shadow->opacity) break;
-        lv_area_t box;
-        lv_obj_get_coords(widget, &box);
-        if (line) line_settle(line);   /* the points are laid out by the first draw, which comes after this */
-        if (line) shadow_draw_line(lv_event_get_layer(event), shadow, &box, line);
-        else shadow_draw_box(lv_event_get_layer(event), shadow, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
-        break;
-    }
-    case LV_EVENT_REFR_EXT_DRAW_SIZE: {
-        int32_t *size = lv_event_get_param(event);
-        const line_draw_t *line = line_draw_of(lv_event_get_target_obj(event));
-        if (shadow->opacity) *size = LV_MAX(*size, shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0));   /* past a turned line's own room */
-        break;
-    }
-    case LV_EVENT_DELETE:
-        free(shadow);
-        break;
-    default:
-        break;
-    }
+    if (!shadow->opacity) return;
+    if (line) line_settle(line);   /* the points are laid out by the first draw, which comes after this */
+    if (line) shadow_draw_line(layer, shadow, box, line);
+    else shadow_draw_box(layer, shadow, box, radius);
 }
 
-static shadow_t *shadow_of(lv_obj_t *widget) { return event_user_data(widget, shadow_event); }
-
-static shadow_t *shadow_make(lv_obj_t *widget)
+/* The room round its box a node asks for its shadow: the reach, past a turned line's own room; 0 at no opacity. */
+/* @cost O(trees x hosts) per call; as line_ext_draw */
+static int32_t shadow_room(const shadow_t *shadow, const line_draw_t *line)
 {
-    shadow_t *shadow = shadow_of(widget);
-    if (shadow) return shadow;
-    shadow = lumilang_calloc(1, sizeof *shadow);
-    if (!shadow) return NULL;
-    shadow_default(shadow);
-    lv_obj_add_event_cb(widget, shadow_event, (lv_event_code_t) ((unsigned) LV_EVENT_ALL | (unsigned) LV_EVENT_PREPROCESS), shadow);
-    return shadow;
+    if (!shadow->opacity) return 0;
+    return shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0);
 }
 
-/* A widget's class: its shadow keys onto the node's shadow. */
-static void apply_shadow(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+/* What a line keeps of its shadow: how far it reaches past its points and stroke, which its repaint takes (line_paint_box()). */
+static void shadow_line_reach(const shadow_t *shadow, line_draw_t *line)
 {
-    shadow_t *shadow = shadow_make(o);
-    if (shadow) apply_shadow_keys(c, st, when, shadow);
-}
-
-/* After every class: the room the shadow asks for round the box, and what was drawn there repainted. */
-static void shadow_settle(lv_obj_t *widget)
-{
-    shadow_t *shadow = shadow_of(widget);
-    line_draw_t *line = line_draw_of(widget);
-    if (!shadow) return;
-    if (line) line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
-    lv_obj_refresh_ext_draw_size(widget);
-    lv_obj_invalidate(widget);
+    line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
 }
 
 #else   /* no shadow code: an image built without refuses the document first; the mock leaves the shadow out, counted */
@@ -345,8 +303,6 @@ static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shad
     (void) st; (void) when; (void) shadow;
     c->rep->ignored_props++;
 }
-static void apply_shadow(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) o; apply_shadow_keys(c, st, when, NULL); }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-static void shadow_settle(lv_obj_t *widget) { (void) widget; }
 #endif
 
 /* What a shape in a group keeps of its shadow: the offset and the room round the shape the blur, the spread and an edge pixel

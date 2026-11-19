@@ -2,8 +2,10 @@
 # @req CAP-1
 """A `%` size LVGL cannot hold (fractional or an expression's) and `at` are charged at least the pool they take: each
 case built beside the same document without it, the charge's difference never below the pool's, at one copy and at
-sixteen. Past a 32 KB pool rows of them are refused, never halted in LV_ASSERT_MALLOC, and fractional rows fit as many
-as whole ones. 64-bit render_harness; esp32c3's figures are benchmarks/object-record.yml.
+sixteen. With a 32 KB pool and 16 KB of LumiLang's heap, where a records build keeps its rows, rows of them are refused,
+never halted in LV_ASSERT_MALLOC, and fractional rows fit as many as whole ones. 64-bit render_harness: a row takes
+128 B of heap, so 16 KB of room binds at 126 rows, under the 200 the walk stops at; esp32c3's figures are
+benchmarks/object-record.yml.
 Needs lumilang/render_harness/build/render_harness (build.py)."""
 import json
 import re
@@ -17,6 +19,7 @@ from lumilangvalues import calc  # noqa: E402
 HERE = Path(__file__).resolve().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 POOL = "32768"
+ROOM = "16384"   # --heap: LumiLang's heap above its reserve, where the records are
 REFUSED = 3   # ESP_ERR_NO_MEM, render_harness's exit for a refused document
 KINDS = ("box", "row", "label", "button", "toggle", "input")
 WHOLE = {"width": "50%", "height": "50%"}
@@ -53,7 +56,7 @@ def run(doc, folder, *flags):
 
 
 def pool(doc, folder):
-    """The pool the build keeps, before a draw (whose circle masks draw_room() refuses apart), and what the budget charged it."""
+    """The pool the build keeps, before a draw, and what the budget charged it."""
     result = run(doc, folder, "--counters")
     line = next((line for line in result.stderr.splitlines() if line.startswith("@@COUNTERS ")), None)
     built = run(doc, folder, "--cycle", "1")
@@ -106,7 +109,7 @@ def charged_enough(folder):
 
 def built(doc, folder):
     """True for a build, False for a refusal; anything else, an assert above all, stops the test."""
-    result = run(doc, folder, "--pool", POOL, "--verdict")
+    result = run(doc, folder, "--pool", POOL, "--heap", ROOM, "--verdict")
     if result.returncode not in (0, REFUSED):
         sys.exit(f"FAIL exit {result.returncode}, neither a build nor a refusal:\n{result.stderr[-600:]}")
     return result.returncode == 0
@@ -118,7 +121,7 @@ def limit(keys, folder, **top):
     while built(document([{"type": "row", "id": f"r{index}", **keys} for index in range(count + 1)], **top), folder):
         count += 1
         if count > 200:
-            sys.exit("FAIL 200 rows built: the pool held by --pool did not bind")
+            sys.exit("FAIL 200 rows built: neither the pool held by --pool nor the heap held by --heap bound")
     return count
 
 
@@ -135,7 +138,7 @@ def main():
         charged_enough(folder)
         whole = limit(WHOLE, folder)
         fractional = limit(FEATURES["two fractional axes"][0], folder)
-        print(f"rows at {POOL} B: whole percents {whole}, fractional {fractional}")
+        print(f"rows at a {POOL} B pool and {ROOM} B of heap: whole percents {whole}, fractional {fractional}")
         if fractional < whole - 1:
             sys.exit("FAIL fractional rows are refused before whole ones: charged for pool they do not take")
         limit(FEATURES["two bound percents"][0], folder)   # refused, not asserting

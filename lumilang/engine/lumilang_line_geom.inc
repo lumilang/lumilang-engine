@@ -5,16 +5,15 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* A `line` is one plain lv_obj whose draw callback strokes every segment, so a
- * 60-mark ring costs one widget. The ceiling on its points (16 ticks x 2); pt[] is
+/* A `line` is one plain lv_obj whose draw callback strokes every segment. The ceiling on its points; pt[] is
  * sized per node by line_draw_init(), so writers clamp to n_alloc. @req UI-29 @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
 
 /* `points`' own expanded-point cap (UI-43) - literal entries plus every
  * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored anchor
  * point and a generated run can share one budget (the worked example in
- * requirements/UI-43.md is 2 anchors + an 8-point `repeat`). Matches `ticks`'
- * own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS (32).
+ * requirements/UI-43.md is 2 anchors + an 8-point `repeat`), well inside
+ * LUMILANG_LINE_MAX_POINTS (32).
  * `lumilang-tools/packages/lumilangcheck/lumilangcheck.js` restates this number,
  * because that file cannot read this one. */
 #define LUMILANG_POINTS_MAX_EXPANDED 16
@@ -40,19 +39,16 @@ typedef struct {
 } line_pt_expr_t;
 
 typedef struct line_ext_s {
-    /* build_line_shape() builds one of needle, ticks, route and trend, so their state shares storage: -64 B a line. */
+    /* build_line_shape() builds one of route and trend, so their state shares storage. */
     union {
-        struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
-            int32_t n_min, n_max, n_length, n_from, n_to;
-            int32_t cur_value;
-        };
         struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
             int8_t r_slot;
             uint8_t r_shape, r_port[2], r_len[2];
             const char *r_id[2];
-            lv_obj_t *r_obj[2];
+            uint16_t r_anchor[2];         /* 1 + each end's record in the line's tree once found (route_anchor()); 0 not yet */
             int32_t r_gap;
             struct line_draw_s *r_next;   /* the screen's routed lines, by id */
+            const char *r_own;            /* the line's own id, as the names arena keeps it */
         };
         struct {   /* `trend` */
             uint8_t trend_count, trend_shift;   /* trend_min and trend_max in steps of 2^-trend_shift: the range is the trend node's, not the binding's */
@@ -86,39 +82,22 @@ typedef struct line_draw_s {
     uint8_t n;
     /* The real capacity of `pt[]` below, in elements - set once by
      * line_draw_init() and never changed, so every writer has one place to
-     * clamp against regardless of which kind (`points`/`needle`/`ticks`/
-     * `route`/`trend`) this node turned out to be. @req UI-32 */
+     * clamp against regardless of which kind (`points`/`route`/`trend`) this node turned out to be. @req UI-32 */
     uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
     /* A polygon closes pt[n-1] to pt[0] and fills. @req UI-50 */
     bool closed;
     lv_color_t fill_color;
-    /* The object, set once by line_draw_init(), for the paths that hold only
-     * `ld`: the flow and tick animations, the router, the repaint. @req UI-32 */
-    lv_obj_t *self;
-    /* Segments are pt[i]->pt[i+1] for every i (a connected polyline, `points`'
-     * own documented shape) UNLESS paired, in which case they are the
-     * disjoint pairs pt[0]->pt[1], pt[2]->pt[3], ... - `ticks`' own shape,
-     * where consecutive marks must NOT be joined into a zigzag. Only
-     * build_line_ticks() (lumilang_build.inc) sets this true. @req UI-32 */
-    bool paired;
     /* Strokes: always a line, a polygon once a class states an outline; and
      * line_src() exists: the shape has `points`. @req UI-50 */
     bool stroke, projects;
-    /* A `needle` line's own closed parameter set, kept so line_layout() and
-     * anim_apply() (lumilang_motion.inc) can recompute pt[1] without the
-     * document. cur_value is this line's arc_value() equivalent:
-     * nothing in LVGL can read a custom draw's own state back, so this is
-     * where the sweep's current position actually lives. @req UI-30 */
-    bool has_needle;
     /* `route` (UI-37): which of its two ends have been found. `routed` and `trend_val` below say which union arm is live. */
     bool routed;
     /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
-     * is allocated only for a line that has one - a dial's twelve ticks
-     * are `line`s too, and none of them should carry a history buffer. */
+     * is allocated only for a line that has one. */
     int32_t *trend_val;
-    /* needle, ticks, route, trend and flow state: `x` is the zero block shared by every line that has none (reads
+    /* route, trend and flow state: `x` is the zero block shared by every line that has none (reads
      * see zeros, as a calloc'd line's did), else a tail of this block. A write to the shared one faults. */
     struct line_ext_s *x;
     /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
@@ -133,7 +112,7 @@ typedef struct line_draw_s {
      * owner, no other lifetime (#739/#742). */
     line_pt_expr_t *pt_expr;
     uint8_t n_pt_expr;
-    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_settle()) */
+    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_line_reach()) */
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
      * instance's slot. @req UI-51 */
@@ -153,7 +132,7 @@ typedef struct line_draw_s {
      * tick-having line never also gets one of those. */
     bool pt_expr_tick;
     /* true: some pt_expr entry names a reserved geometry identifier
-     * (`vw`/`vh`/`mm`/`pct`), so line_layout() re-reads the runs, not only
+     * (`vw`/`vh`/`mm`/`pct`), so line_settle() re-reads the runs, not only
      * re-projects them. @req UI-43 */
     bool pt_expr_resize;
     /* The box pt[] was last laid out against; -1 until the first. @req UI-50 */
@@ -196,14 +175,8 @@ static inline void line_packed_pair(const line_draw_t *line, unsigned index, uin
 /* The shorter side, which a polar point's radius and a clip's corner (line_fill_clip_build()) are clamped by. */
 static inline int32_t box_short_side(int32_t w, int32_t h) { return w < h ? w : h; }
 
-/* A plain lv_obj clips a custom draw to its own declared box unless told
- * otherwise, and a rounded stroke cap paints up to half its width outside
- * the point it is centred on - why lv_scale.c's own tick ring answers
- * LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick labels).
- * Registered on the SAME callback as the draw itself, the way lv_scale's
- * handler dispatches on lv_event_get_code(). 8 covers the round caps; a
- * flow's particle is sized from the stroke, so line_draw_cb() answers with
- * whichever is larger. @req UI-29 */
+/* How far past its points a line paints: a round cap reaches half its width past the point it is centred on, and 8 px
+ * covers it; a flow's particle is sized from the stroke, so line_ext_draw() answers with whichever is larger. @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 8
 
 /* 2D vector length - the one place this formula is written, so a future
@@ -217,38 +190,6 @@ static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double 
     *dx = ld->pt[i + 1].x - ld->pt[i].x;
     *dy = ld->pt[i + 1].y - ld->pt[i].y;
     return vec_len(*dx, *dy);
-}
-
-/* The polyline's own length, and the point a given distance along it - the
- * two halves of "by length, not by vertex", split so one paint can measure
- * once and place many particles against that one measurement. @req UI-36 */
-/* @cost O(pts) per call; pts <= 32 */
-static double line_path_len(const line_draw_t *ld)
-{
-    double total = 0, dx, dy;
-    for (uint8_t i = 0; i + 1 < ld->n; i++) {
-        total += line_seg_len(ld, i, &dx, &dy);
-    }
-    return total;
-}
-
-/* @cost O(pts) per call; pts <= 32 */
-static void line_point_at(const line_draw_t *ld, double target, lv_point_precise_t *out)
-{
-    *out = ld->pt[0];
-    double walked = 0, dx, dy;
-    for (uint8_t i = 0; i + 1 < ld->n; i++) {
-        double seg = line_seg_len(ld, i, &dx, &dy);
-        if (seg <= 0) continue;
-        if (walked + seg >= target || i + 2 >= ld->n) {
-            double f = (target - walked) / seg;
-            f = f < 0 ? 0 : f > 1 ? 1 : f;
-            out->x = (lv_value_precise_t) (ld->pt[i].x + dx * f);
-            out->y = (lv_value_precise_t) (ld->pt[i].y + dy * f);
-            return;
-        }
-        walked += seg;
-    }
 }
 
 /* `a` grown to hold `b` (lv_area_join() is LVGL-private). */
@@ -268,28 +209,32 @@ static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
     return dir == LV_GRAD_DIR_NONE;
 }
 
-/* A box from `from` to `to` whose fill holds (grad_holds()): its pixels differ only from each edge that moved to where it went, `reach` (its
- * corner and border) in from it and `out` (an outline) beyond; the edges that did not move change nothing. Returns how
- * many of `e` it filled. @req UI-92 */
-/* `r` as LVGL draws a box's corners, clamped to half its shorter side; -1 when `a` and `b` clamp it differently, which
- * reshapes the corners of an edge that held too. */
-static int32_t held_radius(int32_t r, const lv_area_t *a, const lv_area_t *b)
+/* How far in from an edge that moved, `a` to `b`, a box's pixels follow it: its corner radius `r` as LVGL draws it,
+ * clamped to half its shorter side, or its `border` where wider, and a pixel; 0 when `a` and `b` clamp `r` differently,
+ * which reshapes the corners of an edge that held too. */
+static int32_t edge_reach(int32_t r, int32_t border, const lv_area_t *a, const lv_area_t *b)
 {
-    int32_t ra = LV_MIN(r, LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2);
-    int32_t rb = LV_MIN(r, LV_MIN(lv_area_get_width(b), lv_area_get_height(b)) / 2);
-    return ra == rb ? ra : -1;
+    int32_t side_a = LV_MIN(a->x2 - a->x1, a->y2 - a->y1) + 1, side_b = LV_MIN(b->x2 - b->x1, b->y2 - b->y1) + 1;
+    int32_t ra = LV_MIN(r, side_a / 2), rb = LV_MIN(r, side_b / 2);
+    return ra == rb ? LV_MAX(ra, border) + 1 : 0;
 }
 
-static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach, int32_t out, lv_area_t e[4])
+/* A box from `from` to `to` whose fill holds (grad_holds()): its pixels differ only from each edge that moved to where it went, `reach` (its
+ * corner and border, edge_reach()) in from it; the edges that did not move change nothing. Returns how many of `e` it filled, in the
+ * order x1, x2, y1, y2. @req UI-92 */
+static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach, lv_area_t e[4])
 {
+    _Static_assert(offsetof(lv_area_t, y2) == 3 * sizeof(int32_t), "edge_strips() reads an area's sides by index");
     lv_area_t u = *from;
     area_join(&u, to);
-    u.x1 -= out; u.y1 -= out; u.x2 += out; u.y2 += out;
+    const int32_t *was = &from->x1, *now = &to->x1;
     int n = 0;
-    if (from->x1 != to->x1) { e[n] = u; e[n++].x2 = LV_MAX(from->x1, to->x1) + reach; }
-    if (from->x2 != to->x2) { e[n] = u; e[n++].x1 = LV_MIN(from->x2, to->x2) - reach; }
-    if (from->y1 != to->y1) { e[n] = u; e[n++].y2 = LV_MAX(from->y1, to->y1) + reach; }
-    if (from->y2 != to->y2) { e[n] = u; e[n++].y1 = LV_MIN(from->y2, to->y2) - reach; }
+    for (int strip = 0; strip < 4; strip++) {
+        int side = (strip >> 1) | (strip & 1) << 1;   /* x1, x2, y1, y2: index 0, 2, 1, 3 */
+        if (was[side] == now[side]) continue;
+        e[n] = u;
+        (&e[n++].x1)[side ^ 2] = side < 2 ? LV_MAX(was[side], now[side]) + reach : LV_MIN(was[side], now[side]) - reach;
+    }
     return n;
 }
 
@@ -309,8 +254,8 @@ static lv_point_precise_t line_px_point(uint16_t across, uint16_t down, int32_t 
 }
 
 /* Turned, polar and expression points in integers on every chip, no float (#3409): pixels in Q16, a percent in Q24, a
- * turn's cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step; line_project() rounds them to pixels,
- * line_project_fine() keeps 1/256 px. @req UI-50 */
+ * turn's cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step; line_project() rounds them to pixels.
+ * @req UI-50 */
 #define LINE_Q27 (1 << 27)
 #define LINE_BOX_MAX 12800   /* a side past it projects as this: |w| * 2^24 / 100 stays in 32 bits */
 
@@ -366,22 +311,24 @@ static int32_t line_scale(int32_t length)
 }
 
 /* Q16 px of a percent with `bits` fraction bits along a side scaled by line_scale(). */
-static int64_t line_q16(int32_t percent, int bits, int32_t scale)
+static int32_t line_q16(int32_t percent, int bits, int32_t scale)
 {
-    return ((int64_t) percent * scale + (1ll << (bits + 7))) >> (bits + 8);
+    return fixed_multiply_round(percent, scale, (unsigned) bits + 8);
 }
 
-/* Q16 px of `hundredths` of a percent of `length` px <= LINE_PX_EXACT: x 65536 / 10000, the multiplier in Q32. */
-static int64_t line_packed_q16(uint16_t hundredths, int32_t length)
+/* Q16 px of `hundredths` of a percent of `length` px <= LINE_PX_EXACT: x 65536 / 10000, the multiplier
+ * 28147497671 in Q32 taken as 6 x 2^32 + 2377693895. */
+static int32_t line_packed_q16(uint16_t hundredths, int32_t length)
 {
-    uint64_t product = (uint64_t) ((uint32_t) hundredths * (uint32_t) length);
-    return (int64_t) ((product * 28147497671ull + (1ull << 31)) >> 32);
+    uint32_t product = (uint32_t) hundredths * (uint32_t) length, high, low;
+    fixed_multiply_wide(product, 2377693895u, &high, &low);
+    return (int32_t) (product * 6u + high + (low >> 31));
 }
 
 /* Point `index`'s own x/y in Q16, before rotation: packed non-integer, polar, or cartesian source. */
 /* @cost O(1) per point; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int index,   // namecheck: ok ld, w, h: line_project's own parameter names
-                            const float *src, bool exact, int32_t scale_x, int32_t scale_y, int64_t *x, int64_t *y)
+                            const float *src, bool exact, int32_t scale_x, int32_t scale_y, int32_t *x, int32_t *y)
 {
     if (ld->packed) {
         uint16_t u = 0, v = 0;   // namecheck: ok u, v: line_project's own packed-coordinate names
@@ -397,8 +344,8 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
         int32_t radius = line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50 (line_pt_put()) */
         line_cos_sin(src[2 * index + 1], &cos_at, &sin_at);
         int32_t half = 50 << 24;
-        *x = line_q16(half + (int32_t) (((int64_t) radius * cos_at + (1 << 26)) >> 27), 24, scale_x);
-        *y = line_q16(half + (int32_t) (((int64_t) radius * sin_at + (1 << 26)) >> 27), 24, scale_y);
+        *x = line_q16(half + fixed_multiply_round(radius, cos_at, 27), 24, scale_x);
+        *y = line_q16(half + fixed_multiply_round(radius, sin_at, 27), 24, scale_y);
     } else {
         *x = line_q16(line_fixed(src[2 * index], 24), 24, scale_x);   /* 0..100 (line_pt_put()) */
         *y = line_q16(line_fixed(src[2 * index + 1], 24), 24, scale_y);
@@ -423,8 +370,7 @@ static __attribute__((noinline)) bool line_turn_q27(const line_draw_t *draw, int
 
 /* What placing pt[] in a `w` x `h` box reads once for every point: its turn, the box's scale and its centre in Q16. */
 typedef struct {
-    int32_t width, height, cos_q27, sin_q27, scale_x, scale_y;
-    int64_t centre_x, centre_y;
+    int32_t width, height, cos_q27, sin_q27, scale_x, scale_y, centre_x, centre_y;
     const float *src;
     bool turned, exact;
 } line_frame_q16_t;
@@ -437,46 +383,27 @@ static void line_frame_box(line_frame_q16_t *frame, const line_draw_t *draw, int
     frame->height = height;
     frame->scale_x = line_scale(width);
     frame->scale_y = line_scale(height);
-    frame->centre_x = (int64_t) width << 15;
-    frame->centre_y = (int64_t) height << 15;
+    frame->centre_x = LV_CLAMP(-LINE_BOX_MAX, width, LINE_BOX_MAX) * 32768;   /* hazard: a side past LINE_BOX_MAX turns about its clamp, as line_scale() places it */
+    frame->centre_y = LV_CLAMP(-LINE_BOX_MAX, height, LINE_BOX_MAX) * 32768;
     frame->src = line_src(draw);
     frame->exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT;
 }
 
 /* Point `index` in Q16 pixels, turned about the box centre. */
-static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *frame, int index, int64_t *x, int64_t *y)
+static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *frame, int index, int32_t *x, int32_t *y)
 {
     line_point_q16(draw, frame->width, frame->height, index, frame->src, frame->exact, frame->scale_x, frame->scale_y, x, y);
     if (!frame->turned) return;
-    int64_t dx = *x - frame->centre_x, dy = *y - frame->centre_y;
-    *x = frame->centre_x + ((dx * frame->cos_q27 - dy * frame->sin_q27 + (1 << 26)) >> 27);
-    *y = frame->centre_y + ((dx * frame->sin_q27 + dy * frame->cos_q27 + (1 << 26)) >> 27);
-}
-
-/* A Q16 value in 1/256 px, halves away from zero. */
-static int32_t line_fine_q16(int64_t value)
-{
-    return (int32_t) (value >= 0 ? (value + 128) >> 8 : -((-value + 128) >> 8));
-}
-
-/* pt[]'s points as line_project() places them before it rounds them to pixels, in 1/256 px (x, y pairs into `fine`): a
- * turned outline filled where its turn puts it (shape_fine()). @req UI-50 @req UI-31 */
-/* @cost O(pts) per call; pts <= 32; bounded: as line_project */
-static void line_project_fine(const line_draw_t *draw, int32_t width, int32_t height, int32_t *fine)
-{
-    line_frame_q16_t frame;
-    frame.turned = line_turn_q27(draw, &frame.cos_q27, &frame.sin_q27);
-    line_frame_box(&frame, draw, width, height);
-    for (int index = 0; index < draw->n; index++) {
-        int64_t x, y;
-        line_place_q16(draw, &frame, index, &x, &y);
-        fine[2 * index] = line_fine_q16(x);
-        fine[2 * index + 1] = line_fine_q16(y);
-    }
+    int32_t dx = *x - frame->centre_x, dy = *y - frame->centre_y;
+    uint32_t high, low;
+    fixed_cross_wide(dx, frame->cos_q27, dy, frame->sin_q27, &high, &low);
+    *x = frame->centre_x + fixed_wide_round(high, low, 27);
+    fixed_cross_wide(dx, frame->sin_q27, -dy, frame->cos_q27, &high, &low);
+    *y = frame->centre_y + fixed_wide_round(high, low, 27);
 }
 
 /* lroundf() of a Q16 value: halves away from zero. */
-static int32_t line_round_q16(int64_t value)
+static int32_t line_round_q16(int32_t value)
 {
     return (int32_t) (value >= 0 ? (value + 32768) >> 16 : -((-value + 32768) >> 16));
 }
@@ -497,7 +424,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
             line_packed_pair(ld, (unsigned) index, &u, &v);
             point = line_px_point(u, v, w, h);
         } else {
-            int64_t x, y;
+            int32_t x, y;
             line_place_q16(ld, &frame, index, &x, &y);
             point = (lv_point_precise_t) { line_round_q16(x), line_round_q16(y) };
         }
@@ -539,21 +466,20 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
     return a->x1 <= a->x2 && a->y1 <= a->y2;
 }
 
-/* `trend`'s pt[] is not written at build (unlike points/needle/ticks): a
+/* `trend`'s pt[] is not written at build (unlike points): a
  * `grow` line's box is not known then. Recomputed here from the readings and
  * the live box - oldest at x=0, newest at the right edge, `min`..`max` onto
  * the full height (screen y grows downward). @req UI-38 */
 /* @cost O(trend) per call; trend <= 32 */
 static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
 {
-    int64_t range = (int64_t) ld->x->trend_max - ld->x->trend_min;   /* 2^30 wide, times a height of thousands: 64 bits */
-    if (range == 0) range = 1;
+    int32_t range = ld->x->trend_max - ld->x->trend_min, sign = range < 0 ? -1 : 1;   /* ends under 2^29 (BOUND_END_STEPS): within 2^30 */
     for (uint8_t i = 0; i < ld->x->trend_count; i++) {
         int32_t v = ld->trend_val[i];
         if (v < ld->x->trend_min) v = ld->x->trend_min;
         if (v > ld->x->trend_max) v = ld->x->trend_max;
         ld->pt[i].x = (lv_value_precise_t) (i * w / (ld->x->trend_count - 1));
-        ld->pt[i].y = (lv_value_precise_t) (h - (int32_t) ((int64_t) (v - ld->x->trend_min) * h / range));
+        ld->pt[i].y = (lv_value_precise_t) (h - lumim_scale_truncated(h, sign * (v - ld->x->trend_min), LV_MAX(sign * range, 1)));
     }
     ld->n = ld->x->trend_count;
 }

@@ -1,0 +1,59 @@
+{
+ "lumilang": 1,
+ "id": "label_241",
+ "classes": {
+  "lit": {
+   "background-color": "accent"
+  },
+  "dim": {
+   "background-color": "surface-3"
+  },
+  "ink": {
+   "stroke-color": "accent",
+   "stroke-width": 2,
+   "fill-color": "accent"
+  },
+  "pale": {
+   "stroke-color": "muted",
+   "stroke-width": 1,
+   "fill-color": "muted"
+  },
+  "caption": {
+   "font": "caption",
+   "color": "muted"
+  },
+  "cell": {
+   "border-radius": 1
+  }
+ },
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "children": [
+   {
+    "type": "shapes",
+    "id": "g",
+    "width": "100%",
+    "height": "100%",
+    "children": [
+     {
+      "type": "repeat",
+      "count": 241,
+      "children": [
+       {
+        "type": "label",
+        "class": "caption",
+        "text": "{i % 10}",
+        "at": {
+         "x": "{(i % 20 + 0.5) * 5}",
+         "y": "{(floor(i / 20) + 0.5) * 8}"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -7,8 +7,10 @@
 KERNEL: lumilang_paint_math.h's pixels, drawn whole and from other columns, hash to the committed golden
 (fixtures/paint_kernel.golden; `--write` replaces it). BANDS: one document of every kind, rounded and translucent
 ones too, renders to the same PNG in bands of 1, 7, 80 lines and whole, a label patched over a fill equals the same
-frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUND: the tree dump gives a label over a fill its near and far stop. DITHER: a 480 px ramp has no equal-mean run wider
-than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks. REFUSE: a key out of range is refused by
+frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUND: the tree dump gives a label over a fill its near and far stop. KINDS: a class paints a bar's, slider's, toggle's,
+input's, shapes group's, line's and polygon's ground as it paints a box's, where the kind draws nothing over it, and its
+`gradient-to` ramps a bar's or slider's value fill only where the class states no fill key. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
+than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks, and each middle stop it drops is named and counted. REFUSE: a key out of range is refused by
 lumilangcheck. Needs `python3 lumilang/render_harness/build.py`.
 """
 from pathlib import Path
@@ -196,10 +198,42 @@ def levels(scratch):
             for body in flat["classes"].values():
                 for key in ("gradient-shape", "gradient-via", "gradient-via-at", "fill-dither", "fill-grain", "fill-seed", *PATTERN_KEYS):
                     body.pop(key, None)
-            if drawn != draw(scratch, flat, "level0_want", "240x240"):
+            draw(scratch, flat, "level0_want", "240x240")
+            # the full image draws a plain `gradient-to` with the kernel, banded; an image without fills leaves it to LVGL's drawer: the same ramp, a level apart at most
+            near, far = png_rgb(scratch / "level0.png", 240, 240), png_rgb(scratch / "level0_want.png", 240, 240)
+            apart = sum(1 for kernel_level, lvgl_level in zip(near, far) if abs(kernel_level - lvgl_level) > 17)   # two levels of red or blue; a rounded corner's edge is cut by the kernel's mask, not LVGL's
+            if apart > len(near) // 100:
                 fail("an image built without fills does not draw a fill's node as its near colour and gradient-to")
     if drawn == full:
         fail("the fill levels draw the same")
+
+
+def translucent(scratch):
+    """A translucent ramp over a flat ground is rounded to the nearest level, not floored: its mean error against the exact mix is under
+    a tenth of a level (the floor's was -0.44), whichever way the ramp runs, dithered or banded; a plain `gradient-to` is the kernel's
+    banded ramp, within a level of the exact one."""
+    ground, size = (198, 97, 66), 480
+    for name, cls in (("dither", {"fill-dither": True}), ("banded", {"fill-dither": False}), ("plain", {})):
+        for direction in ("to-bottom", "to-right"):
+            ramp = {"background-color": "#000000", "gradient-to": "#ffffff", "gradient-direction": direction, "background-opacity": 62, **cls}
+            doc = {"lumilang": 1, "id": "t", "classes": {"g": {"background-color": "#c66142"}, "r": ramp},
+                   "root": box("g", "fill", "fill", children=[box("r", "100%", "100%")])}
+            draw(scratch, doc, "trans", f"{size}x{size}")
+            rgb = png_rgb(scratch / "trans.png", size, size)
+            total = count = 0.0
+            for y in range(0, size, 3):
+                for x in range(0, size, 3):
+                    along = (y if direction == "to-bottom" else x) / (size - 1)
+                    base = (y * size + x) * 3
+                    for channel, scale in ((0, 31 / 255), (1, 63 / 255), (2, 31 / 255)):
+                        under = ground[channel] * scale
+                        ideal = under + (255 * along * scale - under) * 0.62
+                        step = (rgb[base + channel] >> (2 if channel == 1 else 3))
+                        total += step - ideal
+                        count += 1
+            bias = total / count
+            if abs(bias) > (0.25 if name == "plain" else 0.12):
+                fail(f"a 62 % {name} ramp {direction} has a mean error of {bias:+.3f} level over its ground")
 
 
 def inks_of(scratch, doc):
@@ -210,8 +244,24 @@ def inks_of(scratch, doc):
         fail(f"a 1-bit render holds {len(inks)} colours")
 
 
+def said(scratch, name, *extra):
+    """What the harness says of the document draw() wrote as `name`."""
+    run = subprocess.run([str(HARNESS), "--doc", str(scratch / f"{name}.lumi.json"), "--size", "240x240", "--out", str(scratch / f"{name}.png"), *extra],
+                         capture_output=True, text=True)
+    if run.returncode:
+        fail(f"{name}: render_harness exit {run.returncode}: {run.stderr[-300:]}")
+    return run.stdout + run.stderr
+
+
 def mono(scratch):
-    inks_of(scratch, every_kind())
+    doc = every_kind()
+    inks_of(scratch, doc)
+    log = said(scratch, "mono", "--theme-display", "mono", "--verdict")
+    middle_stops = sum("gradient-via" in body for body in doc["classes"].values())
+    named = log.count("the middle stop is dropped")
+    verdict = next((json.loads(line.split(" ", 1)[1]) for line in log.splitlines() if line.startswith("@@VERDICT ")), {})
+    if (named, verdict.get("ignored_props")) != (middle_stops, middle_stops):
+        fail(f"a 1-bit panel names {named} dropped middle stops and counts {verdict.get('ignored_props')}; the document has {middle_stops}")
 
 
 def ground(scratch):
@@ -223,6 +273,69 @@ def ground(scratch):
     label = next((node for node in nodes if node.get("type") == "label"), {})
     if (label.get("bg"), label.get("bg2")) != ("#102030", "#a0b0c0"):
         fail(f"a label over a fill is graded on {label.get('bg')} and {label.get('bg2')}, not its two stops")
+
+
+KIND_GROUNDS = {**{name: FILLS[name] for name in ("ramp", "sweep", "lines", "rings", "spokes", "round", "faint")},
+                "edge": {"background-color": "#304050", "border-width": 3, "border-color": "#e0e0e0", "border-radius": 8},
+                "half": {"background-color": "#d03030", "background-opacity": 40}, "bare": {"fill-pattern": "spokes", "fill-count": 12}}
+EMPTY = {"bar": {"value": 0}, "slider": {"value": 0}, "toggle": {"value": 0}, "input": {"value": ""}, "shapes": {"children": []},
+         "line": {"points": [[0, 0], [0, 100]]}, "polygon": {"points": [[0, 0], [10, 0], [0, 10]]}}
+
+
+def kinds(scratch):
+    """Each kind beside a box of the same class: the right 40 % of the two, where the kind's knob, fill or text is not, match."""
+    width, height, side = 180, 36, 480
+    for kind, empty in EMPTY.items():
+        rows = [{"type": "row", "gap": 60, "height": height, "children": [box(name, width, height, id=f"box_{name}"),
+                 {"type": kind, "id": f"kind_{name}", "class": name, "width": width, "height": height, **empty}]} for name in KIND_GROUNDS]
+        doc = {"lumilang": 1, "id": f"kind_{kind}", "classes": {name: {"border-radius": 0, "border-width": 0, **look} for name, look in KIND_GROUNDS.items()},
+               "root": {"type": "col", "gap": 8, "padding": 10, "children": rows}}
+        if not draw(scratch, doc, f"kind_{kind}", f"{side}x{side}", "--dump", str(scratch / f"kind_{kind}.json")):
+            continue
+        rgb, dump = png_rgb(scratch / f"kind_{kind}.png", side, side), json.loads((scratch / f"kind_{kind}.json").read_text())
+        placed = {node["name"]: node for node in (dump["nodes"] if isinstance(dump, dict) else dump) if node.get("name")}
+        for name in KIND_GROUNDS:
+            ours, theirs = placed.get(f"kind_{name}"), placed[f"box_{name}"]
+            spots = [(x, y) for y in range(height) for x in range(int(width * 0.6), width)]
+            apart = ours is None or sum(rgb[3 * ((theirs["y"] + y) * side + theirs["x"] + x):][:3] != rgb[3 * ((ours["y"] + y) * side + ours["x"] + x):][:3] for x, y in spots)
+            if apart:
+                fail(f"class {name} paints a {kind} unlike a box: {apart} of {len(spots)} pixels differ")
+    value_fills(scratch, width, height, side)
+
+
+def value_fills(scratch, width, height, side):
+    """A bar's or slider's value fill ramps under a class's `gradient-to` only where the class states no fill key, as main draws it."""
+    for name, ramps in (("filled", False), ("plain", True)):
+        for kind in ("bar", "slider"):
+            look = {"background-color": "#202020", "gradient-to": "#ff0000", **({} if ramps else {"fill-dither": False})}
+            doc = {"lumilang": 1, "id": "v", "classes": {name: look}, "root": {"type": "col", "padding": 10, "children": [
+                {"type": kind, "id": "valued", "class": name, "width": width, "height": height, "value": 60}]}}
+            if not draw(scratch, doc, f"value_{name}_{kind}", f"{side}x{side}", "--dump", str(scratch / f"value_{kind}.json")):
+                continue
+            rgb, dump = png_rgb(scratch / f"value_{name}_{kind}.png", side, side), json.loads((scratch / f"value_{kind}.json").read_text())
+            ours = next(node for node in (dump["nodes"] if isinstance(dump, dict) else dump) if node.get("name") == "valued")
+            row = 3 * ((ours["y"] + height // 2) * side + ours["x"])
+            colours = {bytes(rgb[row + 3 * x:row + 3 * x + 3]) for x in range(int(width * 0.15), int(width * 0.4))}
+            if (len(colours) > 1) != ramps:
+                fail(f"class {name} draws a {kind}'s value fill {'flat' if ramps else 'ramped'}: {len(colours)} colours along it")
+
+
+def cached(scratch):
+    fills = {"faint": {"background-color": "#d03030", "gradient-to": "#3040d0", "background-opacity": 50, "fill-dither": True},
+             "glow": {"background-color": "#fff0b0", "fill-glow": 70},
+             "covers": {"background-color": "#1b2030", "gradient-to": "#8aa0c8", "fill-dither": True}}
+
+    def tile_on(name, ground, **surface):
+        tile = box(name, 120, 60, **surface, children=[{"type": "label", "text": name}])
+        return {"lumilang": 1, "id": "c", "classes": fills, "root": {"type": "box", **ground, "width": "fill", "height": "fill", "children": [tile]}}
+
+    for name in ("faint", "glow"):
+        pictures = [draw(scratch, tile_on(name, {}, **surface), f"cache_{name}_{len(surface)}", "240x240") for surface in ({}, {"cache": True})]
+        if not pictures[0] or pictures[0] != pictures[1]:
+            fail(f"a {name} fill kept as a cache surface is not the picture it draws uncached")
+    draw(scratch, tile_on("covers", {"class": "covers"}, cache=True), "cache_covers", "240x240")
+    if "cache:" in said(scratch, "cache_covers"):
+        fail("a fill that covers its box is refused as a cache surface over a ramp")
 
 
 def refused(scratch):
@@ -249,7 +362,7 @@ def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in steps or (bands, patched, ground, ramp_bands, levels, mono, refused):
+        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, levels, mono, refused):
             step(scratch)
     print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0

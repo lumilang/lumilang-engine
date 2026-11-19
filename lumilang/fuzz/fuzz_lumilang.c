@@ -30,7 +30,6 @@ void host_clock_set_us(int64_t us);
 
 static int64_t s_ms;
 static lv_display_t *s_disp;
-static lv_indev_t *s_ptr;
 static lv_point_t s_at;
 static bool s_down;
 static uint8_t *s_buf;
@@ -81,11 +80,12 @@ static void stages_count(lumilang_err_t result, const lumilang_report_t *report,
 }
 
 static uint32_t tick_cb(void) { return (uint32_t) s_ms; }
+void cost_probe_flushed(const lv_area_t *area) __attribute__((weak));   /* cost_probe.c's, in the targets that link it */
 static void flush_ready(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
-    (void) area;
     (void) pixels;
     s_flushes++;
+    if (cost_probe_flushed) cost_probe_flushed(area);
     lv_display_flush_ready(display);
 }
 
@@ -98,11 +98,9 @@ static void frames(int count)
     }
 }
 
-static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
+static void pointer_read(void)
 {
-    (void) indev;
-    data->point = s_at;
-    data->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    lumilang_input(s_at.x, s_at.y, s_down, lv_tick_get());
 }
 
 static void setup(void)
@@ -124,11 +122,6 @@ static void setup(void)
     lv_display_set_flush_cb(s_disp, flush_ready);
     lv_display_set_buffers(s_disp, s_buf, s_buf + band, (uint32_t) band, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_default(s_disp);
-    s_ptr = lv_indev_create();
-    lv_indev_set_type(s_ptr, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(s_ptr, pointer_read);
-    lv_indev_set_mode(s_ptr, LV_INDEV_MODE_EVENT);
-    lv_indev_set_display(s_ptr, s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(DPI);
     lumilang_set_shape("rect");
@@ -153,7 +146,7 @@ static __attribute__((unused)) void render(const char *doc, const char *state)
     lumilang_err_t result = lumilang_load(doc, state, &report);
     if (result == LUMILANG_OK) {
         frames(3);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     stages_count(result, &report, flushes_before);
 }
@@ -162,16 +155,16 @@ static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int ste
 {
     s_at = (lv_point_t) { x0, y0 };
     s_down = true;
-    lv_indev_read(s_ptr);
+    pointer_read();
     for (int step = 1; step <= steps; step++) {
         s_at = (lv_point_t) { x0 + dx * step / steps, y0 + dy * step / steps };
-        lv_indev_read(s_ptr);
+        pointer_read();
         frames(1);
     }
     s_down = false;
-    lv_indev_read(s_ptr);
+    pointer_read();
     frames(1);
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
 }
 
 #if defined(FUZZ_TARGET_DOC)
@@ -209,7 +202,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
             frames(1);
             p += strlen(p) + 1;
         }
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     stages_count(result, &rep, flushes_before);
     free(all);
@@ -220,7 +213,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 /* @req CI-35
  *
  * A document loaded with its state, then a script, one step a part: `{...}` a patch, `values {...}`, `shared {...}`
- * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES` (T an id, `#N` the n-th touchable widget,
+ * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES [PATCH]` (T an id, `#N` the n-th touchable widget,
  * `@X,Y` in thousandths), `key ROLE`, `turn N`, `type TEXT`, `back`, `keyback`, `swipe DIR`, `reload`, `unload`
  * (lumilang/fuzz/README.md). A rule a script must never break aborts as `lumilang-seq: RULE`.
  */
@@ -241,9 +234,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 #define FRAME_LAYOUTS    256u       /* boxes one frame lays out past four per widget */
 #define TARGETS_MAX      256
 
-static lv_indev_t *s_keypad;
-static uint32_t s_key;
-static bool s_key_down;
 static int s_frames_left, s_widgets;
 static struct timespec s_started;
 static unsigned s_events;
@@ -260,13 +250,6 @@ static void violation(const char *rule, const char *format, ...)
     fputc('\n', stderr);
     va_end(arguments);
     abort();
-}
-
-static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
-{
-    (void) indev;
-    data->key = s_key;
-    data->state = s_key_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 /* As the panel publishes an emit: a shared key's gets its stamp, kept for `echo`. */
@@ -286,12 +269,7 @@ static void sequence_setup(void)
     static bool done;
     if (done) return;
     done = true;
-    s_keypad = lv_indev_create();
-    lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
-    lv_indev_set_read_cb(s_keypad, keypad_read);
-    lv_indev_set_mode(s_keypad, LV_INDEV_MODE_EVENT);
-    lv_indev_set_display(s_keypad, s_disp);
-    lumilang_focus_start(s_keypad, false, true);
+    lumilang_focus_start(false, true);
     lumilang_on_event(event_seen);
     lv_timer_pause(lv_display_get_refr_timer(s_disp));   /* drawn once a step, by refresh(): a 3D scene is slow */
 }
@@ -329,7 +307,7 @@ static void advance(int count, int ms)
 static void refresh(void)
 {
     uint32_t before = lumilang_layout_debug_count();
-    lv_refr_now(s_disp);
+    lumilang_refresh_now();
     layouts_bounded(before);
 }
 
@@ -350,38 +328,24 @@ static bool load(const char *doc, const char *state)
 }
 
 typedef struct {
-    lv_obj_t *widgets[TARGETS_MAX];
+    lv_area_t areas[TARGETS_MAX];
     int count;
 } targets_t;
 
-/* Every visible clickable widget under `widget`, depth first: what `#N` counts. */
-static void targets_collect(lv_obj_t *widget, targets_t *targets)
+/* Every shown clickable record row of the screen or the `top` plane, as the dump lists them: what `#N` counts. */
+static void targets_collect(bool top, targets_t *targets)
 {
-    if (!widget || lv_obj_has_flag(widget, LV_OBJ_FLAG_HIDDEN)) return;
-    if (lv_obj_has_flag(widget, LV_OBJ_FLAG_CLICKABLE) && targets->count < TARGETS_MAX)
-        targets->widgets[targets->count++] = widget;
-    for (uint32_t child = 0; child < lv_obj_get_child_count(widget); child++)
-        targets_collect(lv_obj_get_child(widget, (int32_t) child), targets);
-}
-
-static lv_obj_t *widget_named(lv_obj_t *widget, const char *name, size_t length)
-{
-    const char *id = widget ? lumilang_obj_id(widget) : NULL;
-    if (id && !strncmp(id, name, length) && !id[length]) return widget;
-    for (uint32_t child = 0; widget && child < lv_obj_get_child_count(widget); child++) {
-        lv_obj_t *found = widget_named(lv_obj_get_child(widget, (int32_t) child), name, length);
-        if (found) return found;
-    }
-    return NULL;
+    lumilang_dump_record_t row;
+    /* @lv-obj-del FZ1 targets_collect.arm: lv_obj_has_flag*2 lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_row */
+    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_row(top, index, &row); index++)
+        if (row.clickable && !row.hidden) targets->areas[targets->count++] = row.area;
 }
 
 static int32_t clamped(int32_t value, int32_t limit) { return value < 0 ? 0 : value >= limit ? limit - 1 : value; }
 
-static lv_point_t centre_of(lv_obj_t *widget)
+static lv_point_t centre_of(const lv_area_t *area)
 {
-    lv_area_t area;
-    lv_obj_get_coords(widget, &area);
-    return (lv_point_t) { clamped((area.x1 + area.x2) / 2, WIDTH), clamped((area.y1 + area.y2) / 2, HEIGHT) };
+    return (lv_point_t) { clamped((area->x1 + area->x2) / 2, WIDTH), clamped((area->y1 + area->y2) / 2, HEIGHT) };
 }
 
 /* Where a target token points, read past it; false when it names nothing on the glass. */
@@ -396,27 +360,29 @@ static bool aim(const char **text, lv_point_t *point)
         *point = (lv_point_t) { (int32_t) ((x + 1000) % 1000 * WIDTH / 1000), (int32_t) ((y + 1000) % 1000 * HEIGHT / 1000) };
         return true;
     }
-    lv_obj_t *widget = NULL;
+    lv_area_t area = { 0 };
+    bool found = false;
     if (*start == '#') {
         static targets_t targets;
         targets.count = 0;
-        targets_collect(lv_screen_active(), &targets);
-        targets_collect(lv_layer_top(), &targets);
+        targets_collect(false, &targets);
+        targets_collect(true, &targets);
         unsigned long index = (unsigned long) strtol(start + 1, NULL, 10);
-        if (targets.count) widget = targets.widgets[index % (unsigned) targets.count];
+        found = targets.count > 0;
+        if (found) area = targets.areas[index % (unsigned) targets.count];
     } else if (length) {
-        widget = widget_named(lv_screen_active(), start, length);
-        if (!widget) widget = widget_named(lv_layer_top(), start, length);
+        /* @lv-obj-del FZ1 widget_named,centre_of.arm: lv_obj_get_child_count lv_obj_get_child lv_obj_get_coords -> lumilang_tree_find_debug */
+        found = lumilang_tree_find_debug(start, length, &area);
     }
-    if (widget) *point = centre_of(widget);
-    return widget != NULL;
+    if (found) *point = centre_of(&area);
+    return found;
 }
 
 static void finger(lv_point_t point, bool down)
 {
     s_at = point;
     s_down = down;
-    lv_indev_read(s_ptr);
+    pointer_read();
 }
 
 static void tap_at(lv_point_t point)
@@ -458,7 +424,7 @@ static void hold(const char *text)
     for (long held = 0; held < ms && s_frames_left > 0; held += 200) {
         unsigned before = s_events + lumilang_set_debug_writes();
         advance(1, 200);
-        lv_indev_read(s_ptr);
+        pointer_read();
         acted += s_events + lumilang_set_debug_writes() != before;
     }
     finger(point, false);
@@ -466,11 +432,14 @@ static void hold(const char *text)
     if (acted > HOLD_STEPS_MAX) violation("hold-flood", "one hold emitted or set on %d reads", acted);
 }
 
+static void patch(const char *json);
+
 static void drag_by(const char *text)
 {
     lv_point_t from;
     if (!aim(&text, &from)) return;
     long dx = number_after(&text, -WIDTH, WIDTH), dy = number_after(&text, -HEIGHT, HEIGHT), moves = number_after(&text, 1, 16);
+    const char *midway = strchr(text, '{');   /* a patch the finger meets halfway, with the press down */
     s_dragged = true;
     finger(from, true);
     advance(1, 16);
@@ -478,6 +447,7 @@ static void drag_by(const char *text)
         finger((lv_point_t) { clamped(from.x + (int32_t) (dx * move / moves), WIDTH),
                               clamped(from.y + (int32_t) (dy * move / moves), HEIGHT) }, true);
         advance(1, 16);
+        if (midway && move == (moves + 1) / 2) patch(midway);
     }
     finger(s_at, false);
     advance(2, 16);
@@ -488,15 +458,8 @@ static const char *const ROLES[] = { "NONE", "NEXT", "PREV", "JUMP_NEXT", "JUMP_
 
 static void key_role(lumilang_key_role_t role)
 {
-    uint32_t key = lumilang_focus_key(role);
+    lumilang_focus_key(role);
     advance(1, 16);
-    if (!key) return;
-    s_key = key;
-    s_key_down = true;
-    lv_indev_read(s_keypad);
-    s_key_down = false;
-    lv_indev_read(s_keypad);
-    advance(2, 16);
 }
 
 static void key(const char *text)
@@ -516,16 +479,15 @@ static void turn(const char *text)
 static void type(const char *text)
 {
     for (size_t at = 0; text[at] && at < 32; at++) {
-        lv_obj_t *sheet = widget_named(lv_layer_top(), "sys_kb.sheet", strlen("sys_kb.sheet"));
-        int keys = lumilang_keyboard_keys(sheet);
+        int keys = lumilang_keyboard_keys(NULL);   /* the records' keyboard is no object: NULL asks for its keys */
         if (!keys) return;
         int chosen = (unsigned char) text[at] % keys;
         lv_area_t area;
         char name[32];
         for (int index = 0; index < keys; index++)
-            if (lumilang_keyboard_key(sheet, index, &area, name) && name[0] == text[at] && !name[1]) chosen = index;
-        if (!lumilang_keyboard_key(sheet, chosen, &area, name)) return;
-        tap_at((lv_point_t) { clamped((area.x1 + area.x2) / 2, WIDTH), clamped((area.y1 + area.y2) / 2, HEIGHT) });
+            if (lumilang_keyboard_key(NULL, index, &area, name) && name[0] == text[at] && !name[1]) chosen = index;
+        if (!lumilang_keyboard_key(NULL, chosen, &area, name)) return;
+        tap_at(centre_of(&area));
         refresh();   /* the next key's place: a page or a shift redraws the sheet */
     }
 }
@@ -748,7 +710,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
             }
         }
         frames(2);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     if (flags & 8) {   /* the same picture in another box: the scaled copy dropped and made again */
         free(doc);
@@ -768,7 +730,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     lumilang_report_t rep;
     if (lumilang_load(doc, NULL, &rep) == LUMILANG_OK) {
         frames(2);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
         drag(WIDTH / 2, HEIGHT / 2, 120, 30, 4);
     }
     free(doc);
@@ -810,7 +772,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     return 0;
 }
 
-#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE) || defined(FUZZ_TARGET_PATCHPERF)
+#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE)
 /* @req CI-33
  *
  * perf keeps an input that raises a cost_probe.h counter per byte past every earlier input; estimate one that
@@ -855,7 +817,6 @@ static void reset_to_blank(void)
     render("{\"lumilang\":1,\"root\":{\"type\":\"col\"}}", NULL);
 }
 
-#if !defined(FUZZ_TARGET_PATCHPERF)
 static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
 {
     reset_to_blank();
@@ -864,7 +825,7 @@ static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
     bool loaded = lumilang_load(doc, NULL, &report) == LUMILANG_OK;
     if (loaded) {
         frames(3);
-        lv_refr_now(s_disp);
+        lumilang_refresh_now();
     }
     cost_probe_end(counts);
     counts[COST_NODES] = loaded ? (uint64_t) report.nodes : 0;
@@ -883,7 +844,6 @@ static void print_counts(const uint64_t counts[COST_COUNTERS], size_t bytes)
     }
     fputs("}\n", stderr);
 }
-#endif
 
 #if defined(FUZZ_TARGET_PERF)
 /* FUZZ_LUMILANG_PERF_FLOOR=COUNTER:RATIO aborts an input at or past RATIO of COUNTER per byte: triage.py minimises
@@ -950,12 +910,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
         over_estimate("nodes", counts[COST_NODES], counts[COST_NODES_ESTIMATE], counts);
     return 0;
 }
-#else
-#include "patch_cost.inc"
 #endif
 
 #else
-#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE|PATCHPERF>"
+#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
 #endif
 
 #if FUZZ_LUMILANG_REPLAY

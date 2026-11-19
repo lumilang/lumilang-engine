@@ -9,7 +9,8 @@ pixels, beside lumilang/test_while.py's frame-by-frame semantics: an `each`
 item's looks, and across a rebuild; a native button's pressed look over its
 own pressed style, and its rest look after; no `pressed` look from a scrolling
 list an inert item sits in; a counted or looping entry
-dropped with no replay; a property's own pass duration; keys by the whole
+dropped with no replay; a property's own pass duration; two properties of one
+node settled in order, and every one carried across a rebuild; keys by the whole
 repeat path; the millisecond tick's 32-bit wrap; 40 pressable tiles' heap and
 per-frame visits (@@LOOKS), idle against moving; held transforms at the pool's edge in partial bands.
 Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
@@ -28,6 +29,10 @@ from lumilangvalues import calc, pick, read  # noqa: E402
 
 EPOCH = 4294966296   # 1000 ms short of the 32-bit millisecond wrap
 ROW_Y = (30, 95)     # inside the first and second `each` items (8 mm tall, 2 mm apart, 3 mm in)
+# shown between two steps, it builds the screen again: an eased value's slot is made by a build alone, in records and
+# objects alike (a records build patches a verb, a `hidden` flip and a list's new rows in place)
+LATE = {"type": "box", "id": "late", "hidden": read("late"), "children": [
+    {"type": "bar", "width": "10mm", "height": "2mm", "value": {"$": "lv", "ease": {"duration": 200}}}]}
 
 
 def list_doc(look):
@@ -135,19 +140,20 @@ def keypad_doc():
     return {"lumilang": 1, "id": "keys", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "3mm",
                                                "gap": "1mm", "children": [
         {"type": "row", "width": "fill", "height": "6mm", "gap": "1mm", "children": [{"type": "repeat", "count": 3, "children": [key]}]},
-        {"type": "button", "text": "b", "on": {"tap": {"emit": {"$": "verb"}}}}]}}
+        {"type": "button", "text": "b", "on": {"tap": {"emit": {"$": "verb"}}}}, LATE]}}
 
 
 def check_keys(r):
     """Keys by instance: a key's motion carried across a rebuild lands on that key, not its siblings."""
-    rb = r.state("k-rb", [{"verb": "b.x"}, {"verb": "b.y"}])   # a bound verb that moves: no patch follows it
-    same = r.state("k-same", [{"verb": "b.x"}, {"verb": "b.x"}])
+    rb = r.state("k-rb", [{"verb": "b.x", "late": 1, "lv": 5}, {"verb": "b.y", "late": 0, "lv": 5}])   # the late part shows: built again
+    same = r.state("k-same", [{"verb": "b.x", "late": 1, "lv": 5}, {"verb": "b.x", "late": 1, "lv": 5}])
     a = r.png(keypad_doc(), "--state", rb, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     b = r.png(keypad_doc(), "--state", same, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     if not (a and b):
+        fail(f"keys: a render was refused, so nothing was checked (rebuilt {'drawn' if a else 'refused'}, kept {'drawn' if b else 'refused'})")
         return
     if (r.builds(keypad_doc(), "--state", rb, "--step-ms", 150, "--tick", 300) or 0) < 2:
-        fail("keys: the text change did build the screen again (the check would prove nothing)")
+        fail("keys: the verb change as a late part shows did not build the screen again (the check would prove nothing)")
     pa, pb = tw.read_png(a)[2], tw.read_png(b)[2]
     keys = [(30 + 41 * i, 30) for i in range(3)]
     got = [tuple(pa[y][x * 3:x * 3 + 3]) for x, y in keys]
@@ -319,6 +325,36 @@ def check_pick_scale(r):
         fail("pick and scale: after the fade-through the image is at its look's 150 %, as if it had never flipped")
 
 
+def check_track_order(run):
+    """A node's properties settle in the order its looks first name them: a turn that leaves at the step a scale arrives leaves the image scaled."""
+    looks = [{"state": read("turned"), "rotate": 90, "duration": 0}, {"state": read("big"), "scale": 150, "duration": 0}]
+    document = {"lumilang": 1, "id": "to", "root": {"type": "col", "padding": "6mm", "children": [
+        {"type": "image", "id": "i", "src": "pause", "alt": "x", "width": "14mm", "height": "8mm", "while": looks}]}}
+    states = {"swapped": [{"turned": 1, "big": 0}, {"turned": 0, "big": 1}], "scaled": {"turned": 0, "big": 1}, "rest": {"turned": 0, "big": 0}}
+    drawn = {name: run.png(document, "--state", run.state(f"to-{name}", state), "--step-ms", 100, "--tick", 200) for name, state in states.items()}
+    if not all(drawn.values()):
+        return
+    if drawn["scaled"].read_bytes() == drawn["rest"].read_bytes():
+        fail("track order: the image's 150 % look draws nothing (the check below would prove nothing)")
+    if drawn["swapped"].read_bytes() != drawn["scaled"].read_bytes():
+        fail("track order: a turn that leaves as a scale arrives draws the image at its look's 150 %, as if it had only been scaled")
+
+
+def check_carried_tracks(run, fills):
+    """A node carried across the rebuild that turns its look on moves every property in from where it was, the later named as the first."""
+    look = [{"state": read("on"), "background-color": "danger", "border-color": "danger", "duration": 400, "timing-function": "linear"}]
+    document = box_doc(look, children=[{"type": "label", "text": "x", "hidden": read("gone")}, LATE])
+    document["root"]["children"][0]["style"]["border-width"] = "1mm"
+    edge = (19, 40)   # inside the box's left border
+    rest = run.px(document, "--state", run.state("ct0", {"on": 0, "gone": 0, "late": 1, "lv": 5}), "--tick", 0, at=edge)
+    rebuilt = run.state("ct", [{"on": 0, "gone": 0, "late": 1, "lv": 5}, {"on": 1, "gone": 1, "late": 0, "lv": 5}])   # the late part shows: built again
+    border = run.px(document, "--state", rebuilt, "--step-ms", 100, "--tick", 300, at=edge)
+    if (run.builds(document, "--state", rebuilt, "--step-ms", 100, "--tick", 300) or 0) < 2:
+        fail("carried tracks: the `hidden` flip as a late part shows did not build again (the check below would prove nothing)")
+    if not rest or not border or abs(frac(border, rest, fills["danger"]) - 0.5) > 0.12:
+        fail(f"carried tracks: built again as its look turns on, the border is half way at 200 of 400 ms, not snapped: {border} from {rest}")
+
+
 def check_class_swap(r, c):
     """#1167 verification 8: a class swapping looks across a rebuild draws the new class's look, not the old one's tracks."""
     doc = box_doc(extra={"class": [pick(calc("mode == 1"), "a", "b")]})
@@ -475,8 +511,8 @@ def check_layer_guard(r, c):
     corner = [(3, 2), (3, 102)]   # inside each 17 mm box's corner, which an 80% scale leaves empty
 
     def render(widths):
-        # lv_host_pool.h grows a 64-bit host pool for wider structs, not pixels: 72,000 B keeps a layer's edge on this screen.
-        png = r.png(held_boxes(widths), "--partial", "--state", on, "--tick", 100, "--pool", 72000)
+        # 60,000 B is 76,048 B here (lv_host_pool.h): below a 54 mm layer's 85 KB with its reserve, so the edge stays on screen.
+        png = r.png(held_boxes(widths), "--partial", "--state", on, "--tick", 100, "--pool", 60000)
         if not png:
             return None, 0
         rows = tw.read_png(png)[2]
@@ -531,6 +567,8 @@ def main():
     check_live_press(r, c)
     check_from_boundary(r, c)
     check_pick_scale(r)
+    check_track_order(r)
+    check_carried_tracks(r, c)
     check_class_swap(r, c)
     check_duration_edges(r, c)
     check_caps()

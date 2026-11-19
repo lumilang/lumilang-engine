@@ -12,10 +12,10 @@
 const char *lumilang_swipe_verb(const char *dir);
 bool lumilang_swipe(const char *dir);
 
-/* @req HW-33 @req UI-100. Keypad focus. Once started, every node with a tap, hold or set joins the keypad's group in
- * build order, and a built document takes focus. lumilang_focus_key moves focus by a key's role and returns the LVGL
- * key to deliver (ENTER for act), or 0 when focus moved here or was under a sheet. */
-bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
+/* @req HW-33 @req UI-100. Keypad focus. Once started, every record with a tap, hold or set is a stop in tree order,
+ * and a built document takes focus. lumilang_focus_key moves focus by a key's role or acts on the focused record, and
+ * returns 0: void costs esp32c3 412 B, a register restore before each tail call. */
+void lumilang_focus_start(bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
  * shown when its `dismiss` is `tap-outside`. False: the system's back. */
@@ -30,13 +30,32 @@ void lumilang_focus_cancel_edit(void);
 void lumilang_focus_ring(bool show);
 void lumilang_focus_ring_idles(bool on);
 void lumilang_focus_hold(bool held);
-/* The navigation bar's holder is one stop: act enters it, back leaves. Idempotent. */
-void lumilang_focus_group(lv_obj_t *holder);
+/* The port's key read, run on LumiLang's key clock from now on (a read period of the display's refresh); a focus move
+ * inside it is a key's, which shows the ring. lumilang_keys_read() runs it now. False: no memory for the clock. */
+typedef void (*lumilang_keys_read_t)(void);
+bool lumilang_keys_start(lumilang_keys_read_t read);
+void lumilang_keys_read(void);
+/* The named layer (the navigation bar) is one stop: act enters it, back leaves; call it before the layer loads. */
+void lumilang_focus_group(const char *layer);
 
 /* The on-screen keyboard a text field opened (lumilang/SPEC.md 7, Text entry): whether it is up, and the system's
  * back closing it first; false when there was none. @req UI-106 */
 bool lumilang_keyboard_open(void);
 bool lumilang_keyboard_back(void);
+
+/* Every record scroller held still (true) until released (false): the bottom strip's stroke is the gesture layer's,
+ * as an object is held by taking its LV_OBJ_FLAG_SCROLLABLE off. @req UI-5 */
+void lumilang_scroll_hold(bool hold);
+
+/* What owns a press at (`x`, `y`) on the screen's document, from the topmost node there that is either: LUMILANG_CLAIM_STRIP,
+ * one that claimed its gesture strip back (a drag, or `touch-action: none`; a shaped one its shape); LUMILANG_CLAIM_SIDEWAYS,
+ * a scroller that scrolls sideways and has room to; 0, neither. Asked once a press. @req UI-4 @req UI-88 @req UI-98 */
+enum { LUMILANG_CLAIM_STRIP = 1, LUMILANG_CLAIM_SIDEWAYS = 2 };
+unsigned lumilang_claims_at(int32_t x, int32_t y);
+
+/* The screen's document drawn and pressed `dx` px to the side of where it was laid out, 0 back in place: a page drag
+ * following the finger. @req UI-98 */
+void lumilang_screen_shift(int32_t dx);
 
 /* Whether a finger is on the glass: a screen that redraws on a timer waits for it to lift, or the press is lost
  * with the widget it landed on (lumilang/TOUCH.md rule 6). */

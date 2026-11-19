@@ -1,5 +1,5 @@
 {"panel":{"w":240,"h":320,"dpi":167,"shape":"rect","classes":["compact","portrait"],"safe":0,"nav":"gesture","bar":0}}
-{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":240,"h":320,"hidden":false,"clickable":true,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":240,"h":320,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":1,"type":"obj","name":"","x":0,"y":0,"w":240,"h":320,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":2,"type":"obj","name":"cl_boxes","x":4,"y":4,"w":308,"h":24,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
 {"depth":3,"type":"obj","name":"cl_round","x":4,"y":4,"w":24,"h":24,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}

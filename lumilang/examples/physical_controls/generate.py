@@ -344,11 +344,11 @@ def compass_dial():
     """A black heading card that turns under a fixed lubber mark: 36 ticks in one group, the four points as labels."""
     card = group(bezel({"background-color": "#1c1b1a"}) + [
         *({"type": "repeat", "count": 12, "children": [
-            {"type": "line", "points": [[50, 11], [50, 14 + 3 * (index == 0)]], "rotate": fv.calc(f"i * 30 + {index * 10} - h"),
+            {"type": "line", "points": [[50, 11], [50, 14 + 3 * (index == 0)]], "rotate": fv.calc(f"i * 30 + {index * 10} - heading"),
              "style": {"stroke-color": PRINT, "stroke-width": 1}}]} for index in range(3)),
-        poly([[50, 18], [53, 25], [47, 25]], rotate=fv.calc("-h"), style={"fill-color": "#de4a3f"}),
+        poly([[50, 18], [53, 25], [47, 25]], rotate=fv.calc("-heading"), style={"fill-color": "#de4a3f"}),
         poly([[50, 9], [53, 15], [47, 15]], style={"fill-color": "#ffb23e"})],
-        binding={"h": {"expr": "value", "ease": {}}})
+        binding={"heading": {"expr": "value", "ease": {}}})
     points = [{"type": "label", "text": t, "at": {"radius": 27, "angle": {"expr": f"{k * 90 - 90} - value", "ease": {}}},
                "style": {"font": "label", "color": PRINT}} for k, t in enumerate("NESW")]
     read = {"type": "label", "text": {"param": "value"}, "at": [50, 52], "style": {"font": "label", "color": PRINT}}

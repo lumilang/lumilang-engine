@@ -56,9 +56,8 @@
  *
  * A number that is an integer in `int32_t` range is decoded at parse into
  * `v.num` and its type is `LUMIN_INT`. Anything else keeps its span and is
- * `LUMIN_NUMBER`; nothing in the renderer reads one, and the only code that
- * turns it into a double is the identity test. So no float support is pulled
- * into the firmware by this file.
+ * `LUMIN_NUMBER`; a reader that needs its value decodes the span itself, so no
+ * float support is pulled into the firmware by this file.
  *
  * COMPACT STRING POOL
  *
@@ -73,9 +72,8 @@
  * and retains its span for reporting.
  * That is safe rather than merely tolerable: matching on raw bytes can miss a
  * key, and it can never resolve one to the WRONG id, which is the failure
- * that would matter. The node is flagged `LUMINODE_F_KEY_ESC`, and
- * `luminode_key_copy()` decodes the name so section 10 can print what the author
- * actually wrote. No document in this tree has an escaped key; the escape
+ * that would matter. The node is flagged `LUMINODE_F_KEY_ESC`; section 10 names
+ * it by its raw span, and only the tests decode it (`luminode_key_copy()`). No document in this tree has an escaped key; the escape
  * cases in `panel/test/test_luminode.c` are the only place the path runs.
  *
  * LIMITS, all checked at parse and reported rather than assumed:
@@ -106,20 +104,19 @@ typedef enum {
     LUMIN_STRING,     /* v.span is the contents, between the quotes */
     LUMIN_ARRAY,
     LUMIN_OBJECT,
+    LUMIN_PROGRAM,    /* a document's value string, "{...}": its decoded text in the pool (FMT-29), read by luminode_program() */
 } luminode_type_t;
 
 #define LUMINODE_TYPE_MASK  0x0fu
-#define LUMINODE_F_ESCAPED  0x10u   /* on an LUMIN_STRING */
+#define LUMINODE_F_ESCAPED  0x10u   /* on an LUMIN_STRING; on an LUMIN_PROGRAM its text is the raw span, too long to decode */
 #define LUMINODE_F_PACKED   0x10u   /* on an LUMIN_ARRAY: [x, y] pairs held one a node after it */
 #define LUMINODE_F_KEY_ESC  0x20u
 #define LUMINODE_F_LAST     0x40u   /* the last of its siblings (and a top-level value): luminode_next() is 0 */
 #define LUMINODE_F_WIDE     0x80u   /* a value past 16 bits: the next node's payload is its high half */
-#define LUMINODE_STRING_WORD 9u
-#define LUMINODE_STRING_PX   10u
-#define LUMINODE_STRING_MM   11u
-#define LUMINODE_STRING_PCT  12u
-#define LUMINODE_STRING_HEX  13u
-#define LUMINODE_STRING_MM_SPAN 14u   /* millimetres past three decimals: the span */
+#define LUMINODE_STRING_WORD 12u   /* the string kinds last, so luminode_type() keeps one compare; 10 and 11 are free */
+#define LUMINODE_STRING_MM   13u
+#define LUMINODE_STRING_PCT  14u
+#define LUMINODE_STRING_HEX  15u
 _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
                "compact luminode string subtypes track generated syntax ids");
 
@@ -133,24 +130,25 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
  *   LUMIN_NULL/FALSE/TRUE    payload 0
  *   LUMIN_INT                payload = int16; LUMINODE_F_WIDE: the low half, the next node's payload the high
  *   LUMIN_NUMBER, LUMIN_STRING  payload = pool offset of the raw span; LUMINODE_F_ESCAPED if a string has a `\`
+ *   LUMIN_PROGRAM            payload = pool offset of its decoded text, the compile's key; LUMINODE_F_ESCAPED: raw, 256 B+
  *   LUMINODE_STRING_WORD     payload = LUMIVV_* id
- *   LUMINODE_STRING_MM       payload = thousandths of a mm (<= 3 decimals), wide past 65535
- *   LUMINODE_STRING_MM_SPAN  as LUMIN_STRING: millimetres past three decimals
+ *   LUMINODE_STRING_MM       payload = thousandths of a mm, rounded, wide past 65535
  *   LUMINODE_STRING_PCT      payload = hundredths, 1..10000
  *   LUMINODE_STRING_HEX      payload = 0xRRGGBB, wide past 0xFFFF
- *   LUMINODE_STRING_PX       as LUMIN_STRING: a bare integer string
  *   LUMIN_ARRAY/LUMIN_OBJECT    payload = subtree size: the first child is the next node, the next sibling of any
  *                         node is `size` nodes on (1 for a leaf, 2 for a wide one), LUMINODE_F_LAST marks the last;
  *                         a packed array's pairs follow it, one a node, x in `km` and y in the payload
  *
  * `key` the member's LUMIK_* id, LUMIK_NONE for an array element, LUMIK_UNKNOWN with a `unknown[]` entry (sorted
- * by node) naming it; LUMINODE_F_KEY_ESC when the member name has a `\`. A value is classified under its
- * member's key, an element under its array's. 16-bit fields: no unaligned access. */
+ * by node) naming it; LUMINODE_F_KEY_ESC when the member name has a `\`. A value is classified under its member's key,
+ * an element under its array's. 16-bit fields: no unaligned access. */
 typedef struct {
     uint16_t km;       /* key, then type plus LUMINODE_F_* in the high byte */
     uint16_t pl;       /* payload: int16, pool offset, LUMIVV_*, or subtree size */
 } luminode_t;
 _Static_assert(sizeof(luminode_t) == 4, "luminode_t must stay compact");
+/* For the accessors -Os outlines though a call costs more than their loads. @req UI-163 */
+#define LUMINODE_INLINE static inline __attribute__((always_inline))
 static inline unsigned luminode_mt(const luminode_t *n) { return n->km >> 8; }
 static inline unsigned luminode_ky(const luminode_t *n) { return n->km & 0xFFu; }
 static inline void luminode_set_mt(luminode_t *n, unsigned m) { n->km = (uint16_t) ((n->km & 0xFFu) | m << 8); }
@@ -163,7 +161,7 @@ static inline void luminode_set_ky(luminode_t *n, unsigned k) { n->km = (uint16_
 extern bool luminode_pack_points;
 
 /* An object member whose name the schema does not know. Kept so section 10's
- * `ignored_props` can NAME it; a well-formed document produces none. */
+ * `ignored_props` can NAME it; most documents hold some, a property the panel does not read. */
 typedef struct {
     uint16_t node;     /* the member's value node */
     uint16_t off, len; /* the member's NAME, as a span into the pool */
@@ -183,6 +181,7 @@ typedef struct luminode_doc luminode_doc_t;
 #define LUMINODE_NODE_CHUNK (1u << LUMINODE_NODE_SHIFT)
 #define LUMINODE_POOL_CHUNK (1u << LUMINODE_POOL_SHIFT)
 
+#define LUMINODE_SEEN_TRANSITION 1u   /* a `transition-property` member stands somewhere in the document */
 struct luminode_doc {
     luminode_t        **node;       /* handle h: node[h >> SHIFT][h & (CHUNK-1)] */
     char           **pool;       /* offset o: pool[o >> SHIFT] + (o & (CHUNK-1)); bit 0 marks an allocation's first chunk */
@@ -191,7 +190,8 @@ struct luminode_doc {
     uint16_t         n;          /* nodes used, including the index-0 sentinel */
     uint16_t         n_unknown;
     uint16_t         node_chunks, pool_chunks;
-    uint32_t         serial;     /* one per parse: a cache keyed on a document knows it read this one */
+    uint16_t         keys_seen;  /* LUMINODE_SEEN_*: members the renderer asks about before it walks, noted as the parser links them */
+    uint32_t         serial;     /* one per parse and per luminode_drop(): a cache keyed on it knows its handles hold */
 };
 
 typedef uint16_t luminode_t_handle;
@@ -296,14 +296,14 @@ const char  *luminode_strerror(luminode_err_t e);
 /* The root value. 0 for an empty document. */
 static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 ? 1u : 0u; }
 
-static inline luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
+LUMINODE_INLINE luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
 { return &d->node[h >> LUMINODE_NODE_SHIFT][h & (LUMINODE_NODE_CHUNK - 1u)]; }
 static inline const char *luminode_pool_at(const luminode_doc_t *d, uint16_t off)
 { return (const char *) ((uintptr_t) d->pool[off >> LUMINODE_POOL_SHIFT] & ~(uintptr_t) 1)
          + (off & (LUMINODE_POOL_CHUNK - 1u)); }
 static inline const luminode_t *luminode_at(const luminode_doc_t *d, uint16_t h)
 { return luminode_nd(d, h); }
-static inline unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { return luminode_mt(luminode_at(d, h)); }
+LUMINODE_INLINE unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { return luminode_mt(luminode_at(d, h)); }
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
@@ -336,8 +336,7 @@ static inline int luminode_key(const luminode_doc_t *d, uint16_t h)
 static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   if (type == LUMINODE_STRING_WORD) return (int) luminode_at(d, h)->pl;
-  if (type == LUMINODE_STRING_PX) return LUMIVV_PX;
-  if (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_MM_SPAN) return LUMIVV_MM;
+  if (type == LUMINODE_STRING_MM) return LUMIVV_MM;
   if (type == LUMINODE_STRING_PCT) return LUMIVV_PCT;
   if (type == LUMINODE_STRING_HEX) return LUMIVV_HEX;
   return LUMIVV_FREE; }
@@ -349,6 +348,9 @@ static inline bool luminode_is_value(const luminode_doc_t *d, uint16_t h)
 static inline unsigned luminode_flags(const luminode_doc_t *d, uint16_t h)
 { unsigned m = luminode_meta(d, h);
   return m & ((m & LUMINODE_TYPE_MASK) == LUMIN_STRING ? LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC : LUMINODE_F_KEY_ESC); }
+/* A value program's text, NUL-terminated; NULL for any other node, so no string reader draws the braces. */
+static inline const char *luminode_program(const luminode_doc_t *doc, uint16_t handle)
+{ return luminode_type(doc, handle) == LUMIN_PROGRAM ? luminode_pool_at(doc, luminode_at(doc, handle)->pl) : NULL; }
 /* An LUMIN_INT, or a value luminode_is_value() says is held in the node. */
 int32_t luminode_int(const luminode_doc_t *d, uint16_t h);
 
@@ -362,6 +364,14 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len);
 /* Find a member of an object by key id. 0 if absent. This is the operation
  * the representation exists for: an integer compare per member, no strcmp. */
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key);
+/* luminode_get(), also setting in `keys` (LUMINODE_KEY_WORDS words, one bit a key) the bit of every key `obj` states. */
+#define LUMINODE_KEY_WORDS 8u   /* a member's key is 8 bits */
+uint16_t luminode_get_keys(const luminode_doc_t *d, uint16_t obj, int key, uint32_t *keys);
+static inline bool luminode_keys_hold(const uint32_t *keys, int key)
+{ return (unsigned) key < LUMINODE_KEY_WORDS * 32u && (keys[(unsigned) key >> 5] >> ((unsigned) key & 31u) & 1u); }
+/* Member `name` (`len` bytes) of object `obj`, 0 if absent: by `key` when it is the format's word spelled exactly
+ * (a word's members carry its id), else LUMIK_UNKNOWN and the members the document names compared as text. */
+uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len);
 
 /* Number of children of an object or array; 0 for a packed one, which has none to walk. */
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h);

@@ -76,8 +76,7 @@ static float number_of_int(int32_t whole)
     bool negative = whole < 0;
     uint32_t magnitude = negative ? 0u - (uint32_t) whole : (uint32_t) whole;
     if (!magnitude) return 0.0f;
-    int top = 31;
-    while (!(magnitude >> top)) top--;
+    int top = 31 - __builtin_clz(magnitude);   /* the leading bit, as big_bits() finds it */
     if (top <= 23) return float_build(magnitude << (23 - top), top - 23, negative);
     int drop = top - 23;
     uint32_t mantissa = magnitude >> drop, rest = magnitude & ((1u << drop) - 1u), half = 1u << (drop - 1);
@@ -86,13 +85,15 @@ static float number_of_int(int32_t whole)
     return float_build(mantissa, drop, negative);
 }
 
-/* a x b as 64 bits in two words, from 16-bit halves: four native multiplies, no libgcc. */
-static void multiply_wide(uint32_t a, uint32_t b, uint32_t *high, uint32_t *low)
+/* `steps` x 2^-`shift` as a float, as `steps / (float) (1 << shift)` rounds: a reading on its grid or a slot's sweep
+ * (shift -99..127), with no helper; held past +-3.4e38 and 0 under 2^-126, as float_build(). */
+/* @cost O(bits) per call; as number_of_int */
+static float number_of_steps(int32_t steps, int shift)
 {
-    uint32_t al = a & 0xFFFFu, ah = a >> 16, bl = b & 0xFFFFu, bh = b >> 16;
-    uint32_t ll = al * bl, lh = al * bh, hl = ah * bl, mid = (ll >> 16) + (lh & 0xFFFFu) + (hl & 0xFFFFu);
-    *high = ah * bh + (lh >> 16) + (hl >> 16) + (mid >> 16);
-    *low = mid << 16 | (ll & 0xFFFFu);
+    uint32_t bits = float_bits(number_of_int(steps));
+    int biased = (int) (bits >> 23 & 0xFFu) - shift;
+    if (!(bits << 1) || biased <= 0) return 0.0f;
+    return biased < 255 ? float_of_bits(bits - ((uint32_t) shift << 23)) : number_held(bits >> 31);
 }
 
 /* What 100% is: 1 (a plain fraction), except while a size is read against its parent's content box. @req UI-55 */
@@ -236,13 +237,53 @@ static float lumiv_number(lumiv_t v)
     return text ? number_of_text(text, length) : 0.0f;
 }
 
-/* `value` as text at `decimals` places (0..6), the whole part zero-filled to `pad` digits, into `out` (at least 72
- * bytes); its length. First the float's exact value at 7 significant digits, what a float holds (12345.6, not its
- * 12345.599609), then half away from zero at `decimals` (2.675 shows 2.68). No double, no printf. */
-/* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
-static unsigned number_text(float value, int decimals, int pad, char *out)
+/* Whether float `bits` is a whole number under 2^31 (a zero too), then that number in `whole`. */
+static inline bool number_is_whole(uint32_t bits, uint32_t *whole)
 {
-    uint32_t bits = float_bits(value);
+    uint32_t mantissa = (bits & 0x7FFFFFu) | 0x800000u;
+    int power = (int) (bits >> 23 & 0xFFu) - 127;
+    if ((bits << 1) && (power < 0 || power > 30 || (power < 23 && (mantissa << (9 + power)))))
+        return false;   /* a fraction, past 2^31, or not finite */
+    *whole = !(bits << 1) ? 0u : power >= 23 ? mantissa << (power - 23) : mantissa >> (23 - power);
+    return true;
+}
+
+/* Whole `number`'s digits zero-filled to `pad`, written leftward before digits[at]; their start. */
+/* @cost O(digits) per call; digits <= 61 */
+static inline int number_digits_whole(uint32_t number, int pad, char *digits, int at)
+{
+    int written = 0;
+    do {
+        digits[--at] = (char) ('0' + number % 10u);
+        number /= 10u;
+        written++;
+    } while ((number || written < pad) && at > 3);
+    return at;
+}
+
+/* `x` times 2^`exponent`, half away from zero where that drops a fraction; 0 past the limbs. */
+/* @cost O(limbs) per call; limbs <= 20 */
+static inline void number_scale_round(big_t *x, int exponent)
+{
+    if (exponent >= 0) {
+        big_shift(x, exponent);
+    } else if (-exponent <= BIG_LIMBS * 16 - 2) {   /* a half up, then the fraction dropped */
+        for (unsigned limb = (unsigned) (-exponent - 1) / 16, carry = 1u << ((-exponent - 1) % 16); limb < BIG_LIMBS; limb++) {
+            carry += x->limb[limb];
+            x->limb[limb] = carry & 0xFFFFu;
+            carry >>= 16;
+        }
+        big_shift(x, exponent);
+    } else {
+        *x = (big_t) { { 0 } };
+    }
+}
+
+/* `value` (its `bits`) at 7 significant digits, the whole part zero-filled to `pad`, written leftward before digits[at]
+ * (*at moved to their start), from its exact value; the decimals written. */
+/* @cost O(digits x limbs) per call; digits <= 46, limbs <= 20 */
+static inline int number_digits_exact(float value, uint32_t bits, int pad, char *digits, int *at)
+{
     float magnitude = value < 0.0f ? -value : value;
     int first = 7;   /* the decimals of 7 significant digits: each whole digit takes one */
     for (float power = 1.0f; first > 0 && magnitude >= power; power *= 10.0f) first--;
@@ -251,25 +292,28 @@ static unsigned number_text(float value, int decimals, int pad, char *out)
     x.limb[1] = x.limb[0] >> 16, x.limb[0] &= 0xFFFFu;
     exponent = (exponent ? exponent : 1) - 127 - 23;
     for (int place = 0; place < first; place++) big_multiply_add(&x, 10, 0);
-    if (exponent >= 0) {
-        big_shift(&x, exponent);
-    } else if (-exponent <= BIG_LIMBS * 16 - 2) {   /* a half up, then the fraction dropped */
-        for (unsigned at = (unsigned) (-exponent - 1) / 16, carry = 1u << ((-exponent - 1) % 16); at < BIG_LIMBS; at++) {
-            carry += x.limb[at];
-            x.limb[at] = carry & 0xFFFFu;
-            carry >>= 16;
-        }
-        big_shift(&x, exponent);
-    } else {
-        x = (big_t) { { 0 } };
-    }
-    char digits[72];
-    int end = 64, at = end, written = 0, whole = 0;   /* room after for the decimals `first` lacks */
+    number_scale_round(&x, exponent);
+    int written = 0, whole = 0;
     do {
-        digits[--at] = (char) ('0' + big_divide(&x, 10));
-        if (++written == first) digits[--at] = '.';
+        digits[--*at] = (char) ('0' + big_divide(&x, 10));
+        if (++written == first) digits[--*at] = '.';
         else if (written > first) whole++;
-    } while ((written <= first || big_bits(&x) || whole < pad) && at > 3);
+    } while ((written <= first || big_bits(&x) || whole < pad) && *at > 3);
+    return first;
+}
+
+/* `value` as text at `decimals` places (0..6), the whole part zero-filled to `pad` digits, into `out` (at least 72
+ * bytes); its length. First the float's exact value at 7 significant digits, what a float holds (12345.6, not its
+ * 12345.599609), then half away from zero at `decimals` (2.675 shows 2.68); a whole number under 2^31, with nothing to
+ * round, in 32-bit steps. No double, no printf. */
+/* @cost O(digits x limbs) per call; as number_digits_exact */
+static unsigned number_text(float value, int decimals, int pad, char *out)
+{
+    uint32_t bits = float_bits(value), number;
+    char digits[72];
+    int end = 64, at = end, first = 0;   /* room after for the decimals `first` lacks */
+    if (number_is_whole(bits, &number)) at = number_digits_whole(number, pad, digits, at);
+    else first = number_digits_exact(value, bits, pad, digits, &at);
     if (decimals < first) {   /* the dropped digits' first decides, a carry walking left */
         int point = end - first - 1;
         bool up = digits[point + 1 + decimals] >= '5';
@@ -322,6 +366,13 @@ static float number_of_double(double value)
     return float_build(mantissa, exponent - 1023 - 23, negative);
 }
 
+/* Whether `low` is below `high` as the value language holds them (floats): two that one float holds are not. For a range
+ * another part keeps in double (a number field's); no double helper. */
+static bool number_below(double low, double high)
+{
+    return number_order(number_of_double(low)) < number_order(number_of_double(high));
+}
+
 /* -------------------------------------------------------------- functions */
 
 /* `x` mod `n` in [0, n); 0 for `n <= 0`, as `%` by zero is. Exact. */
@@ -357,6 +408,22 @@ static bool float_parts(float value, uint32_t *mantissa, int *exponent)
     *mantissa = (bits & 0x7FFFFFu) | 0x800000u;
     *exponent = (int) (bits >> 23) - 127 - 23;
     return true;
+}
+
+/* The whole number nearest `value` x `scale` x 2^`shift` (`scale` <= 255), halves away from zero, held at +-2^30: from
+ * the float's bits, no floating-point operation. Where a value's number leaves for a part that computes in integers. */
+static int32_t number_scaled(float value, uint32_t scale, int shift)
+{
+    uint32_t mantissa, whole;
+    int exponent;
+    if (!float_parts(value, &mantissa, &exponent)) return 0;
+    mantissa *= scale;   /* under 2^32 */
+    exponent += shift;
+    if (exponent >= 0) whole = exponent > 30 || mantissa >> (30 - exponent) ? 0x40000000u : mantissa << exponent;
+    else if (exponent < -32) whole = 0;
+    else whole = exponent == -32 ? mantissa >> 31 : (mantissa >> -exponent) + (mantissa >> (-exponent - 1) & 1u);
+    if (whole > 0x40000000u) whole = 0x40000000u;
+    return float_bits(value) >> 31 ? -(int32_t) whole : (int32_t) whole;
 }
 
 /* round(sqrt(w)), digit by digit over two words: no division, no multiply. */
@@ -399,7 +466,7 @@ static float number_log2(float value)
     mantissa <<= 8;   /* [1, 2) in Q31 */
     for (int bit = 23; bit >= 0; bit--) {
         uint32_t high, low;
-        multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
+        fixed_multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
         if (high >> 31) mantissa = high, fraction |= 1u << bit;
         else mantissa = high << 1 | low >> 31;
     }
@@ -418,7 +485,7 @@ static float number_power_of_two(float power)
     for (int bit = 0; bit < 24; bit++) {
         if (!(fraction >> (23 - bit) & 1u)) continue;
         uint32_t high, low;
-        multiply_wide(result, FIXED_EXPONENT_STEPS[bit], &high, &low);
+        fixed_multiply_wide(result, FIXED_EXPONENT_STEPS[bit], &high, &low);
         result = high << 2 | low >> 30;
     }
     result = (result + 64u) >> 7;   /* Q30 to 24 bits */
@@ -477,12 +544,7 @@ static float number_arctangent(float up, float across)
     } else if (has_up) {
         int top = up_exponent > across_exponent ? up_exponent : across_exponent, gap_up = top - up_exponent, gap_across = top - across_exponent;
         int32_t vx = gap_across < 29 ? (int32_t) ((across_mantissa << 4) >> gap_across) : 0;   /* the larger in [2^27, 2^28) */
-        int32_t vy = gap_up < 29 ? (int32_t) ((up_mantissa << 4) >> gap_up) : 0;
-        for (int step = 0; step < 28; step++) {   /* turn the vector onto the x axis; the gain keeps vx below 2^31 */
-            int32_t dx = vx >> step, dy = vy >> step;
-            if (vy >= 0) vx += dy, vy -= dx, angle += FIXED_ARCTANGENT_STEPS[step];
-            else vx -= dy, vy += dx, angle -= FIXED_ARCTANGENT_STEPS[step];
-        }
+        angle = fixed_vector_angle_q24(vx, gap_up < 29 ? (int32_t) ((up_mantissa << 4) >> gap_up) : 0);
     }
     float degrees = (float) angle * (1.0f / 16777216.0f);
     if (across < 0.0f) degrees = 180.0f - degrees;
@@ -566,7 +628,7 @@ static float number_map(const float *values)
          : number_hold(values[3] + number_hold((values[0] - values[1]) * (values[4] - values[3])) / (values[2] - values[1]));
 }
 
-/* `mm` millimetres as pixels, as mm_to_px() places them, from whole thousandths: no double. */
+/* `mm` millimetres as pixels, as mm_milli_px() places them, from whole thousandths: no double. */
 static float number_of_mm(float mm)
 {
     uint32_t dpi = (uint32_t) s_dpi;

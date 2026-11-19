@@ -85,6 +85,22 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
     message(FATAL_ERROR "lumilang: PANEL_SHADOW=${lumilang_shadow} is neither 0 nor 1")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
+# The keys a node does not read are named and counted by host and browser builds only (LUMILANG_IGNORED_COUNT).
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_IGNORED_COUNT=0)
+
+# @req UI-157. Every image is the records-only build (lumilang.h's default): a document drawn whole from LumiLang's node records or
+# refused, counted (lumilang_records_refused()). PANEL_RECORDS, the shell's over the image class's (plugin/targets.json
+# `defines`), may state 1; 0 asks for the object build, which is gone.
+if(DEFINED ENV{PANEL_RECORDS})
+    set(lumilang_records "$ENV{PANEL_RECORDS}")
+elseif(DEFINED PANEL_RECORDS)
+    set(lumilang_records "${PANEL_RECORDS}")
+else()
+    set(lumilang_records 1)
+endif()
+if(NOT lumilang_records STREQUAL "1")
+    message(FATAL_ERROR "lumilang: PANEL_RECORDS=${lumilang_records}: every image is the records-only build (1), the object build (0) is gone")
+endif()
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_EPAPER=${lumilang_epaper})
 if(NOT lumilang_epaper)
@@ -95,6 +111,16 @@ endif()
 if(PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_DEBUG_HOOKS=1)
 endif()
+# @req MEA-12. The frame-timing stamps of lumilang_framebench.h are live only where plugc passes -DPANEL_FRAMEBENCH=<module>; PUBLIC, so the panel sees the same header.
+if(PANEL_FRAMEBENCH)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_FRAMEBENCH=1)
+endif()
+# @req LAB-13. The tree dump and TREE's answer, PUBLIC so ctrl_channel.c sees it; lumilangdump reads the dump, so it implies it.
+if(PANEL_TREE_DUMP OR PANEL_DEBUG_DUMP)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=1)
+else()
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=0)
+endif()
 
 # @req UI-96. A mono panel draws D (Terminus-DF, lumilang_fonts.h) by default; PANEL_MONO_FACES=T builds today's cut.
 if(DEFINED ENV{PANEL_MONO_FACES})
@@ -104,4 +130,10 @@ if(DEFINED ENV{PANEL_MONO_FACES})
         message(FATAL_ERROR "lumilang: PANEL_MONO_FACES=$ENV{PANEL_MONO_FACES} is none of ${lumilang_mono_tags}")
     endif()
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_MONO_FACES=${lumilang_mono_index})
+endif()
+
+# @req UI-33. A records image builds no LVGL chart; PUBLIC, so every unit including lvgl.h agrees with LVGL's own objects.
+if(lumilang_records)
+    idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+    target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
 endif()

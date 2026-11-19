@@ -165,33 +165,13 @@ static void flow_path_point(const line_draw_t *line, const flow_kept_t *path, do
     }
 }
 
-/* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
- * path spaces its dots by distance and not by vertex: on a flow line, the walk
- * its discs are placed by. @req UI-36 */
-/* @cost O(pts) per call; pts <= n_alloc */
-static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t *out)
-{
-    out->x = 0;
-    out->y = 0;
-    if (ld->n < 2) return;
-    *out = ld->pt[0];
-    if (ld->x->flow_kept) {
-        const flow_kept_t *path = flow_path_measure(ld);
-        double total = flow_path_length(path);
-        if (total > 0) flow_path_point(ld, path, t * total, out);
-        return;
-    }
-    double total = line_path_len(ld);
-    if (total > 0) line_point_at(ld, t * total, out);
-}
-
 /* What a flow paints this frame, or false for a flow that paints nothing -
  * the shared preamble of the paint and of the animation's own invalidation,
  * so the two read the same geometry rather than two copies of it. */
 /* @cost O(pts) per frame; pts <= n_alloc */
 static bool line_flow_geometry(const line_draw_t *line, const flow_kept_t **path, int32_t *radius, uint8_t *count)
 {
-    if (!line->flow_active || line->paired || line->x->flow_loop_ms == 0 || line->n < 2 || !line->x->flow_kept)
+    if (!line->flow_active || line->x->flow_loop_ms == 0 || line->n < 2 || !line->x->flow_kept)
         return false;
     *path = flow_path_measure(line);
     double length = flow_path_length(*path);
@@ -305,8 +285,21 @@ static void line_flow_draw(line_draw_t *line, lv_layer_t *layer, const lv_area_t
     line->x->flow_painted_ms = line->x->flow_phase_ms;
 }
 
-/* What keeps a copy of what lies under a line whose dots move (lumilang_cache.inc sets it); NULL keeps none. */
-static void (*s_flow_moving)(lv_obj_t *line);
+/* What a flow on a record's line (lumilang_tree_shapes.inc) asks of the tree parts above this one;
+ * lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*box)(const line_draw_t *line, lv_area_t *box);               /* tree_line_box() */
+    void (*repaint)(const line_draw_t *line, const lv_area_t *area);    /* tree_line_repaint(): `area` of the screen; NULL: all the line paints */
+} flow_hooks_t;
+static const flow_hooks_t s_flow_hooks;
+
+/* The line's record repaints `area` of the screen; NULL: all the line paints. */
+/* @cost O(1) per call; bounded: a record's repaint (s_flow_hooks.repaint) finds its tree among the few alive and marks one area */
+/* @lv-obj-del FH1 flow_repaint.arm: lv_obj_invalidate*2 lv_obj_invalidate_area*2 -> none */
+static void flow_repaint(const line_draw_t *ld, const lv_area_t *area)
+{
+    s_flow_hooks.repaint(ld, area);
+}
 
 /* The rail does not move; the dots do. Invalidating the line's own box -
  * which a routed connector fills - repainted most of the screen for the
@@ -314,6 +307,7 @@ static void (*s_flow_moving)(lv_obj_t *line);
  * painted and where it is going. A line with no drawable flow keeps the
  * full invalidate. @req UI-36 @req UI-39 */
 /* @cost O(dots x pts) per frame; dots <= LUMILANG_FLOW_COUNT_MAX x LUMILANG_FLOW_TRAIL, pts <= n_alloc */
+/* @lv-obj-del FH1 line_flow_anim_exec_cb.arm: lv_obj_get_coords*2 lv_obj_invalidate lv_obj_invalidate_area -> none */
 static void line_flow_anim_exec_cb(void *var, int32_t v)
 {
     line_draw_t *ld = (line_draw_t *) var;
@@ -322,10 +316,9 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     const flow_kept_t *path;
     int32_t r;
     uint8_t n;
-    if (!line_flow_geometry(ld, &path, &r, &n)) { lv_obj_invalidate(ld->self); return; }
-    if (s_flow_moving) s_flow_moving(ld->self);   /* a dot's area blits what lies under the line */
+    if (!line_flow_geometry(ld, &path, &r, &n)) { flow_repaint(ld, NULL); return; }
     lv_area_t box, was[LUMILANG_FLOW_COUNT_MAX];
-    lv_obj_get_coords(ld->self, &box);
+    s_flow_hooks.box(ld, &box);
     /* All of the painted phase first: placing the new one overwrites the kept discs. */
     const flow_disc_t *disc = line_flow_discs(ld, path, r, n, painted);
     bool had[LUMILANG_FLOW_COUNT_MAX];
@@ -346,27 +339,26 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
         }
         mark->x1 += box.x1; mark->x2 += box.x1;
         mark->y1 += box.y1; mark->y2 += box.y1;
-        lv_obj_invalidate_area(ld->self, mark);
+        flow_repaint(ld, mark);
     }
 }
 
 /* One loop of `loop_ms`, forever (SPEC 9's ambient class never settles); an unchanged loop is no retune. The phase
  * carries over as a fraction of the loop, rounded, not floored: a live value retunes often enough for flooring to lose
  * ~300 ms in 200 retunes (test_flow_continuity.js). `whole` false: the caller repaints the line's own box. @req UI-36 */
+/* @lv-obj-del FH1 line_flow_retime.arm: lv_obj_invalidate -> none */
 static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
 {
     if (loop_ms == ld->x->flow_loop_ms) return;
-    uint32_t phase = ld->x->flow_loop_ms
-        ? (uint32_t) (((uint64_t) ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2)
-                       / ld->x->flow_loop_ms)
-        : 0;
+    _Static_assert(LUMILANG_FLOW_LOOP_MS_MIN <= 46340 && LUMILANG_FLOW_LOOP_MS_MAX <= 46340, "a phase under two loops times a loop must fit uint32");
+    uint32_t phase = ld->x->flow_loop_ms ? (ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2) / ld->x->flow_loop_ms : 0;
     ld->x->flow_loop_ms = loop_ms;
     ld->x->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
     lv_anim_delete(ld, line_flow_anim_exec_cb);
     /* Retuning changes the scale flow_painted_ms is expressed in, so the
      * next frame's erase rectangle would be read off a stale phase. One
      * full invalidate settles it - a retune is a state patch, not a frame. */
-    if (whole) lv_obj_invalidate(ld->self);
+    if (whole) flow_repaint(ld, NULL);
     ld->x->flow_painted_ms = ld->x->flow_phase_ms;
     if (!loop_ms) return;
     lv_anim_t a;
@@ -388,8 +380,8 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms) { line_flow_retime(
 static uint32_t line_flow_loop_for(line_draw_t *ld, int32_t v)
 {
     int32_t span = ld->x->flow_max - ld->x->flow_min;
-    int32_t m = span > 0 ? (int32_t) (((int64_t) (v - ld->x->flow_min) * 1000) / span) : 1000;
-    ld->x->flow_mag = (uint16_t) (m < 0 ? 0 : m > 1000 ? 1000 : m);
+    int32_t m = span <= 0 || v >= ld->x->flow_max ? 1000 : v <= ld->x->flow_min ? 0 : lumim_scale_truncated(1000, v - ld->x->flow_min, span);
+    ld->x->flow_mag = (uint16_t) m;
     return ld->x->flow_mag == 0 ? 0
          : lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, ld->x->flow_mag);
 }

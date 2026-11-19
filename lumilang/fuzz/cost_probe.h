@@ -18,6 +18,8 @@ typedef enum {
     COST_WORK_UNITS,           /* code edges executed, engine and LVGL: a fuzz perf build only, else 0 */
     COST_POOL_BUILT,           /* pool taken (free_size's drop) once drawn, against the screen before */
     COST_POOL_PEAK,            /* the most taken meanwhile, drawing included: the fuzz allocator only, else 0 */
+    COST_HEAP_BUILT,           /* heap held once drawn, against the screen before, where records live: a counted heap only, else 0 */
+    COST_HEAP_PEAK,            /* the most held meanwhile, drawing included */
     COST_POOL_ESTIMATE,        /* budget_check()'s charge for the document */
     COST_NODES,                /* widgets built: the caller's, from lumilang_report_t */
     COST_NODES_ESTIMATE,       /* widgets budget_check() counted */
@@ -39,8 +41,10 @@ typedef enum {
 
 extern const char *const cost_counter_names[COST_COUNTERS];
 
-/* Counts this display's invalidations and flushes from now on. */
+/* Counts this display's invalidations and frames from now on; their bands come through cost_probe_flushed(). */
 void cost_probe_attach(lv_display_t *display);
+/* A band the display's flush sends, from its flush callback: LumiLang's frame sends no flush event. */
+void cost_probe_flushed(const lv_area_t *area);
 /* Starts a measurement: pixel and work counts zeroed, the engine's counters and the pool read. */
 void cost_probe_begin(void);
 /* Ends it: every counter, each the change since cost_probe_begin(). */

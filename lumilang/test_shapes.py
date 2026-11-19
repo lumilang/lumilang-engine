@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @req UI-59 @req UI-104
+# @req UI-59 @req UI-104 @req UI-58
 """A `shapes` group draws what its children draw as ordinary widgets.
 
     python3 lumilang/test_shapes.py [--keep DIR]
@@ -27,6 +27,8 @@ SCENE: a camera group (a solid with a decal and a cast shadow, a box with a box 
 what random state sequences patch it to; a tap reaches the `hit-items` target of the item it lands on, its decals and boxes
 of its own included, and no target on a polyline, a cast shadow or off the scene; the 17th shade ramp draws flat and is logged (UI-104).
 NAMES: in a component, a group's `binding` name is its own only to what is built in the group: a flag the enclosing component passes in and a label built after the group read the state key of that name.
+COPIES: copy i of a repeat of instances reads its own `i` in a param inside its group's runs (a run's `hidden`, a label run's
+text, a derived param in points) and draws what the instances written with each copy's value draw.
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -447,6 +449,26 @@ def scene_ramps(directory):
     check(max(reach) < 70, f"scene: the solids drawn flat spread over {reach} px, not the 17th's one 58 px square")
 
 
+def copy_index(directory):
+    """COPIES: a gauge's runs read its param `v` (a run's hidden, a label run's text, a derived `st` in points); copies of a
+    repeat of three instances passing `8 + i * 3` draw what instances passing 8, 11 and 14 draw (UI-58)."""
+    def ray(x, y, **extra):
+        return dict({"type": "line", "style": {"stroke-color": "fg", "stroke-width": 2}, "points": [[50, 50], [fv.calc(x), fv.calc(y)]]}, **extra)
+    gauge = {"params": {"v": 0, "st": fv.calc("360 / (v - 1)")}, "root": {"type": "shapes", "width": 80, "height": 80, "children": [
+        {"type": "repeat", "count": 5, "as": "k", "children": [ray("50 + 40 * cos(k * st)", "50 + 40 * sin(k * st)")]},
+        {"type": "repeat", "count": 20, "as": "k", "children": [ray("50 + 30 * cos(k * 18)", "50 + 30 * sin(k * 18)", hidden=fv.calc("k >= v - 1"))]},
+        {"type": "repeat", "count": 3, "children": [{"type": "label", "text": fv.calc("i * v"), "at": [50, fv.calc("20 + i * 30")]}]}]}}
+
+    def gauges(values):
+        kids = ([{"type": "repeat", "count": 3, "children": [{"type": "gauge", "id": "g", "v": fv.calc("8 + i * 3")}]}] if values is None
+                else [{"type": "gauge", "id": f"g_{n}", "v": v} for n, v in enumerate(values)])
+        return {"lumilang": 1, "id": "copies", "classes": CLASSES, "components": {"gauge": gauge}, "root": {"type": "row", "children": kids}}
+    copies = render(directory, "copies", gauges(None), {}, "colour")
+    check(copies is not None and copies == render(directory, "copies-written", gauges([8, 11, 14]), {}, "colour"),
+          "copies of a repeat of instances drew other than the instances written with each copy's `v`")
+    check(copies != render(directory, "copies-first", gauges([8, 8, 8]), {}, "colour"), "three gauges of different `v` drew alike")
+
+
 def group_names(directory):
     """NAMES: inside a component, a group's binding `level` is read by what is built in the group's own scope, and by nothing built outside it."""
     cell = {"type": "box", "width": 20, "height": 20, "at": [50, 50]}
@@ -589,6 +611,7 @@ def main():
     as_points(tmp)
     hugged(tmp)
     group_names(tmp)
+    copy_index(tmp)
     scene_patched(tmp, random.Random(104))
     scene_press(tmp)
     scene_ramps(tmp)
