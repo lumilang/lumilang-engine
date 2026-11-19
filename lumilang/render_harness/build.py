@@ -57,7 +57,7 @@ def part_variant(**parts):
 
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
-         epaper=None, records=None, templates=None):
+         epaper=None, records=None, templates=None, label_check=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -69,6 +69,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     """
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
                                              templates=templates)
+    if label_check:
+        variant += "-labels"
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
               + ("-trace" if trace else "") + ("" if meter else "-nometer"))
     # float-cast-overflow: gcc's undefined leaves it out, and a cast past an int's range is UB all the same (B-F04/B-F05)
@@ -93,7 +95,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         HERE / "dither.c",
         HERE / "render_harness.c",
         ROOT / "lumilang" / "fuzz" / "cost_probe.c",   # --counters (MEA-8)
-    ] + harness.theme_sources() + list(extra_srcs) + ([] if sanitize else [ROOT / "panel" / "test" / "lvglcmp" / "cmp_heap.c"])   # a caller's own additions, e.g. an internal tool
+    ] + harness.theme_sources() + list(extra_srcs) + ([HERE / "label_check.c"] if label_check else []) + ([] if sanitize else [ROOT / "panel" / "test" / "lvglcmp" / "cmp_heap.c"])   # a caller's own additions, e.g. an internal tool
     if epaper == 0:   # the 1-bit faces left out as lumilang/ports/esp-idf leaves them, the Hearth cut named instead
         srcs = [source for source in srcs if not source.name.startswith("mono_d_")]
         parts_flags.append("-DLUMILANG_MONO_FACES=0")
@@ -104,7 +106,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san
             + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else [])   # an internal tool's seams (WEB-22)
-            + parts_flags
+            + parts_flags + (["-DLABEL_CHECK=1"] if label_check else [])
             + (["-DLUMILANG_KEY_TRACE=1"] if trace else [])   # every key lumiv_get() finds, counted for --probe (FMT-24)
             + ([] if meter else ["-ULUMILANG_PIXEL_METER"]))   # the engine as a board's image has it, no pixel meter (MEA-8)
 
@@ -123,6 +125,10 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     objs, built = harness.compile_all(units, flags, BUILD / f"obj{suffix}", "render_harness")
     # --counters' heap_built/heap_peak: every byte the engine holds, counted; never under ASan, whose redzones a header would hide
     counted = [] if sanitize else ["-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=strdup"]
+    # @req DES-4
+    # label_check.c steers these two draw calls.
+    if label_check:
+        counted.append("-Wl,--wrap=lv_draw_label,--wrap=lv_draw_dispatch_wait_for_request")
     harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}", "-ldl"] + san + counted)   # -ldl: --split's libcrypto, zlib
     print(f"render_harness{suffix}: {len(objs)} objects, {built} compiled -> "
          f"{exe.relative_to(ROOT)}")
@@ -155,6 +161,7 @@ if __name__ == "__main__":
                     help="build render_harness-trace, whose --probe also counts the keys the renderer reads")
     ap.add_argument("--no-pixel-meter", action="store_true",
                     help="build render_harness-nometer, the engine without the pixel meter, as a board image has it (MEA-8)")
+    ap.add_argument("--label-check", action="store_true", help="build render_harness-labels, whose --label-check names each text's contrast and covered ink (DES-4)")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
-                  epaper=a.epaper, records=a.records, templates=a.templates))
+                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check))

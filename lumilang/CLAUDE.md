@@ -93,6 +93,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
   geometries; other densities are SRV-6's problem — don't over-trust a green
   grade at an unusual density.
+- `labelcheck.py DOC... [--size WxH] [--near]` (`--help`) — names a document's labels that a later draw covers (5 % of the ink or more) or whose tenth-worst pixel is under 3.0:1 against the text colour, measured on pixels drawn by `render_harness/build.py --label-check`; `test_label_check.py` holds its known answers (DES-4).
 - `hit_golden.txt` — lumilang_hit_math.h's answers on a grid (UI-103), written by the test and not committed; `test_hit_golden.py` holds `uihit.py` and lumilang-tools'
   `hitshape.js` to it, and `--write` regenerates it after a change to the C.
 - `glyphcheck.py` — every named glyph exists in the face that draws it, and
