@@ -742,10 +742,10 @@ static void paint_grain_levels(const paint_frame_t *frame, int32_t at, uint32_t 
 {
     const uint32_t first = (uint32_t) at + shift;
     if (frame->grain_plane) {
-        for (int32_t index = 0; index < length; index++) levels[index] = frame->grain_plane[(first + (uint32_t) index) & frame->grain_mask];
-    } else {
-        paint_grain_slots(frame, first, (uint32_t) length, levels);
+        for (int32_t index = 0; index < length; index++) levels[index] = frame->grain_plane[(first + (uint32_t) index) & frame->grain_mask] >> 2;
+        return;
     }
+    paint_grain_slots(frame, first, (uint32_t) length, levels);
     for (int32_t index = 0; index < length; index++) levels[index] >>= 2;
 }
 
