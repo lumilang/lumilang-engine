@@ -1236,8 +1236,8 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
         if (grain && ctx->packed) paint_radial_packed_pairs(out, column, width, &r, pair_last, ctx, dx, &square, &below, &step, &root);
         else
 #endif
-        if (grain) paint_radial_pairs(out, column, width, &r, pair_last, base, stride, ctx, true, dx, &square, &below, &step, &root);   /* the hot loop stays one kind a copy */
-        else paint_radial_pairs(out, column, width, &r, pair_last, base, stride, ctx, false, dx, &square, &below, &step, &root);
+        if (grain) paint_radial_pairs(out, column, width, &r, pair_last, base, 3, ctx, true, dx, &square, &below, &step, &root);   /* the hot loop stays one kind a copy; the stride is a constant in each */
+        else paint_radial_pairs(out, column, width, &r, pair_last, base, 4, ctx, false, dx, &square, &below, &step, &root);
         dx = 2 * r - (width - 1);
     }
     for (; r <= r_last; r++, dx += 2) {   /* after the pairs: the centre column and what is left */
