@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @req UI-134
-"""The paint kernel's one transient block (a horizontal ramp's four rows, width x 8 B, made once a draw and kept for the rows of its dither passes) may be refused.
+"""The paint kernel's transient blocks may be refused: a horizontal ramp's four rows (width x 8 B, made once a draw and kept for the rows of its
+dither passes) and a grain's noise plane with the colours of its tails (3 << bits B, bits = 9 to 11 by the box's width).
 
     python3 lumilang/test_paint_alloc.py [--keep DIR]
 
@@ -8,7 +9,7 @@ Builds render_harness-lvfail (lumilang/render_harness/lvfail.c linked with --wra
 1280x720 renders a horizontal ramp whose height a state array steps through 32 values, in 4-line bands (thousands of draws):
 FAIL_REFUSED the block's size is refused every time: the final picture is the PNG of the normal run (the exact
 per-pixel path), and the number refused equals the number of blocks the normal run asked for; FREED every block asked for is
-given back by the end (live 0), and the run asked for at least 1000.
+given back by the end (live 0), and the run asked for at least 1000 (the plane's run, 100).
 """
 import argparse
 import json
@@ -43,6 +44,16 @@ def document(path):
            "style": {"background-color": "#102040", "gradient-to": "#a0c0ff", "gradient-direction": "to-right", "fill-dither": True}}
     path.write_text(json.dumps({"lumilang": 1, "id": "alloc", "root": {"type": "box", "width": "fill", "height": "fill",
                                 "style": {"background-color": "#04060b"}, "children": [box]}}))
+
+
+def grain_document(path):
+    """A flat fill and a radial fill with grain, both as wide as the page: each draw of a band takes a plane."""
+    flat = {"type": "box", "at": [0, 0], "width": "100%", "height": "{(20 + v)*1%}",
+            "style": {"background-color": "#102040", "fill-grain": 3, "fill-dither": True, "fill-seed": 5}}
+    radial = {"type": "box", "at": [0, "{(40 + v)*1%}"], "width": "100%", "height": "{(30 + v)*1%}",
+              "style": {"background-color": "#40a060", "gradient-to": "#04060b", "gradient-shape": "radial", "fill-grain": 2, "fill-dither": True, "fill-seed": 7}}
+    path.write_text(json.dumps({"lumilang": 1, "id": "alloc-grain", "root": {"type": "box", "width": "fill", "height": "fill",
+                                "style": {"background-color": "#04060b"}, "children": [flat, radial]}}))
 
 
 def run(doc, state, size, dpi, out, env):
@@ -80,6 +91,30 @@ def check(size, dpi, keep):
             (Path(keep) / f"alloc-{size}.png").write_bytes(refused.read_bytes())
 
 
+def check_grain(size, dpi, keep):
+    width = int(size.split("x")[0])
+    block = 3 << (9 if width <= 512 else 10 if width <= 1024 else 11)   # the plane and its tails: 1 + 2 bytes an entry
+    with tempfile.TemporaryDirectory() as scratch:
+        scratch = Path(scratch)
+        doc, state = scratch / "g.lumi.json", scratch / "s.json"
+        grain_document(doc)
+        state.write_text(json.dumps([{"v": step} for step in range(0, 32, 2)]))
+        normal, refused = scratch / "normal.png", scratch / "refused.png"
+        counted = run(doc, state, size, dpi, normal, {"LUMILANG_TEST_LV_WATCH_SIZE": str(block)})
+        refusing = run(doc, state, size, dpi, refused, {"LUMILANG_TEST_LV_FAIL_SIZE": str(block)})
+        print(f"{size}: grain planes of {block} B: normal asked {counted.get('asked')} given back all: live {counted.get('live')}; refused run failed {refusing.get('failed')}")
+        if not counted.get("asked", 0) >= 100:
+            fail(f"{size}: the run asked for {counted.get('asked')} planes of {block} B, under 100")
+        if counted.get("live") != 0:
+            fail(f"{size}: {counted.get('live')} planes of {block} B still held at exit")
+        if refusing.get("failed") != counted.get("asked"):
+            fail(f"{size}: {refusing.get('failed')} refused against {counted.get('asked')} asked")
+        if not normal.exists() or not refused.exists() or normal.read_bytes() != refused.read_bytes():
+            fail(f"{size}: the picture with the planes refused is not the normal picture (the computed grain is the plane's)")
+        if keep:
+            (Path(keep) / f"alloc-grain-{size}.png").write_bytes(refused.read_bytes())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep")
@@ -89,6 +124,8 @@ def main():
         make()
     check("480x480", 150, args.keep)
     check("1280x720", 294, args.keep)
+    check_grain("480x480", 150, args.keep)
+    check_grain("1280x720", 294, args.keep)
     print("test_paint_alloc:", "FAIL" if FAILS else "ok")
     return 1 if FAILS else 0
 
