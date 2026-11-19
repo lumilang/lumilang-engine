@@ -350,6 +350,8 @@ const char *lumilang_ground_said(void);
  * truncating rather than overrunning: a state built from an SSID or a version must still parse. */
 void lumilang_json_escape(char *out, size_t n, const char *in);
 
+#include "lumilang_framebench.h"
+
 #if LUMILANG_DEBUG_HOOKS   /* an internal tool's module (PANEL_DEBUG_MODULES, lumilang-mcp's debug/) reaches every group */
 #include "lumilang_assets.h"
 #include "lumilang_colors.h"

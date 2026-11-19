@@ -1119,7 +1119,12 @@ static void tree_layout_twice(bool root_against_screen)
 }
 
 /* @cost O(nodes x depth) per layout; as tree_layout_twice */
-static void tree_layout_all(void) { tree_layout_twice(true); }
+static void tree_layout_all(void)
+{
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_LAYOUT_BEGIN, 0, NULL);
+    tree_layout_twice(true);
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_LAYOUT_END, 0, NULL);
+}
 
 static void tree_area(const tree_node_t *r, lv_area_t *a)
 {

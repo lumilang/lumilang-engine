@@ -111,6 +111,10 @@ endif()
 if(PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_DEBUG_HOOKS=1)
 endif()
+# @req MEA-12. The frame-timing stamps of lumilang_framebench.h are live only where plugc passes -DPANEL_FRAMEBENCH=<module>; PUBLIC, so the panel sees the same header.
+if(PANEL_FRAMEBENCH)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_FRAMEBENCH=1)
+endif()
 # @req LAB-13. The tree dump and TREE's answer, PUBLIC so ctrl_channel.c sees it; lumilangdump reads the dump, so it implies it.
 if(PANEL_TREE_DUMP OR PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_TREE_DUMP=1)
