@@ -262,6 +262,7 @@ static bool tree_refr_whole_screen(const lv_display_t *d)
 /* @cost O(spins) per band; spins = the turns until the port reports its flush done, where it gave no wait callback; bounded: the port ends its flush from an interrupt or a task */
 static void tree_refr_wait(lv_display_t *d)
 {
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_WAIT_BEGIN, d->flushing, NULL);
     if (d->flush_wait_cb) {
         if (d->flushing) {
             d->flush_wait_cb(d);
@@ -271,6 +272,7 @@ static void tree_refr_wait(lv_display_t *d)
         while (d->flushing) {}
     }
     d->flushing_last = 0;
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_WAIT_END, 0, NULL);
 }
 
 /* The display's layer made ready for one band: refr_area()'s and refr_configured_layer()'s set-up of lv_refr.c. */
@@ -291,6 +293,16 @@ static lv_layer_t *tree_refr_layer(lv_display_t *d, const lv_area_t *band, int32
     return layer;
 }
 
+#if LUMILANG_FRAMEBENCH
+/* @cost O(tasks) per band; tasks <= the draw tasks one band queues, which the dispatch loop right after drains */
+static uint32_t frame_tasks_queued(const lv_layer_t *layer)
+{
+    uint32_t queued = 0;
+    for (const lv_draw_task_t *task = layer->draw_task_head; task; task = task->next) queued++;
+    return queued;
+}
+#endif
+
 /* A drawn band handed to the port: draw_buf_flush() and call_flush_cb() of lv_refr.c. The flush callback gets what
  * LVGL hands it (the area moved by the display's offset, the buffer's start, whether it is the frame's last), so a
  * port that turns the area and the pixels there (panel_rotation.c) needs nothing more. */
@@ -304,7 +316,9 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
     d->flushing_last = last;
     lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
     PIXEL_METER_FLUSHED(&offset);
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_FLUSH_BEGIN, last, &offset);
     if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_FLUSH_END, 0, NULL);
     if (double_buffered && (d->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || last))
         d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
 }
@@ -352,6 +366,7 @@ static void ground_words(lv_layer_t *layer)
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw and layers_draw; bounded: layers <= LUMILANG_LAYERS */
 static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last, const tree_refr_t *f, uint16_t hider)
 {
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_BAND_BEGIN, 0, band);
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
     if (!f->covered) {
@@ -366,10 +381,12 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     }
     if (s_layers.drawn) layers_draw(layer);
     layer->all_tasks_added = true;
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_DISPATCH_BEGIN, frame_tasks_queued(layer), NULL);
     while (layer->draw_task_head) {
         lv_draw_dispatch_wait_for_request();
         lv_draw_dispatch();
     }
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_DISPATCH_END, 0, NULL);
     tree_refr_flush(d, layer, band, last);
 }
 
@@ -441,6 +458,7 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 /* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band and tree_hider */
 static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, const lv_area_t *area, bool last)
 {
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_AREA, 0, area);
     uint16_t hider = f->covered || !tree_active() ? TREE_NONE : tree_hider(area);   /* hides each band; the root: all of it draws */
     if (hider == TREE_NONE && !f->covered && !f->grounded) {
         lv_draw_rect_dsc_init(&f->ground);
@@ -567,6 +585,7 @@ static bool tree_frame_records(lv_display_t *d)
 static void refresh_frame_cb(lv_timer_t *timer)
 {
     lv_display_t *display = lv_timer_get_user_data(timer);
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_BEGIN, 0, NULL);
     lv_timer_pause(timer);
     lv_refr_set_disp_refreshing(display);
     if (lv_display_send_event(display, LV_EVENT_REFR_START, NULL) == LV_RESULT_INVALID) return;
@@ -576,6 +595,7 @@ static void refresh_frame_cb(lv_timer_t *timer)
     lv_draw_sw_mask_age();
 #endif
     lv_display_send_event(display, LV_EVENT_REFR_READY, NULL);
+    LUMILANG_FRAME_STAMP(LUMILANG_FRAME_END, 0, NULL);
 }
 
 /* The display's frame LumiLang's from the first screen it shows, records or ground: its timer runs refresh_frame_cb. */

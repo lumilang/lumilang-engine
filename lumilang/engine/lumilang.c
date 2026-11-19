@@ -744,6 +744,9 @@ static lumilang_err_t build_screen(const parsed_t *p, lumilang_report_t *report)
 #if LUMILANG_DEBUG_HOOKS
 void (*lumilang_built_hook)(void) = NULL;
 #endif
+#if LUMILANG_FRAMEBENCH
+void (*lumilang_frame_hook)(lumilang_frame_point_t point, uint32_t value, const void *area) = NULL;
+#endif
 
 /* Called once the screen's tree is built and shown. The records read their ids out of the document, so THE DOCUMENT MUST OUTLIVE THE CALL. */
 /* @lv-obj-del FU1 track_screen.arm: lv_obj_set_user_data -> none */
