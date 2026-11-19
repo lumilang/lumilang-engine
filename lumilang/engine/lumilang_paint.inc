@@ -399,17 +399,23 @@ static int32_t paint_rows(lv_layer_t *layer, paint_frame_t *frame, const rast_ta
 }
 
 /* What a draw takes from the pool and gives back at its end: the glow's coverage row, the kept row or the four kept rows of a
- * ramp across, one row to make a blended row at once, a radial ramp's table. Each may be refused: the rows are then drawn
- * the plain way. */
-typedef struct { lv_opa_t *glow; uint16_t *kept, *whole; void *radial; bool kept_all; } paint_scratch_t;
+ * ramp across, one row to make a blended row at once, a radial ramp's table, a grain's noise plane. Each may be refused: the rows
+ * are then drawn the plain way, the same pixels. */
+typedef struct { lv_opa_t *glow; uint16_t *kept, *whole; void *radial, *plane; bool kept_all; } paint_scratch_t;
 
-/* The radial ramp's table of the roots this clip reaches, where one pays: colours made once a draw, not a pixel. */
-/* @cost O(roots) per draw */
-static void paint_scratch_radial(paint_scratch_t *scratch, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box)
+/* The draw's tables: the grain's noise plane, where the draw's pixels pay for it (with the colours of its tails, a copy a row, where rows are made of
+ * them: a radial table's or a flat fill's), and the radial ramp's table of the roots this clip reaches, where one pays and the grain has its plane:
+ * colours made once a draw, not a pixel. A radial grain table pays at any size: its rows without the plane cost three times as much. */
+/* @cost O(roots + entries) per draw; entries <= 2048 */
+static void paint_scratch_tables(paint_scratch_t *scratch, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, bool radial)
 {
     const int32_t x1 = target->clip.x1 - box->x1, y1 = target->clip.y1 - box->y1, x2 = target->clip.x2 - box->x1, y2 = target->clip.y2 - box->y1;
-    int32_t lo, roots = paint_radial_roots(frame, x1, y1, x2, y2, &lo);
-    if (roots && (scratch->radial = lv_malloc(paint_radial_bytes(frame, roots)))) paint_radial_open(frame, scratch->radial, lo, roots, x1, y1, x2, y2);
+    int32_t first_root = 0, roots = radial ? paint_radial_roots(frame, x1, y1, x2, y2, &first_root) : 0;
+    const bool tails = roots || (frame->recipe->ramp == PAINT_RAMP_FLAT && frame->level_key != PAINT_LEVEL_OFF);
+    if (paint_grain_wanted(frame, roots ? INT32_MAX : (x2 - x1 + 1) * (y2 - y1 + 1)) && (scratch->plane = lv_malloc(paint_grain_bytes(frame, tails))))
+        paint_grain_open(frame, scratch->plane, tails);
+    if (roots && !(frame->recipe->grain && !frame->grain_tails) && (scratch->radial = lv_malloc(paint_radial_bytes(frame, roots))))
+        paint_radial_open(frame, scratch->radial, first_root, roots, x1, y1, x2, y2);
 }
 
 /* The rows the draw makes at once: the kept row(s) of a ramp across, or the row of a blended draw. */
@@ -432,7 +438,8 @@ static void paint_scratch_open(paint_scratch_t *scratch, paint_frame_t *frame, c
     scratch->glow = recipe->light.glow ? lv_malloc((size_t) full_count) : NULL;
     *blend = paint_cover_opacity(recipe, scratch->glow, opacity);
     paint_scratch_rows(scratch, recipe, direct, full_count, *blend);
-    if (recipe->ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS))) paint_scratch_radial(scratch, frame, target, box);
+    const bool radial = recipe->ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
+    if (radial || recipe->grain) paint_scratch_tables(scratch, frame, target, box, radial);
 }
 
 static void paint_scratch_close(paint_scratch_t *scratch)
@@ -441,6 +448,7 @@ static void paint_scratch_close(paint_scratch_t *scratch)
     if (scratch->kept) lv_free(scratch->kept);
     if (scratch->whole) lv_free(scratch->whole);
     if (scratch->radial) lv_free(scratch->radial);
+    if (scratch->plane) lv_free(scratch->plane);
 }
 
 /* `paint` over `box`, in the band the layer holds; rounded under LVGL's own corner mask by `radius`. A node's fill and
