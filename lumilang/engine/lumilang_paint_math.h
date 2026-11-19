@@ -757,7 +757,7 @@ static void paint_moving_row(const paint_frame_t *frame, int32_t column, int32_t
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
         paint_ramp_chunk(frame, at, row, length, ramp);
-        if (!frame->recipe->grain) memset(noise, 0, (size_t) length);
+        if (!frame->recipe->grain) memset(noise, 0, (size_t) (length > 0 ? length : 0));   /* the bound keeps -O2's range analysis from a negative size */
         else if (!inks) paint_grain_levels(frame, at, shift, length, noise);
         for (int32_t index = 0; inks && frame->recipe->grain && index < length; index++, across += PAINT_HASH_FIRST)
             noise[index] = (uint8_t) paint_noise_byte(across ^ second);
