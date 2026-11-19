@@ -11,8 +11,10 @@ frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUN
 input's, shapes group's, line's and polygon's ground as it paints a box's, where the kind draws nothing over it, and its
 `gradient-to` ramps a bar's or slider's value fill only where the class states no fill key. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
 than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks, and each middle stop it drops is named and counted. REFUSE: a key out of range is refused by
-lumilangcheck. Needs `python3 lumilang/render_harness/build.py`.
+lumilangcheck. GROUNDS: a translucent flat fill or down ramp over white, near-white and black is the nearest-level mix of its opaque pixels and the ground's. SWAPPED: a board taking
+its pixels byte-swapped draws a translucent fill as a plain one does. Needs `python3 lumilang/render_harness/build.py`.
 """
+from functools import lru_cache
 from pathlib import Path
 import argparse
 import json
@@ -236,6 +238,55 @@ def translucent(scratch):
                 fail(f"a 62 % {name} ramp {direction} has a mean error of {bias:+.3f} level over its ground")
 
 
+GROUNDS = {"white": "#ffffff", "near-white": "#fffff7", "black": "#000000"}   # RGB565 0xFFFF, 0xFFFE, 0x0000
+TRANSLUCENT_FILLS = {"flat": {"background-color": "#2060ff", "fill-dither": False},
+                     "down ramp": {"background-color": "#102040", "gradient-to": "#f0d060", "gradient-direction": "to-bottom", "fill-dither": False}}
+
+
+@lru_cache(maxsize=None)
+def nearest_mix(front, under, weight):
+    """The RGB of 5-6-5 levels `front` mixed into `under` by weight / 32 at the nearest level (a half goes up), widened as a panel does."""
+    mixed = []
+    for channel, bits in enumerate((5, 6, 5)):
+        shift = 8 - bits
+        level = ((front[channel] >> shift) * weight + (under[channel] >> shift) * (32 - weight) + 16) >> 5
+        mixed.append(level << shift | level >> (bits - shift))
+    return tuple(mixed)
+
+
+def over_ground(ground, fill, opacity):
+    """A fill that covers the picture over a ground of its own colour, at `opacity` per cent."""
+    look = {**fill, "background-opacity": opacity} if opacity < 100 else fill
+    return {"lumilang": 1, "id": "w", "classes": {"g": {"background-color": ground}, "f": look},
+            "root": box("g", "fill", "fill", children=[box("f", "100%", "100%")])}
+
+
+def translucent_grounds(scratch):
+    """A row of pixels equal to the four before it is mixed once and copied: a ground of repeated white words is a row like any other."""
+    size = 240
+    for ground_name, ground in GROUNDS.items():
+        draw(scratch, {"lumilang": 1, "id": "w", "classes": {"g": {"background-color": ground}}, "root": box("g", "fill", "fill")}, "under", f"{size}x{size}")
+        under = png_rgb(scratch / "under.png", size, size)
+        for fill_name, fill in TRANSLUCENT_FILLS.items():
+            draw(scratch, over_ground(ground, fill, 100), "front", f"{size}x{size}")
+            front = png_rgb(scratch / "front.png", size, size)
+            for opacity in (25, 50, 75):
+                draw(scratch, over_ground(ground, fill, opacity), "mixed", f"{size}x{size}")
+                got = png_rgb(scratch / "mixed.png", size, size)
+                wrong = sum(tuple(got[at:at + 3]) != nearest_mix(tuple(front[at:at + 3]), tuple(under[at:at + 3]), opacity * 32 // 100) for at in range(0, len(got), 3))
+                if wrong:
+                    fail(f"a {opacity} % {fill_name} fill over a {ground_name} ground has {wrong} of {size * size} pixels off the nearest-level mix")
+
+
+def swapped(scratch):
+    """A translucent fill under no corner mask is drawn alike on a board that takes its pixels byte-swapped and one that does not."""
+    for fill_name, fill in {**TRANSLUCENT_FILLS, "plain ramp": {"background-color": "#102040", "gradient-to": "#f0d060", "gradient-direction": "to-bottom"}}.items():
+        for ground in ("#c66142", GROUNDS["white"]):
+            doc = over_ground(ground, fill, 62)
+            if draw(scratch, doc, "plain565", "240x240", "--color", "rgb565") != draw(scratch, doc, "swapped565", "240x240", "--color", "rgb565s"):
+                fail(f"a 62 % {fill_name} fill over {ground} draws differently on a byte-swapped board")
+
+
 def inks_of(scratch, doc):
     out = draw(scratch, doc, "mono", "240x240", "--theme-display", "mono", "--color", "i1")
     rgb = png_rgb(scratch / "mono.png", 240, 240)
@@ -362,7 +413,7 @@ def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, levels, mono, refused):
+        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, translucent_grounds, swapped, levels, mono, refused):
             step(scratch)
     print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0

@@ -87,7 +87,7 @@ __attribute__((noinline)) static void paint_blend_four(uint16_t *destination, co
     int32_t repeats = 0;   /* of the row's first eight words, those equal to the word four pixels back */
     for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++) repeats += words[word] == words[word - 2];
     if (repeats >= 3) {
-        uint32_t under_a = ~0U, over_a = 0, under_b = ~0U, over_b = 0;   /* the words four pixels back, as they were, and as mixed */
+        uint32_t under_a = ~words[0], over_a = 0, under_b = ~words[1], over_b = 0;   /* the words four pixels back, as they were, and as mixed: the first misses, white included */
         for (; index + 4 <= count; index += 4, words += 2) {
             const uint32_t first_word = words[0], second_word = words[1];
             if (first_word != under_a) {
@@ -136,7 +136,7 @@ static int32_t paint_blend_row_memo(uint16_t *destination, const uint16_t *fresh
     const uint32_t rest = 32 - weight;
     paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
     const uint32_t threshold_first = thresholds[index & 3], threshold_second = thresholds[(index + 1) & 3], threshold_third = thresholds[(index + 2) & 3], threshold_fourth = thresholds[(index + 3) & 3];
-    uint32_t under_a = ~0U, over_a = 0, from_a = 0, under_b = ~0U, over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours */
+    uint32_t under_a = ~words[0], over_a = 0, from_a = 0, under_b = ~words[1], over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours; the first misses */
     for (; index + 4 <= count; index += 4, words += 2) {
         const uint32_t first_word = words[0], second_word = words[1];
         const uint32_t first_colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, second_colours = fresh[index + 2] | (uint32_t) fresh[index + 3] << 16;
@@ -179,7 +179,7 @@ __attribute__((noinline)) static void paint_blend_row(uint16_t *destination, con
     }
 }
 
-/* One weight for the row, and no dither. */
+/* One weight for the row; the threshold is the middle of a level, or ordered under a dither. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_blend_plain(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, int32_t count, lv_opa_t opacity,
                               bool ordered, int32_t x, int32_t y)
@@ -232,10 +232,10 @@ static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, in
 /* The panel takes its pixels byte-swapped: each is swapped, mixed, swapped back. */
 /* @cost O(count) per call; count <= 800 */
 static void paint_blend_swapped(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
-                                lv_opa_t opacity, int32_t x, int32_t y)
+                                lv_opa_t opacity, bool ordered, int32_t x, int32_t y)
 {
-    uint32_t dither[4] = { 0, 0, 0, 0 };   /* the row's ordered dither at each column phase */
-    for (int32_t phase = 0; cover && phase < 4; phase++) dither[phase] = (PAINT_BAYER[((y & 3) << 2) + phase] * 2u + 1u) * 0x200801U;
+    uint32_t dither[4] = { 16U * 0x200801U, 16U * 0x200801U, 16U * 0x200801U, 16U * 0x200801U };   /* the row's threshold at each column phase: the middle of a level, as the plain rows, or ordered */
+    for (int32_t phase = 0; (cover || ordered) && phase < 4; phase++) dither[phase] = (PAINT_BAYER[((y & 3) << 2) + phase] * 2u + 1u) * 0x200801U;
     for (int32_t index = 0; index < count; index++) {
         lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
         if (alpha <= LV_OPA_MIN) continue;
@@ -252,7 +252,7 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t re
 {
     uint32_t phases[4] = { 0, 0, 0, 0 };   /* four colours repeating: spread once, not at every pixel */
     for (int32_t phase = 0; repeat == 3 && phase < 4; phase++) phases[phase] = rast_spread(fresh[(first + phase) & 3]);
-    if (swap) paint_blend_swapped(destination, fresh, repeat, first, cover, count, opacity, x, y);
+    if (swap) paint_blend_swapped(destination, fresh, repeat, first, cover, count, opacity, ordered, x, y);
     else if (cover) paint_blend_covered(destination, fresh, repeat, first, cover, count, opacity, x, y, phases);
     else paint_blend_plain(destination, fresh, repeat, first, count, opacity, ordered, x, y);
 }
