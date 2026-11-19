@@ -1073,6 +1073,7 @@ static void at_refused(ctx_t *c)
 
 /* The keypad's focus lives in lumilang_focus.inc, which comes after the sheets it reads. */
 
+#if LUMILANG_LAZY
 static void (*s_reach_after)(void);
 static bool s_reach_pending;
 
@@ -1099,6 +1100,7 @@ static void reach(lumiv_t node)
     const char *id = lumis_document_id(node, &len);
     if (id && len && s_reach_hook(id, len)) reach_due();
 }
+#endif
 
 /* What a `type` the schema does not know leaves beside its placeholder: the warning that names it and the report's
  * count. tree_placeholder_read() files it here. */

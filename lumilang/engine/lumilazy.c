@@ -356,6 +356,12 @@ lumilang_err_t lumilazy_load(const lumibundle_t *b, const char *state_json, cons
 {
     lumilazy_close();
     if (!b || !report) return LUMILANG_ERR_INVALID_ARG;
+#if defined(LUMILANG_LAZY) && !LUMILANG_LAZY
+    if (config && config->lazy) {   /* no reach hook in this build: a screen would never be joined, and draw empty */
+        LUMILANG_LOG(E, TAG, "lazy loading needs LUMILANG_LAZY=1; this build compiled the reach hook out");
+        return LUMILANG_ERR_NOT_SUPPORTED;
+    }
+#endif
     s_lazy.b = b;
     s_lazy.config = config ? *config : (lumilazy_config_t) { 0 };
     if (!(s_lazy.head = decoded(entry_named("doc/head"), &s_lazy.head_len)) || !read_index()) {

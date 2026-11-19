@@ -2121,8 +2121,13 @@ const luminode_doc_t *lumilang_state_up(void) { return s_doc_owned ? s_state_own
 
 void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*after)(void))
 {
+#if LUMILANG_LAZY
     s_reach_hook = reached;
     s_reach_after = after;
+#else
+    (void) reached;
+    (void) after;
+#endif
 }
 
 /* Last: it drives the patch pass defined above; an earlier part reaches it through lumilang_internal.h. */

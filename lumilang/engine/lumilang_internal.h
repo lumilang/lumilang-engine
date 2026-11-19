@@ -87,8 +87,17 @@ static inline void *lumilang_mem_zero(size_t k, size_t n)
 #define lumilang_trim(p, n)    luminode_mem((p), (n), false)
 
 /* lumilazy.h's hooks (lumilang.c): told the id of every document-scope node a build builds, run after that build when it
- * asked, and set while a split document's grown version is adopted. @req FMT-15 */
+ * asked, and set while a split document's grown version is adopted. LUMILANG_LAZY 0 (the esp-idf port, until DEV-36)
+ * leaves the hook out, and lumilazy.c then loads nothing. @req FMT-15 */
+#ifndef LUMILANG_LAZY
+#define LUMILANG_LAZY 1
+#endif
+#if LUMILANG_LAZY
 static bool (*s_reach_hook)(const char *id, unsigned len);
+#else
+#define s_reach_hook 0
+#define reach(node) ((void) (node))
+#endif
 static bool s_grown;
 
 /* --------------------------------------------------------- a value ------- */
