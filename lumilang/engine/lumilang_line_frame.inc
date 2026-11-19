@@ -227,8 +227,7 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), NULL), NULL);
 }
 
-/* The `repeat` instance the line was built in put into `c` (none outside one); what repeat_scope_swap() takes to
- * leave it. A later patch reads the line's binding names in that instance. @req UI-51 */
+/* The `repeat` instance the line was built in put into `c` for its binding names; `total` is 0 there. @req UI-51 */
 static repeat_scope_t line_scope_enter(const line_draw_t *ld, ctx_t *c)
 {
     repeat_scope_t scope = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };

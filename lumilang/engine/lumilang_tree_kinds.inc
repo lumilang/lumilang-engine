@@ -795,9 +795,7 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes, b
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
     bool parked = lumiv_ok(turn) && lumiv_eased(turn) && !tree_shown_up(at);   /* motion: a hidden part's entries are not read (gate_park()), so its sweep starts as it shows */
     if (line->turns && !lumiv_is_num(turn) && !parked) {   /* motion: one reading no state turns to where it stood */
-        repeat_scope_t scope = line_scope_enter(line, c);
-        float degrees = (float) rotate_value(c, turn, c->repeat_i, c->repeat_total, NULL);
-        repeat_scope_swap(c, &scope);
+        float degrees = (float) rotate_value(c, turn, repeat_i_of(c), repeat_total_of(c), NULL);   /* hazard: line_scope_enter() would zero `total` */
         line_rotate_set(line, degrees, &moved);
     }
     lumiv_t magnitude = line->flow_active ? lumiv_get(P(c, node, LUMIK_MOTION), LUMIK_VALUE) : lumiv_none();
