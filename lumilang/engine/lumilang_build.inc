@@ -860,10 +860,6 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     return s;
 }
 
-/* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of
- * many - an `each` LIST item (`scope`) or a `repeat` instance (`in_repeat`,
- * UI-51), `scope.d` winning if somehow both are set. Pulled out of build()
- * to hold its own complexity down (complexcheck). @req UI-51 */
 /* The id a number is added to: an instance root's, else `idv` in its scope (UI-58), into `full` when composed. */
 static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *full, size_t cap, unsigned *len)
 {
@@ -878,6 +874,7 @@ static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *
     return full;
 }
 
+/* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of many: an `each` item or a `repeat` instance. @req UI-51 */
 /* @cost O(1) per instance; bounded: a scoped name */
 static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root)
 {
@@ -941,7 +938,7 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
 
 /* LumiLang's card, which every row, col, box and spacer starts from: the gap between its children, and the radius, border,
  * padding and scrollbar a placeholder keeps; theme_text is a line's dump colour. The lengths follow the screen's longer
- * side. @req CAP-1 @req UI-163 */
+ * side in document px. @req CAP-1 @req UI-163 */
 static struct { lv_color_t theme_text, card_bar; int16_t gap, card_radius; uint8_t card_border, card_pad, card_bar_opa; } s_box = {
     .theme_text = LV_COLOR_MAKE(0x21, 0x21, 0x21), .card_bar = LV_COLOR_MAKE(0x9E, 0x9E, 0x9E), .card_bar_opa = LV_OPA_40,
 };
@@ -949,11 +946,11 @@ static struct { lv_color_t theme_text, card_bar; int16_t gap, card_radius; uint8
 /* @lv-obj-del CV1 box_look_made: lv_obj_create lv_obj_delete lv_obj_report_style_change lv_obj_get_style_text_color -> card_values_set */
 /* @lv-obj-del CV1 box_look_made: lv_obj_get_style_radius lv_obj_get_style_border_width lv_obj_get_style_pad_top -> card_values_set */
 /* @lv-obj-del CV1 box_look_made: lv_obj_get_style_bg_color lv_obj_get_style_bg_opa -> card_values_set */
-/* The card's lengths for this screen: up to 320 px, under 720 px, and larger. */
+/* The class counts document px: the glass is twice that at density 2 and would pick a larger class. @req WEB-20 */
 static void card_values_set(void)
 {
     static const uint8_t RADIUS[3] = { 7, 7, 10 }, PAD[3] = { 13, 16, 20 }, GAP[3] = { 8, 10, 11 };
-    int32_t longer = LV_MAX(surface_width(), surface_height());
+    int32_t longer = LUMILANG_UNPX(LV_MAX(surface_width(), surface_height()));
     int size = longer <= 320 ? 0 : longer < 720 ? 1 : 2;
     s_box.card_radius = (int16_t) LUMILANG_PX(RADIUS[size]);
     s_box.card_border = (uint8_t) LUMILANG_PX(2);
