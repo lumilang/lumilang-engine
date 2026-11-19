@@ -707,8 +707,6 @@ static void pack_points(luminode_stream_t *b, const frame_t *f)
 
 unsigned luminode_duplicates_refused;
 
-static int decode(const char *p, unsigned len, char *buf, size_t cap);
-
 static const char *member_text(const luminode_doc_t *d, const member_t *m)
 {
     return *m & MEMBER_KNOWN ? lumilang_key_name((int) (*m & 0xFFFFu)) : luminode_pool_at(d, (uint16_t) *m);
@@ -759,10 +757,10 @@ static void member_add(luminode_stream_t *b, const char *p, unsigned n)
     uint16_t off = b->key_pool;
     if (b->key_esc) {
         if (!(text = mem(b, NULL, n + 1u))) return;
-        int len = decode(p, n, text, n + 1u);
-        if (len < 0) { free(text); fail(b, LUMINODE_E_SYNTAX); return; }
+        int decoded = luminode_decode(p, n, text, n + 1u);
+        if (decoded < 0) { free(text); fail(b, LUMINODE_E_SYNTAX); return; }
         p = text;
-        n = (unsigned) len;
+        n = (unsigned) decoded;
         if ((id = lumilang_key_id(p, n)) == LUMIK_UNKNOWN && !pool_ref(b, p, n, &off)) { free(text); return; }
     }
     member_t m = id != LUMIK_UNKNOWN ? MEMBER_KNOWN | (uint32_t) id : off;
@@ -862,8 +860,8 @@ static void on_string(luminode_stream_t *b, const char *p, unsigned n)
     if (value_string(b, p, n)) {
         char text[256];   /* decoded, so the compile reads it from the pool as it is: no escape left to undo */
         bool escaped = memchr(p, '\\', n) != NULL;
-        int m = escaped ? decode(p, n, text, sizeof text) : -1;
-        program_set(b, value_begin(b), m >= 0 ? text : p, m >= 0 ? (unsigned) m : n, escaped && m < 0 ? LUMINODE_F_ESCAPED : 0u);
+        int decoded = escaped ? luminode_decode(p, n, text, sizeof text) : -1;
+        program_set(b, value_begin(b), decoded >= 0 ? text : p, decoded >= 0 ? (unsigned) decoded : n, escaped && decoded < 0 ? LUMINODE_F_ESCAPED : 0u);
         return;
     }
     uint16_t h = value_begin(b), off;
@@ -1752,36 +1750,36 @@ static int escape_hex(const char *text, unsigned left, unsigned *used, char *utf
     return utf8(point, utf);
 }
 
-static int decode(const char *p, unsigned len, char *buf, size_t cap)
+int luminode_decode(const char *span, unsigned length, char *buffer, size_t room)
 {
     unsigned i = 0;
     size_t o = 0;
-    if (cap == 0) return -1;
+    if (room == 0) return -1;
 
-    while (i < len) {
-        if (p[i] != '\\') {
-            if (o + 1 >= cap) return -1;
-            buf[o++] = p[i++];
+    while (i < length) {
+        if (span[i] != '\\') {
+            if (o + 1 >= room) return -1;
+            buffer[o++] = span[i++];
             continue;
         }
-        if (i + 1 >= len) return -1;
-        char e = p[i + 1];
+        if (i + 1 >= length) return -1;
+        char kind = span[i + 1];
         i += 2;
-        if (e == 'u') {
+        if (kind == 'u') {
             char utf[4];
             unsigned used = 0;
-            int made = escape_hex(p + i, len - i, &used, utf);
-            if (!made || o + (size_t) made >= cap) return -1;
-            memcpy(buf + o, utf, (size_t) made);
+            int made = escape_hex(span + i, length - i, &used, utf);
+            if (!made || o + (size_t) made >= room) return -1;
+            memcpy(buffer + o, utf, (size_t) made);
             o += (size_t) made;
             i += used;
             continue;
         }
-        int literal = escape_simple(e);
-        if (literal < 0 || o + 1 >= cap) return -1;
-        buf[o++] = (char) literal;
+        int literal = escape_simple(kind);
+        if (literal < 0 || o + 1 >= room) return -1;
+        buffer[o++] = (char) literal;
     }
-    buf[o] = 0;
+    buffer[o] = 0;
     return (int) o;
 }
 
@@ -1813,7 +1811,7 @@ int luminode_str_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap
     if (luminode_is_value(d, h)) return value_copy(d, h, buf, cap);
     unsigned len = 0;
     const char *text = luminode_span(d, h, &len);
-    return text ? decode(text, len, buf, cap) : -1;
+    return text ? luminode_decode(text, len, buf, cap) : -1;
 }
 
 int luminode_key_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap)
@@ -1821,5 +1819,5 @@ int luminode_key_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap
     unsigned len = 0;
     const char *s = luminode_key_span(d, h, &len);
     if (!s) return -1;
-    return decode(s, len, buf, cap);
+    return luminode_decode(s, len, buf, cap);
 }

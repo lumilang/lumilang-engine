@@ -153,14 +153,35 @@ bool luminode_write(const luminode_doc_t *d, luminode_sink_fn sink, void *ctx)
     return o.ok;
 }
 
+#define NAME_ROOM 64u   /* an escaped name is compared as it decodes, in this many bytes with its NUL; luminode_merge() refuses a longer one */
+
+/* `member`'s name as a merge compares it, an escape decoded into `room`; NULL when it does not fit. Its spelling would put `"ty\u0070e"` beside `"type"`. */
+static const char *name_text(const luminode_doc_t *document, uint16_t member, char *room, unsigned *length)
+{
+    const char *span = luminode_key_span(document, member, length);
+    if (!span || !(luminode_meta(document, member) & LUMINODE_F_KEY_ESC)) return span;
+    int decoded = luminode_decode(span, *length, room, NAME_ROOM);
+    *length = decoded < 0 ? 0u : (unsigned) decoded;
+    return decoded < 0 ? NULL : room;
+}
+
 /* Member `h` of `a` and member `k` of `b` have the same name. */
 static bool same_key(const luminode_doc_t *a, uint16_t h, const luminode_doc_t *b, uint16_t k)
 {
-    if (luminode_key(a, h) != luminode_key(b, k)) return false;
-    if (luminode_key(a, h) != LUMIK_UNKNOWN) return true;
-    unsigned la = 0, lb = 0;
-    const char *sa = luminode_key_span(a, h, &la), *sb = luminode_key_span(b, k, &lb);
-    return la == lb && sa && sb && !memcmp(sa, sb, la);
+    char first_room[NAME_ROOM], second_room[NAME_ROOM];
+    unsigned first_length = 0, second_length = 0;
+    const char *first = name_text(a, h, first_room, &first_length), *second = name_text(b, k, second_room, &second_length);
+    return first_length == second_length && first && second && !memcmp(first, second, first_length);
+}
+
+/* Whether every escaped member name of `document`'s root decodes into NAME_ROOM bytes. */
+static bool names_fit(const luminode_doc_t *document)
+{
+    char room[NAME_ROOM];
+    unsigned length;
+    for (uint16_t member = document ? luminode_first(document, luminode_root(document)) : 0; member; member = luminode_next(document, member))
+        if (!name_text(document, member, room, &length)) return false;
+    return true;
 }
 
 /* One object's members by name: open addressing over a power of two at least twice the members, the first member of
@@ -170,15 +191,14 @@ typedef struct { const luminode_doc_t *doc; name_slot_t *slot; uint32_t mask; un
 
 #define MERGE_STACK_SLOTS 16u   /* up to 8 members named on the stack, more in a table from luminode_mem() */
 
-/* @cost O(length) per call; length = an unknown name's bytes, a known key is its id */
+/* @cost O(length) per call; length = the name's bytes, decoded */
 static uint32_t name_hash(const luminode_doc_t *document, uint16_t member)
 {
-    int key = luminode_key(document, member);
-    if (key != LUMIK_UNKNOWN) return (uint32_t) key * 2654435761u;
+    char room[NAME_ROOM];
     unsigned length = 0;
-    const char *name = luminode_key_span(document, member, &length);
+    const char *name = name_text(document, member, room, &length);
     uint32_t hash = 2166136261u;   /* FNV-1a */
-    for (unsigned offset = 0; name && offset < length; offset++) hash = (hash ^ (uint8_t) name[offset]) * 16777619u;
+    for (unsigned offset = 0; offset < length; offset++) hash = (hash ^ (uint8_t) name[offset]) * 16777619u;
     return hash;
 }
 
@@ -253,6 +273,7 @@ luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t 
     luminode_err_t dummy;
     if (!err) err = &dummy;
     if (!is_object(base) || !is_object(over)) { *err = LUMINODE_E_SYNTAX; return NULL; }
+    if (!names_fit(base) || !names_fit(over)) { *err = LUMINODE_E_TOO_BIG; return NULL; }
     name_slot_t stack_slots[MERGE_STACK_SLOTS] = { { 0, false } };
     member_names_t names;
     luminode_stream_t *stream = names_of(&names, over, stack_slots) ? luminode_stream_new() : NULL;

@@ -73,8 +73,8 @@
  * That is safe rather than merely tolerable: matching on raw bytes can miss a
  * key, and it can never resolve one to the WRONG id, which is the failure
  * that would matter. The node is flagged `LUMINODE_F_KEY_ESC`; section 10 names
- * it by its raw span, and only the tests decode it (`luminode_key_copy()`). No document in this tree has an escaped key; the escape
- * cases in `panel/test/test_luminode.c` are the only place the path runs.
+ * it by its raw span; a merge's name compare decodes it (`luminode_decode()`), as the tests do (`luminode_key_copy()`). No
+ * document in this tree has an escaped key.
  *
  * LIMITS, all checked at parse and reported rather than assumed:
  *
@@ -398,6 +398,10 @@ void luminode_names_release(void);
 
 /* The pool offset of an LUMIK_UNKNOWN member's name, the span luminode_key_span() returns; false for any other. */
 bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off);
+
+/* The `length` bytes of `span`, a string or member name as the input spells it, decoded into `buffer` of `room` bytes with
+ * the NUL; its length, or -1 when it does not fit or an escape is invalid. */
+int luminode_decode(const char *span, unsigned length, char *buffer, size_t room);
 
 /* The member's name, DECODED, into a caller's buffer. Same contract as
  * luminode_str_copy(). Needed only when LUMINODE_F_KEY_ESC is set; without it the
