@@ -762,7 +762,7 @@ static void paint_moving_row(const paint_frame_t *frame, int32_t column, int32_t
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
         paint_ramp_chunk(frame, at, row, length, ramp);
-        if (!frame->recipe->grain) memset(noise, 0, (size_t) (length > 0 ? length : 0));   /* the bound keeps -O2's range analysis from a negative size */
+        if (!frame->recipe->grain) memset(noise, 0, sizeof noise);   /* a whole chunk: a fixed size, for -O2's range analysis */
         else if (!inks) paint_grain_levels(frame, at, shift, length, noise);
         for (int32_t index = 0; inks && frame->recipe->grain && index < length; index++, across += PAINT_HASH_FIRST)
             noise[index] = (uint8_t) paint_noise_byte(across ^ second);
@@ -1071,7 +1071,7 @@ typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blu
 #if PAINT_PACKED_PAIRS
                  const uint32_t *packed; const paint_radial_ent_t *entries; const int16_t *changes;
 #endif
-} paint_radial_ctx_t;
+} paint_radial_ctx_t;   // namecheck: ok the existing type name
 
 /* The pixel of box column `column` for the root whose table entry is `own`: its colour for the column's phase, or with grain
  * the root's channels with the grain (the plane's slot) and the rounding added, packed: paint_pixels' arithmetic. */
