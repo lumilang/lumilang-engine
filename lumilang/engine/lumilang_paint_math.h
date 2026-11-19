@@ -29,6 +29,9 @@
 #ifndef PAINT_WITH_INKS
 #define PAINT_WITH_INKS 1      /* the two-ink path of a mono panel */
 #endif
+#ifndef PAINT_PACKED_PAIRS
+#define PAINT_PACKED_PAIRS 0   /* a radial grain row's inside pairs summed in packed fields (a grain of at most 3 %); off until its flash is ruled */
+#endif
 #define PAINT_NEEDS_TURN (PAINT_WITH_CONIC || PAINT_WITH_SPOKES)
 #define PAINT_NEEDS_TRACK (PAINT_WITH_LINES || PAINT_WITH_STREAKS || PAINT_WITH_RINGS || PAINT_WITH_SPOKES)
 #define PAINT_WITH_MARKS (PAINT_NEEDS_TRACK || PAINT_WITH_DOTS)
@@ -77,7 +80,9 @@ typedef struct {
     void *radial;                     /* a radial ramp's table of this draw (paint_radial_open), NULL without one */
     int32_t radial_lo, radial_n;      /* the table's roots: radial_lo .. radial_lo + radial_n - 1, the last `reach` when any pixel passes it */
     int32_t radial_phase;             /* no grain: the row phase (row & 3) the table's colours are made for, -1 none */
-    bool radial_packed;               /* the table also holds the packed fractions of its roots (PAINT_PACKED_PAIRS) */
+#if PAINT_PACKED_PAIRS
+    bool radial_packed;               /* the table also holds the packed fractions of its roots */
+#endif
     bool linear_row;                  /* a ramp across with no grain or ink: paint_linear_row's, not the chunked row's */
     int32_t radial_box[4];            /* the box columns and rows the table was sized for: x1, y1, x2, y2 */
 } paint_frame_t;
@@ -868,9 +873,6 @@ static inline int32_t paint_radial_roots(const paint_frame_t *frame, int32_t x1,
  * the root's channels plus the grain's offset, whose carries pick the pixel's change from the root's levels in a table of 64: the same
  * pixels as the plane's pairs while the sum fits a field, a grain of at most 3 %. Past that the draw keeps the plane's pairs. A
  * root's entry holds its fractions, its levels and its clamp class's table (up to PAINT_PACKED_CLASSES a draw). */
-#ifndef PAINT_PACKED_PAIRS
-#define PAINT_PACKED_PAIRS 0
-#endif
 #define PAINT_PACKED_GAIN 33
 #define PAINT_PACKED_CLASSES 16
 typedef struct { uint32_t fractions; uint16_t levels, table; } paint_radial_ent_t;
@@ -1066,7 +1068,10 @@ PAINT_PIXEL_PART void paint_radial_inside(const paint_frame_t *frame, int32_t ro
 /* What a radial row's pixel of a root needs besides the root's table entry: with grain the tables of its row phase, the plane and
  * the row's shift into it. */
 typedef struct { const int16_t *first, *second; const uint16_t *tail, *red, *blue, *green; const uint8_t *plane; uint32_t shift, mask;
-                 const uint32_t *packed; const paint_radial_ent_t *entries; const int16_t *changes; } paint_radial_ctx_t;
+#if PAINT_PACKED_PAIRS
+                 const uint32_t *packed; const paint_radial_ent_t *entries; const int16_t *changes;
+#endif
+} paint_radial_ctx_t;
 
 /* The pixel of box column `column` for the root whose table entry is `own`: its colour for the column's phase, or with grain
  * the root's channels with the grain (the plane's slot) and the rounding added, packed: paint_pixels' arithmetic. */
@@ -1247,7 +1252,11 @@ PAINT_PIXEL_PART void paint_radial_sweep(uint16_t *__restrict out, int32_t colum
 PAINT_PIXEL_PART void paint_radial_walk(paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint16_t *__restrict out, const bool grain)
 {
     int32_t dy, start, stop;
-    paint_radial_ctx_t radial = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL, NULL, NULL };
+    paint_radial_ctx_t radial = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0
+#if PAINT_PACKED_PAIRS
+                                  , NULL, NULL, NULL
+#endif
+    };
     paint_radial_span(frame, column, row, count, &dy, &start, &stop);
     const int16_t *table = paint_radial_tables(frame, row, grain, &radial);
     const int32_t stride = grain ? 3 : 4;   /* the entry's 16-bit words: a grain row's channels, else its four colours */
