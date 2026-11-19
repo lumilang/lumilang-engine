@@ -52,6 +52,10 @@
 #include "fb_format.h"
 #include "dither.h"
 #include "cost_probe.h"
+#ifdef LABEL_CHECK
+#include "label_check.h"
+static bool s_label_check;   /* --label-check: label_check.c's three redraws, beside --out as OUT.labels.json */
+#endif
 
 /* ------------------------------------------------------------- display -- */
 /* host_render.c's flush, through the same fb_format.h, in the board's colour format (--color). */
@@ -62,6 +66,9 @@ static lv_color_format_t s_cf = LV_COLOR_FORMAT_NATIVE;
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
+#ifdef LABEL_CHECK
+    label_check_late();
+#endif
     lv_color_format_t shown = s_cf;
     if (s_cf == LV_COLOR_FORMAT_RGB565_SWAPPED) {   /* a swapped board's bytes back in order, then drawn as any RGB565; rows are contiguous at stride align 1 */
         uint16_t *pixel = (uint16_t *) px;
@@ -751,6 +758,12 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     if (s_looks) looks_report(frames0, visits0);
     counters_report(rep.nodes);
 
+#ifdef LABEL_CHECK
+    if (s_label_check && out_path && !label_check_to_file(s_rgb, w, h, out_path)) {
+        fprintf(stderr, "render_harness: the label check could not run\n");
+        return false;
+    }
+#endif
     dither_apply(s_rgb, w, h, display);
 
     if (out_path) {
@@ -796,6 +809,7 @@ static void usage(void)
         "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
         "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles group; focus starts animated)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
+        "                      [--label-check]  (OUT.labels.json beside --out: each text's contrast and covered ink; only in build.py --label-check's render_harness-labels)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
@@ -1387,6 +1401,16 @@ static int parse_arg_split(const char *a, int i, int argc, char **argv)
     return -1;
 }
 
+/* @req DES-4 */
+/* In a build without the check the flag is refused as an unknown one, never ignored. */
+static int parse_argument_label_check(const char *argument, int position)
+{
+#ifdef LABEL_CHECK
+    if (!strcmp(argument, "--label-check")) { s_label_check = true; return position; }
+#endif
+    return -1;
+}
+
 /* @req CI-34 */
 static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // namecheck: ok the parse_arg_* signature
 {
@@ -1394,7 +1418,7 @@ static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // n
     if (!strcmp(a, "--pool") && i + 1 < argc) { s_pool_limit = (size_t) atol(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--heap") && i + 1 < argc) { s_heap_room = (size_t) atol(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--psram-free") && i + 1 < argc) { lumilang_cache_psram = strtoull(argv[i + 1], NULL, 10); return i + 1; }
-    return -1;
+    return parse_argument_label_check(a, i);
 }
 
 static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)

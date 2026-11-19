@@ -424,6 +424,8 @@ BENCHMARK = [
     # LVGL's own invalidations, flushes and pool are what it counts for them and render_harness (MEA-8).
     "lumilang/fuzz/cost_probe.c",
     "lumilang/fuzz/cost_probe.h",
+    # LVGL's own draw order and the pixels it leaves are what it reads, the render tool's label check (DES-4).
+    "lumilang/render_harness/label_check.c",
 ]
 
 # --- the ratchet -----------------------------------------------------------
