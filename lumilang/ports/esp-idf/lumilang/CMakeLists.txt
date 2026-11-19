@@ -61,7 +61,7 @@ endif()
 if(NOT lumilang_fill MATCHES "^[012]$")
     message(FATAL_ERROR "lumilang: PANEL_FILL=${lumilang_fill} is none of 0 1 2")
 endif()
-target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill})
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill} LUMILANG_LAZY=0)   # DEV-36: no panel loads a bundle yet
 
 # @req UI-94. Whether an image builds `cache`: its copies live in external RAM alone (lumilang_port_cache_policy()), so an image whose
 # sdkconfig has none (CONFIG_SPIRAM unset: the esp32c3, the 4 MB classes) leaves the part out.
