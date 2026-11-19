@@ -300,6 +300,42 @@ static void paint_row_blended(paint_frame_t *frame, const lv_area_t *box, int32_
     }
 }
 
+/* Pixels `from` .. `to` of a row of four colours under its corner mask, opaque: whole where the mask is, else mixed at its coverage. */
+/* @cost O(to - from) per row; to <= 800 */
+static inline __attribute__((always_inline)) void paint_cover_run(uint16_t *destination, const uint16_t *four, const uint32_t *phases, const uint32_t *rotated,
+                                                                  const lv_opa_t *cover, lv_opa_t opacity, int32_t from, int32_t to, int32_t column)
+{
+    for (int32_t index = from; index < to; index++) {
+        const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
+        if (alpha <= LV_OPA_MIN) continue;
+        if (alpha >= LV_OPA_MAX) destination[index] = four[(column + index) & 3];
+        else destination[index] = paint_mix_covered(phases[index & 3], destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+    }
+}
+
+/* A row of four colours under the corner mask, opaque: the pixels the mask leaves whole are written, only the edges blended; one radius mask leaves them one run (convex). */
+/* @cost O(w) per row; w <= 800 */
+static __attribute__((noinline)) void paint_row_rounded(uint16_t *destination, const uint16_t *four, int32_t column, const lv_opa_t *cover, int32_t count, lv_opa_t opacity, int32_t x, int32_t y)
+{
+    int32_t first = 0, last = count;
+    while (first < count && cover[first] != LV_OPA_COVER) first++;
+    while (last > first && cover[last - 1] != LV_OPA_COVER) last--;
+    uint32_t phases[4], rotated[4];   /* pixel `index`'s colour and dither are phases[index & 3], rotated[index & 3] */
+    for (int32_t phase = 0; phase < 4; phase++) {
+        phases[phase] = rast_spread(four[(column + phase) & 3]);
+        rotated[phase] = (PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u) * 0x200801U;
+    }
+    paint_cover_run(destination, four, phases, rotated, cover, opacity, 0, first, column);
+    if (first < last) paint_fill_phases(destination + first, last - first, column + first, four);
+    paint_cover_run(destination, four, phases, rotated, cover, opacity, last, count, column);
+}
+
+/* Whether a row's cover is one corner mask's over an opaque fill: not a glow's, which is not one run. */
+static inline bool paint_row_is_rounded(const paint_frame_t *frame, const lv_opa_t *cover, lv_opa_t opacity, bool swap)
+{
+    return cover && opacity >= LV_OPA_MAX && !swap && !frame->recipe->light.glow;
+}
+
 /* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
 /* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
 static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y, int32_t x, int32_t count,
@@ -314,6 +350,10 @@ static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, 
     }
     uint16_t one[4];
     const uint16_t *four = kept || frame->recipe->mark ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
+    if (four && paint_row_is_rounded(frame, cover, opacity, swap)) {
+        paint_row_rounded(destination, four, x - box->x1, cover, count, opacity, x, y);
+        return;
+    }
     if (kept || four) {   /* the whole row is there already: kept, or four colours by column phase */
         paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, frame->recipe->flags & PAINT_DITHER, x, y);
         return;
@@ -451,10 +491,10 @@ static void paint_scratch_close(paint_scratch_t *scratch)
     if (scratch->plane) lv_free(scratch->plane);
 }
 
-/* `paint` over `box`, in the band the layer holds; rounded under LVGL's own corner mask by `radius`. A node's fill and
+/* `paint` over `box`, in the band the layer holds, its ramp laid over `ramp` (`box` for a fill whole); rounded under LVGL's own corner mask by `radius`. A node's fill and
  * a light in a `shapes` group both draw here. */
 /* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
-static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius)
+static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius)
 {
     lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
     if (opacity <= LV_OPA_MIN) return;
@@ -465,14 +505,14 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
         paint_recipe_t recipe;
         paint_frame_t frame;
         paint_scratch_t scratch;
-        paint_frame_open(&frame, &recipe, paint, box);
+        paint_frame_open(&frame, &recipe, paint, ramp);
         bool direct = target.base && target.bpp == 2
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
         if (full_count < PAINT_LEVEL_MIN && recipe.grain) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
         lv_opa_t blend;
-        paint_scratch_open(&scratch, &frame, &recipe, &target, box, direct, opacity, &blend);
-        int32_t rows = paint_rows(layer, &frame, &target, box, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend);
+        paint_scratch_open(&scratch, &frame, &recipe, &target, ramp, direct, opacity, &blend);
+        int32_t rows = paint_rows(layer, &frame, &target, ramp, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend);
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
         if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */
         (void) rows;
@@ -480,6 +520,9 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
     }
     line_fill_clip_free(clip);
 }
+
+/* @cost O(w x h) per draw; as paint_draw_in */
+static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius) { paint_draw_in(layer, paint, box, box, radius); }
 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
@@ -508,7 +551,7 @@ static paint_t *paint_new(void)
     return paint;
 }
 
-/* A two-stop ramp of `from` to `to`, down or across, as LVGL's gradient drew it: banded, the rounding to the nearest level and no noise added. */
+/* A two-stop ramp of `from` to `to`, down or across, as LVGL's gradient drew it: banded, the rounding to the nearest level and no noise added. @req UI-170 */
 /* @cost O(1) per call */
 static void paint_ramp_make(paint_t *ramp, lv_color_t from, lv_color_t to, bool vertical, lv_opa_t opacity)
 {
@@ -519,6 +562,47 @@ static void paint_ramp_make(paint_t *ramp, lv_color_t from, lv_color_t to, bool 
     ramp->stop[0] = from;
     ramp->stop[1] = ramp->stop[2] = to;
     ramp->opacity = opacity;
+}
+
+/* A two-stop ramp over `extent` drawn within `box`, rounded by `radius`, at exactly `opacity`: the layer's own is not mixed in. */
+/* @cost O(w x h) per draw; as paint_draw */
+static void paint_ramp_draw(lv_layer_t *layer, lv_color_t from, lv_color_t to, uint8_t direction, lv_opa_t opacity, const lv_area_t *box,
+                            const lv_area_t *extent, int32_t radius)
+{
+    paint_t ramp;
+    paint_ramp_make(&ramp, from, to, direction == LV_GRAD_DIR_VER, opacity);
+    const lv_opa_t layer_opacity = layer->opa;
+    layer->opa = LV_OPA_COVER;
+    paint_draw_in(layer, &ramp, box, extent, radius);
+    layer->opa = layer_opacity;
+}
+
+/* A two-stop ramp over the whole of `box` on a layer paint_draw() cannot write (a bar's ARGB8888 one): one rectangle a run of one colour. */
+/* @cost O(w) or O(h) per call; w <= 800; bounded: the run scan shares the colour list's one sweep, one rectangle a run, at most 63 runs */
+static void paint_ramp_strips(lv_layer_t *layer, lv_color_t from, lv_color_t to, uint8_t direction, lv_opa_t opacity, const lv_area_t *box)
+{
+    paint_t ramp;
+    paint_ramp_make(&ramp, from, to, direction == LV_GRAD_DIR_VER, opacity);
+    paint_recipe_t recipe;
+    paint_frame_t frame;
+    paint_frame_open(&frame, &recipe, &ramp, box);
+    const bool across = recipe.ramp == PAINT_RAMP_LINEAR_X;
+    const int32_t count = across ? lv_area_get_width(box) : lv_area_get_height(box);
+    uint16_t *colours = lv_malloc((size_t) count * sizeof *colours);
+    if (!colours) return;
+    if (across) paint_row(&frame, 0, 0, count, colours);
+    else for (int32_t row = 0; row < count; row++) paint_row(&frame, 0, row, 1, colours + row);
+    for (int32_t start = 0, end; start < count; start = end) {
+        for (end = start + 1; end < count && colours[end] == colours[start]; end++) {}
+        lv_draw_rect_dsc_t strip;
+        lv_draw_rect_dsc_init(&strip);
+        strip.bg_color = paint_color_of(colours[start]);
+        strip.bg_opa = opacity;
+        const lv_area_t run = across ? (lv_area_t) { box->x1 + start, box->y1, box->x1 + end - 1, box->y2 }
+                                     : (lv_area_t) { box->x1, box->y1 + start, box->x2, box->y1 + end - 1 };
+        lv_draw_rect(layer, &strip, &run);
+    }
+    lv_free(colours);
 }
 
 static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
@@ -654,8 +738,13 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
     }
 }
 
-#else   /* an image without fills: the keys are known and drawn as nothing */
+#else   /* an image without fills: the keys are known and drawn as nothing, a ramp as the flat colour (ramp_drawn()) */
 typedef struct paint_s paint_t;
 
 static bool fill_key(int key) { (void) key; return false; }
+#define paint_ramp_draw(layer, from, to, direction, opacity, box, extent, radius) ((void) 0)
+#define paint_ramp_strips(layer, from, to, direction, opacity, box) ((void) 0)
 #endif
+
+/* Whether this image draws a two-stop ramp: it carries fills, and the panel has a value between its inks. */
+static bool ramp_drawn(void) { return LUMILANG_FILL > 0 && !lumilang_theme_inks_only(); }

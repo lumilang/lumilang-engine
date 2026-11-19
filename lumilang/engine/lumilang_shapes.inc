@@ -378,7 +378,7 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = to_i16(length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = to_i16(length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0));
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && !lumilang_theme_inks_only()) {
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && !ramp_flat(c)) {
         lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
         p->grad = token_of(v);
         p->grad_dir = lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
@@ -3975,6 +3975,7 @@ static bool shapes_drop_defaults(luminode_doc_t *d)
 
 /* ------------------------------------------------------------ drawing --- */
 
+/* @cost O(w x h) per draw; as paint_draw */
 static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_area_t *a)
 {
     lv_draw_rect_dsc_t d;
@@ -3982,14 +3983,6 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     d.radius = p->radius;
     d.bg_color = p->bg;
     d.bg_opa = p->bg_opa;
-    if (p->grad_dir != LV_GRAD_DIR_NONE) {
-        d.bg_grad.dir = (lv_grad_dir_t) p->grad_dir;
-        d.bg_grad.stops[0].color = p->bg;
-        d.bg_grad.stops[1].color = p->grad;
-        d.bg_grad.stops[0].frac = 0;
-        d.bg_grad.stops[1].frac = 255;
-        d.bg_grad.stops[0].opa = d.bg_grad.stops[1].opa = LV_OPA_COVER;
-    }
     d.border_width = p->border_w;
     d.border_color = p->border;
     d.border_opa = p->border_w ? LV_OPA_COVER : LV_OPA_TRANSP;
@@ -4000,6 +3993,10 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     if (opacity < LV_OPA_MAX) {
         d.bg_opa = LV_OPA_MIX2(d.bg_opa, opacity);
         d.border_opa = LV_OPA_MIX2(d.border_opa, opacity);
+    }
+    if (p->grad_dir != LV_GRAD_DIR_NONE && d.bg_opa > LV_OPA_MIN) {   /* the kernel's ramp, under the border */
+        paint_ramp_draw(layer, p->bg, p->grad, p->grad_dir, d.bg_opa, a, a, p->radius);
+        d.bg_opa = LV_OPA_TRANSP;
     }
     lv_draw_rect(layer, &d, a);
 }

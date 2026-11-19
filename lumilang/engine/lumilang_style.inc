@@ -82,11 +82,12 @@ static bool is_style_paint_key(int key)
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
-/* A panel with only its inks (1-bit, fixed palette) has no value between them, so a ramp is a flat fill there, and
- * SPEC.md section 10 requires that be named, not taken quietly; `grey` keeps it, it has levels to spend. @req UI-40 */
+/* A panel with only its inks (1-bit, fixed palette) has no value between them, and an image built without fills has no kernel
+ * to draw one, so a ramp is a flat fill there, and SPEC.md section 10 requires that be named, not taken quietly; `grey`
+ * keeps it, it has levels to spend. @req UI-40 */
 static bool ramp_flat(ctx_t *c)
 {
-    if (!lumilang_theme_inks_only()) return false;
+    if (ramp_drawn()) return false;
     LUMILOG(W, 55, "gradient-to: this panel has no ramp to draw; "
                   "the fill is flat");
     c->rep->ignored_props++;
