@@ -62,7 +62,13 @@ static lv_color_format_t s_cf = LV_COLOR_FORMAT_NATIVE;
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
-    fb_flush(s_cf, area, px, s_rgb, s_w, 3);
+    lv_color_format_t shown = s_cf;
+    if (s_cf == LV_COLOR_FORMAT_RGB565_SWAPPED) {   /* a swapped board's bytes back in order, then drawn as any RGB565; rows are contiguous at stride align 1 */
+        uint16_t *pixel = (uint16_t *) px;
+        for (int32_t left = lv_area_get_size(area); left > 0; left--, pixel++) *pixel = (uint16_t) (*pixel >> 8 | *pixel << 8);
+        shown = LV_COLOR_FORMAT_NATIVE;
+    }
+    fb_flush(shown, area, px, s_rgb, s_w, 3);
     lv_display_flush_ready(disp);
 }
 
@@ -767,7 +773,7 @@ static void usage(void)
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
         "                      [--dpi N] [--shape rect|round]\n"
         "                      [--display colour|grey|mono|palette]\n"
-        "                      [--color rgb565|i1|l8]  (the board's colour format, rgb565)\n"
+        "                      [--color rgb565|rgb565s|i1|l8]  (the board's colour format, rgb565)\n"
         "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
         "                      [--theme-display colour|grey|mono|palette]  (the theme's display class: mono is an e-paper's)\n"
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
@@ -1329,9 +1335,12 @@ static int parse_arg_probe(const char *a, int i, int argc, char **argv, struct c
 static int parse_arg_color(const char *a, int i, int argc, char **argv)
 {
     if (strcmp(a, "--color") || i + 1 >= argc) return -1;
-    if (fb_format_from(argv[i + 1], &s_cf)) return i + 1;
-    fprintf(stderr, "--color is rgb565, i1 or l8, not %s\n", argv[i + 1]);
-    exit(2);
+    if (!strcmp(argv[i + 1], "rgb565s")) s_cf = LV_COLOR_FORMAT_RGB565_SWAPPED;   /* fb_format.h knows no swapped board: another tool's flush would draw it wrong */
+    else if (!fb_format_from(argv[i + 1], &s_cf)) {
+        fprintf(stderr, "--color is rgb565, rgb565s, i1 or l8, not %s\n", argv[i + 1]);
+        exit(2);
+    }
+    return i + 1;
 }
 
 /* --theme DIRECTION-MODE: set after main()'s unsets; hearth plus that direction's theme message draws the same.
