@@ -67,11 +67,14 @@ static uint32_t local_sig(lumiv_t v)
     return lumim_fnv(lumiv_is_true(v) ? 3u : 5u, s, s ? len : 0) | 1u;
 }
 
+/* The state a build reads while it writes keys (a scene's sides), not yet the screen's: what the server said of them. */
+static lumiv_t s_local_built;
+
 /* @cost O(names) per call; names = the server state's members, as lumiv_get_name */
 static uint32_t server_sig(const char *key)
 {
-    if (!s_state_owned) return 0;
-    return local_sig(lumiv_get_name(lumiv_of(s_state_owned, luminode_root(s_state_owned)), key, (unsigned) strlen(key)));
+    lumiv_t root = lumiv_ok(s_local_built) ? s_local_built : s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    return lumiv_ok(root) ? local_sig(lumiv_get_name(root, key, (unsigned) strlen(key))) : 0;
 }
 
 /* A slot for a new key: a free one, else the oldest released key's, else NULL (every slot is a finger's). */
@@ -161,13 +164,13 @@ static bool local_due(const local_t *l, uint32_t now)
     return !l->held && l->moved && now - l->wrote >= LUMILANG_SETTLE_MS;
 }
 
-/* The patch pass over what local state moved (patch_local() in lumilang.c); a gate built in place only with `flips`. */
+/* The patch pass over what local state moved (patch_local() in lumilang.c). */
 /* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_local */
-static bool local_patch(bool finger, bool flips) { return s_patch_hooks.local_patch(finger, flips); }
+static bool local_patch(bool finger) { return s_patch_hooks.local_patch(finger); }
 
-/* Out of the event that wrote it: the gates the write flipped built in place, else the screen (patch_flip() in lumilang.c). */
+/* Out of the event that wrote it: the screen built again, or the sheet whose slot it is given (patch_flip() in lumilang.c). */
 /* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_flip */
-static void local_flip(void *unused) { s_patch_hooks.local_flip(unused); }
+static void local_flip(void *sheet) { s_patch_hooks.local_flip(sheet); }
 
 /* Redraw what local state moved: the patch pass, a held finger's gates built
  * in place, or the rest deferred out of the event. A finger's value snaps (an
@@ -176,8 +179,8 @@ static void local_flip(void *unused) { s_patch_hooks.local_flip(unused); }
 /* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_patch */
 static void local_repaint(bool live, bool finger)
 {
-    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
-    if (!local_patch(finger, live) && !live) lv_async_call(local_flip, NULL);
+    if (!retained_up()) return;
+    if (!local_patch(finger) && !live) lv_async_call(local_flip, NULL);
 }
 
 /* A released key waits on a server that has moved: the settle timer has work. */

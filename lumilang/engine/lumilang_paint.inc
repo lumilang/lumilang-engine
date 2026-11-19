@@ -12,10 +12,6 @@
 #ifndef LUMILANG_FILL
 #define LUMILANG_FILL 2
 #endif
-#ifdef LUMILANG_LVGL_MOCK
-#undef LUMILANG_FILL
-#define LUMILANG_FILL 0   /* the mock has no draw events: lumilang.c's decisions are tested without a fill */
-#endif
 /* A `box` in a `shapes` group whose class states `fill-glow` is a light this kernel draws; 0 draws it flat, named. */
 #if !defined(LUMILANG_LIGHTS) || !LUMILANG_FILL
 #undef LUMILANG_LIGHTS
@@ -42,7 +38,6 @@ typedef struct {
 
 _Static_assert(LUMIK_FILL_BLUR == LUMIK_GRADIENT_SHAPE + 14, "a fill's first fifteen keys are in a row; fill-glow-at is read apart");
 
-#ifndef LUMILANG_LVGL_MOCK
 /* A colour LVGL draws from an RGB565 pixel. */
 static lv_color_t paint_color_of(uint16_t pixel)
 {
@@ -51,24 +46,220 @@ static lv_color_t paint_color_of(uint16_t pixel)
 }
 
 /* `fresh` mixed into `destination`, the panel's pixels from (x, y), at each pixel's coverage under the node's opacity;
- * `cover` NULL is whole. A coverage that changes (a glow, a rounded edge) mixes dithered, so its levels never band. */
-/* @cost O(count) per call; count <= PAINT_CHUNK */
-static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_opa_t *cover, int32_t count, lv_opa_t opacity, bool swap,
-                        int32_t x, int32_t y)
+ * `cover` NULL is whole. The pixel `index` takes `fresh[(first + index) & repeat]`: a row of pixels (`repeat` -1), or four
+ * colours repeating by column phase (`repeat` 3, `first` the box column; `phases` their spread forms, made once). A coverage that
+ * changes (a glow, a rounded edge) mixes dithered, so its levels never band. */
+
+/* The pixels of a word are mixed at the nearest level, not floored (LVGL's floor is half a level low): one multiply and one fold a pixel. */
+typedef uint32_t __attribute__((may_alias)) paint_word_t;
+
+/* The weighed colour `added` over the pixel in the low half of `under`, whose share is `rest` / 32: the pixel, in the low half. */
+static inline __attribute__((always_inline)) uint32_t paint_mix_low(uint32_t added, uint32_t under, uint32_t rest)
 {
+    const uint32_t sum = ((added + (((under & 0xFFFFU) * 0x10001U) & RAST_SPREAD) * rest) >> 5) & RAST_SPREAD;
+    return (sum * 0x10001U) >> 16;   /* the fields are apart, so the sum of the two halves folds them */
+}
+
+/* The same for the pixel in the high half of `under`: the pixel, in the high half. */
+static inline __attribute__((always_inline)) uint32_t paint_mix_high(uint32_t added, uint32_t under, uint32_t rest)
+{
+    const uint32_t sum = ((added + (((under >> 16) * 0x10001U) & RAST_SPREAD) * rest) >> 5) & RAST_SPREAD;
+    return (sum * 0x10001U) & 0xFFFF0000U;
+}
+
+/* Four colours repeating, `count` pixels at `weight` / 32 of them. */
+/* @cost O(count) per call; count <= 800; a few steps a row for the weighed colours */
+__attribute__((noinline)) static void paint_blend_four(uint16_t *destination, const uint16_t *fresh, int32_t first, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
+{
+    const uint32_t rest = 32 - weight;
+    uint32_t added[4];   /* pixel `index`'s weighed colour and threshold is added[index & 3] */
+    for (int32_t phase = 0; phase < 4; phase++) {
+        const uint32_t colour = fresh[(first + phase) & 3], threshold = ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u;
+        added[phase] = ((colour | colour << 16) & RAST_SPREAD) * weight + threshold * 0x200801U;
+    }
+    int32_t index = 0;
+    if (count > 0 && ((uintptr_t) destination & 2U)) {   /* the words below are whole */
+        destination[0] = (uint16_t) paint_mix_low(added[0], destination[0], rest);
+        index = 1;
+    }
+    paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
+    const uint32_t added_first = added[index & 3], added_second = added[(index + 1) & 3], added_third = added[(index + 2) & 3], added_fourth = added[(index + 3) & 3];
+    int32_t repeats = 0;   /* of the row's first eight words, those equal to the word four pixels back */
+    for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++) repeats += words[word] == words[word - 2];
+    if (repeats >= 3) {
+        uint32_t under_a = ~0U, over_a = 0, under_b = ~0U, over_b = 0;   /* the words four pixels back, as they were, and as mixed */
+        for (; index + 4 <= count; index += 4, words += 2) {
+            const uint32_t first_word = words[0], second_word = words[1];
+            if (first_word != under_a) {
+                under_a = first_word;
+                over_a = paint_mix_low(added_first, first_word, rest) | paint_mix_high(added_second, first_word, rest);
+            }
+            if (second_word != under_b) {
+                under_b = second_word;
+                over_b = paint_mix_low(added_third, second_word, rest) | paint_mix_high(added_fourth, second_word, rest);
+            }
+            words[0] = over_a;
+            words[1] = over_b;
+        }
+    }
+    for (; index + 4 <= count; index += 4, words += 2) {
+        const uint32_t first_word = words[0], second_word = words[1];
+        words[0] = paint_mix_low(added_first, first_word, rest) | paint_mix_high(added_second, first_word, rest);
+        words[1] = paint_mix_low(added_third, second_word, rest) | paint_mix_high(added_fourth, second_word, rest);
+    }
+    for (; index < count; index++) destination[index] = (uint16_t) paint_mix_low(added[index & 3], destination[index], rest);
+}
+
+/* The pixels of the pair `colours` (spread, weighed, with each one's threshold) over the pair `under`: the pair. */
+static inline __attribute__((always_inline)) uint32_t paint_mix_two(uint32_t under, uint32_t colours, uint32_t weight, uint32_t threshold_low, uint32_t threshold_high, uint32_t rest)
+{
+    return paint_mix_low(((colours & 0xFFFFU) * 0x10001U & RAST_SPREAD) * weight + threshold_low, under, rest)
+           | paint_mix_high(((colours >> 16) * 0x10001U & RAST_SPREAD) * weight + threshold_high, under, rest);
+}
+
+/* Of the first eight words of a row from pixel `index`, how many equal the word four pixels back over both colours. */
+/* @cost O(1) per call; eight words */
+static int32_t paint_row_repeats_in(const paint_word_t *words, const uint16_t *fresh, int32_t index, int32_t count)
+{
+    int32_t repeats = 0;
+    for (int32_t word = 2; word < 10 && index + 4 * (word >> 1) + 4 <= count; word++) {
+        const uint16_t *colours = fresh + index + 2 * word;
+        repeats += (words[word] == words[word - 2]) & (colours[0] == colours[-4]) & (colours[1] == colours[-3]);
+    }
+    return repeats;
+}
+
+/* The words of a row from pixel `index` on, a word mixed once while it and its colours repeat the word four pixels back; the first pixel not mixed. */
+/* @cost O(count) per call; count <= 800 */
+static int32_t paint_blend_row_memo(uint16_t *destination, const uint16_t *fresh, int32_t index, int32_t count, uint32_t weight, const uint32_t *thresholds)
+{
+    const uint32_t rest = 32 - weight;
+    paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
+    const uint32_t threshold_first = thresholds[index & 3], threshold_second = thresholds[(index + 1) & 3], threshold_third = thresholds[(index + 2) & 3], threshold_fourth = thresholds[(index + 3) & 3];
+    uint32_t under_a = ~0U, over_a = 0, from_a = 0, under_b = ~0U, over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours */
+    for (; index + 4 <= count; index += 4, words += 2) {
+        const uint32_t first_word = words[0], second_word = words[1];
+        const uint32_t first_colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, second_colours = fresh[index + 2] | (uint32_t) fresh[index + 3] << 16;
+        if (first_word != under_a || first_colours != from_a) {
+            under_a = first_word;
+            from_a = first_colours;
+            over_a = paint_mix_two(first_word, first_colours, weight, threshold_first, threshold_second, rest);
+        }
+        if (second_word != under_b || second_colours != from_b) {
+            under_b = second_word;
+            from_b = second_colours;
+            over_b = paint_mix_two(second_word, second_colours, weight, threshold_third, threshold_fourth, rest);
+        }
+        words[0] = over_a;
+        words[1] = over_b;
+    }
+    return index;
+}
+
+/* A row of pixels, each its own colour, at `weight` / 32 over the destination: the same mix, the colour weighed a pixel, and a word of
+ * two pixels over two colours both equal to those four pixels back is mixed once. A row of noise is mixed straight through. */
+/* @cost O(count) per call; count <= 800 */
+__attribute__((noinline)) static void paint_blend_row(uint16_t *destination, const uint16_t *fresh, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
+{
+    const uint32_t rest = 32 - weight;
+    uint32_t thresholds[4];   /* pixel `index`'s threshold, over the weighed colour, is thresholds[index & 3] */
+    for (int32_t phase = 0; phase < 4; phase++) thresholds[phase] = (ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u) * 0x200801U;
+    int32_t index = 0;
+    if (count > 0 && ((uintptr_t) destination & 2U)) {   /* the words below are whole */
+        const uint32_t colour = fresh[0];
+        destination[0] = (uint16_t) paint_mix_low(((colour | colour << 16) & RAST_SPREAD) * weight + thresholds[0], destination[0], rest);
+        index = 1;
+    }
+    if (paint_row_repeats_in((const paint_word_t *) __builtin_assume_aligned(destination + index, 4), fresh, index, count) >= 3) index = paint_blend_row_memo(destination, fresh, index, count, weight, thresholds);
+    paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
+    for (; index + 2 <= count; index += 2, words++) *words = paint_mix_two(*words, fresh[index] | (uint32_t) fresh[index + 1] << 16, weight, thresholds[index & 3], thresholds[(index + 1) & 3], rest);
+    for (; index < count; index++) {
+        const uint32_t colour = fresh[index];
+        destination[index] = (uint16_t) paint_mix_low(((colour | colour << 16) & RAST_SPREAD) * weight + thresholds[index & 3], destination[index], rest);
+    }
+}
+
+/* One weight for the row, and no dither. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_blend_plain(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, int32_t count, lv_opa_t opacity,
+                              bool ordered, int32_t x, int32_t y)
+{
+    if (opacity <= LV_OPA_MIN) return;
+    int32_t index = 0;
+    if (opacity >= LV_OPA_MAX) {
+        for (; index < count; index++) destination[index] = fresh[(first + index) & repeat];
+        return;
+    }
+    const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
+    if (repeat != 3) {
+        paint_blend_row(destination, fresh + first, count, weight, ordered, x, y);
+        return;
+    }
+    paint_blend_four(destination, fresh, first, count, weight, ordered, x, y);
+}
+
+/* The pixel of colour `front` (spread) mixed into `under` by `weight` / 32, `dither` the row's threshold in each channel: LVGL's mix with the threshold added before the shift. */
+static inline __attribute__((always_inline)) uint16_t paint_mix_covered(uint32_t front, uint16_t under, uint32_t weight, uint32_t dither)
+{
+    const uint32_t back = (under * 0x10001U) & RAST_SPREAD, sum = ((((front - back) * weight + dither) >> 5) + back) & RAST_SPREAD;
+    return (uint16_t) ((sum * 0x10001U) >> 16);
+}
+
+/* Each pixel at its coverage under the opacity, dithered by its column's ordered threshold. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
+                                lv_opa_t opacity, int32_t x, int32_t y, const uint32_t *phases)
+{
+    uint32_t rotated[4];   /* the dither of pixel `index` is rotated[index & 3] */
+    for (int32_t phase = 0; phase < 4; phase++) rotated[phase] = (PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u) * 0x200801U;
+    if (repeat == 3) {   /* four colours repeating: the spread forms made once */
+        for (int32_t index = 0; index < count; index++) {
+            const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
+            if (alpha <= LV_OPA_MIN) continue;
+            if (alpha >= LV_OPA_MAX) destination[index] = fresh[(first + index) & 3];
+            else destination[index] = paint_mix_covered(phases[index & 3], destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+        }
+        return;
+    }
+    for (int32_t index = 0; index < count; index++) {
+        const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
+        if (alpha <= LV_OPA_MIN) continue;
+        const uint32_t pixel = fresh[(first + index) & repeat];
+        destination[index] = alpha >= LV_OPA_MAX ? (uint16_t) pixel : paint_mix_covered((pixel * 0x10001U) & RAST_SPREAD, destination[index], ((uint32_t) alpha + 4) >> 3, rotated[index & 3]);
+    }
+}
+
+/* The panel takes its pixels byte-swapped: each is swapped, mixed, swapped back. */
+/* @cost O(count) per call; count <= 800 */
+static void paint_blend_swapped(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
+                                lv_opa_t opacity, int32_t x, int32_t y)
+{
+    uint32_t dither[4] = { 0, 0, 0, 0 };   /* the row's ordered dither at each column phase */
+    for (int32_t phase = 0; cover && phase < 4; phase++) dither[phase] = (PAINT_BAYER[((y & 3) << 2) + phase] * 2u + 1u) * 0x200801U;
     for (int32_t index = 0; index < count; index++) {
         lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
         if (alpha <= LV_OPA_MIN) continue;
-        uint32_t dither = cover ? (PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 2u + 1u) * 0x200801U : 0;
-        uint16_t under = swap ? (uint16_t) ((destination[index] >> 8) | (destination[index] << 8)) : destination[index];
-        uint16_t mixed = alpha >= LV_OPA_MAX ? fresh[index] : rast_mix565d(fresh[index], under, alpha, dither);
-        destination[index] = swap ? (uint16_t) ((mixed >> 8) | (mixed << 8)) : mixed;
+        uint16_t pixel = fresh[(first + index) & repeat];
+        uint16_t under = (uint16_t) ((destination[index] >> 8) | (destination[index] << 8));
+        uint16_t mixed = alpha >= LV_OPA_MAX ? pixel : rast_mix_spread(rast_spread(pixel), under, ((uint32_t) alpha + 4) >> 3, dither[(x + index) & 3]);
+        destination[index] = (uint16_t) ((mixed >> 8) | (mixed << 8));
     }
+}
+
+/* @cost O(count) per call; count <= 800 */
+static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
+                        lv_opa_t opacity, bool swap, bool ordered, int32_t x, int32_t y)
+{
+    uint32_t phases[4] = { 0, 0, 0, 0 };   /* four colours repeating: spread once, not at every pixel */
+    for (int32_t phase = 0; repeat == 3 && phase < 4; phase++) phases[phase] = rast_spread(fresh[(first + phase) & 3]);
+    if (swap) paint_blend_swapped(destination, fresh, repeat, first, cover, count, opacity, x, y);
+    else if (cover) paint_blend_covered(destination, fresh, repeat, first, cover, count, opacity, x, y, phases);
+    else paint_blend_plain(destination, fresh, repeat, first, count, opacity, ordered, x, y);
 }
 
 /* Row `y` of a layer LVGL will not let us write: runs of one colour and coverage, each one `lv_draw_rect()`. */
 /* @cost O(w) per row, one LVGL task a run; w <= 800; bounded: the run scan shares the row's one sweep */
-static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
+static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
                            int32_t count, const lv_opa_t *cover, lv_opa_t opacity)
 {
     uint16_t *pixels = lv_malloc((size_t) count * sizeof *pixels);
@@ -90,24 +281,44 @@ static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const 
     lv_free(pixels);
 }
 
-/* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
+/* A row that is not written whole: made (all at once into the draw's row buffer `whole`, else a chunk at a time) and blended
+ * into `destination` at its coverage and the opacity. */
 /* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
-static void paint_row_direct(const paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y,
-                             const lv_opa_t *cover, lv_opa_t opacity)
+static void paint_row_blended(paint_frame_t *frame, const lv_area_t *box, int32_t y, int32_t x, int32_t count, uint16_t *destination,
+                              const lv_opa_t *cover, lv_opa_t opacity, bool swap, uint16_t *whole)
 {
-    int32_t x = target->clip.x1, count = target->clip.x2 - x + 1;
-    uint16_t *destination = (uint16_t *) (target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride);
-    bool swap = target->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
-    if (!cover && opacity >= LV_OPA_MAX && !swap) {
-        paint_row(frame, x - box->x1, y - box->y1, count, destination);
+    uint16_t fresh[PAINT_CHUNK];
+    if (whole) {   /* the draw's row buffer: the row made at once, not a chunk at a time */
+        paint_row(frame, x - box->x1, y - box->y1, count, whole);
+        paint_blend(destination, whole, -1, 0, cover, count, opacity, swap, false, x, y);
         return;
     }
-    uint16_t fresh[PAINT_CHUNK];
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t span = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
         paint_row(frame, x + done - box->x1, y - box->y1, span, fresh);
-        paint_blend(destination + done, fresh, cover ? cover + done : NULL, span, opacity, swap, x + done, y);
+        paint_blend(destination + done, fresh, -1, 0, cover ? cover + done : NULL, span, opacity, swap, false, x + done, y);
     }
+}
+
+/* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
+/* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
+static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y, int32_t x, int32_t count,
+                             const lv_opa_t *cover, lv_opa_t opacity, const uint16_t *kept, uint16_t *whole)
+{
+    uint16_t *destination = (uint16_t *) (target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride) + (x - target->clip.x1);
+    bool swap = target->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
+    if (!cover && opacity >= LV_OPA_MAX && !swap) {
+        if (kept) memcpy(destination, kept, (size_t) count * sizeof *destination);
+        else paint_row(frame, x - box->x1, y - box->y1, count, destination);
+        return;
+    }
+    uint16_t one[4];
+    const uint16_t *four = kept || frame->recipe->mark ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
+    if (kept || four) {   /* the whole row is there already: kept, or four colours by column phase */
+        paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, frame->recipe->flags & PAINT_DITHER, x, y);
+        return;
+    }
+    paint_row_blended(frame, box, y, x, count, destination, cover, opacity, swap, whole);
 }
 
 /* The colours a draw paints with: the node's stops as RGB565, the ink last. */
@@ -118,17 +329,19 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
     if (lumilang_theme_inks_only()) recipe->flags |= PAINT_INKS;
     paint_frame_make(frame, recipe, stop, lv_color_to_u16(paint->ink), lv_area_get_width(box), lv_area_get_height(box));
 }
-#endif
 
 /* The row's coverage: LVGL's corner mask where the row crosses it, folded with fill-glow's alpha when the fill states
  * one, one array either way; `glow_coverage` NULL (no glow) costs nothing past the mask. On two inks a glow is the ink where
  * its alpha under `opacity` passes the ordered threshold at the panel pixel, else nothing: a stipple, never a grey.
  * False (nothing in `*cover`) when the mask leaves the row fully transparent: the caller draws nothing. */
 /* @cost O(w) per row; w <= 800; the mask's own cost plus, with glow, paint_glow_row's (same order as a radial ramp's) */
+/* `*from` .. `*to`: the row's columns the glow can colour (all of them without a glow, or where its margin is not clear); `*cover` is read only there. */
 static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, rast_clip_t *clip, lv_opa_t *glow_coverage,
-                            int32_t x, int32_t y, int32_t count, lv_opa_t opacity, const lv_opa_t **cover)
+                            int32_t x, int32_t y, int32_t count, lv_opa_t opacity, const lv_opa_t **cover, int32_t *from, int32_t *to)
 {
     *cover = NULL;
+    *from = 0;
+    *to = count;
     if (clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout)) {
         memset(clip->buf, LV_OPA_COVER, (size_t) count);
         lv_draw_sw_mask_res_t result = lv_draw_sw_mask_apply(clip->masks, clip->buf, x, y, count);
@@ -137,8 +350,8 @@ static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, ra
     }
     if (glow_coverage) {
         const bool inks = PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS);
-        paint_glow_row(frame, x - box->x1, y - box->y1, count, glow_coverage);
-        for (int32_t index = 0; (*cover || inks) && index < count; index++) {
+        paint_glow_row(frame, x - box->x1, y - box->y1, count, glow_coverage, from, to);
+        for (int32_t index = *from; (*cover || inks) && index < *to; index++) {
             lv_opa_t alpha = *cover ? LV_OPA_MIX2((*cover)[index], glow_coverage[index]) : glow_coverage[index];
             if (inks) alpha = LV_OPA_MIX2(alpha, opacity) > PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 16 + 8 ? 255 : 0;
             glow_coverage[index] = alpha;
@@ -148,12 +361,94 @@ static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, ra
     return true;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
 /* The opacity a row's cover is blended under: on two inks a glow's cover is already the ink or nothing under the opacity, and blending it again would be a grey. */
 /* @cost O(1) per node */
 static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t *glow_coverage, lv_opa_t opacity)
 {
     return PAINT_WITH_INKS && glow_coverage && (recipe->flags & PAINT_INKS) ? LV_OPA_COVER : opacity;
+}
+
+/* Whether a row is the same on every fourth row: a ramp across with no grain or mark. */
+static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ramp == PAINT_RAMP_LINEAR_X && !recipe->grain && !recipe->mark; }
+
+/* The clip's rows, every fourth row a pass: a row writes only its own pixels, and a flat fill's level table (one a row phase)
+ * is made at most four times a draw. A ramp across, with no grain or mark, is the same on every fourth row (the dither's
+ * period): `kept` holds it, made once a pass, and the pass's other rows copy or blend it. Returns the rows drawn: the meter
+ * counts the node once, not each row. */
+/* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
+static int32_t paint_rows(lv_layer_t *layer, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, rast_clip_t *clip,
+                          lv_opa_t *glow_coverage, uint16_t *kept, bool kept_all, uint16_t *whole, bool direct, lv_opa_t opacity, lv_opa_t blend)
+{
+    int32_t rows = 0;
+    const int32_t full = target->clip.x2 - target->clip.x1 + 1;
+    if (kept && kept_all) paint_linear_rows(frame, target->clip.x1 - box->x1, full, kept);   /* the four rows, made in one sweep */
+    for (int32_t pass = 0; pass < 4; pass++) {
+        /* the pass's rows are all of one phase, so one of the four rows kept (made at once, or by the pass's first row) */
+        const uint16_t *pass_kept = kept_all ? kept + (size_t) ((target->clip.y1 + pass - box->y1) & 3) * (size_t) full : kept;
+        for (int32_t y = target->clip.y1 + pass, made = kept_all; y <= target->clip.y2; y += 4) {   /* made: the pass's kept row is there */
+            int32_t x = target->clip.x1, count = target->clip.x2 - x + 1, from, to;
+            const lv_opa_t *cover;
+            if (!paint_row_cover(frame, box, clip, glow_coverage, x, y, count, opacity, &cover, &from, &to)) continue;
+            if (kept && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
+            if (to > from && direct) paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, pass_kept, whole);
+            else if (to > from) paint_row_runs(layer, frame, box, x + from, y, to - from, cover ? cover + from : NULL, blend);
+            rows++;
+        }
+    }
+    return rows;
+}
+
+/* What a draw takes from the pool and gives back at its end: the glow's coverage row, the kept row or the four kept rows of a
+ * ramp across, one row to make a blended row at once, a radial ramp's table, a grain's noise plane. Each may be refused: the rows
+ * are then drawn the plain way, the same pixels. */
+typedef struct { lv_opa_t *glow; uint16_t *kept, *whole; void *radial, *plane; bool kept_all; } paint_scratch_t;
+
+/* The draw's tables: the grain's noise plane, where the draw's pixels pay for it (with the colours of its tails, a copy a row, where rows are made of
+ * them: a radial table's or a flat fill's), and the radial ramp's table of the roots this clip reaches, where one pays and the grain has its plane:
+ * colours made once a draw, not a pixel. A radial grain table pays at any size: its rows without the plane cost three times as much. */
+/* @cost O(roots + entries) per draw; entries <= 2048 */
+static void paint_scratch_tables(paint_scratch_t *scratch, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, bool radial)
+{
+    const int32_t x1 = target->clip.x1 - box->x1, y1 = target->clip.y1 - box->y1, x2 = target->clip.x2 - box->x1, y2 = target->clip.y2 - box->y1;
+    int32_t first_root = 0, roots = radial ? paint_radial_roots(frame, x1, y1, x2, y2, &first_root) : 0;
+    const bool tails = roots || (frame->recipe->ramp == PAINT_RAMP_FLAT && frame->level_key != PAINT_LEVEL_OFF);
+    if (paint_grain_wanted(frame, roots ? INT32_MAX : (x2 - x1 + 1) * (y2 - y1 + 1)) && (scratch->plane = lv_malloc(paint_grain_bytes(frame, tails))))
+        paint_grain_open(frame, scratch->plane, tails);
+    if (roots && !(frame->recipe->grain && !frame->grain_tails) && (scratch->radial = lv_malloc(paint_radial_bytes(frame, roots))))
+        paint_radial_open(frame, scratch->radial, first_root, roots, x1, y1, x2, y2);
+}
+
+/* The rows the draw makes at once: the kept row(s) of a ramp across, or the row of a blended draw. */
+/* @cost O(1) per draw */
+static void paint_scratch_rows(paint_scratch_t *scratch, const paint_recipe_t *recipe, bool direct, int32_t full_count, lv_opa_t blend)
+{
+    const bool repeats = direct && !scratch->glow && paint_row_repeats(recipe);   /* a glow's rows differ in extent */
+    scratch->kept_all = repeats && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));   /* all four rows, made once a draw */
+    if (repeats) scratch->kept = lv_malloc((size_t) full_count * sizeof *scratch->kept * (scratch->kept_all ? 4u : 1u));
+    if (direct && !scratch->kept && (blend < LV_OPA_MAX || scratch->glow)) scratch->whole = lv_malloc((size_t) full_count * sizeof *scratch->whole);   /* a blended row made at once */
+}
+
+/* Takes what the draw needs; `*blend` is the opacity its blended rows mix under (paint_cover_opacity of the coverage row it got). */
+/* @cost O(roots) per draw */
+static void paint_scratch_open(paint_scratch_t *scratch, paint_frame_t *frame, const paint_recipe_t *recipe, const rast_target_t *target, const lv_area_t *box,
+                               bool direct, lv_opa_t opacity, lv_opa_t *blend)
+{
+    const int32_t full_count = target->clip.x2 - target->clip.x1 + 1;
+    memset(scratch, 0, sizeof *scratch);
+    scratch->glow = recipe->light.glow ? lv_malloc((size_t) full_count) : NULL;
+    *blend = paint_cover_opacity(recipe, scratch->glow, opacity);
+    paint_scratch_rows(scratch, recipe, direct, full_count, *blend);
+    const bool radial = recipe->ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
+    if (radial || recipe->grain) paint_scratch_tables(scratch, frame, target, box, radial);
+}
+
+static void paint_scratch_close(paint_scratch_t *scratch)
+{
+    if (scratch->glow) lv_free(scratch->glow);
+    if (scratch->kept) lv_free(scratch->kept);
+    if (scratch->whole) lv_free(scratch->whole);
+    if (scratch->radial) lv_free(scratch->radial);
+    if (scratch->plane) lv_free(scratch->plane);
 }
 
 /* `paint` over `box`, in the band the layer holds; rounded under LVGL's own corner mask by `radius`. A node's fill and
@@ -169,101 +464,61 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
     if (rast_target(layer, box, paint->stop[0], opacity, NULL, &target)) {
         paint_recipe_t recipe;
         paint_frame_t frame;
+        paint_scratch_t scratch;
         paint_frame_open(&frame, &recipe, paint, box);
         bool direct = target.base && target.bpp == 2
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
-        lv_opa_t *glow_coverage = recipe.light.glow ? lv_malloc((size_t) full_count) : NULL;
-        const lv_opa_t blend = paint_cover_opacity(&recipe, glow_coverage, opacity);
-        int32_t rows = 0;   /* rows the kernel ran: the meter counts the node once, not each row */
-        for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
-            int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
-            const lv_opa_t *cover;
-            if (!paint_row_cover(&frame, box, clip, glow_coverage, x, y, count, opacity, &cover)) continue;
-            if (direct) paint_row_direct(&frame, &target, box, y, cover, blend);
-            else paint_row_runs(layer, &frame, box, x, y, count, cover, blend);
-            rows++;
-        }
+        if (full_count < PAINT_LEVEL_MIN && recipe.grain) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
+        lv_opa_t blend;
+        paint_scratch_open(&scratch, &frame, &recipe, &target, box, direct, opacity, &blend);
+        int32_t rows = paint_rows(layer, &frame, &target, box, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend);
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
         if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */
         (void) rows;
-        if (glow_coverage) lv_free(glow_coverage);
+        paint_scratch_close(&scratch);
     }
     line_fill_clip_free(clip);
 }
-#endif
 
-/* The node's box painted; drawn before the node's border and children, so they lie over it. */
-/* @cost O(w x h) per draw; as paint_draw */
-static void paint_draw_callback(lv_event_t *event)
-{
-#ifndef LUMILANG_LVGL_MOCK
-    const paint_t *paint = lv_event_get_user_data(event);
-    lv_obj_t *widget = lv_event_get_target_obj(event);
-    lv_area_t box;
-    lv_obj_get_coords(widget, &box);
-    paint_draw(lv_event_get_layer(event), paint, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
-#else
-    (void) event;
-#endif
-}
-
-static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
-
-/* Whether the fill covers every pixel of its square box: then what lies under it never shows. A glow never does, so as
- * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
-#if LUMILANG_CACHE_PART
-static bool paint_opaque(lv_obj_t *widget)
-{
-    const paint_t *paint = paint_of(widget);
-    return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow && !lv_obj_get_style_radius(widget, LV_PART_MAIN)
-        && !lv_obj_get_ext_draw_size(widget);
-}
-#endif
-
-static void paint_delete_callback(lv_event_t *event)
-{
-    free(lv_event_get_user_data(event));
-}
+/* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
+static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
 
 /* ----------------------------------------------------- the node's keys --- */
 
-/* Whether a class body states any of the fill's keys; a light's focus is one, so a class of its own still places it. */
-/* @cost O(keys) per class; keys <= 48 (schema $defs/style) */
-static bool fill_stated(lumiv_t body)
-{
-    LUMIV_FOREACH(value, body) {
-        int key = lumiv_key(value);
-        if ((key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_BLUR) || key == LUMIK_FILL_GLOW_AT) return true;
-    }
-    return false;
-}
+/* Whether a key is one of the fill's; a light's focus is one, so a class of its own still places it. */
+static bool fill_key(int key) { return (key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_BLUR) || key == LUMIK_FILL_GLOW_AT; }
 
-/* Whether a class, or any size class's patch of it, states a fill key: the node then paints itself. */
-/* @cost O(keys) per class; keys <= 48, six patches */
-static bool fill_states(lumiv_t style)
+/* `paint` at a fill's defaults: a flat dithered `bg`, the ink `outline`, opaque. */
+static void paint_reset(paint_t *paint)
 {
-    lumiv_t when = lumiv_get(style, LUMIK_WHEN);
-    if (fill_stated(style)) return true;
-    for (int size_class = 0; lumiv_ok(when) && size_class < N_CLASSES; size_class++)
-        if (fill_stated(lumiv_get(when, LUMIK_CLASS_FIRST + size_class))) return true;
-    return false;
-}
-
-static paint_t *paint_make(lv_obj_t *widget)
-{
-    paint_t *paint = paint_of(widget);
-    if (paint) return paint;
-    paint = lumilang_calloc(1, sizeof *paint);
-    if (!paint) return NULL;
+    memset(paint, 0, sizeof *paint);
     paint->recipe = (paint_recipe_t) { .stops = 1, .level = 25, .pitch = 6, .angle_step = 1, .alpha = 100, .count = 16, .via_at = 50,
                                    .flags = PAINT_DITHER };
     paint->stop[0] = paint->stop[1] = paint->stop[2] = token_by_id(LUMIVV_BG);
     paint->ink = token_by_id(LUMIVV_OUTLINE);
     paint->opacity = LV_OPA_COVER;
-    lv_obj_add_event_cb(widget, paint_draw_callback, LV_EVENT_DRAW_MAIN_BEGIN, paint);
-    lv_obj_add_event_cb(widget, paint_delete_callback, LV_EVENT_DELETE, paint);
+}
+
+/* A fill at its defaults; NULL with no memory. */
+static paint_t *paint_new(void)
+{
+    paint_t *paint = lumilang_malloc(sizeof *paint);
+    if (paint) paint_reset(paint);
     return paint;
+}
+
+/* A two-stop ramp of `from` to `to`, down or across, as LVGL's gradient drew it: banded, the rounding to the nearest level and no noise added. */
+/* @cost O(1) per call */
+static void paint_ramp_make(paint_t *ramp, lv_color_t from, lv_color_t to, bool vertical, lv_opa_t opacity)
+{
+    paint_reset(ramp);
+    ramp->recipe.ramp = vertical ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+    ramp->recipe.stops = 2;
+    ramp->recipe.flags &= (uint8_t) ~PAINT_DITHER;
+    ramp->stop[0] = from;
+    ramp->stop[1] = ramp->stop[2] = to;
+    ramp->opacity = opacity;
 }
 
 static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
@@ -294,9 +549,8 @@ static void apply_fill_glow(ctx_t *c, lumiv_t st, lumiv_t when, paint_light_t *l
 
 /* A class's stops and ink onto the node's paint, a later class's over an earlier one's. */
 /* @cost O(1) per class; bounded: five keys read */
-static void apply_fill_stops(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+static void apply_fill_stops(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
-    paint_t *paint = paint_of(o);
     lumiv_t value;
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) paint->stop[0] = token_of(value);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_TO))) {
@@ -329,9 +583,9 @@ static void fill_ramp_shape(ctx_t *context, paint_recipe_t *recipe, int shape)
 
 /* The ramp's axis and shape, and its dither. */
 /* @cost O(1) per class; bounded: four keys read */
-static void apply_fill_ramp(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+static void apply_fill_ramp(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
-    paint_recipe_t *recipe = &paint_of(o)->recipe;
+    paint_recipe_t *recipe = &paint->recipe;
     lumiv_t value;
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION)))
         recipe->ramp = lumiv_vocab(value) == LUMIVV_TO_BOTTOM ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
@@ -363,9 +617,9 @@ static void fill_mark_named(ctx_t *context, paint_recipe_t *recipe, lumiv_t valu
 
 /* Grain and the marks: how many, how wide, which way, how far apart. */
 /* @cost O(1) per class; bounded: ten keys read */
-static void apply_fill_marks(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+static void apply_fill_marks(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
-    paint_recipe_t *recipe = &paint_of(o)->recipe;
+    paint_recipe_t *recipe = &paint->recipe;
     lumiv_t value;
     recipe->grain = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_GRAIN), recipe->grain, 0, 20);
     recipe->seed = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_SEED), recipe->seed, 0, 255);
@@ -382,51 +636,26 @@ static void apply_fill_marks(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_PATTERN))) fill_mark_named(c, recipe, value);
 }
 
-/* A class's fill keys onto the node's paint. */
-static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+/* A class's fill keys onto `paint`, read without the node's object. */
+static void apply_fill_to(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
-    if (!paint_make(o)) return;
-    apply_fill_stops(c, o, st, when);
-    apply_fill_ramp(c, o, st, when);
-    apply_fill_marks(c, o, st, when);
+    apply_fill_stops(c, paint, st, when);
+    apply_fill_ramp(c, paint, st, when);
+    apply_fill_marks(c, paint, st, when);
 }
 
-/* After every class: LVGL's own background would draw over the paint's edge and opacity, so the node has none and the
- * paint keeps the opacity. */
-static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity)
+/* After every class: the fill keeps the node's `background-opacity`; a third stop on two inks is named. */
+static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 {
-    paint_t *paint = paint_of(widget);
-    if (!paint) return;
     paint->opacity = opacity;
     if (lumilang_theme_inks_only() && paint->recipe.stops > 2) {
         LUMILOG(W, 168, "fill: this panel has two inks; the middle stop is dropped");
         context->rep->ignored_props++;
     }
-    lv_obj_set_style_bg_opa(widget, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(widget, paint->stop[0], LV_PART_MAIN);
-}
-
-/* The ground a node's fill gives text over it: its two end stops; false when it is not a fill that hides what is under. */
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop)
-{
-    const paint_t *paint = paint_of(node);
-    if (!paint || paint->opacity < LV_OPA_80) return false;
-    *near_stop = paint->stop[0];
-    *far_stop = paint->recipe.stops > 1 ? paint->stop[2] : paint->stop[0];
-    return true;
 }
 
 #else   /* an image without fills: the keys are known and drawn as nothing */
 typedef struct paint_s paint_t;
 
-static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }
-static inline bool paint_opaque(lv_obj_t *widget) { (void) widget; return false; }
-static bool fill_states(lumiv_t style) { (void) style; return false; }
-static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
-static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop)
-{
-    (void) node; (void) near_stop; (void) far_stop;
-    return false;
-}
+static bool fill_key(int key) { (void) key; return false; }
 #endif

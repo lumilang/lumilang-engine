@@ -11,15 +11,15 @@ schema accepts and the renderer ignores is a promise the format does not
 keep - and a property the renderer reads and the schema refuses is a feature
 nobody can use. Both directions are checked, against lumilang.c's own text:
 what it reads through P(c, node, LUMIK_...) or lumiv_get(node, LUMIK_...) and the style keys
-apply_style_obj() looks up. Greps rather than a parser,
+the records' read of a node takes off its classes. Greps rather than a parser,
 because the reads are written one way in one file and the day that changes
 this test fails loudly and gets fixed.
 
 A class carries layout as well as paint (UI-19), and those two halves reach
-the object by different routes: paint through apply_style_obj(), layout
+a record by different routes: paint through the records' node read, layout
 through P()'s walk of the node's classes, gated on lumilang.c's own
 CLASS_IDX1 table. So `$defs/style` is checked against the union of the
-three - the paint keys the writer reads, that table, and `when` - and the
+three - the paint keys the records read, that table, and `when` - and the
 table is checked against `$defs/patch` as well, because the layout subset is
 defined as "what a patch takes, minus four" and a key added to a patch and
 not to a class is the `wrap` failure in its newest clothes.
@@ -48,7 +48,7 @@ from kindkeys import PENDING  # noqa: E402   keys lumilangcheck accepts that the
 import lumilanggen  # noqa: E402
 LUMILANG_C = ROOT / "lumilang" / "engine" / "lumilang.c"
 # lumilang.c is an amalgamation: it #includes lumilang/engine/lumilang_*.inc, and most of
-# what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
+# what this test greps for - the records' node read, the two paint tables, CLASS_IDX1
 # - now sits in a part rather than in lumilang.c itself. Reading lumilang.c alone
 # would leave the greps finding nothing, which here is a silent pass.
 TABLES_H = ROOT / "lumilang" / "engine" / "generated" / "lumilang_tables.h"
@@ -64,6 +64,10 @@ import libdoc  # noqa: E402
 
 # Style keys the checker's schema takes ahead of the renderer. Drop each as lumilang.c reads it.
 STYLE_PENDING = set()
+# Node properties and style keys lumilanglib lowers before a document reaches the panel (lumilang-tools lower.js): a `scale`
+# and a `line`'s `ticks` and `needle` become std library instances, so the renderer never reads them. @req UI-31
+LOWERED = {"scale-mode", "scale-labels", "scale-ticks", "scale-major-every", "from", "to", "ticks", "needle"}
+STYLE_LOWERED = {"scale-color", "scale-width", "scale-tick-length"}
 
 def node(*args):
     """Runs node in lumilang/ and returns (exit status, stdout+stderr)."""
@@ -117,10 +121,17 @@ def known_kinds_body(src):
 def renderer_node_props(src):
     out = set(re.findall(r'P\(\w+, node, (LUMIK_[A-Z0-9_]+)\)', src))
     out |= set(re.findall(r'lumiv_get\(node, (LUMIK_[A-Z0-9_]+)\)', src))
+    # The records' tree_key() reads a layout key and padding off the node (through P()), any other key off the classes.
+    reader = re.search(r"static lumiv_t tree_key\(.*?\n\}\n", src, re.S)
+    assert reader and all(shape in reader.group(0) for shape in ("class_key_index(key) >= 0) return P(", "key == LUMIK_PADDING ? P(")), \
+        "tree_key() no longer reads a layout key and padding off the node in the shape read here"
+    off_node = renderer_table(src, "CLASS_IDX1") | {"padding"}
+    # tree_length() takes the value an unstated key stands for as a fourth argument.
+    keyed = spell(re.findall(r'(?:tree_key|tree_length)\(\w+, node, (LUMIK_[A-Z0-9_]+)(?:, [^,()]+)?\)', src)) & off_node
     # KNOWN_KINDS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.
     known = set(re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', known_kinds_body(src)))
-    return spell(out), spell(known)
+    return spell(out) | keyed, spell(known)
 
 
 # The K_* bits generated/lumilang_tables.h's KNOWN_KINDS is written with.
@@ -203,29 +214,45 @@ def test_node_kind_gating(fail):
                      f"KNOWN_KINDS does not allow it for this kind")
 
 
-def renderer_style_keys(src):
-    """The paint keys a class carries, as the whole paint path reads them.
+RECORDS_READ = ("tree_read", "tree_reread")   # a node read at a build, and read again at a patch
+FUNCTION_DEFINITION = re.compile(r"^[A-Za-z_][\w *]*?\b(\w+)\([^;{}]*\)[^;{}\n]*\n\{\n(.*?)\n\}\n", re.S | re.M)
+ONE_LINE_DEFINITION = re.compile(r"^[A-Za-z_][\w *]*?\b(\w+)\([^;{}\n]*\) \{ (.*) \}$", re.M)
+CONSTANT_TABLE = re.compile(r"^static const [\w ]+?\b(\w+)\[[^\]]*\] = \{([^;]*?)\};", re.M)
+# A key read off a class: the last class stating it, a class under its `when`, or the class itself.
+CLASS_READS = re.compile("|".join((
+    r"(?:class_paint_key|tree_key|tree_length)\(\w+, [^,()]+(?:\([^()]*\))?, (LUMIK_[A-Z0-9_]+)(?:, [^,()]+)?\)",
+    r"patched_in\(\w+, (?!node\b)\w+, \w+, (LUMIK_[A-Z0-9_]+)\)",
+    r"patched\(\w+, (?!node\b)[^,()]+(?:\([^()]*\))?, (LUMIK_[A-Z0-9_]+)\)",
+    # @req UI-66 - a class's `while` is read off the class alone, by the looks, not the paint read.
+    r"lumiv_get\((?:cls_node|class_by_name)\([^()]*\), (LUMIK_[A-Z0-9_]+)\)")))
 
-    Follows the `apply_*(c, o, st, when)` calls out of apply_style_obj()
-    rather than reading that one function, because UI-26 put the arc keys in
-    apply_arc_style() behind a single lv_obj_check_type() guard. Naming the
-    functions here instead would make this check quietly narrower every time
-    the path is split again, which is the failure it exists to catch.
+
+def records_class_keys(src):
+    """The keys a class carries, as the records' read of a node takes them.
+
+    Follows every call (and the function tables a loop reads) out of
+    tree_read() and tree_reread() rather than naming the readers, because the
+    reads sit in many parts: an arc's, a fill's, a shadow's, a tint's. Naming
+    the functions here instead would make this check quietly narrower every
+    time the path is split again, which is the failure it exists to catch.
     """
-    keys, todo, seen = set(), ["apply_style_obj"], set()
+    bodies = {}
+    for name, body in ONE_LINE_DEFINITION.findall(src) + FUNCTION_DEFINITION.findall(src):
+        bodies[name] = bodies.get(name, "") + body
+    tables = dict(CONSTANT_TABLE.findall(src))
+    assert all(name in bodies for name in RECORDS_READ), f"{RECORDS_READ} are not in lumilang.c in the shape read here"
+    keys, todo, seen = set(), list(RECORDS_READ), set()
     while todo:
         name = todo.pop()
         if name in seen:
             continue
         seen.add(name)
-        m = re.search(r"static void " + name + r"\(.*?\n\}\n", src, re.S)
-        assert m, f"{name}() is not in lumilang.c in the shape this reads"
-        keys |= set(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
-                               m.group(0)))
-        todo += re.findall(r"\b(apply_\w+)\(c, (?:\w+, )?st, when[,)]", m.group(0))
-    # @req UI-66 - a class's `while` is read off the class alone, by lumilang_look.inc, not the paint path.
-    if re.search(r"lumiv_get\(cls_node\(c, i\), LUMIK_WHILE\)", src):
-        keys.add("LUMIK_WHILE")
+        if name in tables:
+            todo += [called for called in re.findall(r"\w+", tables[name]) if called in bodies]
+            continue
+        keys |= {key for match in CLASS_READS.findall(bodies[name]) for key in match if key}
+        todo += [called for called in re.findall(r"\b(\w+)\(", bodies[name]) if called in bodies]
+        todo += [table for table in re.findall(r"\w+", bodies[name]) if table in tables]
     return spell(keys)
 
 
@@ -239,6 +266,14 @@ def renderer_table(src, name):
     return spell(ids)
 
 
+def check_lowered(node, reads, fail):
+    """The keys lumilanglib lowers: the schema takes them and the renderer never reads them, both ways."""
+    for key in sorted(LOWERED & reads):
+        fail(f"lumilang.c reads '{key}' now: drop it from lumilang/test_lumilang.py LOWERED")
+    for key in sorted(LOWERED - node):
+        fail(f"'{key}' in lumilang/test_lumilang.py LOWERED is no node property the schema takes: drop it")
+
+
 def test_schema_matches_renderer(fail):
     src, defs = lumilang_src_and_schema()
     node = node_property_union(defs)
@@ -246,37 +281,38 @@ def test_schema_matches_renderer(fail):
     style = set(defs["style"]["properties"])
 
     reads, known = renderer_node_props(src)
-    for k in sorted(node - reads - set(PENDING)):
-        fail(f"schema accepts node property '{k}' and lumilang.c never reads it "
+    for key in sorted(node - reads - set(PENDING) - LOWERED):
+        fail(f"schema accepts node property '{key}' and lumilang.c never reads it "
              f"- the `wrap` failure again")
-    for k in sorted(set(PENDING) & reads):
-        fail(f"lumilang.c reads '{k}' now: drop it from tools/kindkeys.py PENDING")
-    for k in sorted(set(PENDING) - node):
-        fail(f"'{k}' in tools/kindkeys.py PENDING is no node property the schema takes: drop it")
-    for k in sorted(reads - node - shape_child_property_union(defs)):
-        fail(f"lumilang.c reads node property '{k}' and the schema refuses it: "
+    check_lowered(node, reads, fail)
+    for key in sorted(set(PENDING) & reads):
+        fail(f"lumilang.c reads '{key}' now: drop it from tools/kindkeys.py PENDING")
+    for key in sorted(set(PENDING) - node):
+        fail(f"'{key}' in tools/kindkeys.py PENDING is no node property the schema takes: drop it")
+    for key in sorted(reads - node - shape_child_property_union(defs)):
+        fail(f"lumilang.c reads node property '{key}' and the schema refuses it: "
              f"a feature nobody can use")
-    for k in sorted(node - known):
-        fail(f"'{k}' is in the schema and not in lumilang.c's KNOWN_KINDS, so a "
+    for key in sorted(node - known - LOWERED):
+        fail(f"'{key}' is in the schema and not in lumilang.c's KNOWN_KINDS, so a "
              f"document using it is counted as ignored_props")
-    for k in sorted(patch - node):
-        fail(f"patch property '{k}' is not a node property")
+    for key in sorted(patch - node):
+        fail(f"patch property '{key}' is not a node property")
 
     # A class carries paint, the layout subset of a `when` patch, and its own
     # `when`. @req UI-19
-    paint = renderer_style_keys(src)
     layout = renderer_table(src, "CLASS_IDX1")
-    declared = renderer_table(src, "STYLE_PAINT_ID")
-    # Three kinds of class key: what becomes an lv_style_t, what the layout
-    # reads, and what only the build context carries (STYLE_CTX_ID).
-    carried = paint | layout | renderer_table(src, "STYLE_CTX_ID") | {"when"}
-    for k in sorted(style - carried - STYLE_PENDING):
-        fail(f"schema accepts style key '{k}' and lumilang.c never reads it")
+    declared = renderer_table(src, "STYLE_PAINT_ID") | renderer_table(src, "STYLE_CTX_ID")
+    # Three kinds of class key: what a record paints, what the layout reads,
+    # and what only the build context carries (STYLE_CTX_ID).
+    paint = records_class_keys(src) - layout - {"when"}
+    carried = paint | layout | {"when"}
+    for key in sorted(style - carried - STYLE_PENDING - STYLE_LOWERED):
+        fail(f"schema accepts style key '{key}' and lumilang.c never reads it")
     for k in sorted(carried - style):
         fail(f"lumilang.c reads style key '{k}' and the schema refuses it")
     for k in sorted(paint ^ declared):
-        fail(f"style key '{k}' is in one of lumilang.c's two paint lists and not "
-             f"the other - count_ignored_styles() and apply_style_obj() have "
+        fail(f"style key '{k}' is in exactly one of STYLE_PAINT_ID/STYLE_CTX_ID and the "
+             f"records' node read - count_ignored_styles() and the records have "
              f"to agree about what a class carries")
     # The layout subset is defined as what a `when` patch takes minus four, so
     # a key added to a patch and to no class is a promise half-kept.
@@ -302,15 +338,15 @@ def test_schema_matches_renderer(fail):
 
 
 def test_looks_agree(fail):
-    """@req UI-66 - what a look may move is one list: the schema's, motion.json's and lumilang_look.inc's LOOK_OF."""
+    """@req UI-66 - what a look may move is one list: the schema's, motion.json's and lumilang_look.inc's LOOK_KEY."""
     src, defs = lumilang_src_and_schema()
-    looks = spell(re.findall(r"\[LP_\w+\]\s*=\s*\{ (LUMIK_[A-Z0-9_]+),", src))
+    looks = spell(re.findall(r"\[LP_\w+\]\s*=\s*(LUMIK_[A-Z0-9_]+),", src))
     motion = json.loads((SCHEMA.parent / "motion.json").read_text())["while"]["props"]
     for entry in defs["while_entry"]["oneOf"]:
         for k in sorted(set(motion) ^ (set(entry["properties"]) & (looks | set(motion)))):
             fail(f"look property '{k}' is in exactly one of a while entry's keys and motion.json while.props")
     for k in sorted(set(motion) ^ looks):
-        fail(f"look property '{k}' is in exactly one of motion.json while.props and lumilang_look.inc's LOOK_OF")
+        fail(f"look property '{k}' is in exactly one of motion.json while.props and lumilang_look.inc's LOOK_KEY")
     states = set(defs["while_entry"]["oneOf"][0]["properties"]["state"]["enum"])
     for k in sorted(states ^ set(json.loads(MANIFEST.read_text()).get("states", []))):
         fail(f"state '{k}' is in exactly one of a while entry's `state` and manifest.example.json's states")
@@ -334,10 +370,10 @@ def test_images_agree(fail):
     taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", formats_src)
     if sorted(taken) != sorted(formats or []):
         fail(f"lumilang_image_bin.inc's IMAGE_CF takes {taken}, manifest.example.json's image_formats says {formats}")
-    fits = {"contain"} | {v.lower() for v in re.findall(r"voc == LUMIVV_(\w+) \?", src)}
+    fits = {"contain"} | {fit.lower() for fit in re.findall(r"word == LUMIVV_(\w+) \?", src)}
     enum = set(json.loads(SCHEMA.read_text())["$defs"]["node_image"]["properties"]["fit"]["enum"])
     if fits != enum:
-        fail(f"image_fit() reads {sorted(fits)}, $defs/node_image's fit is {sorted(enum)}")
+        fail(f"image_fit_of() reads {sorted(fits)}, $defs/node_image's fit is {sorted(enum)}")
 
 
 def test_icons_agree(fail):

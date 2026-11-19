@@ -177,8 +177,8 @@ RENDERER = [
     "lumilang/include/lumilang_doc.h",
     "lumilang/include/lumilang_input.h",
     "lumilang/engine/lumilang_internal.h",
+    "lumilang/engine/lumilang_display.inc",
     "lumilang/engine/lumilang_theme.inc",
-    "lumilang/engine/lumilang_hold.inc",
     "lumilang/engine/lumilang_prop.inc",
     "lumilang/engine/lumilang_layout.inc",
     "lumilang/engine/lumilang_line_geom.inc",
@@ -196,10 +196,8 @@ RENDERER = [
     "lumilang/engine/lumilang_cache.inc",
     "lumilang/engine/lumilang_line_frame.inc",
     "lumilang/engine/lumilang_line_draw.inc",
-    "lumilang/engine/lumilang_scale.inc",
     "lumilang/engine/lumilang_text.inc",
     "lumilang/engine/lumilang_toggle.inc",
-    "lumilang/engine/lumilang_button.inc",
     "lumilang/engine/lumilang_image_object.inc",
     "lumilang/engine/lumilang_style.inc",
     "lumilang/engine/lumilang_report.inc",
@@ -211,7 +209,6 @@ RENDERER = [
     "lumilang/engine/lumilang_build.inc",
     "lumilang/engine/lumilang_shapes.inc",
     "lumilang/engine/lumilang_scene3d.inc",
-    "lumilang/engine/lumilang_ink.inc",
     "lumilang/engine/lumilang_image_bin.inc",
     "lumilang/engine/lumilang_bar.inc",
     "lumilang/include/lumilang_icons.h",
@@ -228,14 +225,42 @@ RENDERER = [
     "panel/main/images/lumilang_img_skip_forward.c",
     "lumilang/engine/lumilang_document.inc",
     "lumilang/engine/lumilang_screen.inc",
-    "lumilang/engine/lumilang_layer.inc",
+    "lumilang/engine/lumilang_display.inc",   # the surface seam: the engine reaches the display and screen only here
     "lumilang/engine/lumilang_focus.inc",
     "lumilang/engine/lumilang_budget.inc",
+    "lumilang/engine/lumilang_tree.inc",
+    "lumilang/engine/lumilang_tree_values.inc",
+    "lumilang/engine/lumilang_tree_route.inc",
+    "lumilang/engine/lumilang_tree_island_cover.inc",
+    "lumilang/engine/lumilang_tree_read.inc",
+    "lumilang/engine/lumilang_tree_layout_read.inc",
+    "lumilang/engine/lumilang_tree_paint_read.inc",
+    "lumilang/engine/lumilang_tree_build.inc",
+    "lumilang/engine/lumilang_tree_layout.inc",
+    "lumilang/engine/lumilang_tree_refresh.inc",
+    "lumilang/engine/lumilang_tree_kinds.inc",
+    "lumilang/engine/lumilang_tree_paint.inc",
+    "lumilang/engine/lumilang_tree_repeat.inc",
+    "lumilang/engine/lumilang_tree_shapes.inc",
+    "lumilang/engine/lumilang_tree_toggle.inc",
+    "lumilang/engine/lumilang_tree_field.inc",
+    "lumilang/engine/lumilang_tree_input_value.inc",
+    "lumilang/engine/lumilang_tree_looks.inc",
+    "lumilang/engine/lumilang_tree_compose.inc",
+    "lumilang/engine/lumilang_tree_values_bound.inc",
+    "lumilang/engine/lumilang_tree_input_seam.inc",
+    "lumilang/engine/lumilang_tree_input_zone.inc",
+    "lumilang/engine/lumilang_tree_input_drag.inc",
+    "lumilang/engine/lumilang_tree_input_scroll.inc",
+    "lumilang/engine/lumilang_tree_input.inc",
+    "lumilang/engine/lumilang_tree_focus.inc",
+    "lumilang/engine/lumilang_tree_island.inc",
+    "lumilang/engine/lumilang_tree_dump.inc",
+    "lumilang/engine/lumilang_tree_document.inc",
     "lumilang/engine/lumilang_motion.inc",
     "lumilang/engine/lumilang_local.inc",
     "lumilang/engine/lumilang_global.inc",
     "lumilang/engine/lumilang_claim.inc",
-    "lumilang/engine/lumilang_press.inc",
     "lumilang/engine/lumilang_set.inc",
     "lumilang/engine/lumilang_drag.inc",
     "lumilang/engine/lumilang_python.inc",
@@ -244,7 +269,6 @@ RENDERER = [
     "lumilang/engine/lumilang_math.h",
     "lumilang/include/lumilang_imath.h",
     "lumilang/engine/lumilang_drag_math.h",
-    "lumilang/engine/lumilang_zone.inc",
     "lumilang/engine/lumilang_zone_math.h",
     "lumilang/engine/lumilang_dump.c",
     "lumilang/include/lumilang_dump.h",
@@ -256,8 +280,6 @@ RENDERER = [
     "panel/main/lvhook/lv_blend_pie.h",
     # --density 2's LVGL theme (lumilang.h's LUMILANG_DENSITY): lumilang_fonts.c's
     # class, the same widgets' looks at twice the pixels. Host and wasm only.
-    "plugin/host/render/hidpi/density_theme.h",
-    "plugin/host/render/hidpi/density_theme.c",
 ]
 
 # 2. The port: the code that brings LVGL up and runs it. One per target,
@@ -265,11 +287,11 @@ RENDERER = [
 #    the second host answer until plugin-host/ was deleted on 2026-09-04.
 #
 #    panel_gesture.h is here from 2026-09-06, reclassified off the migrate
-#    list with no code change, because its one LVGL name is the input device
-#    the port hands it: `lv_indev_t *` in panel_gesture_start(), already
-#    inside PORT_PREFIXES below. Recognition happens inside the read callback
-#    that panel_display.c installs on that pointer - below the renderer, not
-#    beside it - and this header is the declaration of that seam. Its .c is a
+#    list with no code change; its one LVGL name, the input device the port
+#    handed panel_gesture_start(), went when lumilang's clock took the pointer.
+#    Recognition happens inside the input filter panel_gesture_start() adds
+#    - below the renderer, not beside it - and this header is the
+#    declaration of that seam. Its .c is a
 #    separate question and stays on the delete route: the drawing half of the
 #    overlay is what goes when lumilang covers it, and none of that is declared
 #    here. The symbol-width check applies to it from now on, so the header
@@ -285,7 +307,7 @@ PORT = [
     "panel/main/panel_rotation.h",
     "panel/main/epd_frame.h",   # panel_display.c's e-paper buffer layout, split out for its host test
     "panel/main/panel_gesture.h",
-    "panel/main/panel_keys.c",   # HW-33: the board keys' input device; focus itself is lumilang's
+    "panel/main/panel_keys.c",   # HW-33: the board keys, read on lumilang's key clock
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
     "panel/main/lvhook/lv_pool_alloc.c",
@@ -316,107 +338,32 @@ PORT_NAMES = {
     # lv_display_set_buffers() and LV_COLOR_FORMAT_* above it, not a draw
     # call - nothing is rendered here.
     "lv_draw_buf_width_to_stride",
-    # PWR-2. A waking e-paper sends nothing while its screen comes in, then asks for one more whole-screen render.
-    "lv_obj_invalidate",
-    # HW-176. A controller blanked in sleep gets its first frame rendered synchronously before display-on (0x29).
-    "lv_refr_now",
     # A display's colour format and an indexed one's palette in front of the pixels a flush hands over.
     "lv_color_format_t", "LV_COLOR_INDEXED_PALETTE_SIZE", "lv_color32_t",
     # lvhook/lv_assert_hook.c: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
     # lv_host_pool.h: the pool a 64-bit host brings LVGL up with, so it admits what a board admits (CAP-1).
     "LV_MEM_SIZE",
-    # UI-127 (patch 0019). How many pixels a join may add to save a band: the board's bus and CPU price it, a port fact.
-    "lv_refr_join_slack_px",
 }
 
-# 3. The double, and the test that asserts against it. lvmock/ carries its
-#    own lvgl.h: it is not a consumer of LVGL, it is the thing standing where
-#    LVGL would be, so that panel/test/test_lumilang_algo.c can assert lumilang.c's
-#    orderings in 31 ms with no LVGL built (CI-3, DEV-9).
-#
-#    That test is in this class rather than on the allowlist because it is a
-#    client of the double and not of LVGL: ten of its fourteen LVGL names are
-#    lv_screen_active() paired with lvmock_serial(), asserting that lumilang.c
-#    swapped screens in the right order. The assertion *is* the LVGL name,
-#    with LVGL faked away - there is nothing to migrate it to, and it would
-#    have sat in a shrinking list forever. (Its four lv_obj_* probe sites
-#    could ask lumilang instead one day; that is a tidy-up, not a route.)
-#
-#    panel/test/lumilangprof/bench_lumilang.c is in this class for the same reason
-#    and by the same argument its own header makes: it is a driver that calls
-#    lumilang_load() in a loop so a profiler has something to measure, and it
-#    links what test_lumilang_algo.c links - lumilang.c, and the fake LVGL standing
-#    where LVGL would be. Its one LVGL name is the double's own lvmock_*
-#    boot, not an LVGL call. It is not a benchmark of LVGL the way
-#    vividbench.c is, so it does not go in that class: the thing being
-#    measured is lumilang, and the mock is there to keep it the only thing being
-#    measured. The skill that drives it (.claude/skills/profiling/) says in
-#    its first section that a *share* measured this way has the wrong
-#    denominator and must be re-taken against real LVGL, which is a separate
-#    link of the same driver and adds no LVGL name to this file.
-#    panel/test/test_lumilang_dev3.c is the same class, for the same reason.
-#    It asserts DEV-3's "updating a subject redraws only the widgets bound
-#    to it", and the only way to express "did this rebuild the tree" is to
-#    read lv_screen_active() beside lvmock_serial() and lvmock_created():
-#    seven of its LVGL names are exactly that pairing. The assertion *is*
-#    the LVGL name, with LVGL faked away, so there is nothing to migrate it
-#    to and it would sit in a shrinking list forever.
-#
-#    panel/test/test_lumilang_action.c is the same class again. It asks what a
-#    built widget CARRIES - the verbs, the `note`, the names a document's ids
-#    become - and lumilang.h is explicit that "the only place that can read it
-#    back is the file that put it there": an LVGL object has one user-data
-#    slot and an event descriptor is the one other place a string can be hung
-#    off a widget. So the probe is `lv_obj_get_user_data()` walked over
-#    `lv_obj_get_child()`, which is how lumilang_dump.c and every checker above
-#    it find a widget too. There is nothing to migrate that to: asking lumilang
-#    for the answer is what the file already does through lumilang_node_verbs()
-#    and friends, and the LVGL names are how it reaches the widget to ask
-#    about.
-#
-#    panel/test/test_lumilang_repeat.c (UI-47) is the same class as
-#    test_lumilang_dev3.c beside it - rebuild-vs-patch and by_id() are the
-#    same two questions, asked of a `repeat` block instead.
+# 3. Host tests whose LVGL names are how they reach what a build carries, not a use of LVGL.
 DOUBLE = [
-    "panel/test/lvmock/",
-    "panel/test/test_lumilang_algo.c",
-    "panel/test/test_lumilang_action.c",
-    "panel/test/test_lumilang_dev3.c",
-    "panel/test/test_lumilang_repeat.c",
-    # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
+    # UI-58: whether two component instances rebuilt, and by_id().
     "panel/test/test_lumilang_expand.c",
-    "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
+    "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
-    "panel/test/test_lumilang_swipe.c",  # UI-53: test_lumilang_dev3.c's class, a swipe's set read back off the faked tree
-    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_swipe.c's class, a swipe's release read off the faked scroller
-    "panel/test/test_lumilang_global.c",  # UI-89: the same rebuild-vs-patch question of a host global
-    "panel/test/test_panel_globals.c",  # UI-89: the injector on a fake clock, reading the faked tree
-    "panel/test/test_lumilang_oom.c",  # DEV-24: test_lumilang_algo.c's class, a build refused for memory
-    "panel/test/test_lumilang_stamp.c",  # PRO-7: the same fake-LVGL class, a tap and a patch on a shared key
-    "panel/test/test_lumilang_guard.c",  # SEC-20: the same fake-LVGL class, a hostile document's taps on the faked tree
-    "panel/test/test_ota_screen.c",  # OTA-14: the same fake-LVGL class, the notice read off the faked tree
-    "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
-    "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_swipe.c's class, a field tapped and its keyboard read off the faked tree
-    "panel/test/test_lumilang_shift.c",  # UI-106: test_lumilang_input.c's class, the keyboard's capitals read off the faked tree
-    "panel/test/test_lumilang_value_v5.c",  # FMT-29: test_lumilang_algo.c's class, a value string read off the faked tree
-    "panel/test/test_lumilang_ease.c",  # UI-49: test_lumilang_swipe.c's class, an eased binding's frames read off the faked tree
-    "panel/test/test_lumilang_press.c",  # UI-57: test_lumilang_ease.c's class, a drag's lift, tap and cancel read off the faked tree
-    "panel/test/test_lumilang_bind.c",  # UI-141: test_lumilang_press.c's class, a bound control's finger and key commit read off the faked tree
-    "panel/test/test_lumilang_fling.c",  # UI-91: test_lumilang_ease.c's class, a flung release read off the faked tree
-    # DEV-49: test_lumilang_action.c's class again. lumilang.render()/lumilang.document() from a dev Python session are asked
-    # "is the document I rendered on the tree, and only it" - the probe is the same lv_obj_get_user_data() walked over
-    # lv_obj_get_child() that lumilang_dump.c and every checker above it use to find a widget, over panel/test's faked
-    # LVGL. There is nothing to migrate it to: asking lumilang for the answer is what lumilang.document() already does: the
-    # LVGL names are how the test reaches the widget to check against it.
-    "plugin/test/test_cap_python_dev_render.c",
+    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_expand.c's class, a swipe's release read off the faked scroller
+    "panel/test/test_lumilang_scroll_room.c",  # UI-5: test_lumilang_snap.c's class, a swipe and a scroll-to through lumilang_node_reveal()
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
-    # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
+    # harness the faked-tree tests (test_lumilang_expand.c among them) share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).
     # Same class as either file alone: the LVGL names here ARE the
     # rebuild-vs-patch assertion, with LVGL faked away.
     "panel/test/lumilang_test_util.h",
-    "panel/test/lumilangprof/bench_lumilang.c",
+    # UI-157: lumilang_test_util.h's successor on the records build, the board its host tests run on: the real host
+    # LVGL brought up as a port brings it up, the document read back only through lumilang_dump's records.
+    "panel/test/lumilang_records_rig.c",
+    "panel/test/test_lumilang_oom.c",  # UI-71: lumilang_icons_ram hands back lv_image_dsc_t; the test puts an A8 frame in
 ]
 
 # 4. Generated and vendored. Detected rather than listed where it can be:
@@ -472,8 +419,6 @@ BENCHMARK = [
     "panel/test/pool_s3/main/test_pool_s3.c",
     # The renderer's fuzz targets (DEV-21): real LVGL under ASan is half of what a hostile document reaches.
     "lumilang/fuzz/fuzz_lumilang.c",
-    # #included by it for patchperf: LVGL's own invalidations and widget creations are what it counts (CI-33).
-    "lumilang/fuzz/patch_cost.inc",
     # LVGL's pool for them, a malloc per block so ASan sees each, the board's 96 KB still its limit.
     "lumilang/fuzz/lv_mem_core_fuzz.c",
     # LVGL's own invalidations, flushes and pool are what it counts for them and render_harness (MEA-8).
@@ -532,38 +477,14 @@ ALLOW = {
     "panel/main/ctrl_channel.c": (MIGRATE,
         "walks the built tree and injects synthetic input for the control "
         "channel, rather than asking lumilang_dump for either"),
-    "panel/main/panel_proof.c": (MIGRATE,
-        "the setup's QR proof (HW-39) draws its modules as whole-pixel rectangles straight onto "
-        "lv_layer_top(): as a document it would be one widget per run of modules, about 330 "
-        "objects against the round board's 48 KB pool; migrates once lumilang has a node that "
-        "draws a 1-bit bitmap 1:1"),
     "panel/main/panel_confirm.c": (MIGRATE,
-        "the board-settings test (HW-73) shows one target at a time on lv_layer_top() and reads every pointer "
-        "press, hit or miss, with its time and place, from the input device; migrates once lumilang has a named "
-        "system layer and a press event carrying its point"),
+        "the board-settings test (HW-73) puts its picture up as a lumilang overlay document and hears every pointer "
+        "press, hit or miss, through a lumilang input filter, but turns its point with lv_display_rotate_point() and "
+        "runs on an lv_timer; migrates once lumilang has a timer of its own"),
     "panel/main/confirm_pattern.c": (MIGRATE,
-        "the board-settings test's picture (HW-73, HW-106): corner targets, marks, the code and a one-bit dither "
-        "strip drawn straight into the confirm layer, split from panel_confirm.c so a host test renders it; "
-        "migrates with it, once lumilang has a named system layer and a node that draws a 1-bit bitmap 1:1"),
-    "panel/main/confirm_pattern.h": (MIGRATE,
-        "the picture's lv_obj_t handles; goes with confirm_pattern.c"),
-    "panel/main/net_console.c": (MIGRATE,
-        "draws the on-glass console overlay directly on lv_layer_top()"),
-    "panel/main/ui_recycler.c": (MIGRATE,
-        "the swipe strip (UI-23) builds its own screen, a scrolling track, "
-        "two panes and a sizer, and reads lv_obj_get_scroll_x() to know which "
-        "pages to realise. It is here with a route rather than a shrug: the "
-        "strip is already expressible as a lumilang document - SPEC.md's "
-        "`scroll: x` with `snap: child` on a `row`, whose children are "
-        "full-size pages - and what stands in the way is two additions to "
-        "lumilang.h. One is a node lookup by id, so lumilang_load_into() can be "
-        "pointed at a page; ctrl_channel.c hand-walks the tree for exactly "
-        "that and is on this list one line up for it, so the lookup retires "
-        "part of two entries. The other is a settle notification saying which "
-        "page the snap landed on - `emit_change` already exists for a value "
-        "and a scrolling container that emits its settled child is the same "
-        "idea. With both, this file keeps only which two pages hold "
-        "documents, which is the one thing that is genuinely its own"),
+        "the board-settings test's picture (HW-73, HW-106) is a lumilang document, but it measures its lines with "
+        "lv_text_get_size() to pick the fonts that fit its band; "
+        "migrates once lumilang.h can say how high a text sets in a role"),
 
     # The host tiers. plugin/host/board/ is the port and is above; these
     # are the tiers that drive a built tree from outside it.
@@ -617,7 +538,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 19
+EXPECTED_MIGRATE = 15
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)

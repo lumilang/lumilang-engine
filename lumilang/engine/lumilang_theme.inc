@@ -10,15 +10,9 @@
 /* A token is a NAME; lumilang_theme.h decides the colour. `#rrggbb` is the escape
  * for a real colour rather than a role, and the only way a document can look
  * wrong at night. @req UI-11 */
-/* A hex literal is on the glass: lumilang_retheme() cannot tell it from a token. */
-static bool s_theme_literal;
-
 lv_color_t lumilang_token(const char *name)
 {
-    if (name && name[0] == '#') {
-        s_theme_literal = true;
-        return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
-    }
+    if (name && name[0] == '#') return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
     return lv_color_hex(lumilang_theme_rgb(name));
 }
 
@@ -54,16 +48,9 @@ void lumilang_json_escape(char *out, size_t n, const char *in)
     out[at] = '\0';
 }
 
-/* @cost O(devices) per call; devices: LVGL's input devices, a handful */
 bool lumilang_touch_down(void)
 {
-    for (lv_indev_t *d = lv_indev_get_next(NULL); d; d = lv_indev_get_next(d)) {
-        if (lv_indev_get_type(d) == LV_INDEV_TYPE_POINTER &&
-            lv_indev_get_state(d) == LV_INDEV_STATE_PRESSED) {
-            return true;
-        }
-    }
-    return false;
+    return s_pointer.down;   /* a stroke a filter took stays down, lost, to its lift */
 }
 
 /* The tree dump is the caller: uicheck states a contrast floor per role, and
@@ -122,10 +109,7 @@ static lv_color_t token_of(lumiv_t v)
 {
     int voc = lumiv_vocab(v);
     if (voc >= LUMIVV_BG && voc <= LUMIVV_SHADE) return token_by_id(voc);
-    if (voc == LUMIVV_HEX) {
-        s_theme_literal = true;
-        return lv_color_hex((uint32_t) luminode_int(v.d, v.h));
-    }
+    if (voc == LUMIVV_HEX) return lv_color_hex((uint32_t) luminode_int(v.d, v.h));
     /* A name the schema does not know needs a C string. */
     char buf[32];
     return lumilang_token(lumiv_text(v, buf, sizeof buf));
@@ -155,6 +139,12 @@ static const unsigned char ROLE_LADDER_V[] = {
     LUMIVV_CAPTION, LUMIVV_LABEL, LUMIVV_BODY, LUMIVV_TITLE, LUMIVV_NUMERAL, LUMIVV_DISPLAY,
 };
 #define N_ROLES (sizeof ROLE_LADDER_V)
+
+/* @cost O(1) per call */
+const lv_font_t *lumilang_font_rung(int rung)
+{
+    return font_role_v(ROLE_LADDER_V[rung]);
+}
 
 /* @cost O(roles) per call; roles = the six rungs of ROLE_LADDER_V, the scale (0.5 - 2) steps at most 3 times */
 static int scaled_role_v(int voc)

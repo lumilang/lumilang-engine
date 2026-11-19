@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE))
 import generate  # noqa: E402
 import runner  # noqa: E402
 
-NEED = re.compile(r"the widgets need (\d+) B")
+NEED = re.compile(r"the screen needs (\d+) B")
 
 
 def counters(session, doc, name, board="rect480", *extra):
@@ -188,8 +188,10 @@ def exhaustion_failures(rows):
 def cycles(session, first, second, rounds):
     """{stage: [(pool, heap) of each round]} of `rounds` loads of `first` and `second` in turn, then the screen cleared (render_harness --cycle)."""
     size, shape, dpi, _ = generate.BOARDS["rect480"]
+    # glibc's per-thread cache keeps freed chunks, which mallinfo2() counts as in use: off, `libc_used` is what is held
     done = subprocess.run([str(session.binary), "--cycle", str(rounds), "--doc", f"{first},{second}", "--size", size, "--dpi", str(dpi), "--shape", shape],
-                          capture_output=True, text=True, errors="replace", env={"ASAN_OPTIONS": "detect_leaks=0", "PATH": "/usr/bin:/bin"})
+                          capture_output=True, text=True, errors="replace",
+                          env={"ASAN_OPTIONS": "detect_leaks=0", "PATH": "/usr/bin:/bin", "GLIBC_TUNABLES": "glibc.malloc.tcache_count=0"})
     if done.returncode and "@@MEM" not in done.stdout:
         sys.exit(f"render_harness --cycle failed (exit {done.returncode}):\n{done.stderr[-800:]}")
     by_stage = {}

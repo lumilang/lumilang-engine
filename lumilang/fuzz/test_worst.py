@@ -72,7 +72,7 @@ def check(cases, table):
 def write(cases, table):
     for name, case in sorted(cases.items()):
         counts = measure(case)
-        table[name] = {counter: math.ceil(counts[counter] * MARGIN) for counter in table.get(name, {"pool_built": 0})}
+        table[name] = {counter: math.ceil(counts[counter] * MARGIN) for counter in table.get(name, {"heap_built": 0, "pool_built": 0})}
     BOUNDS.write_text(json.dumps(table, indent=1, sort_keys=True) + "\n")
     print(f"test_worst: wrote {len(table)} cases' bounds to {BOUNDS.relative_to(ROOT)}")
     return 0

@@ -86,6 +86,8 @@ measures a fix on every example, pattern and stress document; method: skill `com
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
   checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
+- lumilang-tools' `specialise.js` — resolve's last step, what every sender gets: std scale instances written out and folded, a single-use one folded into its definition.
+- `tools/scale_components.py lumilang/lib/std/components` (`--help`) — writes the std scale, ticks and hand components lower.js lowers to.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
@@ -111,16 +113,18 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `tools/msgcheck.py check` — warnings and errors follow `lumilang-tools/MESSAGES.md`;
   an over-length exception goes in `tools/msg-baseline.json` with its reason (BIZ-2).
 - `render_harness/` — build-once render tool for static documents (UI-27):
-  `python3 render_harness/build.py` once, then any number of CLI renders or
+  `python3 render_harness/build.py` once (the records-only build, UI-157; `--records 1` the same as `render_harness-records1`), then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
-  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 16 keys and touches); `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
+  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 24 keys and touches); `--focus ACTION@MS` makes the panel's ring calls (show, hide, hold, release, idles, group), focus started animated; `--move X:Y@MS` moves a finger `--down` put there; `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
+- `tools/corpus_parity.py --base A --head B [--shape round]` — every tracked document drawn by two harnesses, pictures and dumps compared; a records-only head's refusals ranked by reason and its drawn documents counted identical or wrong; `selftest` shows it fail (UI-156).
+- `tools/motion_oracle.py record|compare|selftest|list` — the frames of every document that moves, and of the probe documents in `fixtures/motion_oracle/` (a theme change or a rebuild while a control moves, mono, round, a scripted drag, two controls at once, a patched property of a node that states `transition-property`, every 16 ms tick of a 600 ms motion), drawn at matched ticks of the harness's virtual clock on a base head and again on a later one; `compare` names each differing frame with its pixels and box and each arm's counts, `selftest` shows it fail; it sees no frame between two sampled ticks and no board timing (UI-165).
+- `tools/mixtable.py` — the built-in moves' two mixes (the style transition's curve at 255, and the look engine's at 1024), compared over every curve, every duration to 2000 ms and every time in it: the largest level difference of a colour mix and of a number mix, nothing drawn (UI-166).
 - `fuzz/` — the renderer's libFuzzer targets and triage (CI-32; `seq` runs scripts of state, time, touch and
   keys under rules, CI-35), `measure.py` a campaign's numbers, `differential.py` lumilangcheck against the renderer
-  (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8), `patchperf`
-  a one-key patch doing more work than it changes, filed causes in `patchperf.known` (CI-33), `test_regress.py`
+  (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8), `test_regress.py`
   each finding at 480x480 and on every board (`tools/fleetboards.py`: a board's screen, dpi and pool), `malformed.py`
   the malformed-input cases (SEC-7, `--check` in CI); `fuzz/README.md`.
 - `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency, not
@@ -185,6 +189,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_paint.py                  # UI-134; needs render_harness/build.py first; the fill kernel's golden, bands, ground and ink
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
+    python3 test_template_break.py         # UI-59; template runs against every repeat expanded (build.py --templates 0); builds both
     python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
     python3 test_text_list.py              # UI-132; a value string's text, in a label, a group and a run; needs render_harness/build.py first
@@ -195,13 +200,12 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_vocabulary_refusal.py     # FMT-22; a closed vocabulary refuses a word it does not define
     node test_keyword_words.mjs            # FMT-22; the words no other test names, in fixtures/keyword_words.json; colour_sweep.py --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
-    python3 ../tools/kindkeys.py check     # FMT-24; which keys each kind reads, against kind-keys.json; render_harness/build.py --trace first
+    python3 ../tools/kindkeys.py check     # FMT-24, FMT-32; which keys each kind reads, against kind-keys.json, up to the named debt RATCHET; render_harness/build.py --trace first
 
 `test_lumilang.py` keeps schema, renderer reads and manifest from drifting
 apart (UI-7).
 
 **A change touching `lumilang/engine/lumilang_*.inc` or `lumilang_internal.h` needs
-`panel/CLAUDE.md`'s own `## Verifying` too** — `test_lumilang_algo.py` builds
-`lumilang.c` against `panel/test/lvmock/`'s faked LVGL, a distinct tier from
-every check above; a new LVGL call the renderer makes needs its `lvmock`
-symbol.
+`panel/CLAUDE.md`'s own `## Verifying` too.** The faked-LVGL tier
+(`panel/test/lvmock/`) is retired with the object build (DEC-294); its tests
+come back on the records build one by one (#4178).

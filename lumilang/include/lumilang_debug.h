@@ -12,15 +12,19 @@
  * builds only (LUMILANG_DEBUG_HOOKS, beside tools/lumilangdump): a shipped image has neither. @req WEB-22 */
 extern void (*lumilang_built_hook)(void);
 #endif
-/* Where a `flow` dot sits at `permille` of the way along a line's path, by
- * length, in the line's own box. False for a node that is not a line.
- * @req UI-36 */
-bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y);
-/* The flow's own timing state (its lv_anim_t's current position and the
- * loop it is currently running), for a caller checking that a resumed
- * session keeps it continuous rather than inferring it from pixels. False
- * for a node that is not a line or has no active flow. @req UI-36 */
-bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
+#if LUMILANG_TREE_DUMP
+/* Records: line `id`'s flow as its dots are drawn, the phase on the LVGL tick (it runs on past loop_ms, which a reader
+ * takes modulo) and the loop's period; false for no flowing line of that name. @req UI-36 */
+bool lumilang_line_debug_state(const char *id, uint32_t *phase_ms, uint32_t *loop_ms);
+#endif
+#if LUMILANG_TEST_HOOKS
+/* Test-only, records: line `id`'s points as its draw takes them, in its own box, at most `cap` x,y pairs into `xy`;
+ * how many it holds, -1 for no line of that name. */
+int lumilang_line_debug_points(const char *id, int32_t *xy, int cap);
+/* Test-only, records: the point `permille` of the way along line `id` by length, the walk its flow's dots are placed
+ * by; false for no flowing line of that name. @req UI-36 */
+bool lumilang_line_debug_flow(const char *id, int permille, int32_t *x, int32_t *y);
+#endif
 
 /* Test-only: the line point compiles the documents up hold, and of them the compiles of AUTHORED points text `source`
  * (one per document that reads it). plugin/host/render/test_expr_pool_dedup.py reads these (UI-44). */
@@ -66,6 +70,8 @@ uint32_t lumilang_layout_debug_count(void);
 /* Test-only: what budget_check() charged the document on screen before building it, every page when all fit (CAP-1).
  * @req MEA-8 */
 void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes);
+/* Test-only: allocations refused where documents live since boot, each refusing its build whole (CAP-6, DEV-24). */
+unsigned lumilang_mem_debug_refused(void);
 
 /* Test-only: the bytes this document's names arena was sized for (CAP-5); 0 when it has none. */
 size_t lumilang_names_debug_cap(void);
@@ -102,47 +108,14 @@ typedef struct {
 /* The sides the last routing found too short for the connectors on them
  * (spread evenly and touching there); the count, `out` filled to `cap`. */
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
-/* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
-bool lumilang_node_value(lv_obj_t *obj, int32_t *out);
 
-/* The verbs a node emits, or NULL for a node that emits nothing.
- *
- * A dump has to say which widgets are touch *targets* and which are merely
- * clickable - LVGL leaves the screen object clickable, and grading a 320x240
- * ancestor of everything as a touch target puts a failure on every screen in
- * the fleet. The verb is the difference, and it is held in the event
- * callback's user data, so the only place that can read it back is the file
- * that put it there. lumilang/TREEDUMP.md is the contract this serves. */
-void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
-/* And the verb `on.hold` emits, kept apart so the two-pointer reader above
- * did not have to change shape for a third verb. */
-const char *lumilang_node_hold_verb(lv_obj_t *obj);
 /* Whether the node carries a `drag`: its action is the finger's. @req UI-57 */
 bool lumilang_node_is_drag(lv_obj_t *obj);
-
-/* A press target's box grows by `*pad` px; false if the node takes no press (read by tools/lumilangdump). @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad);
-
-/* A shaped node's hit pieces as `,"hit":[...]` in box units (1/100 %); nothing for a node with none (read by tools/lumilangdump). @req UI-88 */
-void lumilang_node_hit_json(lv_obj_t *obj, FILE *out);
-
-/* The node's stated exemption, or NULL for a node that carries none.
- *
- * `TOUCH.md` rule 17 makes a per-node `note` the only sanctioned way to record
- * a design-guide exemption, and `uicheck.py` has read one off a dump since it
- * was written - but no producer emitted it, so the only notes that ever
- * reached a checker were the ones in hand-typed fixtures. On a real panel the
- * escape hatch did not exist. It is carried the same way a verb is, and for
- * the same reason: an LVGL object has one user-data slot, the id already has
- * it, and an event descriptor is the one other place a string can be hung off
- * a widget and read back. UI-2 and TOUCH-20 both lean on this. @req UI-5 */
-const char *lumilang_node_note(lv_obj_t *obj);
 
 /* A virtualised `each` container's current state: what lumilang/TREEDUMP.md's
  * "A virtualised container" calls the nine fields, minus `virt` itself
  * (`paged` says the same thing as a bool, since a node either has this
- * struct or does not). NULL from lumilang_node_virt() for a node that is not
- * one. @req UI-15 */
+ * struct or does not), as lumilang_tree_scroll_debug() gives its window. @req UI-15 */
 typedef struct {
     bool paged;                 /* false: "scroll", true: "page" */
     int  items;                 /* N, the logical count after each.max */
@@ -152,19 +125,16 @@ typedef struct {
     int  offset, offset_max;    /* device pixels for scroll, a page index for page */
 } lumilang_virt_t;
 
-const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
-
-/* A node that paints its own fill (UI-134): its near and far stop, for the ground a label over it is graded on. */
-bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop);
-
-/* The logical item a realised item's root is showing, or -1 for a node that
- * is not one - never the slot it was built in. @req UI-15 */
-int lumilang_node_item(lv_obj_t *obj);
-
-/* One item's template, laid out once at its own origin (item 0, always) -
- * NULL for a container that is not virtualised, or has nothing bound. The
- * tree dump's `@@TEMPLATE`/`@@TW` block. @req UI-15 */
-lv_obj_t *lumilang_node_template(lv_obj_t *obj);
+/* Records by the document's ids, for the harnesses and the fuzz scripts (lumilang_tree_dump.inc): a shown record's box,
+ * false none; a scroller, NULL none; that scroller put at `offset` px held to its content, its last offset returned;
+ * the records of the trees alive. */
+bool lumilang_tree_find_debug(const char *id, size_t length, lv_area_t *box);
+/* An internal tool's hit search (LUMILANG_DEBUG_HOOKS): the screen tree's record a press at (`x`, `y`) goes to and the
+ * scroller it would scroll (a dump row's `record`); -1 none, -2 another tree's; presses nothing. @req WEB-22 */
+int lumilang_tree_hit_debug(int32_t x, int32_t y, int *scroller);
+void *lumilang_tree_scroller_debug(const char *id, size_t length);
+int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
+uint32_t lumilang_tree_records_debug(void);
 
 /* Which of the six type roles a face is, or "" for one this build did not
  * compile. The tree dump carries it so a contrast floor can be stated per
@@ -197,10 +167,6 @@ int  lumilang_values_debug(int *n_keys);
 extern uint32_t lumilang_shapes_drawn;
 /* Test-only, since boot: `cache` copies drawn and blitted (UI-94). */
 extern uint32_t lumilang_cache_fills, lumilang_cache_blits;
-/* Test-only, since boot: copies of what lies under a moving look drawn and blitted (UI-94). */
-extern uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
-/* Test-only, since boot: backdrops the cache policy had no room for, drawn without one (UI-94). */
-extern uint32_t lumilang_backdrop_refused;
 /* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
 size_t lumilang_cache_debug_bytes(void);
 /* Test-only: what the scaled copies of still images hold now, and since boot the draws from a copy, the copies made,

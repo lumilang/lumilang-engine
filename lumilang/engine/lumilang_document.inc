@@ -29,11 +29,11 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's uint8_t fit is asserted once, at its #define (lumilang_internal.h) */
 
-/* An `expr` compiled once per distinct text of the document - its pool offset `text`, as luminode interns equal strings,
- * or with LUMIS_FORM_NODE the node of a text held in place - and read by every node, instance and line point with that
- * text; sorted by text and form. `keep`: read after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
+/* An `expr` or value program compiled once per distinct text of the document - its pool offset `text`, as luminode interns
+ * equal strings - and read by every node, instance and line point with that text; sorted by text and form. `keep`: read
+ * after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
 #define LUMIS_FORM_LINE 1u   /* compiled with a line's units (lumilang_line_expr.inc) */
-#define LUMIS_FORM_NODE 2u   /* `text` is a node handle */
+#define LUMIS_FORM_BARE 2u   /* a kept `expr`, one expression: a program's equal text is pooled at the same offset */
 typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis_expr_t;
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
@@ -43,6 +43,18 @@ typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis
 #define LUMIS_MEMO_CHUNK 4
 typedef struct { lumis_pm_t pm; uint16_t s, id; } lumis_memo_t;
 typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; } lumis_memos_t;
+
+/* The member param `name` resolved to for instance scope `owner` (lumis_member()): `h` of the document, 0 when none;
+ * `own`: the instance's own value, read in its caller, else the default, read in the asking scope. By owner, so every
+ * unrolled copy of one instance shares it. `def`: `owner` is a definition's `params` node and `h` its default, 0 when
+ * it declares none. `used`: asked more lately than the other place its name may sit in. */
+#define LUMIS_FINDS_BITS 5
+#define LUMIS_FINDS (1u << LUMIS_FINDS_BITS)
+typedef struct { const char *name; uint16_t owner, h, len; uint8_t own : 1, used : 1, def : 1; } lumis_find_t;
+
+/* A member `h` in scope `s` as lumis_param_in() answered it (itself when it names no param): `rh` in scope `rs`, 0 for none. */
+#define LUMIS_REFS 32
+typedef struct { uint16_t h, s, rh, rs; } lumis_ref_t;
 
 /* One heap block per document: `n` scopes, then their prefixes from byte `text`;
  * `u` the compiles its readers share (grown on use, trimmed after a build: the
@@ -58,18 +70,6 @@ typedef struct lumilang_scopes_s {
     lumis_memos_t *memo;             /* the name memo, made on first use */
     lumilang_scope_t s[];
 } lumilang_scopes_t;
-
-/* A document a widget writes for itself and builds from, and its table: a scale's ticks and numbers (lumilang_scale.inc).
- * One for every widget that wrote the same text, its compiled expressions with it; freed with the last. @req UI-31 */
-typedef struct lumilang_fragment_entry {
-    luminode_doc_t *doc;
-    lumilang_scopes_t *scopes;
-    struct lumilang_fragment_entry *next;
-    uint64_t print;                /* the text's fingerprint() */
-    uint32_t length;               /* and its length */
-    uint16_t holders;
-} lumilang_fragment_t;
-static lumilang_fragment_t *s_fragments;
 
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
@@ -90,11 +90,18 @@ typedef struct {
 /* The document being built (s_doc_building, lumilang_internal.h) and its table, until adopted: a group laid out before
  * then reads through it. */
 static const lumilang_scopes_t *s_scopes_building;
+static const luminode_doc_t *s_state_building;   /* the state it is built from: a look an event turns mid-build reads it */
 
 /* A verb bound from an each item points into the state, so the state lives as
  * long as the widgets that can emit it. */
 static luminode_doc_t *s_doc_owned, *s_state_owned;
-static lv_obj_t *s_tracked_scr;   // namecheck: ok moved from lumilang_screen.inc with its uses; the screen the held document built, NULL with none
+static bool s_screen_tracked;   /* the screen's tree is the held document's, built and shown */
+
+/* The screen up is the retained document's, so it can be built again from that tree. */
+static bool retained_up(void)
+{
+    return s_doc_owned && s_screen_tracked;
+}
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 static lumilang_scopes_t *s_scopes_owned;
 /* The globals the document on the glass declares (UI-89); a field read, so this part calls nothing of lumilang_scope.inc. */
@@ -112,57 +119,98 @@ static uint64_t fingerprint(const char *text, size_t len)
     return lumilang_fnv64(LUMILANG_FNV64_BASIS, text, len);
 }
 
-/* fast_patch()'s state until its caller commits it: what it lays out inside reads this, not the old one (#3091). */
-static const luminode_doc_t *s_state_patching;
-static bool s_patching;
-
-/* The screen's live state: the committed one, or fast_patch()'s while it runs. */
-static const luminode_doc_t *live_state_doc(void)
-{
-    return s_patching ? s_state_patching : s_state_owned;
-}
-
-/* The live state (live_state_doc()) when `doc` is the screen's document, else `fallback`. */
+/* The screen's state when `doc` is the screen's document, else `fallback`. */
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
 {
-    const luminode_doc_t *st = doc == s_doc_owned ? live_state_doc() : fallback;
-    return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
+    const luminode_doc_t *state = doc == s_doc_owned ? s_state_owned : fallback;
+    return state ? lumiv_of(state, luminode_root(state)) : lumiv_none();
 }
 
-/* Documents rendered into somebody else's container. Keyed by the CONTAINER,
- * because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS 3
-static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
+#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
 
-/* A build context over `fragment`'s document and table, with no state; returns its root object. */
-static lumiv_t fragment_context(const lumilang_fragment_t *fragment, ctx_t *context)
+/* The layers' documents, layer n's in slot n. */
+static struct sheet_slot {
+    luminode_doc_t *later;   /* a set's state only a build takes, built after the press (patch_flip()): it still walks the old records */
+    parsed_t p;   // namecheck: ok an existing field, read as s_sheets[].p in lumilang.c and lumilang_report.inc
+    lv_area_t room;   /* the system layer's content box its records were laid out in */
+} s_sheets[LUMILANG_LAYERS];
+
+/* The host's layers over the app's document, bottom to top (lumilang_layers_name()): a document up in one is a sheet slot
+ * whose records LumiLang's frame draws over the screen's (layers_draw()), with no object of their own. */
+static struct {
+    const char *const *name;   /* the host's table, which outlives every layer */
+    const char *label[LUMILANG_LAYERS];   /* what the tree dump calls the document up */
+    uint8_t up;   /* bit n: layer n holds its document up, in sheet slot n */
+    uint8_t count, pressed, loading;   /* plus one each: the layer a press went to, the layer building */
+    bool drawn;   /* LumiLang's frame draws the layers: from the first load until the display goes */
+} s_layers;
+
+/* @cost O(layers x len) per call; layers <= LUMILANG_LAYERS */
+static int layer_named(const char *name)
 {
-    memset(context, 0, sizeof *context);
-    lumiv_t top = lumiv_of(fragment->doc, luminode_root(fragment->doc));
-    context->doc = fragment->doc;
-    context->styles = lumiv_get(top, LUMIK_CLASSES);
-    context->state = lumiv_none();
-    context->scopes = fragment->scopes;
-    context->tick = lv_tick_get();
-    return top;
+    for (int layer = 0; name && layer < s_layers.count; layer++)
+        if (!strcmp(s_layers.name[layer], name)) return layer;
+    LUMILOG(W, 228, "no layer is named %s", name ? name : "(none)");
+    return -1;
+}
+
+static bool layer_up(int layer) { return s_layers.up >> layer & 1; }
+
+/* The sheet slot holding `doc`, or NULL. */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
+static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
+{
+    for (int slot = 0; slot < LUMILANG_LAYERS; slot++)
+        if (doc && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
+    return NULL;
+}
+
+/* Whether a layer holds `doc` up; a closed layer's document waits for layer_free(). */
+/* @cost O(layers) per call; layers <= LUMILANG_LAYERS */
+static bool layer_holds(const luminode_doc_t *doc)
+{
+    for (int layer = 0; layer < s_layers.count; layer++)
+        if (layer_up(layer) && s_sheets[layer].p.doc == doc) return true;
+    return false;
 }
 
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets, then one fragment per distinct scale on the screen (fragment_find()) */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 {
     if (doc == s_doc_owned) return s_scopes_owned;
     if (doc == s_doc_building) return s_scopes_building;
-    for (int i = 0; i < LUMILANG_SHEETS; i++)
-        if (s_sheets[i].at && s_sheets[i].p.doc == doc) return s_sheets[i].p.scopes;
-    for (const lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next)
-        if (fragment->doc == doc) return fragment->scopes;
-    return NULL;
+    const struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? sheet->p.scopes : NULL;
 }
 
-/* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
-static ctx_t screen_ctx(uint16_t fs)
+/* The parsed set a sheet holds `doc` in, or NULL. */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
+static const parsed_t *sheet_holding(const luminode_doc_t *doc)
 {
-    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
-                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+    const struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? &sheet->p : NULL;
 }
+
+/* The room the sheet holding `doc` was laid out in, or NULL before its slot holds it: layers share one container. */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
+static lv_area_t *sheet_room(const luminode_doc_t *doc)
+{
+    struct sheet_slot *sheet = sheet_of(doc);
+    return sheet ? &sheet->room : NULL;
+}
+
+/* The context `doc` is read in: the screen's names and state when it is the owned document, a sheet's when a sheet
+ * holds it, the building table and the state it is built from for the one being built (a look or a focus move during a
+ * build). */
+static ctx_t doc_ctx(const luminode_doc_t *doc, uint16_t fs)
+{
+    bool held = doc == s_doc_owned;
+    const parsed_t *sheet = held ? NULL : sheet_holding(doc);
+    const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : sheet ? sheet->state : NULL;
+    return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : sheet ? sheet->names : NULL,
+                     .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
+}
+
+/* The screen's document: the owned one, else the one being built. */
+static ctx_t screen_ctx(uint16_t fs) { return doc_ctx(s_doc_owned ? s_doc_owned : s_doc_building, fs); }

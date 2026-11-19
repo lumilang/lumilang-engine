@@ -6,7 +6,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#if LUMILANG_PIXEL_METER && !defined(LUMILANG_LVGL_MOCK)
+#if LUMILANG_PIXEL_METER
 /* The host-tier LVGL patch 0020 (plugin/host/patches/lvgl): lv_draw_sw_blend() adds each call's area to its category's slot; a
  * `hint` that is not 0 is 1 + the category the engine names for the LVGL draws it is about to ask of it. */
 extern uint64_t lv_pixel_meter_px[LUMILANG_PX_KINDS], lv_pixel_meter_calls[LUMILANG_PX_KINDS], lv_pixel_meter_flushed;
@@ -22,6 +22,7 @@ static uint8_t s_pixel_meter_kind = LUMILANG_PX_POLY;    /* what lumilang_poly_r
 #define PIXEL_METER_KIND(kind) (s_pixel_meter_kind = (uint8_t) (kind))
 #define PIXEL_METER_HINT(kind) (lv_pixel_meter_hint = (uint8_t) ((kind) + 1))
 #define PIXEL_METER_UNHINT() (lv_pixel_meter_hint = 0)
+#define PIXEL_METER_FLUSHED(area) (lv_pixel_meter_flushed += (uint64_t) lv_area_get_size(area))   /* the area a flush hands the port */
 #define pixel_meter_begin() lumilang_pixel_meter_reset()
 
 void lumilang_pixel_meter_reset(void)
@@ -153,6 +154,7 @@ size_t lumilang_pixel_meter_json(const lumilang_pixel_meter_t *meter, char *out,
 #define PIXEL_METER_KIND(kind) ((void) 0)
 #define PIXEL_METER_HINT(kind) ((void) 0)
 #define PIXEL_METER_UNHINT() ((void) 0)
+#define PIXEL_METER_FLUSHED(area) ((void) 0)
 #define pixel_meter_refresh_start(display) ((void) 0)
 #define pixel_meter_refresh_ready() ((void) 0)
 #define pixel_meter_begin() ((void) 0)

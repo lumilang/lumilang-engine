@@ -6,9 +6,9 @@ two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, 
 20 px one are 12/12, where they grew without end, and a `min-height` or a grid leaves such a share a share, and a box that
 centres or ends its children sizes a 100% across it from the start (30 px beside a 30 px sibling, where the centred one drew 41 and the
 end-aligned one never settled), and a share that grows holds the size its row gave it while the row is measured, and a slider
-of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
-scale over a range of millions draws what the same range scaled down draws, and an arc, bar, slider or needle that
-eases across a jump of millions settles on the value it was given.
+of the widest range reports the end a tap in its padding is past (not the other) and, across the box less its padding, the
+tap's share of it, and an arc or a scale over a range of millions draws what the same range scaled down draws, and an arc,
+bar, slider or needle that eases across a jump of millions settles on the value it was given.
 
     python3 lumilang/test_hostile_render.py      (`python3 lumilang/render_harness/build.py` first)
 
@@ -23,6 +23,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import libdoc  # noqa: E402
 
 BIN = Path(os.environ.get("LUMILANG_RENDER_HARNESS", HERE / "render_harness" / "build" / "render_harness"))
 CORPUS = ROOT / "research" / "lumilang-hardening-2026-10" / "corpus"
@@ -64,6 +66,7 @@ def heights(text, names):
 
 
 WIDEST = 536870911   # LUMILANG_BOUND_MAX, the end of a bound range
+SLIDER_PADDINGS, SLIDER_TAPS = (0, 140, 150, 160, 200), (90, 100, 380, 389)
 SLIDER = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","justify":"center","align":"center","children":'
           '[{"type":"slider","id":"s","width":300,"height":60,"padding":%d,'
           '"value":{"$":"v","min":-%d,"max":%d},"on":{"change":{"emit":"s.set"}}}]}}')
@@ -80,11 +83,13 @@ def slider_value(x, padding=140):
     return float(reported[1]) if reported else None
 
 
-def drawn(text, state=None):
+def drawn(text, state=None, lowered=False):
     """The PNG bytes and the tree dump of `text` drawn at 480x480 on `state` (a JSON text), each empty after a failure."""
     with tempfile.TemporaryDirectory() as folder:
         doc, out, dump, state_file = (Path(folder) / name for name in ("doc.lumi.json", "o.png", "tree.json", "state.json"))
         doc.write_text(text)
+        if lowered:
+            doc.write_text(libdoc.resolved_text(doc))   # a `scale` reaches the panel as its std instance
         more = ()
         if state:
             state_file.write_text(state)
@@ -104,7 +109,7 @@ def scale_width(ticks):
     number between is a decimal, which is wider and is not what this holds)."""
     text = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","children":[{"type":"scale","id":"s","height":200,'
             '"scale-mode":"vertical-left","min":0,"max":99999999,"scale-ticks":%d,"scale-major-every":%d}]}}' % (ticks, ticks - 1))
-    found = re.search(r'"name":"s","type":"scale","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text)[1])
+    found = re.search(r'"name":"s","type":"\w+","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text, lowered=True)[1])
     return int(found[1]) if found else None
 
 
@@ -149,6 +154,17 @@ SHARES = (
      '{"lumilang":1,"root":{"type":"col","children":[{"type":"box","width":"hug","height":"hug","children":['
      '{"type":"box","id":"a","width":30,"height":"50%"},{"type":"box","id":"b","width":40,"height":100}]}]}}'),
 )
+
+
+def wide_slider_fails():
+    # A reach times a 2^30 range overflowed int32, swapping the ends. SPEC.md "Range and reading": the knob travels over the
+    # box less its padding (`length` px from x = 90 + padding) and a press in the padding reads the end it is past.
+    for padding in SLIDER_PADDINGS:
+        for x in SLIDER_TAPS:
+            reach, length = x - 90 - padding, 300 - 2 * padding
+            want = -WIDEST if reach <= 0 else WIDEST if reach >= length else -WIDEST + round(reach * 2 * WIDEST / length)
+            if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
+                fails.append(f"a tap at x={x} on a 300 px slider of range +-{WIDEST}, padding {padding}, reports {got}, not {want}")
 
 
 def wide_range_fails():
@@ -220,17 +236,12 @@ def main():
     # The same through the bound arm: two {"expr": "60%"} boxes beside a 20 px one grew without end (B-F03c).
     if (got := heights((CORPUS / "bf03c_bound_loop.lumi.json").read_text(), "abs")) != [12, 12, 20]:
         fails.append(f"two bound 60% boxes beside 20 px in a hugging col: {got}, not [12, 12, 20]")
-    # A tap 20 px past the 290 px track, times a range of 2^30, overflowed int32: the two ends swapped. A track its padding
-    # leaves no length (150) or less than none (160, 200) reports the end a tap lands on too.
-    for padding in (140, 150, 160, 200):
-        for x, want in ((100, -WIDEST), (380, WIDEST)):
-            if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
-                fails.append(f"a tap at x={x} on a slider of range +-{WIDEST}, padding {padding} on a 300 px track, reports {got}, not {want}")
+    wide_slider_fails()
     wide_range_fails()
     eased_jump_fails()
     for f in fails:
         print(f"FAIL  {f}")
-    print(f"test_hostile_render: {31 + len(SHARES) + 2 + 8} renders, {len(fails)} failure(s)")
+    print(f"test_hostile_render: {31 + len(SHARES) + 2 + len(SLIDER_PADDINGS) * len(SLIDER_TAPS)} renders, {len(fails)} failure(s)")
     return 1 if fails else 0
 
 

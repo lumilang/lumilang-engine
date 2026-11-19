@@ -4,12 +4,45 @@
 #error "lumilang_line_frame.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
-static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+/* A line is drawn from a record of the tree (lumilang_tree_shapes.inc), which answers its box. */
+/* What a hosted line asks of the tree parts above this one; lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*box)(const line_draw_t *line, lv_area_t *box);   /* tree_line_box() */
+    void (*touch)(const line_draw_t *line);                 /* tree_line_touch() */
+} line_hooks_t;
+static const line_hooks_t s_line_hooks;
+
+/* The box of the record that hosts the line. */
+/* @cost O(trees x hosts) per call; as s_line_hooks.box */
+/* @lv-obj-del FH1 line_box.arm: lv_obj_get_coords*2 -> none */
+static void line_box(const line_draw_t *line, lv_area_t *box)
+{
+    s_line_hooks.box(line, box);
+}
+
+/* The line's size as laid out: its record's box. */
+/* @cost O(trees x hosts) per call; as line_box */
+/* @lv-obj-del FH1 line_size.arm: lv_obj_get_height lv_obj_get_width -> none */
+static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
+{
+    lv_area_t box;
+    line_box(line, &box);
+    *width = lv_area_get_width(&box);
+    *height = lv_area_get_height(&box);
+}
+
+/* How far a line paints past its points: stroke, cap and flow dot (a fill's edge alone: its coverage pixel). */
+LUMIV_INLINE int32_t line_paint_reach(const line_draw_t *ld, bool fill_edge)
 {
     int32_t m = fill_edge ? 2 : LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
     if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
-    m = LV_MAX(m, ld->shadow_reach);
+    return LV_MAX(m, ld->shadow_reach);
+}
+
+/* Line-local bounds grown by line_paint_reach(), in screen pixels. */
+static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
+{
+    int32_t m = line_paint_reach(ld, fill_edge);
     b->x1 += box->x1 - m;
     b->x2 += box->x1 + m;
     b->y1 += box->y1 - m;
@@ -22,35 +55,47 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
 static lv_area_t s_line_dirty[LINE_DIRTY];
 static uint8_t s_n_line_dirty;
 
-static int64_t line_area_px(const lv_area_t *a)
+/* The pixels of `area`, a part of the screen (lumim_area_px()). */
+static uint32_t line_area_px(const lv_area_t *area)
 {
-    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+    return lumim_area_px((uint32_t) (area->x2 - area->x1 + 1), (uint32_t) (area->y2 - area->y1 + 1));
 }
 
-/* `a` joined to the area it costs least to grow, where the join draws no more than the two apart; else kept apart while
- * there is room, else joined to the cheapest anyway. */
+/* `a`'s part on the screen joined to the area it costs least to grow, where the join draws no more than the two apart;
+ * else kept apart while there is room, else joined to the cheapest anyway. A frame's first area is kept whole and the
+ * screen read only when a second is weighed against it: a part off the screen is never counted, so every count stays
+ * in 32 bits. */
 /* @cost O(1) per call; bounded: LINE_DIRTY areas */
 static void line_dirty_add(const lv_area_t *a)
 {
+    if (!s_n_line_dirty) {
+        s_line_dirty[s_n_line_dirty++] = *a;
+        return;
+    }
+    lv_area_t seen = *a, screen = surface_area();
+    if (!line_area_clip(&seen, &screen)) return;
+    if (s_n_line_dirty == 1 && !line_area_clip(&s_line_dirty[0], &screen)) {   /* the first, kept whole, was off it */
+        s_line_dirty[0] = seen;
+        return;
+    }
     int best = -1;
-    int64_t grow = INT64_MAX;
+    int32_t best_growth = INT32_MAX;
     for (int i = 0; i < s_n_line_dirty; i++) {
         lv_area_t u = s_line_dirty[i];
-        area_join(&u, a);
-        int64_t g = line_area_px(&u) - line_area_px(&s_line_dirty[i]) - line_area_px(a);
-        if (g < grow) { grow = g; best = i; }
+        area_join(&u, &seen);
+        int32_t growth = (int32_t) (line_area_px(&u) - line_area_px(&s_line_dirty[i])) - (int32_t) line_area_px(&seen);   /* u holds both: no wrap */
+        if (growth < best_growth) { best_growth = growth; best = i; }
     }
-    if (best >= 0 && (grow <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], a);
-    else s_line_dirty[s_n_line_dirty++] = *a;
+    if (best >= 0 && (best_growth <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], &seen);
+    else s_line_dirty[s_n_line_dirty++] = seen;
 }
 
 /* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */
-/* @cost O(areas) per frame; areas <= 4 (LINE_DIRTY) */
+/* @cost O(lines x areas x areas) per frame; lines <= 4 (LINE_DIRTY), areas <= LV_INV_BUF_SIZE; as surface_dirty */
 static void line_dirty_flush(void)
 {
-    s_inval_owned = true;   /* each line was told to a backdrop with its own area */
-    for (uint8_t i = 0; i < s_n_line_dirty; i++) lv_obj_invalidate_area(lv_screen_active(), &s_line_dirty[i]);
-    s_inval_owned = false;
+    /* @lv-obj-del FH1 line_dirty_flush.arm: lv_obj_invalidate_area -> surface_dirty */
+    for (uint8_t area_index = 0; area_index < s_n_line_dirty; area_index++) surface_dirty(&s_line_dirty[area_index]);
     s_n_line_dirty = 0;
 }
 
@@ -96,26 +141,26 @@ static bool line_edge_moved(const line_draw_t *ld, const line_was_t *w, uint8_t 
 static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t *a)
 {
     if (w->n != ld->n || ld->n < 2 || ld->flow_active || ld->shadow_reach) return false;   /* a shadow moves with every edge */
-    uint8_t n = ld->n, edges = ld->paired ? n / 2 : ld->closed ? n : n - 1;
+    uint8_t points = ld->n, edges = ld->closed ? points : points - 1;
     bool any = false, fill = ld->closed && !ld->stroke;
     for (uint8_t e = 0; e < edges; e++) {
-        uint8_t i = ld->paired ? 2 * e : e, j = ld->paired ? 2 * e + 1 : (e + 1) % n;
-        if (!line_edge_moved(ld, w, i, j, fill)) continue;
-        line_box_add(a, &any, w->pt[i]);
-        line_box_add(a, &any, w->pt[j]);
-        line_box_add(a, &any, ld->pt[i]);
-        line_box_add(a, &any, ld->pt[j]);
+        uint8_t from = e, to = (e + 1) % points;
+        if (!line_edge_moved(ld, w, from, to, fill)) continue;
+        line_box_add(a, &any, w->pt[from]);
+        line_box_add(a, &any, w->pt[to]);
+        line_box_add(a, &any, ld->pt[from]);
+        line_box_add(a, &any, ld->pt[to]);
     }
     return any || fill;   /* a fill whose every quad is flat: nothing of it moved */
 }
 
 /* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
-/* @cost O(pts + depth x surfs) per frame; pts <= 32, depth and surfs as cache_touch */
+/* @cost O(pts + trees x hosts) per frame; pts <= 32, the copies its record lies in as s_line_hooks.touch */
 static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
     if (moved) (*moved)++;
-    cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
+    s_line_hooks.touch(ld);
     lv_area_t box, a = { 0, 0, -1, -1 };
     bool narrow = line_moved_box(ld, was, &a);
     if (narrow && a.x2 < a.x1) return;
@@ -123,14 +168,12 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
         a = line_bounds(ld);
         area_join(&a, &was->bounds);
     }
-    lv_obj_get_coords(ld->self, &box);
+    /* @lv-obj-del CA1 line_repaint.arm: lv_obj_get_coords lv_obj_area_is_visible -> line_box */
+    line_box(ld, &box);
     line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
-    if (!lv_obj_area_is_visible(ld->self, &a)) return;
-    bd_touch(ld->self, &a);
     /* Marked now as well, so a patch's own refresh draws it before the frame hook flushes the list. */
-    s_inval_owned = true;
-    if (!s_n_line_dirty) lv_obj_invalidate_area(lv_screen_active(), &a);
-    s_inval_owned = false;
+    /* @lv-obj-del FH1 line_seen,line_repaint.arm: lv_obj_area_is_visible lv_obj_invalidate_area -> surface_dirty */
+    if (!s_n_line_dirty) surface_dirty(&a);
     line_dirty_add(&a);
 }
 
@@ -138,32 +181,31 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
 static uint32_t s_layouts;   /* test-only: lumilang_layout_debug_count() */
 #endif
 
-/* pt[] against the box as laid out, into lay_w/lay_h: `points`, `needle`
- * and `ticks` resolve here, never at build, and again only once the box's
+/* pt[] against the box as laid out, into lay_w/lay_h: `points` resolve here, never at build, and again only once the box's
  * size has changed - however many passes LVGL took to settle it. @req UI-50 */
 /* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
+/* @lv-obj-del FH1 line_layout.arm: lv_obj_get_height lv_obj_get_width -> none */
 static void line_layout(line_draw_t *ld)
 {
-    int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
+    int32_t w, h;
+    line_size(ld, &w, &h);
     if (w == ld->lay_w && h == ld->lay_h) return;
     ld->lay_w = w;
     ld->lay_h = h;
     LUMILANG_COUNT(s_layouts++);
-    if (ld->has_needle)
-        line_needle_point(w, h, ld->x->n_min, ld->x->n_max, ld->x->n_from, ld->x->n_to,
-                          ld->x->n_length, ld->x->cur_value, &ld->pt[0], &ld->pt[1]);
-    else if (ld->projects && ld->pt_expr_resize)
+    if (ld->projects && ld->pt_expr_resize)
         line_pt_expr_apply(ld, w, h, lv_tick_get(), NULL);
     else if (ld->projects)
         line_project(ld, w, h);
-    else if (ld->paired && !ld->routed)
-        line_ticks_place(ld, ld->lay_w, h);
 }
 
 /* A turned corner reaches half the diagonal from the centre, past the box. */
+/* @cost O(trees x hosts) per call; as line_size */
+/* @lv-obj-del FH1 line_turn_ext.arm: lv_obj_get_height lv_obj_get_width -> none */
 static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 {
-    int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
+    int32_t w, h;
+    line_size(ld, &w, &h);
     int32_t over = (int32_t) (vec_len(w, h) / 2) - box_short_side(w, h) / 2 + LUMILANG_LINE_EXT_DRAW;
     return LV_MAX(over, ext);
 }
@@ -183,6 +225,41 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     line_was_t was;
     line_was_take(ld, &was);
     line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), NULL), NULL);
+}
+
+/* The `repeat` instance the line was built in put into `c` (none outside one); what repeat_scope_swap() takes to
+ * leave it. A later patch reads the line's binding names in that instance. @req UI-51 */
+static repeat_scope_t line_scope_enter(const line_draw_t *ld, ctx_t *c)
+{
+    repeat_scope_t scope = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };
+    repeat_scope_swap(c, &scope);
+    return scope;
+}
+
+/* A line's `{"expr":...}` points bound to a name but never `tick`, recomputed on a state patch in the line's
+ * instance; what moved repaints. Never for a line that also references `tick`: line_pt_expr_run() covers it. @req UI-43 */
+/* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
+static void line_points_patch(line_draw_t *ld, ctx_t *c, int *moved)
+{
+    line_layout(ld);
+    repeat_scope_t scope = line_scope_enter(ld, c);
+    line_was_t was;
+    line_was_take(ld, &was);
+    bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), c);
+    repeat_scope_swap(c, &scope);
+    line_repaint(ld, &was, moved_pts, moved);
+}
+
+/* `rotate` at `degrees`: the points turned again, what moved repainted. @req UI-50 */
+/* @cost O(pts + trees x hosts) per patch; as line_project and line_layout */
+static void line_rotate_set(line_draw_t *ld, float degrees, int *moved)
+{
+    if (!ld->projects || degrees == ld->rot) return;
+    ld->rot = degrees;
+    line_layout(ld);
+    line_was_t was;
+    line_was_take(ld, &was);
+    line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
 }
 
 /* One infinite anim calling `cb(var)` every frame; `v` carries nothing. */
@@ -218,6 +295,7 @@ static void line_settle(line_draw_t *ld)
  * a flat trace means nothing changed, which is information. Never animated;
  * SPEC 9's `history` role is a step. @req UI-38 */
 /* @cost O(trend + depth x surfs) per push; trend = a line's trend points <= 32, as line_repaint */
+/* @lv-obj-del FH1 line_trend_push.arm: lv_obj_get_height lv_obj_get_width -> none */
 static void line_trend_push(line_draw_t *ld, int32_t v)
 {
     if (!ld->trend_val || ld->x->trend_count < 2) return;
@@ -228,7 +306,9 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     /* Recomputed against the box as it is NOW rather than left for the paint:
      * a reader that asks where the trace runs between a patch and the next
      * frame must not be told where it ran before the sample arrived. */
-    line_trend_points(ld, lv_obj_get_width(ld->self), lv_obj_get_height(ld->self));   /* as line_settle() places them */
+    int32_t w, h;
+    line_size(ld, &w, &h);
+    line_trend_points(ld, w, h);   /* as line_settle() places them */
     /* Only where the trace ran and runs now: a box's empty rows above and below it paint nothing new. */
     line_repaint(ld, &was, was.n != ld->n || memcmp(was.pt, ld->pt, (size_t) ld->n * sizeof ld->pt[0]), NULL);
 }
@@ -245,11 +325,4 @@ static void line_draw_free(line_draw_t *ld)
     free(ld->x->flow_kept);
     free(ld->pt_expr);
     free(ld);
-}
-
-/* @cost O(ptx + backdrops) per delete; ptx <= 64 */
-static void line_draw_delete_cb(lv_event_t *e)
-{
-    bd_end(lv_event_get_current_target_obj(e), true);   /* a flow's copy names this line: it goes with it */
-    line_draw_free(lv_event_get_user_data(e));
 }

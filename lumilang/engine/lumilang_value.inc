@@ -50,6 +50,7 @@ LUMILANG_HOT_END
 typedef struct { uint16_t refs; uint8_t length; char text[]; } value_key_t;   /* text: length + 1 bytes */
 static value_key_t **s_value_keys;   /* by id; NULL a free id */
 static uint16_t s_value_key_room, s_value_keys_live;
+static uint16_t s_value_key_frees;   /* keys freed so far: a memo naming a key by its pointer is stale once it moves */
 
 static value_key_t *value_key_at(uint16_t id) { return s_value_keys[id]; }
 
@@ -104,6 +105,7 @@ static void value_key_drop(uint16_t id)
     if (--s_value_keys[id]->refs) return;
     free(s_value_keys[id]);
     s_value_keys[id] = NULL;
+    s_value_key_frees++;
     if (--s_value_keys_live) return;
     free(s_value_keys);
     s_value_keys = NULL;
@@ -182,7 +184,6 @@ static bool compile_suffix(value_compiler_t *c, const char *word, unsigned lengt
     return true;
 }
 
-
 /* Runs and braces up to `stop` (0: the end of the value, ': a quoted template). */
 /* @cost O(len) per template; len <= 255; bounded: the compile reads each of at most 255 bytes once */
 static bool compile_template(value_compiler_t *c, char stop)
@@ -238,7 +239,7 @@ static bool compile_key(value_compiler_t *c, const char *name, unsigned length)
 /* A literal's units: the op a value compiles (0 none, OP_RUN a line's only), and the name a line's point reads N times. */
 typedef struct { char suffix[4], name[4]; uint8_t op; } value_unit_t;
 static const value_unit_t VALUE_UNITS[] = {
-    { "mm", "mm", OP_MM }, { "%", "pct", OP_PERCENT }, { "px", "", 0 }, { "deg", "", 0 }, { "vw", "vw", OP_RUN }, { "vh", "vh", OP_RUN },
+    { "mm", "mm", OP_MM }, { "%", "pct", OP_PERCENT }, { "px", "px", 0 }, { "deg", "", 0 }, { "vw", "vw", OP_RUN }, { "vh", "vh", OP_RUN },
 };
 
 /* A literal's unit: its op, or in a line's point N x the name the line reads; false for a letter after the number. */
@@ -253,7 +254,8 @@ static bool compile_unit(value_compiler_t *c)
     return !(c->at < c->end && is_letter(*c->at));
 }
 
-/* A literal, rounded once to its float (number_of_digits()), and its unit; the float's zero low bytes are not kept. */
+/* A literal, rounded once to its float (number_of_text(): Clinger's one division when it fits), and its unit; the
+ * float's zero low bytes are not kept. */
 /* @cost O(len) per number; len <= 255 */
 static bool compile_number(value_compiler_t *c)
 {
@@ -263,7 +265,7 @@ static bool compile_number(value_compiler_t *c)
         if (++c->at >= c->end || !is_digit(*c->at)) return false;   /* "5." */
         while (c->at < c->end && is_digit(*c->at)) c->at++;
     }
-    uint32_t bits = float_bits(number_of_digits(from, c->at));
+    uint32_t bits = float_bits(number_of_text(from, (unsigned) (c->at - from)));
     unsigned bytes = bits ? 4 - (unsigned) __builtin_ctz(bits) / 8 : 0;
     if (!compile_emit(c, (uint8_t) (OP_NUMBER + bytes), 1)) return false;
     for (unsigned k = 0; k < bytes; k++) if (!compile_emit(c, (uint8_t) (bits >> (24 - 8 * k)), 0)) return false;
@@ -409,28 +411,46 @@ static int compile_program(const char *text, unsigned length, uint8_t *out, bool
     return -1;
 }
 
-/* `text` compiled: a bare expression, or a value string when it holds a brace; `line`: a line's point, its units
- * read. `out` is zeroed on every path. */
-/* @cost O(len + keys) per compile; len <= 255; bounded: a program is at most VALUE_PROGRAM_MAX (255) bytes, made once */
-static value_status_t value_compile(const char *text, size_t length, value_code_t *out, bool line)
+/* Whether `text` holds nothing but blanks: no program. */
+/* @cost O(len) per compile; len <= 255; stops at the first letter that is not a blank */
+static bool value_blank(const char *text, size_t length)
 {
     size_t blank = 0;
-    memset(out, 0, sizeof *out);
     while (text && blank < length && text[blank] == ' ') blank++;
-    if (!text || blank == length) return VALUE_EMPTY;
+    return !text || blank == length;
+}
+
+/* `text` compiled into `program` (VALUE_PROGRAM_MAX + 1 bytes the caller owns: a table entry's tail, or value_compile()'s
+ * block): a bare expression (`bare`: a kept `expr`), else a value string; `line`: a line's point, its units read. `out`
+ * is zeroed on every path. */
+/* @cost O(len + keys) per compile; len <= 255; bounded: a program is at most VALUE_PROGRAM_MAX (255) bytes */
+static value_status_t value_compile_in(const char *text, size_t length, value_code_t *out, bool line, uint8_t *program, bool bare)
+{
+    memset(out, 0, sizeof *out);
+    if (value_blank(text, length)) return VALUE_EMPTY;
+    int size = compile_program(text, (unsigned) length, program, false, bare, line);
+    if (size <= 0)   /* a check that interns nothing tells a refused text from a key the table had no room for */
+        return compile_program(text, (unsigned) length, program, true, bare, line) > 0 ? VALUE_NO_MEMORY : VALUE_REFUSED;
+    *out = (value_code_t) { .valid = true, .uses_tick = program[0] >> 7, .size = (uint8_t) size, .n_names = program[0] & 15,
+                            .program = program };
+    return VALUE_OK;
+}
+
+/* value_compile_in() into a block of its own, cut to the program; a text with no brace is a bare expression. */
+/* @cost O(len + keys) per compile; as value_compile_in, made once */
+static value_status_t value_compile(const char *text, size_t length, value_code_t *out, bool line)
+{
+    memset(out, 0, sizeof *out);
+    if (value_blank(text, length)) return VALUE_EMPTY;
     uint8_t *program = lumilang_malloc(VALUE_PROGRAM_MAX + 1);   /* the program's room on the heap, not the asking task's stack (DEV-21) */
     if (!program) return VALUE_NO_MEMORY;
-    bool bare = !memchr(text, '{', length);
-    int size = compile_program(text, (unsigned) length, program, false, bare, line);
-    if (size <= 0) {   /* a check that interns nothing tells a refused text from a key the table had no room for */
-        value_status_t status = compile_program(text, (unsigned) length, program, true, bare, line) > 0 ? VALUE_NO_MEMORY : VALUE_REFUSED;
+    value_status_t status = value_compile_in(text, length, out, line, program, !memchr(text, '{', length));
+    if (status != VALUE_OK) {
         free(program);
         return status;
     }
-    uint8_t *own = lumilang_trim(program, (size_t) size);   /* cut to the program */
-    if (own) program = own;
-    *out = (value_code_t) { .valid = true, .uses_tick = program[0] >> 7, .size = (uint8_t) size, .n_names = program[0] & 15,
-                            .program = program };
+    uint8_t *own = lumilang_trim(program, out->size);   /* cut to the program */
+    if (own) out->program = own;
     return VALUE_OK;
 }
 

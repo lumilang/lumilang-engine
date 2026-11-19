@@ -1,64 +1,11 @@
 #pragma once
-/* The LVGL callbacks a document's verbs become, and the arena the ids, notes
- * and verbs a widget keeps are copied into. A part of lumilang.c. */
+/* A held node's repeat, and the arena the ids, notes and verbs a document keeps are copied into. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-static const char *node_id(lv_obj_t *obj)
-{
-    const char *id = lumilang_obj_id(obj);
-    return id ? id : "";
-}
-
-/* A node with `checked` reports the value it asks for, !checked, and
- * leaves the flip to the server's next state. @req UI-56 */
-/* @cost O(keys x depth x sheets) per tap; as set_report, keys <= LUMILANG_LOCAL_MAX written; a plain tap is as lumiev_report */
-static void on_tap(lv_event_t *e)
-{
-    bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
-    if (!press_answer(e)) return;
-    const char *emit = lv_event_get_user_data(e);
-    lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (set_report(obj, lv_event_get_code(e), emit)) return;
-    bool asks = clicked && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
-    double want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
-    lumiev_report(obj, emit ? emit : "", node_id(obj), asks ? &want : NULL);
-}
-
-/* @req PLG-92 - the value of a native kind that holds one, rounded to a whole number of its unit. */
-bool lumilang_node_value(lv_obj_t *o, int32_t *out)
-{
-    if (!native_holds_value(o)) return false;
-    *out = bound_whole(native_value(o), native_shift(o));
-    return true;
-}
-
-/* @cost O(keys x depth x sheets) per change; as on_tap */
-static void on_change(lv_event_t *e)
-{
-    int32_t reading;
-    lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (!lumilang_node_value(obj, &reading)) {
-        on_tap(e);
-        return;
-    }
-    const char *emit = lv_event_get_user_data(e);
-    double value = reading;
-    lumiev_report(obj, emit ? emit : "", node_id(obj), &value);
-}
-
-/* One registration, because a document cannot say how often it wants to be
- * told. panel/test/test_lumilang_action.c is where that is held. */
-/* @cost O(keys x depth x sheets) per hold; as on_tap */
-static void on_hold(lv_event_t *e)
-{
-    on_tap(e);
-}
-
-/* A held node's run (`on.repeat`, UI-108): LVGL's repeat let through every LUMILANG_REPEAT_MS, three times that on
- * e-paper, at most LUMILANG_REPEAT_MAX steps a hold (the cap that bites is logged once); a release after a run is no
- * tap. Registered before the node's tap and repeat listeners, so a stop here stops them. */
+/* A held node's run (`on.repeat`): a step every LUMILANG_REPEAT_MS, three times that on e-paper, at most LUMILANG_REPEAT_MAX a
+ * hold (the cap that bites is logged once); a release after a run is no tap. @req UI-108 */
 #define LUMILANG_REPEAT_MS  200u
 #define LUMILANG_REPEAT_MAX 50u
 static struct {
@@ -66,54 +13,21 @@ static struct {
     uint8_t steps;
 } s_repeat;
 
-static void repeat_gate(lv_event_t *e)
+/* Whether LVGL's repeat at `now` is a step of the run (the records' run asks it too, tree_repeat()). */
+static inline __attribute__((always_inline)) bool repeat_due(uint32_t now)
 {
-    lv_event_code_t code = lv_event_get_code(e);
-    uint32_t now = lv_tick_get();
-    if (code == LV_EVENT_PRESSED) {
-        s_repeat.at = now;
-        s_repeat.steps = 0;
-        return;
-    }
-    if (code == LV_EVENT_CLICKED) {
-        if (s_repeat.steps) lv_event_stop_processing(e);   /* the run stepped already */
-        return;
-    }
     lumilang_display_t display = lumilang_theme_cfg()->display;
     uint32_t period = display == LUMILANG_DISPLAY_MONO || display == LUMILANG_DISPLAY_GREY ? 3 * LUMILANG_REPEAT_MS : LUMILANG_REPEAT_MS;
     if (now - s_repeat.at >= period && s_repeat.steps < LUMILANG_REPEAT_MAX) {
         s_repeat.at = now;
         s_repeat.steps++;
-        return;
+        return true;
     }
     if (s_repeat.steps == LUMILANG_REPEAT_MAX) {
         LUMILOG(W, 157, "repeat: a hold stopped after %u steps", (unsigned) LUMILANG_REPEAT_MAX);
         s_repeat.steps++;
     }
-    lv_event_stop_processing(e);
-}
-
-const char *lumilang_node_hold_verb(lv_obj_t *obj)
-{
-    return event_user_data(obj, on_hold);
-}
-
-/* Empty body, present only to be a distinct pointer (see on_tap). DELETE is the
- * filter: every object gets it once and no document can ask for it. */
-static void note_carrier(lv_event_t *e)
-{
-    (void) e;
-}
-
-const char *lumilang_node_note(lv_obj_t *obj)
-{
-    return event_user_data(obj, note_carrier);
-}
-
-void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
-{
-    if (tap) *tap = event_user_data(obj, on_tap);
-    if (change) *change = event_user_data(obj, on_change);
+    return false;
 }
 
 /* ------------------------------------------------------- names that stay -- */
@@ -167,8 +81,10 @@ static names_t *names_new(size_t cap)
     if (cap == 0) return NULL;
     n = lumilang_calloc(1, sizeof *n);
     if (!n) return NULL;
+#if !LUMILANG_RECORDS   /* records write their names at a press, few or none in a build: the room is taken at the first (names_append) */
     n->buf = lumilang_malloc(cap);
     if (!n->buf) { free(n); return NULL; }
+#endif
     n->cap = cap;
     return n;
 }
@@ -194,6 +110,9 @@ static const char *names_find(const names_t *n, const char *s)
 static const char *names_append(names_t *n, const char *s)
 {
     size_t w = strlen(s);
+#if LUMILANG_RECORDS
+    if (n && !n->buf && w < n->cap) n->buf = lumilang_malloc(n->cap);   /* the arena's whole room at its first name, never moved */
+#endif
     if (!n || !n->buf || w >= n->cap - n->at) return NULL;
     memcpy(n->buf + n->at, s, w + 1);
     return names_take(n, w);
@@ -267,32 +186,19 @@ static const char *scoped_name(ctx_t *c, lumiv_t v, lumis_kind_t kind)
     return sp && lumis_compose(c->scopes, s, kind, sp, n, full, sizeof full) >= 0 ? names_keep(c->names, full) : NULL;
 }
 
-/* TWO LIFETIMES, which is why the object is a parameter: a literal `emit` or a
- * `nav` is the document's and goes in its arena, a BOUND `emit` is copied and
- * hung on the widget - which is what makes it survive a virtualised list.
- * @req UI-15 */
-static void free_verb(lv_event_t *e)
-{
-    free(lv_event_get_user_data(e));
-}
-
-/* The verb an `emit` names: a document literal as its scoped name, a bound one copied and hung on `object`. */
+/* The verb an `emit` names: a document literal as its scoped name, a bound one in a room the next bound verb reuses. */
 /* @cost O(keys + bytes) per node; as bound, scoped_name */
-static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
+static const char *emit_verb(ctx_t *context, lumiv_t emit)
 {
     lumiv_t named = bound(context, emit);
     unsigned len = 0;
     const char *text = lumiv_is_str(named) ? lumiv_span(named, &len) : NULL;
     if (text && len) {
         if (named.d == context->doc) return scoped_name(context, named, LUMIS_VERB);   /* a document literal */
-        char *own = lumilang_malloc((size_t) len + 1);      /* the state, or an item */
-        if (!own) return NULL;
-        memcpy(own, text, len);
-        own[len] = '\0';
-        if (object) lv_obj_add_event_cb(object, free_verb, LV_EVENT_DELETE, own);
-        /* The callback keeps this copy: a state that moves the verb rebuilds. */
-        if (context->record && state_binding(emit) && (!object || !lumip_add(context, object, emit, LUMIP_VERB, false))) lumip_stop_recording();
-        return own;
+        /* @lv-obj-del BL2 emit_verb.arm: lv_obj_add_event_cb -> room */
+        static char room[LUMILANG_TEXT_MAX];   /* a record's press reads it as it fires; one room serves the report */
+        snprintf(room, sizeof room, "%.*s", (int) len, text);
+        return room;
     }
     LUMILOG(W, 9, "emit resolves to no verb");
     context->rep->ignored_props++;
@@ -300,11 +206,11 @@ static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
 }
 
 /* @cost O(keys + bytes) per node; as emit_verb, names_printf */
-static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+static const char *object_verb(ctx_t *c, lumiv_t act)
 {
     if (!lumiv_is_obj(act)) return NULL;
     lumiv_t emit = lumiv_get(act, LUMIK_EMIT);
-    if (lumiv_ok(emit)) return emit_verb(c, o, emit);
+    if (lumiv_ok(emit)) return emit_verb(c, emit);
     lumiv_t nav = lumiv_get(act, LUMIK_NAV);
     if (lumiv_is_str(nav)) {
         unsigned len = 0;
@@ -322,10 +228,10 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 
 /* A string in place of the action object is `{"emit": string}`. */
 /* @cost O(keys + bytes) per node; as object_verb, scoped_name */
-static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+static const char *action_verb(ctx_t *c, lumiv_t act)
 {
     unsigned len = 0;
-    if (!lumiv_is_str(act)) return object_verb(c, o, act);
+    if (!lumiv_is_str(act)) return object_verb(c, act);
     return lumiv_span(act, &len) && len ? scoped_name(c, act, LUMIS_VERB) : NULL;
 }
 
@@ -373,25 +279,4 @@ static void swipes_adopt(lumiv_t doc, names_t *names, const lumilang_scopes_t *s
         s_swipe[i].set = lumiv_is_obj(set) ? (uintptr_t) (set.h | (uint32_t) set.s << 16) : 0;
     }
 }
-
-/* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds
- * read a key: `wrap` once sat in the schema with no renderer reading it. @req FMT-1 */
-/* @cost O(keys) per object; keys <= 48 (schema $defs/style) */
-static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
-{
-    LUMIV_FOREACH(v, obj) {
-        int key = lumiv_key(v);
-        if (key == LUMIK_NONE) continue;
-        bool read = key > LUMIK_UNKNOWN && key < LUMIK__COUNT
-                 && (KNOWN_KINDS[key] & kind) != 0;
-        if (!read) {
-            unsigned klen = 0;
-            const char *ks = luminode_key_span(v.d, v.h, &klen);
-            c->rep->ignored_props++;
-            LUMILOG(W, 12, "'%.*s' on a %s is not read here",
-                     (int) klen, ks ? ks : "", t);
-        }
-    }
-}
-
 

@@ -18,6 +18,9 @@
 #include <stdint.h>
 #include "lumilang_port.h"
 #include "lvgl.h"
+#ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused; a unit reads it only after this header. @req UI-157 */
+#define LUMILANG_RECORDS 1
+#endif
 
 /* Bumped by a change that breaks a caller of this header or a group header. */
 #define LUMILANG_API_VERSION 1
@@ -34,17 +37,7 @@ typedef int lumilang_err_t;
 /* A code's name as ESP-IDF's esp_err_to_name() spells it; "UNKNOWN ERROR" for one lumilang never returns. */
 const char *lumilang_err_name(lumilang_err_t code);
 
-/* A LumiLang object's id, NULL for none: user_data may hold its record, so read it here. @req UI-55 */
-const char *lumilang_obj_id(const lv_obj_t *o);
-void lumilang_obj_set_id(lv_obj_t *o, const char *id);
-
-/* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
- * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are
- * already on the objects (lv_obj_set_user_data) and lumilang_dump.c's @@W walk
- * already reads them back for every consumer that exists. It nested on the
- * LVGL task's stack across seven render call sites at once and cost 1152
- * bytes of static DIRAM and of every lumilang_virt_state_t on the heap.
- * ~/research/lumilang-lvgl-duplicate-state.md has the measurements. */
+/* @req CAP-1 - the report holds no copy of the node ids: every reader takes an id from its record (lumilang_tree_dump.inc). */
 typedef struct {
     int  nodes;                       /* how many widgets were actually built */
     int  excluded;                    /* nodes that claimed a gesture strip back */
@@ -105,18 +98,6 @@ const lumilang_report_t *lumilang_last_report(void);
  * @req DEV-25 */
 bool lumilang_display_classes(char *out, size_t n);
 
-/* Render a document into a container somebody else owns, without touching the
- * active screen. The settings sheet is drawn this way, onto lv_layer_top(), so
- * that pulling it down over an app neither disturbs the app nor is disturbed
- * by the app repainting. No safe-area inset is applied: a sheet on the top
- * layer is not competing with the gesture strips.
- *
- * `parent` and `report` are both required; either NULL is LUMILANG_ERR_INVALID_ARG.
- * The report is written from the first line of the build onwards, so there is
- * no useful render to do without somewhere to put it. */
-lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
-                          const char *state_json, lumilang_report_t *report);
-
 /* Render `doc_json` onto a fresh screen and load it. `state_json` supplies
  * values for bindings and may be NULL, in which case bound properties fall
  * back to the document's declared defaults.
@@ -137,7 +118,7 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
  *  - `lv_screen_active()` does not change across such a render, and neither
  *    do the widget pointers. A press in flight is not lost, and a scrolled
  *    list stays where the person left it without going through
- *    collect_scroll/restore_scroll at all.
+ *    tree_scroll_keep() at all.
  *  - `*report` is the report of the screen that is up - the same value
  *    lumilang_last_report() returns. It describes a build that did not
  *    happen and is still correct: the fallbacks above are precisely the
@@ -157,22 +138,39 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
 lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);
 
-/* A document that shipped with the host - compiled into its firmware - loaded as lumilang_load() and lumilang_load_into()
- * load any other; every event it emits says so (lumilang_event_t.local). LumiLang gives no verb a meaning: which verbs a
+/* A document that shipped with the host - compiled into its firmware - loaded as lumilang_load() loads any other; every
+ * event it emits says so (lumilang_event_t.local), as every layer's does. LumiLang gives no verb a meaning: which verbs a
  * host acts on, and from which documents, is the host's decision. @req SEC-20 */
 lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json, lumilang_report_t *report);
-lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
-                                  lumilang_report_t *report);
 
-/* The host's own document over everything on the glass, the navigation bar and a sheet included, in one holder lumilang
- * keeps in front on the top layer; `name` (a literal) names it in the tree dump. As lumilang_load_into_local(): events are
- * local, a load replaces the one up, and a refused load leaves none up. Close deletes it after the event that asked.
- * The holder takes no press: a press the document's widgets do not take reaches the screen beneath.
- * @req UI-118 @req UI-20 */
+/* The host's own parts as local documents in named layers over the glass, no object of their own; `names`, outliving
+ * them, is given once, bottom to top. A layer's room is the whole glass, so a layer above the bar's covers it. A press
+ * its widgets do not take reaches the layer below. A refused load leaves none up; close takes it off at once, freed
+ * after the event. A name that is no layer is refused and logged. @req UI-162 */
+lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
+lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
+/* The document up in layer `name` patched, not loaded again: `state_json`'s members over its state, a null removing one
+ * (a merge patch). LUMILANG_ERR_INVALID_STATE, logged, when none is up there. @req UI-162 */
+lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json);
+void lumilang_layer_close(const char *name);
+/* The layer `sys_overlay`, the tree dump naming its document `name` (a literal). @req UI-118 @req UI-20 */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
+lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
+/* The whole glass, every layer included, drawn again by LumiLang's next frame (the ground with no screen up): for a display
+ * that kept no picture, and at boot. */
+void lumilang_redraw(void);
+/* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
+void lumilang_refresh_now(void);
+/* What one more band costs the port, in pixels drawn and sent: two dirty areas a frame draws as one when the pixels
+ * their union adds cost less than the bands it saves; 0 (the default) joins only areas whose union is smaller. @req UI-127 */
+void lumilang_set_join_slack(uint32_t px);
+/* Node `id`, shown on the screen or a sheet: brought into view (LUMILANG_INTO_VIEW) or, a scroller, put at `scroll` px; its
+ * box and the part of it its ancestors leave on the glass in *seen (x2 < x1: none). False: no such node. @req LAB-13 */
+#define LUMILANG_INTO_VIEW INT32_MIN
+bool lumilang_node_reveal(const char *id, int32_t scroll, lv_area_t *box, lv_area_t *seen);
 
 /* What the renderer refused or held of a document since boot, each also logged. */
 typedef struct {
@@ -187,6 +185,9 @@ typedef struct {
     unsigned pages_refused;        /* a parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children: its document is refused whole, logged each time (CAP-1) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
+/* The documents the records-only build (PANEL_RECORDS=1, which alone defines it) refused since boot, each also logged; with
+ * `reasons`, the last one's first reason and how many more, as its log line names them (UI task only). @req UI-157 */
+unsigned lumilang_records_refused(const char **reasons);
 
 /* A new state for the document on the glass, with no document text: the
  * renderer patches against the parsed tree it retained from the last
@@ -204,7 +205,8 @@ uint64_t lumilang_doc_id(void);
 
 
 /* Global state (SPEC.md "Global state", lumilang-tools globals.json): keys the host feeds, read where a
- * document declares them in `globals`. UI task only. A set only stores; false: refused and logged. @req UI-89 */
+ * document declares them in `globals`. UI task only. A set only stores; false: refused and logged.
+ * The first set of a key keeps `key` itself, not a copy: pass a string that outlives the panel (a literal). @req UI-89 */
 bool lumilang_value_set_number(const char *key, double value);
 bool lumilang_value_set_string(const char *key, const char *text);
 bool lumilang_value_clear(const char *key);
@@ -216,7 +218,7 @@ bool lumilang_value_wanted(const char *key);
  * value, so a host feeding from it is read by that build. */
 void lumilang_values_on_want(void (*cb)(void));
 /* A harness's values as one JSON object, each member set (null clears); how many were taken,
- * -1 when it is not an object. Then lumilang_values_apply(), as after any set. */
+ * -1 when it is not an object. Then lumilang_values_apply(), as after any set. A host's: a chip build has none. */
 int  lumilang_values_set_json(const char *json);
 
 /* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), a change carrying a number
@@ -240,9 +242,25 @@ void lumilang_on_event(lumilang_event_cb_t cb);
  * (QWERTY, QWERTZ, AZERTY) and the accented letters it offers. A device setting, never a document's. @req UI-106 */
 void lumilang_set_keyboard_language(const char *tag);
 
-/* Every pointer sample a port's read reports to LVGL, at that read, on the UI task: the point in display px, the
- * finger down, lv_tick_get() milliseconds. @req UI-113 */
-void lumilang_touch_sample(int32_t x, int32_t y, bool down, uint32_t ms);
+/* A pointer sample as the port read it: display px before rotation, the finger down, lv_tick_get() milliseconds. */
+typedef struct { int32_t x, y; uint32_t ms; bool down; } lumilang_sample_t;
+/* Sees and may rewrite every sample before LumiLang dispatches it (the control channel's strokes, the gesture strips), in
+ * the order added; adding one twice keeps the first. False: no room. */
+typedef void (*lumilang_input_filter_t)(lumilang_sample_t *sample);
+bool lumilang_input_filter(lumilang_input_filter_t filter);
+/* Every pointer sample a port's read takes, at that read, on the UI task: through the filters, then to the topmost
+ * layer whose records take the press, else the screen's, which keep it to the lift. @req UI-113 */
+void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms);
+/* The press in flight taken from the records (a strip's stroke, a hold that answered): PRESS_LOST at the lift, nothing
+ * before it. */
+void lumilang_input_cancel(void);
+/* The port's pointer read, run on LumiLang's pointer clock from now on (a read period of the display's refresh): it hands
+ * every sample it holds to lumilang_input(). False: no memory for the clock. */
+typedef void (*lumilang_pointer_read_t)(void);
+bool lumilang_pointer_start(lumilang_pointer_read_t read);
+/* Whether a port reads a pointer; a nonzero `period_ms` also sets how often (a gesture strip watched faster than
+ * the display redraws). */
+bool lumilang_pointer_reads(uint32_t period_ms);
 
 /* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
  * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels. An image
@@ -279,36 +297,24 @@ bool lumilang_python_ready(void);
  * Three numbers, because they answer three different questions:
  *
  *  - `lumilang_max_nodes()` is the stated ceiling - "the maximum widgets per
- *    screen is documented and enforced", CAP-1's first line. It is derived
- *    from this build's pool and the *cheapest* widget in it, so it is a bound
- *    rather than a budget: no screen can hold more widgets than this, whatever
- *    kind they are. It is not reachable and is not meant to be - the same pool
- *    holds the navigation bar and the draw - so it is the number to check a
- *    document against for absurdity, not the number to write one against. Zero
- *    means derive it at first use and keep it; a board with a bigger pool is
- *    not held to a smaller board's constant.
- *  - `lumilang_fit_nodes()` is the effective ceiling and it is the number a
- *    document should be written against. It is what is free right now, less
- *    the reserve, in average widgets - and asked with the app's own screen
- *    already up, which is when a refresh asks it, it is about *half* the
- *    stated ceiling. It also moves with the chrome: the bar's own widgets come
- *    out of this pool, so a panel in `nav: gesture` carries about 9% more
- *    document than the same panel in `nav: buttons`.
- *    lumilang_load() builds the replacement screen before
- *    deleting the one it replaces, so a document redrawing itself is charged
- *    against a pool that still holds the copy on the glass. That ordering is
- *    what makes a refusal survivable and this is its price.
- *  - the per-kind cost below, which is what the check actually spends. One
- *    number for every widget was twice what a label costs and less than a
- *    slider costs; lumilang_budget.inc's node_bytes() has the measurements.
+ *    screen is documented and enforced", CAP-1's first line. A widget is a
+ *    record in LumiLang's heap, not an object in the pool, so it is the most
+ *    records one tree indexes, LUMILANG_RECORDS_MAX_NODES, on every board and
+ *    whatever the pool's size: a bound rather than a budget, the number to
+ *    check a document against for absurdity. What fits is the heap's to say
+ *    (F110). lumilang_set_max_nodes() lowers it for a test or a harness; zero
+ *    puts it back.
+ *  - `lumilang_fit_nodes()` is that ceiling while the pool holds the records'
+ *    own charge (the screen and its draw; no widget lives in the pool), and
+ *    0 when it does not: what a document of any size may count on now.
  */
 /* A 32-bit board's charge, or a 64-bit build's (the host tier): pointers, and so LVGL's objects, differ. */
 #define LUMILANG_BYTES(b32, b64) (UINTPTR_MAX > 0xffffffffu ? (b64) : (b32))
-#define LUMILANG_NODE_BYTES_MIN      LUMILANG_BYTES(240, 384)   /* the cheapest widget: a bare spacer */
-#define LUMILANG_NODE_BYTES_TYPICAL  LUMILANG_BYTES(352, 576)   /* the average one in this tree       */
-#define LUMILANG_NODE_BYTES_MAX      LUMILANG_BYTES(656, 896)   /* the dearest: a styled slider       */
-#define LUMILANG_SCREEN_BYTES        LUMILANG_BYTES(192, 512)   /* the screen a document is built on  */
 #define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
+/* The widgets one screen builds at most, on every board: a widget is one record in LumiLang's heap, and one tree indexes
+ * at most this many (an int16 in `press` and `scroller`; lumilang_tree.inc's TREE_MAX). What fits is the heap's to say,
+ * refused whole there (F110). @req CAP-1 @req UI-157 */
+#define LUMILANG_RECORDS_MAX_NODES 32767
 
 /* How deep a document's widgets may nest, an instance counting as a level:
  * deeper is refused before anything is built (cost_walk()) and never built
@@ -337,21 +343,14 @@ void lumilang_unload(void);
 void lumilang_unload_notice(const char *notice);
 void lumilang_resume(void);
 bool lumilang_unloaded(void);
-
-
-/* LumiLang's own text object, for a screen the panel draws itself rather than through a document: content sized and
- * wrapping, as a text node; the panel links no lv_label (CAP-1). Call on the LVGL task. */
-typedef enum { LUMILANG_TEXT_WRAP, LUMILANG_TEXT_CLIP, LUMILANG_TEXT_ELLIPSIS } lumilang_text_mode_t;
-lv_obj_t *lumilang_text_create(lv_obj_t *parent);
-void lumilang_text_set(lv_obj_t *text, const char *string);
-/* As lumilang_text_set(), formatted; cut at LUMILANG_TEXT_MAX bytes. */
-void lumilang_text_format(lv_obj_t *text, const char *format, ...) __attribute__((format(printf, 2, 3)));
-void lumilang_text_set_mode(lv_obj_t *text, lumilang_text_mode_t mode);
-const char *lumilang_text_get(lv_obj_t *text);
+/* The ground's words with no document up (lumilang_unload_notice(), DEV-9's reason), "" for none; dump builds. */
+const char *lumilang_ground_said(void);
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
  * truncating rather than overrunning: a state built from an SSID or a version must still parse. */
 void lumilang_json_escape(char *out, size_t n, const char *in);
+
+#include "lumilang_framebench.h"
 
 #if LUMILANG_DEBUG_HOOKS   /* an internal tool's module (PANEL_DEBUG_MODULES, lumilang-mcp's debug/) reaches every group */
 #include "lumilang_assets.h"

@@ -182,28 +182,20 @@ static int int_of_span(const char *p, unsigned len, int32_t *out)
     return 1;
 }
 
-/* "N[.fff]mm" as thousandths of a millimetre; false when it has more than
- * three decimals or does not fit, and the span is kept instead. */
-static int mm_milli(const char *p, unsigned len, uint32_t *out)
+/* "N[.fff...]" (the schema's millimetres, its "mm" cut) as thousandths of a millimetre: rounded half up past three
+ * decimals, held to INT32_MAX. */
+static uint32_t millimetre_thousandths(const char *text, unsigned length)
 {
-    uint64_t v = 0;
-    unsigned i = 0, dec = 0;
-    for (; i < len && p[i] >= '0' && p[i] <= '9'; i++) {
-        v = v * 10u + (unsigned) (p[i] - '0');
-        if (v > 4294967u) return 0;
-    }
-    v *= 1000u;
-    if (i < len && p[i] == '.') {
-        unsigned scale = 100;
-        for (i++; i < len && p[i] >= '0' && p[i] <= '9'; i++, dec++) {
-            if (dec == 3) return 0;
-            v += (uint64_t) (p[i] - '0') * scale;
-            scale /= 10;
+    uint32_t whole = 0, milli = 0, scale = 100;
+    unsigned at = 0;
+    for (; at < length && text[at] >= '0' && text[at] <= '9'; at++)
+        if (whole <= 2147483u) whole = whole * 10u + (unsigned) (text[at] - '0');
+    if (at < length && text[at] == '.')
+        for (at++; at < length && text[at] >= '0' && text[at] <= '9'; at++, scale /= 10u) {
+            if (!scale) { milli += text[at] >= '5'; break; }
+            milli += (unsigned) (text[at] - '0') * scale;
         }
-    }
-    if (v > 0x7fffffffu) return 0;
-    *out = (uint32_t) v;
-    return 1;
+    return whole > 2147483u || whole * 1000u + milli > 0x7fffffffu ? 0x7fffffffu : whole * 1000u + milli;
 }
 
 static unsigned hex_digit(char ch)
@@ -220,7 +212,7 @@ static int held_in_node(int vkey, const char *p, unsigned len, unsigned *type, u
     *v = 0;
     *type = LUMIN_STRING;
     if (vocab > LUMIVV_FREE && vocab < LUMIVV_PX) { *v = (uint32_t) vocab; *type = LUMINODE_STRING_WORD; return 1; }
-    if (vocab == LUMIVV_MM && mm_milli(p, len - 2, v)) { *type = LUMINODE_STRING_MM; return 1; }
+    if (vocab == LUMIVV_MM) { *v = millimetre_thousandths(p, len - 2); *type = LUMINODE_STRING_MM; return 1; }
     if (vocab == LUMIVV_PCT) {
         int hundredths = luminode_decimal_hundredths(p, len - 1);
         *v = (uint32_t) hundredths;
@@ -231,9 +223,7 @@ static int held_in_node(int vkey, const char *p, unsigned len, unsigned *type, u
         *type = LUMINODE_STRING_HEX;
         return 1;
     }
-    if (vocab == LUMIVV_PX) *type = LUMINODE_STRING_PX;
-    else if (vocab == LUMIVV_MM) *type = LUMINODE_STRING_MM_SPAN;
-    return 0;
+    return 0;   /* LUMIVV_PX too: a bare integer string reads as text */
 }
 
 /* ------------------------------------------------------------ the builder */
@@ -276,6 +266,9 @@ struct luminode_stream {
     uint8_t        whole;                /* a text fed whole and shorter than a chunk: its length while the first pool block is cut to it */
     unsigned       node_tab, pool_tab, unk_cap;
     unsigned       blk_chunks, packed;      /* the last pool block's size; pool bytes without padding */
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    uint16_t       gap_off, gap_len;        /* the largest tail an earlier block left: a short string goes there */
+#endif
     slot_t        *slot;
     unsigned       nslot, used;
     char          *s;                    /* a key or string that came in parts */
@@ -426,6 +419,21 @@ static int pool_widen(luminode_stream_t *b)
     return 1;
 }
 
+/* The last block's tail, from the text's end to `end`, kept when it is the largest left (records): a short string goes
+ * there before a new block's bytes. */
+static inline void pool_gap_keep(luminode_stream_t *b, unsigned end)
+{
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    if (end - b->doc->text_len > b->gap_len) {
+        b->gap_off = b->doc->text_len;
+        b->gap_len = (uint16_t) (end - b->doc->text_len);
+    }
+#else
+    (void) b;
+    (void) end;
+#endif
+}
+
 /* A new pool block after the last: twice the last (256 B .. 4 KB), or what
  * `n` needs; a first block only as long as a short whole text (#3139): a string pools in the bytes it is written in,
  * its NUL in a quote's or a delimiter's place. The last block's unused tail is padding. @req CAP-5 */
@@ -446,6 +454,7 @@ static int pool_block(luminode_stream_t *b, unsigned n)
     if (!block) return fail(b, LUMINODE_E_NOMEM);
     for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
     d->pool_chunks = (uint16_t) (k + m);
+    pool_gap_keep(b, k << LUMINODE_POOL_SHIFT);
     d->text_len = (uint16_t) (k << LUMINODE_POOL_SHIFT);
     b->blk_chunks = m;
     return 1;
@@ -456,6 +465,15 @@ static int pool_block(luminode_stream_t *b, unsigned n)
 static int pool_place(luminode_stream_t *b, unsigned n, uint16_t *off)
 {
     luminode_doc_t *d = b->doc;
+#if defined(LUMILANG_RECORDS) && LUMILANG_RECORDS
+    if (n <= b->gap_len) {
+        *off = b->gap_off;
+        b->gap_off = (uint16_t) (b->gap_off + n);
+        b->gap_len = (uint16_t) (b->gap_len - n);
+        b->packed += n;
+        return 1;
+    }
+#endif
     if (d->text_len + n > pool_cap(b) && !pool_block(b, n)) return 0;
     if (d->text_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     *off = d->text_len;
@@ -517,6 +535,7 @@ static int node_link(luminode_stream_t *b, frame_t *f, uint16_t h, int key)
     if (!n) return 0;
     b->doc->n++;
     luminode_set_ky(n, (unsigned) key);
+    b->doc->keys_seen |= (uint16_t) (key == LUMIK_TRANSITION_PROPERTY ? LUMINODE_SEEN_TRANSITION : 0u);
     luminode_set_mt(n, (b->have_key && b->key_esc ? LUMINODE_F_KEY_ESC : 0u) | (f ? 0u : LUMINODE_F_LAST));
     if (f) f->prev = h;
     return 1;
@@ -543,7 +562,7 @@ static uint16_t value_begin(luminode_stream_t *b)
 static bool is_wide(unsigned type, uint32_t v)
 {
     if ((type & LUMINODE_TYPE_MASK) == LUMIN_INT) return (int32_t) v != (int16_t) v;
-    return (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_HEX) && v > 0xFFFFu;
+    return v > 0xFFFFu && (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_HEX);
 }
 
 /* The value of node `h`, the last made; a wide one takes the next node too. */
@@ -820,10 +839,21 @@ static void on_key(luminode_stream_t *b, const char *p, unsigned n)
     on_key_id(b, p, n, id);
 }
 
-/* A node's string holding a brace is a value; a root member (the script) and an `expr`'s own text are text. @req FMT-29 */
+/* A string holding a brace under root, components, layers, classes or `on` is a value; a root member (the script), a
+ * `globals` default, `meta` and an `expr`'s own text are text. @req FMT-29 */
 static bool value_string(const luminode_stream_t *stream, const char *text, unsigned length)
 {
-    return stream->document && stream->depth > 1 && !(stream->have_key && stream->key_id == LUMIK_EXPR) && memchr(text, '{', length);
+    if (!stream->document || stream->depth < 2 || (stream->have_key && stream->key_id == LUMIK_EXPR)) return false;
+    unsigned top = stream->st[1].vkey;   /* the root member it is under */
+    return memchr(text, '{', length) && (top - LUMIK_CLASSES <= LUMIK_ON - LUMIK_CLASSES || top == LUMIK_COMPONENTS);
+}
+_Static_assert(LUMIK_CLASSES + 1 == LUMIK_ROOT && LUMIK_ROOT + 1 == LUMIK_LAYERS && LUMIK_LAYERS + 1 == LUMIK_ON, "value_string() reads one range");
+
+/* Node `handle` a value program of `text`: decoded, or with LUMINODE_F_ESCAPED its raw span. */
+static void program_set(luminode_stream_t *stream, uint16_t handle, const char *text, unsigned length, unsigned flags)
+{
+    uint16_t offset;
+    if (handle && pool_ref(stream, text, length, &offset)) value_set(stream, handle, LUMIN_PROGRAM | flags, offset);
 }
 
 static void on_string(luminode_stream_t *b, const char *p, unsigned n)
@@ -831,12 +861,9 @@ static void on_string(luminode_stream_t *b, const char *p, unsigned n)
     if (!text_ok(b, p, n)) return;
     if (value_string(b, p, n)) {
         char text[256];   /* decoded, so the compile reads it from the pool as it is: no escape left to undo */
-        int m = memchr(p, '\\', n) ? decode(p, n, text, sizeof text) : -1;
-        uint16_t h, off;
-        on_container(b, 1);   /* a string holding a brace is {"expr": string}, a value program (lumilang_value.inc) */
-        on_key_id(b, "expr", 4, LUMIK_EXPR);
-        if ((h = value_begin(b)) && pool_ref(b, m >= 0 ? text : p, m >= 0 ? (unsigned) m : n, &off)) value_set(b, h, LUMIN_STRING, off);
-        on_end(b);
+        bool escaped = memchr(p, '\\', n) != NULL;
+        int m = escaped ? decode(p, n, text, sizeof text) : -1;
+        program_set(b, value_begin(b), m >= 0 ? text : p, m >= 0 ? (unsigned) m : n, escaped && m < 0 ? LUMINODE_F_ESCAPED : 0u);
         return;
     }
     uint16_t h = value_begin(b), off;
@@ -902,6 +929,9 @@ static void replay_leaf(luminode_stream_t *stream, const luminode_doc_t *doc, ui
     if (type == LUMIN_INT) {
         uint16_t made = value_begin(stream);
         if (made) value_set(stream, made, LUMIN_INT, (uint32_t) luminode_int(doc, node));
+    } else if (type == LUMIN_PROGRAM) {
+        text = luminode_program(doc, node);
+        program_set(stream, value_begin(stream), text, (unsigned) strlen(text), luminode_meta(doc, node) & LUMINODE_F_ESCAPED);
     } else if (type == LUMIN_NUMBER) on_number(stream, text, length);
     else if (type == LUMIN_STRING) on_string(stream, text ? text : "", length);
     else on_literal(stream, (unsigned) type);
@@ -1243,8 +1273,6 @@ luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err
 /* The name hash of the last big root read: one at a time, keyed by the document and its parse. */
 static struct { const luminode_doc_t *doc; uint32_t serial; uint16_t *slot; uint16_t cap, have; } s_names;
 
-static void names_forget(const luminode_doc_t *d) { if (d == s_names.doc) s_names.doc = NULL; }
-
 void luminode_names_release(void)
 {
     free(s_names.slot);
@@ -1289,7 +1317,7 @@ static void drop_unknown(luminode_doc_t *d, unsigned *u, unsigned *uw, unsigned 
 static unsigned drop_span(const luminode_doc_t *doc, unsigned old_node)
 {
     const luminode_t *node = luminode_nd(doc, (uint16_t) old_node);
-    return luminode_container(luminode_mt(node)) ? node->pl : luminode_mt(node) & LUMINODE_F_WIDE ? 2u : 1u;
+    return luminode_container(luminode_mt(node)) ? node->pl : 1u + luminode_mt(node) / LUMINODE_F_WIDE;
 }
 
 /* `copy` nodes from old node `old_node` kept as new node `new_node` (moved once something has gone), and the member of
@@ -1324,7 +1352,7 @@ unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop)
         h += copy;
     }
     if (!gone) return 0;
-    names_forget(d);   /* the handles moved: the next lookup builds it again */
+    d->serial = __atomic_add_fetch(&s_serial, 1u, __ATOMIC_RELAXED);   /* the handles moved: caches keyed on it forget */
     d->n_unknown = (uint16_t) uw;
     d->n = (uint16_t) w;
     drop_chunks(d);
@@ -1353,6 +1381,15 @@ static bool same_bytes(const char *first, unsigned first_length, const char *sec
     return first_length == second_length && (!first_length || (first && second && !memcmp(first, second, first_length)));
 }
 
+/* A leaf's text: its span, or a value program's; NULL for a container and a value held in the node. */
+static const char *node_text(const luminode_doc_t *doc, uint16_t node, unsigned *length)
+{
+    const char *program = luminode_program(doc, node);
+    if (!program) return luminode_container(luminode_meta(doc, node)) ? NULL : luminode_span(doc, node, length);
+    *length = (unsigned) strlen(program);
+    return program;
+}
+
 /* Node `first_node` of `a` and `second_node` of `b` alike past their km: an unknown key's name (`named`), text or payload,
  * and the nodes luminode_step() passes over (a packed array's pairs, a wide value's high half). */
 /* @cost O(pairs) per node; pairs = a packed array's, else at most one */
@@ -1364,8 +1401,7 @@ static bool same_node(const luminode_doc_t *first, uint16_t first_node, const lu
         const char *first_key = luminode_key_span(first, first_node, &first_length), *second_key = luminode_key_span(second, second_node, &second_length);
         if (!same_bytes(first_key, first_length, second_key, second_length)) return false;
     }
-    const char *first_text = luminode_container(luminode_mt(first_at)) ? NULL : luminode_span(first, first_node, &first_length);
-    const char *second_text = luminode_container(luminode_mt(second_at)) ? NULL : luminode_span(second, second_node, &second_length);
+    const char *first_text = node_text(first, first_node, &first_length), *second_text = node_text(second, second_node, &second_length);
     if (first_text || second_text) return same_bytes(first_text, first_length, second_text, second_length);
     if (first_at->pl != second_at->pl) return false;
     for (uint16_t extra = 1; extra < luminode_step(first, first_node) - first_node; extra++) {
@@ -1434,8 +1470,6 @@ bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off)
     return u != NULL;
 }
 
-
-
 static bool name_is(const luminode_doc_t *d, uint16_t k, const char *pre, unsigned plen, const char *name, unsigned len)
 {
     unsigned kl = 0;
@@ -1460,7 +1494,7 @@ static const char *name_at(const luminode_doc_t *doc, const luminode_t *node, ui
 static uint16_t member_after(const luminode_t *node, uint16_t handle)
 {
     unsigned meta = luminode_mt(node);
-    return meta & LUMINODE_F_LAST ? 0u : (uint16_t) (handle + (luminode_container(meta) ? node->pl : meta & LUMINODE_F_WIDE ? 2u : 1u));
+    return meta & LUMINODE_F_LAST ? 0u : (uint16_t) (handle + (luminode_container(meta) ? node->pl : 1u + meta / LUMINODE_F_WIDE));
 }
 
 /* luminode_same_value() of two same-named members, a leaf compared in place: half its cost on a state's members. */
@@ -1471,7 +1505,7 @@ static bool member_same(const luminode_doc_t *was, const luminode_t *was_node, u
     unsigned meta = luminode_mt(was_node), type = meta & LUMINODE_TYPE_MASK;
     if ((meta ^ luminode_mt(now_node)) & (LUMINODE_TYPE_MASK | LUMINODE_F_ESCAPED | LUMINODE_F_WIDE)) return false;   /* ESCAPED is PACKED on an array */
     if (luminode_container(meta) || (meta & LUMINODE_F_WIDE)) return luminode_same_value(was, was_handle, now, now_handle);
-    if (type == LUMIN_NUMBER || type == LUMIN_STRING || type == LUMINODE_STRING_PX || type == LUMINODE_STRING_MM_SPAN)
+    if (type == LUMIN_NUMBER || type == LUMIN_STRING || type == LUMIN_PROGRAM)
         return !strcmp(luminode_pool_at(was, was_node->pl), luminode_pool_at(now, now_node->pl));   /* pooled spans end in a NUL */
     return was_node->pl == now_node->pl;
 }
@@ -1581,18 +1615,50 @@ uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *p
     return 0;
 }
 
-/* One loop over the members' nodes, no call a member: most lookups find their key, or miss, within two or three. */
+_Static_assert(LUMINODE_F_WIDE == 0x80u, "a leaf steps 1 + meta / LUMINODE_F_WIDE: the wide bit is the meta byte's top bit");
+
+/* One loop over the members' nodes, no call a member: most lookups find their key, or miss, within two or three.
+ * Given `keys`, it walks on to the last member and sets each member's key's bit there. @req UI-163 */
 /* @cost O(members) per lookup; members <= 48 */
-uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
+uint16_t luminode_get_keys(const luminode_doc_t *d, uint16_t obj, int key, uint32_t *keys)
 {
     const luminode_t *n = luminode_nd(d, obj);
     if ((luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || n->pl <= 1u) return 0;
+    uint16_t found = 0;
+    for (unsigned k = obj + 1u;;) {
+        const luminode_t *c = luminode_nd(d, (uint16_t) k);
+        unsigned m = luminode_mt(c), member_key = luminode_ky(c);
+        if ((int) member_key == key && !found) {
+            found = (uint16_t) k;
+            if (!keys) return found;
+        }
+        if (keys) keys[member_key >> 5] |= 1u << (member_key & 31u);
+        if (m & LUMINODE_F_LAST) return found;
+        k += luminode_container(m) ? c->pl : 1u + m / LUMINODE_F_WIDE;
+    }
+}
+
+uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key) { return luminode_get_keys(d, obj, key, NULL); }
+
+/* luminode_get() for a name the document may spell itself: an unknown name compared as text along the sorted unknown
+ * names, which one search finds and the loop walks forward, so a member costs no call. */
+/* @cost O(members + names) per lookup; members <= 48; bounded: the names are walked forward once */
+uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len)
+{
+    if (key != LUMIK_UNKNOWN) return luminode_get(d, obj, key);
+    const luminode_t *n = luminode_nd(d, obj);
+    if ((luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || n->pl <= 1u) return 0;
+    const luminode_unknown_t *named = unknown_from(d, (uint16_t) (obj + 1u)), *end = d->unknown + d->n_unknown;
     for (unsigned k = obj + 1u;;) {
         const luminode_t *c = luminode_nd(d, (uint16_t) k);
         unsigned m = luminode_mt(c);
-        if ((int) luminode_ky(c) == key) return (uint16_t) k;
+        if (luminode_ky(c) == LUMIK_UNKNOWN) {
+            while (named < end && named->node < k) named++;
+            if (named < end && named->node == k && named->len == len && !memcmp(luminode_pool_at(d, named->off), name, len))
+                return (uint16_t) k;
+        }
         if (m & LUMINODE_F_LAST) return 0;
-        k += luminode_container(m) ? c->pl : m & LUMINODE_F_WIDE ? 2u : 1u;
+        k += luminode_container(m) ? c->pl : 1u + m / LUMINODE_F_WIDE;
     }
 }
 

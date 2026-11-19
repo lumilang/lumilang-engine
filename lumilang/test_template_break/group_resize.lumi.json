@@ -1,0 +1,68 @@
+{
+ "lumilang": 1,
+ "id": "group_resize",
+ "classes": {
+  "lit": {
+   "background-color": "accent"
+  },
+  "dim": {
+   "background-color": "surface-3"
+  },
+  "ink": {
+   "stroke-color": "accent",
+   "stroke-width": 2,
+   "fill-color": "accent"
+  },
+  "pale": {
+   "stroke-color": "muted",
+   "stroke-width": 1,
+   "fill-color": "muted"
+  },
+  "caption": {
+   "font": "caption",
+   "color": "muted"
+  },
+  "cell": {
+   "border-radius": 1
+  }
+ },
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "children": [
+   {
+    "type": "shapes",
+    "id": "g",
+    "width": "{gw}%",
+    "height": "{gw}%",
+    "binding": {
+     "r": "{floor(min(w, h) / 2)}"
+    },
+    "children": [
+     {
+      "type": "repeat",
+      "count": 8,
+      "children": [
+       {
+        "type": "line",
+        "class": "ink",
+        "points": [
+         [
+          "{50 + 40 * cos(k * 45)}",
+          "{50 + 40 * sin(k * 45)}"
+         ],
+         [
+          "{50 + r / 4 * cos(k * 45)}",
+          "{50 + r / 4 * sin(k * 45)}"
+         ]
+        ]
+       }
+      ],
+      "as": "k"
+     }
+    ]
+   }
+  ]
+ }
+}
