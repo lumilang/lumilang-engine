@@ -1218,7 +1218,7 @@ static void s3_frame_points(const s3_t *g, const s3_item_t *it, uint32_t *sig, l
         const s3_bill_t *b = &g->bill[it->bill];
         int32_t x = g->sv[it->v0].x - b->w / 2, y = g->sv[it->v0].y - b->h / 2;
         *box = (lv_area_t) { x, y, x + b->w - 1, y + b->h - 1 };
-        *sig = lumim_fnv_word(lumim_fnv_word(*sig, lv_color_to_u32(b->paint.bg)), lv_color_to_u32(b->paint.grad));
+        *sig = lumim_fnv_word(lumim_fnv_word(*sig, lv_color_to_u32(b->paint.bg)), lv_color_to_u32(b->paint.ramp.to));
     } else if (box->x2 >= box->x1) {
         const line_draw_t *ld = it->flow ? s3_flow_of(g, (uint16_t) (it - g->item)) : NULL;
         int32_t m = LV_MAX(it->width / 2 + 2, ld ? line_flow_dot_r(ld) + 2 : 0);   /* a flow's dots reach past the stroke */

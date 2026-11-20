@@ -94,18 +94,19 @@ static bool ramp_flat(ctx_t *c)
     return true;
 }
 
-/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat. The handles are const: copied, they cost the host build two moves a class. */
-static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+/* A class's `gradient-to` and `gradient-direction` onto `*ramp`, unless the panel draws a ramp flat. */
+static void ramp_take(ctx_t *context, lumiv_t style, lumiv_t when, ramp_t *ramp)
 {
-    *direction = LV_GRAD_DIR_NONE;
-    lumiv_t stated = patched_in(c, st, when, LUMIK_GRADIENT_TO);
-    if (!lumiv_ok(stated)) return;
+    if (ramp_flat(context)) return;
+    ramp->to = token_of(patched_in(context, style, when, LUMIK_GRADIENT_TO));
+    lumiv_t axis = patched_in(context, style, when, LUMIK_GRADIENT_DIRECTION);
+    ramp->direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+}
 
-    if (ramp_flat(c)) return;
-
-    lumiv_t axis = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
-    *to = token_of(stated);
-    *direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+/* `*ramp` takes a class's `gradient-to` and `gradient-direction`, and is left as it was where the class states no ramp: inline, as a class that states one is rare and a build reads every class. The handles are const: copied, they cost the host build two moves a class. */
+static inline __attribute__((always_inline)) void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, ramp_t *ramp)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    if (lumiv_ok(patched_in(c, st, when, LUMIK_GRADIENT_TO))) ramp_take(c, st, when, ramp);
 }
 
 /* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */

@@ -13,9 +13,9 @@
 #define LUMILANG_SHAPES_BINDINGS 8
 
 typedef struct {
-    lv_color_t bg, grad, border;
+    lv_color_t bg, border;   // namecheck: ok existing name, only moved off a line that held the ramp's colour
+    ramp_t ramp;
     lv_opa_t bg_opa, pad, opa;   /* pad zero: a border draws opaque under `opa` */
-    uint8_t grad_dir;
     uint8_t reads;     /* while `picks` is known, the keys its classes read (SHAPES_KEY_*); not what it paints */
     uint16_t picks;    /* the branches its classes' conditions took (class_picks()), 0 unknown */
     int16_t border_w, radius;   /* a record's width already: no screen is 32 K px, so lengths clamp (shape_paint_class()) */   // namecheck: ok existing name, only narrowed
@@ -378,11 +378,7 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = to_i16(length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = to_i16(length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0));
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && !ramp_flat(c)) {
-        lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
-        p->grad = token_of(v);
-        p->grad_dir = lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
-    }
+    apply_gradient_read(c, st, when, &p->ramp);
 #if LUMILANG_LIGHTS
     apply_fill_glow(c, st, when, &p->light);
 #elif LUMILANG_FILL
@@ -1353,7 +1349,7 @@ static bool shape_recordable(const shape_t *shape, bool kept)
     if (shape->pts_dyn || shape->paint.shadow) return false;   /* a shadow is kept in the shape's paint, which no record holds */
     if (line) return (line->packed || kept) && !line->n_pt_expr && line_record_fits(line);
     const shape_paint_t *paint = &shape->paint;   /* a box: a class a condition swaps could bring a gradient, which no record holds, but a run keeps its paints apart */
-    return (!shape->paint_dyn || s_build_run) && paint->grad_dir == LV_GRAD_DIR_NONE;
+    return (!shape->paint_dyn || s_build_run) && paint->ramp.direction == LV_GRAD_DIR_NONE;
 }
 
 /* A line's own paint, as shape_eval() compares it. */
@@ -3325,7 +3321,7 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *b
 #endif
     if (sh->ld || sh->paint.shadow || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)) return false;
     lv_area_t from = area_wide(*before), to = area_wide(sh->drawn);
-    if (!grad_holds(sh->paint.grad_dir, &from, &to)) return false;
+    if (!grad_holds(sh->paint.ramp.direction, &from, &to)) return false;
     int32_t reach = edge_reach(sh->paint.radius, sh->paint.border_w, &from, &to);
     if (!reach) return false;
     lv_area_t e[4];
@@ -3994,8 +3990,8 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
         d.bg_opa = LV_OPA_MIX2(d.bg_opa, opacity);
         d.border_opa = LV_OPA_MIX2(d.border_opa, opacity);
     }
-    if (p->grad_dir != LV_GRAD_DIR_NONE && d.bg_opa > LV_OPA_MIN) {   /* the kernel's ramp, under the border */
-        paint_ramp_draw(layer, p->bg, p->grad, p->grad_dir, d.bg_opa, a, a, p->radius);
+    if (p->ramp.direction != LV_GRAD_DIR_NONE && d.bg_opa > LV_OPA_MIN) {   /* the kernel's ramp, under the border */
+        paint_ramp_draw(layer, p->bg, &p->ramp, d.bg_opa, a, a, p->radius);
         d.bg_opa = LV_OPA_TRANSP;
     }
     lv_draw_rect(layer, &d, a);

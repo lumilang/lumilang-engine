@@ -338,22 +338,22 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     if (record_get_press_kind(r) & TREE_PLACEHOLDER) tree_dump_placeholder(r, row, name);
 }
 
-/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
- * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. Resolved here because
+/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `ramp->to`, horizontal
+ * or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. Resolved here because
  * the dump carries neither the painting record's box nor its stops, so no consumer could. lumilang/TREEDUMP.md. @req UI-40 */
-static void tree_dump_ramp(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
+static void tree_dump_ramp(const lv_area_t *ground_box, const ramp_t *ramp, lv_color_t from_color,
                            const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
 {
-    bool horizontal = direction == LV_GRAD_DIR_HOR;
-    if (!horizontal && direction != LV_GRAD_DIR_VER) return;
+    bool horizontal = ramp->direction == LV_GRAD_DIR_HOR;
+    if (!horizontal && ramp->direction != LV_GRAD_DIR_VER) return;
     int32_t low = horizontal ? ground_box->x1 : ground_box->y1, high = horizontal ? ground_box->x2 : ground_box->y2;
     int32_t near_end = horizontal ? area->x1 : area->y1, far_end = horizontal ? area->x2 : area->y2;
     int32_t span = high - low;
     if (span <= 0) return;
     near_end = LV_CLAMP(low, near_end, high);
     far_end = LV_CLAMP(low, far_end, high);
-    *near_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (near_end - low) / span));
-    *far_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (far_end - low) / span));
+    *near_colour = lv_color_mix(ramp->to, from_color, (uint8_t) (255 * (near_end - low) / span));
+    *far_colour = lv_color_mix(ramp->to, from_color, (uint8_t) (255 * (far_end - low) / span));
 }
 
 /* paint: the ground `ground` gives the row of `r`: a fill's two end stops (tree_fill_ends()), else its colour at the two
@@ -369,11 +369,11 @@ static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *reco
         return true;
     }
 #endif
-    if (keys && keys->ramp != LV_GRAD_DIR_NONE) {
+    if (keys && keys->ramp.direction != LV_GRAD_DIR_NONE) {
         lv_area_t ground_box, box;
         tree_area(ground, &ground_box);
         tree_area(record, &box);
-        tree_dump_ramp(&ground_box, (lv_grad_dir_t) keys->ramp, record_get_background(ground), keys->ramp_to, &box, &row->ground, &row->ground_far);
+        tree_dump_ramp(&ground_box, &keys->ramp, record_get_background(ground), &box, &row->ground, &row->ground_far);
     }
     return true;
 }

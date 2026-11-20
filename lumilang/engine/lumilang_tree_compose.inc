@@ -97,7 +97,7 @@ static bool tree_copy_plain(const tree_node_t *above, const lv_area_t *box)
     tree_area(above, &inside);
     int32_t inset = LV_MAX(record_get_radius(above), tree_border_width(above));
     lv_area_increase(&inside, -inset, -inset);
-    return record_get_background_opacity(above) >= LV_OPA_MAX && !(paint && paint->ramp != LV_GRAD_DIR_NONE) && lv_area_is_in(box, &inside, 0);
+    return record_get_background_opacity(above) >= LV_OPA_MAX && !(paint && paint->ramp.direction != LV_GRAD_DIR_NONE) && lv_area_is_in(box, &inside, 0);
 }
 
 /* Whether record `at` paints its box at all, fill, border or focus ring. */

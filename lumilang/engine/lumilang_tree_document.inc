@@ -519,7 +519,7 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 #if LUMILANG_FILL
     if (keys && keys->fill) return 0;
 #endif
-    if (keys && !grad_holds(keys->ramp, was, now)) return 0;
+    if (keys && !grad_holds(keys->ramp.direction, was, now)) return 0;
     int32_t reach = edge_reach(record_get_radius(r), tree_border_width(r), was, now);
     return reach && tree_strips_pay(was, now, reach) ? reach : 0;
 }
