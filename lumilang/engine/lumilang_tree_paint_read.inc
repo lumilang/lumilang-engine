@@ -1,4 +1,4 @@
-/* POC, not for merge. The record path, what paint reads off a node's classes beyond its colours, radius and font: a
+/* The record path, what paint reads off a node's classes beyond its colours, radius and font: a
  * border's colour, the two-stop ramp the paint kernel draws, the fill the paint kernel draws and `background-opacity`, read by the object
  * path's own class readers (lumilang_style.inc, lumilang_paint.inc) and kept in a block beside the records that state one.
  * Included by lumilang_tree.inc ahead of the reads; what is drawn of them is lumilang_tree_paint.inc's. */
@@ -13,13 +13,14 @@ enum { TP_BORDER_COLOR = 1, TP_HAIRLINE = 2 };   /* `border-color` stated; the n
 /* What only some records state: one block each, by tree_node_t.paint - 1. */
 typedef struct tree_paint {
     lv_color_t border;      /* `border-color`; without TP_BORDER_COLOR the kind's own, as LVGL has it */
-    lv_color_t ramp_to;     /* `gradient-to`: the far stop of the two-stop ramp over the record's fill */
-    uint8_t ramp;           /* LV_GRAD_DIR_NONE, or the way that ramp runs */
+    ramp_t ramp;            /* `gradient-to`: the far stop of the two-stop ramp over the record's fill, and its way, LV_GRAD_DIR_NONE for none */
     uint8_t flags;          /* TP_* */
 #if LUMILANG_FILL
     paint_t *fill;          /* the paint kernel's recipe where a class states a fill key (apply_fill_to); NULL: LVGL's own fill */
 #endif
 } tree_paint_t;
+#define TREE_PAINT_KEYS (offsetof(tree_paint_t, flags) + sizeof(uint8_t))   /* the border, the ramp and the flags: bytes with no padding between, compared whole */
+_Static_assert(offsetof(tree_paint_t, flags) == 7, "tree_paint_t's keys are 8 bytes, no padding");
 
 /* @lv-obj-del FV1 paint_draw_callback: lv_obj_get_coords lv_obj_get_style_radius -> tree_paint_of */
 static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record_get_paint(record) ? &s_tree.paint[record_get_paint(record) - 1] : NULL; }
@@ -145,21 +146,13 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
     lumiv_t when = lumiv_get(style, LUMIK_WHEN), value;
     int states = tree_class_paints(style, when);
     if (states == TPC_NONE) return;
-    lv_color_t to;
-    lv_grad_dir_t direction;
 #if LUMILANG_FILL
     if (states == TPC_FILL) {
         if (!read->keys.fill) read->keys.fill = read->spare ? read->spare : paint_new();
         if (read->keys.fill) apply_fill_to(context, read->keys.fill, style, when);
     } else
 #endif
-    {
-        apply_gradient_read(context, style, when, &to, &direction);
-        if (direction != LV_GRAD_DIR_NONE) {
-            read->keys.ramp_to = to;
-            read->keys.ramp = (uint8_t) direction;
-        }
-    }
+        apply_gradient_read(context, style, when, &read->keys.ramp);
     if (lumiv_ok(value = patched_in(context, style, when, LUMIK_BACKGROUND_COLOR))) {
         read->coloured = true;
         bool card = hairline_wanted(lumiv_vocab(value)) && !lumiv_ok(patched_in(context, style, when, LUMIK_BORDER_WIDTH));   /* hairline_if_no_ladder()'s tests */
@@ -193,7 +186,7 @@ static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_pai
 /* The read written to the record's block (made where it states a key); whether what is drawn moved. */
 static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const tree_paint_t *now, bool moved)
 {
-    bool stated = now->flags || now->ramp != LV_GRAD_DIR_NONE;
+    bool stated = now->flags || now->ramp.direction != LV_GRAD_DIR_NONE;
 #if LUMILANG_FILL
     stated |= now->fill != NULL;
 #endif
@@ -206,8 +199,7 @@ static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const
         return moved;
     }
     *block = *now;
-    return moved || !lv_color_eq(was->border, now->border) || !lv_color_eq(was->ramp_to, now->ramp_to) || was->ramp != now->ramp
-        || was->flags != now->flags;
+    return moved || memcmp(was, now, TREE_PAINT_KEYS);
 }
 
 /* The paint keys apply_styles() takes off a node's classes beyond its colours, radius and font: a border's colour, a
@@ -219,8 +211,8 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     if (!tree_painted(record)) return false;
     resolve_node_classes(context, node);
     if (!context->n_cls && !record_get_paint(record)) return false;   /* no class: no key to read, no block to let go */
-    tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
-    tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
+    tree_paint_t was = record_get_paint(record) ? s_tree.paint[record_get_paint(record) - 1] : (tree_paint_t) { .ramp.direction = LV_GRAD_DIR_NONE };
+    tree_paint_read_t read = { .keys = { .ramp.direction = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL
     paint_t fill_was;
     if (was.fill) {   /* a fill is read whole each time: an earlier class's keys never carry over */

@@ -26,6 +26,9 @@
 #define PAINT_WITH_DOTS 0
 #endif
 
+/* A two-stop ramp's far colour and its way, `direction` LV_GRAD_DIR_NONE for none: how a box, a bar's or slider's fill and a shapes box keep `gradient-to`. @req UI-170 */
+typedef struct { lv_color_t to; uint8_t direction; } ramp_t;
+
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
 
@@ -553,39 +556,39 @@ static paint_t *paint_new(void)
 
 /* A two-stop ramp of `from` to `to`, down or across, as LVGL's gradient drew it: banded, the rounding to the nearest level and no noise added. @req UI-170 */
 /* @cost O(1) per call */
-static void paint_ramp_make(paint_t *ramp, lv_color_t from, lv_color_t to, bool vertical, lv_opa_t opacity)
+static void paint_ramp_make(paint_t *paint, lv_color_t from, const ramp_t *ramp, lv_opa_t opacity)
 {
-    paint_reset(ramp);
-    ramp->recipe.ramp = vertical ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
-    ramp->recipe.stops = 2;
-    ramp->recipe.flags &= (uint8_t) ~PAINT_DITHER;
-    ramp->stop[0] = from;
-    ramp->stop[1] = ramp->stop[2] = to;
-    ramp->opacity = opacity;
+    paint_reset(paint);
+    paint->recipe.ramp = ramp->direction == LV_GRAD_DIR_VER ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+    paint->recipe.stops = 2;
+    paint->recipe.flags &= (uint8_t) ~PAINT_DITHER;
+    paint->stop[0] = from;
+    paint->stop[1] = paint->stop[2] = ramp->to;
+    paint->opacity = opacity;
 }
 
-/* A two-stop ramp over `extent` drawn within `box`, rounded by `radius`, at exactly `opacity`: the layer's own is not mixed in. */
+/* A two-stop ramp over `extent` drawn within `box`, rounded by `radius`, at exactly `opacity`: the layer's own is not mixed in. Out of line: inlined at its three callers it costs more than the call. */
 /* @cost O(w x h) per draw; as paint_draw */
-static void paint_ramp_draw(lv_layer_t *layer, lv_color_t from, lv_color_t to, uint8_t direction, lv_opa_t opacity, const lv_area_t *box,
-                            const lv_area_t *extent, int32_t radius)
+static __attribute__((noinline)) void paint_ramp_draw(lv_layer_t *layer, lv_color_t from, const ramp_t *ramp, lv_opa_t opacity, const lv_area_t *box, const lv_area_t *extent,
+                            int32_t radius)
 {
-    paint_t ramp;
-    paint_ramp_make(&ramp, from, to, direction == LV_GRAD_DIR_VER, opacity);
+    paint_t paint;
+    paint_ramp_make(&paint, from, ramp, opacity);
     const lv_opa_t layer_opacity = layer->opa;
     layer->opa = LV_OPA_COVER;
-    paint_draw_in(layer, &ramp, box, extent, radius);
+    paint_draw_in(layer, &paint, box, extent, radius);
     layer->opa = layer_opacity;
 }
 
 /* A two-stop ramp over the whole of `box` on a layer paint_draw() cannot write (a bar's ARGB8888 one): one rectangle a run of one colour. */
 /* @cost O(w) or O(h) per call; w <= 800; bounded: the run scan shares the colour list's one sweep, one rectangle a run, at most 63 runs */
-static void paint_ramp_strips(lv_layer_t *layer, lv_color_t from, lv_color_t to, uint8_t direction, lv_opa_t opacity, const lv_area_t *box)
+static void paint_ramp_strips(lv_layer_t *layer, lv_color_t from, const ramp_t *ramp, lv_opa_t opacity, const lv_area_t *box)
 {
-    paint_t ramp;
-    paint_ramp_make(&ramp, from, to, direction == LV_GRAD_DIR_VER, opacity);
+    paint_t paint;
+    paint_ramp_make(&paint, from, ramp, opacity);
     paint_recipe_t recipe;
     paint_frame_t frame;
-    paint_frame_open(&frame, &recipe, &ramp, box);
+    paint_frame_open(&frame, &recipe, &paint, box);
     const bool across = recipe.ramp == PAINT_RAMP_LINEAR_X;
     const int32_t count = across ? lv_area_get_width(box) : lv_area_get_height(box);
     uint16_t *colours = lv_malloc((size_t) count * sizeof *colours);
@@ -742,8 +745,8 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
 typedef struct paint_s paint_t;
 
 static bool fill_key(int key) { (void) key; return false; }
-#define paint_ramp_draw(layer, from, to, direction, opacity, box, extent, radius) ((void) 0)
-#define paint_ramp_strips(layer, from, to, direction, opacity, box) ((void) 0)
+#define paint_ramp_draw(layer, from, ramp, opacity, box, extent, radius) ((void) 0)
+#define paint_ramp_strips(layer, from, ramp, opacity, box) ((void) 0)
 #endif
 
 /* Whether this image draws a two-stop ramp: it carries fills, and the panel has a value between its inks. */

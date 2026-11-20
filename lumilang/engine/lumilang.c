@@ -1491,7 +1491,7 @@ static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
         const shapes_run_t *table = &group_runs(group)[run];
         shapes_look_t *looks = (table->varies & RV_PAINT) ? (shapes_look_t *) run_part(table, PART_LOOKS) : NULL;
         for (uint8_t look = 0; looks && look < run_looks(table); look++)
-            moved |= recolour(colours, &looks[look].paint.bg) | recolour(colours, &looks[look].paint.grad) | recolour(colours, &looks[look].paint.border)
+            moved |= recolour(colours, &looks[look].paint.bg) | recolour(colours, &looks[look].paint.ramp.to) | recolour(colours, &looks[look].paint.border)
                    | recolour(colours, &looks[look].color) | recolour(colours, &looks[look].fill);
     }
     return moved;
@@ -1510,7 +1510,7 @@ static bool recolour_fixed(shape_st_t *shape, const recolour_t *colours)
 /* @cost O(colours x tokens) per shape; bounded: five colours a shape, recolour() walks the theme's few tokens */
 static bool recolour_dynamic(shape_t *shape, const recolour_t *colours)
 {
-    bool moved = recolour(colours, &shape->paint.bg) | recolour(colours, &shape->paint.grad) | recolour(colours, &shape->paint.border);
+    bool moved = recolour(colours, &shape->paint.bg) | recolour(colours, &shape->paint.ramp.to) | recolour(colours, &shape->paint.border);
     if (shape->ld) moved |= recolour(colours, &shape->ld->color) | recolour(colours, &shape->ld->fill_color);
     return moved;
 }

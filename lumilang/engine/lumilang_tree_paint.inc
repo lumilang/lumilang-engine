@@ -96,7 +96,8 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
     paint.radius = LV_RADIUS_CIRCLE;
     const tree_paint_t *keys = tree_paint_of(r);
-    const bar_ramp_t ramp = { keys ? tree_recolored(keys->ramp_to, rc) : paint.bg_color, keys ? keys->ramp : (uint8_t) LV_GRAD_DIR_NONE };
+    ramp_t ramp = { paint.bg_color, LV_GRAD_DIR_NONE };
+    if (keys) ramp = (ramp_t) { tree_recolored(keys->ramp.to, rc), keys->ramp.direction };
     if ((along ? lv_area_get_width(&fill) : lv_area_get_height(&fill)) > 1)
         bar_draw_in(layer, &paint, &ramp, &fill, box, &inner, along, track_radius);
     if (r->kind != TK_SLIDER) return;
@@ -173,8 +174,9 @@ static __attribute__((noinline)) void tree_draw_ramp(lv_layer_t *layer, const tr
                                                     tree_recolor_t recolor)
 {
     const tree_paint_t *keys = tree_paint_of(record);
-    if (!keys || keys->ramp == LV_GRAD_DIR_NONE || tree_valued(record) || paint->bg_opa <= LV_OPA_MIN) return;
-    paint_ramp_draw(layer, paint->bg_color, tree_recolored(keys->ramp_to, recolor), keys->ramp, paint->bg_opa, box, box, paint->radius);
+    if (!keys || keys->ramp.direction == LV_GRAD_DIR_NONE || tree_valued(record) || paint->bg_opa <= LV_OPA_MIN) return;
+    const ramp_t ramp = { tree_recolored(keys->ramp.to, recolor), keys->ramp.direction };
+    paint_ramp_draw(layer, paint->bg_color, &ramp, paint->bg_opa, box, box, paint->radius);
     paint->bg_opa = LV_OPA_TRANSP;
 }
 
@@ -198,7 +200,7 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
 #endif
     lv_draw_rect_dsc_t paint;
     tree_box_paint(&paint, record, recolor);
-    if (keys && keys->ramp != LV_GRAD_DIR_NONE) tree_draw_ramp(layer, record, &paint, &grown, recolor);
+    if (keys && keys->ramp.direction != LV_GRAD_DIR_NONE) tree_draw_ramp(layer, record, &paint, &grown, recolor);
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }
 
