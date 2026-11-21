@@ -555,6 +555,15 @@ static void s3_xyz(lumiv_t v, float out[3])
     for (int k = 0; k < 3; k++) out[k] = (float) lumiv_dbl(lumiv_at(v, (unsigned) k));
 }
 
+/* `vector` scaled to length `one` (a negative `one` turns it round) and rounded; a zero vector stays 0. */
+/* @cost O(1) per call; bounded: three axes */
+static void scene_unit(const float vector[3], float one, int32_t out[3])
+{
+    float length = sqrtf(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]);
+    if (length <= 0) length = 1;
+    for (int axis = 0; axis < 3; axis++) out[axis] = s3_fix(vector[axis] / length, one);
+}
+
 /* Newell's normal of face `f`, turned outward from `centre` when `orient`, as Q14. */
 /* @cost O(pts) per face; pts <= 16 */
 static void s3_normal(s3_t *g, s3_face_t *f, const float centre[3], bool orient)
@@ -567,12 +576,12 @@ static void s3_normal(s3_t *g, s3_face_t *f, const float centre[3], bool orient)
         n[2] += (float) (a[0] - b[0]) * (float) (a[1] + b[1]);
         for (int k = 0; orient && k < 3; k++) m[k] += (float) a[k] / corners;
     }
-    float l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-    if (l <= 0) l = 1;
     float sign = orient && (n[0] * (m[0] - centre[0]) + n[1] * (m[1] - centre[1]) + n[2] * (m[2] - centre[2])) < 0 ? -SCENE_NORMAL_ONE : SCENE_NORMAL_ONE;
-    f->nx = (int16_t) s3_fix(n[0] / l, sign);
-    f->ny = (int16_t) s3_fix(n[1] / l, sign);
-    f->nz = (int16_t) s3_fix(n[2] / l, sign);
+    int32_t unit[3];
+    scene_unit(n, sign, unit);
+    f->nx = (int16_t) unit[0];
+    f->ny = (int16_t) unit[1];
+    f->nz = (int16_t) unit[2];
 }
 
 /* @cost O(pts) per face; pts <= 16 */
@@ -1041,11 +1050,11 @@ static void s3_camera(s3_t *g, ctx_t *c, lumiv_t cam)
     s3_view(g, c);
     float light[3] = { -0.7f, 0.45f, 0.6f };
     if (lumiv_ok(lumiv_get(cam, LUMIK_LIGHT))) s3_xyz(lumiv_get(cam, LUMIK_LIGHT), light);
-    float length = sqrtf(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
-    if (length <= 0) length = 1;
-    g->lu = s3_fix(light[0] / length, SCENE_NORMAL_ONE);
-    g->ld = s3_fix(light[1] / length, SCENE_NORMAL_ONE);
-    g->lz = s3_fix(light[2] / length, SCENE_NORMAL_ONE);
+    int32_t toward[3];
+    scene_unit(light, SCENE_NORMAL_ONE, toward);
+    g->lu = toward[0];
+    g->ld = toward[1];
+    g->lz = toward[2];
     float shadow = lumiv_ok(lumiv_get(cam, LUMIK_SHADOW)) ? (float) lumiv_dbl(lumiv_get(cam, LUMIK_SHADOW)) : 0;
     g->su = light[2] > 0 ? scene_shadow_offset(-light[0] / light[2] * shadow) : 0;
     g->sd = light[2] > 0 ? scene_shadow_offset(-light[1] / light[2] * shadow) : 0;
