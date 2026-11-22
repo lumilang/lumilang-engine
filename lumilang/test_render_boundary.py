@@ -404,6 +404,10 @@ BENCHMARK = [
     "panel/test/lvglcmp/cmp_tree.c",
     "panel/test/lvglcmp/arm_lumilang.c",
     "panel/test/lvglcmp/arm_raw.c",
+    # The widget screens of the same harness (CAP-3): LVGL's own widgets and pointer indev are what the stock arm is.
+    "panel/test/lvglcmp/widgets_lumilang.c",
+    "panel/test/lvglcmp/widgets_native.c",
+    "panel/test/lvglcmp/touch_pointer.c",
     # The flash comparison app (flashcompare): LVGL linked on a chip, raw and behind LumiLang, is its subject.
     "panel/test/lvglcmp/chip/main/chip_main.c",
     "panel/test/lvglcmp/chip/main/raw_tier.c",
