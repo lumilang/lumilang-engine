@@ -409,6 +409,8 @@ BENCHMARK = [
     "panel/test/lvglcmp/chip/main/raw_tier.c",
     # Measures nothing, but by the same argument: LVGL as patched (panel/main/patches/lvgl/) is its subject.
     "panel/test/test_lvgl_patches.c",
+    # The blend and recolour paths of LVGL itself, drawn against goldens, are its subject (UI-176).
+    "panel/test/test_lvgl_paths.c",
     # LVGL's own I1 draw buffer, palette first, is its subject (HW-23).
     "panel/test/test_epd_frame.c",
     # LVGL's own invalidation and refresh are what it counts (UI-92).
