@@ -1,0 +1,53 @@
+{
+  "lumilang": 1,
+  "id": "picture_in_layer",
+  "classes": {
+    "shrunk": {
+      "while": [
+        {
+          "state": "disabled",
+          "scale": {
+            "to": 90,
+            "duration": 0
+          }
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "col",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "row",
+        "gap": "2mm",
+        "class": "shrunk",
+        "disabled": true,
+        "children": [
+          {
+            "type": "image",
+            "src": {
+              "data": "GRIAAAgACAAQAAAAHwAbIBdAE2APgAugB8AD4B8BGyEXQRNhD4ELoQfBA+EfAhsiF0ITYg+CC6IHwgPiHwMbIxdDE2MPgwujB8MD4x8EGyQXRBNkD4QLpAfEA+QfBRslF0UTZQ+FC6UHxQPlHwYbJhdGE2YPhgumB8YD5h8HGycXRxNnD4cLpwfHA+c="
+            },
+            "alt": "RGB565 picture",
+            "width": 24,
+            "height": 24,
+            "fit": "fill"
+          },
+          {
+            "type": "image",
+            "src": {
+              "data": "GRQAAAgACAAQAAAAHwAbIBdAE2APgAugB8AD4B8BGyEXQRNhD4ELoQfBA+EfAhsiF0ITYg+CC6IHwgPiHwMbIxdDE2MPgwujB8MD4x8EGyQXRBNkD4QLpAfEA+QfBRslF0UTZQ+FC6UHxQPlHwYbJhdGE2YPhgumB8YD5h8HGycXRxNnD4cLpwfHA+f/gP+A/4D/gID/gP+A/4D//4D/gP+A/4CA/4D/gP+A//+A/4D/gP+AgP+A/4D/gP//gP+A/4D/gID/gP+A/4D/"
+            },
+            "alt": "RGB565A8 picture",
+            "width": 24,
+            "height": 24,
+            "fit": "fill"
+          }
+        ],
+        "width": "12mm",
+        "height": "6mm"
+      }
+    ]
+  }
+}
