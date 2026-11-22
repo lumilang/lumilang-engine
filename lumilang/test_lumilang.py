@@ -488,6 +488,55 @@ def lumilangcheck_holds_define(fail, define, export):
         fail(f"lumilangcheck.js says {export} is {checked}, the renderer {m.group(1)}")
 
 
+# Asks lumilang_value_id about every key and lumilang_key_id about every word it is given: the answer's own spelling, or `-`
+# for free text and for a word that is no key (those lines start with `@`).
+WORD_PROBE = r"""
+#include <stdio.h>
+#include <string.h>
+#include "lumilang_ids.h"
+
+int main(void)
+{
+    char word[64];
+    while (scanf("%63s", word) == 1) {
+        int own = lumilang_key_id(word, strlen(word));
+        printf("@ %s %s\n", word, own == LUMIK_UNKNOWN ? "-" : lumilang_key_name(own));
+        for (int key = LUMIK_UNKNOWN + 1; key < LUMIK__COUNT; key++) {
+            int value = lumilang_value_id(key, word, strlen(word));
+            printf("%s %s %s\n", lumilang_key_name(key), word, value == LUMIVV_FREE ? "-" : lumilang_value_name(value));
+        }
+    }
+    return 0;
+}
+"""
+
+
+def test_value_words(fail):
+    """FMT-4 - lumilang_value_id answers every (key, word) pair as the schema's vocabularies state it: the word when the
+    key's vocabulary holds it, free text when not; lumilang_key_id finds every key word. A word keeps its vocabularies as an
+    index into the table's distinct masks, so a wrong index would resolve a word under keys that do not admit it."""
+    keys, values, _, _, key_vocabulary, _, word_masks, _ = lumilanggen.collect(json.loads(SCHEMA.read_text()))
+    words = sorted(set(keys) | set(values))
+    with tempfile.TemporaryDirectory() as directory:
+        source, probe = Path(directory) / "word_probe.c", Path(directory) / "word_probe"
+        source.write_text(WORD_PROBE)
+        compiler = shutil.which("cc") or shutil.which("gcc") or "cc"
+        built = subprocess.run([compiler, "-std=c99", "-Wall", "-Wextra", "-Werror", "-I", str(ENGINE / "generated"), str(source),
+                                str(ENGINE / "generated" / "lumilang_words.c"), "-o", str(probe)], capture_output=True, text=True)
+        assert built.returncode == 0, "lumilang_words.c does not compile on host:\n" + built.stderr
+        ran = subprocess.run([str(probe)], input="\n".join(words), capture_output=True, text=True, check=True, timeout=60)
+    answered = {(key, word): spelling for key, word, spelling in map(str.split, ran.stdout.splitlines())}
+    expected = {(key, word): word if key_vocabulary[key] and (word_masks.get(word, 0) >> key_vocabulary[key]) & 1 else "-"
+                for key in keys for word in words}
+    expected.update({("@", word): word if word in keys else "-" for word in words})
+    if answered != expected:
+        wrong = sorted(pair for pair in expected if answered.get(pair) != expected[pair])
+        fail(f"the word table disagrees with the schema on {len(wrong)} of {len(expected)} (key, word) answers, "
+             f"first {wrong[:3]}")
+    if not any(spelling != "-" for spelling in expected.values()):
+        fail("no (key, word) pair resolves as a value: this test reads nothing")
+
+
 def test_ease_slots(fail):
     """UI-49 - lumilangcheck.js refuses past the renderer's own LUMILANG_EASE_SLOTS."""
     lumilangcheck_holds_define(fail, "LUMILANG_EASE_SLOTS", "EASE_SLOTS")
@@ -673,7 +722,7 @@ def main():
     tests = (test_schema_matches_renderer, test_node_kind_gating,
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
-             test_manifest_motion_kinds_follow_the_model, test_depth_rule,
+             test_manifest_motion_kinds_follow_the_model, test_depth_rule, test_value_words,
              test_ease_slots, test_shapes_max, test_set_keys_max, test_repeat_count_max, test_log_numbers,
              test_missing_library_refused, test_document_not_an_object_refused)
     for t in tests:
