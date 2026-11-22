@@ -194,6 +194,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_template_break.py         # UI-59; template runs against every repeat expanded (build.py --templates 0); builds both
     python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
+    python3 test_picture_in_layer.py       # UI-173; a scaled box's picture enters LVGL's picture-into-ARGB8888 blender; needs render_harness/build.py first and gdb
     python3 test_text_list.py              # UI-132; a value string's text, in a label, a group and a run; needs render_harness/build.py first
     python3 test_specification_layout.py   # UI-7; SPEC.md section 3's examples and rules against the panel; needs render_harness/build.py first
     python3 test_overspecified_layout.py   # UI-155; over-specified layouts against SPEC.md section 3, boxes, picture and checker findings; needs render_harness/build.py first
