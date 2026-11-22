@@ -93,14 +93,21 @@ static void tree_scroll_ends(const tree_node_t *r, int32_t *before, int32_t *aft
     *before = tree_snap_point(r, LV_COORD_MIN, line - 1, 0) == LV_COORD_MAX ? -1 : 1;
 }
 
-/* @cost O(nodes + areas x areas) per move; as tree_layout of the scroller and tree_invalidate, a list's slots bound again first (tree_virt_window()) */
+/* The premise: between patches the boxes stand where tree_layout() puts them (a fixed point), so the offset's change is all a step moves. */
+/* @cost O(nodes + areas x areas) per move; as tree_scroll_carry and tree_invalidate; a list realised as it scrolls binds its slots again (tree_virt_window()) and is laid out */
 static void tree_scroll_put(tree_node_t *r, int32_t offset)
 {
     if (offset == record_get_scroll(r)) return;
+    int32_t moved = record_get_scroll(r);
     record_set_scroll(r, (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX));
+    moved -= record_get_scroll(r);
     uint16_t at = (uint16_t) (r - s_tree.n);
-    if (tree_virt_of(at)) s_tree_looks.window(NULL, at);   /* a list realised as it scrolls: its window's items in its slots */
-    tree_layout(at);
+    if (tree_virt_of(at)) {   /* a list realised as it scrolls: its window's items in its slots, then laid out */
+        s_tree_looks.window(NULL, at);
+        tree_layout(at);
+    } else {
+        tree_scroll_carry(at, tree_scroll_down(r) ? 0 : moved, tree_scroll_down(r) ? moved : 0);
+    }
     tree_invalidate(&s_tree.n[at], 0);
 }
 
