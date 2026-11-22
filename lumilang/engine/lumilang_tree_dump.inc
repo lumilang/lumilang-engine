@@ -809,6 +809,63 @@ void *lumilang_tree_scroller_debug(const char *id, size_t length)
     return scrolls ? record : NULL;
 }
 
+/* A bench's scroller with no name asked: the screen tree's first record that scrolls and has somewhere to go; NULL none. */
+/* @cost O(trees x nodes) per lookup */
+void *lumilang_tree_first_scroller_debug(void)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        tree_node_t *found = NULL;
+        for (uint16_t at = 0; at < s_tree.count && !found; at++)
+            if (tree_scrolls(&s_tree.n[at])) found = &s_tree.n[at];
+        tree_leave(was);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+/* A test's check of a scroll step: the screen tree's boxes against a full layout of the same state, which it leaves in
+ * their place. How many records the layout moved (-1 with no room to compare), so a carry that left a box off the
+ * layout's fixed point shows at once. */
+/* @cost O(nodes x depth) per call; as tree_layout_twice */
+int32_t lumilang_tree_carry_audit_debug(void)
+{
+    const tree_t *tree = s_tree_list;
+    while (tree && !tree_live(tree)) tree = tree->next;
+    if (!tree) return -1;
+    tree_t *was = tree_enter((tree_t *) tree);
+    int32_t moved = -1;
+    lv_area_t *boxes = malloc(sizeof *boxes * s_tree.count);
+    if (boxes) {
+        for (uint16_t at = 0; at < s_tree.count; at++)
+            boxes[at] = (lv_area_t) { s_tree.n[at].x, s_tree.n[at].y, s_tree.n[at].w, s_tree.n[at].h };
+        tree_layout_twice(true);
+        moved = 0;
+        for (uint16_t at = 0; at < s_tree.count; at++) {
+            const tree_node_t *record = &s_tree.n[at];
+            moved += boxes[at].x1 != record->x || boxes[at].y1 != record->y || boxes[at].x2 != record->w || boxes[at].y2 != record->h;
+        }
+        free(boxes);
+    }
+    tree_leave(was);
+    return moved;
+}
+
+/* A test's glide: the scroller swept to `to` as a lift or a focus sweeps it, by LVGL's animation timer; INT32_MIN only asks.
+ * *offset is where the scroller stands; 1 while a sweep still runs. */
+/* @cost O(nodes + areas x areas) per call; as tree_sweep */
+int32_t lumilang_tree_sweep_debug(void *scroller, int32_t to, int32_t *offset)
+{
+    tree_t *was = tree_enter_of(scroller);
+    tree_node_t *record = scroller;
+    if (to != INT32_MIN) tree_sweep(record, to);
+    if (offset) *offset = record_get_scroll(record);
+    int32_t running = lv_anim_get(record, tree_sweep_step) != NULL;
+    tree_leave(was);
+    return running;
+}
+
 /* tree_scroll_to() for a test: the farthest the scroller goes, its list's window in *window if asked (NULL none). */
 /* @cost O(nodes + areas x areas) per call; as tree_scroll_to */
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window)

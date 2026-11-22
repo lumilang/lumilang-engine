@@ -133,6 +133,9 @@ bool lumilang_tree_find_debug(const char *id, size_t length, lv_area_t *box);
  * scroller it would scroll (a dump row's `record`); -1 none, -2 another tree's; presses nothing. @req WEB-22 */
 int lumilang_tree_hit_debug(int32_t x, int32_t y, int *scroller);
 void *lumilang_tree_scroller_debug(const char *id, size_t length);
+void *lumilang_tree_first_scroller_debug(void);
+int32_t lumilang_tree_carry_audit_debug(void);
+int32_t lumilang_tree_sweep_debug(void *scroller, int32_t to, int32_t *offset);
 int32_t lumilang_tree_scroll_debug(void *scroller, int32_t offset, const lumilang_virt_t **window);
 uint32_t lumilang_tree_records_debug(void);
 
