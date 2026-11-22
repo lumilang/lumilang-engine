@@ -23,7 +23,6 @@ import argparse
 import base64
 import json
 import os
-import re
 import struct
 import subprocess
 import sys
@@ -248,15 +247,22 @@ def check_formats(r):
 
 def check_mdi(r, name="robot-vacuum"):
     """Every opaque pixel of the generated mask lands in the tint, where the picture sits."""
-    head = (harness.mdi_dir() / mdigen.OUT).read_text()
-    body = re.search(r"\{ /\* %s \*/\n(.*?)\n\};" % re.escape(name), head, re.S)[1]
-    mask = bytes(int(b, 16) for b in re.findall(r"0x([0-9a-f]{2})", body))
+    mask = mdigen.read_icons((harness.mdi_dir() / mdigen.OUT).read_text())[1][name]
     frame = same_frame(r, doc({"src": f"mdi:{name}", "tint": "ok"}), f"mdi:{name}")
     ok, n, x0 = px(r.harness(box("ok")), (CX, CY)), mdigen.PX, CX - mdigen.PX // 2
     solid = [(x0 + i % n, CY - n // 2 + i // n) for i, a in enumerate(mask) if a == 255]
     wrong = [at for at in solid if px(frame, at) != ok]
     if not solid or wrong:
         fail(f"mdi:{name}: {len(wrong)} of {len(solid)} opaque pixels are not the `ok` tint")
+
+
+def check_icons_pooled(_):
+    """Both MDI headers give back every icon, byte for byte, from a pool smaller than the icons (UI-177)."""
+    with tempfile.TemporaryDirectory() as work:
+        try:
+            mdigen.check(harness.LVGL_DEP.require() / "src" / "libs" / "tiny_ttf", work)
+        except mdigen.fetchdep.FetchError as error:
+            fail(str(error))
 
 
 def check_tint_follows_theme(r):
@@ -385,7 +391,7 @@ def main():
         if a.keep:
             Path(a.keep).mkdir(parents=True, exist_ok=True)
         r = Renderers(a.keep or tmp)
-        for check in (check_formats, check_mdi, check_tint_follows_theme, check_placeholders, check_arrival,
+        for check in (check_formats, check_mdi, check_icons_pooled, check_tint_follows_theme, check_placeholders, check_arrival,
                       check_fit, check_fit_patched, check_radius):
             check(r)
     print(f"{'FAILED' if FAILS else 'all passed'} ({r.n} renders)")
