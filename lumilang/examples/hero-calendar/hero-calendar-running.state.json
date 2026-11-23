@@ -1,0 +1,99 @@
+{
+  "today": "Fr 6.11.",
+  "cal": "Haushalt",
+  "h_state": 3,
+  "h_soon": 1,
+  "h_n": 0,
+  "h_n1": 0,
+  "h_n10": 0,
+  "h_cnt": 1,
+  "h_t1": 5,
+  "h_t2": 0,
+  "h_wdl": "Freitag",
+  "h_wds": "Fr",
+  "h_date": "6.11.",
+  "h_name": "Klassenfahrt",
+  "h_cap": "Nächster Termin",
+  "d_wd": [
+    "F",
+    "S",
+    "S",
+    "M",
+    "D",
+    "M",
+    "D",
+    "F",
+    "S",
+    "S",
+    "M",
+    "D",
+    "M",
+    "D"
+  ],
+  "d_num": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "d_mark": [
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "l_t1": [
+    5,
+    4,
+    0,
+    0
+  ],
+  "l_top": [
+    "Klassenfahrt",
+    "Restmüll",
+    "",
+    ""
+  ],
+  "l_sub": [
+    "Sa 7.11.",
+    "Do 12.11.",
+    "",
+    ""
+  ],
+  "l_due": [
+    "Morgen",
+    "in 6 Tagen",
+    "",
+    ""
+  ],
+  "l_on": [
+    1,
+    1,
+    0,
+    0
+  ],
+  "w_cond": 4,
+  "w_temp": "11°",
+  "w_word": "Regen",
+  "w_detail": "99 %  16 km/h"
+}

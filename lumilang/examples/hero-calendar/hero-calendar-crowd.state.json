@@ -1,0 +1,99 @@
+{
+  "today": "So 22.11.",
+  "cal": "Haushalt",
+  "h_state": 1,
+  "h_soon": 0,
+  "h_n": 4,
+  "h_n1": 4,
+  "h_n10": 0,
+  "h_cnt": 2,
+  "h_t1": 4,
+  "h_t2": 5,
+  "h_wdl": "Donnerstag",
+  "h_wds": "Do",
+  "h_date": "26.11.",
+  "h_name": "Restmüll / Zahnarzt / Elternabend / 2 weitere",
+  "h_cap": "Nächster Termin",
+  "d_wd": [
+    "S",
+    "M",
+    "D",
+    "M",
+    "D",
+    "F",
+    "S",
+    "S",
+    "M",
+    "D",
+    "M",
+    "D",
+    "F",
+    "S"
+  ],
+  "d_num": [
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "d_mark": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "l_t1": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "l_top": [
+    "Nichts weiter in 60 Tagen",
+    "",
+    "",
+    ""
+  ],
+  "l_sub": [
+    "",
+    "",
+    "",
+    ""
+  ],
+  "l_due": [
+    "",
+    "",
+    "",
+    ""
+  ],
+  "l_on": [
+    1,
+    0,
+    0,
+    0
+  ],
+  "w_cond": 4,
+  "w_temp": "11°",
+  "w_word": "Regen",
+  "w_detail": "99 %  16 km/h"
+}

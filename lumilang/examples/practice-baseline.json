@@ -236,6 +236,16 @@
     "issue": 3217
    }
   },
+  "lumilang/examples/hero-calendar/hero-calendar.lumi.json": {
+   "lumilangcheck:budget": {
+    "count": 1,
+    "issue": 2998
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
   "lumilang/examples/hokusai_house/hokusai_house.lumi.json": {
    "lumilangcheck:stable-text": {
     "count": 1,

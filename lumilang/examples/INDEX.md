@@ -515,6 +515,7 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
 - `ha_widgets_group/` — a light group's lamps, one `lamp` component each,
   whose ellipsis key reveals a hue row by a `set` the panel keeps.
 - `weather-epaper/` — a full-screen weather panel for 1-bit e-paper: fourteen conditions drawn as whole-pixel shapes from one code, five days, the next 24 hours as a temperature line over rain bars, the place, and yellow on a glass that has it.
+- `hero-calendar/` — the next day with events of a calendar beside the weather, for 1-bit e-paper: one card for the next day with events (inverted when it is today or tomorrow), a picture for each event chosen by a keyword table given with the screen, fourteen days and the four days after it, from a `state_for` that takes a date, a list of events, a weather reading and that table. Kept over the examples' size and bound-property limits on purpose.
 - `ha_widgets_weather/` — the weather tile's day columns and the weather
   card's hours and day rows, `repeat`s over the server's arrays; each day's
   range is a bar placed by `at` and sized by expressions over two numeric
