@@ -364,6 +364,8 @@ DOUBLE = [
     # LVGL brought up as a port brings it up, the document read back only through lumilang_dump's records.
     "panel/test/lumilang_records_rig.c",
     "panel/test/test_lumilang_oom.c",  # UI-71: lumilang_icons_ram hands back lv_image_dsc_t; the test puts an A8 frame in
+    "panel/test/test_panel_keys.c",  # HW-144: the tick panel_keys.c reads, stubbed, so a key press runs with no LVGL
+    "panel/test/keys_shim/lvgl.h",  # HW-144: the three LVGL names panel_keys.c's headers need, declared for that test alone
 ]
 
 # 4. Generated and vendored. Detected rather than listed where it can be:
