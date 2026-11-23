@@ -351,6 +351,7 @@ DOUBLE = [
     # UI-58: whether two component instances rebuilt, and by_id().
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group
+    "panel/test/test_rast_units.c",  # UI-181: two threads each draw into a layer of their own, which takes lv_layer_t and a draw buffer
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
     "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_expand.c's class, a swipe's release read off the faked scroller
     "panel/test/test_lumilang_scroll_room.c",  # UI-5: test_lumilang_snap.c's class, a swipe and a scroll-to through lumilang_node_reveal()

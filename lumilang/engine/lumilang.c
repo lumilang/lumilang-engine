@@ -1070,6 +1070,38 @@ unsigned lumilang_frames_asked_debug(void)
 }
 #endif
 
+#if LUMILANG_TEST_HOOKS
+/* Test-only (test_rast_units): one picture on `layer` through rast_fill, rast_stroke and path_fill, then this thread's scratch freed as a widget's draw frees it; `variant` mirrors it. @req UI-181 */
+/* @cost O(rows x (edges + w)) per call; as rast_fill and path_fill */
+void lumilang_raster_debug(lv_layer_t *layer, int32_t side, int variant)
+{
+    static const char SHAPE[] = "M10 10 C 90 0 100 90 50 95 C 0 100 5 40 40 40 Z M30 60 L60 60 L45 80 Z";
+    static const int32_t STAR[10][2] = { { 50, 4 }, { 61, 38 }, { 96, 38 }, { 68, 59 }, { 79, 93 }, { 50, 72 }, { 21, 93 }, { 32, 59 }, { 4, 38 }, { 39, 38 } };
+    rast_pt_t star[10];
+    for (int corner = 0; corner < 10; corner++)
+        star[corner] = (rast_pt_t) { (variant ? 100 - STAR[corner][0] : STAR[corner][0]) * side * RAST_PX / 100, STAR[corner][1] * side * RAST_PX / 100 };
+    rast_fill(layer, star, 10, lv_color_hex(0x2060c0), LV_OPA_COVER, 0, NULL, 0);
+    rast_stroke(layer, (lv_point_precise_t) { variant ? side - 2 : 1, 1 }, (lv_point_precise_t) { variant ? 1 : side - 2, side - 2 }, side / 8 + 1, lv_color_hex(0xc04020), LV_OPA_70, true, NULL);
+    const float view[4] = { 0, 0, 100, 100 };
+    uint16_t commands = 0, points = 0;
+    unsigned at = 0;
+    const char *why = NULL;
+    if (path_read(SHAPE, sizeof SHAPE - 1, view, NULL, &commands, &points, &why, &at)) {
+        path_entry_t *entry = calloc(1, sizeof *entry + 4u * points + commands);
+        if (entry) {
+            entry->commands = commands;
+            entry->points = points;
+            entry->even_odd = variant != 0;
+            path_read(SHAPE, sizeof SHAPE - 1, view, entry, &commands, &points, &why, &at);
+            lv_area_t area = { 0, 0, side - 1, side - 1 };
+            path_fill(layer, entry, &area, lv_color_hex(0x20a040), LV_OPA_80);
+            free(entry);
+        }
+    }
+    rast_release();
+}
+#endif
+
 #if LUMILANG_TEST_COUNTERS
 /* Test-only (render_harness --looks): the records' look blocks in bytes, their count, those moving, the frames drawn and blocks visited, the carry. @req UI-66 */
 /* @cost O(trees x looks) per call; test-only, as tlook_debug */
