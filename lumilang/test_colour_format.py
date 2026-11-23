@@ -9,8 +9,11 @@ by the host renderer (render.wasm's sources). Default and `--color rgb565`
 are the same bytes, every channel on the RGB565 lattice (5/6 bits widened by
 replicating their high bits, as panel_display.c's glass shows them); `i1`,
 the e-paper board's format, holds only black and white and draws FULL
-whatever `--partial` asks; `l8` is grey. The two renderers agree on each.
+whatever `--partial` asks; `l8` is grey. The two renderers agree on each. The `l8` and `epd` frames (the e-paper board's L8
+draw, epd_frame.h) also hash to epaper_l8_golden.json's, so an image that loses LVGL's L8 blenders fails here (CAP-12);
+`--update` rewrites the golden from this run.
 """
+import hashlib
 import json
 import subprocess
 import sys
@@ -22,6 +25,7 @@ sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
 from render_test_util import png_rgb, render_binary, render_raw  # noqa: E402
 
 HARNESS = ROOT / "lumilang" / "render_harness" / "build" / "render_harness"
+GOLDEN = ROOT / "lumilang" / "epaper_l8_golden.json"
 W, H = 320, 240
 DOC = {
     "lumilang": 1, "id": "colour_format",
@@ -81,6 +85,18 @@ def check_formats(host, doc, tmp):
     return seen
 
 
+def check_epaper_golden(host, doc, scratch, update):
+    """@req CAP-12. The e-paper frame, drawn through LVGL's L8 blenders, is the golden's; e-paper is supported, so this must not go."""
+    frames = {color: hashlib.sha256(render_raw(host, scratch, f"g{color}", doc, W, H, ["--color", color])).hexdigest() for color in ("l8", "epd")}
+    if update:
+        GOLDEN.write_text(json.dumps(frames, indent=1) + "\n")
+    golden = json.loads(GOLDEN.read_text())
+    for color, digest in frames.items():
+        expect(digest == golden.get(color), f"--color {color}: the e-paper L8 frame is not the golden's. E-paper is supported and "
+               "draws through LVGL's L8 blenders; the owner ruled only the small test image may drop them (display-fleet PR 4414). "
+               "--update only after a reviewed drawing change")
+
+
 def check_refused(host, doc, tmp):
     for exe, out in ((host, "--raw"), (HARNESS, "--out")):
         r = subprocess.run([str(exe), "--doc", str(doc), "--size", f"{W}x{H}", "--color", "rgb888", out, str(Path(tmp) / "bad")],
@@ -89,6 +105,7 @@ def check_refused(host, doc, tmp):
 
 
 def main():
+    update = "--update" in sys.argv[1:]
     if not HARNESS.exists():
         sys.exit(f"{HARNESS} is not built: python3 lumilang/render_harness/build.py")
     host = render_binary(ROOT, "clock-faces", f"{W}x{H}")
@@ -97,6 +114,7 @@ def main():
         doc.write_text(json.dumps(DOC))
         seen = check_formats(host, doc, tmp)
         check_refused(host, doc, tmp)
+        check_epaper_golden(host, doc, tmp, update)
     for f in FAILS:
         print("FAIL", f)
     print(f"test_colour_format: {'FAIL' if FAILS else 'ok'} ({len(seen)} RGB565 colours, all on the lattice)")
