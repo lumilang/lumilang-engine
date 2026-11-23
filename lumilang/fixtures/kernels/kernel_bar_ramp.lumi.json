@@ -1,0 +1,54 @@
+{
+  "lumilang": 1,
+  "id": "kernel_bar_ramp",
+  "classes": {
+    "bar": { "gradient-direction": "to-right", "gradient-to": "#1b2a6b", "border-radius": "2mm" },
+    "bar_warm": { "gradient-to": "#d0384a" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "#101820" },
+    "children": [
+      {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "1mm",
+        "padding": 0,
+        "children": [
+          {
+            "type": "bar",
+            "width": "fill",
+            "height": "fill",
+            "class": ["bar", "{tone == 1 ? 'bar_warm' : ''}"],
+            "value": { "$": "level", "min": 0, "max": 100 }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "height": "fill",
+            "class": ["bar", "{tone == 1 ? 'bar_warm' : ''}"],
+            "value": { "$": "level", "min": 0, "max": 100 }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "height": "fill",
+            "class": ["bar", "{tone == 1 ? 'bar_warm' : ''}"],
+            "value": { "$": "level", "min": 0, "max": 100 }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "height": "fill",
+            "class": ["bar", "{tone == 1 ? 'bar_warm' : ''}"],
+            "value": { "$": "level", "min": 0, "max": 100 }
+          }
+        ]
+      }
+    ]
+  }
+}
