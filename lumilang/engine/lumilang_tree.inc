@@ -503,6 +503,22 @@ static void tree_blocks_close(uint16_t from)
     s_tree.n_blocks = from;
 }
 
+/* Every link slot of the entered tree's records from `from` on let go of with them, as an object's goes with it
+ * (image_slot_free()). */
+/* @cost O(slots) per cut; as image_slot_drop */
+static void tree_slots_cut(uint16_t from)
+{
+    for (image_slot_t **at = &s_slots; *at;) {
+        image_slot_t *slot = *at;
+        if (slot->tree != s_tree_now || slot->record < from) {
+            at = &slot->next;
+            continue;
+        }
+        *at = slot->next;
+        free(slot);
+    }
+}
+
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
 /* A list that scrolls along its items (each_scrolls_along()), as the objects keep one in lumilang_virt_state_t: its rows are

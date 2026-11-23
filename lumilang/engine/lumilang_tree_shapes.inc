@@ -259,10 +259,11 @@ static tree_mark_t tree_mark(void)
 }
 
 /* All a trial read past `mark` let go of: the records, their layout blocks and readings, the icons and inline pictures
- * held. */
-/* @cost O(icons + blocks x masks) per cut; as image_block_release */
+ * held, the link slots of the records. */
+/* @cost O(icons + blocks x masks + slots) per cut; as image_block_release and tree_slots_cut */
 static void tree_trial_cut(const tree_mark_t *mark)
 {
+    tree_slots_cut(mark->count);
     for (uint16_t held = mark->icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
     tree_blocks_close(mark->blocks);
     s_tree.n_icons = mark->icons;
