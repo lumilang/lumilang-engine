@@ -694,8 +694,7 @@ static void tree_arc_moved(uint16_t at, const arc_shape_t *was, const arc_shape_
             tree_inv(&reach);
             return;
         }
-        lv_draw_arc_get_area(centre.x, centre.y, (uint16_t) radius, arc_spread(0, now->start + LV_MIN(a, b) + now->rotation),
-                             arc_spread(0, now->start + LV_MAX(a, b) + now->rotation), now->width, true, &moved[n++]);
+        arc_bounds(centre, radius, now->width, now->start + LV_MIN(a, b) + now->rotation, LV_ABS(a - b), &moved[n++]);
     }
     if (now->knob) {
         moved[n++] = arc_knob_area(was, centre, radius, arc_knob_angle(was, ends[0][0], ends[1][0]));
