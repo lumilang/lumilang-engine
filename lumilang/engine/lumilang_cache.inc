@@ -308,7 +308,7 @@ static const uint8_t *kept_mask(const lv_draw_image_dsc_t *d, const lv_area_t *i
     return mask->px;
 }
 
-/* A picture's pixels about to go or change: LVGL's cache and the masks kept of them forget them. */
+/* A picture's pixels about to go or change: the draw units and the masks kept of them forget them. */
 /* @cost O(masks) per call; as kept_drop */
 static void image_dropped(const lv_image_dsc_t *dsc)
 {
@@ -316,7 +316,7 @@ static void image_dropped(const lv_image_dsc_t *dsc)
     kept_drop(dsc->data);
 }
 
-/* Every picture's pixels about to go: LVGL's cache and every kept mask. */
+/* Every picture's pixels about to go: the draw units and every kept mask. */
 /* @cost O(masks) per call; as kept_drop */
 static void images_drop_all(void)
 {
