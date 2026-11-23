@@ -32,6 +32,7 @@ edit its entry in the same commit.
   in `lumilang.c` or one in LumiLang's other objects that the list's `int64_objects` does not name.
   `mathhelpers.py int64` runs the int64 rule alone, as a CI step with its own exit status.
 - Hardware drawing (CAP-13, DEC-338): a draw kind a board's unit can take (PPA, 2D-DMA, PXP, VGLite, DMA2D, Dave2D, PIE, Helium, NEON) is never swapped for a CPU-only path without a hardware route kept or added in the same change; a PR that changes a draw path has an `hw-route:` line per kind; size work (`-Os`, profile flags) never touches these paths, nor two-unit drawing or RGB888.
+- PR body (pr-review-findings skill): at most about 150 words: what changes for the user, why, a table of only what moved, what is unverified; details in `reports/` or a collapsed block.
 
 ## Layers
 
