@@ -48,10 +48,20 @@ one lumilangcheck per run, then one render binary start per picture (CI-12).
 
     python3 lumilang/test_arc.py
     python3 lumilang/test_arc.py --keep DIR    # leave the PNGs to look at
+    ARC_DRAW_WRITE=1 python3 lumilang/test_arc.py    # take the strokes' framebuffers as fixtures/arc_draw.golden
+
+## The stroke
+
+The last-but-one section holds every way an arc's stroke is drawn (caps, angles, a hair and a tube, a full ring, a ring
+as wide as its radius, a small radius, a sweep through 0) to a framebuffer hash in fixtures/arc_draw.golden. The host
+harness fails a run that reaches LVGL's arc drawer (the LUMILANG_LV_NO_ARC trap), so a case that draws at all drew
+LumiLang's rows.
 """
 import hashlib
 import json
+import os
 import sys
+from pathlib import Path
 
 import pixelrun
 from pixelrun import FAILS, fail, sendable
@@ -224,8 +234,58 @@ def test_each_is_still_a_containers(tmp):
              f"container's and the arc's report says it is not read here")
 
 
+GOLDEN = Path(__file__).resolve().parent / "fixtures" / "arc_draw.golden"
+SIZES = {"hair": 2, "tube": 20, "half": 80}
+# (name, size, style class, value): each stroke path of arc_stroke()
+STROKES = [
+    ("caps_270", 160, {"from": 135, "to": 45}, 40),
+    ("caps_90_right", 160, {"from": 0, "to": 90}, 60),
+    ("caps_90_bottom", 160, {"from": 90, "to": 180}, 60),
+    ("caps_90_left", 160, {"from": 180, "to": 270}, 60),
+    ("caps_90_top", 160, {"from": 270, "to": 0}, 60),
+    ("through_zero", 160, {"from": 300, "to": 60}, 50),
+    ("over_half", 160, {"from": 200, "to": 100}, 90),
+    ("full_ring", 160, {"from": 0, "to": 360}, 40),
+    ("hair", 160, {"from": 135, "to": 45, "arc-width": SIZES["hair"]}, 40),
+    ("tube", 160, {"from": 135, "to": 45, "arc-width": SIZES["tube"]}, 40),
+    ("as_wide_as_radius", 160, {"from": 135, "to": 45, "arc-width": 80}, 40),
+    ("wider_than_radius", 160, {"from": 135, "to": 45, "arc-width": 120}, 40),
+    ("small_radius_12", 24, {"from": 135, "to": 45, "arc-width": 4}, 40),
+    ("small_radius_6", 12, {"from": 135, "to": 45, "arc-width": 3}, 40),
+    ("one_degree", 160, {"from": 10, "to": 11}, 100),
+    ("empty_value", 160, {"from": 135, "to": 45}, 0),
+    ("reverse", 160, {"from": 135, "to": 45, "arc-mode": "reverse"}, 40),
+    ("symmetrical", 160, {"from": 135, "to": 45, "arc-mode": "symmetrical"}, 70),
+]
+
+
+def test_stroke(work_directory, write):
+    """Every way the stroke is drawn, one framebuffer hash each, equal to the golden's."""
+    got = {}
+    for name, size, style, value in STROKES:
+        document = doc(style, {"width": size, "height": size, "value": value})
+        digest, _ = render(work_directory, "stroke_" + name, document)
+        if digest is not None:
+            got[name] = digest
+    if write:
+        GOLDEN.write_text("".join(f"{name} {digest}\n" for name, digest in sorted(got.items())))
+        return print(f"wrote {GOLDEN}")
+    want = dict(line.rsplit(" ", 1) for line in GOLDEN.read_text().splitlines())
+    for name, digest in sorted(got.items()):
+        if want.get(name) != digest:
+            fail(f"stroke {name}: framebuffer {digest}, golden {want.get(name)}")
+    for name in sorted(set(want) - set(got)):
+        fail(f"stroke {name}: in the golden, not drawn")
+    if len(set(got.values())) < len(got) - 1:   # the empty value and a one degree sweep may meet
+        fail("stroke: two cases of different strokes drew the same framebuffer")
+
+
 def main():
+    write = os.environ.get("ARC_DRAW_WRITE") == "1"
     with pixelrun.session(__doc__, CARRIER, SIZE) as tmp:
+        test_stroke(tmp, write)
+        if write:
+            return 0
         seen = test_paint(tmp)
         test_children(tmp)
         test_each_is_still_a_containers(tmp)

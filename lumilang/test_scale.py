@@ -175,9 +175,10 @@ ALIGN_BOARDS = (("round 480", 480, 480, "round", 150, 400, 4, 24), ("round 466",
                 ("round 240", 240, 240, "round", 190, 200, 2, 12), ("rect 480x320", 480, 320, "rect", 165, 300, 3, 18))
 ALIGN_LIMIT = 0.7    # px: the most the ticks may be off their ring's centre: a 1 or 3 px stroke is within 0.1 px, a 2 or 4 px
                      # one up to 0.66 px (its ends are whole pixels; the C filled its ticks at 1/256 px)
-STROKE_LIMIT = 1.2   # px: one tick off its angle, its length, the ring or past it: a stroke's ends are whole pixels (the
+STROKE_LIMIT = 1.25  # px: one tick off its angle, its length, the ring or past it: a stroke's ends are whole pixels (the
                      # C filled its ticks at 1/256 px; a 1 or 3 px tick measures within 0.5 px, a 2 or 4 px one within
-                     # 1.17), and a 1 px tick's end reads +-0.35 px through row sampling
+                     # 1.20: 1.17 when the ring was LVGL's arc, whose edges read 0.04 px inside its stroke, 1.20 now the ring is
+                     # LumiLang's own and sits on its radius, the tick unmoved), and a 1 px tick's end reads +-0.35 px through row sampling
 STEP = 0.25          # px between samples along a profile
 
 

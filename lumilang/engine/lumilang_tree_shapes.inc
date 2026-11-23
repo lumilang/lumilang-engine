@@ -154,7 +154,7 @@ static lv_color_t tree_recolored(lv_color_t c, tree_recolor_t rc)
 }
 
 /* Record `at`'s ring into `layer` in `box` (tree_arc_shape()), drawn by arc_draw_in() in its colours under the looks' recolour and fade, the knob in the foreground. */
-/* @cost O(hosts + readings + depth x tracks) per draw; as tree_host_of, tree_reading_of and tlook_fade; the strokes are lv_draw_arc's */
+/* @cost O(hosts + readings + depth x tracks) per draw; as tree_host_of, tree_reading_of and tlook_fade; the strokes are rows of cover (arc_stroke()) */
 static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
 {
     const tree_arc_t *block = tree_host_of(at);
