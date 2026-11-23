@@ -53,6 +53,9 @@ static inline uint32_t lumim_isqrt(uint32_t v)
     return r;
 }
 
+/* floor(sqrt(v)) over 64 bits, one copy (theme/lumilang_theme.c): the connector router's reach and the theme's chroma. */
+uint32_t lumilang_square_root_wide(uint64_t value);
+
 /* `numerator` / `divisor` rounded half away from zero, exactly (lround()'s rule), for `divisor` > 0 and
  * |numerator| + `divisor` / 2 within int32. */
 static inline int32_t lumim_divide_rounded(int32_t numerator, int32_t divisor)

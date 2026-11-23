@@ -12,14 +12,6 @@ static int32_t fdiv(int32_t a, int32_t b)
     return (r != 0 && ((r < 0) != (b < 0))) ? q - 1 : q;
 }
 
-static int32_t isqrt32(int64_t n)
-{
-    if (n <= 0) return 0;
-    int64_t x = n, y = (x + 1) / 2;
-    while (y < x) { x = y; y = (x + n / x) / 2; }
-    return (int32_t) x;
-}
-
 static lumilang_pt_t side_center(lumilang_rect_t r, lumilang_side_t s)
 {
     lumilang_pt_t p = {r.x + r.w / 2, r.y};
@@ -265,7 +257,7 @@ static void shape_points(const work_t *w, lumilang_route_out_t *r)
         return;
     }
     lumilang_pt_t n0 = normal_of(w->s0), n1 = normal_of(w->s1);
-    int32_t d = isqrt32(dist2(p0, p1)) / 3;
+    int32_t d = (int32_t) lumilang_square_root_wide((uint64_t) dist2(p0, p1)) / 3;
     if (d < LUMILANG_ROUTE_REACH_PX) d = LUMILANG_ROUTE_REACH_PX;
     lumilang_pt_t c0 = {p0.x + n0.x * d, p0.y + n0.y * d};
     lumilang_pt_t c1 = {p1.x + n1.x * d, p1.y + n1.y * d};
