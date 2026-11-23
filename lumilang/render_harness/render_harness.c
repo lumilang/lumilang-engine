@@ -7,8 +7,8 @@
  * so their PNGs are byte-identical.
  *
  * --display dithers the finished pixels only; it never selects a `when:
- * {display: ...}` branch or a theme. --assets overlays nothing: a record's
- * picture is its own. LV_USE_LODEPNG is a per-file -D (build.py):
+ * {display: ...}` branch or a theme. --assets puts files through the image slots
+ * a link-sourced `image` node has. LV_USE_LODEPNG is a per-file -D (build.py):
  * lv_target_config.h must follow the target's sdkconfig (PLG-21). */
 #define _POSIX_C_SOURCE 200809L
 #define LV_USE_LODEPNG 1
@@ -37,6 +37,7 @@
 
 #include "esp_err.h"
 #include "lumilang.h"
+#include "lumilang_assets.h"   /* lumilang_image_want: --assets */
 #include "lumilang_debug.h"
 #include "lumilang_icons.h"
 #include "lumilang_colors.h"   /* lumilang_retheme(): --theme-at */
@@ -153,11 +154,25 @@ static int s_n_state_steps;
 /* Clock time between one --state array step and the next; 0 applies them all at once. */
 static int64_t s_step_ms;
 
-/* --assets: no object to lay a picture over, a record's picture is its own. */
+/* --assets DIR: each image node whose `src` is a link gets the LVGL binary image DIR/<the link's last path segment>, put through the slot a plugin's fetch uses (PLG-95). */
 static void overlay_images(const char *assets_dir)
 {
-    /* @lv-obj-del RD2 overlay_images.arm: lv_obj_center lv_obj_get_child_count lv_obj_get_child -> none */
-    if (assets_dir && *assets_dir) fprintf(stderr, "render_harness: --assets pictures are not overlaid in the records-only build\n");
+    if (!assets_dir || !*assets_dir) return;
+    lumilang_image_want_t want;
+    for (size_t index = 0; lumilang_image_want(index, &want); index++) {
+        const char *name = strrchr(want.src, '/');
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s", assets_dir, name ? name + 1 : want.src);
+        FILE *file = fopen(path, "rb");
+        if (!file) { fprintf(stderr, "render_harness: --assets: no file %s\n", path); continue; }
+        fseek(file, 0, SEEK_END);
+        long size = ftell(file);
+        rewind(file);
+        void *image = size > 0 ? lumilang_image_begin((size_t) size) : NULL;
+        if (image && fread(image, 1, (size_t) size, file) == (size_t) size) lumilang_image_put(want.slot, image, (size_t) size);
+        else if (image) lumilang_image_abandon(image);
+        fclose(file);
+    }
 }
 
 /* --------------------------------------------------------------- render -- */

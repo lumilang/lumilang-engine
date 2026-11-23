@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @req UI-60
 # @req UI-63
+# @req UI-174
 """An `image` node draws built-in and inline pictures, and a placeholder for the rest.
 
     python3 lumilang/test_image.py [--keep DIR]
@@ -16,7 +17,7 @@ chart, a picture in thirds with a colour of its own in each corner and in the
 centre, shows each of those cells where its `fit` puts it and at the scale it
 gives, in a box of fixed size, one filled, one in percent, one that states
 `hug` and one that states no size. RADIUS: a one-colour picture at its own size is cut as a box of that
-`border-radius` is. Needs `python3 lumilang/render_harness/build.py`; builds the
+`border-radius` is. FETCHED: a link's picture put through an image slot (PLG-95) draws as the same picture inline does. Needs `python3 lumilang/render_harness/build.py`; builds the
 host renderer itself.
 """
 import argparse
@@ -364,6 +365,22 @@ def check_fit_patched(r):
             fail(f"fit: a cover picture {what} by a patch leaves pixels a fresh build does not draw")
 
 
+def check_fetched(renderers):
+    """A picture fetched into an image slot (PLG-95; render_harness --assets puts the file through it) draws the pixels the same picture inline does, in each format; with no file it draws a placeholder."""
+    assets = renderers.tmp / "assets"
+    assets.mkdir(exist_ok=True)
+    size = {"width": 16, "height": 16}   # a link of no stated size is laid out before its frame arrives
+    for name in CF:
+        data = halves(name)
+        (assets / f"{name}.bin").write_bytes(base64.b64decode(data))
+        link = doc({"src": f"https://example.invalid/art/{name}.bin", **size})
+        inline = renderers.harness(doc({"src": {"data": data}, **size}))
+        if renderers.harness(link, "--assets", str(assets)) != inline:
+            fail(f"fetched {name}: the picture a slot received is not the one the same data draws inline")
+        if renderers.harness(link) == inline:
+            fail(f"control: a link with no file draws {name}'s picture")
+
+
 def check_radius(renderers):
     """A radius of none, 0, 1, a mid value and one past half the side each cut the picture as a box's is cut."""
     side, frames = 16, set()
@@ -392,7 +409,7 @@ def main():
             Path(a.keep).mkdir(parents=True, exist_ok=True)
         r = Renderers(a.keep or tmp)
         for check in (check_formats, check_mdi, check_icons_pooled, check_tint_follows_theme, check_placeholders, check_arrival,
-                      check_fit, check_fit_patched, check_radius):
+                      check_fit, check_fit_patched, check_radius, check_fetched):
             check(r)
     print(f"{'FAILED' if FAILS else 'all passed'} ({r.n} renders)")
     return 1 if FAILS else 0
