@@ -1,0 +1,40 @@
+{
+  "lumilang": 1,
+  "id": "kernel_lines_45",
+  "classes": {
+    "lines_45": {
+      "fill-pattern": "lines",
+      "fill-color": "#d8d8e2",
+      "fill-pitch": 8,
+      "fill-level": 30,
+      "fill-angle": 45,
+      "background-color": "#282c3c"
+    },
+    "lines_45_warm": { "background-color": "#3c2c28" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "#101820" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "class": ["lines_45", "{tone == 1 ? 'lines_45_warm' : ''}"]
+      },
+      {
+        "type": "box",
+        "id": "marker",
+        "width": "14%",
+        "height": "14%",
+        "at": { "x": "{px}", "y": 80 },
+        "style": { "background-color": "#f2f2f2" }
+      }
+    ]
+  }
+}

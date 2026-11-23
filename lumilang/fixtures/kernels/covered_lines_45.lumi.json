@@ -1,0 +1,56 @@
+{
+  "lumilang": 1,
+  "id": "covered_lines_45",
+  "classes": {
+    "lines_45": {
+      "fill-pattern": "lines",
+      "fill-color": "#d8d8e2",
+      "fill-pitch": 8,
+      "fill-level": 30,
+      "fill-angle": 45,
+      "background-color": "#282c3c"
+    },
+    "lines_45_warm": { "background-color": "#3c2c28" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "#101820" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "class": ["lines_45", "{tone == 1 ? 'lines_45_warm' : ''}"]
+      },
+      {
+        "type": "box",
+        "id": "cover_top",
+        "width": "56%",
+        "height": "28%",
+        "at": [50, 24],
+        "style": { "background-color": "#0b0f1a" }
+      },
+      {
+        "type": "box",
+        "id": "cover_left",
+        "width": "28%",
+        "height": "36%",
+        "at": [20, 74],
+        "style": { "background-color": "#f1efe6" }
+      },
+      {
+        "type": "box",
+        "id": "cover_moving",
+        "width": "26%",
+        "height": "24%",
+        "at": { "x": "{px}", "y": 74 },
+        "style": { "background-color": "#2b2f3a" }
+      }
+    ]
+  }
+}

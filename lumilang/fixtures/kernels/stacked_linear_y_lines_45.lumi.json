@@ -1,0 +1,48 @@
+{
+  "lumilang": 1,
+  "id": "stacked_linear_y_lines_45",
+  "classes": {
+    "linear_y": {
+      "gradient-direction": "to-bottom",
+      "fill-dither": true,
+      "background-color": "#1b2a6b",
+      "gradient-to": "#f5b942"
+    },
+    "linear_y_warm": { "background-color": "#f5b942", "gradient-to": "#1b2a6b" },
+    "lines_45": {
+      "fill-pattern": "lines",
+      "fill-color": "#d8d8e2",
+      "fill-pitch": 8,
+      "fill-level": 30,
+      "fill-angle": 45,
+      "background-color": "#282c3c",
+      "background-opacity": 50
+    },
+    "lines_45_warm": { "background-color": "#3c2c28" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "#101820" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "class": ["linear_y", "{tone == 1 ? 'linear_y_warm' : ''}"]
+      },
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "class": ["lines_45", "{tone == 1 ? 'lines_45_warm' : ''}"]
+      }
+    ]
+  }
+}

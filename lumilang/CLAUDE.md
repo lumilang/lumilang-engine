@@ -150,6 +150,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   whole, record per board what breaks with figures, refuse with a log line,
   never crash, one issue per limit hit (2026-10-02). The `generate.py`
   drawing kits are not refactored or deduplicated (2026-10-10).
+- `fixtures/kernels/` — corpus documents that each isolate one paint kernel, gradient, covered fill or translucent fill, for measuring a kernel change undiluted (MEA-14); `generate.py` writes them, `--check` diffs them; keep the document count a multiple of six, or lvbase's band (every sixth document) shifts.
 
 ## Every drag in the examples reaches both ends (CI-44)
 
