@@ -191,22 +191,6 @@ static bool tree_slot_set(uint16_t at, const char *src, unsigned length)
     return true;
 }
 
-/* Every slot of the entered tree's records from `from` on let go of with them, as an object's goes with it
- * (image_slot_free()). */
-/* @cost O(slots) per cut; as tree_slot_of */
-static void tree_slots_cut(uint16_t from)
-{
-    for (image_slot_t **at = &s_slots; *at;) {
-        image_slot_t *slot = *at;
-        if (slot->tree != s_tree_now || slot->record < from) {
-            at = &slot->next;
-            continue;
-        }
-        *at = slot->next;
-        free(slot);
-    }
-}
-
 /* A link's picture (image_resolve()): the last frame its slot was given, else the placeholder until one comes; the host
  * fetches into the slot (lumilang_image_want()). Refused: no memory for the slot. */
 /* @cost O(slots + len + blocks + reasons x len) per call; as tree_slot_set, tree_block_of and tree_placeholder_put; a refusal counted as tree_refused */
