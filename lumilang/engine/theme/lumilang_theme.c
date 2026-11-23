@@ -95,7 +95,7 @@ static fx_t fx_cbrt(fx_t x)
     }
 }
 
-static fx_t isqrt64(uint64_t v)   /* floor(sqrt(v)) */
+__attribute__((noinline)) uint32_t lumilang_square_root_wide(uint64_t v)
 {
     uint64_t r = 0, bit = (uint64_t) 1 << 62;
     while (bit > v) bit >>= 2;
@@ -107,7 +107,7 @@ static fx_t isqrt64(uint64_t v)   /* floor(sqrt(v)) */
             r >>= 1;
         }
     }
-    return (fx_t) r;
+    return (uint32_t) r;
 }
 
 /* atan2(b, a) as a hue in [0, 360): CORDIC, vectoring, in the right half-plane. */
@@ -187,7 +187,7 @@ static uint32_t oklch_rgb(fx_t L, fx_t C, fx_cs_t cs)
 static lch_t oklch(uint32_t rgb)
 {
     lab_t k = oklab(rgb);
-    lch_t c = {k.L, isqrt64((uint64_t) ((int64_t) k.a * k.a + (int64_t) k.b * k.b)), hue_of(k.a, k.b)};
+    lch_t c = {k.L, (fx_t) lumilang_square_root_wide((uint64_t) ((int64_t) k.a * k.a + (int64_t) k.b * k.b)), hue_of(k.a, k.b)};
     return c;
 }
 
