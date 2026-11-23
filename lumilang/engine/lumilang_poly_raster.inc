@@ -86,8 +86,15 @@ static void line_fill_clip_free(rast_clip_t *clip)
     lv_free(clip->buf);
 }
 
-static int32_t *s_rast_acc;
-static int32_t s_rast_cap;
+/* One draw unit's scratch: the row cells of a fill and the edge room of a path's cut. A draw unit is a thread, so each owns
+ * its own, freed when its widget's draw ends (rast_release): two units never share a byte, and none holds any between draws. @req UI-181 */
+typedef struct {
+    int32_t *cells;
+    int32_t cell_capacity;
+    rast_edge_t *edges;
+    uint32_t edge_capacity;
+} raster_scratch_t;
+static __thread raster_scratch_t s_raster_scratch;
 
 /* `run`: a convex outline's run this cell widens, else NULL and the cell is noted in the list. */
 static inline __attribute__((always_inline)) void rast_put_in(rast_row_t *r, int32_t x, int32_t v, int32_t *run)
@@ -565,21 +572,21 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
 
 static bool rast_scratch(int32_t w)
 {
-    if (w <= s_rast_cap) return true;
-    int32_t *acc = realloc(s_rast_acc, (size_t) (w + 2) * sizeof *acc);
-    if (!acc) return false;
-    s_rast_acc = acc;
-    memset(s_rast_acc, 0, (size_t) (w + 2) * sizeof *acc);
-    s_rast_cap = w;
+    if (w <= s_raster_scratch.cell_capacity) return true;
+    int32_t *grown = realloc(s_raster_scratch.cells, (size_t) (w + 2) * sizeof *grown);
+    if (!grown) return false;
+    s_raster_scratch.cells = grown;
+    memset(grown, 0, (size_t) (w + 2) * sizeof *grown);
+    s_raster_scratch.cell_capacity = w;
     return true;
 }
 
-/* The row scratch goes after each widget's draw: a band's polygons share it, the screen's idle time holds none. */
+/* This unit's scratch goes after each widget's draw: a band's polygons share it, the screen's idle time holds none. */
 static void rast_release(void)
 {
-    free(s_rast_acc);
-    s_rast_acc = NULL;
-    s_rast_cap = 0;
+    free(s_raster_scratch.cells);
+    free(s_raster_scratch.edges);
+    s_raster_scratch = (raster_scratch_t) { 0 };
 }
 
 /* Whether a polygon's inside sums negative: entering edges carry the inside's sign. `narrow`: its points lie close
@@ -980,7 +987,7 @@ static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_
     rast_row_t row = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = winding || rast_convex(pt, n, narrow),
                      .coarse = s_rast_coarse };
     if (!rast_scratch(row.hi - row.lo + 1)) return false;
-    row.acc = s_rast_acc;
+    row.acc = s_raster_scratch.cells;
     row.open = row.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
     rast_edge_t e[RAST_MAX_POINTS];
     int8_t in = winding ? winding : rast_inside_sign(pt, n, narrow);

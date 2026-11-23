@@ -26,9 +26,6 @@ _Static_assert(sizeof(void *) != 4 || sizeof(path_entry_t) == 16, "a path costs 
 
 static path_entry_t *s_paths;   /* every group's paths, a list: a screen holds a few */
 
-static rast_edge_t *s_path_edges;   /* the polygon rasteriser's edges, kept while a path lives: a frame cuts into it, nothing allocated per draw */
-static uint32_t s_path_edge_cap;
-
 static inline const uint8_t *path_commands(const path_entry_t *entry) { return (const uint8_t *) (entry->point + 2u * entry->points); }
 
 /* `group`'s path for document node `node`; NULL when it has none (its `d` refused). */
@@ -40,7 +37,7 @@ static const path_entry_t *path_of(const void *group, uint16_t node)
     return NULL;
 }
 
-/* `group`'s paths gone with it, and the edge room with the last path. */
+/* `group`'s paths gone with it. */
 /* @cost O(paths) per call; as path_of */
 static void paths_drop(const void *group)
 {
@@ -50,10 +47,6 @@ static void paths_drop(const void *group)
         *link = entry->next;
         free(entry);
     }
-    if (s_paths) return;
-    free(s_path_edges);
-    s_path_edges = NULL;
-    s_path_edge_cap = 0;
 }
 
 /* *at past the spaces and commas there. */
@@ -201,7 +194,7 @@ static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y
     int32_t top = LV_MIN(y0, y1), bottom = LV_MAX(y0, y1);
     if (top == bottom || (bottom + RAST_PX - 1) >> RAST_FX <= clip->y1 || top >> RAST_FX > clip->y2) return;
     if (edges) {
-        if (*count >= s_path_edge_cap) return;
+        if (*count >= s_raster_scratch.edge_capacity) return;
         rast_edge_init(&edges[*count], (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
         edges[*count].run = NULL;
     }
@@ -286,19 +279,19 @@ static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_are
     uint8_t less = 0;
     uint32_t wanted = path_cut(entry, area, 0, NULL, &target.clip);
     while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, ++less, NULL, &target.clip);
-    if (wanted > s_path_edge_cap) {   /* grown to the largest path drawn, then kept */
-        rast_edge_t *grown = realloc(s_path_edges, wanted * sizeof *grown);
+    if (wanted > s_raster_scratch.edge_capacity) {   /* grown to the largest path of this widget's draw, freed by rast_release */
+        rast_edge_t *grown = realloc(s_raster_scratch.edges, wanted * sizeof *grown);
         if (!grown) return;   /* out of memory: not drawn */
-        s_path_edges = grown;
-        s_path_edge_cap = wanted;
+        s_raster_scratch.edges = grown;
+        s_raster_scratch.edge_capacity = wanted;
     }
-    uint32_t edges = path_cut(entry, area, less, s_path_edges, &target.clip);
+    uint32_t edges = path_cut(entry, area, less, s_raster_scratch.edges, &target.clip);
     rast_row_t row = { .lo = target.clip.x1, .hi = target.clip.x2, .cells = target.clip.x2 - target.clip.x1 + 1,
                        .even_odd = entry->even_odd, .hard = target.whole };
     if (!edges || !rast_scratch(row.cells)) return;
-    row.acc = s_rast_acc;
+    row.acc = s_raster_scratch.cells;
     PIXEL_METER_CALL(s_pixel_meter_kind);
     target.pend = &pending;
-    rast_rows(&row, &target, s_path_edges, (uint16_t) edges, 1);
+    rast_rows(&row, &target, s_raster_scratch.edges, (uint16_t) edges, 1);
     if (!target.bpp) rast_pend_flush(&target);
 }
