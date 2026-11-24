@@ -1167,29 +1167,6 @@ static const tlook_turn_t *tree_turn_of(const tree_node_t *r)
     return l && l->turns ? (const tlook_turn_t *) ((const char *) l + l->at_own) - 1 : NULL;
 }
 
-/* A 64-bit two's complement number in two 32-bit halves: a freed picture's place is exact past 32 bits, and the engine
- * calls no 64-bit routine (FMT-30). */
-typedef struct { uint32_t high, low; } tree_wide_t;
-
-/* a x b, exactly, from 16-bit limbs. */
-static tree_wide_t tree_wide_product(int32_t a, int32_t b)
-{
-    uint32_t ua = a < 0 ? 0u - (uint32_t) a : (uint32_t) a, ub = b < 0 ? 0u - (uint32_t) b : (uint32_t) b;
-    uint32_t low_low = (ua & 0xFFFFu) * (ub & 0xFFFFu), low_high = (ua & 0xFFFFu) * (ub >> 16), high_low = (ua >> 16) * (ub & 0xFFFFu);
-    uint32_t middle = (low_low >> 16) + (low_high & 0xFFFFu) + (high_low & 0xFFFFu);
-    tree_wide_t product = { (ua >> 16) * (ub >> 16) + (low_high >> 16) + (high_low >> 16) + (middle >> 16), (middle << 16) | (low_low & 0xFFFFu) };
-    if ((a < 0) == (b < 0)) return product;
-    product.low = 0u - product.low;
-    product.high = ~product.high + (product.low == 0);
-    return product;
-}
-
-/* a - b. */
-static tree_wide_t tree_wide_less(tree_wide_t a, tree_wide_t b)
-{
-    return (tree_wide_t) { a.high - b.high - (a.low < b.low), a.low - b.low };
-}
-
 /* (float) v as the whole number the float holds, |v| <= 2^27: 24 bits, what is dropped rounded to nearest, ties to even. */
 /* @cost O(1) per call; bounded: at most 4 bits are dropped */
 static int32_t tree_float_whole(int32_t v)
@@ -1206,14 +1183,17 @@ static int32_t tree_float_whole(int32_t v)
 }
 
 /* lround((`whole` x 2^27 - (`a` x `sine_a` - `b` x `sine_b`)) / 2^36): a freed picture's offset on one axis, where
- * `whole` 512ths less the half source pixel the whole-pixel pivot misses, turned (the sines of 2^27). */
+ * `whole` 512ths less the half source pixel the whole-pixel pivot misses, turned (the sines of 2^27). The engine calls
+ * no 64-bit routine (FMT-30): the sum is two 32-bit words, fixed_cross_wide()'s. */
 static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int32_t b, int32_t sine_b)
 {
-    tree_wide_t turned = tree_wide_less(tree_wide_product(a, sine_a), tree_wide_product(b, sine_b));
-    tree_wide_t sum = tree_wide_less(tree_wide_product(whole, 1 << 27), turned);
-    bool negative = (sum.high & 0x80000000u) != 0;
-    if (negative) sum = tree_wide_less((tree_wide_t) { 0, 0 }, sum);
-    int32_t rounded = (int32_t) ((sum.high + 8u) >> 4);   /* + 2^35, >> 36: halves away from zero, as lround() */
+    uint32_t turned_high, turned_low;
+    fixed_cross_wide(a, sine_a, b, sine_b, &turned_high, &turned_low);
+    uint32_t low = (uint32_t) whole << 27, high = (uint32_t) (whole >> 5) - turned_high - (low < turned_low);
+    low -= turned_low;
+    bool negative = (high & 0x80000000u) != 0;
+    if (negative) high = ~high + (low == 0);
+    int32_t rounded = (int32_t) ((high + 8u) >> 4);   /* + 2^35, >> 36: halves away from zero, as lround() */
     return negative ? -rounded : rounded;
 }
 
@@ -1247,9 +1227,11 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
     int32_t fit_x = draw->scale_x, fit_y = draw->scale_y;
     int32_t whole_x = ((r->w - picture_width * fit_x / LV_SCALE_NONE) / 2 - draw->pivot.x) * 512 + (picture_width - 1) * fit_x;   /* the centre less the pivot, in 512ths */
     int32_t whole_y = ((r->h - picture_height * fit_y / LV_SCALE_NONE) / 2 - draw->pivot.y) * 512 + (picture_height - 1) * fit_y;
-    tree_wide_t scaled_x = tree_wide_product(turn->scale, fit_x), scaled_y = tree_wide_product(turn->scale, fit_y);
-    fit_x = (int32_t) (scaled_x.high << 24 | scaled_x.low >> 8);
-    fit_y = (int32_t) (scaled_y.high << 24 | scaled_y.low >> 8);
+    uint32_t high, low;
+    fixed_multiply_signed(turn->scale, fit_x, &high, &low);
+    fit_x = fixed_wide_floor(high, low, 8);
+    fixed_multiply_signed(turn->scale, fit_y, &high, &low);
+    fit_y = fixed_wide_floor(high, low, 8);
     int32_t missed_x = (picture_width - 1) & 1 ? fit_x : 0, missed_y = (picture_height - 1) & 1 ? fit_y : 0;   /* half a source pixel, in 512ths */
     int32_t steps = (turn->rotation * FX_STEPS + 5) / 10;   /* the turn in 1/4096 degrees, as fx_sin_d() rounds it */
     int32_t sine = tree_float_whole(fixed_sine_q27(steps)), cosine = tree_float_whole(fixed_sine_q27((steps + 90 * FX_STEPS) % FX_TURN));
