@@ -32,7 +32,8 @@ edit its entry in the same commit.
   in `lumilang.c` or one in LumiLang's other objects that the list's `int64_objects` does not name.
   `mathhelpers.py int64` runs the int64 rule alone, as a CI step with its own exit status.
 - Hardware drawing (CAP-13, DEC-338): a draw kind a board's unit can take (PPA, 2D-DMA, PXP, VGLite, DMA2D, Dave2D, PIE, Helium, NEON) is never swapped for a CPU-only path without a hardware route kept or added in the same change; a PR that changes a draw path has an `hw-route:` line per kind; size work (`-Os`, profile flags) never touches these paths, nor two-unit drawing or RGB888.
-- PR body (pr-review-findings skill): at most about 150 words: what changes for the user, why, a table of only what moved, what is unverified; details in `reports/` or a collapsed block.
+- Kernel flash (2026-11-18): a paint kernel shrinks by deduplicating inlined copies, moving once-per-draw setup out of line and merging variants, each step stating its slowdown; never by a per-chip or per-tier compile switch, since every chip runs the same kernel code. The per-processor rasteriser for hardware above is the one exception.
+- Icons (2026-11-24): the built-in icons draw from the bundle's bitmaps; drawing them from path records held masks in RAM and broke documents on esp32-2424s012. The path language exists so a document can ship its own icons (any MDI icon as a vector path): a document without them costs what it cost before, one with them pays a bounded cost, with no per-tree store that grows with the icon count.
 
 ## Layers
 
