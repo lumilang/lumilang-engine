@@ -1161,6 +1161,14 @@ entity's icon through and colours it with `tint`. `mdi:` is only a name space:
 a name the manifest's `images` lists is a built-in, any other resolves as
 below (UI-63).
 
+The built-in set is small and fixed, drawn from bitmaps in the firmware. Any other icon, of Material Design's
+7,000 and more, is shipped by the document as a vector path: a `path` child of a `shapes` group on `view`
+`[0, 0, 24, 24]`, its `d` the icon's outline in the record format of the Path row above, which `lumilang-icons shape
+<name>` writes (UI-168). It draws at the size of its box from the record on every draw and nothing is kept per icon;
+the group keeps one edge buffer for all of them. One shipped icon costs, on the host harness at 24 px, averaged over
+five icons: about 510 B of document, 364 B of heap while the screen lives and about 215,000 instructions to build
+and draw once; a document that ships none costs nothing more than before.
+
 #### Icons come from somewhere
 
 An `A8` image no larger than the manifest's `icon_store.max_icon` is an icon;
