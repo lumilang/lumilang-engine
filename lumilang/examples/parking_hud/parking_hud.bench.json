@@ -1,0 +1,31 @@
+{
+ "version": 1,
+ "why": "The panel grid's fixed case and the document's first draw.",
+ "cases": [
+  {
+   "name": "band",
+   "kind": "patch",
+   "patch": {
+    "d": 146
+   },
+   "back": {
+    "d": 4
+   },
+   "repeat": 10,
+   "warm": 3,
+   "reports": [
+    "phases",
+    "px",
+    "bands",
+    "hash"
+   ]
+  },
+  {
+   "name": "first_draw",
+   "kind": "build",
+   "reports": [
+    "show_ms"
+   ]
+  }
+ ]
+}
