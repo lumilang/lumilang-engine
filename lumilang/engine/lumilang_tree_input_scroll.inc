@@ -451,27 +451,30 @@ static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *fro
     }
 }
 
-/* The scrollbar of a record that scrolls down, lv_obj_get_scrollbar_area()'s vertical one, `axis` its offset and
- * content length down: the default theme's pad 7, apply_scroll()'s 1.5 mm width; false: none. */
-static bool tree_scrollbar_down(const tree_node_t *record, const tree_scroll_t *axis, lv_area_t *bar)
+/* The bar of a scroller on the axis `down`, lv_obj_get_scrollbar_area()'s with the default theme's pad 7: 1.5 mm
+ * thick down (apply_scroll()), 5 dp across; across measures its content without the border; false: none. */
+static bool tree_scrollbar(const tree_node_t *record, bool down, lv_area_t *bar)
 {
-    int32_t before, after;
-    tree_room(record, true, axis, &before, &after);
-    if (before <= 0 && after <= 0) return false;
-    int32_t space = tree_bar_space(record), thick = mm_milli_px(1500), least = LV_DPX(10);
-    int32_t track = record->h - 2 * space, content = record->h + before + after;
-    int32_t length = LV_MIN(LV_MAX(track * record->h / LV_MAX(content, 1), least), record->h), spare = track - length;
-    int32_t top = record->y + space, bottom = record->y + record->h - 1 - space;
-    *bar = (lv_area_t) { record->x + record->w - space - thick, top, record->x + record->w - 1 - space, bottom - 1 };
-    if (before + after > 0) {
-        bar->y1 = top + spare - spare * after / (before + after);
-        bar->y2 = bar->y1 + length - 1;
-        tree_bar_hold(top, bottom, least, &bar->y1, &bar->y2);
+    const tree_scroll_t *axis = tree_axis(record, down);
+    int32_t size = down ? record->h : record->w, before = axis->scroll;
+    int32_t pads = down ? tree_pad_sum(record, false) : record_get_side_padding(record, 1) + record_get_side_padding(record, 3);
+    int32_t travel = axis->extent + pads - size, after = travel - before;
+    if (down ? before <= 0 && after <= 0 : travel <= 0) return false;
+    int32_t space = tree_bar_space(record), least = LV_DPX(10), track = size - 2 * space;
+    int32_t length = LV_MIN(LV_MAX(track * size / LV_MAX(size + travel, 1), least), size), spare = track - length;
+    int32_t start = (down ? record->y : record->x) + space, end = start + track - 1;
+    int32_t from = start, to = end - 1;   /* an offset past both ends, travel <= 0 down: the track less its last pixel, as it was drawn */
+    if (travel > 0) {
+        from = start + spare - spare * after / travel;
+        to = from + length - 1;
+        tree_bar_hold(start, end, least, &from, &to);
     }
+    int32_t outer = (down ? record->x + record->w : record->y + record->h) - 1 - space, inner = outer + 1 - tree_bar_thick(down);
+    *bar = down ? (lv_area_t) { inner, from, outer, to } : (lv_area_t) { from, inner, to, outer };
     return true;
 }
 
-/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_scrollbar_down()) repaints: its content's length
+/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_scrollbar()) repaints: its content's length
  * moved, as lv_obj_scrollbar_invalidate() repaints an object's; one that scrolls both ways repaints whole. */
 /* @cost O(areas x areas) per call; as tree_inv */
 static void tree_bar_invalidate(const tree_node_t *r)
@@ -479,8 +482,8 @@ static void tree_bar_invalidate(const tree_node_t *r)
     lv_area_t lane;
     tree_area(r, &lane);
     int32_t space = tree_bar_space(r);
-    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
-    else if (!(r->flags & TF_SCROLL_X)) lane.x1 = lane.x2 + 1 - space - mm_milli_px(1500);
+    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - tree_bar_thick(false);
+    else if (!(r->flags & TF_SCROLL_X)) lane.x1 = lane.x2 + 1 - space - tree_bar_thick(true);
     tree_inv(&lane);
 }
 

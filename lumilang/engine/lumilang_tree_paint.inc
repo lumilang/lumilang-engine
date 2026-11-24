@@ -107,32 +107,15 @@ static __attribute__((noinline)) void tree_draw_reading(lv_layer_t *layer, const
     lv_draw_rect(layer, &paint, &knob);
 }
 
-/* The bar of a record that scrolls across, lv_obj_get_scrollbar_area()'s horizontal one with the default theme's
- * scrollbar (its pad 7 and width 5 at LV_DPI_DEF, x density as the theme's), `axis` its offset and content length
- * across; false: none. */
-static bool tree_scrollbar_across(const tree_node_t *record, const tree_scroll_t *axis, lv_area_t *bar)
-{
-    int32_t content = axis->extent + record_get_side_padding(record, 1) + record_get_side_padding(record, 3);
-    if (content <= record->w) return false;
-    int32_t space = tree_bar_space(record), thick = LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5));
-    int32_t length = LV_MIN(LV_MAX((record->w - 2 * space) * record->w / content, LV_DPX(10)), record->w);
-    int32_t room = record->w - 2 * space - length, right = content - record->w - axis->scroll;
-    int32_t x = record->x + space + room - lumim_scale_truncated(room, right, content - record->w);
-    *bar = (lv_area_t) { x, record->y + record->h - space - thick, x + length - 1, record->y + record->h - 1 - space };
-    tree_bar_hold(record->x + space, record->x + record->w - 1 - space, LV_DPX(10), &bar->x1, &bar->x2);
-    return true;
-}
-
 /* A scroller's bar on each axis it scrolls, across first as lv_obj.c's draw_scrollbar() does: across faded by its
- * looks, down tree_scrollbar_down()'s. */
+ * looks. */
 /* @cost O(depth x tracks) per draw; as tlook_fade */
 static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *record)
 {
     for (int down = 0; down < 2; down++) {
         lv_area_t bar;
         if (!(record->flags & (down ? TF_SCROLL_Y : TF_SCROLL_X))) continue;
-        const tree_scroll_t *axis = tree_axis(record, down);
-        if (!(down ? tree_scrollbar_down(record, axis, &bar) : tree_scrollbar_across(record, axis, &bar))) continue;
+        if (!tree_scrollbar(record, down, &bar)) continue;
         lv_draw_rect_dsc_t paint;
         lv_draw_rect_dsc_init(&paint);
         paint.bg_color = token_by_id(LUMIVV_MUTED);

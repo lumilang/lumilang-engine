@@ -272,6 +272,7 @@ static inline uint32_t record_get_keys(const tree_node_t *record)
 #define record_get_text(record) ((record)->slot.text)
 #define record_scrolls(record) ((record)->flags & (TF_SCROLL_X | TF_SCROLL_Y))   /* a scrolling button's slot is its scroller: no caption */
 #define tree_bar_space(record) ((record)->kind == TK_BUTTON ? 0 : LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 7)))   /* the theme's scrollbar pad: a button's object takes none */
+#define tree_bar_thick(down) ((down) ? mm_milli_px(1500) : LUMILANG_PX(LV_DPX_CALC(LV_DPI_DEF, 5)))   /* the bar's width: apply_scroll()'s down, the theme's across */
 #define record_set_text(record, value) ((record)->slot.text = (value))
 #define record_get_picture(record) ((record)->slot.picture)
 #define record_set_picture(record, value) ((record)->slot.picture = (value))
