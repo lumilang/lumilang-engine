@@ -57,6 +57,8 @@ A check only one example needs sits beside it and runs in CI's `os-e2e`
 `room_glass/test_room.mjs` and `test_room.py`, `room_iso/test_room.py`,
 `room_pixel/test_room_pixel.py`, `garden/test_garden.py`).
 
+`<name>.bench.json` beside an example is its benchmark suite (MEA-16, `tools/framebench.py`): named cases, the first being the panel grid's fixed case.
+
 CI's per-example checks run the examples in `representative.json` (one per kind of behaviour) and those a change touches; add an example there only when it exercises something no listed one does.
 
 `check_docs.py` (CI validate, `--help`) runs lumilangcheck over every document `doclist.py` lists; the panel's own screens are checked as `screenpack.py` packs them, as system documents.

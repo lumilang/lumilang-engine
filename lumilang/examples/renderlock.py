@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 LOCK = HERE / "renders.lock"
-SKIP = (".png", ".md", ".py", ".mjs")
+SKIP = (".png", ".md", ".py", ".mjs", ".bench.json")
 LFS = b"version https://git-lfs.github.com/spec/v1\n"
 HEADER = ("# renderlock.py update writes this; renderlock.py check compares it in CI. Do not edit.\n"
           "# The blank lines let two PRs that change different examples merge.")
