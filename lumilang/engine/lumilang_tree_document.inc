@@ -825,7 +825,7 @@ static bool tree_patch_unbuilt(ctx_t *context, uint16_t at, lumiv_t node, uint32
 static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, bool *held, bool *moved)
 {
     tree_node_t *r = &s_tree.n[at];
-    uint16_t fold = record_get_picks(r) ? tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) : 0;
+    uint16_t fold = record_get_picks(r) ? tree_picks_fold(c, patched(c, node, LUMIK_CLASS)) : 0;
     *held = fold == record_get_picks(r) || !(r->bound & (TREE_PICK_RESHAPE | TREE_PICK_PAINT));
     if (fold == record_get_picks(r)) return true;
     if (*held) return tree_pick_reread(c, at, node, relayout);

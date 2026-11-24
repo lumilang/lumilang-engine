@@ -389,7 +389,7 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
     lumiv_t own = P(context, node, LUMIK_TINT), picked = patched(context, node, LUMIK_CLASS);
-    bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : tree_picks_fold(context, picked, 0, 0) != 0;
+    bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : tree_picks_fold(context, picked) != 0;
     int answer = reads ? TB_READS : 0;
     lv_color_t was = record_get_color(record), now;
     if (!lumiv_ok(own) || !tint_read(context, own, &now)) {
