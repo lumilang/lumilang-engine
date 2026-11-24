@@ -54,6 +54,9 @@ static __attribute__((noinline)) lumiv_t class_named(const ctx_t *context, lumiv
     return lumis_style_at(context->scopes, lumiv_scope(name), context->styles, name);
 }
 
+/* The pick signature once a class value picks class handle `handle`: 1 under the leading bit, 33 times the last. */
+static inline uint16_t pick_mix(uint16_t signature, uint16_t handle) { return (uint16_t) ((signature * 33u ^ handle) | 1u); }
+
 /* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
  * @req UI-8 @req UI-19 */
@@ -69,22 +72,23 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
     } else if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
     } else if (value_is(ref)) {   /* a value string names the class, its pick as picks_of() folds it @req FMT-29 */
-        c->cls_picks = (uint16_t) ((c->cls_picks * 33u ^ value_class(c, ref, out, n).h) | 1u);
+        c->cls_picks = pick_mix(c->cls_picks, value_class(c, ref, out, n).h);
     }
 }
 
 /* The branch each condition in `ref` takes, in flatten_ref()'s order and as it records them in `cls_picks`, a bit each
- * under a leading 1: two equal answers flatten to the same classes. 0 past 15 conditions. @req UI-59 */
-/* @cost O(texts + instr) per call; as truthy */
-LUMILANG_HOT static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
+ * under a leading 1: two equal answers flatten to the same classes. `reading`: the record tree's re-read check, which
+ * folds only the values that read the state and takes an array's param element as written. @req UI-59 */
+/* @cost O(texts + instr) per call; as truthy; depth <= LUMILANG_NODE_CLASSES, as value_string_reads */
+static uint16_t picks_of(const ctx_t *context, lumiv_t entry, uint16_t signature, int depth, bool reading)
 {
-    if (!sig || depth > LUMILANG_NODE_CLASSES) return sig;
-    ref = lumiv_val(ref);
-    if (lumiv_is_arr(ref)) {
-        LUMIV_FOREACH(r, ref) sig = picks_of(c, r, sig, depth + 1);
-        return sig;
+    if (!lumiv_ok(entry) || depth > LUMILANG_NODE_CLASSES) return signature;
+    if (!reading) entry = lumiv_val(entry);
+    if (lumiv_is_arr(entry)) {
+        LUMIV_FOREACH(element, entry) signature = picks_of(context, element, signature, depth + 1, reading);
+        return signature;
     }
-    return value_is(ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;   /* a value names the class */
+    return value_is(entry) && (!reading || value_string_reads(context, entry)) ? pick_mix(signature, value_class_sig(context, entry)) : signature;   /* a value names the class */
 }
 
 /* resolve_node_classes()'s `class`, as picks_of() answers it. */
@@ -92,7 +96,7 @@ LUMILANG_HOT static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int d
 static uint16_t class_picks(ctx_t *c, lumiv_t node)
 {
     lumiv_t sref = lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
-    return picks_of(c, sref, 1, 0);
+    return picks_of(c, sref, 1, 0, false);
 }
 
 /* The keys a pick may move in place, as bits: first the paint apply_paint_in() writes, then the box keys

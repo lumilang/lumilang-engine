@@ -54,18 +54,10 @@ static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (r->kind == TK_INPUT) record_set_font(r, LUMIVV_BODY);
 }
 
-/* The classes a record's `class` names by a value that reads the state, folded into one figure as the object path
- * keeps one per value (record_cond_refs()'s walk and value_class_sig()); 0 where no value reads the state. */
-/* @cost O(refs x (program + keys)) per class list; refs = its entries, nested at most LUMILANG_NODE_CLASSES deep, as value_string_reads and value_class_sig */
-static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
-{
-    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return sig;
-    if (lumiv_is_arr(ref)) {
-        LUMIV_FOREACH(named, ref) sig = tree_picks_fold(c, named, sig, depth + 1);
-        return sig;
-    }
-    return value_is(ref) && value_string_reads(c, ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;
-}
+/* A record's `class` folded over the values that read the state, as the object path keeps one per value
+ * (record_cond_refs()'s walk and value_class_sig()): picks_of() reading; 0 where no value reads it. */
+/* @cost O(refs x (program + keys)) per class list; as picks_of */
+static inline uint16_t tree_picks_fold(const ctx_t *context, lumiv_t classes) { return lumiv_ok(classes) ? picks_of(context, classes, 0, 0, true) : 0; }   /* most records name no class: no call */
 
 /* At the build, a `class` that names a class by a value reading the state: the record keeps the fold. A pick
  * repaint_pick() moves in place, one whose every class states the keys it paints, is marked (TREE_PICK_RESHAPE where it
@@ -76,7 +68,7 @@ static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int d
 static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t ref = patched(c, node, LUMIK_CLASS);
-    record_set_picks(r, tree_picks_fold(c, ref, 0, 0));
+    record_set_picks(r, tree_picks_fold(c, ref));
     r->bound &= (uint16_t) ~(TREE_PICK_RESHAPE | TREE_PICK_PAINT);
     if (!record_get_picks(r)) return;
     r->flags |= TF_DYN;
