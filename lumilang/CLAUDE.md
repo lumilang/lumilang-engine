@@ -42,7 +42,9 @@ panel or the send path; the MCP and the language server alone know old
 names and auto-fix them and CSS habits, one applied-fixes note per rewrite,
 rather than refusing (DEC-211, 2026-10-22). An issue about a LumiLang limitation
 states a measurable goal: a pixel golden, CPU per frame, flash and RAM per
-chip (2026-10-22).
+chip (2026-10-22). LumiLang has one expression language, the value language of
+`SPEC.md`: a document-facing computation (a fill kernel, a per-pixel rule) is
+written in it, never in a second mini-language (2026-11-16).
 
 ## A valid form a model writes wrongly is a teaching gap
 
