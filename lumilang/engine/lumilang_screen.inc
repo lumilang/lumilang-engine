@@ -37,7 +37,7 @@ static void classes_text(const bool active[N_CLASSES], char *out, size_t n)
 }
 
 /* The size classes of the whole glass. */
-SURFACE_INLINE void surface_classes(bool active[N_CLASSES])
+static inline void surface_classes(bool active[N_CLASSES])
 {
     classes_of(surface_width(), surface_height(), active);
 }

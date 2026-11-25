@@ -1,6 +1,6 @@
 #pragma once
-/* The display's shape, dpi and density, a millimetre in pixels, the range a size is held to, and the counters of what
- * was held. A part of lumilang.c. */
+/* The display's shape, dpi and density, a millimetre in pixels, the range a size is held to, the counters of what was
+ * held, and the surface the engine draws on (surface_*: its size and its dirty areas). A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -114,13 +114,12 @@ int lumilang_density(void)
 #endif
 
 /* The glass LumiLang draws on: LVGL's default display; what it shows is the screen tree's (surface_tree()) or the ground. */
-#define SURFACE_INLINE static inline __attribute__((always_inline))   /* each one call into LVGL, as before the seam */
-SURFACE_INLINE lv_display_t *surface_display(void) { return lv_display_get_default(); }
-SURFACE_INLINE int32_t surface_width(void) { return lv_display_get_horizontal_resolution(NULL); }
-SURFACE_INLINE int32_t surface_height(void) { return lv_display_get_vertical_resolution(NULL); }
+static inline lv_display_t *surface_display(void) { return lv_display_get_default(); }
+static inline int32_t surface_width(void) { return lv_display_get_horizontal_resolution(NULL); }
+static inline int32_t surface_height(void) { return lv_display_get_vertical_resolution(NULL); }
 /* @lv-obj-del UL1 surface_layout: lv_obj_update_layout -> surface_area */
 /* @lv-obj-del SF1 surface_room: lv_obj_get_content_coords -> surface_area */
-SURFACE_INLINE lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }   /* every layer's room too */
+static inline lv_area_t surface_area(void) { return (lv_area_t) { 0, 0, surface_width() - 1, surface_height() - 1 }; }   /* every layer's room too */
 
 #if LUMILANG_TEST_HOOKS
 static unsigned s_frames_asked;   /* test-only: lumilang_frames_asked_debug() */
@@ -128,7 +127,7 @@ static unsigned s_frames_asked;   /* test-only: lumilang_frames_asked_debug() */
 
 /* A frame is owed: the display's refresh timer, which sleeps while nothing is, woken as LVGL's answer to
  * LV_EVENT_REFR_REQUEST wakes it, with no event walked through the display's listeners. */
-SURFACE_INLINE void surface_frame_request(void)
+static inline void surface_frame_request(void)
 {
     lv_display_t *display = surface_display();
     lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
@@ -205,6 +204,6 @@ static void surface_mark(const lv_area_t *area, uint16_t from)
 }
 
 /* @cost O(areas x areas) per call; as surface_mark */
-SURFACE_INLINE void surface_dirty(const lv_area_t *area) { surface_mark(area, SURFACE_NO_RECORD); }
+static inline void surface_dirty(const lv_area_t *area) { surface_mark(area, SURFACE_NO_RECORD); }
 /* @cost O(areas x areas) per call; as surface_dirty */
-SURFACE_INLINE void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
+static inline void surface_dirty_glass(void) { lv_area_t glass = surface_area(); surface_dirty(&glass); }
