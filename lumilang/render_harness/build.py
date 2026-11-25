@@ -105,6 +105,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san
+            + ["-DLUMILANG_PAINT_CHECK=1"]   # host renders check paint_blend_plain never gets an opaque row
             + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else [])   # an internal tool's seams (WEB-22)
             + parts_flags + (["-DLABEL_CHECK=1"] if label_check else [])
             + (["-DLUMILANG_KEY_TRACE=1"] if trace else [])   # every key lumiv_get() finds, counted for --probe (FMT-24)
