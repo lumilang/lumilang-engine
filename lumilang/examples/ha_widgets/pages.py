@@ -289,8 +289,10 @@ PAGES = {
 }
 
 # the picker the effects card's rows open, over the page: a tap outside closes it; the alert an automation raises.
-# A layer's root paints its own ground: the panel's sheet is transparent. A component's root takes no inline style.
-GROUND = {"background-color": "bg"}
+# A layer's root paints its own ground: the panel's sheet is transparent, and `bg` is the scrim's own colour, so the
+# card is a surface above it. A component's root takes no inline style.
+GROUND = {"background-color": "surface-2", "border-radius": "2mm"}
+KEY = {"background-color": "surface-3", "border-radius": "1mm"}
 
 
 def grounded(node):
@@ -314,12 +316,14 @@ def more_sheets(rows):
         if not any(isinstance(a, dict) and a.get("emit") == "more" for n in _walk(d["root"]) for a in (n.get("on") or {}).values()):
             continue
         keys = [n["id"] for n in _walk(d["root"]) if n.get("id") and "key" in _classes(n)]
-        buttons = [{"type": "button", "id": f"{node_id}_all_{k}", "text": k.replace("_", " "), "height": "7mm",
-                    "on": {"tap": f"{node_id}.{k}"}} for k in keys]
+        buttons = [{"type": "button", "id": f"{node_id}_all_{key}", "text": key.replace("_", " "), "width": "fill", "height": "7mm",
+                    "style": KEY, "on": {"tap": f"{node_id}.{key}"}} for key in keys]
         out.append({"id": f"{node_id}_more", "anchor": "center", "dismiss": "tap-outside",
                     "hidden": read(f"{node_id}.more", eq=0), "on": {"dismiss": {"set": {f"{node_id}.more": 0}}},
-                    "root": grounded({"type": "col", "width": "hug", "gap": "2mm", "padding": "2mm", "children": [
-                        {"type": "label", "text": title}, *buttons]})})
+                    "root": grounded({"type": "col", "width": "fill", "gap": "2mm", "padding": "2mm", "children": [
+                        {"type": "label", "text": title}, *buttons,
+                        {"type": "button", "id": f"{node_id}_more_done", "text": "Done", "width": "fill", "height": "7mm",
+                         "style": KEY, "on": {"tap": {"set": {f"{node_id}.more": 0}}}}]})})
     return out
 
 

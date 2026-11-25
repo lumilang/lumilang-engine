@@ -83,11 +83,10 @@ static bool tree_layers_add(ctx_t *c)
         record_set_justify(&s_tree.n[sheet], (uint8_t) (anchor == LUMIVV_BOTTOM ? ALIGN_END : edge ? ALIGN_START : ALIGN_CENTER));   /* its anchor, for tree_layers_layout() */
         s_tree.n[beside].next = (uint16_t) scrim;
         beside = (uint16_t) scrim;
-        bool asked;
-        if (!tree_scrim_verb(c, layer, &asked) && asked) {
+        if (tree_scrim_asked(layer) && !tree_scrim_acts(c, layer)) {
             char name[32];
             lumiv_text(layer_id(layer), name, sizeof name);
-            LUMILOG(W, 224, "layer '%s': dismiss tap-outside with no on.dismiss verb", name);
+            LUMILOG(W, 224, "layer '%s': dismiss tap-outside with no on.dismiss action", name);
             c->rep->ignored_props++;
         }
         uint16_t last = TREE_NONE;
@@ -1407,7 +1406,7 @@ static void tree_layers_drop(void)
 /* @lv-obj-del OL1 layers_back: lv_obj_has_flag lv_obj_get_child_count lv_obj_get_child lv_obj_send_event -> tree_layers_back */
 /* layers: Back on a layer (UI-111): the topmost one up goes as a tap on its scrim would, its `on.dismiss` reported, where
  * its `dismiss` is `tap-outside`; false for any other, whose way out is the document's, and with none up. */
-/* @cost O(trees x (layers + keys + locals + fp x names)) per back; as tree_modal and tree_scrim_tap over the trees alive */
+/* @cost O(trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as tree_modal and tree_scrim_tap over the trees alive */
 static bool tree_layers_back(void)
 {
     bool went = false;

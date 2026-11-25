@@ -22,7 +22,7 @@
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background-color": "bg" },
+        "style": { "background-color": "surface-2", "border-radius": "2mm" },
         "children": [{ "type": "ha.picker", "id": "pick" }]
       }
     }

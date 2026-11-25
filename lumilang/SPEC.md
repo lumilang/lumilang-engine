@@ -2454,15 +2454,17 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
 | Field | Values | Meaning |
 |---|---|---|
 | `anchor` | `top`, `bottom`, `center`, `fill` | Where the sheet sits; it spans the width at top and bottom, takes 80% centred, or everything |
-| `dismiss` | `tap-outside`, `button`, `none` | How it goes away: a tap on the scrim emits `on.dismiss`; a button inside the sheet; or only a state change |
+| `dismiss` | `tap-outside`, `button`, `none` | How it goes away: a tap on the scrim runs `on.dismiss` (its `set` written, its verb emitted, as a tap's are); a button inside the sheet; or only a state change |
 | `hidden` | binding | Whether it is up — a state key, so showing it is a state update |
 
-A layer is built on the display's top layer over a clickable **scrim**: it is
+A layer is built on the display's top layer over a clickable **scrim** (`bg` at 60 %): it is
 modal, a press outside the sheet stops at the scrim, and the app beneath is
 untouched. Layers stack in document order (at most `max_layers`, 4), later on
 top. The sheet is clickable too, so a press on its padding stays in the
 sheet. The sheet paints nothing: the `root` carries the layer's fill, radius
-and edge, so a root with no `background-color` sits straight on the scrim.
+and edge, so a root with no `background-color` sits straight on the scrim, and one
+painted `bg` is the scrim's own colour: use a surface (`surface-2`). Give every layer a
+control in it that closes it, whatever else dismisses it (`lumilang/test_layer_dismiss.py`).
 `dismiss: none` is for a state the app must resolve — a pairing code — and
 traps nobody: the system gestures (§12) work over every layer, and a
 modal cannot stop `back` or `home`.

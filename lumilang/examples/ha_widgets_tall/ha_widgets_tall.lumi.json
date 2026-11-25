@@ -60,11 +60,11 @@
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background-color": "bg" },
+        "style": { "background-color": "surface-2", "border-radius": "2mm" },
         "children": [
           {
             "type": "col",
-            "width": "hug",
+            "width": "fill",
             "gap": "2mm",
             "padding": "2mm",
             "children": [
@@ -73,22 +73,37 @@
                 "type": "button",
                 "id": "blind_all_open",
                 "text": "open",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "blind.open" }
               },
               {
                 "type": "button",
                 "id": "blind_all_stop",
                 "text": "stop",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "blind.stop" }
               },
               {
                 "type": "button",
                 "id": "blind_all_close",
                 "text": "close",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "blind.close" }
+              },
+              {
+                "type": "button",
+                "id": "blind_more_done",
+                "text": "Done",
+                "width": "fill",
+                "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
+                "on": { "tap": { "set": { "blind.more": 0 } } }
               }
             ]
           }
@@ -105,11 +120,11 @@
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background-color": "bg" },
+        "style": { "background-color": "surface-2", "border-radius": "2mm" },
         "children": [
           {
             "type": "col",
-            "width": "hug",
+            "width": "fill",
             "gap": "2mm",
             "padding": "2mm",
             "children": [
@@ -118,43 +133,64 @@
                 "type": "button",
                 "id": "living_all_minus",
                 "text": "minus",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "living.minus" }
               },
               {
                 "type": "button",
                 "id": "living_all_plus",
                 "text": "plus",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "living.plus" }
               },
               {
                 "type": "button",
                 "id": "living_all_m0",
                 "text": "m0",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "living.m0" }
               },
               {
                 "type": "button",
                 "id": "living_all_m1",
                 "text": "m1",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "living.m1" }
               },
               {
                 "type": "button",
                 "id": "living_all_m2",
                 "text": "m2",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "living.m2" }
               },
               {
                 "type": "button",
                 "id": "living_all_m3",
                 "text": "m3",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "living.m3" }
+              },
+              {
+                "type": "button",
+                "id": "living_more_done",
+                "text": "Done",
+                "width": "fill",
+                "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
+                "on": { "tap": { "set": { "living.more": 0 } } }
               }
             ]
           }

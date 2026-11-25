@@ -274,7 +274,6 @@ def opener(kind):
 
 
 SHEET = {
-    # dismiss "button": a tap outside cannot close a layer on the panel, its `set` is not applied
     "id": "more", "anchor": "bottom", "dismiss": "button",
     "hidden": read("more", eq=0),
     "root": {"type": "col", "width": "fill", "gap": "1mm", "padding": "2mm",
