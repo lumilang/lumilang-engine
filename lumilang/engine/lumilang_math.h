@@ -106,9 +106,11 @@ LUMIM_CALL int32_t fx_sin_deg(int32_t d)   // namecheck: ok the name the dial, s
     return d <= 180 ? sine : -sine;
 }
 
-/* sin of `steps` 1/4096 degrees (0 <= steps < FX_TURN) x 2^27, interpolated between whole degrees: exact, no rounding. */
-LUMIM_FN int32_t fixed_sine_q27(int32_t steps)
+/* sin of `steps` 1/4096 degrees, any `steps`, x 2^27, interpolated between whole degrees: exact, no rounding. */
+LUMIM_CALL int32_t fixed_sine_q27(int32_t steps)
 {
+    steps %= FX_TURN;
+    if (steps < 0) steps += FX_TURN;
     int32_t whole = steps / FX_STEPS, part = steps % FX_STEPS, s0 = fx_sin_deg(whole), s1 = fx_sin_deg(whole + 1);
     return s0 * FX_STEPS + (s1 - s0) * part;
 }
@@ -116,8 +118,6 @@ LUMIM_FN int32_t fixed_sine_q27(int32_t steps)
 /* sin of `u` 1/4096 degrees, any `u`. */
 LUMIM_FN float fx_sin_u(int32_t u)
 {
-    u %= FX_TURN;
-    if (u < 0) u += FX_TURN;
     return (float) fixed_sine_q27(u) * (1.0f / (32768.0f * FX_STEPS));
 }
 
