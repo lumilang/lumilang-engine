@@ -424,6 +424,8 @@ BENCHMARK = [
     "plugin/host/render/host_inval.inc",
     # LVGL's own RGB565 blend loops are what it compares the vector ones against (UI-95).
     "panel/test/blend_pie/main/test_blend_pie.c",
+    # The engine's own blend loops, cut out whole and priced a pixel, take lv_opa_t, LV_OPA_* and the S3 blend hooks of the build they are cut from (UI-188).
+    "panel/test/blend_cost/main/blend_cost.c",
     # LVGL's own pool, as patched, is what it sizes and reads back with lv_mem_monitor (HW-55).
     "panel/test/pool_s3/main/test_pool_s3.c",
     # The renderer's fuzz targets (DEV-21): real LVGL under ASan is half of what a hostile document reaches.
