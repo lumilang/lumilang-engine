@@ -273,13 +273,6 @@ static int32_t line_fixed(float number, int bits)
     return raw >> 31 ? -(int32_t) magnitude : (int32_t) magnitude;
 }
 
-/* sin of `steps` 1/4096 degrees, any `steps`, in Q27: lumilang_math.h's interpolation, the evaluator's own. */
-static int32_t line_sin_q27(int32_t steps)
-{
-    steps %= FX_TURN;
-    return fixed_sine_q27(steps < 0 ? steps + FX_TURN : steps);
-}
-
 /* cos and sin of `degrees` in Q27, at the step fx_sin_d() takes for it; 0 for both past 1e15, as there. */
 /* @cost O(shift) per call; shift <= 38: past 1e15 (2^50 degrees, mantissa x 2^38 steps) it returns first */
 static void line_cos_sin(float degrees, int32_t *cos_q27, int32_t *sin_q27)
@@ -297,8 +290,8 @@ static void line_cos_sin(float degrees, int32_t *cos_q27, int32_t *sin_q27)
         while (shift-- > 0) rest = rest * 2u % FX_TURN;
         steps = raw >> 31 ? -(int32_t) rest : (int32_t) rest;
     }
-    *sin_q27 = line_sin_q27(steps);
-    *cos_q27 = line_sin_q27(steps + 90 * FX_STEPS);
+    *sin_q27 = fixed_sine_q27(steps);
+    *cos_q27 = fixed_sine_q27(steps + 90 * FX_STEPS);
 }
 
 /* A side's px per percent, Q24: round(|length| x 2^24 / 100) with length's sign. */

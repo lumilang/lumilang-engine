@@ -555,10 +555,7 @@ static float number_arctangent(float up, float across)
 static float number_sine(float degrees)
 {
     float turn = lumilang_remainder_float(degrees, 360.0f);
-    int32_t step = lumilang_round_float(turn * (float) FX_STEPS);
-    step %= FX_TURN;
-    if (step < 0) step += FX_TURN;
-    return (float) fixed_sine_q27(step) * (1.0f / (32768.0f * FX_STEPS));
+    return fx_sin_u(lumilang_round_float(turn * (float) FX_STEPS));
 }
 
 static float number_trig(uint8_t op, float a)
