@@ -32,6 +32,9 @@ typedef struct { lv_color_t to; uint8_t direction; } ramp_t;
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
 #include "paint_meter.h"
+#ifdef LUMILANG_PAINT_CHECK
+#include <assert.h>
+#endif
 
 /* What a node that states a fill keeps: 29 B (32 allocated) on a 32-bit target, and two event records. */
 typedef struct {
@@ -190,11 +193,9 @@ static void paint_blend_plain(uint16_t *destination, const uint16_t *fresh, int3
                               bool ordered, int32_t x, int32_t y)
 {
     if (opacity <= LV_OPA_MIN) return;
-    int32_t index = 0;
-    if (opacity >= LV_OPA_MAX) {
-        for (; index < count; index++) destination[index] = fresh[(first + index) & repeat];
-        return;
-    }
+#ifdef LUMILANG_PAINT_CHECK   /* the host renders set it: every corpus render checks it */
+    assert(opacity < LV_OPA_MAX);   /* an opaque row is paint_row_direct()'s copy and never gets here */
+#endif
     const uint32_t weight = ((uint32_t) opacity + 4) >> 3;
     if (repeat != 3) {
         paint_blend_row(destination, fresh + first, count, weight, ordered, x, y);
