@@ -463,7 +463,7 @@ static void edit_key(lumilang_key_role_t r)
 /* ------------------------------------------------------------------ keys */
 
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
-/* @cost O(looks x entries x tracks x node_sets) per back; as edit_end, focus_move and tree_layers_back */
+/* @cost O(looks x entries x tracks x node_sets + trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as edit_end, focus_move and tree_layers_back */
 bool lumilang_focus_back(void)
 {
     focus_stop_t f = focused();
@@ -481,7 +481,7 @@ bool lumilang_focus_back(void)
     return tree_layers_back();   /* @req UI-111 */
 }
 
-/* @cost O(trees x (layers + keys + locals + fp x names)) per back; as tree_layers_back */
+/* @cost O(trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as tree_layers_back */
 bool lumilang_back(void)
 {
     return lumilang_keyboard_back() || tree_layers_back();

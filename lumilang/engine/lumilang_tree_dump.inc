@@ -458,12 +458,11 @@ static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_recor
         row->tap = row->note = NULL;
         return;
     }
-    bool asked;
-    const char *tap = tree_scrim_verb(&c, layer, &asked);
+    const char *tap = tree_scrim_verb(&c, layer);
     if (tap) strlcpy(verb, tap, sizeof verb);
     row->tap = tap ? verb : NULL;
     lumiv_t dismiss = lumiv_get(layer, LUMIK_DISMISS);
-    row->note = tap ? "layer scrim: modal, tap outside emits the dismiss verb"
+    row->note = tree_scrim_acts(&c, layer) ? "layer scrim: modal, tap outside runs the dismiss action"
               : lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_BUTTON ? "layer scrim: modal, dismiss by a button in the sheet"
                                                                       : "layer scrim: modal, dismiss none";
 }

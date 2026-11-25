@@ -109,11 +109,11 @@
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background-color": "bg" },
+        "style": { "background-color": "surface-2", "border-radius": "2mm" },
         "children": [
           {
             "type": "col",
-            "width": "hug",
+            "width": "fill",
             "gap": "2mm",
             "padding": "2mm",
             "children": [
@@ -122,22 +122,37 @@
                 "type": "button",
                 "id": "robot_all_start_pause",
                 "text": "start pause",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "robot.start_pause" }
               },
               {
                 "type": "button",
                 "id": "robot_all_stop",
                 "text": "stop",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "robot.stop" }
               },
               {
                 "type": "button",
                 "id": "robot_all_dock",
                 "text": "dock",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "robot.dock" }
+              },
+              {
+                "type": "button",
+                "id": "robot_more_done",
+                "text": "Done",
+                "width": "fill",
+                "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
+                "on": { "tap": { "set": { "robot.more": 0 } } }
               }
             ]
           }
@@ -154,11 +169,11 @@
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background-color": "bg" },
+        "style": { "background-color": "surface-2", "border-radius": "2mm" },
         "children": [
           {
             "type": "col",
-            "width": "hug",
+            "width": "fill",
             "gap": "2mm",
             "padding": "2mm",
             "children": [
@@ -167,22 +182,37 @@
                 "type": "button",
                 "id": "gate_all_open",
                 "text": "open",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "gate.open" }
               },
               {
                 "type": "button",
                 "id": "gate_all_stop",
                 "text": "stop",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "gate.stop" }
               },
               {
                 "type": "button",
                 "id": "gate_all_close",
                 "text": "close",
+                "width": "fill",
                 "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
                 "on": { "tap": "gate.close" }
+              },
+              {
+                "type": "button",
+                "id": "gate_more_done",
+                "text": "Done",
+                "width": "fill",
+                "height": "7mm",
+                "style": { "background-color": "surface-3", "border-radius": "1mm" },
+                "on": { "tap": { "set": { "gate.more": 0 } } }
               }
             ]
           }

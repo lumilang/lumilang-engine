@@ -168,27 +168,37 @@ static void tree_field_submitted(input_field_t *field)
     tree_leave(was);
 }
 
-/* layers: the verb a tap on a layer's scrim reports: its `on.dismiss`'s where its `dismiss` is `tap-outside`; NULL where
- * the layer has another way out, or states no verb. *asked: its `dismiss` is `tap-outside`. */
-/* @cost O(keys + bytes) per call; as action_verb */
-static const char *tree_scrim_verb(ctx_t *context, lumiv_t layer, bool *asked)
+/* layers: whether a tap on a layer's scrim is its way out: its `dismiss` is `tap-outside`. */
+/* @cost O(keys) per call */
+static bool tree_scrim_asked(lumiv_t layer)
 {
     lumiv_t dismiss = lumiv_get(layer, LUMIK_DISMISS);
-    *asked = lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_TAP_OUTSIDE;
-    return *asked ? action_verb(context, lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS)) : NULL;
+    return lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_TAP_OUTSIDE;
 }
 
-/* layers: a tap on a layer's scrim, or Back while it is the topmost (UI-111): the layer's `on.dismiss` verb reported from
- * "<id>.scrim". Nothing is written here: the state hides the layer (SPEC.md section 11: a tap on the scrim emits
- * `on.dismiss`). False: the layer has another way out and the scrim only takes the press. */
-/* @cost O(keys + bytes + depth x sheets) per call; as action_verb and lumiev_report */
+/* layers: the verb a tap on a layer's scrim reports: its `on.dismiss`'s where the tap is its way out; else NULL. */
+/* @cost O(keys + bytes) per call; as action_verb */
+static const char *tree_scrim_verb(ctx_t *context, lumiv_t layer)
+{
+    return tree_scrim_asked(layer) ? action_verb(context, lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS)) : NULL;
+}
+
+/* layers: whether a tap on a layer's scrim does anything: its `on.dismiss` states a verb or a `set`. @req UI-184 */
+/* @cost O(keys + bytes) per call; as action_verb */
+static bool tree_scrim_acts(ctx_t *context, lumiv_t layer)
+{
+    return tree_scrim_verb(context, layer) || (tree_scrim_asked(layer) && lumiv_ok(action_set(lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS))));
+}
+
+/* layers: a tap on a layer's scrim, or Back while it is the topmost (UI-111): its `on.dismiss` as a tap's action runs, the
+ * `set` written and the verb reported from "<id>.scrim" (UI-184). False: the layer has another way out and the scrim only
+ * takes the press. */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as tree_fire */
 static bool tree_scrim_tap(ctx_t *context, const tree_node_t *scrim)
 {
-    bool asked;
-    const char *verb = tree_scrim_verb(context, lumiv_at_scope(s_doc_owned, scrim->node, scrim->scope), &asked);
-    char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    if (verb) lumiev_report(NULL, verb, tree_node_id(context, scrim, id, sizeof id), NULL);
-    return verb != NULL;
+    bool acts = tree_scrim_acts(context, lumiv_at_scope(s_doc_owned, scrim->node, scrim->scope));
+    if (acts) tree_fire(context, scrim, LUMIK_DISMISS);
+    return acts;
 }
 
 /* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows
