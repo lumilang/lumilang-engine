@@ -31,6 +31,7 @@ typedef struct { lv_color_t to; uint8_t direction; } ramp_t;
 
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
+#include "paint_meter.h"
 
 /* What a node that states a fill keeps: 29 B (32 allocated) on a 32-bit target, and two event records. */
 typedef struct {
@@ -292,14 +293,28 @@ static void paint_row_blended(paint_frame_t *frame, const lv_area_t *box, int32_
 {
     uint16_t fresh[PAINT_CHUNK];
     if (whole) {   /* the draw's row buffer: the row made at once, not a chunk at a time */
+        PAINT_METER_START(made);
         paint_row(frame, x - box->x1, y - box->y1, count, whole);
+        PAINT_METER_STOP(made, PAINT_METER_ROWS_MADE);
+        PAINT_METER_START(mixed);
         paint_blend(destination, whole, -1, 0, cover, count, opacity, swap, false, x, y);
+        PAINT_METER_STOP(mixed, PAINT_METER_MIX_SCALAR);
+        PAINT_METER_ADD(PAINT_METER_ROWS_MADE_CALLS, 1);
+        PAINT_METER_ADD(PAINT_METER_MIX_SCALAR_CALLS, 1);
+        PAINT_METER_ADD(PAINT_METER_MIX_SCALAR_PIXELS, count);
         return;
     }
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t span = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
+        PAINT_METER_START(made);
         paint_row(frame, x + done - box->x1, y - box->y1, span, fresh);
+        PAINT_METER_STOP(made, PAINT_METER_ROWS_MADE);
+        PAINT_METER_START(mixed);
         paint_blend(destination + done, fresh, -1, 0, cover ? cover + done : NULL, span, opacity, swap, false, x + done, y);
+        PAINT_METER_STOP(mixed, PAINT_METER_MIX_SCALAR);
+        PAINT_METER_ADD(PAINT_METER_ROWS_MADE_CALLS, 1);
+        PAINT_METER_ADD(PAINT_METER_MIX_SCALAR_CALLS, 1);
+        PAINT_METER_ADD(PAINT_METER_MIX_SCALAR_PIXELS, span);
     }
 }
 
