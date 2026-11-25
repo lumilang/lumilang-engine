@@ -141,15 +141,16 @@ static int32_t paint_blend_row_memo(uint16_t *destination, const uint16_t *fresh
     paint_word_t *words = (paint_word_t *) __builtin_assume_aligned(destination + index, 4);
     const uint32_t threshold_first = thresholds[index & 3], threshold_second = thresholds[(index + 1) & 3], threshold_third = thresholds[(index + 2) & 3], threshold_fourth = thresholds[(index + 3) & 3];
     uint32_t under_a = ~words[0], over_a = 0, from_a = 0, under_b = ~words[1], over_b = 0, from_b = 0;   /* the words four pixels back: the destination, the mix, the colours; the first misses */
+    /* The misses are unlikely: without that, GCC -O2 on xtensa mixes both words every iteration (34 against 11 instructions a pixel; test_blend_cost.py). */
     for (; index + 4 <= count; index += 4, words += 2) {
         const uint32_t first_word = words[0], second_word = words[1];
         const uint32_t first_colours = fresh[index] | (uint32_t) fresh[index + 1] << 16, second_colours = fresh[index + 2] | (uint32_t) fresh[index + 3] << 16;
-        if (first_word != under_a || first_colours != from_a) {
+        if (__builtin_expect(first_word != under_a || first_colours != from_a, 0)) {
             under_a = first_word;
             from_a = first_colours;
             over_a = paint_mix_two(first_word, first_colours, weight, threshold_first, threshold_second, rest);
         }
-        if (second_word != under_b || second_colours != from_b) {
+        if (__builtin_expect(second_word != under_b || second_colours != from_b, 0)) {
             under_b = second_word;
             from_b = second_colours;
             over_b = paint_mix_two(second_word, second_colours, weight, threshold_third, threshold_fourth, rest);
