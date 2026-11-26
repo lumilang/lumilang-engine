@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # @req CAP-11
-"""A 24-bit and a 32-bit frame draws what the 16-bit frame draws, so LVGL's RGB888 blend code and LumiLang's kernels are not lost while no shipped image is 24-bit.
+"""A 24-bit and a 32-bit frame draw what the 16-bit frame draws, so LVGL's RGB888 blend code and LumiLang's kernels are not lost while no shipped image is 24-bit.
 
     python3 lumilang/test_full_colour.py [--set band,probe,all] [--depths 24,32] [--jobs 2] [--only TEXT] [--update] [--report]
     python3 lumilang/test_full_colour.py selftest
+    python3 lumilang/test_full_colour.py paths
 
 Builds nothing: run `python3 lumilang/render_harness/build.py` and `... build.py --depth 24` (and `--depth 32`) first.
 Each document of the set is drawn at 480x480 by the 16-bit harness and by each full-colour twin; per document and depth:
@@ -13,6 +14,8 @@ refused at every depth. The set must also draw a pixel off the RGB565 lattice at
 depth switch never does.
 `--set` names sets joined by commas: `band` is lvbase's fixed band (EMPTY left out), `probe` the documents the golden names under
 `probe`, `all` every tracked document; `--update` rewrites the golden from this run (a reviewer reads the diff); `--report` prints each deviation.
+`paths` prints the path prefixes whose change moves a golden hash (each golden document's stem, its state file included, and
+lumilang/lib/), for CI's ci_when.py; a document outside the golden has no hash to move.
 """
 import argparse
 import concurrent.futures
@@ -202,9 +205,15 @@ def selftest():
     return 1 if bad else 0
 
 
+def golden_paths():
+    """The path prefixes a golden hash reads besides the renderer: each document's stem and lumilang/lib/."""
+    golden = json.loads(GOLDEN.read_text())
+    return ["lumilang/lib/"] + sorted(name.removesuffix(".lumi.json") + "." for name in golden["documents"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", nargs="?", choices=("selftest",))
+    parser.add_argument("command", nargs="?", choices=("selftest", "paths"))
     parser.add_argument("--set", default="band,probe")
     parser.add_argument("--depths", type=lambda text: [int(depth) for depth in text.split(",")], default=[24, 32])
     parser.add_argument("--jobs", type=int, default=2)
@@ -214,6 +223,9 @@ def main():
     arguments = parser.parse_args()
     if arguments.command == "selftest":
         return selftest()
+    if arguments.command == "paths":
+        print(" ".join(golden_paths()))
+        return 0
     problems, rows, off = check(arguments)
     if arguments.report:
         for name, by_depth in rows.items():
