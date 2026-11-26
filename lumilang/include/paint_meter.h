@@ -1,12 +1,6 @@
 #pragma once
-/* @req MEA-20 Lab-only instruction counters of the paint's row work: every macro is empty unless CONFIG_PAINT_METER, which only tools/psramtrace/bench.sdkconfig sets (pixelbench.py check holds it so). */
+/* @req MEA-20 Lab-only instruction counters of the paint's row work: every macro is empty unless CONFIG_PAINT_METER, which only tools/psramtrace/bench.sdkconfig sets and the lumilang component passes as a -D (pixelbench.py check holds it so). */
 #include <stdint.h>
-
-#if defined(__has_include)
-#if __has_include("sdkconfig.h")
-#include "sdkconfig.h"
-#endif
-#endif
 
 enum {
     PAINT_METER_ROWS_MADE, PAINT_METER_ROWS_MADE_CALLS, PAINT_METER_MIX_SCALAR, PAINT_METER_MIX_SCALAR_CALLS, PAINT_METER_MIX_SCALAR_PIXELS,

@@ -72,6 +72,11 @@ else()
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_CACHE=${lumilang_cache})
 
+# @req MEA-20. paint_meter.h reads no sdkconfig.h (CI-56): the bench's CONFIG_PAINT_METER reaches it, and the bench's own file, from here.
+if(CONFIG_PAINT_METER)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC CONFIG_PAINT_METER=1)
+endif()
+
 # @req UI-137. Whether an image draws shadows: PANEL_SHADOW 1 yes, 0 no shadow code, and a document stating one is
 # refused. The shell's PANEL_SHADOW wins over the image class's (plugin/targets.json `defines`); else 1.
 if(DEFINED ENV{PANEL_SHADOW})
