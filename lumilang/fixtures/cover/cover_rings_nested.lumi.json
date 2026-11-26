@@ -1,0 +1,79 @@
+{
+  "lumilang": 1,
+  "id": "cover_rings_nested",
+  "classes": {
+    "ground": {
+      "background-color": "surface-2",
+      "gradient-to": "accent",
+      "fill-dither": true,
+      "gradient-shape": "radial",
+      "fill-pattern": "rings",
+      "fill-color": "fg",
+      "fill-pitch": 12,
+      "fill-level": 25,
+      "fill-blur": 50
+    },
+    "ground_warm": {
+      "background-color": "accent-container",
+      "gradient-to": "cool",
+      "fill-dither": true,
+      "gradient-shape": "radial",
+      "fill-pattern": "rings",
+      "fill-color": "fg",
+      "fill-pitch": 12,
+      "fill-level": 25,
+      "fill-blur": 50
+    },
+    "ink": { "background-color": "fg" },
+    "card": { "background-color": "surface-1", "border-radius": "6mm" },
+    "stone": { "background-color": "outline" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "class": "{tone == 1 ? 'ground_warm' : 'ground'}",
+        "padding": 0
+      },
+      {
+        "type": "box",
+        "width": "40%",
+        "height": "40%",
+        "at": [26, 30],
+        "padding": 0,
+        "children": [
+          { "type": "box", "width": "100%", "height": "100%", "at": [100, 100], "class": "ink" }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "50%",
+        "height": "50%",
+        "at": [70, 70],
+        "class": "ink",
+        "padding": 0,
+        "children": [
+          {
+            "type": "box",
+            "width": "60%",
+            "height": "50%",
+            "at": [50, 50],
+            "class": "card",
+            "padding": 0,
+            "children": [
+              { "type": "box", "width": "50%", "height": "50%", "at": [50, 50], "class": "stone" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -227,25 +227,33 @@ def written(documents, directory):
     return paths
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Write lumilang/fixtures/kernels/'s documents and state files, or check them.")
+def sync(directory, documents, extra=None):
+    """Write `documents` (name -> (document, state)) and `extra` (file name -> text) into `directory`, or with --check write nothing
+    and exit 1 unless its files are what this writes. lumilang/fixtures/cover/ uses it too."""
+    parser = argparse.ArgumentParser(description=f"Write {directory.name}/'s documents and state files, or check them.")
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 unless the committed files are what this writes")
     arguments = parser.parse_args()
-    documents = all_documents()
     with tempfile.TemporaryDirectory() as scratch:
         paths = written(documents, Path(scratch))
+        for name, text in (extra or {}).items():
+            paths.append(Path(scratch) / name)
+            paths[-1].write_text(text)
         known = {path.name for path in paths}
         if arguments.check:
-            stale = [path.name for path in paths if not (HERE / path.name).is_file() or (HERE / path.name).read_text() != path.read_text()]
-            stale += [path.name for path in HERE.glob("*.json") if path.name not in known]
+            stale = [path.name for path in paths if not (directory / path.name).is_file() or (directory / path.name).read_text() != path.read_text()]
+            stale += [path.name for path in directory.glob("*.json") if path.name not in known]
             if stale:
                 sys.exit(f"stale or unknown: {sorted(stale)}")
             return
-        for old in HERE.glob("*.json"):
+        for old in directory.glob("*.json"):
             old.unlink()
         for path in paths:
-            (HERE / path.name).write_text(path.read_text())
-    print(f"{len(documents)} documents in {HERE}")
+            (directory / path.name).write_text(path.read_text())
+    print(f"{len(documents)} documents in {directory}")
+
+
+def main():
+    sync(HERE, all_documents())
 
 
 if __name__ == "__main__":

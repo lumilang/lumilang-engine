@@ -1,0 +1,38 @@
+{
+  "lumilang": 1,
+  "id": "cover_conic_translucent",
+  "classes": {
+    "ground": {
+      "background-color": "surface-2",
+      "gradient-to": "accent",
+      "fill-dither": true,
+      "gradient-shape": "conic"
+    },
+    "ground_warm": {
+      "background-color": "accent-container",
+      "gradient-to": "cool",
+      "fill-dither": true,
+      "gradient-shape": "conic"
+    },
+    "veil": { "background-color": "fg", "background-opacity": 50 }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "class": "{tone == 1 ? 'ground_warm' : 'ground'}",
+        "padding": 0
+      },
+      { "type": "box", "width": "56%", "height": "40%", "at": [36, 34], "class": "veil" },
+      { "type": "box", "width": "50%", "height": "36%", "at": [64, 70], "class": "veil" }
+    ]
+  }
+}

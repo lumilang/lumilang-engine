@@ -1,0 +1,40 @@
+{
+  "lumilang": 1,
+  "id": "cover_halftone_rect",
+  "classes": {
+    "ground": {
+      "background-color": "surface-2",
+      "fill-pattern": "dither",
+      "fill-color": "muted",
+      "fill-level": 35
+    },
+    "ground_warm": {
+      "background-color": "surface-3",
+      "fill-pattern": "dither",
+      "fill-color": "muted",
+      "fill-level": 35
+    },
+    "slab": { "background-color": "surface-1" },
+    "ink": { "background-color": "fg" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "class": "{tone == 1 ? 'ground_warm' : 'ground'}",
+        "padding": 0
+      },
+      { "type": "box", "width": "56%", "height": "28%", "at": [50, 22], "class": "slab" },
+      { "type": "box", "width": "28%", "height": "36%", "at": [20, 72], "class": "ink" },
+      { "type": "box", "width": "30%", "height": "40%", "at": [72, 70], "class": "slab" }
+    ]
+  }
+}

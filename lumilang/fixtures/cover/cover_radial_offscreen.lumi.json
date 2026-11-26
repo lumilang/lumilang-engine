@@ -1,0 +1,41 @@
+{
+  "lumilang": 1,
+  "id": "cover_radial_offscreen",
+  "classes": {
+    "ground": {
+      "background-color": "surface-2",
+      "gradient-to": "accent",
+      "fill-dither": true,
+      "gradient-shape": "radial"
+    },
+    "ground_warm": {
+      "background-color": "accent-container",
+      "gradient-to": "cool",
+      "fill-dither": true,
+      "gradient-shape": "radial"
+    },
+    "slab": { "background-color": "surface-1" },
+    "ink": { "background-color": "fg" },
+    "card": { "background-color": "surface-1", "border-radius": "6mm" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "class": "{tone == 1 ? 'ground_warm' : 'ground'}",
+        "padding": 0
+      },
+      { "type": "box", "width": "50%", "height": "40%", "at": [0, 0], "class": "slab" },
+      { "type": "box", "width": "40%", "height": "50%", "at": [100, 50], "class": "ink" },
+      { "type": "box", "width": "36%", "height": "30%", "at": [50, 100], "class": "card" }
+    ]
+  }
+}
