@@ -1,0 +1,53 @@
+{
+  "lumilang": 1,
+  "id": "cover_conic_button",
+  "classes": {
+    "ground": {
+      "background-color": "surface-2",
+      "gradient-to": "accent",
+      "fill-dither": true,
+      "gradient-shape": "conic"
+    },
+    "ground_warm": {
+      "background-color": "accent-container",
+      "gradient-to": "cool",
+      "fill-dither": true,
+      "gradient-shape": "conic"
+    },
+    "key": { "background-color": "surface-1", "border-radius": "3mm" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background-color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "class": "{tone == 1 ? 'ground_warm' : 'ground'}",
+        "padding": 0
+      },
+      {
+        "type": "button",
+        "id": "play",
+        "text": "Play",
+        "width": "44%",
+        "height": "22%",
+        "at": [30, 30]
+      },
+      {
+        "type": "button",
+        "id": "stop",
+        "class": "key",
+        "text": "Stop",
+        "width": "60%",
+        "height": "26%",
+        "at": [60, 72]
+      }
+    ]
+  }
+}
