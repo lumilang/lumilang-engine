@@ -291,12 +291,12 @@
       {
         "type": "box",
         "at": [50, 68],
-        "width": 324,
-        "height": 324,
-        "padding": 0,
+        "width": 382,
+        "height": 382,
+        "padding": 29,
         "when": {
-          "regular": { "width": 454, "height": 454 },
-          "wide": { "width": 680, "height": 680 }
+          "regular": { "width": 536, "height": 536, "padding": 41 },
+          "wide": { "width": 788, "height": 788, "padding": 54 }
         },
         "children": [
           {

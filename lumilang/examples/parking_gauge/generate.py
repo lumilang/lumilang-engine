@@ -6,7 +6,7 @@ word plate.
 
 One state key, `d`, the distance to the stop line in cm (above 0 still to go,
 below 0 past it). All geometry is in reference pixels of a square stage that is
-680 px on the 800x480 board; children are placed in percent of it, so the
+680 px on the 800x480 board; children are placed in percent of its content, so the
 instrument scales with the one box.
 """
 import math
@@ -299,8 +299,16 @@ jewel = [
 ]
 
 # ---- the instrument ---------------------------------------------------------------------------
-stage = {"type": "box", "at": [50, 68], "width": 324, "height": 324, "padding": 0,
-         "when": {"regular": {"width": 454, "height": 454}, "wide": {"width": 680, "height": 680}},
+# px past the dial the stage's clip keeps for the lit lamp's glow, its edge pixel included (UI-189)
+HALO = {"compact": 29, "regular": 41, "wide": 54}
+
+
+def staged(dial, size):
+    return {"width": dial + 2 * HALO[size], "height": dial + 2 * HALO[size], "padding": HALO[size]}
+
+
+stage = {"type": "box", "at": [50, 68], **staged(324, "compact"),
+         "when": {"regular": staged(454, "regular"), "wide": staged(680, "wide")},
          "children": [
              disc(R_BEZEL + 1, **{"background-color": "#0b0a09", "shadow-x": 5, "shadow-y": 9,
                                    "shadow-blur": 22, "shadow-opacity": 75}),
