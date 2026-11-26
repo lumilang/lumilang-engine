@@ -220,7 +220,7 @@ static void paint_frame_marks(paint_frame_t *frame, const paint_recipe_t *recipe
     if (frame->mark_width < 1) frame->mark_width = 1;
     frame->offset_max = frame->period * recipe->jitter / 100;
     frame->dot_radius2 = (recipe->pitch * recipe->pitch * recipe->level * 834) >> 16;
-    frame->ink_alpha = recipe->alpha * 255 / 100;
+    frame->ink_alpha = lumim_percent_opa(recipe->alpha);
     frame->streak_gain = recipe->level * recipe->alpha * 256 / 10000;
     frame->level16 = (recipe->level * 16 + 50) / 100;
     frame->blur_soft = recipe->blur ? (frame->period * recipe->blur) / 200 : 0;

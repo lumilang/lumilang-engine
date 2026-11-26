@@ -266,10 +266,7 @@ static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shad
     shadow->blur = (uint8_t) shadow_number(c, patched_in(c, st, when, LUMIK_SHADOW_BLUR), LUMIK_SHADOW_BLUR, shadow->blur, 0, SHADOW_BLUR_MAX);
     shadow->spread = (int8_t) shadow_number(c, patched_in(c, st, when, LUMIK_SHADOW_SPREAD), LUMIK_SHADOW_SPREAD, shadow->spread, -SHADOW_SPREAD_MAX, SHADOW_SPREAD_MAX);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_SHADOW_COLOR))) shadow->color = token_of(value);
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_SHADOW_OPACITY))) {
-        int32_t percent = lumiv_int(value, 40);
-        shadow->opacity = (uint8_t) ((LV_CLAMP(0, percent, 100) * 255 + 50) / 100);
-    }
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_SHADOW_OPACITY))) shadow->opacity = lumim_percent_opa(lumiv_int(value, 40));
 }
 
 /* A node's shadow under `box`: `line`'s capsule or hull, or with no line the box's rounded rectangle of `radius`. */

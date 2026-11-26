@@ -375,7 +375,7 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
         shape_hairline(c, st, when, v, p);
     }
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR))) p->border = token_of(v);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = lumim_percent_opa(lumiv_int(v, 100));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = to_i16(length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = to_i16(length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0));
     apply_gradient_read(c, st, when, &p->ramp);
@@ -480,7 +480,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
             shadowed = true;
         }
     }
-    if (lumiv_ok(opa)) p->bg_opa = opa_of_percent(lumiv_int(opa, 100));
+    if (lumiv_ok(opa)) p->bg_opa = lumim_percent_opa(lumiv_int(opa, 100));
     if (path) {   /* its fill alone (no background-color): no border, no shadow, and the radius that marks it */
         p->bg = fill;
         p->border_w = 0;
@@ -3352,7 +3352,7 @@ static void shape_text_paint(ctx_t *context, const shapes_t *group, lumiv_t node
     context->cls_valid = false;
     record->t.color = lumiv_ok(value = class_paint_key(context, node, LUMIK_COLOR)) ? token_of(value) : group_text_color(group);
     record->t.role = lumiv_ok(value = class_paint_key(context, node, LUMIK_FONT)) ? (uint16_t) scaled_role_v(lumiv_vocab(value)) : 0;
-    record->t.opa = lumiv_ok(value = class_paint_key(context, node, LUMIK_OPACITY)) ? opa_of_percent(lumiv_int(value, 100)) : LV_OPA_COVER;
+    record->t.opa = lumiv_ok(value = class_paint_key(context, node, LUMIK_OPACITY)) ? lumim_percent_opa(lumiv_int(value, 100)) : LV_OPA_COVER;
 }
 
 /* `text` into the record's room, which grows (doubling, to 255 bytes) only when it is too small; true if it changed. */

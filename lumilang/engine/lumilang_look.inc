@@ -707,7 +707,7 @@ static look_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
     else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0);
     else if (lp == LP_SCALE) out.num = clampi(lumiv_int(v, 100), -LOOK_SCALE_MAX, LOOK_SCALE_MAX) * LV_SCALE_NONE / 100;
     else if (lp == LP_ROTATE) out.num = clampi(lumiv_int(v, 0), -LOOK_ROTATE_MAX, LOOK_ROTATE_MAX) * 10;
-    else out.num = opa_of_percent(lumiv_int(v, 100));
+    else out.num = lumim_percent_opa(lumiv_int(v, 100));
     return out;
 }
 

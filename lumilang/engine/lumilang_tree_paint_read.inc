@@ -169,7 +169,7 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
  * the box draws no LVGL fill under it (paint_settle). The record's `bg_opa`. */
 static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_paint_read_t *read)
 {
-    lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record_get_background_opacity(record);
+    lv_opa_t box_opacity = lumiv_ok(read->opacity) ? lumim_percent_opa(lumiv_int(read->opacity, 100)) : record_get_background_opacity(record);
     if (lumiv_ok(read->opacity) && !read->coloured && (record->kind == TK_ARC || record->kind == TK_LABEL)) box_opacity = LV_OPA_TRANSP;   /* an arc's or a label's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
     else if (lumiv_ok(read->opacity) && !read->coloured && !tree_control(record))
         record_set_background(record, tree_card(record) ? TREE_CARD_FILL : token_by_id(LUMIVV_SURFACE_2));

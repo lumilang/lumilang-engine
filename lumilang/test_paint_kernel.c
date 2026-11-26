@@ -135,6 +135,13 @@ static const int SIZES[][2] = { { 240, 240 }, { 466, 466 }, { 320, 240 } };
 int main(void)
 {
     int bad = 0;
+    {   /* a 50 % mark is 128 of 255, as every other percent rounds */
+        kernel_case_t half = CASES[0];
+        paint_frame_t frame;
+        half.recipe.alpha = 50;
+        paint_frame_make(&frame, &half.recipe, half.stop, half.ink, 64, 64);
+        if (frame.ink_alpha != 128) { fprintf(stderr, "FAIL a 50 %% mark has alpha %d, not 128\n", (int) frame.ink_alpha); bad++; }
+    }
     for (unsigned size = 0; size < sizeof SIZES / sizeof SIZES[0]; size++) {
         int width = SIZES[size][0], height = SIZES[size][1];
         uint16_t *whole = malloc((size_t) width * height * 2), *cut = malloc((size_t) width * height * 2);
