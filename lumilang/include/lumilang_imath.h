@@ -91,6 +91,12 @@ static inline uint32_t lumim_share_of_255(uint32_t part, uint32_t whole)   // na
     return quotient - (rest < part);
 }
 
+/* A percentage as 0-255 opacity, clamped to 0-100 and rounded to nearest: the one conversion every opacity uses. */
+static inline uint8_t lumim_percent_opa(int32_t percent)   // namecheck: ok lumim_ is this header's prefix
+{
+    return (uint8_t) (((percent < 0 ? 0 : percent > 100 ? 100 : percent) * 255 + 50) / 100);
+}
+
 /* The pixels of a `width` x `height` part of a screen, each side at most 65535: unsigned 32 bits, no int64 (FMT-30). */
 static inline uint32_t lumim_area_px(uint32_t width, uint32_t height)   // namecheck: ok lumim_ is this header's prefix
 {

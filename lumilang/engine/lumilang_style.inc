@@ -109,13 +109,6 @@ static inline __attribute__((always_inline)) void apply_gradient_read(ctx_t *c, 
     if (lumiv_ok(patched_in(c, st, when, LUMIK_GRADIENT_TO))) ramp_take(c, st, when, ramp);
 }
 
-/* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */
-static lv_opa_t opa_of_percent(int32_t pct)
-{
-    return (lv_opa_t) (((pct < 0 ? 0 : pct > 100 ? 100 : pct) * 255 + 50) / 100);
-}
-
-
 /* apply_styles()'s value for paint key `key`: the last class of `node` stating it, patched for the size classes. */
 /* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES) */
 static lumiv_t class_paint_key(ctx_t *context, lumiv_t node, int key)

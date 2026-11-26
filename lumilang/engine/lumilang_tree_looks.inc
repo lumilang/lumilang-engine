@@ -333,7 +333,7 @@ static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
 static lv_opa_t tlook_stated_opacity(ctx_t *c, lumiv_t node)
 {
     lumiv_t opacity = tree_key(c, node, LUMIK_OPACITY);
-    return lumiv_ok(opacity) ? opa_of_percent(lumiv_int(opacity, 100)) : LV_OPA_COVER;
+    return lumiv_ok(opacity) ? lumim_percent_opa(lumiv_int(opacity, 100)) : LV_OPA_COVER;
 }
 
 /* The scale look an image record shows, of LV_SCALE_NONE: none when it has none. */
