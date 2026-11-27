@@ -1315,7 +1315,8 @@ A server that owns the panel's look publishes one retained message on
 `dn/lumilang/theme` (lumilang-remote). Every key is optional:
 
 ```json
-{ "seed": "#03a9f4", "mode": "dark", "colors": { "bg": "#111111", "muted": "#9b9b9b", "shade": "#926bc7" } }
+{ "seed": "#03a9f4", "mode": "dark", "colors": { "bg": "#111111", "muted": "#9b9b9b", "shade": "#926bc7" },
+  "sun": { "rise": "06:12", "set": "17:48" } }
 ```
 
 `seed` replaces the panel's own, `mode` is `dark`, `light` or `night`, and
@@ -1329,7 +1330,11 @@ panel stays `light`: it ignores a `dark` or `night` mode (UI-97). The
 screen redraws in place and at once, no widget built and no layout run, unless two tokens
 that shared a colour now differ or the screen draws a hex literal; then the
 retained document is built again. A cleared retain restores the panel's own
-theme. The panel answers on `up/lumilang/theme`, retained:
+theme. `sun` is today's sunrise and sunset in the panel's local time, read only while the person
+chose the sun on the panel's own settings, where they also pick its look and Light, Dark or a schedule
+(UI-194): a mode picked there holds over the server's, the server's `colors` then apply only while the
+panel shows the mode the server named, and `ignored` names that mode while it does not.
+The panel answers on `up/lumilang/theme`, retained:
 
 ```json
 { "theme": "hearth-dark", "contract": { "name": "display-fleet-panel", "version": 2 },
