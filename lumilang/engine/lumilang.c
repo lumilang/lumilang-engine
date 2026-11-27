@@ -32,6 +32,7 @@
 #include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_tree_layout.inc */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
+#include "color_fill_rgb565.h"   /* the RGB565 colour fill LVGL shares: lumilang_poly_raster.inc rast_span_565() */
 
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
