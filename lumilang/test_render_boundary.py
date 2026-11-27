@@ -274,8 +274,9 @@ RENDERER = [
     "lumilang/include/lumilang_dump.h",
     "lumilang/include/lumilang_fonts.h",
     "lumilang/engine/theme/lumilang_fonts.c",
-    # LVGL's draw-sw RGB565 loops on the esp32s3's vector unit, which lumilang's spans call too (UI-95): below the
-    # renderer's drawing, through LVGL's own LV_DRAW_SW_ASM_CUSTOM hooks.
+    # The RGB565 colour fill LVGL's fills and lumilang's spans both compile, and LVGL's draw-sw RGB565 loops on the
+    # esp32s3's vector unit (UI-95): below the renderer's drawing, through LVGL's own LV_DRAW_SW_ASM_CUSTOM hooks.
+    "panel/main/lvhook/color_fill_rgb565.h",
     "panel/main/lvhook/lv_blend_pie.c",
     "panel/main/lvhook/lv_blend_pie.h",
     # --density 2's LVGL theme (lumilang.h's LUMILANG_DENSITY): lumilang_fonts.c's

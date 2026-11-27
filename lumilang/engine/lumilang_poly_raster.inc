@@ -282,6 +282,7 @@ typedef struct {
     lv_area_t clip;
     lv_color_t color;
     uint16_t c16;     /* the colour as RGB565 */
+    uint16_t colour_stored;   /* c16 as the buffer holds it: byte-swapped on a byte-swapped panel */
     lv_opa_t opa;     /* the shape's own `opacity`, over every pixel's coverage */
     int32_t bpp;      /* 0: through rast_span_slow(), with no buffer to write or under a rounded clip */
     bool whole;       /* a 1-bit panel's: a pixel is the shape's when its centre is inside, no coverage (UI-96) */
@@ -323,40 +324,13 @@ static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a) { retur
 
 typedef uint32_t __attribute__((may_alias)) rast_u32_t;
 
-/* An esp32s3 mixes a span 8 pixels a step (lvhook/lv_blend_pie.c) where that pays; an edge's short span, never. */
-static inline __attribute__((always_inline)) bool rast_pie(uint16_t *p, int32_t n, uint16_t c, lv_opa_t a, bool swap)
-{
-#if CONFIG_IDF_TARGET_ESP32S3
-    return n >= 16 && (a < LV_OPA_MAX || n >= 64) && !swap && lv_blend_pie_row(p, n, c, a);
-#else
-    (void) p; (void) n; (void) c; (void) a; (void) swap;
-    return false;
-#endif
-}
-
+/* A span through the one RGB565 colour fill LVGL's fills use too (lvhook/color_fill_rgb565.h), inlined here so the
+ * rasteriser's calls keep their registers. */
 /* @cost O(w) per span; w <= 800 px */
-static void rast_span_565(uint8_t *row, int32_t n, uint16_t c, lv_opa_t a, bool swap)
+static void rast_span_565(uint8_t *row, int32_t count, uint16_t colour, lv_opa_t opacity, bool swapped)   // namecheck: ok rast_, the rasteriser part every span writer here carries
 {
-    uint16_t *p = (uint16_t *) row;
-    PIXEL_METER_SPAN(n);
-    if (rast_pie(p, n, c, a, swap)) return;
-    if (a >= LV_OPA_MAX) {
-        uint16_t cs = swap ? (uint16_t) ((c >> 8) | (c << 8)) : c;
-        if (n > 0 && ((uintptr_t) p & 2)) { *p++ = cs; n--; }   /* a 32-bit store needs a 4-byte address */
-        rast_u32_t *q = (rast_u32_t *) p, c2 = cs | (uint32_t) cs << 16;   /* two pixels a store */
-        for (int32_t i = 0; i < n >> 1; i++) q[i] = c2;
-        if (n & 1) p[n - 1] = cs;
-        return;
-    }
-    uint32_t f = rast_spread(c), m = ((uint32_t) a + 4) >> 3;   /* the span's colour and weight, once */
-    if (!swap) {   /* an edge's pixels, most of all: no byte order to test a pixel */
-        for (int32_t i = 0; i < n; i++) p[i] = rast_mix_spread(f, p[i], m, 0);
-        return;
-    }
-    for (int32_t i = 0; i < n; i++) {
-        uint16_t v = rast_mix_spread(f, (uint16_t) ((p[i] >> 8) | (p[i] << 8)), m, 0);
-        p[i] = (uint16_t) ((v >> 8) | (v << 8));
-    }
+    PIXEL_METER_SPAN(count);
+    color_fill_rgb565((uint16_t *) row, count, 1, 0, colour, opacity, swapped, false);
 }
 
 static inline uint8_t rast_mix8(uint8_t f, uint8_t b, lv_opa_t a)
@@ -483,12 +457,12 @@ static inline __attribute__((always_inline)) void rast_span_plain(const rast_tar
     if (a <= LV_OPA_MIN) return;
     uint16_t *pixels = t->row565 + x;
     bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
-    if (n >= 16 || swap || a < LV_OPA_MAX) {   /* as rast_span_565() writes it: a byte-swapped panel's pixels too, and every mix */
+    if (n >= 16 || a < LV_OPA_MAX) {   /* as rast_span_565() writes it: every mix, and a long run */
         rast_span_565((uint8_t *) pixels, n, t->c16, a, swap);
         return;
     }
     PIXEL_METER_SPAN(n);
-    for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = t->c16;
+    for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = t->colour_stored;   /* a short opaque span, either byte order */
 }
 
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
@@ -540,6 +514,7 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
     t->stride = (int32_t) draw_buffer->header.stride;
     t->bpp = lv_color_format_get_size(t->cf);
     t->c16 = lv_color_to_u16(t->color);
+    t->colour_stored = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED ? lv_color_swap_16(t->c16) : t->c16;
     if (!draw_buffer->data) return false;   /* lv_draw_buf_goto_xy() without its checks: no palette to skip */
     t->base = draw_buffer->data + (size_t) (t->clip.y1 - layer->buf_area.y1) * t->stride + (size_t) (t->clip.x1 - layer->buf_area.x1) * t->bpp;
     return true;
