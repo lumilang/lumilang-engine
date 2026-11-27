@@ -369,6 +369,7 @@ DOUBLE = [
     "panel/test/test_panel_keys.c",  # HW-144: the tick panel_keys.c reads, stubbed, so a key press runs with no LVGL
     "panel/test/keys_shim/lvgl.h",  # HW-144: the three LVGL names panel_keys.c's headers need, declared for that test alone
     "panel/test/blend_floor.c",  # UI-190: the four LVGL names the cut blend kernels read, declared so they build on the host alone
+    "panel/test/test_control_health.c",  # DEV-12: the LVGL pool figures ctrl_health() reads, faked so the cut builds on the host alone
 ]
 
 # 4. Generated and vendored. Detected rather than listed where it can be:
