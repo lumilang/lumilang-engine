@@ -31,6 +31,24 @@ typedef struct { lv_color_t to; uint8_t direction; } ramp_t;
 
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
+#if CONFIG_IDF_TARGET_ESP32S3
+#include "pixel_kernels.h"
+#define PAINT_BLEND_VECTOR 1   /* esp32s3: a covered row is mixed on the PIE unit (pixel_blend_cover_pie) from a row placed to the layer's alignment */
+#ifndef PAINT_BLEND_VECTOR_MIN
+#define PAINT_BLEND_VECTOR_MIN 24   /* the shortest row the vectors take: the glass crossover at every head phase (DEC-346) */
+#endif
+#define PAINT_BLEND_VECTOR_COVER 1   /* a byte of coverage a pixel, after the row */
+#define PAINT_WHOLE_RUN 16   /* an opaque made row's fully covered run this long is made straight into the layer, not blended */
+#define PAINT_BLEND_VECTOR_PAD 48    /* the row and the coverage each placed within 16 bytes of their buffer's start */
+/* paint_blend_vector's placement: the row's start rounded up to 16 B (15), its phase (14), the coverage rounded up to 8 B (7) and its phase (7). */
+_Static_assert(PAINT_BLEND_VECTOR_PAD >= 15 + 14 + 7 + 7, "the row buffer's pad holds the placement");
+_Static_assert(PAINT_BLEND_VECTOR_MIN >= 15, "a row the vectors take has a whole group of 8 after its head");
+#else
+#define PAINT_BLEND_VECTOR 0
+#define PAINT_BLEND_VECTOR_MIN 0
+#define PAINT_BLEND_VECTOR_COVER 0
+#define PAINT_BLEND_VECTOR_PAD 0
+#endif
 #include "paint_meter.h"
 #ifdef LUMILANG_PAINT_CHECK
 #include <assert.h>
@@ -74,15 +92,24 @@ static inline __attribute__((always_inline)) uint32_t paint_mix_high(uint32_t ad
     return (sum * 0x10001U) & 0xFFFF0000U;
 }
 
+/* A row's ordered thresholds by column phase from column `x` (the middle of a level when not `ordered`), times 0x200801: each RGB565
+ * channel's add in the spread form, as every mix below takes it. */
+/* @cost O(1) per row */
+static inline __attribute__((always_inline)) void paint_row_thresholds(uint32_t out[4], int32_t x, int32_t y, bool ordered)
+{
+    for (int32_t phase = 0; phase < 4; phase++) out[phase] = (ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u) * 0x200801U;
+}
+
 /* Four colours repeating, `count` pixels at `weight` / 32 of them. */
 /* @cost O(count) per call; count <= 800; a few steps a row for the weighed colours */
 __attribute__((noinline)) static void paint_blend_four(uint16_t *destination, const uint16_t *fresh, int32_t first, int32_t count, uint32_t weight, bool ordered, int32_t x, int32_t y)
 {
     const uint32_t rest = 32 - weight;
     uint32_t added[4];   /* pixel `index`'s weighed colour and threshold is added[index & 3] */
+    paint_row_thresholds(added, x, y, ordered);
     for (int32_t phase = 0; phase < 4; phase++) {
-        const uint32_t colour = fresh[(first + phase) & 3], threshold = ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u;
-        added[phase] = ((colour | colour << 16) & RAST_SPREAD) * weight + threshold * 0x200801U;
+        const uint32_t colour = fresh[(first + phase) & 3];
+        added[phase] += ((colour | colour << 16) & RAST_SPREAD) * weight;
     }
     int32_t index = 0;
     if (count > 0 && ((uintptr_t) destination & 2U)) {   /* the words below are whole */
@@ -171,7 +198,7 @@ __attribute__((noinline)) static void paint_blend_row(uint16_t *destination, con
 {
     const uint32_t rest = 32 - weight;
     uint32_t thresholds[4];   /* pixel `index`'s threshold, over the weighed colour, is thresholds[index & 3] */
-    for (int32_t phase = 0; phase < 4; phase++) thresholds[phase] = (ordered ? PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u : 16u) * 0x200801U;
+    paint_row_thresholds(thresholds, x, y, ordered);
     int32_t index = 0;
     if (count > 0 && ((uintptr_t) destination & 2U)) {   /* the words below are whole */
         const uint32_t colour = fresh[0];
@@ -213,11 +240,11 @@ static inline __attribute__((always_inline)) uint16_t paint_mix_covered(uint32_t
 
 /* Each pixel at its coverage under the opacity, dithered by its column's ordered threshold. */
 /* @cost O(count) per call; count <= 800 */
-static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
+static inline __attribute__((always_inline)) void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
                                 lv_opa_t opacity, int32_t x, int32_t y, const uint32_t *phases)
 {
     uint32_t rotated[4];   /* the dither of pixel `index` is rotated[index & 3] */
-    for (int32_t phase = 0; phase < 4; phase++) rotated[phase] = (PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u) * 0x200801U;
+    paint_row_thresholds(rotated, x, y, true);
     if (repeat == 3) {   /* four colours repeating: the spread forms made once */
         for (int32_t index = 0; index < count; index++) {
             const lv_opa_t alpha = LV_OPA_MIX2(cover[index], opacity);
@@ -240,8 +267,8 @@ static void paint_blend_covered(uint16_t *destination, const uint16_t *fresh, in
 static void paint_blend_swapped(uint16_t *destination, const uint16_t *fresh, int32_t repeat, int32_t first, const lv_opa_t *cover, int32_t count,
                                 lv_opa_t opacity, bool ordered, int32_t x, int32_t y)
 {
-    uint32_t dither[4] = { 16U * 0x200801U, 16U * 0x200801U, 16U * 0x200801U, 16U * 0x200801U };   /* the row's threshold at each column phase: the middle of a level, as the plain rows, or ordered */
-    for (int32_t phase = 0; (cover || ordered) && phase < 4; phase++) dither[phase] = (PAINT_BAYER[((y & 3) << 2) + phase] * 2u + 1u) * 0x200801U;
+    uint32_t dither[4];   /* the row's threshold at each column phase: the middle of a level, as the plain rows, or ordered */
+    paint_row_thresholds(dither, 0, y, cover || ordered);
     for (int32_t index = 0; index < count; index++) {
         lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
         if (alpha <= LV_OPA_MIN) continue;
@@ -286,6 +313,107 @@ static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const lv_are
     }
     lv_free(pixels);
 }
+
+#if PAINT_BLEND_VECTOR
+/* `count` >= 8, past any head (paint_blend_vector takes PAINT_BLEND_VECTOR_MIN or more). `pixels` and `covers` placed to `destination`'s 16-byte phase: the head up to its boundary and the tail by paint_blend_covered, the
+ * groups of 8 between on the PIE unit, which computes paint_mix_covered exactly (panel/test/blend_cost holds them equal). */
+/* @cost O(count) per row; count <= 800 */
+static __attribute__((noinline)) void paint_blend_placed(uint16_t *destination, const uint16_t *pixels, const lv_opa_t *covers, int32_t count, lv_opa_t opacity,
+                                                         int32_t x, int32_t y)
+{
+    const int32_t head = (int32_t) ((-(uintptr_t) destination & 15) >> 1), groups = (count - head) >> 3, done = head + groups * 8;
+    uint16_t lanes[32] __attribute__((aligned(16)));   /* red, green and blue dither and the opacity, 8 lanes each */
+    uint32_t rotated[4];
+    paint_row_thresholds(rotated, x + head, y, true);
+    for (int32_t lane = 0; lane < 8; lane++) {
+        const uint16_t level = (uint8_t) rotated[lane & 3];   /* the threshold itself is the low byte */
+        lanes[lane] = (uint16_t) (level * 32);   /* red sits at bit 11: its sum is 32 times the others' */
+        lanes[8 + lane] = lanes[16 + lane] = level;
+        lanes[24 + lane] = opacity;
+    }
+    paint_blend(destination, pixels, -1, 0, covers, head, opacity, false, true, x, y);
+    pixel_blend_cover_pie(destination + head, pixels + head, covers + head, (uint32_t) groups, lanes);
+    paint_blend(destination + done, pixels + done, -1, 0, covers + done, count - done, opacity, false, true, x + done, y);
+}
+
+/* A covered row the vectors take: where it is and what is made into it. */
+typedef struct {
+    paint_frame_t *frame;
+    const lv_area_t *box;
+    int32_t x, y;
+    uint16_t *destination, *whole;   /* the layer's row; the draw's row buffer (paint_scratch_rows) */
+    const lv_opa_t *cover;
+    const uint16_t *four;            /* four colours by column phase, or NULL: the row is made */
+    lv_opa_t opacity;
+} paint_vector_row_t;
+
+/* Pixels `at` .. `at + count` of the row, made into the row buffer placed to the destination's 16-byte phase with their coverage, and
+ * blended: on the PIE unit from PAINT_BLEND_VECTOR_MIN px, else by paint_blend. */
+/* @cost O(count) per call; count <= 800 */
+static __attribute__((noinline)) void paint_blend_span(const paint_vector_row_t *row, int32_t at, int32_t count)
+{
+    uint16_t *destination = row->destination + at;
+    const int32_t x = row->x + at, column = x - row->box->x1;
+    const uintptr_t phase = ((uintptr_t) destination & 15) >> 1, head = (-(uintptr_t) destination & 15) >> 1;
+    uint16_t *pixels = (uint16_t *) (((uintptr_t) row->whole + 15) & ~(uintptr_t) 15) + phase;
+    uint8_t *covers = (uint8_t *) (((uintptr_t) (pixels + count) + 7) & ~(uintptr_t) 7) + ((8 - head) & 7);
+    if (row->four) paint_fill_phases(pixels, count, column, row->four);   /* four colours repeating by column phase */
+    else paint_row(row->frame, column, row->y - row->box->y1, count, pixels);
+    if (count < PAINT_BLEND_VECTOR_MIN) {
+        paint_blend(destination, pixels, -1, 0, row->cover + at, count, row->opacity, false, true, x, row->y);
+        return;
+    }
+    memcpy(covers, row->cover + at, (size_t) count);
+    paint_blend_placed(destination, pixels, covers, count, row->opacity, x, row->y);
+}
+
+/* The fully covered run of a corner mask's row, `*first` .. `*last`; both `count` when it is shorter than PAINT_WHOLE_RUN. */
+/* @cost O(count) per row; count <= 800 */
+static inline void paint_row_inside(const lv_opa_t *cover, int32_t count, int32_t *first, int32_t *last)
+{
+    int32_t from = 0, to = count;
+    while (from < count && cover[from] != LV_OPA_COVER) from++;
+    while (to > from && cover[to - 1] != LV_OPA_COVER) to--;
+    *first = to - from < PAINT_WHOLE_RUN ? count : from;
+    *last = to - from < PAINT_WHOLE_RUN ? count : to;
+}
+
+/* Whether a made row writes its fully covered pixels whole: opaque, and not a glow's, whose cover is not one run. */
+static inline bool paint_row_writes_whole(const paint_frame_t *frame, const uint16_t *four, lv_opa_t opacity)
+{
+    return !four && LV_OPA_MIX2(LV_OPA_COVER, opacity) >= LV_OPA_MAX && !frame->recipe->light.glow;
+}
+
+/* A covered row of PAINT_BLEND_VECTOR_MIN px or more of a draw whose rows take the vectors (paint_scratch_rows), through paint_blend_span.
+ * The cover is one corner mask's (as paint_row_rounded takes it), so an opaque made row's fully covered run between its edges is made
+ * straight into the layer, as the blend would write it, and only the edges are blended. */
+/* @cost O(count) per row; count <= 800 */
+static __attribute__((noinline)) void paint_blend_vector(paint_frame_t *frame, const lv_area_t *box, int32_t y, int32_t x, int32_t count, uint16_t *destination,
+                               const lv_opa_t *cover, lv_opa_t opacity, uint16_t *whole, const uint16_t *four)
+{
+    const paint_vector_row_t row = { frame, box, x, y, destination, whole, cover, four, opacity };
+    int32_t first = count, last = count;   /* the run made straight: none unless an opaque made row has one */
+    if (paint_row_writes_whole(frame, four, opacity)) paint_row_inside(cover, count, &first, &last);
+    if (first) paint_blend_span(&row, 0, first);
+    if (last > first) paint_row(frame, x + first - box->x1, y - box->y1, last - first, destination + first);
+    if (count > last) paint_blend_span(&row, last, count - last);
+}
+
+/* Whether the row went to the vectors: the draw's rows take them (decided once a draw), the row is covered and long enough. A refused row
+ * costs these tests, not a call. */
+/* @cost O(count) per row; count <= 800 */
+static inline bool paint_vector_row(paint_frame_t *frame, const lv_area_t *box, int32_t y, int32_t x, int32_t count, uint16_t *destination,
+                                    const lv_opa_t *cover, lv_opa_t opacity, uint16_t *whole, const uint16_t *four)
+{
+    if (!frame->vector_rows || !cover || count < PAINT_BLEND_VECTOR_MIN) return false;
+    paint_blend_vector(frame, box, y, x, count, destination, cover, opacity, whole, four);
+    return true;
+}
+#endif
+
+#if !PAINT_BLEND_VECTOR
+#define paint_vector_row(frame, box, y, x, count, destination, cover, opacity, whole, four) false
+#endif
 
 /* A row that is not written whole: made (all at once into the draw's row buffer `whole`, else a chunk at a time) and blended
  * into `destination` at its coverage and the opacity. */
@@ -341,10 +469,8 @@ static __attribute__((noinline)) void paint_row_rounded(uint16_t *destination, c
     while (first < count && cover[first] != LV_OPA_COVER) first++;
     while (last > first && cover[last - 1] != LV_OPA_COVER) last--;
     uint32_t phases[4], rotated[4];   /* pixel `index`'s colour and dither are phases[index & 3], rotated[index & 3] */
-    for (int32_t phase = 0; phase < 4; phase++) {
-        phases[phase] = rast_spread(four[(column + phase) & 3]);
-        rotated[phase] = (PAINT_BAYER[((y & 3) << 2) + ((x + phase) & 3)] * 2u + 1u) * 0x200801U;
-    }
+    paint_row_thresholds(rotated, x, y, true);
+    for (int32_t phase = 0; phase < 4; phase++) phases[phase] = rast_spread(four[(column + phase) & 3]);
     paint_cover_run(destination, four, phases, rotated, cover, opacity, 0, first, column);
     if (first < last) paint_fill_phases(destination + first, last - first, column + first, four);
     paint_cover_run(destination, four, phases, rotated, cover, opacity, last, count, column);
@@ -374,6 +500,7 @@ static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, 
         paint_row_rounded(destination, four, x - box->x1, cover, count, opacity, x, y);
         return;
     }
+    if (paint_vector_row(frame, box, y, x, count, destination, cover, opacity, whole, four)) return;   /* esp32s3: on the PIE unit */
     if (kept || four) {   /* the whole row is there already: kept, or four colours by column phase */
         paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, frame->recipe->flags & PAINT_DITHER, x, y);
         return;
@@ -478,26 +605,40 @@ static void paint_scratch_tables(paint_scratch_t *scratch, paint_frame_t *frame,
         paint_radial_open(frame, scratch->radial, first_root, roots, x1, y1, x2, y2);
 }
 
+/* esp32s3, decided once a draw: its rows take the vectors when some row is covered (a corner mask, a glow) and wide enough, and is blended
+ * or made along the row (an opaque flat fill's covered rows are paint_row_rounded's); only then the row buffer has their room. */
+/* @cost O(1) per draw */
+static inline bool paint_rows_vector(const paint_recipe_t *recipe, bool direct, bool covered, bool glow, int32_t full_count, lv_opa_t blend)
+{
+    return PAINT_BLEND_VECTOR && direct && covered && full_count >= PAINT_BLEND_VECTOR_MIN && (blend < LV_OPA_MAX || glow || (recipe->ramp | recipe->mark | recipe->grain));
+}
+
 /* The rows the draw makes at once: the kept row(s) of a ramp across, or the row of a blended draw. */
 /* @cost O(1) per draw */
-static void paint_scratch_rows(paint_scratch_t *scratch, const paint_recipe_t *recipe, bool direct, int32_t full_count, lv_opa_t blend)
+static __attribute__((noinline)) void paint_scratch_rows(paint_scratch_t *scratch, paint_frame_t *frame, const paint_recipe_t *recipe, bool direct, int32_t full_count, lv_opa_t blend,
+                               bool covered)
 {
     const bool repeats = direct && !scratch->glow && paint_row_repeats(recipe);   /* a glow's rows differ in extent */
     scratch->kept_all = repeats && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));   /* all four rows, made once a draw */
     if (repeats) scratch->kept = lv_malloc((size_t) full_count * sizeof *scratch->kept * (scratch->kept_all ? 4u : 1u));
-    if (direct && !scratch->kept && (blend < LV_OPA_MAX || scratch->glow)) scratch->whole = lv_malloc((size_t) full_count * sizeof *scratch->whole);   /* a blended row made at once */
+    const bool vector = paint_rows_vector(recipe, direct, covered, scratch->glow, full_count, blend);
+    if (direct && !scratch->kept && (blend < LV_OPA_MAX || scratch->glow || vector))   /* a blended row made at once */
+        scratch->whole = lv_malloc((size_t) full_count * (sizeof *scratch->whole + (size_t) vector * PAINT_BLEND_VECTOR_COVER) + (size_t) vector * PAINT_BLEND_VECTOR_PAD);
+    frame->vector_rows = vector && scratch->whole;
 }
 
 /* Takes what the draw needs; `*blend` is the opacity its blended rows mix under (paint_cover_opacity of the coverage row it got). */
 /* @cost O(roots) per draw */
 static void paint_scratch_open(paint_scratch_t *scratch, paint_frame_t *frame, const paint_recipe_t *recipe, const rast_target_t *target, const lv_area_t *box,
-                               bool direct, lv_opa_t opacity, lv_opa_t *blend)
+                               bool direct, bool masked, lv_opa_t opacity, lv_opa_t *blend)
 {
     const int32_t full_count = target->clip.x2 - target->clip.x1 + 1;
     memset(scratch, 0, sizeof *scratch);
     scratch->glow = recipe->light.glow ? lv_malloc((size_t) full_count) : NULL;
     *blend = paint_cover_opacity(recipe, scratch->glow, opacity);
-    paint_scratch_rows(scratch, recipe, direct, full_count, *blend);
+    /* a row has a cover only under a corner mask or a glow (paint_row_cover); a byte-swapped panel's rows are mixed one by one */
+    const bool covered = (masked || scratch->glow) && target->cf != LV_COLOR_FORMAT_RGB565_SWAPPED;
+    paint_scratch_rows(scratch, frame, recipe, direct, full_count, *blend, covered);
     const bool radial = recipe->ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
     if (radial || recipe->grain) paint_scratch_tables(scratch, frame, target, box, radial);
 }
@@ -531,7 +672,7 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
         if (full_count < PAINT_LEVEL_MIN && recipe.grain) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
         lv_opa_t blend;
-        paint_scratch_open(&scratch, &frame, &recipe, &target, ramp, direct, opacity, &blend);
+        paint_scratch_open(&scratch, &frame, &recipe, &target, ramp, direct, clip != NULL, opacity, &blend);
         int32_t rows = paint_rows(layer, &frame, &target, ramp, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend);
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
         if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */

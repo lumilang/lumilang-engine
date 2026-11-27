@@ -85,6 +85,7 @@ typedef struct {
 #endif
     bool linear_row;                  /* a ramp across with no grain or ink: paint_linear_row's, not the chunked row's */
     int32_t radial_box[4];            /* the box columns and rows the table was sized for: x1, y1, x2, y2 */
+    bool vector_rows;                 /* esp32s3: this draw's covered rows take the PIE body; its row buffer has room to place them */
 } paint_frame_t;
 #define PAINT_LEVEL_NONE (-1)
 #define PAINT_LEVEL_OFF (-2)
