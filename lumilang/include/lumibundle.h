@@ -36,6 +36,7 @@ typedef enum {
     LUMIBUNDLE_ROLE_MANIFEST = 1, LUMIBUNDLE_ROLE_DOCUMENT = 2, LUMIBUNDLE_ROLE_STATE = 3, LUMIBUNDLE_ROLE_BINDINGS = 4,
     LUMIBUNDLE_ROLE_IMAGE = 5, LUMIBUNDLE_ROLE_THEME = 6, LUMIBUNDLE_ROLE_NOTES = 7,
     LUMIBUNDLE_ROLE_INDEX = 8, LUMIBUNDLE_ROLE_FRAGMENT = 9,   /* a split document's doc/index and pieces (lumilazy.h) */
+    LUMIBUNDLE_ROLE_SCRIPT = 10,                            /* a Python app's script (PLG-126) */
 } lumibundle_role_t;
 
 /* What the platform lends: sha256 over one span, and a zlib-wrapped deflate decoder (NULL: such entries answer
