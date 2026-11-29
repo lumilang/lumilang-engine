@@ -79,8 +79,8 @@ static int tree_bound_height(ctx_t *context, tree_node_t *record, lumiv_t node, 
 
 /* ---------------------------------------------------------------------------------------------------- a picture -- */
 
-/* A patched `src` naming a static icon fades through to it as an object's picture does (trig_swap_image()): out, the
- * picture lands, back in; a fade in flight takes the new picture as its target. False: no fade, the caller cuts. */
+/* A patched `src` naming a static icon fades through to it: out, the picture lands, back in; a fade in flight takes
+ * the new picture as its target. False: no fade, the caller cuts. */
 /* @cost O(swaps + len + nodes x areas x areas + bytes) per call; swaps <= TREE_LOOK_SWAPS, as trig_swap_pic and tlook_swap_frame */
 static bool tree_picture_swap(ctx_t *context, tree_node_t *record, const char *name, unsigned bytes)
 {
@@ -117,8 +117,8 @@ static bool tree_icon_hold(lumilang_icon_t held)
     return slot != NULL;
 }
 
-/* An image record with no picture shows its `alt` as the object's placeholder does (image_placeholder()): the box
- * filled with `surface-2`, the text kept on the record for the caption tree_draw_alt() draws. Refused: no room for it. */
+/* An image record with no picture shows its `alt`: the box filled with `surface-2`, the text kept on the record for
+ * the caption tree_draw_alt() draws. Refused: no room for it. */
 /* @cost O(len + reasons x len) per call; len <= IMAGE_ALT_MAX; a refusal counted as tree_refused */
 static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
@@ -143,7 +143,7 @@ static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t nod
     return TB_PAINT;
 }
 
-/* A picture arrived where the placeholder stood: its caption and fill go, as image_attach() cleans the object. */
+/* A picture arrived where the placeholder stood: its caption and fill go. */
 static void tree_placeholder_drop(tree_node_t *record)
 {
     if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) return;
@@ -172,8 +172,8 @@ static image_slot_t *tree_slot_of(uint16_t at)
     return slot;
 }
 
-/* Record `at`'s slot names link `src`, as image_slot_set() names an object's: the same link keeps it, another takes
- * its id, `src` NULL drops it. False: no memory for it. */
+/* Record `at`'s slot names link `src`: the same link keeps it, another takes its id, `src` NULL drops it. False: no
+ * memory for it. */
 /* @cost O(slots + length) per call; as tree_slot_of and image_slot_drop */
 static bool tree_slot_set(uint16_t at, const char *src, unsigned length)
 {
@@ -213,7 +213,7 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
 {
     lumilang_icon_t held = 0;
     const lv_image_dsc_t *picture = name ? image_icon(name, bytes, &held) : NULL;
-    if (!build && picture == tree_picture_of(record)) {
+    if (!build && picture == tree_picture_of(record) && (picture || (record_get_press_kind(record) & TREE_IMAGE_CAPTION))) {
         if (held) icon_release(held);
         return 0;
     }
@@ -235,13 +235,14 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
     return TB_PAINT;
 }
 
-/* A record's inline picture let go of: its entry taken out of the list, the block released when no other image
- * shows it. */
+/* A record's block picture, inline or a frame, let go of: its entry taken out of the list, the block released when no
+ * other image shows it. The record keeps no pointer to it, which a fade would draw freed. @req UI-60 */
 /* @cost O(blocks) per call; as tree_block_of */
-static void tree_block_drop(const tree_node_t *record)
+static void tree_block_drop(tree_node_t *record)
 {
     int at = tree_block_of(record);
     if (at < 0) return;
+    record_set_picture(record, NULL);
     image_block_t *block = s_tree.blocks[at];
     s_tree.blocks[at] = s_tree.blocks[--s_tree.n_blocks];
     if (!tree_block_in(block, 0, s_tree.n_blocks)) image_block_release(block);
@@ -266,9 +267,9 @@ static bool tree_block_put(tree_node_t *record, int at, image_block_t *block)
     return true;
 }
 
-/* An inline `{"data"}` picture as a record's, decoded by image_inline_held() as the objects decode it, once a tree:
- * an image whose data another of the tree's images shows takes that block. The tree holds a block until it goes or
- * no image shows it. Data the objects refuse shows their placeholder (image_attach()); refused: no room. */
+/* An inline `{"data"}` picture as a record's, decoded by image_inline_held() once a tree: an image whose data another
+ * of the tree's images shows takes that block. The tree holds a block until it goes or no image shows it. Data it
+ * refuses shows the placeholder; refused: no room. */
 /* @cost O(blocks + len + reasons x len) per read; as tree_block_of, image_inline_held and tree_placeholder_put */
 static int tree_picture_inline(ctx_t *context, tree_node_t *record, lumiv_t node, lumiv_t value, bool build)
 {
@@ -366,7 +367,6 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     if (record && blk && blk == frame) {
         if (image_frame_back(blk, bytes, &same) && !same) {
             tree_block_drop(record);
-            record_set_picture(record, NULL);
             record_set_background(record, token_by_id(LUMIVV_SURFACE_2));
             record_set_background_opacity(record, LV_OPA_COVER);
         }
