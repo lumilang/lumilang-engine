@@ -153,7 +153,10 @@ static bool python_dev_load(const char *document, const char *state, char *why, 
     char *before_state = before ? python_doc_text(s_state_owned, CAP_PYTHON_DEV_STATE_MAX) : NULL;
     lumilang_report_t report;
     memset(&report, 0, sizeof report);
+    uint64_t fingerprint_up = s_doc_fingerprint;
+    s_doc_fingerprint = 0;   /* built anew, never patched: a patch keeps what lumilang.set() and taps wrote */
     lumilang_err_t loaded = lumilang_load(document, state, &report);
+    if (loaded != LUMILANG_OK) s_doc_fingerprint = fingerprint_up;
     bool strict = loaded == LUMILANG_OK && !report.unknown_types && !report.ignored_props;
     if (loaded != LUMILANG_OK && report.err_line)
         snprintf(why, room, "lumilang_load refused it (%s) at line %d, column %d", lumilang_err_name(loaded), report.err_line, report.err_col);
