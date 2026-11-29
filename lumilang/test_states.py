@@ -9,7 +9,9 @@ look's values, so the look is exactly its body and nothing else;
 a pressed body beats a later class's base; a release eases back over press_up
 and is settled by 200 ms. DIFFERENT checks keep SAME from passing on a renderer
 that ignores the looks. Entries layer in list order: checked, pressed, disabled
-here, so disabled wins over pressed and pressed over checked. Needs `python3 lumilang/render_harness/build.py`.
+here, so disabled wins over pressed and pressed over checked. A class picked by
+state is patched into a fresh build's picture, beside a look too.
+Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
 import hashlib
@@ -136,6 +138,21 @@ def main():
         same(render(tmp, f"fill-{to}", picked, "--state", str(tmp / f"fill-{to}.json")),
              render(tmp, f"fill-{to}-fresh", picked, "--state", str(tmp / f"fill-{to}-fresh.json")),
              f"a state that picks {what} after a ramp draws as a fresh build of it")
+
+    # A colour only the picked class states takes the full re-read, here beside another class's look.
+    base = {"background-color": "surface-2", "while": [{"state": "pressed", "background-color": "surface-3"}]}
+    looked = doc(base, node={"class": ["key", "{on == 1 ? 'lit' : ''}"]})
+    looked["classes"]["lit"] = {"background-color": "accent", "color": "on-accent"}
+    for on in (0, 1):
+        (tmp / f"pick-to-{on}.json").write_text(json.dumps([{"on": 1 - on}, {"on": on}]))
+    for touch, argv in (("at rest", ()), ("held", ("--press", "k")), ("after a release", ("--press", "k", "--release", "100"))):
+        fresh = {}
+        for on in (0, 1):
+            name = f"pick {touch} {on}".replace(" ", "-")
+            fresh[on] = render(tmp, f"{name}-fresh", looked, "--state", str(tmp / f"{'on' if on else 'off'}.json"), *argv)
+            same(render(tmp, name, looked, "--state", str(tmp / f"pick-to-{on}.json"), "--step-ms", "300", *argv), fresh[on],
+                 f"{touch}, a state that turns the pick to {on} beside a look draws as a fresh build of it")
+        differ(fresh[0], fresh[1], f"{touch}, the picked class changes the picture")
 
     print(f"test_states: {'FAIL' if FAILS else 'ok'} ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0
