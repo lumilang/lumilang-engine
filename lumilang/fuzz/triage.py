@@ -4,7 +4,7 @@
 
     python3 lumilang/fuzz/triage.py TARGET ART_DIR [--out DIR] [--minimise-secs 120]
     python3 lumilang/fuzz/triage.py file DIR... [--unfiled OUT]   every findings.json under DIR..., deduped, filed as issues
-    python3 lumilang/fuzz/triage.py perf CORPUS [--out DIR] [--minimise-secs 120]   the worst documents per counter
+    python3 lumilang/fuzz/triage.py worst CORPUS [--out DIR] [--minimise-secs 120]  perf's worst documents per counter
 
 Each crash-/timeout-/oom-/leak- file in ART_DIR is replayed on TARGET's binary (fuzz_lumilang.py builds it),
 given a signature: its kind, the sanitizer's error type (its numbers dropped) and the first three frames of
@@ -23,10 +23,11 @@ findings.json, and the run fails naming them: `file OUT` files them later.
 A seq finding that broke one of the target's rules (`lumilang-seq: RULE`, CI-35) is signed by its rule and the frames,
 as a crash is. An `estimate` finding (a document costing more than budget_check() charged it, CAP-1) is kept only when
 lumilangcheck accepts it against the 4848S040 manifest; its signature is the counter and the widget kinds the
-minimised document holds, and its issue is labelled `fuzz` and `perf`. `perf` measures every corpus input in a
-process of its own, keeps the TOP worst per counter by count per input byte, minimises the worst (a floor at its
-ratio made a crash, FUZZ_LUMILANG_PERF_FLOOR) and names its hottest engine function: perf.json and perf.md in DIR,
-deduplicated by counter and function. Not filed: a worst case is a ranking, not a defect (CI-33).
+minimised document holds, and its issue is labelled `fuzz` and `perf`. A `perf` crash is triaged as any target's.
+`worst` measures every input of `perf`'s corpus in a process of its own, keeps the TOP worst per counter by count
+per input byte, minimises the worst (a floor at its ratio made a crash, FUZZ_LUMILANG_PERF_FLOOR) and names its
+hottest engine function: perf.json and perf.md in DIR, deduplicated by counter and function. Not filed: a worst
+case is a ranking, not a defect (CI-33).
 """
 import concurrent.futures
 import hashlib
@@ -366,7 +367,7 @@ def main(argv):
         return argv[argv.index(name) + 1] if name in argv else default
     out = Path(opt("--out", art / "triaged"))
     out.mkdir(parents=True, exist_ok=True)
-    if target == "perf":
+    if target == "worst":
         return rank_worst(art, out, int(opt("--minimise-secs", 120)))
     findings = triage(target, art, out, int(opt("--minimise-secs", 120)))
     for f in findings:
