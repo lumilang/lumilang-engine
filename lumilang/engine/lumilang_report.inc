@@ -19,7 +19,7 @@ typedef struct report {
     bool script;           /* its verb goes to a script's on() as well */
     char strings[];
 } report_t;
-#define REPORTS_WAITING_MAX 64   /* one input raises one report a key its `set` writes, LUMILANG_LOCAL_MAX at most; a script's loop of emits ends here */
+#define REPORTS_WAITING_MAX 64   /* one input raises one report a key its `set` writes, LUMILANG_SET_KEYS at most; a script's loop of emits ends here */
 static report_t *s_reports;      /* oldest first */
 static uint8_t s_reports_held;   /* the entry points running that deliver as they return */
 

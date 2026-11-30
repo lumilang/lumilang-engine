@@ -548,8 +548,8 @@ def test_shapes_max(fail):
 
 
 def test_set_keys_max(fail):
-    """FMT-16 - lumilangcheck.js refuses a `set` past the keys the renderer's local store writes in one action."""
-    lumilangcheck_holds_define(fail, "LUMILANG_LOCAL_MAX", "SET_KEYS_MAX")
+    """FMT-16 - lumilangcheck.js refuses a `set` past the keys the renderer writes in one action."""
+    lumilangcheck_holds_define(fail, "LUMILANG_SET_KEYS", "SET_KEYS_MAX")
 
 
 def test_repeat_count_max(fail):
