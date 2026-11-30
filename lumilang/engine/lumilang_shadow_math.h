@@ -151,12 +151,12 @@ LUMIM_FN void shadow_round_row(const shadow_round_t *shape, int32_t x, int32_t y
         int32_t past_x = shadow_absolute(along >> 14) - shape->straight_x, past_y = shadow_absolute(beside >> 14) - shape->straight_y;
         int32_t distance;
         if (past_x > 0 && past_y > 0) {
-            int32_t square = past_x * past_x + past_y * past_y;
-            if (square >= shape->far_square) {
+            uint32_t square = shadow_square_sum(past_x, past_y);   /* hazard: a 4096 px radius' two overshoots pass a signed int */
+            if (square >= (uint32_t) shape->far_square) {
                 out[index] = 0;
                 continue;
             }
-            distance = shadow_root_pair(past_x, past_y, square) - shape->radius;
+            distance = shadow_root_pair(past_x, past_y, (int32_t) square) - shape->radius;
         } else {
             distance = (past_x > past_y ? past_x : past_y) - shape->radius;
         }
@@ -181,9 +181,9 @@ LUMIM_FN void shadow_round_profile(const shadow_round_t *shape, int32_t x, int32
 /* One corner pixel: `past_x` and `past_y` units past the straight runs, both over 0. */
 static inline int32_t shadow_corner_alpha(const shadow_round_t *shape, int32_t past_x, int32_t past_y)
 {
-    int32_t square = past_x * past_x + past_y * past_y;
-    if (square >= shape->far_square) return 0;
-    return shadow_alpha(&shape->fall, shadow_root_pair(past_x, past_y, square) - shape->radius);
+    uint32_t square = shadow_square_sum(past_x, past_y);
+    if (square >= (uint32_t) shape->far_square) return 0;
+    return shadow_alpha(&shape->fall, shadow_root_pair(past_x, past_y, (int32_t) square) - shape->radius);
 }
 
 /* `count` pixels of row `y` from column `x` of an axis-aligned shape, `profile` the numbers shadow_round_profile() wrote

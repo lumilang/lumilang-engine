@@ -175,7 +175,7 @@ bool lumilang_node_reveal(const char *id, int32_t scroll, lv_area_t *box, lv_are
 /* What the renderer refused or held of a document since boot, each also logged. */
 typedef struct {
     unsigned percent_of_content;   /* a `%` size of a parent sized by its content, resolved parent first (SEC-22) */
-    unsigned camera_held;          /* a 3D camera's scale, at or pitch outside SPEC.md's range, held at its edge (SEC-22) */
+    unsigned camera_held;          /* a 3D camera's number (scale, at, pitch, shadow reach, a shade level) past SPEC.md's range, held at its edge (SEC-22) */
     unsigned states_refused;       /* a state over LUMILANG_STATE_MAX_BYTES, refused whole (SEC-22) */
     unsigned duplicate_keys;    /* a document or state with a member name twice in one object (SEC-7) */
     unsigned sizes_clamped;        /* a size, length or line count outside the schema's range, held at its edge (SEC-22) */

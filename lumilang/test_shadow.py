@@ -10,7 +10,7 @@ capsule, a needle, a polygon's hull, shapes in a group, a label that states one)
 and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh; a wide line moved between two frames is repainted with its shadow, as is one whose reach passes the 255 px a line keeps. DEFAULT: a shadow of opacity 0 is the picture with no
 shadow key, and a stated one is not. MONO: a 1-bit render holds two inks. REFUSE: lumilangcheck refuses a
 shadow on ticks and a key out of range. LINES: a line's capsule is the same across and down and whole where its points sit on its
-box's edge or a turn takes them past it, ticks and a polyline cast none and say so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
+box's edge or a turn takes them past it, ticks and a polyline cast none and say so once. RANGE: a box past the kernel's range casts none and says so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
 and refuses a shadowed one. Needs `python3 lumilang/render_harness/build.py`.
 """
 from pathlib import Path
@@ -219,6 +219,25 @@ def room(scratch):
             fail(f"a wide line {name}, its points on its box's edge or turned past it, casts another shadow than the same points inside a larger box")
 
 
+def past_range(scratch):
+    """A shadow past the kernel's range is not drawn, said once however many bands it crosses, and the node draws as with none."""
+    card = {"background-color": "#f4f6fa"}
+    long_row = {"type": "row", "class": "f", "at": [50, 50], "children": [{"type": "box", "width": 4096, "height": 20} for _ in range(3)]}
+
+    def doc(shadowed):
+        style = {**card, "shadow-blur": 6, "shadow-color": "#000000"} if shadowed else card
+        return {"lumilang": 1, "id": "p", "classes": {"f": style}, "root": {"type": "box", "width": "fill", "height": "fill", "children": [long_row]}}
+
+    if draw(scratch, doc(True), "p_long", "240x240") != draw(scratch, doc(False), "p_long_plain", "240x240"):
+        fail("a shadow on a box past 11000 px is drawn")
+    (scratch / "p_said.lumi.json").write_text(json.dumps(doc(True)))
+    said = subprocess.run([str(HARNESS), "--doc", str(scratch / "p_said.lumi.json"), "--size", "240x240", "--dpi", "150", "--band", "7", "--out", str(scratch / "p_said.png")],
+                          capture_output=True, text=True)
+    count = (said.stdout + said.stderr).count("casts none")
+    if said.returncode or count != 1:
+        fail(f"a shadow past the range exits {said.returncode} and is named {count} times in bands, not once")
+
+
 def without(scratch):
     """An image built without shadows draws a document of none as the full one does and refuses one stating any."""
     executable = HERE / "render_harness" / "build" / "render_harness-shadow0"
@@ -238,7 +257,7 @@ def without(scratch):
 
 
 def main():
-    return paint.main("test_shadow", (bands, patched, repainted, swapped, defaults, mono, refused, lines, room, without), kernel, __doc__)
+    return paint.main("test_shadow", (bands, patched, repainted, swapped, defaults, mono, refused, lines, room, past_range, without), kernel, __doc__)
 
 
 if __name__ == "__main__":

@@ -31,6 +31,9 @@ typedef struct {
 #define SHADOW_CHUNK 128   /* pixels a row kernel fills before they are blended */
 #define SHADOW_OPACITY_DEFAULT 102   /* 40 %: what a shadow states no `shadow-opacity` for */
 _Static_assert(LUMIK_SHADOW_OPACITY == LUMIK_SHADOW_X + 5, "a shadow's keys are the schema's six after fill-blur, in a row");
+/* hazard: past these sides, px, the kernel's 32-bit units can wrap: a box's or a capsule's area, and an outline's node, whose edges are squared */
+#define SHADOW_SIDE_MAX 11000
+#define SHADOW_OUTLINE_SIDE_MAX 4096
 
 /* How far past its box a shadow reaches: the offset, the spread and the blur, and an edge pixel. */
 static int32_t shadow_reach(const shadow_t *shadow)
@@ -159,6 +162,21 @@ static void shadow_rows(lv_layer_t *layer, const shadow_t *shadow, const lv_area
     PIXEL_METER_KIND(LUMILANG_PX_POLY);
 }
 
+/* Whether the shadow over `area` is drawn: the clip meets it, so no pixel lies far from the shape, and it is in the kernel's
+ * range: a box's or capsule's by `area`, an outline's by its node's box, `outline`. */
+/* @cost O(1) per draw */
+static bool shadow_held(const lv_layer_t *layer, const lv_area_t *area, const lv_area_t *outline)
+{
+    static bool told;
+    if (!lv_area_is_on(area, &layer->_clip_area)) return false;
+    const lv_area_t *sized = outline ? outline : area;
+    int32_t side_max = outline ? SHADOW_OUTLINE_SIDE_MAX : SHADOW_SIDE_MAX;
+    if (lv_area_get_width(sized) <= side_max && lv_area_get_height(sized) <= side_max) return true;
+    if (!told) LUMILOG(W, 231, "shadow: a node past %d px a side casts none", (int) side_max);
+    told = true;
+    return false;
+}
+
 /* A box's shadow: its rounded rectangle (`radius` px, held to half the shorter side) moved by the offset, under the box's own
  * pixels. */
 /* @cost O(w x h) per draw; as shadow_rows */
@@ -166,16 +184,17 @@ static void shadow_draw_box(lv_layer_t *layer, const shadow_t *shadow, const lv_
 {
     int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
     radius = LV_MAX(LV_MIN(LV_MIN(radius, 4096), LV_MIN(width, height) / 2), 0);
+    lv_area_t area = *box;
+    lv_area_move(&area, shadow->offset_x, shadow->offset_y);
+    int32_t grow = LV_MAX(shadow->spread, 0) + shadow->blur + 1;
+    lv_area_increase(&area, grow, grow);
+    if (!shadow_held(layer, &area, NULL)) return;
     shadow_fall_t fall;
     shadow_fall_make(&fall, shadow->blur, shadow->spread, LV_OPA_MIX2(layer->opa, shadow->opacity));
     shadow_round_t shape;
     shadow_round_make(&shape, (box->x1 + box->x2 + 1) * (SHADOW_UNIT / 2) + shadow->offset_x * SHADOW_UNIT,
                       (box->y1 + box->y2 + 1) * (SHADOW_UNIT / 2) + shadow->offset_y * SHADOW_UNIT, width * (SHADOW_UNIT / 2),
                       height * (SHADOW_UNIT / 2), radius * SHADOW_UNIT, SHADOW_TURN_ONE, 0, &fall);
-    lv_area_t area = *box;
-    lv_area_move(&area, shadow->offset_x, shadow->offset_y);
-    int32_t grow = LV_MAX(shadow->spread, 0) + shadow->blur + 1;
-    lv_area_increase(&area, grow, grow);
     shadow_knock_t knock = { *box, radius };
     shadow_rows(layer, shadow, &area, &shape, false, &knock);
 }
@@ -225,6 +244,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
     int32_t grow = (LV_MAX(shadow->spread, 0) + shadow->blur + 1) * SHADOW_UNIT + half_width;
     area = (lv_area_t) { (area.x1 - grow) / SHADOW_UNIT - 1, (area.y1 - grow) / SHADOW_UNIT - 1,
                          (area.x2 + grow) / SHADOW_UNIT + 1, (area.y2 + grow) / SHADOW_UNIT + 1 };
+    if (!shadow_held(layer, &area, capsule ? NULL : box)) return;
     if (capsule) {
         int32_t across = points[1].x - points[0].x, down = points[1].y - points[0].y;
         int32_t length = (int32_t) lumim_isqrt(shadow_square_sum(across, down));
