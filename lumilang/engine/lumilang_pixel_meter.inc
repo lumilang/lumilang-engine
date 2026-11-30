@@ -22,6 +22,8 @@ static uint8_t s_pixel_meter_kind = LUMILANG_PX_POLY;    /* what lumilang_poly_r
 #define PIXEL_METER_KIND(kind) (s_pixel_meter_kind = (uint8_t) (kind))
 #define PIXEL_METER_HINT(kind) (lv_pixel_meter_hint = (uint8_t) ((kind) + 1))
 #define PIXEL_METER_UNHINT() (lv_pixel_meter_hint = 0)
+/* A fill LVGL would have blended, filed as patch 0020 files its blend: under the caller's hint, else flat when opaque. */
+#define PIXEL_METER_FILL(opacity, count) PIXEL_METER_ADD(lv_pixel_meter_hint ? lv_pixel_meter_hint - 1 : (opacity) == LV_OPA_COVER ? LUMILANG_PX_FLAT : LUMILANG_PX_BLEND, count)
 #define PIXEL_METER_FLUSHED(area) (lv_pixel_meter_flushed += (uint64_t) lv_area_get_size(area))   /* the area a flush hands the port */
 #define pixel_meter_begin() lumilang_pixel_meter_reset()
 
@@ -154,6 +156,7 @@ size_t lumilang_pixel_meter_json(const lumilang_pixel_meter_t *meter, char *out,
 #define PIXEL_METER_KIND(kind) ((void) 0)
 #define PIXEL_METER_HINT(kind) ((void) 0)
 #define PIXEL_METER_UNHINT() ((void) 0)
+#define PIXEL_METER_FILL(opacity, count) ((void) 0)
 #define PIXEL_METER_FLUSHED(area) ((void) 0)
 #define pixel_meter_refresh_start(display) ((void) 0)
 #define pixel_meter_refresh_ready() ((void) 0)

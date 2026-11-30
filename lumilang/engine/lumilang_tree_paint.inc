@@ -133,7 +133,7 @@ static TREE_LEAF void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *
  * border (box, row, col, spacer) is drawn after its children (the theme's border_post): the first draw keeps the
  * border's width, which insets a rounded fill by a pixel, and draws none (tree_draw_border_after() draws it). */
 /* @cost O(depth x tracks) per call; as tlook_fade */
-static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record, tree_recolor_t recolor)
+static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record, int32_t edge, tree_recolor_t recolor)
 {
     lv_draw_rect_dsc_init(paint);
     paint->radius = record_get_radius(record);
@@ -141,7 +141,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
     if (paint->bg_opa > LV_OPA_MIN) {
         paint->bg_color = tree_recolored(record_get_background(record), recolor);
     }
-    paint->border_width = tree_edge_width(record);
+    paint->border_width = edge;
     if (paint->border_width) {
         paint->border_opa = tlook_fade(record, LV_OPA_COVER);
         paint->border_color = tree_recolored(tree_border_color(record), recolor);
@@ -163,6 +163,16 @@ static __attribute__((noinline)) void tree_draw_ramp(lv_layer_t *layer, const tr
     paint->bg_opa = LV_OPA_TRANSP;
 }
 
+/* A box with no radius, border or ramp: its colour straight into the band, as tree_box_paint() would have LVGL fill it;
+ * false: that path draws it. */
+/* @cost O(depth x tracks + w x h) per call; as tlook_fade and box_fill_direct */
+static bool tree_draw_fill_plain(lv_layer_t *layer, const tree_node_t *record, const tree_paint_t *keys, const lv_area_t *box, int32_t edge, tree_recolor_t recolor)
+{
+    if (edge || record_get_radius(record) || (keys && keys->ramp.direction != LV_GRAD_DIR_NONE)) return false;
+    lv_opa_t opacity = tlook_fade(record, record_get_background_opacity(record));
+    return opacity <= LV_OPA_MIN || box_fill_direct(layer, tree_recolored(record_get_background(record), recolor), opacity, box);
+}
+
 /* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
  * from the paint kernel where a class states a fill key (paint_draw, as the object's DRAW_MAIN_BEGIN) or a ramp, then
  * LVGL's rectangle: its colour and its border unless that comes after the children. A label's is its text object's
@@ -181,8 +191,10 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
         layer->opa = opacity_was;
     }
 #endif
+    const int32_t edge = tree_edge_width(record);   /* read once: the plain test and the descriptor both need it */
+    if (tree_draw_fill_plain(layer, record, keys, &grown, edge, recolor)) return;
     lv_draw_rect_dsc_t paint;
-    tree_box_paint(&paint, record, recolor);
+    tree_box_paint(&paint, record, edge, recolor);
     if (keys && keys->ramp.direction != LV_GRAD_DIR_NONE) tree_draw_ramp(layer, record, &paint, &grown, recolor);
     if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
 }

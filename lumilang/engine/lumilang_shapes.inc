@@ -3974,6 +3974,10 @@ static bool shapes_drop_defaults(luminode_doc_t *d)
 /* @cost O(w x h) per draw; as paint_draw */
 static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_area_t *a)
 {
+    /* The whole node's `opa`, under its ancestors' (the layer's). */
+    lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
+    if (!p->radius && !p->border_w && p->ramp.direction == LV_GRAD_DIR_NONE   /* a plain box: its colour alone, no descriptor */
+        && box_fill_direct(layer, p->bg, opacity < LV_OPA_MAX ? LV_OPA_MIX2(p->bg_opa, opacity) : p->bg_opa, a)) return;
     lv_draw_rect_dsc_t d;
     lv_draw_rect_dsc_init(&d);
     d.radius = p->radius;
@@ -3984,8 +3988,6 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     d.border_opa = p->border_w ? LV_OPA_COVER : LV_OPA_TRANSP;
     d.border_side = LV_BORDER_SIDE_FULL;
     /* @lv-obj-del FH1 shape_draw_box.arm: lv_obj_init_draw_rect_dsc -> none */
-    /* The whole node's `opa`, under its ancestors' (the layer's). */
-    lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
     if (opacity < LV_OPA_MAX) {
         d.bg_opa = LV_OPA_MIX2(d.bg_opa, opacity);
         d.border_opa = LV_OPA_MIX2(d.border_opa, opacity);
