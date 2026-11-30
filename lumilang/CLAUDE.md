@@ -67,6 +67,9 @@ part to a source list. Tools here that read the renderer's text —
 `glyphcheck.py`, `test_lumilang.py`, `test_render_boundary.py` — read the parts
 too; `panel/CLAUDE.md` says what happens to one that does not.
 
+`python3 tools/wasmsim/wasmsim.py check` (`--help`) holds its wasm32 build to the host's, drawn on node by
+`tools/wasmsim/wasmrun.mjs` (`--help`); `wasmsim.py render` and `ram` run it under WAMR (`wasmrun.c`).
+
 **A renderer function that loops, or calls one that does, states its cost**
 in the comment above it: `/* @cost O(shapes) per patch; shapes <= 1024 */`,
 and `bounded: <why>` where an inner loop is small. `tools/loopscan.py check`
