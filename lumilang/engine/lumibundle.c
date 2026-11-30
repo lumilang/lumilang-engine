@@ -93,13 +93,13 @@ static lumibundle_err_t read_header(lumibundle_t *b, const uint8_t *h, size_t le
     return layout_ok(b) ? LUMIBUNDLE_OK : LUMIBUNDLE_ERR_LAYOUT;
 }
 
-/* Every stored entry against its sha256, once the index itself is trusted. */
+/* Every uncompressed entry against its sha256, once the index itself is trusted; lumibundle_read() hashes the others. */
 static bool stored_ok(const lumibundle_t *b)
 {
     for (uint32_t i = 0; i < b->count; i++) {
         lumibundle_entry_t e;
         lumibundle_entry(b, (int) i, &e);
-        if (e.codec == LUMIBUNDLE_CODEC_NONE && !sha_matches(b->ops, e.stored, e.raw_len, e.sha256)) return false;
+        if (e.codec == LUMIBUNDLE_CODEC_NONE && !sha_matches(b->ops, e.stored, e.stored_len, e.sha256)) return false;
     }
     return true;
 }
@@ -177,8 +177,9 @@ lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t
         memcpy(out, e.stored, e.raw_len);
     } else {
         if (!b->ops->inflate) return LUMIBUNDLE_ERR_CODEC;
+        if (!sha_matches(b->ops, e.stored, e.stored_len, e.sha256)) return LUMIBUNDLE_ERR_CORRUPT;
         long n = b->ops->inflate(out, e.raw_len, e.stored, e.stored_len, b->ops->inflate_ctx);
-        if (n < 0 || (uint32_t) n != e.raw_len || !sha_matches(b->ops, out, e.raw_len, e.sha256)) return LUMIBUNDLE_ERR_CORRUPT;
+        if (n < 0 || (uint32_t) n != e.raw_len) return LUMIBUNDLE_ERR_CORRUPT;
     }
     if (got) *got = e.raw_len;
     return LUMIBUNDLE_OK;
