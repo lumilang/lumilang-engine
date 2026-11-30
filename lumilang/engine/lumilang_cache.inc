@@ -275,13 +275,16 @@ static kept_t *kept_find(const lv_draw_image_dsc_t *draw, const void *src, int32
     return mask;
 }
 
-/* A new mask of `src`, kept; NULL when the cache's cap refuses its bytes. */
+/* A new mask of `src`, kept; NULL past what a mask can hold or when the cache's cap refuses its bytes. */
 /* @cost O(width x height) per mask: one lv_draw_sw_transform() */
 static kept_t *kept_make(const lv_draw_image_dsc_t *draw, const void *src, int32_t width, int32_t height, int32_t stride)
 {
+    if (draw->scale_x > UINT16_MAX || draw->scale_y > UINT16_MAX) return NULL;   /* the area and the key take 16 bits: no kept mask matches more */
     lv_area_t rel;
     lv_image_buf_get_transformed_area(&rel, width, height, 0, draw->scale_x, draw->scale_y, &draw->pivot);
-    size_t bytes = sizeof(kept_t) + (size_t) lv_area_get_width(&rel) * (size_t) lv_area_get_height(&rel);
+    int32_t mask_width = lv_area_get_width(&rel), mask_height = lv_area_get_height(&rel);
+    if (mask_width > INT16_MAX || mask_height > INT16_MAX) return NULL;   /* longer sides can wrap a 32-bit `bytes` */
+    size_t bytes = sizeof(kept_t) + (size_t) mask_width * (size_t) mask_height;
     kept_t *mask = cache_mem(bytes);
     if (!mask) return NULL;
     *mask = (kept_t) { .next = s_kept, .src = src, .w = width, .h = height, .pivot = draw->pivot, .sx = (uint16_t) draw->scale_x,
@@ -355,7 +358,7 @@ static void cache_tell_none(const char *name)
 static void cache_refresh_start(void) {}
 #endif
 
-/* No picture is kept scaled: LVGL transforms a record's picture at each draw. */
+/* Kept masks are not counted here and no other scaled copy is kept, so these counters stay zero. */
 void lumilang_scaled_stats(lumilang_scaled_stats_t *stats) { memset(stats, 0, sizeof *stats); }
 
 /* ---------------------------------------------------- cache policy --- */
