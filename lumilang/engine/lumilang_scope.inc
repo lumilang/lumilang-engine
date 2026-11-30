@@ -350,7 +350,7 @@ static lumiv_t lumis_member_scan(const luminode_doc_t *doc, const lumilang_scope
     *declared = given != 0u;
     if (own) { *in = scopes[owner].caller; *bare = scopes[owner].bare; return lumiv_of(doc, own); }
     *in = at;
-    *bare = false;   /* a default reads the instance's other params (one naming itself stops at LUMIS_EXPR_DEPTH) */
+    *bare = false;   /* a default reads the instance's other params: its readers bound a chain that names itself */
     return lumiv_of(doc, given);   /* a null default reads as the null the written-out copy holds */
 }
 
@@ -1028,15 +1028,14 @@ static void parameter_value_number(const ctx_t *context, lumiv_t member, float *
 static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned len, float *v, bool *found,
                        lumis_pm_t *pm)
 {
-    static uint8_t depth;
     lumiv_t pv;
-    if (depth < LUMIS_EXPR_DEPTH && pm && (pm->st == 3 || pm->st == MEMO_NUMBER)) {   /* a whole number or one read before: no key, no nested read */
+    if (pm && (pm->st == 3 || pm->st == MEMO_NUMBER)) {   /* a whole number or one read before: no key, no nested read */
         s_param_read = true;
         *v = pm->st == 3 ? number_of_int(luminode_int(c->doc, pm->h)) : parameter_memo_number(pm);
         *found = true;
         return true;
     }
-    if (depth >= LUMIS_EXPR_DEPTH || !lumis_expr_param(c->scopes, c->doc, s, name, len, &pv, pm)) return false;
+    if (!lumis_expr_param(c->scopes, c->doc, s, name, len, &pv, pm)) return false;
     *v = 0.0f;
     *found = true;
     if (s_value_param && !lumiv_is_num(pv)) {   /* a value reads it typed */
@@ -1044,9 +1043,21 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
         return *s_value_param = pv, *found = false, true;
     }
     if (lumiv_is_num(pv)) return *v = lumiv_number(pv), true;
-    depth++;
     parameter_value_number(c, pv, v, found, pm);
-    depth--;
+    return true;
+}
+
+/* A param may name another, or itself, and one value may name eight: what one outermost value reads through params is
+ * held to LUMIS_EXPR_DEPTH nested reads and LUMIS_PARAMETER_READS in all, the rest reading as absent. @req SEC-27 */
+#define LUMIS_PARAMETER_READS 512
+static uint8_t s_value_depth;     /* value_read() calls open: every read of a param's text goes through one */
+static uint16_t s_parameter_reads;    /* param texts the open value, or its analysis, may still read */
+
+/* One of the open value's param reads taken; false when it has none left. */
+static bool parameter_read_take(void)
+{
+    if (!s_parameter_reads) return false;
+    s_parameter_reads--;
     return true;
 }
 
@@ -1065,10 +1076,11 @@ static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t
     return NULL;
 }
 
-/* READ_STATE | READ_TICK for `x` read in scope `s`, as its written-out text reads. */
-/* @cost O(texts) per call; texts as expr_compiled; bounded: xnames <= 8, recursion <= 8 deep (LUMIS_EXPR_DEPTH) */
+/* READ_STATE | READ_TICK for `x` read in scope `s`, as its written-out text reads; READ_STATE past LUMIS_PARAMETER_READS. */
+/* @cost O(texts) per call; texts as expr_compiled; bounded: recursion <= 8 deep (LUMIS_EXPR_DEPTH), params <= LUMIS_PARAMETER_READS */
 static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s, int depth)
 {
+    if (!depth && !s_value_depth) s_parameter_reads = LUMIS_PARAMETER_READS;
     unsigned r = x->uses_tick ? READ_TICK : 0u;
     for (uint8_t k = 0; k < x->n_names && depth < LUMIS_EXPR_DEPTH; k++) {
         lumiv_t pv;
@@ -1079,6 +1091,7 @@ static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s,
         } else if (lumiv_is_obj(pv) && lumiv_ok(lumiv_get(pv, LUMIK__))) {
             r |= READ_STATE;
         } else if (lumiv_is_expr_binding(pv)) {
+            if (!parameter_read_take()) return r | READ_STATE;   /* unread: patched as if it read the state */
             value_code_t e = {0};
             const value_code_t *nx = expr_compiled(c, pv, &e);
             if (nx) r |= expr_reads_in(c, nx, pv.s, depth + 1);
@@ -1103,6 +1116,7 @@ typedef struct {
     size_t names;
     unsigned n, cap, used, room, n_room, cap_room;
     unsigned level, deepest;   /* JSON levels open in the written-out document, the document's own 1 @req DEV-21 */
+    uint32_t written;          /* values met, held to LUMIS_WRITTEN_MAX @req SEC-27 */
     char seg[XP_PREFIX];       /* lumis_instance()'s scope segment, dead before it recurses: off the walk's stack */
     int err;
 } lumis_builder_t;
@@ -1334,18 +1348,21 @@ static __attribute__((noinline)) lumiv_t lumis_param_value(lumis_builder_t *b, l
 }
 
 /* `v` under member `key` of an object under `pk`. */
-/* @cost O(written) per document; written = the nodes of the document written out, a definition's once per instance (as lumis_build); bounded: a param chain is <= XP_DEPTH (8) links */
+/* @cost O(written) per document; written = the nodes of the document written out, a definition's once per instance (as lumis_build), <= LUMIS_WRITTEN_MAX; bounded: a param chain is <= XP_DEPTH (8) links, as lumis_param_walk follows */
 static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
 {
     lumiv_t def;
     if (b->err) return;
+    if (++b->written > LUMIS_WRITTEN_MAX) { b->err = LUMINODE_E_TOO_BIG; return; }
     /* `v` sits one level inside what is open: the written-out document's JSON depth, lumilangcheck's
      * jsonDepth(), refused past the parser's own bound before the walk goes deeper. @req DEV-21 */
     if (b->level + 1 > LUMINODE_MAX_DEPTH) { b->err = LUMINODE_E_TOO_DEEP; return; }
     if (b->level + 1 > b->deepest) b->deepest = b->level + 1;
-    /* A param reads as its value, at the same level: a loop, so a chain of them costs no frames. */
-    while (!at.bare && lumis_owner(b->s, at.s) && lumis_is_param_ref_out(v))
+    /* A param reads as its value, at the same level: a loop, so a chain of them costs no frames; one naming itself is refused. */
+    for (unsigned link = 0; !at.bare && lumis_owner(b->s, at.s) && lumis_is_param_ref_out(v); link++) {
+        if (link == XP_DEPTH) { b->err = LUMINODE_E_TOO_DEEP; return; }
         if (!lumiv_ok(v = lumis_param_value(b, &at, v))) return;
+    }
     if ((pk == LUMIK_CHILDREN || key == LUMIK_ROOT) && lumiv_ok(def = lumis_def_of(b->comps, v))) {
         b->level++;
         lumis_instance(b, at, v, def);
@@ -1512,7 +1529,6 @@ typedef struct { const ctx_t *c; uint16_t s; const value_code_t *tx; } value_use
  * the start again by each outermost evaluation, a text past the room cut on a whole character. */
 static char s_value_room[256];
 static uint16_t s_value_used;
-static uint8_t s_value_depth;
 
 /* @cost O(n) per text; n <= 256 (the room) */
 static const char *value_room_put(const char *s, unsigned *n)
@@ -1526,13 +1542,20 @@ static const char *value_room_put(const char *s, unsigned *n)
     return t;
 }
 
-/* `v`'s value read with `x`'s line, its keys through `lookup` reading `user` (`v`'s context and scope when NULL); false when it does not compile, logged at the 1st, 2nd, 4th, ..., `*out` the text as written. `*reads`: it reads the state or the
- * clock, so a patch reads it again. */
+/* `v`'s value read with `x`'s line, its keys through `lookup` reading `user` (`v`'s context and scope when NULL); false when it does not compile, logged at the 1st, 2nd, 4th, ..., `*out` the text as written, or when it is a param's
+ * text past the bounds above, `*out` absent. `*reads`: it reads the state or the clock, so a patch reads it again. */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes, keys <= VALUE_KEYS; the compile is kept (expr_compiled); bounded: a program runs once */
 static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, value_context_t *x, value_result_t *out, bool *reads,
                        value_lookup_fn lookup, void *user)
 {
-    static unsigned s_refused;
+    static unsigned s_refused, s_unread;
+    if (!s_value_depth) s_parameter_reads = LUMIS_PARAMETER_READS;
+    else if (s_value_depth > LUMIS_EXPR_DEPTH || !parameter_read_take()) {
+        s_unread++;
+        if (!(s_unread & (s_unread - 1))) LUMILOG(W, 230, "a param past %d nested or %d reads in one value reads as absent", LUMIS_EXPR_DEPTH, LUMIS_PARAMETER_READS);
+        *out = (value_result_t) { .chars = "", .is_text = 1, .absent = 1 };
+        return false;
+    }
     value_code_t scratch = { 0 };
     const value_code_t *code = expr_compiled(c, v, &scratch);
     if (!code) {

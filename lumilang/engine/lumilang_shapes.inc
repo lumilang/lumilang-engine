@@ -5172,6 +5172,8 @@ static void shapes_free(shapes_t *g)
 
 /* ----------------------------------------------------------- building --- */
 
+_Static_assert(LUMILANG_SHAPES_MAX + 16 <= UINT16_MAX, "a group's 16-bit capacities cannot wrap: shapes_new() holds it to the limit");
+
 /* Room for one more shape in group->ord, which shapes_count() sized for a run as one shape. */
 static bool order_room(shapes_t *group)
 {
@@ -5787,14 +5789,21 @@ static unsigned run_parts(lumiv_t repeat, bool *nested, lumiv_t *inner)
     return run_reads_boxes(repeat, *inner) ? parts : 0u;
 }
 
-/* Shapes once every repeat is expanded, as lumilangcheck's shapesIn() counts them; `*reps` (top level only) at most the
- * g->rep entries they take: one per repeat, or with `as` one per instance of each repeat or run of shapes inside;
- * `*spared` the shapes the `*templates` runs (shapes_run()) likely to be built stand for beyond their one each. */
+/* Nested repeats multiply past 32 bits, so a count is held here: still past the limit, never wrapped under it. */
+#define SHAPES_COUNT_HELD (1u << 20)
+_Static_assert(SHAPES_COUNT_HELD > LUMILANG_SHAPES_MAX && SHAPES_COUNT_HELD <= UINT32_MAX / (LUMILANG_REPEAT_MAX_COUNT + 1u),
+               "a held count stays past the limit, and a count plus a repeat's times it fits 32 bits");
+
+/* Shapes once every repeat is expanded, as lumilangcheck's shapesIn() counts them, exact up to SHAPES_COUNT_HELD; `*reps`
+ * (top level only) at most the g->rep entries they take: one per repeat, or with `as` one per instance of each repeat or
+ * run of shapes inside; `*spared` the shapes the `*templates` runs (shapes_run()) likely to be built stand for beyond
+ * their one each. @req SEC-27 */
 /* @cost O(nodes x xnames x names) per build; nodes = the group's subtree, each repeat's read once (run_leaf) */
 static unsigned shapes_count(lumiv_t kids, unsigned *reps, unsigned *spared, unsigned *templates)
 {
     unsigned n = 0;
     LUMIV_FOREACH(k, kids) {
+        if (n > SHAPES_COUNT_HELD) n = SHAPES_COUNT_HELD;
         if (!is_repeat(k)) { n++; continue; }
         unsigned grown = (unsigned) repeat_count(k) * shapes_count(lumiv_get(k, LUMIK_CHILDREN), NULL, NULL, NULL), runs;
         bool nested;
@@ -5810,7 +5819,7 @@ static unsigned shapes_count(lumiv_t kids, unsigned *reps, unsigned *spared, uns
         LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) is_repeat(s) ? parts++ : (shapes = true);
         *reps += (lumiv_ok(lumiv_get(k, LUMIK_AS)) ? (unsigned) repeat_count(k) : 1u) * (parts + shapes);
     }
-    return n;
+    return n < SHAPES_COUNT_HELD ? n : SHAPES_COUNT_HELD;
 }
 
 /* Whether no entry of g->rep stands for an `as` repeat of this name and count: all of its instances' entries are then its own,
@@ -5845,11 +5854,21 @@ static void shapes_repeat_end(ctx_t *context, shapes_t *group, lumiv_t as, bool 
     group->repeat_from = 0;
 }
 
+/* Counted each time it is met, logged once a build: an outer repeat with no `as` meets it every instance. @req SEC-27 */
+static void shapes_too_deep(ctx_t *context)
+{
+    if (!context->deep_repeat_logged) LUMILOG(W, 112, "a repeat nests one level deep in a shapes group; a deeper one is not drawn");
+    context->deep_repeat_logged = true;
+    context->rep->ignored_props++;
+}
+
 /* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. `depth`
- * -1: instance 0 alone, of a top-level one and of the one it nests (shapes_run()). */
-/* @cost O(reps x (pts x count x instr + ptx x len)) per build; reps <= 255 */
+ * -1: instance 0 alone, of a top-level one and of the one it nests (shapes_run()). One with no shape in it is not walked:
+ * the group's shape limit does not bound the instances of nothing. @req SEC-27 */
+/* @cost O(reps x (pts x count x instr + ptx x len) + nodes) per build; reps <= 255, nodes = its subtree, counted once a call */
 static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
 {
+    if (!shapes_count(lumiv_get(k, LUMIK_CHILDREN), NULL, NULL, NULL)) return;
     bool first = depth < 0;
     if (first) depth = c->in_repeat ? 1 : 0;
     repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
@@ -5870,8 +5889,7 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
             }
             else if (!depth) shapes_repeat(c, g, s, first ? -1 : 1);
             else if (!c->repeat_i && !c->outer_i) {   /* once, not per instance */
-                LUMILOG(W, 112, "a repeat nests one level deep in a shapes group; this one is not drawn");
-                c->rep->ignored_props++;
+                shapes_too_deep(c);
             }
         }
     }

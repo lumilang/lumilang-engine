@@ -472,6 +472,7 @@ typedef struct {
      * item realised outside this recursion. `repeat_binding` is its
      * `binding` dict, lumiv_none() when it has none. */
     bool in_repeat;
+    bool deep_repeat_logged;        /* F112 has been logged in this build */
     int32_t repeat_i, repeat_total;
     uint32_t repeat_path;          /* every enclosing repeat instance, hashed: a node instance's key (node_key) */
     lumiv_t repeat_binding;

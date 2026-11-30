@@ -16,6 +16,7 @@ typedef struct names_s { char *buf; size_t cap, at; unsigned numbered; } names_t
 #define XP_DEPTH  8     /* SPEC: components nest at most 8 deep */
 #define XP_PREFIX 96    /* the longest scope prefix, "ch1.eq.lo." */
 #define LUMIS_MAX    2047  /* an ease slot keys a scope in 11 bits */
+#define LUMIS_WRITTEN_MAX (1u << 18)   /* values met writing a document out: params can write one out without end */
 
 typedef struct {                  /* 16 B; index 0 is the document scope */
     uint16_t node, def, params;   /* instance node, its definition's root and `params`; a copy: its repeat, 0, 0 */
