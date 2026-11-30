@@ -46,17 +46,13 @@ static int32_t shadow_reach(const shadow_t *shadow)
 typedef struct { lv_area_t box; int32_t radius; } shadow_knock_t;
 
 /* The columns on row `y` the box hides, [*from, *to]; false on the box's edge rows, outside it, or with nothing left. */
-/* @cost O(1) per call; one integer root */
+/* @cost O(1) per call; as box_round_inset */
 static bool shadow_knock_span(const shadow_knock_t *knock, int32_t y, int32_t *from, int32_t *to)
 {
     const lv_area_t *box = &knock->box;
     if (y <= box->y1 || y >= box->y2) return false;
     int32_t inset = 0, edge = y - box->y1 < box->y2 - y ? y - box->y1 : box->y2 - y;   /* rows in from the nearer edge */
-    if (edge < knock->radius) {
-        int32_t radius = knock->radius * SHADOW_UNIT, up = radius - (edge * SHADOW_UNIT + SHADOW_UNIT / 2);
-        int32_t root = (int32_t) lumim_isqrt((uint32_t) (radius * radius - up * up));
-        inset = (radius - root + SHADOW_UNIT - 1) / SHADOW_UNIT;
-    }
+    if (edge < knock->radius) inset = box_round_inset(knock->radius, 2 * (knock->radius - edge) - 1);
     *from = box->x1 + inset + 1;
     *to = box->x2 - inset - 1;
     return *from <= *to;
@@ -183,7 +179,7 @@ static bool shadow_held(const lv_layer_t *layer, const lv_area_t *area, const lv
 static void shadow_draw_box(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *box, int32_t radius)
 {
     int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
-    radius = LV_MAX(LV_MIN(LV_MIN(radius, 4096), LV_MIN(width, height) / 2), 0);
+    radius = LV_MAX(LV_MIN(box_radius_drawn(radius, width, height), 4096), 0);
     lv_area_t area = *box;
     lv_area_move(&area, shadow->offset_x, shadow->offset_y);
     int32_t grow = LV_MAX(shadow->spread, 0) + shadow->blur + 1;

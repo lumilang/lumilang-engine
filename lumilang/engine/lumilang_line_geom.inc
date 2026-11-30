@@ -172,8 +172,16 @@ static inline void line_packed_pair(const line_draw_t *line, unsigned index, uin
     *down = line->kept.pairs[2u * index + 1u];
 }
 
-/* The shorter side, which a polar point's radius and a clip's corner (line_fill_clip_build()) are clamped by. */
+/* The shorter side, which a polar point's radius is clamped by. */
 static inline int32_t box_short_side(int32_t w, int32_t h) { return w < h ? w : h; }
+
+/* A rounding of a `width` x `height` box as LVGL's corner mask draws it: held to half the shorter side. */
+static inline int32_t box_radius_drawn(int32_t radius, int32_t width, int32_t height) { return LV_MIN(radius, box_short_side(width, height) >> 1); }
+
+/* The columns a rounding of `radius` px leaves out of a row at its side, read `up` half pixels above the corner's centre (0 .. 2 x radius) and
+ * rounded up: a shadow's knock reads a row's middle (shadow_knock_span()), a cover the edge of its rows nearest the corner (tree_cover_inside()). */
+/* @cost O(1) per call; one integer root */
+static inline int32_t box_round_inset(int32_t radius, int32_t up) { return radius - (int32_t) (lumim_isqrt((uint32_t) (4 * radius * radius - up * up)) >> 1); }
 
 /* How far past its points a line paints: a round cap reaches half its width past the point it is centred on, and 8 px
  * covers it; a flow's particle is sized from the stroke, so line_ext_draw() answers with whichever is larger. @req UI-29 */

@@ -66,8 +66,7 @@ static rast_clip_t *line_fill_clip_build(rast_clip_t *storage, int32_t clip_r, c
     if (clip_r <= 0 || !clip_rect) return NULL;
     int32_t cw = clip_rect->x2 - clip_rect->x1 + 1;
     int32_t ch = clip_rect->y2 - clip_rect->y1 + 1;
-    int32_t short_side = box_short_side(cw, ch);
-    int32_t rout = clip_r > short_side / 2 ? short_side / 2 : clip_r;
+    int32_t rout = box_radius_drawn(clip_r, cw, ch);
     if (rout <= 0 || cw <= 0) return NULL;
     storage->buf = lv_malloc((size_t) cw);
     if (!storage->buf) return NULL;

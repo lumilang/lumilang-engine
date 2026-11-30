@@ -82,8 +82,8 @@ static void bar_draw_masked(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, 
 static void bar_draw_in(lv_layer_t *layer, const lv_draw_rect_dsc_t *paint, const ramp_t *stops, const lv_area_t *fill, const lv_area_t *box,
                         const lv_area_t *inner, bool along, int32_t radius)
 {
-    int32_t track_radius = LV_MIN(radius, LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) >> 1);
-    int32_t fill_radius = LV_MIN(paint->radius, LV_MIN(lv_area_get_width(fill), lv_area_get_height(fill)) >> 1);
+    int32_t track_radius = box_radius_drawn(radius, lv_area_get_width(box), lv_area_get_height(box));
+    int32_t fill_radius = box_radius_drawn(paint->radius, lv_area_get_width(fill), lv_area_get_height(fill));
     bool striped = stops->direction != LV_GRAD_DIR_NONE;
     bool ramp = along ? stops->direction == LV_GRAD_DIR_HOR : stops->direction == LV_GRAD_DIR_VER;
     bool clipped = fill_radius < track_radius && !lv_area_is_in(fill, box, track_radius);
