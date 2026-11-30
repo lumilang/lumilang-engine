@@ -1904,6 +1904,10 @@ name:
   a level and its definition's root another. Written out, with every instance
   replaced by its definition, it nests at most 32 JSON levels. A deeper
   document is refused whole, and the screen that is up stays up.
+- **A param never reads itself.** One value reads params at most 8 deep and
+  512 times, the rest as nothing (F230); a `{"param"}` that passes through
+  more than 8 others, or params that write more than 262,144 values out,
+  refuse the document.
 - **A repeat of an instance** is unrolled: copy *i* has id `<id>_<i>`, and
   `i`/`total` are numbers in its parameters (a body sees only its own
   repeats). Such a repeat takes no `binding`; an instance is never an `each`
