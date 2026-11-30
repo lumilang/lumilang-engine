@@ -1293,15 +1293,6 @@ static lumilang_err_t screen_build(parsed_t *p, lumilang_report_t *report)
     return err;
 }
 
-/* The screen's scroll offsets kept for the records' tree_scroll_restore(). */
-/* @cost O(nodes + scrollers x (children + bytes)) per build; as tree_scroll_keep */
-static void screen_keep(void)
-{
-    s_n_keep = 0;
-    /* @lv-obj-del SW1 fresh_screen: lv_obj_create -> tree_scroll_keep */
-    tree_scroll_keep();
-}
-
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
 
 /* The retained document built again against a new state, its tree reused rather than its text parsed a second time
@@ -1314,7 +1305,7 @@ static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t
     luminode_doc_t *st = q.state = parse_state(state_json, &nomem);
     if (nomem) return LUMILANG_ERR_NO_MEM;   /* before the screen up is touched */
     local_on_server(st);
-    screen_keep();
+    tree_scroll_keep(SCREEN_VIEWS);
     swap_out();
     lumilang_err_t err = build_screen(&q, report);
     if (err != LUMILANG_OK) {
@@ -1408,7 +1399,7 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 {
-    screen_keep();
+    tree_scroll_keep(SCREEN_VIEWS);
     /* Local state is the document's: another document starts without it. */
     if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) {
         drag_stop();
@@ -1459,7 +1450,7 @@ static void local_rebuild(void *themed)
     when_memo_clear();
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
-    screen_keep();
+    tree_scroll_keep(SCREEN_VIEWS);
     theme_kept_t *kept = NULL;
     uint32_t n = themed ? tree_theme_carry(&kept, 0, false) : 0;
     swap_out();
@@ -1656,7 +1647,8 @@ bool lumilang_unloaded(void) { return s_unloaded; }
 /* @lv-obj-del CF1 layer_load.arm,lumilang_load_parsed_into_local,render_into: lv_obj_clean*3 -> layer_build */
 /* @lv-obj-del SC1 render_into,sheet_clear: lv_obj_add_event_cb lv_obj_clean -> layer_build */
 /* A document that shipped with the host, parsed as it arrived, built in `layer` on the system layer and kept in its
- * slot, `doc` taken; the layer is up only once it is built. @req CAP-6 @req SEC-20 */
+ * slot, `doc` taken; the layer is up only once it is built. Both callers run tree_scroll_keep() first, which every build needs.
+ * @req CAP-6 @req SEC-20 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t fingerprint, size_t length, const char *state_json,
                                lumilang_report_t *report)
@@ -1718,6 +1710,7 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
 {
     parsed_t *sheet = &s_sheets[slot].p;
+    tree_scroll_keep(slot);   /* @req HA-2: before the slot gives up its document, by which its tree is found */
     luminode_doc_t *doc = sheet->doc;
     s_layers.up &= (uint8_t) ~(1u << slot);
     tree_layers_drop();   /* while the slot holds the document: a focused record's id is read through it */
@@ -2049,6 +2042,7 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     luminode_pos_t at;
     luminode_doc_t *doc = parse_text(doc_json, &fingerprint, &length, &result, &at);
     if (doc) {
+        tree_scroll_keep(layer);   /* @req HA-2: over a layer that is up, its views; a closed one has none */
         result = layer_build(layer, doc, fingerprint, length, state_json, report);
     } else {
         s_layers.up &= (uint8_t) ~(1u << layer);
