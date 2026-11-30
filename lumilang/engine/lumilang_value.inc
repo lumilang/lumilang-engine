@@ -272,13 +272,17 @@ static bool compile_number(value_compiler_t *c)
     return compile_unit(c);
 }
 
-/* `name`'s index among the space-ended `words`, or -1. */
-/* @cost O(words) per call; words <= 24 */
+/* `name`'s index among the space-ended `words`, or -1. Byte by byte: strchr()'s instruction count moves with the table's address. */
+/* @cost O(bytes) per call; bytes = the table's, words <= 24; bounded: both inner loops move the cursor the outer loop reads */
 static int word_index(const char *words, const char *name, unsigned length)
 {
-    int index = 0;
-    for (const char *space; (space = strchr(words, ' ')); words = space + 1, index++)
-        if ((unsigned) (space - words) == length && !memcmp(words, name, length)) return index;
+    for (int index = 0; *words; index++) {
+        unsigned at = 0;
+        while (at < length && *words != ' ' && *words == name[at]) words++, at++;
+        if (at == length && *words == ' ') return index;
+        while (*words && *words != ' ') words++;
+        if (*words) words++;
+    }
     return -1;
 }
 
