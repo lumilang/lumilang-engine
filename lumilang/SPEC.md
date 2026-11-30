@@ -1136,7 +1136,8 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 
 The panel decodes nothing: a server converts to the size and format the
 manifest's `image_formats` lists (`RGB565`, `RGB565A8`, `A8`, `I1`, `I2`, `I4`,
-uncompressed) and the panel checks the header against the bytes. Inline data
+uncompressed) and the panel checks the header against the bytes; the rows of
+`RGB565` and `RGB565A8` are an even number of bytes apart. Inline data
 is refused, and the placeholder drawn, when its header disagrees with its
 length or stride, when its width or height is more than twice the panel's, when
 its format is not in `image_formats`, or when holding it would leave less than

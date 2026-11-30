@@ -18,6 +18,7 @@ typedef struct {
     atomic_uchar lent;   /* IMAGE_LENT while a fetch writes into it; IMAGE_ORPHAN once no node holds it */
     uint8_t px[];
 } image_block_t;
+_Static_assert(offsetof(image_block_t, px) % 2 == 0, "16-bit pixels are read from `px`, and 12 B past it in a frame");
 #define IMAGE_LENT 1
 #define IMAGE_ORPHAN 2
 
@@ -85,7 +86,10 @@ static image_block_t *block_new(size_t bytes)
 {
     if (bytes > SIZE_MAX / 2) return NULL;
     image_block_t *blk = luminode_mem(NULL, sizeof(image_block_t) + bytes, true);
-    if (blk) atomic_init(&blk->lent, 0);
+    if (blk) {
+        atomic_init(&blk->lent, 0);
+        blk->span = 0;   /* a fetched frame has none, and image_inline_held() compares every block's */
+    }
     return blk;
 }
 
@@ -202,11 +206,11 @@ static image_slot_t *slot_of(uint32_t slot)
     return s;
 }
 
-/* `blk`, a shown frame, lent to a fetch that writes the next one in place; NULL when it is no frame. */
+/* `blk`, a shown frame, lent to a fetch that writes the next one in place; NULL when it is no frame or lent already. */
 static void *image_frame_lend(image_block_t *blk, size_t *bytes)
 {
-    if (!blk || !blk->frame) return NULL;
-    atomic_fetch_or(&blk->lent, IMAGE_LENT);
+    /* one borrower: the first to give it back would let a put free it under the second */
+    if (!blk || !blk->frame || atomic_fetch_or(&blk->lent, IMAGE_LENT) & IMAGE_LENT) return NULL;
     *bytes = IMAGE_HEADER + blk->dsc.data_size;
     return blk->px;
 }
