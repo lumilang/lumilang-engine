@@ -1,6 +1,6 @@
 # lumilang/fuzz — fuzzing the renderer
 
-Nine libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480x480, under ASan and UBSan
+Eight libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480x480, under ASan and UBSan
 (CI-32, CI-33, CI-35). Run them in a lab, never on the orchestrator pod.
 
 | target | input |
@@ -18,7 +18,7 @@ Nine libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480x
 
 ```bash
 apt-get install -y clang llvm g++-multilib        # once per lab; estimate is built 32-bit
-python3 lumilang/fuzz/fuzz_lumilang.py --build          # all nine, objects kept in lumilang/fuzz/build/
+python3 lumilang/fuzz/fuzz_lumilang.py --build          # all eight, objects kept in lumilang/fuzz/build/
 python3 lumilang/fuzz/fuzz_lumilang.py doc --time 600 --keep-going --artifacts /tmp/art
 python3 lumilang/fuzz/triage.py doc /tmp/art         # minimised, one directory per unique stack
 ```
@@ -71,7 +71,7 @@ accepts it on the 4848S040 (`4848s040.manifest.json`).
 
 ```bash
 python3 lumilang/fuzz/fuzz_lumilang.py perf --rank DIR                    # every input's counts, a process each
-python3 lumilang/fuzz/triage.py perf DIR --out OUT                      # worst per counter, minimised: OUT/perf.md
+python3 lumilang/fuzz/triage.py worst DIR --out OUT                     # worst per counter, minimised: OUT/perf.md
 FUZZ_LUMILANG_COUNTERS=1 FUZZ_LUMILANG_HOT=1 lumilang/fuzz/build/fuzz_perf -runs=1 case   # one input, its hottest functions
 ```
 
@@ -178,8 +178,10 @@ two targets at a time, 25 minutes each (a dispatch may name `targets`). The corp
 `/runner/fuzz-corpus/lumilang_<target>` and is uploaded after each run as `lumilang-fuzz-corpus-<target>`; the next run,
 on either runner, merges the newest one in before it starts. A finding is minimised, deduplicated by stack and filed as an issue
 labelled `fuzz` carrying `fuzz-signature: <sig>`; a stack already filed is not filed again. A new one turns
-the run red. When GitHub stays unreachable, the run fails naming the signatures it could not file and uploads them
-as `lumilang-fuzz-unfiled-<run>`; `python3 lumilang/fuzz/triage.py file DIR` on that download files them. An estimate finding is deduplicated by its counter and the widget kinds of the minimised document
+the run red. A target whose fuzzer or triage breaks, or that its time limit cuts off, is reported in one issue
+labelled `ci-red-lumilang-fuzz` (CI-57). When GitHub stays unreachable, the run fails naming the signatures it could
+not file and uploads them as `lumilang-fuzz-unfiled-<run>`; `python3 lumilang/fuzz/triage.py file DIR` on that download
+files them. An estimate finding is deduplicated by its counter and the widget kinds of the minimised document
 and labelled `fuzz` and `perf`; `perf`'s worst cases, deduplicated by counter and hottest engine function, go
 to the run's summary and artifact, not to issues.
 

@@ -10,7 +10,7 @@ lumilang/fuzz/worst/NAME.doc.json is drawn once by render_harness --counters at 
 (MEA-8); worst.json names, per case, the counters it bounds: {"NAME": {"layouts": 40}}. A count over its bound
 fails. The counts are equal on every run (at a fixed address layout), so a bound moves only with the engine: raise one with --write in the
 change that explains why. render_harness is a gcc build without the fuzz build's edge counter, so work units
-are bounded nightly (triage.py perf), not here.
+are bounded nightly (triage.py worst), not here.
 """
 import json
 import math

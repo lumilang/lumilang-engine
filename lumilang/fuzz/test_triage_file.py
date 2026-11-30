@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# @req CI-32
+# @req CI-32 @req CI-57
 """`triage.py file` when the runner cannot resolve GitHub: retried, then every finding kept with its input, and red.
+And the perf target's crashes reach that filer rather than the corpus ranking.
 
     python3 lumilang/fuzz/test_triage_file.py            urlopen mocked, no network, no fuzz build
     python3 lumilang/fuzz/test_triage_file.py selftest   the same checks against two mutants (no retry; a filer that
@@ -118,9 +119,22 @@ def check_transient(root):
     return problems
 
 
+def check_crash_routing(root):
+    """The perf target's crash inputs are triaged like any target's; only `worst` ranks a corpus (CI-57)."""
+    problems = []
+    for command, crash_calls, ranking_calls in (("perf", 1, 0), ("worst", 0, 1)):
+        with mock.patch.object(triage, "triage", return_value=[]) as crashes, \
+                mock.patch.object(triage, "rank_worst", return_value=0) as ranking, \
+                contextlib.redirect_stdout(io.StringIO()):
+            triage.main([command, str(root), "--out", str(root / "out")])
+        if (crashes.call_count, ranking.call_count) != (crash_calls, ranking_calls):
+            problems.append(f"`triage.py {command}`: triaged {crashes.call_count}, ranked {ranking.call_count}")
+    return problems
+
+
 def run_checks():
     problems = []
-    for check in (check_unreachable, check_transient):
+    for check in (check_unreachable, check_transient, check_crash_routing):
         with tempfile.TemporaryDirectory() as scratch:
             problems += [f"{check.__name__}: {problem}" for problem in check(Path(scratch))]
     return problems
@@ -150,7 +164,7 @@ def main(argv):
     if argv[:1] == ["selftest"]:
         return selftest()
     problems = run_checks()
-    print("\n".join(problems) or "triage.py file keeps every finding GitHub could not take, and retries first")
+    print("\n".join(problems) or "triage.py triages perf's crashes; file keeps what GitHub could not take, and retries")
     return 1 if problems else 0
 
 
