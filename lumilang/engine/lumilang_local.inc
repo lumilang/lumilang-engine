@@ -85,7 +85,8 @@ static local_t *local_room(void)
     local_t *old = s_local;
     while (old < s_local + s_n_local && old->held) old++;
     if (old == s_local + s_n_local) return NULL;
-    if (!s_local_evicted) LUMILOG(W, 68, "more than %d locally written keys: '%s' gives way", LUMILANG_LOCAL_MAX, old->key);
+    /* Neither this line nor F63 names a key: a script may have made it from what it read. @req UI-57 */
+    if (!s_local_evicted) LUMILOG(W, 68, "more than %d locally written keys: the oldest released one gives way", LUMILANG_LOCAL_MAX);
     s_local_evicted = true;
     *old = s_local[s_n_local - 1];
     return &s_local[s_n_local - 1];
@@ -103,8 +104,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
     if (!l) {
         l = klen < LUMILANG_LOCAL_KEY ? local_room() : NULL;
         if (!l) {
-            LUMILOG(W, 63, "a locally written key over %d bytes, or every slot held by a finger: '%.*s' not written",
-                 LUMILANG_LOCAL_KEY - 1, (int) klen, key);
+            LUMILOG(W, 63, "a locally written key over %d bytes, or every slot held by a finger: not written", LUMILANG_LOCAL_KEY - 1);
             return false;
         }
         memcpy(l->key, key, klen);
