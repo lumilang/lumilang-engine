@@ -28,7 +28,14 @@ typedef enum {
 } lumilang_frame_point_t;
 /* NULL until the module's constructor sets it. */
 extern void (*lumilang_frame_hook)(lumilang_frame_point_t point, uint32_t value, const void *area);   /* `area` is an lv_area_t: the module has LVGL, this header must not */
-#define LUMILANG_FRAME_STAMP(point, value, area) do { if (lumilang_frame_hook) lumilang_frame_hook((point), (uint32_t) (value), (area)); } while (0)
+/* A bit per point a linked module reads, set by the lumilang component's build; the other stamps compile to nothing. */
+#ifndef LUMILANG_FRAME_POINTS_READ
+#define LUMILANG_FRAME_POINTS_READ (~0u)
+#endif
+#define LUMILANG_FRAME_STAMP(point, value, area) \
+    do { if (((LUMILANG_FRAME_POINTS_READ) >> (point) & 1u) && lumilang_frame_hook) lumilang_frame_hook((point), (uint32_t) (value), (area)); } while (0)
+/* The glass inside `area` (an lv_area_t) is drawn again by LumiLang's next frame. */
+void lumilang_redraw_area(const void *area);
 #else
 #define LUMILANG_FRAME_STAMP(point, value, area) ((void) 0)
 #endif

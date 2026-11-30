@@ -749,6 +749,7 @@ static lumilang_err_t build_screen(const parsed_t *p, lumilang_report_t *report)
 void (*lumilang_built_hook)(void) = NULL;
 #endif
 #if LUMILANG_FRAMEBENCH
+_Static_assert(LUMILANG_FRAME_POINTS <= 32, "a frame point is a bit of LUMILANG_FRAME_POINTS_READ");
 void (*lumilang_frame_hook)(lumilang_frame_point_t point, uint32_t value, const void *area) = NULL;
 #endif
 
@@ -2120,6 +2121,11 @@ void lumilang_redraw(void)
     tree_frame_take();   /* the frame is LumiLang's from boot: with no screen up it paints the ground */
     surface_dirty_glass();
 }
+
+#if LUMILANG_FRAMEBENCH
+/* @cost O(areas x areas) per call; as surface_dirty */
+void lumilang_redraw_area(const void *area) { surface_dirty(area); }
+#endif
 
 /* @cost O(trees + areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per call; as refresh_frame_cb */
 void lumilang_refresh_now(void)
