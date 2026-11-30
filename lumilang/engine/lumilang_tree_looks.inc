@@ -465,7 +465,11 @@ static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t 
     tree_invalidate(r, 0);
 }
 
-enum { TREE_SEEN_MAX = 4, TREE_SEEN_MIN_PX = 8192 };   /* rectangles a fill is drawn or repainted in, at most; the smallest area worth the cover walk */
+/* The rectangles a fill is drawn in, at most, and repainted in (areas of the display's list); the smallest area worth the cover walk; the strips of rows
+ * a drawn fill follows a cover's rounding in (a repaint takes one), each at least so many rows; the columns of the clip a cut must hide: a row it
+ * splits is drawn as two parts (about 100 Ir a part on the host), which a narrower cut does not save. */
+enum { TREE_SEEN_MAX = 8, TREE_SEEN_AREAS = 4, TREE_SEEN_MIN_PX = 8192, TREE_SEEN_STRIPS = 3, TREE_SEEN_STRIP_MIN = 8, TREE_SEEN_MIN_WIDE = 32 };
+_Static_assert(TREE_SEEN_AREAS <= TREE_SEEN_MAX, "tree_seen_less() makes its rectangles in room for TREE_SEEN_MAX");
 
 /* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
 static bool tree_box_paints(const tree_node_t *record)
@@ -476,14 +480,15 @@ static bool tree_box_paints(const tree_node_t *record)
     return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);
 }
 
-/* `list` (`count` rectangles) less `cut`: each rectangle `cut` meets becomes up to four bands. With more than TREE_SEEN_MAX left the list is
- * left whole, which only draws more than it needs. */
+/* `list` (`count` rectangles) less `cut`: each rectangle `cut` meets becomes up to four bands. With more than `limit` (TREE_SEEN_MAX at most) left
+ * the list is left whole, which only draws more than it needs. */
 /* @cost O(count) per call; count <= TREE_SEEN_MAX */
-static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut)
+static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut, int limit)
 {
-    lv_area_t out[2 * TREE_SEEN_MAX + 2];
+    lv_area_t out[TREE_SEEN_MAX + 4];   /* a rectangle becomes four at most, and the count is read before each */
     int made = 0;
     for (int one = 0; one < count; one++) {
+        if (made > limit) return count;
         const lv_area_t v = list[one];
         if (v.x2 < cut->x1 || v.x1 > cut->x2 || v.y2 < cut->y1 || v.y1 > cut->y2) { out[made++] = v; continue; }
         if (v.y1 < cut->y1) out[made++] = (lv_area_t) { v.x1, v.y1, v.x2, cut->y1 - 1 };
@@ -491,9 +496,8 @@ static int tree_seen_less(lv_area_t *list, int count, const lv_area_t *cut)
         const int32_t top = v.y1 > cut->y1 ? v.y1 : cut->y1, bottom = v.y2 < cut->y2 ? v.y2 : cut->y2;
         if (v.x1 < cut->x1) out[made++] = (lv_area_t) { v.x1, top, cut->x1 - 1, bottom };
         if (v.x2 > cut->x2) out[made++] = (lv_area_t) { cut->x2 + 1, top, v.x2, bottom };
-        if (made > TREE_SEEN_MAX) return count;
     }
-    if (made > TREE_SEEN_MAX) return count;
+    if (made > limit) return count;
     for (int one = 0; one < made; one++) list[one] = out[one];
     return made;
 }
@@ -511,15 +515,93 @@ static uint16_t tree_next_drawn(uint16_t at, bool skip)
     return r->next;
 }
 
-/* The rectangle a later record `q` hides, in `cut`: it holds an opaque, unfaded box fill, is shown through every ancestor, and its
- * box lies inside its rounding and every ancestor's box. */
-/* @cost O(depth x tracks) per call; as tlook_fade and tree_cut_up */
-static bool tree_cover_of(const tree_node_t *q, lv_area_t *cut)
+/* Whether `area` meets fewer than TREE_SEEN_MIN_WIDE columns of `here`: a cut there splits rows for too little to pay. */
+static inline bool tree_seen_narrow(const lv_area_t *area, const lv_area_t *here)
 {
-    if (!tree_box_paints(q) || !tree_fill_opaque(q) || (s_tree.fades && tlook_fade(q, LV_OPA_COVER) != LV_OPA_COVER)) return false;
-    const int32_t inset = record_get_radius(q) > 0 ? record_get_radius(q) * 3 / 10 + 1 : 0;
-    *cut = (lv_area_t) { q->x + inset, q->y + inset, q->x + q->w - 1 - inset, q->y + q->h - 1 - inset };
-    return cut->x2 >= cut->x1 && cut->y2 >= cut->y1 && tree_cut_up(q, cut);
+    return LV_MIN(area->x2, here->x2) - LV_MAX(area->x1, here->x1) < TREE_SEEN_MIN_WIDE - 1;
+}
+
+/* The larger of two rectangles inside a rounding of `radius` on the rows `top` .. `bottom` of `box`: those rows whole, as wide as the
+ * rounding leaves the one nearest an edge, or the box inset on all sides by 3/10 of the radius; a pixel more than LVGL's mask may feather. */
+/* @cost O(1) per call; as box_round_inset */
+static void tree_cover_inside(const lv_area_t *box, int32_t radius, int32_t top, int32_t bottom, lv_area_t *cut)
+{
+    const int32_t near = LV_MIN(top - box->y1, box->y2 - bottom), square = radius * 3 / 10 + 1;
+    const int32_t rows = near < radius ? box_round_inset(radius, 2 * (radius - near)) + 1 : 0;
+    const int32_t square_top = LV_MAX(top, box->y1 + square), square_bottom = LV_MIN(bottom, box->y2 - square);
+    const int32_t rows_size = LV_MAX(box->x2 - box->x1 + 1 - 2 * rows, 0) * (bottom - top + 1);
+    const int32_t square_size = LV_MAX(box->x2 - box->x1 + 1 - 2 * square, 0) * LV_MAX(square_bottom - square_top + 1, 0);
+    if (rows_size >= square_size) *cut = (lv_area_t) { box->x1 + rows, top, box->x2 - rows, bottom };
+    else *cut = (lv_area_t) { box->x1 + square, square_top, box->x2 - square, square_bottom };
+}
+
+#ifdef LUMILANG_PAINT_CHECK   /* the host renders set it: every corpus render checks it */
+#include <assert.h>   /* an image without fills (LUMILANG_FILL 0) has not included it */
+/* That LVGL's own corner mask of `box` under `radius` (the one its fill is drawn under) leaves every pixel of `cut` whole. */
+/* @cost O(w x h) per call; w <= 800, h <= 480; bounded: one mask sweep of the rectangle's rows */
+static void tree_cover_check(const lv_area_t *box, int32_t radius, const lv_area_t *cut)
+{
+    lv_draw_sw_mask_radius_param_t corner;
+    lv_draw_sw_mask_radius_init(&corner, box, radius, false);
+    void *masks[2] = { &corner, NULL };
+    for (int32_t y = cut->y1; y <= cut->y2; y++) {
+        for (int32_t x = cut->x1; x <= cut->x2; x += 64) {
+            lv_opa_t row[64];
+            const int32_t count = LV_MIN(64, cut->x2 - x + 1);
+            memset(row, LV_OPA_COVER, (size_t) count);
+            lv_draw_sw_mask_apply(masks, row, x, y, count);
+            for (int32_t at = 0; at < count; at++) assert(row[at] >= LV_OPA_MAX);   /* LVGL's blend writes such a pixel whole */
+        }
+    }
+    lv_draw_sw_mask_free_param(&corner);
+}
+#endif
+
+/* Whether a later record `cover` (its box `box`) hides what lies under it: it holds an opaque, unfaded box fill and is shown through every
+ * ancestor; `shown` is its box inside every ancestor's, `*radius` its rounding as it is drawn (held to half its shorter side, as LVGL and a
+ * shadow hold it). */
+/* @cost O(depth x tracks) per call; as tlook_fade and tree_cut_up */
+static bool tree_cover_of(const tree_node_t *cover, const lv_area_t *box, lv_area_t *shown, int32_t *radius)
+{
+    if (!tree_box_paints(cover) || !tree_fill_opaque(cover) || (s_tree.fades && tlook_fade(cover, LV_OPA_COVER) != LV_OPA_COVER)) return false;
+    _Static_assert(sizeof(cover->w) == sizeof(int16_t), "box_round_inset() squares twice a drawn radius: half a 16-bit side at most");
+    *radius = box_radius_drawn(record_get_radius(cover), cover->w, cover->h);
+    *shown = *box;
+    return tree_cut_up(cover, shown);
+}
+
+/* `list` less what a cover's rounding hides on the rows of `here` (tree_cover_inside()): the straight rows between the corners as one strip, the
+ * others in TREE_SEEN_STRIPS for a list of TREE_SEEN_MAX, else whole; a strip's rectangle under TREE_SEEN_MIN_WIDE columns of `here` is left. */
+/* @cost O(strips x count) per call; strips <= TREE_SEEN_STRIPS + 1, count <= TREE_SEEN_MAX; bounded: every strip is TREE_SEEN_STRIP_MIN rows or a share of the rows, so the walk ends within them */
+static int tree_seen_round(lv_area_t *list, int count, const lv_area_t *here, const lv_area_t *box, const lv_area_t *shown, int32_t radius, int limit)
+{
+    const int32_t top = LV_MAX(shown->y1, here->y1), bottom = LV_MIN(shown->y2, here->y2);
+    const int32_t strips = limit == TREE_SEEN_MAX ? TREE_SEEN_STRIPS : 1, strip = LV_MAX(TREE_SEEN_STRIP_MIN, (bottom - top + strips) / strips);
+    for (int32_t from = top, to; from <= bottom && count; from = to + 1) {
+        const bool straight = from >= box->y1 + radius && from <= box->y2 - radius;
+        to = LV_MIN(bottom, straight ? box->y2 - radius : from + strip - 1);
+        lv_area_t cut;
+        tree_cover_inside(box, radius, from, to, &cut);
+        if (cut.y2 < cut.y1 || !lv_area_intersect(&cut, &cut, shown) || tree_seen_narrow(&cut, here)) continue;
+#ifdef LUMILANG_PAINT_CHECK
+        tree_cover_check(box, radius, &cut);
+#endif
+        count = tree_seen_less(list, count, &cut, limit);
+    }
+    return count;
+}
+
+/* `list` (`count` rectangles of `here`, `limit` at most) less what a cover hides (tree_cover_of(): `box`, `shown`, `radius`): its shown box, or
+ * under a rounding tree_seen_round()'s rectangles; a cover under TREE_SEEN_MIN_WIDE columns of `here` is left, one that holds the one rectangle
+ * left hides it all with no list made. */
+/* @cost O(strips x count) per call; as tree_seen_round */
+static inline __attribute__((always_inline)) int tree_seen_under(lv_area_t *list, int count, const lv_area_t *here, const lv_area_t *box, const lv_area_t *shown,
+                                                                 int32_t radius, int limit)
+{
+    if (tree_seen_narrow(shown, here)) return count;
+    if (radius > 0) return tree_seen_round(list, count, here, box, shown, radius, limit);
+    const bool all = count == 1 && shown->x1 <= list->x1 && shown->y1 <= list->y1 && shown->x2 >= list->x2 && shown->y2 >= list->y2;
+    return all ? 0 : tree_seen_less(list, count, shown, limit);
 }
 
 /* Whether `at` or an ancestor is a repeat, whose instances are drawn by index. */
@@ -531,38 +613,62 @@ static bool tree_in_repeat(uint16_t at)
     return false;
 }
 
+#ifdef LUMILANG_PAINT_CHECK
+/* That no record under `at`, whose box misses `here` or is narrow on it, holds a cover that meets `here` wide enough to cut: what lets tree_seen() pass its children. */
+/* @cost O(nodes x depth) per call; bounded: the records under `at`, each cover reads its ancestors, depth <= LUMILANG_MAX_DEPTH */
+static void tree_seen_skip_check(uint16_t at, const lv_area_t *here)
+{
+    const uint16_t end = tree_next_drawn(at, true);
+    for (uint16_t under = tree_next_drawn(at, false); under != end && under != TREE_NONE; under = tree_next_drawn(under, false)) {
+        const tree_node_t *record = &s_tree.n[under];
+        const lv_area_t box = { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 };
+        lv_area_t shown;
+        int32_t radius;
+        assert(!tree_shown(record) || !tree_cover_of(record, &box, &shown, &radius) || shown.y1 > here->y2 || shown.y2 < here->y1 || tree_seen_narrow(&shown, here));
+    }
+}
+#endif
+
 /* What of `list[0]` (the clip `here` of record `at`) no record drawn later hides: the later records that tree_cover_of() says cover it.
- * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. */
+ * A scaled look, a copy and a repeat leave it whole; a record under an opacity hides nothing. `limit`: the rectangles the list holds, TREE_SEEN_MAX for a
+ * draw, TREE_SEEN_AREAS for a repaint. */
 /* @cost O(nodes x depth) per call; one pass over the records after `at`; bounded: a record's cover reads its ancestors and their looks, depth <= LUMILANG_MAX_DEPTH */
-static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list)
+static TREE_LEAF int tree_seen(uint16_t at, lv_area_t *list, int limit)
 {
     int count = 1;
+    const lv_area_t here = list[0];
     if ((s_tree.fades & TREE_SCALES) || s_tree.copy_count || tree_in_repeat(at)) return count;
     for (uint16_t later = tree_next_drawn(at, false); later != TREE_NONE && count;) {
-        const tree_node_t *q = &s_tree.n[later];
-        const bool whole = !tree_shown(q) || q->kind == TK_REPEAT;
-        lv_area_t cut;
-        if (!whole && tree_cover_of(q, &cut)) count = tree_seen_less(list, count, &cut);
+        const tree_node_t *record = &s_tree.n[later];
+        const lv_area_t box = { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 };
+        /* a record off `here`, or on too few of its columns, cuts nothing of it, nor do its children: tree_cut_up() holds their cuts to its box */
+        const bool off = box.y1 > here.y2 || box.y2 < here.y1 || tree_seen_narrow(&box, &here), whole = !tree_shown(record) || record->kind == TK_REPEAT || off;
+#ifdef LUMILANG_PAINT_CHECK
+        if (off) tree_seen_skip_check(later, &here);
+#endif
+        lv_area_t shown;
+        int32_t radius;
+        if (!whole && tree_cover_of(record, &box, &shown, &radius)) count = tree_seen_under(list, count, &here, &box, &shown, radius, limit);
         later = tree_next_drawn(later, whole);
     }
     return count;
 }
 
-/* A record's own fill colour moved: its paint area repainted less what a later opaque record hides (tree_seen(): at most TREE_SEEN_MAX
+/* A record's own fill colour moved: its paint area repainted less what a later opaque record hides (tree_seen(): at most TREE_SEEN_AREAS
  * rectangles, none when all of it is hidden), as the draw of the fill leaves the same pixels out. Only a pure change of the fill's colour is
  * told this way; a record moved, resized, hidden or faded repaints all it can show (tree_invalidate()). */
-/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate; bounded: at most TREE_SEEN_MAX rectangles, each joined once by tree_inv */
+/* @cost O(nodes x depth + areas x areas) per call; as tree_seen and tree_invalidate; bounded: at most TREE_SEEN_AREAS rectangles, each joined once by tree_inv */
 static void tree_invalidate_fill(const tree_node_t *record, int32_t grow)
 {
-    lv_area_t seen[TREE_SEEN_MAX];
+    lv_area_t seen[TREE_SEEN_AREAS];
     const lv_display_t *d = surface_display();
     tree_paint_area(record, grow, &seen[0]);
-    if (lv_area_get_size(&seen[0]) < TREE_SEEN_MIN_PX || s_tree.copy_count || (d && d->inv_p + TREE_SEEN_MAX > TREE_INV_MAX / 2)) {   /* a crowded list is joined into one box: the whole area */
+    if (lv_area_get_size(&seen[0]) < TREE_SEEN_MIN_PX || s_tree.copy_count || (d && d->inv_p + TREE_SEEN_AREAS > TREE_INV_MAX / 2)) {   /* a crowded list is joined into one box: the whole area */
         tree_invalidate(record, grow);
         return;
     }
     s_tree_inv_at = (uint16_t) (record - s_tree.n);
-    const int count = tree_seen((uint16_t) (record - s_tree.n), seen);
+    const int count = tree_seen((uint16_t) (record - s_tree.n), seen, TREE_SEEN_AREAS);
     for (int one = 0; one < count; one++) tree_inv(&seen[one]);
 }
 

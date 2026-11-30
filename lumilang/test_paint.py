@@ -12,7 +12,9 @@ input's, shapes group's, line's and polygon's ground as it paints a box's, where
 `gradient-to` ramps a bar's or slider's value fill only where the class states no fill key. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
 than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks, and each middle stop it drops is named and counted. REFUSE: a key out of range is refused by
 lumilangcheck. GROUNDS: a translucent flat fill or down ramp over white, near-white and black is the nearest-level mix of its opaque pixels and the ground's. SWAPPED: a board taking
-its pixels byte-swapped draws a translucent fill as a plain one does. Needs `python3 lumilang/render_harness/build.py`.
+its pixels byte-swapped draws a translucent fill as a plain one does. COVERS: a conic fill under fixtures/cover's opaque boxes makes every pixel but theirs, under a
+rounded card and a pill (its radius stated past half its height) leaves out 95 % or more of what they hide and no more, and under a translucent, faded, hidden or
+polygon overlay makes them all. Needs `python3 lumilang/render_harness/build.py`.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -445,6 +447,41 @@ def shapes_flat(scratch):
         fail(f"a shapes box's gradient-to on an image without fills is named {log.count('this panel has no ramp to draw')} times and counted {verdict.get('ignored_props')}; want 1 and 1")
 
 
+COVER = HERE / "fixtures" / "cover"
+
+
+def cover_made(scratch, overlay):
+    """The kernel pixels the first draw of fixtures/cover's conic background makes under `overlay`, and the laid-out boxes."""
+    name = f"cover_conic_{overlay}"
+    dump = scratch / f"{name}.dump.json"
+    run = subprocess.run([str(HARNESS), "--doc", str(COVER / f"{name}.lumi.json"), "--state", str(COVER / f"{name}.state.json"), "--size", "480x480", "--dpi", "150",
+                          "--band", "51", "--counters", "--dump", str(dump), "--out", str(scratch / f"{name}.png")], capture_output=True, text=True)
+    meter = next((json.loads(line.split(" ", 1)[1]) for line in run.stderr.splitlines() if line.startswith("@@PIXEL_METER ")), None)
+    if run.returncode or not meter:
+        fail(f"{name}: render_harness exit {run.returncode}, no pixel meter: {run.stderr[-300:]}")
+        return None, []
+    return meter["first"]["kernel"], json.loads(dump.read_text())["nodes"][3:]   # past the screen, the root and the background
+
+
+def covers(scratch):
+    """COVERS: what a costly fill leaves out under later boxes, counted by the pixel meter; the pictures are the bands' and the corpus's."""
+    whole = 480 * 480
+    made, boxes = cover_made(scratch, "rect")
+    under = sum(box["w"] * box["h"] for box in boxes[:3])   # the three opaque boxes; none overlaps
+    if made is not None and (len(boxes) < 3 or made != whole - under):
+        fail(f"a conic fill under three opaque boxes makes {made} px; want {whole} less the boxes' {under}")
+    made, boxes = cover_made(scratch, "rounded")
+    if made is not None:   # a card of 6 mm (35 px) and a pill stated 50 mm, drawn at half its height: each hides its box less four corners
+        radii = [35, boxes[1]["h"] // 2]
+        under = sum(box["w"] * box["h"] - (4 - 3.14159) * radius * radius for box, radius in zip(boxes, radii))
+        if not 0.95 * under <= whole - made <= under:
+            fail(f"a conic fill under a rounded card and a pill leaves out {whole - made} px; want 95 % or more of the {under:.0f} they hide, and no more")
+    for overlay in ("translucent", "faded", "hidden", "polygon"):
+        made, _ = cover_made(scratch, overlay)
+        if made is not None and made != whole:
+            fail(f"a conic fill under a {overlay} overlay makes {made} px; want all {whole}: nothing there hides it as a box")
+
+
 def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--keep")
@@ -456,7 +493,7 @@ def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, translucent_grounds, swapped, levels, mono, refused, rounded, shapes_flat):
+        for step in steps or (bands, patched, ground, kinds, cached, ramp_bands, translucent, translucent_grounds, swapped, levels, mono, refused, rounded, shapes_flat, covers):
             step(scratch)
     print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0

@@ -54,6 +54,12 @@ _Static_assert(PAINT_BLEND_VECTOR_MIN >= 15, "a row the vectors take has a whole
 #include <assert.h>
 #endif
 
+/* The rectangles of a clip a fill is drawn in (tree_seen()) and where their draw is: the row phase (row & 3, from -1), the row, the next
+ * rectangle. Phase by phase, as a clip whole is drawn: a radial ramp's table is made four times a draw, not four times a rectangle. */
+/* `by_row` (a grain, whose level table is a row's): every rectangle's run on a row, then the next row; else a rectangle's rows of the phase at once. */
+typedef struct { const lv_area_t *list; int32_t count, next, row, phase; bool by_row; } paint_parts_t;
+#define PAINT_PARTS(list, count, by_row) { (list), (count), 0, INT32_MAX, -1, (by_row) }
+
 /* What a node that states a fill keeps: 29 B (32 allocated) on a 32-bit target, and two event records. */
 typedef struct {
     paint_recipe_t recipe;
@@ -517,6 +523,16 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
     paint_frame_make(frame, recipe, stop, lv_color_to_u16(paint->ink), lv_area_get_width(box), lv_area_get_height(box));
 }
 
+/* `*from` .. `*to` less the fully clear coverage at both ends, when `trim`: outside a rounded corner, nothing to make; `*from` stays even. */
+/* @cost O(w) per row; w <= 800 */
+static inline __attribute__((always_inline)) void paint_row_clear_ends(const lv_opa_t *coverage, int32_t *from, int32_t *to, bool trim)
+{
+    if (!trim) return;
+    while (*to > *from && !coverage[*to - 1]) (*to)--;
+    while (*from < *to && !coverage[*from]) (*from)++;
+    *from &= ~1;   /* an even step: the row's pixels keep their pairs' alignment */
+}
+
 /* The row's coverage: LVGL's corner mask where the row crosses it, folded with fill-glow's alpha when the fill states
  * one, one array either way; `glow_coverage` NULL (no glow) costs nothing past the mask. On two inks a glow is the ink where
  * its alpha under `opacity` passes the ordered threshold at the panel pixel, else nothing: a stipple, never a grey.
@@ -524,7 +540,7 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
 /* @cost O(w) per row; w <= 800; the mask's own cost plus, with glow, paint_glow_row's (same order as a radial ramp's) */
 /* `*from` .. `*to`: the row's columns the glow can colour (all of them without a glow, or where its margin is not clear); `*cover` is read only there. */
 static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, rast_clip_t *clip, lv_opa_t *glow_coverage,
-                            int32_t x, int32_t y, int32_t count, lv_opa_t opacity, const lv_opa_t **cover, int32_t *from, int32_t *to)
+                            int32_t x, int32_t y, int32_t count, lv_opa_t opacity, const lv_opa_t **cover, int32_t *from, int32_t *to, bool trim)
 {
     *cover = NULL;
     *from = 0;
@@ -533,7 +549,7 @@ static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, ra
         memset(clip->buf, LV_OPA_COVER, (size_t) count);
         lv_draw_sw_mask_res_t result = lv_draw_sw_mask_apply(clip->masks, clip->buf, x, y, count);
         if (result == LV_DRAW_SW_MASK_RES_TRANSP) return false;
-        if (result == LV_DRAW_SW_MASK_RES_CHANGED) *cover = clip->buf;
+        if (result == LV_DRAW_SW_MASK_RES_CHANGED) *cover = clip->buf, paint_row_clear_ends(clip->buf, from, to, trim);
     }
     if (glow_coverage) {
         const bool inks = PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS);
@@ -558,24 +574,40 @@ static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t
 /* Whether a row is the same on every fourth row: a ramp across with no grain or mark. */
 static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ramp == PAINT_RAMP_LINEAR_X && !recipe->grain && !recipe->mark; }
 
+/* Whether a fill costs enough a pixel for the pixels it skips to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105):
+ * the cover walk's question (tree_draw_fill()) and the row trim's (paint_row_clear_ends()). */
+static inline __attribute__((always_inline)) bool paint_dear(const paint_recipe_t *recipe)
+{
+    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || recipe->grain || recipe->light.glow;
+}
+
+/* Whether a draw's rows lose their clear ends (paint_row_clear_ends()): only a corner mask clears them, and only a dear fill pays for
+ * the look; a kept row is laid from the clip's left, its clear ends made. */
+static inline __attribute__((always_inline)) bool paint_trims(const rast_clip_t *clip, const uint16_t *kept, const paint_recipe_t *recipe)
+{
+    return clip && !kept && paint_dear(recipe);
+}
+
 /* The clip's rows, every fourth row a pass: a row writes only its own pixels, and a flat fill's level table (one a row phase)
  * is made at most four times a draw. A ramp across, with no grain or mark, is the same on every fourth row (the dither's
  * period): `kept` holds it, made once a pass, and the pass's other rows copy or blend it. Returns the rows drawn: the meter
  * counts the node once, not each row. */
-/* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
+/* `passes`: 4 for a clip whole, 1 for a piece of one (paint_part_next()), whose rows are of one phase. */
+/* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band; bounded: passes <= 4, each row is drawn in one */
 static int32_t paint_rows(lv_layer_t *layer, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, rast_clip_t *clip,
-                          lv_opa_t *glow_coverage, uint16_t *kept, bool kept_all, uint16_t *whole, bool direct, lv_opa_t opacity, lv_opa_t blend)
+                          lv_opa_t *glow_coverage, uint16_t *kept, bool kept_all, uint16_t *whole, bool direct, lv_opa_t opacity, lv_opa_t blend, int32_t passes)
 {
     int32_t rows = 0;
     const int32_t full = target->clip.x2 - target->clip.x1 + 1;
     if (kept && kept_all) paint_linear_rows(frame, target->clip.x1 - box->x1, full, kept);   /* the four rows, made in one sweep */
-    for (int32_t pass = 0; pass < 4; pass++) {
+    const bool trim = paint_trims(clip, kept, frame->recipe);
+    for (int32_t pass = 0; pass < passes; pass++) {
         /* the pass's rows are all of one phase, so one of the four rows kept (made at once, or by the pass's first row) */
         const uint16_t *pass_kept = kept_all ? kept + (size_t) ((target->clip.y1 + pass - box->y1) & 3) * (size_t) full : kept;
         for (int32_t y = target->clip.y1 + pass, made = kept_all; y <= target->clip.y2; y += 4) {   /* made: the pass's kept row is there */
             int32_t x = target->clip.x1, count = target->clip.x2 - x + 1, from, to;
             const lv_opa_t *cover;
-            if (!paint_row_cover(frame, box, clip, glow_coverage, x, y, count, opacity, &cover, &from, &to)) continue;
+            if (!paint_row_cover(frame, box, clip, glow_coverage, x, y, count, opacity, &cover, &from, &to, trim)) continue;
             if (kept && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
             if (to > from && direct) paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, pass_kept, whole);
             else if (to > from) paint_row_runs(layer, frame, box, x + from, y, to - from, cover ? cover + from : NULL, blend);
@@ -652,10 +684,77 @@ static void paint_scratch_close(paint_scratch_t *scratch)
     if (scratch->plane) lv_free(scratch->plane);
 }
 
+/* The rectangle of `parts` alone on their row in `clip` (-1: none, or several), and in `*until` the last row before another starts. */
+/* @cost O(count) per call; count <= TREE_SEEN_MAX */
+static int32_t paint_part_alone(const lv_area_t *clip, const paint_parts_t *parts, int32_t *until)
+{
+    int32_t alone = -1, found = 0;
+    *until = clip->y2;
+    for (int32_t at = 0; at < parts->count; at++) {
+        const lv_area_t *one = &parts->list[at];
+        if (one->x1 > clip->x2 || one->x2 < clip->x1 || one->y2 < parts->row) continue;
+        if (one->y1 > parts->row) *until = LV_MIN(*until, one->y1 - 1);
+        else found++, alone = at;
+    }
+    return found == 1 ? alone : -1;
+}
+
+/* The next piece of `parts` in `clip`, as `piece`, whose rows of the phase the caller's one pass draws: a rectangle from its first row of the
+ * phase, or by row one row of a rectangle, and of a rectangle alone on its rows those down to where another starts; false when none is left. It is given no target: one whose address a call takes
+ * is read again on every row (aurora +16,512 Ir on the host). */
+/* @cost O(h x count) per draw; h <= 40 a band, count <= TREE_SEEN_MAX: each row is passed once a draw, each rectangle once a row */
+static __attribute__((noinline)) bool paint_part_next(const lv_area_t *clip, paint_parts_t *parts, lv_area_t *piece)
+{
+    for (;; parts->next = 0) {
+        if (parts->row > clip->y2) {   /* the next phase's first row */
+            if (++parts->phase > 3) return false;
+            parts->row = clip->y1 + ((parts->phase - clip->y1) & 3);
+            continue;
+        }
+        if (!parts->by_row) {
+            while (parts->next < parts->count) {
+                if (!lv_area_intersect(piece, clip, &parts->list[parts->next++])) continue;
+                piece->y1 += (parts->phase - piece->y1) & 3;
+                if (piece->y1 <= piece->y2) return true;
+            }
+            parts->row = INT32_MAX;   /* the phase is drawn */
+            continue;
+        }
+        int32_t until, alone = parts->next ? -1 : paint_part_alone(clip, parts, &until);
+        if (alone >= 0) {
+            const lv_area_t *one = &parts->list[alone];
+            *piece = (lv_area_t) { LV_MAX(one->x1, clip->x1), parts->row, LV_MIN(one->x2, clip->x2), LV_MIN(until, one->y2) };
+            parts->row += ((piece->y2 - parts->row) / 4 + 1) * 4;
+            return true;
+        }
+        while (parts->next < parts->count) {
+            const lv_area_t *one = &parts->list[parts->next++];
+            const int32_t x1 = LV_MAX(one->x1, clip->x1), x2 = LV_MIN(one->x2, clip->x2);
+            if (parts->row < one->y1 || parts->row > one->y2 || x1 > x2) continue;
+            *piece = (lv_area_t) { x1, parts->row, x2, parts->row };
+            return true;
+        }
+        parts->row += 4;
+    }
+}
+
+#ifdef LUMILANG_PAINT_CHECK
+/* That a fill with a kept row, laid from the clip's left, is given no parts (tree_draw_fill_seen()). */
+static void paint_parts_check(const paint_parts_t *parts, const uint16_t *kept) { assert(!parts || !kept); }
+#endif
+
+/* `part` as `whole` with the clip `piece` of its own and its first pixel there. In line: a target whose address a call takes is read again on every row. */
+static inline __attribute__((always_inline)) void paint_part_target(const rast_target_t *whole, const lv_area_t *piece, rast_target_t *part)
+{
+    part->clip = *piece;
+    if (whole->base) part->base = whole->base + (size_t) (piece->y1 - whole->clip.y1) * (size_t) whole->stride + (size_t) (piece->x1 - whole->clip.x1) * (size_t) whole->bpp;
+}
+
 /* `paint` over `box`, in the band the layer holds, its ramp laid over `ramp` (`box` for a fill whole); rounded under LVGL's own corner mask by `radius`. A node's fill and
- * a light in a `shapes` group both draw here. */
-/* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
-static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius)
+ * a light in a `shapes` group both draw here. `parts` (NULL for the clip whole): the rectangles of the clip to draw, all under the one set-up; never for a
+ * ramp across (paint_row_repeats()), whose kept rows are laid from the clip's left. */
+/* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band; bounded: the parts lie in the clip and do not overlap, count <= TREE_SEEN_MAX */
+static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius, paint_parts_t *parts)
 {
     lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
     if (opacity <= LV_OPA_MIN) return;
@@ -673,17 +772,29 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
         if (full_count < PAINT_LEVEL_MIN && recipe.grain) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
         lv_opa_t blend;
         paint_scratch_open(&scratch, &frame, &recipe, &target, ramp, direct, clip != NULL, opacity, &blend);
-        int32_t rows = paint_rows(layer, &frame, &target, ramp, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend);
+        /* the clip whole, or its parts: paint_rows() is made once, inline here */
+#ifdef LUMILANG_PAINT_CHECK
+        paint_parts_check(parts, scratch.kept);
+#endif
+        rast_target_t part = target;
+        lv_area_t piece;
+        int32_t drawn = 0, passes = 4;   /* the pixels of the rows drawn, for the meter: <= 800 x 480; the passes of a clip whole */
+        while (!parts || paint_part_next(&target.clip, parts, &piece)) {
+            if (parts) paint_part_target(&target, &piece, &part), passes = 1;   /* the piece's rows of the phase are one pass */
+            drawn += paint_rows(layer, &frame, &part, ramp, clip, scratch.glow, scratch.kept, scratch.kept && scratch.kept_all, scratch.whole, direct, opacity, blend, passes)
+                    * (part.clip.x2 - part.clip.x1 + 1);
+            if (!parts) break;
+        }
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
-        if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */
-        (void) rows;
+        if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) drawn);   /* a runs row's pixels are LVGL's blends, hinted kernel */
+        (void) drawn;
         paint_scratch_close(&scratch);
     }
     line_fill_clip_free(clip);
 }
 
 /* @cost O(w x h) per draw; as paint_draw_in */
-static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius) { paint_draw_in(layer, paint, box, box, radius); }
+static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius) { paint_draw_in(layer, paint, box, box, radius, NULL); }
 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
@@ -734,7 +845,7 @@ static __attribute__((noinline)) void paint_ramp_draw(lv_layer_t *layer, lv_colo
     paint_ramp_make(&paint, from, ramp, opacity);
     const lv_opa_t layer_opacity = layer->opa;
     layer->opa = LV_OPA_COVER;
-    paint_draw_in(layer, &paint, box, extent, radius);
+    paint_draw_in(layer, &paint, box, extent, radius, NULL);
     layer->opa = layer_opacity;
 }
 

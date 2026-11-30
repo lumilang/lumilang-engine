@@ -826,9 +826,11 @@ static void paint_linear_row(const paint_frame_t *frame, int32_t column, int32_t
 }
 
 /* The four rows a horizontal ramp repeats on (a row's phase, row & 3: `rows` holds phase p's `count` pixels at rows[p * count]),
- * made in one sweep: each column's ramp colour once, then its four roundings. Rows of the same phase are the same pixels. */
+ * made in one sweep: each column's ramp colour once, then its four roundings. Rows of the same phase are the same pixels. Out of
+ * line: inside paint_draw_in()'s row loop it lacked registers (kernel_linear_x's first draw 3 % slower on the host); unused for a
+ * unit that includes this header without drawing ramps (lumilang/test_glow_soft.py's kernel). */
 /* @cost O(count) per call; count <= 800 */
-static inline void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_t count, uint16_t *rows)
+static __attribute__((noinline, unused)) void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_t count, uint16_t *rows)
 {
     int32_t round_by[16], red = 0, green = 0, blue = 0, held = -1;
     for (int32_t slot = 0; slot < 16; slot++) round_by[slot] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[slot] * 16 + 8 : 128;
