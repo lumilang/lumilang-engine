@@ -443,14 +443,14 @@ static inline void lumip_repeat_unpack(int32_t packed, int32_t *i, int32_t *tota
     *binding = (uint16_t) (u >> 16);
 }
 
-/* The `repeat` instance `packed` names (lumip_repeat_pack()) put into `c`, its binding read in `c`'s scope; none for 0.
- * What repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
+/* The `repeat` instance `packed` names (lumip_repeat_pack()) put into `c`; none for 0. What repeat_scope_swap() takes to
+ * leave it. The binding handle is one of `c->doc`: no other document may read it. @req UI-49 @req UI-50 @req UI-51 */
 static repeat_scope_t repeat_enter_packed(int32_t packed, ctx_t *c)
 {
     int32_t instance, total;
     uint16_t binding;
     lumip_repeat_unpack(packed, &instance, &total, &binding);
-    repeat_scope_t scope = { total != 0 || binding != 0, instance, total, binding ? lumiv_of(s_doc_owned, binding) : lumiv_none() };
+    repeat_scope_t scope = { total != 0 || binding != 0, instance, total, lumiv_of(c->doc, binding) };
     scope.binding.s = c->fs;
     repeat_scope_swap(c, &scope);
     return scope;
