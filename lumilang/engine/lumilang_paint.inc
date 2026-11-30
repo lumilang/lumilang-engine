@@ -31,9 +31,9 @@ typedef struct { lv_color_t to; uint8_t direction; } ramp_t;
 
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
-#if CONFIG_IDF_TARGET_ESP32S3
+#if defined(PIXEL_KERNELS_PIE)   /* the build links the PIE bodies: esp32s3 with CONFIG_PANEL_VECTOR_BODIES (panel/main/lvhook/lv_blend_pie.cmake) */
 #include "pixel_kernels.h"
-#define PAINT_BLEND_VECTOR 1   /* esp32s3: a covered row is mixed on the PIE unit (pixel_blend_cover_pie) from a row placed to the layer's alignment */
+#define PAINT_BLEND_VECTOR 1   /* a covered row is mixed on the PIE unit (pixel_blend_cover_pie) from a row placed to the layer's alignment */
 #ifndef PAINT_BLEND_VECTOR_MIN
 #define PAINT_BLEND_VECTOR_MIN 24   /* the shortest row the vectors take: the glass crossover at every head phase (DEC-346) */
 #endif
