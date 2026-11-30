@@ -33,6 +33,9 @@
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
 #include "color_fill_rgb565.h"   /* the RGB565 colour fill LVGL shares: lumilang_poly_raster.inc rast_span_565() */
+#include "draw/sw/blend/lv_draw_sw_blend_private.h"   /* LVGL's own colour blends, a plain box's: lumilang_poly_raster.inc box_fill_direct() */
+#include "draw/sw/blend/lv_draw_sw_blend_to_rgb565.h"
+#include "draw/sw/blend/lv_draw_sw_blend_to_rgb565_swapped.h"
 
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
@@ -1057,6 +1060,9 @@ int lumilang_fast_debug(int *eases)
 }
 
 #if LUMILANG_TEST_HOOKS
+/* A test that watches the boxes drawn defines its own; others draw without one. */
+__attribute__((weak)) void lumilang_box_drawn_debug(const lv_area_t *box, lv_color_t colour, lv_opa_t opacity) { (void) box; (void) colour; (void) opacity; }
+
 /* Test-only (test_lumilang_shapes): `area` marked on the glass's list as the ground and the layers mark one. @req UI-92 */
 /* @cost O(areas x areas) per call; as surface_dirty */
 void lumilang_dirty_debug(const lv_area_t *area)

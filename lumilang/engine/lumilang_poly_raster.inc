@@ -543,6 +543,45 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     return true;
 }
 
+#if LUMILANG_TEST_HOOKS
+void lumilang_box_drawn_debug(const lv_area_t *box, lv_color_t colour, lv_opa_t opacity);   /* each box the direct fill takes, as a test sees lv_draw_rect() */
+#define BOX_DRAWN_DEBUG(box, colour, opacity) lumilang_box_drawn_debug(box, colour, opacity)
+#else
+#define BOX_DRAWN_DEBUG(box, colour, opacity) ((void) 0)
+#endif
+_Static_assert(LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR == 6, "box_fill_direct() does what LVGL 9.6's lv_draw_sw_blend() does for a plain fill: compare it with the new one");
+/* A box's plain fill blended into the layer's own buffer by the function LVGL's fill task ends in (lv_draw_sw_fill() with
+ * no radius and no ramp: lv_draw_sw_blend() of one colour), without the task; false: LVGL must draw it (another format, a
+ * blend handler of its own, or a task still to land under it). */
+/* @cost O(tasks + w x h) per fill; tasks as rast_direct, w x h the box in the band */
+static bool box_fill_direct(lv_layer_t *layer, lv_color_t colour, lv_opa_t opacity, const lv_area_t *box)
+{
+    rast_target_t target;   /* rast_direct() reads the clip and colour and sets the rest it writes through */
+    target.clip = *box;
+    target.color = colour;
+    if (opacity <= LV_OPA_MIN || !line_area_clip(&target.clip, &layer->_clip_area)) {   /* LVGL's task would draw nothing either */
+        BOX_DRAWN_DEBUG(box, colour, opacity);
+        return true;
+    }
+    if (!rast_direct(layer, &target) || target.cf != layer->color_format || lv_draw_sw_get_blend_handler(target.cf)) return false;   /* lv_draw_sw_blend()'s choice */
+    const lv_area_t *buffer = &layer->buf_area;
+    lv_draw_sw_blend_fill_dsc_t fill = { .dest_buf = target.base, .dest_w = target.clip.x2 - target.clip.x1 + 1, .dest_h = target.clip.y2 - target.clip.y1 + 1,
+                                         .dest_stride = target.stride, .color = colour, .opa = opacity,
+                                         .relative_area = { target.clip.x1 - buffer->x1, target.clip.y1 - buffer->y1, target.clip.x2 - buffer->x1, target.clip.y2 - buffer->y1 } };
+    void (*blend)(lv_draw_sw_blend_fill_dsc_t *) = NULL;   /* lv_draw_sw_blend_color()'s two RGB565 arms */
+#if LV_DRAW_SW_SUPPORT_RGB565
+    if (target.cf == LV_COLOR_FORMAT_RGB565) blend = lv_draw_sw_blend_color_to_rgb565;
+#endif
+#if LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
+    if (target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED) blend = lv_draw_sw_blend_color_to_rgb565_swapped;
+#endif
+    if (!blend) return false;
+    BOX_DRAWN_DEBUG(box, colour, opacity);
+    PIXEL_METER_FILL(opacity, (int64_t) fill.dest_w * fill.dest_h);
+    blend(&fill);
+    return true;
+}
+
 /* --------------------------------------------------------------- a polygon --- */
 
 static bool rast_scratch(int32_t w)

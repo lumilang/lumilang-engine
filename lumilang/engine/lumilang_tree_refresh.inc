@@ -371,10 +371,12 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
     if (!f->covered) {
         if (hider == TREE_NONE) {
-            lv_draw_rect_dsc_t white;
-            lv_draw_rect_dsc_init(&white);   /* white and opaque: the bottom layer's */
-            if (f->ground.bg_opa < LV_OPA_MAX || !lv_area_is_in(band, &f->screen, 0)) lv_draw_rect(layer, &white, band);
-            if (f->ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &f->ground, &f->screen);
+            if ((f->ground.bg_opa < LV_OPA_MAX || !lv_area_is_in(band, &f->screen, 0)) && !box_fill_direct(layer, lv_color_white(), LV_OPA_COVER, band)) {
+                lv_draw_rect_dsc_t white;
+                lv_draw_rect_dsc_init(&white);   /* white and opaque: the bottom layer's */
+                lv_draw_rect(layer, &white, band);
+            }
+            if (f->ground.bg_opa > LV_OPA_MIN && !box_fill_direct(layer, f->ground.bg_color, f->ground.bg_opa, &f->screen)) lv_draw_rect(layer, &f->ground, &f->screen);   /* a plain box: tree_refr_area() sets its colour alone */
         }
         if (tree_active()) tree_draw_all(layer, c, band, hider);
         else ground_words(layer);
