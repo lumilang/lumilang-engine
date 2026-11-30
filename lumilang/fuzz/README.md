@@ -38,7 +38,7 @@ Each step is one NUL-separated part: `{...}` a patch, `values {...}` global valu
 `~o`/`~n` through `lumilang_stamp_admit()`, `echo` the panel's last emit sent back with its stamp, `time MS`,
 `tap T`, `hold T MS`, `drag T DX DY MOVES [{...}]` (a patch after the moves is applied halfway along them, the finger down), `key ROLE` (`NEXT`, `ACT`, `BACK`, ...), `turn N`, `type TEXT` (the
 open keyboard's keys), `back`, `keyback`, `swipe DIR`, `reload`, `unload`. A target `T` is a node id, `#N` the n-th
-touchable widget, or `@X,Y` in thousandths of the screen, so a script keeps its aim when the document changes. The
+touchable widget among a plane's first 512 dump rows, or `@X,Y` in thousandths of the screen, so a script keeps its aim when the document changes. The
 screen is drawn once a step, and an input stops after 300 frames or 2.5 s. A broken rule aborts as `lumilang-seq:
 RULE`, which triage signs by the rule: `emit-without-gesture` (an event or a `set` before any finger or key),
 `tap-flood` (over 16 events or 64 keys from one tap), `hold-flood` (over 53 acting reads in one hold, the repeat

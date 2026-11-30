@@ -5037,19 +5037,6 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
 }
 
 #if LUMILANG_CACHE_PART   /* groups draw directly where an image has no external RAM */
-/* lv_canvas_finish_layer()'s loop; shapes open no sub-layer. Drained per shape: the queued tasks live in LVGL's pool. */
-/* @cost O(tasks) per fill; tasks = draw tasks queued */
-static void cache_drain(lv_layer_t *layer)
-{
-    while (layer->draw_task_head) {
-        lv_draw_dispatch_wait_for_request();
-        if (!lv_draw_dispatch_layer(layer->display, layer)) {
-            lv_draw_wait_for_finish();
-            lv_draw_dispatch_request();
-        }
-    }
-}
-
 static void shapes_cache_stale(shapes_t *g)
 {
     if (g->cache) g->cache->ok = false;
@@ -5069,7 +5056,7 @@ static void group_cache_refused(const shapes_t *group, size_t bytes)
 }
 
 /* Shapes [0, pre) drawn over `base` into the cache. */
-/* @cost O(w x h + shapes x pts x rows x w) per fill; bounded: each draw_range call draws one shape of the prefix */
+/* @cost O(w x h + shapes x pts x rows x w) per fill; as shapes_draw_range, over the prefix */
 static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base, const lv_area_t *cc)
 {
     uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
@@ -5080,18 +5067,12 @@ static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base,
     }
     cache_px_clear(g->cache, base);
     lv_layer_t layer;
-    cache_layer_open(&layer, g->cache, at, surface_display());
+    lv_layer_t *head = cache_layer_open(&layer, g->cache, at);
     uint32_t *mov = g->mov;
     g->mov = NULL;   /* the cache outlives a rest's repaint: drawn at full quality */
-    for (uint16_t k = 0, parts; k < g->pre; k = (uint16_t) (k + parts)) {   /* a template's parts in one range: instance-major */
-        parts = shape_parts(g, k);
-        shapes_draw_range(g, &layer, cc, k, (uint16_t) (k + parts));
-        cache_drain(&layer);
-    }
+    shapes_draw_range(g, &layer, cc, 0, g->pre);
     g->mov = mov;
-    layer.all_tasks_added = true;
-    cache_drain(&layer);
-    cache_layer_close(&layer, g->cache, base);
+    cache_layer_close(&layer, head, g->cache, base);
     return true;
 }
 
