@@ -123,14 +123,14 @@ _Static_assert(sizeof(tree_node_t) == (sizeof(void *) == 8 ? 72 : 68), "a record
 #undef TREE_SHAPES_TYPES
 
 /* How far the lists a subtree's read adds to had come before it: what a trial read past them goes (tree_trial_cut). */
-typedef struct { uint16_t count, lay, readings, icons, blocks; } tree_mark_t;
+typedef struct { uint16_t count, lay, readings, icons; } tree_mark_t;
 
 /* How far every list the shown page's show adds to had come before it, in s_tree_marked's order: hidden again, all
  * past these goes (tree_cut). @req UI-15 */
 typedef struct {
     union {
         struct { tree_mark_t mark; uint16_t look, paint, grab, hosts, frames, copies, clips, shadows, key_sets; };
-        uint16_t count[14];
+        uint16_t count[13];
     };
 } tree_page_t;
 
@@ -207,7 +207,7 @@ static const tree_t s_tree_none;
 
 /* Where the counts a page's mark holds lie in a tree, in tree_page_t's order. */
 static const uint16_t s_tree_marked[] = { offsetof(tree_t, count), offsetof(tree_t, n_lay), offsetof(tree_t, kinds.readings), offsetof(tree_t, n_icons),
-                                          offsetof(tree_t, n_blocks), offsetof(tree_t, n_look), offsetof(tree_t, n_paint), offsetof(tree_t, n_grab),
+                                          offsetof(tree_t, n_look), offsetof(tree_t, n_paint), offsetof(tree_t, n_grab),
                                           offsetof(tree_t, kinds.count), offsetof(tree_t, shapes.frames), offsetof(tree_t, copy_count),
                                           offsetof(tree_t, clip_count), offsetof(tree_t, shadow_count),
                                           offsetof(tree_t, key_set_count) };
@@ -492,16 +492,27 @@ static bool tree_block_in(const image_block_t *block, uint16_t from, uint16_t to
     return false;
 }
 
-/* The tree's inline pictures from entry `from` on let go of (a trial closed, the tree gone): each block released once,
- * none an image before `from` still shows; the list ends at `from`. */
-/* @cost O(blocks x blocks) per call; blocks = the tree's inline pictures */
+/* The list cut to an entry for each image before record `from` that shows a block, every other block released once. By
+ * record, never by place in the list: a patch that lets a picture go moves entries (tree_block_drop). @req SEC-28 */
+/* @cost O(from x blocks + blocks x blocks) per call; blocks = the tree's inline pictures */
 static void tree_blocks_close(uint16_t from)
 {
-    for (uint16_t at = from; at < s_tree.n_blocks; at++) {
-        image_block_t *block = s_tree.blocks[at];
-        if (!tree_block_in(block, 0, from) && !tree_block_in(block, (uint16_t) (at + 1u), s_tree.n_blocks)) image_block_release(block);
+    uint16_t kept = 0;
+    for (uint16_t at = 0; at < from && kept < s_tree.n_blocks; at++) {
+        const lv_image_dsc_t *picture = s_tree.n[at].kind == TK_IMAGE ? tree_picture_of(&s_tree.n[at]) : NULL;
+        for (uint16_t entry = kept; picture && entry < s_tree.n_blocks; entry++) {
+            image_block_t *block = s_tree.blocks[entry];
+            if (&block->dsc != picture) continue;
+            s_tree.blocks[entry] = s_tree.blocks[kept];
+            s_tree.blocks[kept++] = block;
+            break;
+        }
     }
-    s_tree.n_blocks = from;
+    for (uint16_t at = kept; at < s_tree.n_blocks; at++) {
+        image_block_t *block = s_tree.blocks[at];
+        if (!tree_block_in(block, 0, kept) && !tree_block_in(block, (uint16_t) (at + 1u), s_tree.n_blocks)) image_block_release(block);
+    }
+    s_tree.n_blocks = kept;
 }
 
 /* Every link slot of the entered tree's records from `from` on let go of with them, as an object's goes with it

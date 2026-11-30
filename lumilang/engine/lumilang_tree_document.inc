@@ -163,8 +163,9 @@ static unsigned tree_virt_settle(void)
         bool row = r->kind == TK_ROW;
         int32_t along = LV_MAX(1, (row ? first->w : first->h) + tree_margin_sum(first, row));
         v->row = (int16_t) (v->wrap ? LV_MAX(1, first->h + tree_margin_sum(first, false)) : along);   /* a wrapping list: its line's height */
-        v->ipl = (uint8_t) (v->wrap ? LV_CLAMP(1, (r->w - tree_pad_sum(r, true) + record_get_gap(r)) / (along + record_get_gap(r)), 255) : 1);
-        v->pitch = (int16_t) (v->row + record_get_gap(r));
+        int32_t gap = record_get_gap(r);   /* may be negative past an item's size: both divisors stay at least 1 */
+        v->ipl = (uint8_t) (v->wrap ? LV_CLAMP(1, (r->w - tree_pad_sum(r, true) + gap) / LV_MAX(1, along + gap), 255) : 1);
+        v->pitch = (int16_t) LV_MAX(1, v->row + gap);
         v->frame0 = (uint16_t) (tree_virt_frame(r->first) - s_tree.shapes.frame);
         tree_virt_view(v);
         moved |= tree_virt_park(v);
@@ -1015,9 +1016,9 @@ static bool tree_unbuild(void)
     tree_page_owns(&mark, at, true);
     s_tree.page = 0;
     tree_ink_repaint(at);
-    tree_cut(&mark);
     tree_node_t *page = &s_tree.n[at];
-    if (record_get_look(page) > mark.look) record_set_look(page, 0);
+    if (record_get_look(page) > mark.look) record_set_look(page, 0);   /* its own block, which the cut then frees */
+    tree_cut(&mark);
     if (record_get_paint(page) > mark.paint) record_set_paint(page, 0);
     if (page->zone > mark.grab) page->zone = 0;
     if (page->keys >= TREE_KEYS_SLOT && page->keys - TREE_KEYS_SLOT >= mark.key_sets) page->keys = 0;   /* its slot went: read again */

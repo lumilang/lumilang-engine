@@ -155,7 +155,7 @@ static const tree_looks_hooks_t s_tree_looks = {
     .refr_whole_screen = tree_refr_whole_screen, .invalidate = tree_invalidate,
 };
 static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
-static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost };
+static const tree_field_hooks_t s_tree_field = { .focus = focus_move, .lost = focus_record_lost, .cut = focus_edit_cut };
 static const drag_hooks_t s_drag_hooks = {
     .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .bind_kind = tree_drag_bind_kind, .ring = tree_drag_ring, .state = tree_drag_state,
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
@@ -1712,6 +1712,8 @@ static lumilang_err_t sheet_rebuild(int slot, const char *state_json)
 {
     parsed_t *sheet = &s_sheets[slot].p;
     luminode_doc_t *doc = sheet->doc;
+    s_layers.up &= (uint8_t) ~(1u << slot);
+    tree_layers_drop();   /* while the slot holds the document: a focused record's id is read through it */
     sheet->doc = NULL;   /* the build takes it; layer_build() frees the rest of the old set */
     lumilang_report_t report;
     lumilang_err_t result = layer_build(slot, doc, sheet->doc_fingerprint, sheet->doc_len, state_json, &report);
@@ -2006,8 +2008,10 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 {
     lumilang_sample_t sample = { x, y, ms, down };
     for (int slot = 0; slot < LUMILANG_INPUT_FILTERS && s_input_filters[slot]; slot++) s_input_filters[slot](&sample);
+    reports_hold();
     if (sample.down || s_pointer.down) pointer_sample(&sample);
     else s_pointer.lost = false;   /* an idle read: no press to rotate or send */
+    reports_release();
 }
 
 /* Out of the event that closed a layer, or after a refused load: what the system layer holds that no layer holds up. */

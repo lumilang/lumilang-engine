@@ -864,28 +864,6 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
 
 /* ------------------------------------------------- the field's own events */
 
-/* What enter reports: the verb with the text, a password's as its length alone wherever it is printed; `o` the field's
- * object (a record's: its tree's object), `from` its id. One body for both builds' reports, the last statements of the
- * function using it: a macro, so the object path's input_submitted() compiles to the code it had. */
-#define INPUT_REPORT(o, field, from)                                                                                    \
-    double number;                                                                                                      \
-    if (!strncmp(field->verb, "nav.", 4) || field->kind == LUMIVV_NUMBER) {   /* a number goes as a number, UI-107 */      \
-        bool valued = field->kind == LUMIVV_NUMBER && keyboard_number_parse(field->text, &number);                         \
-        lumiev_report(o, field->verb, from, valued ? &number : NULL);                                                      \
-        return;                                                                                                         \
-    }                                                                                                                   \
-    bool secret = input_secret(field);                                                                                  \
-    if (secret) printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"length\":%u}\n", field->verb, from, keyboard_char_count(field->text)); \
-    else {                                                                                                              \
-        char escaped[LUMILANG_INPUT_BYTES * 2];                                                                            \
-        lumilang_json_escape(escaped, sizeof escaped, field->text);                                                        \
-        printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"text\":\"%s\"}\n", field->verb, from, escaped);                \
-    }                                                                                                                   \
-    fflush(stdout);                                                                                                     \
-    if (s_event_cb)                                                                                                     \
-        s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_TEXT, .verb = field->verb, .from = from, .text = field->text, .secret = secret, \
-                                      .local = built_locally(o) })
-
 /* A choice field's options: each a value, or a value and its label; past LUMILANG_CHOICES_MAX, or fewer than two, or
  * no memory for them, logged, and a field short of two options types text instead. @req UI-109 */
 /* @cost O(options) per node; options <= LUMILANG_CHOICES_MAX */
@@ -969,12 +947,28 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
     if (text) snprintf(field->placeholder, sizeof field->placeholder, "%.*s", (int) length, text);
 }
 
-/* records: what enter or a segment reports from a field record (input_submitted()); `doc` its tree's document, which
- * says whether it shipped with the host, `from` its id. */
-/* @cost O(chars + depth x sheets) per submit; chars <= LUMILANG_INPUT_CHARS, depth x sheets as built_locally */
+/* What enter or a segment reports from a field record (input_submitted()): the verb with the text, a password's as its
+ * length alone wherever it is printed; `doc` its tree's document, which says whether it shipped with the host, `from`
+ * its id. */
+/* @cost O(chars + depth x sheets + waiting) per submit; chars <= LUMILANG_INPUT_CHARS, as built_locally and report_add */
 static void input_report(const luminode_doc_t *doc, const input_field_t *field, const char *from)
 {
-    INPUT_REPORT(doc, field, from);
+    if (!strncmp(field->verb, "nav.", 4) || field->kind == LUMIVV_NUMBER) {   /* a number goes as a number, UI-107 */
+        double number;
+        bool valued = field->kind == LUMIVV_NUMBER && keyboard_number_parse(field->text, &number);
+        lumiev_report(doc, field->verb, from, valued ? &number : NULL);
+        return;
+    }
+    bool secret = input_secret(field);
+    if (secret) printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"length\":%u}\n", field->verb, from, keyboard_char_count(field->text));
+    else {
+        char escaped[LUMILANG_INPUT_BYTES * 2];
+        lumilang_json_escape(escaped, sizeof escaped, field->text);
+        printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"text\":\"%s\"}\n", field->verb, from, escaped);
+    }
+    fflush(stdout);
+    report_add(&(lumilang_event_t) { .kind = LUMILANG_EVENT_TEXT, .verb = field->verb, .from = from, .text = field->text, .secret = secret,
+                                  .local = built_locally(doc) }, false);
 }
 
 /* records: a field read from its node as build_input() reads one: its kind, lengths, options and placeholder, and the

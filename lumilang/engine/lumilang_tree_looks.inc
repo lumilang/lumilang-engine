@@ -822,7 +822,8 @@ static int tlook_share_definition(const ctx_t *c, const tree_node_t *r)
     return definition >= 0 && tlook_share_same(s_tree.look[definition], c->fs) && tlook_share_begin((uint16_t) definition) ? definition : -1;
 }
 
-/* The slot of a block freed at rest, for the next block to take; -1 none, and always while a page is shown (its blocks are cut by slot). */
+/* The slot of a block freed at rest, for the next block to take; -1 none, and always while a page's mark stands: the
+ * page record's own block is told by a slot past the mark (tree_unbuild). */
 /* @cost O(looks) per block built; looks = the slots */
 static int tlook_hole(void)   // namecheck: ok tlook_ is this file's prefix
 {
@@ -869,6 +870,13 @@ static bool tlook_idle(const tlook_t *l)   // namecheck: ok tlook_ is this file'
     return true;
 }
 
+/* The slots past the last block that holds one left. */
+/* @cost O(looks) per call; bounded: the trim stops at the first slot that holds a block */
+static void tlook_trim(void)   // namecheck: ok tlook_ is this file's prefix
+{
+    while (s_tree.n_look && s_tree.look[s_tree.n_look - 1] == &s_freed_look) s_tree.n_look--;
+}
+
 /* Block `index` freed: its record keeps no look until a state moves it again (tlook_wake()); trailing slots left. */
 /* @cost O(looks) per block freed; bounded: the trim stops at the first slot that holds a block */
 static void tlook_free(uint16_t index)   // namecheck: ok tlook_ is this file's prefix
@@ -877,7 +885,7 @@ static void tlook_free(uint16_t index)   // namecheck: ok tlook_ is this file's 
     record_set_look(&s_tree.n[block->rec], 0);
     free(block);
     s_tree.look[index] = &s_freed_look;
-    while (s_tree.n_look && s_tree.look[s_tree.n_look - 1] == &s_freed_look) s_tree.n_look--;
+    tlook_trim();
 }
 
 /* One zeroed block for an image's turn, its tracks and the scratch lists copied in, or, for a copy of the definition at look
@@ -1588,6 +1596,30 @@ static void tlook_swaps_cut(uint16_t from)
 {
     for (uint8_t i = 0; s_tree.swap && i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on && s_tree.swap[i].rec >= from) tlook_swap_end(&s_tree.swap[i]);
+}
+
+/* Whether block `at` goes with a cut of the records from `from` on: its record does, or no longer points at it. */
+static bool tlook_goes(uint16_t at, uint16_t from)   // namecheck: ok tlook_ is this file's prefix
+{
+    const tlook_t *look = s_tree.look[at];
+    return look != &s_freed_look && (look->rec >= from || record_get_look(&s_tree.n[look->rec]) != at + 1);
+}
+
+/* The looks of the records from `from` on freed, wherever their slots lie (tlook_make() adds one at rest, to any
+ * record); first, a definition that stays takes back its state from a copy that goes. @req SEC-28 */
+/* @cost O(looks x entries) per cut; as tlook_share_take */
+static void tlook_cut(uint16_t from)   // namecheck: ok tlook_ is this file's prefix
+{
+    for (uint16_t at = 0; at < s_tree.n_look; at++) {
+        tlook_t *look = s_tree.look[at];
+        if (look->shares && look->n_own_sets && !tlook_goes(at, from) && tlook_goes(tlook_share(look)->link, from)) tlook_share_take(look);
+    }
+    for (uint16_t at = 0; at < s_tree.n_look; at++) {
+        if (!tlook_goes(at, from)) continue;
+        free(s_tree.look[at]);
+        s_tree.look[at] = &s_freed_look;
+    }
+    tlook_trim();
 }
 
 /* The text a swap will land, copied; NULL where none is due (a local write shows at once, a theme without motion) or without memory. */

@@ -646,7 +646,7 @@ static void value_put(value_context_t *c, const char *chars, unsigned count)
         c->cut = 1;
         while (take && ((uint8_t) chars[take] & 0xC0) == 0x80) take--;
     }
-    memcpy(c->line + c->length, chars, take);
+    memmove(c->line + c->length, chars, take);   /* a part's text may lie in the line it is written to */
     c->length = (uint16_t) (c->length + take);
 }
 

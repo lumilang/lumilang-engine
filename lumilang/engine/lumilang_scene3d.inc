@@ -133,7 +133,7 @@ typedef struct {
 } scene_text_t;
 
 typedef struct s3_s {
-    const luminode_doc_t *doc, *state;
+    const luminode_doc_t *doc;
     uint16_t node, scope;
     shapes_t *host;                /* a group of no shapes: expression compiles and the outline colour */
     uint16_t n_item, n_vert, n_face, n_idx, n_dyn, n_bill, n_ord;
@@ -1971,8 +1971,6 @@ static void s3_layout(s3_t *g)
     }
 }
 
-static lumiv_t s3_state(const s3_t *g) { return lumilang_live_state(g->doc, g->state); }
-
 /* The bound points whose keys moved read again; whether one moved, and then the bounds, centres and normals that follow. */
 /* @cost O(dyn x instr + items x pts) per update; as s3_coord and s3_bounds; bounded: a point re-read only when a key it
  * read moved, items re-bound only when a point moved */
@@ -2644,7 +2642,7 @@ static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *sce
 static __attribute__((noinline)) void scene_relayout(s3_t *scene)
 {
     s3_layout(scene);
-    s3_update(scene, s3_state(scene), true);
+    s3_update(scene, lumilang_live_state(scene->doc), true);
 }
 
 /* @cost O(scenes) per delete; scenes: those shown; bounded: an s3 flow line frees no point expressions, and a scene's host holds no per-shape list */
@@ -2712,12 +2710,11 @@ static void scene_sizes(lumiv_t node, unsigned counts[S3N_ALL])
 /* @cost O(items x depth x pts x pts + items x cls) per build; as s3_child over every item, depth <= LUMINODE_MAX_DEPTH (32) */
 static void scene_set_up(s3_t *scene, ctx_t *context, lumiv_t node)
 {
-    *scene->host = (shapes_t) { .doc = context->doc, .state = context->state.d, .node = node.h,
+    *scene->host = (shapes_t) { .doc = context->doc, .node = node.h,
                                 .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1, .outline = token_by_id(LUMIVV_OUTLINE),
                                 .scope = node.s };
     memcpy(scene->host->active, context->active, sizeof scene->host->active);
     scene->doc = context->doc;
-    scene->state = context->state.d;
     scene->node = node.h;
     scene->scope = node.s;
     scene->lay_w = scene->lay_h = -1;

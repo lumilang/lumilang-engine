@@ -441,9 +441,12 @@ static void tree_focus_commit(focus_stop_t stop)
     tree_t *was = tree_enter(stop.tree);
     ctx_t c = tree_ctx();
     const tree_node_t *r = &s_tree.n[stop.record];
+    uint32_t node = r->node;
+    uint16_t scope = r->scope;
     const tree_reading_t *reading = tree_reading_of(stop.record);
     if (reading) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
-    tree_fire(&c, &s_tree.n[stop.record], LUMIK_CHANGE);   /* read again: the write's patch may have moved the records */
+    r = tree_record_still(stop.record, node, scope);   /* the write's patch may have moved the records, or taken this one */
+    if (r) tree_fire(&c, r, LUMIK_CHANGE);
     tree_leave(was);
 }
 #endif

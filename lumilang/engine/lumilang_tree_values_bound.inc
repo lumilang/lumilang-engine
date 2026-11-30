@@ -117,11 +117,35 @@ static bool tree_icon_hold(lumilang_icon_t held)
     return slot != NULL;
 }
 
+/* The block of the picture `record` shows, inline or a link's frame: its index in the entered tree's list, -1 for none. */
+/* @cost O(blocks) per call; blocks <= the document's image nodes */
+static int tree_block_of(const tree_node_t *record)
+{
+    const lv_image_dsc_t *picture = tree_picture_of(record);
+    for (int at = 0; picture && at < s_tree.n_blocks; at++)
+        if (&s_tree.blocks[at]->dsc == picture) return at;
+    return -1;
+}
+
+/* A record's block picture, inline or a frame, let go of: its entry taken out of the list, the block released when no
+ * other image shows it. The record keeps no pointer to it, which a fade would draw freed. @req UI-60 */
+/* @cost O(blocks) per call; as tree_block_of */
+static void tree_block_drop(tree_node_t *record)
+{
+    int at = tree_block_of(record);
+    if (at < 0) return;
+    record_set_picture(record, NULL);
+    image_block_t *block = s_tree.blocks[at];
+    s_tree.blocks[at] = s_tree.blocks[--s_tree.n_blocks];
+    if (!tree_block_in(block, 0, s_tree.n_blocks)) image_block_release(block);
+}
+
 /* An image record with no picture shows its `alt`: the box filled with `surface-2`, the text kept on the record for
  * the caption tree_draw_alt() draws. Refused: no room for it. */
 /* @cost O(len + reasons x len) per call; len <= IMAGE_ALT_MAX; a refusal counted as tree_refused */
 static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
+    tree_block_drop(record);   /* a list entry no image shows is kept until the tree goes */
     if (!(record_get_press_kind(record) & TREE_IMAGE_CAPTION)) record_set_picture(record, NULL);
     if (s_tree_trial) return 0;   /* a trial makes no text: its picture's size is all it asks */
     char alt[IMAGE_ALT_MAX];
@@ -152,16 +176,6 @@ static void tree_placeholder_drop(tree_node_t *record)
 }
 
 /* ------------------------------------------------------------------------------------------ links (PLG-95) -- */
-
-/* The block of the picture `record` shows, inline or a link's frame: its index in the entered tree's list, -1 for none. */
-/* @cost O(blocks) per call; blocks <= the document's image nodes */
-static int tree_block_of(const tree_node_t *record)
-{
-    const lv_image_dsc_t *picture = tree_picture_of(record);
-    for (int at = 0; picture && at < s_tree.n_blocks; at++)
-        if (&s_tree.blocks[at]->dsc == picture) return at;
-    return -1;
-}
 
 /* The slot of image record `at` of the entered tree, NULL none. */
 /* @cost O(slots) per call; slots = the link pictures shown, <= the nodes */
@@ -233,19 +247,6 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
     record_set_picture(record, picture);
     record->bound = (uint16_t) (held ? record->bound | TREE_BOUND_HELD : record->bound & ~TREE_BOUND_HELD);
     return TB_PAINT;
-}
-
-/* A record's block picture, inline or a frame, let go of: its entry taken out of the list, the block released when no
- * other image shows it. The record keeps no pointer to it, which a fade would draw freed. @req UI-60 */
-/* @cost O(blocks) per call; as tree_block_of */
-static void tree_block_drop(tree_node_t *record)
-{
-    int at = tree_block_of(record);
-    if (at < 0) return;
-    record_set_picture(record, NULL);
-    image_block_t *block = s_tree.blocks[at];
-    s_tree.blocks[at] = s_tree.blocks[--s_tree.n_blocks];
-    if (!tree_block_in(block, 0, s_tree.n_blocks)) image_block_release(block);
 }
 
 /* `block` as the picture of `record`, in place of the block at `at` (-1: none), released unless another record shares
