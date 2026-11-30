@@ -26,6 +26,8 @@
 #define SCENE_NORMAL_ONE (1 << SCENE_NORMAL_BITS)
 #define SCENE_SHADE_BITS 28    /* normal·light of 1, as `levels` and a ramp's knots hold it, is 1 << this */
 #define SCENE_SHADE_ONE (1 << SCENE_SHADE_BITS)
+#define SCENE_LEVEL_MAX (3 * SCENE_SHADE_ONE)   /* hazard: two knots must be under 2^31 apart, as lumim_share_of_255() takes them */
+_Static_assert(2LL * (SCENE_LEVEL_MAX + SCENE_SHADE_ONE / 10) <= INT32_MAX, "two knots' distance fits an int32");
 #define SCENE_NUMBER_MAX 1e6     /* a number read past this either way is no scene's: 0 */
 #define SCENE_PITCH_DEFAULT 30   /* degrees */
 #define SCENE_LEAD_STEPS 100     /* a lead end's steps per percent of the group */
@@ -191,9 +193,17 @@ SCENE_INLINE int32_t scene_cosine(int32_t turn) { return scene_sine(turn + 90 * 
 /* Build-time geometry is single precision: an esp32s3's FPU is, and an esp32c3 links float's soft routines already. */
 static int16_t scene_world_units(float value) { return (int16_t) LV_CLAMP(-32767, line_fixed(value, S3_FX), 32767); }
 
-/* A `levels` or `ramps` entry as normal·light, read as a float (no double, FMT-30). */
+/* A `levels` or `ramps` entry as normal·light, read as a float (no double, FMT-30), held to -3..3. @req SEC-22 */
 /* @cost O(len) per entry; len <= 40 (LUMINODE_MAX_NUMBER) */
-static int32_t scene_level(lumiv_t level) { return line_fixed(lumiv_number(level), SCENE_SHADE_BITS); }
+static int32_t scene_level(lumiv_t level)
+{
+    int32_t read = line_fixed(lumiv_number(level), SCENE_SHADE_BITS), held = LV_CLAMP(-SCENE_LEVEL_MAX, read, SCENE_LEVEL_MAX);
+    if (held != read) {
+        s_guard.camera_held++;
+        LUMILOG(W, 232, "a camera's level or ramp entry past -3..3 is held there");
+    }
+    return held;
+}
 
 /* ------------------------------------------------------------- the ramps --- */
 
@@ -2637,7 +2647,7 @@ static __attribute__((noinline)) void scene_relayout(s3_t *scene)
     s3_update(scene, s3_state(scene), true);
 }
 
-/* @cost O(scenes) per delete; scenes: those shown; bounded: an s3 flow line frees no point expressions */
+/* @cost O(scenes) per delete; scenes: those shown; bounded: an s3 flow line frees no point expressions, and a scene's host holds no per-shape list */
 static void s3_free(s3_t *g)
 {
     if (g->hold) lv_timer_delete(g->hold);
@@ -2651,6 +2661,7 @@ static void s3_free(s3_t *g)
             *p = g->next;
             break;
         }
+    shapes_release(g->host);   /* the keys its reads kept, a box's shadows */
     free(g);
 }
 

@@ -857,7 +857,7 @@ document states a house once and the panel turns it (feature `scene3d`).
 
 | | |
 |---|---|
-| Camera | `angle` (degrees about z), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); each a number or a binding, and a new pitch, scale, at or position lays the scene out once; `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own, `shadow` a cast shadow's length per unit of height. Orthographic. |
+| Camera | `angle` (degrees about z), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); each a number or a binding, and a new pitch, scale, at or position lays the scene out once; `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own (an entry past -3..3 is held there), `shadow` a cast shadow's length per unit of height. Orthographic. |
 | Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn; cuboids that meet draw as one solid (a side lying wholly against others is not drawn, an edge they cover in a T is filled hard), and a decal covering its whole face replaces it. |
 | Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on-face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
 | Boxes | A `box` with `position` is centred on that projected world point (a coordinate may be a binding) at its own pixel size; its child boxes draw right after it, each at its own `position`. |
@@ -1091,7 +1091,8 @@ side, so a radius of half is a disc or a pill); a `line` of two points and a `ne
 `polygon` casts the convex hull of its points (a concave outline's shadow is its hull's, said once). Shapes in a `shapes`
 group cast from the group's classes, at most six different shadows to a group, the rest named and not drawn. A `line` of more
 than two points and `ticks` cast none, and lumilangcheck refuses them; a label's, arc's, image's or scale's shadow is its box's,
-not its glyphs' or outline's. The shadow is never drawn under the node's own pixels, so a translucent node over its own
+not its glyphs' or outline's. A box or capsule whose shadow would pass 11000 px a side, and an outline on a node past
+4096 px, cast none, said once (F231). The shadow is never drawn under the node's own pixels, so a translucent node over its own
 shadow shows the page, as in CSS, and it is clipped to the node's parent like every child: leave the room in the parent.
 
 **Blur is not promised beyond this.** `shadow-blur` softens the shadow's own edge. There is no `blur`, `filter` or

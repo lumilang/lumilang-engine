@@ -5142,32 +5142,39 @@ static void shapes_draw(shapes_t *g, lv_layer_t *layer)
     shapes_draw_range(g, layer, &cc, shapes_cached(g, layer, &cc), g->n);
 }
 
+/* All `group` holds, not `group` itself: a 3D scene's host group lies inside the scene's block. */
 /* @cost O(dyn x ptx) per free; dyn = shapes with expressions, ptx <= 64 */
-static void shapes_free(shapes_t *g)
+static void shapes_release(shapes_t *group)
 {
-    if (!g) return;
-    if (g->tick) lv_anim_delete(g, shapes_frame_cb);
-    if (g->pending) shapes_unpend(g);
-    shapes_cache_drop(g);
-    for (uint16_t k = 0; k < g->n_dyn; k++) line_draw_free(g->dyn[k].ld);
-    free(g->dyn);
-    free(g->st);
-    free(g->rep);
-    free(g->key);
-    free(g->km);
-    free(g->look);
-    paths_drop(g);
+    if (group->tick) lv_anim_delete(group, shapes_frame_cb);
+    if (group->pending) shapes_unpend(group);
+    shapes_cache_drop(group);
+    for (uint16_t dynamic = 0; dynamic < group->n_dyn; dynamic++) line_draw_free(group->dyn[dynamic].ld);
+    free(group->dyn);
+    free(group->st);
+    free(group->rep);
+    free(group->key);
+    free(group->km);
+    free(group->look);
+    paths_drop(group);
 #if LUMILANG_SHADOW
-    group_shadows_free(g);
+    group_shadows_free(group);
 #endif
-    if (g->turn) point_runs_drop(&g->turn->runs);
-    free(g->turn);
-    free(g->text);
-    if (g->order_own) free(g->ord);
-    for (uint8_t run = 0; run < g->run_count; run++) free(group_runs(g)[run].per);
-    shapes_snap_forget(g);
-    shapes_rest(g, false);
-    free(g);
+    if (group->turn) point_runs_drop(&group->turn->runs);
+    free(group->turn);
+    free(group->text);
+    if (group->order_own) free(group->ord);
+    for (uint8_t run = 0; run < group->run_count; run++) free(group_runs(group)[run].per);
+    shapes_snap_forget(group);
+    shapes_rest(group, false);
+}
+
+/* @cost O(dyn x ptx) per free; as shapes_release */
+static void shapes_free(shapes_t *group)
+{
+    if (!group) return;
+    shapes_release(group);
+    free(group);
 }
 
 /* ----------------------------------------------------------- building --- */
