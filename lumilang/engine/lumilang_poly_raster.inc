@@ -282,6 +282,7 @@ typedef struct {
     lv_color_t color;
     uint16_t c16;     /* the colour as RGB565 */
     uint16_t colour_stored;   /* c16 as the buffer holds it: byte-swapped on a byte-swapped panel */
+    bool swapped;     /* an RGB565 target stored byte-swapped: asked once a target, not a span */
     lv_opa_t opa;     /* the shape's own `opacity`, over every pixel's coverage */
     int32_t bpp;      /* 0: through rast_span_slow(), with no buffer to write or under a rounded clip */
     bool whole;       /* a 1-bit panel's: a pixel is the shape's when its centre is inside, no coverage (UI-96) */
@@ -369,7 +370,7 @@ static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32
 static void rast_span_put(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a, int32_t bpp)
 {
     uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * bpp;
-    if (bpp == 2) rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
+    if (bpp == 2) rast_span_565(row, n, t->c16, a, t->swapped);
     else rast_span_888(row, n, t->color, a, bpp, t->cf == LV_COLOR_FORMAT_ARGB8888);
 }
 
@@ -391,11 +392,24 @@ static void rast_pend_flush(const rast_target_t *t)
     p->n = 0;
 }
 
+/* The bytes a pixel of `format` takes when a fill writes it itself, as lv_color_format_get_size() counts them; 0 for a
+ * format it leaves to LVGL (a palette, an alpha-only or a planar one). Inline: asked for every shape's target. */
+static inline __attribute__((always_inline)) int32_t rast_format_bytes(lv_color_format_t format)   // namecheck: ok rast_, the rasteriser part every span writer here carries
+{
+    switch (format) {
+    case LV_COLOR_FORMAT_L8: return 1;
+    case LV_COLOR_FORMAT_RGB565: case LV_COLOR_FORMAT_RGB565_SWAPPED: return 2;
+    case LV_COLOR_FORMAT_RGB888: return 3;
+    case LV_COLOR_FORMAT_XRGB8888: case LV_COLOR_FORMAT_ARGB8888: return 4;
+    default: return 0;
+    }
+}
+
 /* @cost O(w) per span; w <= 800 px */
 static void rast_emit(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
     if (t->base) {
-        rast_span_put(t, x, y, n, a, lv_color_format_get_size(t->cf));
+        rast_span_put(t, x, y, n, a, rast_format_bytes(t->cf));
         return;
     }
     struct rast_pend *p = t->pend;
@@ -455,9 +469,8 @@ static inline __attribute__((always_inline)) void rast_span_plain(const rast_tar
 {
     if (a <= LV_OPA_MIN) return;
     uint16_t *pixels = t->row565 + x;
-    bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
     if (n >= 16 || a < LV_OPA_MAX) {   /* as rast_span_565() writes it: every mix, and a long run */
-        rast_span_565((uint8_t *) pixels, n, t->c16, a, swap);
+        rast_span_565((uint8_t *) pixels, n, t->c16, a, t->swapped);
         return;
     }
     PIXEL_METER_SPAN(n);
@@ -476,20 +489,11 @@ static inline __attribute__((always_inline)) void rast_span(const rast_target_t 
     if (a <= LV_OPA_MIN || n <= 0) return;
     if (t->bpp == 2) {
         uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * 2;
-        rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
+        rast_span_565(row, n, t->c16, a, t->swapped);
         return;
     }
     rast_span_slow(t, x, y, n, a);
 }
-
-#if !LV_USE_OS
-/* Whether a fill writes pixels of format `cf` itself: none of them has a palette. */
-static bool rast_format_direct(lv_color_format_t cf)
-{
-    return cf == LV_COLOR_FORMAT_RGB565 || cf == LV_COLOR_FORMAT_RGB565_SWAPPED || cf == LV_COLOR_FORMAT_RGB888
-           || cf == LV_COLOR_FORMAT_XRGB8888 || cf == LV_COLOR_FORMAT_ARGB8888 || cf == LV_COLOR_FORMAT_L8;
-}
-#endif
 
 /* The layer's own buffer under the target's clip, if every task drawn before is: without an OS (LV_USE_OS 0) a task
  * runs as it is added, but one waiting on a layer could still land after these pixels. */
@@ -509,11 +513,12 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
     if (!layer->draw_buf && !lv_draw_layer_alloc_buf(layer)) return false;
     const lv_draw_buf_t *draw_buffer = layer->draw_buf;
     t->cf = draw_buffer->header.cf;
-    if (!rast_format_direct(t->cf)) return false;
+    t->bpp = rast_format_bytes(t->cf);
+    if (!t->bpp) return false;   /* a palette's format: LVGL draws it */
     t->stride = (int32_t) draw_buffer->header.stride;
-    t->bpp = lv_color_format_get_size(t->cf);
     t->c16 = lv_color_to_u16(t->color);
-    t->colour_stored = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED ? lv_color_swap_16(t->c16) : t->c16;
+    t->swapped = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
+    t->colour_stored = t->swapped ? lv_color_swap_16(t->c16) : t->c16;
     if (!draw_buffer->data) return false;   /* lv_draw_buf_goto_xy() without its checks: no palette to skip */
     t->base = draw_buffer->data + (size_t) (t->clip.y1 - layer->buf_area.y1) * t->stride + (size_t) (t->clip.x1 - layer->buf_area.x1) * t->bpp;
     return true;

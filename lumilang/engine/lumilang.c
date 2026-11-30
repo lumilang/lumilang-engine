@@ -1108,6 +1108,12 @@ void lumilang_raster_debug(lv_layer_t *layer, int32_t side, int variant)
     }
     rast_release();
 }
+
+/* Test-only (test_rast_units): the bytes a span writer gives a pixel of `format`, 0 for one it leaves to LVGL. @req UI-93 */
+int32_t lumilang_raster_format_debug(lv_color_format_t format)
+{
+    return rast_format_bytes(format);
+}
 #endif
 
 #if LUMILANG_TEST_COUNTERS
