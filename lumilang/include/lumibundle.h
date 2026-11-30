@@ -2,8 +2,9 @@
 /* lumibundle - a LumiLang bundle read in place (a mapped partition or a PSRAM block): entries found by name in O(log n),
  * handed out as pointers into the bundle or decoded into the caller's buffer; nothing allocated. Layout:
  *     [header 48][index n*56, sorted by name][names][data, 4-aligned][signature block?][sha256 of header+index+names]
- * The bytes come from the network: every length and offset is checked, in 64 bits, before it is used, and every byte
- * handed out was hashed once against the index. tools/lumilangpack/lumibundle.py writes the format. @req FMT-14 @req SEC-2 @req SEC-21 */
+ * The bytes come from the network: every length and offset is checked, in 64 bits, before it is used, and every stored
+ * byte is hashed against the index before it is handed out or inflated. tools/lumilangpack/lumibundle.py writes the format.
+ * @req FMT-14 @req SEC-2 @req SEC-21 */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -27,7 +28,7 @@ typedef enum {
     LUMIBUNDLE_ERR_DIGEST,    /* the trailer is not the sha256 of the content */
     LUMIBUNDLE_ERR_CODEC,     /* a codec this build cannot decode */
     LUMIBUNDLE_ERR_SPACE,     /* the caller's buffer is smaller than the entry */
-    LUMIBUNDLE_ERR_CORRUPT,   /* an entry decoded to another length or sha256 */
+    LUMIBUNDLE_ERR_CORRUPT,   /* a compressed entry is not its sha256, or decoded to another length */
     LUMIBUNDLE_ERR_NOT_FOUND,
 } lumibundle_err_t;
 
@@ -39,8 +40,8 @@ typedef enum {
     LUMIBUNDLE_ROLE_SCRIPT = 10,                            /* a Python app's script (PLG-126) */
 } lumibundle_role_t;
 
-/* What the platform lends: sha256 over one span, and a zlib-wrapped deflate decoder (NULL: such entries answer
- * LUMIBUNDLE_ERR_CODEC) returning the bytes written into `dst`, or -1. The ESP-IDF port answers PSA and ROM tinfl. */
+/* What the platform lends: sha256 over one span, and a raw deflate decoder (RFC 1951, no zlib wrapper; NULL: such
+ * entries answer LUMIBUNDLE_ERR_CODEC) returning the bytes written into `dst`, or -1. It is handed only hashed bytes. */
 typedef struct {
     void (*sha256)(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST]);
     long (*inflate)(void *dst, size_t dst_len, const void *src, size_t src_len, void *ctx);
@@ -69,7 +70,7 @@ typedef struct {
     uint8_t role, codec;
     uint32_t stored_len, raw_len;
     const uint8_t *stored; /* inside the bundle */
-    const uint8_t *sha256; /* 32 bytes, of the decoded entry */
+    const uint8_t *sha256; /* 32 bytes, of the stored bytes */
 } lumibundle_entry_t;
 
 /* The platform's ops: lumilang/ports/esp-idf answers PSA and ROM tinfl. A host passes its own to lumibundle_open(). */
@@ -87,7 +88,7 @@ int lumibundle_find_sha(const lumibundle_t *b, const char *src, size_t src_len);
 bool lumibundle_entry(const lumibundle_t *b, int i, lumibundle_entry_t *out);
 /* An entry stored uncompressed, in place (the open checked it); NULL for a compressed one. */
 const void *lumibundle_view(const lumibundle_t *b, int i, size_t *len);
-/* The entry decoded into `out` and checked against its length and sha256. */
+/* The entry into `out`: a compressed one hashed before it is inflated, then checked against its decoded length. */
 lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t cap, size_t *got);
 /* The signature block, when the bundle carries one: its algorithm and bytes, over lumibundle_digest(), the bundle's id. */
 bool lumibundle_signature(const lumibundle_t *b, uint16_t *algorithm, const uint8_t **signature, size_t *signature_len);
