@@ -148,6 +148,7 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
  * its widgets do not take reaches the layer below. A refused load leaves none up; close takes it off at once, freed
  * after the event. A name that is no layer is refused and logged. @req UI-162 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
+/* A load over a layer that is up keeps each scroller's view: close it first to show the document from its top. @req HA-2 */
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
 /* The document up in layer `name` patched, not loaded again: `state_json`'s members over its state, a null removing one
  * (a merge patch). LUMILANG_ERR_INVALID_STATE, logged, when none is up there. @req UI-162 */

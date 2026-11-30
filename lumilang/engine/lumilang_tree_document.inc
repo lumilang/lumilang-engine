@@ -269,12 +269,16 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
 /* @lv-obj-del SK1 keeps,first_in_view: lv_obj_get_coords*2 lv_obj_get_scroll_bottom lv_obj_get_scroll_dir lv_obj_get_scroll_right -> tree_scroll_keep */
 /* @lv-obj-del SK1 keep_one,anchor_px: lv_obj_get_scroll_x*2 lv_obj_get_scroll_y*2 lv_obj_has_flag*2 lv_obj_has_flag_any -> tree_scroll_keep */
 /* @lv-obj-del SK1 restore_one,walk_keys,collect_scroll,restore_scroll: lv_obj_scroll_to_x*2 lv_obj_scroll_to_y*2 -> tree_scroll_keep */
-/* Before a new tree replaces the screen's: each scroller with room kept in s_keep as the item it shows and the pixels
- * into it, a list realised as it scrolls as its logical item, not its window's slot (#186). @req HA-2 */
-/* @cost O(nodes + scrollers x (children + bytes + keeps)) per screen replace; as tree_first_in_view, tree_keep_key and scroll_keep_slot */
-static void tree_scroll_keep(void)
+/* @lv-obj-del SW1 fresh_screen: lv_obj_create -> tree_scroll_keep */
+/* Before a new tree replaces the screen's (SCREEN_VIEWS) or the one up in `layer`: each scroller with room kept in s_keep as
+ * the item it shows and the pixels into it, a list realised as it scrolls as its logical item, not its window's slot (#186).
+ * What an earlier build left unspent is dropped. @req HA-2 */
+#define SCREEN_VIEWS (-1)
+/* @cost O(nodes + scrollers x (children + bytes + keeps)) per screen or layer replace; as tree_first_in_view, tree_keep_key and scroll_keep_slot */
+static void tree_scroll_keep(int layer)
 {
-    tree_t *tree = surface_tree();
+    s_n_keep = 0;
+    tree_t *tree = layer <= SCREEN_VIEWS ? surface_tree() : layer_tree(layer);
     if (!tree) return;
     tree_t *was = tree_enter(tree);
     ctx_t context = tree_ctx();
@@ -288,8 +292,8 @@ static void tree_scroll_keep(void)
         if (!before && after <= 0) continue;
         scroll_pos_t *kept = scroll_keep_slot();
         if (!kept) break;   /* refused: counted by lumilang_mem */
-        bool down = tree_scroll_down(record);
-        *kept = (scroll_pos_t) { .box = box, .idx = -1, .x = down ? 0 : before, .y = down ? before : 0 };
+        *kept = (scroll_pos_t) { .box = box, .idx = -1 };
+        *(tree_scroll_down(record) ? &kept->y : &kept->x) = before;
         const tree_virt_t *list = tree_virt_measured(record);
         if (list && list->pub.items > 0) {
             lumilang_virt_state_t view = tree_virt_state(list, record);
@@ -385,10 +389,9 @@ static int32_t tree_kept_offset(ctx_t *context, uint16_t at, const scroll_pos_t 
     return down ? kept->y : kept->x;
 }
 
-/* The screen's new tree, entered, as its build ends: each scroller that kept a view (tree_scroll_keep()) put back on
- * it, a list realised as it scrolls led by its item again, read with the build's own document and state; the views
- * kept are spent. @req HA-2 */
-/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per screen build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to; bounded: keeps <= scrollers, one view kept for each scroller with room */
+/* A new tree, entered, as its build ends: each scroller that kept a view (tree_scroll_keep(), run before every build) put
+ * back on it, a list realised as it scrolls led by its item again, read with the build's own document and state. @req HA-2 */
+/* @cost O(nodes + scrollers x (keeps + children x bytes + items x keys + slots x nodes + nodes + areas x areas)) per build; as tree_kept_offset, tree_key_index, tree_list_put and tree_scroll_to; bounded: keeps <= scrollers, one view kept for each scroller with room */
 static void tree_scroll_restore(ctx_t *context)
 {
     uint32_t scrollers = 0;
@@ -405,7 +408,6 @@ static void tree_scroll_restore(ctx_t *context)
             tree_layout(at);
         } else tree_scroll_to(record, tree_kept_offset(context, at, kept));
     }
-    s_n_keep = 0;
 }
 
 /* Whether record `at` paints anything itself, as tree_draw() draws it: a kind other than a box, row, col, spacer or
@@ -1128,7 +1130,7 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
     tree_settle(c);
     c->fs = scope;
     c->cls_valid = false;
-    if (s_n_keep && !tree_contained(tree)) tree_scroll_restore(c);
+    if (s_n_keep) tree_scroll_restore(c);
     tree_screen_take(tree);
     tree_leave(was);
     return true;

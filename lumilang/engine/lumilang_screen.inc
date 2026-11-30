@@ -55,8 +55,8 @@ static int32_t s_safe_inset;
 /* ------------------------------------------- what survives a rebuild ------ */
 
 /* Each scrolling view kept as the item it showed and the pixels into it, by
- * tree_scroll_keep(), in one block grown to the most views a screen has kept,
- * never per node. @req HA-2 */
+ * tree_scroll_keep(), in one block grown to the most views a screen or layer
+ * has kept, never per node. @req HA-2 */
 #define KEY_BY_INDEX 1u           /* an `each` item with no key in state: its index */
 typedef struct { uint32_t box, item; int32_t idx, off, x, y; } scroll_pos_t;
 static scroll_pos_t *s_keep;
