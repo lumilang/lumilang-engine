@@ -39,8 +39,8 @@ static bool set_value(const ctx_t *context, lumiv_t value, double *number)
 
 /* Every expression of one action, read before any of its keys is written, one per key the store holds; a set never
  * runs inside another, so one copy serves. @req FMT-16 */
-static struct { double number[LUMILANG_LOCAL_MAX]; uint16_t known; } s_set_before;
-_Static_assert(LUMILANG_LOCAL_MAX <= 16, "s_set_before.known has a bit per key");
+static struct { double number[LUMILANG_SET_KEYS]; uint16_t known; } s_set_before;
+_Static_assert(LUMILANG_SET_KEYS <= 16, "s_set_before.known has a bit per key");
 
 #if LUMILANG_TEST_COUNTERS
 static uint32_t s_set_writes;
@@ -48,13 +48,13 @@ uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
 #endif
 
 /* Each expression of `set` read into s_set_before, all against the state before the action. */
-/* @cost O(keys x instr) per action; keys <= LUMILANG_LOCAL_MAX, instr <= 64 (set_value() evaluates each) */
+/* @cost O(keys x instr) per action; keys <= LUMILANG_SET_KEYS, instr <= 64 (set_value() evaluates each) */
 static void set_read_before(const ctx_t *context, lumiv_t set)
 {
     s_set_before.known = 0;
     int index = 0;
     LUMIV_FOREACH(value, set) {
-        if (index == LUMILANG_LOCAL_MAX) break;
+        if (index == LUMILANG_SET_KEYS) break;
         if (lumiv_is_expr_binding(value) && set_value(context, value, &s_set_before.number[index]))
             s_set_before.known |= (uint16_t) (1u << index);
         index++;
@@ -72,19 +72,19 @@ static bool set_text(lumiv_t value, int index, char *out, size_t cap)
 
 /* Each key of `set`, composed in `context`'s scopes, with its value as read before the action: written to the screen's
  * local keys, or appended to `json` as `,"key":value` when one is given. The length appended. @req FMT-16 */
-/* @cost O(keys x instr + keys x locals) per action; keys <= LUMILANG_LOCAL_MAX, past them dropped; as set_read_before and local_put */
+/* @cost O(keys x instr + keys x locals) per action; keys <= LUMILANG_SET_KEYS, past them dropped; as set_read_before and local_put */
 static size_t set_keys(const ctx_t *context, lumiv_t set, char *json, size_t cap)
 {
     set_read_before(context, set);
-    char text[LUMILANG_LOCAL_VAL], key[LUMILANG_LOCAL_KEY];
+    char text[LUMILANG_LOCAL_SHORT], key[LUMILANG_LOCAL_KEY];
     size_t length = 0;
     int index = 0;
     LUMIV_FOREACH(value, set) {
         unsigned key_length = 0;
         const char *name = luminode_key_span(value.d, value.h, &key_length);
-        if (index == LUMILANG_LOCAL_MAX) {
+        if (index == LUMILANG_SET_KEYS) {
             LUMILOG(W, 164, "set: '%.*s' is past the %d keys one action writes; dropped", (int) key_length, name ? name : "",
-                 LUMILANG_LOCAL_MAX);
+                 LUMILANG_SET_KEYS);
             continue;
         }
         if (!name || lumis_compose(context->scopes, LUMIS_INDEX(set.s), LUMIS_KEY, name, key_length, key, sizeof key) < 0

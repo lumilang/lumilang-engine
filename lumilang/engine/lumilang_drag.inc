@@ -39,9 +39,9 @@ typedef struct {
     float       v[2], v0[2], from_press[2];   /* single precision, as the drag's arithmetic gives them */
     double      to[2];   /* the release sweep runs v0 to `to`, a `rest` as the document states it */
     float       run[2];   /* v unclamped: a finger past an end comes back across what it overran */
-    char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
-    char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_VAL];   /* `pressed`, composed, "" none; and what it replaced */
-    char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_VAL];   /* `past`, the same */
+    char        before[2][LUMILANG_LOCAL_SHORT];   /* a local value the press replaced, "" none */
+    char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_SHORT];   /* `pressed`, composed, "" none; and what it replaced */
+    char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_SHORT];   /* `past`, the same */
     float       previous[4];         /* the last sample's coordinates in the node's box as it now stands, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
@@ -49,7 +49,7 @@ typedef struct {
 } drag_live_t;
 static drag_live_t s_drag;
 /* `key` back to `before`, the local value the press replaced; "" drops it, so the server's or the default shows. */
-/* @cost O(locals) per key; locals <= LUMILANG_LOCAL_MAX, local_find then local_put's reparse */
+/* @cost O(locals) per key; locals = the keys the document wrote, local_find then local_put's reparse */
 static void drag_put_back(const char *key, const char *before)
 {
     unsigned len = (unsigned) strlen(key);
@@ -275,7 +275,7 @@ static void drag_report(const char *verb, const char *key, double v)
     if (verb) lumiev_report(NULL, verb, key, &v);
 }
 
-/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per sample; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the patch term as local_patch */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per sample; parts <= 2, locals = the keys the document wrote; the patch term as local_patch */
 static void drag_write(bool held)
 {
     for (int k = 0; k < s_drag.n; k++) local_put_num(s_drag.key[k], s_drag.v[k], held);
@@ -327,7 +327,7 @@ static void drag_past(bool on)
         return;
     }
     local_t *l = local_find(s_drag.past, len);
-    snprintf(s_drag.past_before, sizeof s_drag.past_before, "%s", l ? l->val : "");
+    snprintf(s_drag.past_before, sizeof s_drag.past_before, "%s", l && strlen(l->literal) < sizeof s_drag.past_before ? l->literal : "");   /* a longer value is not restored */
     local_put(s_drag.past, len, "1", true);
 }
 
@@ -356,7 +356,7 @@ static void drag_crossing(void)
 }
 
 /* A move: every part follows the finger; `on.drag` at most every 250 ms. */
-/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per move; parts <= 2, locals <= LUMILANG_LOCAL_MAX; on.drag at most every 250 ms, drag_crossing's set_write once a gesture; the patch term as local_patch */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per move; parts <= 2, locals = the keys the document wrote; on.drag at most every 250 ms, drag_crossing's set_write once a gesture; the patch term as local_patch */
 static void drag_track(void)
 {
     drag_pt_t f = drag_point(s_drag.owner);
@@ -392,13 +392,13 @@ static void drag_track(void)
 }
 
 /* One part at the press: its value now, held, and what it replaced. */
-/* @cost O(locals) per part per press; locals <= LUMILANG_LOCAL_MAX, local_find then local_put's reparse */
+/* @cost O(locals) per part per press; locals = the keys the document wrote, local_find then local_put's reparse */
 static void drag_part_start(int k, const ctx_t *c)
 {
     const drag_axis_t *a = &s_drag.axis[k];
     unsigned len = (unsigned) strlen(s_drag.key[k]);
     local_t *l = local_find(s_drag.key[k], len);
-    snprintf(s_drag.before[k], sizeof s_drag.before[k], "%s", l ? l->val : "");
+    snprintf(s_drag.before[k], sizeof s_drag.before[k], "%s", l && strlen(l->literal) < sizeof s_drag.before[k] ? l->literal : "");   /* a longer value is not restored */
     float number = 0.0f;
     bool found = ctx_lookup_in(c, c->fs, s_drag.key[k], len, &number, NULL);
     s_drag.v[k] = s_drag.v0[k] = s_drag.run[k] = s_drag.emitted[k] = s_drag.from_press[k] = drag_keep(a, found ? number_to_double(number) : a->min);
@@ -406,7 +406,7 @@ static void drag_part_start(int k, const ctx_t *c)
 }
 
 /* A spring that went back to the press's values puts the local ones back; a fling reports where it rests. @req UI-91 */
-/* @cost O(parts x locals + parts x depth x sheets) per sweep end; parts <= 2, locals <= LUMILANG_LOCAL_MAX; a fling reports each part */
+/* @cost O(parts x locals + parts x depth x sheets) per sweep end; parts <= 2, locals = the keys the document wrote; a fling reports each part */
 static void drag_landed(void)
 {
     for (int k = 0; k < s_drag.n && s_drag.spring_back; k++)   /* a part with a `rest` keeps it */
@@ -424,7 +424,7 @@ static void drag_landed(void)
 
 /* An eased release: the value sweeps from where the finger left it to the
  * step, the short way round a wrapping part. */
-/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr + waiting x len) per frame; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the last frame adds drag_landed; the patch term as local_patch */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr + waiting x len) per frame; parts <= 2, locals = the keys the document wrote; the last frame adds drag_landed; the patch term as local_patch */
 static void drag_ease_cb(void *var, int32_t p)
 {
     (void) var;
@@ -494,7 +494,7 @@ static void drag_flag(bool down)
         return;
     }
     local_t *l = local_find(s_drag.flag, (unsigned) strlen(s_drag.flag));
-    snprintf(s_drag.flag_before, sizeof s_drag.flag_before, "%s", l ? l->val : "");
+    snprintf(s_drag.flag_before, sizeof s_drag.flag_before, "%s", l && strlen(l->literal) < sizeof s_drag.flag_before ? l->literal : "");   /* a longer value is not restored */
     s_drag.wrote |= local_put(s_drag.flag, (unsigned) strlen(s_drag.flag), "1", true);
 }
 
@@ -563,7 +563,7 @@ static void drag_claim(void)
 }
 
 /* A configured press starts clean: each part holds its value now, the first sample anchors. */
-/* @cost O(parts x locals) per press; parts <= 2, locals <= LUMILANG_LOCAL_MAX; one drag_part_start a part */
+/* @cost O(parts x locals) per press; parts <= 2, locals = the keys the document wrote; one drag_part_start a part */
 static void drag_begin(const void *owner, uint16_t node)
 {
     s_drag.owner = owner;
@@ -584,6 +584,28 @@ static void drag_begin(const void *owner, uint16_t node)
     s_drag.wrote = false;
 }
 
+/* A short value's room for each of the drag's keys, written before or not, reserved before its first write: the drag's
+ * values, each from a LUMILANG_LOCAL_SHORT buffer, then grow nothing in the store. */
+/* @cost O(parts x locals) per press; parts <= LUMILANG_DRAG_KEYS, each as local_find, then one local_reserve */
+static bool drag_reserve(void)
+{
+    const char *keys[LUMILANG_DRAG_KEYS] = { s_drag.n > 0 ? s_drag.key[0] : "", s_drag.n > 1 ? s_drag.key[1] : "", s_drag.flag, s_drag.past };
+    unsigned missing = 0;
+    size_t names = 0;
+    for (unsigned index = 0; index < LUMILANG_DRAG_KEYS; index++) {
+        size_t length = strlen(keys[index]);
+        if (!length) continue;
+        local_t *local = local_find(keys[index], (unsigned) length);
+        if (local) {
+            if (!local_short(local)) return false;
+            continue;
+        }
+        missing++;
+        names += length;
+    }
+    return local_reserve(missing, names);
+}
+
 /* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per press; drag_settle, one drag_part_start a part, at most one claim; the patch term as local_patch */
 static void drag_press(const void *owner, uint16_t node, uint16_t fs)
 {
@@ -591,6 +613,10 @@ static void drag_press(const void *owner, uint16_t node, uint16_t fs)
     press_claim(false);
     s_drag.fs = fs;
     if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs))) return;
+    if (!drag_reserve()) {   /* the drag's writes must not meet a full heap halfway */
+        LUMILOG(E, 234, "no memory for a drag's %d keys: the press does not start it", LUMILANG_DRAG_KEYS);
+        return;
+    }
     drag_begin(owner, node);
     if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
         s_drag.slop = LV_MAX(s_drag.slop, mm_milli_px(2000));
@@ -677,7 +703,7 @@ static void drag_sweep_off(void)
 }
 
 /* A release that keeps nothing: every key goes back, nothing is reported. @req UI-91 */
-/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, locals <= LUMILANG_LOCAL_MAX; one local_repaint; the patch term as local_patch */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, locals = the keys the document wrote; one local_repaint; the patch term as local_patch */
 static void drag_put_all_back(void)
 {
     for (int k = 0; k < s_drag.n; k++)
@@ -702,7 +728,7 @@ static bool drag_lift_claims(void)
 }
 
 /* A release that keeps the value: snapped to its step, reported once and eased there. */
-/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the reports, then one local_repaint; the patch term as local_patch */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, locals = the keys the document wrote; the reports, then one local_repaint; the patch term as local_patch */
 static void drag_snap_off(void)
 {
     lumiv_t node = drag_node();

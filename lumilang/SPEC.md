@@ -2006,8 +2006,10 @@ is a literal or an expression over state: `{"set": {"sp": "{clamp(sp + 0.5, 16, 
 Every expression of one action reads the state from before the action, and
 then all its keys are written together (`FMT-16`), so key order means nothing:
 `{"a": "{b}", "b": "{a}"}` swaps them. One action writes at
-most 16 keys, as many as the device's local store holds; a key past them is
-dropped and logged. `set` and `emit` may share one action. The emit's verb is
+most 16 keys; a key past them is dropped and logged. A drag reserves its keys
+when it is pressed, so it never waits on memory as it moves, and a document's
+script may add 64 keys: past them, or with no memory left, `lumilang.set` raises
+MemoryError. `set` and `emit` may share one action. The emit's verb is
 the one built, and once every key is written the emit reports each number the
 set wrote, `from` its key, as `on.drag-end` does. Every number is reported,
 scratch keys included, so a value the server needs belongs in a key of its own.

@@ -89,6 +89,9 @@ void lumilang_keys_debug_verify(bool on);
 uint32_t lumilang_class_debug_count(void);
 /* Test-only, since boot: keys a `set` action wrote (a tap's, a swipe's) (CI-35). */
 uint32_t lumilang_set_debug_writes(void);
+/* Test-only: the local key store's allocations since boot, and its table's slots now (UI-57). */
+unsigned lumilang_local_debug_allocations(void);
+unsigned lumilang_local_debug_slots(void);
 /* Test-only: members compared by lookups by name, a class's among them. */
 uint32_t lumilang_class_debug_probes(void);
 /* Test-only: compiles compared by lookups in a document's table (UI-44). */

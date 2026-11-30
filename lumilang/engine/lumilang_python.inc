@@ -9,7 +9,7 @@
 static lv_timer_t *s_python_timer;
 
 /* A top-level key as the script reads it: the device's own value first, then the server's. */
-/* @cost O(keys) per get; keys = local keys (<= LUMILANG_LOCAL_MAX) and the state's top-level names */
+/* @cost O(keys) per get; keys = the keys the document wrote and the state's top-level names */
 static bool python_get(const char *key, cap_python_value_t *out)
 {
     unsigned key_length = (unsigned) strlen(key);
@@ -31,15 +31,32 @@ static bool python_get(const char *key, cap_python_value_t *out)
     return out->kind != CAP_PYTHON_NONE;
 }
 
-/* @cost O(local) per write; local <= LUMILANG_LOCAL_MAX, plus local_put's reparse */
+/* @cost O(local) per write; local = the keys the document wrote, plus local_put's reparse */
 static bool python_set(const char *key, const char *literal)
 {
-    return s_doc_owned && local_put(key, (unsigned) strlen(key), literal, false);
+    if (!s_doc_owned) return false;
+    unsigned length = (unsigned) strlen(key);
+    bool fresh = !local_find(key, length);
+    if (fresh && s_local_scripted >= LUMILANG_LOCAL_SCRIPT_KEYS) {
+        LUMILOG(E, 238, "a script writes %d keys at most: one more is not written", LUMILANG_LOCAL_SCRIPT_KEYS);   /* no key named, UI-57 */
+        cap_python_no_memory(key);
+        return false;
+    }
+    s_local_batched = true;
+    bool stored = local_put(key, length, literal, false);
+    s_local_batched = false;
+    if (stored && fresh) {
+        local_find(key, length)->scripted = true;
+        s_local_scripted++;
+    }
+    if (!stored && s_local_no_memory) cap_python_no_memory(key);
+    return stored;
 }
 
 /* @cost O(fp x names + groups x shapes x ptx x instr) per handler; as local_patch */
 static void python_redraw(void)
 {
+    if (s_local_stale) local_reparse();
     local_repaint(false, false);
 }
 
