@@ -91,44 +91,46 @@ static void cache_px_clear(cache_px_t *px, lv_color_t base)
     for (uint32_t y = 1; y < px->buf.header.h; y++) memcpy(data + (size_t) y * stride, row, (size_t) w * 2);
 }
 
-/* A layer over `px` at `at`, as LVGL's own layers draw: the pixels a band would get. */
-static void cache_layer_open(lv_layer_t *layer, cache_px_t *px, const lv_area_t *at, lv_display_t *display)
+/* A layer over `px`, alone in the display's list till closed (the list returned): outside it, tasks queue in the pool. */
+static lv_layer_t *cache_layer_open(lv_layer_t *layer, cache_px_t *px, const lv_area_t *at)
 {
+    lv_display_t *display = surface_display();
     lv_layer_init(layer);
     layer->draw_buf = &px->buf;
     layer->display = display;
     layer->color_format = LV_COLOR_FORMAT_RGB565;
     layer->buf_area = layer->_clip_area = layer->phy_clip_area = *at;
     lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_CREATED, layer);
+    lv_layer_t *head = display->layer_head;
+    display->layer_head = layer;
+    return head;
 }
 
-static void cache_layer_close(lv_layer_t *layer, cache_px_t *px, lv_color_t base)
+/* `layer`'s tasks all run, the display's layers `head` again and `px` current over `base`. */
+/* @cost O(tasks) per fill; tasks = those not run as they were added */
+static void cache_layer_close(lv_layer_t *layer, lv_layer_t *head, cache_px_t *px, lv_color_t base)
 {
+    layer->all_tasks_added = true;
+    while (layer->draw_task_head) {
+        lv_draw_dispatch_wait_for_request();
+        lv_draw_dispatch();
+    }
+    layer->display->layer_head = head;
     lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_DELETED, layer);
     lv_image_cache_drop(&px->buf);
     px->base = base;
     px->ok = true;
 }
 
-/* `draw(layer)` into `px` over `at`: a layer of its own, which alone the display dispatches meanwhile (lv_snapshot's
- * way). Out of line: its layer off a band's frame. */
+/* `draw(layer)` into `px` over `at`, in a layer of its own. Out of line: its layer off a band's frame. */
 /* @cost O(w x h + tasks) per call; a copy's pixels (w <= 800, h <= 480) and the draw tasks `draw` makes */
 /* @lv-obj-del CA1 cache_draw.arm: lv_obj_get_display -> cache_draw */
 static __attribute__((noinline)) void cache_draw(cache_px_t *px, const lv_area_t *at, void (*draw)(lv_layer_t *), lv_color_t base)
 {
     lv_layer_t layer;
-    cache_layer_open(&layer, px, at, surface_display());
-    lv_display_t *display = layer.display;
-    lv_layer_t *head = display->layer_head;
-    display->layer_head = &layer;
+    lv_layer_t *head = cache_layer_open(&layer, px, at);
     draw(&layer);
-    layer.all_tasks_added = true;
-    while (layer.draw_task_head) {
-        lv_draw_dispatch_wait_for_request();
-        lv_draw_dispatch();
-    }
-    display->layer_head = head;
-    cache_layer_close(&layer, px, base);
+    cache_layer_close(&layer, head, px, base);
 }
 
 static void cache_blit(lv_layer_t *layer, const cache_px_t *px, const lv_area_t *at)

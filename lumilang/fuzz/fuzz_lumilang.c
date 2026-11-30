@@ -213,7 +213,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 /* @req CI-35
  *
  * A document loaded with its state, then a script, one step a part: `{...}` a patch, `values {...}`, `shared {...}`
- * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES [PATCH]` (T an id, `#N` the n-th touchable widget,
+ * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES [PATCH]` (T an id, `#N` the n-th touchable widget of the first rows,
  * `@X,Y` in thousandths), `key ROLE`, `turn N`, `type TEXT`, `back`, `keyback`, `swipe DIR`, `reload`, `unload`
  * (lumilang/fuzz/README.md). A rule a script must never break aborts as `lumilang-seq: RULE`.
  */
@@ -233,6 +233,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 #define PATCH_EVALUATIONS_MAX  200000u    /* state reads and points one patch and its frame evaluate */
 #define FRAME_LAYOUTS    256u       /* boxes one frame lays out past four per widget */
 #define TARGETS_MAX      256
+#define TARGET_ROWS_MAX  512   /* hazard: lumilang_dump_row() walks from the first record, so a whole read is quadratic */
 
 static int s_frames_left, s_widgets;
 static struct timespec s_started;
@@ -337,7 +338,7 @@ static void targets_collect(bool top, targets_t *targets)
 {
     lumilang_dump_record_t row;
     /* @lv-obj-del FZ1 targets_collect.arm: lv_obj_has_flag*2 lv_obj_get_child_count lv_obj_get_child -> lumilang_dump_row */
-    for (int index = 0; targets->count < TARGETS_MAX && lumilang_dump_row(top, index, &row); index++)
+    for (int index = 0; index < TARGET_ROWS_MAX && targets->count < TARGETS_MAX && lumilang_dump_row(top, index, &row); index++)
         if (row.clickable && !row.hidden) targets->areas[targets->count++] = row.area;
 }
 
