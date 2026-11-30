@@ -173,7 +173,7 @@ typedef struct { point_runs_t *runs; uint16_t word[]; } turn_cache_t;
 static point_runs_t *s_point_runs;   /* the runs of the group being built, until shapes_turn_init() hands them over */
 
 struct shapes_s {
-    const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
+    const luminode_doc_t *doc;
     uint16_t node, end;               /* the group and the handle just past its subtree */
     uint16_t n;
     uint8_t n_bind, cap_bind, n_rep;
@@ -3828,8 +3828,6 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
     else if (shapes_update(g, state, false, false, true) && moved) (*moved)++;
 }
 
-static lumiv_t shapes_state(const shapes_t *g);
-
 /* @cost O(groups x shapes x ptx x instr) per frame; groups pended this frame, shapes <= 1024 each */
 static void shapes_flush_pending(void)
 {
@@ -3838,7 +3836,7 @@ static void shapes_flush_pending(void)
         s_shapes_frame = g->tick;
         s_shapes_pending = g->next;
         g->pending = false;
-        shapes_update(g, shapes_state(g), false, !g->child_eased, false);
+        shapes_update(g, lumilang_live_state(g->doc), false, !g->child_eased, false);
         g->child_eased = false;
     }
     s_shapes_frame = false;
@@ -3863,12 +3861,6 @@ static bool group_feeds(shapes_t *g, uint16_t binding, uint16_t scope)
     for (uint8_t k = 0; k < g->n_bind; k++) named |= group_bind(g)[k].h == binding;
     g->child_eased |= !named;
     return true;
-}
-
-/* A patch frees the state the build read: the screen's group reads the committed one. */
-static lumiv_t shapes_state(const shapes_t *g)
-{
-    return lumilang_live_state(g->doc, g->state);
 }
 
 static void shapes_frame_cb(void *var, int32_t v)
@@ -4056,7 +4048,7 @@ static bool shapes_layout(shapes_t *g)
     g->layout_height = (int16_t) clampi(height, 0, INT16_MAX);
     shapes_snap_forget(g);   /* laid out in a refresh: its shared edges are read again */
     bool learn = shapes_learn_open(g);
-    shapes_update(g, shapes_state(g), true, false, false);
+    shapes_update(g, lumilang_live_state(g->doc), true, false, false);
     shapes_learn_close(g, learn);
     return true;
 }
@@ -4489,7 +4481,7 @@ static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_are
     frame->slot = (uint16_t *) (frame->place + places);
     frame->cut = area16_clamped(cut.x1, cut.y1, cut.x2, cut.y2);   /* screen rows and columns */
     ctx_t context;
-    shapes_ctx(group, shapes_state(group), &context);
+    shapes_ctx(group, lumilang_live_state(group->doc), &context);
     uint16_t pixels = 0, place = 0;
     bool fits = true;
     for (uint16_t shape = 0; fits && shape < group->n; shape++) {
@@ -4671,7 +4663,7 @@ LUMILANG_HOT static shape_t *run_in(const shapes_t *group, const struct shapes_f
     shape_t *placed = shape_load(group, shape, view, line);
     if (!run_place(group, record_run(group, &group->st[group->ord[shape]]), &group->st[group->ord[shape]], placed, instance)) {
         ctx_t context;
-        shapes_ctx(group, shapes_state(group), &context);
+        shapes_ctx(group, lumilang_live_state(group->doc), &context);
         placed = run_instance(&context, group, shape, instance, view, line);
     }
     lv_area_t on_screen = area16_on_screen(placed->drawn, content);
@@ -4893,7 +4885,7 @@ static __attribute__((noinline)) void run_text_loose(shapes_t *group, uint16_t s
     shape_ld_t line;
     run_known_t probe = { .text = text, .valued = true };   /* one instance: nothing traced */
     text[0] = '\0';   /* a hidden instance reads none */
-    shapes_ctx(group, shapes_state(group), &context);
+    shapes_ctx(group, lumilang_live_state(group->doc), &context);
     shape_t *placed = run_instance_table(&context, group, shape, instance, &view, &line, NULL, &probe);
     record_box_take(one, placed->box);
     one->flags = (uint8_t) ((one->flags & ~ST_HIDDEN) | (placed->hidden ? ST_HIDDEN : 0));
@@ -5935,7 +5927,7 @@ static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
     s_build_run = 0;
     if (run_records(group, from, parts)) {
         ctx_t reader;   /* a text run reading no state reads its texts and sizes now, as an expanded label (shape_text_init()) */
-        shapes_ctx(group, shapes_state(group), &reader);
+        shapes_ctx(group, lumilang_live_state(group->doc), &reader);
         for (unsigned part = 0; part < parts; part++) {   /* the rest is read at the first layout */
             shapes_run_t *table = &group_runs(group)[group->run_count++];
             *table = (shapes_run_t) { .varies = RV_LOOSE, .parts = (uint8_t) (part ? 0u : parts) };
@@ -5994,7 +5986,7 @@ static shapes_t *shapes_new(ctx_t *c, lumiv_t node)
         c->rep->ignored_props++;
         return NULL;
     }
-    *g = (shapes_t) { .doc = c->doc, .state = c->state.d, .node = node.h,
+    *g = (shapes_t) { .doc = c->doc, .node = node.h,
                       .end = luminode_end(node.d, node.h),
                       .outline = token_by_id(LUMIVV_OUTLINE), .scope = node.s,
                       .cap_bind = (uint8_t) nb,

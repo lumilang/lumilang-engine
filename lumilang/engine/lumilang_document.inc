@@ -120,13 +120,6 @@ static uint64_t fingerprint(const char *text, size_t len)
     return lumilang_fnv64(LUMILANG_FNV64_BASIS, text, len);
 }
 
-/* The screen's state when `doc` is the screen's document, else `fallback`. */
-static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
-{
-    const luminode_doc_t *state = doc == s_doc_owned ? s_state_owned : fallback;
-    return state ? lumiv_of(state, luminode_root(state)) : lumiv_none();
-}
-
 #define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
 
 /* The layers' documents, layer n's in slot n. */
@@ -201,6 +194,16 @@ static lv_area_t *sheet_room(const luminode_doc_t *doc)
     return sheet ? &sheet->room : NULL;
 }
 
+/* The state `doc` reads now: the screen's, its build's or its sheet's. Never kept: a patch frees it. @req SEC-28 */
+/* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
+static lumiv_t lumilang_live_state(const luminode_doc_t *doc)
+{
+    bool held = doc == s_doc_owned;
+    const parsed_t *sheet = held ? NULL : sheet_holding(doc);
+    const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : sheet ? sheet->state : NULL;
+    return state ? lumiv_of(state, luminode_root(state)) : lumiv_none();
+}
+
 /* The context `doc` is read in: the screen's names and state when it is the owned document, a sheet's when a sheet
  * holds it, the building table and the state it is built from for the one being built (a look or a focus move during a
  * build). */
@@ -208,9 +211,8 @@ static ctx_t doc_ctx(const luminode_doc_t *doc, uint16_t fs)
 {
     bool held = doc == s_doc_owned;
     const parsed_t *sheet = held ? NULL : sheet_holding(doc);
-    const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : sheet ? sheet->state : NULL;
     return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : sheet ? sheet->names : NULL,
-                     .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
+                     .state = lumilang_live_state(doc) };
 }
 
 /* The screen's document: the owned one, else the one being built. */

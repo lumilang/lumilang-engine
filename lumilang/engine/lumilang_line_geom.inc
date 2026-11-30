@@ -431,6 +431,10 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 /* @cost O(pts) per call; pts <= 32 */
 static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *b)
 {
+    if (!n) {   /* a line with no points has no pt[0] to read */
+        *b = (lv_area_t) { 0, 0, -1, -1 };
+        return;
+    }
     b->x1 = b->x2 = pt[0].x;
     b->y1 = b->y2 = pt[0].y;
     for (uint8_t i = 1; i < n; i++) {

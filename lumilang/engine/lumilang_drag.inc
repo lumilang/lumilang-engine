@@ -424,10 +424,11 @@ static void drag_landed(void)
 
 /* An eased release: the value sweeps from where the finger left it to the
  * step, the short way round a wrapping part. */
-/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per frame; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the last frame adds drag_landed; the patch term as local_patch */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr + waiting x len) per frame; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the last frame adds drag_landed; the patch term as local_patch */
 static void drag_ease_cb(void *var, int32_t p)
 {
     (void) var;
+    reports_hold();
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
         double v = s_drag.v0[k] + (s_drag.to[k] - s_drag.v0[k]) * p / 1024.0;
@@ -436,6 +437,7 @@ static void drag_ease_cb(void *var, int32_t p)
     }
     if (p >= 1024) drag_landed();
     local_repaint(true, true);
+    reports_release();   /* a fling's reports, from the sweep's clock: once its frame is drawn */
 }
 
 /* A fling `t` ms after the lift, on its friction decay; the last frame lands on the step. @req UI-91 */

@@ -22,7 +22,7 @@ static tree_t *tree_new(const luminode_doc_t *doc, bool layered)
     return tree;
 }
 
-/* The press and the focus let go of where they are on the records from `from` on (all, from 0). */
+/* The press, the focus and a value edit let go of where they are on the records from `from` on (all, from 0). */
 /* @cost O(parts x locals) per cut; as tree_drag_free */
 static void tree_press_cut(uint16_t from)
 {
@@ -35,6 +35,7 @@ static void tree_press_cut(uint16_t from)
     }
     if (s_tree.press >= from) s_tree.press = -1;
     if (s_tree.scroller >= from) s_tree.scroller = -1;
+    s_tree_field.cut(from);
     if (s_tree_focus.tree == s_tree_now && s_tree_focus.record >= from) {   /* given back as a deleted object's is (a sheet closed: to its opener) */
         s_tree_field.lost(tree_focus_focused());
         s_tree_focus.tree = NULL;
@@ -65,9 +66,7 @@ static void tree_cut(const tree_page_t *page)
         if (tree_holds_text(r)) free(record_get_text(r));
         if (r->kind == TK_REPEAT) s_tree_shapes.repeats--;
     }
-    for (uint16_t look = page->look; look < s_tree.n_look; look++)
-        if (s_tree.look[look] != &s_freed_look) free(s_tree.look[look]);
-    s_tree.n_look = page->look;
+    tlook_cut(from);
     tree_hosts_cut(page->hosts);
     tree_paint_cut(page->paint);
     s_tree.fill_from = 0;   /* looked for again at the next refresh (tree_fill_scan()) */

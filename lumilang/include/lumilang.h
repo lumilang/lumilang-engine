@@ -224,14 +224,13 @@ int  lumilang_values_set_json(const char *json);
 /* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), a change carrying a number
  * (LUMILANG_EVENT_VALUE: `value` is the document's own, 22.5 as written), or a field's submitted text
  * (LUMILANG_EVENT_TEXT: `text`, UTF-8, at most 64 characters; `secret` for a password or PIN, which nothing may log or
- * keep). `from` is the node id, or a drag's `set` key. One gesture is one event. Called on the UI task.
- * @req PLG-92 @req UI-106 */
+ * keep). `from` is the node id or a drag's `set` key. Called on the UI task once LumiLang is done with the screen, so it
+ * may load, patch or close; its strings last until it returns. @req PLG-92 @req UI-106 @req SEC-28 */
 typedef enum { LUMILANG_EVENT_VERB, LUMILANG_EVENT_VALUE, LUMILANG_EVENT_TEXT } lumilang_event_kind_t;
 typedef struct {
     lumilang_event_kind_t kind;
-    const char *verb, *from;
+    const char *verb, *from, *text;   /* the three strings lie in this order: lumilang_report.inc copies them as one run */
     double value;
-    const char *text;
     bool secret;
     bool local;   /* the emitting document shipped with the host (lumilang_load_local()); which verbs that allows is the host's. @req SEC-20 */
 } lumilang_event_t;

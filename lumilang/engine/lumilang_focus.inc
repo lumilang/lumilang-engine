@@ -294,6 +294,12 @@ static void focus_on(focus_stop_t o)
     focus_move(o);
 }
 
+/* The entered tree's records from `from` on are going: an edit of one's value goes with it, nothing committed. */
+static void focus_edit_cut(uint16_t from)
+{
+    if (s_edit.on.tree == s_tree_now && s_edit.on.record >= from) s_edit.on = tree_focus_none();
+}
+
 /* The focused record's tree is going (its sheet closed or drawn again); focus returns once that is over. */
 /* @cost O(depth) per loss; as stop_place */
 /* @lv-obj-del FG1 focus_track: lv_obj_remove_event_cb lv_obj_add_event_cb -> focus_record_lost */
@@ -464,7 +470,7 @@ static void edit_key(lumilang_key_role_t r)
 
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
 /* @cost O(looks x entries x tracks x node_sets + trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as edit_end, focus_move and tree_layers_back */
-bool lumilang_focus_back(void)
+static bool focus_back_rungs(void)
 {
     focus_stop_t f = focused();
     if (lumilang_keyboard_back()) return true;   /* @req UI-106 */
@@ -481,10 +487,22 @@ bool lumilang_focus_back(void)
     return tree_layers_back();   /* @req UI-111 */
 }
 
+/* @cost O(trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) + waiting x len) per back; as focus_back_rungs and reports_deliver */
+bool lumilang_focus_back(void)
+{
+    reports_hold();
+    bool took = focus_back_rungs();
+    reports_release();
+    return took;
+}
+
 /* @cost O(trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as tree_layers_back */
 bool lumilang_back(void)
 {
-    return lumilang_keyboard_back() || tree_layers_back();
+    reports_hold();
+    bool took = lumilang_keyboard_back() || tree_layers_back();
+    reports_release();
+    return took;
 }
 
 /* The topmost layer up, beside the group's, whose sheet holds a stop; it confines the keys. -1 with none. */
@@ -540,15 +558,15 @@ static focus_stop_t key_target(focus_stop_t f, lumilang_key_role_t role)
 }
 
 /* @cost O(want x stops x (trees x nodes + depth x siblings)) per key; as key_target */
-uint32_t lumilang_focus_key(lumilang_key_role_t role)
+static void focus_key_role(lumilang_key_role_t role)
 {
     focus_stop_t f = focused();
     bool typing = lumilang_keyboard_open();   /* the keyboard is up: the keys type @req UI-106 */
-    if (!typing && !stop_ok(f)) return 0;
+    if (!typing && !stop_ok(f)) return;
     lumilang_focus_ring(true);
     if (typing) {
         keyboard_key_role(role);
-        return 0;
+        return;
     }
     epd_hold_refresh();
     s_lost.valid = false;                             /* a deletion with no render after it is over by the next key */
@@ -556,15 +574,23 @@ uint32_t lumilang_focus_key(lumilang_key_role_t role)
     if (stop_ok(s_edit.on)) {
         if (role == LUMILANG_KEY_ACT) edit_end(true);
         else edit_key(role);
-        return 0;
+        return;
     }
     if (role == LUMILANG_KEY_ACT && is_stop(f)) {
         act_on(f);
-        return 0;
+        return;
     }
     focus_stop_t to = key_target(f, role);
     if (stop_ok(to) && !stop_is(to, f)) focus_move(to);
     if (s_lost.valid) focus_return(NULL);             /* showing the stop scrolled a list, which built its rows again */
+}
+
+/* @cost O(want x stops x (trees x nodes + depth x siblings) + waiting x len) per key; as focus_key_role and reports_deliver */
+uint32_t lumilang_focus_key(lumilang_key_role_t role)
+{
+    reports_hold();
+    focus_key_role(role);
+    reports_release();
     return 0;
 }
 

@@ -96,21 +96,28 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
     return part || !given || whole >= capacity ? out : given;   /* the arena's name lives as long as the document */
 }
 
+/* Record `at` if it is still the one that read `node` in `scope`, else NULL: a `set` between may move the records or
+ * cut them (a page left). */
+static const tree_node_t *tree_record_still(uint16_t at, uint32_t node, uint16_t scope)
+{
+    bool still = at < s_tree.count && s_tree.n[at].node == node && s_tree.n[at].scope == scope;
+    return still ? &s_tree.n[at] : NULL;
+}
+
 /* @lv-obj-del FV1 on_tap: lv_obj_has_flag lv_obj_has_state -> tree_fire_report */
 /* @lv-obj-del CF1 event_dsc_count,event_dsc_at: lv_obj_get_event_count lv_obj_get_event_dsc -> tree_fire_report */
 /* @lv-obj-del FV1 event_dsc_of: lv_obj_get_event_count lv_obj_get_event_dsc -> tree_fire_report */
-/* tree_fire()'s verb `name` reported from record `at`, `node` its node: a node with `checked` asks for the flipped state. */
-/* @cost O(bytes + depth x sheets) per report; as tree_node_id and lumiev_report */
-static void tree_fire_report(ctx_t *context, uint16_t at, lumiv_t node, int verb, const char *name)
+/* tree_fire()'s verb `name` reported from `from`, `node` its node, `now` its record (NULL: the `set` took it, `state`
+ * as it last was): a node with `checked` asks for the flipped state. */
+/* @cost O(bytes + depth x sheets) per report; as tree_reading_of and lumiev_report */
+static void tree_fire_report(ctx_t *context, lumiv_t node, int verb, const char *name, const char *from, const tree_node_t *now, uint8_t state)
 {
-    const tree_node_t *record = &s_tree.n[at];
-    char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    int32_t want = !(record->state & TST_CHECKED);
+    int32_t want = !((now ? now->state : state) & TST_CHECKED);
     bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
-    const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
+    const tree_reading_t *reading = verb == LUMIK_CHANGE && now ? tree_reading_of((uint16_t) (now - s_tree.n)) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
     if (reading) want = bound_whole(reading->value, reading->shift);
     double value = number_to_double(number_of_int(want));   /* FMT-30: exact under 2^24, past it rounded as a value-language number */
-    lumiev_report(s_tree.doc, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &value : NULL);
+    lumiev_report(s_tree.doc, name, from, asks || reading ? &value : NULL);
 }
 
 /* A tap's or a submit's `set` written where its document keeps state: the screen's local keys (set_write()), or a
@@ -147,11 +154,17 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
     lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
     const char *name = verb == LUMIK_SUBMIT ? NULL : action_verb(context, action);   /* controls: enter reported the field's verb */
+    /* the `set` may take this record: what a report needs of it is read ahead */
+    uint32_t read_node = record->node;
+    uint16_t read_scope = record->scope;
+    uint8_t state = record->state;
+    char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    const char *from = name ? tree_node_id(context, record, id, sizeof id) : NULL;
     bool reported = lumiv_ok(set) && tree_set(context, set, name);
-    if (name && !reported) tree_fire_report(context, at, node, verb, name);
-    record = &s_tree.n[at];
+    record = tree_record_still(at, read_node, read_scope);
+    if (name && !reported) tree_fire_report(context, node, verb, name, from, record, state);
     repeat_scope_swap(context, &frame);
-    if (verb == LUMIK_TAP || verb == LUMIK_HOLD) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+    if (record && (verb == LUMIK_TAP || verb == LUMIK_HOLD)) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
 }
 
 /* Enter on `field`: the report first, then its `set`, which may rebuild the screen (input_submitted(), on_set()). @req UI-106 */

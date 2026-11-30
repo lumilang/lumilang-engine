@@ -68,6 +68,12 @@ static void tree_on_press(lv_point_t point)
     tree_drag_press(hit, under);
 }
 
+/* The press's target, read again after a `set`: it may have moved the records, or taken the target (tree_press_cut()). */
+static tree_node_t *tree_pressed_record(int target)
+{
+    return target >= 0 && target == s_tree_input.target ? &s_tree.n[target] : NULL;
+}
+
 /* The drag hears the move first, as LVGL sends PRESSING before it looks for a scroll, and loses the press on the read
  * after a scroller took it (tree_drag_end()); a bound slider's finger is that drag's; the press may become a scroll; a
  * hold fires once at TREE_HOLD_MS unless a drag claimed the press, and ends the press as press_answer() does. */
@@ -76,13 +82,15 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
 {
     if (s_tree.dragging) tree_drag_end(LV_EVENT_PRESS_LOST);
     else if (s_tree_input.hears) tree_drag_send(LV_EVENT_PRESSING);
-    tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
-    if (tree_value_follows(target, p, false)) tree_fire(c, pressed, LUMIK_CHANGE);   /* controls: before a scroll is looked for, as the slider's object hears PRESSING */
+    tree_node_t *pressed = tree_pressed_record(target);
+    if (tree_value_follows(pressed ? target : -1, p, false)) tree_fire(c, pressed, LUMIK_CHANGE);   /* controls: before a scroll is looked for, as the slider's object hears PRESSING */
     tree_scroll_on_move();
+    pressed = tree_pressed_record(target);
     if (pressed && (pressed->flags & TF_HOLD) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_tree.dragging && !s_press_claimed && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
         s_tree.held = true;
         tree_fire(c, pressed, LUMIK_HOLD);
         s_pointer.lost = true;   /* lumilang_input_cancel(), as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
+        pressed = tree_pressed_record(target);
     }
     if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
 }
@@ -94,7 +102,7 @@ static void tree_on_release(ctx_t *c, int target)
 {
     tree_drag_end(s_tree.dragging ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
     if (s_tree.dragging && s_tree.scroller >= 0) tree_scroll_lift();   /* island: an ancestor object scrolled, no record did */
-    tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
+    tree_node_t *pressed = tree_pressed_record(target);
     if (!pressed || s_tree.dragging) return;
     if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || s_press_claimed || s_repeat.steps) return;   /* controls: a release after a run is no tap */
     if (tree_scrim(pressed)) tree_scrim_tap(c, pressed);   /* layers: its layer's way out, if that is a tap outside */

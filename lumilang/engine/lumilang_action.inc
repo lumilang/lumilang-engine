@@ -262,8 +262,10 @@ bool lumilang_swipe(const char *travel)
 {
     if (!lumilang_swipe_verb(travel)) return false;
     int i = swipe_at(travel);
+    reports_hold();
     bool reported = s_swipe[i].set && swipe_set(s_swipe[i].set, s_swipe[i].verb);
     if (!reported && s_swipe[i].verb) verb_report(NULL, s_swipe[i].verb, SWIPE_FROM[i]);
+    reports_release();
     return true;
 }
 

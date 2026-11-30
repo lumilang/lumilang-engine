@@ -255,7 +255,7 @@ static const tree_add_hooks_t s_tree_add;
 /* How far the lists a subtree's read adds to had come. */
 static tree_mark_t tree_mark(void)
 {
-    return (tree_mark_t) { s_tree.count, s_tree.n_lay, s_tree_kinds.readings, s_tree.n_icons, s_tree.n_blocks };
+    return (tree_mark_t) { s_tree.count, s_tree.n_lay, s_tree_kinds.readings, s_tree.n_icons };
 }
 
 /* All a trial read past `mark` let go of: the records, their layout blocks and readings, the icons and inline pictures
@@ -265,7 +265,7 @@ static void tree_trial_cut(const tree_mark_t *mark)
 {
     tree_slots_cut(mark->count);
     for (uint16_t held = mark->icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
-    tree_blocks_close(mark->blocks);
+    tree_blocks_close(mark->count);
     s_tree.n_icons = mark->icons;
     s_tree_kinds.readings = mark->readings;
     s_tree.n_lay = mark->lay;
@@ -282,10 +282,10 @@ static void tree_trial_close(void)
     tree_mark_t mark = s_tree_tried.mark;   /* its count is the record's own end: the trial began past it */
     mark.lay = (uint16_t) LV_MAX(record_get_layout(r), mark.lay);
     s_tree_tried.record = s_tree_tried.dropped = 0;
+    record_set_picture(r, NULL);   /* ahead of the cut, which keeps what a record before the mark shows */
     tree_trial_cut(&mark);
     s_tree_shapes.frames = s_tree_tried.frames;
     r->first = TREE_NONE;
-    record_set_picture(r, NULL);
     r->flags = s_tree_tried.flags;
     r->bound = TREE_UNBUILT;
     s_tree.unbuilt = true;
