@@ -29,6 +29,7 @@ typedef struct {
 #include "lumilang_shadow_math.h"
 
 #define SHADOW_CHUNK 128   /* pixels a row kernel fills before they are blended */
+#define SHADOW_FLAT_MIN 16   /* a level row's run of one alpha from which a span costs less than its pixels */
 #define SHADOW_OPACITY_DEFAULT 102   /* 40 %: what a shadow states no `shadow-opacity` for */
 _Static_assert(LUMIK_SHADOW_OPACITY == LUMIK_SHADOW_X + 5, "a shadow's keys are the schema's six after fill-blur, in a row");
 /* hazard: past these sides, px, the kernel's 32-bit units can wrap: a box's or a capsule's area, and an outline's node, whose edges are squared */
@@ -58,76 +59,201 @@ static bool shadow_knock_span(const shadow_knock_t *knock, int32_t y, int32_t *f
     return *from <= *to;
 }
 
-/* `count` pixels of an RGB565 layer, either byte order, from (x, y) mixed with the target's colour at `alpha` each. */
-/* @cost O(count) per call; count <= SHADOW_CHUNK */
-static void shadow_blend565(const rast_target_t *target, int32_t x, int32_t y, int32_t count, const uint8_t *alpha)
+/* shadow_blend565() in one byte order: a row pixel by pixel; rows below it down each column, where a pixel like the one
+ * above takes its mix. */
+/* @cost O(count x rows) per call; count <= SHADOW_CHUNK, rows <= a band's lines */
+static inline __attribute__((always_inline)) void shadow_blend_rows(uint8_t *top, int32_t stride, int32_t rows, int32_t count,
+                                                                   const uint8_t *alpha, uint32_t spread, bool swapped)
 {
-    PIXEL_METER_PX(LUMILANG_PX_KERNEL, count);
-    uint16_t *pixels = (uint16_t *) (target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride
-                                     + (size_t) (x - target->clip.x1) * 2);
-    const uint16_t color = target->c16;
-    if (target->cf == LV_COLOR_FORMAT_RGB565) {
+    uint16_t *pixels = (uint16_t *) top;
+    if (rows == 1) {
         for (int32_t index = 0; index < count; index++) {
-            uint8_t level = alpha[index];
-            if (level) pixels[index] = level >= LV_OPA_MAX ? color : rast_mix565(color, pixels[index], level);
+            const uint32_t weight = ((uint32_t) alpha[index] + 4) >> 3;
+            if (weight) pixels[index] = color_fill_mix_stored(spread, pixels[index], weight, swapped);
         }
         return;
     }
     for (int32_t index = 0; index < count; index++) {
-        uint8_t level = alpha[index];
-        if (!level) continue;
-        uint16_t under = (uint16_t) ((pixels[index] >> 8) | (pixels[index] << 8));
-        uint16_t mixed = level >= LV_OPA_MAX ? color : rast_mix565(color, under, level);
-        pixels[index] = (uint16_t) ((mixed >> 8) | (mixed << 8));
-    }
-}
-
-/* `count` pixels from (x, y) mixed with the target's colour at `alpha` each. */
-/* @cost O(count) per call; count <= SHADOW_CHUNK; bounded: the run scan and rast_span cover each pixel once */
-static void shadow_blend(const rast_target_t *target, int32_t x, int32_t y, int32_t count, const uint8_t *alpha)
-{
-    if (target->bpp == 2 && !target->mask && !target->whole) {
-        shadow_blend565(target, x, y, count, alpha);
-        return;
-    }
-    for (int32_t index = 0, end; index < count; index = end) {   /* any other format: runs of one alpha, as a polygon fills */
-        uint8_t level = alpha[index];
-        end = index + 1;
-        if (target->whole) level = level > PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 16 + 8 ? LV_OPA_COVER : 0;
-        else while (end < count && alpha[end] == level) end++;
-        if (level) rast_span(target, x + index, y, end - index, level);
-    }
-}
-
-/* What a sweep over a shadow's rows reads: its shape, and for a box or a level disc the one alpha a column has along the straight runs. */
-typedef struct {
-    const void *shape;   /* a shadow_round_t, or with `polygon` a shadow_polygon_t */
-    bool polygon, level;
-    uint8_t profile[SHADOW_PROFILE_MAX];
-} shadow_sweep_t;
-
-/* Columns [from, to] of row `y`, SHADOW_CHUNK at a time: the alpha, then the blend. */
-/* @cost O(to - from) per call; a row of the layer, w <= 800; bounded: rast_span fills the run just read, each pixel once */
-static void shadow_run(rast_target_t *target, const shadow_sweep_t *sweep, int32_t y, int32_t from, int32_t to)
-{
-    uint8_t alpha[SHADOW_CHUNK];
-    for (int32_t at = from; at <= to; at += SHADOW_CHUNK) {
-        int32_t count = to - at + 1 < SHADOW_CHUNK ? to - at + 1 : SHADOW_CHUNK;
-        bool flat = false;
-        if (sweep->level) flat = shadow_round_axis(sweep->shape, sweep->profile + (at - target->clip.x1), at, y, count, alpha);
-        else if (sweep->polygon) shadow_polygon_row(sweep->shape, at, y, count, alpha);
-        else shadow_round_row(sweep->shape, at, y, count, alpha);
-        if (flat && !target->whole) {   /* one alpha all along: a span, which a vector blend takes whole */
-            if (alpha[0]) rast_span(target, at, y, count, alpha[0]);
-        } else {
-            shadow_blend(target, at, y, count, alpha);
+        const uint32_t weight = ((uint32_t) alpha[index] + 4) >> 3;
+        if (!weight) continue;
+        uint16_t *pixel = pixels + index, ground = (uint16_t) ~*pixel, mixed = 0;   /* the first pixel misses */
+        for (int32_t row = 0; row < rows; row++, pixel = (uint16_t *) ((uint8_t *) pixel + stride)) {
+            if (*pixel != ground) {
+                ground = *pixel;
+                mixed = color_fill_mix_stored(spread, ground, weight, swapped);
+            }
+            *pixel = mixed;
         }
     }
 }
 
+/* `count` pixels of an RGB565 layer, either byte order, from (x, y) and on the `rows` rows below, mixed with the target's colour
+ * at `alpha` each, the same alpha a column on every row: the mix a span makes (color_fill_mix_stored()), the colour spread
+ * once (a weight of 0 leaves the pixel, alpha under 4; 32 sets the colour). */
+/* @cost O(count x rows) per call; count <= SHADOW_CHUNK */
+static void shadow_blend565(const rast_target_t *target, int32_t x, int32_t y, int32_t rows, int32_t count, const uint8_t *alpha)
+{
+    _Static_assert((LV_OPA_MAX + 4) / 8 == 32 && (LV_OPA_MIN + 1 + 4) / 8 == 0, "a span's shortcuts are the weights 0 and 32");
+    PIXEL_METER_PX(LUMILANG_PX_KERNEL, count * rows);
+    uint8_t *top = target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride + (size_t) (x - target->clip.x1) * 2;
+    const uint32_t spread = rast_spread(target->c16);
+    if (target->cf == LV_COLOR_FORMAT_RGB565) shadow_blend_rows(top, target->stride, rows, count, alpha, spread, false);
+    else shadow_blend_rows(top, target->stride, rows, count, alpha, spread, true);
+}
+
+/* `count` pixels from (x, y) and on the `rows` rows below mixed with the target's colour at `alpha` each. */
+/* @cost O(count x rows) per call; count <= SHADOW_CHUNK; bounded: the run scan and rast_span cover each pixel once */
+static void shadow_blend(const rast_target_t *target, int32_t x, int32_t y, int32_t rows, int32_t count, const uint8_t *alpha)
+{
+    if (target->bpp == 2 && !target->mask && !target->whole) {
+        shadow_blend565(target, x, y, rows, count, alpha);
+        return;
+    }
+    for (int32_t row = y; row < y + rows; row++)
+        for (int32_t index = 0, end; index < count; index = end) {   /* any other format: runs of one alpha, as a polygon fills */
+            uint8_t level = alpha[index];
+            end = index + 1;
+            if (target->whole) level = level > PAINT_BAYER[((row & 3) << 2) + ((x + index) & 3)] * 16 + 8 ? LV_OPA_COVER : 0;
+            else while (end < count && alpha[end] == level) end++;
+            if (level) rast_span(target, x + index, row, end - index, level);
+        }
+}
+
+/* What a sweep over a shadow's rows reads: its shape, and for an axis-aligned rounded rectangle its columns. */
+typedef struct {
+    const void *shape;   /* a shadow_round_t, or with `polygon` a shadow_polygon_t */
+    bool polygon, level;
+    int32_t row;         /* level: the row's alpha (shadow_level_row()) */
+    shadow_level_t columns;
+} shadow_sweep_t;
+
+/* Columns [from, to] of `rows` rows from `y`, SHADOW_CHUNK at a time: the alpha of row `y`, which a level band's rows
+ * share, then the blend of each row. */
+/* @cost O((to - from) x rows) per call; a row of the layer, w <= 800; bounded: rast_span fills the run just read, each pixel once */
+static void shadow_run(rast_target_t *target, const shadow_sweep_t *sweep, int32_t y, int32_t rows, int32_t from, int32_t to)
+{
+    uint8_t alpha[SHADOW_CHUNK];
+    for (int32_t at = from; at <= to; at += SHADOW_CHUNK) {
+        int32_t count = to - at + 1 < SHADOW_CHUNK ? to - at + 1 : SHADOW_CHUNK;
+        if (sweep->level) shadow_level_pixels(sweep->shape, &sweep->columns, y, sweep->row, at, count, alpha);
+        else if (sweep->polygon) shadow_polygon_row(sweep->shape, at, y, count, alpha);
+        else shadow_round_row(sweep->shape, at, y, count, alpha);
+        shadow_blend(target, at, y, rows, count, alpha);
+    }
+}
+
+/* Columns [from, to] of `rows` level rows from `y`: those in [flat_from, flat_to] one span of the row's alpha a row, the
+ * rest pixel by pixel. */
+/* @cost O((to - from) x rows) per call; as shadow_run; bounded: the rows loop spans each row's flat run once */
+static void shadow_level_piece(rast_target_t *target, const shadow_sweep_t *sweep, int32_t y, int32_t rows, int32_t from, int32_t to,
+                               int32_t flat_from, int32_t flat_to)
+{
+    if (from > to) return;
+    flat_from = LV_MAX(flat_from, from);
+    flat_to = LV_MIN(flat_to, to);
+    if (flat_to - flat_from + 1 < SHADOW_FLAT_MIN || target->whole) {   /* a 1-bit panel thresholds each pixel by its place */
+        shadow_run(target, sweep, y, rows, from, to);
+        return;
+    }
+    shadow_run(target, sweep, y, rows, from, flat_from - 1);
+    for (int32_t row = y; row < y + rows; row++) rast_span(target, flat_from, row, flat_to - flat_from + 1, (lv_opa_t) sweep->row);
+    shadow_run(target, sweep, y, rows, flat_to + 1, to);
+}
+
+/* Which columns a band of rows draws: the shadow's, its flat run and the span its box hides (hidden_from > to: none). */
+typedef struct { int32_t from, to, flat_from, flat_to, hidden_from, hidden_to; } shadow_cut_t;
+
+static inline bool shadow_cut_same(const shadow_cut_t *one, const shadow_cut_t *other)
+{
+    return one->from == other->from && one->to == other->to && one->flat_from == other->flat_from && one->flat_to == other->flat_to
+           && one->hidden_from == other->hidden_from && one->hidden_to == other->hidden_to;
+}
+
+/* `rows` rows from `y` cut alike: before the hidden span, then after it. */
+/* @cost O(w x rows) per call; as shadow_level_piece */
+static void shadow_cut_draw(rast_target_t *target, const shadow_sweep_t *sweep, int32_t y, int32_t rows, const shadow_cut_t *cut)
+{
+    shadow_level_piece(target, sweep, y, rows, cut->from, LV_MIN(cut->to, cut->hidden_from - 1), cut->flat_from, cut->flat_to);
+    if (cut->hidden_from <= cut->to)
+        shadow_level_piece(target, sweep, y, rows, LV_MAX(cut->from, cut->hidden_to + 1), cut->to, cut->flat_from, cut->flat_to);
+}
+
+/* Level rows of the straight band that share one alpha and one cut, waiting to be drawn as one block. */
+typedef struct { shadow_cut_t cut; int32_t y, rows, alpha; } shadow_block_t;
+
+/* Whether a band row of `alpha` and `cut` is the block's last row again: then the block holds it. */
+static inline bool shadow_block_joins(shadow_block_t *block, const shadow_cut_t *cut, int32_t alpha)
+{
+    if (!block->rows || alpha != block->alpha || !shadow_cut_same(cut, &block->cut)) return false;
+    block->rows++;
+    return true;
+}
+
+/* The sweep of `shape` and the columns [*low, *high] of `clip` it can reach, an axis-aligned rectangle's from its level
+ * columns; empty (*low > *high) when none. */
+/* @cost O(SHADOW_RAMP_MAX) per draw; as shadow_level_make */
+static inline void shadow_sweep_open(shadow_sweep_t *sweep, const void *shape, bool polygon, const lv_area_t *clip, int32_t *low,
+                                     int32_t *high)
+{
+    const shadow_round_t *round = shape;
+    sweep->shape = shape;
+    sweep->polygon = polygon;
+    sweep->row = 0;
+    sweep->level = !polygon && shadow_level_holds(round);
+    *low = clip->x1;
+    *high = clip->x2;
+    if (!sweep->level) return;
+    if (!shadow_level_make(round, &sweep->columns)) {
+        *high = *low - 1;
+        return;
+    }
+    *low = LV_MAX(*low, sweep->columns.left);
+    *high = LV_MIN(*high, sweep->columns.right);
+}
+
+/* The block drawn, if it holds rows, under its own alpha; then empty. */
+/* @cost O(w x rows) per call; as shadow_cut_draw */
+static void shadow_block_flush(rast_target_t *target, shadow_sweep_t *sweep, shadow_block_t *block)
+{
+    if (!block->rows) return;
+    const int32_t row_was = sweep->row;
+    sweep->row = block->alpha;
+    shadow_cut_draw(target, sweep, block->y, block->rows, &block->cut);
+    sweep->row = row_was;
+    block->rows = 0;
+}
+
+/* Row `y`'s cut into `*cut` and whether it lies on the straight band; false when the row is done: outside a turned shape's
+ * reach, or drawn here whole (a turned capsule or a hull has no flat run and hides nothing). */
+/* @cost O(w) per row; a turned row's pixels, as shadow_run */
+static inline bool shadow_row_cut(rast_target_t *target, shadow_sweep_t *sweep, const shadow_knock_t *knock, int32_t y, int32_t low,
+                                  int32_t high, shadow_cut_t *cut, bool *banded)
+{
+    *cut = (shadow_cut_t) { low, high, 1, 0, high + 1, high };
+    *banded = false;
+    if (sweep->level) {
+        sweep->row = shadow_level_row(sweep->shape, &sweep->columns, y, &cut->flat_from, &cut->flat_to);
+        *banded = shadow_level_past(sweep->shape, y) <= 0;
+    } else {
+        int32_t first = 0, last = -1, width = target->clip.x2 - target->clip.x1 + 1;
+        if (!(sweep->polygon ? shadow_polygon_span(sweep->shape, target->clip.x1, y, width, &first, &last)
+                             : shadow_round_span(sweep->shape, target->clip.x1, y, width, &first, &last)))
+            return false;
+        cut->from = target->clip.x1 + first;
+        cut->to = target->clip.x1 + last;
+        if (!knock) {
+            shadow_run(target, sweep, y, 1, cut->from, cut->to);
+            return false;
+        }
+    }
+    if (knock && !shadow_knock_span(knock, y, &cut->hidden_from, &cut->hidden_to)) cut->hidden_from = cut->to + 1;
+    return true;
+}
+
 /* The shadow of `shape` (a shadow_round_t, or with `polygon` a shadow_polygon_t) over `area` in the layer's band, row by row;
- * `knock` the box it is not drawn under, or NULL. */
-/* @cost O(w x h) per draw; the area's pixels in this band, w <= 800, h <= 40 */
+ * `knock` the box it is not drawn under, or NULL. Level rows of the straight band that take one alpha and one cut are
+ * drawn as one block: their pixels are the same row's. */
+/* @cost O(w x h) per draw; the area's pixels in this band, w <= 800, h <= 40; bounded: a block's rows are drawn once, by the rows it holds */
 static void shadow_rows(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *area, const void *shape, bool polygon,
                         const shadow_knock_t *knock)
 {
@@ -137,23 +263,21 @@ static void shadow_rows(lv_layer_t *layer, const shadow_t *shadow, const lv_area
     PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
     PIXEL_METER_KIND(LUMILANG_PX_KERNEL);   /* the spans below are the shadow's, not a polygon's */
     target.pend = &pending;
-    shadow_sweep_t sweep = { .shape = shape, .polygon = polygon };
-    const int32_t width = target.clip.x2 - target.clip.x1 + 1;
-    sweep.level = !polygon && ((const shadow_round_t *) shape)->sine == 0 && width <= SHADOW_PROFILE_MAX;
-    if (sweep.level) shadow_round_profile(shape, target.clip.x1, width, sweep.profile);
-    for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
-        int32_t first = 0, last = -1, hidden_from = 1, hidden_to = 0;
-        if (!(polygon ? shadow_polygon_span(shape, target.clip.x1, y, width, &first, &last)
-                      : shadow_round_span(shape, target.clip.x1, y, width, &first, &last)))
-            continue;
-        const int32_t from = target.clip.x1 + first, to = target.clip.x1 + last;
-        if (!knock || !shadow_knock_span(knock, y, &hidden_from, &hidden_to)) {
-            shadow_run(&target, &sweep, y, from, to);
-            continue;
-        }
-        shadow_run(&target, &sweep, y, from, LV_MIN(to, hidden_from - 1));   /* the columns before the hidden span, then after it */
-        shadow_run(&target, &sweep, y, LV_MAX(from, hidden_to + 1), to);
+    shadow_sweep_t sweep;
+    int32_t low, high;
+    shadow_sweep_open(&sweep, shape, polygon, &target.clip, &low, &high);
+    shadow_block_t block = { 0 };
+    for (int32_t y = target.clip.y1; y <= target.clip.y2 && low <= high; y++) {
+        shadow_cut_t cut;
+        bool banded;
+        if (!shadow_row_cut(&target, &sweep, knock, y, low, high, &cut, &banded)) continue;
+        if (banded && shadow_block_joins(&block, &cut, sweep.row)) continue;
+        shadow_block_flush(&target, &sweep, &block);
+        if (sweep.level && !sweep.row) continue;   /* no pixel of a row is over its row's alpha */
+        if (banded) block = (shadow_block_t) { cut, y, 1, sweep.row };   /* a band row starts a block the next rows may join */
+        else shadow_cut_draw(&target, &sweep, y, 1, &cut);
     }
+    shadow_block_flush(&target, &sweep, &block);
     if (!target.bpp) rast_pend_flush(&target);
     PIXEL_METER_KIND(LUMILANG_PX_POLY);
 }

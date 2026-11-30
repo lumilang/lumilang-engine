@@ -114,19 +114,22 @@ static void check_row_bounds(int row)
     }
 }
 
-/* LEVEL: the level path over the span against the general one, and a run it calls flat is flat. */
-static void check_row_level(int row, const uint8_t *profile)
+/* LEVEL: the level path over the span is the general one, and the columns it takes as one span hold the row's alpha. */
+static void check_row_level(int row, const shadow_level_t *columns)
 {
     int first, last;
+    int32_t flat_from, flat_to;
     uint8_t level[WINDOW];
     if (!row_span(row, &first, &last) || RUN.shape.sine != 0) return;
-    int count = last - first + 1;
-    bool flat = shadow_round_axis(&RUN.shape, profile + first, RUN.x0 + first, RUN.y0 + row, count, level);
+    int count = last - first + 1, y = RUN.y0 + row;
+    int32_t alpha = shadow_level_row(&RUN.shape, columns, y, &flat_from, &flat_to);
+    shadow_level_pixels(&RUN.shape, columns, y, alpha, RUN.x0 + first, count, level);
     PROPERTY[LEVEL].checked++;
     for (int index = 0; index < count; index++) {
-        int gap = abs((int) level[index] - (int) RUN.plane[row][first + index]);
-        if (gap > 2 || (flat && level[index] != level[0])) {
-            violate(LEVEL, gap > 2 ? gap : 255, "box", RUN.parameters, gap > 2 ? "the level path is off the general one" : "a flat run that is not flat");
+        int gap = abs((int) level[index] - (int) RUN.plane[row][first + index]), column = RUN.x0 + first + index;
+        bool off_flat = column >= flat_from && column <= flat_to && level[index] != alpha;
+        if (gap || off_flat || (!alpha && RUN.plane[row][first + index])) {
+            violate(LEVEL, gap ? gap : 255, "box", RUN.parameters, gap ? "the level path is off the general one" : "a flat run that is not the row's alpha");
             return;
         }
     }
@@ -147,13 +150,12 @@ static void check_row_cut(int row)
 /* The general path over every row of the window, each checked as it is drawn. */
 static void check_rows(void)
 {
-    uint8_t profile[SHADOW_PROFILE_MAX];
-    const bool use_level = RUN.width <= SHADOW_PROFILE_MAX;
-    if (use_level) shadow_round_profile(&RUN.shape, RUN.x0, RUN.width, profile);
+    shadow_level_t columns;
+    const bool use_level = shadow_level_holds(&RUN.shape) && shadow_level_make(&RUN.shape, &columns);
     for (int row = 0; row < RUN.height; row++) {
         shadow_round_row(&RUN.shape, RUN.x0, RUN.y0 + row, RUN.width, RUN.plane[row]);
         check_row_bounds(row);
-        if (use_level) check_row_level(row, profile);
+        if (use_level) check_row_level(row, &columns);
         check_row_cut(row);
     }
 }
