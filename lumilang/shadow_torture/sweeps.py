@@ -26,7 +26,7 @@ MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, t
     "the quick root's guess": ("(big * 31 + small * 13) >> 5", "(big * 31 + small * 5) >> 5", "MODEL"),
     "a span one unit short": ("(shape->straight_x + reach) * SHADOW_TURN_ONE", "(shape->straight_x + reach - SHADOW_UNIT) * SHADOW_TURN_ONE", "SPAN"),
     "the smoothstep": ("768 - 2 * ramp", "760 - 2 * ramp", "MODEL"),
-    "the level path": ("out[index] = (uint8_t) row;", "out[index] = (uint8_t) (row - 1);", "LEVEL"),
+    "the level path": ("(own < row ? own : row);", "(own < row ? own : row - 1);", "LEVEL"),
     "a polygon's span": ("polygon->fall.reach * SHADOW_TURN_ONE + edge->offset", "(polygon->fall.reach - 8) * SHADOW_TURN_ONE + edge->offset", "SPAN"),
     "a shape's centre": ("shape->centre_x = centre_x;", "shape->centre_x = centre_x + 1;", "MIRROR"),
     "the hull's collinear point": ("<= 0) size--;", "< 0) size--;", "EXTRA"),

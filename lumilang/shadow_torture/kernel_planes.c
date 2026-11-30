@@ -10,19 +10,19 @@ typedef struct { int x1, y1, width, height, radius, blur, spread, opacity, offse
 
 static int clamp_to(int value, int limit) { return value < 0 ? 0 : value > limit ? limit : value; }
 
-/* One row of the sweep: the columns the shape can reach, 128 at a time, by the level profile where there is one. */
-static void sweep_row(uint8_t *row, const shadow_round_t *shape, const uint8_t *profile, int low_x, int span_width, int y)
+/* One row of the sweep: the columns the shape can reach, 128 at a time, by its level columns as the engine reads them. */
+static void sweep_row(uint8_t *row, const shadow_round_t *shape, const shadow_level_t *columns, int low_x, int span_width, int y)
 {
-    int32_t first, last;
+    int32_t first, last, flat_from, flat_to;
     if (!shadow_round_span(shape, low_x, y, span_width, &first, &last)) return;
+    const int32_t alpha = shadow_level_row(shape, columns, y, &flat_from, &flat_to);
     for (int at = low_x + first; at <= low_x + last; at += 128) {
         int count = low_x + last - at + 1 < 128 ? low_x + last - at + 1 : 128;
-        if (profile) shadow_round_axis(shape, profile + (at - low_x), at, y, count, row + at);
-        else shadow_round_row(shape, at, y, count, row + at);
+        shadow_level_pixels(shape, columns, y, alpha, at, count, row + at);
     }
 }
 
-/* The plane of one shadow over a layer of `width` x `height`, as the engine sweeps it: the grown box moved by the offset and held to the layer, a level shape's columns by profile and the rest by row. */
+/* The plane of one shadow over a layer of `width` x `height`, as the engine sweeps it: the grown box moved by the offset and held to the layer, by its level columns. */
 static void fill_plane(uint8_t *plane, int width, int height, ask_t ask)
 {
     shadow_fall_t fall;
@@ -37,10 +37,9 @@ static void fill_plane(uint8_t *plane, int width, int height, ask_t ask)
     const int low_x = clamp_to(ask.x1 + ask.offset_x - grow, width - 1), high_x = clamp_to(ask.x1 + ask.offset_x + ask.width - 1 + grow, width - 1);
     const int low_y = clamp_to(ask.y1 + ask.offset_y - grow, height - 1), high_y = clamp_to(ask.y1 + ask.offset_y + ask.height - 1 + grow, height - 1);
     const int span_width = high_x - low_x + 1;
-    uint8_t profile[SHADOW_PROFILE_MAX];
-    const int level = span_width <= SHADOW_PROFILE_MAX;
-    if (level) shadow_round_profile(&shape, low_x, span_width, profile);
-    for (int y = low_y; y <= high_y; y++) sweep_row(plane + (size_t) y * (size_t) width, &shape, level ? profile : NULL, low_x, span_width, y);
+    shadow_level_t columns;
+    if (!shadow_level_make(&shape, &columns)) return;
+    for (int y = low_y; y <= high_y; y++) sweep_row(plane + (size_t) y * (size_t) width, &shape, &columns, low_x, span_width, y);
 }
 
 int main(void)

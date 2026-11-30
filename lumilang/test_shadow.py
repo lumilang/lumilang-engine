@@ -7,7 +7,9 @@
 KERNEL: lumilang_shadow_math.h's alpha planes, drawn whole, from other columns and by the level path, hash to the committed golden
 (fixtures/shadow_kernel.golden; `--write` replaces it). BANDS: one document of every kind (box, disc, pill, glow, a line's
 capsule, a needle, a polygon's hull, shapes in a group, a label that states one) renders to the same PNG in bands of 1, 7, 80 lines
-and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh; a wide line moved between two frames is repainted with its shadow, as is one whose reach passes the 255 px a line keeps. DEFAULT: a shadow of opacity 0 is the picture with no
+and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh; a wide line moved between two frames is repainted with its shadow, as is one whose reach passes the 255 px a line keeps. WIDE: wide
+cards, whose rows hold flat runs and share blocks, are the same in bands of 1, 7, 80 lines and whole, in rgb565, swapped and l8. INKED: on a 1-bit panel a wide half-opaque
+shadow stays dithered. DEFAULT: a shadow of opacity 0 is the picture with no
 shadow key, and a stated one is not. MONO: a 1-bit render holds two inks. REFUSE: lumilangcheck refuses a
 shadow on ticks and a key out of range. LINES: a line's capsule is the same across and down and whole where its points sit on its
 box's edge or a turn takes them past it, ticks and a polyline cast none and say so once. RANGE: a box past the kernel's range casts none and says so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
@@ -75,6 +77,42 @@ def bands(scratch):
     plain["classes"] = {name: {key: value for key, value in body.items() if not key.startswith("shadow-")} for name, body in SHADOWS.items()}
     if draw(scratch, plain, "plain", "240x240") == draw(scratch, doc, "whole240x240", "240x240"):
         fail("the shadows draw nothing")
+
+
+def wide(scratch):
+    """Wide shadowed cards (flat runs of 16+ columns, a box hiding the middle of a row, straight rows that fade) draw the same in bands of 1 line, which cannot share rows, as in bands of 7, 80 lines and whole, in each colour format."""
+    classes = {"wide": {"background-color": "#f4f6fa", "border-radius": 18, "shadow-y": 6, "shadow-blur": 12, "shadow-opacity": 60, "shadow-color": "#101828"},
+               "sharp": {"background-color": "#f4f6fa", "shadow-x": 5, "shadow-y": 5, "shadow-blur": 0, "shadow-color": "#000000"},
+               "soft": {"background-color": "#f4f6fa", "border-radius": 0, "shadow-y": 6, "shadow-blur": 24, "shadow-opacity": 80, "shadow-color": "#101828"}}
+    doc = {"lumilang": 1, "id": "wide", "classes": classes, "root": {"type": "col", "width": "fill", "height": "fill", "gap": 20,
+           "style": {"background-color": "#c8ccd4"}, "children": [box("wide", 400, 60), box("sharp", 300, 30), box("wide", 450, 90), box("soft", 400, 60)]}}
+    for color in ("rgb565", "rgb565s", "l8"):
+        whole = draw(scratch, doc, f"wide_{color}", "480x320", "--color", color)
+        if not whole:
+            return
+        for lines in (1, 7, 80):
+            if draw(scratch, doc, f"wide_{color}_{lines}", "480x320", "--color", color, "--band", str(lines)) != whole:
+                fail(f"wide shadows in bands of {lines} lines differ from the whole draw at {color}")
+    plain = json.loads(json.dumps(doc))
+    plain["classes"] = {name: {key: value for key, value in body.items() if not key.startswith("shadow-")} for name, body in classes.items()}
+    if draw(scratch, plain, "wide_plain", "480x320") == draw(scratch, doc, "wide_rgb565", "480x320"):
+        fail("the wide shadows draw nothing")
+
+
+def inked(scratch):
+    """On a 1-bit panel a half-opaque shadow's straight rows stay dithered: no flat run of it is filled as one span."""
+    classes = {"card": {"background-color": "#ffffff", "shadow-y": 20, "shadow-blur": 0, "shadow-opacity": 50, "shadow-color": "#000000"}}
+    doc = {"lumilang": 1, "id": "inked", "classes": classes, "root": {"type": "col", "width": "fill", "height": "fill",
+           "style": {"background-color": "#ffffff"}, "children": [box("card", 300, 40)]}}
+    if not draw(scratch, doc, "inked", "480x320", "--theme-display", "mono", "--color", "i1"):
+        return
+    rgb = png_rgb(scratch / "inked.png", 480, 320)
+    pixels = [sum(rgb[start:start + 3]) for start in range(0, len(rgb), 3)]
+    black = min(pixels)
+    rows = ["".join("#" if pixel == black else "." for pixel in pixels[start:start + 480]) for start in range(0, len(pixels), 480)]
+    dark, longest = sum(row.count("#") for row in rows), max(len(run) for row in rows for run in row.split("."))
+    if dark < 1000 or longest >= 16:
+        fail(f"a 1-bit shadow is not dithered: {dark} dark pixels, a dark run of {longest}")
 
 
 def patched(scratch):
@@ -257,7 +295,7 @@ def without(scratch):
 
 
 def main():
-    return paint.main("test_shadow", (bands, patched, repainted, swapped, defaults, mono, refused, lines, room, past_range, without), kernel, __doc__)
+    return paint.main("test_shadow", (bands, wide, inked, patched, repainted, swapped, defaults, mono, refused, lines, room, past_range, without), kernel, __doc__)
 
 
 if __name__ == "__main__":

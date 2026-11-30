@@ -29,6 +29,7 @@ typedef struct {
 /* @cost O(1) per call */
 LUMIM_FN void shadow_fall_make(shadow_fall_t *fall, int32_t blur, int32_t spread, int32_t opacity)
 {
+    if (blur > SHADOW_BLUR_MAX) blur = SHADOW_BLUR_MAX;   /* a level ramp holds SHADOW_RAMP_MAX columns of the band */
     fall->half = blur * SHADOW_UNIT < SHADOW_UNIT / 2 ? SHADOW_UNIT / 2 : blur * SHADOW_UNIT;
     fall->reach = fall->half + spread * SHADOW_UNIT;
     fall->scale = (256 << 12) / (2 * fall->half);
@@ -164,18 +165,72 @@ LUMIM_FN void shadow_round_row(const shadow_round_t *shape, int32_t x, int32_t y
     }
 }
 
-/* An axis-aligned shape (turn 0) reads its pixels two ways. Past the corner arcs a pixel's distance is the larger of
- * its two straight overshoots, so its alpha is the lesser of a number per column and a number per row: `shadow_round_profile`
- * writes the first once a draw, `shadow_round_axis` the row's. Inside a corner's square the pixel takes its root. */
+/* An axis-aligned shape (turn 0) reads its pixels by row. Past the corner arcs a pixel's distance is the larger of its two
+ * straight overshoots, so its alpha is the lesser of its column's and its row's: a row is one alpha along the columns
+ * whose own is the opacity (a span), and a column's own, the same both sides, comes from a ramp written once a draw.
+ * Inside a corner's square a pixel takes its root. Every number is the one shadow_round_row() gives the pixel. */
 
-/* The per-column numbers for the `count` columns from `x`: the alpha of an overshoot of the column on x alone. */
-/* @cost O(count) per call; count <= SHADOW_PROFILE_MAX */
-#define SHADOW_PROFILE_MAX 256
-LUMIM_FN void shadow_round_profile(const shadow_round_t *shape, int32_t x, int32_t count, uint8_t *out)
+/* hazard: one ramp serves both ends only where the end columns are mirror images, so the centre lies on a half pixel across. */
+static inline bool shadow_level_holds(const shadow_round_t *shape)
 {
-    int32_t across = x * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_x;
-    for (int32_t index = 0; index < count; index++, across += SHADOW_UNIT)
-        out[index] = (uint8_t) shadow_alpha(&shape->fall, shadow_absolute(across) - shape->straight_x - shape->radius);
+    _Static_assert((SHADOW_UNIT / 2 & (SHADOW_UNIT / 2 - 1)) == 0, "half a pixel is a power of two units: a mask finds a centre off it");
+    return !(shape->sine | (shape->centre_x & (SHADOW_UNIT / 2 - 1))) && shadow_absolute(shape->cosine) == SHADOW_TURN_ONE;
+}
+
+/* Columns a ramp holds: the band, 2 x half units, is at most 2 x SHADOW_BLUR_MAX px, and one more where it starts. */
+#define SHADOW_RAMP_MAX (2 * SHADOW_BLUR_MAX + 2)
+
+typedef struct {
+    int32_t left, right;                     /* the columns the shadow reaches, a mirror pair about the centre */
+    int32_t straight_left, straight_right;   /* the columns on the straight run across: no corner on any row */
+    int32_t ramp_count;                      /* columns in from either end that take `ramp`; past them the opacity */
+    uint8_t ramp[SHADOW_RAMP_MAX];           /* a column's own alpha, by how many columns in from its end */
+} shadow_level_t;
+
+/* The columns of an axis-aligned `shape`, once a draw; false when it reaches none. */
+/* @cost O(SHADOW_RAMP_MAX) per call */
+LUMIM_FN bool shadow_level_make(const shadow_round_t *shape, shadow_level_t *level)
+{
+    const int32_t centre = shape->centre_x - SHADOW_UNIT / 2, bound = shape->straight_x + shape->radius + shape->fall.reach;
+    level->left = -shadow_floor_divide(bound - centre, SHADOW_UNIT);   /* 8 x + 4 - centre_x >= -bound */
+    level->right = shadow_floor_divide(centre + bound, SHADOW_UNIT);
+    level->straight_left = -shadow_floor_divide(shape->straight_x - centre, SHADOW_UNIT);
+    level->straight_right = shadow_floor_divide(centre + shape->straight_x, SHADOW_UNIT);
+    if (level->left > level->right) return false;
+    int32_t across = shadow_absolute(level->left * SHADOW_UNIT - centre), count = 0;
+    for (; count < SHADOW_RAMP_MAX; count++, across -= SHADOW_UNIT) {
+        int32_t alpha = shadow_alpha(&shape->fall, shadow_absolute(across) - shape->straight_x - shape->radius);
+        if (alpha >= shape->fall.opacity) break;
+        level->ramp[count] = (uint8_t) alpha;
+        if (level->left + count >= level->right - count) {   /* met in the middle: no column is further in */
+            count++;
+            break;
+        }
+    }
+    level->ramp_count = count;
+    return true;
+}
+
+/* How far row `y` lies past the straight run down, in units: 0 or less on the straight band, where a row's pixels are its
+ * columns' own under its alpha. */
+static inline int32_t shadow_level_past(const shadow_round_t *shape, int32_t y)
+{
+    return shadow_absolute(y * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_y) - shape->straight_y;
+}
+
+/* Row `y`'s alpha, and the columns [*flat_from, *flat_to] that take it whole (empty when from > to); 0: the row is clear. */
+/* @cost O(1) per call */
+LUMIM_FN int32_t shadow_level_row(const shadow_round_t *shape, const shadow_level_t *level, int32_t y, int32_t *flat_from, int32_t *flat_to)
+{
+    const int32_t past_y = shadow_level_past(shape, y);
+    if (past_y > 0) {   /* a corner row: the straight run takes the row's alpha, each corner pixel its root */
+        *flat_from = level->straight_left;
+        *flat_to = level->straight_right;
+    } else {            /* the straight band: the columns past the ramps */
+        *flat_from = level->left + level->ramp_count;
+        *flat_to = level->right - level->ramp_count;
+    }
+    return shadow_alpha(&shape->fall, past_y - shape->radius);
 }
 
 /* One corner pixel: `past_x` and `past_y` units past the straight runs, both over 0. */
@@ -186,30 +241,27 @@ static inline int32_t shadow_corner_alpha(const shadow_round_t *shape, int32_t p
     return shadow_alpha(&shape->fall, shadow_root_pair(past_x, past_y, (int32_t) square) - shape->radius);
 }
 
-/* `count` pixels of row `y` from column `x` of an axis-aligned shape, `profile` the numbers shadow_round_profile() wrote
- * for those columns: alpha 0..255 into `out`. True when every pixel has the one alpha, `out[0]`'s. */
-/* @cost O(count) per call; count <= SHADOW_PROFILE_MAX */
-LUMIM_FN bool shadow_round_axis(const shadow_round_t *shape, const uint8_t *profile, int32_t x, int32_t y, int32_t count, uint8_t *out)
+/* `count` pixels of row `y` from column `x`, `row` its shadow_level_row(): alpha 0..255 into `out`; on the straight band a
+ * column outside [level->left, level->right] reads as the nearest end column. */
+/* @cost O(count) per call; count <= 800 */
+LUMIM_FN void shadow_level_pixels(const shadow_round_t *shape, const shadow_level_t *level, int32_t y, int32_t row, int32_t x,
+                               int32_t count, uint8_t *out)
 {
-    int32_t past_y = shadow_absolute(y * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_y) - shape->straight_y;
-    int32_t row = (int32_t) shadow_alpha(&shape->fall, past_y - shape->radius);
-    if (past_y <= 0) {   /* the straight band: no corner in the row */
-        for (int32_t index = 0; index < count; index++) out[index] = (uint8_t) (profile[index] < row ? profile[index] : row);
-        return false;
+    const int32_t past_y = shadow_level_past(shape, y);
+    if (past_y <= 0) {
+        for (int32_t index = 0, column = x; index < count; index++, column++) {
+            int32_t inward = column - level->left < level->right - column ? column - level->left : level->right - column;
+            if (inward < 0) inward = 0;   /* a column outside [left, right] takes the end column's ramp, never ramp[-1] */
+            int32_t own = inward < level->ramp_count ? level->ramp[inward] : shape->fall.opacity;
+            out[index] = (uint8_t) (own < row ? own : row);
+        }
+        return;
     }
-    /* the columns on the straight run keep the row's alpha: the run's own numbers are all above it */
-    int32_t low = ((shape->centre_x - shape->straight_x - SHADOW_UNIT / 2 + SHADOW_UNIT - 1) >> 3) - x;
-    int32_t high = ((shape->centre_x + shape->straight_x - SHADOW_UNIT / 2) >> 3) - x;
-    low = low < 0 ? 0 : low > count ? count : low;
-    high = high > count - 1 ? count - 1 : high < low - 1 ? low - 1 : high;
     int32_t across = x * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_x;
-    for (int32_t index = 0; index < low; index++, across += SHADOW_UNIT)
-        out[index] = (uint8_t) shadow_corner_alpha(shape, -across - shape->straight_x, past_y);
-    for (int32_t index = low; index <= high; index++) out[index] = (uint8_t) row;
-    across += SHADOW_UNIT * (high - low + 1);
-    for (int32_t index = high + 1; index < count; index++, across += SHADOW_UNIT)
-        out[index] = (uint8_t) shadow_corner_alpha(shape, across - shape->straight_x, past_y);
-    return low == 0 && high == count - 1;
+    for (int32_t index = 0; index < count; index++, across += SHADOW_UNIT) {
+        int32_t past_x = shadow_absolute(across) - shape->straight_x;
+        out[index] = (uint8_t) (past_x > 0 ? shadow_corner_alpha(shape, past_x, past_y) : row);
+    }
 }
 
 /* -------------------------------------------------------- a convex polygon --- */
