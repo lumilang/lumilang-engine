@@ -264,6 +264,11 @@ this and see what it looks like".
 - `stepper-hold/` — a setpoint stepped by two 16 mm keys: a tap steps half a
   degree, a hold runs (`on.repeat`, every 200 ms, at most 50 steps), clamped by
   the `set`'s expression; only the Set key reports.
+- `button-events/` — what a finger's press delivers, one control each and each
+  counted on the panel: a `tap` at the lift, a `hold` that ends the press, a
+  held `repeat`, and a `drag.pressed` key that is 1 only while the finger is
+  down; `panel/test/test_lumilang_press.c` walks it (SPEC "A press, from
+  touch-down to lift").
 - `text-entry/` — three `input` fields the panel's own keyboard types into:
   a network name bound to state, a password drawn as bullets and refused a
   `value`, a door code from the number pad that keeps its leading zero;

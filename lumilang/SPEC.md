@@ -1618,7 +1618,8 @@ every move until it lifts; the slop then decides only whether a 1-D drag's
 first travel goes to the page scroll, which takes the value back. `pressed`
 names a key the device sets to 1 from touch-down until the finger lifts or
 the gesture is taken away, then back to what it was; a drag with `pressed`
-and no parts is a peek, and the page still scrolls under it. `release` says
+and no parts is a peek, which reports nothing and, once the finger passes
+`slop`, keeps the press, so the page does not scroll under it. `release` says
 what the parts' keys hold afterwards: `keep` the drag's own snapped value and
 `on.drag-end` report; `restore` the value the press replaced (an earlier
 drag's pending one, else none); `clear` none, so the server's value or the
@@ -1643,6 +1644,44 @@ reads `floor()` or `<`, not `==`. A history scrub:
 A label `while` `"{scrub == 1}"` shows the reading under the finger,
 read with `round(hr)`; a slider's value bubble is `pressed` on an ordinary
 `keep` drag, a hue strip or an x+y pad `start: press` alone.
+
+**Hold to act** (a talk button, a momentary switch). There is no press or
+release event; a key says that a finger is there. A `box`, `row` or `col`
+with `drag: {"pressed": "talking"}` and no parts holds `talking` at 1 from
+touch-down while the finger is down, slid off the node included, and puts it
+back when the finger lifts. It goes back earlier, with the finger still down,
+when the node's page is left, another document replaces this one or the
+screen is built again. Nothing is reported for it. A look reads it, and a
+`script` or a Python app follows it:
+
+```json
+{ "type": "col", "id": "talk", "width": "fill", "height": "14mm", "align": "center", "justify": "center",
+  "style": { "background-color": "surface-2", "while": [ { "state": "{talking == 1}", "background-color": "accent", "duration": 0 } ] },
+  "drag": { "pressed": "talking" },
+  "children": [ { "type": "label", "text": "Hold to talk" } ] }
+```
+
+```python
+import lumilang
+
+talking = False
+
+def follow():
+    global talking
+    held = lumilang.get("talking") == 1
+    if held != talking:
+        talking = held
+        lumilang.emit("talk.start" if held else "talk.stop")
+
+lumilang.every(50, follow)
+```
+
+Act on the key's value, as above: a press shorter than the interval can go
+unseen, but an ended one is never read as held. A script stops when another
+document replaces its own and says nothing then, so what receives `talk.start`
+also needs a time limit. A server never hears the key, and a drag sends no
+event when its node is removed, so without a script a release is not reliably
+reported. @req UI-196
 
 **Springs, thresholds and flings.** `release: spring` sweeps each part from
 where the finger left it to its `rest` over the part's `ease` (the value role's
@@ -1970,7 +2009,7 @@ scratch keys included, so a value the server needs belongs in a key of its own.
 node with only `hold` is still a target. `drag`, `drag-end` and
 `drag-cancel` are a drag node's own (§6, Drag).
 
-`repeat` (`UI-108`) is a stepper's run: while the node is held past a long
+`repeat` (`UI-108`) is a stepper's run: while a `button` is held past a long
 press, its action again every 200 ms (600 ms on e-paper), at most 50 times a
 hold - the cap that bites is logged. It needs an `on.tap` beside it (a short
 press steps once) and refuses `on.hold` (the hold would end the press); the
@@ -2015,6 +2054,33 @@ point:
    container's drag, as before. A press that begins where no node takes a
    press (tap, hold, drag or scroll) belongs to nobody: sliding onto a list or
    a control later starts nothing.
+
+### A press, from touch-down to lift (`UI-197`)
+
+There is no press or release event. A finger on a node with `on.tap` or `on.hold` runs the actions the node
+states, in this order:
+
+| when | what happens |
+|---|---|
+| the finger lands | the node takes the `pressed` state (§5, Looks); nothing is reported |
+| 400 ms later, the finger still down | `hold`, once; it ends the press, so the lift reports nothing |
+| 500 ms later, then every 200 ms (e-paper: 600 ms, then every 600 ms) | a `button`'s `repeat`, at most 50 steps; after a step the lift reports nothing |
+| the finger lifts | `tap`, if no `hold` fired and no run stepped, however long it stayed; `pressed` ends |
+
+- Only a `button` runs `repeat`: a `box`, `row` or `col` that states one just taps at the lift.
+- The press stays with the node it landed on. A finger that slides off cancels nothing: the node stays
+  `pressed`, `hold` still fires, a run goes on and the lift taps. A finger that slides onto a node does
+  nothing there.
+- A press is taken away, and delivers nothing more, when a scroll takes it (the finger moves along an
+  axis that a container round the node can still scroll), a drag under the node takes it (above), the
+  node's page is left, the node turns `disabled`, another document replaces this one, a theme builds the
+  screen again, or the panel reads the stroke as a swipe of its own.
+- Of these actions only `tap` marks a release (a drag has `drag-end` and `drag-cancel`, §6). A `hold`, a
+  run and a press taken away send nothing as they end, with or without a `script`. A `pressed` key sends
+  nothing either, so only a `script` or a Python app can report its release: **Hold to act** (§6, Drag).
+
+`lumilang/examples/button-events/` shows a tap, a hold, a run and a held key, each on the panel. A keypad's
+keys follow §12 instead.
 
 ### An action starts only from an input (`FMT-16`)
 
