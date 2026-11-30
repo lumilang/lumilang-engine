@@ -237,9 +237,11 @@ static bool compile_key(value_compiler_t *c, const char *name, unsigned length)
 }
 
 /* A literal's units: the op a value compiles (0 none, OP_RUN a line's only), and the name a line's point reads N times. */
-typedef struct { char suffix[4], name[4]; uint8_t op; } value_unit_t;
+typedef struct { char suffix[4], name[4]; uint8_t operation, length; } value_unit_t;   /* `length` of the suffix: strlen()'s count moved with its address */
+#define VALUE_UNIT(suffix, name, operation) { suffix, name, operation, sizeof suffix - 1 }
 static const value_unit_t VALUE_UNITS[] = {
-    { "mm", "mm", OP_MM }, { "%", "pct", OP_PERCENT }, { "px", "px", 0 }, { "deg", "", 0 }, { "vw", "vw", OP_RUN }, { "vh", "vh", OP_RUN },
+    VALUE_UNIT("mm", "mm", OP_MM), VALUE_UNIT("%", "pct", OP_PERCENT), VALUE_UNIT("px", "px", 0), VALUE_UNIT("deg", "", 0),
+    VALUE_UNIT("vw", "vw", OP_RUN), VALUE_UNIT("vh", "vh", OP_RUN),
 };
 
 /* A literal's unit: its op, or in a line's point N x the name the line reads; false for a letter after the number. */
@@ -247,9 +249,9 @@ static const value_unit_t VALUE_UNITS[] = {
 static bool compile_unit(value_compiler_t *c)
 {
     for (const value_unit_t *unit = VALUE_UNITS; unit < VALUE_UNITS + sizeof VALUE_UNITS / sizeof *VALUE_UNITS; unit++) {
-        if ((unit->op == OP_RUN && !c->line) || !compile_suffix(c, unit->suffix, (unsigned) strlen(unit->suffix))) continue;
+        if ((unit->operation == OP_RUN && !c->line) || !compile_suffix(c, unit->suffix, unit->length)) continue;
         if (c->line && *unit->name) return compile_key(c, unit->name, (unsigned) strlen(unit->name)) && compile_emit(c, OP_MULTIPLY, -1);
-        return !unit->op || c->line || compile_emit(c, unit->op, 0);
+        return !unit->operation || c->line || compile_emit(c, unit->operation, 0);
     }
     return !(c->at < c->end && is_letter(*c->at));
 }
