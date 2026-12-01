@@ -63,15 +63,12 @@ void *lumilang_port_thread_id(void)
 }
 
 /* The shim's ESP_LOGx line, `W (lumilang) text`, on stderr: stdout carries the harness's @@ lines. */
-void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, ...)
+void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, va_list arguments)
 {
     static const char letters[] = "?EWID";
     int limit = &host_log_level ? (int) host_log_level : ESP_LOG_WARN;
     if (limit < (int) level) return;
-    va_list args;
-    va_start(args, format);
     fprintf(stderr, "%c (%s) ", letters[level], tag);
-    vfprintf(stderr, format, args);
+    vfprintf(stderr, format, arguments);
     fputc('\n', stderr);
-    va_end(args);
 }
