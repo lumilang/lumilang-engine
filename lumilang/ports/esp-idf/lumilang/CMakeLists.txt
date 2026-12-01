@@ -37,7 +37,7 @@ idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lu
                        REQUIRES lvgl
                        PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls)
 
-# The engine's log sites call lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
+# The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
 
 # An esp32s3 fuses a float a*b+c into one rounding (madd.s), a host and an esp32c3 round twice: unfused, an

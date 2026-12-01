@@ -33,9 +33,18 @@ lumilang_cache_policy_t lumilang_port_cache_policy(void);
 void *lumilang_port_thread_id(void);
 
 typedef enum { LUMILANG_LOG_ERROR = 1, LUMILANG_LOG_WARN, LUMILANG_LOG_INFO, LUMILANG_LOG_DEBUG } lumilang_log_level_t;
-/* One line of the engine's log: `tag` names the module, `format` is printf's, the port ends the line. */
-void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, ...)
-    __attribute__((format(printf, 3, 4)));
+/* One line of the engine's log: `tag` names the module, `format` is printf's and `arguments` its values, the port ends the line. */
+void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, va_list arguments)
+    __attribute__((format(printf, 3, 0)));
+/* lumilang_port_log() with the values given in place (lumilazy.c); `inline` keeps an unused copy, and so the port, out of a -O0 link. */
+static inline __attribute__((format(printf, 3, 4))) void lumilang_log_with_tag(lumilang_log_level_t level, const char *tag,
+                                                                            const char *format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    lumilang_port_log(level, tag, format, arguments);
+    va_end(arguments);
+}
 
 /* The most verbose level a build keeps: a site above it is gone from the image. A port with a compile-time level (ESP-IDF's
  * LOG_LOCAL_LEVEL) sets it in its config. */
@@ -46,11 +55,10 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
 #define LUMILANG_LOG_LEVEL_W LUMILANG_LOG_WARN
 #define LUMILANG_LOG_LEVEL_I LUMILANG_LOG_INFO
 #define LUMILANG_LOG_LEVEL_D LUMILANG_LOG_DEBUG
-/* Every site goes through lumilang_port_log(): a port keeps its native line format byte for byte there, once, not in each site. */
-#ifndef LUMILANG_LOG
+/* Every line goes through lumilang_port_log(): a port keeps its native line format byte for byte there, once, not in each site. */
 #define LUMILANG_LOG(letter, tag, format, ...) \
-    do { if (LUMILANG_LOG_LEVEL_##letter <= LUMILANG_LOG_MAX_LEVEL) lumilang_port_log(LUMILANG_LOG_LEVEL_##letter, tag, format, ##__VA_ARGS__); } while (0)
-#endif
+    do { if (LUMILANG_LOG_LEVEL_##letter <= LUMILANG_LOG_MAX_LEVEL) \
+        lumilang_log_with_tag(LUMILANG_LOG_LEVEL_##letter, tag, format, ##__VA_ARGS__); } while (0)
 /* 1: a warning prints `F<n>` and its values (tools/lumilanglog.py decodes it), not its text. */
 #ifndef LUMILANG_LOG_NUMBERED
 #define LUMILANG_LOG_NUMBERED 0

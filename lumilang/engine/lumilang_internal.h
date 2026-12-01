@@ -42,10 +42,25 @@ extern int lumilang_density_d;
  * @req DEV-15 */
 #if LUMILANG_LOG_NUMBERED
 #include "lumilang_msgs.h"
-#define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, LUMILANG_MSG_##n, ##__VA_ARGS__)
+#define FLOG_FORMAT(n, text) LUMILANG_MSG_##n
 #else
-#define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, text, ##__VA_ARGS__)
+#define FLOG_FORMAT(n, text) text
 #endif
+/* One function per level holds the level and TAG, so no log site spends flash passing them. */
+#define FLOG_FUNCTION(letter) \
+    static inline __attribute__((format(printf, 1, 2))) void lumilang_log_##letter(const char *format, ...) \
+    { \
+        va_list arguments; \
+        va_start(arguments, format); \
+        lumilang_port_log(LUMILANG_LOG_LEVEL_##letter, TAG, format, arguments); \
+        va_end(arguments); \
+    }
+FLOG_FUNCTION(E)
+FLOG_FUNCTION(W)
+FLOG_FUNCTION(I)
+FLOG_FUNCTION(D)
+#define LUMILOG(lvl, n, text, ...) \
+    do { if (LUMILANG_LOG_LEVEL_##lvl <= LUMILANG_LOG_MAX_LEVEL) lumilang_log_##lvl(FLOG_FORMAT(n, text), ##__VA_ARGS__); } while (0)
 
 /* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): an image with no external RAM (LUMILANG_CACHE 0) never
  * enables a cache policy. */

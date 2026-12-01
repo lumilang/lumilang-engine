@@ -80,7 +80,7 @@ void *lumilang_port_thread_id(void)
 #endif
 #define LOG_FORMAT_BYTES 112   /* the line's format: the longest message format is 62 bytes, a tag 5 */
 
-void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, ...)
+void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, va_list arguments)
 {
     static const char *const heads[] = { LOG_COLOR_E "E (%" PRIu32 ") ", LOG_COLOR_W "W (%" PRIu32 ") ",
                                          LOG_COLOR_I "I (%" PRIu32 ") ", LOG_COLOR_D "D (%" PRIu32 ") " };
@@ -96,8 +96,5 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
         ESP_LOGE(tag, "a log line of %u bytes or more is not printed: %.40s", (unsigned) sizeof line, format);
         return;
     }
-    va_list args;
-    va_start(args, format);
-    esp_log_va(ESP_LOG_CONFIG_INIT(level), tag, line, args);
-    va_end(args);
+    esp_log_va(ESP_LOG_CONFIG_INIT(level), tag, line, arguments);
 }
