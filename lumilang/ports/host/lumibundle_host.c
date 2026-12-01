@@ -1,7 +1,7 @@
 /* What a bundle reader borrows on a host: sha256 from the host's libcrypto and raw deflate from its zlib, opened at
- * run time so no headers or link flags are needed (-ldl). lumibundle_port_ops() answers NULL when libcrypto is absent (the
- * reader cannot check a digest without it) and ops with no inflate when zlib is, so deflate entries read `codec`.
- * @req FMT-14 */
+ * run time so no headers or link flags are needed (-ldl). lumibundle_port_ops() answers NULL when there is neither libcrypto
+ * nor bundle_sha256_fallback() (the reader cannot check a digest without one), and ops with no inflate when zlib is absent,
+ * so deflate entries read `codec`. @req FMT-14 */
 #include <dlfcn.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -35,6 +35,9 @@ static struct {
 
 static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST]) { s_sha256(data, len, out); }
 
+/* A host with no libcrypto to open, an Android app, defines this. @req APP-16 */
+__attribute__((weak)) void bundle_sha256_fallback(const void *data, size_t length, uint8_t out[LUMIBUNDLE_DIGEST]);
+
 static long inflate_raw(void *destination, size_t destination_size, const void *source, size_t source_size, void *context)
 {
     (void) context;
@@ -50,19 +53,21 @@ static long inflate_raw(void *destination, size_t destination_size, const void *
 
 const lumibundle_ops_t *lumibundle_port_ops(void)
 {
-    static lumibundle_ops_t ops = { sha256, NULL, NULL };
-    if (!s_sha256) {
+    static lumibundle_ops_t operations;
+    if (!operations.sha256) {
         void *crypto = dlopen("libcrypto.so.3", RTLD_NOW);
         if (!crypto) crypto = dlopen("libcrypto.so.1.1", RTLD_NOW);
         s_sha256 = crypto ? (sha256_fn) dlsym(crypto, "SHA256") : NULL;
+        operations.sha256 = s_sha256 ? sha256 : bundle_sha256_fallback;
         void *library = dlopen("libz.so.1", RTLD_NOW);
+        if (!library) library = dlopen("libz.so", RTLD_NOW);   /* Android's name for it */
         if (library) {
             *(void **) &s_inflate.version = dlsym(library, "zlibVersion");
             *(void **) &s_inflate.init = dlsym(library, "inflateInit2_");
             *(void **) &s_inflate.run = dlsym(library, "inflate");
             *(void **) &s_inflate.end = dlsym(library, "inflateEnd");
         }
-        ops.inflate = s_inflate.version && s_inflate.init && s_inflate.run && s_inflate.end ? inflate_raw : NULL;
+        operations.inflate = s_inflate.version && s_inflate.init && s_inflate.run && s_inflate.end ? inflate_raw : NULL;
     }
-    return s_sha256 ? &ops : NULL;
+    return operations.sha256 ? &operations : NULL;
 }
