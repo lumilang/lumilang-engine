@@ -132,8 +132,8 @@ static void python_event(python_event_t event, const char *verb)
     else python_verb(verb);
 }
 
-#if PANEL_DEV_PYTHON
-/* ------------------------------------------- the dev session's lumilang.render() and lumilang.document() -- @req DEV-49 */
+#if PANEL_DEV_PYTHON || PANEL_PYTHON_SESSION
+/* ------------------------------- a session's lumilang.render() and lumilang.document(), an installed app's too -- @req DEV-49 @req APP-21 */
 #include "cap_python_dev.h"
 
 typedef struct { char *out; size_t used, room; } python_doc_sink_t;
@@ -189,6 +189,9 @@ static bool python_dev_load(const char *document, const char *state, char *why, 
     }
     free(before);
     free(before_state);
+#if PANEL_PYTHON_SESSION
+    python_arm();   /* the load stopped the frame timer an app runs on */
+#endif
     return strict;
 }
 
@@ -207,7 +210,7 @@ static const cap_python_dev_renderer_t PYTHON_DEV_RENDERER = { python_dev_load, 
 bool lumilang_python_up(void)
 {
     s_python_hook = python_event;
-#if PANEL_DEV_PYTHON
+#if PANEL_DEV_PYTHON || PANEL_PYTHON_SESSION
     cap_python_dev_renderer(&PYTHON_DEV_RENDERER);
 #endif
     return cap_python_up(&PYTHON_HOST);
