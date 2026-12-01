@@ -194,6 +194,17 @@ struct luminode_doc {
     uint32_t         serial;     /* one per parse and per luminode_drop(): a cache keyed on it knows its handles hold */
 };
 
+/* What one state may hold, as text or as its parsed tree: the renderer refuses more whole. @req SEC-22 */
+#ifndef LUMILANG_STATE_MAX_BYTES
+#define LUMILANG_STATE_MAX_BYTES 32768u
+#endif
+static inline size_t luminode_tree_bytes(const luminode_doc_t *document)
+{
+    return document ? (size_t) document->node_chunks * LUMINODE_NODE_CHUNK * sizeof(luminode_t)
+                          + (size_t) document->pool_chunks * LUMINODE_POOL_CHUNK
+                    : 0;
+}
+
 typedef uint16_t luminode_t_handle;
 
 typedef enum {
@@ -251,8 +262,9 @@ void            luminode_stream_document(luminode_stream_t *s);
 typedef struct { unsigned line, col; size_t offset; } luminode_pos_t;
 luminode_doc_t    *luminode_stream_finish_at(luminode_stream_t *s, luminode_err_t *err, luminode_pos_t *at);
 /* Member `member` of `doc` (its name and value) into the object `stream` has open at the top, as a parse of its written
- * text adds it, with no text: between a "{" and its "}" fed as text. False once the document is refused. @req CAP-6 */
-bool            luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member);
+ * text adds it, with no text: between a "{" and its "}" fed as text. `renamed` is the name it takes instead, as written
+ * between quotes; NULL keeps its own. False once the document is refused. @req CAP-6 */
+bool            luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member, const char *renamed);
 
 /* The object members whose value node `h` has bit h of `drop` set (byte h / 8; never the root, never an array item),
  * removed with their subtrees and the nodes after them moved down in place: call it before anything keeps a handle.
@@ -290,6 +302,11 @@ bool luminode_write(const luminode_doc_t *d, luminode_sink_fn sink, void *ctx);
  * would be. @req CAP-6 */
 luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t *over, bool keep_nulls,
                          luminode_err_t *err);
+
+/* `document`'s top-level members as `name.member`, as a new document: how a named state source is read (SPEC.md "Named
+ * sources"). Refused (NULL, `error`) when it is not an object, when a name with its prefix is 64 bytes or more, or as a
+ * parse would be. @req PLG-151 */
+luminode_doc_t *luminode_prefixed(const luminode_doc_t *document, const char *name, luminode_err_t *error);
 
 const char  *luminode_strerror(luminode_err_t e);
 

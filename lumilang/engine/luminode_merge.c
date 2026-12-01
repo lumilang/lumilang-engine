@@ -1,6 +1,6 @@
 /*
- * luminode_merge - a document written back as JSON, and two merged, for a state
- * and a patch that arrive as trees. Only luminode.h's public API; linked where
+ * luminode_merge - a document written back as JSON, two merged, and one's names
+ * prefixed, for a state and a patch that arrive as trees. Only luminode.h's public API; linked where
  * plug_doc.c is, so the renderer alone carries none of it. A merge replays
  * members into the parser's builder: no JSON is written or tokenised.
  *
@@ -219,7 +219,7 @@ static bool is_object(const luminode_doc_t *d)
 
 static void merged_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member, bool keep_nulls)
 {
-    if (keep_nulls || luminode_type(doc, member) != LUMIN_NULL) luminode_stream_member(stream, doc, member);
+    if (keep_nulls || luminode_type(doc, member) != LUMIN_NULL) luminode_stream_member(stream, doc, member, NULL);
 }
 
 /* `over`'s members by name, on the zeroed `stack_slots` when they fit; false when a larger table finds no room. */
@@ -285,4 +285,27 @@ luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t 
     if (names.slot != stack_slots) free(names.slot);
     if (!stream) { *err = LUMINODE_E_NOMEM; return NULL; }
     return luminode_stream_finish(stream, err);
+}
+
+/* @cost O(members + nodes + text) per message */
+luminode_doc_t *luminode_prefixed(const luminode_doc_t *document, const char *name, luminode_err_t *error)
+{
+    if (luminode_type(document, luminode_root(document)) != LUMIN_OBJECT) { *error = LUMINODE_E_SYNTAX; return NULL; }
+    luminode_stream_t *stream = luminode_stream_new();
+    if (!stream) { *error = LUMINODE_E_NOMEM; return NULL; }
+    luminode_stream_feed(stream, "{", 1);
+    bool fits = true;
+    for (uint16_t member = luminode_first(document, luminode_root(document)); member && fits; member = luminode_next(document, member)) {
+        char renamed[NAME_ROOM];
+        unsigned length = 0;
+        const char *own = luminode_key_span(document, member, &length);
+        fits = (unsigned) snprintf(renamed, sizeof renamed, "%s.%.*s", name, (int) length, own) < sizeof renamed;
+        if (fits) luminode_stream_member(stream, document, member, renamed);
+    }
+    luminode_stream_feed(stream, "}", 1);
+    luminode_doc_t *prefixed = luminode_stream_finish(stream, error);
+    if (fits) return prefixed;
+    luminode_free(prefixed);
+    *error = LUMINODE_E_TOO_BIG;
+    return NULL;
 }

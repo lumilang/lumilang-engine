@@ -233,27 +233,16 @@ static luminode_doc_t *given_state(void)
     return st;
 }
 
-/* What one state may hold of the heap luminode_mem() draws on (internal RAM on a board without PSRAM), as text and as its
- * parsed tree. Over it a push is refused whole, counted and logged, and the screen up keeps its own. @req SEC-22 */
-#ifndef LUMILANG_STATE_MAX_BYTES
-#define LUMILANG_STATE_MAX_BYTES 32768u
-#endif
-
-static size_t state_tree_bytes(const luminode_doc_t *st)
-{
-    return st ? (size_t) st->node_chunks * LUMINODE_NODE_CHUNK * sizeof(luminode_t) + (size_t) st->pool_chunks * LUMINODE_POOL_CHUNK
-              : 0;
-}
-
 /* The bytes the state `state_json` names, as text or as the tree given; nothing taken. */
 /* @cost O(len) per state */
 static size_t state_bytes(const char *state_json)
 {
-    if (state_json == lumilang_state_tree) return state_tree_bytes(s_given_state);
+    if (state_json == lumilang_state_tree) return luminode_tree_bytes(s_given_state);
     return state_json ? strlen(state_json) : 0;
 }
 
-/* Whether a state of `bytes` is refused; one that is, counted and logged. */
+/* Whether a state of `bytes` is refused: over LUMILANG_STATE_MAX_BYTES of luminode_mem()'s heap it is, whole, counted and
+ * logged, and the screen up keeps its own. @req SEC-22 */
 static bool state_refused(size_t bytes)
 {
     if (bytes <= LUMILANG_STATE_MAX_BYTES) return false;
@@ -277,7 +266,7 @@ static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
     luminode_err_t serr = LUMINODE_OK;
     luminode_doc_t *st = luminode_parse(state_json, strlen(state_json), &serr);
     if (!st) LUMILOG(W, 4, "state not read: %s", luminode_strerror(serr));
-    *nomem = serr == LUMINODE_E_NOMEM || state_refused(state_tree_bytes(st));
+    *nomem = serr == LUMINODE_E_NOMEM || state_refused(luminode_tree_bytes(st));
     if (st && *nomem) {
         luminode_free(st);
         st = NULL;
@@ -1176,7 +1165,7 @@ static bool patch_state_read(const char *state_json, luminode_doc_t **out)
     *out = NULL;
     if (state_bytes(state_json) > LUMILANG_STATE_MAX_BYTES) return false;
     luminode_doc_t *st = given ? given_state() : state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
-    if (state_tree_bytes(st) <= LUMILANG_STATE_MAX_BYTES) {
+    if (luminode_tree_bytes(st) <= LUMILANG_STATE_MAX_BYTES) {
         *out = st;
         return true;
     }
