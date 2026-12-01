@@ -370,4 +370,16 @@ void lumilang_dump_tree(void)
     fflush(stdout);
 }
 
+_Static_assert((lv_value_precise_t) 0.5 == 0 && sizeof(lv_point_precise_t) == 2 * sizeof(int32_t),
+               "an outline is read as int32 x, y pairs");
+
+bool lumilang_dump_lands(const lumilang_dump_record_t *row, int x, int y, int pad)
+{
+    int across = x - row->area.x1, down = y - row->area.y1;
+    if (row->hit) return hit_test(row->hit, lv_area_get_width(&row->area), lv_area_get_height(&row->area), across, down);
+    return !row->outline || (row->outline_count >= 3 &&
+           hit_outline((const int32_t *) row->outline, row->outline_count,
+                       (hit_pt_t) { 2 * across + 1, 2 * down + 1 }, 2 * pad));
+}
+
 #endif   /* LUMILANG_TREE_DUMP */

@@ -1,5 +1,4 @@
-/* POC, not for merge. The record path, dump: the records an object draws handed to lumilang_dump.c a row at a time, which
- * writes each as it writes an object's row. Included by lumilang_tree.inc. */
+/* The records handed to lumilang_dump.c a row at a time, and what the document wrote itself. Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -599,6 +598,19 @@ void lumilang_dump_plane(bool top, lumilang_dump_record_t *row)
     row->ground = row->ground_far = token_by_id(LUMIVV_BG);
     row->color = top ? lv_color_black() : token_by_id(LUMIVV_FG);
     row->font = top ? NULL : font_role_v(scaled_role_v(LUMIVV_BODY));
+}
+
+/* @cost O(keys x (names + keys)) per call; keys = the keys the document wrote, as local_get and lumiv_get_name */
+uint32_t lumilang_dump_local(void)
+{
+    lumiv_t server = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    uint32_t digest = 0;
+    for (const local_t *local = s_local; local < s_local + s_local_count; local++) {
+        unsigned length = (unsigned) strlen(local->key);
+        if (local_equal(lumiv_get_name(server, local->key, length), local_get(local->key, length))) continue;
+        digest += lumim_fnv(lumim_fnv(LUMIM_FNV0, local->key, length + 1), local->literal, strlen(local->literal));
+    }
+    return digest;
 }
 
 /* lumilang_dump.c's question per plane: its `index`th record as a dump row. The screen's first row is its document's root

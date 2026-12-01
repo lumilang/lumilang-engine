@@ -72,6 +72,13 @@ typedef struct {
 /* Row `index` of the records drawn on the screen, or with `top` on the top plane (the layers up, the keyboard, the
  * host's layers); false past the last. lumilang_tree_dump.inc. */
 bool lumilang_dump_row(bool top, int index, lumilang_dump_record_t *row);
+/* Whether pixel (x, y) lands on what `row` draws, or within `pad` px of it, past its box: its hit shape or polygon
+ * outline as a press reads them (lumilang_tree_input_zone.inc's tree_lands()); any pixel for a plain box, which the caller
+ * cuts. @req UI-88 */
+bool lumilang_dump_lands(const lumilang_dump_record_t *row, int x, int y, int pad);
+/* A digest of the keys the document wrote itself (`set`, a drag) that read otherwise than the screen's state, whatever
+ * the order they were written in; 0 for none. lumilang_tree_dump.inc. @req DEV-62 */
+uint32_t lumilang_dump_local(void);
 /* The own row of the screen, or with `top` of the top plane: what it lays under the rows no record grounds. */
 void lumilang_dump_plane(bool top, lumilang_dump_record_t *row);
 /* The item template of the screen's list record `record`: `emit` once with no row, then once a row, `of` the list's id;
