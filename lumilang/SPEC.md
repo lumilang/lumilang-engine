@@ -1979,6 +1979,42 @@ key a change carries an **origin** and a **stamp**, and the newest wins:
 - Applying a remote change sends nothing. The panel announces capability `state_stamp`; a server stamps only for a
   panel that does. A key not listed behaves as the local-key rule says (section 7, `set`). @req PRO-7
 
+### Named sources
+
+Several publishers feed one screen, each on its own retained topic `dn/lumilang/state/<name>` (lumilang-remote). The payload
+is a JSON object; it replaces that name's values and no other's, and a document reads them as `{<name>.<key>}`, for
+example `{cluster.load}`. That is a state key with a dot, so a component instance `cluster` reading `load` reads it
+too. An empty retained message removes the source. The plain state, a patch and a new document keep every source, a
+source that arrives before the document applies when it is built, and where a source and the state name the same key
+the source wins. A change patches the screen as a state patch does.
+
+`<name>` is lower-case letters, digits and `_`, starting with a letter, at most 16, and not `g`. A panel keeps at most
+8 sources of at most 2,048 bytes each, and a key with its name and dot is under 64 bytes. A message past these changes
+nothing and is reported on `up/lumilang/report` as `{"t":"refused","what":"state/<name>","why":...}` (`name`,
+`too_large`, `too_many`, `parse`, `no_memory`); an empty name or one of 20 bytes or more is only
+logged on the panel. A source the broker no longer holds after a reconnect goes.
+
+The plain state and the sources together are held to one state's size, 32,768 bytes of parsed tree, and the screen
+keeps updating whoever passes it:
+
+- A source message that does not fit beside the rest is refused (`too_large`); that source keeps what it had, and the
+  others are not affected. A refused source still counts among the 8.
+- The plain state comes first. When it grows (by a state or a patch) past the sources, those that no longer fit are not
+  shown, each reported once (`left_out`); their values are kept and return once they fit. A shown source keeps its place
+  over a left-out one.
+- A plain state or patch over the size by itself is refused (`what` `state` or `patch`, `why` `too_large`); the last
+  state that fitted stays, and later patches apply to it. A state so close to the size that the panel's own `sys_link`
+  does not fit is shown without it.
+
+A refusal is also logged on the panel. @req PLG-151
+
+A broker account is limited to one source by granting it that topic alone, in mosquitto's ACL file:
+
+```
+user cluster-publisher
+topic write disp/<id>/dn/lumilang/state/cluster
+```
+
 ## 7. Actions
 
 ```json

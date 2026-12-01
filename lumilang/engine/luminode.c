@@ -974,7 +974,7 @@ static const luminode_unknown_t *replay_key(luminode_stream_t *stream, const lum
 /* Member `member` of `doc` and its subtree raised in preorder as a parse of its text raises them, so the tree built is
  * the one that parse builds, node for node and pool byte for pool byte, with no text written or tokenised. */
 /* @cost O(nodes + text) per member; nodes = its subtree's, text = the pool bytes they name, hashed once */
-static void replay(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member)
+static void replay(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member, const char *renamed)
 {
     uint16_t end[LUMINODE_MAX_DEPTH];
     unsigned depth = 0;
@@ -983,7 +983,8 @@ static void replay(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_
     const luminode_unknown_t *name = unknown_from(doc, member), *names_end = doc->unknown + doc->n_unknown;   /* walked along */
     for (uint16_t at = member; at < stop && !stream->err;) {
         for (; depth && at >= end[depth - 1u]; depth--) on_end(stream);
-        name = replay_key(stream, doc, at, name, names_end);
+        if (renamed && at == member) on_key(stream, renamed, (unsigned) strlen(renamed));
+        else name = replay_key(stream, doc, at, name, names_end);
         unsigned meta = luminode_meta(doc, at);
         if (luminode_container(meta) && !luminode_packed(doc, at)) {
             on_container(stream, (meta & LUMINODE_TYPE_MASK) == LUMIN_OBJECT);
@@ -998,14 +999,14 @@ static void replay(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_
     for (; depth && !stream->err; depth--) on_end(stream);
 }
 
-bool luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member)
+bool luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member, const char *renamed)
 {
     if (stream->err) return false;
     if (stream->depth != 1 || !stream->st[0].obj || stream->have_key || stream->skip || !doc || !member
         || luminode_key(doc, member) == LUMIK_NONE)
         return fail(stream, LUMINODE_E_SYNTAX);
     stream->replaying = true;
-    replay(stream, doc, member);
+    replay(stream, doc, member, renamed);
     stream->replaying = false;
     return !stream->err;
 }
