@@ -32,6 +32,25 @@ static void tree_inv(const lv_area_t *a)
     surface_mark(a, d && d->inv_p ? tree_common(s_dirty.from, at) : at);
 }
 
+/* @req DEV-64: the Android build's translucent surfaces; no firmware defines the macro, so a chip's object is unchanged. */
+#ifdef LUMILANG_TRANSPARENT_GROUND
+static lv_opa_t s_ground_opacity = LV_OPA_COVER;
+void lumilang_ground_opacity_set(uint8_t opacity) { s_ground_opacity = opacity; }
+#define GROUND_OPACITY s_ground_opacity
+
+/* lv_refr.c clears a display that has alpha before it draws; this refresh stands in for it. */
+static void alpha_clear(const lv_display_t *display, const lv_layer_t *layer, const lv_area_t *band)
+{
+    if (!lv_color_format_has_alpha(display->color_format)) return;
+    lv_area_t cleared = *band;
+    lv_area_move(&cleared, -layer->buf_area.x1, -layer->buf_area.y1);
+    lv_draw_buf_clear(layer->draw_buf, &cleared);
+}
+#else
+#define GROUND_OPACITY LV_OPA_COVER
+#define alpha_clear(display, layer, band) ((void) 0)
+#endif
+
 /* @lv-obj-del SG1 style_ground: lv_obj_set_style_bg_color lv_obj_set_style_bg_opa lv_obj_set_style_text_color -> tree_ground */
 /* @lv-obj-del SG1 style_ground: lv_obj_set_style_text_font lv_obj_get_parent lv_obj_set_style_border_width -> tree_ground */
 /* @lv-obj-del SG1 style_ground: lv_obj_set_style_radius lv_obj_set_style_pad_all lv_obj_remove_flag -> tree_ground */
@@ -42,7 +61,7 @@ static lv_opa_t tree_ground(lv_color_t *colour, lv_area_t *box)
 {
     *colour = token_by_id(LUMIVV_BG);
     *box = surface_area();
-    return tree_contained(&s_tree) ? LV_OPA_TRANSP : LV_OPA_COVER;
+    return tree_contained(&s_tree) ? LV_OPA_TRANSP : GROUND_OPACITY;
 }
 
 /* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,
@@ -369,9 +388,10 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     LUMILANG_FRAME_STAMP(LUMILANG_FRAME_BAND_BEGIN, 0, band);
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
+    alpha_clear(d, layer, band);
     if (!f->covered) {
         if (hider == TREE_NONE) {
-            if ((f->ground.bg_opa < LV_OPA_MAX || !lv_area_is_in(band, &f->screen, 0)) && !box_fill_direct(layer, lv_color_white(), LV_OPA_COVER, band)) {
+            if (GROUND_OPACITY == LV_OPA_COVER && (f->ground.bg_opa < LV_OPA_MAX || !lv_area_is_in(band, &f->screen, 0)) && !box_fill_direct(layer, lv_color_white(), LV_OPA_COVER, band)) {
                 lv_draw_rect_dsc_t white;
                 lv_draw_rect_dsc_init(&white);   /* white and opaque: the bottom layer's */
                 lv_draw_rect(layer, &white, band);

@@ -163,6 +163,11 @@ bool lumilang_display_size(int *width, int *height);
 /* The whole glass, every layer included, drawn again by LumiLang's next frame (the ground with no screen up): for a display
  * that kept no picture, and at boot. */
 void lumilang_redraw(void);
+#ifdef LUMILANG_TRANSPARENT_GROUND
+/* The opacity, 0 to 255, of the ground (the theme's `bg`) under a screen: below 255 nothing is drawn under it, so a
+ * display with alpha keeps what no shape covers clear. No firmware build defines the macro. */
+void lumilang_ground_opacity_set(uint8_t opacity);
+#endif
 /* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
 void lumilang_refresh_now(void);
 /* What one more band costs the port, in pixels drawn and sent: two dirty areas a frame draws as one when the pixels
