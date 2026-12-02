@@ -7,7 +7,9 @@
 /* Static: a host feeds these from a timer and must not fail for want of heap. A value is held raw
  * and written out as JSON only when the values tree is parsed again, so a set nothing reads formats
  * nothing; an unchanged number is one compare. A slot keeps the setter's key, not a copy (lumilang.h). */
+#ifndef LUMILANG_GLOBAL_MAX   /* a host that feeds more raises it in its own build (android/mkapk.py) */
 #define LUMILANG_GLOBAL_MAX 19   /* the panel's 8 clock, 5 battery and 6 system keys; 24 B of DRAM a slot. @req UI-125 @req UI-164 */
+#endif
 #define LUMILANG_GLOBAL_STR 16   /* a schema string default's 15 bytes and its NUL */
 enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
