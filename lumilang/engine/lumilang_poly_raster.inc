@@ -50,6 +50,12 @@ static bool s_rast_coarse;   /* the next fills are in motion (UI-93) */
 #define RAST_CHEAP 2   /* a quarter-step blend an edge */
 static uint8_t s_rast_whole;   /* the next fills' edge quality while a 3D scene turns (S3_MOVING_WHOLE) */
 
+#if LUMILANG_SHAPE_SINK   /* the WebGL proof of concept, tools/webgl-poc/shape_sink.c; no other build defines it. @req CAP-15 */
+bool lumilang_shape_take(const lv_layer_t *layer, const int32_t *points, int count, lv_color_t color, lv_opa_t opacity, uint8_t quality, bool coarse, int8_t winding, uint32_t snap);
+void lumilang_shape_spill(lv_layer_t *layer, const lv_area_t *area);
+static bool s_shape_replaying;
+#endif
+
 /* A box's rounded `clip` over its line children (UI-48), built once a draw: its rect, clamped radius, LVGL's radius
  * mask and a row of mask coverage as wide as the rect. */
 typedef struct {
@@ -505,6 +511,12 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
     return false;
 #else
     if (!line_area_clip(&t->clip, &layer->buf_area)) return false;
+#if LUMILANG_SHAPE_SINK
+    lumilang_shape_spill(layer, &t->clip);   /* the polygons the host holds that this write would cover are drawn first */
+#endif
+#if LUMILANG_SHAPE_SINK
+    if (!s_shape_replaying)   /* a polygon the host held was taken before every task still waiting: it goes in first */
+#endif
     for (lv_draw_task_t *k = layer->draw_task_head; k; k = k->next) {
         lv_area_t a = k->area;
         bool done = k->state == LV_DRAW_TASK_STATE_FINISHED || k->state == LV_DRAW_TASK_STATE_FAILED;
@@ -1021,6 +1033,11 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
                       rast_clip_t *mask, int8_t winding)
 {
     if (n < 3) return;
+#if LUMILANG_SHAPE_SINK
+    _Static_assert(sizeof(rast_pt_t) == 2 * sizeof(int32_t), "lumilang_shape_take() reads points as int32 pairs");
+    /* A fill under a rounded mask or into an opacity layer stays on the CPU: the host composites neither. */
+    if (!mask && !layer->parent && lumilang_shape_take(layer, (const int32_t *) pt, n, color, opa, s_rast_whole, s_rast_coarse, winding, snap)) return;
+#endif
     rast_pt_t lo = pt[0], hi = pt[0];
     for (uint8_t i = 1; i < n; i++) {
         lo.x = LV_MIN(lo.x, pt[i].x); lo.y = LV_MIN(lo.y, pt[i].y);
@@ -1037,6 +1054,29 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     else if (!rast_fill_soft(&t, &box, pt, n, snap, winding)) return;   /* out of memory: not drawn */
     if (!t.bpp) rast_pend_flush(&t);
 }
+
+#if LUMILANG_SHAPE_SINK
+/* A polygon lumilang_shape_take() held, drawn now as it would have been then: its clip, edge quality and snap marks. */
+void lumilang_shape_replay(lv_layer_t *layer, const int32_t *points, int count, lv_color_t color, lv_opa_t opacity, uint8_t quality, bool coarse,
+                        int8_t winding, uint32_t snap, const lv_area_t *clip);
+/* @cost O(rows x (pts + w)) per draw; as rast_fill */
+void lumilang_shape_replay(lv_layer_t *layer, const int32_t *points, int count, lv_color_t color, lv_opa_t opacity, uint8_t quality, bool coarse,
+                        int8_t winding, uint32_t snap, const lv_area_t *clip)
+{
+    lv_area_t kept_clip = layer->_clip_area;
+    uint8_t kept_quality = s_rast_whole;
+    bool kept_coarse = s_rast_coarse;
+    layer->_clip_area = *clip;
+    s_rast_whole = quality;
+    s_rast_coarse = coarse;
+    s_shape_replaying = true;
+    rast_fill(layer, (const rast_pt_t *) points, (uint8_t) count, color, opacity, snap, NULL, winding);
+    s_shape_replaying = false;
+    layer->_clip_area = kept_clip;
+    s_rast_whole = kept_quality;
+    s_rast_coarse = kept_coarse;
+}
+#endif
 
 /* A round cap's points from one side of a stroke round to the other: cos and sin of k*pi/(steps+1), k = 1..steps, in
  * Q15, a row for each step count stroke_cap_steps() picks; a `line`'s round caps read it. */
