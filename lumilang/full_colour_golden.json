@@ -131,13 +131,13 @@
   "panel/test/fuzz_templates_seeds/seed2714.lumi.json": {"24": "abc95ab87cccb18b", "32": "abc95ab87cccb18b"},
   "plugin/host/scenarios/document-swipe.lumi.json": {"24": "89e675e9538e5e63", "32": "89e675e9538e5e63"},
   "plugin/plugins/calculator/calculator.lumi.json": {"24": "8c79b22ee9ea22be", "32": "8c79b22ee9ea22be"},
-  "plugin/plugins/clock-faces/orbit.lumi.json": {"24": "176656f17480a314", "32": "176656f17480a314"},
+  "plugin/plugins/clock-faces/orbit.lumi.json": {"24": "3d1484e65e724611", "32": "3d1484e65e724611"},
   "plugin/plugins/grid-demo/grid.lumi.json": {"24": "8f4ba464791f69c5", "32": "8f4ba464791f69c5"},
   "tools/lumilang-lsp/fixtures/bad-enum.lumi.json": {"24": "bceb92b65525f3ed", "32": "bceb92b65525f3ed"},
   "tools/lumilang-lsp/fixtures/contrast.lumi.json": {"24": "2c38da992835acec", "32": "2c38da992835acec"},
   "tools/lumilang-lsp/fixtures/expr-points.lumi.json": {"24": "d5cd7a4a0075a42a", "32": "d5cd7a4a0075a42a"},
   "tools/lumilang-lsp/fixtures/states.lumi.json": {"24": "c3ca0574a82e9f07", "32": "c3ca0574a82e9f07"},
-  "tools/websim/bench/docs/gauge.lumi.json": {"24": "2db2452b67f777dd", "32": "2db2452b67f777dd"}
+  "tools/websim/bench/docs/gauge.lumi.json": {"24": "8f0b0310761b8c75", "32": "8f0b0310761b8c75"}
  },
  "probe": [
   "lumilang/examples/parking_gauge/parking_gauge.lumi.json",
