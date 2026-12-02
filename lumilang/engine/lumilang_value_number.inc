@@ -618,6 +618,23 @@ static float number_unary(uint8_t op, float a)
     }
 }
 
+#if PANEL_PYTHON
+/* The python capability's math (python_math.c) calls the evaluator's functions here: the table maps its enum to opcodes, LOG2 to 0. */
+float lumilang_python_number(cap_python_number_t function, float first, float second)
+{
+    static const uint8_t OPCODES[CAP_PYTHON_NUMBER_COUNT] = {
+        [CAP_PYTHON_NUMBER_LOG2] = 0, [CAP_PYTHON_NUMBER_LOG10] = OP_LOG10, [CAP_PYTHON_NUMBER_SQRT] = OP_SQRT,
+        [CAP_PYTHON_NUMBER_COS] = OP_COS, [CAP_PYTHON_NUMBER_SIN] = OP_SIN, [CAP_PYTHON_NUMBER_TAN] = OP_TAN,
+        [CAP_PYTHON_NUMBER_ASIN] = OP_ASIN, [CAP_PYTHON_NUMBER_ACOS] = OP_ACOS, [CAP_PYTHON_NUMBER_FLOOR] = OP_FLOOR,
+        [CAP_PYTHON_NUMBER_CEIL] = OP_CEIL, [CAP_PYTHON_NUMBER_ABS] = OP_ABS, [CAP_PYTHON_NUMBER_POWER] = OP_POWER,
+        [CAP_PYTHON_NUMBER_ATAN2] = OP_ATAN2, [CAP_PYTHON_NUMBER_HYPOT] = OP_HYPOT, [CAP_PYTHON_NUMBER_REMAINDER] = OP_REMAINDER,
+    };
+    _Static_assert(CAP_PYTHON_NUMBER_COUNT == 15, "a function added to cap_python_number_t needs its opcode in OPCODES");
+    uint8_t opcode = OPCODES[function];
+    return !opcode ? number_log2(first) : opcode >= OP_NEGATE ? number_unary(opcode, first) : number_binary(opcode, first, second);
+}
+#endif
+
 /* c + (x-a)*(d-c)/(b-a) over the five values x, a, b, c, d: unclamped; a == b gives c. */
 static float number_map(const float *values)
 {
