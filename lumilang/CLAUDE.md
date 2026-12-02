@@ -69,6 +69,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 
 `python3 tools/wasmsim/wasmsim.py check` (`--help`) holds its wasm32 build to the host's, drawn on node by
 `tools/wasmsim/wasmrun.mjs` (`--help`); `wasmsim.py render` and `ram` run it under WAMR (`wasmrun.c`).
+`tools/webgl-poc/run.py` (`--help`): proof of concept, polygons and strokes (`LUMILANG_SHAPE_SINK`) or a 3D scene's solids, faces, lines and shadows (`LUMILANG_SCENE_SINK`, `run_scenes.sh`) drawn by WebGL, measured in headless Chrome; neither macro is set in a firmware or CI build. `tools/webgl-poc/test_faults.py` (CAP-15) holds its order, line caps and press to the CPU's on four small documents. `tools/webgl-poc/sink_macros_check.py` (`--help`; CI's logic job) fails when a build sets either macro.
 
 **A renderer function that loops, or calls one that does, states its cost**
 in the comment above it: `/* @cost O(shapes) per patch; shapes <= 1024 */`,
