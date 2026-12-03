@@ -296,11 +296,42 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t re
     else paint_blend_plain(destination, fresh, repeat, first, count, opacity, ordered, x, y);
 }
 
+#ifdef LUMILANG_FULL_COLOUR
+/* Row `y` of a 32-bit layer: a flat fill's own colour, else the made row's RGB565 expanded, mixed in at each pixel's coverage; a pixel with alpha of its own (a clear widget) composites. */
+/* @cost O(w) per row; w <= 800; bounded: rast_span_888 is given one pixel */
+static void paint_row_native(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t x, int32_t y, int32_t count,
+                             const lv_opa_t *cover, lv_opa_t opacity)
+{
+    const paint_recipe_t *recipe = frame->recipe;
+    const bool flat = recipe->ramp == PAINT_RAMP_FLAT && !recipe->mark && !recipe->grain && !(recipe->flags & PAINT_INKS);
+    uint16_t *pixels = flat ? NULL : lv_malloc((size_t) count * sizeof *pixels);
+    if (!flat && !pixels) return;
+    if (pixels) paint_row(frame, x - box->x1, y - box->y1, count, pixels);
+    const bool has_alpha = target->cf == LV_COLOR_FORMAT_ARGB8888;
+    uint8_t *row = target->base + (size_t) (y - target->clip.y1) * target->stride + (size_t) (x - target->clip.x1) * 4;
+    for (int32_t index = 0; index < count; index++, row += 4) {
+        const lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
+        if (alpha <= LV_OPA_MIN) continue;
+        const lv_color_t colour = pixels ? paint_color_of(pixels[index]) : target->color;
+        if (has_alpha && row[3] != 0xff) rast_span_888(row, 1, colour, alpha, 4, true);
+        else rast_mix_word(row, colour, alpha);
+    }
+    lv_free(pixels);
+}
+#endif
+
 /* Row `y` of a layer LVGL will not let us write: runs of one colour and coverage, each one `lv_draw_rect()`. */
 /* @cost O(w) per row, one LVGL task a run; w <= 800; bounded: the run scan shares the row's one sweep */
-static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
+static void paint_row_runs(lv_layer_t *layer, paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t x, int32_t y,
                            int32_t count, const lv_opa_t *cover, lv_opa_t opacity)
 {
+#ifdef LUMILANG_FULL_COLOUR   /* a 32-bit layer: each pixel mixed in 8 bits where it lies, not one LVGL task a run (a glow's runs are one pixel) */
+    if (target->base && target->bpp == 4) {
+        paint_row_native(frame, target, box, x, y, count, cover, opacity);
+        return;
+    }
+#endif
+    (void) target;
     uint16_t *pixels = lv_malloc((size_t) count * sizeof *pixels);
     if (!pixels) return;
     paint_row(frame, x - box->x1, y - box->y1, count, pixels);
@@ -610,7 +641,7 @@ static int32_t paint_rows(lv_layer_t *layer, paint_frame_t *frame, const rast_ta
             if (!paint_row_cover(frame, box, clip, glow_coverage, x, y, count, opacity, &cover, &from, &to, trim)) continue;
             if (kept && !made++) paint_row(frame, x - box->x1, y - box->y1, count, kept);
             if (to > from && direct) paint_row_direct(frame, target, box, y, x + from, to - from, cover ? cover + from : NULL, blend, pass_kept, whole);
-            else if (to > from) paint_row_runs(layer, frame, box, x + from, y, to - from, cover ? cover + from : NULL, blend);
+            else if (to > from) paint_row_runs(layer, frame, target, box, x + from, y, to - from, cover ? cover + from : NULL, blend);
             rows++;
         }
     }
@@ -750,6 +781,34 @@ static inline __attribute__((always_inline)) void paint_part_target(const rast_t
     if (whole->base) part->base = whole->base + (size_t) (piece->y1 - whole->clip.y1) * (size_t) whole->stride + (size_t) (piece->x1 - whole->clip.x1) * (size_t) whole->bpp;
 }
 
+#ifdef LUMILANG_FULL_COLOUR
+/* @req APP-28 A plain two-stop ramp over its whole box on a layer of 8 bits a channel, drawn by LVGL's gradient: the kernel's rows are RGB565 and would band. Only the Android build defines the macro. */
+/* @cost O(w x h) per draw as LVGL's gradient; bounded: one rectangle */
+static bool paint_ramp_exact(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius, const paint_parts_t *parts)
+{
+    const lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
+    if (opacity <= LV_OPA_MIN) return false;
+    const paint_recipe_t *recipe = &paint->recipe;
+    const bool linear = recipe->ramp == PAINT_RAMP_LINEAR_X || recipe->ramp == PAINT_RAMP_LINEAR_Y;
+    if (parts || !linear || recipe->stops != 2 || recipe->grain || recipe->mark || recipe->light.glow || recipe->blur
+        || (recipe->flags & PAINT_INKS) || lv_color_format_get_size(layer->color_format) < 3 || !lv_area_is_equal(box, ramp)) return false;
+    lv_draw_rect_dsc_t rectangle;
+    lv_draw_rect_dsc_init(&rectangle);
+    rectangle.bg_color = paint->stop[0];
+    rectangle.bg_opa = opacity;
+    rectangle.radius = radius;
+    rectangle.bg_grad.dir = recipe->ramp == PAINT_RAMP_LINEAR_X ? LV_GRAD_DIR_HOR : LV_GRAD_DIR_VER;
+    rectangle.bg_grad.stops_count = 2;
+    rectangle.bg_grad.stops[0] = (lv_grad_stop_t) { .color = paint->stop[0], .opa = LV_OPA_COVER, .frac = 0 };
+    rectangle.bg_grad.stops[1] = (lv_grad_stop_t) { .color = paint->stop[2], .opa = LV_OPA_COVER, .frac = 255 };
+    lv_draw_rect(layer, &rectangle, box);
+    return true;
+}
+#endif
+
+#ifdef LUMILANG_FULL_COLOUR
+#define paint_draw_in paint_draw_kernel   /* the Android build tries paint_ramp_exact() first; the kernel's own text is the chips' */
+#endif
 /* `paint` over `box`, in the band the layer holds, its ramp laid over `ramp` (`box` for a fill whole); rounded under LVGL's own corner mask by `radius`. A node's fill and
  * a light in a `shapes` group both draw here. `parts` (NULL for the clip whole): the rectangles of the clip to draw, all under the one set-up; never for a
  * ramp across (paint_row_repeats()), whose kept rows are laid from the clip's left. */
@@ -792,6 +851,15 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
     }
     line_fill_clip_free(clip);
 }
+
+#ifdef LUMILANG_FULL_COLOUR
+#undef paint_draw_in
+/* @cost O(w x h) per draw; as paint_draw_kernel or one LVGL gradient */
+static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius, paint_parts_t *parts)
+{
+    if (!paint_ramp_exact(layer, paint, box, ramp, radius, parts)) paint_draw_kernel(layer, paint, box, ramp, radius, parts);
+}
+#endif
 
 /* @cost O(w x h) per draw; as paint_draw_in */
 static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius) { paint_draw_in(layer, paint, box, box, radius, NULL); }
