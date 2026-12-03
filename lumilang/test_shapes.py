@@ -23,6 +23,10 @@ instances holding three children (one a repeat) draws its 500 shapes written out
 table allow only if each instance's children find their instance's entry, and two such repeats of one name and count in a group do the same.
 POINTS: a repeat of lines and polygons whose points are literals and expressions of the repeat's index, of state, of the box and of
 `tick`, in polar form, over eight points, refused and nested, draws what its instances written out draw, built fresh and patched (UI-43).
+PARAMS: a component's parameter holding a g.uptime expression moves a 2D group and a scene.
+SCENE: each value of a scene that takes an expression, its `binding` names included, draws what its number draws, read
+from g.uptime and from a patched key.
+VALUES: a bar's, an arc's, a slider's and a flow's value worked out of state or a parameter draws what its key draws.
 SCENE: a camera group (a solid with a decal and a cast shadow, a box with a box of its own, a polyline) draws as a fresh build
 what random state sequences patch it to; a tap reaches the `hit-items` target of the item it lands on, its decals and boxes
 of its own included, and no target on a polyline, a cast shadow or off the scene; the 17th shade ramp draws flat and is logged (UI-104).
@@ -449,6 +453,206 @@ def scene_ramps(directory):
     check(max(reach) < 70, f"scene: the solids drawn flat spread over {reach} px, not the 17th's one 58 px square")
 
 
+def scene_reading(case, level, read):
+    """A scene whose one value `case` is worked from `level`: the number itself, or `read(text of level)` where it is given."""
+    def value(case_name, text, number):
+        if case_name != case:
+            return number(0)
+        return number(level) if read is None else fv.calc(text.format(level=read))
+
+    camera = {"angle": value("angle", "30 + 20 * {level}", lambda held: 30 + 20 * held),
+              "pitch": value("pitch", "30 + 10 * {level}", lambda held: 30 + 10 * held),
+              "scale": [value("scale", "3 + {level}", lambda held: 3 + held), 4], "at": [value("at", "50 + 8 * {level}", lambda held: 50 + 8 * held), 60],
+              "position": [0, 0, value("shift", "{level}", lambda held: held)],
+              "light": [value("light", "-0.3 + 0.9 * {level}", lambda held: -0.3 + 0.9 * held), 0.55, 0.78],
+              "levels": [value("levels", "0.3 + 0.4 * {level}", lambda held: 0.3 + 0.4 * held)],
+              "ramps": {"dim": [value("ramps", "0.2 + 0.7 * {level}", lambda held: 0.2 + 0.7 * held)]},
+              "shadow": value("shadow", "0.5 + {level}", lambda held: 0.5 + held)}
+    mark = {"type": "face", "class": "decal", "on-face": value("on-face", "4 - 3 * {level}", lambda held: 4 - 3 * held),
+            "points": [[-2, -1, 2], [2, -1, 2], [2, 1, 2], [-2, 1, 2]]}
+    slab = {"type": "cuboid", "class": value("class", "{level} == 0 ? 'slab' : 'dim'", lambda held: "slab" if held == 0 else "dim"),
+            "position": [value("solid-position", "2 * {level}", lambda held: 2 * held), 0, 0],
+            "size": [4, value("solid-size", "4 + 2 * {level}", lambda held: 4 + 2 * held), 2],
+            "open": [value("open", "5 - {level}", lambda held: 5 - held)], "children": [mark]}
+    slab["children"].append({"type": "label", "lie": True, "on-face": value("label-on-face", "{level}", lambda held: held) if case == "label-on-face" else 1,
+                             "text": value("text", "{level}", lambda held: str(held))})
+    shade = {"type": "cuboid", "cast": True, "position": [-3, 4, 0], "size": [1, 1, 3]}
+    block = {"type": "cuboid", "class": "dim", "cast": value("cast", "{level} == 1", lambda held: held == 1),
+             "position": [-5, 2, 0], "size": [2, 2, 3]}
+    roof = {"type": "prism", "class": "slab", "position": [6, 2, value("prism", "{level}", lambda held: held)], "size": [3, 2, 1, 2]}
+    beam = {"type": "extrusion", "class": "dim", "position": [3, -5, 0], "size": [2],
+            "points": [[0, 0], [2, 0], [0, value("profile", "1 + 2 * {level}", lambda held: 1 + 2 * held)]]}
+    flag = {"type": "face", "class": "shade", "points": [[-6, -3, 0], [-4, -3, 0], [-4, -3, value("point", "1 + 2 * {level}", lambda held: 1 + 2 * held)]]}
+    sign = {"type": "box", "class": "sign", "position": [value("box-position", "-3 + 2 * {level}", lambda held: -3 + 2 * held), 3, 3],
+            "width": value("box-width", "30 + 30 * {level}", lambda held: 30 + 30 * held), "height": 20,
+            "hidden": value("hidden", "{level} == 1", lambda held: held == 1)}
+    wire = {"type": "polyline", "class": "wire", "points": [[-4, -4, 0], [value("wire", "4 * {level}", lambda held: 4 * held), -4, 1], [5, -4, 0]],
+            "lead": [[x, value("lead", "20 + 40 * {level}", lambda held: 20 + 40 * held)] for x in (10, 90)]}
+    stage = {"type": "shapes", "width": "100%", "height": "100%", "camera": camera,
+             "children": [slab, block, roof, beam, flag, sign, wire, shade]}
+    return {"lumilang": 1, "id": "scene_reading", "classes": SCENE_CLASSES,
+            "root": {"type": "box", "width": "fill", "height": "fill", "children": [stage]}}
+
+
+SCENE_READ = ("angle", "pitch", "scale", "at", "shift", "light", "levels", "ramps", "shadow", "solid-position", "solid-size",
+              "open", "cast", "prism", "profile", "on-face", "label-on-face", "point", "wire", "lead",
+              "box-position", "box-width", "hidden", "class", "text")
+
+
+def scene_values(directory):
+    """SCENE: each value of a scene that takes an expression follows g.uptime in a running panel, and a state key as patched."""
+    clock = "floor(g.uptime / 400)"   # steps 400 ms apart: the frame at 650 ms has settled, its edges drawn whole
+    for case in SCENE_READ:
+        before, after = (render(directory, f"scene-{case}-{level}", scene_reading(case, level, None), {}, "colour") for level in (0, 1))
+        check(before != after, f"scene {case}: the two numbers draw one frame")
+        live = render(directory, f"scene-{case}-t", scene_reading(case, 0, clock), {}, "colour", ("--tick", "650"))
+        check(live == after, f"scene {case}: reading g.uptime, {'never redrawn' if live == before else 'draws other than its number'}")
+        patched = render(directory, f"scene-{case}-s", scene_reading(case, 0, "level"), [{"level": 0}, {"level": 1}], "colour",
+                         ("--step-ms", "400", "--tick", "650"))
+        check(patched == after, f"scene {case}: reading a patched key, {'never redrawn' if patched == before else 'draws other than its number'}")
+    # a scene shown again frames again; one that frames still reads a patched key
+    shown = scene_reading("angle", 0, clock)
+    shown["root"]["children"][0]["hidden"] = fv.calc("off == 1")
+    again = render(directory, "scene-shown", shown, [{"off": 1}, {"off": 0}], "colour", ("--step-ms", "400", "--tick", "1050"))
+    check(again == render(directory, "scene-shown-2", scene_reading("angle", 2, None), {}, "colour"),
+          "scene: hidden and shown again, reading g.uptime draws other than its number")
+    both = scene_reading("angle", 0, clock)
+    both["root"]["children"][0]["children"][4]["points"][2][2] = fv.calc("1 + 2 * lift")
+    raised = scene_reading("angle", 1, None)
+    raised["root"]["children"][0]["children"][4]["points"][2][2] = 3
+    mixed = render(directory, "scene-both", both, [{"lift": 0}, {"lift": 1}], "colour", ("--step-ms", "200", "--tick", "650"))
+    check(mixed == render(directory, "scene-both-f", raised, {}, "colour"), "scene: reading g.uptime and a patched key draws other than their numbers")
+
+
+def scene_names(directory):
+    """SCENE: a camera group's `binding` names are read as a 2D group's are, `w` and `h` the group's size, alone or in an
+    expression; they follow g.uptime and a patched key."""
+    def named(angle, binding):
+        document = scene_reading("none", 0, None)
+        stage = document["root"]["children"][0]
+        stage["camera"]["angle"] = angle
+        stage["children"][0]["size"][2] = fv.calc("tall") if binding else 3
+        if binding:
+            stage["binding"] = binding
+        return document
+    for read in (fv.read, lambda name: fv.calc(f"{name} + 0")):
+        for level, held in ((0, 30), (1, 50)):
+            want = named(held, None)
+            names = {"turn": fv.calc(f"30 + 20 * {level}"), "tall": fv.calc("w / 160")}   # 480 px wide: 3
+            check(render(directory, "names", named(read("turn"), names), {}, "colour") == render(directory, "names-n", want, {}, "colour"),
+                  f"scene: a `binding` read as {read('turn')} at {held} degrees draws other than its numbers")
+        want = render(directory, "names-n", named(50, None), {}, "colour")
+        clock = named(read("turn"), {"turn": fv.calc("30 + 20 * floor(g.uptime / 400)"), "tall": fv.calc("w / 160")})
+        check(render(directory, "names-t", clock, {}, "colour", ("--tick", "650")) == want, "scene: a `binding` reading g.uptime is not redrawn")
+        state = named(read("turn"), {"turn": fv.calc("30 + 20 * level"), "tall": fv.calc("w / 160")})
+        check(render(directory, "names-s", state, [{"level": 0}, {"level": 1}], "colour", ("--step-ms", "400", "--tick", "650")) == want,
+              "scene: a `binding` reading a patched key is not redrawn")
+
+
+def parameter_clock(directory):
+    """PARAMS: a component's parameter holding a g.uptime expression, read by `{"param"}` or by name (a second parameter
+    deriving from it too), moves a 2D group and a scene as the clock written out does (UI-58, UI-89)."""
+    clock = fv.calc("30 + 20 * floor(g.uptime / 400)")
+
+    def two(value):
+        return {"type": "shapes", "width": "100%", "height": "100%", "children": [
+            {"type": "box", "class": "sign", "width": "20%", "height": "20%", "at": [value, 50]},
+            {"type": "line", "class": "wire", "points": [[0, 0], [value, 90]]}]}
+
+    def scene(value):
+        stage = copy.deepcopy(scene_reading("none", 0, None)["root"]["children"][0])
+        stage["camera"]["angle"] = value
+        return stage
+
+    def document(host, read, given, derived=None):
+        params = {"turn": 0, **({"half": derived} if derived else {})}
+        return {"lumilang": 1, "id": "param_clock", "classes": SCENE_CLASSES,
+                "components": {"k": {"params": params, "root": {"type": "box", "width": "fill", "height": "fill", "children": [host(read)]}}},
+                "root": {"type": "k", "id": "one", "width": "fill", "height": "fill", "turn": given}}
+
+    at = ("--tick", "650")
+    for kind, host in (("2d", two), ("scene", scene)):
+        want = render(directory, f"param-{kind}-n", document(host, fv.calc("turn + 0"), 50), {}, "colour", at)
+        check(want is not None and want != render(directory, f"param-{kind}-0", document(host, fv.calc("turn + 0"), 30), {}, "colour", at),
+              f"params {kind}: the two numbers draw one frame")
+        reads = {"name": (fv.calc("turn + 0"), None), "derived": (fv.calc("half * 2"), fv.calc("turn / 2"))}
+        if kind == "scene":
+            reads["param"] = ({"param": "turn"}, None)   # a 2D box's `at` takes no {"param"}, with a number either
+        for label, (read, derived) in reads.items():
+            live = render(directory, f"param-{kind}-{label}", document(host, read, clock, derived), {}, "colour", at)
+            check(live == want, f"params {kind}: a clock parameter read by {label} draws other than its number")
+        default = document(host, fv.calc("turn + 0"), clock)
+        default["components"]["k"]["params"]["turn"] = default["root"].pop("turn")
+        outer = document(host, fv.calc("turn + 0"), fv.calc("wide + 0"))
+        outer["components"]["j"] = {"params": {"wide": 0}, "root": {"type": "box", "width": "fill", "height": "fill", "children": [outer["root"]]}}
+        outer["root"] = {"type": "j", "id": "two", "width": "fill", "height": "fill", "wide": clock}
+        for label, held in (("default", default), ("outer", outer)):
+            check(render(directory, f"param-{kind}-{label}", held, {}, "colour", at) == want, f"params {kind}: a clock parameter by {label} draws other than its number")
+
+
+def shown_clock(directory):
+    """SHOWN: a flat group and a scene reading g.uptime that a patch first shows, three groups after it, move as one built
+    shown."""
+    def group(left, **more):
+        return dict({"type": "shapes", "width": "100%", "height": "20%", "children": [
+            {"type": "box", "class": "sign", "width": "20%", "height": "40%", "at": [left, 50]}]}, **more)
+
+    clock = fv.calc("30 + 20 * floor(g.uptime / 400)")
+    stage = copy.deepcopy(scene_reading("none", 0, None)["root"]["children"][0])
+    stage["camera"]["angle"] = clock
+    at = ("--step-ms", "400", "--tick", "1450")
+    for kind, first in (("2d", group(clock)), ("scene", dict(stage, width="100%", height="20%"))):
+        document = {"lumilang": 1, "id": "shown_clock", "classes": SCENE_CLASSES, "root": {"type": "col", "width": "fill", "height": "fill", "children": [
+            dict(first, hidden=fv.calc("off == 1")), group(60), group(65), group(70)]}}
+        shown = render(directory, f"shown-{kind}", document, [{"off": 1}, {"off": 0}], "colour", at)
+        built = render(directory, f"shown-{kind}-built", document, [{"off": 0}], "colour", at)
+        check(shown is not None and shown == built, f"shown {kind}: a group a patch first shows does not follow g.uptime")
+
+
+def worked_readings(directory):
+    """VALUES: a bar's, an arc's, a slider's and a flow's value worked out of state or a parameter, in 2D and in a scene,
+    draws what the key holding that number draws, built fresh and patched (UI-36, FMT-29)."""
+    def line(value):
+        return {"type": "line", "class": "wire", "width": "90%", "height": 40, "points": [[0, 50], [100, 50]], "motion": {"kind": "flow", "value": value}}
+
+    def pipe(value):
+        stage = copy.deepcopy(scene_reading("none", 0, None)["root"]["children"][0])
+        stage["children"] = [{"type": "polyline", "class": "wire", "points": [[-6, 0, 0], [6, 0, 0]], "motion": {"kind": "flow", "value": value}}]
+        return stage
+
+    def gauge(kind, value):
+        return {"type": kind, "width": 200, "height": 120 if kind == "arc" else 20, "value": value}
+
+    hosts = {"bar": lambda value: gauge("bar", value), "arc": lambda value: gauge("arc", value), "slider": lambda value: gauge("slider", value),
+             "flow": line, "pipe": pipe}
+
+    def document(host, value, parameter=None):
+        screen = {"type": "col", "width": "fill", "height": "fill", "children": [host(value)]}
+        out = {"lumilang": 1, "id": "worked", "classes": SCENE_CLASSES, "root": screen}
+        if parameter is not None:
+            out["components"] = {"k": {"params": {"level": 0}, "root": screen}}
+            out["root"] = {"type": "k", "id": "one", "width": "fill", "height": "fill", "level": parameter}
+        return out
+
+    forms = {"string": (fv.calc("abs(power)"), fv.read("held"), 1),
+             "object": ({"expr": "abs(power) * 20", "min": 0, "max": 2000}, {"$": "held", "min": 0, "max": 2000}, 20),
+             "param": (fv.calc("level * 1"), fv.read("held"), 1)}
+    at = ("--step-ms", "400", "--tick", "650")
+    for kind, host in hosts.items():
+        for form, (worked, keyed_read, scale) in forms.items():
+            if kind == "pipe" and form == "param":
+                continue
+            read = document(host, worked, fv.calc("abs(/power)") if form == "param" else None)
+            key = document(host, keyed_read)
+            states = [{"power": -power, "held": power * scale} for power in (0, 80)]
+            for label, sequence in (("fresh", states[1:]), ("patched", states), ("back", [states[1], states[0]])):
+                got = render(directory, f"worked-{kind}-{form}-{label}", read, sequence, "colour", at)
+                want = render(directory, f"worked-{kind}-{form}-{label}-key", key, sequence, "colour", at)
+                check(got is not None and got == want, f"values {kind}: {form} {label} draws other than its key")
+            still = [render(directory, f"worked-{kind}-{form}-{power}", key, [state], "colour", at) for power, state in enumerate(states)]
+            check(still[0] != still[1], f"values {kind}: {form}: the two numbers draw one frame")
+
+
 def copy_index(directory):
     """COPIES: a gauge's runs read its param `v` (a run's hidden, a label run's text, a derived `st` in points); copies of a
     repeat of three instances passing `8 + i * 3` draw what instances passing 8, 11 and 14 draw (UI-58)."""
@@ -615,6 +819,11 @@ def main():
     scene_patched(tmp, random.Random(104))
     scene_press(tmp)
     scene_ramps(tmp)
+    scene_values(tmp)
+    scene_names(tmp)
+    parameter_clock(tmp)
+    shown_clock(tmp)
+    worked_readings(tmp)
     paths(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0

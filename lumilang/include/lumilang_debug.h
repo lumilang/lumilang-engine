@@ -239,4 +239,8 @@ extern void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);
 extern int lumilang_s3_moving;
 /* Test: a 3D scene's settle repaints, and its faces filled at less than full quality, since boot. */
 extern uint32_t lumilang_s3_settles, lumilang_s3_moving_fills;
+/* Test: a 3D scene's live items placed again, since boot. */
+extern uint32_t lumilang_scene_placed_again;
+/* Test: of those, the faces and lines placed on their noted axes alone that a read of every axis then moved (none). */
+extern uint32_t lumilang_scene_placed_stale;
 #endif

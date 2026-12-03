@@ -198,10 +198,7 @@ static void apply_flow(ctx_t *c, line_draw_t *ld, lumiv_t mo, lumilang_display_t
     cnt = clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
     lumiv_t val = lumiv_get(mo, LUMIK_VALUE);
     bound_range_t range = bound_range_of(val);
-    lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
-    if (lumiv_ok(val) && !lumiv_is_num(n))
-        LUMILOG(W, 21, "flow: bound value is not a number; drawn at rest");
-    int32_t reading = lumiv_ok(val) ? bound_reading(n, range, range.min) : range.max;
+    int32_t reading = lumiv_ok(val) ? bound_value_reading(c, val, range, range.min) : range.max;
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(disp, "flow")) return;
     line_flow_init(ld, (uint8_t) cnt, range, reading);
@@ -618,7 +615,7 @@ static void build_line_trend(ctx_t *c, lumiv_t node, line_draw_t *ld)
     ld->x->trend_max = range.max;
     ld->x->trend_shift = range.shift;
     lumiv_t val = lumiv_get(trend, LUMIK_VALUE);
-    int32_t first_reading = bound_reading(bound(c, val), range, (range.min + range.max) / 2);
+    int32_t first_reading = bound_value_reading(c, val, range, (range.min + range.max) / 2);
     ld->x->trend_count = (uint8_t) count;
     for (int32_t index = 0; index < count; index++) ld->trend_val[index] = first_reading;
     ld->n = (uint8_t) count;

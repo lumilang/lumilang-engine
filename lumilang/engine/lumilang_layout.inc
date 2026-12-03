@@ -82,11 +82,21 @@ static bound_range_t bound_range_of(lumiv_t value)
     return bound_range_between(object ? lumiv_get(value, LUMIK_MIN) : lumiv_none(), object ? lumiv_get(value, LUMIK_MAX) : lumiv_none());
 }
 
-/* A reading on `range`'s grid, held to +-BOUND_END_STEPS (counted), else `fallback` steps. */
-/* @cost O(len) per call; as bound_range_between */
-static int32_t bound_reading(lumiv_t number, bound_range_t range, int32_t fallback)
+/* What `value` names or works out, on `range`'s grid, held to +-BOUND_END_STEPS (counted), else `fallback` steps. @req FMT-29 */
+/* @cost O(names + program + len) per read; as bound, value_number and bound_range_between */
+static int32_t bound_value_reading(const ctx_t *context, lumiv_t value, bound_range_t range, int32_t fallback)
 {
-    return read_as_number(number) ? bound_hold(double_steps(lumiv_dbl(number), range.shift), -BOUND_END_STEPS, BOUND_END_STEPS) : fallback;
+    lumiv_t node = bound(context, value);
+    double number;
+    if (node.d == value.d && lumiv_is_expr_binding(node)) {   /* a state's node is never read as a program */
+        float worked = 0.0f;
+        if (!value_number(context, node, repeat_i_of(context), repeat_total_of(context), &worked, NULL)) return fallback;
+        number = number_to_double(worked);
+    } else {
+        if (!read_as_number(node)) return fallback;
+        number = lumiv_dbl(node);
+    }
+    return bound_hold(double_steps(number, range.shift), -BOUND_END_STEPS, BOUND_END_STEPS);
 }
 
 /* A range of whole numbers at least two wide (its ends stand on whole units): over any other range an arc or slider reports whole numbers, which is counted and logged. */

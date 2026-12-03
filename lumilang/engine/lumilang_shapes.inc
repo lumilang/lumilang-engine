@@ -157,6 +157,8 @@ typedef struct { const char *name; uint32_t sig; uint16_t s; uint8_t len; bool l
 #define SHAPES_KEY_EXACT 6          /* keys 0..5 a bit each in a shape's mask; the rest share bit 6 */
 #define SHAPES_KEY_REST  (1u << SHAPES_KEY_EXACT)   /* bit 7, SHAPES_KEY_BIND, is in lumilang_internal.h */
 #define SHAPES_KEYS_MAX  UINT8_MAX
+/* A later key sets SHAPES_KEY_REST, all a shape's byte keeps, and one of 24 bits above, all a scene matches it by. */
+LUMIV_INLINE unsigned shapes_key_bits(unsigned key) { return key < SHAPES_KEY_EXACT ? 1u << key : SHAPES_KEY_REST | 0x100u << (key % 24u); }
 
 /* The point expressions a repeat's line evaluates, held once for every instance kept as a record whose points read
  * (shape_records_points()): a patch hands them to the record's stack line (#3678). */
@@ -177,7 +179,8 @@ struct shapes_s {
     uint16_t node, end;               /* the group and the handle just past its subtree */
     uint16_t n;
     uint8_t n_bind, cap_bind, n_rep;
-    bool tick, pending, child_eased, active[N_CLASSES];
+    uint8_t tick;                     /* it reads the clock: 1 named, over 1 through a component's parameter (subtree_reads_tick()) */
+    bool pending, child_eased, active[N_CLASSES];
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int16_t layout_width, layout_height;   /* the box it was laid out in (shapes_box()); 0 while it builds, then -1 until laid out */
@@ -268,11 +271,8 @@ struct shapes_frame { frame_place_t *place; uint16_t *slot; area16_t cut; int16_
 
 /* The group's cap_bind `binding` slots, right after it in its block; a group with runs keeps after them its frame's
  * slot (shapes_frame(), NULL between refreshes) and cap_runs runs' tables. */
-static inline shapes_bind_t *group_bind(const shapes_t *group)
-{
-    size_t at = (sizeof(shapes_t) + _Alignof(shapes_bind_t) - 1u) / _Alignof(shapes_bind_t) * _Alignof(shapes_bind_t);
-    return (shapes_bind_t *) ((char *) group + at);
-}
+#define SHAPES_BIND_AT ((sizeof(shapes_t) + _Alignof(shapes_bind_t) - 1u) / _Alignof(shapes_bind_t) * _Alignof(shapes_bind_t))
+static inline shapes_bind_t *group_bind(const shapes_t *group) { return (shapes_bind_t *) ((char *) group + SHAPES_BIND_AT); }
 
 static inline char *group_runs_base(const shapes_t *group)
 {
@@ -3173,19 +3173,21 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 
 /* ------------------------------------------------- what a patch moved --- */
 
-/* A hash of a state value: its kind and content, a container's members in order. */
+/* A hash of a state value: its kind and content, a container's members in order. A decimal is hashed as its text, not
+ * parsed (no double on a chip): another spelling of one number reads as moved, and what reads it finds no change. */
 /* @cost O(keys) per call; keys = the group's read keys hashed */
 static uint32_t shapes_sig(lumiv_t v, uint32_t h)
 {
     unsigned len = 0;
     if (!lumiv_ok(v)) return lumim_fnv(h, "-", 1);
-    if (lumiv_is_num(v)) {
-        double d = lumiv_dbl(v);
-        return lumim_fnv(h, &d, sizeof d);
+    int type = luminode_type(v.d, v.h);
+    if (type == LUMIN_INT) {
+        int32_t whole = luminode_int(v.d, v.h);
+        return lumim_fnv(h, &whole, sizeof whole);
     }
-    if (lumiv_is_bool(v)) return lumim_fnv(h, lumiv_is_true(v) ? "t" : "f", 1);
-    const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
-    if (sp) return lumim_fnv(lumim_fnv(h, "s", 1), sp, len);
+    if (type == LUMIN_TRUE || type == LUMIN_FALSE) return lumim_fnv(h, type == LUMIN_TRUE ? "t" : "f", 1);
+    const char *text = type == LUMIN_STRING || type == LUMIN_NUMBER ? lumiv_span(v, &len) : NULL;
+    if (text) return lumim_fnv(lumim_fnv(h, type == LUMIN_NUMBER ? "n" : "s", 1), text, len);
     h = lumim_fnv(h, "[", 1);
     LUMIV_FOREACH(k, v) {
         const char *ks = luminode_key_span(k.d, k.h, &len);
@@ -3251,19 +3253,28 @@ LUMILANG_HOT static void shapes_trace(uint16_t s, const char *name, unsigned len
     uint8_t i = last < g->n_key && g->key[last].name == name && key_is(&g->key[last], s, name, len, local)
               ? last : shapes_key(g, s, name, len, local);
     if (i < g->n_key) last = i;
-    s_tr_bits |= i == g->n_key ? 0xFF : i < SHAPES_KEY_EXACT ? 1u << i : SHAPES_KEY_REST;
+    s_tr_bits |= i == g->n_key ? ~0u : shapes_key_bits(i);
+}
+
+/* Each state key read from here on is noted for `group` (NULL: none), until s_tr_g is cleared. */
+static __attribute__((noinline)) void shapes_trace_from(struct shapes_s *group, lumiv_t state)
+{
+    s_trace_key_read = shapes_trace;
+    s_tr_g = group;
+    s_tr_state = state;
+    s_tr_bits = 0;
 }
 
 /* The keys whose value moved since the group last looked, as SHAPES_KEY_* bits; the hashes kept. */
 /* @cost O(keys) per patch; keys = the group's read keys (n_key); bounded: key_sig is one hash */
-static uint8_t shapes_moved_keys(shapes_t *g, lumiv_t state)
+static unsigned shapes_moved_keys(shapes_t *g, lumiv_t state)   // namecheck: ok the file's short names, renamed with it
 {
-    uint8_t moved = 0;
+    unsigned moved = 0;
     for (uint8_t i = 0; i < g->n_key; i++) {
         uint32_t h = key_sig(g, &g->key[i], state);
         if (h == g->key[i].sig) continue;
         g->key[i].sig = h;
-        moved |= i < SHAPES_KEY_EXACT ? 1u << i : SHAPES_KEY_REST;
+        moved |= shapes_key_bits(i);
     }
     return moved;
 }
@@ -3288,7 +3299,7 @@ static void shape_traced(shapes_t *g, uint16_t k, const shape_t *sh)
         shapes_masks(g);
     }
     if (g->km) g->km[k] = s_tr_bits;
-    if (g->name_mask) g->name_mask[k] = s_tr_bits == 0xFF ? 0xFF : s_names_read;
+    if (g->name_mask) g->name_mask[k] = (uint8_t) s_tr_bits == 0xFF ? 0xFF : s_names_read;
 }
 
 /* Whether an update re-reads `sh`: every shape after a resize, else one that reads; a frame only `tick` ones unless a
@@ -3435,10 +3446,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     repeat_scope_t scope = { view.total > 0, view.i, view.total, lumiv_at_scope(group->doc, view.rbind, group->scope) };
     repeat_scope_swap(context, &scope);
     shape_outer(context, group, &view);
-    s_trace_key_read = shapes_trace;
-    s_tr_g = frame ? NULL : group;
-    s_tr_state = context->state;
-    s_tr_bits = 0;
+    shapes_trace_from(frame ? NULL : group, context->state);
     s_names_read = 0;
     bool moved = reads && shape_text_reread(context, group, node, record);
     if (!(record->flags & ST_HIDDEN)) shape_text_place(context, group, node, record);   /* placed once shown: its `at` is not read before */
@@ -3651,10 +3659,7 @@ static void run_update(ctx_t *context, shapes_t *group, uint16_t shape, bool all
     if (!all && !(reads && (!frame || named || (reads & READ_TICK)))) return;
     shapes_run_t *table = run_table(group, record_run(group, record)), before = *table, now = before;
     shape_st_t was = *record;
-    s_trace_key_read = shapes_trace;
-    s_tr_g = frame ? NULL : group;
-    s_tr_state = context->state;
-    s_tr_bits = 0;
+    shapes_trace_from(frame ? NULL : group, context->state);
     s_names_read = 0;
     uint8_t same = run_tabulate(context, group, shape, &now, run_still(record, &before, all), update_due(frame, named));
     s_tr_g = NULL;
@@ -3781,6 +3786,9 @@ static void shapes_learn_close(shapes_t *g, bool learn)
     g->km = NULL;
 }
 
+/* Whether a value no shape tracks moved: a `binding` name, or on a frame a component parameter that reads the clock. */
+static inline bool shapes_named(const shapes_t *group, uint8_t names, bool frame) { return names || (frame && group->tick > 1); }
+
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
  * shapes unless a named value moved, and a patch (`keyed`) only the shapes that read a key or name that moved. */
 /* @cost O(shapes x (ptx x instr)) per patch; shapes <= 1024 a group, only those whose keys moved (#1665) */
@@ -3791,7 +3799,7 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     ctx_t c;
     shapes_ctx(g, state, &c);
     uint8_t names = shapes_bindings(&c, g, frame);   /* a frame is never keyed nor a relayout */
-    bool named = names;
+    bool named = shapes_named(g, names, frame);
     g->pre_moved = false;
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
     if (!moved) return 0;
@@ -3836,7 +3844,8 @@ static void shapes_flush_pending(void)
         s_shapes_frame = g->tick;
         s_shapes_pending = g->next;
         g->pending = false;
-        shapes_update(g, lumilang_live_state(g->doc), false, !g->child_eased, false);
+        lumiv_t state = lumilang_live_state(g->doc);
+        if (!s_scene_frame || !s_scene_frame(g, state)) shapes_update(g, state, false, !g->child_eased, false);
         g->child_eased = false;
     }
     s_shapes_frame = false;
@@ -5956,9 +5965,8 @@ static shapes_t *shapes_new(ctx_t *c, lumiv_t node)
         return NULL;
     }
     templates = templates < RUNS_MAX ? templates : RUNS_MAX;
-    size_t at = sizeof(shapes_t), al = _Alignof(shapes_bind_t), runs_at, order_at;
-    at = (at + al - 1) / al * al;
-    runs_at = at + nb * sizeof(shapes_bind_t);
+    size_t runs_at, order_at;
+    runs_at = SHAPES_BIND_AT + nb * sizeof(shapes_bind_t);
     runs_at = (runs_at + _Alignof(shapes_run_t) - 1) / _Alignof(shapes_run_t) * _Alignof(shapes_run_t);
     order_at = runs_at + (templates ? (1u + templates) * sizeof(shapes_run_t) : 0u);   /* bind[], frame, runs[], ord[]: one block */
     shapes_t *g = lumilang_calloc(1, order_at + (n - spared) * sizeof(uint16_t));
@@ -5992,18 +6000,43 @@ static bool text_reads_tick(const char *chars, unsigned count)
     return false;
 }
 
-/* Whether any value program or `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
+/* Whether a value program or `expr` under `root`, points included, names `g.uptime`, `tick` or `progress`. */
 /* @cost O(nodes + len) per call; nodes = the subtree's, len = its expression text; bounded: one cursor */
-LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
+LUMILANG_HOT static bool nodes_name_tick(const luminode_doc_t *document, uint16_t root)
 {
-    for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node)) {
-        const luminode_t *at = luminode_at(v.d, node);
+    for (uint16_t node = luminode_step(document, root), end = luminode_end(document, root); node < end; node = luminode_step(document, node)) {
+        const luminode_t *at = luminode_at(document, node);
         if ((luminode_mt(at) & LUMINODE_TYPE_MASK) != LUMIN_PROGRAM && luminode_ky(at) != LUMIK_EXPR) continue;
         unsigned length = 0;
-        const char *text = luminode_program_text(v.d, node, &length);
+        const char *text = luminode_program_text(document, node, &length);
         if (text && text_reads_tick(text, length)) return true;
     }
     return false;
+}
+
+/* Whether group `v` reads the clock, known before its children compile: 2 where a param or a default of its instance, or
+ * of one it was made in, names it (a name or a `{"param"}` may reach it; no program is compiled to ask), else 1 where a
+ * program under `v` names it. */
+/* @cost O(nodes + len) per call; as nodes_name_tick; bounded: an instance's chain, each one's `params` and instance node once */
+LUMILANG_HOT static uint8_t subtree_reads_tick(const ctx_t *context, lumiv_t v)   // namecheck: ok the file's short names, renamed with it
+{
+    const lumilang_scope_t *scopes = context->scopes->s;
+    for (uint16_t scope = LUMIS_INDEX(v.s); scope && (scope = lumis_owner(scopes, scope)) != 0; scope = scopes[scope].caller)   /* a copy: its caller */
+        if (nodes_name_tick(v.d, scopes[scope].node) || (scopes[scope].params && nodes_name_tick(v.d, scopes[scope].params))) return 2;
+    return nodes_name_tick(v.d, v.h);
+}
+
+/* `node`'s `binding` entries into the group's cap_bind slots, their values compiled; `*reads` set where one reads state. */
+/* @cost O(binds x texts) per build; binds <= 8 */
+static void shapes_names_take(shapes_t *group, lumiv_t node, bool *reads)
+{
+    LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) {
+        unsigned len = 0;
+        const char *name = luminode_key_span(b.d, b.h, &len);
+        if (name && len <= UINT8_MAX && group->n_bind < group->cap_bind)
+            group_bind(group)[group->n_bind++] = (shapes_bind_t) { .name = name, .len = (uint8_t) len, .h = b.h };
+        shapes_compile(group, lumiv_val(b), reads);
+    }
 }
 
 /* Group `node` built for `o` with no event of its own yet: shapes_build() adds them.
@@ -6014,14 +6047,8 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lumiv_t n
     shapes_t *group = shapes_new(context, node);
     if (!group) return NULL;
     bool reads = false;
-    LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) {
-        unsigned len = 0;
-        const char *name = luminode_key_span(b.d, b.h, &len);
-        if (name && len <= UINT8_MAX && group->n_bind < group->cap_bind)
-            group_bind(group)[group->n_bind++] = (shapes_bind_t) { .name = name, .len = (uint8_t) len, .h = b.h };
-        shapes_compile(group, lumiv_val(b), &reads);
-    }
-    group->tick = subtree_reads_tick(node);
+    shapes_names_take(group, node, &reads);
+    group->tick = subtree_reads_tick(context, node);
     for (shapes_bind_t *binding = group_bind(group); binding < group_bind(group) + group->n_bind; binding++)
         binding->ease.self = shapes_eases_itself(group, lumiv_val(lumiv_at_scope(group->doc, binding->h, group->scope)));
     const shapes_t *outer = context->shapes;

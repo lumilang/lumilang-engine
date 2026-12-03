@@ -771,7 +771,7 @@ static void value_evaluate(const value_code_t *code, value_context_t *c, value_r
         } else if (op == OP_END) {
             frames--, *top++ = value_text_tag(c, c->line + frame_start[frames], (unsigned) (frame_end[frames] - frame_start[frames]));
         } else if (op >= OP_INDEX && op <= OP_UPTIME) {
-            *top++ = float_bits((float) (op == OP_UPTIME ? (int32_t) (c->uptime % UPTIME_WRAP_MS) : op == OP_INDEX ? c->index : c->total));
+            *top++ = float_bits((float) (op == OP_UPTIME ? (s_tr_bits |= SHAPES_KEY_BIND, (int32_t) (c->uptime % UPTIME_WRAP_MS)) : op == OP_INDEX ? c->index : c->total));   /* the clock is noted as read */
         } else if (op >= OP_NEGATE && op <= OP_RAND) {
             top[-1] = float_bits(number_unary(op, value_number_of(top[-1])));
         } else if (op == OP_MM || op == OP_PERCENT) {

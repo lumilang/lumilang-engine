@@ -215,6 +215,17 @@ static void tree_runs_mark(uint16_t at)
     for (uint16_t up = at; up != TREE_NONE; up = s_tree.n[up].parent) s_tree.n[up].bound |= TREE_RUNS;
 }
 
+/* Record `at`'s group, just added, read again every frame where it reads `tick`. It is the list's last entry: a part first
+ * shown by a patch is not yet in record order, which tree_group_of() searches. */
+/* @cost O(depth) per build; as tree_runs_mark */
+static void tree_group_runs(uint16_t at)
+{
+    const tree_host_t *host = s_tree_kinds.count ? &s_tree_kinds.host[s_tree_kinds.count - 1u] : NULL;
+    if (!host || host->record != at || !host->group->tick) return;
+    anim_every_frame(host->group, shapes_frame_cb);
+    tree_runs_mark(at);
+}
+
 /* Record `at`'s group, built by shapes_make() with no object, so with no event and no patch entry of its own: the tree
  * draws, patches, moves and frees it; a group with a `camera` built by lumilang_scene3d.inc with no object, its host group
  * kept here, which reads the state as its patch entry does. False: no room to keep the group. */
@@ -228,6 +239,8 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
         s3_build(c, node);
         s_tree_kinds.building = 0;
         s_tree.n[at].flags |= TF_DYN;
+        s_scene_frame = s_tree_scene.patch;   /* a frame reads a scene as a patch does */
+        tree_group_runs(at);
         return true;
     }
     shapes_t *group = shapes_make(c, node, &dynamic);
@@ -239,10 +252,7 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
     }
     if (dynamic) s_tree.n[at].flags |= TF_DYN;
     shapes_reach_read(c, group, node);   /* shapes: `overflow`, the room its object's ext draw size leaves */
-    if (group->tick) {
-        anim_every_frame(group, shapes_frame_cb);
-        tree_runs_mark(at);
-    }
+    tree_group_runs(at);
     return true;
 }
 
@@ -364,15 +374,22 @@ static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node,
     return bound_type ? lumiv_get(node, LUMIK_BIND) : value;
 }
 
+/* Whether a patch reads `value` again: a key's, or an expression that reads state. */
+/* @cost O(len + program) per call; as state_binding and expr_reads */
+static bool tree_value_reads(const ctx_t *context, lumiv_t value)
+{
+    return state_binding(value) || expr_reads(context, value);
+}
+
 /* `value` read into a kept reading, as apply_bound_value() and the patch of the object path read it: the range on its
- * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range. True when what the record
+ * grid (bound_range_of()), the reading on that grid (bound_value_reading()), held to the range. True when what the record
  * draws moved. */
-/* @cost O(names + len + eases) per read; as bound, bound_range_of and ease_reading */
+/* @cost O(names + program + len + eases) per read; as bound_value_reading, bound_range_of and ease_reading */
 static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value, bool sweeps)
 {
     bound_range_t range = bound_range_of(value);
     int32_t low = LV_MIN(range.min, range.max), high = LV_MAX(range.min, range.max);
-    int32_t raw = bound_reading(bound(c, value), range, range.min);
+    int32_t raw = bound_value_reading(c, value, range, range.min);
     if (sweeps && lumiv_eased(value)) raw = ease_reading(value, raw);   /* a patch: through its ease, as bound_value(); the build shows the reading itself (apply_bound_value()) */
     int32_t reading = LV_CLAMP(low, raw, high);
     bool reversed = range.min > range.max;
@@ -385,14 +402,14 @@ static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value, bool
     return moved;
 }
 
-/* A state change: a bar's or a slider's value read again where it is bound to a state name, which is what the object
- * path keeps a patch entry for. True when what the record draws moved. */
+/* A state change: a bar's or a slider's value read again where it names or works out of state. True when what the record
+ * draws moved. */
 /* @cost O(readings + names + len) per read; as tree_reading_of and tree_reading_set */
 static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     tree_reading_t *have = tree_reading_of((uint16_t) (r - s_tree.n));
     lumiv_t value = tree_reading_source(c, r, node, NULL);
-    return have && state_binding(value) && tree_reading_set(c, have, value, true);
+    return have && tree_value_reads(c, value) && tree_reading_set(c, have, value, true);
 }
 
 /* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts (its fill's ramp is its
@@ -412,9 +429,10 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     *have = (tree_reading_t) { .record = at, .max = 100 };
     if (!lumiv_ok(value)) return true;
     if (s_tree.n[at].kind != TK_BAR && !stands_in) whole_reports(bound_range_of(value));   /* a slider's or an arc's, as apply_bound_value() */
-    if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
+    bool reads = tree_value_reads(c, value);
+    if (reads) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value, false);
-    if (state_binding(value) && lumiv_eased(value) && !s_tree_trial) {
+    if (reads && lumiv_eased(value) && !s_tree_trial) {
         ease_keep(value.h, ease_of(value, 0), have->value, 0, false);
         have->ease = ease_slot_of(value);
     }
@@ -467,32 +485,26 @@ static bool tree_line_style(ctx_t *c, line_draw_t *line, lumiv_t node)
 
 /* motion: whether a `rotate` reads the state: a `$` binding, or a value or an `expr` naming a key, as rotate_value() tells
  * the object path to keep a patch entry for it. */
-/* @cost O(len + program) per call; as state_binding and expr_reads */
-static bool tree_turn_reads(const ctx_t *c, lumiv_t turn)
-{
-    return state_binding(turn) || expr_reads(c, turn);
-}
-
 /* Whether a state change moves record `at`'s line: a point expression naming a state key (one naming `tick` runs
  * itself), or a `rotate` reading the state, as the object path's patch entries for them. */
-/* @cost O(ptx x xnames + program) per build; ptx <= 64, xnames <= 8, as line_pt_expr_names and tree_turn_reads */
+/* @cost O(ptx x xnames + program) per build; ptx <= 64, xnames <= 8, as line_pt_expr_names and tree_value_reads */
 static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
     unsigned names = 0;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
     if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
-    return tree_turn_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
+    return tree_value_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
 }
 
 /* motion: an eased `rotate` that reads the state keeps a slot for its sweep: a patch then reads the turn through it
  * (rotate_value(): ease_live()) and each frame of the sweep feeds the line (tree_turns_eased()). False: no slot could
  * be kept in a part first shown by a patch (ease_track() tracks in a recording build only); tree_show() refuses that
  * part ("ease") and the document is built again. */
-/* @cost O(eases + program) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track and tree_turn_reads */
+/* @cost O(eases + program) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track and tree_value_reads */
 static bool tree_turn_tracked(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
-    if (!line->turns || !lumiv_eased(turn) || !tree_turn_reads(c, turn)) return true;
+    if (!line->turns || !lumiv_eased(turn) || !tree_value_reads(c, turn)) return true;
     bool missed = s_ease_missed;
     s_ease_missed = false;
     ease_track(turn.h, ease_of(turn, repeat_i_of(c)), line->rot, false);
@@ -542,7 +554,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
     lumiv_t motion = P(c, node, LUMIK_MOTION);
     if (lumiv_is_obj(motion)) apply_flow(c, line, motion, lumilang_theme_cfg()->display);   /* motion: the cover took a flow alone (TV_FLOW) */
     if (line->flow_active && line->x->flow_loop_ms) tree_runs_mark(at);
-    if (state_binding(lumiv_get(motion, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
+    if (tree_value_reads(c, lumiv_get(motion, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
     tree_line_style(c, line, node);
     record_set_color(&s_tree.n[at], s_box.theme_text);   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
     s_tree.n[at].state |= TST_OWN_COLOR;
@@ -787,7 +799,7 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes, b
     int moved = 0;
     if (sample && line->trend_val) {   /* a repeated reading is a sample too: no skip of an unchanged one */
         bound_range_t range = { line->x->trend_min, line->x->trend_max, line->x->trend_shift };
-        line_trend_push(line, bound_reading(bound(c, lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)), range, range.min));
+        line_trend_push(line, bound_value_reading(c, lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE), range, range.min));
     }
     if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
@@ -798,9 +810,9 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes, b
         line_rotate_set(line, degrees, &moved);
     }
     lumiv_t magnitude = line->flow_active ? lumiv_get(P(c, node, LUMIK_MOTION), LUMIK_VALUE) : lumiv_none();
-    if (state_binding(magnitude)) {   /* motion: the loop retuned, as patch_line_flow() */
+    if (tree_value_reads(c, magnitude)) {   /* motion: the loop retuned, as patch_line_flow() */
         bound_range_t range = bound_range_of(magnitude);
-        line_flow_run(line, line_flow_loop_for(line, bound_reading(bound(c, magnitude), range, range.min)));
+        line_flow_run(line, line_flow_loop_for(line, bound_value_reading(c, magnitude, range, range.min)));
     }
 }
 
