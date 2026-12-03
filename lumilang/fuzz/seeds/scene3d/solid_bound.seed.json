@@ -1,0 +1,21 @@
+{
+ "lumilang": 1,
+ "id": "solid_bound",
+ "classes": {"wall": {"fill-color": "#888888"}, "wall0": {"fill-color": "#333333"}, "door": {"fill-color": "#332211"}, "trace": {"stroke-color": "#00ff00"}},
+ "root": {"type": "box", "id": "stage", "width": "fill", "height": "fill", "drag": {"mode": "relative", "x": {"set": "yaw", "min": -3600, "max": 3600}},
+  "children": [{"type": "shapes", "width": "100%", "height": "100%",
+   "binding": {"turn": "{yaw + g.uptime / 20}", "half": "{w / 160}", "wide": "{yaw}"},
+   "camera": {"angle": "{turn}", "scale": ["{half}", 4], "at": [50, 60], "light": ["{yaw % 3 - 1}", 0.55, "{g.uptime % 5 - 2}"],
+    "levels": ["{yaw % 2}", 0.7], "ramps": {"wall": ["{g.uptime % 9}"]}, "shadow": "{yaw}"},
+   "children": [
+    {"type": "cuboid", "class": "wall", "cast": "{yaw % 2 == 0}", "position": ["{yaw % 9}", 0, 0], "size": [2, 2, "{g.uptime % 7}"]},
+    {"type": "cuboid", "class": "wall", "position": ["{g.uptime % 300}", "{0 - yaw}", 0], "size": ["{yaw * 1000}", 4, 2, "{0 - 1}"], "open": ["{yaw}", "{g.uptime % 40}"], "children": [
+     {"type": "face", "class": "door", "on-face": "{yaw % 7 - 1}", "points": [[-1, -1, 2], [1, -1, 2], [1, 1, "{g.uptime % 3}"]]},
+     {"type": "label", "lie": true, "on-face": "{yaw % 19}", "text": "{half}"}]},
+    {"type": "prism", "class": "wall", "cast": "{g.uptime % 2}", "position": [0, 0, 2], "size": [4, "{yaw % 2}", 0, "{g.uptime % 5}", 0.5]},
+    {"type": "extrusion", "class": "wall", "position": [5, "{yaw}", 0], "size": ["{g.uptime % 4}"], "points": [[0, 0], [2, "{yaw}"], [1, 2], ["{wide}", 3]], "children": [
+     {"type": "label", "lie": true, "on-face": "{yaw % 6}", "text": "x"}]},
+    {"type": "polyline", "class": "trace", "points": [[0, 0, 0], ["{yaw}", 1, 1]], "lead": [["{yaw * 100000}", 10], [90, "{g.uptime}"]], "side": {"set": "chip"}, "motion": {"kind": "flow", "value": "{yaw}"}},
+    {"type": "box", "position": ["{wide}", 0, "{half}"], "width": "{half}", "height": 10}
+   ]}]}
+}

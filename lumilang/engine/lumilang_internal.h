@@ -444,6 +444,7 @@ typedef struct {
     uint8_t depth;   /* build() calls open on this path, at most LUMILANG_MAX_DEPTH */
     /* A shapes group's own `binding` being read: in a scope with a prefix its names are not local. */
     bool group_own;
+    bool bound_read;   /* a 3D scene's value read was no literal (s3_number()) */
     lumiv_t styles;
     lumiv_t state;
     /* The `each` item being built for. An lumiv_t and not a handle, because an
@@ -538,6 +539,8 @@ int lumilang_fast_debug(int *eases);
 static void s3_build(ctx_t *c, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
+/* lumilang_scene3d.inc's patch, which a frame of a group reading `tick` asks first: a scene's host group holds no shapes. */
+static __attribute__((unused)) bool (*s_scene_frame)(struct shapes_s *host, lumiv_t state);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
 static void shapes_snap_forget(struct shapes_s *g);
 
@@ -665,7 +668,7 @@ static struct shapes_s *s_tr_g;
 /* How a key read notes itself into s_tr_g: set by the shapes part, which this layer may not call (a read of the key
  * it hashes is the cycle this breaks). @req CI-31 */
 static void (*s_trace_key_read)(uint16_t s, const char *name, unsigned len, bool local);
-static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
+static uint32_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_*; above the byte, shapes_key_bits()'s */   // namecheck: ok the file's short names, renamed with it
 #define SHAPES_KEY_BIND  0x80u      /* it read a name of the group's `binding` */
 static uint8_t s_names_read;  /* which of its group's `binding` names it read, a bit each (0xFF: unknown) */
 

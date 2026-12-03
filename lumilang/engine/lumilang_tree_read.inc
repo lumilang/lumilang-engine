@@ -136,7 +136,7 @@ static lumiv_t tree_bind(ctx_t *c, lumiv_t node, int32_t *min, int32_t *max, int
     return bind;
 }
 
-/* @cost O(len) per read; as bound_reading */
+/* @cost O(names + len) per read; as bound_value_reading */
 static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     int32_t min, max, step;
@@ -144,7 +144,7 @@ static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!lumiv_ok(bind)) return false;
     r->flags |= TF_DYN;
     bound_range_t range = { 0, 0, 0 };   /* whole units: shift 0 */
-    int32_t now = bound_reading(bound(c, bind), range, min);
+    int32_t now = bound_value_reading(c, bind, range, min);
     now = tree_clamp(min, now, max);
     int16_t steps = (int16_t) ((now - min + step / 2) / step);
     if (steps == record_get_value(r)) return false;

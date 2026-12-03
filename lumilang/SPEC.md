@@ -797,7 +797,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Light | A `box` whose class states `fill-glow` (1-100) draws the node glow's soft light instead of a flat box: at `fill-glow` 100 the ellipse inscribed in its box (below 100 the rest of the opacity fills the whole box, its edge a hard line, so a light states 100), in its `background-color` at its fill opacity (`opacity` over the colour), densest at `fill-glow-at`, dithered, a stipple on two inks. It draws no ramp, border, corner, shadow or hairline (lumilangcheck warns); moved or resized, it repaints whole. The fill's own kernel draws it, so it needs `fill_ramp`, which every board image has, and lumilangcheck refuses it on a panel without. A record keeps it (`fill-glow` in its free byte, `fill-glow-at` in its bits), so a run of lights is one record. A run of 40-60 thin lights is an aurora curtain; one light behind a round control is its glow. A shapes child is never its own cache surface. Cost: about 70 host instructions a pixel of its box over the flat box, every pixel of the box (callgrind, -Os native renderer: a 140 px light 1.38 M, a 20 x 140 px ray at 50 % 0.19 M; an aurora curtain of 56 at 320x240 6.3 M, 2.3 C3 frames at 0.92 x host) (UI-134). |
 | Label | A `label` child is one line of text: `text` a string or a value string, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget; a `repeat` of one label of up to 240 instances, its class without a condition, is one record and about 8 bytes an instance (place, size, text). |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. An entry may read the group's size as `w` and `h` (px), read again when the group is resized: `"r": "{floor(min(w, h) / 2)}"` is the radius of a dial the group fills. |
-| `g.uptime` | Any expression inside may read it; the group then updates every frame. |
+| `g.uptime` | Any expression inside may read it, a component parameter's too; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
 | Refused | An `id` on a child outside a camera group, `on` or `drag` on a child, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 | In a repeat | A group may sit inside a `repeat` of boxes (one group per copy, built only while shown), reading that repeat's `binding` names in its own shapes: a `hidden` of `code != 3` hides the group. A repeat or `binding` of the group itself cannot read the outer repeat's names (lumilangcheck refuses it). |
@@ -857,7 +857,7 @@ document states a house once and the panel turns it (feature `scene3d`).
 
 | | |
 |---|---|
-| Camera | `angle` (degrees about z), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); each a number or a binding, and a new pitch, scale, at or position lays the scene out once; `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own (an entry past -3..3 is held there), `shadow` a cast shadow's length per unit of height. Orthographic. |
+| Camera | `angle` (degrees about z), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own (an entry past -3..3 is held there), `shadow` a cast shadow's length per unit of height; each number a number or a binding, and a new one but the angle lays the scene out once. Orthographic. |
 | Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn; cuboids that meet draw as one solid (a side lying wholly against others is not drawn, an edge they cover in a T is filled hard), and a decal covering its whole face replaces it. |
 | Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on-face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
 | Boxes | A `box` with `position` is centred on that projected world point (a coordinate may be a binding) at its own pixel size; its child boxes draw right after it, each at its own `position`. |
@@ -869,6 +869,12 @@ document states a house once and the panel turns it (feature `scene3d`).
 A turn re-reads the camera alone; a state change re-reads only the items whose
 keys moved, and each changed item repaints its old and new area. One group per
 floor, each with `hidden` and a bound `position`, shows or raises a floor.
+
+A scene takes expressions as a 2D group does: every number and flag of its camera and children, entry by entry in an
+array, and the group's `binding` names (`w` and `h` the group's size; a scene runs no `ease`). `g.uptime` is read again,
+every frame, only by what reads it. `type`, `id`, `side`, `lie`, `children` and `motion`'s `kind` and `count` are fixed,
+and `motion`'s `value`, the flow value, takes only a state key.
+A solid placed by an expression keeps its sides as written: they merge with no neighbour and no decal replaces a face.
 
 ### A trend is a line whose points are a value's own recent history (POC)
 
@@ -1431,7 +1437,10 @@ patch (UI-66); a reading snaps to its new value.
 `tools/valuemigrate.py` writes the value string for one, and `valuemigrate.py check --repo` holds this repository to it in
 CI. A panel announces `inline_values` (§8), and a sender does not send a value string to one that does not.
 
-**Range and reading.** An `arc`, `bar`, `slider`, `needle`, `flow` and `trend` keep a bound value and its `min`/`max` as
+**Range and reading.** The `value` of an `arc`, a `bar`, a `slider` and a `flow` may also be worked out of state or a parameter:
+a value string (`"{abs(grid)}"`, on 0..100), or `{"expr": "abs(grid)", "min": 0, "max": 2000}` with its own range.
+
+An `arc`, `bar`, `slider`, `needle`, `flow` and `trend` keep a bound value and its `min`/`max` as
 whole steps of 2^-n of the document's unit, so `{"$": "v", "min": 0, "max": 1}` draws 0.5 as half of the range and a
 reading of 21.5 on 10..30 stands at 21.5. The numbers are rounded once to a step; n is the finest the range allows, at most 16: the
 range keeps under 2^18 steps and its ends under 2^29, so 0..1 has 65,536 steps, 0..100 has 204,800 (n = 11), 0..100000 has

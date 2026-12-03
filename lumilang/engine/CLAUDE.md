@@ -88,7 +88,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - the ease slots: their store, find and track
 - `lumilang_layout.inc` — mixed: split pending
   - lengths, the default for a side a document leaves unstated, flex, grid tracks and cells, scroll limit
-  - the grid a bound value and its range keep (`bound_range_of`, `bound_reading`, 2^-shift of a unit)
+  - the grid a bound value and its range keep (`bound_range_of`, `bound_value_reading`, 2^-shift of a unit)
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: name classes, lookup, apply; not the pool or their units (`lumilang_value.inc` compiles them).
 - `lumilang_dial.inc` — a loop's wrap (a sweep on a closed loop); a scale, ticks and a needle are the std library's documents; not an arc or painting a line.
