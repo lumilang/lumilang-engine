@@ -38,6 +38,14 @@ extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 
 /* One record as a dump row. `parent` counts the record rows from 0, -1 the plane that draws them; `depth` is its depth
  * under that plane, from 1 (0: the plane's own row); `grounded`: a record over it paints `ground`. */
+/* One value a finger sets: x, y, angle or radius (0 to 3, as the drag's parts are numbered), its range and step (0
+ * continuous), and an angle part's track in degrees clockwise from three o'clock. */
+typedef struct {
+    unsigned char kind;
+    bool reverse, wrap;
+    float min, max, step, min_angle, max_angle;
+} lumilang_dump_value_part_t;
+
 typedef struct {
     lv_area_t area;
     lv_area_t parent_box;     /* its parent row's box, where `parent` >= 0 */
@@ -68,6 +76,11 @@ typedef struct {
     const char *note;         /* its node's `note` (tree_dump_note()); NULL none */
     const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
     int item;                 /* a row of such a list: the item it stands for; -1 none */
+    int value_parts;          /* the value parts a finger sets (0 none, else 1 or 2): a drag's parts, or a slider's or an arc's own */
+    lumilang_dump_value_part_t value_part[2];
+    bool value_relative;      /* a relative drag moves by travel, so a press with no move sets nothing */
+    lv_area_t value_box;      /* what the parts map over: the content box */
+    float ring_inner, ring_outer;   /* a polar part's ring, 50 reaching the shorter side's edge of the box */
 } lumilang_dump_record_t;
 /* Row `index` of the records drawn on the screen, or with `top` on the top plane (the layers up, the keyboard, the
  * host's layers); false past the last. lumilang_tree_dump.inc. */

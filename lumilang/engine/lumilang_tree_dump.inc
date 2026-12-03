@@ -212,6 +212,61 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     tree_dump_shape(r, row);
 }
 
+static lumilang_dump_value_part_t tree_dump_part_of(const drag_axis_t *axis)
+{
+    return (lumilang_dump_value_part_t) { axis->kind, axis->reverse, axis->wrap, axis->min, axis->max, axis->step, axis->min_angle, axis->max_angle };
+}
+
+/* The parts the node's `drag` and `bind` state, as drag_config() reads them, up to two, into `row`. */
+/* @cost O(parts) per record; parts <= 2, as drag_axis_read */
+static void tree_dump_drag_parts(const tree_node_t *record, lumilang_dump_record_t *row, lumiv_t node, lumiv_t drag_node, double width, double height)
+{
+    const tree_arc_t *block = record->kind == TK_ARC ? tree_host_of((uint16_t) (record - s_tree.n)) : NULL;
+    for (size_t index = 0; index < sizeof PARTS / sizeof PARTS[0] && row->value_parts < 2; index++) {
+        const bool control = PARTS[index].kind == DRAG_BIND;
+        lumiv_t part = lumiv_get(control ? node : drag_node, PARTS[index].key);
+        if (!lumiv_is_str(lumiv_get(part, PARTS[index].set))) continue;
+        drag_axis_t axis;
+        drag_axis_read(part, control ? (record->kind == TK_ARC ? DRAG_ANGLE : record->w >= record->h ? DRAG_X : DRAG_Y) : PARTS[index].kind, width, height, &axis);
+        if (control && axis.kind == DRAG_ANGLE && block) arc_track_in(&block->shape, &axis);
+        if (control) axis.reverse = axis.kind == DRAG_Y;
+        row->value_part[row->value_parts++] = tree_dump_part_of(&axis);
+    }
+}
+
+/* The value parts a finger sets on the record, as the press reads them (drag_config() and the controls' own tracks): a
+ * `drag` node's parts, a bound control's one part, a slider's or an arc's own. A relative or polar-only drag has parts too;
+ * the caller says what a tap does with them. @req DEV-66 */
+/* @cost O(parts + readings) per record; parts <= 2, as tree_dump_drag_parts and tree_reading_of */
+static void tree_dump_value(const tree_node_t *record, lumilang_dump_record_t *row, lumiv_t node)
+{
+    const bool plain = record->kind == TK_SLIDER || record->kind == TK_ARC;
+    if (!(row->drag || plain)) return;
+    lumiv_t drag_node = lumiv_get(node, LUMIK_DRAG);
+    lumiv_t mode = lumiv_get(drag_node, LUMIK_MODE);
+    const bool was_relative = s_drag.relative;
+    s_drag.relative = lumiv_is_str(mode) && lumiv_vocab(mode) == LUMIVV_RELATIVE;
+    row->value_relative = s_drag.relative;
+    drag_box_t box = { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 };
+    box = drag_area((drag_box_t) { box.x1 + tree_inset(record, 3), box.y1 + tree_inset(record, 0), box.x2 - tree_inset(record, 1), box.y2 - tree_inset(record, 2) }, box);
+    row->value_box = (lv_area_t) { box.x1, box.y1, box.x2, box.y2 };
+    const double width = LV_MAX(box.x2 - box.x1 + 1, 1), height = LV_MAX(box.y2 - box.y1 + 1, 1);
+    double inner, outer;
+    drag_ring(drag_node, LV_MIN(width, height) / 100.0, &inner, &outer);
+    row->ring_inner = (float) inner;
+    row->ring_outer = (float) outer;
+    tree_dump_drag_parts(record, row, node, drag_node, width, height);
+    const tree_reading_t *reading = plain ? tree_reading_of((uint16_t) (record - s_tree.n)) : NULL;
+    if (!row->value_parts && reading) {   /* a slider with a `value` or an arc with a change: its own track */
+        const tree_arc_t *block = record->kind == TK_ARC ? tree_host_of((uint16_t) (record - s_tree.n)) : NULL;
+        drag_axis_t axis = { .min = (float) reading->min, .max = (float) reading->max, .reverse = reading->reversed,
+                             .kind = record->kind == TK_ARC ? DRAG_ANGLE : record->w >= record->h ? DRAG_X : DRAG_Y };
+        if (block) arc_track_in(&block->shape, &axis);
+        row->value_part[row->value_parts++] = tree_dump_part_of(&axis);
+    }
+    s_drag.relative = was_relative;
+}
+
 /* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
  * shapes group object has its own (s_box: the theme's text), a checked button's is the theme's white (its style
  * for the state beats a class's plain `color`), the rest pass what is above. A colour a look moved is left as it is. */
@@ -320,6 +375,7 @@ static __attribute__((noinline)) void tree_dump_fields(int at, lumilang_dump_rec
     row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent, false);
     row->hidden = !tree_shown(r);
     tree_dump_press(r, row, node);
+    tree_dump_value(r, row, node);
     const tree_lay_t *lay = tree_lay(r);   /* layout: a grid's columns, a grid child's span */
     row->cols = lay ? lay->columns : 0;
     row->span = lay && r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? lay->cell & 15 : 0;

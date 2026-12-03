@@ -174,16 +174,17 @@ static void drag_bind_track(drag_axis_t *axis)
     if (axis->kind == DRAG_ANGLE) s_drag_hooks.ring(axis);
 }
 
+enum { DRAG_BIND = DRAG_RADIUS + 1 };   /* the node's `bind`, on the control's own axis */
+static const struct { uint16_t key, set; unsigned char kind; } PARTS[] = {
+    { LUMIK_X, LUMIK_SET, DRAG_X }, { LUMIK_Y, LUMIK_SET, DRAG_Y }, { LUMIK_ANGLE, LUMIK_SET, DRAG_ANGLE }, { LUMIK_RADIUS, LUMIK_SET, DRAG_RADIUS },
+    { LUMIK_BIND, LUMIK__, DRAG_BIND } };
+
 /* The node's drag parts, up to two, in s_drag, their lengths read against the drag record's content box, and how it
  * starts and ends; false when it has no part and no `pressed`. `bind` is the control's one part, on its own axis: its
  * `$` the key, its range in the key's units (s_drag_hooks.bind_kind). @req UI-141 */
 /* @cost O(parts + trees) per press; parts <= 2, as s_drag_hooks.bind_kind */
 static bool drag_config(lumiv_t node)
 {
-    enum { DRAG_BIND = DRAG_RADIUS + 1 };   /* the node's `bind`, on the control's own axis */
-    static const struct { uint16_t key, set; unsigned char kind; } PARTS[] = {
-        { LUMIK_X, LUMIK_SET, DRAG_X }, { LUMIK_Y, LUMIK_SET, DRAG_Y }, { LUMIK_ANGLE, LUMIK_SET, DRAG_ANGLE }, { LUMIK_RADIUS, LUMIK_SET, DRAG_RADIUS },
-        { LUMIK_BIND, LUMIK__, DRAG_BIND } };
     lumiv_t cfg = lumiv_get(node, LUMIK_DRAG);
     lumiv_t mode = lumiv_get(cfg, LUMIK_MODE);
     s_drag.relative = lumiv_is_str(mode) && lumiv_vocab(mode) == LUMIVV_RELATIVE;
