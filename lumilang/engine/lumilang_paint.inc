@@ -297,8 +297,27 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t re
 }
 
 #ifdef LUMILANG_FULL_COLOUR
-/* Row `y` of a 32-bit layer: a flat fill's own colour, else the made row's RGB565 expanded, mixed in at each pixel's coverage; a pixel with alpha of its own (a clear widget) composites. */
-/* @cost O(w) per row; w <= 800; bounded: rast_span_888 is given one pixel */
+_Static_assert(PIXEL_MIX_LEAST == LV_OPA_MIN, "lumilang_mix_math.h leaves a pixel where LVGL's blends do");
+
+/* `count` pixels of a layer with alpha at `row`: a run of opaque ones mixed by pixel_mix_row(), each other one composited as rast_span_888() has it. `pixels` NULL: the flat `colour`. */
+/* @cost O(count) per row; count <= 800; bounded: the runs and their pixels share one sweep, and rast_span_888 is given one pixel */
+static void paint_row_composited(uint8_t *row, int32_t count, lv_color_t colour, const uint16_t *pixels, const lv_opa_t *cover, lv_opa_t opacity)
+{
+    for (int32_t first = 0, run; first < count; first += run) {
+        run = rast_opaque_run(row, first, count);
+        if (row[(size_t) first * 4 + 3] == 0xff) {
+            pixel_mix_row(row + (size_t) first * 4, run, rast_colour_word(colour), pixels ? pixels + first : NULL, cover ? cover + first : NULL, opacity);
+            continue;
+        }
+        for (int32_t index = first; index < first + run; index++) {
+            const lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
+            if (alpha > LV_OPA_MIN) rast_span_888(row + (size_t) index * 4, 1, pixels ? paint_color_of(pixels[index]) : colour, alpha, 4, true);
+        }
+    }
+}
+
+/* Row `y` of a 32-bit layer: a flat fill's own colour, else the made row's RGB565 widened, mixed in at each pixel's coverage by pixel_mix_row(); a pixel with alpha of its own (a clear widget) composites. */
+/* @cost O(w) per row; w <= 800; as pixel_mix_row, or paint_row_composited */
 static void paint_row_native(paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t x, int32_t y, int32_t count,
                              const lv_opa_t *cover, lv_opa_t opacity)
 {
@@ -307,15 +326,9 @@ static void paint_row_native(paint_frame_t *frame, const rast_target_t *target, 
     uint16_t *pixels = flat ? NULL : lv_malloc((size_t) count * sizeof *pixels);
     if (!flat && !pixels) return;
     if (pixels) paint_row(frame, x - box->x1, y - box->y1, count, pixels);
-    const bool has_alpha = target->cf == LV_COLOR_FORMAT_ARGB8888;
     uint8_t *row = target->base + (size_t) (y - target->clip.y1) * target->stride + (size_t) (x - target->clip.x1) * 4;
-    for (int32_t index = 0; index < count; index++, row += 4) {
-        const lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
-        if (alpha <= LV_OPA_MIN) continue;
-        const lv_color_t colour = pixels ? paint_color_of(pixels[index]) : target->color;
-        if (has_alpha && row[3] != 0xff) rast_span_888(row, 1, colour, alpha, 4, true);
-        else rast_mix_word(row, colour, alpha);
-    }
+    if (target->cf == LV_COLOR_FORMAT_ARGB8888) paint_row_composited(row, count, target->color, pixels, cover, opacity);
+    else pixel_mix_row(row, count, rast_colour_word(target->color), pixels, cover, opacity);
     lv_free(pixels);
 }
 #endif

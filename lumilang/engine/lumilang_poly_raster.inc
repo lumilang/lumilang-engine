@@ -330,6 +330,10 @@ static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a) { retur
 
 typedef uint32_t __attribute__((may_alias)) rast_u32_t;
 
+#ifdef LUMILANG_FULL_COLOUR
+#include "lumilang_mix_math.h"
+#endif
+
 /* A span through the one RGB565 colour fill LVGL's fills use too (lvhook/color_fill_rgb565.h), inlined here so the
  * rasteriser's calls keep their registers. */
 /* @cost O(w) per span; w <= 800 px */
@@ -344,30 +348,6 @@ static inline uint8_t rast_mix8(uint8_t f, uint8_t b, lv_opa_t a)
     return (uint8_t) ((f * a + b * (255 - a)) / 255);
 }
 
-#ifdef LUMILANG_FULL_COLOUR
-/* The opaque 32-bit pixel at `pixel_bytes` (B low, little-endian) with `colour` mixed in at `opacity`: weight (opacity + opacity / 128) / 256, two channels a multiply, alpha byte kept. */
-/* @cost O(1) per pixel */
-static inline __attribute__((always_inline)) void rast_mix_word(uint8_t *pixel_bytes, lv_color_t colour, lv_opa_t opacity)   // namecheck: ok rast_, the rasteriser part every span writer here carries
-{
-    const uint32_t weight = (uint32_t) opacity + (opacity >> 7), rest = 256 - weight;
-    uint32_t under;
-    memcpy(&under, pixel_bytes, sizeof under);
-    const uint32_t red_blue = (((under & 0x00ff00ffU) * rest + ((uint32_t) colour.red << 16 | colour.blue) * weight) >> 8) & 0x00ff00ffU;
-    const uint32_t green = ((((under & 0x0000ff00U) * rest + ((uint32_t) colour.green * weight << 8)) >> 16) << 8) & 0xff00U;
-    const uint32_t pixel = (under & 0xff000000U) | red_blue | green;
-    memcpy(pixel_bytes, &pixel, sizeof pixel);
-}
-
-/* Whether the pixel is an opaque 32-bit one, and so mixed by rast_mix_word(). */
-/* @cost O(1) per pixel */
-static inline __attribute__((always_inline)) bool rast_mix_opaque(uint8_t *pixel_bytes, int32_t bytes_per_pixel, bool has_alpha, lv_color_t colour, lv_opa_t opacity)   // namecheck: ok rast_, as rast_mix_word
-{
-    if (bytes_per_pixel != 4 || (has_alpha && pixel_bytes[3] != 0xff)) return false;
-    rast_mix_word(pixel_bytes, colour, opacity);
-    return true;
-}
-#endif
-
 /* 1 byte a pixel (L8, the e-paper frame: the colour's luminance), or 3 or 4 bytes, B G R [A]; an alpha layer composites
  * over what it holds. L8 rides this call, not a branch of the inlined rast_span: that is copied into every edge walk. */
 /* @cost O(w) per span; w <= 800 px */
@@ -380,9 +360,6 @@ static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32
         return;
     }
     for (int32_t i = 0; i < n; i++, p += bpp) {
-#ifdef LUMILANG_FULL_COLOUR
-        if (rast_mix_opaque(p, bpp, alpha, c, a)) continue;
-#endif
         uint8_t da = alpha ? p[3] : 255;
         if (a >= LV_OPA_MAX || da == 0) {
             p[0] = c.blue; p[1] = c.green; p[2] = c.red;
@@ -398,12 +375,53 @@ static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32
     }
 }
 
+#ifdef LUMILANG_FULL_COLOUR
+/* `colour` as lumilang_mix_math.h takes it. */
+static inline __attribute__((always_inline)) uint32_t rast_colour_word(lv_color_t colour)   // namecheck: ok rast_, the rasteriser part every span writer here carries
+{
+    return (uint32_t) colour.red << 16 | (uint32_t) colour.green << 8 | colour.blue;
+}
+
+/* The pixels from `first` on, up to `count`, whose alpha byte is 0xff or is not, as the first one's: how many. */
+/* @cost O(run) per call; the runs of a row share one sweep of it */
+static inline __attribute__((always_inline)) int32_t rast_opaque_run(const uint8_t *pixels, int32_t first, int32_t count)   // namecheck: ok rast_, as rast_colour_word
+{
+    const bool opaque = pixels[(size_t) first * 4 + 3] == 0xff;
+    int32_t end = first + 1;
+    while (end < count && (pixels[(size_t) end * 4 + 3] == 0xff) == opaque) end++;
+    return end - first;
+}
+
+/* A span of a 32-bit layer: its opaque pixels mixed by pixel_mix_span(); a pixel of a layer with alpha that is not opaque composites as rast_span_888() has it. In line: rast_span() reaches it with no call between. */
+/* @cost O(w) per span; w <= 800 px; bounded: the runs and their pixels share one sweep */
+static inline __attribute__((always_inline)) void rast_span_words(uint8_t *pixels, int32_t count, lv_color_t colour, lv_opa_t opacity, bool has_alpha)   // namecheck: ok rast_, as rast_colour_word
+{
+    if (!has_alpha) {
+        PIXEL_METER_SPAN(count);
+        pixel_mix_span(pixels, count, rast_colour_word(colour), opacity);
+        return;
+    }
+    for (int32_t first = 0, run; first < count; first += run) {
+        run = rast_opaque_run(pixels, first, count);
+        if (pixels[(size_t) first * 4 + 3] != 0xff) {
+            rast_span_888(pixels + (size_t) first * 4, run, colour, opacity, 4, true);
+            continue;
+        }
+        PIXEL_METER_SPAN(run);
+        pixel_mix_span(pixels + (size_t) first * 4, run, rast_colour_word(colour), opacity);
+    }
+}
+#endif
+
 /* Pixels [x, x+n) of row y at coverage `a`, in the layer's buffer at `bpp` bytes a pixel. */
 /* @cost O(w) per span; w <= 800 px */
 static void rast_span_put(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a, int32_t bpp)
 {
     uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * bpp;
     if (bpp == 2) rast_span_565(row, n, t->c16, a, t->swapped);
+#ifdef LUMILANG_FULL_COLOUR
+    else if (bpp == 4) rast_span_words(row, n, t->color, a, t->cf == LV_COLOR_FORMAT_ARGB8888);
+#endif
     else rast_span_888(row, n, t->color, a, bpp, t->cf == LV_COLOR_FORMAT_ARGB8888);
 }
 
@@ -525,6 +543,12 @@ static inline __attribute__((always_inline)) void rast_span(const rast_target_t 
         rast_span_565(row, n, t->c16, a, t->swapped);
         return;
     }
+#ifdef LUMILANG_FULL_COLOUR
+    if (t->bpp == 4) {   /* the layer's own 32-bit buffer: an edge's one pixel is mixed here, as rast_span_put() would */
+        rast_span_words(t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * 4, n, t->color, a, t->cf == LV_COLOR_FORMAT_ARGB8888);
+        return;
+    }
+#endif
     rast_span_slow(t, x, y, n, a);
 }
 
