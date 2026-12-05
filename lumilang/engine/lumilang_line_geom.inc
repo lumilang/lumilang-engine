@@ -390,17 +390,23 @@ static void line_frame_box(line_frame_q16_t *frame, const line_draw_t *draw, int
     frame->exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT;
 }
 
+/* (*x, *y) turned clockwise by cos and sin in Q27 about (centre_x, centre_y), in the units it is given: a polygon's point
+ * and a path's (lumilang_path.inc) turn by this one rounding. */
+static void turn_about(int32_t cos_q27, int32_t sin_q27, int32_t centre_x, int32_t centre_y, int32_t *x, int32_t *y)
+{
+    int32_t dx = *x - centre_x, dy = *y - centre_y;
+    uint32_t high, low;
+    fixed_cross_wide(dx, cos_q27, dy, sin_q27, &high, &low);
+    *x = centre_x + fixed_wide_round(high, low, 27);
+    fixed_cross_wide(dx, sin_q27, -dy, cos_q27, &high, &low);
+    *y = centre_y + fixed_wide_round(high, low, 27);
+}
+
 /* Point `index` in Q16 pixels, turned about the box centre. */
 static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *frame, int index, int32_t *x, int32_t *y)
 {
     line_point_q16(draw, frame->width, frame->height, index, frame->src, frame->exact, frame->scale_x, frame->scale_y, x, y);
-    if (!frame->turned) return;
-    int32_t dx = *x - frame->centre_x, dy = *y - frame->centre_y;
-    uint32_t high, low;
-    fixed_cross_wide(dx, frame->cos_q27, dy, frame->sin_q27, &high, &low);
-    *x = frame->centre_x + fixed_wide_round(high, low, 27);
-    fixed_cross_wide(dx, frame->sin_q27, -dy, frame->cos_q27, &high, &low);
-    *y = frame->centre_y + fixed_wide_round(high, low, 27);
+    if (frame->turned) turn_about(frame->cos_q27, frame->sin_q27, frame->centre_x, frame->centre_y, x, y);
 }
 
 /* lroundf() of a Q16 value: halves away from zero. */

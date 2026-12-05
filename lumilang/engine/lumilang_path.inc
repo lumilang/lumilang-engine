@@ -9,6 +9,7 @@
 #define PATH_UNIT 8192                /* a point's steps across its view; a point lies within four views of it */
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
 #define PATH_DEPTH_MAX 5              /* a curve is halved at most five times: 32 pieces */
+#define PATH_CORNERS 4                /* a turned path's line: its box's corners, which the polygon's turn places */
 
 enum { PATH_MOVE, PATH_LINE, PATH_CUBIC, PATH_CLOSE };
 static const char PATH_LETTERS[] = "MLCZ";             /* by command: the letter `d` writes it with */
@@ -176,6 +177,24 @@ static __attribute__((noinline)) void path_keep(ctx_t *context, const void *grou
     s_paths = entry;
 }
 
+/* A turned path's line: its box's four corners as a polygon's points, so the polygon's turn, ease and drawn area serve it. @req UI-206 */
+static void path_corners(line_draw_t *line)
+{
+    static const float corners[2 * PATH_CORNERS] = { 0, 0, 100, 0, 100, 100, 0, 100 };
+    memcpy(line_src(line), corners, sizeof corners);
+    line->n = PATH_CORNERS;
+}
+
+/* The turn a path's points take about the box centre: a polygon's cos and sin in Q27 (line_turn_q27()), unturned when not. */
+typedef struct { int32_t cos_q27, sin_q27, centre_x, centre_y; bool turned; } path_turn_t;
+
+/* `pairs` points at `point` (x, y in 1/256 px) turned by `turn` about its centre, as a polygon's point turns. */
+/* @cost O(pairs) per command; pairs <= 3 */
+static void path_turn_points(const path_turn_t *turn, int32_t *point, uint8_t pairs)
+{
+    for (uint8_t pair = 0; pair < pairs; pair++, point += 2) turn_about(turn->cos_q27, turn->sin_q27, turn->centre_x, turn->centre_y, &point[0], &point[1]);
+}
+
 /* How many times a cubic of control points `control` (1/256 px) is halved for its pieces to lie within PATH_TOLERANCE. */
 static uint8_t path_depth(const int32_t *control)
 {
@@ -226,7 +245,8 @@ static void path_cubic(rast_edge_t *edges, uint32_t *count, const int32_t *contr
 /* `entry` cut into edges for a box `area` (screen px) over the rows of `clip`, every curve `less` levels coarser than
  * its tolerance asks, into `edges`, or only counted (an upper bound) when `edges` is NULL; how many. */
 /* @cost O(commands x pieces) per cut; commands <= 255, pieces <= 32 a cubic; bounded: a cubic is cut into at most 32 pieces */
-static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, uint8_t less, rast_edge_t *edges, const lv_area_t *clip)
+static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const path_turn_t *turn, uint8_t less, rast_edge_t *edges,
+                         const lv_area_t *clip)
 {
     int32_t width = area->x2 - area->x1 + 1, height = area->y2 - area->y1 + 1;
     int32_t left = area->x1 * RAST_PX, upper = area->y1 * RAST_PX;
@@ -244,6 +264,7 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, uint8
             control[at] = left + ((point[0] * width + 16) >> 5);
             control[at + 1] = upper + ((point[1] * height + 16) >> 5);
         }
+        if (turn->turned) path_turn_points(turn, control + 2, PATH_PAIRS[code]);   /* before a curve is cut: it stays smooth */
         if (code == PATH_CUBIC) {
             uint8_t depth = path_depth(control);
             depth = depth > less ? (uint8_t) (depth - less) : 0;
@@ -268,24 +289,30 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, uint8
     return count;
 }
 
-/* `entry` filled in `color` at `opa` over its box `area` (screen px), within the layer's clip: its edges through the
+/* `entry` filled in `color` at `opa` over its box `area` (screen px), turned by `line`'s turn when it is a turned path's
+ * (else NULL) and cut to `reach` (the box, or the turned box's bounds), within the layer's clip: its edges through the
  * polygon rasteriser's rows, the coverage folded by its fill rule. */
 /* @cost O(rows x (edges + w)) per draw; rows <= 40 per band, edges <= 1024, w <= 800 px; bounded: an edge row writes only the cells that edge crosses */
-static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_area_t *area, lv_color_t color, lv_opa_t opacity)
+static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_area_t *area, const line_draw_t *line, const lv_area_t *reach,
+                      lv_color_t color, lv_opa_t opacity)
 {
     rast_target_t target;
     struct rast_pend pending = { 0 };
-    if (!rast_target(layer, area, color, opacity, NULL, &target)) return;   /* nothing of it in this pass */
+    if (!rast_target(layer, reach, color, opacity, NULL, &target)) return;   /* nothing of it in this pass */
+    path_turn_t turn = { .turned = false };
+    if (line) turn.turned = line_turn_q27(line, &turn.cos_q27, &turn.sin_q27);
+    turn.centre_x = area->x1 * RAST_PX + (area->x2 - area->x1 + 1) * (RAST_PX / 2);   /* the polygon's pivot: the box centre */
+    turn.centre_y = area->y1 * RAST_PX + (area->y2 - area->y1 + 1) * (RAST_PX / 2);
     uint8_t less = 0;
-    uint32_t wanted = path_cut(entry, area, 0, NULL, &target.clip);
-    while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, ++less, NULL, &target.clip);
+    uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, &target.clip);
+    while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, &target.clip);
     if (wanted > s_raster_scratch.edge_capacity) {   /* grown to the largest path of this widget's draw, freed by rast_release */
         rast_edge_t *grown = realloc(s_raster_scratch.edges, wanted * sizeof *grown);
         if (!grown) return;   /* out of memory: not drawn */
         s_raster_scratch.edges = grown;
         s_raster_scratch.edge_capacity = wanted;
     }
-    uint32_t edges = path_cut(entry, area, less, s_raster_scratch.edges, &target.clip);
+    uint32_t edges = path_cut(entry, area, &turn, less, s_raster_scratch.edges, &target.clip);
     rast_row_t row = { .lo = target.clip.x1, .hi = target.clip.x2, .cells = target.clip.x2 - target.clip.x1 + 1,
                        .even_odd = entry->even_odd, .hard = target.whole };
     if (!edges || !rast_scratch(row.cells)) return;
