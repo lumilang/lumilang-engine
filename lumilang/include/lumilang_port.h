@@ -72,9 +72,9 @@ static inline __attribute__((format(printf, 3, 4))) void lumilang_log_with_tag(l
 #ifndef LUMILANG_TEST_COUNTERS
 #define LUMILANG_TEST_COUNTERS 1
 #endif
-/* 1: a stroke in motion may keep its shallow edges soft (lumilang_set_line_feather()); no firmware image sets it. */
-#ifndef LUMILANG_LINE_FEATHER
-#define LUMILANG_LINE_FEATHER 0
+/* 1: lumilang_set_exact_motion() can turn every coarse-while-moving cut off, for a phone's wallpaper; no firmware image sets it. */
+#ifndef LUMILANG_EXACT_MOTION
+#define LUMILANG_EXACT_MOTION 0
 #endif
 /* 1: the `cache` part (surfaces, backdrop copies, kept masks, scaled copies) is compiled in. An image whose lumilang_port_cache_policy()
  * never enables it (no external RAM) builds it out: the build sets 0 (lumilang/ports/esp-idf/lumilang/CMakeLists.txt). */

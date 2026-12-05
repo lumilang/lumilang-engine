@@ -17,7 +17,6 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
                                 lv_color_t track, lv_opa_t opacity, rast_clip_t *clip)
 {
-    IF_LINE_FEATHER(s_stroke_remap = ld->closed ? NULL : feather_remap();)
     bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
     uint8_t segs = ld->closed ? ld->n : ld->n - 1;
@@ -46,7 +45,6 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
         line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
                  track, opacity, ld->width, true, NULL);
     }
-    IF_LINE_FEATHER(s_stroke_remap = NULL;)
 }
 
 /* A closed outline of whole-pixel points, in one pass with soft edges, under its box's `clip` if any. @req UI-48 @req UI-93 */

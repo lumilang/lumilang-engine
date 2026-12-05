@@ -57,7 +57,7 @@ def part_variant(**parts):
 
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
-         epaper=None, records=None, templates=None, label_check=False, line_feather=None):
+         epaper=None, records=None, templates=None, label_check=False, exact_motion=None):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -68,7 +68,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     the worked example.
     """
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
-                                             templates=templates, line_feather=line_feather)
+                                             templates=templates, exact_motion=exact_motion)
     if label_check:
         variant += "-labels"
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
@@ -155,8 +155,8 @@ if __name__ == "__main__":
     ap.add_argument("--records", type=int, choices=(0, 1), default=None,
                     help="build render_harness-records1, the records-only build every build is, under a name of its "
                          "own; 0, the object build, is refused (lumilang.c)")
-    ap.add_argument("--line-feather", type=int, choices=(0, 1), default=None, dest="line_feather",
-                    help="build render_harness-line_feather1, an image with LUMILANG_LINE_FEATHER compiled in (UI-205); it draws as main until --line-feather AMOUNT (the phone draws at 100)")
+    ap.add_argument("--exact-motion", type=int, choices=(0, 1), default=None, dest="exact_motion",
+                    help="build render_harness-exact_motion1, which draws moving edges as at rest, as a phone's wallpaper does (UI-205)")
     ap.add_argument("--templates", type=int, choices=(0, 1), default=None,
                     help="build render_harness-templates0, an image that expands every repeat of a shapes group (0), "
                          "the oracle lumilang/test_template_break.py holds the template runs to")
@@ -167,4 +167,4 @@ if __name__ == "__main__":
     ap.add_argument("--label-check", action="store_true", help="build render_harness-labels, whose --label-check names each text's contrast and covered ink (DES-4)")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
-                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check, line_feather=a.line_feather))
+                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check, exact_motion=a.exact_motion))

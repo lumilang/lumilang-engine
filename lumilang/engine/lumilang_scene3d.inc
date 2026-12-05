@@ -2621,6 +2621,9 @@ static void s3_turned(s3_t *g)
 #if S3_MOVING_WHOLE
     const char *const *kinds;
     if (!lumilang_motion_kinds(lumilang_theme_cfg()->display, &kinds)) return;   /* a panel that snaps paints every turn final */
+#if LUMILANG_EXACT_MOTION
+    if (s_exact_motion) return;   /* every turn drawn final, as at rest */
+#endif
     uint32_t now = lv_tick_get();
     /* only a turn in progress moves: a finger's drag, or turns under S3_SETTLE_MS apart; the first is drawn final */
     g->moving = g->turned_once && (s_local_finger || now - g->turned_at < S3_SETTLE_MS);

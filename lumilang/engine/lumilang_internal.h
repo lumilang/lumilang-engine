@@ -29,12 +29,6 @@ typedef struct {
 #define VALUE_KEYS 8              /* distinct keys one value reads */
 #define LUMILANG_NAME_LENGTH 16      /* a global's key, and a set key a tap reports, NUL included */
 
-#if LUMILANG_LINE_FEATHER   /* the line feather in a statement, a field or an initialiser: no firmware image compiles any of it */
-#define IF_LINE_FEATHER(...) __VA_ARGS__
-#else
-#define IF_LINE_FEATHER(...)
-#endif
-
 #if LUMILANG_DENSITY   /* the engine reads the variable, not lumilang_density(): LUMILANG_PX sits in every layout path */
 extern int lumilang_density_d;
 #undef LUMILANG_PX
