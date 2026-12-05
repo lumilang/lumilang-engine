@@ -45,27 +45,10 @@ typedef struct {
 } rast_row_t;
 
 static bool s_rast_coarse;   /* the next fills are in motion (UI-93) */
-#if LUMILANG_LINE_FEATHER
-/* The line feather is one amount 0..100 for every open line: the coverage ramp across a stroke's edge is amount/100 px wide (100: the exact
- * one-pixel area coverage, 50: half a pixel, 0: off, the cheap motion edge). */
-#define FEATHER_FULL 100
-static uint8_t s_line_feather_amount;
-static uint8_t s_feather_map[256];       /* the coverage an edge pixel takes at an amount of 1..99 */
-static const uint8_t *s_stroke_remap;    /* the table of the stroke being drawn, NULL for every other fill */
-uint8_t lumilang_line_feather(void) { return s_line_feather_amount; }
-/* @cost O(1) per change of the amount; bounded: 256 table entries */
-void lumilang_set_line_feather(uint8_t amount)
-{
-    s_line_feather_amount = LV_MIN(amount, FEATHER_FULL);
-    for (int cover = 0; cover < 256; cover++) {
-        int mapped = 128 + (cover - 128) * FEATHER_FULL / LV_MAX(s_line_feather_amount, 1);
-        s_feather_map[cover] = (uint8_t) LV_CLAMP(0, mapped, 255);
-    }
-}
-static inline const uint8_t *feather_remap(void)   /* NULL: the coverage stays */
-{
-    return s_line_feather_amount > 0 && s_line_feather_amount < FEATHER_FULL ? s_feather_map : NULL;
-}
+#if LUMILANG_EXACT_MOTION
+static bool s_exact_motion;   /* every motion cut off: a moving edge is drawn as at rest @req UI-205 */
+void lumilang_set_exact_motion(bool exact) { s_exact_motion = exact; }
+bool lumilang_exact_motion(void) { return s_exact_motion; }
 #endif
 #define RAST_FULL 0    /* edge quality: exact coverage */
 #define RAST_WHOLE 1   /* whole pixels */
@@ -558,7 +541,6 @@ static inline __attribute__((always_inline)) void rast_span(const rast_target_t 
         if (n > 0) rast_span_plain(t, x - t->clip.x1, n, a);
         return;
     }
-    IF_LINE_FEATHER(if (s_stroke_remap) a = s_stroke_remap[a];)
     if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
     if (a <= LV_OPA_MIN || n <= 0) return;
     if (t->bpp == 2) {

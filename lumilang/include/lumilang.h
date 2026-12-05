@@ -168,10 +168,10 @@ void lumilang_redraw(void);
  * display with alpha keeps what no shape covers clear. No firmware build defines the macro. */
 void lumilang_ground_opacity_set(uint8_t opacity);
 #endif
-#if LUMILANG_LINE_FEATHER
-/* The line feather: the coverage ramp across an open line's edge is amount/100 px wide (0 off, the default; above 100 is 100), set before a document builds. */
-void lumilang_set_line_feather(uint8_t amount);
-uint8_t lumilang_line_feather(void);   /* the amount in force */
+#if LUMILANG_EXACT_MOTION
+/* true: a moving shape or turning scene draws the edges it draws at rest, never the panel's coarse ones (off by default); set before a document builds. */
+void lumilang_set_exact_motion(bool exact);
+bool lumilang_exact_motion(void);
 #endif
 /* The next frame drawn now, animations stepped first: LumiLang's frame, which the display's refresh timer runs too. */
 void lumilang_refresh_now(void);

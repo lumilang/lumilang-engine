@@ -3032,8 +3032,8 @@ static void shapes_rest_cb(lv_timer_t *t)
 static void shape_moving(shapes_t *g, uint16_t k, const shape_t *sh)
 {
     if (!sh->ld) return;
-#if LUMILANG_LINE_FEATHER
-    if (s_line_feather_amount && !sh->ld->closed) return;   /* a line at an amount draws exact edges in motion: never coarse, so no rest repaint either */
+#if LUMILANG_EXACT_MOTION
+    if (s_exact_motion) return;   /* never coarse, so no rest repaint either */
 #endif
     if (!s_shapes_frame && !s_local_finger) {
         if (g->mov) g->mov[1 + k / 32] &= ~(1u << (k % 32));
