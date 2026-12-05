@@ -156,7 +156,7 @@ if __name__ == "__main__":
                     help="build render_harness-records1, the records-only build every build is, under a name of its "
                          "own; 0, the object build, is refused (lumilang.c)")
     ap.add_argument("--line-feather", type=int, choices=(0, 1), default=None, dest="line_feather",
-                    help="build render_harness-line_feather1, an image with LUMILANG_LINE_FEATHER compiled in (UI-205); it draws as main until lumilang_set_line_feather(true)")
+                    help="build render_harness-line_feather1, an image with LUMILANG_LINE_FEATHER compiled in (UI-205); it draws as main until --line-feather AMOUNT (the phone draws at 100)")
     ap.add_argument("--templates", type=int, choices=(0, 1), default=None,
                     help="build render_harness-templates0, an image that expands every repeat of a shapes group (0), "
                          "the oracle lumilang/test_template_break.py holds the template runs to")
