@@ -98,6 +98,7 @@ LUMIV_INLINE void record_box_take(shape_st_t *record, area16_t box)
 #define KEPT_FINE 0x8000u   /* in such a `pts`: the points are two floats each (two pairs), not hundredths of a percent */
 #define KEPT_AT_MAX 0x7FFFu   /* the last pair a record's `pts` can index */
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
+#define ST_KIND_PATH 2u   /* in a group's `kinds`: it holds a turned path, whose record shape_load() marks a path */   // namecheck: ok the record kinds share ST_KIND_TEXT's prefix
 
 static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
@@ -775,6 +776,7 @@ static void record_box_paint(shape_paint_t *paint, const shape_st_t *record)
 }
 
 /* A static shape as a shape_t over a line_draw_t, for one layout or draw: `one` and `b` are the caller's. */
+/* @cost O(paths) per load; paths: the screen's path nodes, walked only for a closed line in a group holding a turned path */
 LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b)
 {
     if (g->ord[k] & ORD_DYN) return &g->dyn[g->ord[k] & ~ORD_DYN];
@@ -816,6 +818,8 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     ld->x = (line_ext_t *) &line_ext_none;
     ld->lay_w = ld->lay_h = -1;
     one->ld = ld;
+    if ((g->kinds & ST_KIND_PATH) && ld->closed && path_of(g, t->node))   /* its line is its box's corners, drawn from its path */
+        one->paint = (shape_paint_t) { .bg = t->l.fill, .bg_opa = LV_OPA_COVER, .opa = t->l.opa, .radius = SHAPE_PATH_RADIUS };
     return one;
 }
 
@@ -1447,6 +1451,7 @@ static bool shape_eval(ctx_t *c, shapes_t *g, shape_t *sh, bool all, bool dyn, c
 }
 
 /* Instance `instance` of run `shape` loaded and given its indexes in `context` (a shapes ctx). */
+/* @cost O(paths) per instance; as shape_load */
 static shape_t *run_open(ctx_t *context, const shapes_t *group, uint16_t shape, uint32_t instance, shape_t *view, shape_ld_t *line)
 {
     shape_t *placed = shape_load(group, shape, view, line);
@@ -4865,11 +4870,11 @@ static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t
 LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, const shapes_rep_t *run, uint32_t instance,
                                                             shape_t *placed, lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
 {
-    if (!placed->ld && placed->paint.radius == SHAPE_PATH_RADIUS) {
+    if (placed->paint.radius == SHAPE_PATH_RADIUS) {   /* a turned path's too: its line is its box's corners */
         held_draw(held, layer);   /* what lies under it first */
         const path_entry_t *path = path_of(group, placed->node);
-        lv_area_t box = area16_on_screen(placed->box, content);
-        if (path) path_fill(layer, path, &box, placed->paint.bg, LV_OPA_MIX2(placed->paint.bg_opa, placed->paint.opa));
+        lv_area_t box = area16_on_screen(placed->box, content), reach = placed->ld ? area16_on_screen(placed->drawn, content) : box;
+        if (path) path_fill(layer, path, &box, placed->ld, &reach, placed->paint.bg, LV_OPA_MIX2(placed->paint.bg_opa, placed->paint.opa));
         LUMILANG_COUNT(lumilang_shapes_drawn++);
         return;
     }
@@ -5630,6 +5635,26 @@ static bool shape_points_build(ctx_t *context, shapes_t *group, lumiv_t node, li
     return line->n_pt_expr;
 }
 
+/* Path `node`'s `d` read once, and the kind it is built as: turned, a polygon of its box's corners; else a box, drawn from
+ * its path. */
+/* @cost O(len) per node; as path_keep */
+static int path_kind(ctx_t *context, shapes_t *group, lumiv_t node)
+{
+    path_keep(context, group, node);
+    if (!lumiv_ok(lumiv_get(node, LUMIK_ROTATE))) return LUMIVV_BOX;
+    group->kinds |= ST_KIND_PATH;
+    return LUMIVV_POLYGON;
+}
+
+/* A turned path's line: its box's corners and its `rotate`; false, as its points read nothing. */
+/* @cost O(texts + instr) per path; as rotate_value */
+static bool path_turn_build(ctx_t *context, lumiv_t node, line_draw_t *line)
+{
+    path_corners(line);
+    build_line_rotate(context, node, line);
+    return false;
+}
+
 /* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
@@ -5638,10 +5663,8 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
         shape_text_init(c, g, node);
         return;
     }
-    if (t == LUMIVV_PATH) {
-        path_keep(c, g, node);
-        t = LUMIVV_BOX;   /* placed and painted as a box, drawn from its path */
-    }
+    bool path = t == LUMIVV_PATH;
+    if (path) t = path_kind(c, g, node);
     if (t != LUMIVV_BOX && t != LUMIVV_POLYGON && t != LUMIVV_LINE) {
         LUMILOG(W, 90, "a shapes group draws box, polygon, path, line, label and repeat; a child is not drawn");
         c->rep->ignored_props++;
@@ -5664,7 +5687,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     if (t != LUMIVV_BOX && !(sh->ld = line_draw_alloc(c, node, t == LUMIVV_POLYGON)))
         LUMILOG(W, 101, "no memory for a shape's points; it is not drawn");
     if (sh->ld) {
-        bool rereads = shape_points_build(c, g, node, sh->ld);
+        bool rereads = path ? path_turn_build(c, node, sh->ld) : shape_points_build(c, g, node, sh->ld);
         g->tick |= sh->ld->pt_expr_tick;
         sh->pts_dyn = value_reads(g->doc, lumiv_get(node, LUMIK_ROTATE)) | (rereads ? READ_STATE : 0) | (sh->ld->pt_expr_tick ? READ_TICK : 0);
         run_turn_reads(sh);

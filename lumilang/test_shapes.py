@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @req UI-59 @req UI-104 @req UI-58
+# @req UI-59 @req UI-104 @req UI-58 @req UI-206
 """A `shapes` group draws what its children draw as ordinary widgets.
 
     python3 lumilang/test_shapes.py [--keep DIR]
@@ -31,6 +31,7 @@ SCENE: a camera group (a solid with a decal and a cast shadow, a box with a box 
 what random state sequences patch it to; a tap reaches the `hit-items` target of the item it lands on, its decals and boxes
 of its own included, and no target on a polyline, a cast shadow or off the scene; the 17th shade ramp draws flat and is logged (UI-104).
 NAMES: in a component, a group's `binding` name is its own only to what is built in the group: a flag the enclosing component passes in and a label built after the group read the state key of that name.
+TURNED: a path's `rotate` draws as its outline written turned, eased with no pixel left (turned_paths()).
 COPIES: copy i of a repeat of instances reads its own `i` in a param inside its group's runs (a run's `hidden`, a label run's
 text, a derived param in points) and draws what the instances written with each copy's value draw.
 Needs `python3 lumilang/render_harness/build.py`.
@@ -756,6 +757,78 @@ def paths(tmp):
         check("a path's d holds" in run.stderr + run.stdout, f"a malformed d was not logged: {bad}")
 
 
+def turned_paths(directory):
+    """TURNED: a path's `rotate` at 0, 45, 90 and 200 draws what the same outline written pre-turned draws, curves, a hole by
+    even-odd and all; an eased turn halfway draws the fixed half turn and settles on what a fresh build of the end draws, in
+    the board's 40-line bands, so no pixel of a frame between is left; a turn of an outline that leaves its box covers it
+    there too, and one turned out past its box is not cut at the box; a repeat's `{i * 30}` turns draw as written out (UI-206)."""
+    import math
+    from displaysim import read_png
+    needle = [("M", [(50, 20)]), ("C", [(58, 20), (60, 40), (60, 50)]), ("C", [(60, 62), (56, 75), (50, 80)]),
+              ("C", [(44, 75), (40, 62), (40, 50)]), ("C", [(40, 40), (42, 20), (50, 20)]), ("Z", []),
+              ("M", [(50, 45)]), ("L", [(53, 50)]), ("L", [(50, 55)]), ("L", [(47, 50)]), ("Z", [])]
+
+    def outline(degrees, commands=needle):
+        """`commands` turned clockwise by `degrees` about the view's centre, as `d`."""
+        cos, sin = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+        turn = lambda x, y: (50 + (x - 50) * cos - (y - 50) * sin, 50 + (x - 50) * sin + (y - 50) * cos)
+        return " ".join(letter + " ".join("%.4f %.4f" % turn(x, y) for x, y in points) for letter, points in commands)
+
+    def group(kids):
+        return {"lumilang": 1, "id": "turned", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+            {"type": "shapes", "width": 160, "height": 160, "at": [50, 50], "children": kids}]}}
+
+    def path(outline_text, **extra):
+        return {"type": "path", "class": "petal", "width": 96, "height": 96, "at": [50, 50], "d": outline_text, "fill-rule": "even-odd", **extra}
+
+    def pixels(name):
+        return read_png(directory / f"{name}-colour.png")[2]
+
+    def differences(drawn_name, twin_name):
+        """The largest channel difference between two renders, and how many channels differ by more than 8."""
+        pairs = [(drawn, twin) for drawn_row, twin_row in zip(pixels(drawn_name), pixels(twin_name)) for drawn, twin in zip(drawn_row, twin_row)]
+        return max(abs(drawn - twin) for drawn, twin in pairs), sum(abs(drawn - twin) > 8 for drawn, twin in pairs)
+
+    flat = render(directory, "turned-flat", group([path(outline(0))]), {}, "colour")
+    for degrees in (0, 45, 90, 200):
+        turned = render(directory, f"turned-{degrees}", group([path(outline(0), rotate=degrees)]), {}, "colour")
+        written = render(directory, f"turned-written-{degrees}", group([path(outline(degrees))]), {}, "colour")
+        largest, past = differences(f"turned-{degrees}", f"turned-written-{degrees}")
+        # a turned point rounds to 1/256 px, a written one to 1/8192 of the view: an edge pixel's coverage may differ a little
+        check(turned is not None and written is not None and past <= 12,
+              f"a path turned {degrees} degrees drew other than its outline written turned: {past} channels past 8, largest {largest}")
+        check(degrees == 0 or turned != flat, f"a path turned {degrees} degrees drew the unturned path")
+    eased = group([path(outline(0), rotate={"$": "spin", "ease": {"timing-function": "linear", "duration": 400}})])
+    steps = [{"spin": 0}, {"spin": 90}]
+    bands = ("--partial", "--step-ms", "400")
+    render(directory, "turned-eased", eased, steps, "colour", (*bands, "--tick", "600"))
+    render(directory, "turned-fixed-45", group([path(outline(0), rotate=45)]), {}, "colour", ("--partial",))
+    largest, past = differences("turned-eased", "turned-fixed-45")
+    check(past == 0, f"an eased turn halfway drew other than the fixed 45 degree turn: {past} channels past 8, largest {largest}")
+    settled = render(directory, "turned-settled", eased, steps, "colour", (*bands, "--tick", "1200"))
+    check(settled is not None and settled == render(directory, "turned-fixed-90", group([path(outline(0), rotate=90)]), {}, "colour", ("--partial",)),
+          "an eased turn settled on other than a fresh build of its end: a frame between left pixels")
+    wide = [("M", [(-40, 45)]), ("L", [(140, 45)]), ("L", [(140, 55)]), ("L", [(-40, 55)]), ("Z", [])]   # leaves its box both sides
+    reach = group([path(outline(0, wide), rotate={"$": "spin", "ease": {"timing-function": "linear", "duration": 400}})])
+    swept = render(directory, "turned-wide", reach, [{"spin": 0}, {"spin": 45}], "colour", (*bands, "--tick", "1200"))
+    fresh = render(directory, "turned-wide-45", group([path(outline(0, wide), rotate=45)]), {}, "colour", ("--partial",))
+    check(swept is not None and swept == fresh, "a turned outline that leaves its box left pixels while it turned")
+    # a dot in the box's corner turns out past the box, within the turned box's bounds: the twin is written turned in a box
+    # twice the size whose view keeps the scale and the centre, so its clip cuts none of it
+    corner = [("M", [(90, 2)]), ("L", [(98, 2)]), ("L", [(98, 10)]), ("L", [(90, 10)]), ("Z", [])]
+    render(directory, "turned-corner", group([path(outline(0, corner), rotate=45)]), {}, "colour")
+    render(directory, "turned-corner-written", group([path(outline(45, corner), width=192, height=192, view=[-50, -50, 200, 200])]), {}, "colour")
+    largest, past = differences("turned-corner", "turned-corner-written")
+    check(past <= 4, f"a turned path was cut short of its turned box: {past} channels past 8, largest {largest}")
+    unturned = render(directory, "turned-wide-0", group([path(outline(0, wide))]), {}, "colour")
+    check(fresh != unturned, "an outline that leaves its box drew the same turned and unturned")
+    instances = [{**path(outline(0)), "width": 40, "height": 40, "at": {"x": 20 + 30 * index, "y": 50}} for index in range(3)]
+    repeated = render(directory, "turned-repeat", group([{"type": "repeat", "count": 3, "children": [
+        {**instances[0], "at": {"x": fv.calc("20 + i * 30"), "y": 50}, "rotate": fv.calc("i * 30")}]}]), {}, "colour")
+    written = render(directory, "turned-repeat-written", group([{**instance, "rotate": 30 * index} for index, instance in enumerate(instances)]), {}, "colour")
+    check(repeated is not None and repeated == written, "a repeat of turned paths drew other than its instances written out")
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -825,6 +898,7 @@ def main():
     shown_clock(tmp)
     worked_readings(tmp)
     paths(tmp)
+    turned_paths(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

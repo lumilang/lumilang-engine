@@ -1091,7 +1091,7 @@ void lumilang_raster_debug(lv_layer_t *layer, int32_t side, int variant)
             entry->even_odd = variant != 0;
             path_read(SHAPE, sizeof SHAPE - 1, view, entry, &commands, &points, &why, &at);
             lv_area_t area = { 0, 0, side - 1, side - 1 };
-            path_fill(layer, entry, &area, lv_color_hex(0x20a040), LV_OPA_80);
+            path_fill(layer, entry, &area, NULL, &area, lv_color_hex(0x20a040), LV_OPA_80);
             free(entry);
         }
     }

@@ -275,7 +275,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     if (lumiv_packed_len(pts)) return LV_MIN(lumiv_packed_len(pts), LUMILANG_POINTS_MAX_EXPANDED);
     if (lumiv_ok(pts) || closed) {
-        return lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
+        return lumiv_is_arr(pts) ? line_pt_expand_count(pts) : lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH ? PATH_CORNERS : 0;
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);

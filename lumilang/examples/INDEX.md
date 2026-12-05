@@ -38,6 +38,8 @@ this and see what it looks like".
 - `vector-path/` — a shapes group of `path` children: one Material Design outline at three sizes from one `d`
   on its `view`, a ring holed by its winding (`non-zero`) beside one holed by `even-odd`, and a star of cubics;
   the outline form every built-in icon can take.
+- `turning-path/` — a dial whose needle is a `path` turned by a bound, eased `rotate`, beside a gear `path` with a
+  hole turned the same way: curves turn as polygons do, about the centre of their box.
 - `widget_drag_surfaces/` — a slider, an arc and an X/Y pad as plain nodes, the way a panel has them; a widget's
   app lays dense tap areas over each, so one document serves both.
 - `toggle-settings/` — a settings card of native `toggle`s, on, off and
