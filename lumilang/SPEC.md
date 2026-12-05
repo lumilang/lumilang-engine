@@ -2716,7 +2716,7 @@ tools/globalsdoc.py write`. The time keys come from the panel's own clock in
 the zone Home Assistant gives it (`HA-40`). The battery keys come from the
 board's own measurement of its cell, taken once per wake before the first
 frame on e-paper; a board that measures none feeds `g.batt.present` 0 and
-the other keys show their declared defaults (`UI-125`). The system keys are
+the other keys show their declared defaults (`UI-125`). On the Android app every screen reads the phone's own battery and clock (`APP-35`). The system keys are
 the panel's own figures, read once a second and only while the document on
 the glass declares one: free internal RAM, its lowest since boot, its largest
 free block, free PSRAM, the chip's die temperature (label it "chip", not
