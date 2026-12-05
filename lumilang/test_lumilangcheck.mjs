@@ -1025,7 +1025,7 @@ function testAtBoxClassSize() {
 function testBareExpr() {
   const doc = { lumilang: 1, id: "t", root: { type: "label", text: { expr: "on ? 'On' : 'Off'" } } };   // old form on purpose: what the schema says of it
   const found = problems(fc.checkSchema, doc);
-  if (!says(found, "a bare `expr` is not computed here", "schema") || found.some((f) => f.data?.code === "required" && f.data.name === "$")) fail(`a bare expr: ${JSON.stringify(found)}`);
+  if (!says(found, "this text cannot be calculated this way", "schema") || found.some((f) => f.data?.code === "required" && f.data.name === "$")) fail(`a bare expr: ${JSON.stringify(found)}`);
 }
 
 /* @req UI-88 - a polygon takes a press where it is drawn: on, zone and drag are its own, concave and crossing rings included. */
