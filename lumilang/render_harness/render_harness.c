@@ -825,6 +825,7 @@ static void usage(void)
         "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles group; focus starts animated)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--label-check]  (OUT.labels.json beside --out: each text's contrast and covered ink; only in build.py --label-check's render_harness-labels)\n"
+        "                      [--line-feather AMOUNT]  (an open line's edge ramp, 0..100, as the phone draws lines at 100; only in build.py --line-feather 1's render_harness-line_feather1)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
@@ -1426,6 +1427,21 @@ static int parse_argument_label_check(const char *argument, int position)
     return -1;
 }
 
+/* @req UI-205 */
+/* In a build without the feather the flag is refused as an unknown one, never ignored. */
+static int parse_argument_line_feather(const char *argument, int position, int count, char **values)
+{
+#if LUMILANG_LINE_FEATHER
+    if (!strcmp(argument, "--line-feather") && position + 1 < count) {
+        lumilang_set_line_feather((uint8_t) LV_CLAMP(0, atoi(values[position + 1]), 255));
+        return position + 1;
+    }
+#else
+    (void) argument; (void) position; (void) count; (void) values;
+#endif
+    return -1;
+}
+
 /* @req CI-34 */
 static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // namecheck: ok the parse_arg_* signature
 {
@@ -1433,7 +1449,8 @@ static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // n
     if (!strcmp(a, "--pool") && i + 1 < argc) { s_pool_limit = (size_t) atol(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--heap") && i + 1 < argc) { s_heap_room = (size_t) atol(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--psram-free") && i + 1 < argc) { lumilang_cache_psram = strtoull(argv[i + 1], NULL, 10); return i + 1; }
-    return parse_argument_label_check(a, i);
+    int label_position = parse_argument_label_check(a, i);
+    return label_position >= 0 ? label_position : parse_argument_line_feather(a, i, argc, argv);
 }
 
 static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)
