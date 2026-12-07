@@ -254,6 +254,7 @@ typedef uint32_t member_t;
 typedef struct { uint16_t off, len; } slot_t;   /* len == 0xFFFF: empty */
 
 #define POOL_BLOCK_MAX (4096u >> LUMINODE_POOL_SHIFT)   /* chunks in a shared pool block */
+#define POOL_CHUNKS_MAX ((LUMINODE_MAX_POOL + 1u) >> LUMINODE_POOL_SHIFT)
 
 /* Everything a parse holds that the document does not keep. The document is
  * built in place, chunk by chunk, and nothing is copied at the end. @req CAP-6 */
@@ -371,31 +372,25 @@ static int grow(luminode_stream_t *b, void *tab, unsigned *cap, unsigned need, s
     return t != NULL;
 }
 
-/* The slot holding this span, or the empty one it would go in; NULL past a
- * short probe, so crafted collisions cost a missed dedup, not O(n^2) time. */
+/* The slot holding this span, or the empty one it goes in; never a second copy: name lookups compare pool addresses. */
 static slot_t *slot_find(const luminode_doc_t *d, slot_t *tab, unsigned nslot, const char *p, unsigned n)
 {
     unsigned at = lumim_fnv(LUMIM_FNV0, p, n) & (nslot - 1u);
-    for (unsigned probe = 0; tab[at].len != 0xFFFF; at = (at + 1u) & (nslot - 1u)) {
-        if (tab[at].len == n && !memcmp(luminode_pool_at(d, tab[at].off), p, n)) break;
-        if (++probe == 32) return NULL;
-    }
+    while (tab[at].len != 0xFFFF && (tab[at].len != n || memcmp(luminode_pool_at(d, tab[at].off), p, n)))
+        at = (at + 1u) & (nslot - 1u);
     return &tab[at];
 }
 
 static int slots_grow(luminode_stream_t *b)
 {
     unsigned n = b->nslot ? b->nslot * 2u : 64u;
-    slot_t *t;
-    if (!(t = mem(b, NULL, n * sizeof *t))) return 0;
-    memset(t, 0xFF, n * sizeof *t);
-    for (unsigned i = 0; i < b->nslot; i++) {
-        if (b->slot[i].len == 0xFFFF) continue;
-        slot_t *s = slot_find(b->doc, t, n, luminode_pool_at(b->doc, b->slot[i].off), b->slot[i].len);
-        if (s) *s = b->slot[i];
-    }
+    slot_t *table;
+    if (!(table = mem(b, NULL, n * sizeof *table))) return 0;
+    memset(table, 0xFF, n * sizeof *table);
+    for (const slot_t *old = b->slot; old < b->slot + b->nslot; old++)
+        if (old->len != 0xFFFF) *slot_find(b->doc, table, n, luminode_pool_at(b->doc, old->off), old->len) = *old;
     free(b->slot);
-    b->slot = t;
+    b->slot = table;
     b->nslot = n;
     return 1;
 }
@@ -434,29 +429,45 @@ static inline void pool_gap_keep(luminode_stream_t *b, unsigned end)
 #endif
 }
 
-/* A new pool block after the last: twice the last (256 B .. 4 KB), or what
+/* The text pool's limit, named with its count: the generic refusal says neither. */
+static int pool_full(luminode_stream_t *stream, unsigned bytes)
+{
+    lumilang_log_with_tag(LUMILANG_LOG_ERROR, "luminode", "the text pool holds %u B and %u B more pass its %u B limit", stream->doc->text_len, bytes, LUMINODE_MAX_POOL);
+    return fail(stream, LUMINODE_E_TOO_BIG);
+}
+
+/* A new block's chunks: twice the last, at most 4 KB and the room left, but never fewer than `bytes` need. */
+static unsigned block_chunks(const luminode_stream_t *stream, unsigned bytes)
+{
+    unsigned chunks = stream->blk_chunks ? stream->blk_chunks * 2u : 1u, room = POOL_CHUNKS_MAX - stream->doc->pool_chunks;
+    unsigned needed = (bytes + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT;
+    if (chunks > POOL_BLOCK_MAX) chunks = POOL_BLOCK_MAX;
+    if (chunks > room) chunks = room;
+    return chunks < needed ? needed : chunks;
+}
+
+/* A new pool block after the last: twice the last (256 B .. 4 KB, cut to the room left), or what
  * `n` needs; a first block only as long as a short whole text (#3139): a string pools in the bytes it is written in,
  * its NUL in a quote's or a delimiter's place. The last block's unused tail is padding. @req CAP-5 */
 static int pool_block(luminode_stream_t *b, unsigned n)
 {
     luminode_doc_t *d = b->doc;
-    unsigned k = d->pool_chunks, m = b->blk_chunks ? b->blk_chunks * 2u : 1u;
-    if (b->whole && k == 1) {
+    unsigned held = d->pool_chunks;
+    if (b->whole && held == 1) {
         if (!pool_widen(b)) return 0;
         if (d->text_len + n <= LUMINODE_POOL_CHUNK) return 1;
     }
-    if (m > POOL_BLOCK_MAX) m = POOL_BLOCK_MAX;
-    if (m << LUMINODE_POOL_SHIFT < n) m = (n + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT;
-    if ((k + m) << LUMINODE_POOL_SHIFT > LUMINODE_MAX_POOL + 1u) return fail(b, LUMINODE_E_TOO_BIG);
-    if (!grow(b, &d->pool, &b->pool_tab, k + m, sizeof *d->pool)) return 0;
-    if (k || n > b->whole + 1u) b->whole = 0;
-    char *block = luminode_mem_zero(1, b->whole ? b->whole + 1u : m << LUMINODE_POOL_SHIFT, true);
+    unsigned chunks = block_chunks(b, n);
+    if (held + chunks > POOL_CHUNKS_MAX) return pool_full(b, n);
+    if (!grow(b, &d->pool, &b->pool_tab, held + chunks, sizeof *d->pool)) return 0;
+    if (held || n > b->whole + 1u) b->whole = 0;
+    char *block = luminode_mem_zero(1, b->whole ? b->whole + 1u : chunks << LUMINODE_POOL_SHIFT, true);
     if (!block) return fail(b, LUMINODE_E_NOMEM);
-    for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
-    d->pool_chunks = (uint16_t) (k + m);
-    pool_gap_keep(b, k << LUMINODE_POOL_SHIFT);
-    d->text_len = (uint16_t) (k << LUMINODE_POOL_SHIFT);
-    b->blk_chunks = m;
+    for (unsigned chunk = 0; chunk < chunks; chunk++) d->pool[held + chunk] = block + (chunk << LUMINODE_POOL_SHIFT) + !chunk;
+    d->pool_chunks = (uint16_t) (held + chunks);
+    pool_gap_keep(b, held << LUMINODE_POOL_SHIFT);
+    d->text_len = (uint16_t) (held << LUMINODE_POOL_SHIFT);
+    b->blk_chunks = chunks;
     return 1;
 }
 
@@ -475,7 +486,7 @@ static int pool_place(luminode_stream_t *b, unsigned n, uint16_t *off)
     }
 #endif
     if (d->text_len + n > pool_cap(b) && !pool_block(b, n)) return 0;
-    if (d->text_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
+    if (d->text_len + n > LUMINODE_MAX_POOL) return pool_full(b, n);
     *off = d->text_len;
     d->text_len = (uint16_t) (d->text_len + n);
     b->packed += n;
@@ -488,12 +499,13 @@ static int pool_ref(luminode_stream_t *b, const char *p, unsigned n, uint16_t *o
 {
     if ((b->used + 1u) * 4u > b->nslot * 3u && !slots_grow(b)) return 0;
     slot_t *s = slot_find(b->doc, b->slot, b->nslot, p, n);
-    if (s && s->len != 0xFFFF) { *off = s->off; return 1; }
+    if (s->len != 0xFFFF) { *off = s->off; return 1; }
     if (!pool_place(b, n + 1u, off)) return 0;
     char *dst = (char *) luminode_pool_at(b->doc, *off);
     memcpy(dst, p, n);
     dst[n] = '\0';
-    if (s) { *s = (slot_t) { *off, (uint16_t) n }; b->used++; }
+    *s = (slot_t) { *off, (uint16_t) n };
+    b->used++;
     return 1;
 }
 
