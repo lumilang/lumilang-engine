@@ -1,0 +1,1 @@
+{"lumilang": 1, "id": "repeat_time_line", "root": {"type": "shapes", "width": "fill", "height": "fill", "children": [{"type": "repeat", "count": 3, "as": "r", "children": [{"type": "line", "points": [[10, "{50+r*5}"], [20, "{40+r*5}"], [30, "{50+r*5}"]]}, {"type": "line", "points": [[10, "{60+r*5}"], ["{20+sin(g.uptime)}", "{70+r*5}"]]}]}]}}
