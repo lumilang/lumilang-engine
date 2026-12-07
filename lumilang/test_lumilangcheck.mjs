@@ -41,6 +41,12 @@ function corpus() {
     if (!fs.statSync(full).isDirectory()) continue;
     for (const f of fs.readdirSync(full).sort()) if (f.endsWith(".lumi.json")) out.push([path.join(full, f), {}]);
   }
+  // @req APP-37: the Android app's settings at the phone sizes it is drawn on, in 160 dpi pixels.
+  for (const [width, height] of [[411, 731], [411, 914], [914, 411]]) {
+    const panel = { ...MANIFEST.panel, w: width, h: height, dpi: 160 };
+    const manifest = { ...MANIFEST, panel, classes: [width > height ? "landscape" : "portrait"] };
+    out.push([`${ROOT}/android/app/assets/launcher.lumi.json`, { manifest }]);
+  }
   for (const f of FIXTURES) {
     const st = f.replace(/\.lumi\.json$/, ".state.json");
     out.push([f, { manifest: MANIFEST, stateFile: fs.existsSync(st) ? st : null }]);
