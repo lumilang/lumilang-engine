@@ -1162,11 +1162,11 @@ static point_runs_t *point_runs_make(uint16_t node, const line_draw_t *line, boo
     return held;
 }
 
-/* Every entry and the references it holds. */
+/* Every entry made after `kept` (NULL: every entry) and the references it holds. */
 /* @cost O(templates x ptx) per group; as point_runs_same */
-static void point_runs_drop(point_runs_t **head)
+static void point_runs_drop(point_runs_t **head, const point_runs_t *kept)
 {
-    while (*head) {
+    while (*head != kept) {
         point_runs_t *held = *head;
         *head = held->next;
         free(held);
@@ -1202,7 +1202,7 @@ static void shapes_turn_init(shapes_t *group)
     bool needed = words > 1u + group->n_st && words < TURN_NONE, held = !needed && run_points_held(group);
     turn_cache_t *turn = needed || held ? lumilang_calloc(1, sizeof *turn + (needed ? words : 1u) * sizeof *turn->word) : NULL;
     if (!turn) {   /* a NULL after a need is counted by lumilang_mem(): the build is refused whole */
-        point_runs_drop(&s_point_runs);
+        point_runs_drop(&s_point_runs, NULL);
         return;
     }
     if (held) {
@@ -5152,7 +5152,7 @@ static void shapes_release(shapes_t *group)
 #if LUMILANG_SHADOW
     group_shadows_free(group);
 #endif
-    if (group->turn) point_runs_drop(&group->turn->runs);
+    if (group->turn) point_runs_drop(&group->turn->runs, NULL);
     free(group->turn);
     free(group->text);
     if (group->order_own) free(group->ord);
@@ -5938,6 +5938,7 @@ static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
     uint16_t from = group->n, records = group->n_st, dynamic = group->n_dyn;
     uint8_t entries = group->n_rep;   /* the run entry goes too: SHAPES_REPS_MAX counts what is kept */
     uint16_t pairs = s_kept_pair_count;
+    const point_runs_t *held = s_point_runs;
     s_build_run = (uint8_t) ((nested ? RUN_NESTED : RUN_FLAT) | group->run_count << 2);
     shapes_repeat(context, group, repeat, -1);   /* instance 0 */
     s_build_run = 0;
@@ -5963,6 +5964,7 @@ static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
     group->n_dyn = dynamic;
     group->n_rep = entries;
     s_kept_pair_count = pairs;
+    point_runs_drop(&s_point_runs, held);   /* a later instance would find them and read compiles lumis_trim() freed */
     return false;
 }
 
