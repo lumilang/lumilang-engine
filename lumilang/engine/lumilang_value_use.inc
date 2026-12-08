@@ -86,9 +86,9 @@ static bool value_lookup_text(lumiv_t node, value_result_t *out)
 static bool value_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
     const value_user_t *u = user;
-    if (s_group_width >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* the group's size, px */
+    if (s_group_width >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* the group's size in document px, as a size reads them */
         out->is_text = 0;
-        return out->number = (float) (*name == 'w' ? s_group_width : s_group_height), true;
+        return out->number = (float) (*name == 'w' ? s_group_width : s_group_height) / (float) LUMILANG_PX(1), true;
     }
     lumiv_t node = lumiv_none(), entry = lumiv_none();
     out->is_text = 0;

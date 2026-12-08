@@ -4,7 +4,7 @@
 #endif
 
 /* Names an expression resolves itself, checked before any state key. All but the last read the
- * box (a resize re-evaluates); `w` and `h` are its size in pixels, `Npx` N pixels along the axis; `progress` reads the
+ * box (a resize re-evaluates); `w` and `h` are its size in document px, `Npx` N document px along the axis; `progress` reads the
  * tick (every frame). @req UI-43 @req UI-44 @req UI-31 */
 enum { PT_VW, PT_VH, PT_MM, PT_PX, PT_PCT, PT_W, PT_H, PT_PROGRESS, PT_N_RESERVED };
 static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "px", "pct", "w", "h", "progress" };
@@ -59,9 +59,9 @@ static float reserved_name_number(int reserved, const pt_expr_lookup_ctx_t *cont
         numerator = reserved ? context->box_h : context->box_w;
         break;
     case PT_MM:  numerator = mm_milli_px(1000) * 100; break;
-    case PT_PX:  numerator = 100; break;
-    case PT_W:   return (float) context->box_w;
-    case PT_H:   return (float) context->box_h;
+    case PT_PX:  numerator = 100 * LUMILANG_PX(1); break;   /* a document px: LUMILANG_PX(1) device px at density 2 */
+    case PT_W:   return (float) context->box_w / (float) LUMILANG_PX(1);
+    case PT_H:   return (float) context->box_h / (float) LUMILANG_PX(1);
     case PT_PCT: return 1.0f;  /* `N%` is N itself, not UI-42's global n/100 */
     default:
         divisor = (int32_t) context->period_ms;
