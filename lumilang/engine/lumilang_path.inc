@@ -20,10 +20,11 @@ typedef struct path_entry {
     struct path_entry *next;
     const void *group;
     uint16_t node, commands, points;
+    int16_t top, bottom;   /* the least and greatest point y: every edge and curve of it lies between them */
     bool even_odd;
     int16_t point[];   /* 2 x points, then the commands as bytes */
 } path_entry_t;
-_Static_assert(sizeof(void *) != 4 || sizeof(path_entry_t) == 16, "a path costs 16 B, 4 B a point and 1 B a command on a 32-bit target");
+_Static_assert(sizeof(void *) != 4 || sizeof(path_entry_t) == 20, "a path costs 20 B, 4 B a point and 1 B a command on a 32-bit target");
 
 static path_entry_t *s_paths;   /* every group's paths, a list: a screen holds a few */
 
@@ -174,6 +175,11 @@ static __attribute__((noinline)) void path_keep(ctx_t *context, const void *grou
     *entry = (path_entry_t) { .next = s_paths, .group = group, .node = node.h, .commands = commands, .points = points,
                               .even_odd = lumiv_vocab(lumiv_get(node, LUMIK_FILL_RULE)) == LUMIVV_EVEN_ODD };
     path_read(text, length, view, entry, &commands, &points, &why, &at);
+    entry->top = entry->bottom = entry->point[1];
+    for (uint16_t index = 1; index < points; index++) {
+        entry->top = LV_MIN(entry->top, entry->point[2u * index + 1u]);
+        entry->bottom = LV_MAX(entry->bottom, entry->point[2u * index + 1u]);
+    }
     s_paths = entry;
 }
 
@@ -206,12 +212,26 @@ static uint8_t path_depth(const int32_t *control)
     return depth;
 }
 
+/* Whether rows `top` to `bottom` (1/256 px) miss the rows of `clip`, as path_edge() drops an edge. */
+static inline bool path_rows_miss(int32_t top, int32_t bottom, const lv_area_t *clip)
+{
+    return (bottom + RAST_PX - 1) >> RAST_FX <= clip->y1 || top >> RAST_FX > clip->y2;
+}
+
+/* Whether a cubic of control points `control` (1/256 px) misses the rows of `clip`: it keeps to their hull. */
+static bool path_hull_misses(const int32_t *control, const lv_area_t *clip)
+{
+    int32_t top = LV_MIN(LV_MIN(control[1], control[3]), LV_MIN(control[5], control[7]));
+    int32_t bottom = LV_MAX(LV_MAX(control[1], control[3]), LV_MAX(control[5], control[7]));
+    return path_rows_miss(top, bottom, clip);
+}
+
 /* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into `edges` at *count,
  * or only counted when `edges` is NULL; none when it is level or its rows miss the clip's. */
 static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y0, int32_t x1, int32_t y1, const lv_area_t *clip)
 {
     int32_t top = LV_MIN(y0, y1), bottom = LV_MAX(y0, y1);
-    if (top == bottom || (bottom + RAST_PX - 1) >> RAST_FX <= clip->y1 || top >> RAST_FX > clip->y2) return;
+    if (top == bottom || path_rows_miss(top, bottom, clip)) return;
     if (edges) {
         if (*count >= s_raster_scratch.edge_capacity) return;
         rast_edge_init(&edges[*count], (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
@@ -268,8 +288,8 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
         if (code == PATH_CUBIC) {
             uint8_t depth = path_depth(control);
             depth = depth > less ? (uint8_t) (depth - less) : 0;
-            if (edges) path_cubic(edges, &count, control, depth, clip);
-            else count += 1u << depth;
+            if (!edges) count += 1u << depth;   /* counted whole, so `less` does not change with the band */
+            else if (!path_hull_misses(control, clip)) path_cubic(edges, &count, control, depth, clip);
             x = control[6];
             y = control[7];
             open = true;   /* a segment after a Z opens a contour at the last start */
@@ -303,6 +323,10 @@ static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_are
     if (line) turn.turned = line_turn_q27(line, &turn.cos_q27, &turn.sin_q27);
     turn.centre_x = area->x1 * RAST_PX + (area->x2 - area->x1 + 1) * (RAST_PX / 2);   /* the polygon's pivot: the box centre */
     turn.centre_y = area->y1 * RAST_PX + (area->y2 - area->y1 + 1) * (RAST_PX / 2);
+    if (!turn.turned) {   /* a path with no row in this band: no edge to cut */
+        int32_t height = area->y2 - area->y1 + 1, upper = area->y1 * RAST_PX;
+        if (path_rows_miss(upper + ((entry->top * height + 16) >> 5), upper + ((entry->bottom * height + 16) >> 5), &target.clip)) return;
+    }
     uint8_t less = 0;
     uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, &target.clip);
     while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, &target.clip);

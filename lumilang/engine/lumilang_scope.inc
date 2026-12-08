@@ -420,27 +420,33 @@ static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *
 }
 
 /* Style `ref` names in scope `s`: its component's own first, then the document's `styles`. @req UI-69 */
-/* A `classes` object's names hashed by their pooled span, so a lookup costs the same wherever the class stands (#1647).
- * A few objects are kept, each for the parse it was built from; one of under 32 classes is walked. @req UI-8 */
+/* A `classes` object's names hashed by their bytes, so a lookup costs the same wherever the class stands (#1647), for a
+ * name written out and one a value computes alike. A few objects are kept, each for the parse it was built from; one of
+ * under 32 classes is walked. @req UI-8 */
 #define CLS_IX_N   4
 #define CLS_IX_MIN 32
 typedef struct { uint32_t serial; uint16_t obj, mask; uint16_t *slot; } cls_ix_t;   /* slot: 1 + the name's unknown[] entry */
 static cls_ix_t s_cls_ix[CLS_IX_N];
 static uint8_t s_cls_ix_next;
 
-/* A pool offset, not an address: the probe count then follows the document, not where the heap put it (#1710). */
-static uint32_t off_hash(uint16_t off) { return (uint32_t) off * 2654435761u; }
-
-/* The first member of `obj` named by the pool string at `off`, as lumiv_get_ref() walks to it: 0 when none. A slot names
- * the member's unknown[] entry, which holds its name's offset and its node: a probe is one compare, so its cost no longer
- * follows where the names sit in the pool. */
-/* @cost O(1) per call; bounded: one probe run, the index is at most half full */
-static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_t off)
+/* A name's bytes (FNV-1a), not an address: the probe count follows the document, not where the heap put it (#1710). */
+/* @cost O(len) per call; len = a class name's, under 48 B */
+static uint32_t name_hash(const char *name, unsigned length)
 {
-    for (uint32_t h = off_hash(off) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
+    uint32_t hash = 2166136261u;
+    for (unsigned at = 0; at < length; at++) hash = (hash ^ (uint8_t) name[at]) * 16777619u;
+    return hash;
+}
+
+/* The first member of the indexed object named `name`, as lumiv_get_name() walks to it: 0 when none. A slot names the
+ * member's unknown[] entry, which holds its name's span and its node. */
+/* @cost O(len) per call; bounded: one probe run, the index is at most half full */
+static uint16_t class_index_find(const cls_ix_t *index, const luminode_doc_t *document, const char *name, unsigned length)
+{
+    for (uint32_t slot = name_hash(name, length) >> 16 & index->mask; index->slot[slot]; slot = (slot + 1u) & index->mask) {
         LUMILANG_COUNT(s_name_probes++);
-        const luminode_unknown_t *u = &d->unknown[ix->slot[h] - 1u];
-        if (u->off == off) return u->node;
+        const luminode_unknown_t *entry = &document->unknown[index->slot[slot] - 1u];
+        if (entry->len == length && !memcmp(luminode_pool_at(document, entry->off), name, length)) return entry->node;
     }
     return 0;
 }
@@ -465,10 +471,12 @@ static void cls_ix_fill(cls_ix_t *ix, lumiv_t obj)
     const luminode_unknown_t *u = cls_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         while (u < end && u->node < k) u++;
-        if (u == end || u->node != k || luminode_key(obj.d, k) != LUMIK_UNKNOWN || cls_ix_find(ix, obj.d, u->off)) continue;   /* a later duplicate: the walk stops at the first */
-        uint32_t h = off_hash(u->off) >> 16 & ix->mask;
-        while (ix->slot[h]) h = (h + 1u) & ix->mask;
-        ix->slot[h] = (uint16_t) (u - obj.d->unknown + 1);
+        if (u == end || u->node != k || luminode_key(obj.d, k) != LUMIK_UNKNOWN) continue;
+        const char *name = luminode_pool_at(obj.d, u->off);
+        if (class_index_find(ix, obj.d, name, u->len)) continue;   /* a later duplicate: the walk stops at the first */
+        uint32_t slot = name_hash(name, u->len) >> 16 & ix->mask;
+        while (ix->slot[slot]) slot = (slot + 1u) & ix->mask;
+        ix->slot[slot] = (uint16_t) (u - obj.d->unknown + 1);
     }
 }
 
@@ -489,20 +497,38 @@ static const cls_ix_t *cls_ix_of(lumiv_t obj)
     return slot;
 }
 
-/* lumiv_get_ref() for a `classes` object: the index holds its members not named like a format key, the first of each
- * name, so a name it misses is walked for as lumiv_get_ref() does. */
-/* @cost O(1) per lookup; bounded: indexed (#1682), a miss walks a small table (< CLS_IX_MIN) */
-static lumiv_t class_get(lumiv_t obj, lumiv_t name)
+/* `table`'s index; most lookups are into the table the one before used. */
+/* @cost O(1) per call; bounded: cls_ix_of builds an index once a document, then finds it in a 4-slot cache */
+static const cls_ix_t *class_index_last(lumiv_t table)
 {
-    static const cls_ix_t *last;   /* most lookups are into the table the one before used */
-    if (!lumiv_ok(obj) || name.d != obj.d) return lumiv_get_ref(obj, name);
-    const cls_ix_t *ix = last && last->obj == obj.h && last->serial == obj.d->serial ? last : (last = cls_ix_of(obj));
-    if (!ix->slot) return lumiv_get_ref(obj, name);
-    /* A pooled name's payload is its pool offset; a vocabulary word's is its id, so lumiv_get_ref() walks for its bytes. */
-    const luminode_t *n = luminode_at(name.d, name.h);
-    bool pooled = lumiv_span(name, NULL) && (luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMINODE_STRING_WORD;
-    uint16_t k = pooled && !(luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED) ? cls_ix_find(ix, obj.d, n->pl) : 0;
-    return k ? lumiv_in(obj, k) : lumiv_get_ref(obj, name);
+    static const cls_ix_t *last;
+    return last && last->obj == table.h && last->serial == table.d->serial ? last : (last = cls_ix_of(table));
+}
+
+/* lumiv_get_name() for a `classes` object, through its index, for a name written out or one a value computed: the index
+ * holds every member not named like a format key, so only such a name is walked for when it misses. */
+/* @cost O(len) per lookup; bounded: indexed (#1682), a miss walks a small table (< CLS_IX_MIN) or for a format key's name */
+static lumiv_t class_get_text(lumiv_t table, const char *name, unsigned length)
+{
+    if (!lumiv_ok(table) || luminode_type(table.d, table.h) != LUMIN_OBJECT) return lumiv_none();
+    const cls_ix_t *index = class_index_last(table);
+    uint16_t member = index->slot ? class_index_find(index, table.d, name, length) : 0;
+    if (member) return lumiv_in(table, member);
+    if (index->slot && lumilang_key_id(name, length) == LUMIK_UNKNOWN) return lumiv_none();
+    LUMILANG_COUNT(s_name_probes += lumiv_len(table));
+    return lumiv_get_name(table, name, length);
+}
+
+/* lumiv_get_ref() for a `classes` object: a vocabulary word (its payload is its id) and an escaped string (its span is its
+ * raw text) are walked for as lumiv_get_ref() does, and so is any name in a small table, where that walk is cheaper. */
+/* @cost O(len) per lookup; as class_get_text */
+static lumiv_t class_get(lumiv_t table, lumiv_t name)
+{
+    unsigned length = 0;
+    const char *text = lumiv_span(name, &length);
+    bool plain = lumiv_ok(table) && name.d == table.d && text && (luminode_mt(luminode_at(name.d, name.h)) & LUMINODE_TYPE_MASK) != LUMINODE_STRING_WORD
+                 && !(luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED);
+    return plain && class_index_last(table)->slot ? class_get_text(table, text, length) : lumiv_get_ref(table, name);
 }
 
 /* @cost O(1) per lookup; bounded: class_get is indexed */
@@ -1585,8 +1611,8 @@ static lumiv_t class_by_name(const ctx_t *c, lumiv_t v, const char *nm, unsigned
 {
     const lumilang_scopes_t *t = c->scopes;
     uint16_t s = v.s < t->n ? lumis_owner(t->s, v.s) : 0;
-    lumiv_t own = s && t->s[s].classes ? lumiv_get_name(lumiv_of(v.d, t->s[s].classes), nm, len) : lumiv_none();
-    return lumiv_ok(own) ? own : lumiv_get_name(c->styles, nm, len);
+    lumiv_t own = s && t->s[s].classes ? class_get_text(lumiv_of(v.d, t->s[s].classes), nm, len) : lumiv_none();
+    return lumiv_ok(own) ? own : class_get_text(c->styles, nm, len);
 }
 
 /* A literal, or a {"$": key} binding or a value string of one key (binding_key()); a "." key reads the `each` item, and
