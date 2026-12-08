@@ -43,6 +43,7 @@ onto something else.
 | `icons` | optional | Where an icon name resolves from: `provider`, `pushed` (§5, Icons come from somewhere). |
 | `root` | required | The node tree. |
 | `on` | optional | Document-level actions: `swipe` (§7). |
+| `script` | optional | MicroPython the panel runs beside the document, on a panel that announces `python` (§7, `PLG-102`). |
 
 Documents are self-contained: a device caches one and renders it with no
 server present (`DEV-6`).
@@ -2151,6 +2152,30 @@ with anything its writes start.
 
 Logic that needs more, such as an action when a time or a value is reached or a countdown that rings,
 belongs in the document's `script` (`PLG-102`) or a Python app (`PLG-103`).
+
+A script runs only when something calls it, so a script at rest costs the panel nothing (`PLG-182`).
+`lumilang.on(verb, fn)` calls `fn()` when a tap's emit fires. `lumilang.every(ms, fn)` calls `fn()` each time `ms` has
+passed, at most 8 timers; the panel sleeps until the earliest is due, and a period under 33 ms is raised to 33 ms
+and logged. `lumilang.on_frame(fn)` calls `fn(ms)` once before each frame the panel draws, `ms` being the time since the
+frame before (0 the first time). It is one handler: a second call replaces it and `lumilang.on_frame(None)` removes it.
+It runs at the rate the screen really draws, never while nothing is drawn or the screen is hidden. Registering it
+draws one frame, and a frame whose handler changes a key draws the next, so an animation runs while it moves and
+stops when it stops changing anything. After a pause `ms` is long: a step that integrates it should cap it. Only a
+document's script has `on_frame`; a Python app has the rest.
+
+```python
+import lumilang
+
+x = 0
+
+def step(ms):
+    global x
+    if x < 100:
+        x = min(100, x + ms * 0.05)   # 50 units a second, at any frame rate
+        lumilang.set(x=x)
+
+lumilang.on_frame(step)
+```
 
 ### A touch area may be a shape (`UI-88`)
 

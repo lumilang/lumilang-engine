@@ -609,6 +609,9 @@ static void refresh_frame_cb(lv_timer_t *timer)
     lv_display_t *display = lv_timer_get_user_data(timer);
     LUMILANG_FRAME_STAMP(LUMILANG_FRAME_BEGIN, 0, NULL);
     lv_timer_pause(timer);
+#if PANEL_PYTHON
+    if (s_python_hook) s_python_hook(PYTHON_FRAME, NULL);   /* its writes land in this frame and owe the next @req PLG-182 */
+#endif
     lv_refr_set_disp_refreshing(display);
     if (lv_display_send_event(display, LV_EVENT_REFR_START, NULL) == LV_RESULT_INVALID) return;
     if (!tree_frame_records(display)) tree_refr_ground(display);

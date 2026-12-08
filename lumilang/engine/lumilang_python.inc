@@ -77,17 +77,33 @@ static uint32_t python_now(void)
 
 static const cap_python_host_t PYTHON_HOST = { python_get, python_set, python_redraw, python_emit, python_now };
 
-static void python_tick(lv_timer_t *timer)
+/* The script's timer set to sleep until the earliest every() is due, and a new on_frame() given a frame. @req PLG-182 */
+static void python_aim(void)
 {
-    if (!cap_python_tick(lv_tick_get())) lv_timer_pause(timer);
+    uint32_t now = lv_tick_get(), wait = 0;
+    bool frame = false;
+    if (!cap_python_due(now, &wait, &frame)) {
+        lv_timer_pause(s_python_timer);
+    } else {
+        lv_timer_set_period(s_python_timer, wait);
+        lv_timer_reset(s_python_timer);
+        lv_timer_resume(s_python_timer);
+    }
+    if (frame) surface_frame_request();
 }
 
-/* The frame timer runs while the script does; its first tick pauses it when there is no every(). */
+static void python_tick(lv_timer_t *timer)
+{
+    (void) timer;
+    cap_python_tick(lv_tick_get());
+    python_aim();
+}
+
+/* After every call into the script. */
 static void python_arm(void)
 {
-    if (!cap_python_running()) return;
-    if (!s_python_timer) s_python_timer = lv_timer_create(python_tick, CAP_PYTHON_FRAME_MS, NULL);
-    lv_timer_resume(s_python_timer);
+    if (!s_python_timer) s_python_timer = lv_timer_create(python_tick, 0, NULL);
+    python_aim();
 }
 
 static void python_stop(void)
@@ -130,7 +146,9 @@ static void python_event(python_event_t event, const char *verb)
 {
     if (event == PYTHON_STOP) python_stop();
     else if (event == PYTHON_START) python_start_pending();
-    else python_verb(verb);
+    else if (event == PYTHON_FRAME) {
+        if (cap_python_frame(lv_tick_get())) python_arm();
+    } else python_verb(verb);
 }
 
 #if PANEL_DEV_PYTHON || PANEL_PYTHON_SESSION
@@ -191,7 +209,7 @@ static bool python_dev_load(const char *document, const char *state, char *why, 
     free(before);
     free(before_state);
 #if PANEL_PYTHON_SESSION
-    python_arm();   /* the load stopped the frame timer an app runs on */
+    python_arm();   /* the load stopped the timer an app runs on */
 #endif
     return strict;
 }
