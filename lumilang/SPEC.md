@@ -736,14 +736,16 @@ that spot blends twice; a translucent polyline reads best with few, long segment
   "points": [[50, 0], [50, 100]] }
 ```
 
-**`points` is 2 to 16 positions (Coordinates, above) of the shape's own
+**`points` is 2 to 256 positions (Coordinates, above) of the shape's own
 box as laid out** once every `repeat` block is expanded — never a device pixel,
 so a document still never states where on the *panel* anything is (§3's "no
 coordinates" rule holds for a shape's own box exactly as it holds for
 everything else's position). A line and a polygon are leaves: they host no
 children, so their box takes pixels, millimetres, `fill` or a percentage but
 never `hug`. Points, like `needle` and `ticks`, are placed once the box is
-laid out and again whenever its size changes.
+laid out and again whenever its size changes. A `repeat` block's `count` is a literal, so a
+shape's point count is known before a panel sees it: `lumilangcheck` refuses one past 256, and a panel sent one
+anyway draws none of it and logs F239 (its id, its count and 256), never a cut outline.
 
 A `polygon` takes the same `points`, at least three, joins the last back to
 the first and fills; it strokes that closed outline only when its class
@@ -1097,7 +1099,7 @@ same colour depth. A node that states none draws as before and costs nothing.
 side, so a radius of half is a disc or a pill); a `line` of two points and a `needle` cast the capsule their stroke draws; a
 `polygon` casts the convex hull of its points (a concave outline's shadow is its hull's, said once). Shapes in a `shapes`
 group cast from the group's classes, at most six different shadows to a group, the rest named and not drawn. A `line` of more
-than two points and `ticks` cast none, and lumilangcheck refuses them; a label's, arc's, image's or scale's shadow is its box's,
+than two points, a `polygon` of more than 16 and `ticks` cast none, and lumilangcheck refuses them; a label's, arc's, image's or scale's shadow is its box's,
 not its glyphs' or outline's. A box or capsule whose shadow would pass 11000 px a side, and an outline on a node past
 4096 px, cast none, said once (F231). The shadow is never drawn under the node's own pixels, so a translucent node over its own
 shadow shows the page, as in CSS, and it is clipped to the node's parent like every child: leave the room in the parent.

@@ -2138,6 +2138,7 @@ lumilang_guard_t lumilang_guard(void)
     lumilang_guard_t guard = s_guard;
     guard.duplicate_keys = __atomic_load_n(&luminode_duplicates_refused, __ATOMIC_RELAXED);
     guard.numbers_held = __atomic_load_n(&s_numbers_held, __ATOMIC_RELAXED);
+    guard.outlines_refused = __atomic_load_n(&s_outlines_refused, __ATOMIC_RELAXED);
     return guard;
 }
 

@@ -10,7 +10,7 @@
 #define RAST_FX 8                       /* x in 1/256 px */
 #define RAST_PX (1 << RAST_FX)
 #define RAST_ONE (RAST_PX * RAST_PX)    /* a whole pixel's area */
-#define RAST_MAX_POINTS LV_MAX(LUMILANG_LINE_MAX_POINTS, 18)   /* a polygon's, or a stroke's outline */
+#define RAST_MAX_POINTS LV_MAX(LUMILANG_LINE_MAX_POINTS, 18)   /* a fill's points its frame holds; past them, the unit's scratch */   // namecheck: ok RAST_ is the rasteriser's existing prefix
 #define RAST_TOUCH 48                   /* cells a row notes; past that it is read cell by cell */
 
 typedef struct { int32_t x, y; } rast_pt_t;   /* 1/256 px */
@@ -96,15 +96,36 @@ static void line_fill_clip_free(rast_clip_t *clip)
     lv_free(clip->buf);
 }
 
-/* One draw unit's scratch: the row cells of a fill and the edge room of a path's cut. A draw unit is a thread, so each owns
- * its own, freed when its widget's draw ends (rast_release): two units never share a byte, and none holds any between draws. @req UI-181 */
+/* One draw unit's scratch: the row cells of a fill, and the edges of a path's cut or of an outline past RAST_MAX_POINTS
+ * with that outline's points (line_fill()). A draw unit is a thread, so each owns its own, freed when its widget's draw
+ * ends (rast_release): two units never share a byte, and none holds any between draws. @req UI-181 */
 typedef struct {
     int32_t *cells;
     int32_t cell_capacity;
-    rast_edge_t *edges;
-    uint32_t edge_capacity;
+    uint32_t edge_bytes;
+    void *edges;
+    const line_draw_t *refused_line;   /* the outline whose fill line_fill() found no memory for */
 } raster_scratch_t;
 static __thread raster_scratch_t s_raster_scratch;
+
+/* The edge scratch grown to `size` bytes, the largest of this widget's draw; NULL out of memory. */
+static void *raster_edges(uint32_t size)
+{
+    if (size <= s_raster_scratch.edge_bytes) return s_raster_scratch.edges;
+    void *grown = realloc(s_raster_scratch.edges, size);
+    if (!grown) return NULL;
+    s_raster_scratch.edges = grown;
+    s_raster_scratch.edge_bytes = size;
+    return grown;
+}
+
+/* Whether edge `edge` is one `snap` marks. A mask holds the first SNAP_POINTS_MAX edges; an outline past them gets none
+ * (shape_poly_n()), so the modulo, free in a shift, never reads another edge's bit. */
+#define SNAP_POINTS_MAX 32u
+static inline bool edge_snapped(uint32_t snap, unsigned edge)
+{
+    return snap >> (edge % SNAP_POINTS_MAX) & 1u;
+}
 
 /* `run`: a convex outline's run this cell widens, else NULL and the cell is noted in the list. */
 static inline __attribute__((always_inline)) void rast_put_in(rast_row_t *r, int32_t x, int32_t v, int32_t *run)
@@ -677,11 +698,11 @@ static void rast_release(void)
 
 /* Whether a polygon's inside sums negative: entering edges carry the inside's sign. `narrow`: its points lie close
  * enough (rast_narrow()) that each term is two products under 2^30 in int32. */
-/* @cost O(pts) per fill; pts <= 32 */
-static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n, bool narrow)
+/* @cost O(pts) per fill; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static int8_t rast_inside_sign(const rast_pt_t *pt, unsigned n, bool narrow)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     uint32_t high = 0, low = 0;   /* twice the signed area about pt[0]: n - 2 terms under 2^41 each */
-    for (uint8_t corner = 1; corner + 1 < n; corner++) {
+    for (unsigned corner = 1; corner + 1 < n; corner++) {
         int32_t px = pt[corner].x - pt[0].x, py = pt[corner].y - pt[0].y, qx = pt[corner + 1].x - pt[0].x, qy = pt[corner + 1].y - pt[0].y;
         uint32_t term_high, term_low;
         if (narrow) {
@@ -696,12 +717,12 @@ static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n, bool narrow)
 }
 
 /* Whether every turn of the outline goes the same way: then a row meets it in one span. `narrow` as rast_inside_sign's. */
-/* @cost O(pts) per fill; pts <= 32 */
-static bool rast_convex(const rast_pt_t *pt, uint8_t n, bool narrow)
+/* @cost O(pts) per fill; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static bool rast_convex(const rast_pt_t *pt, unsigned n, bool narrow)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     int turned = 0;
-    for (uint8_t i = 0; i < n; i++) {
-        rast_pt_t a = pt[i], b = pt[(i + 1) % n], c = pt[(i + 2) % n];
+    for (unsigned corner = 0; corner < n; corner++) {
+        rast_pt_t a = pt[corner], b = pt[(corner + 1) % n], c = pt[(corner + 2) % n];   // namecheck: ok names as before; the line only widens a point count past 255
         int32_t cross = narrow ? (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) : 0;
         int turn = narrow ? (cross > 0) - (cross < 0) : fixed_cross_sign(b.x - a.x, c.y - b.y, b.y - a.y, c.x - b.x);
         if (!turn) continue;
@@ -897,19 +918,19 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 
 /* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. Out of rast_fill() on
  * an esp32s3, whose frame holds the edges; a path's edges come through here too (lumilang_path.inc). */
-/* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint16_t ne, int8_t in)
+/* @cost O(rows x (edges + w)) per draw; rows <= 40 per band, edges <= LUMILANG_POINTS_MAX_EXPANDED or LUMILANG_PATH_EDGES_MAX, w <= 800; bounded: an edge row writes only the cells that edge crosses */
+static RAST_OWN_FRAME void raster_rows(rast_row_t *row, rast_target_t *target, rast_edge_t *edges, const rast_edge_t *end, int8_t in)
 {
-    bool plain = rast_plain(t);
-    for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
-        if (plain) rast_row_at(t, y);
-        r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
-        r->t1 = r->run[0][1] = r->run[1][1] = -1;
-        r->nt = 0;
-        for (uint16_t edge = 0; edge < ne; edge++)
-            if (y >= e[edge].row0 && y < e[edge].row1) rast_edge_at(r, &e[edge], y, in);
-        if (r->runs && (r->run[0][1] >= 0 || r->run[1][1] >= 0)) rast_flush_runs(r, t, y);
-        else if (r->t1 >= 0) rast_flush_row(r, t, y);
+    bool plain = rast_plain(target);
+    for (int32_t y = target->clip.y1; y <= target->clip.y2; y++) {
+        if (plain) rast_row_at(target, y);
+        row->t0 = row->run[0][0] = row->run[1][0] = INT32_MAX;
+        row->t1 = row->run[0][1] = row->run[1][1] = -1;
+        row->nt = 0;
+        for (rast_edge_t *edge = edges; edge < end; edge++)
+            if (y >= edge->row0 && y < edge->row1) rast_edge_at(row, edge, y, in);
+        if (row->runs && (row->run[0][1] >= 0 || row->run[1][1] >= 0)) rast_flush_runs(row, target, y);
+        else if (row->t1 >= 0) rast_flush_row(row, target, y);
     }
 }
 
@@ -953,17 +974,21 @@ static void rast_span_cheap(const rast_target_t *t, int32_t xl, int32_t xr, bool
 }
 
 typedef struct { int32_t x, rem, dq, dr, dy, y0, y1; int8_t d; bool hard; } rast_whole_edge_t;
+/* Bytes rast_fill_whole() takes a point: an edge, a crossing and an active entry, in that order in one block. */
+#define RASTER_WHOLE_POINT_BYTES (sizeof(rast_whole_edge_t) + sizeof(rast_cross_t) + sizeof(uint16_t))
+_Static_assert(sizeof(rast_whole_edge_t) % _Alignof(rast_cross_t) == 0 && sizeof(rast_cross_t) % _Alignof(uint16_t) == 0,
+               "rast_fill_whole()'s edges, crossings and active list share one block, in that order");
 
 /* `pt`'s edges that cross a row of the clip, in outline order, stepped down the pixel centres from its first row:
  * x = p.x + floor(dx (yc - p.y) / dy); how many. */
-/* @cost O(pts) per fill; pts <= 32 */
-static uint8_t rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap, rast_whole_edge_t *e)
+/* @cost O(pts) per fill; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static unsigned rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, unsigned n, uint32_t snap, rast_whole_edge_t *e)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    uint8_t live = 0;
-    for (uint8_t i = 0; i < n; i++) {
-        rast_pt_t p = pt[i], q = pt[(i + 1) % n];
+    unsigned live = 0;
+    for (unsigned corner = 0; corner < n; corner++) {
+        rast_pt_t p = pt[corner], q = pt[(corner + 1) % n];   // namecheck: ok names as before; the line only widens a point count past 255
         rast_whole_edge_t *edge = &e[live];
-        edge->hard = (snap >> i) & 1u;
+        edge->hard = edge_snapped(snap, corner);
         edge->d = p.y < q.y ? 1 : -1;
         if (edge->d < 0) { rast_pt_t s = p; p = q; q = s; }
         int32_t first = rast_floordiv32(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
@@ -989,15 +1014,15 @@ static uint8_t rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uin
 }
 
 /* The edges of `e` crossing row y into `act`, in their order; the next row where that changes. */
-/* @cost O(pts) per call; pts <= 32 */
-static int32_t rast_whole_active(const rast_whole_edge_t *e, uint8_t n, int32_t y, uint8_t *active, uint8_t *active_count)
+/* @cost O(pts) per call; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static int32_t rast_whole_active(const rast_whole_edge_t *e, unsigned n, int32_t y, uint16_t *active, uint16_t *active_count)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     int32_t change = INT32_MAX;
     *active_count = 0;
-    for (uint8_t edge_index = 0; edge_index < n; edge_index++) {
+    for (unsigned edge_index = 0; edge_index < n; edge_index++) {
         if (y < e[edge_index].y0) change = LV_MIN(change, e[edge_index].y0);
         else if (y < e[edge_index].y1) {
-            active[(*active_count)++] = edge_index;
+            active[(*active_count)++] = (uint16_t) edge_index;
             change = LV_MIN(change, e[edge_index].y1);
         }
     }
@@ -1005,76 +1030,79 @@ static int32_t rast_whole_active(const rast_whole_edge_t *e, uint8_t n, int32_t 
 }
 
 /* Row y's crossings at its pixel centres into `c`, sorted, each with its edge's direction; how many. */
-/* @cost O(pts^2) per row; pts <= 32, an insertion sort */
-static uint8_t rast_whole_row(rast_whole_edge_t *e, const uint8_t *active, uint8_t active_count, rast_cross_t *c)
+/* @cost O(crossings^2) per row; crossings <= pts <= LUMILANG_POINTS_MAX_EXPANDED, an insertion sort */
+static unsigned rast_whole_row(rast_whole_edge_t *e, const uint16_t *active, unsigned active_count, rast_cross_t *c)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    uint8_t m = 0;
-    for (uint8_t rank = 0; rank < active_count; rank++) {   /* top in, bottom out; in outline order, as the crossings sort stably */
+    unsigned crossings = 0;
+    for (unsigned rank = 0; rank < active_count; rank++) {   /* top in, bottom out; in outline order, as the crossings sort stably */
         rast_whole_edge_t *edge = &e[active[rank]];
         int32_t x = edge->x;
         edge->x += edge->dq;
         edge->rem += edge->dr;
         if (edge->rem >= edge->dy) { edge->x++; edge->rem -= edge->dy; }
-        uint8_t k = m++;
-        while (k > 0 && c[k - 1].x > x) { c[k] = c[k - 1]; k--; }
-        c[k] = (rast_cross_t) { x, edge->d, edge->hard };
+        unsigned slot = crossings++;
+        while (slot > 0 && c[slot - 1].x > x) { c[slot] = c[slot - 1]; slot--; }
+        c[slot] = (rast_cross_t) { x, edge->d, edge->hard };
     }
-    return m;
+    return crossings;
 }
 
 /* @req UI-96. `pt` on a 1-bit panel: a pixel is ink when its centre is inside (nonzero winding). Ties: a centre on a
  * top or left edge is in, on a bottom or right edge out, so two polygons sharing an edge neither overlap nor gap. */
-/* @cost O(rows x pts^2) per draw; rows <= 40 per band, pts <= 32, insertion sort of a row's crossings */
-static RAST_OWN_FRAME void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap)
+/* @cost O(rows x (pts + crossings^2)) per draw; rows <= 40 per band, pts <= LUMILANG_POINTS_MAX_EXPANDED, insertion sort of a row's crossings */
+static RAST_OWN_FRAME void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt, unsigned n, uint32_t snap)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    rast_whole_edge_t e[RAST_MAX_POINTS];
-    uint8_t live = rast_whole_edges(t, pt, n, snap, e), active[RAST_MAX_POINTS], active_count = 0;
+    _Alignas(rast_whole_edge_t) char near[RAST_MAX_POINTS * RASTER_WHOLE_POINT_BYTES];
+    rast_whole_edge_t *edges = n > RAST_MAX_POINTS ? raster_edges(n * (uint32_t) RASTER_WHOLE_POINT_BYTES) : (void *) near;
+    if (!edges) return;   /* only a caller that reserved nothing: line_fill() reserves a long outline's */
+    rast_cross_t *row_crossings = (rast_cross_t *) (edges + n);
+    uint16_t *active = (uint16_t *) (row_crossings + n), active_count = 0;
+    unsigned live = rast_whole_edges(t, pt, n, snap, edges);
     bool plain = rast_plain(t);
-    rast_cross_t c[RAST_MAX_POINTS];
     int32_t change = INT32_MIN;   /* the row where the edges crossing a row next change */
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
         if (plain) rast_row_at(t, y);
-        if (y >= change) change = rast_whole_active(e, live, y, active, &active_count);
-        uint8_t m = rast_whole_row(e, active, active_count, c);
+        if (y >= change) change = rast_whole_active(edges, live, y, active, &active_count);
+        unsigned crossings = rast_whole_row(edges, active, active_count, row_crossings);
         int32_t wind = 0;
-        for (uint8_t i = 0; i + 1 < m; i++) {
-            wind += c[i].d;
+        for (unsigned left = 0; left + 1 < crossings; left++) {
+            const rast_cross_t *from = &row_crossings[left], *to = &row_crossings[left + 1];
+            wind += from->d;
             if (!wind) continue;
             if (t->cheap && t->row565) {
-                rast_span_cheap(t, c[i].x, c[i + 1].x, c[i].hard, c[i + 1].hard);
+                rast_span_cheap(t, from->x, to->x, from->hard, to->hard);
                 continue;
             }
-            /* pixels whose centre px*256+128 is in [c[i].x, c[i+1].x) */
-            int32_t a = LV_MAX((c[i].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x1);   /* the first centre at or past x */
-            int32_t b = LV_MIN((c[i + 1].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x2 + 1);
-            rast_span(t, a, y, b - a, LV_OPA_COVER);
+            /* pixels whose centre px*256+128 is in [from->x, to->x) */
+            int32_t first = LV_MAX((from->x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x1);   /* the first centre at or past x */
+            int32_t end = LV_MIN((to->x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x2 + 1);
+            rast_span(t, first, y, end - first, LV_OPA_COVER);
         }
     }
     t->row565 = NULL;
 }
 
-/* `pt`'s edges that cross rows [row, last], stood at row `row`, each with its kind and its run; how many (a level edge has none). */
-/* @cost O(pts) per fill; pts <= 32 */
-static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, uint8_t n, uint32_t snap, int8_t in, int32_t row,
-                          int32_t last)
+/* `pt`'s edges that cross rows [row, last] into `edge` on, stood at row `row`, each with its kind and its run; the end (a level edge has none). */
+/* @cost O(pts) per fill; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static rast_edge_t *rast_edges(rast_row_t *r, rast_edge_t *edge, const rast_pt_t *pt, unsigned n, uint32_t snap, int8_t in,   // namecheck: ok names as before; the line only widens a point count past 255
+                               int32_t row, int32_t last)
 {
-    uint8_t ne = 0;
-    for (uint8_t i = 0; i < n; i++) {
-        rast_pt_t a = pt[i], b = pt[(i + 1) % n];
+    for (unsigned corner = 0; corner < n; corner++) {
+        rast_pt_t a = pt[corner], b = pt[(corner + 1) % n];   // namecheck: ok names as before; the line only widens a point count past 255
         if ((LV_MAX(a.y, b.y) + RAST_PX - 1) >> RAST_FX <= row || LV_MIN(a.y, b.y) >> RAST_FX > last) continue;   /* no row of the clip */
-        if (rast_edge_init(&e[ne], a, b, row)) {
-            e[ne].kind = (snap >> i) & 1u ? RAST_SNAP : r->coarse ? RAST_COARSE : RAST_SOFT;
-            e[ne].run = r->runs ? r->run[e[ne].d != in] : NULL;
-            ne++;
+        if (rast_edge_init(edge, a, b, row)) {
+            edge->kind = edge_snapped(snap, corner) ? RAST_SNAP : r->coarse ? RAST_COARSE : RAST_SOFT;
+            edge->run = r->runs ? r->run[edge->d != in] : NULL;
+            edge++;
         }
     }
-    return ne;
+    return edge;
 }
 
 /* rast_fill()'s coverage path: its edges (1.7 KB on an esp32s3) in a frame of their own, so the whole-pixel path does not
  * carry them under rast_fill_whole()'s: together they were 3.4 KB of the LVGL task's 12 KB below a 3D scene's draw. */
-/* @cost O(rows x (pts + w)) per draw; as rast_rows */
-static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, uint8_t n,
+/* @cost O(rows x (pts + w)) per draw; as raster_rows */
+static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, unsigned n,   // namecheck: ok names as before; the line only widens a point count past 255
                                                      uint32_t snap, int8_t winding)
 {
     bool narrow = rast_narrow(box);
@@ -1083,17 +1111,17 @@ static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_
     if (!rast_scratch(row.hi - row.lo + 1)) return false;
     row.acc = s_raster_scratch.cells;
     row.open = row.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
-    rast_edge_t e[RAST_MAX_POINTS];
+    rast_edge_t near_edges[RAST_MAX_POINTS], *e = near_edges;
+    if (n > RAST_MAX_POINTS && !(e = raster_edges(n * (uint32_t) sizeof *e))) return false;
     int8_t in = winding ? winding : rast_inside_sign(pt, n, narrow);
-    uint8_t edge_count = rast_edges(&row, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
-    rast_rows(&row, t, e, edge_count, in);
+    raster_rows(&row, t, e, rast_edges(&row, e, pt, n, snap, in, t->clip.y1, t->clip.y2), in);
     return true;
 }
 
 /* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares; `winding` 0, or
  * the inside's sign of an outline known to be convex (a stroke's), which spares the fill both tests. */
-/* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap,
+/* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= LUMILANG_POINTS_MAX_EXPANDED, w <= 800; bounded: an edge row writes only the cells that edge crosses */
+static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, unsigned n, lv_color_t color, lv_opa_t opa, uint32_t snap,   // namecheck: ok names as before; the line only widens a point count past 255
                       rast_clip_t *mask, int8_t winding)
 {
     if (n < 3) return;
@@ -1103,9 +1131,9 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     if (!mask && !layer->parent && lumilang_shape_take(layer, (const int32_t *) pt, n, color, opa, s_rast_whole, s_rast_coarse, winding, snap)) return;
 #endif
     rast_pt_t lo = pt[0], hi = pt[0];
-    for (uint8_t i = 1; i < n; i++) {
-        lo.x = LV_MIN(lo.x, pt[i].x); lo.y = LV_MIN(lo.y, pt[i].y);
-        hi.x = LV_MAX(hi.x, pt[i].x); hi.y = LV_MAX(hi.y, pt[i].y);
+    for (unsigned corner = 1; corner < n; corner++) {
+        lo.x = LV_MIN(lo.x, pt[corner].x); lo.y = LV_MIN(lo.y, pt[corner].y);
+        hi.x = LV_MAX(hi.x, pt[corner].x); hi.y = LV_MAX(hi.y, pt[corner].y);
     }
     /* the columns its cells reach, the right edge's closing cell included; rows [floor, ceil) */
     lv_area_t box = { lo.x >> RAST_FX, lo.y >> RAST_FX, (hi.x + RAST_PX - 1) >> RAST_FX, ((hi.y + RAST_PX - 1) >> RAST_FX) - 1 };
@@ -1134,7 +1162,7 @@ void lumilang_shape_replay(lv_layer_t *layer, const int32_t *points, int count, 
     s_rast_whole = quality;
     s_rast_coarse = coarse;
     s_shape_replaying = true;
-    rast_fill(layer, (const rast_pt_t *) points, (uint8_t) count, color, opacity, snap, NULL, winding);
+    rast_fill(layer, (const rast_pt_t *) points, (uint16_t) count, color, opacity, snap, NULL, winding);
     s_shape_replaying = false;
     layer->_clip_area = kept_clip;
     s_rast_whole = kept_quality;

@@ -579,8 +579,8 @@ static bool scope_has_definition(const ctx_t *context, uint16_t scope) { return 
 /* The `set` of an action under `on.<verb>`: an object's; a string action (an emit) sets nothing. */
 static lumiv_t action_set(lumiv_t action) { return lumiv_is_obj(action) ? lumiv_get(action, LUMIK_SET) : lumiv_none(); }
 
-/* A layer's `id` as written: the document's own, read in no instance's scope (build_layer()). */
-static lumiv_t layer_id(lumiv_t layer) { return lumiv_get(layer, LUMIK_ID); }
+/* A node's `id` as written, read in no instance's scope: a layer's (build_layer()), or a shape's in a log line. */
+static lumiv_t written_id(lumiv_t node) { return lumiv_get(node, LUMIK_ID); }
 
 #endif
 /* Copy `i` of repeat `rep` unrolled in scope `caller`; 0 when it has none. */

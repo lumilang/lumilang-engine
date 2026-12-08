@@ -123,14 +123,16 @@ def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
     return _tagged({"type": "line", "width": w, "height": h, "needle": needle}, id, style)
 
 
+# A shape's expanded point cap, LUMILANG_POINTS_MAX_EXPANDED (lumilang_line_geom.inc); test_line.py holds the two equal.
+POINTS_MAX = 256
+
+
 def _tank_check_points(points):
-    """`points` (the wave) plus 2 literal bottom corners must fit
-    LUMILANG_POINTS_MAX_EXPANDED (16, lumilang_style.inc) - restated, since
-    components.py has no import of the C or lumilangcheck constant."""
-    max_points = 16 - 2
+    """`points` (the wave) plus 2 literal bottom corners must fit POINTS_MAX."""
+    max_points = POINTS_MAX - 2
     if not 1 <= points <= max_points:
         raise ValueError(f"tank: {points} generated point(s) - 2 literal "
-                         f"corners plus the wave must fit the 16-point cap "
+                         f"corners plus the wave must fit the {POINTS_MAX}-point cap "
                          f"({max_points} max here)")
 
 

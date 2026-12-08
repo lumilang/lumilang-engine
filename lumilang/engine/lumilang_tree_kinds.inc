@@ -491,7 +491,7 @@ static bool tree_line_style(ctx_t *c, line_draw_t *line, lumiv_t node)
 static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
     unsigned names = 0;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
+    for (unsigned run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
     if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
     return tree_value_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
 }

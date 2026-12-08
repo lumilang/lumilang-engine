@@ -142,8 +142,11 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     lv_color32_t recolor_was = layer->recolor;
     layer->recolor = recolor;
     /* line_draw_in() strokes at the opacity given: the layer's, faded by the record's own looks */
-    line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
+    bool drew = line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
     layer->recolor = recolor_was;
+    if (!drew) return;
+    if (s_raster_scratch.refused_line) line_fill_refused(lumiv_at_scope(s_tree.doc, r->node, r->scope));
+    rast_release();
 }
 
 /* --------------------------------------------------------------------------------------------------------- arcs -- */

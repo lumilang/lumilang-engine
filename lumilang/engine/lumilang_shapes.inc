@@ -142,8 +142,10 @@ enum { RV_PLACE = 1, RV_TURN = 2, RV_HIDE = 4, RV_LOOSE = 8, RV_SIZE = 16, RV_PA
 
 /* g->ord[k]: the k-th shape is g->st[ord] or, with ORD_DYN, g->dyn[ord & ~ORD_DYN]. */
 #define ORD_DYN 0x8000u
-typedef union { line_draw_t ld; char room[sizeof(line_draw_t) + LUMILANG_POINTS_MAX_EXPANDED * sizeof(lv_point_precise_t)]; } shape_ld_t;
-_Static_assert(RUN_PIXEL_POINTS * (sizeof(lv_point_precise_t) + 2u * sizeof(float)) <= LUMILANG_POINTS_MAX_EXPANDED * sizeof(lv_point_precise_t),
+#define RECORD_POINTS_MAX 16u   /* a line record's points (line_record_fits()); a longer line keeps its shape_t */
+_Static_assert(RECORD_POINTS_MAX <= 0x3Fu, "a record keeps its point count in 6 bits (st_points())");
+typedef union { line_draw_t ld; char room[sizeof(line_draw_t) + RECORD_POINTS_MAX * sizeof(lv_point_precise_t)]; } shape_ld_t;   // namecheck: ok ld and shape_ld_t as before; the room is sized by RECORD_POINTS_MAX
+_Static_assert(RUN_PIXEL_POINTS * (sizeof(lv_point_precise_t) + 2u * sizeof(float)) <= RECORD_POINTS_MAX * sizeof(lv_point_precise_t),
                "a run instance's floats fit its stack line after its pixels (run_instance_points())");
 
 /* A paint resolved once per template and the branches its class conditions took: every instance taking them paints
@@ -728,7 +730,7 @@ static __attribute__((noinline)) area16_t shape_shadow_drawn(const shape_t *sh, 
 #endif
 
 /* What a shape paints, in the group's content box, into `drawn`; `vis` false if nothing. */
-/* @cost O(pts) per shape; pts <= 32 */
+/* @cost O(pts) per shape; pts <= LUMILANG_POINTS_MAX_EXPANDED */
 LUMILANG_HOT static void shape_bounds(shape_t *sh)
 {
     sh->vis = !sh->hidden && (sh->ld ? sh->ld->n >= 2 : sh->box.x2 >= sh->box.x1 && sh->box.y2 >= sh->box.y1);
@@ -754,7 +756,7 @@ LUMILANG_HOT static void shape_bounds(shape_t *sh)
 
 /* A record's or a run instance's pixels and bounds, from its packed points: what a draw or an update needs before it
  * reads `vis`/`drawn`. In a group with a turned record, shape_place_kept() instead. */
-/* @cost O(pts) per shape; pts <= 32 */
+/* @cost O(pts) per shape; pts <= LUMILANG_POINTS_MAX_EXPANDED */
 static void shape_place(shape_t *sh)
 {
     if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
@@ -1136,7 +1138,7 @@ static point_runs_t *record_point_runs(const shapes_t *group, const shape_st_t *
 }
 
 /* Whether `line`'s kept runs are those `held` holds: each the same expression on the same coordinates. */
-/* @cost O(ptx) per line; ptx <= 2 x LUMILANG_POINTS_MAX_EXPANDED */
+/* @cost O(ptx) per line; ptx <= 2 x RECORD_POINTS_MAX */
 static bool point_runs_same(const point_runs_t *held, const line_draw_t *line)
 {
     if (held->count != line->n_pt_expr) return false;
@@ -1157,8 +1159,8 @@ static point_runs_t *point_runs_make(uint16_t node, const line_draw_t *line, boo
     if (!held) return NULL;
     *held = (point_runs_t) { .next = s_point_runs, .node = node, .usable = !wide };
     s_point_runs = held;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++) held->usable &= !line->pt_expr[run].eased;
-    for (uint8_t run = 0; held->usable && run < line->n_pt_expr; run++) held->run[held->count++] = line->pt_expr[run];
+    for (unsigned run = 0; run < line->n_pt_expr; run++) held->usable &= !line->pt_expr[run].eased;
+    for (unsigned run = 0; held->usable && run < line->n_pt_expr; run++) held->run[held->count++] = line->pt_expr[run];
     return held;
 }
 
@@ -1329,7 +1331,7 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
     }
     record->flags |= (uint8_t) ((line->closed ? ST_CLOSED : 0) | (line->stroke ? ST_STROKE : 0));
     record->l.rep = entry;
-    record->l.bits = (uint8_t) (((line->n & 0x3Fu) << 1) | ((shape->box_dyn & BOX_STILL) ? ST_STILL : 0u)   /* n <= LUMILANG_LINE_MAX_POINTS */
+    record->l.bits = (uint8_t) (((line->n & 0x3Fu) << 1) | ((shape->box_dyn & BOX_STILL) ? ST_STILL : 0u)   /* n <= RECORD_POINTS_MAX */
                                 | (kept >= 0 ? ST_KEPT : 0u));
     record->l.pts = kept >= 0 ? (uint16_t) kept : line->packed_pts.h;
     record->l.width = (uint8_t) line->width;
@@ -1339,10 +1341,10 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
     record->l.rot = line->rot;
 }
 
-/* Whether a record holds `line`'s frame and paint: two points or more, no motion, an 8-bit stroke. */
+/* Whether a record holds `line`'s frame and paint: two to RECORD_POINTS_MAX points, no motion, an 8-bit stroke. */
 static bool line_record_fits(const line_draw_t *line)
 {
-    return line->n >= 2 && line->x == &line_ext_none && line->width >= 0 && line->width <= UINT8_MAX;
+    return line->n - 2u <= RECORD_POINTS_MAX - 2u && line->x == &line_ext_none && (uint32_t) line->width <= UINT8_MAX;   /* one compare a range */
 }
 
 /* Whether `shape` can be kept as a record: its points (a line's) read nothing and its paint fits one; `kept`: as if
@@ -4198,7 +4200,7 @@ static inline bool record_kept_outside(const shapes_t *group, const shape_st_t *
 _Static_assert(sizeof(luminode_t) == 2 * sizeof(uint16_t), "a node is a pair as a kept pair is: x in km, y in pl");
 
 /* Shape `k` placed, if it paints inside `clip` (screen coordinates). */
-/* @cost O(pts) per shape; pts <= 32 */
+/* @cost O(pts) per shape; pts <= LUMILANG_POINTS_MAX_EXPANDED */
 LUMILANG_HOT static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b, const lv_area_t *cc,
                          const lv_area_t *clip)
 {
@@ -4256,11 +4258,11 @@ static uint16_t edge_slot(shared_edges_t *t, lv_point_precise_t p, lv_point_prec
     return edge_slot_of(t, (int16_t) p.x, (int16_t) p.y, (int16_t) q.x, (int16_t) q.y);
 }
 
-/* Point `i` of `sh`'s polygon in the group's content box. */
-static lv_point_precise_t shape_pt(const shape_t *sh, uint8_t i)
+/* Point `index` (< n) of `sh`'s polygon in the group's content box. */
+static lv_point_precise_t shape_pt(const shape_t *sh, unsigned index)   // namecheck: ok shape_pt and sh as before; only the index widened
 {
-    const lv_point_precise_t *p = &sh->ld->pt[i % sh->ld->n];
-    return (lv_point_precise_t) { p->x + sh->box.x1, p->y + sh->box.y1 };
+    const lv_point_precise_t *point = &sh->ld->pt[index];
+    return (lv_point_precise_t) { point->x + sh->box.x1, point->y + sh->box.y1 };
 }
 
 /* What this refresh redraws: its invalid areas' bounds, or the whole screen when LVGL says nothing. */
@@ -4278,12 +4280,13 @@ static lv_area_t refresh_area(void)
     return a;
 }
 
-/* Shape `k`'s points if it is a filled polygon, read off its record without placing it; else 0. */
+/* Shape `k`'s points if it is a filled polygon a mask can mark (SNAP_POINTS_MAX), read off its record without placing it;
+ * else 0, and its shared edges stay soft. */
 LUMILANG_HOT static uint8_t shape_poly_n(const shapes_t *g, uint16_t k)
 {
     if (g->ord[k] & ORD_DYN) {
         const line_draw_t *ld = g->dyn[g->ord[k] & ~ORD_DYN].ld;
-        return ld && ld->closed ? ld->n : 0;
+        return ld && ld->closed && ld->n <= SNAP_POINTS_MAX ? (uint8_t) ld->n : 0;
     }
     const shape_st_t *t = &g->st[g->ord[k]];
     return (t->flags & (ST_BOX | ST_CLOSED)) == ST_CLOSED ? st_points(t) : 0;
@@ -4316,7 +4319,7 @@ static bool frame_note(struct shapes_frame *frame, frame_place_t *place, const s
 {
     *place = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *at };
     if (!placed->vis) return true;
-    for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++) {
+    for (unsigned point = 0; placed->ld && point < placed->ld->n; point++) {
         lv_point_precise_t pixel = placed->ld->pt[point];
         if (pixel.x < INT16_MIN || pixel.x > INT16_MAX || pixel.y < INT16_MIN || pixel.y > INT16_MAX) return false;
         frame->px[(*at)++] = (int16_t) pixel.x;
@@ -4521,7 +4524,7 @@ LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes
     if (!line_area_clip(&on_screen, clip)) return NULL;
     shape_t *placed = shape_load(group, shape, view, line);
     const int16_t *pixels = frame->px + place->at;
-    for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++)
+    for (unsigned point = 0; placed->ld && point < placed->ld->n; point++)
         placed->ld->pt[point] = (lv_point_precise_t) { pixels[2u * point], pixels[2u * point + 1u] };
     placed->box = place->box;
     placed->hidden = false;
@@ -4573,12 +4576,12 @@ static void shapes_snap_forget(shapes_t *g)
 typedef struct { int16_t x, y; } held_pt_t;
 typedef struct { held_pt_t pt[LUMILANG_LINE_MAX_POINTS]; uint32_t snap; lv_color_t color; lv_opa_t opa; uint8_t n; } held_fill_t;
 
-/* @cost O(rows x w) per draw; as line_fill_abs. Out of line: its points stay off the draws' stack. */
+/* @cost O(rows x w) per draw; as rast_fill. Out of line: its points stay off the draws' stack. */
 static __attribute__((noinline)) void held_fill_draw(held_fill_t *h, lv_layer_t *layer)
 {
-    lv_point_precise_t p[LUMILANG_LINE_MAX_POINTS];
-    for (uint8_t i = 0; i < h->n; i++) p[i] = (lv_point_precise_t) { h->pt[i].x, h->pt[i].y };
-    line_fill_abs(layer, p, h->n, h->color, h->opa, NULL, h->snap);
+    rast_pt_t outline[LUMILANG_LINE_MAX_POINTS];
+    for (unsigned point = 0; point < h->n; point++) outline[point] = (rast_pt_t) { h->pt[point].x * RAST_PX, h->pt[point].y * RAST_PX };
+    rast_fill(layer, outline, h->n, h->color, h->opa, h->snap, NULL, 0);
     h->n = 0;
 }
 
@@ -4655,7 +4658,7 @@ static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, cons
 {
     const line_draw_t *ld = sh->ld;
     lv_area_t a = area16_on_screen(sh->box, cc);
-    bool fill = ld && ld->closed && !ld->stroke && ld->n >= 3;
+    bool fill = ld && ld->closed && !ld->stroke && ld->n - 3u <= LUMILANG_LINE_MAX_POINTS - 3u;   /* 3 points to held_fill_t's room */
     for (uint8_t i = 0; fill && i < ld->n; i++) fill = fits16((lv_point_precise_t) { ld->pt[i].x + a.x1, ld->pt[i].y + a.y1 });
     if (fill && h->n && lv_color_eq(h->color, ld->fill_color) && h->opa == sh->paint.opa && held_join(h, ld, &a, snap))
         return true;
@@ -4665,7 +4668,7 @@ static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, cons
     h->snap = snap;
     h->color = ld->fill_color;
     h->opa = sh->paint.opa;
-    h->n = ld->n;
+    h->n = (uint8_t) ld->n;
     return true;
 }
 
@@ -4747,8 +4750,12 @@ static void snap_note(shapes_t *group, uint16_t part, const shapes_rep_t *run, u
                           : shape_in(group, part, &one, &points, pass->content, &pass->clip);
     if (!placed || !placed->ld || !placed->ld->closed || placed->paint.opa < LV_OPA_MAX) return;   /* a translucent edge stays soft */
     group->snap[snap_slot(group, part, run, instance)] = pass->used | (uint32_t) placed->ld->n << 24;
-    for (uint8_t point = 0; point < placed->ld->n; point++) {
-        uint16_t edge = edge_slot(pass->table, shape_pt(placed, point), shape_pt(placed, point + 1));
+    unsigned count = placed->ld->n;
+    lv_point_precise_t from = shape_pt(placed, 0);
+    for (unsigned point = 0; point < count; point++) {   /* edge `point` runs from point `point` to the next, the last closing */
+        lv_point_precise_t to = shape_pt(placed, point + 1 < count ? point + 1 : 0);
+        uint16_t edge = edge_slot(pass->table, from, to);
+        from = to;
         if (edge != EDGE_NONE) pass->table->e[edge].last = walk->at;
         pass->slot[pass->used++] = edge;
     }
@@ -5019,6 +5026,17 @@ static bool shape_hidden(const shapes_t *g, uint16_t k)
     return g->ord[k] & ORD_DYN ? g->dyn[g->ord[k] & ~ORD_DYN].hidden : (g->st[g->ord[k]].flags & ST_HIDDEN);
 }
 
+/* The outline of `group` whose fill line_fill() found no memory for this draw, said by its shape's id: one past
+ * RECORD_POINTS_MAX points, so a shape of its own (g->dyn), never a record. */
+/* @cost O(shapes) per refusal; shapes <= 1024, its own ones */
+static __attribute__((noinline)) void shapes_fill_refused(const shapes_t *group)
+{
+    lumiv_t node = lumiv_none();
+    for (const shape_t *own = group->dyn; own < group->dyn + group->n_dyn; own++)
+        if (own->ld == s_raster_scratch.refused_line) node = lumiv_at_scope(group->doc, own->node, group->scope);
+    line_fill_refused(node);
+}
+
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw; bounded: a run's instances count among the 1024 */
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
@@ -5050,6 +5068,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
+    if (s_raster_scratch.refused_line) shapes_fill_refused(g);
     rast_release();
 }
 
@@ -5257,7 +5276,7 @@ static bool shape_records(const shape_t *shape, uint8_t *kept)
     *kept = 0;
     if (shape_recordable(shape, false)) return true;
     const line_draw_t *line = shape->ld;
-    if (!shape_recordable(shape, true) || !line_src(line) || line->polar || line->n > LUMILANG_POINTS_MAX_EXPANDED) return false;   /* a box: the first answer */
+    if (!shape_recordable(shape, true) || !line_src(line) || line->polar) return false;   /* a box: the first answer */
     return line_floats_keep(line, kept);
 }
 
@@ -5280,14 +5299,14 @@ static bool line_points_held(const shape_t *shape)
 
 /* Whether `shape`, a repeat's line whose points or turn read, becomes a record (#3678): its points kept as floats a patch
  * evaluates into, its node's runs held once (point_runs_hold()); `*kept` as shape_records()'s. A polar or packed line,
- * one past LUMILANG_POINTS_MAX_EXPANDED points or whose runs are not its node's keeps its shape_t. */
+ * one past RECORD_POINTS_MAX points or whose runs are not its node's keeps its shape_t. */
 /* @cost O(pts + templates + ptx) per shape; pts <= 16, as point_runs_hold */
 static bool shape_records_points(ctx_t *context, shapes_t *group, const shape_t *shape, lumiv_t node, uint8_t *kept)
 {
     const line_draw_t *line = shape->ld;
     *kept = 0;
     if (!line || !line_points_held(shape) || shape->paint.shadow || shape->total < 2 || !line_src(line) || line->polar
-        || line->n > (s_build_run ? RUN_PIXEL_POINTS : LUMILANG_POINTS_MAX_EXPANDED) || !line_record_fits(line)
+        || (s_build_run && line->n > RUN_PIXEL_POINTS) || !line_record_fits(line)
         || !point_runs_hold(context, group, shape, node))   /* a run's template: its instances' floats fit a stack line */
         return false;
     return line_floats_keep(line, kept);
@@ -5398,8 +5417,8 @@ LUMIV_INLINE bool shape_run_fixed(const shapes_t *group, const value_code_t *exp
 /* @cost O(ptx x xnames x names) per shape; as shape_run_fixed */
 static void shape_points_fix(const shapes_t *group, line_draw_t *line)
 {
-    uint8_t kept = 0;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++) {
+    uint16_t kept = 0;
+    for (unsigned run = 0; run < line->n_pt_expr; run++) {
         if (shape_run_fixed(group, &line->pt_expr[run].compile->e)) continue;
         line->pt_expr[run].compile->keep = true;   /* read by every patch: past the build (lumis_trim()) */
         line->pt_expr[kept++] = line->pt_expr[run];
@@ -5416,7 +5435,7 @@ static void shape_points_fix(const shapes_t *group, line_draw_t *line)
 static uint16_t line_runs_fixed(const shapes_t *group, const line_draw_t *line)
 {
     uint16_t fixed = 0;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++)
+    for (unsigned run = 0; run < line->n_pt_expr; run++)
         fixed |= (uint16_t) (shape_run_fixed(group, &line->pt_expr[run].compile->e) << run);
     return fixed;
 }
@@ -5430,9 +5449,8 @@ static uint16_t line_runs_fixed(const shapes_t *group, const line_draw_t *line)
 typedef struct line_template_node {
     struct line_template_node *next;
     uint16_t node;      /* the line's document node */
-    uint16_t polar;     /* line_draw_t.polar */
     uint8_t points, runs;   /* points; dynamic coordinates */
-    bool usable, tick, resize;   /* tick, resize: line_draw_t.pt_expr_tick, pt_expr_resize */
+    bool usable, polar, tick, resize;   /* polar, tick, resize: line_draw_t's polar, pt_expr_tick, pt_expr_resize */
     uint16_t fixed;     /* bit k: run k is shape_run_fixed(): evaluated for each instance, not kept */
     float source[2 * LINE_TEMPLATE_POINTS];   /* the line's src[] as the first instance built it: the dynamic ones are overwritten */
     line_pt_expr_t run[];   /* `runs` of them, in the line's order, their compiles the document's */
@@ -5503,17 +5521,18 @@ static void line_template_record(ctx_t *context, const shapes_t *group, lumiv_t 
     if (line->packed) return;   /* literal pairs read in place: nothing to resolve */
     for (const line_template_t *held = s_line_templates; held; held = held->next) templates++;
     if (templates >= LINE_TEMPLATES) return;
-    line_template_t *template = lumilang_calloc(1, sizeof *template + line->n_pt_expr * sizeof *template->run);
+    bool usable = clean && line->projects && !line->packed && line->n >= 2 && line->n <= LINE_TEMPLATE_POINTS
+                  && line_template_positions(context, node, &positions) && positions == line->n;
+    line_template_t *template = lumilang_calloc(1, sizeof *template + (usable ? line->n_pt_expr : 0u) * sizeof *template->run);
     if (!template) return;
     template->next = s_line_templates;
     s_line_templates = template;
     template->node = node.h;
-    template->usable = clean && line->projects && !line->packed && line->n >= 2 && line->n <= LINE_TEMPLATE_POINTS
-                    && line_template_positions(context, node, &positions) && positions == line->n;
-    if (!template->usable) return;
+    template->usable = usable;
+    if (!usable) return;
     if (line->n_pt_expr) memcpy(template->run, line->pt_expr, line->n_pt_expr * sizeof *template->run);
-    template->runs = line->n_pt_expr;
-    template->points = line->n;
+    template->runs = (uint8_t) line->n_pt_expr;
+    template->points = (uint8_t) line->n;
     template->polar = line->polar;
     template->fixed = line_runs_fixed(group, line);
     template->tick = line->pt_expr_tick;
@@ -5655,7 +5674,7 @@ static bool path_turn_build(ctx_t *context, lumiv_t node, line_draw_t *line)
     return false;
 }
 
-/* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
+/* @cost O(pts x count x instr + ptx x len) per shape; pts <= LUMILANG_POINTS_MAX_EXPANDED, ptx <= 2 x pts, len <= 200 */
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
     int t = lumiv_vocab(lumiv_get(node, LUMIK_TYPE));

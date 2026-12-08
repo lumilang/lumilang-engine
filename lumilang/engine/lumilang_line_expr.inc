@@ -173,15 +173,18 @@ static __attribute__((noinline)) void line_point_set(line_draw_t *line, unsigned
     line_src(line)[at] = value;
 }
 
-/* One coordinate of point `idx` into src[], clamped into its range: 0-100, a polar radius 0-50, an angle only finite. @req UI-50 */
-static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, float v)
+/* One coordinate of point `index` into src[], clamped into its range: 0-100, a polar radius 0-50 kept negated
+ * (line_point_polar()), an angle only finite. Out of line, src[] found once: a polar point's test reads it too. @req UI-50 */
+static __attribute__((noinline)) void line_pt_put(line_draw_t *ld, unsigned index, uint8_t coord, float v)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    bool polar = ld->polar >> idx & 1u;
+    float *src = line_src(ld);
+    bool polar = line_point_polar(src, index);
     if (!(polar && coord)) {
-        v = !(v >= 0) ? 0 : !(v <= 100) ? 100 : v;
+        v = !(v > 0) ? 0.0f : !(v <= 100) ? 100 : v;   /* +0 for -0 and NaN: a plane x's sign stays clear */
         if (polar && v > 50) v = 50;
+        if (polar) v = -v;
     }
-    line_point_set(ld, 2u * idx + coord, isfinite(v) ? (float) v : 0.0f);
+    src[2u * index + coord] = isfinite(v) ? v : 0.0f;
 }
 
 /* One point expression's points, each as the expression stands over the names already read. */
@@ -189,18 +192,18 @@ static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, float v)
 static void line_expression_points(line_draw_t *line, const line_pt_expr_t *entry, uint32_t tick, const float *named)
 {
     const value_code_t *expression = &entry->compile->e;
-    uint8_t count = entry->count ? entry->count : 1;
-    for (uint8_t point = 0; point < count; point++) {
-        int32_t index = (count == 1) ? entry->pt_idx : point;   /* one point: its own index of the line's */
-        int32_t total = (count == 1) ? line->n : count;
+    unsigned count = entry->count ? entry->count : 1;
+    for (unsigned point = 0; point < count; point++) {
+        int32_t index = (count == 1) ? entry->pt_idx : (int32_t) point;   /* one point: its own index of the line's */
+        int32_t total = (count == 1) ? line->n : (int32_t) count;
         LUMILANG_COUNT(s_point_evals++);
-        line_pt_put(line, (uint8_t) (entry->pt_idx + point), entry->coord, value_run_named(expression, index, total, tick, named));
+        line_pt_put(line, entry->pt_idx + point, entry->coord, value_run_named(expression, index, total, tick, named));
     }
 }
 
 /* Every dynamic point run into `ld->pt[]`, then projected; true when a point moved on screen, as most frames round to
  * the pixels already there. @req UI-43 */
-/* @cost O(ptx x instr + names) per patch; ptx = a line's point expressions (<= 2 x 32), instr <= 64, names <= 8 looked up once a line; bounded: a pass evaluates each point expression once */
+/* @cost O(ptx x instr + names) per patch; ptx = a line's point expressions (<= 2 x LUMILANG_POINTS_MAX_EXPANDED), instr <= 64, names <= 8 looked up once a line; bounded: a pass evaluates each point expression once */
 static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h, uint32_t tick, const ctx_t *context)
 {
     bool eased_only = s_ease_mode == EASE_FRAME && w == ld->applied_w && h == ld->applied_h;
@@ -208,19 +211,19 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h, uint32_t t
     ld->applied_h = h;
     pt_names_t names;
     names.n = 0;
-    for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
-        line_pt_expr_t *pe = &ld->pt_expr[k];
-        if (eased_only && !pe->eased) continue;
-        pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord, .tick = tick, .period_ms = pe->period_ms,
+    for (unsigned run = 0; run < ld->n_pt_expr; run++) {
+        line_pt_expr_t *entry = &ld->pt_expr[run];
+        if (eased_only && !entry->eased) continue;
+        pt_expr_lookup_ctx_t lookup = { .box_w = w, .box_h = h, .axis = entry->coord, .tick = tick, .period_ms = entry->period_ms,
                                     .context = context, .binding = ld->repeat_binding, .repeat_i = ld->repeat_i,
-                                    .tx = &pe->compile->e };
-        const value_code_t *expression = &pe->compile->e;
+                                    .tx = &entry->compile->e };
+        const value_code_t *expression = &entry->compile->e;
         float named[VALUE_KEYS];
         if (expression->valid && expression->n_names) {
-            if (s_xr) point_names_read(expression, &lc, &names, named);
-            else point_names_read_outermost(expression, &lc, &names, named);
+            if (s_xr) point_names_read(expression, &lookup, &names, named);
+            else point_names_read_outermost(expression, &lookup, &names, named);
         }
-        line_expression_points(ld, pe, tick, named);
+        line_expression_points(ld, entry, tick, named);
     }
     /* Every point, as the box stands now - not only the ones whose source moved. */
     return line_project(ld, w, h);
