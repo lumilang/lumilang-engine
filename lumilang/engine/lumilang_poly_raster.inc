@@ -808,13 +808,21 @@ static inline __attribute__((always_inline)) int32_t rast_walk_in(rast_row_t *r,
     return sum;
 }
 
+/* Out of line: a walk of any other target is written out once, not at each of rast_walk()'s calls. */
+/* @cost O(w) per row; as rast_walk_in */
+static __attribute__((noinline)) int32_t rast_walk_other(rast_row_t *row, const rast_target_t *target, int32_t y, int32_t first_cell,   // namecheck: ok rast_, the rasteriser's prefix
+                                                         int32_t last_cell, int32_t sum)
+{
+    return rast_walk_in(row, target, y, first_cell, last_cell, sum, false);
+}
+
 /* The two bodies: plain RGB565 at full opacity, and every other target. */
 /* @cost O(w) per row; as rast_walk_in */
 static inline __attribute__((always_inline)) int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32_t j0,
                                                                   int32_t j1, int32_t sum)
 {
     if (t->row565) return rast_walk_in(r, t, y, j0, j1, sum, true);
-    return rast_walk_in(r, t, y, j0, j1, sum, false);
+    return rast_walk_other(r, t, y, j0, j1, sum);
 }
 
 /* Row y when each run is at most two cells: the cells are read straight from the accumulator, no walk; the sum the right run ends on. */
