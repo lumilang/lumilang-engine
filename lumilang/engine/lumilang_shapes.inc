@@ -3261,6 +3261,10 @@ LUMILANG_HOT static void shapes_trace(uint16_t s, const char *name, unsigned len
 {
     static uint8_t last;   /* the key the read before read: most reads repeat it */
     shapes_t *g = s_tr_g;
+    if (s_value_transient) {   /* its name is freed after this read: re-read on every patch instead */
+        s_tr_bits = ~0u;
+        return;
+    }
     uint8_t i = last < g->n_key && g->key[last].name == name && key_is(&g->key[last], s, name, len, local)
               ? last : shapes_key(g, s, name, len, local);
     if (i < g->n_key) last = i;

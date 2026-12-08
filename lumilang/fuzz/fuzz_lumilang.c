@@ -913,8 +913,63 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
 }
 #endif
 
+#elif defined(FUZZ_TARGET_ALLOCFAIL)
+/* @req DEV-24
+ *
+ * A document loaded once with each of its document allocations refused in turn (lumilang_port_realloc, linked with
+ * --wrap): every load is drawn or refused with no sanitizer report, and a second sweep leaves the heap where the first
+ * left it, so no refusal path leaks. Replay only (test_regress.py's .allocfail cases): a sweep is a load per allocation. */
+#include <limits.h>
+#include "lumilang_port.h"
+
+size_t __sanitizer_get_current_allocated_bytes(void);
+size_t __sanitizer_get_allocated_size(const volatile void *block);
+void *__real_lumilang_port_realloc(void *block, size_t bytes, lumilang_mem_class_t memory_class);
+
+static long s_allocations, s_refused_allocation = -1;
+
+void *__wrap_lumilang_port_realloc(void *block, size_t bytes, lumilang_mem_class_t memory_class)
+{
+    const bool shrinks = block && bytes <= __sanitizer_get_allocated_size(block);   /* a heap never refuses one */
+    if (bytes && !shrinks && s_refused_allocation > 0 && ++s_allocations == s_refused_allocation) return NULL;
+    return __real_lumilang_port_realloc(block, bytes, memory_class);
+}
+
+static const char BLANK[] = "{\"lumilang\":1,\"root\":{\"type\":\"col\"}}";
+
+/* `doc` drawn with its `refused`th allocation refused (LONG_MAX: none, counted), then the blank screen; its count. */
+static long load_refusing(const char *doc, long refused)
+{
+    s_allocations = 0, s_refused_allocation = refused;
+    render(doc, NULL);
+    s_refused_allocation = -1;
+    render(BLANK, NULL);
+    return s_allocations;
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok libFuzzer's entry point
+{
+    setup();
+    char *doc = text_of(data, size);
+    const long allocations = load_refusing(doc, LONG_MAX);
+    size_t heap_after[2];
+    for (int sweep = 0; sweep < 2; sweep++) {
+        for (long refused = 1; refused <= allocations; refused++) load_refusing(doc, refused);
+        heap_after[sweep] = __sanitizer_get_current_allocated_bytes();
+    }
+    free(doc);
+    if (heap_after[1] != heap_after[0]) {
+        fprintf(stderr, "ERROR: lumilang-allocfail: %zu B -> %zu B over a second sweep of %ld refusals\n", heap_after[0],
+                heap_after[1], allocations);
+        abort();
+    }
+    fprintf(stderr, "allocfail: %ld allocations refused in turn, twice, heap %zu B after each sweep\n", allocations,
+            heap_after[1]);
+    return 0;
+}
+
 #else
-#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
+#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE|ALLOCFAIL>"
 #endif
 
 #if FUZZ_LUMILANG_REPLAY

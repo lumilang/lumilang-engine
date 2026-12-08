@@ -1600,9 +1600,11 @@ static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, valu
     x->index = i, x->total = total, x->uptime = c->tick, x->named = NULL;
     x->lookup = lookup, x->user = user ? user : &own;
     if (!s_value_depth++) s_value_used = 0;   /* the outermost read takes the room from its start */
+    s_value_transient += code == &scratch;
     value_evaluate(code, x, out);
     s_value_depth--;
     if (reads) *reads = code->uses_tick || expr_reads_in(c, code, v.s, 0) != 0;
+    s_value_transient -= code == &scratch;
     value_free(&scratch);
     return true;
 }
