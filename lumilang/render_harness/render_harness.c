@@ -1227,6 +1227,7 @@ static int run_server(int port, const char *default_assets)
 struct cli_args {
     const char *doc, *size, *shape, *display, *assets, *out, *dump, *probe;
     int dpi, serve_port, cycle;
+    const char *script;   /* --cycle's steps: run_script() */
 };
 
 /* Each group below returns the argv index `a` (at position `i`) was
@@ -1312,6 +1313,14 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
     return -1;
 }
 
+/* LVGL's timers and running animations: what a cycle must hand back (the host's LVGL builds no objects). */
+static void lvgl_counts(unsigned *timers, unsigned *animations)
+{
+    *timers = 0;
+    for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer)) ++*timers;
+    *animations = lv_anim_count_running();
+}
+
 /* @req MEA-4
  * --cycle N --doc A,B,...: one display kept up, each document replaced by the next, then cleared
  * (a blank screen loaded, the tracked one deleted), N times; `@@MEM` per stage, the pools' bytes in use.
@@ -1322,12 +1331,18 @@ static void mem_line(int cycle, const char *stage)
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
     struct mallinfo2 mi = mallinfo2();
-    printf("@@MEM cycle=%d stage=%s lv_used=%u lv_free_biggest=%u lv_frag=%u libc_used=%zu\n", cycle, stage,
-           (unsigned) (m.total_size - m.free_size), (unsigned) m.free_biggest_size, (unsigned) m.frag_pct, mi.uordblks);
+    unsigned timers, animations;
+    lvgl_counts(&timers, &animations);
+    printf("@@MEM cycle=%d stage=%s lv_used=%u lv_free_biggest=%u lv_frag=%u libc_used=%zu heap_live=%zu timers=%u anims=%u\n",
+           cycle, stage, (unsigned) (m.total_size - m.free_size), (unsigned) m.free_biggest_size, (unsigned) m.frag_pct,
+           mi.uordblks, heap_counted() ? heap_live() : 0, timers, animations);
 }
 
-static int run_cycle(int n, const char *docs, const char *size, int dpi, const char *shape)
+static int run_script(int cycles, const char *path, const char *size, int dpi, const char *shape);
+
+static int run_cycle(int cycles, const char *docs, const char *size, int dpi, const char *shape, const char *script)
 {
+    if (script) return run_script(cycles, script, size, dpi, shape);
     int w = 0, h = 0;
     if (!docs || sscanf(size, "%dx%d", &w, &h) != 2) { fprintf(stderr, "render_harness: --cycle needs --doc A,B and --size\n"); return 2; }
     char *list = strdup(docs), *text[16];
@@ -1342,7 +1357,7 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
     display_open(w, h, dpi, shape);
     mem_line(0, "boot");
     int64_t clock_ms = 0;
-    for (int c = 1; c <= n; c++) {
+    for (int cycle = 1; cycle <= cycles; cycle++) {
         lumilang_report_t rep;
         for (int i = 0; i < k; i++) {
             esp_err_t err = lumilang_load(text[i], NULL, &rep);
@@ -1353,14 +1368,155 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
             }
             char stage[16];
             snprintf(stage, sizeof(stage), err == ESP_OK ? "doc%d" : "doc%d-%s", i, esp_err_to_name(err));
-            mem_line(c, stage);
+            mem_line(cycle, stage);
         }
         /* @lv-obj-del SW1 run_cycle.arm: lv_obj_create lv_obj_delete -> lumilang_unload */
         lumilang_unload();   /* the document and its trees dropped, as an update clears the glass */
         lumilang_resume();
-        mem_line(c, "clear");
+        mem_line(cycle, "clear");
     }
     for (int text_index = 0; text_index < k; text_index++) free(text[text_index]);   /* left held, LeakSanitizer reports them and hides an engine leak */
+    return 0;
+}
+
+/* --cycle N --script FILE: each cycle runs FILE's steps, one a line, `@@MEM` after each, named by the step (`mem NAME`
+ * names one); every document is read once, before the first cycle. Steps: load PATH [STATE], patch STATE, theme NAME,
+ * dpi N and turn (width and height swapped, as panel_rotation.c turns) each loading the document again, tap, down, move
+ * and up at ID or X:Y, key NAME, wait MS, overlay PATH [STATE], overlay-close, layer leak PATH, layer-close leak, unload.
+ * @req MEA-4 */
+enum { SCRIPT_STEPS = 128, SCRIPT_TEXTS = 16, SCRIPT_LINE = 4096 };
+static struct { char path[256]; char *text; } s_script_text[SCRIPT_TEXTS];
+static int s_script_texts;
+
+static const char *script_text(const char *path)
+{
+    for (int text_index = 0; text_index < s_script_texts; text_index++)
+        if (!strcmp(s_script_text[text_index].path, path)) return s_script_text[text_index].text;
+    FILE *file = s_script_texts < SCRIPT_TEXTS ? fopen(path, "rb") : NULL;
+    char *text = file ? slurp_file(file) : NULL;
+    if (file) fclose(file);
+    if (!text) { fprintf(stderr, "render_harness: --script cannot read %s, or names more than %d documents\n", path, SCRIPT_TEXTS); exit(2); }
+    snprintf(s_script_text[s_script_texts].path, sizeof s_script_text[0].path, "%s", path);
+    s_script_text[s_script_texts].text = text;
+    return s_script_text[s_script_texts++].text;
+}
+
+/* A step that feeds the glass: a finger, a key, time passing, a theme or a dpi; false when `verb` is none of them. */
+static bool script_input(const char *verb, const char *first, int64_t *now)
+{
+    static const struct { const char *verb; lv_event_code_t code; } INPUTS[] = {
+        { "tap", LV_EVENT_CLICKED }, { "down", LV_EVENT_PRESSED }, { "move", LV_EVENT_PRESSING }, { "up", LV_EVENT_RELEASED },
+        { "key", LV_EVENT_KEY }, { "theme", LV_EVENT_STYLE_CHANGED }, { "dpi", LV_EVENT_SIZE_CHANGED },
+    };
+    if (!strcmp(verb, "wait")) {
+        *now = pump_ms(*now, *now + atoi(first));
+        return true;
+    }
+    for (size_t input = 0; input < sizeof INPUTS / sizeof INPUTS[0]; input++) {
+        if (strcmp(verb, INPUTS[input].verb)) continue;
+        struct touch touch = { first, strlen(first), *now, INPUTS[input].code };
+        *now = touch_one(*now, &touch);
+        return true;
+    }
+    return false;
+}
+
+/* A step that loads, patches or drops a document, or turns the glass; ESP_ERR_NOT_FOUND when `verb` is none of them. */
+static esp_err_t script_document(const char *verb, const char *first, const char *word, const char *rest)
+{
+    lumilang_report_t report;
+    if (!strcmp(verb, "load")) {
+        static char state[SCRIPT_LINE];   /* `dpi` and `turn` load it again, after the step's line holds another */
+        snprintf(state, sizeof state, "%s", rest ? rest : "");
+        s_loaded_doc = script_text(word);
+        s_loaded_state = rest ? state : NULL;
+        return lumilang_load(s_loaded_doc, s_loaded_state, &report);
+    }
+    if (!strcmp(verb, "turn")) {   /* the resolution, a redraw, then the app laid out again */
+        int turned_width = s_h;
+        s_h = s_w;
+        s_w = turned_width;
+        lv_display_set_resolution(s_disp, s_w, s_h);
+        lumilang_redraw();
+        return s_loaded_doc ? lumilang_load(s_loaded_doc, s_loaded_state, &report) : ESP_OK;
+    }
+    if (!strcmp(verb, "patch")) return lumilang_patch(first, &report);
+    if (!strcmp(verb, "overlay")) return lumilang_overlay_load("leak", script_text(word), rest, &report);
+    if (!strcmp(verb, "layer")) return lumilang_layer_load(word, script_text(rest ? rest : ""), NULL, &report);
+    if (!strcmp(verb, "overlay-close")) lumilang_overlay_close();
+    else if (!strcmp(verb, "layer-close")) lumilang_layer_close(first);
+    else if (!strcmp(verb, "unload")) { lumilang_unload(); lumilang_resume(); }
+    else return ESP_ERR_NOT_FOUND;
+    return ESP_OK;
+}
+
+/* One step; returns the clock where it leaves it. */
+static int64_t script_step(int64_t now, char *line, char *stage, size_t stage_room)
+{
+    char *verb = line, *first = line + strcspn(line, " \t"), *rest;   /* `first`: all after the verb; `rest`: after its first word */
+    if (*first) *first++ = '\0';
+    rest = first + strcspn(first, " \t");
+    char word[256];
+    snprintf(word, sizeof word, "%.*s", (int) (rest - first), first);
+    rest = *rest && rest[1] ? rest + 1 : NULL;
+    snprintf(stage, stage_room, "%.40s", verb);
+    if (!strcmp(verb, "mem")) snprintf(stage, stage_room, "%s", word);
+    else if (!script_input(verb, first, &now)) {
+        esp_err_t result = script_document(verb, first, word, rest);
+        if (result == ESP_ERR_NOT_FOUND) { fprintf(stderr, "render_harness: --script has no step '%s'\n", verb); exit(2); }
+        if (result != ESP_OK) snprintf(stage + strlen(stage), stage_room - strlen(stage), "-%s", esp_err_to_name(result));
+    }
+    return pump_ms(now, now + 16);
+}
+
+/* `script`'s steps, one a line, `#` lines and blank ones skipped; every document they name read now, and keys
+ * switched on when one is pressed (focus starts before the build, as with --key). -1 past the limits. */
+static int script_read(char *script, char **steps)
+{
+    int count = 0;
+    for (char *line = strtok(script, "\n"); line; line = strtok(NULL, "\n")) {
+        if (!*line || *line == '#') continue;
+        if (count == SCRIPT_STEPS || strlen(line) >= SCRIPT_LINE) return -1;
+        steps[count++] = line;
+    }
+    for (int step = 0; step < count; step++) {
+        char *copy = strdup(steps[step]), *verb = strtok(copy, " \t"), *first = strtok(NULL, " \t");
+        if (first && (!strcmp(verb, "load") || !strcmp(verb, "overlay"))) script_text(first);
+        char *layer_path = first && !strcmp(verb, "layer") ? strtok(NULL, " \t") : NULL;
+        if (layer_path) script_text(layer_path);
+        s_keys |= !strcmp(verb, "key");
+        free(copy);
+    }
+    return count;
+}
+
+static int run_script(int cycles, const char *path, const char *size, int dpi, const char *shape)
+{
+    int width = 0, height = 0;
+    FILE *file = fopen(path, "rb");
+    static char *script, *steps[SCRIPT_STEPS];   /* held for the run: LeakSanitizer reads the harness too */
+    script = file ? slurp_file(file) : NULL;
+    if (file) fclose(file);
+    int count = script && sscanf(size, "%dx%d", &width, &height) == 2 ? script_read(script, steps) : -1;
+    if (count < 0) {
+        fprintf(stderr, "render_harness: --script needs a file of at most %d steps, each under %d bytes, and --size\n",
+                SCRIPT_STEPS, SCRIPT_LINE);
+        return 2;
+    }
+    display_open(width, height, dpi, shape);
+    static const char *const layers[] = { "leak", "sys_overlay" };   /* a `layer` step's NAME is "leak" */
+    lumilang_layers_name(layers, 2);
+    if (s_keys) keypad_open();
+    mem_line(0, "boot");
+    int64_t now = 0;
+    char line[SCRIPT_LINE], stage[300], named[320];
+    for (int cycle = 1; cycle <= cycles; cycle++)
+        for (int step = 0; step < count; step++) {
+            snprintf(line, sizeof line, "%s", steps[step]);
+            now = script_step(now, line, stage, sizeof stage);
+            snprintf(named, sizeof named, "s%d.%s", step, stage);
+            mem_line(cycle, named);
+        }
     return 0;
 }
 
@@ -1449,6 +1605,7 @@ static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // n
 static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)
 {
     if (!strcmp(a, "--cycle") && i + 1 < argc)   { o->cycle = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--script") && i + 1 < argc)  { o->script = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--cycle-draw"))               { s_cycle_draw = true; return i; }
     return -1;
 }
@@ -1499,7 +1656,7 @@ int main(int argc, char **argv)
     pool_hold(s_pool_limit);
     heap_hold(s_heap_room);
 
-    if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape);
+    if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape, args.script);
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
     if (args.probe) return run_probe(args.probe, args.size, args.dpi, args.shape);
     return run_cli(args.doc, args.size, args.dpi, args.shape, args.display,
