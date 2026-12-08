@@ -580,46 +580,61 @@ static float number_clamp(float x, float lo, float hi)
     return x;
 }
 
-/* A binary operator from OP_LESS to OP_WRAP over two numbers. */
-static float number_binary(uint8_t op, float a, float b)
+/* `%`, pow(), atan2(), hypot() and wrap() over two numbers: one copy both runners call, the call a small share of each. */
+static __attribute__((noinline)) float number_binary_costly(uint8_t operation, float left, float right)
 {
-    number_order_t first = number_order(a), second = number_order(b);
-    switch (op) {
+    switch (operation) {
+    case OP_REMAINDER: return number_nonzero(right) ? lumilang_remainder_float(left, right) : 0.0f;
+    case OP_POWER:     return number_power(left, right);
+    case OP_ATAN2:     return number_arctangent(left, right);
+    case OP_HYPOT:     return number_square_root(number_hold(left * left + right * right));
+    default:           return number_wrap(left, right);   /* OP_WRAP */
+    }
+}
+
+/* A binary operator from OP_LESS to OP_WRAP over two numbers: inlined into value_evaluate() and value_run_numbers() (DEC-352). */
+LUMIV_INLINE float number_binary(uint8_t operation, float left, float right)
+{
+    number_order_t first = number_order(left), second = number_order(right);
+    switch (operation) {
     case OP_LESS:          return first < second ? 1.0f : 0.0f;
     case OP_GREATER:       return first > second ? 1.0f : 0.0f;
     case OP_LESS_EQUAL:    return first <= second ? 1.0f : 0.0f;
     case OP_GREATER_EQUAL: return first >= second ? 1.0f : 0.0f;
-    case OP_ADD:           return number_hold(a + b);
-    case OP_SUBTRACT:      return number_hold(a - b);
-    case OP_MULTIPLY:      return number_hold(a * b);
-    case OP_DIVIDE: case OP_REMAINDER: return !number_nonzero(b) ? 0.0f : op == OP_DIVIDE ? number_hold(a / b) : lumilang_remainder_float(a, b);
-    case OP_MIN:           return first < second ? a : b;
-    case OP_MAX:           return first > second ? a : b;
-    case OP_POWER:         return number_power(a, b);
-    case OP_ATAN2:         return number_arctangent(a, b);
-    case OP_HYPOT:         return number_square_root(number_hold(a * a + b * b));
-    default:               return number_wrap(a, b);   /* OP_WRAP */
+    case OP_ADD:           return number_hold(left + right);
+    case OP_SUBTRACT:      return number_hold(left - right);
+    case OP_MULTIPLY:      return number_hold(left * right);
+    case OP_DIVIDE:        return number_nonzero(right) ? number_hold(left / right) : 0.0f;
+    case OP_MIN:           return first < second ? left : right;
+    case OP_MAX:           return first > second ? left : right;
+    default:               return number_binary_costly(operation, left, right);
     }
 }
 
-/* A function of one number, from OP_NEGATE to OP_RAND; out of its domain a stated 0 (UI-42). */
-static float number_unary(uint8_t op, float a)
+/* A function of one number from OP_COS to OP_RAND: one copy both runners call; out of its domain a stated 0 (UI-42). */
+static __attribute__((noinline)) float number_function(uint8_t operation, float value)
 {
-    if (op >= OP_COS && op <= OP_ACOS) return number_trig(op, a);
-    switch (op) {
-    case OP_NEGATE: return -a;
-    case OP_FLOOR: case OP_CEIL: case OP_ROUND: return number_whole(op, a);
-    case OP_ABS:    return number_order(a) < 0 ? -a : a;
-    case OP_SQRT:   return number_square_root(a);
-    case OP_SIGN:   return number_order(a) > 0 ? 1.0f : number_order(a) < 0 ? -1.0f : 0.0f;
-    case OP_LOG10:  return number_order(a) > 0 ? number_log2(a) * 0.30102999566f : 0.0f;
+    if (operation >= OP_COS && operation <= OP_ACOS) return number_trig(operation, value);
+    switch (operation) {
+    case OP_FLOOR: case OP_CEIL: case OP_ROUND: return number_whole(operation, value);
+    case OP_ABS:    return number_order(value) < 0 ? -value : value;
+    case OP_SQRT:   return number_square_root(value);
+    case OP_SIGN:   return number_order(value) > 0 ? 1.0f : number_order(value) < 0 ? -1.0f : 0.0f;
+    case OP_LOG10:  return number_order(value) > 0 ? number_log2(value) * 0.30102999566f : 0.0f;
     default:   /* OP_RAND: the seed's floor, mod 2^32, hashed; [0, 1) in 24 bits */
-        return (float) (number_hash((uint32_t) (int32_t) number_whole(OP_FLOOR, number_clamp(a, -2e9f, 2e9f))) >> 8) * (1.0f / 16777216.0f);
+        return (float) (number_hash((uint32_t) (int32_t) number_whole(OP_FLOOR, number_clamp(value, -2e9f, 2e9f))) >> 8) * (1.0f / 16777216.0f);
     }
+}
+
+/* An operator of one number from OP_NEGATE to OP_RAND: inlined into value_evaluate() and value_run_numbers() (DEC-352). */
+LUMIV_INLINE float number_unary(uint8_t operation, float value)   // namecheck: ok unary is the whole word, an operator of one operand
+{
+    return operation == OP_NEGATE ? -value : number_function(operation, value);
 }
 
 #if PANEL_PYTHON
-/* The python capability's math (python_math.c) calls the evaluator's functions here: the table maps its enum to opcodes, LOG2 to 0. */
+/* The python capability's math (python_math.c) calls the evaluator's functions here: the table maps its enum to opcodes, LOG2 to 0; every one is a
+ * costly operator, so it calls their one out-of-line copy and inlines none (DEC-352). */
 float lumilang_python_number(cap_python_number_t function, float first, float second)
 {
     static const uint8_t OPCODES[CAP_PYTHON_NUMBER_COUNT] = {
@@ -629,9 +644,9 @@ float lumilang_python_number(cap_python_number_t function, float first, float se
         [CAP_PYTHON_NUMBER_CEIL] = OP_CEIL, [CAP_PYTHON_NUMBER_ABS] = OP_ABS, [CAP_PYTHON_NUMBER_POWER] = OP_POWER,
         [CAP_PYTHON_NUMBER_ATAN2] = OP_ATAN2, [CAP_PYTHON_NUMBER_HYPOT] = OP_HYPOT, [CAP_PYTHON_NUMBER_REMAINDER] = OP_REMAINDER,
     };
-    _Static_assert(CAP_PYTHON_NUMBER_COUNT == 15, "a function added to cap_python_number_t needs its opcode in OPCODES");
+    _Static_assert(CAP_PYTHON_NUMBER_COUNT == 15, "a function added to cap_python_number_t needs its opcode in OPCODES, one number_function() or number_binary_costly() computes");
     uint8_t opcode = OPCODES[function];
-    return !opcode ? number_log2(first) : opcode >= OP_NEGATE ? number_unary(opcode, first) : number_binary(opcode, first, second);
+    return !opcode ? number_log2(first) : opcode >= OP_NEGATE ? number_function(opcode, first) : number_binary_costly(opcode, first, second);
 }
 #endif
 
