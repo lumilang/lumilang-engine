@@ -535,6 +535,7 @@ static inline void classes_took(ctx_t *context, lumiv_t node, uint16_t picks)
 /* @cost O(looks) per hit, looks <= SHAPES_LOOKS; a miss as shape_paint; bounded: looks <= 8 */
 static void shape_paint_looked(ctx_t *context, shapes_t *group, lumiv_t node, shape_t *shape, uint16_t picks)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     for (uint8_t look_index = 0; shape->total && picks && look_index < group->look_count; look_index++) {
         const shapes_look_t *look = &group->look[look_index];
         if (look->node != node.h || look->picks != picks) continue;
@@ -3849,6 +3850,7 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 /* @cost O(groups x shapes x ptx x instr) per frame; groups pended this frame, shapes <= 1024 each */
 static void shapes_flush_pending(void)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     while (s_shapes_pending) {
         shapes_t *g = s_shapes_pending;
         s_shapes_frame = g->tick;
@@ -4548,6 +4550,7 @@ static void shapes_frame_free(shapes_t *group)
 /* @cost O(held) per refresh; held = groups holding masks this refresh */
 static void shapes_snap_release(void)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     for (uint16_t i = 0; i < s_n_held; i++) {
         free(s_snap_held[i]->snap);
         s_snap_held[i]->snap = NULL;

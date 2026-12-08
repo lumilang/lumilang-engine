@@ -1,0 +1,34 @@
+#pragma once
+/* The parts of the engine a build may leave out (lumilang/engine/CLAUDE.md, "Parts a build may leave out"): each LUMILANG_<PART> is 1, which keeps it, in every
+ * shipped image; a build that states 0 leaves the part's code out, and a document that needs it is refused or, where
+ * the part is a look, drawn without it. LUMILANG_MINIMAL 1 turns every part off that the build does not name. @req UI-208 */
+#ifndef LUMILANG_MINIMAL
+#define LUMILANG_MINIMAL 0
+#endif
+#ifndef LUMILANG_SHAPES
+#define LUMILANG_SHAPES !LUMILANG_MINIMAL       /* `shapes` groups, `line`, `polygon`, paths, flows, routes */
+#endif
+#ifndef LUMILANG_SCENE3D
+#define LUMILANG_SCENE3D LUMILANG_SHAPES        /* a shapes group's 3D scene */
+#endif
+#ifndef LUMILANG_CONTROLS
+#define LUMILANG_CONTROLS !LUMILANG_MINIMAL     /* `slider`, `bar`, `arc`, `toggle` */
+#endif
+#ifndef LUMILANG_TEXT_INPUT
+#define LUMILANG_TEXT_INPUT !LUMILANG_MINIMAL   /* `input` and the on-screen keyboard */
+#endif
+#ifndef LUMILANG_IMAGES
+#define LUMILANG_IMAGES !LUMILANG_MINIMAL       /* `image` */
+#endif
+#ifndef LUMILANG_DRAG
+#define LUMILANG_DRAG !LUMILANG_MINIMAL         /* `drag` */
+#endif
+#ifndef LUMILANG_FACES
+#define LUMILANG_FACES !LUMILANG_MINIMAL        /* the six text faces, the two icon faces and LVGL's fallback face; 0: every role draws hearth_caption_12 */
+#endif
+#if LUMILANG_CONTROLS && !LUMILANG_DRAG
+#error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
+#endif
+#if LUMILANG_SCENE3D && !LUMILANG_SHAPES
+#error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
+#endif

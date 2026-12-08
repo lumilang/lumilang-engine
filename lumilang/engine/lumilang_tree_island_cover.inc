@@ -84,22 +84,31 @@ static const struct { uint16_t type, reads; const char *name; } TREE_KIND[] = {
     [TK_BOX] = { LUMIVV_BOX, K_BOX, "box" },             [TK_ROW] = { LUMIVV_ROW, K_ROW, "row" },
     [TK_COL] = { LUMIVV_COL, K_ROW, "col" },             [TK_SPACER] = { LUMIVV_SPACER, K_SPACER, "spacer" },
     [TK_LABEL] = { LUMIVV_LABEL, K_LABEL, "label" },     [TK_BUTTON] = { LUMIVV_BUTTON, K_BUTTON, "button" },
-    [TK_IMAGE] = { LUMIVV_IMAGE, K_IMAGE, "image" },     [TK_SLIDER] = { LUMIVV_SLIDER, K_SLIDER, "slider" },
-    [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes" }, [TK_BAR] = { LUMIVV_BAR, K_BAR, "bar" },
-    [TK_LINE] = { LUMIVV_LINE, K_LINE, "line" },         [TK_POLYGON] = { LUMIVV_POLYGON, K_POLYGON, "polygon" },   /* shapes */
+#if LUMILANG_IMAGES
+    [TK_IMAGE] = { LUMIVV_IMAGE, K_IMAGE, "image" },
+#endif
+#if LUMILANG_CONTROLS
+    [TK_SLIDER] = { LUMIVV_SLIDER, K_SLIDER, "slider" }, [TK_BAR] = { LUMIVV_BAR, K_BAR, "bar" },
     [TK_ARC] = { LUMIVV_ARC, K_ARC, "arc" },             [TK_TOGGLE] = { LUMIVV_TOGGLE, K_TOGGLE, "toggle" },
-    [TK_INPUT] = { LUMIVV_INPUT, K_INPUT, "input" },     /* controls */
+#endif
+#if LUMILANG_SHAPES
+    [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes" }, [TK_LINE] = { LUMIVV_LINE, K_LINE, "line" },
+    [TK_POLYGON] = { LUMIVV_POLYGON, K_POLYGON, "polygon" },
+#endif
+#if LUMILANG_TEXT_INPUT
+    [TK_INPUT] = { LUMIVV_INPUT, K_INPUT, "input" },
+#endif
 };
 
 /* @cost O(kinds) per node; kinds <= 15 */
 static int tree_kind(int type)
 {
     for (size_t kind = 0; kind < sizeof TREE_KIND / sizeof TREE_KIND[0]; kind++)
-        if (TREE_KIND[kind].type == type) return (int) kind;
+        if ((!KINDS_LEFT_OUT || TREE_KIND[kind].name) && TREE_KIND[kind].type == type) return (int) kind;
     return -1;
 }
 
-#define TCK(kind) (1u << (kind))
+#define TCK(kind) KIND_BIT(kind)   // namecheck: ok TCK is this macro's name since before the parts
 #define TCK_DRAWN 0xFFu   /* box, row, col, spacer, label, button, image, slider */
 #define TCK_SHAPE (TCK(TK_LINE) | TCK(TK_POLYGON))   /* shapes: a line or a polygon the layout places */
 #define TCK_ALL (TCK_DRAWN | TCK(TK_SHAPES) | TCK(TK_BAR) | TCK_SHAPE | TCK(TK_ARC) | TCK(TK_TOGGLE) | TCK(TK_INPUT))

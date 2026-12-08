@@ -20,7 +20,23 @@ _Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() sta
 #define TREE_LEAF __attribute__((noinline))   /* off tree_draw()'s frame, which recurses a record level each */
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
 #define LUMILANG_MAX_LAYERS 4          /* a document's layers up at once (SPEC.md section 11); one past is not built, logged */
-enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
+/* A kind its part leaves out (LUMILANG_SHAPES, LUMILANG_CONTROLS, LUMILANG_TEXT_INPUT, LUMILANG_IMAGES at 0) is numbered past what tree_node_t.kind
+ * holds: no record is one, every test of it is false at compile time, and what only it reaches is not in the image. */
+#define KIND_LEFT_OUT 0x100
+#define KIND_NUMBER(part, number) ((part) ? (number) : KIND_LEFT_OUT + (number))
+enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE = KIND_NUMBER(LUMILANG_IMAGES, 6), TK_SLIDER = KIND_NUMBER(LUMILANG_CONTROLS, 7),
+       TK_SHAPES = KIND_NUMBER(LUMILANG_SHAPES, 8), TK_BAR = KIND_NUMBER(LUMILANG_CONTROLS, 9), TK_LINE = KIND_NUMBER(LUMILANG_SHAPES, 10),
+       TK_POLYGON = KIND_NUMBER(LUMILANG_SHAPES, 11), TK_ARC = KIND_NUMBER(LUMILANG_CONTROLS, 12), TK_TOGGLE = KIND_NUMBER(LUMILANG_CONTROLS, 13),
+       TK_INPUT = KIND_NUMBER(LUMILANG_TEXT_INPUT, 14), TK_REPEAT = 15 };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
+#define KINDS_LEFT_OUT (!(LUMILANG_IMAGES && LUMILANG_CONTROLS && LUMILANG_SHAPES && LUMILANG_TEXT_INPUT))   /* some kind is left out */
+#if KINDS_LEFT_OUT
+#define KIND_BIT(kind) ((unsigned) (kind) >> 8 ? 0u : 1u << ((kind) & 31))   /* a kind's bit in a set of kinds; a kind left out has none */
+#pragma GCC diagnostic ignored "-Wtype-limits"       /* a test of a kind left out is always false: that is the mechanism */
+#pragma GCC diagnostic ignored "-Wunused-function"   /* and what only it called is unused */
+#pragma GCC diagnostic ignored "-Wswitch-outside-range"   /* and a case of it is never taken */
+#else
+#define KIND_BIT(kind) (1u << (kind))
+#endif
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
 enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REVEALS = 8, TREE_TRANSITIONS = 16 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */

@@ -310,6 +310,7 @@ static void flow_repaint(const line_draw_t *ld, const lv_area_t *area)
 /* @lv-obj-del FH1 line_flow_anim_exec_cb.arm: lv_obj_get_coords*2 lv_obj_invalidate lv_obj_invalidate_area -> none */
 static void line_flow_anim_exec_cb(void *var, int32_t v)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     line_draw_t *ld = (line_draw_t *) var;
     uint32_t painted = ld->x->flow_painted_ms;
     ld->x->flow_phase_ms = (uint32_t) v;

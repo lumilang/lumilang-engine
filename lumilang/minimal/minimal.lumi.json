@@ -1,0 +1,39 @@
+{
+  "lumilang": 1,
+  "id": "minimal",
+  "classes": {
+    "text": { "font": "caption" },
+    "key": {
+      "font": "caption",
+      "width": "fill",
+      "height": "9mm",
+      "background-color": "surface-2",
+      "while": [{ "state": "pressed", "background-color": "accent", "color": "on-accent", "duration": 0 }]
+    }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "3mm",
+    "gap": "3mm",
+    "children": [
+      { "type": "label", "id": "title", "class": "text", "text": "LumiLang minimal" },
+      { "type": "label", "id": "count", "class": "text", "text": "Count: {count}" },
+      {
+        "type": "button",
+        "id": "plus",
+        "class": "key",
+        "text": "Plus",
+        "on": { "tap": { "set": { "count": "{count + 1}" }, "emit": "count.plus" } }
+      },
+      {
+        "type": "button",
+        "id": "minus",
+        "class": "key",
+        "text": "Minus",
+        "on": { "tap": { "set": { "count": "{count - 1}" }, "emit": "count.minus" } }
+      }
+    ]
+  }
+}

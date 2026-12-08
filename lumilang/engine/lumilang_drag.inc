@@ -459,6 +459,7 @@ static void drag_fling_cb(void *var, int32_t t)
 /* Ends a release sweep where it stands. */
 static void drag_stop(void)
 {
+    if (!LUMILANG_DRAG) return;   /* the part is left out */
     lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
     lv_anim_delete(&s_drag_anim_var, drag_fling_cb);
 }
@@ -467,6 +468,7 @@ static void drag_stop(void)
 /* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per press; a sweep still running lands first, as drag_landed; the patch term as local_patch */
 static void drag_settle(void)
 {
+    if (!LUMILANG_DRAG) return;   /* the part is left out */
     if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb) && !lv_anim_get(&s_drag_anim_var, drag_fling_cb)) return;
     drag_stop();
     for (int k = 0; k < s_drag.n && !s_drag.flinging; k++)

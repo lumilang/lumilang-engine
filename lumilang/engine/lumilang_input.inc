@@ -294,6 +294,7 @@ static void draft_drop(void)
 /* @cost O(areas x areas) per close; as keyboard_repaint_all */
 static void keyboard_close(void)
 {
+    if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     draft_drop();
     if (s_kb.typing) s_keyboard_hooks.edited(s_kb.typing, false);
     s_kb.typing = NULL;
@@ -434,6 +435,7 @@ static void keyboard_key_area(int index, lv_area_t *area)
 /* @cost O(areas x areas) per key; as keyboard_repaint */
 static void keyboard_invalidate_key(int index)
 {
+    if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     if (KEYBOARD_DOWN || index < 0 || index >= s_live->plan.count) return;
     lv_area_t area;
     keyboard_key_area(index, &area);
@@ -475,6 +477,7 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chos
 /* Out of line: inlined, its locals would widen tree_draw_all()'s frame at every band. */
 static __attribute__((noinline)) void keyboard_draw_keys(lv_layer_t *layer)
 {
+    if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     bool paper = keyboard_epaper();
     const input_field_t *field = keyboard_field();
     int chosen = field ? input_chosen(field) : -1;   /* the option a list shows lit */
@@ -507,6 +510,7 @@ static __attribute__((noinline)) void keyboard_draw_keys(lv_layer_t *layer)
 /* Out of line: inlined, its locals would widen tree_draw_all()'s frame at every band. */
 static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
 {
+    if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     input_field_t *field = keyboard_field();
     if (!field) return;
     lv_area_t row = { sheet->x1, sheet->y1, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
@@ -722,6 +726,7 @@ static void keyboard_edit(input_field_t *field, int index, const keyboard_key_t 
 /* @cost O(options x chars) per key; options <= LUMILANG_CHOICES_MAX, chars <= LUMILANG_INPUT_BYTES */
 static void keyboard_act(int index, bool hold)
 {
+    if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     input_field_t *field = index >= 0 && index < s_live->plan.count ? keyboard_field() : NULL;
     if (!field) return;
     const keyboard_key_t *key = &s_live->plan.keys[index].key;

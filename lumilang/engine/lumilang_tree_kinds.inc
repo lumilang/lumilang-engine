@@ -235,6 +235,10 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (s_tree_trial) return true;   /* a trial hosts nothing: the group refuses no document past here */
     bool dynamic = false;
     s_tree_kinds.building = (uint16_t) (at + 1u);
+    if (!LUMILANG_SCENE3D && lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {   /* the part is left out: the document is refused by name */
+        tree_reason_once("part", "scene3d");
+        return false;
+    }
     if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {   /* past a cap, logged there: the record is its box, as the object is */
         s3_build(c, node);
         s_tree_kinds.building = 0;
@@ -246,7 +250,7 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
     shapes_t *group = shapes_make(c, node, &dynamic);
     s_tree_kinds.building = 0;
     if (!group) return true;   /* past a limit or out of memory, logged there: the record is its box, as the object is */
-    if (!tree_host_add(at, TK_SHAPES, group)) {
+    if (!tree_host_add(at, (uint8_t) TK_SHAPES, group)) {
         shapes_free(group);
         return false;
     }
@@ -608,7 +612,7 @@ static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) s_tree.n[at].flags |= TF_TAP;   /* controls: it takes the press: a finger turns it (lumilang_tree_input_value.inc) */
     if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
     tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
-    if (!arc || !tree_host_add(at, TK_ARC, arc)) {
+    if (!arc || !tree_host_add(at, (uint8_t) TK_ARC, arc)) {
         free(arc);
         tree_refused("memory");
         return false;

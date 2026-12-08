@@ -10,12 +10,17 @@
  */
 
 #include "lumilang_fonts.h"
+#include "lumilang_parts.h"
 #include "lumilang_theme.h"
 
 #include <stdlib.h>
 #include <string.h>
 
+#if LUMILANG_FACES
 #define LUMILANG_FALLBACK(wrapper, base, behind) { &wrapper, &base, &behind },
+#else   /* one face: every role and both icon roles draw hearth_caption_12, and a codepoint it lacks draws LVGL's placeholder */
+#define LUMILANG_FALLBACK(wrapper, base, behind) { &wrapper, &hearth_caption_12, NULL },
+#endif
 
 static const struct {
     lv_font_t       *wrapper;
@@ -144,6 +149,9 @@ static lv_font_t s_cut28;
 /* A chain's Montserrat, cut; a fallback that is one of CHAIN's wrappers is cut where it is filled. */
 static const lv_font_t *fallback_cut(const lv_font_t *f)
 {
+#if !LUMILANG_FACES
+    return f;   /* no fallback face is linked */
+#else
     lv_font_t *c = f == &lv_font_montserrat_14 ? &s_cut14 : NULL;
 #if LUMILANG_DENSITY
     if (f == &lv_font_montserrat_28) c = &s_cut28;
@@ -152,6 +160,7 @@ static const lv_font_t *fallback_cut(const lv_font_t *f)
     *c = *f;
     cut(c);
     return c;
+#endif
 }
 
 bool lumilang_mono_face(lv_font_t *out, int opt, int i)

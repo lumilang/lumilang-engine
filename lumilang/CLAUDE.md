@@ -71,6 +71,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 `tools/wasmsim/wasmrun.mjs` (`--help`); `wasmsim.py render` and `ram` run it under WAMR (`wasmrun.c`).
 `tools/webgl-poc/run.py` (`--help`): proof of concept, polygons and strokes (`LUMILANG_SHAPE_SINK`) or a 3D scene's solids, faces, lines and shadows (`LUMILANG_SCENE_SINK`, `run_scenes.sh`) drawn by WebGL, measured in headless Chrome; neither macro is set in a firmware or CI build. `tools/webgl-poc/test_faults.py` (CAP-15) holds its order, line caps and press to the CPU's on four small documents. `tools/webgl-poc/sink_macros_check.py` (`--help`; CI's logic job) fails when a build sets either macro.
 
+`python3 tools/lumilangmin.py measure` (`--help`; MEA-22) builds `lumilang/minimal`, the engine with every optional part out (UI-208) and the LVGL it needs alone, for esp32c3 and esp32s3 and prints its flash and the RAM its two-label, two-button document needs; `check` holds its pixels to the full engine's, `parts` prints each part's cost.
+
 **A renderer function that loops, or calls one that does, states its cost**
 in the comment above it: `/* @cost O(shapes) per patch; shapes <= 1024 */`,
 and `bounded: <why>` where an inner loop is small. `tools/loopscan.py check`

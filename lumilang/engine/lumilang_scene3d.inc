@@ -3137,6 +3137,7 @@ static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *sce
 /* @cost O(items x (cls + faces) + verts) per resize; as s3_update */
 static __attribute__((noinline)) void scene_relayout(s3_t *scene)
 {
+    if (!LUMILANG_SCENE3D) return;   /* the part is left out */
     s3_layout(scene);
     s3_update(scene, lumilang_live_state(scene->doc), true);
 }
@@ -3238,6 +3239,7 @@ static void scene_set_up(s3_t *scene, ctx_t *context, lumiv_t node, unsigned nam
 /* @cost O(items x depth x pts x pts + items x cls) per build; items <= S3_ITEMS_MAX (4096), depth <= LUMINODE_MAX_DEPTH (32); as scene_set_up */
 static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   // namecheck: ok declared in lumilang_internal.h
 {
+    if (!LUMILANG_SCENE3D) return;   /* the part is left out */
     unsigned counts[S3N_ALL] = { 0 };
     scene_sizes(node, counts);
     s3_t *scene = s3_new(counts);
@@ -3258,7 +3260,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   /
     s_s3 = scene;
     s_scene_hit = s3_hit;   /* the press path (lumilang_hit.inc) asks scenes only once one exists */
     /* @lv-obj-del BL1 s3_build.arm: lv_obj_add_event_cb*3 -> tree_host_add */
-    if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), TK_SHAPES, scene->host)) {   /* the record hosts its group; the tree frees it */
+    if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), (uint8_t) TK_SHAPES, scene->host)) {   /* the record hosts its group; the tree frees it */
         s3_free(scene);
         tree_refused("memory");
     }
@@ -3268,6 +3270,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   /
 /* @cost O(scenes) per call; scenes: those built, a handful */
 static s3_t *scene_of_group(const shapes_t *group)
 {
+    if (!LUMILANG_SCENE3D) return NULL;   /* the part is left out */
     for (s3_t *scene = s_s3; scene; scene = scene->next)
         if (scene->host == group) return scene;
     return NULL;
@@ -3289,6 +3292,7 @@ SCENE_HOOK_INLINE bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
 /* @cost O(scenes + items x (cls + faces) + verts) per patch; as scene_of_group and s3_update */
 static bool scene_record_patch(shapes_t *group, lumiv_t state)
 {
+    if (!LUMILANG_SCENE3D) return false;   /* the part is left out */
     s3_t *scene = scene_of_group(group);
     if (scene) s3_update(scene, state, false);
     return scene != NULL;

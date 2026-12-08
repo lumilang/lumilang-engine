@@ -94,6 +94,7 @@ static void line_dirty_add(const lv_area_t *a)
 /* @cost O(lines x areas x areas) per frame; lines <= 4 (LINE_DIRTY), areas <= LV_INV_BUF_SIZE; as surface_dirty */
 static void line_dirty_flush(void)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     /* @lv-obj-del FH1 line_dirty_flush.arm: lv_obj_invalidate_area -> surface_dirty */
     for (uint8_t area_index = 0; area_index < s_n_line_dirty; area_index++) surface_dirty(&s_line_dirty[area_index]);
     s_n_line_dirty = 0;
@@ -219,6 +220,7 @@ static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 /* @cost O(ptx x instr) per frame; as line_pt_expr_apply */
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     (void) v;
     line_draw_t *ld = (line_draw_t *) var;
     line_layout(ld);
