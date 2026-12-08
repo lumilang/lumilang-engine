@@ -4,6 +4,10 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#ifdef LUMILANG_PAINT_CHECK
+#include <assert.h>
+#endif
+
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 
 static bool picture_align_fits(lv_image_align_t align)
@@ -32,7 +36,8 @@ static void picture_fit_area(const lv_area_t *box, int32_t width, int32_t height
                  (lv_area_get_height(box) - height * scale / LV_SCALE_NONE) / 2 + offset.y);
 }
 
-/* A picture that stretches or tiles stays at the box's corner. */
+/* A picture that stretches or tiles stays at the box's corner; one only placed is centred (a fit of none, image_fit_of())
+ * or moved from the corner by its offset (a turned picture, tree_picture_place()), as lv_area_align() placed the two. */
 static void picture_place(const lv_area_t *box, int32_t width, int32_t height, lv_image_align_t align, int32_t scale,
                           lv_point_t offset, lv_area_t *image_area)
 {
@@ -40,8 +45,15 @@ static void picture_place(const lv_area_t *box, int32_t width, int32_t height, l
         picture_fit_area(box, width, height, scale, offset, image_area);
         return;
     }
+#ifdef LUMILANG_PAINT_CHECK   /* the host renders set it: every corpus render checks it */
+    assert(align == LV_IMAGE_ALIGN_CENTER || align == LV_IMAGE_ALIGN_TOP_LEFT || align >= _LV_IMAGE_ALIGN_AUTO_TRANSFORM);
+#endif
     lv_area_set(image_area, box->x1, box->y1, box->x1 + width - 1, box->y1 + height - 1);
-    if (align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) lv_area_align(box, image_area, (lv_align_t) align, offset.x, offset.y);
+    if (align == LV_IMAGE_ALIGN_CENTER) {
+        offset.x += lv_area_get_width(box) / 2 - width / 2;
+        offset.y += lv_area_get_height(box) / 2 - height / 2;
+    }
+    if (align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) lv_area_move(image_area, offset.x, offset.y);
 }
 
 /* `area` is relative to the box's corner; the result can be negative. */
