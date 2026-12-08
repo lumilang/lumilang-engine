@@ -514,8 +514,10 @@ static lumiv_t class_get_text(lumiv_t table, const char *name, unsigned length)
     const cls_ix_t *index = class_index_last(table);
     uint16_t member = index->slot ? class_index_find(index, table.d, name, length) : 0;
     if (member) return lumiv_in(table, member);
-    if (index->slot && lumilang_key_id(name, length) == LUMIK_UNKNOWN) return lumiv_none();
-    LUMILANG_COUNT(s_name_probes += lumiv_len(table));
+    if (index->slot) {
+        if (lumilang_key_id(name, length) == LUMIK_UNKNOWN) return lumiv_none();
+        LUMILANG_COUNT(s_name_probes += lumiv_len(table));   /* counted only here: lumiv_len walks the table a second time */
+    }
     return lumiv_get_name(table, name, length);
 }
 
