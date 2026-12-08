@@ -31,10 +31,11 @@ static bool python_get(const char *key, cap_python_value_t *out)
     return out->kind != CAP_PYTHON_NONE;
 }
 
+/* A script writes nothing while the screen up is the host's own. @req SEC-32 */
 /* @cost O(local) per write; local = the keys the document wrote, plus local_put's reparse */
 static bool python_set(const char *key, const char *literal)
 {
-    if (!s_doc_owned) return false;
+    if (!s_doc_owned || s_doc_local) return false;
     unsigned length = (unsigned) strlen(key);
     bool fresh = !local_find(key, length);
     if (fresh && s_local_scripted >= LUMILANG_LOCAL_SCRIPT_KEYS) {

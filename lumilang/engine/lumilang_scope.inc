@@ -709,9 +709,10 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
     const char *pre = lumis_prefix(t, s, &plen);
     LUMILANG_TRACE_READ(pre, plen, name, len);
     lumiv_t v = lumiv_none();
-    if (!plen) {
+    bool device_keys = screen_table(t);   /* a layer never reads a key the device wrote @req SEC-32 */
+    if (device_keys && !plen) {
         v = local_get(name, len);
-    } else if (plen + len < LUMILANG_LOCAL_KEY) {   /* a local key is short: composed only when it could be one */
+    } else if (device_keys && plen + len < LUMILANG_LOCAL_KEY) {   /* a local key is short: composed only when it could be one */
         char k[LUMILANG_LOCAL_KEY];
         memcpy(k, pre, plen);
         memcpy(k + plen, name, len);

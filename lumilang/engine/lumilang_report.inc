@@ -110,10 +110,11 @@ static void lumiev_report(const luminode_doc_t *doc, const char *verb, const cha
     if (value) snprintf(val, sizeof val, ",\"value\":%.6g", *value);
     printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", verb, from, val);
     fflush(stdout);
-    bool script = false;
+    bool script = false, local = built_locally(doc);
 #if PANEL_PYTHON
     script = s_python_hook && !s_python_emitting && verb[0];
+    if (s_python_emitting) local = false;   /* a script never speaks for the host @req SEC-32 */
 #endif
     report_add(&(lumilang_event_t) { .kind = value ? LUMILANG_EVENT_VALUE : LUMILANG_EVENT_VERB, .verb = verb, .from = from,
-                                  .value = value ? *value : 0.0, .local = built_locally(doc) }, script);
+                                  .value = value ? *value : 0.0, .local = local }, script);
 }

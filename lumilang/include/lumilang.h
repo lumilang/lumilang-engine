@@ -139,14 +139,15 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);
 
 /* A document that shipped with the host - compiled into its firmware - loaded as lumilang_load() loads any other; every
- * event it emits says so (lumilang_event_t.local), as every layer's does. LumiLang gives no verb a meaning: which verbs a
- * host acts on, and from which documents, is the host's decision. @req SEC-20 */
+ * event it emits says so (lumilang_event_t.local), as every layer's does, but a script's emit never does. LumiLang gives no
+ * verb a meaning: which verbs a host acts on, and from which documents, is the host's decision. Typing, a scroll,
+ * local keys and a script's writes never pass between such a screen and one that arrived. @req SEC-20 @req SEC-32 */
 lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json, lumilang_report_t *report);
 
-/* The host's own parts as local documents in named layers over the glass, no object of their own; `names`, outliving
- * them, is given once, bottom to top. A layer's room is the whole glass, so a layer above the bar's covers it. A press
- * its widgets do not take reaches the layer below. A refused load leaves none up; close takes it off at once, freed
- * after the event. A name that is no layer is refused and logged. @req UI-162 */
+/* The host's own parts as local documents in named layers over the glass; `names`, outliving them, is given once,
+ * bottom to top. A layer's room is the whole glass. A press no widget takes goes below, unless the layer covers the
+ * glass. A load closes an arrived document's keyboard. A layer reads and writes no local key. A refused load leaves none up;
+ * close frees after the event. A name that is no layer is refused and logged. @req UI-162 @req SEC-32 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
 /* A load over a layer that is up keeps each scroller's view: close it first to show the document from its top. @req HA-2 */
 lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
