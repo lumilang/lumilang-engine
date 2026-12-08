@@ -222,14 +222,14 @@ static bool line_pt_is_position(lumiv_t item)
 }
 
 /* How many expanded points a single `points`-array ITEM contributes: 1 for
- * a position, a `repeat` block's own `count` (clamped to
- * LUMILANG_POINTS_MAX_EXPANDED). @req UI-43 */
+ * a position, a `repeat` block's own `count` (1..LUMILANG_REPEAT_MAX_COUNT, as
+ * lumilangcheck reads it). @req UI-43 */
 static unsigned line_pt_item_count(lumiv_t item)
 {
     if (line_pt_is_position(item)) return 1;
     lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
     if (!lumiv_is_obj(rep)) return 0;
-    int32_t count = clampi(lumiv_int(lumiv_get(rep, LUMIK_COUNT), 0), 1, LUMILANG_POINTS_MAX_EXPANDED);
+    int32_t count = clampi(lumiv_int(lumiv_get(rep, LUMIK_COUNT), 0), 1, LUMILANG_REPEAT_MAX_COUNT);
     return (unsigned) count;
 }
 
@@ -246,19 +246,14 @@ static unsigned line_pt_item_count_clamped(lumiv_t item, unsigned seen, unsigned
     return (seen + n > n_expanded) ? n_expanded - seen : n;
 }
 
-/* The expanded point count `points` resolves to, once every `repeat` block is
- * expanded and literal entries counted 1 each - mirrors lumilangcheck.js's
- * count so a document that passes the checker allocates exactly what it is
- * given. @req UI-43 */
-/* @cost O(items) per line; items = one `points` array's entries, the walk stopping at LUMILANG_POINTS_MAX_EXPANDED points */
+/* The point count `points` is written with, uncapped: a packed array's pairs, or every literal entry and `repeat.count`
+ * in full, as lumilangcheck.js counts them. Past LUMILANG_POINTS_MAX_EXPANDED the shape is refused, never cut. @req UI-43 */
+/* @cost O(items) per line; items = one `points` array's entries */
 static unsigned line_pt_expand_count(lumiv_t pts)
 {
-    unsigned seen = 0;
-    LUMIV_FOREACH(item, pts) {
-        if (seen >= LUMILANG_POINTS_MAX_EXPANDED) break;
-        seen += line_pt_item_count_clamped(item, seen, LUMILANG_POINTS_MAX_EXPANDED);
-    }
-    return seen;
+    unsigned written = lumiv_packed_len(pts);
+    if (!written && lumiv_is_arr(pts)) LUMIV_FOREACH(item, pts) written += line_pt_item_count(item);
+    return written;
 }
 
 /* How many lv_point_precise_t slots this node's own kind needs, in
@@ -273,9 +268,11 @@ static unsigned line_pt_expand_count(lumiv_t pts)
 static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
-    if (lumiv_packed_len(pts)) return LV_MIN(lumiv_packed_len(pts), LUMILANG_POINTS_MAX_EXPANDED);
     if (lumiv_ok(pts) || closed) {
-        return lumiv_is_arr(pts) ? line_pt_expand_count(pts) : lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH ? PATH_CORNERS : 0;
+        unsigned written = lumiv_packed_len(pts);   /* a packed line's at once, as most are */
+        if (!written && !lumiv_is_arr(pts)) return lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH ? PATH_CORNERS : 0;
+        if (!written) written = line_pt_expand_count(pts);
+        return written > LUMILANG_POINTS_MAX_EXPANDED ? 0 : written;   /* refused in build_line_points() */
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);
@@ -305,7 +302,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, bool closed)
     line->closed = closed;
     line->stroke = !closed;
     line->width = LUMILANG_PX(2);
-    line->n_alloc = (uint8_t) n_alloc;
+    line->n_alloc = (uint16_t) n_alloc;
     line->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
     line->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
     line->repeat_i = (uint8_t) repeat_i_of(c);
@@ -344,16 +341,16 @@ static bool line_pt_coord_dynamic(const value_code_t *e)
 
 /* `e` is dynamic (line_pt_coord_dynamic()): counts one more dynamic run and folds its tick use into `any_tick`. */
 /* @cost O(xnames) per point; xnames <= 8 */
-static uint8_t line_pt_note_dynamic(const value_code_t *e, bool *any_tick, uint8_t runs)
+static uint16_t line_pt_note_dynamic(const value_code_t *e, bool *any_tick, uint16_t runs)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     /* `progress` needs the tick path a literal `tick` does, though `uses_tick` never saw it; else it freezes. @req UI-44 */
     *any_tick |= e->uses_tick || (line_pt_expr_names(e) >> PT_PROGRESS & 1u);
-    return (uint8_t) (runs + 1);
+    return (uint16_t) (runs + 1);
 }
 
 /* A coordinate's compile counted: one more dynamic run when it is dynamic. */
 /* @cost O(log compiles + len) per point; as line_pt_coord_expr */
-static uint8_t line_pt_classify_coord(ctx_t *c, lumiv_t coord, bool *any_tick, uint8_t n_dyn)
+static uint16_t line_pt_classify_coord(ctx_t *c, lumiv_t coord, bool *any_tick, uint16_t n_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     const lumis_expr_t *entry = line_pt_coord_expr(c, coord, false);
     return entry && line_pt_coord_dynamic(&entry->e) ? line_pt_note_dynamic(&entry->e, any_tick, n_dyn) : n_dyn;
@@ -363,9 +360,9 @@ static uint8_t line_pt_classify_coord(ctx_t *c, lumiv_t coord, bool *any_tick, u
  * dynamic axis; a `repeat` block's x or y counts 1 whatever its `count`, UI-43.md) and whether
  * any references `tick`, so the caller knows which trigger to wire. @req UI-43 */
 /* @cost O(items x len) per line; items = the points array's entries, the walk stopping at the expanded count, len <= 200 (a coordinate's text, interned once) */
-static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool *any_tick)
+static uint16_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool *any_tick)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    uint8_t n_dyn = 0;
+    uint16_t dynamic_runs = 0;
     *any_tick = false;
     unsigned seen = 0;
     LUMIV_FOREACH(item, pts) {
@@ -374,17 +371,17 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
         if (line_pt_is_position(item)) {
             lumiv_t comp[2];
             line_pt_comps(item, comp);
-            for (uint8_t coord = 0; coord < 2; coord++) n_dyn = line_pt_classify_coord(c, comp[coord], any_tick, n_dyn);
+            for (unsigned axis = 0; axis < 2; axis++) dynamic_runs = line_pt_classify_coord(c, comp[axis], any_tick, dynamic_runs);
             seen += count;
             continue;
         }
         lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
         if (!lumiv_is_obj(rep) || count == 0) continue;
-        n_dyn = line_pt_classify_coord(c, lumiv_get(rep, LUMIK_X), any_tick, n_dyn);
-        n_dyn = line_pt_classify_coord(c, lumiv_get(rep, LUMIK_Y), any_tick, n_dyn);
+        dynamic_runs = line_pt_classify_coord(c, lumiv_get(rep, LUMIK_X), any_tick, dynamic_runs);
+        dynamic_runs = line_pt_classify_coord(c, lumiv_get(rep, LUMIK_Y), any_tick, dynamic_runs);
         seen += count;
     }
-    return n_dyn;
+    return dynamic_runs;
 }
 
 /* @cost O(xnames x names) per point expression; xnames <= 8, names = state names */
@@ -404,34 +401,38 @@ static bool line_pt_run_eased(const value_code_t *e, lumiv_t binding)
  * this run's share of its `repeat` block's `period` (0 for a plain point), eval-time context like `pt_idx`. @req UI-43
  * @req UI-44 */
 /* @cost O(xnames x names) per point expression; as line_pt_run_eased */
-static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count, uint8_t coord, lumis_expr_t *entry,
-                                  uint32_t period_ms, bool keep, uint8_t n_dyn, uint8_t next_dyn)
+static uint16_t line_pt_expr_store(line_draw_t *ld, unsigned pt_idx, unsigned count, uint8_t coord, lumis_expr_t *entry,   // namecheck: ok names as before; the line only widens a point count past 255
+                                   uint32_t period_ms, bool keep, uint16_t n_dyn, uint16_t next_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     if (!entry || !line_pt_coord_dynamic(&entry->e) || !ld->pt_expr || next_dyn >= n_dyn) return next_dyn;
     entry->keep |= keep;
-    ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count, .coord = coord, .compile = entry,
-                                               .period_ms = period_ms, .eased = line_pt_run_eased(&entry->e, ld->repeat_binding) };
-    return (uint8_t) (next_dyn + 1u);
+    ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = (uint16_t) pt_idx, .count = (uint8_t) count, .coord = coord & 1u,
+                                               .compile = entry, .period_ms = period_ms,
+                                               .eased = line_pt_run_eased(&entry->e, ld->repeat_binding) };
+    return (uint16_t) (next_dyn + 1u);
 }
 
 /* One literal `[x, y]` item's own two coordinates, into `ld->pt[seen]` and,
  * for any dynamic one, `ld->pt_expr[]`. Returns the updated `next_dyn`.
  * @req UI-43 */
 /* @cost O(xnames x names) per point; as line_pt_expr_store */
-static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, unsigned seen,
-                                    unsigned n_expanded, uint8_t n_dyn, uint8_t next_dyn)
+static uint16_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, unsigned seen,   // namecheck: ok names as before; the line only widens a point count past 255
+                                     unsigned n_expanded, uint16_t n_dyn, uint16_t next_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     lumiv_t comp[2];
-    if (line_pt_comps(item, comp)) ld->polar |= (uint16_t) (1u << seen);
+    if (line_pt_comps(item, comp)) {
+        ld->polar = true;
+        line_point_set(ld, 2u * seen, -0.0f);   /* polar from here on: line_pt_put() keeps the sign */
+    }
     for (uint8_t coord = 0; coord < 2; coord++) {
         lumiv_t raw = comp[coord];
         if (lumiv_is_num(raw)) {
-            line_pt_put(ld, (uint8_t) seen, coord, lumiv_number(raw));
+            line_pt_put(ld, seen, coord, lumiv_number(raw));
             continue;
         }
         lumis_expr_t *entry = line_pt_coord_expr(c, raw, true);
         if (!entry) {
-            line_pt_put(ld, (uint8_t) seen, coord, 0);
+            line_pt_put(ld, seen, coord, 0);
             continue;
         }
         /* A plain point's own `{"expr":...}` is never part of a `repeat`
@@ -441,8 +442,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
         pt_expr_lookup_ctx_t lookup = { .axis = coord, .tick = lv_tick_get(), .context = c, .tx = &entry->e };
-        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lookup));
-        next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
+        line_pt_put(ld, seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lookup));
+        next_dyn = line_pt_expr_store(ld, seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
     }
     return next_dyn;
 }
@@ -452,9 +453,9 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
  * that turned out dynamic, `ld->pt_expr[]`. One lookup context, its own
  * `axis` flipped between the x and y evaluation, rather than two
  * near-identical ones. Returns the updated `next_dyn`. @req UI-43 */
-/* @cost O(count x instr) per point; count <= 32 points, instr <= 64 */
-static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsigned seen,
-                                   unsigned count, uint8_t n_dyn, uint8_t next_dyn)
+/* @cost O(count x instr) per point; count <= LUMILANG_REPEAT_MAX_COUNT points, instr <= 64 */
+static uint16_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsigned seen,   // namecheck: ok names as before; the line only widens a point count past 255
+                                    unsigned count, uint16_t n_dyn, uint16_t next_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     lumis_expr_t *ex = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_X), true);
     lumis_expr_t *ey = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_Y), true);
@@ -465,16 +466,16 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
     uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(rep, LUMIK_PERIOD), 0);
     pt_expr_lookup_ctx_t lookup = { .tick = lv_tick_get(), .period_ms = period_ms, .context = c };
     for (unsigned k = 0; k < count; k++) {
-        uint8_t idx = (uint8_t) (seen + k);
+        unsigned point = seen + k;
         lookup.axis = 0;
         lookup.tx = ex ? &ex->e : NULL;
-        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
+        line_pt_put(ld, point, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
         lookup.axis = 1;
         lookup.tx = ey ? &ey->e : NULL;
-        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
+        line_pt_put(ld, point, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
     }
-    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
-    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, !c->shapes, n_dyn, next_dyn);
+    next_dyn = line_pt_expr_store(ld, seen, count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
+    next_dyn = line_pt_expr_store(ld, seen, count, 1, ey, period_ms, !c->shapes, n_dyn, next_dyn);
     return next_dyn;
 }
 
@@ -484,26 +485,26 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
  * many runs it actually stored - matches `n_dyn` unless `ld->pt_expr` is
  * NULL (the allocation failed). @req UI-43 */
 /* @cost O(points x instr + items x xnames x names) per line; as its two seeds, the items' counts summing to points <= LUMILANG_POINTS_MAX_EXPANDED */
-static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_expanded,
-                            uint8_t n_dyn)
+static uint16_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_expanded,   // namecheck: ok names as before; the line only widens a point count past 255
+                             uint16_t n_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    uint8_t next_dyn = 0;
+    uint16_t next_run = 0;
     unsigned seen = 0;
     LUMIV_FOREACH(item, pts) {
         if (seen >= n_expanded) break;
         unsigned count = line_pt_item_count_clamped(item, seen, n_expanded);
         if (line_pt_is_position(item)) {
             if (count == 0) break;
-            next_dyn = line_pt_seed_literal(c, ld, item, seen, n_expanded, n_dyn, next_dyn);
+            next_run = line_pt_seed_literal(c, ld, item, seen, n_expanded, n_dyn, next_run);
             seen += count;
             continue;
         }
         lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
         if (!lumiv_is_obj(rep) || count == 0) continue;
-        next_dyn = line_pt_seed_repeat(c, ld, rep, seen, count, n_dyn, next_dyn);
+        next_run = line_pt_seed_repeat(c, ld, rep, seen, count, n_dyn, next_run);
         seen += count;
     }
-    return next_dyn;
+    return next_run;
 }
 
 /* `rotate`'s degrees now: a number, a `$` binding or an `expr`, through its own
@@ -543,16 +544,20 @@ static void build_line_rotate(ctx_t *c, lumiv_t node, line_draw_t *ld)
  * A coordinate may also be `{"expr":...}` (UI-43), read on the same 0-100
  * scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for the
  * classification this function seeds ld->pt_expr[] from. @req UI-29 @req UI-50 */
-/* @cost O(pts x (count x instr + xnames x names)) per line; pts <= 32 */
+/* @cost O(pts x (count x instr + xnames x names)) per line; pts <= LUMILANG_POINTS_MAX_EXPANDED */
 static void build_line_points(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
-    /* Expanded (literal entries + every `repeat.count`); a second clamp against
-     * n_alloc, so a mismatch truncates a render, never overflows. @req UI-32 */
-    unsigned n = lumiv_packed_len(pts) ? LV_MIN(lumiv_packed_len(pts), LUMILANG_POINTS_MAX_EXPANDED)
-               : lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
-    if (n > ld->n_alloc) n = ld->n_alloc;
-    if (n < 2) {
+    unsigned point_count = lumiv_packed_len(pts) || lumiv_is_arr(pts) ? ld->n_alloc : 0;   /* line_points_needed()'s count, 0 past the cap */
+    if (!point_count && (point_count = line_pt_expand_count(pts)) > LUMILANG_POINTS_MAX_EXPANDED) {   /* lumilangcheck refuses it too; cut, it would close on the wrong point */
+        unsigned id_length = 0;
+        const char *id = lumiv_span(P(c, node, LUMIK_ID), &id_length);
+        LUMILOG(W, 239, "shape '%.*s': %u points, past %d: not drawn", (int) id_length, id ? id : "", point_count, LUMILANG_POINTS_MAX_EXPANDED);
+        c->rep->ignored_props++;
+        return;
+    }
+    if (point_count > ld->n_alloc) point_count = ld->n_alloc;   /* a second clamp, so a mismatch truncates a render, never overflows @req UI-32 */
+    if (point_count < 2) {
         LUMILOG(W, 24, "line has fewer than 2 points; nothing to draw");
         c->rep->ignored_props++;
         return;
@@ -560,21 +565,21 @@ static void build_line_points(ctx_t *c, lumiv_t node, line_draw_t *ld)
 
     build_line_rotate(c, node, ld);
     if (ld->packed) {   /* literal pairs: read in place, nothing to classify or seed */
-        ld->n = (uint8_t) n;
+        ld->n = (uint16_t) point_count;
         return;
     }
     bool any_tick;
-    uint8_t n_dyn = line_pt_classify(c, pts, n, &any_tick);
-    if (n_dyn > 0) {
-        ld->pt_expr = lumilang_calloc(n_dyn, sizeof(*ld->pt_expr));
+    uint16_t dynamic_count = line_pt_classify(c, pts, point_count, &any_tick);
+    if (dynamic_count > 0) {
+        ld->pt_expr = lumilang_calloc(dynamic_count, sizeof(*ld->pt_expr));
         if (!ld->pt_expr) {
-            LUMILOG(W, 25, "line: no memory for %u dynamic point run(s); frozen", n_dyn);
+            LUMILOG(W, 25, "line: no memory for %u dynamic point run(s); frozen", dynamic_count);
             c->rep->ignored_props++;
-            n_dyn = 0;
+            dynamic_count = 0;
         }
     }
-    ld->n = (uint8_t) n;
-    ld->n_pt_expr = line_pt_seed(c, ld, pts, n, n_dyn);
+    ld->n = (uint16_t) point_count;
+    ld->n_pt_expr = line_pt_seed(c, ld, pts, point_count, dynamic_count);
     /* Trigger wiring (UI-43 #6): `tick` beats everything, continuous
      * re-evaluation already covers a state patch or a resize. Otherwise a
      * real state name is read again by a patch
@@ -582,7 +587,7 @@ static void build_line_points(ctx_t *c, lumiv_t node, line_draw_t *ld)
      * line_settle() - independent, and a single dynamic run may need both
      * (`"vh - level"` with no `tick`). */
     unsigned names = 0;
-    for (uint8_t k = 0; k < ld->n_pt_expr; k++) names |= line_pt_expr_names(&ld->pt_expr[k].compile->e);
+    for (unsigned run = 0; run < ld->n_pt_expr; run++) names |= line_pt_expr_names(&ld->pt_expr[run].compile->e);
     ld->pt_expr_resize = (names & PT_NAMES_BOX) != 0;
     if (c->shapes) ld->pt_expr_tick = any_tick;
     else if (any_tick) line_pt_expr_run(ld);

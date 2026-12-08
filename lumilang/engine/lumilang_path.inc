@@ -233,7 +233,7 @@ static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y
     int32_t top = LV_MIN(y0, y1), bottom = LV_MAX(y0, y1);
     if (top == bottom || path_rows_miss(top, bottom, clip)) return;
     if (edges) {
-        if (*count >= s_raster_scratch.edge_capacity) return;
+        if (*count >= s_raster_scratch.edge_bytes / sizeof *edges) return;
         rast_edge_init(&edges[*count], (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
         edges[*count].run = NULL;
     }
@@ -330,19 +330,15 @@ static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_are
     uint8_t less = 0;
     uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, &target.clip);
     while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, &target.clip);
-    if (wanted > s_raster_scratch.edge_capacity) {   /* grown to the largest path of this widget's draw, freed by rast_release */
-        rast_edge_t *grown = realloc(s_raster_scratch.edges, wanted * sizeof *grown);
-        if (!grown) return;   /* out of memory: not drawn */
-        s_raster_scratch.edges = grown;
-        s_raster_scratch.edge_capacity = wanted;
-    }
-    uint32_t edges = path_cut(entry, area, &turn, less, s_raster_scratch.edges, &target.clip);
+    rast_edge_t *cut = raster_edges(wanted * (uint32_t) sizeof *cut);
+    if (!cut) return;   /* out of memory: not drawn */
+    uint32_t edges = path_cut(entry, area, &turn, less, cut, &target.clip);
     rast_row_t row = { .lo = target.clip.x1, .hi = target.clip.x2, .cells = target.clip.x2 - target.clip.x1 + 1,
                        .even_odd = entry->even_odd, .hard = target.whole };
     if (!edges || !rast_scratch(row.cells)) return;
     row.acc = s_raster_scratch.cells;
     PIXEL_METER_CALL(s_pixel_meter_kind);
     target.pend = &pending;
-    rast_rows(&row, &target, s_raster_scratch.edges, (uint16_t) edges, 1);
+    raster_rows(&row, &target, cut, cut + edges, 1);
     if (!target.bpp) rast_pend_flush(&target);
 }

@@ -195,6 +195,7 @@ typedef struct {
     unsigned units_refused;        /* a `%` or `mm` read in a key that takes none (`at`): the coordinate reads 0, logged at the 1st, 2nd, 4th... (UI-139) */
     unsigned kinds_refused;        /* a state value of another kind than its place reads (a string for a number, a number for an image's name): the place's default, logged at the 1st, 2nd, 4th... (UI-142) */
     unsigned pages_refused;        /* a parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children: its document is refused whole, logged each time (CAP-1) */
+    unsigned outlines_refused;     /* a widget's draw in which a polygon past 32 points found no memory for its fill: not drawn then, logged at the 1st, 2nd, 4th... (F240, UI-43) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
 /* The documents the records-only build (PANEL_RECORDS=1, which alone defines it) refused since boot, each also logged; with

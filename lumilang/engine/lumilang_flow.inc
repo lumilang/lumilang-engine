@@ -91,7 +91,7 @@ typedef struct {
 /* A flow line's measurement and the discs of the last phase placed on it, kept across frames: re-measuring was a
  * double sqrt per segment per band and per tick (#3304). segment[n_alloc - 1] is followed by flow_count trails. */
 typedef struct flow_kept {
-    uint8_t points;   /* measured; 0: not yet */
+    uint16_t points;  /* measured; 0: not yet */
     uint8_t placed;   /* particles in the discs; 0: none, and flow_path_measure() zeroes it when the shape moves */
     lv_point_precise_t origin;
     int32_t at_radius;
@@ -109,7 +109,7 @@ static void line_flow_keep(line_draw_t *line)
         : lumilang_calloc(1, sizeof(flow_kept_t) + segments * sizeof(flow_segment_t) + discs * sizeof(flow_disc_t));
 }
 
-static lv_point_precise_t flow_segment_delta(const line_draw_t *line, uint8_t index)
+static lv_point_precise_t flow_segment_delta(const line_draw_t *line, unsigned index)
 {
     const lv_point_precise_t *from = &line->pt[index], *to = &line->pt[index + 1];
     return (lv_point_precise_t) { to->x - from->x, to->y - from->y };
@@ -121,13 +121,13 @@ static const flow_kept_t *flow_path_measure(const line_draw_t *line)
 {
     flow_kept_t *kept = line->x->flow_kept;
     bool same = kept->points == line->n;
-    for (uint8_t index = 0; same && index + 1 < line->n; index++) {
+    for (unsigned index = 0; same && index + 1 < line->n; index++) {
         lv_point_precise_t delta = flow_segment_delta(line, index);
         same = kept->segment[index].delta.x == delta.x && kept->segment[index].delta.y == delta.y;
     }
     if (same) return kept;
     double walked = 0, across, down;
-    for (uint8_t index = 0; index + 1 < line->n; index++) {
+    for (unsigned index = 0; index + 1 < line->n; index++) {
         flow_segment_t *segment = &kept->segment[index];
         segment->length = line_seg_len(line, index, &across, &down);
         segment->delta = flow_segment_delta(line, index);
@@ -148,13 +148,13 @@ static double flow_path_length(const flow_kept_t *path)
 static void flow_path_point(const line_draw_t *line, const flow_kept_t *path, double target, lv_point_precise_t *out)
 {
     *out = line->pt[0];
-    uint8_t low = 0, high = (uint8_t) (line->n - 2);   /* the first segment ending at or past target, else the last */
+    unsigned low = 0, high = line->n - 2u;   /* the first segment ending at or past target, else the last */
     while (low < high) {
-        uint8_t middle = (uint8_t) ((low + high) / 2);
+        unsigned middle = (low + high) / 2;
         if (path->segment[middle].end >= target) high = middle;
-        else low = (uint8_t) (middle + 1);
+        else low = middle + 1;
     }
-    for (uint8_t index = low; index + 1 < line->n; index++) {   /* as the walk, past a segment of no length */
+    for (unsigned index = low; index + 1 < line->n; index++) {   /* as the walk, past a segment of no length */
         const flow_segment_t *segment = &path->segment[index];
         if (segment->length <= 0) continue;
         double fraction = (target - (index ? path->segment[index - 1].end : 0)) / segment->length;

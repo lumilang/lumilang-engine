@@ -9,14 +9,12 @@
  * sized per node by line_draw_init(), so writers clamp to n_alloc. @req UI-29 @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
 
-/* `points`' own expanded-point cap (UI-43) - literal entries plus every
- * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored anchor
- * point and a generated run can share one budget (the worked example in
- * requirements/UI-43.md is 2 anchors + an 8-point `repeat`), well inside
- * LUMILANG_LINE_MAX_POINTS (32).
- * `lumilang-tools/packages/lumilangcheck/lumilangcheck.js` restates this number,
- * because that file cannot read this one. */
-#define LUMILANG_POINTS_MAX_EXPANDED 16
+/* `points`' expanded-point cap (UI-43): literal entries plus every `repeat.count`. A line's points live in its own block,
+ * sized to its count (line_draw_alloc()), so the cap costs a short line nothing. lumilangcheck.js, the schema, SPEC.md and
+ * components.py restate it; test_line.py's test_point_cap holds them to this one. */
+#define LUMILANG_POINTS_MAX_EXPANDED 256
+_Static_assert(LUMILANG_POINTS_MAX_EXPANDED <= UINT16_MAX && LUMILANG_LINE_MAX_POINTS <= LUMILANG_POINTS_MAX_EXPANDED,
+               "a line's point counts and indices are uint16_t");
 
 /* One dynamic (`{"expr":...}`) run of point coordinates a line carries -
  * `count` 1 for a plain literal point's own `{"expr":...}`, a `repeat`
@@ -27,16 +25,16 @@
  * (requirements/UI-43.md's own RAM point), and across the document one
  * compile per source text, its table's (UI-44). */
 typedef struct {
-    uint8_t pt_idx;   /* first ld->pt[] entry this run writes */
-    uint8_t count;    /* how many consecutive entries, from pt_idx - 1 for
-                       * a plain point-expr, a repeat block's own count */
-    uint8_t coord;    /* 0 = x, 1 = y */
-    bool eased;       /* names an eased entry: the only run an eased frame can move */
+    uint16_t pt_idx;   /* first ld->pt[] entry this run writes */   // namecheck: ok names as before; the line only widens a point count past 255
+    uint8_t count;     /* how many consecutive entries from pt_idx: 1 for a plain point-expr, else a repeat block's own count */
+    uint8_t coord : 1;   /* 0 = x, 1 = y */
+    uint8_t eased : 1;   /* names an eased entry: the only run an eased frame can move */
     lumis_expr_t *compile;   /* its document's compile (lumilang_scope.inc), kept for the table's life: never freed here. @req UI-44 */
     /* Milliseconds, this run's `repeat.period` (0: unset or no `repeat` block), shared by the block's x and y runs:
      * eval-time context, not part of the compile, so two blocks of one formula and different periods share it. @req UI-44 */
     uint32_t period_ms;
 } line_pt_expr_t;
+_Static_assert(LUMILANG_REPEAT_MAX_COUNT <= UINT8_MAX, "a run's count is a repeat block's, in uint8_t");
 
 typedef struct line_ext_s {
     /* build_line_shape() builds one of route and trend, so their state shares storage. */
@@ -79,11 +77,11 @@ typedef struct line_ext_s {
 static const line_ext_t line_ext_none;
 
 typedef struct line_draw_s {
-    uint8_t n;
+    uint16_t n;   // namecheck: ok names as before; the line only widens a point count past 255
     /* The real capacity of `pt[]` below, in elements - set once by
      * line_draw_init() and never changed, so every writer has one place to
      * clamp against regardless of which kind (`points`/`route`/`trend`) this node turned out to be. @req UI-32 */
-    uint8_t n_alloc;
+    uint16_t n_alloc;   // namecheck: ok names as before; the line only widens a point count past 255
     lv_color_t color;
     int32_t width;
     /* A polygon closes pt[n-1] to pt[0] and fills. @req UI-50 */
@@ -102,16 +100,15 @@ typedef struct line_draw_s {
     struct line_ext_s *x;
     /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
     bool flow_active;
-    /* `rotate` stated, and which points are {radius, angle}. @req UI-50 */
-    bool turns;
-    uint16_t polar;
+    /* `rotate` stated, and whether some point is {radius, angle}: line_point_polar() says which. @req UI-50 */
+    bool turns, polar;
     /* `points` with an `{"expr":...}` coordinate (POC, UI-43). Allocated
      * only for the dynamic (tick- or named-binding-referencing) coordinates
      * a line has - the same "allocated only for a line that has one" rule
      * `trend_val` above follows. Freed by line_draw_free() - no other
      * owner, no other lifetime (#739/#742). */
     line_pt_expr_t *pt_expr;
-    uint8_t n_pt_expr;
+    uint16_t n_pt_expr;   // namecheck: ok names as before; the line only widens a point count past 255
     uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_line_reach()) */
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
@@ -154,11 +151,18 @@ static const char line_kept_floats;
 #define LINE_KEPT_FLOATS ((const luminode_doc_t *) &line_kept_floats)
 
 /* The points before projection, two floats each (x/y, or radius/angle for a
- * `polar` bit), in the same block after pt[n_alloc]; NULL unless `projects`. */
+ * polar point, its radius negated), in the same block after pt[n_alloc]; NULL unless `projects`. */
 static inline float *line_src(const line_draw_t *ld)
 {
     if (!ld->projects || ld->packed) return NULL;
     return ld->kept.none == LINE_KEPT_FLOATS ? (float *) ld->kept.pairs : (float *) (ld->pt + ld->n_alloc);
+}
+
+/* Whether point `index` of src[] is {radius, angle}: its radius is kept negated in its x, -0 for 0, which line_pt_put(),
+ * src[]'s one writer, never leaves on a plane x. */
+static inline bool line_point_polar(const float *src, unsigned index)
+{
+    return signbit(src[2u * index]);
 }
 
 /* Pair `index` of a packed line, from its document node or, with none, from the pairs its group keeps. */
@@ -192,11 +196,11 @@ static inline int32_t box_round_inset(int32_t radius, int32_t up) { return radiu
  * grep. */
 static inline double vec_len(double dx, double dy) { return sqrt(dx * dx + dy * dy); }
 
-/* Segment `i`'s length, with its deltas out by reference. */
-static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double *dy)
+/* Segment `segment`'s length, with its deltas out by reference. */
+static double line_seg_len(const line_draw_t *ld, unsigned segment, double *dx, double *dy)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    *dx = ld->pt[i + 1].x - ld->pt[i].x;
-    *dy = ld->pt[i + 1].y - ld->pt[i].y;
+    *dx = ld->pt[segment + 1].x - ld->pt[segment].x;
+    *dy = ld->pt[segment + 1].y - ld->pt[segment].y;
     return vec_len(*dx, *dy);
 }
 
@@ -341,8 +345,8 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
             *x = line_q16((int32_t) (((uint32_t) u * 16384u + 12u) / 25u), 16, scale_x);
             *y = line_q16((int32_t) (((uint32_t) v * 16384u + 12u) / 25u), 16, scale_y);
         }
-    } else if (ld->polar >> index & 1u) {
-        int32_t radius = line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50 (line_pt_put()) */
+    } else if (line_point_polar(src, (unsigned) index)) {
+        int32_t radius = -line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50, kept negated (line_pt_put()) */
         line_cos_sin(src[2 * index + 1], &cos_at, &sin_at);
         int32_t half = 50 << 24;
         *x = line_q16(half + fixed_multiply_round(radius, cos_at, 27), 24, scale_x);
@@ -417,33 +421,34 @@ static int32_t line_round_q16(int32_t value)
 
 /* pt[] from src[]: a polar point measured from the box centre, then every point turned by `rot` about it, in pixels
  * so a turn is rigid in any box. True if a pixel moved. @req UI-50 */
-/* @cost O(pts) per patch; pts <= 32; bounded: line_cos_sin()'s reduction is at most 38 doublings */
+/* @cost O(pts) per patch; pts <= LUMILANG_POINTS_MAX_EXPANDED; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
     line_frame_q16_t frame;
     frame.turned = line_turn_q27(ld, &frame.cos_q27, &frame.sin_q27);
     bool ints = line_ints(ld, !frame.turned, w, h), moved = false;
     if (!ints) line_frame_box(&frame, ld, w, h);   /* packed and unturned points need none */
-    for (int index = 0; index < ld->n; index++) {
+    lv_point_precise_t *at = ld->pt;
+    for (unsigned index = 0, count = ld->n; index < count; index++, at++) {   /* `count` held: the stores below may alias ld->n */
         lv_point_precise_t point;
         if (ints) {
             uint16_t u = 0, v = 0;
-            line_packed_pair(ld, (unsigned) index, &u, &v);
+            line_packed_pair(ld, index, &u, &v);
             point = line_px_point(u, v, w, h);
         } else {
             int32_t x, y;
-            line_place_q16(ld, &frame, index, &x, &y);
+            line_place_q16(ld, &frame, (int) index, &x, &y);
             point = (lv_point_precise_t) { line_round_q16(x), line_round_q16(y) };
         }
-        moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
-        ld->pt[index] = point;
+        moved |= point.x != at->x || point.y != at->y;
+        *at = point;
     }
     return moved;
 }
 
 /* The points' bounding box, inclusive of the last point. */
-/* @cost O(pts) per call; pts <= 32 */
-static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *b)
+/* @cost O(pts) per call; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static void line_pts_bounds(const lv_point_precise_t *pt, unsigned n, lv_area_t *b)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     if (!n) {   /* a line with no points has no pt[0] to read */
         *b = (lv_area_t) { 0, 0, -1, -1 };
@@ -451,15 +456,15 @@ static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *
     }
     b->x1 = b->x2 = pt[0].x;
     b->y1 = b->y2 = pt[0].y;
-    for (uint8_t i = 1; i < n; i++) {
-        b->x1 = LV_MIN(b->x1, pt[i].x);
-        b->x2 = LV_MAX(b->x2, pt[i].x);
-        b->y1 = LV_MIN(b->y1, pt[i].y);
-        b->y2 = LV_MAX(b->y2, pt[i].y);
+    for (unsigned point = 1; point < n; point++) {
+        b->x1 = LV_MIN(b->x1, pt[point].x);
+        b->x2 = LV_MAX(b->x2, pt[point].x);
+        b->y1 = LV_MIN(b->y1, pt[point].y);
+        b->y2 = LV_MAX(b->y2, pt[point].y);
     }
 }
 
-/* @cost O(pts) per call; pts <= 32 */
+/* @cost O(pts) per call; as line_pts_bounds */
 static lv_area_t line_bounds(const line_draw_t *ld)
 {
     lv_area_t b;

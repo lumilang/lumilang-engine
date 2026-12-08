@@ -6,6 +6,7 @@
 # @req UI-93
 # @req UI-59
 # @req UI-41
+# @req UI-43
 """Does a `line` node actually draw, and does its style reach the widget?
 
 The same shape as test_arc.py, for the same reason: test_lumilang.py holds the
@@ -26,6 +27,7 @@ one lumilangcheck per run, then one render binary start per picture (CI-12).
 """
 import hashlib
 import json
+import re
 import sys
 
 import pixelrun
@@ -458,6 +460,64 @@ def test_polygon(tmp):
                        "a polygon's outline is not the closed stroke last point to first")
     if filled is not None and filled == outlined:
         fail("a polygon whose class states `stroke-color` drew no outline")
+
+
+
+POINT_CAP_STATED = (
+    ("lumilang/engine/lumilang_line_geom.inc", r"#define LUMILANG_POINTS_MAX_EXPANDED (\d+)"),
+    ("lumilang-tools/packages/lumilangcheck/lumilangcheck.js", r"const LUMILANG_POINTS_MAX_EXPANDED = (\d+);"),
+    ("lumilang/SPEC.md", r"\*\*`points` is 2 to (\d+) positions"),
+    ("lumilang/components.py", r"^POINTS_MAX = (\d+)"),
+)
+
+
+def point_cap_statements():
+    """The point cap as each of its five homes states it, by path; a home that no longer states it fails the test."""
+    root = Path(__file__).resolve().parents[1]
+    stated = {}
+    for path, pattern in POINT_CAP_STATED:
+        found = re.search(pattern, (root / path).read_text(), re.MULTILINE)
+        stated[path] = int(found.group(1)) if found else None
+    schema = json.loads((root / "lumilang-tools/packages/lumilangcheck/lumilang.schema.json").read_text())
+    stated["lumilang.schema.json points.maxItems"] = schema["$defs"]["points"]["maxItems"]
+    return stated
+
+
+def test_point_cap(scratch):
+    """A shape of up to 256 points, literal or through a `repeat` block, draws whole, a polar point past the 16th too;
+    one past 256 draws nothing on a panel sent it, never a cut outline. The five places that state the cap agree. @req UI-43"""
+    stated = point_cap_statements()
+    if set(stated.values()) != {256}:
+        fail(f"the point cap is not 256 in every place that states it: {stated}")
+    corners = [[95, 60], [5, 60]]
+    zigzag = [[5 + 5 * corner, 30 if corner % 2 == 0 else 45] for corner in range(20)]
+    empty = render(scratch, "cap_empty", shape_doc({"type": "box", "width": 100, "height": 100}))
+    seventeen = render(scratch, "cap_17", shape_doc(shape("polygon", zigzag[:15] + corners)))
+    cut_17 = render(scratch, "cap_17_cut", shape_doc(shape("polygon", zigzag[:15] + corners[:1])))
+    teeth = [[5 + 90 * corner // 253, 30 + 15 * (corner % 2)] for corner in range(254)]
+    literal = render(scratch, "cap_256_literal", shape_doc(shape("polygon", teeth + corners)))
+    cut_256 = render(scratch, "cap_256_cut", shape_doc(shape("polygon", teeth + corners[:1])))
+    wave = {"x": "{5 + 90 * i / (total - 1)}", "y": "{i % 2 ? 45 : 30}"}
+    repeated = render(scratch, "cap_256_repeat", shape_doc(shape("polygon", [{"repeat": dict(wave, count=254)}] + corners)))
+    cut_repeat = render(scratch, "cap_256_repeat_cut", shape_doc(shape("polygon", [{"repeat": dict(wave, count=254)}] + corners[:1])))
+    for name, whole, cut in (("17 points", seventeen, cut_17), ("256 literal points", literal, cut_256),
+                             ("254 repeated points and 2 more", repeated, cut_repeat)):
+        if whole is not None and (whole == empty or whole == cut):
+            fail(f"a polygon of {name} drew {'nothing' if whole == empty else 'the outline cut before its last point'}")
+    for name, polar, plane in (("radius 30 at angle 0", {"radius": 30, "angle": 0}, {"x": 80, "y": 50}),
+                               ("radius 0", {"radius": 0, "angle": 45}, {"x": 50, "y": 50})):
+        same(scratch, "cap_polar_" + name.split()[1], shape_doc(shape("polygon", zigzag + [polar] + corners)),
+             shape_doc(shape("polygon", zigzag + [plane] + corners)), f"a polar point of {name} past the 16th drew elsewhere")
+    for name, points in (("257 literal points", teeth + [[50, 50]] + corners),
+                         ("255 repeated points and 2 more", [{"repeat": dict(wave, count=255)}] + corners)):
+        source = scratch / "cap_257.lumi.json"
+        source.write_text(json.dumps(shape_doc(shape("polygon", points))))
+        ran = pixelrun.draw("--doc", str(source), "--png", str(scratch / "cap_257"), "--no-tree")
+        if "257 points, past 256" not in ran.stdout + ran.stderr:
+            fail(f"a polygon of {name} was not refused with F239")
+        drawn = scratch / f"cap_257-{SIZE}.png"
+        if ran.returncode == 0 and drawn.exists() and hashlib.sha256(drawn.read_bytes()).hexdigest()[:16] != empty:
+            fail(f"a polygon of {name} drew: a shape past 256 points must draw nothing, never a cut outline")
 
 
 def colours(tmp, name):
@@ -976,6 +1036,7 @@ def main():
         test_state_and_geometry(tmp)
         test_polygon(tmp)
         test_triangle(tmp)
+        test_point_cap(tmp)
         test_seam(tmp)
         test_seam_moving(tmp)
         test_convex_runs(tmp)

@@ -344,7 +344,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
     static bool told;
     bool capsule = !line->closed;
     if (line->n < 2 || (capsule && line->n > 2) || line->n > SHADOW_POINTS_MAX) {
-        if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points draws none; use two points or a polygon", (int) line->n);
+        if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points draws none; a line casts from 2 points, a polygon from 16 at most", (int) line->n);
         told |= line->n >= 2;
         return;
     }
@@ -353,7 +353,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
     shadow_fall_make(&fall, shadow->blur, shadow->spread, LV_OPA_MIX2(layer->opa, shadow->opacity));
     shadow_point_t points[SHADOW_POINTS_MAX];
     area = (lv_area_t) { INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN };
-    for (uint8_t at = 0; at < line->n; at++) {
+    for (unsigned at = 0; at < line->n; at++) {
         points[at] = shadow_point_at(box, line->pt[at], shadow);
         area.x1 = LV_MIN(area.x1, points[at].x);
         area.y1 = LV_MIN(area.y1, points[at].y);

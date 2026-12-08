@@ -914,8 +914,8 @@ static void s3_flow_pts(s3_t *g)
         line_draw_t *ld = g->flow[f].ld;
         ld->color = it->col;
         ld->width = it->width;
-        for (uint8_t i = 0; i < ld->n; i++)
-            ld->pt[i] = (lv_point_precise_t) { g->sv[it->v0 + i].x + cc.x1 - o.x1, g->sv[it->v0 + i].y + cc.y1 - o.y1 };
+        for (unsigned point = 0; point < ld->n; point++)
+            ld->pt[point] = (lv_point_precise_t) { g->sv[it->v0 + point].x + cc.x1 - o.x1, g->sv[it->v0 + point].y + cc.y1 - o.y1 };
     }
 }
 
