@@ -222,6 +222,7 @@ static void grid_place(int *row, int *col, int span, int cols,
 /* In build_line_shape()'s precedence: points win over `route`. @req UI-37 */
 static bool line_is_route(ctx_t *c, lumiv_t node)
 {
+    if (!LUMILANG_SHAPES) return false;   /* the part is left out */
     return lumiv_ok(P(c, node, LUMIK_ROUTE)) && lumiv_vocab(P(c, node, LUMIK_TYPE)) == LUMIVV_LINE
         && !lumiv_ok(P(c, node, LUMIK_POINTS));
 }

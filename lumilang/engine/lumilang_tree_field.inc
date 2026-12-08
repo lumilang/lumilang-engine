@@ -59,7 +59,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (state_binding(P(c, node, LUMIK_VALUE))) r->flags |= TF_DYN;
     if (s_tree_trial) return true;
     input_field_t *field = lumilang_calloc(1, sizeof *field);
-    if (!field || !tree_host_add(at, TK_INPUT, field)) {
+    if (!field || !tree_host_add(at, (uint8_t) TK_INPUT, field)) {
         free(field);
         tree_refused("memory");
         return false;

@@ -90,6 +90,17 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
     message(FATAL_ERROR "lumilang: PANEL_SHADOW=${lumilang_shadow} is neither 0 nor 1")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
+# @req UI-208. The parts a build leaves out (lumilang/engine/CLAUDE.md): LUMILANG_PARTS in the shell, a list such as
+# "LUMILANG_MINIMAL=1 LUMILANG_SHAPES=1"; unset, as every shipped image is built, the engine keeps every part.
+if(DEFINED ENV{LUMILANG_PARTS})
+    string(REPLACE " " ";" lumilang_parts "$ENV{LUMILANG_PARTS}")
+    foreach(part IN LISTS lumilang_parts)
+        if(NOT part MATCHES "^LUMILANG_(MINIMAL|SHAPES|SCENE3D|CONTROLS|TEXT_INPUT|IMAGES|DRAG|FACES)=[01]$")
+            message(FATAL_ERROR "lumilang: LUMILANG_PARTS names '${part}', which is no flag of lumilang_parts.h set to 0 or 1")
+        endif()
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ${part})
+    endforeach()
+endif()
 # The keys a node does not read are named and counted by host and browser builds only (LUMILANG_IGNORED_COUNT).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_IGNORED_COUNT=0)
 

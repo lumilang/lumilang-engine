@@ -417,6 +417,8 @@ BENCHMARK = [
     # The flash comparison app (flashcompare): LVGL linked on a chip, raw and behind LumiLang, is its subject.
     "panel/test/lvglcmp/chip/main/chip_main.c",
     "panel/test/lvglcmp/chip/main/raw_tier.c",
+    # LumiLang-minimal's program (MEA-22): it owns the display and reads the pool as a port does, and LVGL linked beside LumiLang is what it measures.
+    "lumilang/minimal/main/minimal_main.c",
     # Measures nothing, but by the same argument: LVGL as patched (panel/main/patches/lvgl/) is its subject.
     "panel/test/test_lvgl_patches.c",
     # The blend and recolour paths of LVGL itself, drawn against goldens, are its subject (UI-176).

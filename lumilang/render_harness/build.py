@@ -57,7 +57,7 @@ def part_variant(**parts):
 
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
-         epaper=None, records=None, templates=None, label_check=False, exact_motion=None):
+         epaper=None, records=None, templates=None, label_check=False, exact_motion=None, minimal=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -67,8 +67,12 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
+    if minimal:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
+        fill, shadow, cache, epaper = 0, 0, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
                                              templates=templates, exact_motion=exact_motion)
+    if minimal:
+        parts_suffix, parts_flags = "-minimal", parts_flags + ["-DLUMILANG_MINIMAL=1"]
     if label_check:
         variant += "-labels"
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
@@ -165,6 +169,9 @@ if __name__ == "__main__":
     ap.add_argument("--no-pixel-meter", action="store_true",
                     help="build render_harness-nometer, the engine without the pixel meter, as a board image has it (MEA-8)")
     ap.add_argument("--label-check", action="store_true", help="build render_harness-labels, whose --label-check names each text's contrast and covered ink (DES-4)")
+    ap.add_argument("--minimal", action="store_true",
+                    help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
-                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check, exact_motion=a.exact_motion))
+                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check, exact_motion=a.exact_motion,
+                  minimal=a.minimal))

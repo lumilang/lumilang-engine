@@ -57,13 +57,13 @@ static tree_paint_t *tree_paint_make(tree_node_t *record)
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
 static bool tree_painted(const tree_node_t *record)
 {
-    bool unboxed = (1u << record->kind) & ((1u << TK_IMAGE) | (1u << TK_LINE) | (1u << TK_POLYGON));
+    bool unboxed = (1u << record->kind) & (KIND_BIT(TK_IMAGE) | KIND_BIT(TK_LINE) | KIND_BIT(TK_POLYGON));
     return record->kind != TK_REPEAT && (!unboxed || (s_tree.marks & TREE_BOX_PAINT));
 }
 
 /* A control: a bar's, a slider's and a toggle's ground is a round track on the third surface, a field's a 1 mm card on
  * the second, as their objects drew it; a class paints over it as over a box's. */
-#define TREE_CONTROLS ((1u << TK_SLIDER) | (1u << TK_BAR) | (1u << TK_TOGGLE) | (1u << TK_INPUT))
+#define TREE_CONTROLS (KIND_BIT(TK_SLIDER) | KIND_BIT(TK_BAR) | KIND_BIT(TK_TOGGLE) | KIND_BIT(TK_INPUT))
 static bool tree_control(const tree_node_t *record) { return (1u << record->kind) & TREE_CONTROLS; }
 static bool tree_valued(const tree_node_t *record) { return record->kind == TK_SLIDER || record->kind == TK_BAR; }
 static int32_t tree_corner_of(const tree_node_t *record) { return !tree_control(record) ? 0 : record->kind == TK_INPUT ? mm_milli_px(1000) : LV_RADIUS_CIRCLE; }
@@ -75,7 +75,7 @@ static void tree_ground_set(tree_node_t *record)
 
 /* Whether the record's object has a text colour of its own where the node states none: a card, a shapes group, a
  * button and a field start from the theme's `fg` (s_box, container_defaults()), so no colour above passes through one. */
-#define TREE_OWN_COLOR ((1u << TK_BOX) | (1u << TK_ROW) | (1u << TK_COL) | (1u << TK_SPACER) | (1u << TK_BUTTON) | (1u << TK_SHAPES) | (1u << TK_INPUT))
+#define TREE_OWN_COLOR (KIND_BIT(TK_BOX) | KIND_BIT(TK_ROW) | KIND_BIT(TK_COL) | KIND_BIT(TK_SPACER) | KIND_BIT(TK_BUTTON) | KIND_BIT(TK_SHAPES) | KIND_BIT(TK_INPUT))
 static bool tree_color_stops(const tree_node_t *record) { return (1u << record->kind) & TREE_OWN_COLOR; }
 
 /* The text colour a record hands to what is under it: its own, but a checked button that states a `color` hands down

@@ -62,6 +62,8 @@ FLOG_FUNCTION(D)
 #define LUMILOG(lvl, n, text, ...) \
     do { if (LUMILANG_LOG_LEVEL_##lvl <= LUMILANG_LOG_MAX_LEVEL) lumilang_log_##lvl(FLOG_FORMAT(n, text), ##__VA_ARGS__); } while (0)
 
+#include "lumilang_parts.h"
+
 /* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): an image with no external RAM (LUMILANG_CACHE 0) never
  * enables a cache policy. */
 #if !LUMILANG_CACHE

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""The engine with every optional part out draws its document as the full engine does. @req UI-208 @req MEA-22
+
+    python3 lumilang/test_minimal.py [--pictures DIR]
+
+Builds the host render harness twice, with every part (lumilang/render_harness/build.py) and with none (--minimal:
+LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw lumilang/minimal/minimal.lumi.json byte for byte the
+same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
+document of each part while the full one draws it. --pictures holds each PNG of DIR (the screen the minimal program
+printed under QEMU after its tap, as the measuring tool saves it) to the full engine's render of that state.
+"""
+import argparse
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lumilang"))
+import pngread  # noqa: E402
+
+DOCUMENT = ROOT / "lumilang" / "minimal" / "minimal.lumi.json"
+STATE = ROOT / "lumilang" / "minimal" / "minimal.state.json"
+WIDTH = HEIGHT = 480
+
+
+class Refused(Exception):
+    pass
+
+
+def harness(minimal):
+    """The host render harness, built: the full engine's or the minimal one's."""
+    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ["--minimal"] * minimal
+    if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
+        raise Refused("the render harness did not build: " + " ".join(command))
+    return ROOT / "lumilang" / "render_harness" / "build" / ("render_harness-minimal" if minimal else "render_harness")
+
+
+def render(binary, document, state, out, *extra):
+    command = [str(binary), "--doc", str(document), "--size", f"{WIDTH}x{HEIGHT}", "--dpi", "150", "--out", str(out), *extra]
+    command += ["--state", str(state)] if state else []
+    shown = subprocess.run(command, capture_output=True, text=True)
+    return shown.returncode, shown.stderr
+
+
+REFUSED = {   # one document per part the minimal engine leaves out and refuses by name
+    "shapes": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","children":[{"type":"line","points":[[0,0],[10,10]]}]}',
+    "line": '{"type":"line","id":"stroke","points":[[0,0],[10,10]]}',
+    "slider": '{"type":"slider","id":"level","value":{"$":"count","min":0,"max":10}}',
+    "arc": '{"type":"arc","id":"ring","value":{"$":"count","min":0,"max":10}}',
+    "toggle": '{"type":"toggle","id":"switch"}',
+    "input": '{"type":"input","id":"field"}',
+    "image": '{"type":"image","id":"picture","src":"mdi:home"}',
+    "drag": '{"type":"box","id":"handle","width":"10mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10}}}',
+}
+
+
+def rgb565_rows(path):
+    """A PNG's pixels as RGB565, row by row."""
+    _, _, rows = pngread.decode_png(Path(path).read_bytes())
+    return [[(row[at] >> 3) << 11 | (row[at + 1] >> 2) << 5 | row[at + 2] >> 3 for at in range(0, len(row), 3)] for row in rows]
+
+
+def picture_failures(full, picture, scratch):
+    """What a picture QEMU drew (the document after one tap of `plus`, at rest) differs in from the full engine's on the host."""
+    state = scratch / "tapped.state.json"
+    state.write_text('{"count": 5}')   # the program patches count to 4, then taps plus
+    code, errors = render(full, DOCUMENT, state, scratch / "host-tapped.png")
+    if code:
+        return [f"the full engine's render for {picture.name} failed: {errors.strip()[-200:]}"]
+    host, chip = rgb565_rows(scratch / "host-tapped.png"), rgb565_rows(picture)
+    differing = sum(ours != theirs for host_row, chip_row in zip(host, chip) for ours, theirs in zip(host_row, chip_row))
+    if len(host) != len(chip) or differing:
+        return [f"{picture.name}: {differing} pixel(s) differ from the full engine's host render ({len(chip)} rows against {len(host)})"]
+    print(f"test_minimal: {picture.name} equals the full engine's host render, {len(chip)} rows")
+    return []
+
+
+def picture_set_failures(full, minimal, scratch):
+    """Each picture of the document the two engines draw differently, at rest, tapped and pressed."""
+    failures = []
+    for name, extra in (("rest", []), ("tapped", ["--tap", "plus@100", "--tick", "300"]), ("pressed", ["--press", "minus", "--tick", "100"])):
+        drawn = [render(binary, DOCUMENT, STATE, scratch / f"{label}-{name}.png", *extra) for label, binary in (("full", full), ("minimal", minimal))]
+        failures += [f"{label} engine, {name}: the render failed: {errors.strip()[-200:]}"
+                     for label, (code, errors) in zip(("full", "minimal"), drawn) if code]
+        if not any(code for code, _ in drawn) and (scratch / f"full-{name}.png").read_bytes() != (scratch / f"minimal-{name}.png").read_bytes():
+            failures.append(f"{name}: the minimal engine's picture differs from the full engine's")
+    if not failures and (scratch / "full-rest.png").read_bytes() == (scratch / "full-tapped.png").read_bytes():
+        failures.append("the tap changed no pixel: the check would pass on an engine that ignores it")
+    return failures
+
+
+def refusal_failures(full, minimal, scratch):
+    """Each part's document the minimal engine draws, or the full engine does not."""
+    failures = []
+    for part, node in REFUSED.items():
+        document = scratch / f"{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"refused","root":{"type":"col","children":[' + node + ']}}')
+        code_full, errors_full = render(full, document, STATE, scratch / "refused-full.png")
+        code_minimal, _ = render(minimal, document, STATE, scratch / "refused-minimal.png")
+        if code_full:
+            failures.append(f"{part}: the full engine refuses the check's own document: {errors_full.strip()[-200:]}")
+        if not code_minimal:
+            failures.append(f"{part}: the minimal engine drew a document that needs a part it leaves out")
+    return failures
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
+    arguments = parser.parse_args()
+    try:
+        full, minimal = harness(False), harness(True)
+    except Refused as refusal:
+        print(f"test_minimal: {refusal}", file=sys.stderr)
+        return 2
+    with tempfile.TemporaryDirectory() as scratch:
+        scratch = Path(scratch)
+        failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch)
+        for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
+            failures += picture_failures(full, picture, scratch)
+    for failure in failures:
+        print(f"test_minimal: {failure}")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts refused")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -105,6 +105,7 @@ static drag_pt_t tree_drag_point_at(lv_point_t point)
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on */
 static void tree_drag_send(lv_event_code_t code)
 {
+    if (!LUMILANG_DRAG) return;   /* the part is left out */
     const tree_node_t *r = &s_tree.n[s_tree_input.host];
     drag_on(s_tree_now, code, (void *) (uintptr_t) (r->node | (uint32_t) r->scope << 16));
 }
@@ -135,6 +136,7 @@ static void tree_drag_press(int target, int under)
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on */
 static void tree_drag_end(lv_event_code_t code)
 {
+    if (!LUMILANG_DRAG) return;   /* the part is left out */
     if (!s_tree_input.hears) return;
     s_tree_input.hears = false;
     tree_drag_send(code);
