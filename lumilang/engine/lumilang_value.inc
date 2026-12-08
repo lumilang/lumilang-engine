@@ -831,3 +831,75 @@ static void value_as_text(value_context_t *c, value_result_t *v)
     v->is_text = 1;
 }
 LUMILANG_HOT_END
+
+/* A literal's float from its top `bytes` bytes at `at`, highest first (trace_literal()). */
+LUMIV_INLINE float value_literal_number(const uint8_t *at, uint8_t bytes)
+{
+    uint32_t bits = 0;
+    switch (bytes) {
+    case 4: bits |= (uint32_t) at[3];        /* fall through */
+    case 3: bits |= (uint32_t) at[2] << 8;   /* fall through */
+    case 2: bits |= (uint32_t) at[1] << 16;  /* fall through */
+    case 1: bits |= (uint32_t) at[0] << 24;  /* fall through */
+    default: break;
+    }
+    return float_of_bits(bits);
+}
+
+/* A logic operation of trace_arity()'s (not, has, pick, clamp, or, and, ==, !=) on the numbers below `top`, as
+ * value_evaluate() computes it on numbers; the stack's new top. */
+LUMIV_INLINE float *value_numbers_logic(uint8_t operation, float *top)
+{
+    if (operation == OP_NOT || operation == OP_HAS) {
+        top[-1] = operation == OP_HAS || !number_nonzero(top[-1]) ? 1.0f : 0.0f;
+        return top;
+    }
+    if (operation == OP_PICK || operation == OP_CLAMP) {
+        top -= 2;
+        top[-1] = operation == OP_CLAMP ? number_clamp(top[-1], top[0], top[1]) : number_nonzero(top[-1]) ? top[0] : top[1];
+        return top;
+    }
+    float right = *--top, left = top[-1];
+    if (operation == OP_OR || operation == OP_AND) top[-1] = number_nonzero(left) == (operation == OP_OR) ? left : right;
+    else top[-1] = (number_order(left) == number_order(right)) == (operation == OP_EQUAL) ? 1.0f : 0.0f;
+    return top;
+}
+
+/* Operation `operation` (trace_arity()) on the numbers below `top`, as value_evaluate() computes it on numbers: the same
+ * number_*() call, so the same float; the stack's new top. */
+LUMIV_INLINE float *value_numbers_operate(uint8_t operation, float *top)
+{
+    if (operation >= OP_LESS && operation <= OP_WRAP) {
+        top--;
+        top[-1] = number_binary(operation, top[-1], top[0]);
+        return top;
+    }
+    if (operation >= OP_NEGATE && operation <= OP_RAND) {
+        top[-1] = number_unary(operation, top[-1]);
+        return top;
+    }
+    return value_numbers_logic(operation, top);
+}
+
+/* A residual program of `size` bytes at `code` (code[0] unread) for the index `index` (a name's number, as
+ * ctx_lookup_in() answers it) and instance `instance`: value_evaluate()'s walk over numbers alone, as trace_program()
+ * leaves them (literals, the index as key 0 or OP_INDEX, trace_arity()'s operations). */
+/* @cost O(program) per run; program <= 255 bytes */
+static float value_run_numbers(const uint8_t *code, unsigned size, float index, int32_t instance)
+{
+    float stack[VALUE_STACK + 1], *top = stack;
+    stack[0] = 0.0f;
+    for (const uint8_t *at = code + 1, *end = code + size; at < end;) {
+        uint8_t operation = *at++;
+        if (operation <= OP_NUMBER + 4) {
+            *top++ = value_literal_number(at, operation);
+            at += operation;
+        } else if (operation == OP_KEY || operation == OP_INDEX) {
+            at += operation == OP_KEY;   /* its key, 0: the index */
+            *top++ = operation == OP_KEY ? index : (float) instance;
+        } else {
+            top = value_numbers_operate(operation, top);
+        }
+    }
+    return stack[0];
+}
