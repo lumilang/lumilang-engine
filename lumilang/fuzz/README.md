@@ -206,7 +206,9 @@ python3 research/lumilang-hardening-2026-10/s3confirm.py doc:case       # on an 
 Add the minimised document to `regress/` as `NAME.doc.json` (a `NAME.state.json` beside it is applied, a
 `NAME.args` holds more render_harness arguments: keys, taps), or a seq input as `NAME.seq`, and, while the finding is
 open, `"NAME": "<finding id>"` to `regress.json`. `.seq` cases run through the seq target built by the host's cc
-without libFuzzer (`fuzz_lumilang.py seq --replay FILE`), its objects in `$FUZZ_LUMILANG_BUILD`. `python3 lumilang/fuzz/test_regress.py`
+without libFuzzer (`fuzz_lumilang.py seq --replay FILE`), its objects in `$FUZZ_LUMILANG_BUILD`. A document as `NAME.allocfail`
+is loaded by the replay-only allocfail target with each of its allocations refused in turn, twice: a sanitizer report or
+a heap larger after the second sweep fails it. `python3 lumilang/fuzz/test_regress.py`
 runs on every pull request; when a fix makes such a case pass, the test fails until its line goes.
 `ubsan.supp` holds UB that is filed but too common to stop every input; each line names its finding.
 

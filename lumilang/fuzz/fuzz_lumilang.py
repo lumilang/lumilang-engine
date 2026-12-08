@@ -229,7 +229,7 @@ def build(names=TARGETS, coverage=False):
 
 def replay_build(target):
     """`target` built by the host's cc ($HOSTCC) with its own main() and no libFuzzer, under ASan and UBSan, LVGL's
-    blocks a malloc each: what test_regress.py replays seq cases with on a runner that has no clang."""
+    blocks a malloc each: what test_regress.py replays seq and allocfail cases with on a runner that has no clang."""
     lv_units, lv_cflags, flags = compile_settings(os.environ.get("HOSTCC", "cc"), REPLAY_SANITIZERS)
     flags = ["-O0" if flag == "-O1" else flag for flag in flags]   # lumilang.c: 20 s at -O0, 70 at -O1, per pull request
     units = [(source, source.stem, []) for source in engine_sources()]
@@ -238,7 +238,8 @@ def replay_build(target):
     objects = (compiled("targets-replay", [harness_unit], flags) + compiled("engine-replay", units, flags)
                + compiled("lvgl-replay", lv_units, lv_cflags))
     binary = BUILD / f"fuzz_{target}-replay"
-    harness.link(objects, binary, extra=REPLAY_SANITIZERS)
+    refusing = ["-Wl,--wrap=lumilang_port_realloc"] if target == "allocfail" else []   # the target refuses allocations
+    harness.link(objects, binary, extra=REPLAY_SANITIZERS + refusing)
     return binary
 
 

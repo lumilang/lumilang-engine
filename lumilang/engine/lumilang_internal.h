@@ -670,6 +670,8 @@ static struct shapes_s *s_tr_g;
 /* How a key read notes itself into s_tr_g: set by the shapes part, which this layer may not call (a read of the key
  * it hashes is the cycle this breaks). @req CI-31 */
 static void (*s_trace_key_read)(uint16_t s, const char *name, unsigned len, bool local);
+/* Nonzero while a value compiled for one read runs: its key names go with it, so s_tr_g keeps none of them. */
+static uint8_t s_value_transient;
 static uint32_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_*; above the byte, shapes_key_bits()'s */   // namecheck: ok the file's short names, renamed with it
 #define SHAPES_KEY_BIND  0x80u      /* it read a name of the group's `binding` */
 static uint8_t s_names_read;  /* which of its group's `binding` names it read, a bit each (0xFF: unknown) */
