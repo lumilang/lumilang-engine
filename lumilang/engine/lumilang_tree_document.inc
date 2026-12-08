@@ -1373,7 +1373,7 @@ static void tree_names_eased(ctx_t *context, uint16_t instance, bool *relayout)
 static void tree_turns_eased(uint16_t binding, uint16_t instance)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
-        if (tree->dead) continue;
+        if (tree->dead || tree->layered) continue;   /* a layer has no sweep, and the state read here is the screen's @req SEC-32 */
         tree_t *was = tree_enter(tree);
         ctx_t context = tree_ctx(), *c = &context;
         context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();

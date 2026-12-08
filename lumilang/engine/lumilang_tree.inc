@@ -364,6 +364,7 @@ static tree_t *tree_enter(tree_t *tree)
     tree_t *was = s_tree_now;
     if (tree != &s_tree_none) tree->entered++;
     s_tree_now = tree;
+    s_layer_entered = tree->layered;
     return was;
 }
 
@@ -384,6 +385,7 @@ static void tree_leave(tree_t *was)
 {
     tree_t *tree = s_tree_now;
     s_tree_now = was;
+    s_layer_entered = was->layered;
     if (tree != &s_tree_none && --tree->entered == 0 && tree->dead) tree_release(tree);
 }
 

@@ -94,15 +94,16 @@ static bool tree_drag_refused(const tree_node_t *r, lumiv_t node, bool bound)
 /* @cost O(depth) per node; the ancestors asked for a drag */
 static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
+    bool layered = s_tree.layered;   /* a layer reads no device key, so its finger writes none @req SEC-32 */
     bool binds = r->kind == TK_SLIDER || r->kind == TK_ARC;
     lumiv_t bind = binds || (s_tree.marks & TREE_BIND_IGNORED) ? lumiv_get(node, LUMIK_BIND) : lumiv_none();
-    bool bound = binds && control_bound(P(c, node, LUMIK_VALUE), LUMIVV_SLIDER) && lumiv_ok(bind);   /* a one-part drag with no `drag` object (apply_drag()): along a slider, round an arc's ring */
+    bool bound = !layered && binds && control_bound(P(c, node, LUMIK_VALUE), LUMIVV_SLIDER) && lumiv_ok(bind);   /* a one-part drag with no `drag` object (apply_drag()): along a slider, round an arc's ring */
     bind_refused(c, bind, bound);
     if (!lumiv_ok(P(c, node, LUMIK_DRAG)) && !bound) return;
     bool inside = false;
     for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = record_get_press_kind(above) & TIN_DRAG;
-    if (tree_drag_refused(r, node, bound) || inside) {
-        LUMILOG(W, 197, "tree POC: 'drag' on a node that is no box, row, col or polygon, or in another drag: not a drag");
+    if (layered || tree_drag_refused(r, node, bound) || inside) {
+        LUMILOG(W, 197, "tree POC: 'drag' on a node that is no box, row, col or polygon, in another drag or in a layer");
         c->rep->ignored_props++;
         return;
     }

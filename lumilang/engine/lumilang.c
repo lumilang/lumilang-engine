@@ -1388,9 +1388,14 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 {
-    tree_scroll_keep(SCREEN_VIEWS);
+    /* Nothing of the device's own passes between the host's screens and a document that arrived. @req SEC-32 */
+    bool crossing = s_doc_local != p->local;
+    if (crossing) {
+        screen_keyboard_close();
+        s_n_keep = 0;
+    } else tree_scroll_keep(SCREEN_VIEWS);
     /* Local state is the document's: another document starts without it. */
-    if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) {
+    if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint || crossing) {
         drag_stop();
 #if PANEL_PYTHON
         if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
@@ -1919,17 +1924,19 @@ static void pointer_send(lv_event_code_t code)
     tree_leave(was);
 }
 
-/* Whose press one at `point` is: the topmost layer whose records take it, else the screen's records. */
-/* @cost O(layers x (nodes x depth + cands x cands x depth)) per press; layers <= LUMILANG_LAYERS, as tree_takes_point */
+/* Whose press one at `point` is: the topmost layer whose records take it, else the screen's records; none goes below a
+ * layer that covers the glass, which hides what is under it. @req SEC-32 */
+/* @cost O(layers x (trees + nodes x depth + cands x cands x depth)) per press; layers <= LUMILANG_LAYERS, as layer_cover and tree_takes_point */
 static tree_t *pointer_target(lv_point_t point)
 {
+    int cover = layer_cover();
     for (int layer = s_layers.count - 1; layer >= 0; layer--) {
         tree_t *tree = layer_tree(layer);
         if (!tree) continue;
         tree_t *was = tree_enter(tree);
         bool takes = tree_takes_point(point);
         tree_leave(was);
-        if (takes) return tree;
+        if (takes || layer == cover) return tree;
     }
     return surface_tree();
 }
@@ -2019,6 +2026,7 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
 {
     if (layer < 0 || !label || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
     if (!surface_display()) return LUMILANG_ERR_INVALID_ARG;
+    if (!s_doc_local) screen_keyboard_close();   /* it is drawn over every layer @req SEC-32 */
     /* @lv-obj-del LP1 layer_load.arm: lv_obj_add_event_cb -> line_frame_hook */
     if (!s_layers.drawn) {
         s_layers.drawn = true;

@@ -32,6 +32,7 @@ typedef struct {
     uint8_t max_chars, min_chars;
     uint8_t decimals;          /* a number's places after the point */
     uint8_t pattern;           /* a text field's keyboard_pattern_t, checked before enter */
+    bool layered;              /* in a layer of the host's, not the screen's document */
     double min, max;           /* a number's range: enter outside it does nothing */
     bool typed;                /* typed into since the server's value: a server change waits for submit */
     const char *verb;          /* on.submit's emit or nav verb, or NULL */
@@ -299,6 +300,13 @@ static void keyboard_close(void)
     if (s_live) keyboard_repaint_all();
     free(s_live);
     s_live = NULL;
+}
+
+/* The screen document's keyboard goes with its typing before the host's layer or screen takes its place. @req SEC-32 */
+/* @cost O(areas x areas) per call; as keyboard_close */
+static void screen_keyboard_close(void)
+{
+    if (s_kb.typing && !s_kb.typing->layered) keyboard_close();
 }
 
 /* After a rebuild: a typed field no successor took closes its keyboard and its draft is wiped. */
@@ -997,11 +1005,12 @@ static void input_record_gone(input_field_t *field)
 }
 
 /* records: a field record built while the keyboard types into the field of its id (`id`), before or after the old one
- * went, as input_carry_over() has an object's: the typing carries over and the keys type into it. Whether it does. */
+ * went, as input_carry_over() has an object's: the typing carries over and the keys type into it, never from a layer
+ * into the screen or back (SEC-32). Whether it does. */
 static bool input_record_carry(input_field_t *field, const char *id)
 {
     const input_field_t *before = s_kb.typing ? s_kb.typing : s_kb.draft;
-    if (!before || before == field || strcmp(s_kb.field_id, id)) return false;
+    if (!before || before == field || before->layered != field->layered || strcmp(s_kb.field_id, id)) return false;
     memcpy(field->text, before->text, sizeof field->text);
     field->typed = before->typed;
     draft_drop();

@@ -588,9 +588,12 @@ enum { EASE_READ, EASE_TRACK, EASE_OFF, EASE_FRAME };
 static uint8_t s_ease_mode;
 static bool s_ease_missed;   /* an eased binding a build could not track */
 
+static bool s_layer_entered;   /* the records entered are a layer's: tree_enter() and tree_leave() say */
+
 /* @cost O(eases) per call; eases <= 16 (LUMILANG_EASE_SLOTS) */
 static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
 {
+    if (s_layer_entered) return NULL;   /* a slot is the screen's: its handle indexes that document alone @req SEC-32 */
     for (int slot = 0; slot < s_n_ease; slot++) {   /* indexed: s_ease is NULL while none is held */
         ease_slot_t *s = &s_ease[slot];
         if (s->binding == binding && (s->inst & ~EASE_NAME) == (uint16_t) inst) return s;
