@@ -1314,7 +1314,9 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
 
 /* @req MEA-4
  * --cycle N --doc A,B,...: one display kept up, each document replaced by the next, then cleared
- * (a blank screen loaded, the tracked one deleted), N times; `@@MEM` per stage, the pools' bytes in use. */
+ * (a blank screen loaded, the tracked one deleted), N times; `@@MEM` per stage, the pools' bytes in use.
+ * --cycle-draw also draws each document and runs 600 ms of its clock before the next. */
+static bool s_cycle_draw;
 static void mem_line(int cycle, const char *stage)
 {
     lv_mem_monitor_t m;
@@ -1336,12 +1338,19 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
         fclose(f);
         k++;
     }
+    free(list);
     display_open(w, h, dpi, shape);
     mem_line(0, "boot");
+    int64_t clock_ms = 0;
     for (int c = 1; c <= n; c++) {
         lumilang_report_t rep;
         for (int i = 0; i < k; i++) {
             esp_err_t err = lumilang_load(text[i], NULL, &rep);
+            if (s_cycle_draw) {
+                lumilang_refresh_now();
+                clock_ms = pump_ms(clock_ms, clock_ms + 600);
+                lumilang_refresh_now();
+            }
             char stage[16];
             snprintf(stage, sizeof(stage), err == ESP_OK ? "doc%d" : "doc%d-%s", i, esp_err_to_name(err));
             mem_line(c, stage);
@@ -1351,6 +1360,7 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
         lumilang_resume();
         mem_line(c, "clear");
     }
+    for (int text_index = 0; text_index < k; text_index++) free(text[text_index]);   /* left held, LeakSanitizer reports them and hides an engine leak */
     return 0;
 }
 
@@ -1439,6 +1449,7 @@ static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // n
 static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)
 {
     if (!strcmp(a, "--cycle") && i + 1 < argc)   { o->cycle = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--cycle-draw"))               { s_cycle_draw = true; return i; }
     return -1;
 }
 
