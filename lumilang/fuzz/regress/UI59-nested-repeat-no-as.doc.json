@@ -1,0 +1,1 @@
+{"lumilang":1,"id":"nested_repeat_no_as","classes":{"c":{"background-color":"ok"}},"root":{"type":"col","children":[{"type":"shapes","width":120,"height":120,"children":[{"type":"repeat","count":2,"children":[{"type":"repeat","count":3,"children":[{"type":"box","class":"c","width":10,"height":10,"at":{"x":"{i * 30 + 20}","y":50}}]}]}]}]}}

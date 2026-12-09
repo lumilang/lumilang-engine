@@ -5788,7 +5788,7 @@ static bool run_leaf_kind(lumiv_t leaf, int instances)
 }
 
 /* The parts of a top-level `repeat`, its lines, polygons, boxes and labels, when each can be one template record (a
- * run of its own, drawn instance-major with the others): the repeat (or the one it nests, its only child) holds only
+ * run of its own, drawn instance-major with the others): the repeat (or the one it nests, its only child, under an `as`) holds only
  * those, at most RUN_PARTS_MAX, and, flat, a `binding` none of whose names eases; no part's class reads `tick` and they
  * read state only where run_reads_boxes() allows; else 0. `*inner`: the repeat holding the parts. shapes_run() confirms
  * them on instance 0. */
@@ -5801,7 +5801,7 @@ static unsigned run_parts(lumiv_t repeat, bool *nested, lumiv_t *inner)
     *nested = parts == 1u && is_repeat(first);
     if (*nested) {
         *inner = first;
-        parts = lumiv_ok(lumiv_get(repeat, LUMIK_BINDING)) ? 0u : run_children(first, false, &first);
+        parts = !lumiv_is_str(lumiv_get(repeat, LUMIK_AS)) || lumiv_ok(lumiv_get(repeat, LUMIK_BINDING)) ? 0u : run_children(first, false, &first);
     }
     int instances = repeat_count(repeat) * (*nested ? repeat_count(*inner) : 1);
     if (!parts || parts > RUN_PARTS_MAX || instances < 1) return 0;   /* no instance: nothing to template */
