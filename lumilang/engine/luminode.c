@@ -12,6 +12,7 @@
 
 #include "luminode.h"
 #include "lumilang_imath.h"
+#include "lumilang_json.h"
 #include "lumilang_port.h"
 
 /* LwJSON's stream parser is one file with no other dependency, compiled into
@@ -132,6 +133,38 @@ static unsigned string_bad(const char *s, unsigned len)
         i += n;
     }
     return len;
+}
+
+/* The writer's side of string_bad(), over the same utf8_len(): what comes out of here the parser takes. @req SEC-30 */
+/* @cost O(room) per call: the copy stops at the first character that no longer fits */
+size_t lumilang_json_escape(char *output, size_t room, const char *text)
+{
+    const unsigned char *bytes = (const unsigned char *) (text ? text : "");
+    unsigned taken = 0, step = 0;
+    size_t written = 0;
+    if (!output || room == 0) return 0;
+    for (; bytes[taken]; taken += step) {
+        unsigned char byte = bytes[taken];
+        char escaped[8] = { '\\', (char) byte };
+        const char *piece = escaped;
+        size_t length = 2;
+        step = 1;
+        if (byte < 0x20) {
+            length = (size_t) snprintf(escaped, sizeof escaped, "\\u%04x", byte);
+        } else if (byte >= 0x80) {
+            unsigned sequence = utf8_len(bytes, ~0u, taken);   /* the NUL ends a cut sequence before anything past it is read */
+            piece = sequence ? (const char *) bytes + taken : "?";
+            length = step = sequence ? sequence : 1;
+        } else if (byte != '"' && byte != '\\') {
+            piece = escaped + 1;
+            length = 1;
+        }
+        if (written + length + 1 > room) break;
+        memcpy(output + written, piece, length);
+        written += length;
+    }
+    output[written] = '\0';
+    return taken;
 }
 
 static unsigned digits(const char *p, unsigned len, unsigned i)
