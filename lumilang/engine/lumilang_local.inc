@@ -15,8 +15,10 @@
 #define LUMILANG_SET_KEYS 16       /* a tap's `set` writes this many keys at most: audio_mixer's 14 controls */
 #define LUMILANG_LOCAL_SHORT 24    /* a document set's value, a drag's saved one, as JSON text with its NUL */
 #define LUMILANG_LOCAL_LITERAL 1024u /* a written value's JSON text at most, its NUL apart @req PLG-120 */
+#define LUMILANG_LOCAL_TEXT (LUMINODE_MAX_POOL / 3u * 2u) /* every key's text together: a 4 KB block of the parser's pool holds three of the longest */
 #define LUMILANG_SETTLE_MS 3000u   /* a cover's or a transition's answers on the way, then the server's value shows */
 #define LUMILANG_SETTLE_POLL 100u  /* how often a due key is looked for: the server's value shows this late at most */
+_Static_assert(LUMILANG_LOCAL_LITERAL <= 1024u, "LUMILANG_LOCAL_TEXT: a longer value wastes more of a pool block");
 typedef struct {
     char     key[LUMILANG_LOCAL_KEY];
     char    *literal;                /* a JSON literal, LUMILANG_MEM_DOCUMENT; NULL before the first write */
@@ -58,13 +60,21 @@ LUMILANG_HOT static lumiv_t local_get(const char *name, unsigned len)
     return lumiv_get_name(lumiv_of(s_local_doc, luminode_root(s_local_doc)), name, len);
 }
 
-/* The text buffer holds the first `slots` slots' names and each value's whole room, `more` bytes besides, so a value that
- * stays within its room never grows it. 0, or the bytes it could not get. */
+/* The JSON text of the first `slots` slots at most: their names and each value's whole room. */
 /* @cost O(slots) per call; slots = the table's slots, as local_slots */
+static size_t local_bytes(unsigned slots)
+{
+    size_t bytes = 3;
+    for (unsigned index = 0; index < slots; index++) bytes += strlen(s_local[index].key) + s_local[index].room + 3;
+    return bytes;
+}
+
+/* The text buffer holds local_bytes(), `more` bytes besides, so a value that stays within its room never grows it.
+ * 0, or the bytes it could not get. */
+/* @cost O(slots) per call; as local_bytes */
 static size_t local_text(unsigned slots, size_t more)
 {
-    size_t need = 3 + more;
-    for (unsigned index = 0; index < slots; index++) need += strlen(s_local[index].key) + s_local[index].room + 3;
+    size_t need = local_bytes(slots) + more;
     if (need <= s_local_text_room) return 0;
     char *grown = lumilang_port_realloc(s_local_text, need, LUMILANG_MEM_DOCUMENT);
     LOCAL_ALLOCATED();
@@ -181,8 +191,18 @@ static bool local_reserve(unsigned keys, size_t names)
     return !local_text(slots, names);
 }
 
+/* Whether `local` has room for `size` bytes, grown to them if need be. One parse reads every key: past its pool they
+ * would all read as absent, so a new key or a longer value stops at LUMILANG_LOCAL_TEXT. @req UI-57 */
+/* @cost O(slots) per call; as local_bytes */
+static bool local_fits(local_t *local, size_t size, bool fresh)
+{
+    size_t more = size > local->room ? size - local->room : 0;
+    if ((fresh || more) && local_bytes(s_local_count) + more > LUMILANG_LOCAL_TEXT) return false;
+    return !more || local_grow(local, size);
+}
+
 /* False when the key or the value is too long, memory is out (s_local_no_memory) or it names a global: the write is dropped. */
-/* @cost O(keys + names + globals) per write; keys as local_find, local_room and local_reparse, names as server_sig, globals as global_is */
+/* @cost O(keys + names + globals) per write; keys as local_find, local_room, local_bytes and local_reparse, names as server_sig, globals as global_is */
 static bool local_put(const char *key, unsigned klen, const char *lit, bool held)
 {
     s_local_no_memory = false;
@@ -211,7 +231,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
         s_local_keys = LUMIP_KEYS_ALL;
     }
     size_t length = strlen(lit);
-    if (length > LUMILANG_LOCAL_LITERAL || (length + 1 > local->room && !local_grow(local, length + 1))) {
+    if (length > LUMILANG_LOCAL_LITERAL || !local_fits(local, length + 1, fresh)) {
         s_local_no_memory = length <= LUMILANG_LOCAL_LITERAL;
         LUMILOG(W, 236, "a locally written %u-byte value is not written (over %u bytes, or no memory)", (unsigned) length,
              LUMILANG_LOCAL_LITERAL);
