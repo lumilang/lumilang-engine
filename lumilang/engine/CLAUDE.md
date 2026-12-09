@@ -81,7 +81,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
   - per-device seed and its random source
-  - stragglers: JSON escape, touch-down probe
+  - straggler: touch-down probe
 - `lumilang_prop.inc` — mixed: split pending
   - property lookup: size-class cascade, `P()`, `bound()`, `truthy()`
   - the table a state change is patched from (`fp_*`)
@@ -189,7 +189,8 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_caps.h` — generated capability list (`tools/lumilangcaps.py`); not edited by hand.
 - `lumilang_msgs.h` — generated log-message table (`tools/lumilanglog.py`); not edited by hand.
 - `../include/luminode.h` — the flat node array, string pool and stream-parser API; not rendering.
-- `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7), and a parsed member replayed into that builder; not the renderer's meaning of a node.
+- `../include/lumilang_json.h` — `lumilang_json_escape()`, defined in `luminode.c` and part of `lumilang.h`; not a writer of whole documents.
+- `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7), and a parsed member replayed into that builder; the one JSON escape for text written into a document (`lumilang_json.h`); not the renderer's meaning of a node.
 - `luminode_merge.c` — a document written back as JSON, and two merged by replaying their members; not parsing, linked only where `plug_doc.c` is.
 - `luminode_depth_probe.c` — a host test main over the parser's depth counter; not shipped.
 - `generated/lumilang_ids.h` — generated key and value ids (`tools/lumilanggen.py`); not edited by hand.

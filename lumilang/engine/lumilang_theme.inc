@@ -23,31 +23,6 @@ static lv_color_t token_by_id(int vocabulary)
     return lv_color_hex(lumilang_theme_rgb_at(vocabulary - LUMIVV_BG));
 }
 
-/* Truncates on a WHOLE escape: half a six-character \u sequence is a document
- * that does not parse, which is the failure this exists to prevent. */
-/* @cost O(n) per call; n = out's size, the copy stops on a whole escape that no longer fits */
-void lumilang_json_escape(char *out, size_t n, const char *in)
-{
-    size_t at = 0;
-    if (!out || n == 0) return;
-    for (const unsigned char *p = (const unsigned char *) (in ? in : ""); *p; p++) {
-        char esc[8];
-        int len;
-        if (*p == '"' || *p == '\\') {
-            esc[0] = '\\'; esc[1] = (char) *p; len = 2;
-        } else if (*p < 0x20) {
-            len = snprintf(esc, sizeof(esc), "\\u%04x", *p);
-        } else {
-            esc[0] = (char) *p; len = 1;
-        }
-        size_t whole = *p >= 0xF0 ? 4 : *p >= 0xE0 ? 3 : *p >= 0xC0 ? 2 : (size_t) len;   /* a character goes whole or not at all */
-        if (at + whole + 1 > n) break;
-        memcpy(out + at, esc, (size_t) len);
-        at += (size_t) len;
-    }
-    out[at] = '\0';
-}
-
 bool lumilang_touch_down(void)
 {
     return s_pointer.down;   /* a stroke a filter took stays down, lost, to its lift */

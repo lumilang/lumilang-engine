@@ -358,10 +358,7 @@ bool lumilang_unloaded(void);
 /* The ground's words with no document up (lumilang_unload_notice(), DEV-9's reason), "" for none; dump builds. */
 const char *lumilang_ground_said(void);
 
-/* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
- * truncating rather than overrunning: a state built from an SSID or a version must still parse. */
-void lumilang_json_escape(char *out, size_t n, const char *in);
-
+#include "lumilang_json.h"   /* lumilang_json_escape(): any text from outside that goes into a state or a document */
 #include "lumilang_framebench.h"
 
 #if LUMILANG_DEBUG_HOOKS   /* an internal tool's module (PANEL_DEBUG_MODULES, lumilang-mcp's debug/) reaches every group */
