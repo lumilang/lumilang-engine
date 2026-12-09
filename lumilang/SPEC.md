@@ -407,9 +407,13 @@ The forms, `expr` and state: §5, Coordinates.
   node scrolls; `both` scrolls each, a drag moving the one it leans along. An
   `at` child stays where it is placed, adds no room and is no snap page.
 
-Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
-and no elastic overscroll (§9: a view still moving after the finger has gone
-has no state to render from), no chaining to a parent, and a drag-versus-tap
+Guaranteed for a scrolling node: a visible scrollbar sized in mm, by default no
+momentum and no elastic overscroll (§9: a view still moving after the finger
+has gone has no state to render from; **`"overscroll": "bounce"`** opts in:
+past an end the content follows a quarter of the finger's travel and returns
+on the lift, and a flick coasts; `"clamp"` is the default; a `scroll-snap`
+node ignores it; an image built without the option clamps every node),
+no chaining to a parent, and a drag-versus-tap
 threshold of 2 mm rather than LVGL's fixed 10 pixels. `TOUCH.md` rule 20 is
 the design side. **`"scroll-snap": "child"`** aligns the child nearest the
 container's start to it when the finger lifts, immediately; one swipe moves at

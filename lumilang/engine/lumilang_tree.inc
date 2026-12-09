@@ -80,6 +80,18 @@ enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REV
 /* On tree_node_t.justify, above its ALIGN_* place: a scroller's slot holds its offset across (tree_scroll_down());
  * a flow's placement masks it (tree_place_track()). */
 #define TREE_SLOT_ACROSS 0x80u
+/* LUMILANG_OVERSCROLL 0 leaves out `overscroll: bounce`: every scroller clamps at its ends and stops at the lift. @req UI-198 */
+#ifndef LUMILANG_OVERSCROLL
+#define LUMILANG_OVERSCROLL 1
+#endif
+/* On tree_node_t.justify too: a scroller states `overscroll: bounce` (tree_bounces()). */
+#if LUMILANG_OVERSCROLL
+#define TREE_OVERSCROLL 0x40u
+#else
+#define TREE_OVERSCROLL 0u
+#endif
+#define TREE_JUSTIFY_FLAGS (TREE_SLOT_ACROSS | TREE_OVERSCROLL)
+_Static_assert(0x40u > ALIGN_SPACE_BETWEEN, "a place leaves the justify bits above it to the scroller's flags");
 /* A size as stated: px >= 0, else one of these, or TS_PCT - a percent in hundredths, so a written fraction needs no
  * layout block (a bound one up to 327 %) */
 #define TS_HUG (-1)

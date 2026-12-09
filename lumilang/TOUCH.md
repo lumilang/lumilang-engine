@@ -416,9 +416,11 @@ tap reaches the neighbour; that depends on scroll position, so the checker
 reports and does not gate. Prefer fewer, larger rows: every fold manufactures
 one sub-floor target.
 
-**No momentum, no rubber band.** A view still moving after the finger lifts
-has no settled state (rule 11, `SPEC.md` §9), and on a resistive panel a flick
-is a scrape.
+**No momentum, no rubber band, unless the view asks.** A view still moving
+after the finger lifts has no settled state (rule 11, `SPEC.md` §9), and on a
+resistive panel a flick is a scrape. `"overscroll": "bounce"` opts one list
+into both, for a capacitive panel where it is the expected feel; it settles
+within 400 ms of the lift, and the default `clamp` keeps today's list.
 
 **The bottom edge belongs to the system.** A scroll starting at the very
 bottom is ambiguous with the swipe up that means Home, so **movement beginning

@@ -17,6 +17,8 @@
     "padding": "3mm",
     "gap": "2.5mm",
     "scroll": "y",
+    "overscroll": "bounce",
+    "when": { "compact": { "overscroll": "clamp" } },
     "children": [
       {
         "type": "button",
