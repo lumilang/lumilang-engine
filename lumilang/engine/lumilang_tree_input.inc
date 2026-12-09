@@ -95,13 +95,31 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
     if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
 }
 
-/* The lift: the drag hears it first, a bound slider's too, which lands on its step there; a scroll comes to rest; if it was
+/* A lift past the pull's reach: the scroller's `on.pull`, unless its `refreshing` holds, read in its scope. @req UI-207 */
+#if LUMILANG_OVERSCROLL
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per pull; as truthy and tree_fire */
+static void tree_pull(ctx_t *context, uint16_t at)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    repeat_scope_t frame = tree_frame_enter(context, at);
+    scope_read_in(context, record->scope);
+    lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope), refreshing = P(context, node, LUMIK_REFRESHING);
+    bool held = lumiv_ok(refreshing) && (lumiv_is_true(refreshing) || truthy(context, refreshing));
+    repeat_scope_swap(context, &frame);
+    if (!held) tree_fire(context, record, LUMIK_PULL);
+}
+#else
+#define tree_pull(context, at) ((void) 0)
+#endif
+
+/* The lift: the drag hears it first, a bound slider's too, which lands on its step there; a scroll comes to rest, and may pull; if it was
  * no scroll, a tap target fires its `set` (LVGL's CLICKED: anywhere the press began on it), silent under a drag that claimed the press. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + parts x moves + children + nodes + areas x areas) per lift; as tree_drag_end, tree_fire and tree_scroll_lift */
 static void tree_on_release(ctx_t *c, int target)
 {
     tree_drag_end(s_tree.dragging ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
-    if (s_tree.dragging && s_tree.scroller >= 0) tree_scroll_lift();   /* island: an ancestor object scrolled, no record did */
+    int pulled = s_tree.dragging && s_tree.scroller >= 0 ? tree_scroll_lift() : -1;   /* island: an ancestor object scrolled, no record did */
+    if (pulled >= 0) tree_pull(c, (uint16_t) pulled);
     tree_node_t *pressed = tree_pressed_record(target);
     if (!pressed || s_tree.dragging) return;
     if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || s_press_claimed || s_repeat.steps) return;   /* controls: a release after a run is no tap */

@@ -19,7 +19,16 @@
     "scroll": "y",
     "overscroll": "bounce",
     "when": { "compact": { "overscroll": "clamp" } },
+    "on": { "pull": { "set": { "pulls": "{pulls + 1}", "refreshing": 1 }, "emit": "button.pull" } },
+    "refreshing": "{refreshing == 1}",
     "children": [
+      { "type": "label", "id": "pulled", "width": "fill", "text": "Pulled: {pulls}" },
+      {
+        "type": "label",
+        "id": "refreshing",
+        "text": "Refreshing until the server answers",
+        "hidden": "{refreshing == 0}"
+      },
       {
         "type": "button",
         "id": "tap",

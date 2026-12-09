@@ -943,6 +943,7 @@ static uint32_t probe_touch(int width, int height)
     (void) lumilang_tree_find_debug("probe", 5, &box);
     int32_t x = (box.x1 + box.x2) / 2, y = (box.y1 + box.y2) / 2;
     now = probe_gesture(now, x, y, 40, 24, 0);
+    now = probe_gesture(now, x, y, 0, 160, 0);   /* down the screen: a pull, read only at its lift (UI-207) */
     now = probe_gesture(now, x, y, 0, 0, LONG_PRESS);
     lumilang_on_event(NULL);
     uint32_t tree = dump_hash();

@@ -84,14 +84,16 @@ enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REV
 #ifndef LUMILANG_OVERSCROLL
 #define LUMILANG_OVERSCROLL 1
 #endif
-/* On tree_node_t.justify too: a scroller states `overscroll: bounce` (tree_bounces()). */
+/* On tree_node_t.justify too: a scroller states `overscroll: bounce` (tree_bounces()), or `on.pull` (tree_pulls()). */
 #if LUMILANG_OVERSCROLL
 #define TREE_OVERSCROLL 0x40u
+#define TREE_PULL 0x20u
 #else
 #define TREE_OVERSCROLL 0u
+#define TREE_PULL 0u
 #endif
-#define TREE_JUSTIFY_FLAGS (TREE_SLOT_ACROSS | TREE_OVERSCROLL)
-_Static_assert(0x40u > ALIGN_SPACE_BETWEEN, "a place leaves the justify bits above it to the scroller's flags");
+#define TREE_JUSTIFY_FLAGS (TREE_SLOT_ACROSS | TREE_OVERSCROLL | TREE_PULL)
+_Static_assert(0x20u > ALIGN_SPACE_BETWEEN, "a place leaves the justify bits above it to the scroller's flags");
 /* A size as stated: px >= 0, else one of these, or TS_PCT - a percent in hundredths, so a written fraction needs no
  * layout block (a bound one up to 327 %) */
 #define TS_HUG (-1)

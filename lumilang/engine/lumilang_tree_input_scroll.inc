@@ -20,6 +20,14 @@ static bool s_tree_scroll_held;   /* lumilang_scroll_hold(): no scroller takes t
 /* The scroller gives past its ends and coasts after a flick: `overscroll: bounce`, and no snap. @req UI-198 */
 _Static_assert(LV_INDEV_DEF_SCROLL_ELASTIC_FACTOR > 0, "a bouncing scroller divides its travel by the factor");
 #define tree_bounces(record) (TREE_OVERSCROLL && ((record)->justify & TREE_OVERSCROLL) && !(record_get_press_kind(record) & TIN_SNAP))
+/* The scroller states `on.pull` and does not snap: a drag towards its start takes it with no room, and a lift past tree_pull_reach() pulls. @req UI-207 */
+#define tree_pulls(record) (TREE_PULL && ((record)->justify & TREE_PULL) && !(record_get_press_kind(record) & TIN_SNAP))
+
+/* How far past its start a lift pulls: 5 mm, a quarter of 20 mm of finger, SwipeRefreshLayout's 64 dp at half rate; an eighth of a short view. */
+static int32_t tree_pull_reach(const tree_node_t *record)
+{
+    return LV_MAX(LV_MIN(mm_milli_px(5000), (tree_scroll_down(record) ? record->h : record->w) / 8), 1);
+}
 
 static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(r) ? r->y + tree_inset(r, 0) : r->x + tree_inset(r, 3); }
 
@@ -294,6 +302,9 @@ static bool tree_scroll_axis(tree_node_t *record, bool down)
     return true;
 }
 
+/* A drag towards the start of a scroller that pulls takes it, room or none. */
+static bool tree_pull_takes(const tree_node_t *record, bool across) { return tree_pulls(record) && (across ? s_tree_scroll.sum.x : s_tree_scroll.sum.y) > 0; }
+
 /* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the
  * press if the travel reached the slop leaning along an axis it scrolls, it has room or pages left there, and no drag
  * holds that axis. */
@@ -310,7 +321,7 @@ static int tree_scroll_find(void)
     if (!tree_scroll_axis(&s_tree.n[scroller], !across) || tree_drag_blocks(scroller, across)) return -1;
     int32_t before, after;
     tree_scroll_ends(r, &before, &after);
-    return before > 0 || after > 0 ? scroller : -1;
+    return before > 0 || after > 0 || tree_pull_takes(r, across) ? scroller : -1;
 }
 
 /* The scroller has the finger: the travel counts from here, a snapping scroller is held to the pages beside it
@@ -412,24 +423,25 @@ static int32_t tree_one_page(const tree_node_t *r, int32_t start, int32_t target
 }
 
 /* The lift of a scroll. Without a snap a scroller carried past its end sweeps back, and a bouncing one that was thrown coasts to where the
- * release speed would carry it, held to its content. With one it sweeps to the page
+ * release speed would carry it, held to its content; the scroller it pulled, else -1. With one it sweeps to the page
  * nearest where the release speed would carry it (lv_indev_scroll_throw_handler()), held to one page from where the
  * press found it and to the content (snap_drag_event()). The pointer's SCROLL_END ends the scrolled state under the
  * first sweep; only the sweep that corrects the page keeps it. */
 /* @cost O(children + nodes + areas x areas) per lift; as tree_snap_point, tree_one_page, tree_sweep and tree_scrolled */
-static void tree_scroll_lift(void)
+static int tree_scroll_lift(void)
 {
     tree_node_t *r = &s_tree.n[s_tree.scroller];
     bool down = tree_scroll_down(r);
     int32_t before, after;
     tree_scroll_room(r, &before, &after);
     if (!(record_get_press_kind(r) & TIN_SNAP)) {
+        int pulled = tree_pulls(r) && -record_get_scroll(r) >= tree_pull_reach(r) ? s_tree.scroller : -1;
         int32_t thrown = tree_bounces(r) ? pointer_throw(down) : 0;
         if (thrown) tree_sweep(r, tree_clamp(0, record_get_scroll(r) - thrown, LV_MAX(before + after, 0)));
         else if (before < 0 && after > 0) tree_sweep(r, 0);
         else if (after < 0 && before > 0) tree_sweep(r, record_get_scroll(r) + after);
         tree_scrolled(r, false);
-        return;
+        return pulled;
     }
     int32_t thrown = pointer_throw(down);
     thrown = tree_scroll_limit(down ? s_tree_scroll.sum.y : s_tree_scroll.sum.x, thrown);
@@ -440,10 +452,11 @@ static void tree_scroll_lift(void)
     if (target == end) {
         if (travel) tree_sweep(r, end);
         tree_scrolled(r, false);
-        return;
+        return -1;
     }
     lv_anim_delete(r, tree_sweep_step);
     tree_sweep(r, target);
+    return -1;
 }
 
 /* A bar of a scroller carried past an end stays on its track [low, high], no shorter than `least`
