@@ -418,7 +418,7 @@ one sub-floor target.
 
 **No momentum, no rubber band, unless the view asks.** A view still moving
 after the finger lifts has no settled state (rule 11, `SPEC.md` §9), and on a
-resistive panel a flick is a scrape. `"overscroll": "bounce"` opts one list
+resistive panel a flick is a scrape. `on.pull` (pull to refresh) and `"overscroll": "bounce"` opt one list
 into both, for a capacitive panel where it is the expected feel; it settles
 within 400 ms of the lift, and the default `clamp` keeps today's list.
 

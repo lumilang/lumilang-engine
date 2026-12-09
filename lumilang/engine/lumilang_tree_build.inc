@@ -63,14 +63,15 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, lumiv_
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
 }
 
-/* A scroller that states `overscroll: bounce` (tree_bounces()). @req UI-198 */
+/* A scroller that states `overscroll: bounce` (tree_bounces()), or `on.pull`, which bounces too (tree_pulls()). @req UI-198 @req UI-207 */
 #if LUMILANG_OVERSCROLL
-/* @cost O(classes) per node; as tree_length */
+/* @cost O(classes) per node; as tree_length; bounded: tree_action_fires() reads one action, at most 16 keys */
 static void tree_overscroll_read(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     if (!(record->flags & (TF_SCROLL_X | TF_SCROLL_Y))) return;
     lumiv_t overscroll = P(context, node, LUMIK_OVERSCROLL);
-    if (lumiv_is_str(overscroll) && lumiv_vocab(overscroll) == LUMIVV_BOUNCE) record->justify |= TREE_OVERSCROLL;
+    if (tree_action_fires(lumiv_get(P(context, node, LUMIK_ON), LUMIK_PULL))) record->justify |= TREE_PULL | TREE_OVERSCROLL;
+    else if (lumiv_is_str(overscroll) && lumiv_vocab(overscroll) == LUMIVV_BOUNCE) record->justify |= TREE_OVERSCROLL;
 }
 #else
 #define tree_overscroll_read(context, record, node) ((void) 0)

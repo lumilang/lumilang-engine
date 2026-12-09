@@ -419,6 +419,18 @@ the design side. **`"scroll-snap": "child"`** aligns the child nearest the
 container's start to it when the finger lifts, immediately; one swipe moves at
 most one page, however fast; the dump reports `scroll-snap` per widget.
 
+**Pull to refresh (`UI-207`).** A scrolling node that does not snap may state
+`"on": {"pull": <action>}`: it bounces as `overscroll: bounce` does, a drag
+towards its start takes it even when its content fits, from a button in it too (past the 2 mm
+slop the press is the list's: the button stops looking pressed and never taps), and a lift with the
+content more than 5 mm past its start (an eighth of the view if that is less;
+about 20 mm of finger) runs the action once, as a tap's: its `set` written, its
+`emit` reported. Short of that, or while the node's flag **`refreshing`** is
+true, the lift runs nothing, so a pull during the server's refresh never
+stacks. The document draws its own spinner from the key the `set` wrote, and the
+server clears it when the refresh ends. An image built without the scroll option
+never pulls. `lumilang/examples/button-events/` shows it on a list of buttons.
+
 **`"cache": true`** on a `box`, `row`, `col` or `shapes` group asks the panel to
 draw it and its subtree once into a copy in PSRAM and blit that copy, so a still
 backdrop under a scrolling list costs a copy, not a redraw. A change inside it
@@ -2148,7 +2160,7 @@ LumiLang describes a screen and answers a person; it never computes on its own. 
 meet in one reaction: what one input (a finger, a server message), one clock frame or one watcher starts,
 with anything its writes start.
 
-- **Only an input runs an action.** `set`, `emit` and `nav` sit on `tap`, `hold`, `repeat`, `submit`,
+- **Only an input runs an action.** `set`, `emit` and `nav` sit on `tap`, `hold`, `repeat`, `submit`, `pull`,
   `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
   (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (a `$`) move paint only; an
   action beside a watched change is refused.
