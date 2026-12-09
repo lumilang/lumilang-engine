@@ -22,6 +22,7 @@
 /* g.uptime wraps here, 4 h 12 min: a multiple of 30000, 1440 and 7000 below 2^24, so every millisecond is exact in a float */
 #define UPTIME_WRAP_MS    15120000u
 _Static_assert(15 > VALUE_TEXTS, "the texts' tags sit under VALUE_ABSENT");   /* not `<`: lizard reads it as a template */
+_Static_assert((VALUE_TAG & 0x7F800000u) == 0x7F800000u && (VALUE_TAG & 0x007FFFF0u), "a tag is a NaN: value_run() finds one in the result of + - x / alone");
 #define UNIT_MM      1u
 #define UNIT_PERCENT 2u
 static uint8_t s_units_read;   /* what a read met: a size reads its % part apart (UI-55), an `at` refuses either (UI-139) */
@@ -31,12 +32,30 @@ enum {
     OP_NUMBER = 0, OP_KEY = 5, OP_INDEX, OP_TOTAL, OP_UPTIME, OP_MM, OP_PERCENT, OP_PICK,
     OP_OR, OP_AND, OP_EQUAL, OP_UNEQUAL,
     OP_LESS, OP_GREATER, OP_LESS_EQUAL, OP_GREATER_EQUAL, OP_ADD, OP_SUBTRACT, OP_MULTIPLY, OP_DIVIDE, OP_REMAINDER,
-    OP_MIN, OP_MAX, OP_POWER, OP_ATAN2, OP_HYPOT, OP_WRAP,   /* number_binary() */
+    OP_MIN, OP_MAX, OP_POWER, OP_ATAN2, OP_HYPOT, OP_WRAP,   /* value_binary() */
     OP_FIXED, OP_PAD,
     OP_NEGATE, OP_COS, OP_SIN, OP_TAN, OP_ASIN, OP_ACOS, OP_FLOOR, OP_CEIL, OP_ROUND, OP_ABS, OP_SQRT, OP_SIGN,
-    OP_LOG10, OP_RAND,                                       /* number_unary() */
+    OP_LOG10, OP_RAND,                                       /* number_function(), past OP_NEGATE */
     OP_CLAMP, OP_MAP, OP_RUN, OP_PUT, OP_BEGIN, OP_END, OP_NOT, OP_HAS,
 };
+_Static_assert(OP_KEY == OP_NUMBER + 5, "a literal is OP_NUMBER + n with at most 4 bytes after it");
+
+/* The bits of literal OP_NUMBER + `bytes`: its float's top bytes at `at`, highest first. */
+LUMIV_INLINE uint32_t value_literal_bits(const uint8_t *at, uint8_t bytes)
+{
+    uint32_t bits = 0;
+    switch (bytes) {
+    case 4: bits |= (uint32_t) at[3];        /* fall through */
+    case 3: bits |= (uint32_t) at[2] << 8;   /* fall through */
+    case 2: bits |= (uint32_t) at[1] << 16;  /* fall through */
+    case 1: bits |= (uint32_t) at[0] << 24;  /* fall through */
+    default: break;
+    }
+    return bits;
+}
+
+/* How many of `bits`' top bytes a literal keeps: its zero low ones are dropped. */
+static unsigned value_literal_size(uint32_t bits) { return bits ? 4u - (unsigned) __builtin_ctz(bits) / 8u : 0u; }
 
 LUMILANG_HOT_BEGIN
 #include "lumilang_value_number.inc"
@@ -268,7 +287,7 @@ static bool compile_number(value_compiler_t *c)
         while (c->at < c->end && is_digit(*c->at)) c->at++;
     }
     uint32_t bits = float_bits(number_of_text(from, (unsigned) (c->at - from)));
-    unsigned bytes = bits ? 4 - (unsigned) __builtin_ctz(bits) / 8 : 0;
+    unsigned bytes = value_literal_size(bits);
     if (!compile_emit(c, (uint8_t) (OP_NUMBER + bytes), 1)) return false;
     for (unsigned k = 0; k < bytes; k++) if (!compile_emit(c, (uint8_t) (bits >> (24 - 8 * k)), 0)) return false;
     return compile_unit(c);
@@ -514,7 +533,7 @@ typedef struct { int8_t low, high; bool indexed; } value_span_t;
 
 /* The span the op at `pc` pushes over `under` and `top`, `*pops` of them popped; false past + - x and a minus, two
  * index-bearing factors, or a key that is neither the index nor the count. */
-/* @cost O(1) per step; bounded: a literal's bytes, at most 4 */
+/* @cost O(1) per step */
 static bool value_span_step(const uint8_t *program, unsigned pc, value_span_t under, value_span_t top, uint8_t index,
                             uint8_t total, int *pops, value_span_t *out)
 {
@@ -522,9 +541,8 @@ static bool value_span_step(const uint8_t *program, unsigned pc, value_span_t un
     *pops = op == OP_NEGATE ? 1 : op >= OP_ADD && op <= OP_MULTIPLY ? 2 : 0;
     *out = (value_span_t) { 0, 8, op == OP_INDEX };   /* an index or a count: 0..255 */
     if (op <= OP_NUMBER + 4) {   /* m x 2^e: multiples of 2^(e + its zero bits) under 2^(e + its bits) */
-        uint32_t bits = 0, mantissa = 1;
+        uint32_t bits = value_literal_bits(program + pc + 1, op), mantissa = 1;
         int exponent = 0;   /* a zero: no bits, any step */
-        for (unsigned k = 0; k < op; k++) bits |= (uint32_t) program[pc + 1 + k] << (24 - 8 * k);
         *out = float_parts(float_of_bits(bits), &mantissa, &exponent)
              ? (value_span_t) { (int8_t) (exponent + __builtin_ctz(mantissa)), (int8_t) (exponent + 24), false } : (value_span_t) { 0 };
         return exponent > -100 && exponent < 80;
@@ -622,14 +640,16 @@ typedef struct {
     uint8_t missing, cut, texts;
     int8_t decimals, pad;
     uint16_t length;
+    uint16_t frame_start[VALUE_NEST_MAX + 1], frame_end[VALUE_NEST_MAX + 1];   /* the templates being written, in `line` */
     struct { const char *chars; uint16_t length; } text[VALUE_TEXTS];
     char line[160];           /* the line a template writes: a label shows at most 128 bytes */
 } value_context_t;
 
 /* A stack slot is a float's bits, or a tag: a text or an absent key, which reads 0 as a number. */
-static bool value_is_tag(uint32_t v) { return (v & ~15u) == VALUE_TAG; }
-static float value_number_of(uint32_t v) { return value_is_tag(v) ? 0.0f : float_of_bits(v); }
-static bool value_is_text(uint32_t v) { return value_is_tag(v) && v != VALUE_ABSENT; }
+LUMIV_INLINE bool value_is_tag(uint32_t slot) { return (slot & ~15u) == VALUE_TAG; }
+LUMIV_INLINE uint32_t value_number_bits(uint32_t slot) { return value_is_tag(slot) ? 0u : slot; }
+static float value_number_of(uint32_t slot) { return float_of_bits(value_number_bits(slot)); }
+LUMIV_INLINE bool value_is_text(uint32_t slot) { return value_is_tag(slot) && slot != VALUE_ABSENT; }
 static bool value_truthy(const value_context_t *c, uint32_t v)
 {
     return value_is_text(v) ? c->text[VALUE_TEXT_INDEX(v)].length != 0 : !value_is_tag(v) && v << 1;   /* not 0 or -0 */
@@ -718,9 +738,8 @@ static void value_keys_read(const value_code_t *code, value_context_t *c, uint32
 {
     for (unsigned k = 0; k < code->n_names; k++) {
         value_result_t got;
-        const value_key_t *key = c->named ? NULL : value_key_at(value_key_id(code, k));
-        if (c->named) snapshot[k] = float_bits(c->named[k]);
-        else if (!c->lookup || !c->lookup(c->user, key->text, key->length, &got)) snapshot[k] = VALUE_ABSENT;
+        const value_key_t *key = value_key_at(value_key_id(code, k));
+        if (!c->lookup || !c->lookup(c->user, key->text, key->length, &got)) snapshot[k] = VALUE_ABSENT;
         else snapshot[k] = got.is_text ? value_text_tag(c, got.chars, got.length) : float_bits(number_hold(got.number));
     }
 }
@@ -737,74 +756,116 @@ static __attribute__((noinline)) void value_keys_read_outermost(const value_code
     s_xr = NULL;
 }
 
-/* `code` run in `c`: its keys read once each, then its ops. Never fails: a /0 or an absent key is 0. */
+/* Operator `operation` from OP_LESS to OP_WRAP over two slots: a text reads 0, counted (UI-142), an absent key 0. */
+static __attribute__((noinline)) uint32_t value_binary(uint8_t operation, uint32_t left, uint32_t right)
+{
+    if (value_is_text(left) || value_is_text(right)) kind_refused();
+    return float_bits(number_binary(operation, value_number_of(left), value_number_of(right)));
+}
+
+typedef uint32_t __attribute__((may_alias)) value_slot_t;   /* a key's slot: its number's bits or its tag */
+
+/* The ops from `at` to `end` run in `context` over the slots `keys`: the slot they leave, 0 for none. `top` is the last value
+ * pushed, the others lie under it. A tag is a NaN, so + - x / test their result alone: one that is not finite is
+ * value_binary()'s, which reads the tags and holds an overflow. */
 /* @cost O(program) per run; program <= VALUE_PROGRAM_MAX (255); bounded: each op once, the texts it writes at most 160 bytes */
+static uint32_t value_run(const uint8_t *at, const uint8_t *end, const value_slot_t *keys, value_context_t *context)
+{
+    uint32_t stack[VALUE_STACK + 1], *under = stack, top = 0;   /* + 1: OP_MAP puts `top` beside the others */
+    uint16_t *frame_start = context->frame_start, *frame_end = context->frame_end;   /* the open template's, past it */
+    while (at < end) {
+        float result;
+        uint8_t operation = *at++;
+        switch (operation) {
+        case OP_NUMBER:     *under++ = top, top = 0; continue;
+        case OP_NUMBER + 1: *under++ = top, top = value_literal_bits(at, 1), at += 1; continue;
+        case OP_NUMBER + 2: *under++ = top, top = value_literal_bits(at, 2), at += 2; continue;
+        case OP_NUMBER + 3: *under++ = top, top = value_literal_bits(at, 3), at += 3; continue;
+        case OP_NUMBER + 4: *under++ = top, top = value_literal_bits(at, 4), at += 4; continue;
+        case OP_KEY:
+            *under++ = top, top = keys[*at++];
+            if (top == VALUE_ABSENT && (at >= end || *at != OP_HAS)) context->missing = 1;   /* absent, and not asked whether it is */
+            continue;
+        case OP_INDEX: *under++ = top, top = float_bits((float) context->index); continue;
+        case OP_TOTAL: *under++ = top, top = float_bits((float) context->total); continue;
+        case OP_UPTIME:
+            s_tr_bits |= SHAPES_KEY_BIND;   /* the clock is noted as read */
+            *under++ = top, top = float_bits((float) (int32_t) (context->uptime % UPTIME_WRAP_MS));
+            continue;
+        case OP_ADD:      result = float_of_bits(*--under) + float_of_bits(top); break;
+        case OP_SUBTRACT: result = float_of_bits(*--under) - float_of_bits(top); break;
+        case OP_MULTIPLY: result = float_of_bits(*--under) * float_of_bits(top); break;
+        case OP_DIVIDE:
+            under--;
+            if (!(top << 1)) goto binary;   /* / 0 is 0 */
+            result = float_of_bits(*under) / float_of_bits(top);
+            break;
+        case OP_LESS: case OP_GREATER: case OP_LESS_EQUAL: case OP_GREATER_EQUAL: case OP_REMAINDER:
+        case OP_MIN: case OP_MAX: case OP_POWER: case OP_ATAN2: case OP_HYPOT: case OP_WRAP:
+            under--;
+        binary:
+            top = value_binary(operation, *under, top);
+            continue;
+        case OP_NEGATE: top = value_number_bits(top) ^ 0x80000000u; continue;
+        case OP_PICK: under -= 2, top = value_truthy(context, under[0]) ? under[1] : top; continue;
+        case OP_OR: case OP_AND: under--, top = value_truthy(context, *under) == (operation == OP_OR) ? *under : top; continue;   /* both sides ran: pure */
+        case OP_EQUAL: case OP_UNEQUAL: under--, top = float_bits(value_equal(context, *under, top) == (operation == OP_EQUAL) ? 1.0f : 0.0f); continue;
+        case OP_HAS: top = float_bits(top != VALUE_ABSENT ? 1.0f : 0.0f); continue;
+        case OP_NOT: top = float_bits(value_truthy(context, top) ? 0.0f : 1.0f); continue;
+        case OP_MM:
+            s_units_read |= UNIT_MM;
+            top = float_bits(number_of_mm(value_number_of(top)));
+            continue;
+        case OP_PERCENT:
+            s_units_read |= UNIT_PERCENT;
+            top = float_bits(number_hold(value_number_of(top) * s_percent_full) / 100.0f);
+            continue;
+        case OP_CLAMP:   /* lo > hi lands on hi */
+            under -= 2, top = float_bits(number_clamp(value_number_of(under[0]), value_number_of(under[1]), value_number_of(top)));
+            continue;
+        case OP_MAP: {
+            float values[5];
+            *under = top, under -= 4;
+            for (int argument = 0; argument < 5; argument++) values[argument] = value_number_of(under[argument]);
+            top = float_bits(number_map(values));
+            continue;
+        }
+        case OP_FIXED: case OP_PAD: value_count(context, operation, value_number_of(top)), top = *--under; continue;
+        case OP_RUN:
+            context->length = frame_end[-1], value_put(context, (const char *) at + 1, *at), frame_end[-1] = context->length;
+            at += 1u + *at;
+            continue;
+        case OP_PUT: context->length = frame_end[-1], value_put_part(context, top), frame_end[-1] = context->length, top = *--under; continue;
+        case OP_BEGIN: *frame_start++ = *frame_end++ = context->length; continue;
+        case OP_END:
+            frame_start--, frame_end--;
+            *under++ = top, top = value_text_tag(context, context->line + *frame_start, (unsigned) (*frame_end - *frame_start));
+            continue;
+        default: top = float_bits(number_function(operation, value_number_of(top))); continue;   /* OP_COS to OP_RAND */
+        }
+        if ((float_bits(result) & 0x7F800000u) == 0x7F800000u) goto binary;
+        top = float_bits(result);
+    }
+    return top;
+}
+
+/* `code` run in `c`: its keys read once each, then its ops. Never fails: a /0 or an absent key is 0. */
+/* @cost O(program) per run; as value_run */
 static void value_evaluate(const value_code_t *code, value_context_t *c, value_result_t *out)
 {
-    uint32_t stack[VALUE_STACK], *top = stack, snapshot[VALUE_KEYS];
-    uint16_t frame_start[VALUE_NEST_MAX + 1], frame_end[VALUE_NEST_MAX + 1];
-    unsigned frames = 0, end = value_code_end(code);
-    const uint8_t *program = code->program;
+    uint32_t snapshot[VALUE_KEYS];
     c->length = c->texts = c->missing = c->cut = c->pad = 0;
     c->decimals = -1;
-    stack[0] = 0;
-    if (code->n_names && !s_xr && !c->named) value_keys_read_outermost(code, c, snapshot);
-    else value_keys_read(code, c, snapshot);
-    for (unsigned pc = 1; pc < end;) {
-        uint8_t op = program[pc++];
-        if (op <= OP_NUMBER + 4) {
-            uint32_t bits = 0;
-            for (unsigned k = 0; k < op; k++) bits |= (uint32_t) program[pc++] << (24 - 8 * k);
-            *top++ = bits;
-        } else if (op == OP_KEY) {
-            *top = snapshot[program[pc++]];
-            c->missing |= *top++ == VALUE_ABSENT && (pc >= end || program[pc] != OP_HAS);   /* absent, and not asked whether it is */
-        } else if (op == OP_HAS || op == OP_NOT) {
-            top[-1] = float_bits((op == OP_HAS ? top[-1] != VALUE_ABSENT : !value_truthy(c, top[-1])) ? 1.0f : 0.0f);
-        } else if (op == OP_RUN) {
-            c->length = frame_end[frames - 1], value_put(c, (const char *) program + pc + 1, program[pc]), frame_end[frames - 1] = c->length;
-            pc += 1u + program[pc];
-        } else if (op == OP_PUT) {
-            c->length = frame_end[frames - 1], value_put_part(c, *--top), frame_end[frames - 1] = c->length;
-        } else if (op == OP_BEGIN) {
-            frame_start[frames] = frame_end[frames] = c->length, frames++;
-        } else if (op == OP_END) {
-            frames--, *top++ = value_text_tag(c, c->line + frame_start[frames], (unsigned) (frame_end[frames] - frame_start[frames]));
-        } else if (op >= OP_INDEX && op <= OP_UPTIME) {
-            *top++ = float_bits((float) (op == OP_UPTIME ? (s_tr_bits |= SHAPES_KEY_BIND, (int32_t) (c->uptime % UPTIME_WRAP_MS)) : op == OP_INDEX ? c->index : c->total));   /* the clock is noted as read */
-        } else if (op >= OP_NEGATE && op <= OP_RAND) {
-            top[-1] = float_bits(number_unary(op, value_number_of(top[-1])));
-        } else if (op == OP_MM || op == OP_PERCENT) {
-            float x = value_number_of(top[-1]);
-            s_units_read |= op == OP_MM ? UNIT_MM : UNIT_PERCENT;
-            top[-1] = float_bits(op == OP_MM ? number_of_mm(x) : number_hold(x * s_percent_full) / 100.0f);
-        } else if (op == OP_PICK) {
-            top -= 2, top[-1] = value_truthy(c, top[-1]) ? top[0] : top[1];
-        } else if (op == OP_CLAMP) {   /* lo > hi lands on hi */
-            top -= 2, top[-1] = float_bits(number_clamp(value_number_of(top[-1]), value_number_of(top[0]), value_number_of(top[1])));
-        } else if (op == OP_MAP) {
-            float values[5];
-            top -= 4;
-            for (int k = 0; k < 5; k++) values[k] = value_number_of(top[k - 1]);
-            top[-1] = float_bits(number_map(values));
-        } else {
-            uint32_t b = *--top, a = top[-1];
-            float count = value_number_of(b);
-            if (op == OP_OR || op == OP_AND) top[-1] = value_truthy(c, a) == (op == OP_OR) ? a : b;   /* both sides ran: pure */
-            else if (op == OP_EQUAL || op == OP_UNEQUAL) top[-1] = float_bits(value_equal(c, a, b) == (op == OP_EQUAL) ? 1.0f : 0.0f);
-            else if (op == OP_FIXED || op == OP_PAD) value_count(c, op, count);
-            else {
-                if (value_is_text(a) || value_is_text(b)) kind_refused();   /* a text in arithmetic reads 0, counted (UI-142) */
-                top[-1] = float_bits(number_binary(op, value_number_of(a), count));
-            }
-        }
+    if (code->n_names && !c->named) {
+        if (s_xr) value_keys_read(code, c, snapshot);
+        else value_keys_read_outermost(code, c, snapshot);
     }
-    uint32_t v = stack[0];
-    out->is_text = value_is_text(v);
-    out->absent = v == VALUE_ABSENT;
-    out->number = value_number_of(v);
-    out->chars = out->is_text ? c->text[VALUE_TEXT_INDEX(v)].chars : NULL;
-    out->length = out->is_text ? c->text[VALUE_TEXT_INDEX(v)].length : 0;
+    uint32_t slot = value_run(code->program + 1, code->program + value_code_end(code), c->named ? (const value_slot_t *) c->named : snapshot, c);
+    out->is_text = value_is_text(slot);
+    out->absent = slot == VALUE_ABSENT;
+    out->number = value_number_of(slot);
+    out->chars = out->is_text ? c->text[VALUE_TEXT_INDEX(slot)].chars : NULL;
+    out->length = out->is_text ? c->text[VALUE_TEXT_INDEX(slot)].length : 0;
 }
 
 /* `code` over its keys' numbers `named`, given in their order: a number, no lookup. */
@@ -831,75 +892,3 @@ static void value_as_text(value_context_t *c, value_result_t *v)
     v->is_text = 1;
 }
 LUMILANG_HOT_END
-
-/* A literal's float from its top `bytes` bytes at `at`, highest first (trace_literal()). */
-LUMIV_INLINE float value_literal_number(const uint8_t *at, uint8_t bytes)
-{
-    uint32_t bits = 0;
-    switch (bytes) {
-    case 4: bits |= (uint32_t) at[3];        /* fall through */
-    case 3: bits |= (uint32_t) at[2] << 8;   /* fall through */
-    case 2: bits |= (uint32_t) at[1] << 16;  /* fall through */
-    case 1: bits |= (uint32_t) at[0] << 24;  /* fall through */
-    default: break;
-    }
-    return float_of_bits(bits);
-}
-
-/* A logic operation of trace_arity()'s (not, has, pick, clamp, or, and, ==, !=) on the numbers below `top`, as
- * value_evaluate() computes it on numbers; the stack's new top. */
-LUMIV_INLINE float *value_numbers_logic(uint8_t operation, float *top)
-{
-    if (operation == OP_NOT || operation == OP_HAS) {
-        top[-1] = operation == OP_HAS || !number_nonzero(top[-1]) ? 1.0f : 0.0f;
-        return top;
-    }
-    if (operation == OP_PICK || operation == OP_CLAMP) {
-        top -= 2;
-        top[-1] = operation == OP_CLAMP ? number_clamp(top[-1], top[0], top[1]) : number_nonzero(top[-1]) ? top[0] : top[1];
-        return top;
-    }
-    float right = *--top, left = top[-1];
-    if (operation == OP_OR || operation == OP_AND) top[-1] = number_nonzero(left) == (operation == OP_OR) ? left : right;
-    else top[-1] = (number_order(left) == number_order(right)) == (operation == OP_EQUAL) ? 1.0f : 0.0f;
-    return top;
-}
-
-/* Operation `operation` (trace_arity()) on the numbers below `top`, as value_evaluate() computes it on numbers: the same
- * number_*() call, so the same float; the stack's new top. */
-LUMIV_INLINE float *value_numbers_operate(uint8_t operation, float *top)
-{
-    if (operation >= OP_LESS && operation <= OP_WRAP) {
-        top--;
-        top[-1] = number_binary(operation, top[-1], top[0]);
-        return top;
-    }
-    if (operation >= OP_NEGATE && operation <= OP_RAND) {
-        top[-1] = number_unary(operation, top[-1]);
-        return top;
-    }
-    return value_numbers_logic(operation, top);
-}
-
-/* A residual program of `size` bytes at `code` (code[0] unread) for the index `index` (a name's number, as
- * ctx_lookup_in() answers it) and instance `instance`: value_evaluate()'s walk over numbers alone, as trace_program()
- * leaves them (literals, the index as key 0 or OP_INDEX, trace_arity()'s operations). */
-/* @cost O(program) per run; program <= 255 bytes */
-static float value_run_numbers(const uint8_t *code, unsigned size, float index, int32_t instance)
-{
-    float stack[VALUE_STACK + 1], *top = stack;
-    stack[0] = 0.0f;
-    for (const uint8_t *at = code + 1, *end = code + size; at < end;) {
-        uint8_t operation = *at++;
-        if (operation <= OP_NUMBER + 4) {
-            *top++ = value_literal_number(at, operation);
-            at += operation;
-        } else if (operation == OP_KEY || operation == OP_INDEX) {
-            at += operation == OP_KEY;   /* its key, 0: the index */
-            *top++ = operation == OP_KEY ? index : (float) instance;
-        } else {
-            top = value_numbers_operate(operation, top);
-        }
-    }
-    return stack[0];
-}

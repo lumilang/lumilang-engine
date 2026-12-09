@@ -1524,7 +1524,7 @@ static bool run_points_shared(const shapes_t *group, const shapes_rep_t *run, co
 
 /* An index trace: a run's point expressions, hiding and class value walked once, names but the run's index read once;
  * what the index does not reach is folded to a literal by the evaluator, the rest kept as the program's own ops. An
- * instance runs that residual program through value_run_numbers(): the same operations on the same floats. A text, a
+ * instance runs that residual program through value_run() (trace_result()): the same operations on the same floats. A text, a
  * unit, the clock or a side effect refuses it. */
 #define TRACE_CODE 384u      /* the residual programs' bytes, every coordinate's and value's */
 #define RUN_TRACE_MIN 8u     /* the fewest instances whose points, or values folding state, are traced: under it the trace costs more */
@@ -1552,33 +1552,27 @@ static unsigned trace_arity(uint8_t op)
 {
     if ((op >= OP_NEGATE && op <= OP_RAND) || op == OP_HAS || op == OP_NOT) return 1u;
     if (op == OP_PICK || op == OP_CLAMP) return 3u;
-    return (op >= OP_OR && op <= OP_WRAP) ? 2u : 0u;   /* or, and, the comparisons and number_binary()'s */
+    return (op >= OP_OR && op <= OP_WRAP) ? 2u : 0u;   /* or, and, the comparisons and value_binary()'s */
 }
 
 /* `bits` as the shortest literal value_evaluate() reads back to them (its float's top bytes), into `out` at `at`; past it. */
 /* @cost O(1) per literal; bounded: <= 4 bytes */
 static unsigned trace_literal(uint8_t *out, unsigned at, uint32_t bits)
 {
-    unsigned bytes = 4u;
-    while (bytes && !(bits >> (32u - 8u * bytes) & 0xFFu)) bytes--;
+    unsigned bytes = value_literal_size(bits);
     out[at++] = (uint8_t) (OP_NUMBER + bytes);
     for (unsigned k = 0; k < bytes; k++) out[at++] = (uint8_t) (bits >> (24u - 8u * k));
     return at;
 }
 
-/* Operation `operation` of value_evaluate() on the constants `bits`, as it computes it: a pick, `or`, `and` or `not` by the
- * truth of a number, the rest run by value_run_numbers() as a program of literals. */
-/* @cost O(1) per operation; bounded: one run of <= 3 literals and an operation */
+/* Operation `operation` on the constants `bits`, as value_run() computes it over them as its keys. */
+/* @cost O(1) per operation; bounded: one run of <= 3 keys and an operation */
 static uint32_t trace_fold(uint8_t operation, unsigned operand_count, const uint32_t *bits)
 {
-    if (operation == OP_PICK) return value_truthy(NULL, bits[0]) ? bits[1] : bits[2];
-    if (operation == OP_OR || operation == OP_AND) return value_truthy(NULL, bits[0]) == (operation == OP_OR) ? bits[0] : bits[1];
-    if (operation == OP_NOT || operation == OP_HAS) return float_bits((operation == OP_HAS || !value_truthy(NULL, bits[0])) ? 1.0f : 0.0f);
-    uint8_t program[1u + 3u * TRACE_LITERAL + 1u] = { 0 };
-    unsigned at = 1;
-    for (unsigned operand = 0; operand < operand_count; operand++) at = trace_literal(program, at, float_bits(value_number_of(bits[operand])));
-    program[at++] = operation;
-    return float_bits(value_run_numbers(program, at, 0.0f, 0));
+    uint8_t program[] = { OP_KEY, 0, OP_KEY, 1, OP_KEY, 2, 0 };
+    program[2u * operand_count] = operation;
+    value_context_t context;
+    return value_run(program, program + 2u * operand_count + 1u, bits, &context);
 }
 
 /* Constant `bits` of `trace` written as a literal at code[at] (a text literal as its slot, a number), the code after it
@@ -1658,7 +1652,7 @@ static bool trace_text(struct index_trace *trace, const uint8_t *program, unsign
 /* The value op `op` pushes from `program` at *pc (a literal, a name or an index), as value_evaluate() pushes it, into
  * `slot`, *pc past it: the index written as its name (key 0) or OP_INDEX; false where `op` pushes none of these or the
  * trace is full. */
-/* @cost O(1) per value; bounded: a literal's <= 4 bytes */
+/* @cost O(1) per value; bounded: a count read as number_of_int() finds its leading bit, 32 steps */
 static bool trace_leaf(struct index_trace *trace, uint8_t op, const uint8_t *program, unsigned *pc, const trace_in_t *in, trace_slot_t *slot)
 {
     uint32_t bits = 0;
@@ -1673,7 +1667,8 @@ static bool trace_leaf(struct index_trace *trace, uint8_t op, const uint8_t *pro
         return true;
     }
     if (op <= OP_NUMBER + 4) {
-        for (unsigned k = 0; k < op; k++) bits |= (uint32_t) program[(*pc)++] << (24 - 8 * k);
+        bits = value_literal_bits(program + *pc, op);
+        *pc += op;
     } else if (op == OP_KEY) {
         bits = float_bits(in->named[program[(*pc)++]]);
     } else if (op == OP_INDEX || op == OP_TOTAL) {
@@ -1696,7 +1691,7 @@ static bool trace_program(struct index_trace *trace, const value_code_t *code, c
     unsigned top = 0, end = code->valid ? value_code_end(code) : 0u, base = trace->used;
     if (base + 1u >= TRACE_CODE) return false;
     trace->code[trace->used++] = 0u;   /* program[0], which value_evaluate() does not read */
-    stack[0] = (trace_slot_t) { 0u, 0u, false, false };   /* value_evaluate()'s stack[0] = 0; value_run_named(): 0 */
+    stack[0] = (trace_slot_t) { 0u, 0u, false, false };   /* value_run() leaves 0 for a program that pushes nothing */
     for (unsigned pc = 1; pc < end;) {
         uint8_t op = code->program[pc++];
         unsigned arity = trace_arity(op);
@@ -1717,11 +1712,14 @@ static bool trace_program(struct index_trace *trace, const value_code_t *code, c
     return true;
 }
 
-/* Residual `program`'s result for the index `index` and instance `i` (value_run_numbers()). */
+/* Residual `program`'s result for the index `index` (a name's number, as ctx_lookup_in() answers it, its key 0) and
+ * instance `i` (OP_INDEX): numbers alone, as trace_program() leaves them, so value_run() reads `context` for the index only. */
 /* @cost O(program) per run; program <= 255 bytes */
 static float trace_result(const struct index_trace *trace, trace_code_t program, float index, int32_t i)
 {
-    return value_run_numbers(trace->code + program.at, program.size, index, i);
+    value_context_t context;
+    context.index = i;
+    return float_of_bits(value_run(trace->code + program.at + 1, trace->code + program.at + program.size, (const value_slot_t *) &index, &context));
 }
 
 /* Every coordinate `trace` holds for the index `index`, put on `line` as line_expression_points() puts them. */
