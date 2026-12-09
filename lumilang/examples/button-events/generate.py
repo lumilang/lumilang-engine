@@ -34,6 +34,7 @@ def build_doc():
         "classes": {"face": FACE},
         # scrolls where the four do not fit, and the scroll then takes a press that moves
         "root": {"type": "col", "id": "controls", "width": "fill", "height": "fill", "padding": "3mm", "gap": "2.5mm", "scroll": "y",
+                 "overscroll": "bounce", "when": {"compact": {"overscroll": "clamp"}},
                  "children": [
                      button("tap", "Tap: {taps}", {"tap": heard("taps", "button.tap")}),
                      button("hold", "Hold: {holds}, tap: {short_taps}",

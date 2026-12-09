@@ -63,6 +63,19 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, lumiv_
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
 }
 
+/* A scroller that states `overscroll: bounce` (tree_bounces()). @req UI-198 */
+#if LUMILANG_OVERSCROLL
+/* @cost O(classes) per node; as tree_length */
+static void tree_overscroll_read(ctx_t *context, tree_node_t *record, lumiv_t node)
+{
+    if (!(record->flags & (TF_SCROLL_X | TF_SCROLL_Y))) return;
+    lumiv_t overscroll = P(context, node, LUMIK_OVERSCROLL);
+    if (lumiv_is_str(overscroll) && lumiv_vocab(overscroll) == LUMIVV_BOUNCE) record->justify |= TREE_OVERSCROLL;
+}
+#else
+#define tree_overscroll_read(context, record, node) ((void) 0)
+#endif
+
 /* Padding, gap, placement, and a scroller's 2.5 mm scrollbar lane added to its padding (apply_scroll()): a box, row,
  * col, uncaptioned button or, from a class, shapes group scrolls. */
 /* @cost O(classes) per node; as tree_length */
@@ -84,6 +97,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
     }
     if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) r->flags |= TF_SCROLL_Y;
     if (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
+    tree_overscroll_read(c, r, node);
 }
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks;

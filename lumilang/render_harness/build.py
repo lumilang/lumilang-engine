@@ -49,7 +49,7 @@ BUILD = HERE / "build"
 
 def part_variant(**parts):
     """The binary suffix and the -D flags of an image built with fewer parts: fewer fills (LUMILANG_FILL, UI-134), without
-    shadows (LUMILANG_SHADOW, UI-137), without `cache` (LUMILANG_CACHE, UI-94), without e-paper (LUMILANG_EPAPER, UI-96) or with every
+    shadows (LUMILANG_SHADOW, UI-137), without `cache` (LUMILANG_CACHE, UI-94), without e-paper (LUMILANG_EPAPER, UI-96) without the elastic scroll option (LUMILANG_OVERSCROLL, UI-198) or with every
     repeat expanded (LUMILANG_TEMPLATES, UI-59), or of the records-only build (LUMILANG_RECORDS, UI-157). Each part given is its own binary, render_harness-<part><n>, and the
     engine's LUMILANG_<PART>=<n>."""
     given = {name: value for name, value in parts.items() if value is not None}
@@ -57,7 +57,7 @@ def part_variant(**parts):
 
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
-         epaper=None, records=None, templates=None, label_check=False, exact_motion=None, minimal=False):
+         epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -70,7 +70,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     if minimal:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
         fill, shadow, cache, epaper = 0, 0, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
-                                             templates=templates, exact_motion=exact_motion)
+                                             templates=templates, overscroll=overscroll, exact_motion=exact_motion)
     if minimal:
         parts_suffix, parts_flags = "-minimal", parts_flags + ["-DLUMILANG_MINIMAL=1"]
     if label_check:
@@ -156,6 +156,8 @@ if __name__ == "__main__":
                     help="build render_harness-cacheN, an image built without the `cache` part (0) or with it (1)")
     ap.add_argument("--epaper", type=int, choices=(0, 1), default=None,
                     help="build render_harness-epaperN, an image built for colour glass alone (0) or with e-paper (1)")
+    ap.add_argument("--overscroll", type=int, choices=(0, 1), default=None,
+                    help="build render_harness-overscrollN, an image built without the scroll option `overscroll: bounce` (0) or with it (1)")
     ap.add_argument("--records", type=int, choices=(0, 1), default=None,
                     help="build render_harness-records1, the records-only build every build is, under a name of its "
                          "own; 0, the object build, is refused (lumilang.c)")
@@ -173,5 +175,5 @@ if __name__ == "__main__":
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
-                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check, exact_motion=a.exact_motion,
-                  minimal=a.minimal))
+                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
+                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal))

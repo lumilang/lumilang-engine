@@ -1,7 +1,7 @@
 /* POC, not for merge. The record path, scroll: which scroller a moving press takes and when, how far a move carries
  * it, a snapping scroller's one page per press, the sweep after the lift, the bar's opacity while scrolled and a
- * col's scrollbar. The rules are lv_indev_scroll.c's for a scroller as apply_scroll() sets one: no momentum, no
- * elastic end, no chain. Included by lumilang_tree_input.inc. */
+ * col's scrollbar. The rules are lv_indev_scroll.c's for a scroller as apply_scroll() sets one: no chain, and no
+ * momentum or elastic end unless it states `overscroll: bounce` and does not snap. Included by lumilang_tree_input.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -16,6 +16,10 @@ static struct {
     int32_t start;       /* the offset the scroll began at */
 } s_tree_scroll;
 static bool s_tree_scroll_held;   /* lumilang_scroll_hold(): no scroller takes the press */
+
+/* The scroller gives past its ends and coasts after a flick: `overscroll: bounce`, and no snap. @req UI-198 */
+_Static_assert(LV_INDEV_DEF_SCROLL_ELASTIC_FACTOR > 0, "a bouncing scroller divides its travel by the factor");
+#define tree_bounces(record) (TREE_OVERSCROLL && ((record)->justify & TREE_OVERSCROLL) && !(record_get_press_kind(record) & TIN_SNAP))
 
 static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(r) ? r->y + tree_inset(r, 0) : r->x + tree_inset(r, 3); }
 
@@ -338,8 +342,8 @@ static int32_t tree_scroll_limit(int32_t taken, int32_t diff)
     return diff;
 }
 
-/* One read's travel on the scroller. elastic_diff() without the elastic end: towards the start it stops at the start,
- * towards the end it stops only once no room is left, so one read may carry it past the end; the lift brings it back. */
+/* One read's travel on the scroller, elastic_diff()'s: a bouncing one past an end takes a quarter of it (LV_INDEV_DEF_SCROLL_ELASTIC_FACTOR,
+ * rounded away from 0) and the lift brings it back; any other stops at its ends. */
 /* @cost O(nodes + areas x areas) per move; as tree_scroll_put */
 static void tree_scroll_move(lv_point_t vect)
 {
@@ -348,7 +352,9 @@ static void tree_scroll_move(lv_point_t vect)
     int32_t diff = down ? vect.y : vect.x, taken = down ? s_tree_scroll.sum.y : s_tree_scroll.sum.x, before, after;
     tree_scroll_room(r, &before, &after);
     int32_t room = diff > 0 ? before : after;
-    if (diff && room <= 0) diff = 0;
+    if (tree_bounces(r)) {
+        if (before < 0 || after < 0) diff = (diff + (diff > 0 ? LV_INDEV_DEF_SCROLL_ELASTIC_FACTOR / 2 : -LV_INDEV_DEF_SCROLL_ELASTIC_FACTOR / 2)) / LV_INDEV_DEF_SCROLL_ELASTIC_FACTOR;
+    } else if (diff && room <= 0) diff = 0;
     else if (diff && room - diff < 0) diff = room;
     diff = tree_scroll_limit(taken, diff);
     tree_scroll_put(r, record_get_scroll(r) - diff);
@@ -405,7 +411,8 @@ static int32_t tree_one_page(const tree_node_t *r, int32_t start, int32_t target
     return tree_clamp(below, target, above);
 }
 
-/* The lift of a scroll. Without a snap a scroller carried past its end sweeps back. With one it sweeps to the page
+/* The lift of a scroll. Without a snap a scroller carried past its end sweeps back, and a bouncing one that was thrown coasts to where the
+ * release speed would carry it, held to its content. With one it sweeps to the page
  * nearest where the release speed would carry it (lv_indev_scroll_throw_handler()), held to one page from where the
  * press found it and to the content (snap_drag_event()). The pointer's SCROLL_END ends the scrolled state under the
  * first sweep; only the sweep that corrects the page keeps it. */
@@ -417,7 +424,9 @@ static void tree_scroll_lift(void)
     int32_t before, after;
     tree_scroll_room(r, &before, &after);
     if (!(record_get_press_kind(r) & TIN_SNAP)) {
-        if (before < 0 && after > 0) tree_sweep(r, 0);
+        int32_t thrown = tree_bounces(r) ? pointer_throw(down) : 0;
+        if (thrown) tree_sweep(r, tree_clamp(0, record_get_scroll(r) - thrown, LV_MAX(before + after, 0)));
+        else if (before < 0 && after > 0) tree_sweep(r, 0);
         else if (after < 0 && before > 0) tree_sweep(r, record_get_scroll(r) + after);
         tree_scrolled(r, false);
         return;

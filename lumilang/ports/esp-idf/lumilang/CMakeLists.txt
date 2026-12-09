@@ -90,6 +90,19 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
     message(FATAL_ERROR "lumilang: PANEL_SHADOW=${lumilang_shadow} is neither 0 nor 1")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
+# Whether an image builds the scroll option `overscroll: bounce` (an elastic end and a coasting flick). The shell's PANEL_OVERSCROLL wins over
+# the image class's (plugin/targets.json `defines`); else 1. An image without it clamps every scroller, as the key's default does.
+if(DEFINED ENV{PANEL_OVERSCROLL})
+    set(lumilang_overscroll "$ENV{PANEL_OVERSCROLL}")
+elseif(DEFINED PANEL_OVERSCROLL)
+    set(lumilang_overscroll "${PANEL_OVERSCROLL}")
+else()
+    set(lumilang_overscroll 1)
+endif()
+if(NOT lumilang_overscroll MATCHES "^[01]$")
+    message(FATAL_ERROR "lumilang: PANEL_OVERSCROLL=${lumilang_overscroll} is neither 0 nor 1")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_OVERSCROLL=${lumilang_overscroll})
 # @req UI-208. The parts a build leaves out (lumilang/engine/CLAUDE.md): LUMILANG_PARTS in the shell, a list such as
 # "LUMILANG_MINIMAL=1 LUMILANG_SHAPES=1"; unset, as every shipped image is built, the engine keeps every part.
 if(DEFINED ENV{LUMILANG_PARTS})
