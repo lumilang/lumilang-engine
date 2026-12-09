@@ -9,13 +9,20 @@
 static lv_timer_t *s_python_timer;
 
 /* A top-level key as the script reads it: the device's own value first, then the server's. */
-/* @cost O(keys) per get; keys = the keys the document wrote and the state's top-level names */
-static bool python_get(const char *key, cap_python_value_t *out)
+/* @cost O(keys) per lookup; keys = the keys the document wrote and the state's top-level names */
+static lumiv_t python_value(const char *key)
 {
     unsigned key_length = (unsigned) strlen(key);
     lumiv_t value = local_get(key, key_length);
     if (!lumiv_ok(value))
         value = lumiv_get_name(s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none(), key, key_length);
+    return value;
+}
+
+/* @cost O(keys) per get, as python_value */
+static bool python_get(const char *key, cap_python_value_t *out)
+{
+    lumiv_t value = python_value(key);
     memset(out, 0, sizeof *out);
     if (lumiv_is_num(value)) {
         out->kind = CAP_PYTHON_NUMBER;
@@ -29,6 +36,18 @@ static bool python_get(const char *key, cap_python_value_t *out)
         out->kind = CAP_PYTHON_UNREADABLE;
     }
     return out->kind != CAP_PYTHON_NONE;
+}
+
+/* A string's text past the 23 bytes python_get lends: its length, or with no buffer the raw bytes that bound it. */
+/* @cost O(keys + len) per get; as python_value, len = the string's bytes */
+static size_t python_get_text(const char *key, char *out, size_t room)
+{
+    lumiv_t value = python_value(key);
+    unsigned raw = 0;
+    if (!lumiv_is_str(value) || !lumiv_span(value, &raw)) return (size_t) -1;
+    if (!out) return raw;
+    int length = luminode_str_copy(value.d, value.h, out, room);
+    return length < 0 ? (size_t) -1 : (size_t) length;
 }
 
 /* A script writes nothing while the screen up is the host's own. @req SEC-32 */
@@ -75,7 +94,8 @@ static uint32_t python_now(void)
     return lv_tick_get();
 }
 
-static const cap_python_host_t PYTHON_HOST = { python_get, python_set, python_redraw, python_emit, python_now };
+_Static_assert(CAP_PYTHON_WRITES_MAX <= LUMILANG_LOCAL_SCRIPT_KEYS, "a handler never queues keys the renderer would refuse");
+static const cap_python_host_t PYTHON_HOST = { python_get, python_set, python_redraw, python_emit, python_now, python_get_text };
 
 /* The script's timer set to sleep until the earliest every() is due, and a new on_frame() given a frame. @req PLG-182 */
 static void python_aim(void)
