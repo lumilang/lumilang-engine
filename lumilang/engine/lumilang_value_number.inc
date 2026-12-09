@@ -580,7 +580,7 @@ static float number_clamp(float x, float lo, float hi)
     return x;
 }
 
-/* `%`, pow(), atan2(), hypot() and wrap() over two numbers: one copy both runners call, the call a small share of each. */
+/* `%`, pow(), atan2(), hypot() and wrap() over two numbers: out of line, the call a small share of each. */
 static __attribute__((noinline)) float number_binary_costly(uint8_t operation, float left, float right)
 {
     switch (operation) {
@@ -592,8 +592,8 @@ static __attribute__((noinline)) float number_binary_costly(uint8_t operation, f
     }
 }
 
-/* A binary operator from OP_LESS to OP_WRAP over two numbers: inlined into value_evaluate() and value_run_numbers() (DEC-352). */
-LUMIV_INLINE float number_binary(uint8_t operation, float left, float right)
+/* A binary operator from OP_LESS to OP_WRAP over two numbers. */
+static float number_binary(uint8_t operation, float left, float right)
 {
     number_order_t first = number_order(left), second = number_order(right);
     switch (operation) {
@@ -611,7 +611,7 @@ LUMIV_INLINE float number_binary(uint8_t operation, float left, float right)
     }
 }
 
-/* A function of one number from OP_COS to OP_RAND: one copy both runners call; out of its domain a stated 0 (UI-42). */
+/* A function of one number from OP_COS to OP_RAND: out of line; out of its domain a stated 0 (UI-42). */
 static __attribute__((noinline)) float number_function(uint8_t operation, float value)
 {
     if (operation >= OP_COS && operation <= OP_ACOS) return number_trig(operation, value);
@@ -626,15 +626,9 @@ static __attribute__((noinline)) float number_function(uint8_t operation, float 
     }
 }
 
-/* An operator of one number from OP_NEGATE to OP_RAND: inlined into value_evaluate() and value_run_numbers() (DEC-352). */
-LUMIV_INLINE float number_unary(uint8_t operation, float value)   // namecheck: ok unary is the whole word, an operator of one operand
-{
-    return operation == OP_NEGATE ? -value : number_function(operation, value);
-}
-
 #if PANEL_PYTHON
 /* The python capability's math (python_math.c) calls the evaluator's functions here: the table maps its enum to opcodes, LOG2 to 0; every one is a
- * costly operator, so it calls their one out-of-line copy and inlines none (DEC-352). */
+ * costly operator, so it calls their one out-of-line copy (DEC-431). */
 float lumilang_python_number(cap_python_number_t function, float first, float second)
 {
     static const uint8_t OPCODES[CAP_PYTHON_NUMBER_COUNT] = {

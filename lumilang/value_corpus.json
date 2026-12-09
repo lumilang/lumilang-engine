@@ -4289,6 +4289,71 @@
    "want": "=340282346638528859811704183484516925440x",
    "keys": [],
    "refused": false
+  },
+  {
+   "src": "{mode * 2 + 1}",
+   "i": 0,
+   "want": "#1",
+   "keys": [
+    "mode"
+   ],
+   "refused": false
+  },
+  {
+   "src": "{nokey * 2 + 1}",
+   "i": 0,
+   "want": "#1",
+   "keys": [
+    "nokey"
+   ],
+   "refused": false
+  },
+  {
+   "src": "{-0 ? 'yes' : 'no'}",
+   "i": 0,
+   "want": "=no",
+   "keys": [],
+   "refused": false
+  },
+  {
+   "src": "{-0 || 5}",
+   "i": 0,
+   "want": "#5",
+   "keys": [],
+   "refused": false
+  },
+  {
+   "src": "{open && mode}",
+   "i": 0,
+   "want": "#0",
+   "keys": [
+    "mode",
+    "open"
+   ],
+   "refused": false
+  },
+  {
+   "src": "{mode || 5}",
+   "i": 0,
+   "want": "=heat",
+   "keys": [
+    "mode"
+   ],
+   "refused": false
+  },
+  {
+   "src": "{atan2(1, 1)}",
+   "i": 0,
+   "want": "#45",
+   "keys": [],
+   "refused": false
+  },
+  {
+   "src": "{cos(60)} {sin(30)} {tan(45)} {asin(1)} {acos(0)} {log10(1000)}",
+   "i": 0,
+   "want": "=0.5 0.5 1 90 90 3",
+   "keys": [],
+   "refused": false
   }
  ]
 }
