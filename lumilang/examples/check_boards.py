@@ -3,6 +3,7 @@
 its own screen, density, shape, pixels, LVGL pool and LumiLang heap. @req SEC-22
 
     python3 lumilang/examples/check_boards.py [--all | --changed REF] [--boards ID,...] [--jobs N]
+    --changed REF: check_examples.py's choice, plus the examples whose boards.json outcomes moved; all on an edit here
     python3 lumilang/examples/check_boards.py --all --write      record every outcome in boards.json
 
 check_examples.py checks an example against lumilang/manifest.example.json (320x240, 150 dpi) and render.sh draws it at
@@ -40,7 +41,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "lumilang" / "fuzz"))
 import fleetboards  # noqa: E402
-from check_examples import chosen, example_dirs, scope_parser  # noqa: E402
+from check_examples import chosen, example_dirs, moved, scope_parser  # noqa: E402
 from differential import LumiLangcheck, findings  # noqa: E402
 sys.path.insert(0, str(ROOT / "lumilang"))
 import panelformat  # noqa: E402
@@ -207,6 +208,38 @@ def failures(results):
     return len(found)
 
 
+def moved_outcomes(before, after):
+    """The examples whose boards.json keys were added, removed or changed between two of its contents."""
+    keys = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+    return {key.split("/", 1)[0] for key in keys}
+
+
+def recorded_at(revision):
+    """boards.json as `revision` holds it ({} when absent there), None when the revision cannot be read."""
+    done = subprocess.run(["git", "cat-file", "-e", revision + "^{commit}"], capture_output=True, cwd=ROOT)
+    if done.returncode:
+        return None
+    done = subprocess.run(["git", "show", f"{revision}:{EXPECT.relative_to(ROOT)}"], capture_output=True, text=True, cwd=ROOT)
+    return json.loads(done.stdout) if done.returncode == 0 else {}
+
+
+def chosen_examples(arguments):
+    """check_examples' choice, all of them when this file moved, plus the examples whose boards.json outcomes moved."""
+    folders = example_dirs()
+    run = chosen(arguments, folders)
+    paths = moved(arguments.changed) if arguments.changed is not None and not arguments.all else []
+    if paths and str(Path(__file__).resolve().relative_to(ROOT)) in paths:
+        return folders
+    if paths and str(EXPECT.relative_to(ROOT)) in paths:
+        before = recorded_at(arguments.changed)
+        if before is None:
+            return folders
+        after = json.loads(EXPECT.read_text()) if EXPECT.exists() else {}
+        names = {folder.name for folder in run} | moved_outcomes(before, after)
+        return [folder for folder in folders if folder.name in names]
+    return run
+
+
 def main():
     parser = scope_parser(__doc__)
     parser.add_argument("--boards", help="comma-separated board ids (default: every board in boards/*.yml)")
@@ -216,7 +249,7 @@ def main():
     if not RENDERER.exists():
         sys.exit(f"check_boards: {RENDERER.relative_to(ROOT)} is missing: python3 lumilang/render_harness/build.py --sanitize")
     boards = chosen_boards(arguments.boards)
-    documents = [path for folder in chosen(arguments, example_dirs()) for path in sorted(folder.glob("*.lumi.json"))]
+    documents = [path for folder in chosen_examples(arguments) for path in sorted(folder.glob("*.lumi.json"))]
     expect = json.loads(EXPECT.read_text()) if EXPECT.exists() else {}
     results = judge_all(documents, boards, arguments.jobs)
     got = {key: value for key, value, _ in results}

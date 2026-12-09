@@ -149,15 +149,22 @@ PRACTICE_FILES = ("lumilang/examples/practicecheck.py", "lumilang/examples/pract
                   "lumilang/examples/practice-baseline.json")
 CHECK_FILES = ("lumilang/examples/representative.json", "lumilang/examples/doclist.py", "lumilang/examples/check_docs.py",
                "lumilang/examples/check_examples.py", "lumilang/examples/lumilangcheck_server.mjs", *PRACTICE_FILES)
+# Read by one check that picks its own examples from them. renderlock.py check compares every lock line with the tree,
+# so a lock line moves only with its example's directory, which brings the example. check_boards.py adds the examples
+# whose boards.json keys moved, and takes every example when its own file moved.
+OWN_SCOPE_FILES = ("lumilang/examples/renders.lock", "lumilang/examples/renderlock.py", "lumilang/examples/boards.json",
+                   "lumilang/examples/check_boards.py")
 
 
 def everything_moved(paths):
     """True when a changed path is read by every example's check, not by one example alone: SHARED, or a file at
     the top of lumilang/examples/. A shared generator helper (lumilang/examples/_*.py) is not: the scheduled run takes
-    every example (CI-12). Nor is lumilang code no example check reads (a pixel test's helper, lumilang-lsp's fixtures)."""
+    every example (CI-12). Nor is lumilang code no example check reads (a pixel test's helper, lumilang-lsp's fixtures),
+    nor a file whose one check picks its own examples (OWN_SCOPE_FILES)."""
     def narrow(f):
         name = f.rsplit("/", 1)[-1]
-        return f.count("/") > 2 or name.startswith(("_", "test_")) or f.endswith(".md") or f in CHECK_FILES
+        return (f.count("/") > 2 or name.startswith(("_", "test_")) or f.endswith(".md")
+                or f in CHECK_FILES or f in OWN_SCOPE_FILES)
     return shared_moved(paths) or any(f.startswith("lumilang/examples/") and not narrow(f) for f in paths)
 
 
