@@ -1,0 +1,18 @@
+{
+  "name": "lumilang-engine",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "The engine consumes the lumilang-tools packages by name, never by path: the tests import these names. npm ci --prefix lumilang-tools first (it pins their dependencies), then npm ci here.",
+  "dependencies": {
+    "@lumilang/board-fingerprint": "file:lumilang-tools/packages/board-fingerprint",
+    "@lumilang/board-import": "file:lumilang-tools/packages/board-import",
+    "@lumilang/check": "file:lumilang-tools/packages/lumilangcheck",
+    "@lumilang/format": "file:lumilang-tools/packages/lumilang-format",
+    "@lumilang/ha-catalog": "file:lumilang-tools/packages/ha-catalog",
+    "@lumilang/icons": "file:lumilang-tools/packages/lumilang-icons",
+    "@lumilang/lsp": "file:lumilang-tools/packages/lumilang-lsp",
+    "@lumilang/scenes": "file:lumilang-tools/packages/lumilang-scenes",
+    "@lumilang/theme": "file:lumilang-tools/packages/lumilang-theme",
+    "@lumilang/xml": "file:lumilang-tools/packages/lumilang-xml"
+  }
+}
