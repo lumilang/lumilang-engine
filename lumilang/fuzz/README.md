@@ -178,8 +178,9 @@ two targets at a time, 25 minutes each (a dispatch may name `targets`). The corp
 `/runner/fuzz-corpus/lumilang_<target>` and is uploaded after each run as `lumilang-fuzz-corpus-<target>`; the next run,
 on either runner, merges the newest one in before it starts. A finding is minimised, deduplicated by stack and filed as an issue
 labelled `fuzz` carrying `fuzz-signature: <sig>`; a stack already filed is not filed again. A new one turns
-the run red. A target whose fuzzer or triage breaks, or that its time limit cuts off, is reported in one issue
-labelled `ci-red-lumilang-fuzz` (CI-57). When GitHub stays unreachable, the run fails naming the signatures it could
+the run red. Triage replays the inputs one per CPU and stops at a deadline that leaves the job's later steps their
+time; the inputs it never reached are counted and fail the job. A target whose fuzzer or triage breaks, or that its
+time limit cuts off, is reported in one issue labelled `ci-red-lumilang-fuzz` (CI-57). When GitHub stays unreachable, the run fails naming the signatures it could
 not file and uploads them as `lumilang-fuzz-unfiled-<run>`; `python3 lumilang/fuzz/triage.py file DIR` on that download
 files them. An estimate finding is deduplicated by its counter and the widget kinds of the minimised document
 and labelled `fuzz` and `perf`; `perf`'s worst cases, deduplicated by counter and hottest engine function, go
