@@ -37,6 +37,7 @@
 #include "draw/sw/blend/lv_draw_sw_blend_to_rgb565.h"
 #include "draw/sw/blend/lv_draw_sw_blend_to_rgb565_swapped.h"
 
+#include "lumilang_parts.h"   /* first: lumilang_fonts.h names the roles by LUMILANG_FACES */
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
 #include "theme/lumilang_motion.h"

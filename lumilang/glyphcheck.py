@@ -22,7 +22,7 @@ in the tree and both are exact:
                    one), the OS screens' documents built as C string
                    literals in panel/main, and every plugin manifest's `icon`.
 
-...joined by the renderer's own role table, read out of lumilang.c's font_role_v() so
+...joined by the renderer's own role table, read out of lumilang.c's font_role_table() so
 this cannot drift from what the panel actually does.
 
     python3 lumilang/glyphcheck.py            # every document in the tree
@@ -69,7 +69,7 @@ _UNI_LIST = re.compile(
     re.S,
 )
 
-# `const lv_font_t hearth_label_14 = {` - the name the linker and font_role_v() use.
+# `const lv_font_t hearth_label_14 = {` - the name the linker and font_role_table() use.
 _FONT_SYM = re.compile(r"\b(?:const\s+)?lv_font_t\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{")
 
 
@@ -250,7 +250,7 @@ _ROLE_CASE = re.compile(r'case\s+LUMIVV_([A-Z_]+)\s*:')
 
 
 def load_roles():
-    """role -> face symbol, read out of the renderer's font_role_v().
+    """role -> face symbol, read out of the renderer's font_role_table().
 
     Reversing this by hand into a table here is the mistake that makes a check
     pass while the panel draws something else, so it is read from the function
@@ -262,13 +262,13 @@ def load_roles():
     src = strip_c_comments("\n".join(
         p.read_text() for p in [ENGINE / "lumilang.c"]
         + sorted(ENGINE.glob("lumilang_*.inc"))))
-    m = re.search(r"static\s+const\s+lv_font_t\s*\*font_role_v\(int\s+voc\)\s*\{(.*?)\n\}",
+    match = re.search(r"static\s+const\s+lv_font_t\s*\*font_role_table\(int\s+word\)\s*\{(.*?)\n\}",
                   src, re.S)
-    if not m:
-        raise Refused("lumilang.c: font_role_v() is not where this check expects it; "
+    if not match:
+        raise Refused("lumilang.c: font_role_table() is not where this check expects it; "
                       "the role table cannot be read and nothing can be graded")
     roles, pending = {}, []
-    for line in m.group(1).splitlines():
+    for line in match.group(1).splitlines():
         pending += [n.lower() for n in _ROLE_CASE.findall(line)]
         ret = re.search(r"return\s+&([A-Za-z_][A-Za-z0-9_]*)\s*;", line)
         if not ret:
@@ -277,12 +277,12 @@ def load_roles():
             roles[n] = ret.group(1)
         pending = []
     if "" not in roles:
-        raise Refused("lumilang.c: font_role_v() has no default arm this check can find")
+        raise Refused("lumilang.c: font_role_table() has no default arm this check can find")
     return roles
 
 
 def chain_rows():
-    """LUMILANG_FALLBACK(wrapper, base, behind), as written in lumilang_fonts.c."""
+    """LUMILANG_FALLBACK(role, base, behind), as written in lumilang_fonts.c."""
     src_path = THEME / "lumilang_fonts.c"
     if not src_path.exists():
         raise Refused("lumilang/engine/theme/lumilang_fonts.c is missing: the fallback "
@@ -291,7 +291,7 @@ def chain_rows():
     src = strip_c_comments(src_path.read_text())
     rows = re.findall(r"LUMILANG_FALLBACK\(\s*([A-Za-z0-9_]+)\s*,\s*"
                       r"([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)", src)
-    rows = [r for r in rows if r[0] != "wrapper"]      # the #define itself
+    rows = [row for row in rows if row[0] != "role"]      # the #define itself
     if not rows:
         raise Refused("lumilang_fonts.c states no LUMILANG_FALLBACK rows")
     return rows
@@ -324,6 +324,14 @@ def load_fallbacks(faces):
             raise Refused(f"lumilang_fonts.c: {w} falls back to {n}, which is neither "
                           f"a compiled face nor another wrapper - on the panel that "
                           f"is a font pointer into nothing")
+        # The panel draws the table itself, so the table must name the fallback this row states.
+        want = base.get(n, n)
+        named = re.findall(r"\.fallback\s*=\s*&?([A-Za-z_][A-Za-z0-9_]*)\s*,",
+                           strip_c_comments(faces[b]["path"].read_text(errors="replace")))
+        if faces[b].get("generated") and named != [want]:
+            raise Refused(f"{faces[b]['path'].name}: lv_font_t.fallback is {named or 'missing'}, "
+                          f"lumilang_fonts.c's chain says {want}: write `.fallback = &{want},` "
+                          f"after lv_font_conv")
 
     chains = {}
     for w in base:
@@ -602,7 +610,7 @@ class Check:
 
         for role, face in self.roles.items():
             if face not in self.chains:
-                raise Refused(f"font_role_v() returns &{face} for role "
+                raise Refused(f"font_role_table() returns &{face} for role "
                               f"'{role or '(default)'}', which is neither a compiled "
                               f"face nor a wrapper lumilang_fonts.c gives a chain")
 

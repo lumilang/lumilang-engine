@@ -564,7 +564,7 @@ def test_repeat_count_max(fail):
 def test_look_faces(fail):
     """UI-66 - the glyph sizes lumilangcheck costs a turn by are the panel's faces."""
     fonts = ROOT / "lumilang" / "include" / "lumilang_fonts.h"
-    faces = {r: int(px) for r, px in re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", fonts.read_text())}
+    faces = {role: int(px) for role, px in re.findall(r"#define lumilang_([a-z_]+)_(\d+) ", fonts.read_text())}
     font_px = json.loads((SCHEMA.parent / "motion.json").read_text())["while"]["font_px"]
     if faces != font_px:
         fail(f"motion.json while.font_px {font_px} is not the panel's faces {faces} (lumilang_fonts.h)")

@@ -78,7 +78,7 @@ def colour_problems(c):
 
 def font_problems(c):
     fonts = of_type(c, "font")
-    faces = {name.replace("_", "-"): px for name, px in re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", (MAIN.parent / "include" / "lumilang_fonts.h").read_text())}
+    faces = {name.replace("_", "-"): px for name, px in re.findall(r"#define lumilang_([a-z_]+)_(\d+) ", (MAIN.parent / "include" / "lumilang_fonts.h").read_text())}
     if sorted(faces) != sorted(fonts):
         yield f"lumilang_fonts.h's faces {sorted(faces)} are not the contract's fonts {sorted(fonts)}"
     for k in set(fonts) & set(faces):
