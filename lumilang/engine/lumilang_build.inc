@@ -17,8 +17,8 @@ static bool each_scrolls_along(ctx_t *context, lumiv_t node, flow_t flow, bool w
     return vertical == ((flow == FLOW_COL) != wrap);
 }
 
-/* The most items an `each` built in place holds: the window each_charge() paid for, or the whole limit for a
- * wrapping list, which each_may_wrap() charged that. @req UI-15 @req CAP-1 */
+/* The most items an `each` built in place holds: its window, or the whole limit for a wrapping list.
+ * @req UI-15 @req CAP-1 */
 static int each_room(lumiv_t each, bool wrap)
 {
     bool paged;
@@ -46,7 +46,7 @@ static unsigned decimal_digits(int32_t v)
     return d;
 }
 
-/* Nested repeats multiply past 2^32 widgets: a count is held here and refused, never wrapped and admitted. @req CAP-1 */
+/* Nested repeats multiply past 2^32 widgets: a count of numbered ids is held here, never wrapped. @req CAP-1 */
 #define LUMILANG_COUNT_HELD (1 << 22)   /* 2^23 times a 255 repeat's 257 overflows int32 */
 _Static_assert(LUMILANG_COUNT_HELD <= INT32_MAX / (LUMILANG_REPEAT_MAX_COUNT + 2), "a count plus a held count times a repeat's must fit int32");
 _Static_assert(LUMILANG_EACH_LIMIT_MAX <= LUMILANG_REPEAT_MAX_COUNT, "a held count times an each's must fit int32");

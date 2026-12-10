@@ -194,7 +194,6 @@ typedef struct {
     unsigned numbers_held;         /* a value's number past +-3.4e38, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
     unsigned units_refused;        /* a `%` or `mm` read in a key that takes none (`at`): the coordinate reads 0, logged at the 1st, 2nd, 4th... (UI-139) */
     unsigned kinds_refused;        /* a state value of another kind than its place reads (a string for a number, a number for an image's name): the place's default, logged at the 1st, 2nd, 4th... (UI-142) */
-    unsigned pages_refused;        /* a parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children: its document is refused whole, logged each time (CAP-1) */
     unsigned outlines_refused;     /* a widget's draw in which a polygon past 32 points found no memory for its fill: not drawn then, logged at the 1st, 2nd, 4th... (F240, UI-43) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
@@ -290,36 +289,11 @@ bool lumilang_python_up(void);
 bool lumilang_python_ready(void);
 #endif
 
-/* The widget budget, and the device's own refusal to build past it. @req CAP-1
- *
- * `lumilangcheck` has counted a document's nodes against a manifest since CAP-1
- * was first answered, and that is the right place for it: an error can be
- * reported on a server. What was still open is the other end - a device
- * receiving an over-budget document from an older or buggy server built it
- * anyway, and LVGL does not truncate quietly when its pool runs out, it halts
- * inside LV_ASSERT_MALLOC's `while (1)`. A panel that stops where it stands is
- * a DEV-9 failure as well as a CAP-1 one.
- *
- * So the same arithmetic runs here, before a single widget is created, and the
- * render is refused with LUMILANG_ERR_NO_MEM rather than attempted. A refusal
- * leaves the screen that is already on the glass exactly as it was, which is
- * what makes it safe to be strict: the cost of refusing is a screen that did
- * not change, and the cost of not refusing is a panel that never comes back.
- *
- * Three numbers, because they answer three different questions:
- *
- *  - `lumilang_max_nodes()` is the stated ceiling - "the maximum widgets per
- *    screen is documented and enforced", CAP-1's first line. A widget is a
- *    record in LumiLang's heap, not an object in the pool, so it is the most
- *    records one tree indexes, LUMILANG_RECORDS_MAX_NODES, on every board and
- *    whatever the pool's size: a bound rather than a budget, the number to
- *    check a document against for absurdity. What fits is the heap's to say
- *    (F110). lumilang_set_max_nodes() lowers it for a test or a harness; zero
- *    puts it back.
- *  - `lumilang_fit_nodes()` is that ceiling while the pool holds the records'
- *    own charge (the screen and its draw; no widget lives in the pool), and
- *    0 when it does not: what a document of any size may count on now.
- */
+/* No document is costed before it is built: a load allocates until one allocation would cut into the heap's
+ * headroom (LUMINODE_HEAP_RESERVE, luminode_mem()) and is then refused whole, everything freed and the screen kept (F110).
+ * The LVGL pool is asked one fixed figure before a load (F241): exhausted, it halts in LV_ASSERT_MALLOC. @req CAP-1 */
+/* lumilang_max_nodes(): the most records one tree indexes, a format limit; lumilang_set_max_nodes() lowers it for a test,
+ * zero puts it back. lumilang_fit_nodes(): that limit while the pool has a load's room, else 0. */
 /* A 32-bit board's charge, or a 64-bit build's (the host tier): pointers, and so LVGL's objects, differ. */
 #define LUMILANG_BYTES(b32, b64) (UINTPTR_MAX > 0xffffffffu ? (b64) : (b32))
 #define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
@@ -329,18 +303,11 @@ bool lumilang_python_ready(void);
 #define LUMILANG_RECORDS_MAX_NODES 32767
 
 /* How deep a document's widgets may nest, an instance counting as a level:
- * deeper is refused before anything is built (cost_walk()) and never built
- * (build()). The deepest shipped document is 8. 14 is the deepest the LVGL
+ * the build refuses deeper (tree_add(), F108) and nothing of the document stays. The deepest shipped document is 8. 14 is the deepest the LVGL
  * task holds with 25% of its stack free on the worst measured shape (QEMU
  * esp32s3, #1534); 16 left 24%. lumilangcheck's LUMILANG_MAX_DEPTH restates it.
  * tools/stackbound.json bounds a level of build() and of LVGL's walks. @req DEV-21 */
 #define LUMILANG_MAX_DEPTH 14
-
-/* A parent that holds a page (`hidden: {expr: "KEY != N"}`, no `when`) has at most this many children, or the document
- * is refused whole (F189, counted in lumilang_guard().pages_refused). Admitting pages asks every sibling about every page:
- * at 128 the worst shape is some 10 frames on an esp32c3 (inferred), at 800 some 380. The busiest shipped parent has 57.
- * @req CAP-1 */
-#define LUMILANG_PAGE_KIDS_MAX 128
 
 /* A state key the device writes itself, instance prefix and all ("F63815ch3.fader.v"), NUL included. */
 #define LUMILANG_LOCAL_KEY 32

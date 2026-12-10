@@ -47,7 +47,19 @@ static void tree_refused(const char *name)
     tree_reason_once("limit", name);
 }
 
-static void tree_reasons_reset(void) { s_tree_reasons.count = s_tree_reasons.lost = 0; }
+static void tree_reasons_reset(void)
+{
+    s_tree_reasons.count = s_tree_reasons.lost = 0;
+    s_tree_sized = false;
+}
+
+/* A build refused for a size limit, named in the report: LUMILANG_ERR_INVALID_SIZE, not a kind the records lack. */
+/* @cost O(reasons x len) per call; as tree_refused */
+static void tree_refused_size(const char *name)
+{
+    s_tree_sized = true;
+    tree_refused(name);
+}
 
 /* A document refused: counted, and its reasons kept as the first and how many more, since a refused screen load builds
  * the document before it again. */
@@ -129,14 +141,21 @@ static bool tree_list_scrolls(ctx_t *c, lumiv_t node, int kind)
  * an instance again; any other node is itself. A record keeps the node and the scope it was read in, so every later
  * read of it (a patch, a look, a tap's `set`) is in that scope. */
 /* @cost O(depth x scopes) per node; depth <= LUMILANG_MAX_DEPTH, scopes <= 2047 (lumis_find searches linearly) */
-static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
+static lumiv_t tree_instance_hops(const ctx_t *context, lumiv_t node, uint8_t *hops)
 {
-    for (int depth = 0; depth < LUMILANG_MAX_DEPTH; depth++) {
-        lumiv_t root = instance_root_of(c, node);
+    for (*hops = 0; *hops < LUMILANG_MAX_DEPTH; ++*hops) {
+        lumiv_t root = instance_root_of(context, node);
         if (!lumiv_ok(root)) return node;
         node = root;
     }
     return node;
+}
+
+/* @cost O(depth x scopes) per node; as tree_instance_hops */
+static lumiv_t tree_instance(const ctx_t *context, lumiv_t node)
+{
+    uint8_t hops;
+    return tree_instance_hops(context, node, &hops);
 }
 
 /* ---------------------------------------------------------------------------------------------------- the walk -- */
@@ -304,17 +323,18 @@ static TREE_LEAF int tree_walk_own(ctx_t *c, lumiv_t node, uint8_t *marks)
 /* The subtree at `node`. A `repeat` is no record: its children are walked once per instance (tree_add_repeat()); a
  * shapes group's children are its shapes, a spacer and a placeholder hold none. */
 /* @cost O(nodes x (keys x keys + classes x keys)) per subtree; as tree_walk_own; depth <= LUMILANG_MAX_DEPTH; bounded: a child is walked once per copy it stands in, which the nodes factor counts */
-static void tree_walk(ctx_t *c, lumiv_t node, uint8_t *marks)
+static void tree_walk(ctx_t *context, lumiv_t node, uint8_t *marks, int depth)
 {
+    if (depth >= LUMILANG_MAX_DEPTH) return;   /* tree_add() refuses the document there: nothing deeper is walked */
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
     bool repeat = lumiv_is_str(type) && lumiv_vocab(type) == LUMIVV_REPEAT;
-    int kind = repeat ? -1 : tree_walk_own(c, node, marks);
+    int kind = repeat ? -1 : tree_walk_own(context, node, marks);
     if (kind == TK_SHAPES || kind == TK_SPACER) return;
-    lumiv_t copy = repeat ? repeat_copy_children(c, node, 0) : lumiv_none();
+    lumiv_t copy = repeat ? repeat_copy_children(context, node, 0) : lumiv_none();
     bool copies = lumiv_ok(copy);
-    if (!copies) copy = lumiv_get(tree_instance(c, node), LUMIK_CHILDREN);
-    for (int32_t index = 0; lumiv_ok(copy); copy = copies ? repeat_copy_children(c, node, ++index) : lumiv_none())   /* a repeat of instances: each copy's children in its scope */
-        if (lumiv_is_arr(copy)) LUMIV_FOREACH(child, copy) if (lumiv_is_obj(child)) tree_walk(c, child, marks);
+    if (!copies) copy = lumiv_get(tree_instance(context, node), LUMIK_CHILDREN);
+    for (int32_t index = 0; lumiv_ok(copy); copy = copies ? repeat_copy_children(context, node, ++index) : lumiv_none())   /* a repeat of instances: each copy's children in its scope */
+        if (lumiv_is_arr(copy)) LUMIV_FOREACH(child, copy) if (lumiv_is_obj(child)) tree_walk(context, child, marks, depth + 1);
 }
 
 /* A screen document's walk: its root, then every layer's root, up or not (one that shows later is built from the same
@@ -325,10 +345,10 @@ static uint8_t tree_walk_document(ctx_t *c, lumiv_t doc, lumiv_t root)
     uint8_t marks = 0;
     uint16_t scope = c->fs;
     if (doc.d->keys_seen & LUMINODE_SEEN_TRANSITION) marks |= TREE_TRANSITIONS;   /* the parser noted one: a document that states none reads none per node */
-    tree_walk(c, root, &marks);
+    tree_walk(c, root, &marks, 0);
     LUMIV_FOREACH(layer, lumiv_get(doc, LUMIK_LAYERS)) {
         lumiv_t top = lumiv_get(layer, LUMIK_ROOT);
-        if (lumiv_is_obj(top)) tree_walk(c, top, &marks);
+        if (lumiv_is_obj(top)) tree_walk(c, top, &marks, 0);
     }
     c->fs = scope;
     c->cls_valid = false;

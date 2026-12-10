@@ -17,7 +17,7 @@
 const char *const cost_counter_names[COST_COUNTERS] = {
     "invalidated_pixels", "drawn_pixels", "frame_pixels_max", "frames", "work_units", "pool_built", "pool_peak",
     "heap_built", "heap_peak",
-    "pool_estimate", "nodes", "nodes_estimate", "layouts", "state_reads", "point_evals", "number_parses",
+    "pool_estimate", "nodes", "layouts", "state_reads", "point_evals", "number_parses",
     "trig_runs", "class_resolves", "class_probes", "expr_probes", "scope_compiles", "raster_pixels", "raster_calls",
     "raster_kernel_pixels", "screen_pixels",
 };
@@ -204,11 +204,7 @@ void cost_probe_end(uint64_t counts[COST_COUNTERS])
         counts[COST_HEAP_BUILT] = heap.live > s_heap_before ? heap.live - s_heap_before : 0;
         counts[COST_HEAP_PEAK] = heap.peak - s_heap_before;
     }
-    size_t estimate;
-    int estimate_nodes;
-    lumilang_budget_debug_estimate(&estimate, &estimate_nodes);
-    counts[COST_POOL_ESTIMATE] = estimate;
-    counts[COST_NODES_ESTIMATE] = (uint64_t) estimate_nodes;
+    counts[COST_POOL_ESTIMATE] = lumilang_pool_debug_load_bytes();
 #if LUMILANG_PIXEL_METER
     const lumilang_pixel_meter_t *meter = lumilang_pixel_meter();
     counts[COST_RASTER_PIXELS] = meter->total.raster_px;

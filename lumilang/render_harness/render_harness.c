@@ -568,16 +568,14 @@ static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep
 static bool s_verdict;
 static size_t s_pool_limit;   /* --pool: the LVGL pool another board has, held from a larger one */
 
-/* `pool`: the pool before the load. pool_need is the engine's charge (lumilang_budget.inc, lumilangcheck's mirror), pool_used
- * what the load holds after it, both in the pool's free bytes: the charge is calibrated against it (CAP-1). */
+/* `pool`: the pool before the load. pool_need is the pool a load's own blocks may take (lumilang_budget.inc), the same for
+ * every document, pool_used what the load holds after it, both in the pool's free bytes (CAP-1). */
 static void verdict_print(esp_err_t result, const lumilang_report_t *report, const lumilang_guard_t *before, const lv_mem_monitor_t *pool)
 {
     lumilang_guard_t after = lumilang_guard();
     lv_mem_monitor_t now;
     lv_mem_monitor(&now);
-    size_t need = 0;
-    int counted = 0;
-    lumilang_budget_debug_estimate(&need, &counted);
+    size_t need = lumilang_pool_debug_load_bytes();
     fprintf(stderr,
             "@@VERDICT {\"result\":\"%s\",\"parsed\":%s,\"nodes\":%d,\"unknown_types\":%d,\"ignored_props\":%d,"
             "\"truncated\":%d,\"percent_of_content\":%u,\"states_refused\":%u,\"duplicate_keys\":%u,"

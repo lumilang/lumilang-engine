@@ -21,8 +21,8 @@ it is never sent), `render:ERR` (lumilangcheck accepts and the renderer refuses 
 an LVGL assert, an exit other than 0 or 3, or no answer in TIMEOUT seconds). boards.json holds every outcome that is
 not `ok`, keyed `example/document.lumi.json@board`. The check fails on any crash, on any outcome boards.json does not
 hold, on a held outcome that has changed or gone: refusing on a board is a fact to record, never a silent skip; and on
-a built document whose load holds more pool than the engine charged it (the verdict's pool_used over pool_need), since
-lumilangcheck charges the same and would send a document the panel cannot hold. @req CAP-1
+a built document whose load holds more pool than the fixed figure every load is admitted with (the verdict's pool_used
+over pool_need): the engine costs no document, so that figure has to cover them all. @req CAP-1
 Needs `npm ci` and `python3 lumilang/render_harness/build.py --sanitize`.
 """
 import collections

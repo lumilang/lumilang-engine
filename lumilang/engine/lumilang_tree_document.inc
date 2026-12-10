@@ -630,6 +630,15 @@ static bool tree_show_read(ctx_t *c, uint16_t at, lumiv_t node)
     return read && tree_children(c, at, node);
 }
 
+/* The records from the tree's root down to `at`, itself counted: the depth what a later show adds nests under. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH records */
+static uint8_t tree_depth_of(uint16_t at)
+{
+    uint8_t depth = 0;
+    for (; at != TREE_NONE; at = s_tree.n[at].parent) depth++;
+    return depth;
+}
+
 /* Record `at`, hidden since the build, shows for the first time (`grown`: its list in place reads its new rows,
  * tree_rows_more): read as the build would have (tree_show_read) in the scope and repeat instance `patch` holds, with
  * the size classes a later build has on the object path (gate_build()); then the records are fitted, its looks stand
@@ -644,12 +653,15 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     surface_classes(&c->active);
     const tree_node_t *was = s_tree.n;
     uint16_t records = s_tree.count;
-    unsigned refused = s_mem_refused;
+    unsigned refused = s_memory_refused;
     tree_page_note(at, node, grown);
     s_tree_showing = true;
     s_tree.n[at].bound &= (uint16_t) ~TREE_UNBUILT;
     s_ease_missed = false;
+    s_tree_depth = tree_depth_of(at);   /* what it adds nests under its records: LUMILANG_MAX_DEPTH holds here too */
+    s_tree_read = 0;
     bool shown = grown ? tree_rows_more(c, at, node) : tree_show_read(c, at, node);
+    s_tree_depth = 0;
     if (shown && s_ease_missed) {   /* kinds: an eased value's slot is made by a build alone (gate_build()'s "ease") */
         tree_refused("ease");
         shown = false;
@@ -658,7 +670,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     s_tree_showing = false;
     tree_records_fit();
     if (s_tree.n != was) tree_scrolls_moved(was, records);
-    if (s_mem_refused != refused) {
+    if (s_memory_refused != refused) {
         if (shown) tree_refused("memory");
         shown = false;
     }
@@ -1089,7 +1101,7 @@ static bool tree_pages_show(ctx_t *context)
 /* @cost O(reasons x len) per call; as tree_refused */
 static void tree_turned_back(unsigned refused)
 {
-    if (!s_tree_reasons.count) tree_refused(s_mem_refused != refused ? "memory" : "unnamed");
+    if (!s_tree_reasons.count) tree_refused(s_memory_refused != refused ? "memory" : "unnamed");
 }
 
 /* A tree of its own on the layers (`layered`) or the screen: false when a limit refused the build, its
@@ -1105,8 +1117,9 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
     tree->marks = marks;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
-    unsigned refused = s_mem_refused;
+    unsigned refused = s_memory_refused;
     s_tree_tried.record = s_tree_tried.dropped = 0;
+    s_tree_read = 0;
     uint32_t layers = c->rep->layers;
     bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0
         && (!c->record || tree_layers_add(c))   /* a sheet's layers: render_tree() names them unbuilt */

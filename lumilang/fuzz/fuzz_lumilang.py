@@ -31,7 +31,7 @@ Targets (fuzz_lumilang.c has what each input is):
     scene3d  a 3D document, loaded and dragged once through a real pointer
     expr     a value string or bare expression: compiled and run by the value language (lumilang_value.inc)
     perf     a document, kept when it raises a cost_probe.h counter per input byte past every input before (CI-33)
-    estimate a document, kept when real cost over budget_check()'s estimate rises; one over its estimate aborts
+    estimate a document, kept when the pool its load takes rises toward the fixed figure a load is admitted with; one over it aborts
 
 The real lumilang.c and the real host LVGL (plugin/host/harness.py's LVGL, at its patches), compiled with clang:
 the engine with libFuzzer's coverage, LVGL without it (coverage of its draw code would drown the engine's).

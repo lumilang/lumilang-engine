@@ -12,7 +12,7 @@ Eight libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480
 | `scene3d` | a 3D document, loaded and dragged once |
 | `expr` | an expression, compiled and evaluated |
 | `perf` | a document, kept when it raises a counter below, per input byte, past every earlier input |
-| `estimate` | a document, kept when real cost over budget_check()'s estimate rises; one over it aborts |
+| `estimate` | a document, kept when the pool its load takes rises toward the fixed figure a load is admitted with; one over it aborts |
 
 ## Running one
 
@@ -59,14 +59,14 @@ an earlier input's size moves pool and work by about 1 %, so rankings and findin
 | `invalidated_pixels`, `drawn_pixels`, `frame_pixels_max`, `frames` | area LVGL was asked to redraw (outside a refresh, overlaps counted each), area flushed, the largest frame, frames that drew |
 | `work_units` | code edges executed, engine and LVGL: `perf`'s build compiles both with `-fsanitize-coverage=trace-pc` and renames each object's hook to `cost_probe_edge()` (libFuzzer owns the original); a clang count, not comparable with any other build or with instructions |
 | `pool_built`, `pool_peak` | the pool's free bytes' drop once drawn, and the most taken meanwhile, against the screen before; the fuzz allocator charges a block its TLSF size without its header (2-4 % under the host's real TLSF). `estimate` is built 32-bit (`-m32`): its figures came within 1-3 % of an esp32s3's under QEMU on four documents, where a 64-bit host's run 27-38 % over |
-| `pool_estimate`, `nodes_estimate`, `nodes` | budget_check()'s charge (every page when all fit) and widgets counted, and widgets built |
+| `pool_estimate`, `nodes` | the pool a load's own blocks may take, the same for every document (`lumilang_pool_debug_load_bytes()`), and widgets built |
 | `layouts` ... `scope_compiles` | the engine's own counters, `lumilang/include/lumilang_debug.h` |
 | `raster_pixels`, `raster_calls`, `raster_kernel_pixels`, `screen_pixels` | the pixel meter's total since `cost_probe_begin` (below): pixels rasterised, the calls that wrote them, the kernel's share of them, the display's W x H; 0 in a build without the meter |
 
 `perf` and `estimate` feed libFuzzer through its extra counters: each counter has a row of bytes, one a step of
 2^(1/8) (`perf`, count per byte) or 2^(1/32) (`estimate`, real over estimated), and every step up to the input's
 is set, so an input is new exactly when it sets a new maximum. `estimate` aborts on a document the engine admitted
-whose pool, peak (beyond the 2 KB draw reserve) or widgets exceed the estimate; triage keeps it only if lumilangcheck
+whose pool or peak (beyond the 2 KB draw reserve) exceeds that fixed figure; triage keeps it only if lumilangcheck
 accepts it on the 4848S040 (`4848s040.manifest.json`).
 
 ```bash

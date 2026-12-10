@@ -777,7 +777,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 /* @req CI-33
  *
  * perf keeps an input that raises a cost_probe.h counter per byte past every earlier input; estimate one that
- * raises real cost over budget_check()'s, and aborts on a document costing more than it (CAP-1). Feedback is
+ * raises the pool a load takes toward the fixed figure a load is admitted with, and aborts on a document taking more
+ * (CAP-1). Feedback is
  * libFuzzer's extra counters: a row of LEVELS bytes a counter, every level up to the input's set, so a new
  * feature is a new maximum.
  */
@@ -874,7 +875,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
     free(doc);
     size_t bytes = size ? size : 1;
     for (int counter = 0; counter < COST_COUNTERS; counter++)
-        if (counter != COST_POOL_ESTIMATE && counter != COST_NODES_ESTIMATE)
+        if (counter != COST_POOL_ESTIMATE)
             raise_level(counter, (double) counts[counter] / (double) bytes, 8);
     print_counts(counts, size);
     abort_past_floor(counts, bytes);
@@ -903,12 +904,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
     uint64_t estimate = counts[COST_POOL_ESTIMATE], drawing = estimate + LUMILANG_POOL_RESERVE;
     raise_level(COST_POOL_BUILT, (double) counts[COST_POOL_BUILT] / (double) (estimate ? estimate : 1), 32);
     raise_level(COST_POOL_PEAK, (double) counts[COST_POOL_PEAK] / (double) drawing, 32);
-    uint64_t nodes_estimate = counts[COST_NODES_ESTIMATE] ? counts[COST_NODES_ESTIMATE] : 1;
-    raise_level(COST_NODES, (double) counts[COST_NODES] / (double) nodes_estimate, 32);
     if (counts[COST_POOL_BUILT] > estimate) over_estimate("pool", counts[COST_POOL_BUILT], estimate, counts);
     if (counts[COST_POOL_PEAK] > drawing) over_estimate("peak", counts[COST_POOL_PEAK], drawing, counts);
-    if (counts[COST_NODES] > counts[COST_NODES_ESTIMATE])
-        over_estimate("nodes", counts[COST_NODES], counts[COST_NODES_ESTIMATE], counts);
     return 0;
 }
 #endif
@@ -917,8 +914,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
 /* @req DEV-24
  *
  * A document loaded once with each of its document allocations refused in turn (lumilang_port_realloc, linked with
- * --wrap): every load is drawn or refused with no sanitizer report, and a second sweep leaves the heap where the first
- * left it, so no refusal path leaks. Replay only (test_regress.py's .allocfail cases): a sweep is a load per allocation. */
+ * --wrap): no sanitizer report, and a second sweep leaves the heap where the first left it. With a state and a patch
+ * after it, NUL-separated, the patch and its frame are swept the same way over the document loaded whole. Replay only
+ * (test_regress.py's .allocfail cases). */
 #include <limits.h>
 #include "lumilang_port.h"
 
@@ -947,24 +945,42 @@ static long load_refusing(const char *doc, long refused)
     return s_allocations;
 }
 
+/* `doc` loaded whole with `state`, then `patch` and its frame with their `refused`th allocation refused (LONG_MAX:
+ * none, counted), then the blank screen; the patch's count. */
+static long patch_refusing(const char *doc, const char *state, const char *patch, long refused)
+{
+    lumilang_report_t report;
+    render(doc, state);
+    s_allocations = 0, s_refused_allocation = refused;
+    lumilang_patch(patch, &report);
+    frames(1);
+    s_refused_allocation = -1;
+    render(BLANK, NULL);
+    return s_allocations;
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok libFuzzer's entry point
 {
     setup();
-    char *doc = text_of(data, size);
+    char *doc = text_of(data, size), *end = doc + size;
+    const char *state = doc + strlen(doc) + 1 < end ? doc + strlen(doc) + 1 : NULL;
+    const char *patch = state && state + strlen(state) + 1 < end ? state + strlen(state) + 1 : NULL;
     const long allocations = load_refusing(doc, LONG_MAX);
+    const long patch_allocations = patch ? patch_refusing(doc, state, patch, LONG_MAX) : 0;
     size_t heap_after[2];
     for (int sweep = 0; sweep < 2; sweep++) {
         for (long refused = 1; refused <= allocations; refused++) load_refusing(doc, refused);
+        for (long refused = 1; refused <= patch_allocations; refused++) patch_refusing(doc, state, patch, refused);
         heap_after[sweep] = __sanitizer_get_current_allocated_bytes();
     }
     free(doc);
     if (heap_after[1] != heap_after[0]) {
-        fprintf(stderr, "ERROR: lumilang-allocfail: %zu B -> %zu B over a second sweep of %ld refusals\n", heap_after[0],
-                heap_after[1], allocations);
+        fprintf(stderr, "ERROR: lumilang-allocfail: %zu B -> %zu B over a second sweep of %ld load and %ld patch refusals\n",
+                heap_after[0], heap_after[1], allocations, patch_allocations);
         abort();
     }
-    fprintf(stderr, "allocfail: %ld allocations refused in turn, twice, heap %zu B after each sweep\n", allocations,
-            heap_after[1]);
+    fprintf(stderr, "allocfail: %ld load and %ld patch allocations refused in turn, twice, heap %zu B after each sweep\n",
+            allocations, patch_allocations, heap_after[1]);
     return 0;
 }
 

@@ -20,9 +20,8 @@ typedef enum {
     COST_POOL_PEAK,            /* the most taken meanwhile, drawing included: the fuzz allocator only, else 0 */
     COST_HEAP_BUILT,           /* heap held once drawn, against the screen before, where records live: a counted heap only, else 0 */
     COST_HEAP_PEAK,            /* the most held meanwhile, drawing included */
-    COST_POOL_ESTIMATE,        /* budget_check()'s charge for the document */
+    COST_POOL_ESTIMATE,        /* the pool a load's own blocks may take, the same for every document */
     COST_NODES,                /* widgets built: the caller's, from lumilang_report_t */
-    COST_NODES_ESTIMATE,       /* widgets budget_check() counted */
     COST_LAYOUTS,              /* engine counters from here: lumilang_debug.h names each */
     COST_STATE_READS,
     COST_POINT_EVALS,
