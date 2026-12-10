@@ -18,7 +18,11 @@
 #include <string.h>
 
 /* A role, the table it draws and that table's fallback. */
+#if LUMILANG_FACES
 #define LUMILANG_FALLBACK(role, base, behind) { &role, &behind },
+#else   /* one face, hearth_caption_12, with no fallback: lumilang/minimal's LVGL links no Montserrat */
+#define LUMILANG_FALLBACK(role, base, behind) { &role, NULL },
+#endif
 
 static const struct {
     const lv_font_t *base;
