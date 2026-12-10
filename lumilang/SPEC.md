@@ -2385,9 +2385,12 @@ records' own ceiling, 32,767 on every board (a widget is a record in the
 panel's heap, not in the pool). A widget costs a 32-bit
 board less than a 64-bit build of the renderer, so the table is the board's
 unless the manifest says `pointer_bytes: 8`. A parent that holds a page (a child
-hidden by `"{KEY != N}"`, with no `when`) has at most 128 children: the panel
-refuses a document with a parent over that, whole, at its first page (F189).
-`CAP-1`, closed by arithmetic. The document's *text* has no length limit on
+hidden by `"{KEY != N}"`, with no `when`) has at most 128 children: the validator
+refuses a document with a parent over that. The panel itself costs no document
+before building it: a load allocates until one allocation would cut into the
+memory the panel keeps free for itself, and is then refused whole (F110, with
+the bytes asked and the bytes free), everything it took freed and the screen
+before it kept. `CAP-1`. The document's *text* has no length limit on
 the panel - it is parsed as it arrives and never held (`CAP-6`); its parsed
 tree does: at most 65,534 values and 64 KiB of distinct strings, and it is
 refused, whole, when its next piece would leave the panel less internal RAM

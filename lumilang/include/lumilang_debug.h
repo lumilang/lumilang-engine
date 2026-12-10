@@ -67,9 +67,9 @@ int lumilang_value_debug_keys(const char *src, char *out, size_t cap);
  * boot - one per change of its size, never more (UI-50, UI-51). */
 uint32_t lumilang_layout_debug_count(void);
 
-/* Test-only: what budget_check() charged the document on screen before building it, every page when all fit (CAP-1).
- * @req MEA-8 */
-void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes);
+/* Test-only: the pool a screen may come to hold, its own blocks and every ease slot sweeping, the same for every
+ * document; a load starts with this and LUMILANG_POOL_RESERVE free (CAP-1). @req MEA-8 */
+size_t lumilang_pool_debug_load_bytes(void);
 /* Test-only: allocations refused where documents live since boot, each refusing its build whole (CAP-6, DEV-24). */
 unsigned lumilang_mem_debug_refused(void);
 

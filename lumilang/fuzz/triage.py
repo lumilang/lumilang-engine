@@ -23,7 +23,7 @@ signature not yet filed or found known is copied, input and trace, to OUT (defau
 findings.json, and the run fails naming them: `file OUT` files them later.
 
 A seq finding that broke one of the target's rules (`lumilang-seq: RULE`, CI-35) is signed by its rule and the frames,
-as a crash is. An `estimate` finding (a document costing more than budget_check() charged it, CAP-1) is kept only when
+as a crash is. An `estimate` finding (a document taking more pool than a load is admitted with, CAP-1) is kept only when
 lumilangcheck accepts it against the 4848S040 manifest; its signature is the counter and the widget kinds the
 minimised document holds, and its issue is labelled `fuzz` and `perf`. A `perf` crash is triaged as any target's.
 `worst` measures every input of `perf`'s corpus in a process of its own, keeps the TOP worst per counter by count
@@ -56,7 +56,7 @@ KINDS = ("crash", "timeout", "oom", "leak", "slow-unit")
 MANIFEST = HERE / "4848s040.manifest.json"   # the 4848S040 panel estimate findings are judged on (CI-33)
 LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
 TOP = 3
-UNRANKED = ("pool_estimate", "nodes_estimate", "frames")
+UNRANKED = ("pool_estimate", "frames")
 # lumilangcheck's own charge on the written-out document: budget findings on a 1-byte, 1-widget panel carry it.
 LUMILANGCHECK_COST = """
 import { readFileSync } from "node:fs";
@@ -300,7 +300,7 @@ def estimate_body(finding, input_text, run_url):
     """An estimate finding's issue: CAP-1's promise broken, not a crash."""
     check = finding["lumilangcheck"]
     return (f"A nightly lumilang fuzz run found a document lumilangcheck accepts on the 4848S040 whose "
-            f"{finding['counter']} costs more than budget_check() charged it: {finding['real']} over "
+            f"{finding['counter']} takes more than a load is admitted with: {finding['real']} over "
             f"{finding['estimate']} (lumilangcheck: {check['bytes']} B, {check['nodes']} widgets). An under-estimate "
             f"lets a panel run its pool out (CAP-1).\n\nfuzz-signature: {finding['sig']}\n\n"
             f"Widget kinds: `{', '.join(finding['kinds'])}`\n\n"
@@ -353,7 +353,7 @@ def file_issues(findings, unfiled):
                     f"{(finding['frames'] or ['?'])[0]}"
             labels = ["fuzz"]
             if finding.get("kinds"):
-                title = f"fuzz: {finding['counter']} over budget_check's estimate for " \
+                title = f"fuzz: {finding['counter']} over a load's fixed pool figure for " \
                         f"{', '.join(finding['kinds'])} (CAP-1)"
                 labels.append("perf")
             response = api("POST", f"/repos/{repository}/issues",

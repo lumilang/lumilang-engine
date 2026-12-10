@@ -275,7 +275,7 @@ static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
     return st;
 }
 
-/* A parsed tree, however it arrived, checked and costed before anything is
+/* A parsed tree, however it arrived, checked before anything is
  * drawn, its instances' scopes built first; `doc` is the parsed_t's from
  * here, freed on refusal. @req CAP-1 @req FMT-2 @req UI-58 */
 /* @cost O(groups x shapes x keys) per document; shapes <= 1024 a group (shapes_drop_defaults) */
@@ -283,14 +283,14 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                            const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
-    unsigned mark = s_mem_refused;
+    unsigned mark = s_memory_refused;
     bool class_sized = shapes_drop_defaults(tree);
-    int xerr = s_mem_refused != mark ? LUMINODE_E_NOMEM : lumis_build(tree, &p->scopes, NULL);   /* @req DEV-24 */
-    if (xerr != LUMINODE_OK) {
+    int scope_error = s_memory_refused != mark ? LUMINODE_E_NOMEM : lumis_build(tree, &p->scopes, NULL);   /* @req DEV-24 */
+    if (scope_error != LUMINODE_OK) {
         LUMILOG(E, 66, "refusing the document: its components were refused: %s",
-             luminode_strerror((luminode_err_t) xerr));
+             luminode_strerror((luminode_err_t) scope_error));
         luminode_free(tree);
-        return xerr == LUMINODE_E_NOMEM ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_INVALID_SIZE;
+        return scope_error == LUMINODE_E_NOMEM ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_INVALID_SIZE;
     }
     p->scopes->sizes_own = !class_sized;
     p->doc = tree;
@@ -315,29 +315,7 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         return LUMILANG_ERR_NOT_SUPPORTED;
     }
 #endif
-    unsigned crowded = s_guard.pages_refused;
-    p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
-    p->depth = s_cost_most;
-    if (s_cost_deep) {
-        LUMILOG(E, 108, "refusing the document: its widgets nest more than %d deep. "
-                     "Nothing was drawn and the screen that is up stays up.",
-             LUMILANG_MAX_DEPTH);
-    }
-    if (s_cost_deep || s_guard.pages_refused != crowded) {   /* a crowded parent was said and counted where it was found */
-        parsed_free(p);
-        return LUMILANG_ERR_INVALID_SIZE;
-    }
-    int limit = lumilang_max_nodes();
-    if (p->node_count > limit) {
-        LUMILOG(E, 3, "refusing a %d-node document: this panel builds at most "
-                      "%d widgets on one screen. Nothing was drawn and the "
-                      "screen that is up stays up.",
-                 p->node_count, limit);
-        parsed_free(p);
-        return LUMILANG_ERR_NO_MEM;
-    }
-
-    /* Sized after the ceiling check, so a document refused outright never
+    /* Sized after the version check, so a document refused outright never
      * allocates it; a document with no name to keep gets nothing. */
     {
         size_t want = names_needed(p->doc) + p->scopes->names
@@ -392,12 +370,12 @@ static lumiv_t parsed_state(const parsed_t *p)
 /* LUMILANG_ERR_NO_MEM when an allocation was refused since `mark` (lumilang_mem()):
  * a build that is short anywhere is refused whole, never shown half built.
  * @req DEV-24 */
-static lumilang_err_t mem_verdict(unsigned mark, int nodes)
+static lumilang_err_t memory_verdict(unsigned mark)
 {
-    if (s_mem_refused == mark) return LUMILANG_OK;
-    LUMILOG(E, 110, "refusing a %d-node document: %u more bytes would cut into the %u B reserve kept where "
-                 "documents live (%u free). Nothing of it stays; the screen that was up stays up.",
-         nodes, (unsigned) s_mem_refused_need, (unsigned) LUMINODE_HEAP_RESERVE, (unsigned) luminode_mem_free());
+    if (s_memory_refused == mark) return LUMILANG_OK;
+    LUMILOG(E, 110, "refusing the document: %u more bytes would cut into the %u B reserve kept where "
+                 "documents live (%u free then). Nothing of it stays; the screen that was up stays up.",
+         (unsigned) s_memory_refused_need, (unsigned) LUMINODE_HEAP_RESERVE, (unsigned) s_memory_refused_free);
     return LUMILANG_ERR_NO_MEM;
 }
 
@@ -406,8 +384,8 @@ static lumilang_err_t mem_verdict(unsigned mark, int nodes)
  * so is one an allocation failed in. */
 static lumilang_err_t built_verdict(bool built, int nodes, unsigned mark)
 {
-    if (!built) return s_mem_refused != mark ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
-    return nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
+    if (!built && s_memory_refused == mark) return s_tree_sized ? LUMILANG_ERR_INVALID_SIZE : LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
+    return built && !nodes ? LUMILANG_ERR_INVALID_RESPONSE : memory_verdict(mark);   /* short of memory: said with the bytes, built or not */
 }
 
 /* Once per frame, before LVGL reads its invalid areas: routes that moved are
@@ -459,8 +437,6 @@ static void forget_document(void)
     s_doc_owned = s_state_owned = NULL;
     names_free(&s_names_owned);
     lumis_free(&s_scopes_owned);
-    s_pool_bytes = 0;
-    s_node_count = 0;
     s_doc_fingerprint = 0;
     s_doc_len = 0;
     s_screen_described = false;
@@ -550,10 +526,10 @@ static void lvgl_hooks(void)
 
 /* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases and patch recording. */
 /* @cost O(eases) per build; as eases_stop */
-static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool record)
+static void render_begin(lumilang_report_t *report, bool record)
 {
     memset(report, 0, sizeof(*report));
-    report->depth = parsed->depth;
+    s_tree_deepest = 0;
     icons_on_ui_task();
     /* The memo still holds the handle it answered for the PREVIOUS render's
      * document, and a handle means nothing against another node array. Not "the
@@ -633,11 +609,11 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 /* @lv-obj-del D2 text_runs_create: lv_obj_add_event_cb -> records_root */
 /* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
 /* @cost O(trees x nodes + nodes x (classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
-static bool records_root(ctx_t *context, bool layered, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
+static bool records_root(ctx_t *context, bool layered, lumiv_t doc, lumiv_t root, bool screen)
 {
     if (tree_whole(context, layered, doc, root, screen)) return true;
     tree_refusal();
-    LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, s_tree_refusal);
+    LUMILOG(E, 242, "refusing the document: %s in this records-only build. The screen stays.", s_tree_refusal);
     return false;
 }
 
@@ -648,23 +624,23 @@ static lumilang_err_t render_tree(bool layered, const parsed_t *p,
                              lumilang_report_t *report,
                              bool with_layers, bool record)
 {
-    render_begin(report, p, record);
+    render_begin(report, record);
 
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
 
-    /* A screen build frees the last screen's corner blocks so budget_check() sees the pool; not a sheet, whose screen keeps drawing from them. @req CAP-10 */
+    /* A screen build frees the last screen's corner blocks so pool_room() sees the pool; not a sheet, whose screen keeps drawing from them. @req CAP-10 */
     if (record) lv_draw_sw_mask_cleanup();
     /* Before anything is built, so a refusal costs a log line. Whether the
      * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
-    lumilang_err_t fit = budget_check(p);
+    lumilang_err_t fit = pool_room(p);
     if (fit != LUMILANG_OK) {
         look_stop();   /* the collect scratch goes; the carry stays with the screen that stays */
         return fit;
     }
     if (record) trig_begin(p->doc_fingerprint);
-    unsigned mark = s_mem_refused;
+    unsigned mark = s_memory_refused;
 
     global_before_build(lumis_globals(p->scopes), p->doc_fingerprint, record);
     lumiv_t doc = parsed_doc(p);
@@ -685,7 +661,8 @@ static lumilang_err_t render_tree(bool layered, const parsed_t *p,
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(p->doc_fingerprint, record);   /* @req HW-33 */
     /* @lv-obj-del SG1 render_tree.arm: lv_obj_set_style_pad_bottom -> records_root */
-    bool built = records_root(&c, layered, p, doc, root, record);
+    bool built = records_root(&c, layered, doc, root, record);
+    report->depth = s_tree_deepest;
     s_ease_mode = EASE_READ;
     if (record) trig_end();
     if (record) LUMILANG_COUNT(s_screen_builds++);
@@ -709,13 +686,13 @@ static lumilang_err_t render_tree(bool layered, const parsed_t *p,
 /* Past the build's trim, so what they compile stays for a patch: the groups the first draw reaches laid out, then the
  * memory verdict over the build and that layout. @req DEV-24 @req CAP-1 */
 /* @cost O(hosts x (depth + shapes x ptx x instr)) per build; as tree_groups_layout */
-static lumilang_err_t built_room(bool layered, int nodes, unsigned mark)
+static lumilang_err_t built_room(bool layered, unsigned mark)
 {
-    if (s_mem_refused == mark) tree_groups_layout(layered);   /* never a group half built */
-    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_radius lv_obj_get_style_border_width -> mem_verdict */
-    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> mem_verdict */
-    /* @lv-obj-del FB1 widget_radii,mask_bytes: lv_obj_is_hidden lv_obj_get_width lv_obj_get_height lv_obj_tree_walk*2 -> mem_verdict */
-    return mem_verdict(mark, nodes);
+    if (s_memory_refused == mark) tree_groups_layout(layered);   /* never a group half built */
+    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_radius lv_obj_get_style_border_width -> memory_verdict */
+    /* @lv-obj-del FB1 part_radii: lv_obj_get_style_outline_width lv_obj_get_style_outline_pad -> memory_verdict */
+    /* @lv-obj-del FB1 widget_radii,mask_bytes: lv_obj_is_hidden lv_obj_get_width lv_obj_get_height lv_obj_tree_walk*2 -> memory_verdict */
+    return memory_verdict(mark);
 }
 
 /* The screen's tree built from `p`; on failure the tree may hold whatever the build managed before it gave up, which
@@ -723,13 +700,13 @@ static lumilang_err_t built_room(bool layered, int nodes, unsigned mark)
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t build_screen(const parsed_t *p, lumilang_report_t *report)
 {
-    unsigned mark = s_mem_refused;
+    unsigned mark = s_memory_refused;
     s_building++;
     lumilang_err_t err = render_tree(false, p, report, true, true);
     /* @lv-obj-del UL1 build_screen.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p->scopes);
-    if (err == LUMILANG_OK && (err = built_room(false, report->nodes, mark)) == LUMILANG_OK)
+    if (err == LUMILANG_OK && (err = built_room(false, mark)) == LUMILANG_OK)
         focus_end(p->doc, true);   /* after the windows: a list's rows are stops too */
     luminode_names_release();
     return err;
@@ -783,8 +760,6 @@ static void adopt_screen(parsed_t *p, const lumilang_report_t *report)
     s_doc_building = NULL;   /* adopted: lumis_table_of() finds it as the screen's */
     s_scopes_building = NULL;
     s_state_building = NULL;
-    s_pool_bytes  = p->pool_bytes;
-    s_node_count  = p->node_count;
     s_doc_fingerprint = p->doc_fingerprint;
     s_doc_len = p->doc_len;
     s_doc_local = p->local;
@@ -929,11 +904,7 @@ int lumilang_expr_debug_compiles_of(const char *source, unsigned length) { retur
 #if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 #endif
-void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req MEA-8 */
-{
-    *pool_bytes = s_pool_bytes;
-    *nodes = s_node_count;
-}
+size_t lumilang_pool_debug_load_bytes(void) { return LUMILANG_SCREEN_POOL_BYTES; }   /* @req MEA-8 */
 #if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
@@ -1124,7 +1095,7 @@ int lumilang_builds_debug(void)
 /* Test-only (the OS scenarios' document_room): document allocations refused since boot. @req CAP-6 */
 unsigned lumilang_mem_debug_refused(void)
 {
-    return s_mem_refused;
+    return s_memory_refused;
 }
 #endif
 
@@ -1235,8 +1206,7 @@ static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
 static parsed_t retained_parsed(void)
 {
     return (parsed_t) { .doc = s_doc_owned, .state = s_state_owned,
-                        .names = s_names_owned, .scopes = s_scopes_owned, .pool_bytes = s_pool_bytes,
-                        .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
+                        .names = s_names_owned, .scopes = s_scopes_owned, .doc_fingerprint = s_doc_fingerprint,
                         .doc_len = s_doc_len, .local = s_doc_local };
 }
 
@@ -1248,7 +1218,9 @@ static void restore_screen(lumilang_err_t err)
     parsed_t q = retained_parsed();
     lumilang_report_t back;
     /* @lv-obj-del SW1 restore_screen.arm: lv_obj_clean lv_obj_add_event_cb -> build_screen */
+    s_restoring = true;
     lumilang_err_t restore = build_screen(&q, &back);
+    s_restoring = false;
     if (restore == LUMILANG_OK) {
         LUMILOG(W, 6, "the previous screen is back up (%d nodes) after "
                       "its replacement was refused (%s)",
@@ -1343,7 +1315,7 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
     return err;
 }
 
-/* A tree checked, costed and put on the glass; `doc` is taken. */
+/* A tree checked and put on the glass; `doc` is taken. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report)
@@ -1661,14 +1633,14 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
         memset(report, 0, sizeof(*report));
         return err;
     }
-    unsigned mark = s_mem_refused;
+    unsigned mark = s_memory_refused;
     s_layers.loading = (uint8_t) (layer + 1);   /* focus: the stops it builds are this layer's */
     s_building++;
     err = render_tree(true, &p, report, false, false);
     /* @lv-obj-del UL1 layer_build.arm: lv_obj_update_layout -> none */
     s_building--;
     lumis_trim(p.scopes);
-    if (err == LUMILANG_OK) err = built_room(true, report->nodes, mark);
+    if (err == LUMILANG_OK) err = built_room(true, mark);
     if (err == LUMILANG_OK) {
         sheet_drop(layer);   /* the old document's set, and a state it left waiting */
         s_sheets[layer].p = p;

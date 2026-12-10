@@ -75,19 +75,24 @@ FLOG_FUNCTION(D)
 /* The renderer's per-document memory, as malloc/calloc/realloc, where the
  * parser's goes (luminode_mem(): PSRAM where the board has it, else internal RAM)
  * and under its rule: NULL rather than cut into LUMINODE_HEAP_RESERVE, every NULL
- * counted, so a build that met one is refused whole (mem_verdict()).
+ * counted, so a build that met one is refused whole (memory_verdict()).
  * lumilang_trim() only shrinks and is never counted. Freed with free().
  * @req CAP-6 @req DEV-24 */
-static unsigned s_mem_refused;
-static size_t s_mem_refused_need;
+static unsigned s_memory_refused;
+static size_t s_memory_refused_need, s_memory_refused_free;   /* the last refusal: the bytes asked, and the bytes free as it was refused */
+
+/* One refusal counted with its numbers, out of line: lumilang_mem() is inlined at every allocation. */
+static __attribute__((noinline)) void memory_refused(size_t bytes)
+{
+    s_memory_refused++;
+    s_memory_refused_need = bytes;
+    s_memory_refused_free = luminode_mem_free();
+}
 
 static inline void *lumilang_mem(void *p, size_t n)
 {
     void *t = n ? luminode_mem(p, n, true) : NULL;
-    if (!t && n) {
-        s_mem_refused++;
-        s_mem_refused_need = n;
-    }
+    if (!t && n) memory_refused(n);
     return t;
 }
 

@@ -75,14 +75,11 @@ typedef struct lumilang_scopes_s {
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
  * adopt_doc(), because lumilang_load() has to know before it has given anything
- * up; the live check stays in budget_check(). */
+ * up; the live check stays in pool_room(). */
 typedef struct {
     luminode_doc_t *doc, *state;
     names_t     *names;         /* the ids, notes and verbs the widgets keep */
     struct lumilang_scopes_s *scopes;   /* its scopes: the document's, then its instances'. @req UI-58 */
-    size_t pool_bytes;
-    int node_count;
-    int depth;                  /* the widget levels cost_walk() counted, at most LUMILANG_MAX_DEPTH */
     uint64_t doc_fingerprint;
     size_t doc_len;
     bool local;                 /* shipped with the host: lumilang_load_local(). @req SEC-20 */
@@ -107,8 +104,6 @@ static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 static lumilang_scopes_t *s_scopes_owned;
 /* The globals the document on the glass declares (UI-89); a field read, so this part calls nothing of lumilang_scope.inc. */
 LUMIV_INLINE lumiv_t owned_globals(void) { return s_scopes_owned ? s_scopes_owned->globals : lumiv_none(); }
-static size_t s_pool_bytes;
-static int s_node_count;
 static uint64_t s_doc_fingerprint;
 static size_t s_doc_len;
 /* The screen's document shipped with the host, and so does the one being loaded now. @req SEC-20 */

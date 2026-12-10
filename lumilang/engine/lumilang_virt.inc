@@ -49,10 +49,8 @@ typedef struct {
 
 #define LUMILANG_LAZY_MARGIN_ROWS 1
 
-/* The most items a virtualised container ever holds at once. cost_walk()
- * CHARGES this instead of `each.limit` and virt_resync() REFUSES TO EXCEED it -
- * one number with two callers, which is what makes the charge sound. A wrapping
- * container keeps the `max` charge. @req UI-15 @req CAP-1 */
+/* The most items a virtualised container ever holds at once: virt_resync() REFUSES TO EXCEED it. A wrapping
+ * container holds its `max`. @req UI-15 @req CAP-1 */
 #define LUMILANG_VIRT_VIEW_LINES 14
 
 static int virt_window(int margin)
@@ -131,9 +129,8 @@ static virt_view_t virt_view_pages(const lumilang_virt_state_t *vt, int32_t px)
     return v;
 }
 
-/* The ceiling budget_check() charged, ENFORCED: clamping under-fills the
- * viewport (the dump's view_n/real_n shows it), where an exhausted pool is
- * LV_ASSERT_MALLOC's `while (1)`. @req CAP-1 @req UI-15 */
+/* A list's window held to its stated most: clamping under-fills the viewport (the dump's view_n/real_n shows it).
+ * @req CAP-1 @req UI-15 */
 static int virt_clamp(lumilang_virt_state_t *vt, int view_n, int real_n)
 {
     if (vt->wrap) return real_n;

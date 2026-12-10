@@ -370,6 +370,13 @@ static bool s_tree_trial;
  * adds to had come (all past these goes when it closes), and the records it read and let go of already, which count
  * against TREE_MAX as if held. */
 static struct { uint16_t record, frames, dropped; uint8_t flags; tree_mark_t mark; } s_tree_tried;
+/* The widget levels open in tree_add(), an instance and a repeat one each, and the most a build reached (the report's depth). @req DEV-21 */
+static uint8_t s_tree_depth, s_tree_deepest;
+/* The records one build or one later show may read, its hidden subtrees' trials among them: each trial alone is held to
+ * the record limit, so without this a document of many hidden subtrees is read for minutes. @req CAP-1 */
+#define TREE_READ_MAX (4u * TREE_MAX)
+static uint32_t s_tree_read;
+static bool s_tree_sized;   /* the build in hand was refused for a size limit: depth, records, records read */
 
 static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
 

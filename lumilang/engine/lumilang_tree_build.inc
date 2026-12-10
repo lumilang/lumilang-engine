@@ -336,8 +336,10 @@ static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks
 /* @cost O(reasons x len) per record; as tree_refused, where there is no room */
 static int tree_record_add(lumiv_t node, uint16_t parent, int kind)
 {
-    if ((uint32_t) s_tree.count + s_tree_tried.dropped >= TREE_MAX) {
-        tree_refused("records");
+    if ((uint32_t) s_tree.count + s_tree_tried.dropped >= (uint32_t) lumilang_max_nodes() || ++s_tree_read > TREE_READ_MAX) {
+        LUMILOG(E, 243, "a tree holds at most %d records and a build reads at most %u: this document's are not built.",
+             lumilang_max_nodes(), (unsigned) TREE_READ_MAX);
+        tree_refused_size("records");
         return -1;
     }
     if (!tree_record_room()) {
@@ -426,6 +428,16 @@ LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16
     return read ? at : -1;
 }
 
+/* tree_add()'s levels at `node`: its instance hops and its record. A leaf, so the hop count stays off tree_add's frame. */
+/* @cost O(depth x scopes) per node; as tree_instance_hops */
+static TREE_LEAF lumiv_t tree_level_enter(const ctx_t *context, lumiv_t node)
+{
+    uint8_t hops;
+    node = tree_instance_hops(context, node, &hops);
+    s_tree_depth = (uint8_t) (s_tree_depth + hops + 1u);
+    return node;
+}
+
 /* One record and, depth first, its children's. A node hidden as the build comes to it (never the root) keeps its
  * record unread (TREE_UNBUILT) until it first shows (tree_show), as the object path builds a hidden node at its first
  * show (build_hidden()); the build reads its subtree once in a trial, which the caller closes (tree_trial_close), so
@@ -434,15 +446,28 @@ LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16
 /* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_read and tree_children; bounded: tree_add_child and tree_add_repeat recurse into tree_add once per record, which the nodes factor counts */
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
-    node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
+    uint8_t entered = s_tree_depth;
+    node = tree_level_enter(c, node);   /* kinds: an instance is its definition's root, in its scope, and a level of its own */
+    if (s_tree_depth > LUMILANG_MAX_DEPTH) {
+        s_tree_depth = entered;
+        LUMILOG(E, 108, "widgets nest more than %d deep: what nests deeper is not built.", LUMILANG_MAX_DEPTH);
+        tree_refused_size("depth");
+        return -1;
+    }
     uint8_t marks = 0;
     int kind = tree_add_kind(c, node, parent, &marks);
-    int added = kind < 0 ? -1 : tree_record_add(node, parent, kind);
-    if (added < 0) return -1;
+    int record = kind < 0 ? -1 : tree_record_add(node, parent, kind);
+    if (record < 0) {
+        s_tree_depth = entered;
+        return -1;
+    }
+    uint16_t added = (uint16_t) record;
     record_set_press_kind(&s_tree.n[added], marks);
+    if (s_tree_depth > s_tree_deepest) s_tree_deepest = s_tree_depth;
     uint32_t noted = tree_keys_open();   /* what its build reads: the first patch passes over what it does not move */
-    int built = tree_add_read(c, (uint16_t) added, node, parent, pkind);
-    tree_keys_close((uint16_t) added, noted);
+    int built = tree_add_read(c, added, node, parent, pkind);
+    tree_keys_close(added, noted);
+    s_tree_depth = entered;
     return built;
 }
 

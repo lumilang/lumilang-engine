@@ -300,7 +300,12 @@ static void tree_trial_close(void)
 /* @cost O(count x nodes x classes x items x keys) per child; as tree_add, tree_add_repeat, tree_trial_cut and tree_trial_close */
 static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint16_t *last)
 {
-    if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) return s_tree_add.repeat(c, child, at, kind, last);
+    if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) {
+        s_tree_depth++;   /* a repeat is a level of LUMILANG_MAX_DEPTH, as lumilangcheck counts it */
+        bool copied = s_tree_add.repeat(c, child, at, kind, last);
+        s_tree_depth--;
+        return copied;
+    }
     tree_mark_t mark = tree_mark();
     int added = s_tree_add.add(c, child, at, kind);
     if (added < 0) return false;
