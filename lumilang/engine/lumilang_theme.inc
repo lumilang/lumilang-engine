@@ -32,6 +32,7 @@ bool lumilang_touch_down(void)
  * reversing the map here keeps the roles defined in one place. @req UI-11 */
 const char *lumilang_font_role(const lv_font_t *f)
 {
+    f = lumilang_face_swap(f);   /* a copy as its table */
     if (f == &lumilang_display_62)   return "display";
     if (f == &lumilang_numeral_44)   return "numeral";
     if (f == &lumilang_title_22)     return "title";
@@ -91,11 +92,10 @@ static lv_color_t token_of(lumiv_t v)
 }
 
 /* Font *roles*, never pixel sizes. A fallback behind each face makes a
- * codepoint the subset lacks a wrong-size glyph, not a hollow box. @req UI-11 @req UI-14 */
-static const lv_font_t *font_role_v(int voc)
+ * codepoint the subset lacks a wrong-size glyph, not a hollow box; lumilang/glyphcheck.py reads this table. @req UI-11 @req UI-14 */
+static const lv_font_t *font_role_table(int word)
 {
-    lumilang_fonts_ready();
-    switch (voc) {
+    switch (word) {
     case LUMIVV_DISPLAY:   return &lumilang_display_62;
     case LUMIVV_NUMERAL:   return &lumilang_numeral_44;
     case LUMIVV_TITLE:     return &lumilang_title_22;
@@ -106,6 +106,12 @@ static const lv_font_t *font_role_v(int voc)
     case LUMIVV_ICON_FILL: return &lumilang_icon_fill_24;
     default:            return &lumilang_body_17;
     }
+}
+
+static const lv_font_t *font_role_v(int voc)
+{
+    lumilang_fonts_ready();
+    return lumilang_face_swap(font_role_table(voc));
 }
 
 /* `display` and `numeral` are both rungs and neither is a scaled copy of the

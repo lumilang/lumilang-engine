@@ -1,6 +1,7 @@
-/* The drawable faces: each generated table copied to RAM (the tables are const,
- * in flash) with a fallback, so a codepoint a subset lacks resolves instead of
- * drawing LVGL's hollow placeholder box; lumilang/glyphcheck.py reads CHAIN.
+/* The drawable faces: each generated table (const, in flash) names its fallback,
+ * so a codepoint a subset lacks resolves instead of drawing LVGL's hollow
+ * placeholder box; lumilang/glyphcheck.py reads CHAIN and holds the tables to it.
+ * A mono or 2x panel draws RAM copies, made once at its first text.
  * Text falls back to montserrat_14 only: it is linked anyway (LV_FONT_DEFAULT),
  * while naming Montserrat 20/28 would pull ~59 KB into the image (UI-11's note).
  * display and numeral carry digits and `: . , - % ° +` only; letters there land
@@ -9,21 +10,17 @@
  * @req UI-14
  */
 
+#include "lumilang_parts.h"   /* first: lumilang_fonts.h names the roles by LUMILANG_FACES */
 #include "lumilang_fonts.h"
-#include "lumilang_parts.h"
 #include "lumilang_theme.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#if LUMILANG_FACES
-#define LUMILANG_FALLBACK(wrapper, base, behind) { &wrapper, &base, &behind },
-#else   /* one face: every role and both icon roles draw hearth_caption_12, and a codepoint it lacks draws LVGL's placeholder */
-#define LUMILANG_FALLBACK(wrapper, base, behind) { &wrapper, &hearth_caption_12, NULL },
-#endif
+/* A role, the table it draws and that table's fallback. */
+#define LUMILANG_FALLBACK(role, base, behind) { &role, &behind },
 
 static const struct {
-    lv_font_t       *wrapper;
     const lv_font_t *base;
     const lv_font_t *behind;
 } CHAIN[] = {
@@ -37,14 +34,20 @@ static const struct {
     LUMILANG_FALLBACK(lumilang_icon_fill_24, icons_fill_24,      lumilang_body_17)
 };
 
-lv_font_t lumilang_display_62;
-lv_font_t lumilang_numeral_44;
-lv_font_t lumilang_title_22;
-lv_font_t lumilang_body_17;
-lv_font_t lumilang_label_14;
-lv_font_t lumilang_caption_12;
-lv_font_t lumilang_icon_24;
-lv_font_t lumilang_icon_fill_24;
+#define FACE_COUNT (sizeof CHAIN / sizeof CHAIN[0])
+
+/* A mono or 2x panel's faces, CHAIN's order, then the cut montserrat_14: made at its first text and kept, so a record's
+ * face never dangles. NULL: the tables themselves are drawn. */
+static lv_font_t *s_copies;
+
+const lv_font_t *lumilang_face_swap(const lv_font_t *face)
+{
+    for (unsigned i = 0; s_copies && i < FACE_COUNT; i++) {
+        if (CHAIN[i].base == face) return &s_copies[i];
+        if (&s_copies[i] == face) return CHAIN[i].base;
+    }
+    return face;
+}
 
 #if LUMILANG_DENSITY
 /* d = 2 (lumilang.h): each face's picture from plugin/host/render/hidpi, its
@@ -78,8 +81,8 @@ static bool glyph_2x(const lv_font_t *f, lv_font_glyph_dsc_t *g, uint32_t cp, ui
 
 static void fonts_2x(void)
 {
-    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
-        lv_font_t *w = CHAIN[i].wrapper;
+    for (unsigned i = 0; i < FACE_COUNT; i++) {
+        lv_font_t *w = &s_copies[i];
         const lv_font_t *one = CHAIN[i].base;
         *w = *TWICE[i];
         w->get_glyph_dsc = glyph_2x;
@@ -92,7 +95,7 @@ static void fonts_2x(void)
         w->underline_thickness = (int8_t) (2 * one->underline_thickness);
         w->kerning = one->kerning;
         /* Not exactly 2x: a fallback glyph is the error path lumilang/glyphcheck.py reports. */
-        w->fallback = CHAIN[i].behind == &lv_font_montserrat_14 ? &lv_font_montserrat_28 : CHAIN[i].behind;
+        w->fallback = CHAIN[i].behind == &lv_font_montserrat_14 ? &lv_font_montserrat_28 : lumilang_face_swap(CHAIN[i].behind);
     }
 }
 #endif
@@ -141,18 +144,14 @@ static void cut(lv_font_t *f)
     f->static_bitmap = 0;   /* else LVGL blends the raw coverage, skipping glyph_mono */
 }
 
-static lv_font_t s_cut14;
 #if LUMILANG_DENSITY
 static lv_font_t s_cut28;
 #endif
 
-/* A chain's Montserrat, cut; a fallback that is one of CHAIN's wrappers is cut where it is filled. */
+/* A chain's Montserrat, cut; a fallback that is one of the copies is cut where it is filled. */
 static const lv_font_t *fallback_cut(const lv_font_t *f)
 {
-#if !LUMILANG_FACES
-    return f;   /* no fallback face is linked */
-#else
-    lv_font_t *c = f == &lv_font_montserrat_14 ? &s_cut14 : NULL;
+    lv_font_t *c = f == &lv_font_montserrat_14 ? &s_copies[FACE_COUNT] : NULL;
 #if LUMILANG_DENSITY
     if (f == &lv_font_montserrat_28) c = &s_cut28;
 #endif
@@ -160,17 +159,16 @@ static const lv_font_t *fallback_cut(const lv_font_t *f)
     *c = *f;
     cut(c);
     return c;
-#endif
 }
 
-bool lumilang_mono_face(lv_font_t *out, int opt, int i)
+/* Fills copy `i` with option `opt`'s face for CHAIN role `i`, its fallback cut too. */
+static void mono_face(int opt, unsigned i)
 {
-    if (opt < 0 || opt >= LUMILANG_MONO_N || i < 0 || i >= (int) (sizeof(CHAIN) / sizeof(CHAIN[0]))) return false;
+    lv_font_t *out = &s_copies[i];
     const lv_font_t *own = i < 6 ? MONO[opt][i] : NULL;
     *out = own ? *own : *CHAIN[i].base;
     if (!own) cut(out);
-    out->fallback = fallback_cut(CHAIN[i].behind);
-    return true;
+    out->fallback = fallback_cut(lumilang_face_swap(CHAIN[i].behind));
 }
 
 /* LUMILANG_MONO_FACES at build time; a host build (LUMILANG_MONO_ALL) also takes $LUMILANG_MONO_FACES. */
@@ -185,23 +183,23 @@ static int mono_option(void)
     return LUMILANG_MONO_FACES;
 }
 
-/* At d = 2 the wrappers hold the 2x faces, which have no 1 bpp twin: those are cut. */
+/* At d = 2 the copies hold the 2x faces, which have no 1 bpp twin: those are cut. */
 static void fonts_mono(bool twice)
 {
     int opt = mono_option();
-    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
-        lv_font_t *w = CHAIN[i].wrapper;
+    for (unsigned i = 0; i < FACE_COUNT; i++) {
+        lv_font_t *w = &s_copies[i];
         if (twice) {
             cut(w);
             w->fallback = fallback_cut(w->fallback);
         } else {
-            lumilang_mono_face(w, opt, (int) i);
+            mono_face(opt, i);
         }
     }
 }
 
-/* Lazy, on the LVGL task: a face used before it is filled has a NULL
- * get_glyph_dsc. Refilled when the density or the display class moves. */
+/* Lazy, on the LVGL task: the copies are made at the first mono or 2x text and
+ * refilled when the density or the display class moves. */
 void lumilang_fonts_ready(void)
 {
     bool mono = lumilang_theme_inks_only();
@@ -211,17 +209,18 @@ void lumilang_fonts_ready(void)
 #endif
     static int done = -1;
     if (done == key) return;
+    /* The first mono or 2x text (key 2 is d = 1 in colour) makes the copies, used from then on; none to be had draws the
+     * tables as they are and is asked for again at the next text. */
+    if ((key & ~2) && !s_copies && !(s_copies = malloc((FACE_COUNT + 1) * sizeof *s_copies))) return;
     done = key;
+    if (!s_copies) return;
 #if LUMILANG_DENSITY
     if (lumilang_density_d == 2) {
         fonts_2x();
     } else
 #endif
     {
-        for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
-            *CHAIN[i].wrapper = *CHAIN[i].base;
-            CHAIN[i].wrapper->fallback = CHAIN[i].behind;
-        }
+        for (unsigned i = 0; i < FACE_COUNT; i++) s_copies[i] = *CHAIN[i].base;   /* an icon's fallback the table, as drawn */
     }
     if (mono) fonts_mono(key >> 1 == 2);
 }

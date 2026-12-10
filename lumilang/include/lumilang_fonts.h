@@ -28,22 +28,39 @@ LV_FONT_DECLARE(hearth_caption_12)
 LV_FONT_DECLARE(icons_regular_24)
 LV_FONT_DECLARE(icons_fill_24)
 
-/* The faces a document is actually drawn with. Each is a RAM copy of the
- * generated table above with lv_font_t.fallback set, so a codepoint the subset
- * does not carry resolves instead of becoming a hollow box; lumilang_fonts.c
- * carries the chain and the reasoning. Call lumilang_fonts_ready() before the
- * first use - font_role() does. */
+/* The faces a document is actually drawn with, by role. Each is the generated
+ * table itself, whose lv_font_t.fallback is written there (lumilang_fonts.c's CHAIN,
+ * which lumilang/glyphcheck.py holds the tables to), so a codepoint the subset does
+ * not carry resolves instead of becoming a hollow box. A mono or 2x panel
+ * draws RAM copies instead: lumilang_face_swap(). Call lumilang_fonts_ready()
+ * before the first use - font_role() does. The roles are the engine's own: its
+ * sources read lumilang_parts.h first. */
 LV_FONT_DECLARE(lv_font_montserrat_14)
 
-extern lv_font_t lumilang_display_62;
-extern lv_font_t lumilang_numeral_44;
-extern lv_font_t lumilang_title_22;
-extern lv_font_t lumilang_body_17;
-extern lv_font_t lumilang_label_14;
-extern lv_font_t lumilang_caption_12;
-extern lv_font_t lumilang_icon_24;
-extern lv_font_t lumilang_icon_fill_24;
+#ifdef LUMILANG_FACES
+#if LUMILANG_FACES
+#define lumilang_display_62   hearth_display_62
+#define lumilang_numeral_44   hearth_numeral_44
+#define lumilang_title_22     hearth_title_22
+#define lumilang_body_17      hearth_body_17
+#define lumilang_label_14     hearth_label_14
+#define lumilang_caption_12   hearth_caption_12
+#define lumilang_icon_24      icons_regular_24
+#define lumilang_icon_fill_24 icons_fill_24
+#else   /* one face: every role draws hearth_caption_12 */
+#define lumilang_display_62   hearth_caption_12
+#define lumilang_numeral_44   hearth_caption_12
+#define lumilang_title_22     hearth_caption_12
+#define lumilang_body_17      hearth_caption_12
+#define lumilang_label_14     hearth_caption_12
+#define lumilang_caption_12   hearth_caption_12
+#define lumilang_icon_24      hearth_caption_12
+#define lumilang_icon_fill_24 hearth_caption_12
+#endif
+#endif
 
+/* Once a mono or 2x panel has made its RAM copies, a table's copy (the face drawn) or a copy's table; before, `face`. */
+const lv_font_t *lumilang_face_swap(const lv_font_t *face);
 void lumilang_fonts_ready(void);
 /* The face of rung `rung` of the role ladder, 0 caption to 5 display, as a document's role draws in it. */
 const lv_font_t *lumilang_font_rung(int rung);
@@ -66,6 +83,3 @@ LV_FONT_DECLARE(mono_d_body_18)
 LV_FONT_DECLARE(mono_d_label_14)
 LV_FONT_DECLARE(mono_d_caption_12)
 
-/* Fills `out` with option `opt`'s face for CHAIN role `role` (0 display .. 5
- * caption, 6/7 icons), its fallback cut too; false for an index out of range. */
-bool lumilang_mono_face(lv_font_t *out, int opt, int role);
