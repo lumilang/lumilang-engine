@@ -16,7 +16,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
 SCHEMA = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "lumilang.schema.json"
-_scratch = []
 
 
 @functools.cache
@@ -63,10 +62,9 @@ def emitted(document):
     done = subprocess.run(["node", "--no-warnings", str(LUMILANGCHECK), str(document), "--emit"], capture_output=True, text=True, timeout=120)
     if done.returncode != 0:
         return document
-    if not _scratch:
-        _scratch.append(tempfile.mkdtemp(prefix="panelformat-"))
-        atexit.register(shutil.rmtree, _scratch[0], True)
-    out = Path(_scratch[0]) / f"{len(list(Path(_scratch[0]).iterdir()))}-{document.name}"
+    scratch = tempfile.mkdtemp(prefix="panelformat-")   # one a call: check_boards.py emits one document on several threads at once
+    atexit.register(shutil.rmtree, scratch, True)
+    out = Path(scratch) / document.name
     out.write_text(done.stdout)
     return out
 

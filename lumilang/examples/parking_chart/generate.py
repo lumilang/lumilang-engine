@@ -173,7 +173,6 @@ def static_ground():
     kids.append({"type": "polygon", "points": pts(bank), "fill-color": SHOAL,
                  "stroke-color": BLUE, "stroke-width": 1})
     land = COAST_UP + [(BX0, BY0), (BX1, BY0), (BX1, BY1), (BX0, BY1)] + COAST_LO + [(PW, PH), (PW, 0)]
-    assert len(land) <= 16, len(land)
     kids.append({"type": "polygon", "points": pts(land), "fill-color": LAND,
                  "stroke-color": INK, "stroke-width": 1})
     # sand stipple: one repeat per shore segment, dense at the water and thinning inland
@@ -366,16 +365,16 @@ def dynamic():
 # ---------------------------------------------------------------- the pilot's lettering
 GLYPH = {
     "C": (0.72, [ellipse_arc(0.37, 0.5, 0.37, 0.5, 50, 310, 16)]),
-    "O": (0.76, [ellipse_arc(0.38, 0.5, 0.38, 0.5, 0, 180, 12), ellipse_arc(0.38, 0.5, 0.38, 0.5, 180, 360, 12)]),
+    "O": (0.76, [ellipse_arc(0.38, 0.5, 0.38, 0.5, 0, 360, 23)]),
     "M": (0.84, [[(0, 1), (0, 0), (0.42, 0.62), (0.84, 0), (0.84, 1)]]),
     "E": (0.54, [[(0.54, 0), (0, 0), (0, 1), (0.54, 1)], [(0, 0.5), (0.44, 0.5)]]),
-    "S": (0.54, [ellipse_arc(0.27, 0.25, 0.27, 0.25, 325, 90, 12), ellipse_arc(0.27, 0.75, 0.27, 0.25, 270, 505, 12)]),
+    "S": (0.54, [ellipse_arc(0.27, 0.25, 0.27, 0.25, 325, 90, 12) + ellipse_arc(0.27, 0.75, 0.27, 0.25, 270, 505, 12)[1:]]),
     "L": (0.50, [[(0, 0), (0, 1), (0.5, 1)]]),
     "W": (1.04, [[(0, 0), (0.26, 1), (0.52, 0.3), (0.78, 1), (1.04, 0)]]),
     "T": (0.66, [[(0, 0), (0.66, 0)], [(0.33, 0), (0.33, 1)]]),
     "P": (0.52, [[(0, 1), (0, 0)] + ellipse_arc(0.25, 0.27, 0.27, 0.27, 270, 450, 10) + [(0, 0.54)]]),
-    "B": (0.54, [[(0, 0.48), (0, 0)] + ellipse_arc(0.24, 0.24, 0.25, 0.24, 270, 450, 9) + [(0, 0.48)],
-                 [(0, 0.48), (0, 1)] + ellipse_arc(0.26, 0.74, 0.28, 0.26, 450, 270, 9) + [(0, 0.48)]]),
+    "B": (0.54, [[(0, 0.48), (0, 0)] + ellipse_arc(0.24, 0.24, 0.25, 0.24, 270, 450, 9)
+                 + [(0, 0.48), (0, 1)] + ellipse_arc(0.26, 0.74, 0.28, 0.26, 450, 270, 9) + [(0, 0.48)]]),
     "A": (0.84, [[(0, 1), (0.42, 0), (0.84, 1)], [(0.16, 0.66), (0.68, 0.66)]]),
     "K": (0.60, [[(0, 0), (0, 1)], [(0.58, 0), (0, 0.6)], [(0.2, 0.42), (0.6, 1)]]),
 }
@@ -398,12 +397,10 @@ def word(text, cls, cap, gap, hidden, turn=0.0, frame=None, cx=GW / 2):
     for ch in text:
         wid, strokes = GLYPH[ch]
         for st in strokes:
-            assert len(st) <= 16, (ch, len(st))
             kids.append({"type": "line", "class": cls, "points": [tr(x + px * cap, y + py * cap) for px, py in st]})
         x += (wid + gap) * cap
     for cls2, path in (frame or []):
-        for k in range(0, len(path) - 1, 15):
-            kids.append({"type": "line", "class": cls2, "points": [tr(px, py) for px, py in path[k:k + 16]]})
+        kids.append({"type": "line", "class": cls2, "points": [tr(x, y) for x, y in path]})
     if frame:
         # a rubber stamp never inks evenly: small voids where the land shows through
         for count, wid, seed in ((26, 2, 1), (12, 3, 51)):

@@ -51,13 +51,6 @@ def bbox(pts, minspan=1.0):
     local = [[r2((x - x0) / w * 100), r2((y - y0) / h * 100)] for x, y in pts]
     return dict(at=[r2(x0 + w / 2), r2(y0 + h / 2)], width=f"{w}%", height=f"{h}%"), local
 
-def strokes(pts, color, w):
-    """A long brushstroke as chained segments of at most 16 points (the line limit)."""
-    out, i = [], 0
-    while i < len(pts) - 1:
-        out.append(line(pts[i:i + 16], color, w)); i += 15
-    return out
-
 def line(pts, color=None, w=None, cls=None, hidden=None):
     b, local = bbox([[x, Y(y)] for x, y in pts])
     n = {"type": "line", **b, "points": local}
@@ -163,11 +156,11 @@ bands = [
 for x0, x1, y, a, ph, col, w in bands:
     sky_strokes.append(line(wave(x0, x1, y, a, 16, ph), col, w))
 # the great swirl (two interlocking spirals, as in The Starry Night)
-sky_strokes += strokes(spiral(56, 22, 10, 9, turns=1.7, start=3.3), "sky_pale", 5)
-sky_strokes += strokes(spiral(56, 22, 13, 12, turns=1.2, start=0.4, shrink=0.4), "cobalt_lt", 4)
-sky_strokes += strokes(spiral(56, 22, 6, 5.5, turns=1.4, start=1.0), "sky_white", 3)
-sky_strokes += strokes(spiral(40, 26, 7, 6.5, turns=1.3, start=0.2), "sky_pale", 4)
-sky_strokes += strokes(spiral(40, 26, 4, 3.6, turns=1.2, start=3.0), "sky_white", 2)
+sky_strokes.append(line(spiral(56, 22, 10, 9, turns=1.7, start=3.3), "sky_pale", 5))
+sky_strokes.append(line(spiral(56, 22, 13, 12, turns=1.2, start=0.4, shrink=0.4), "cobalt_lt", 4))
+sky_strokes.append(line(spiral(56, 22, 6, 5.5, turns=1.4, start=1.0), "sky_white", 3))
+sky_strokes.append(line(spiral(40, 26, 7, 6.5, turns=1.3, start=0.2), "sky_pale", 4))
+sky_strokes.append(line(spiral(40, 26, 4, 3.6, turns=1.2, start=3.0), "sky_white", 2))
 # a long comet-like curl from the swirl to the left
 sky_strokes.append(line([[46, 30], [38, 34], [28, 34], [20, 30], [16, 24], [20, 19], [26, 19], [28, 23]], "sky_pale", 3))
 sky_strokes.append(line([[66, 30], [74, 34], [82, 33], [88, 28]], "sky_pale", 3))

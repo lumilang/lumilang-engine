@@ -120,14 +120,9 @@ class Canvas:
         return node
 
     def poly(self, pts, c, **kw):
-        assert 3 <= len(pts) <= 16, (c, len(pts))
         node = {"type": "polygon", "class": c, "points": [self.P(x, y) for x, y in pts]}
         node.update(kw)
         return self._add(True, node)
-
-    def polys(self, list_of_pts, c, **kw):
-        for pts in list_of_pts:
-            self.poly(pts, c, **kw)
 
     def spin(self, cx, cy, size, pts, c, rotate, **kw):
         """A polygon in its own square box centred on (cx, cy), so it can turn about that point."""
@@ -202,9 +197,8 @@ def arc_pts(cx, cy, rx, ry, a0, a1, step=30.0):
     return ellipse_arc(cx, cy, rx, ry, a0, a1, max(1, int(round(abs(a1 - a0) / step))) + 1)
 
 
-def stroke(path, w, closed=False, chunk=8):
-    """A thick line with mitred joins and square ends as polygons of at most 16 points. Neighbouring pieces
-    overlap by one segment, so no seam shows."""
+def stroke(path, width):
+    """A thick line with mitred joins and square ends as one polygon."""
     P = [(float(x), float(y)) for x, y in path]
     cnt = len(P)
 
@@ -215,12 +209,9 @@ def stroke(path, w, closed=False, chunk=8):
 
     offs = []
     for i in range(cnt):
-        if closed:
-            na, nb = seg_n(P[i - 1], P[i]), seg_n(P[i], P[(i + 1) % cnt])
-        else:
-            na = seg_n(P[i - 1], P[i]) if i > 0 else None
-            nb = seg_n(P[i], P[i + 1]) if i < cnt - 1 else None
-            na, nb = na or nb, nb or na
+        na = seg_n(P[i - 1], P[i]) if i > 0 else None
+        nb = seg_n(P[i], P[i + 1]) if i < cnt - 1 else None
+        na, nb = na or nb, nb or na
         mx, my = na[0] + nb[0], na[1] + nb[1]
         ln = math.hypot(mx, my)
         if ln < 1e-6:
@@ -228,20 +219,10 @@ def stroke(path, w, closed=False, chunk=8):
         else:
             m = (mx / ln, my / ln)
             k = 1.0 / max(0.5, m[0] * na[0] + m[1] * na[1])
-        offs.append((m[0] * k * w / 2.0, m[1] * k * w / 2.0))
-    seq = list(range(cnt)) + ([0, 1] if closed else [])
-    polys, a = [], 0
-    while True:
-        idx = seq[a:a + chunk]
-        if len(idx) < 2:
-            break
-        left = [(P[i][0] + offs[i][0], P[i][1] + offs[i][1]) for i in idx]
-        right = [(P[i][0] - offs[i][0], P[i][1] - offs[i][1]) for i in idx]
-        polys.append(left + right[::-1])
-        if a + chunk >= len(seq):
-            break
-        a += chunk - 2
-    return polys
+        offs.append((m[0] * k * width / 2.0, m[1] * k * width / 2.0))
+    left = [(x + dx, y + dy) for (x, y), (dx, dy) in zip(P, offs)]
+    right = [(x - dx, y - dy) for (x, y), (dx, dy) in zip(P, offs)]
+    return left + right[::-1]
 
 
 def ellipse(cx, cy, rx, ry, k=16, turn=0.0):
@@ -291,8 +272,8 @@ def flip(ops, wd):
 FINE = 12.0
 SIX = [pill(0, 34, 56, 100), pill(17, 51, 39, 83, False), gp([(31, 0), (50, 0), (21, 58), (2, 58)])]
 GLYPHS = {
-    "S": (56, [gp(p) for p in stroke(arc_pts(28, 29.25, 19.5, 20.75, 368, 90, FINE)
-                                     + arc_pts(28, 70.75, 19.5, 20.75, 270, 548, FINE)[1:], ST)]),
+    "S": (56, [gp(stroke(arc_pts(28, 29.25, 19.5, 20.75, 368, 90, FINE)
+                          + arc_pts(28, 70.75, 19.5, 20.75, 270, 548, FINE)[1:], ST))]),
     "T": (54, [gp([(0, 0), (54, 0), (54, 17), (35.5, 17), (35.5, 100), (18.5, 100), (18.5, 17), (0, 17)])]),
     "O": (58, [pill(0, 0, 58, 100), pill(17, 17, 41, 83, False)]),
     "P": (56, [pill(0, 0, 56, 55), rect(8, 0, 29, 17), rect(8, 38, 29, 55), pill(8, 17, 39, 38, False),
@@ -306,8 +287,7 @@ GLYPHS = {
                gp([(40, 100), (60, 100), (29.5, 39), (18.1, 56.2)])]),
     "0": (56, [pill(0, 0, 56, 100), pill(17, 17, 39, 83, False)]),
     "1": (38, [gp([(38, 0), (38, 100), (21, 100), (21, 26), (7, 36), (0, 23), (23, 0)])]),
-    "2": (56, [gp(p) for p in stroke(arc_pts(28, 29, 19.5, 20.5, 172, 405, 14.6) + [(7.5, 86.5)], ST)]
-          + [rect(0, 83, 56, 100)]),
+    "2": (56, [gp(stroke(arc_pts(28, 29, 19.5, 20.5, 172, 405, 14.6) + [(7.5, 86.5)], ST)), rect(0, 83, 56, 100)]),
     "3": (56, [pill(2, 0, 54, 58), pill(0, 42, 56, 100), pill(19, 17, 37, 41, False), pill(17, 59, 39, 83, False),
                rect(-2, 26, 22, 74, False)]),
     "4": (58, [rect(36, 0, 53, 100), gp([(30, 0), (50, 0), (15.2, 72), (0, 72), (0, 62)]), rect(0, 62, 58, 79)]),
@@ -809,7 +789,7 @@ for wx in (566, 188):
     C.disc(wx, 404, 44, "arch")
     C.disc(wx, 404, 37, "tyre")
     C.disc(wx, 404, 24, "tyre_in")
-    C.polys(stroke(arc_pts(wx, 404, 46, 46, 194, 346, 21.7), 2.6), "arch_lip")
+    C.poly(stroke(arc_pts(wx, 404, 46, 46, 194, 346, 21.7), 2.6), "arch_lip")
     C.disc(wx, 404, 20, "hub")
     for a0, c in ((205, "hub_hi"), (25, "hub_hi"), (115, "hub_lo"), (295, "hub_lo")):
         C.poly([(wx, 404)] + arc_pts(wx, 404, 20, 20, a0, a0 + 50, 12.5), c)
@@ -867,7 +847,7 @@ B.disc(515, 240, 24, "felt_dk", fancy=True)
 for ang, a_from, a_to in ((200, -19, 59), (20, 161, 239)):       # the seam: arcs of circles that sit outside the ball
     cx = 500 + 64 * math.cos(math.radians(ang))
     cy = 222 + 64 * math.sin(math.radians(ang))
-    B.polys(stroke(arc_pts(cx, cy, 46, 46, a_from, a_to, 11.2), 5.0), "seam_w")
+    B.poly(stroke(arc_pts(cx, cy, 46, 46, a_from, a_to, 11.2), 5.0), "seam_w")
 B.poly(spark(500 - 35.5, 222 + 25, 17), "spark", hidden=IN_STOP)         # where glass and ball meet
 BALL = B.group(at={"x": BALL_X, "y": BALL_Y})
 

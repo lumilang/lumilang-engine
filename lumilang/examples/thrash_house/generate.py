@@ -304,18 +304,15 @@ mascot += eyes("f_ok", calc("view + (grid_dir > 0)")) + eyes("f_red", calc("view
 
 # flames licking up from the bottom edge, three layers
 def flames(y_base, tips, cls, amp, phase=0):
-    out = []
-    for k in range(0, len(tips), 7):
-        seg = tips[k:k + 7]
-        pts = [(seg[0][0] - 10, H)]
-        for i, (x, h) in enumerate(seg):
-            pts += [(x - 6, y_base), (x + (3 if (i + phase) % 2 else -3), y_base - h * amp)]
-        pts += [(seg[-1][0] + 8, y_base), (seg[-1][0] + 12, H)]
-        out.append(poly(pts[:16], cls))
-    return out
+    outline = [(tips[0][0] - 10, H)]
+    for index, (x, height) in enumerate(tips):
+        lean = 3 if (index % 7 + phase) % 2 else -3   # repeats every seven flames
+        outline += [(x - 6, y_base), (x + lean, y_base - height * amp)]
+    outline += [(tips[-1][0] + 8, y_base), (tips[-1][0] + 12, H)]
+    return poly(outline, cls)
 tipsA = [(x, h) for x, h in zip(range(8, 490, 20), [18, 26, 14, 30, 20, 24, 12, 28, 22, 16, 30, 18, 24, 14, 26, 20, 28, 16, 22, 30, 14, 24, 18, 26, 20])]
-fl = flames(318, tipsA, "f_red", 1.0) + flames(318, [(x + 10, h) for x, h in tipsA], "f_heat", 0.6, 1) \
-     + flames(318, [(x + 4, h) for x, h in tipsA], "f_warn", 0.3)
+fire = [flames(318, tipsA, "f_red", 1.0), flames(318, [(x + 10, height) for x, height in tipsA], "f_heat", 0.6, 1),
+        flames(318, [(x + 4, height) for x, height in tipsA], "f_warn", 0.3)]
 
 # stud belt under the header: bevelled pyramid studs on black leather
 belt = [rect(0, 50, 480, 58, "f_bg")]
@@ -471,7 +468,7 @@ root = [
     *chunks("mascot", mascot),
     *chunks("hp", hp),
     gbox(0, 272, 480, 320, "earth"),
-    *chunks("fire", fl),
+    *chunks("fire", fire),
     *chunks("belt", belt),
     shapes("tips", tips + hero_tip + hero_bolt),
     *tabs,

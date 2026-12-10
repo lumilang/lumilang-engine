@@ -19,10 +19,10 @@ tape and a heading tape with its bug.
   control moved it.
 - **The attitude indicator is one `shapes` group.** Every point is in units
   of the box's shorter side, so the dial stays round in any box: pitch
-  slides the horizon and the ladder, roll turns them with `rotate`, and four
-  corner masks in the page colour make the round window. The binding has no
+  slides the horizon and the ladder, roll turns them with `rotate`, and a
+  mask in the page colour makes the round window. The binding has no
   `ease` of its own: the finger moves the dial, the spring animates it. No
-  rung is `hidden`: a rung pitched past the dial sits under the masks, so a
+  rung is `hidden`: a rung pitched past the dial sits under the mask, so a
   finger never rebuilds anything.
 - **Dials that read the stick.** The speed and altitude tapes are ticks and
   labels placed from the server's arrays around the reading; their magenta

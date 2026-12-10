@@ -483,8 +483,8 @@ def spline(points, per_span):
     return out
 
 
-def ribbon(path, width_millimetres, panel, origin, name, chance=None, chunk=6):
-    """A tapered ribbon along `path` (millimetres) as filled polygons of at most sixteen points each: widest mid-way, a point at
+def ribbon(path, width_millimetres, panel, origin, name, chance=None):
+    """A tapered ribbon along `path` (millimetres) as one filled polygon: widest mid-way, a point at
     both ends. A polygon fills in one pass, so a translucent ribbon has none of the beads a translucent polyline gets where its
     round caps overlap. `origin` is the path's zero in percent."""
     count = len(path)
@@ -497,14 +497,7 @@ def ribbon(path, width_millimetres, panel, origin, name, chance=None, chunk=6):
         left.append((x + normal[0] * half, y + normal[1] * half))
         right.append((x - normal[0] * half, y - normal[1] * half))
     to_percent = lambda spot: (origin[0] + spot[0] / panel.width_millimetres * 100, origin[1] + spot[1] / panel.height_millimetres * 100)
-    shapes = []
-    for start in range(0, count - 1, chunk - 1):
-        stop = min(count, start + chunk)
-        if stop - start < 2:
-            continue
-        ring = [to_percent(spot) for spot in left[start:stop]] + [to_percent(spot) for spot in reversed(right[start:stop])]
-        shapes.append(polygon(ring, name))
-    return shapes
+    return polygon([to_percent(spot) for spot in left + right[::-1]], name)
 
 
 def marble(light=None, panel=DEFAULT_PANEL, veins=5, branches=10, cracks=2, clouds=9, seed=3, mode="light", rung=5, ink=False):
@@ -526,11 +519,11 @@ def marble(light=None, panel=DEFAULT_PANEL, veins=5, branches=10, cracks=2, clou
         control = meander(chance, (start[0] - reach * 0.45 * math.cos(math.radians(heading)), start[1] - reach * 0.45 * math.sin(math.radians(heading))),
                           heading, 6, reach * 0.15, 22)
         path = spline(control, 4)
-        drawn += ribbon(path, 3.6, panel, (50, 50), "vein_halo", chance) + ribbon(path, 0.6, panel, (50, 50), "vein_core", chance)
+        drawn += [ribbon(path, 3.6, panel, (50, 50), "vein_halo", chance), ribbon(path, 0.6, panel, (50, 50), "vein_core", chance)]
         for _ in range(branches // veins + 1):   # a branch leaves a point of its vein at a slant
             anchor = path[chance.randrange(len(path) // 4, 3 * len(path) // 4)]
             twig = spline(meander(chance, anchor, heading + chance.choice((-1, 1)) * chance.uniform(25, 55), 3, chance.uniform(3, 6), 25), 3)
-            drawn += ribbon(twig, 0.5, panel, (50, 50), "vein_core", chance)
+            drawn.append(ribbon(twig, 0.5, panel, (50, 50), "vein_core", chance))
     away = (-light.toward_x * 0.3, -light.toward_y * 0.3)
     for _ in range(cracks):
         start = (chance.uniform(-0.3, 0.3) * panel.width_millimetres, chance.uniform(-0.3, 0.3) * panel.height_millimetres)

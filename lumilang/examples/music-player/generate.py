@@ -29,7 +29,7 @@ def _lbl(style, text, **extra):
 
 
 def _rays():
-    # 2N+1 points (closing repeat) must fit LUMILANG_POINTS_MAX_EXPANDED (16).
+    # 2N+1 points: the last repeats the first and closes the star
     step = 360.0 / (RAY_COUNT * 2)
     pts = {"repeat": {"count": RAY_COUNT * 2 + 1,
                       "x": calc("50%% + (42%%+8%%*cos(i*180))"

@@ -121,7 +121,7 @@ def tube(s, path, core, rim, w, hidden, hi=True):
         hl = offset2(pts2, w * 0.22)
         name = "l%s_%s" % (mix(core, "#ffffff", 0.55).lstrip("#"), str(max(1, round(w * 0.3))).replace(".", "_"))
         CLASSES.setdefault(name, {"stroke-color": mix(core, "#ffffff", 0.55), "stroke-width": max(1, round(w * 0.3))})
-        node = {"type": "line", "class": name, "points": [pct(q) for q in hl][:16]}
+        node = {"type": "line", "class": name, "points": [pct(spot) for spot in hl]}
         if hidden is not None: node["hidden"] = hidden
         s.items.append(node)
 

@@ -69,12 +69,12 @@ def cls_box(name, col, radius=None, opacity=None, border=None, bw=None):
     if border: fill_style.update({"border-color": border, "border-width": bw or 1})
     CLASSES[name] = fill_style
 
-for n, c in [("f_ink", C["ink"]), ("f_far", C["far"]), ("f_far2", C["far2"]), ("f_wall", C["wall"]),
+for name, colour in [("f_ink", C["ink"]), ("f_far2", C["far2"]), ("f_wall", C["wall"]),
              ("f_wall2", C["wall2"]), ("f_trim", C["trim"]), ("f_glass", C["glass"]),
              ("f_quiet", C["quiet"]), ("f_pink", C["pink"]), ("f_cyan", C["cyan"]),
              ("f_amber", C["amber"]), ("f_pink_d", C["pink_d"]), ("f_cyan_d", C["cyan_d"]),
              ("f_amber_d", C["amber_d"]), ("f_pink_g", C["pink_g"])]:
-    cls_fill(n, c)
+    cls_fill(name, colour)
 cls_fill("f_board", "#12081f", C["trim"], 1)
 cls_fill("pv_on", "#2a1e0c", C["amber"], 1)
 cls_fill("pv_off", C["quiet"], C["quiet_e"], 1)
@@ -176,10 +176,10 @@ cls_box("f_ink_box", C["navy"], "6mm", 0)
 rnd = random.Random(7)
 back = [
     # far skyline (two layers)
-    poly([(0, 292), (0, 96), (26, 96), (26, 70), (58, 70), (58, 104), (96, 104), (96, 82),
-          (150, 82), (150, 64), (188, 64), (188, 92), (232, 92), (232, 292)], "f_far"),
-    poly([(232, 292), (232, 74), (262, 74), (262, 60), (300, 60), (300, 86), (352, 86), (352, 70),
-          (392, 70), (392, 98), (426, 98), (426, 66), (466, 66), (466, 90), (480, 90), (480, 292)], "f_far"),
+    {"type": "polygon", "style": {"fill-color": C["far"]}, "points": pts([
+        (0, 292), (0, 96), (26, 96), (26, 70), (58, 70), (58, 104), (96, 104), (96, 82), (150, 82), (150, 64),
+        (188, 64), (188, 92), (232, 92), (232, 74), (262, 74), (262, 60), (300, 60), (300, 86), (352, 86), (352, 70),
+        (392, 70), (392, 98), (426, 98), (426, 66), (466, 66), (466, 90), (480, 90), (480, 292)])},
     poly([(60, 292), (60, 118), (110, 118), (110, 292)], "f_far2"),
     poly([(380, 292), (380, 112), (440, 112), (440, 292)], "f_far2"),
     # distant billboards, plain neon frames (no words: original, nothing copied)

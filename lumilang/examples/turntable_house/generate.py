@@ -225,10 +225,8 @@ for name, ramp in RAMPS.items():
         names.append(cn)
     RAMPS[name] = names
 CLASSES.update({
-    "disc_top": {"fill-color": "#2a2f33"}, "disc_in": {"fill-color": "#30363a"},
     "rim0": {"fill-color": "#1a1d20"}, "rim1": {"fill-color": "#202427"}, "rim2": {"fill-color": "#272b2f"},
     "rim3": {"fill-color": "#2f3438"}, "rim4": {"fill-color": "#383e43"},
-    "under": {"fill-color": "#0f0b07"},
     "shadow": {"fill-color": "#191c1f"},
     "ao": {"fill-color": "#0e1012"},
     "drive": {"fill-color": "#363b3f"},
@@ -558,22 +556,15 @@ def pole():
 
 
 # ---------------------------------------------------------------- ground layer
-def ellipse_poly(R, z, a0, a1, n, extra=None, cls="disc_top", sh=None):
-    pts = []
-    for k in range(n):
-        t = math.radians(a0 + (a1 - a0) * k / (n - 1))
-        pts.append([round(CX + KX * R * math.cos(t), 2), round(CY - KZ * z + KD * R * math.sin(t), 2)])
-    if extra: pts += extra
-    return {"type": "polygon", "points": pts, "class": cls}
+def level_disc(radius, z, sides, colour):
+    """A level circle at height z as a polygon."""
+    angles = [math.radians(360 * side / sides) for side in range(sides)]
+    return {"type": "polygon", "style": {"fill-color": colour}, "points": [
+        [round(CX + KX * radius * math.cos(angle), 2), round(CY - KZ * z + KD * radius * math.sin(angle), 2)] for angle in angles]}
 
 
 def disc():
-    out = []
-    # contact shadow under the turntable
-    for q in range(4):
-        e = ellipse_poly(RD * 1.04, -RIM - 0.25, q * 90, q * 90 + 90, 13,
-                         [[CX, round(CY + KZ * (RIM + 0.25), 2)]], "under")
-        out.append(e)
+    out = [level_disc(RD * 1.04, -RIM - 0.25, 48, "#0f0b07")]   # contact shadow under the turntable
     # rim: front half, strips shaded left (lit) to right
     rims = ["rim3", "rim4", "rim3", "rim2", "rim1", "rim0"]
     for k in range(6):
@@ -585,11 +576,7 @@ def disc():
             top.append([x, round(CY + KD * RD * math.sin(t), 2)])
             bot.append([x, round(CY + KZ * RIM + KD * RD * math.sin(t), 2)])
         out.append({"type": "polygon", "points": top + bot[::-1], "class": rims[5 - k]})
-    for q in range(4):
-        out.append(ellipse_poly(RD, 0, q * 90, q * 90 + 90, 15, [[CX, CY]]))
-    for q in range(4):
-        out.append(ellipse_poly(RD * 0.86, 0, q * 90, q * 90 + 90, 15, [[CX, CY]], "disc_in"))
-    return out
+    return out + [level_disc(RD, 0, 56, "#2a2f33"), level_disc(RD * 0.86, 0, 56, "#30363a")]
 
 
 def ticks():
