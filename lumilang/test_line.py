@@ -549,6 +549,19 @@ def test_triangle(tmp):
 
 
 
+def test_open_line_clipped(folder):
+    """A rounded `clip` box cuts an open line's stroke to its corner, as it cuts a polygon. @req UI-48"""
+    styles = {"s": {"stroke-color": "danger", "stroke-width": 10},
+              "round": {"border-radius": 50, "clip": True}, "plain": {"border-radius": 50}}
+    drawn = {}
+    for name in ("plain", "round"):
+        box = {"type": "box", "width": 100, "height": 100, "class": name,
+               "children": [shape("line", [[0, 0], [100, 100]], "s")]}
+        drawn[name] = render(folder, f"open_line_{name}", shape_doc(box, styles=styles))
+    if drawn["plain"] is not None and drawn["plain"] == drawn["round"]:
+        fail("a rounded clip box did not cut its open line's stroke at the corners")
+
+
 SEAM_A = [[10, 10], [90, 22], [32, 90]]
 SEAM_B = [[90, 22], [78, 86], [32, 90]]
 
@@ -1036,6 +1049,7 @@ def main():
         test_state_and_geometry(tmp)
         test_polygon(tmp)
         test_triangle(tmp)
+        test_open_line_clipped(tmp)
         test_point_cap(tmp)
         test_seam(tmp)
         test_seam_moving(tmp)

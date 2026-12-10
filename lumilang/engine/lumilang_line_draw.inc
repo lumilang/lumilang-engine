@@ -12,7 +12,7 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
     rast_stroke(layer, a, b, width, color, opa, round, clip);
 }
 
-/* Every segment, through the caller's `clip` when the shape is closed. */
+/* Every segment, through the caller's `clip`: a closed shape's strokes end flat and skip the box's edge. */
 /* @cost O(pts x rows x w) per draw; pts <= LUMILANG_POINTS_MAX_EXPANDED, rows <= 40, w <= 800 */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
                                 lv_color_t track, lv_opa_t opacity, rast_clip_t *clip)
@@ -24,26 +24,14 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
         const lv_point_precise_t *start = &ld->pt[segment], *end = &ld->pt[(segment + 1) % ld->n];
         lv_value_precise_t x1 = start->x + area->x1, y1 = start->y + area->y1;
         lv_value_precise_t x2 = end->x + area->x1, y2 = end->y + area->y1;
-        if (clip_strokes) {
-            /* A segment whose endpoints share an x of 0/box-width or a y of
-             * 0/box-height (the line's own local coords) runs exactly along
-             * the box's own edge - already painted by the fill polygon's
-             * boundary there, by construction, not by list position.
-             * Stroking it too double-composites the same clip-masked pixel,
-             * oversaturating past the box's own (single-pass) border
-             * antialiasing at the corner tip. Geometric so any segment that
-             * hugs the edge is caught, and a genuinely angled one still
-             * gets its stroke. research/ui48-corner-apex-defect.md has the
-             * traced numbers. @req UI-48 */
-            bool vertical_edge = start->x == end->x && (start->x == 0 || start->x == local_w);
-            bool horizontal_edge = start->y == end->y && (start->y == 0 || start->y == local_h);
-            if (!vertical_edge && !horizontal_edge)
-                line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                         track, opacity, ld->width, false, clip);
-            continue;
-        }
+        /* Under a clip a closed shape's segment along the box's own edge (an x of 0 or the box's width, a y of 0 or its
+         * height, in the line's own coordinates) is already the fill's edge: stroking it again double-composites the
+         * corner pixel past the border's antialiasing (research/ui48-corner-apex-defect.md). @req UI-48 */
+        bool vertical_edge = start->x == end->x && (start->x == 0 || start->x == local_w);
+        bool horizontal_edge = start->y == end->y && (start->y == 0 || start->y == local_h);
+        if (clip_strokes && (vertical_edge || horizontal_edge)) continue;
         line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                 track, opacity, ld->width, true, NULL);
+                 track, opacity, ld->width, !clip_strokes, clip);
     }
 }
 
