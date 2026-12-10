@@ -149,7 +149,7 @@
     "aux": {}
   },
   "meta": {
-    "license": "UNLICENSED",
+    "license": "AGPL-3.0-only",
     "author": "display-fleet",
     "source": "lumilang/lib/ha",
     "forked_from": null

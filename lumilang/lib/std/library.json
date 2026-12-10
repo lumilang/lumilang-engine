@@ -15,7 +15,7 @@
     "ticks"
   ],
   "meta": {
-    "license": "UNLICENSED",
+    "license": "AGPL-3.0-only",
     "author": "display-fleet",
     "source": "lumilang/lib/std",
     "forked_from": null
