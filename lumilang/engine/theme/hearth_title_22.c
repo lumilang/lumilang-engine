@@ -1384,7 +1384,7 @@ lv_font_t hearth_title_22 = {
     .underline_thickness = 1,
 #endif
     .dsc = &hearth_title_22_font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
-#if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
+#if (LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9) && LV_FONT_MONTSERRAT_14   /* lumilang/minimal links no Montserrat */
     .fallback = &lv_font_montserrat_14,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
 #endif
     .user_data = NULL,

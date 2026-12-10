@@ -302,36 +302,44 @@ def chain_symbols():
     return {n for row in chain_rows() for n in row[1:]}
 
 
+def check_table_fallback(path, want):
+    """The panel draws a generated table itself, so the table must name the fallback its chain row states."""
+    table = strip_c_comments(path.read_text(errors="replace"))
+    named = re.findall(r"\.fallback\s*=\s*&?([A-Za-z_][A-Za-z0-9_]*)\s*,", table)
+    if named != [want]:
+        raise Refused(f"{path.name}: lv_font_t.fallback is {named or 'missing'}, lumilang_fonts.c's chain says {want}: "
+                      f"write `.fallback = &{want},` after lv_font_conv")
+    # lumilang/minimal's LVGL has no Montserrat, so a table naming an LVGL face compiles only behind LVGL's switch for it.
+    switch = want.replace("lv_font_", "LV_FONT_", 1).upper()
+    if want.startswith("lv_font_") and not re.search(rf"#if\b.*&&\s*{switch}\b", table):
+        raise Refused(f"{path.name}: .fallback = &{want} needs `&& {switch}` on its #if line, or lumilang/minimal "
+                      f"(MEA-22), whose LVGL has no {want}, does not compile")
+
+
 def load_fallbacks(faces):
     """The face a role names -> the concrete faces LVGL will search, in order.
 
     lv_font_t.fallback is resolved recursively (lv_font.c walks `f = f->fallback`
     until a face has the glyph), so what a role can actually draw is the union
-    along its chain. The chain is one table - LUMILANG_FALLBACK(wrapper, base,
+    along its chain. The chain is one table - LUMILANG_FALLBACK(role, base,
     behind) in lumilang/engine/theme/lumilang_fonts.c - and this reads that table rather
     than restating it, because a check that carries its own copy of the thing it
     is checking is a check that can agree with itself while the panel disagrees.
     """
     rows = chain_rows()
 
-    base = {w: b for w, b, _ in rows}
-    behind = {w: n for w, _, n in rows}
-    for w, b, n in rows:
-        if b not in faces:
-            raise Refused(f"lumilang_fonts.c: {w} wraps {b}, which this build does "
+    base = {role: table for role, table, _ in rows}
+    behind = {role: fallback for role, _, fallback in rows}
+    for role, table, fallback in rows:
+        if table not in faces:
+            raise Refused(f"lumilang_fonts.c: {role} wraps {table}, which this build does "
                           f"not compile")
-        if n not in faces and n not in base:
-            raise Refused(f"lumilang_fonts.c: {w} falls back to {n}, which is neither "
+        if fallback not in faces and fallback not in base:
+            raise Refused(f"lumilang_fonts.c: {role} falls back to {fallback}, which is neither "
                           f"a compiled face nor another wrapper - on the panel that "
                           f"is a font pointer into nothing")
-        # The panel draws the table itself, so the table must name the fallback this row states.
-        want = base.get(n, n)
-        named = re.findall(r"\.fallback\s*=\s*&?([A-Za-z_][A-Za-z0-9_]*)\s*,",
-                           strip_c_comments(faces[b]["path"].read_text(errors="replace")))
-        if faces[b].get("generated") and named != [want]:
-            raise Refused(f"{faces[b]['path'].name}: lv_font_t.fallback is {named or 'missing'}, "
-                          f"lumilang_fonts.c's chain says {want}: write `.fallback = &{want},` "
-                          f"after lv_font_conv")
+        if faces[table].get("generated"):
+            check_table_fallback(faces[table]["path"], base.get(fallback, fallback))
 
     chains = {}
     for w in base:
