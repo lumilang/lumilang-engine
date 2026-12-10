@@ -706,7 +706,7 @@ static bool tree_dump_item_zero(int list, ctx_t *c, lumiv_t *item, lumiv_t *chil
     if (list < 0 || list >= s_tree.count || !tree_virt_of((uint16_t) list)) return false;
     const tree_node_t *r = &s_tree.n[list];
     c->state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
-    surface_classes(c->active);
+    surface_classes(&c->active);
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
     scope_read_in(c, r->scope);
     lumiv_t items = bound(c, lumiv_get_out(node, LUMIK_EACH)), kids = P(c, node, LUMIK_CHILDREN);

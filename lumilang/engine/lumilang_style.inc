@@ -173,11 +173,7 @@ static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
                 if (!lumiv_is_obj(patch)) continue;
                 /* Which size class a patch is for decides only whether its keys
                  * enter the mask, not whether they are READ at all. */
-                int pk = lumiv_key(patch);
-                bool on = false;
-                if (pk >= LUMIK_CLASS_FIRST && pk < LUMIK_CLASS_FIRST + N_CLASSES)
-                    on = c->active[pk - LUMIK_CLASS_FIRST];
-                count_ignored_style_body(c, patch, name, namelen, true, on, mask);
+                count_ignored_style_body(c, patch, name, namelen, true, when_slot(c, patch) >= 0, mask);
             }
             continue;
         }

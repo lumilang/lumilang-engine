@@ -20,7 +20,7 @@ typedef struct {
     lumiv_t state;
     lumiv_t arr;                    /* the bound array, in the state */
     struct names_s *names;
-    bool active[N_CLASSES];
+    when_set_t active;
     /* The each's one template child, at the list's own depth (LUMILANG_MAX_DEPTH); a hugging list's
      * items stretch as build() would (#1117). */
     later_t at;

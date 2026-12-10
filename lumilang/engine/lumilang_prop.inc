@@ -16,20 +16,38 @@ static inline int class_key_index(int key)
          ? (int) CLASS_IDX1[key] - 1 : -1;
 }
 
-/* The most specific ACTIVE size class's patch of the key, else the
- * declaration's own value. A later class wins, so the walk is last-down.
- * @req UI-19 */
+/* The slot a `when` member's name is for when it applies, else -1. Every reader of a `when` asks this one helper. */
+static inline int when_slot(const ctx_t *context, lumiv_t member)
+{
+    unsigned slot = (unsigned) (lumiv_key(member) - LUMIK_CLASS_FIRST);
+    return slot < N_CLASSES && (context->active >> slot & 1u) ? (int) slot : -1;
+}
+
+/* The patch `when` holds for slot `slot`, or none. */
+static inline lumiv_t when_patch(lumiv_t when, int slot)
+{
+    return lumiv_get(when, LUMIK_CLASS_FIRST + slot);
+}
+
+/* The patch of `key` in `when` whose class applies and comes last, else none: the walk is last-down. @req UI-19 */
 /* @cost O(1) per lookup; bounded: N_CLASSES 6 fixed */
+LUMILANG_HOT static lumiv_t when_get(const ctx_t *context, lumiv_t when, int key)
+{
+    for (int slot = N_CLASSES - 1; slot >= 0; slot--) {
+        if (!(context->active >> slot & 1u)) continue;
+        lumiv_t value = lumiv_get(when_patch(when, slot), key);
+        if (lumiv_ok(value)) return value;
+    }
+    return lumiv_none();
+}
+
+/* The most specific ACTIVE size class's patch of the key, else the
+ * declaration's own value. @req UI-19 */
+/* @cost O(1) per lookup; bounded: as when_get */
 LUMILANG_HOT static lumiv_t patched_in(const ctx_t *c, lumiv_t obj, lumiv_t when, int key)
 {
-    if (lumiv_ok(when)) {
-        for (int i = N_CLASSES - 1; i >= 0; i--) {
-            if (!c->active[i]) continue;
-            lumiv_t v = lumiv_get(lumiv_get(when, LUMIK_CLASS_FIRST + i), key);
-            if (lumiv_ok(v)) return v;
-        }
-    }
-    return lumiv_get(obj, key);
+    lumiv_t patched = lumiv_ok(when) ? when_get(c, when, key) : lumiv_none();   /* most declarations have no `when`: no call */
+    return lumiv_ok(patched) ? patched : lumiv_get(obj, key);
 }
 
 /* The same, finding the `when` itself. A caller reading several keys off one
@@ -243,9 +261,9 @@ static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
     }
     lumiv_t when = lumiv_get(st, LUMIK_WHEN);
     if (!lumiv_ok(when)) return m;
-    for (int k = 0; k < N_CLASSES; k++) {
-        if (!c->active[k]) continue;
-        lumiv_t patch = lumiv_get(when, LUMIK_CLASS_FIRST + k);
+    for (int slot = 0; slot < N_CLASSES; slot++) {
+        if (!(c->active >> slot & 1u)) continue;
+        lumiv_t patch = when_patch(when, slot);
         LUMIV_FOREACH(v, patch) {
             int i = class_key_index(lumiv_key(v));
             if (i >= 0) m |= 1u << i;
@@ -342,14 +360,8 @@ LUMILANG_HOT static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
         s_when_memo_node = key32;
         s_when_memo_when = node_member(node, LUMIK_WHEN);
     }
-    if (lumiv_ok(s_when_memo_when)) {
-        for (int i = N_CLASSES - 1; i >= 0; i--) {
-            if (!c->active[i]) continue;
-            lumiv_t v = lumiv_get(lumiv_get(s_when_memo_when, LUMIK_CLASS_FIRST + i), key);
-            if (lumiv_ok(v)) return v;
-        }
-    }
-    return node_member(node, key);
+    lumiv_t patched = lumiv_ok(s_when_memo_when) ? when_get(c, s_when_memo_when, key) : lumiv_none();
+    return lumiv_ok(patched) ? patched : node_member(node, key);
 }
 
 /* SPEC.md section 5's four levels: the node's `when` patch, its own value, then

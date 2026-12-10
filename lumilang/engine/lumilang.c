@@ -958,9 +958,7 @@ bool lumilang_display_classes(char *out, size_t n)
 {
     lv_display_t *d = lv_display_get_default();
     if (!d || !out || n < sizeof(((lumilang_report_t *) 0)->classes)) return false;
-    bool active[N_CLASSES];
-    classes_of(lv_display_get_horizontal_resolution(d), lv_display_get_vertical_resolution(d), active);
-    classes_text(active, out, n);
+    classes_text(classes_of(lv_display_get_horizontal_resolution(d), lv_display_get_vertical_resolution(d)), out, n);
     return true;
 }
 
