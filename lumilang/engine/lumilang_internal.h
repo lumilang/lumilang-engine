@@ -398,6 +398,8 @@ static int32_t repeat_count(lumiv_t node)
 /* In application order - a later class wins. Key ids: a `when` names them, and lumilang_key_name() spells them. */
 #define LUMIK_CLASS_FIRST LUMIK_ROUND
 #define N_CLASSES 6
+/* The `when` names that apply, one bit per slot in application order: size class k is bit k. A later slot wins. */
+typedef uint32_t when_set_t;
 _Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
                "the six size-class keys are no longer contiguous in lumilang_ids.h");
 
@@ -458,7 +460,7 @@ typedef struct {
     /* The parent now building its children is sized by itself, or by children none of which can stretch into it, and so is
      * each box above it up to one sized by itself: a gate may come and go in it (hosts_gates()). @req UI-15 */
     bool kids_chain;
-    bool active[N_CLASSES];
+    when_set_t active;
     /* Resolved once per node, not once per property. Keyed on the PAIR, because
      * a conditional `class` can read the item, so the same node inside an `each`
      * resolves differently per row. @req UI-19 */

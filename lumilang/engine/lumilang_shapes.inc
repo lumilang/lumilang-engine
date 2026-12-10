@@ -183,7 +183,8 @@ struct shapes_s {
     uint16_t n;
     uint8_t n_bind, cap_bind, n_rep;
     uint8_t tick;                     /* it reads the clock: 1 named, over 1 through a component's parameter (subtree_reads_tick()) */
-    bool pending, child_eased, active[N_CLASSES];
+    bool pending, child_eased;
+    when_set_t active;
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int16_t layout_width, layout_height;   /* the box it was laid out in (shapes_box()); 0 while it builds, then -1 until laid out */
@@ -3053,7 +3054,7 @@ static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
     c->scopes = lumis_table_of(g->doc);
     c->fs = LUMIS_INDEX(g->scope);
     c->tick = lv_tick_get();
-    memcpy(c->active, g->active, sizeof c->active);
+    c->active = g->active;
 }
 
 /* LVGL's own curves, as lv_anim_path_*() draw them, at `t` of LV_BEZIER_VAL_MAX. */
@@ -6011,7 +6012,7 @@ static shapes_t *shapes_new(ctx_t *c, lumiv_t node)
                       .cap_bind = (uint8_t) nb,
                       .cap_runs = (uint8_t) templates,
                       .ord = (uint16_t *) ((char *) g + order_at), .cap_order = (uint16_t) (n - spared) };
-    memcpy(g->active, c->active, sizeof g->active);
+    g->active = c->active;
     return g;
 }
 

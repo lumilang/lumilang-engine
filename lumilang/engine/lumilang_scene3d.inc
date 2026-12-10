@@ -3214,7 +3214,7 @@ static void scene_set_up(s3_t *scene, ctx_t *context, lumiv_t node, unsigned nam
     *scene->host = (shapes_t) { .doc = context->doc, .node = node.h,
                                 .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1, .outline = token_by_id(LUMIVV_OUTLINE),
                                 .scope = node.s, .cap_bind = (uint8_t) names };
-    memcpy(scene->host->active, context->active, sizeof scene->host->active);
+    scene->host->active = context->active;
     scene->doc = context->doc;
     scene->node = node.h;
     scene->scope = node.s;

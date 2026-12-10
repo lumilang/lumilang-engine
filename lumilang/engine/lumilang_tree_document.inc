@@ -641,7 +641,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     ctx_t context = *patch, *c = &context;
     c->record = true;   /* a tree is a screen's */
     c->cls_valid = false;
-    surface_classes(c->active);
+    surface_classes(&c->active);
     const tree_node_t *was = s_tree.n;
     uint16_t records = s_tree.count;
     unsigned refused = s_mem_refused;
@@ -1201,7 +1201,7 @@ static void tree_patch_one(lumiv_t was)
 {
     ctx_t context = tree_ctx(), *c = &context;
     lumiv_t state = context.state;   /* the pass's own: the screen and a sheet hold it from the pass's start */
-    surface_classes(context.active);   /* a key a `when` patches is read patched, as the build read it */
+    surface_classes(&context.active);   /* a key a `when` patches is read patched, as the build read it */
     uint32_t now = lv_tick_get();
     bool relayout = tree_page_leave(c), woke = false;   /* a page that went leaves no record to wake: only a hide in the walk wakes the rest */
     uint16_t records = s_tree.count, looks = s_tree.n_look, pages = 0;
@@ -1268,7 +1268,7 @@ static bool tree_virt_window(ctx_t *reading, uint16_t list)   // namecheck: ok v
     ctx_t held;
     if (!reading) {   /* the screen's state, or a sheet's */
         held = tree_ctx();
-        surface_classes(held.active);   /* as tree_patch_one() reads */
+        surface_classes(&held.active);   /* as tree_patch_one() reads */
         reading = &held;
     }
     bool relayout = false;
@@ -1377,7 +1377,7 @@ static void tree_turns_eased(uint16_t binding, uint16_t instance)
         tree_t *was = tree_enter(tree);
         ctx_t context = tree_ctx(), *c = &context;
         context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
-        surface_classes(context.active);   /* as tree_patch_one() reads */
+        surface_classes(&context.active);   /* as tree_patch_one() reads */
         for (uint16_t host = 0; host < s_tree_kinds.count; host++) {
             uint16_t at = s_tree_kinds.host[host].record;
             if (!TK_SHAPE_KIND(s_tree_kinds.host[host].kind)) continue;

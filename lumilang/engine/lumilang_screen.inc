@@ -11,40 +11,40 @@
 #define CLASS_COMPACT_TENTH_MILLIMETRES  420
 #define CLASS_WIDE_TENTH_MILLIMETRES    1000
 
-/* The size classes `w`x`h` device pixels resolve to at this panel's dpi and shape, in LUMIK_CLASS_FIRST order. */
-static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
+/* The size classes `width` x `height` device pixels resolve to at this panel's dpi and shape, in LUMIK_CLASS_FIRST order. */
+static when_set_t classes_of(int32_t width, int32_t height)
 {
-    int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
+    int32_t shorter = LUMILANG_UNPX(width < height ? width : height), longer = LUMILANG_UNPX(width > height ? width : height);
+    int32_t shorter_versus_compact = px_versus_tenth_millimetres(shorter, CLASS_COMPACT_TENTH_MILLIMETRES);
     /* `round` is not a function of the resolution: the panel tells it, or a 466x466 round one comes out regular,landscape. */
-    active[0] = s_round;                     /* round    */
-    int32_t shorter_versus_compact = px_versus_tenth_millimetres(lo, CLASS_COMPACT_TENTH_MILLIMETRES);
-    active[1] = shorter_versus_compact < 0;                                                      /* compact  */
-    active[2] = shorter_versus_compact >= 0 && px_versus_tenth_millimetres(lo, CLASS_WIDE_TENTH_MILLIMETRES) <= 0;
-    active[3] = px_versus_tenth_millimetres(hi, CLASS_WIDE_TENTH_MILLIMETRES) > 0;                    /* wide     */
-    active[4] = h > w;                       /* portrait */
-    active[5] = w >= h;                      /* landscape*/
+    return (when_set_t) s_round                                                                               /* round    */
+         | (when_set_t) (shorter_versus_compact < 0) << 1                                                     /* compact  */
+         | (when_set_t) (shorter_versus_compact >= 0 && px_versus_tenth_millimetres(shorter, CLASS_WIDE_TENTH_MILLIMETRES) <= 0) << 2
+         | (when_set_t) (px_versus_tenth_millimetres(longer, CLASS_WIDE_TENTH_MILLIMETRES) > 0) << 3               /* wide     */
+         | (when_set_t) (height > width) << 4                                                                          /* portrait */
+         | (when_set_t) (width >= height) << 5;                                                                        /* landscape*/
 }
 
 /* `active` as the report and the announce write it: "round,compact,landscape". */
-static void classes_text(const bool active[N_CLASSES], char *out, size_t n)
+static void classes_text(when_set_t active, char *out, size_t size)
 {
     out[0] = '\0';
-    for (int i = 0; i < N_CLASSES; i++) {
-        if (!active[i]) continue;
-        if (out[0]) strncat(out, ",", n - strlen(out) - 1);
-        strncat(out, lumilang_key_name(LUMIK_CLASS_FIRST + i), n - strlen(out) - 1);
+    for (int slot = 0; slot < N_CLASSES; slot++) {
+        if (!(active >> slot & 1u)) continue;
+        if (out[0]) strncat(out, ",", size - strlen(out) - 1);
+        strncat(out, lumilang_key_name(LUMIK_CLASS_FIRST + slot), size - strlen(out) - 1);
     }
 }
 
 /* The size classes of the whole glass. */
-static inline void surface_classes(bool active[N_CLASSES])
+static inline void surface_classes(when_set_t *active)
 {
-    classes_of(surface_width(), surface_height(), active);
+    *active = classes_of(surface_width(), surface_height());
 }
 
 static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
 {
-    classes_of(w, h, c->active);
+    c->active = classes_of(w, h);
     classes_text(c->active, c->rep->classes, sizeof(c->rep->classes));
 }
 
