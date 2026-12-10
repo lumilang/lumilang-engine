@@ -420,8 +420,10 @@ static int slots_grow(luminode_stream_t *b)
     slot_t *table;
     if (!(table = mem(b, NULL, n * sizeof *table))) return 0;
     memset(table, 0xFF, n * sizeof *table);
-    for (const slot_t *old = b->slot; old < b->slot + b->nslot; old++)
+    for (unsigned at = 0; at < b->nslot; at++) {   /* indexed: the first grow's NULL table is never offset (UBSan) */
+        const slot_t *old = &b->slot[at];
         if (old->len != 0xFFFF) *slot_find(b->doc, table, n, luminode_pool_at(b->doc, old->off), old->len) = *old;
+    }
     free(b->slot);
     b->slot = table;
     b->nslot = n;

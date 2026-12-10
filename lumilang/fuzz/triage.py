@@ -2,7 +2,7 @@
 # @req CI-32
 """Minimise, dedupe and file the findings a lumilang/fuzz run left: one GitHub issue per unique stack.
 
-    python3 lumilang/fuzz/triage.py TARGET ART_DIR [--out DIR] [--minimise-secs 120]
+    python3 lumilang/fuzz/triage.py TARGET ART_DIR [--out DIR] [--minimise-secs 120] [--deadline-secs S]
     python3 lumilang/fuzz/triage.py file DIR... [--unfiled OUT]   every findings.json under DIR..., deduped, filed as issues
     python3 lumilang/fuzz/triage.py worst CORPUS [--out DIR] [--minimise-secs 120]  perf's worst documents per counter
 
@@ -10,7 +10,9 @@ Each crash-/timeout-/oom-/leak- file in ART_DIR is replayed on TARGET's binary (
 given a signature: its kind, the sanitizer's error type (its numbers dropped) and the first three frames of
 the tree's own code (function names, no line numbers, so an unrelated edit does not make a known bug new).
 The first input of each signature is minimised (libFuzzer -minimize_crash); the rest only counted. `--out`
-gets one directory per signature: the minimised input, the trace and finding.json.
+gets one directory per signature: the minimised input, the trace and finding.json. Inputs replay side by side, one per
+CPU the cgroup grants. `--deadline-secs` stops the triage there: what it reached is written, `unfinished.json` counts
+the inputs it never triaged, and the exit is 2, so a job limit never cancels a triage with nothing kept.
 
 `file` (GITHUB_TOKEN and GITHUB_REPOSITORY in the environment) looks for an issue, open or closed,
 labelled `fuzz` whose body carries `fuzz-signature: <sig>`, and opens one for a signature none carries, with the
@@ -32,18 +34,22 @@ case is a ranking, not a defect (CI-33).
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(ROOT / "tools"))
 import fuzz_lumilang  # noqa: E402
+from labcpu import cpu_quota  # noqa: E402
 from sanitizer_report import REQUEST_FAILURES, api, ensure_label, error_type, frames, shown  # noqa: E402
 
 KINDS = ("crash", "timeout", "oom", "leak", "slow-unit")
@@ -157,14 +163,35 @@ def estimate_signature(binary, found, artifact, small, trace):
     return hashlib.sha1(key.encode()).hexdigest()[:12], key, small, trace
 
 
-def triage(target, art, out, seconds):   # namecheck: ok an English word
+def triage(target, art, out, seconds, deadline=math.inf):
+    """The findings, and how many inputs were left untriaged when time.monotonic() passed `deadline`."""
     binary = fuzz_lumilang.build((target,))[target]
-    found = {}
-    for artifact in sorted(Path(art).iterdir()):
+    artifacts = [artifact for artifact in sorted(Path(art).iterdir()) if kind_of(artifact.name)]
+    with concurrent.futures.ThreadPoolExecutor(cpu_quota()) as pool:
+        replays = [pool.submit(replay, binary, artifact) for artifact in artifacts]
+        try:
+            found, triaged = triage_replayed(binary, out, seconds, deadline, target, zip(artifacts, replays))
+        finally:
+            pool.shutdown(cancel_futures=True)   # those not started yet; a started replay ends by its own timeout
+    for leftover in out.glob("min-*"):
+        leftover.unlink()
+    return list(found.values()), len(artifacts) - triaged
+
+
+def triage_replayed(binary, out, seconds, deadline, target, replays):
+    """The findings of each (input, its replay) in order, the first of a signature minimised, and how many it reached
+    before `deadline`."""
+    found, triaged = {}, 0
+    for artifact, future in replays:
+        if time.monotonic() >= deadline:
+            break
         kind = kind_of(artifact.name)
-        if not kind:
-            continue
-        trace = replay(binary, artifact)
+        try:
+            trace = future.result(timeout=max(0.0, deadline - time.monotonic()) if deadline < math.inf else None)
+        except concurrent.futures.TimeoutError:
+            break
+        seconds = int(min(seconds, max(1, deadline - time.monotonic())))   # a minimisation stops at the deadline too
+        triaged += 1
         if trace.startswith("exit 0\n"):   # it failed in a long-running worker only; nothing to file or keep
             print(f"triage: {artifact.name}: passes in a fresh process, not a finding")
             continue
@@ -195,9 +222,7 @@ def triage(target, art, out, seconds):   # namecheck: ok an English word
         (directory / "trace.txt").write_text(trace[-20000:])
         found[signature_id] = dict(finding, sig=signature_id, key=key, dir=str(directory))
         (directory / "finding.json").write_text(json.dumps(found[signature_id], indent=1))
-    for leftover in out.glob("min-*"):
-        leftover.unlink()
-    return list(found.values())
+    return found, triaged
 
 
 # --------------------------------------------------------------- perf --
@@ -369,10 +394,15 @@ def main(argv):
     out.mkdir(parents=True, exist_ok=True)
     if target == "worst":
         return rank_worst(art, out, int(opt("--minimise-secs", 120)))
-    findings = triage(target, art, out, int(opt("--minimise-secs", 120)))
+    deadline = time.monotonic() + float(opt("--deadline-secs", "inf"))
+    findings, untriaged = triage(target, art, out, int(opt("--minimise-secs", 120)), deadline)
     for f in findings:
         print(f"triage: {f['sig']} {f['kind']} x{f['count']} {f['error']} :: {' > '.join(f['frames'])}")
     (out / "findings.json").write_text(json.dumps(findings, indent=1))
+    if untriaged:   # an input never triaged may hold a stack none of these has (CI-14): red, and counted
+        (out / "unfinished.json").write_text(json.dumps({"target": target, "untriaged": untriaged}))
+        print(f"::error::triage of {target} stopped at its deadline: {untriaged} input(s) never triaged")
+        return 2
     if not findings:
         print(f"triage: {target}: no findings")
         return 0
