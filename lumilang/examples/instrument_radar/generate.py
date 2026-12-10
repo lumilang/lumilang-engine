@@ -38,7 +38,7 @@ def build_doc():
              "points": [[50, 50]] + [{"x": calc(f"50 + {R}*{M}*cos(-90 - fov + {k}*fov/7)"),
                                       "y": calc(f"50 + {R}*{M}*sin(-90 - fov + {k}*fov/7)")}
                                      for k in range(15)]}
-    rings = [shape for k in (1, 2, 3) for shape in ring(R * k / 4, "ring")]
+    rings = [ring(R * quarter / 4, "ring") for quarter in (1, 2, 3)]
     spokes = {"type": "repeat", "count": 6, "children": [
         {"type": "line", "class": "ring", "points": [polar(R, 0), polar(R, 180)], "rotate": calc("i * 30")}]}
     trail = {"_doc": "Wedge i trails the beam by i wedges, fading by opacity over the rings and spokes, which then "
@@ -60,7 +60,7 @@ def build_doc():
     marks = {"type": "repeat", "count": 12, "children": [
         {"type": "line", "class": "mark", "points": [polar(R, -90), polar(R + 3, -90)], "rotate": calc("i * 30")}]}
     scope = {"type": "shapes", "id": "scope", "width": "fill", "height": "fill", "cache": True,
-             "children": [cover, *rings, spokes, *ring(R, "rim", 3), marks, trail, beam, blips]}
+             "children": [cover, *rings, spokes, ring(R, "rim", 45), marks, trail, beam, blips]}
 
     def stat(label, key, numeral=False):
         return {"type": "col", "gap": "0.5mm", "align": "start", "children": [

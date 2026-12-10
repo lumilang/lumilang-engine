@@ -135,9 +135,9 @@ class Sink:
         pts = [P(p) for p in pts3]
         name = "l%s_%s" % (col.lstrip("#"), str(width).replace(".", "_"))
         self.classes.setdefault(name, {"stroke-color": col, "stroke-width": width})
-        n = {"type": "line", "class": name, "points": pts[:16]}
-        if hidden is not None: n["hidden"] = hidden
-        self.items.append(n)
+        node = {"type": "line", "class": name, "points": pts}
+        if hidden is not None: node["hidden"] = hidden
+        self.items.append(node)
 
     def line_px(self, pts2, col, width, hidden=None):
         width = max(1, int(round(width)))

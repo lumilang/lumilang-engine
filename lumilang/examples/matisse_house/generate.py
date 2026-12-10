@@ -38,7 +38,7 @@ def poly(pts, cls, hidden=None):
 
 
 def torn(x0, y0, x1, y1, seed, j=0.6, n_top=5, n_side=2):
-    """A rectangle cut freehand with scissors: corners and edges wobble a little (<=16 pts)."""
+    """A rectangle cut freehand with scissors: corners and edges wobble a little."""
     rnd = __import__("random").Random(seed)
     def jx(): return rnd.uniform(-j, j)
     def jy(): return rnd.uniform(-j, j) * PXX / PXY
@@ -52,7 +52,7 @@ def torn(x0, y0, x1, y1, seed, j=0.6, n_top=5, n_side=2):
     for i in range(n_side, 0, -1):
         pts.append((x0 + jx(), y0 + (y1 - y0) * i / (n_side + 1)))
     pts = [(min(max(x, 0), 100), min(max(y, 0), 100)) for x, y in pts]
-    return pts[:16]
+    return pts
 
 
 def star(cx, cy, r_px, cls, rot=-90, k=5, inner=0.42):
@@ -65,7 +65,7 @@ def star(cx, cy, r_px, cls, rot=-90, k=5, inner=0.42):
 
 
 def frond(cx, y0, y1, w_px, amp_px, cls, phase=0.0, lobes=4):
-    """A seaweed frond: a ribbon that waves sideways, pointed at the top (<=16 pts)."""
+    """A seaweed frond: a ribbon that waves sideways, pointed at the top."""
     n = 7
     left, right = [], []
     for i in range(n + 1):
@@ -80,7 +80,7 @@ def frond(cx, y0, y1, w_px, amp_px, cls, phase=0.0, lobes=4):
 
 
 def leaf(cx, cy, len_px, wid_px, ang, cls, lobes=3):
-    """A Matisse leaf: a pointed blade with scalloped edges (<=16 pts)."""
+    """A Matisse leaf: a pointed blade with scalloped edges."""
     pts = []
     n = 2 * lobes + 1
     for side in (1, -1):
@@ -94,7 +94,7 @@ def leaf(cx, cy, len_px, wid_px, ang, cls, lobes=3):
             x = cx + (u * math.cos(a) - v * math.sin(a)) / PXX
             y = cy + (u * math.sin(a) + v * math.cos(a)) / PXY
             pts.append((x, y))
-    return poly(pts[:16], cls)
+    return poly(pts, cls)
 
 
 def dev(view, cls, kind="b"):

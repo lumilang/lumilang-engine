@@ -13,10 +13,10 @@ with a chock under one wheel; `heel` is a yacht heeling 18 degrees.
 - **Two keys move it.** `pitch` slides the ground, horizon and ladder down
   the dial; `roll` turns them about its centre with `rotate`. Both ease, so
   a new reading sweeps there.
-- **A circular window from four masks.** The ground is a large rectangle;
-  four corner polygons in the page colour, each a corner and a 13-point
-  quarter arc, cover everything outside the dial. They are drawn after the
-  moving parts and before the bezel and scale.
+- **A circular window from one mask.** The ground is a large rectangle; one
+  polygon in the page colour, round the box and back round the dial, covers
+  everything outside the dial. It is drawn after the moving parts and before
+  the bezel and scale.
 - **Round in any box.** Points are in units of the box's shorter side, so
   the dial is a circle on every panel.
 - **Upright text beside it.** The readings and the levelling advice are

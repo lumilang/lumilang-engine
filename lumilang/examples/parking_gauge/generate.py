@@ -68,10 +68,12 @@ def conic(a, b):
             "gradient-shape": "conic", "fill-dither": True}
 
 
-def band(r0, r1, a0, a1, n=8):
-    outer = [xy(a0 + (a1 - a0) * k / (n - 1), r1) for k in range(n)]
-    inner = [xy(a1 - (a1 - a0) * k / (n - 1), r0) for k in range(n)]
-    return outer + inner
+def spread(start, end, count=8):
+    return [start + (end - start) * step / (count - 1) for step in range(count)]
+
+
+def band(inner, outer, angles):
+    return [xy(angle, outer) for angle in angles] + [xy(angle, inner) for angle in reversed(angles)]
 
 
 def tick(deg, r0, r1, hw, cls="ink"):
@@ -134,8 +136,8 @@ classes = {
 # ---- the scale: print and paint on the enamel ------------------------------------------------
 scale = []
 # the scale line, broken at the bay
-for a0, a1 in ((-120, -82.5), (-82.5, -45), (-45, -8.3), (8.3, 55)):
-    scale.append({"type": "polygon", "class": "ink", "points": band(R_LINE - 1, R_LINE + 1, a0, a1)})
+for angles in (spread(-120, -45, 15) + spread(-45, -8.3)[1:], spread(8.3, 55)):
+    scale.append({"type": "polygon", "class": "ink", "points": band(R_LINE - 1, R_LINE + 1, angles)})
 # far scale: a tick every half metre, whole metres long
 for d in range(400, 99, -25):
     if d % 100 == 0:
@@ -161,7 +163,7 @@ scale.append({"type": "repeat", "count": 16, "children": [
                 [round(50 + p(7), 2), round(y1, 2)], [round(50 + p(0.5), 2), round(y1, 2)]],
      "rotate": "{-48.6 + i * 2.6}"}]})
 scale.append({"type": "polygon", "class": "{d < -15 ? 'red_on' : 'red'}",
-              "points": band(R_PAINT0, R_PAINT1, 8.6, 55)})
+              "points": band(R_PAINT0, R_PAINT1, spread(8.6, 55))})
 # the lit stripes: the same sixteen at full strength, in a box of their own shown through the last metre
 lit_pts = []
 for i in range(16):
@@ -321,7 +323,7 @@ stage = {"type": "box", "at": [50, 68], **staged(324, "compact"),
                                                     "fill-alpha": 22, "fill-pitch": 2, "fill-level": 50,
                                                     "fill-jitter": 100, "fill-grain": 3}),
              {"type": "shapes", "at": [50, 50], "width": "100%", "height": "100%", "children": [
-                 {"type": "polygon", "points": band(R_CHAM, R_BAND, a0, a1), "fill-color": "#000000",
+                 {"type": "polygon", "points": band(R_CHAM, R_BAND, spread(a0, a1)), "fill-color": "#000000",
                   "opacity": op}
                  for a0, a1, op in [(sgn * (130 - 8 * k), sgn * (46 + 8 * k), 6)
                                     for sgn in (-1, 1) for k in range(5)]]},

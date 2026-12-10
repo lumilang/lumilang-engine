@@ -143,7 +143,6 @@ def cast(caster_faces, receivers, hidden=None):
         # drop slivers
         a = abs(sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))) / 2
         if a < 1.0: continue
-        if len(pts) > 16: pts = pts[:16]
         LAYERS.append((hidden, poly2(pts, cls_for(mat, lv))))
 
 # ================================================================== SCENE
@@ -380,7 +379,7 @@ def cast_z(casters, z0, recv, mat, n=(0, 0, -1), hidden=None):
         sp = [CAM.proj((x, y, z0 - 0.004)) for x, y in cpoly]
         ar = abs(sum(sp[i][0] * sp[(i + 1) % len(sp)][1] - sp[(i + 1) % len(sp)][0] * sp[i][1] for i in range(len(sp)))) / 2
         if ar < 1.0: continue
-        LAYERS.append((hidden, poly2(sp[:16], cls_for(mat, lv))))
+        LAYERS.append((hidden, poly2(sp, cls_for(mat, lv))))
 
 def rect_xy(x0, x1, y0, y1): return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 

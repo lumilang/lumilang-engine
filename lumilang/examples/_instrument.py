@@ -20,11 +20,9 @@ def polar(r, ang):
     return {"x": calc(f"50 + {r2(r * math.cos(a))}*{M}"), "y": calc(f"50 + {r2(r * math.sin(a))}*{M}")}
 
 
-def ring(r, cls, parts=2):
-    """A circle as `parts` 16-point arcs (a line takes 16 points at most)."""
-    step = 360 / parts / 15
-    return [{"type": "line", "class": cls, "points": [polar(r, p * 360 / parts + k * step) for k in range(16)]}
-            for p in range(parts)]
+def ring(radius, name, sides=30):
+    """A circle as one closed line of `sides` chords."""
+    return {"type": "line", "class": name, "points": [polar(radius, side * 360 / sides) for side in range(sides + 1)]}
 
 
 def inline_single_use(doc):
@@ -66,15 +64,12 @@ def dial_at(dx, dy):
     return {"x": calc(f"50 + {dx}*{M}"), "y": calc(f"50 + ({dy})*{M}")}
 
 
-def corner_mask(r, qx, qy):
-    """The part of the box outside a dial of radius r in one quadrant: the box corner, the two edge
-    midpoints and a 13-point quarter arc between them (16 points, a polygon's limit)."""
-    a0 = {(1, 1): 0, (-1, 1): 90, (-1, -1): 180, (1, -1): 270}[(qx, qy)]
-    corner = [50 + 50 * qx, 50 + 50 * qy]
-    arc = [polar(r, a0 + k * 7.5) for k in range(13)]
-    edge_a = {"x": 100 if qx > 0 else 0, "y": arc[0]["y"]} if a0 in (0, 180) else {"x": arc[0]["x"], "y": 100 if qy > 0 else 0}
-    edge_b = {"x": arc[-1]["x"], "y": 100 if qy > 0 else 0} if a0 in (0, 180) else {"x": 100 if qx > 0 else 0, "y": arc[-1]["y"]}
-    return {"type": "polygon", "class": "mask", "points": [corner, edge_a, *arc, edge_b]}
+def dial_mask(radius):
+    """The box outside a dial, one polygon: round the box, then back round the 48-sided dial through a slit
+    at three o'clock."""
+    arc = [polar(radius, step * 7.5) for step in range(49)]
+    edge = {"x": 100, "y": arc[0]["y"]}
+    return {"type": "polygon", "class": "mask", "points": [edge, [100, 100], [0, 100], [0, 0], [100, 0], edge, *reversed(arc)]}
 
 
 # An attitude dial's paint; `mask` is the page colour, so the corners outside the dial disappear.
@@ -95,10 +90,10 @@ ATTITUDE_CLASSES = {
 
 def attitude_children(hide_far_rungs, r=45, p=1.5):
     """An attitude dial's shapes, back to front, read from `pitch` and `roll`: sky, ground and horizon,
-    a ladder every 5 degrees, the roll pointer, four corner masks, the bezel, the roll scale and the
+    a ladder every 5 degrees, the roll pointer, the mask round the dial, the bezel, the roll scale and the
     aircraft symbol. Rolling right turns the horizon anticlockwise; r is the radius in units of the box's shorter
     side, p units per degree of pitch (1.5: the dial shows +-30 degrees).
-    `hide_far_rungs` hides a rung 18 degrees off; a dial a finger pitches leaves them to the masks."""
+    `hide_far_rungs` hides a rung 18 degrees off; a dial a finger pitches leaves them to the mask."""
     at, turn, horizon_y = dial_at, calc("-roll"), f"pitch*{p}"
     ground = {"type": "polygon", "class": "ground", "rotate": turn,
               "points": [at(-80, horizon_y), at(80, horizon_y), at(80, 90), at(-80, 90)]}
@@ -116,5 +111,4 @@ def attitude_children(hide_far_rungs, r=45, p=1.5):
              {"type": "line", "class": "plane", "points": [at(22, 0), at(8, 0), at(5, 3)]},
              {"type": "box", "class": "dot", "width": "1.6mm", "height": "1.6mm"}]
     return [{"type": "box", "class": "sky"}, ground, line, *ladder, pointer,
-            *[corner_mask(r, qx, qy) for qx, qy in ((1, 1), (-1, 1), (-1, -1), (1, -1))],
-            *ring(r, "bezel", 3), *roll_marks, *plane]
+            dial_mask(r), ring(r, "bezel", 45), *roll_marks, *plane]

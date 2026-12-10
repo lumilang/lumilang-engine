@@ -123,7 +123,7 @@ def ring(x, y, z, r, n):
 def cone(x, y, z0, r0, z1, r1):
     """A lampshade's outline: the near half of its lower rim r0 at z0, the far half of its upper rim r1 at z1.
 
-    A rim's widest points on the glass are at -45 and 135 degrees; 9 + 7 points, a polygon's 16."""
+    A rim's widest points on the glass are at -45 and 135 degrees."""
     return arc(x, y, z0, r0, -45, 135, 9) + arc(x, y, z1, r1, 135, 315, 7)
 
 

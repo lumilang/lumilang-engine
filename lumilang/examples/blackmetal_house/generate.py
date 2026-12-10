@@ -85,7 +85,7 @@ def dead_pine(x, top, base, w, cls):
         span = w * (0.25 + 0.75 * k / levels) * rnd.uniform(0.35, 1.0)
         side = -1 if k % 2 else 1
         pts += [(x + side * span, y + rnd.uniform(0.6, 2.2)), (x, y + 0.6)]
-    return [line([(x, top), (x, base)], cls), line(pts[:16], cls)]
+    return [line([(x, top), (x, base)], cls), line(pts, cls)]
 
 forest = []
 for i in range(26):

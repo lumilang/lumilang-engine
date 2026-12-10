@@ -432,8 +432,6 @@ def shadow_round(cx, cy, r, h, cls):
     ring = [(cx + r * math.cos(2 * math.pi * i / 10), cy + r * math.sin(2 * math.pi * i / 10)) for i in range(10)]
     pts = ring + [(x + SH[0] * h, y + SH[1] * h) for x, y in ring]
     hp = hull([(round(a, 3), round(b, 3)) for a, b in pts])
-    if len(hp) > 16:
-        hp = hp[::2]
     return face([(a, b, 0.0) for a, b in hp], cls)
 
 

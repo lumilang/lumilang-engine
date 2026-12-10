@@ -49,7 +49,7 @@ pool (24,280 B high-water); with the instruments row that appears on wide
 glass, 36,441 B (38,159 B peak) and 32,396 B of pool. The amplifier: 22,612 B
 (23,308 B peak), 29,276 B of pool (32,024 B at 800x480), 81 widgets. A
 compass card's 36 turning ticks are about 6 KB of that. The knob has no
-knurl: 32 turning lines cost 5.5 KB a knob, and a polygon stops at 16 points.
+knurl: 32 turning lines cost 5.5 KB a knob.
 
 ## Look at
 

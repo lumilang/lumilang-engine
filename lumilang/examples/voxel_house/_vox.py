@@ -99,21 +99,18 @@ class Box:
         self.decos.append(n)
 
     def seams(self, f, axis, values, cls):
-        """Serpentine seam polylines across a face: lines of constant `axis` ('a' or 'v')
-        at `values`, joined along the face's border (<= 16 points each)."""
+        """A serpentine seam polyline across a face: lines of constant `axis` ('a' or 'v')
+        at `values`, joined along the face's border."""
         x0, y0, z0, x1, y1, z1 = self.b
         m = face_map(self.b, f)
         ar = {"l": (x0, x1), "r": (y0, y1), "t": (x0, x1)}[f]
         vr = {"l": (z0, z1), "r": (z0, z1), "t": (y0, y1)}[f]
-        vals = list(values)
-        for i in range(0, len(vals), 8):
-            chunk, pts = vals[i:i + 8], []
-            for j, c in enumerate(chunk):
-                lo, hi = (vr if axis == "a" else ar)
-                ends = (lo, hi) if j % 2 == 0 else (hi, lo)
-                for e in ends:
-                    pts.append(m(c, e) if axis == "a" else m(e, c))
-            self.deco_line(pts, cls)
+        border = vr if axis == "a" else ar
+        points = []
+        for index, value in enumerate(values):
+            for end in border if index % 2 == 0 else border[::-1]:
+                points.append(m(value, end) if axis == "a" else m(end, value))
+        self.deco_line(points, cls)
 
 def screen_bounds(box):
     """The box's outline on screen: (left, top, right, bottom)."""

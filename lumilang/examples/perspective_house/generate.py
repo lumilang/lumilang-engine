@@ -193,7 +193,6 @@ def ccls(h, kind="fill"):
 def poly_node(P3, col, dev=None, extra_cls=None, hidden=None, stroke=None):
     pts = screen_poly(P3)
     if not pts: return None
-    if len(pts) > 16: raise SystemExit(f"polygon with {len(pts)} points")
     if dev is None:
         cls = ccls(col)
     elif isinstance(dev, list):            # explicit class list builder
@@ -467,15 +466,11 @@ def grp(gid, ch, hidden=None):
 def lines(P3, col, width, dev=None, hidden=None, cls_extra=None):
     out = []
     for pts in screen_line(P3):
-        for i in range(0, len(pts) - 1, 15):
-            seg = pts[i:i + 16]
-            if len(seg) < 2: continue
-            if dev is None: cls = ccls(col, "stroke")
-            else: cls = [ccls(quiet(col), "stroke"), pick(read("view", eq=dev), ccls(col, "stroke"))]
-            if isinstance(cls, str): cls = [cls]
-            n = {"type": "line", "points": seg, "class": cls + [lw(width)]}
-            if hidden is not None: n["hidden"] = hidden
-            out.append(n)
+        if dev is None: cls = [ccls(col, "stroke")]
+        else: cls = [ccls(quiet(col), "stroke"), pick(read("view", eq=dev), ccls(col, "stroke"))]
+        node = {"type": "line", "points": pts, "class": cls + [lw(width)]}
+        if hidden is not None: node["hidden"] = hidden
+        out.append(node)
     return out
 
 def lw(px):
@@ -721,11 +716,9 @@ def loops(y, x0, x1, z0, z1, key, wood):
         pts += [(x, y + 0.006, z0), (x, y + 0.006, z1)] if i % 2 == 0 else [(x, y + 0.006, z1), (x, y + 0.006, z0)]
     out = []
     for seg in screen_line(pts):
-        for i in range(0, len(seg) - 1, 15):
-            s = seg[i:i + 16]
-            out.append({"type": "line", "points": s,
-                        "class": [ccls(shade(wood, (0, 1, 0), (x0, y, z0), 0.8), "stroke"), pick(read("view", eq=1), ccls(LOOP_IDLE, "stroke")),
-                                  pick(calc(f"view * {key}", eq=1), ccls(LOOP_HOT, "stroke")), lw(2)]})
+        out.append({"type": "line", "points": seg,
+                    "class": [ccls(shade(wood, (0, 1, 0), (x0, y, z0), 0.8), "stroke"), pick(read("view", eq=1), ccls(LOOP_IDLE, "stroke")),
+                              pick(calc(f"view * {key}", eq=1), ccls(LOOP_HOT, "stroke")), lw(2)]})
     return out
 
 def back_wall(y0, y1, ii, col, windows=()):
@@ -919,12 +912,10 @@ def flow(fid, path, key, col, gate, heads, ref=None):
     for name, hid, wpx in STEP:
         h = calc(hid.format(k=key))
         for seg in screen_line(path):
-            for i in range(0, len(seg) - 1, 15):
-                s = seg[i:i + 16]
-                ch.append({"type": "line", "points": s, "class": [ccls(dark, "stroke"), lw(wpx + 2)], "hidden": h})
-                ch.append({"type": "line", "points": s, "class": [ccls(col, "stroke"), lw(wpx)], "hidden": h})
-                off = [[round(p[0] - 0.12 * wpx / W * 100 * 0.9, 2), round(p[1] - 0.25 * wpx / H * 100, 2)] for p in s]
-                ch.append({"type": "line", "points": off, "class": [ccls(light, "stroke"), lw(max(1, round(wpx * 0.3)))], "hidden": h})
+            ch.append({"type": "line", "points": seg, "class": [ccls(dark, "stroke"), lw(wpx + 2)], "hidden": h})
+            ch.append({"type": "line", "points": seg, "class": [ccls(col, "stroke"), lw(wpx)], "hidden": h})
+            off = [[round(x - 0.12 * wpx / W * 100 * 0.9, 2), round(y - 0.25 * wpx / H * 100, 2)] for x, y in seg]
+            ch.append({"type": "line", "points": off, "class": [ccls(light, "stroke"), lw(max(1, round(wpx * 0.3)))], "hidden": h})
         for (tip, d, nrm, hh) in heads:
             size = {"thin": 0.32, "mid": 0.42, "thick": 0.55}[name]
             d = norm(d); side = norm(cross(d, nrm))

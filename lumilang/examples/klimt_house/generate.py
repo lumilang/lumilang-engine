@@ -72,14 +72,6 @@ def line(pts, c, w, hidden=None):
     if hidden is not None: line_node["hidden"] = hidden
     return line_node
 
-def polyline(pts, c, w, hidden=None):
-    """Split a long polyline into 16-point lines (the panel's limit)."""
-    out = []
-    for i in range(0, len(pts) - 1, 15):
-        seg = pts[i:i + 16]
-        if len(seg) >= 2: out.append(line(seg, c, w, hidden))
-    return out
-
 def spiral(cx, cy, rpx, turns, start=0.0, cw=True, n=None, tight=0.88):
     """Archimedean spiral from the outside in; radius in px, centre in percent."""
     n = n or max(16, int(turns * 18))
@@ -196,7 +188,7 @@ branches = [  # (start on trunk, spiral centre, radius px, turns, start angle, c
 ]
 for (sx, sy), (cx, cy), r, t, a0, cw in branches:
     sp = spiral(cx, cy, r, t, a0, cw)
-    tree += polyline([(sx, sy)] + sp, "l_light", 2)
+    tree.append(line([(sx, sy)] + sp, "l_light", 2))
 # tree leaves: eye motifs and small gold triangles
 for (cx, cy) in ((70, 26.5), (90, 26.5), (76.5, 42), (83.5, 42)):
     tree += [dot(cx, cy, 7, "warn"), dot(cx, cy, 3, "bg")]
@@ -300,7 +292,7 @@ heatdev.append(box(hx, hy, hw_ - 0.6, hh - 0.8, view_cls("f_", "bg", 1)))
 FAN = (hx, hy - 4.2)
 heatdev.append(dot(FAN[0], FAN[1], 24, "warn", view=1))
 heatdev.append(dot(FAN[0], FAN[1], 18, "bg"))
-heatdev += polyline(spiral(FAN[0], FAN[1], 8, 2.2, 0, True), view_cls("l_", "warn", 1), 2)
+heatdev.append(line(spiral(FAN[0], FAN[1], 8, 2.2, 0, True), view_cls("l_", "warn", 1), 2))
 for k in range(4):   # foot rectangles
     heatdev.append(rect(hx - 6 + k * 3.4, hy + hh / 2 + 0.6, hx - 4.4 + k * 3.4, GROUND, "f_bg"))
 for k in range(6):   # side vents as small rectangles

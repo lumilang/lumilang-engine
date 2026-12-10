@@ -43,7 +43,7 @@ def build_doc():
             "type": "polygon", "class": "land", "rotate": calc(f"-{UP}"),
             "points": [{"x": calc(f"50 + {x} / range * {R}*{M}"), "y": calc(f"50 + {y} / range * {R}*{M}")}
                        for x, y in COAST_NM]}
-    rings = [s for k in (1, 2) for s in ring(R * k / 3, "ring")] + ring(R, "ring", 3)
+    rings = [ring(R / 3, "ring"), ring(R * 2 / 3, "ring"), ring(R, "ring", 45)]
     marks = {"type": "repeat", "count": 12, "children": [
         {"type": "line", "class": "ring", "points": [polar(R, -90), polar(R - 2, -90)],
          "rotate": calc(f"i * 30 - {UP}")}]}

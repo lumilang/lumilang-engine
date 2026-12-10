@@ -299,7 +299,7 @@ this and see what it looks like".
   move (`NOTES.md`).
 - `instrument_attitude/` — an attitude indicator for caravan levelling or a
   boat's heel: `pitch` slides and `roll` turns the ground, horizon and
-  ladder, four corner masks in the page colour make the circular window,
+  ladder, a mask in the page colour makes the circular window,
   and the levelling advice sits beside the dial as upright labels.
 - `instrument_ais/` — a chart plotter: AIS targets from bearing, range,
   course, speed and kind arrays drawn as course-turned triangles with

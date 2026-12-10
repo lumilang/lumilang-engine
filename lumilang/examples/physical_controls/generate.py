@@ -239,7 +239,7 @@ def selector():
 def knob():
     """A black skirt under a turned aluminium cap whose index line turns, 0..100 over 300 degrees; the scale stays put.
 
-    No knurl: 32 turning lines cost 5.5 KB of heap a knob, and a polygon stops at 16 points."""
+    No knurl: 32 turning lines cost 5.5 KB of heap a knob."""
     deg = "v * 3 - 150"
     switch_group = group([disc(86, (53, 56), **SHADOW), disc(84, **BLACK, **{"border-width": 1}, **{"border-color": "#6a6965"}),
                disc(62, **ALU, **{"border-width": 1}, **{"border-color": RIM}),
