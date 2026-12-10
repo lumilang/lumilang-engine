@@ -114,6 +114,7 @@
   "lumilang/fixtures/layout_spacer.lumi.json": {"24": "f8522d4a1077f4aa", "32": "f8522d4a1077f4aa"},
   "lumilang/fixtures/occlusion/occlusion_faded.lumi.json": {"24": "4fbbf09279eac9de", "32": "4fbbf09279eac9de"},
   "lumilang/fixtures/samsung_keys_hoisted.lumi.json": {"24": "710b49adc9f41ceb", "32": "710b49adc9f41ceb"},
+  "lumilang/fixtures/scene_turning_edges.lumi.json": {"24": "44eac359fba6bdc5", "32": "44eac359fba6bdc5"},
   "lumilang/fixtures/stretch_hug_fixed.lumi.json": {"24": "09e8a95cf98389ba", "32": "09e8a95cf98389ba"},
   "lumilang/test_template_break/binding_array.lumi.json": {"24": "09e8a95cf98389ba", "32": "09e8a95cf98389ba"},
   "lumilang/test_template_break/class_by_state.lumi.json": {"24": "3d87345da0fcecdf", "32": "3d87345da0fcecdf"},
@@ -173,6 +174,7 @@
   "lumilang/examples/stargazer/stargazer.lumi.json",
   "lumilang/examples/vector-path/vector-path.lumi.json",
   "benchmarks/oneshot/forms/album-art.overlay-child-flash.lumi.json",
-  "benchmarks/oneshot/forms/album-art.own-square-size.lumi.json"
+  "benchmarks/oneshot/forms/album-art.own-square-size.lumi.json",
+  "lumilang/fixtures/scene_turning_edges.lumi.json"
  ]
 }

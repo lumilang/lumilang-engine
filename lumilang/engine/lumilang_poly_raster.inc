@@ -945,32 +945,49 @@ static inline uint16_t rast_quarter(uint16_t fg, uint16_t bg, int32_t level)
     return (uint16_t) ((((level == 1 ? bg : fg) & 0xF7DEu) + (half & 0xF7DEu)) >> 1);
 }
 
-/* Pixel x of the current row at `level` quarters of the fill's colour (0 none, 4 whole). */
-static inline void rast_put_quarter(const rast_target_t *t, int32_t x, int32_t level)
+/* @cost O(w) per span; w <= 800 px */
+/* Pixels [x, x+n) of row y at coverage `a` on a target that is not plain RGB565: rast_span() past its plain row, through
+ * the one out-of-line writer, so the edge paths copy no writer of their own. */
+static __attribute__((noinline)) void rast_span_other(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)   // namecheck: ok rast_, the rasteriser part every span writer here carries
+{
+    if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
+    if (a > LV_OPA_MIN) rast_span_slow(t, x, y, n, a);
+}
+
+/* Pixel x of row y at `level` quarters of the fill's colour (0 none, 4 whole): halved in place on a plain RGB565 row, else
+ * mixed at that opacity by the target's own span writer, so every depth draws the same edge. @req UI-104 */
+/* @cost O(w) per call; w = 1 px, one pixel through rast_span() */
+static inline void rast_put_quarter(const rast_target_t *t, int32_t x, int32_t y, int32_t level)   // namecheck: ok rast_ and t, as every span writer here
 {
     if (level <= 0 || x < t->clip.x1 || x > t->clip.x2) return;
+    if (!t->row565) {
+        rast_span_other(t, x, y, 1, level >= 4 ? LV_OPA_COVER : (lv_opa_t) (level * 64));
+        return;
+    }
     uint16_t *p = t->row565 + (x - t->clip.x1);
     bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
     uint16_t bg = swap ? (uint16_t) ((*p >> 8) | (*p << 8)) : *p, v = level >= 4 ? t->c16 : rast_quarter(t->c16, bg, level);
     *p = swap ? (uint16_t) ((v >> 8) | (v << 8)) : v;
 }
 
-/* The span [xl, xr) (1/256 px) of the current row, cheaply: whole pixels inside, and each end's pixel blended by
- * how much of it the span holds at the row's centre, in quarters; a span inside one pixel still marks it. An end on
- * an edge a later polygon shares (`hard_l`, `hard_r`) is whole, so the neighbour blends over it and no seam shows. */
+/* The span [xl, xr) (1/256 px) of row y, cheaply: whole pixels inside, and each end's pixel blended by how much of it
+ * the span holds at the row's centre, in quarters; a span inside one pixel still marks it. An end on an edge a later
+ * polygon shares (`hard_left`, `hard_right`) is whole, so the neighbour blends over it and no seam shows. */
 /* @cost O(w) per span; w <= 800 px */
-static void rast_span_cheap(const rast_target_t *t, int32_t xl, int32_t xr, bool hard_l, bool hard_r)
+static void rast_span_cheap(const rast_target_t *target, int32_t y, int32_t left, int32_t right, bool hard_left, bool hard_right)   // namecheck: ok rast_, the rasteriser part every span writer here carries
 {
-    int32_t pl = xl >> RAST_FX, pr = xr >> RAST_FX;
-    if (pl == pr) {
-        int32_t level = LV_MAX(((xr - xl) + RAST_PX / 8) >> (RAST_FX - 2), xr > xl ? 1 : 0);
-        rast_put_quarter(t, pl, hard_l || hard_r ? 4 : level);
-        return;
+    int32_t first = left >> RAST_FX, last = right >> RAST_FX, left_level, right_level = 0;   /* one pixel: its level on the left */
+    if (first == last)
+        left_level = hard_left || hard_right ? 4 : LV_MAX(((right - left) + RAST_PX / 8) >> (RAST_FX - 2), right > left ? 1 : 0);
+    else {
+        left_level = hard_left ? 4 : ((RAST_PX - (left & (RAST_PX - 1))) + RAST_PX / 8) >> (RAST_FX - 2);
+        right_level = hard_right && (right & (RAST_PX - 1)) ? 4 : ((right & (RAST_PX - 1)) + RAST_PX / 8) >> (RAST_FX - 2);
     }
-    rast_put_quarter(t, pl, hard_l ? 4 : ((RAST_PX - (xl & (RAST_PX - 1))) + RAST_PX / 8) >> (RAST_FX - 2));
-    int32_t a = LV_MAX(pl + 1, t->clip.x1), b = LV_MIN(pr - 1, t->clip.x2);
-    if (b >= a) rast_span_plain(t, a - t->clip.x1, b - a + 1, LV_OPA_COVER);
-    rast_put_quarter(t, pr, hard_r && (xr & (RAST_PX - 1)) ? 4 : ((xr & (RAST_PX - 1)) + RAST_PX / 8) >> (RAST_FX - 2));
+    rast_put_quarter(target, first, y, left_level);
+    int32_t from = LV_MAX(first + 1, target->clip.x1), to = LV_MIN(last - 1, target->clip.x2);
+    if (to >= from && target->row565) rast_span_plain(target, from - target->clip.x1, to - from + 1, LV_OPA_COVER);
+    else if (to >= from) rast_span_other(target, from, y, to - from + 1, LV_OPA_COVER);
+    rast_put_quarter(target, last, y, right_level);
 }
 
 typedef struct { int32_t x, rem, dq, dr, dy, y0, y1; int8_t d; bool hard; } rast_whole_edge_t;
@@ -1069,8 +1086,8 @@ static RAST_OWN_FRAME void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt
             const rast_cross_t *from = &row_crossings[left], *to = &row_crossings[left + 1];
             wind += from->d;
             if (!wind) continue;
-            if (t->cheap && t->row565) {
-                rast_span_cheap(t, from->x, to->x, from->hard, to->hard);
+            if (t->cheap) {
+                rast_span_cheap(t, y, from->x, to->x, from->hard, to->hard);
                 continue;
             }
             /* pixels whose centre px*256+128 is in [from->x, to->x) */

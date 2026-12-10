@@ -1,0 +1,8 @@
+{"lumilang":1,"id":"scene_turning_edges","classes":{"ground":{"background-color":"bg"},"wall":{"fill-color":"heat"},"cap":{"fill-color":"light"}},
+ "root":{"type":"box","id":"ground","width":"fill","height":"fill","class":"ground","children":[
+  {"type":"shapes","id":"turning","width":"100%","height":"100%",
+   "camera":{"angle":"{turn}","pitch":16,"scale":[1.6,1.6],"at":[50,50],"light":[-0.4,0.5,0.75],"levels":[0.3,0.62]},
+   "binding":{"turn":"{g.uptime % 12000 * 0.03 + 25}"},
+   "children":[
+    {"type":"cuboid","class":"wall","position":[0,0,0],"size":[18,18,20,14,14]},
+    {"type":"cuboid","class":"cap","position":[0,0,20],"size":[20,20,4,20,20]}]}]}}
