@@ -24,6 +24,6 @@ well as pool are all on the table.
 
 ## note
 
-Decisions: 2026-11-16 the ceiling that counts both arenas is the one chosen. CI holds the heap
+The ceiling that counts both arenas is the one chosen. CI holds the heap
 now; lumilangcheck's own heap charge is #4231, the heap a panel announces #4232, and the esp32c3 room is
 inferred from QEMU without Wi-Fi until a board figure exists (#4233).
