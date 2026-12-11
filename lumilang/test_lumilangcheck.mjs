@@ -426,9 +426,9 @@ function testFontRoles() {
 function testLineShapes() {
   const doc = { lumilang: 1, id: "t", root: { type: "line", id: "ln", width: 100, height: 100, points: [[0, 0], [100, 100]],
     needle: { value: 50, length: 50, from: 0, to: 360 } } };
-  if (!says(problems(fc.checkLine, doc), "both", "warn")) fail("a line stating both `points` and `needle` must warn");
+  if (!problems(fc.checkLine, doc).some((f) => f.severity === "error" && f.message.includes("points") && f.message.includes("needle"))) fail("a line stating both `points` and `needle` must be refused");
   const three = clone(doc); three.root.ticks = { count: 4, inner: 10, outer: 40 };
-  if (!problems(fc.checkLine, three).some((f) => f.severity === "warning" && f.message.includes("ticks") && f.message.includes("needle"))) fail("points, needle and ticks together must warn about all three");
+  if (!problems(fc.checkLine, three).some((f) => f.severity === "error" && f.message.includes("ticks") && f.message.includes("needle"))) fail("points, needle and ticks together must be refused, naming all three");
   delete doc.root.needle;
   if (problems(fc.checkLine, doc).length) fail("a line stating only `points` must not warn");
 }
@@ -988,7 +988,7 @@ function testIconRules() {
   };
   const doc = (c) => ({ lumilang: 1, id: "ic", ...(c.icons ? { icons: expandData(c.icons) } : {}), root: tree(c.srcs, c.each),
     layers: (c.layers ?? []).map((srcs, i) => ({ id: `l${i}`, anchor: "center", dismiss: "button", root: { type: "col", style: { "background-color": "surface-1" },
-      children: [{ type: "button", id: `ok${i}`, text: "ok", on: { tap: { emit: `l${i}.ok` } } }, ...srcs.map(image)] } })) });
+      children: [{ type: "button", id: `ok${i}`, text: "ok", style: { "background-color": "accent" }, on: { tap: { emit: `l${i}.ok` } } }, ...srcs.map(image)] } })) });
   const manifest = (store) => (store === false ? null : { ...MANIFEST, ...(store === null ? {} : { icon_store: cases.stores[store] ?? store }) });
   for (const c of cases.cases) {
     const found = fc.check(doc(c), { manifest: manifest(c.store), icons: c.index }).filter((f) => f.severity !== "info" || c.expect.some((e) => e[0] === "info"));
@@ -1162,9 +1162,13 @@ function testPoolBudget() {
   const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
   const refused = (pool, pointer_bytes) => problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: pool, pointer_bytes })
     .some((f) => f.severity === "error" && f.rule === "budget");
-  for (const [width, need] of [[4, both[0]], [8, both[1]]]) {
-    if (refused(need + fc.POOL_RESERVE, width)) fail(`${width}-byte pointers: 40 labels are refused at the flat charge`);
-    if (!refused(need + fc.POOL_RESERVE - 1, width)) fail(`${width}-byte pointers: a pool one byte short is not refused`);
+  // Every load asks one figure, LUMILANG_LOAD_POOL_BYTES: the records, every ease slot and the reserve (F241).
+  const slots = Number((/#define LUMILANG_EASE_SLOTS\s+(\d+)/.exec(read(`${HERE}/engine/lumilang_prop.inc`)) || [])[1]);
+  for (const [width, index] of [[4, 0], [8, 1]]) {
+    const need = both[index] + slots * sweep[index] + fc.POOL_RESERVE;
+    if (fc.loadPoolBytes(width) !== need) fail(`${width}-byte pointers: loadPoolBytes ${fc.loadPoolBytes(width)} != LUMILANG_LOAD_POOL_BYTES ${need}`);
+    if (refused(need, width)) fail(`${width}-byte pointers: 40 labels are refused at the load figure`);
+    if (!refused(need - 1, width)) fail(`${width}-byte pointers: a pool one byte short is not refused`);
   }
   const widgets = (root, classes) => {
     const f = problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes }, { max_nodes: 1 }).find((x) => x.rule === "budget" && x.severity === "error");
