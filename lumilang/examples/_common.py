@@ -18,7 +18,8 @@ from pathlib import Path
 
 from check_examples import _class_uses, _refs
 
-ROOT = Path(__file__).absolute().parent.parent.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[2])
 # FMT-5: lumilangcheck resolves a document's `use` against lumilang/lib/, once it exists.
 # Which keys each node kind reads (FMT-24), the table lumilangcheck's kind-key holds a document to.
 sys.path.insert(0, str(ROOT / "tools"))

@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import calc, read  # noqa: E402
 
 LUMILANG = Path(__file__).absolute().parent.parent
-ROOT = LUMILANG.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), LUMILANG.parent)
 KERNEL = Path(__file__).absolute().parent / "kernel_sweep.c"
 MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, the property that catches it ("UB": a signed overflow report)
     "an interior test with no lower bound": ("along > edge->before &&", "along > 0 &&", "MODEL"),

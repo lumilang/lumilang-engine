@@ -18,7 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import kind_table
-sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(ROOT / "tools"))
 from lumilangvalues import calc, pick, read  # noqa: E402
 
 PAGE, CARD, INK, LIT = "#c8ccd4", "#f4f6fa", "#1c2433", "#ffb84a"

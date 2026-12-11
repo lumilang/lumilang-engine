@@ -13,7 +13,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).absolute().parent.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[1])
 LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
 SCHEMA = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "lumilang.schema.json"
 

@@ -110,7 +110,8 @@ def main():
     arguments = parser.parse_args()
     expect = json.loads(EXPECT.read_text())
     cases = sorted(CASES.glob("*.doc.json")) + sorted(CASES.glob("*.seq")) + sorted(CASES.glob("*.allocfail"))
-    if not arguments.no_boards:   # every board in boards/*.yml: display-fleet's board data, beside the engine there
+    if not arguments.no_boards:   # every board in boards/*.yml: the firmware's board data, beside the engine there
+        global fleetboards
         sys.path.insert(0, str(ROOT / "tools"))
         import fleetboards
     boards = [] if arguments.no_boards else fleetboards.profiles()

@@ -8,14 +8,17 @@
  * Delete this file with the last Python module; the package's own parity test then stands on the recording. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dropNotes } from "@lumilang/check/lumilangwalk";
 import { fmtG, pyRound } from "@lumilang/scenes";
 import { CASES, numberCases } from "@lumilang/scenes/parity-cases";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// Hazard: Node resolves this file through the lumilang link, so the firmware root is found by walking up.
+const firmwareRoot = (dir) => (dirname(dir) === dir ? null : existsSync(join(dir, "plugin", "host")) ? dir : firmwareRoot(dirname(dir)));
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = firmwareRoot(HERE) ?? join(HERE, "..", "..");
 const FIXTURE = join(ROOT, "lumilang-tools", "packages", "lumilang-scenes", "test", "fixtures", "python-parity.json");
 const PY = `
 import json, sys

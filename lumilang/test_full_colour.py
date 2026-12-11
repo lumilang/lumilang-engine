@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).absolute().parent.parent
 sys.path.insert(0, str(ROOT / "lumilang"))
-sys.path.insert(0, str(ROOT / "host" / "render"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "host" / "render"))   # the engine's, also through the link
 import libdoc  # noqa: E402  a `use` of lumilang/lib/ inlined, as every renderer caller does (FMT-5)
 from render_test_util import png_rgb  # noqa: E402
 

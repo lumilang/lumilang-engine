@@ -26,7 +26,8 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
-ROOT = HERE.parent.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[2])
 INDEX = HERE / "INDEX.md"
 
 # One line per example, `- `name/` — summary`. Anything else in INDEX.md

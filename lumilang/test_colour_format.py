@@ -21,6 +21,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Hazard: the plugin harness is the firmware's, found by walking up from the lumilang link.
+FIRMWARE = next((p for p in Path(__file__).absolute().parents if (p / "plugin" / "host").is_dir()), ROOT)
 sys.path.insert(0, str(ROOT / "host" / "render"))
 from render_test_util import png_rgb, render_binary, render_raw  # noqa: E402
 
@@ -108,7 +110,7 @@ def main():
     update = "--update" in sys.argv[1:]
     if not HARNESS.exists():
         sys.exit(f"{HARNESS} is not built: python3 lumilang/render_harness/build.py")
-    host = render_binary(ROOT, "clock-faces", f"{W}x{H}")
+    host = render_binary(FIRMWARE, "clock-faces", f"{W}x{H}")
     with tempfile.TemporaryDirectory() as tmp:
         doc = Path(tmp) / "doc.json"
         doc.write_text(json.dumps(DOC))

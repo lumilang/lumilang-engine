@@ -14,7 +14,9 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
-sys.path[:0] = [str(HERE.parent / "plugin" / "host"), str(HERE / "examples")]
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[1])
+sys.path[:0] = [str(ROOT / "plugin" / "host"), str(HERE / "examples")]
 import harness                                                  # noqa: E402
 from _common import _served                                     # noqa: E402
 from check_examples import lumilangcheck_server                    # noqa: E402

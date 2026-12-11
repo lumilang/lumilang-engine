@@ -13,7 +13,8 @@ from pathlib import Path
 from _values import calc, read  # noqa: E402
 
 HERE = Path(__file__).absolute().parent
-ROOT = HERE.parent.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[2])
 
 # The clock's one input: the instance's three bindings. The globals work (g.time.*) replaces
 # these and nothing else. One seconds-of-day parameter cannot drive the hands: a needle's

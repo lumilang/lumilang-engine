@@ -17,7 +17,9 @@ if (process.argv.includes("--help") || process.argv.includes("-h")) {
 }
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EX = resolve(HERE, "..");
-const ROOT = resolve(EX, "..", "..");
+// Hazard: Node resolves this file through the lumilang link, so the firmware root is found by walking up.
+const firmwareRoot = (dir) => (dirname(dir) === dir ? null : existsSync(join(dir, "plugin", "host")) ? dir : firmwareRoot(dirname(dir)));
+const ROOT = firmwareRoot(HERE) ?? resolve(EX, "..", "..");
 const { resident } = await import(join(ROOT, "tools", "websim", "wasi.js"));
 const wasm = resolve(process.argv[2] || join(ROOT, "tools", "wasmsim", "build", "render.wasm"));
 if (!existsSync(wasm)) {

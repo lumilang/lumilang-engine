@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(LUMILANG))
 sys.path.insert(0, str(LUMILANG / "fuzz"))
 sys.path.insert(0, str(LUMILANG / "examples"))
-sys.path.insert(0, str(LUMILANG.parent / "host" / "render"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "host" / "render"))   # the engine's, also through the link
 import generate  # noqa: E402
 import differential  # noqa: E402
 import _roomcheck  # noqa: E402

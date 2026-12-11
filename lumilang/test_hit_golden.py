@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
-ROOT = HERE.parent
+ROOT = Path(__file__).resolve().parents[1]   # the engine repository, which holds host/, also through the link
 sys.path.insert(0, str(HERE))
 import uihit  # noqa: E402
 

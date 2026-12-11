@@ -4,7 +4,9 @@ on the 800x480 board, so every position is written as a stage percent."""
 import _geo as geo
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).absolute().parents[3] / "tools"))
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[3])
+sys.path.insert(0, str(ROOT / "tools"))
 from lumilangvalues import calc, pick, read  # noqa: E402
 
 INK, INK2, CHIP, CHIP_EDGE, PIN = "#2e2a33", "#6f6874", "#fffcf7", "#ddd2c4", "#4b4552"

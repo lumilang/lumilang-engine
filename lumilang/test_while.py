@@ -27,11 +27,13 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
-ROOT = HERE.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[1])
+ENGINE = Path(__file__).resolve().parents[1]   # the engine repository, which holds host/
 BIN = HERE / "render_harness" / "build" / "render_harness"
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
-sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
+sys.path.insert(0, str(ROOT / "tools"))
 from lumilangvalues import pick, read  # noqa: E402
 
 W, H = 320, 240
@@ -661,7 +663,7 @@ def check_fill_opaque(run, colours):
 
 
 def check_grey(show):
-    sys.path.insert(0, str(ROOT / "host" / "render"))
+    sys.path.insert(0, str(ENGINE / "host" / "render"))
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
     exe = clock_faces_render_binary(ROOT, f"{W}x{H}")
     tmp = Path(tempfile.mkdtemp())
