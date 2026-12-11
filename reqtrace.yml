@@ -1,0 +1,2 @@
+repository: lumilang-engine
+scan: [lumilang, host, tools, .github]

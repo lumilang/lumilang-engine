@@ -40,7 +40,6 @@ LVGL_PIN = HOST / "deps" / "lvgl.json"
 # --------------------------------------------------------------------------
 # host dependencies that sit in more than one place
 # --------------------------------------------------------------------------
-# @req PLAB-20
 #
 # A Dep keeps its whole candidate list rather than collapsing to the winner,
 # because a refusal and `doctor` both have to name every place looked in.
