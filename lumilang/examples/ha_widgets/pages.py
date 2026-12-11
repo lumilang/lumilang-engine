@@ -12,7 +12,7 @@ import base64
 import struct
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[3] / "tools"))
 from lumilangvalues import calc, pick, read  # noqa: E402
 
 
@@ -309,7 +309,7 @@ def more_sheets(rows):
     """A demo sheet per tile whose head opens `more`: shown while `<id>.more`, every key on it."""
     import json
     from pathlib import Path
-    lib = Path(__file__).resolve().parents[2] / "lib" / "ha" / "components"
+    lib = Path(__file__).absolute().parents[2] / "lib" / "ha" / "components"
     out = []
     for _, node_id, comp, title, *_ in rows:
         d = json.loads((lib / f"{comp}.json").read_text())

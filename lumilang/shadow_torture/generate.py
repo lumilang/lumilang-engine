@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import kind_table
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import calc, pick, read  # noqa: E402
 
 PAGE, CARD, INK, LIT = "#c8ccd4", "#f4f6fa", "#1c2433", "#ffb84a"
@@ -637,7 +637,7 @@ def corpus_files(root):
 
 def corpus_documents():
     """(name, document, state or None, geometry) for the fuzz corpus and every example: what the repo already draws."""
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).absolute().parent.parent
     sys.path.insert(0, str(root))
     import libdoc
     for name, path, state, geometry in corpus_files(root):

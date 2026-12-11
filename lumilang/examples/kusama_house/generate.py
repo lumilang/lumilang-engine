@@ -2,9 +2,9 @@
 """Generate kusama_house.lumi.json - Kusama: polka dots over every surface."""
 import random
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-sys.path.append(dirname(dirname(realpath(__file__))))
+sys.path.append(dirname(dirname(abspath(__file__))))
 import _art  # noqa: E402
 from _values import calc, pick, read  # noqa: E402
 

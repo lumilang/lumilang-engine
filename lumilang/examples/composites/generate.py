@@ -15,12 +15,12 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.append(str(pathlib.Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _composites  # noqa: E402
 from _values import Pick  # noqa: E402
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+ROOT = pathlib.Path(__file__).absolute().parents[3]
 
 STATE = {
     "hvac": 1, "setpoint": 22.0, "caption": "Heating to", "now_text": "now 19.8°", "mode_text": "Heat, auto",
@@ -139,7 +139,7 @@ def check_rules():
             sys.exit(f"{name} twin: the esp32c3 draws no mark, yet the twin names one")
         if not any(key in json.dumps(full) for key in MARK_KEYS):
             sys.exit(f"{name} document: no mark; a composite earns its layers with one")
-    notes = (pathlib.Path(__file__).resolve().parent / "NOTES.md").read_text()
+    notes = (pathlib.Path(__file__).absolute().parent / "NOTES.md").read_text()
     for name in BUILDERS:
         if f"| `{name}` |" not in notes:
             sys.exit(f"{name}: no `{name}` row in NOTES.md")
@@ -167,7 +167,7 @@ def refuses_marks():
     """The esp32c3's manifest (no `fill-pattern`) refuses each document and accepts its twin: the twin is what it gets."""
     manifest = json.loads((ROOT / "lumilang" / "manifest.example.json").read_text())
     manifest["features"] = [feature for feature in manifest["features"] if feature != "fill_pattern"]
-    here = pathlib.Path(__file__).resolve().parent
+    here = pathlib.Path(__file__).absolute().parent
     with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
         json.dump(manifest, handle)
         handle.flush()

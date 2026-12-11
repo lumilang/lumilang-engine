@@ -14,7 +14,7 @@ from pathlib import Path
 
 import hostscenario
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc  # noqa: E402
 
 STEPS = ("--step-ms", 100, "--tick", 800)

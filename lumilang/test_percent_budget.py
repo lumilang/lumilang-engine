@@ -13,10 +13,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 POOL = "32768"
 ROOM = "16384"   # --heap: LumiLang's heap above its reserve, where the records are

@@ -16,10 +16,10 @@ import argparse
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import calc, read  # noqa: E402
 
-OUT = Path(__file__).resolve().parent / "regress"
+OUT = Path(__file__).absolute().parent / "regress"
 BOX = b'{"lumilang":1,"id":"t","root":{"type":"box","width":"fill","height":"fill","children":['
 
 

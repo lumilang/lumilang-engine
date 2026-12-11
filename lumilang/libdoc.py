@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from subprocess import TimeoutExpired, run
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 LIB = ROOT / "lumilang" / "lib"
 
 
@@ -47,8 +47,8 @@ def _names_library(doc, text):
 
 def _own_library(doc):
     """The `lib/` folder beside `doc` when it has one other than lumilang/lib/; else None."""
-    own = Path(doc).resolve().parent / "lib"
-    return own if own.is_dir() and own != LIB else None
+    own = Path(doc).absolute().parent / "lib"
+    return own if own.is_dir() and own.resolve() != LIB.resolve() else None
 
 
 def resolved_text(doc):

@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parent.parent))
+sys.path.append(str(Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _metal  # noqa: E402
 import _surfaces  # noqa: E402
@@ -162,7 +162,7 @@ def documents():
 
 def check_rules():
     """Tokens only, one cache box, no mark or conic ramp at tier 1, no glow at tier 0, a row in NOTES.md per document."""
-    notes = (Path(__file__).resolve().parent / "NOTES.md").read_text()
+    notes = (Path(__file__).absolute().parent / "NOTES.md").read_text()
     for name, build in (("amp", product), ("gallery", gallery)):
         for mode in ("dark", "light"):
             text = json.dumps(build(mode=mode))

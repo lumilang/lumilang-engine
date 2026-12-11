@@ -35,7 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "tools"))
@@ -228,7 +228,7 @@ def chosen_examples(arguments):
     folders = example_dirs()
     run = chosen(arguments, folders)
     paths = moved(arguments.changed) if arguments.changed is not None and not arguments.all else []
-    if paths and str(Path(__file__).resolve().relative_to(ROOT)) in paths:
+    if paths and str(Path(__file__).absolute().relative_to(ROOT)) in paths:
         return folders
     if paths and str(EXPECT.relative_to(ROOT)) in paths:
         before = recorded_at(arguments.changed)

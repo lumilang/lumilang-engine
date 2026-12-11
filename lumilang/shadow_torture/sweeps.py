@@ -14,12 +14,12 @@ import shadow_measure as measure
 import runner
 from render_test_util import clock_faces_render_binary, render_binary
 from runner import Session, differing
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import calc, read  # noqa: E402
 
-LUMILANG = Path(__file__).resolve().parent.parent
+LUMILANG = Path(__file__).absolute().parent.parent
 ROOT = LUMILANG.parent
-KERNEL = Path(__file__).resolve().parent / "kernel_sweep.c"
+KERNEL = Path(__file__).absolute().parent / "kernel_sweep.c"
 MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, the property that catches it ("UB": a signed overflow report)
     "an interior test with no lower bound": ("along > edge->before &&", "along > 0 &&", "MODEL"),
     "a signed vertex square": ("uint32_t square = shadow_square_sum(from_x, from_y);", "int32_t square = from_x * from_x + from_y * from_y;", "UB"),

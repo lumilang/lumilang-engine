@@ -21,7 +21,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE))
 import panelformat  # noqa: E402
 BIN = HERE / "render_harness" / "build" / "render_harness"

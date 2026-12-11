@@ -29,7 +29,7 @@ from pathlib import Path
 
 import uicheck
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 TREES = HERE / "test_trees"
 
 

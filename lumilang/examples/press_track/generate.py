@@ -9,7 +9,7 @@ The second page releases on its own: a joystick and a fader spring back, a slide
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main  # noqa: E402
 from _values import calc, pick, read  # noqa: E402
 

@@ -13,9 +13,9 @@ drawing, a finger wide; a round face keeps one, not smaller ones.
 """
 import sys
 from fractions import Fraction
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-EXAMPLES = dirname(dirname(realpath(__file__)))
+EXAMPLES = dirname(dirname(abspath(__file__)))
 sys.path.append(EXAMPLES)
 import _room as room  # noqa: E402
 from _common import main  # noqa: E402

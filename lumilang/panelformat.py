@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
 SCHEMA = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "lumilang.schema.json"
 

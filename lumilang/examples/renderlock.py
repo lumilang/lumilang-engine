@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent
 LOCK = HERE / "renders.lock"
 SKIP = (".png", ".md", ".py", ".mjs", ".bench.json")

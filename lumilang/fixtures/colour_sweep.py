@@ -16,10 +16,10 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent.parent / "tools"))
 import keywordcheck  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import pick, read  # noqa: E402
 
 OUT = HERE / "colour_sweep.lumi.json"

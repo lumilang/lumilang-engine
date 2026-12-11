@@ -8,7 +8,7 @@
 from pathlib import Path
 from sys import path
 
-ROOM = Path(__file__).resolve().parent
+ROOM = Path(__file__).absolute().parent
 path.insert(0, str(ROOM.parent))
 import _roomcheck  # noqa: E402
 

@@ -19,7 +19,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 CHECK = HERE.parent / "node_modules" / ".bin" / "lumilangcheck"
 PICTURE = HERE / "layout-spacing.png"

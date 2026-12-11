@@ -105,7 +105,7 @@ import tempfile
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
 HARNESS = ROOT / "plugin" / "host" / "harness.py"
 FIXTURES = HERE / "fixtures"

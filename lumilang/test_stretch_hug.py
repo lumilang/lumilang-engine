@@ -21,7 +21,7 @@ import tempfile
 import test_while as tw
 from test_while import Run, fail, read_png
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc, read  # noqa: E402
 
 

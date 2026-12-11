@@ -25,10 +25,10 @@ import sys
 import subprocess
 import tempfile
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent / "plugin" / "host" / "render"))
 from render_test_util import png_rgb  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import read  # noqa: E402
 
 HARNESS = HERE / "render_harness" / "build" / "render_harness"

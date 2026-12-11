@@ -17,7 +17,7 @@ through a four-pixel window is closer to what an eye does at arm's length.
 import sys, json
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from pngread import decode_png  # noqa: E402
 
 def read_png(path):

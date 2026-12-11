@@ -35,7 +35,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 PANEL_MAIN = ROOT / "panel" / "main"
 ENGINE = ROOT / "lumilang" / "engine"
 THEME = ENGINE / "theme"

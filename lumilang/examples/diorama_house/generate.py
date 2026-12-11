@@ -2,9 +2,9 @@
 """Generate diorama_house.lumi.json - DOC."""
 import math
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-sys.path.append(dirname(dirname(realpath(__file__))))
+sys.path.append(dirname(dirname(abspath(__file__))))
 import _art  # noqa: E402
 import _geo as geo  # noqa: E402
 import _readings as readings  # noqa: E402

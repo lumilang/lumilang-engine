@@ -8,7 +8,7 @@ The `d` strings are what `lumilang-icons shape <name>` writes (lumilang-tools pa
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main  # noqa: E402
 
 VIEW = [0, 0, 24, 24]   # the grid Material Design Icons are drawn on

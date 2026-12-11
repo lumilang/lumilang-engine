@@ -6,9 +6,9 @@ A De Stijl grid: devices as flat colour cells between black bars, readings in wh
 The painter's own builder; the readings and the example's name come from _art.py.
 """
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-sys.path.append(dirname(dirname(realpath(__file__))))
+sys.path.append(dirname(dirname(abspath(__file__))))
 import _art  # noqa: E402
 from _values import calc, pick, read  # noqa: E402
 

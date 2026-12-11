@@ -8,7 +8,7 @@ display-fleet-ha 849f838 generates it. panel/test/test_touch_arbitration.mjs dri
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main  # noqa: E402
 from _values import calc, read  # noqa: E402
 

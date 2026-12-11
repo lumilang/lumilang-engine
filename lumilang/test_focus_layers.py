@@ -17,10 +17,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import read  # noqa: E402
 
-HARNESS = Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"
+HARNESS = Path(__file__).absolute().parent / "render_harness" / "build" / "render_harness"
 BIN = Path(__import__("os").environ.get("LUMILANG_RENDER_HARNESS", HARNESS))
 FAILS = []
 KNOWN = {}

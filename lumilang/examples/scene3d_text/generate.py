@@ -8,7 +8,7 @@ corners, read from the solid's geometry, not written points. The camera is turne
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main  # noqa: E402
 
 ANGLE, PITCH = 35, 25          # degrees: about z, and above the ground - both non-zero, so no face is face-on

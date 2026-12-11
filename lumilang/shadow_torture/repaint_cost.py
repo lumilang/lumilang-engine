@@ -19,10 +19,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE))
 from generate import CARD, INK, PAGE  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import calc, pick, read, template  # noqa: E402
 
 COMPARE = "lumilangcompare"   # the repo tool that runs a document under QEMU; named without its suffix so CI, which never runs this file, does not count it a read

@@ -17,7 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 BUILD = HERE / "render_harness" / "build"
 FULL = BUILD / "render_harness"
 OFF = BUILD / "render_harness-epaper0"

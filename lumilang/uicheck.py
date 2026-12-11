@@ -44,11 +44,11 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 import uihit   # a hit shape's pixel test and geometry (UI-88)
 
 # The touch floors and the rounding of a millimetre length are lumilang-tools' touch.json, which lumilangcheck reads too.
-TOUCH = json.loads((Path(__file__).resolve().parent.parent / "lumilang-tools/packages/lumilangcheck/touch.json").read_text())
+TOUCH = json.loads((Path(__file__).absolute().parent.parent / "lumilang-tools/packages/lumilangcheck/touch.json").read_text())
 
 # --------------------------------------------------------------------- model
 
@@ -1785,7 +1785,7 @@ def check_nested_actionable(s):
 # @req UI-11
 
 try:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.path.insert(0, str(Path(__file__).absolute().parent))
     import theme as _theme
 except Exception:                                    # pragma: no cover
     _theme = None

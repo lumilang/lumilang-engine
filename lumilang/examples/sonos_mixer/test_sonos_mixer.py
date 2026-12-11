@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent.parent
 sys.path[:0] = [str(ROOT / "tools" / "lumilangdump"), str(ROOT / "lumilang" / "render_harness"), str(ROOT / "lumilang"),
                 str(HERE)]

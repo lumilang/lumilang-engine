@@ -15,9 +15,9 @@ import functools
 import importlib.util
 import math
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-HERE = dirname(realpath(__file__))
+HERE = dirname(abspath(__file__))
 sys.path.append(dirname(HERE))
 import _art  # noqa: E402
 from _values import Val, Pick, calc, pick, read  # noqa: E402

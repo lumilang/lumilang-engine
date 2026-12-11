@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 import test_shapes as shapes_test  # noqa: E402  (its render(), check() and BIN are this file's too)
 
 COUNT = 14   # past RUN_TRACE_MIN (8): the run is traced

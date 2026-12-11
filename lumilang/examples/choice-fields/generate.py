@@ -6,7 +6,7 @@ the option's value as text; the labels are the panel's words, the values the ser
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent))
 from _common import example_module, main  # noqa: E402
 

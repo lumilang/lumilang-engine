@@ -38,7 +38,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
 PANEL_MAIN = ROOT / "panel" / "main"
 ENGINE = ROOT / "lumilang" / "engine"

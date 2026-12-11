@@ -8,9 +8,9 @@ turntable_house ships a sin/cos expression per corner and v2 one group per quart
 """
 import importlib.util
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-HERE = dirname(realpath(__file__))
+HERE = dirname(abspath(__file__))
 EXAMPLES = dirname(HERE)
 sys.path.append(EXAMPLES)
 import _art  # noqa: E402

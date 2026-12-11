@@ -17,12 +17,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 GOLDEN = HERE / "fixtures" / "text_list.golden.json"
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc, read, template  # noqa: E402
 
 FAILS = []

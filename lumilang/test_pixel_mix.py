@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 
 KERNEL_SOURCE = r"""
 #include <stdio.h>

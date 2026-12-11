@@ -14,7 +14,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 _specification = importlib.util.spec_from_file_location("kernels_generate", HERE.parent / "kernels" / "generate.py")
 KERNELS = importlib.util.module_from_spec(_specification)   # its written() and sync() write and check this directory too
 _specification.loader.exec_module(KERNELS)

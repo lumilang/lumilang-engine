@@ -26,7 +26,7 @@ from pathlib import Path
 import test_while as while_tests
 from displaysim import read_png
 from test_while import Run, fail
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc  # noqa: E402
 import libdoc  # noqa: E402
 

@@ -20,7 +20,7 @@ Targets: Log inspection 9 mm high, full width of its column.
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent))
 import _common  # noqa: E402
 import _recipes  # noqa: E402

@@ -17,7 +17,7 @@ import tempfile
 import test_while as while_test
 from test_while import Run, fail
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc, read  # noqa: E402
 
 DIGIT = {"n": calc("n + 1"), "pin": calc("n < 4 ? pin * 10 + 7 : pin")}

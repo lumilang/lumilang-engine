@@ -19,7 +19,7 @@ import tempfile
 import test_while as while_test
 from test_while import Run, fail
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import read  # noqa: E402
 
 ITEM = {"type": "box", "id": "item", "width": "12mm", "height": "6mm", "style": {"background-color": "accent"},

@@ -31,7 +31,7 @@ import re
 import sys
 from pathlib import Path
 
-HA = Path(__file__).resolve().parent / "lib" / "ha"
+HA = Path(__file__).absolute().parent / "lib" / "ha"
 ROOT = HA.parent.parent.parent
 FAILS = []
 

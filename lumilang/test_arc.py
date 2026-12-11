@@ -234,7 +234,7 @@ def test_each_is_still_a_containers(tmp):
              f"container's and the arc's report says it is not read here")
 
 
-GOLDEN = Path(__file__).resolve().parent / "fixtures" / "arc_draw.golden"
+GOLDEN = Path(__file__).absolute().parent / "fixtures" / "arc_draw.golden"
 SIZES = {"hair": 2, "tube": 20, "half": 80}
 # (name, size, style class, value): each stroke path of arc_stroke()
 STROKES = [

@@ -24,7 +24,7 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE))
 import sanitizer_report  # noqa: E402
 import triage  # noqa: E402

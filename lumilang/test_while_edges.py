@@ -24,7 +24,7 @@ from pathlib import Path
 
 import test_while as tw
 from test_while import PULSE, Run, between, box_doc, fail, frac, near
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc, pick, read  # noqa: E402
 
 EPOCH = 4294966296   # 1000 ms short of the 32-bit millisecond wrap

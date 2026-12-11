@@ -17,7 +17,7 @@ from pathlib import Path
 
 from displaysim import read_png
 
-BIN = Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"
+BIN = Path(__file__).absolute().parent / "render_harness" / "build" / "render_harness"
 BOUND = {"$": "sp", "min": 16, "max": 30, "step": 0.5}
 DOC = {"lumilang": 1, "id": "bind", "root": {"type": "col", "gap": 8, "padding": 10, "children": [
     {"type": "slider", "id": "track", "width": 200, "height": 20, "bind": BOUND},

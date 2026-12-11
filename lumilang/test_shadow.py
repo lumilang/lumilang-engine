@@ -24,10 +24,10 @@ import subprocess
 import test_paint as paint
 from test_paint import box, draw, fail, inks_of
 from render_test_util import png_rgb
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc, pick, read  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 HARNESS = paint.HARNESS
 GOLDEN = HERE / "fixtures" / "shadow_kernel.golden"
 LUMILANGCHECK = paint.LUMILANGCHECK

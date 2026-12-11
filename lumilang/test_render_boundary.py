@@ -121,7 +121,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 
 sys.path.insert(0, str(ROOT / "tools"))
 import csource  # noqa: E402  - comment/string blanker, see tools/csource.py

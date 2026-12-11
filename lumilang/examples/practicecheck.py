@@ -22,10 +22,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 from check_examples import PRACTICE_FILES, ROOT, chosen, everything_moved, example_dirs, moved  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 BASELINE = HERE / "practice-baseline.json"
 FINDINGS = HERE / "practice_findings.mjs"
 PLUGINS = ROOT / "plugin" / "plugins"
@@ -181,7 +181,7 @@ def command_shrink(args):
 
 
 def command_files(args):
-    found = findings([str(Path(document).resolve()) for document in args.documents])
+    found = findings([str(Path(document).absolute()) for document in args.documents])
     total = sum(len(items) for items in found.values())
     for document, items in found.items():
         for rule, text in items:

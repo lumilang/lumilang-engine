@@ -18,10 +18,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 from blind_state import state_for
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 DOC = HERE / "window-blinds.lumi.json"
 SIZE = "480x360"
 
