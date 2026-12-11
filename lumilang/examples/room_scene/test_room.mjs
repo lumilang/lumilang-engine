@@ -22,7 +22,9 @@ if (process.argv.includes("--help") || process.argv.includes("-h")) {
 }
 const ROOM = process.env.ROOM || "room_scene";
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..", ROOM);
-const ROOT = resolve(HERE, "..", "..", "..");
+// Hazard: Node resolves this file through the lumilang link, so the firmware root is found by walking up.
+const firmwareRoot = (dir) => (dirname(dir) === dir ? null : existsSync(join(dir, "plugin", "host")) ? dir : firmwareRoot(dirname(dir)));
+const ROOT = firmwareRoot(HERE) ?? resolve(HERE, "..", "..", "..");
 const PICTURE = { room_scene: "window", room_glass: "blind" }[ROOM];   // a box holding the window and no other fixture
 const { resident } = await import(join(ROOT, "tools", "websim", "wasi.js"));
 const wasm = resolve(process.argv[2] || join(ROOT, "tools", "wasmsim", "build", "render.wasm"));

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
-ROOT = HERE.parent.parent
+ROOT = HERE.resolve().parent.parent   # the engine repository, which tracks the examples, also through the lumilang link
 LOCK = HERE / "renders.lock"
 SKIP = (".png", ".md", ".py", ".mjs", ".bench.json")
 LFS = b"version https://git-lfs.github.com/spec/v1\n"

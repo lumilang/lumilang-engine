@@ -29,7 +29,7 @@ import tempfile
 
 HERE = Path(__file__).absolute().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
-sys.path.insert(0, str(HERE.parent / "host" / "render"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "host" / "render"))   # the engine's, also through the link
 from render_test_util import png_rgb  # noqa: E402
 
 BAYER = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)

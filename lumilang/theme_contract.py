@@ -21,7 +21,8 @@ import sys
 
 import theme as T
 
-ROOT = Path(T.__file__).absolute().parent.parent
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(T.__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(T.__file__).resolve().parents[1])
 CONTRACT = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "theme-contract.json"
 SPEC = ROOT / "lumilang" / "SPEC.md"
 MAIN = ROOT / "lumilang" / "engine"

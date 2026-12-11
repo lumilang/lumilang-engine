@@ -21,8 +21,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).absolute().parent
-ROOT = HERE.parent.parent
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent   # the engine repository, also through the firmware's lumilang link
 HOST = ROOT / "host"   # the host build of LVGL and the engine (host/harness.py)
 
 spec = importlib.util.spec_from_file_location("host_harness", HOST / "harness.py")

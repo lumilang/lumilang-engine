@@ -7,7 +7,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { check } from "@lumilang/check";
 
-const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+// Hazard: Node resolves this file through the lumilang link, so the firmware root is found by walking up.
+const firmwareRoot = (dir) => (path.dirname(dir) === dir ? null : fs.existsSync(path.join(dir, "plugin", "host")) ? dir : firmwareRoot(path.dirname(dir)));
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = firmwareRoot(HERE) ?? path.dirname(HERE);
 const read = (file) => fs.readFileSync(`${ROOT}/${file}`, "utf8");
 const bad = [];
 const fail = (message) => bad.push(message);

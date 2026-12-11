@@ -25,7 +25,9 @@ parse time - a component call happens in the generator script that builds a
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
+# Hazard: a module imported beside a test resolves through the lumilang link, so the firmware root is found by walking up.
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / "plugin" / "host").is_dir()), Path(__file__).resolve().parents[1])
+sys.path.insert(0, str(ROOT / "tools"))
 from lumilangvalues import calc  # noqa: E402
 
 
