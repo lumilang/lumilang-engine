@@ -1,3 +1,6 @@
 [submodule "lumilang-tools"]
 	path = lumilang-tools
 	url = https://github.com/lumilang/lumilang-tools.git
+[submodule "lumilang-interfaces"]
+	path = lumilang-interfaces
+	url = https://github.com/lumilang/lumilang-interfaces.git

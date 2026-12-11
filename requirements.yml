@@ -1,0 +1,471 @@
+# The LumiLang engine's own requirements: the language and its renderer.
+# Code carries `@req <ID>` markers back to an entry here or in lumilang-interfaces, the shared
+# register pinned as a submodule; `python3 lumilang-interfaces/tools/reqtrace.py check` enforces both directions.
+# Fields and vocabulary: lumilang-interfaces/requirements/FIELDS.md.
+#
+# Entries follow `requirements:`, sorted by id, one key order, lists on one line,
+# a blank line apart: `python3 lumilang-interfaces/tools/register_format.py write` restores that and
+# `python3 lumilang-interfaces/tools/reqsplit.py apply` does it for a new entry (REG-1).
+
+meta:
+  project: lumilang-engine
+  stage: proof of concept
+
+requirements:
+
+  - id: CAP-2
+    title: The parsed document is a claim on memory that CAP-1 does not count
+    status: open
+    kind: budget
+    projects: [lumilang, panel]
+    depends_on: [CAP-1, FMT-1]
+    text: requirements/CAP-2.md
+
+  - id: CAP-10
+    title: A screen build starts with the pool's corner masks dropped
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [CAP-1, MEA-1]
+    text: requirements/CAP-10.md
+
+  - id: CI-25
+    title: A committed example PNG was redrawn when its example's documents last changed, or CI fails
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-27, CI-12]
+    text: requirements/CI-25.md
+
+  - id: CI-34
+    title: A document lumilangcheck and the renderer judge differently is found every night, filed once, and kept in a per-PR set
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [CI-32, SEC-22]
+    hypothesis: >-
+      The differential ran on the fuzz pool by hand (run 38495204106, 22 classes filed and kept); no scheduled night has run it yet.
+    text: requirements/CI-34.md
+
+  - id: DES-1
+    title: A scene ingredient animates by stepping at 150 ms or slower, and a document that reads `tick` every frame is refused
+    status: open
+    kind: budget
+    projects: [lumilang]
+    depends_on: [MEA-1]
+    costs: {energy_house_links_stepped_pct_core_160mhz: 6.5, energy_house_links_per_frame_pct_core_160mhz: 20.1, energy_house_links_at_rest_pct_core_160mhz: 0.6, room_iso_at_rest_pct_core_160mhz: 0.16, room_iso_blind_per_frame_pct_core_160mhz: 33, measured_in: "NOTES.md snapshots on branches energy-house and room-iso, not yet a benchmarks/ record"}
+    text: requirements/DES-1.md
+
+  - id: DES-4
+    title: A label whose text is covered by a later draw or too faint against what is under it is named by a host render check
+    status: done
+    kind: capability
+    projects: [lumilang]
+    depends_on: [UI-11, DES-3]
+    text: requirements/DES-4.md
+
+  - id: FMT-20
+    title: LumiLang examples and the documents an AI learns LumiLang from follow LumiLang's best practice, held by a ratchet
+    status: next
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [FMT-1, UI-58, CI-12]
+    issue: 2997
+    text: requirements/FMT-20.md
+
+  - id: FMT-21
+    title: A standard component library holds LumiLang's reusable parts once, and a system swaps in its own flavour without editing the document
+    status: next
+    kind: capability
+    projects: [lumilang, server]
+    depends_on: [FMT-5, UI-58, FMT-16, UI-11]
+    text: requirements/FMT-21.md
+
+  - id: FMT-26
+    title: A language change states what models write and read at the first try, and a benchmark result can reopen it
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [FMT-2]
+    text: requirements/FMT-26.md
+
+  - id: FMT-33
+    title: A `live:` picture source is a place the host keeps filling, so moving pictures show without a document or script touching pixels
+    status: next
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-60]
+    issue: 4880
+    text: requirements/FMT-33.md
+
+  - id: MEA-4
+    title: Replacing, refusing or clearing a document returns the memory it took
+    status: gap
+    kind: constraint
+    projects: [lumilang, panel, plugins]
+    depends_on: [MEA-1, CAP-6]
+    text: requirements/MEA-4.md
+
+  - id: MEA-14
+    title: Each paint kernel, each gradient and each way a fill is covered or mixed has a corpus document that isolates it
+    status: done
+    kind: capability
+    projects: [lumilang]
+    depends_on: [MEA-9]
+    text: requirements/MEA-14.md
+
+  - id: SEC-27
+    title: A screen document cannot make the engine write past a block or read and build without end
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [SEC-22]
+    text: requirements/SEC-27.md
+
+  - id: UI-12
+    title: The layout engine's arithmetic is committed, and a change to it is a diff
+    status: done
+    kind: capability
+    projects: [lumilang, plugin-lab]
+    depends_on: [UI-2, UI-9, PLG-21]
+    issue: 42
+    text: requirements/UI-12.md
+
+  - id: UI-38
+    title: "`poc-trend`: a line whose points are one bound value's own recent history (POC)"
+    status: next
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-29, UI-35]
+    text: requirements/UI-38.md
+
+  - id: UI-39
+    title: An animation marks the area it changed, and a partial refresh draws what a full refresh would
+    status: next
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-29, UI-36]
+    text: requirements/UI-39.md
+
+  - id: UI-40
+    title: A fill may ramp between two colours, and every checker follows the ramp
+    status: next
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-11, UI-26]
+    text: requirements/UI-40.md
+
+  - id: UI-41
+    title: Any bound property may be a computed expression, not just a state reference
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [DEV-3, UI-44]
+    text: requirements/UI-41.md
+
+  - id: UI-45
+    title: Three fixed domain-identity colour tokens name what a thing is, not its state
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-11]
+    text: requirements/UI-45.md
+
+  - id: UI-47
+    title: N sibling nodes may be generated from one template, with per-item computed properties
+    status: obsolete
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-41, UI-44]
+    superseded_by: UI-51
+    text: requirements/UI-47.md
+
+  - id: UI-48
+    title: A box may clip its own line-children's fill to its rounded radius, antialiased, without LV_STYLE_CLIP_CORNER's per-redraw layer
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-43]
+    text: requirements/UI-48.md
+
+  - id: UI-62
+    title: A fixed `shade` colour token marks an open cover or valve, as Home Assistant's purple does
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-11, UI-45]
+    text: requirements/UI-62.md
+
+  - id: UI-67
+    title: A one-way loop that turns off never reverses, finishes its cycle forward and rests within one cycle, with no author declaration
+    status: done
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-66]
+    text: requirements/UI-67.md
+
+  - id: UI-70
+    title: The LumiLang engine builds and renders with no theme, face set or icon set supplied, and an unknown token, role or icon draws a defined fallback
+    status: next
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-11, UI-14, UI-60, UI-63, PLG-30]
+    text: requirements/UI-70.md
+
+  - id: UI-77
+    title: A document with components loads without the device writing it out as text and parsing it again
+    status: next
+    kind: budget
+    projects: [lumilang, panel]
+    depends_on: [UI-58, UI-74, UI-83, CAP-2, CAP-6, MEA-1]
+    costs: {expansion_share_of_load_pct_k50: 9.9, reparse_share_of_load_pct_k50: 5.2, peak_over_tree_k50: 2.01, load_peak_bytes_k50: 15572, tree_bytes_k50: 7728, measured_in: benchmarks/components-cost.yml}
+    text: requirements/UI-77.md
+
+  - id: UI-78
+    title: No code is compiled into production for a path that never runs
+    status: next
+    kind: budget
+    projects: [lumilang, panel]
+    depends_on: [UI-58, UI-74, MEA-1]
+    costs: {dormant_read_side_flash_os: 4126, dormant_read_side_flash_og: 2794, measured_in: benchmarks/components-cost.yml}
+    text: requirements/UI-78.md
+
+  - id: UI-80
+    title: State names a definition mentions are inferred once per definition, by one shared rule
+    status: next
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-58, UI-76, UI-79]
+    text: requirements/UI-80.md
+
+  - id: UI-81
+    title: An instance's state is separate from its component's definition and from its params
+    status: next
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-58, UI-74, UI-80]
+    costs: {instance_written_out_bytes_with_3_state_names: 245, instance_written_out_bytes_no_state: 153, instance_source_bytes_with_3_state_names: 29, measured_in: benchmarks/components-cost.yml}
+    text: requirements/UI-81.md
+
+  - id: UI-86
+    title: "LumiLang's docs hold a scene cookbook: one card per ingredient, generated from the shared scene library, rendered on the five boards, costed, and unable to drift from the code"
+    status: open
+    kind: capability
+    projects: [lumilang]
+    depends_on: [UI-29, UI-72, WEB-8, DOC-1, DES-1]
+    text: requirements/UI-86.md
+
+  - id: UI-99
+    title: A full-screen weather panel for 1-bit e-paper draws every condition in two inks and shows a third ink where the glass has one
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-96, UI-59]
+    text: requirements/UI-99.md
+
+  - id: UI-108
+    title: A held stepper runs at the device's rate, a capped number of steps, and its release is no extra tap
+    status: done
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-57]
+    text: requirements/UI-108.md
+
+  - id: UI-109
+    title: A select lists its options and a segmented row picks in place, each reporting the chosen value and showing its label
+    status: done
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-106]
+    text: requirements/UI-109.md
+
+  - id: UI-110
+    title: A multiselect ticks any of its options in a list and reports the ticked values together on OK
+    status: done
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-109]
+    text: requirements/UI-110.md
+
+  - id: UI-112
+    title: A text field's pattern holds enter back until the text has its shape, and the keyboard shows the shape in danger
+    status: done
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-106]
+    text: requirements/UI-112.md
+
+  - id: UI-114
+    title: A press is arbitrated in about the cost of LVGL's own search of the screen
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-64, UI-57]
+    text: requirements/UI-114.md
+
+  - id: UI-117
+    title: A hero calendar screen for 1-bit e-paper shows the next day with events of a calendar beside the weather and says only what the calendar holds
+    status: next
+    kind: capability
+    projects: [lumilang]
+    depends_on: [UI-96, UI-59, UI-99]
+    hypothesis: |
+      The inverted card (55 % black when the next event is today or tomorrow) reads well on paper without ghosting that hides the next day's change. Only the emulator's 1-bit frame has shown it; no glass has.
+    text: requirements/UI-117.md
+
+  - id: UI-121
+    title: "A document may bring its own font face, subset to the glyphs it can draw and refused before sending when the board has no room for it"
+    status: open
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-14, UI-70, UI-71, UI-85, FMT-3, FMT-16]
+    issue: 3005
+    text: requirements/UI-121.md
+
+  - id: UI-122
+    title: "A document carries its strings per locale, and the panel shows them in the language the device is set to, with no round trip"
+    status: next
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-106, UI-14, FMT-3, FMT-16]
+    issue: 3006
+    text: requirements/UI-122.md
+
+  - id: UI-123
+    title: "Right-to-left scripts draw in reading order, joined and mirrored, in a LumiLang document"
+    status: parked
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-122]
+    issue: 3006
+    text: requirements/UI-123.md
+
+  - id: UI-126
+    title: An object's style lookup walks its style list only for a property set within a group of four, at no cost per object
+    status: obsolete
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-92, MEA-3, REG-7, MEA-1]
+    text: requirements/UI-126.md
+
+  - id: UI-128
+    title: A label inside a shapes group is drawn by the group, not by a label widget
+    status: next
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-59, UI-31]
+    text: requirements/UI-128.md
+
+  - id: UI-129
+    title: Every draggable and tappable control reaches its declared ends and its targets on every board class, and CI fails when one does not
+    status: next
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-57, UI-68, UI-91, UI-88, UI-100, UI-2]
+    text: requirements/UI-129.md
+
+  - id: UI-131
+    title: A backdrop or surface a scene wants comes from one shared recipe library, each recipe rendered and costed, with a guide to which suits which board
+    status: done
+    kind: capability
+    projects: [lumilang]
+    depends_on: [UI-94, UI-86, UI-52]
+    text: requirements/UI-131.md
+
+  - id: UI-135
+    title: A label lies flat in a solid's face, sheared to its own plane, instead of standing upright at a projected point
+    status: next
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-104]
+    text: requirements/UI-135.md
+
+  - id: UI-155
+    title: An over-specified layout is cut, never shrunk, and each case lands where SPEC section 3 says
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-7, UI-12]
+    issue: 3984
+    text: requirements/UI-155.md
+
+  - id: UI-159
+    title: A record holds its fields in 68 B, each read by one plain load.
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-157]
+    text: requirements/UI-159.md
+
+  - id: UI-160
+    title: On the records build a shapes group is laid out as the build ends, so its first draw reads records only
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-59, UI-157]
+    issue: 4147
+    text: requirements/UI-160.md
+
+  - id: UI-163
+    title: LumiLang's engine keeps its own area, look property, touch phase and card values, and meets LVGL only at the drawers, fonts and display
+    status: next
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-157, UI-162]
+    text: requirements/UI-163.md
+
+  - id: UI-168
+    title: A document ships any Material Design icon as a vector path, and the built-in icons stay a small set of bitmaps
+    status: done
+    kind: capability
+    projects: [lumilang]
+    depends_on: [UI-59, UI-63, UI-71]
+    text: requirements/UI-168.md
+
+  - id: UI-170
+    title: Every gradient a LumiLang document draws comes from LumiLang's paint kernel, and the panel's LVGL carries no gradient drawer
+    status: next
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-134, UI-157]
+    text: requirements/UI-170.md
+
+  - id: UI-173
+    title: The corpus holds a picture drawn into a 32-bit layer
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-60]
+    text: requirements/UI-173.md
+
+  - id: UI-184
+    title: A layer can always be seen as a surface and closed, by a tap outside and by a control in it
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-8, UI-111]
+    text: requirements/UI-184.md
+
+  - id: UI-206
+    title: A `path` in a shapes group turns by `rotate` as a polygon does
+    status: done
+    kind: capability
+    projects: [lumilang, panel]
+    depends_on: [UI-50, UI-59]
+    text: requirements/UI-206.md
+
+  - id: UI-208
+    title: Each optional part of the engine has a build flag, on in every shipped image, and a build without it refuses what needs it
+    status: next
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-134, UI-137, UI-96, UI-157]
+    text: requirements/UI-208.md
+
+  - id: UI-209
+    title: A document has variants for named media sizes, which the host and the document define as size ranges
+    status: next
+    kind: capability
+    projects: [lumilang, panel, app]
+    depends_on: [UI-5, UI-7, DEV-25, UI-208]
+    text: requirements/UI-209.md
