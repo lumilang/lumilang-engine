@@ -220,7 +220,7 @@ def cost_bounds(idle, one, loops):
 
 def check_grey_drop():
     """Grey snaps a counted entry off as it snapped it on, and `min` keeps nothing on a panel that does not animate."""
-    sys.path.insert(0, str(tw.ROOT / "plugin" / "host" / "render"))
+    sys.path.insert(0, str(tw.ROOT / "host" / "render"))
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
     import json
     import os

@@ -11,24 +11,10 @@ there is no watcher and no implicit rebuild, on purpose: a render tool that
 silently recompiled on every request is the "even tinier... without
 compilation" ask, defeated quietly.
 
-CI runs this step only when a change touches what it reads, and otherwise restores the last build from the runner's ci-trees, built by
-a job of any branch: `ci_when.py --kept` runs it anyway when that tree's record names other bytes, or none (tools/ci_kept.py).
-
-Reuses, rather than reinvents, the two things plugin/host/harness.py already
-gets right for a host-tier LVGL build: build_lvgl() (the real host LVGL,
-compiled once into one .so, configured from plugin/host/lv_target_config.h -
-this project's derived-from-the-target-sdkconfig LV_COLOR_DEPTH=16 - so a
-render here shows the same RGB565 rounding a real panel would) and
-theme_sources() (the compiled default theme's own six faces and derivation,
-read out of lumilang/engine/sources.cmake rather than re-listed).
-Imported from harness.py, not copied - and harness.py itself is untouched;
-this file only reads functions off it.
-
-What this links that harness.py's own tiers do not: nothing from
-plugin/plugc.py's set resolution, no plugin.json, no capability, no
-hostplug.h, no plugin runtime object at all. See render_harness.c's own
-header for what that buys and lumilang/CLAUDE.md's "Where the renderer is" for
-why lumilang.c is still the one true renderer to link against.
+Uses host/harness.py, the host build this repository keeps: build_lvgl() (LVGL compiled once into one .so, configured
+from host/lv_target_config.h, the panel's LV_COLOR_DEPTH=16, so a render here shows the same RGB565 rounding a real
+panel would) and theme_sources() (the compiled theme's faces, read out of lumilang/engine/sources.cmake). No plugin
+runtime is linked. See render_harness.c's header and lumilang/CLAUDE.md's "Where the renderer is".
 """
 import argparse
 import importlib.util
@@ -37,9 +23,9 @@ from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent
-PLUGIN_HOST = ROOT / "plugin" / "host"
+HOST = ROOT / "host"   # the host build of LVGL and the engine (host/harness.py)
 
-spec = importlib.util.spec_from_file_location("host_harness", PLUGIN_HOST / "harness.py")
+spec = importlib.util.spec_from_file_location("host_harness", HOST / "harness.py")
 harness = importlib.util.module_from_spec(spec)
 sys.modules["host_harness"] = harness
 spec.loader.exec_module(harness)
@@ -94,18 +80,18 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         harness.ENGINE / "generated" / "lumilang_words.c",
         harness.ENGINE / "generated" / "lumilang_value.c",
         harness.LVGL / "src" / "libs" / "lodepng" / "lodepng.c",
-        PLUGIN_HOST / "render" / "png_write.c",
+        HOST / "render" / "png_write.c",
         HERE / "shim.c",
         HERE / "dither.c",
         HERE / "render_harness.c",
         ROOT / "lumilang" / "fuzz" / "cost_probe.c",   # --counters (MEA-8)
-    ] + harness.theme_sources() + list(extra_srcs) + ([HERE / "label_check.c"] if label_check else []) + ([] if sanitize else [ROOT / "panel" / "test" / "lvglcmp" / "cmp_heap.c"])   # a caller's own additions, e.g. an internal tool
+    ] + harness.theme_sources() + list(extra_srcs) + ([HERE / "label_check.c"] if label_check else []) + ([] if sanitize else [HOST / "cmp_heap.c"])   # a caller's own additions, e.g. an internal tool
     if epaper == 0:   # the 1-bit faces left out as lumilang/ports/esp-idf leaves them, the Hearth cut named instead
         srcs = [source for source in srcs if not source.name.startswith("mono_d_")]
         parts_flags.append("-DLUMILANG_MONO_FACES=0")
 
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(), harness.mdi_dir(),
-           PLUGIN_HOST / "render", HERE, ROOT / "lumilang" / "fuzz",
+           HOST / "render", HERE, ROOT / "lumilang" / "fuzz",
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san

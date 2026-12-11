@@ -40,7 +40,7 @@ from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
-PANEL_MAIN = ROOT / "panel" / "main"
+PANEL_MAIN = ROOT / "host"   # the compiled icons, as the panel firmware links them (host/images)
 ENGINE = ROOT / "lumilang" / "engine"
 sys.path.insert(0, str(ROOT / "tools"))
 import fetchdep  # noqa: E402
@@ -430,7 +430,7 @@ def build_depth_probe(tmp):
     generated = ENGINE / "generated"
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
            "-I", str(ENGINE), "-I", str(generated), "-I", str(ROOT / "lumilang" / "include"),
-           "-I", str(ROOT / "plugin" / "host" / "shim"),
+           "-I", str(ROOT / "host" / "shim"),
            "-I", str(fetchdep.source_dir(ENGINE / "deps" / "lwjson.json") / "lwjson" / "src" / "include"),
            str(ENGINE / "luminode.c"),
            str(generated / "lumilang_words.c"),

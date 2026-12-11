@@ -25,8 +25,8 @@ import subprocess
 import sys
 import tempfile
 
-HERE = Path(__file__).absolute().parent
-sys.path.insert(0, str(HERE.parent / "plugin" / "host" / "render"))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "host" / "render"))
 from render_test_util import png_rgb  # noqa: E402
 sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402

@@ -128,6 +128,7 @@ def tooling_draws_panel_format(scratch, migrated, styled):
     (root / "lumilang" / "panelformat.py").symlink_to(HERE / "panelformat.py")
     (root / "lumilang" / "libdoc.py").symlink_to(HERE / "libdoc.py")
     (root / "node_modules").symlink_to(HERE.parent / "node_modules")
+    (root / "lumilang-tools").symlink_to(HERE.parent / "lumilang-tools")   # panelformat reads the checker's schema beside it
     done = subprocess.run(["sh", str(root / "lumilang" / "examples" / "render.sh"), "kebab"], capture_output=True, text=True)
     got = root / "lumilang" / "examples" / "kebab" / "kebab.png"
     if done.returncode or not got.exists():

@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""ci_tests - the engine's test files, which CI shard runs each, and which run only where the panel firmware is.
+
+    python3 tools/ci_tests.py check            exit 1 when a test file is in neither list, or a listed one is gone
+    python3 tools/ci_tests.py list [K/N|alone] the commands of shard K of N, or of ALONE (all without either), one a line
+    python3 tools/ci_tests.py run K/N|alone    build the renderer they need, then run them through tools/ci_par.py -j 1
+
+ALONE need no lumilang-tools; the shards hold the rest, filled by the measured seconds below, longest first into
+the emptiest shard, so the shards end together.
+TESTS run from this repository alone. PANEL names each test file that needs the panel firmware's tree (display-fleet:
+plugins, the plugin harness, the wasm simulator, board data, panel tests); display-fleet runs those.
+"""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import ci_par  # noqa: E402
+
+TEST_FILE = re.compile(r"(^|/)test_[^/]*\.(py|mjs)$")
+
+# (command, seconds measured in a 16-CPU lab; the shard balance only needs the proportions)
+TESTS = [
+    ("python3 lumilang/test_layer_dismiss.py", 51),
+    ("python3 lumilang/test_paint.py", 49),
+    ("python3 lumilang/test_lazy.py", 39),
+    ("node lumilang/test_lumilangcheck.mjs", 35),
+    ("python3 lumilang/test_scale.py", 25),
+    ("python3 lumilang/test_template_break.py", 23),
+    ("python3 lumilang/test_theme.py", 23),
+    ("python3 lumilang/test_shadow.py", 22),
+    ("python3 lumilang/examples/garden/test_garden.py", 21),
+    ("python3 lumilang/test_paint_alloc.py", 21),
+    ("python3 lumilang/test_scroll_elastic.py", 21),
+    ("python3 lumilang/test_epaper_off.py", 20),
+    ("python3 lumilang/test_bound_range.py", 17),
+    ("python3 lumilang/test_ha_look.py", 17),
+    ("python3 lumilang/test_reload.py", 14),
+    ("python3 lumilang/test_lumilang.py", 12),
+    ("python3 lumilang/test_minimal.py", 12),
+    ("python3 lumilang/test_glow_soft.py", 10),
+    ("python3 lumilang/test_inline_style.py", 6),
+    ("python3 lumilang/test_shapes.py", 6),
+    ("python3 lumilang/test_uicheck.py", 4),
+    ("python3 lumilang/examples/room_pixel/test_room_pixel.py", 3),
+    ("python3 lumilang/test_percent_budget.py", 3),
+    ("python3 lumilang/test_specification_layout.py", 3),
+    ("python3 lumilang/examples/room_glass/test_room.py", 2),
+    ("python3 lumilang/examples/room_iso/test_room.py", 2),
+    ("python3 lumilang/examples/room_scene/test_room.py", 2),
+    ("python3 lumilang/test_displaysim.py", 2),
+    ("python3 lumilang/test_hostile_render.py", 2),
+    ("python3 lumilang/test_libdoc.py", 2),
+    ("python3 lumilang/test_overspecified_layout.py", 2),
+    ("python3 lumilang/test_vocabulary_refusal.py", 2),
+    ("python3 lumilang/examples/espresso/test_corner.py", 1),
+    ("python3 lumilang/examples/std-instrument/test_identical.py", 1),
+    ("python3 lumilang/fuzz/test_triage_file.py", 1),
+    ("python3 lumilang/test_drag_path.py", 1),
+    ("python3 lumilang/test_expression_logic.py", 1),
+    ("python3 lumilang/test_focus_spatial.py", 1),
+    ("python3 lumilang/test_hit_golden.py && node lumilang/test_hit_golden.mjs", 1),   # the .mjs reads what the .py writes
+    ("python3 lumilang/test_image_pivot.py", 1),
+    ("python3 lumilang/test_keyboard_keys.py", 1),
+    ("python3 lumilang/test_label_check.py", 1),
+    ("python3 lumilang/test_motion.py", 1),
+    ("python3 lumilang/test_patch_steps.py", 1),
+    ("python3 lumilang/test_picture_in_layer.py", 1),
+    ("python3 lumilang/test_pixel_mix.py", 1),
+    ("python3 lumilang/test_route.py", 1),
+    ("python3 lumilang/test_set_ease.py", 1),
+    ("python3 lumilang/test_stretch_hug.py", 1),
+    ("python3 lumilang/test_text_list.py", 1),
+    ("python3 tools/lumilangdump/test_lumilangdump.py", 1),
+    ("python3 tools/lumilangdump/test_ha_dump.py", 20),
+    ("python3 tools/lumilangpack/test_lumilangpack.py", 1),
+    ("node lumilang/examples/test_scenes_parity.mjs", 1),
+    ("node lumilang/test_keyword_words.mjs", 1),
+    ("python3 lumilang/examples/scene3d_text/test_scene3d_text.py", 1),
+    ("python3 lumilang/fuzz/test_worst.py && python3 lumilang/fuzz/test_worst.py selftest", 1),
+    ("python3 lumilang/render_harness/build.py --sanitize && python3 lumilang/fuzz/test_regress.py --no-boards", 30),
+    ("python3 lumilang/test_bind_native.py", 1),
+    ("python3 lumilang/test_each_layout.py", 1),
+    ("python3 lumilang/test_focus_edit.py", 1),
+    ("python3 lumilang/test_focus_keys.py", 1),
+    ("python3 lumilang/test_focus_layers.py", 1),
+    ("python3 lumilang/test_focus_mono.py", 1),
+    ("python3 lumilang/test_fold.py", 1),
+    ("python3 lumilang/test_ha_lib.py", 1),
+    ("python3 lumilang/test_scroll_pull.py", 1),
+    ("python3 lumilang/test_set_snapshot.py", 1),
+    ("python3 lumilang/test_states.py", 1),
+    ("python3 lumilang/test_text_label.py", 1),
+    ("python3 lumilang/test_trace_residual.py", 1),
+]
+
+# The commands that need no lumilang-tools: `run alone` runs them, in the job that reads no private submodule.
+ALONE = {
+    "python3 lumilang/examples/scene3d_text/test_scene3d_text.py",
+    "python3 lumilang/fuzz/test_triage_file.py",
+    "python3 lumilang/test_bind_native.py",
+    "python3 lumilang/test_displaysim.py",
+    "python3 lumilang/test_drag_path.py",
+    "python3 lumilang/test_each_layout.py",
+    "python3 lumilang/test_epaper_off.py",
+    "python3 lumilang/test_expression_logic.py",
+    "python3 lumilang/test_focus_edit.py",
+    "python3 lumilang/test_focus_keys.py",
+    "python3 lumilang/test_focus_layers.py",
+    "python3 lumilang/test_focus_mono.py",
+    "python3 lumilang/test_focus_spatial.py",
+    "python3 lumilang/test_fold.py",
+    "python3 lumilang/test_glow_soft.py",
+    "python3 lumilang/test_ha_lib.py",
+    "python3 lumilang/test_image_pivot.py",
+    "python3 lumilang/test_keyboard_keys.py",
+    "python3 lumilang/test_label_check.py",
+    "python3 lumilang/test_libdoc.py",
+    "python3 lumilang/test_paint_alloc.py",
+    "python3 lumilang/test_patch_steps.py",
+    "python3 lumilang/test_percent_budget.py",
+    "python3 lumilang/test_picture_in_layer.py",
+    "python3 lumilang/test_pixel_mix.py",
+    "python3 lumilang/test_scroll_elastic.py",
+    "python3 lumilang/test_scroll_pull.py",
+    "python3 lumilang/test_set_ease.py",
+    "python3 lumilang/test_set_snapshot.py",
+    "python3 lumilang/test_shapes.py",
+    "python3 lumilang/test_states.py",
+    "python3 lumilang/test_stretch_hug.py",
+    "python3 lumilang/test_template_break.py",
+    "python3 lumilang/test_text_label.py",
+    "python3 lumilang/test_text_list.py",
+    "python3 lumilang/test_trace_residual.py",
+    "python3 lumilang/fuzz/test_worst.py && python3 lumilang/fuzz/test_worst.py selftest",
+}
+
+_PLUGIN_HARNESS = "renders through display-fleet's plugin harness (plugin/host/harness.py render <plugin>)"
+_WASM = "drives the wasm simulator display-fleet builds (tools/websim, tools/wasmsim)"
+PANEL = {
+    "lumilang/examples/animations/test_animations.mjs": _WASM,
+    "lumilang/examples/heatpump_house/test_taps.mjs": _WASM,
+    "lumilang/examples/living_room/test_taps.mjs": _WASM,
+    "lumilang/examples/pages/test_pages.mjs": _WASM,
+    "lumilang/examples/room_glass/test_room.mjs": _WASM,
+    "lumilang/examples/room_scene/test_room.mjs": _WASM,
+    "lumilang/examples/thermostat/test_thermostat.mjs": _WASM,
+    "lumilang/examples/watch-launcher/test_tap.mjs": _WASM,
+    "lumilang/examples/energy_house/test_energy_house.py": _PLUGIN_HARNESS,
+    "lumilang/examples/heatpump_house/test_boards.py": _PLUGIN_HARNESS,
+    "lumilang/examples/hero-calendar/test_hero.py": _PLUGIN_HARNESS,
+    "lumilang/examples/living_room/test_boards.py": _PLUGIN_HARNESS,
+    "lumilang/examples/sonos_mixer/test_sonos_mixer.py": _PLUGIN_HARNESS,
+    "lumilang/examples/watch-launcher/test_launcher.py": _PLUGIN_HARNESS,
+    "lumilang/examples/weather-epaper/test_weather.py": _PLUGIN_HARNESS,
+    "lumilang/test_arc.py": _PLUGIN_HARNESS,
+    "lumilang/test_colour_format.py": _PLUGIN_HARNESS,
+    "lumilang/test_image.py": _PLUGIN_HARNESS,
+    "lumilang/test_layout.py": _PLUGIN_HARNESS,
+    "lumilang/test_line.py": _PLUGIN_HARNESS,
+    "lumilang/test_shadow_torture.py": _PLUGIN_HARNESS,
+    "lumilang/test_while.py": _PLUGIN_HARNESS,
+    "lumilang/test_while_edges.py": _PLUGIN_HARNESS,
+    "lumilang/examples/test_example_scope.py": "reads display-fleet's board data (tools/fleetboards.py, boards/)",
+    "lumilang/fuzz/test_differential.py": "reads the panel's sdkconfig of each image class (panel/sdkconfig.*)",
+    "lumilang/test_full_colour.py": "samples display-fleet's benchmark band (tools/corpus_parity.py, tools/lvbase.py)",
+    "lumilang/test_lumiexpr.mjs": "reads its cases out of the panel's C test (panel/test/test_lumilang_expr.c)",
+    "lumilang/test_lumilangcheck_expr.py": "reads its cases out of the panel's C test (panel/test/test_lumilang_expr.c)",
+    "tools/lumilangdump/test_lumilangdump.mjs": "taps through the panel's touch test (panel/test/touch_panel.mjs)",
+    "lumilang/test_render_boundary.py": "holds the panel firmware's sources to the renderer boundary (panel/main, plugin/host)",
+}
+
+# The renderer variants a test runs and does not build itself; every shard builds the plain one first.
+NEEDS = {
+    "test_bound_range.py": "--sanitize",
+    "test_reload.py": "--sanitize",
+    "test_label_check.py": "--label-check",
+    "test_minimal.py": "--minimal",
+}
+
+
+def with_builds(commands):
+    """The build.py runs these commands need, first and in order, then the commands."""
+    flags = sorted({flag for command in commands for name, flag in NEEDS.items() if name in command})
+    return [" ".join(["python3 lumilang/render_harness/build.py", flag]).strip() for flag in [""] + flags] + commands
+
+
+def test_files():
+    listed = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    return sorted(path for path in listed if TEST_FILE.search(path) and not path.startswith("lumilang-tools/"))
+
+
+def check():
+    named = " ".join(command for command, _ in TESTS)
+    problems = [f"{path}: in neither TESTS nor PANEL of tools/ci_tests.py" for path in test_files()
+                if path not in named and path not in PANEL]
+    problems += [f"{path}: listed in PANEL, and not in the repository" for path in PANEL if not (ROOT / path).exists()]
+    problems += [f"{command}: in ALONE, and not in TESTS" for command in sorted(ALONE - {command for command, _ in TESTS})]
+    problems += [f"{word}: listed in TESTS, and not in the repository" for command, _ in TESTS
+                 for word in command.split() if TEST_FILE.search(word) and not (ROOT / word).exists()]
+    print("\n".join(problems) or f"ci_tests: {len(test_files())} test files, {len(TESTS)} commands here, {len(PANEL)} in display-fleet")
+    return 1 if problems else 0
+
+
+def shard(spec):
+    """ALONE's commands, or those of shard K of N of the rest: longest first, each into the shard with the fewest seconds so far."""
+    if spec == "alone":
+        return [command for command, _ in TESTS if command in ALONE]
+    index, count = (int(part) for part in spec.split("/"))
+    if not 1 <= index <= count:
+        sys.exit(f"ci_tests: shard {spec} is not K/N with 1 <= K <= N")
+    loads = [[0, []] for _ in range(count)]
+    for command, seconds in sorted((test for test in TESTS if test[0] not in ALONE), key=lambda test: -test[1]):
+        emptiest = min(loads, key=lambda load: load[0])
+        emptiest[0] += seconds
+        emptiest[1].append(command)
+    return loads[index - 1][1]
+
+
+def main(argv):
+    if argv[:1] == ["check"]:
+        return check()
+    if argv[:1] == ["list"]:
+        print("\n".join(shard(argv[1]) if len(argv) > 1 else [command for command, _ in TESTS]))
+        return 0
+    if argv[:1] == ["run"] and len(argv) == 2:
+        return ci_par.run(with_builds(shard(argv[1])), 1, 600)
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

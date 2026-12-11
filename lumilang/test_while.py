@@ -661,7 +661,7 @@ def check_fill_opaque(run, colours):
 
 
 def check_grey(show):
-    sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
+    sys.path.insert(0, str(ROOT / "host" / "render"))
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
     exe = clock_faces_render_binary(ROOT, f"{W}x{H}")
     tmp = Path(tempfile.mkdtemp())

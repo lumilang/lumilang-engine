@@ -48,7 +48,7 @@
 #include "lumilazy.h"
 #include "luminode.h"   /* luminode_heap_free, LUMINODE_HEAP_RESERVE: --heap */
 #include "lumilang_port_host.h"   /* lumilang_cache_psram: --psram-free */
-#include "../../panel/test/lvglcmp/cmp_heap.h"   /* LumiLang's own heap, counted: --heap */
+#include "../../host/cmp_heap.h"   /* LumiLang's own heap, counted: --heap */
 #include "png_write.h"
 #include "fb_format.h"
 #include "dither.h"

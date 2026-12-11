@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402
 
 BIN = Path(os.environ.get("LUMILANG_RENDER_HARNESS", HERE / "render_harness" / "build" / "render_harness"))
-CORPUS = ROOT / "research" / "lumilang-hardening-2026-10" / "corpus"
+CORPUS = ROOT / "lumilang" / "fixtures" / "hostile"   # two cases of the 2026-10 hardening corpus
 SANITIZER = ("ERROR: AddressSanitizer", "runtime error:", "ERROR: LeakSanitizer")
 fails = []
 
