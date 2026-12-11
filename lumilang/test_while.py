@@ -26,12 +26,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import pick, read  # noqa: E402
 
 W, H = 320, 240

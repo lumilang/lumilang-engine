@@ -18,7 +18,7 @@ from _common import main
 from _house import tidy
 from _values import Pick, pick  # noqa: E402
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).absolute().parents[1]))
 from theme import apca, unhex  # noqa: E402  lumilang/theme.py: the model lumilang-lsp's grading mirrors
 
 ENERGY = {
@@ -43,7 +43,7 @@ HOUSE = {**ENERGY["typical"], **HEAT["typical"], "view": 0}
 def _named(gen_file, build, ground):
     """The document under its example's name, whatever id its painter gave it, its text legible and its
     one-node classes inlined."""
-    name = Path(gen_file).resolve().parent.name
+    name = Path(gen_file).absolute().parent.name
     return name, lambda: tidy(legible({**build(), "id": name}, ground or {}))
 
 
@@ -84,7 +84,7 @@ def excavator(gen_file, build, ground=None):
 # the hex they render as in the default theme, and text over the painting gets a plate of the paint behind it
 # (GROUND, sampled from the renders). Each colour is then moved toward black or white until it reads.
 
-_TOKENS = Path(__file__).resolve().parents[2] / "lumilang-tools" / "packages" / "lumilang-lsp" / "tokens.js"
+_TOKENS = Path(__file__).absolute().parents[2] / "lumilang-tools" / "packages" / "lumilang-lsp" / "tokens.js"
 _TOK = json.loads(_TOKENS.read_text().split("export default", 1)[1].strip().rstrip(";"))
 _DEFAULT = _TOK["themes"][_TOK["default"]["direction"]][_TOK["default"]["mode"]]
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")

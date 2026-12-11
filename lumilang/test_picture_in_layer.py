@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 HARNESS = ROOT / "lumilang" / "render_harness" / "build" / "render_harness"
 BLENDER = "lv_draw_sw_blend_image_to_argb8888"
 

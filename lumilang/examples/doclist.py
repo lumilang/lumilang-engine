@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 from check_examples import ROOT, chosen, example_dirs, moved, scope_parser, shared_moved  # noqa: E402
 
 # Fixtures that are wrong on purpose, and drafts. Joined, so ci_changes does not read them as an input of the OS job.

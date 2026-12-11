@@ -22,7 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 EXAMPLES = HERE.parent
 ROOT = EXAMPLES.parent.parent
 sys.path.insert(0, str(EXAMPLES))

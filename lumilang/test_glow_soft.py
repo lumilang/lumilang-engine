@@ -27,7 +27,7 @@ import subprocess
 import sys
 import tempfile
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 sys.path.insert(0, str(HERE.parent / "plugin" / "host" / "render"))
 from render_test_util import png_rgb  # noqa: E402

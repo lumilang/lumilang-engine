@@ -17,7 +17,7 @@ fixed-pixel window does not fit one.
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main  # noqa: E402
 
 from blind_state import N, WINDOW_H, bottom_expr, state_for, top_expr  # noqa: E402

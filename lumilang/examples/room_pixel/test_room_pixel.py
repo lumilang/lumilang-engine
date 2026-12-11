@@ -6,7 +6,7 @@ from json import loads
 from pathlib import Path
 from sys import path
 
-PIXEL = Path(__file__).resolve().parent
+PIXEL = Path(__file__).absolute().parent
 path[:0] = [str(PIXEL), str(PIXEL.parent), str(PIXEL.parents[1])]
 from _roomcheck import ha, main  # noqa: E402
 from displaysim import read_png  # noqa: E402

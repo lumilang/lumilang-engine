@@ -21,7 +21,7 @@ from pathlib import Path
 
 from _gen import emit, report
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 DATA = json.loads((HERE.parent / "lumilang-tools/packages/lumilangcheck" / "route.json").read_text())
 
 SIDES = ("n", "e", "s", "w")

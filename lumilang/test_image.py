@@ -31,7 +31,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
 from render_test_util import differing_pixels, png_rgb as png_rgb_of, render_binary  # noqa: E402

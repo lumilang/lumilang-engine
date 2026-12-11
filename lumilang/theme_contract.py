@@ -21,7 +21,7 @@ import sys
 
 import theme as T
 
-ROOT = Path(T.__file__).resolve().parent.parent
+ROOT = Path(T.__file__).absolute().parent.parent
 CONTRACT = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "theme-contract.json"
 SPEC = ROOT / "lumilang" / "SPEC.md"
 MAIN = ROOT / "lumilang" / "engine"

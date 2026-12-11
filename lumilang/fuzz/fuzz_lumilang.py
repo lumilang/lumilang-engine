@@ -60,13 +60,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT / "lumilang" / "render_harness"))
 sys.path.insert(0, str(ROOT / "lumilang"))
 import mkdict  # noqa: E402
 import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host/harness.py once
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 harness = rh.harness
 
 TARGETS = ("doc", "state", "seq", "image", "scene3d", "expr", "perf", "estimate")

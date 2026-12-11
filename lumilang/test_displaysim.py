@@ -32,7 +32,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 sys.path.insert(0, str(ROOT / "lumilang"))
 import theme as T                                          # noqa: E402
 import displaysim as D                                     # noqa: E402

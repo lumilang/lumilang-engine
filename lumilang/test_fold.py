@@ -14,9 +14,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 import test_shapes as ts  # noqa: E402  (its render(), check() and BIN are this file's too)
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc, read  # noqa: E402
 
 # (source, value): the value the twin reads from state, exact in binary so both draw the same pixel

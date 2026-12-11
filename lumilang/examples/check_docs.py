@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 from _common import _served  # noqa: E402
 from check_examples import ROOT, lumilangcheck_server, scope_parser  # noqa: E402
 from doclist import documents  # noqa: E402

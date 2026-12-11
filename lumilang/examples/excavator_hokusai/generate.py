@@ -6,9 +6,9 @@ handle at its joint; the readings and the example's name come from _art.py.
 """
 import math
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-sys.path.append(dirname(dirname(realpath(__file__))))
+sys.path.append(dirname(dirname(abspath(__file__))))
 import _art  # noqa: E402
 from _values import Pick, calc, pick, read  # noqa: E402
 

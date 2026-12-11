@@ -14,7 +14,7 @@ that relights only the cells that changed (UI-59).
 from pathlib import Path
 import sys
 
-EXAMPLES = Path(__file__).resolve().parents[1]
+EXAMPLES = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import knob_drag, main  # noqa: E402
 from _meter import vu_meter  # noqa: E402

@@ -8,7 +8,7 @@ a 480x320 panel and written in percent of the plan box, so the picture and the t
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent))
 import _common  # noqa: E402
 from _values import calc, pick, read  # noqa: E402

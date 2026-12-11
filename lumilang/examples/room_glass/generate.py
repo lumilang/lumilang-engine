@@ -11,7 +11,7 @@ import base64
 import pathlib
 import sys
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.append(str(pathlib.Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _room  # noqa: E402
 from _room import BRIGHTNESS, CEILING, DAYLIGHT, FINGER, LAMP, ON, POSITION, TV, VERB, canvas, lit  # noqa: E402

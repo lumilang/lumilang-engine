@@ -26,7 +26,7 @@ import tempfile
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 CASES = HERE / "test_template_break"
 HARNESS = HERE / "render_harness"
 ARMS = {"templates": HARNESS / "build" / "render_harness", "expanded": HARNESS / "build" / "render_harness-templates0"}

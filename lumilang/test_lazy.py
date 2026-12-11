@@ -18,7 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 EX = HERE / "examples"

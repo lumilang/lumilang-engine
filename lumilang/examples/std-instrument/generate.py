@@ -7,7 +7,7 @@ APCA Lc 60 on the dial (#ff6a2b and #8b9097 read 47 and 42); the two render iden
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main, tidy  # noqa: E402
 from _values import calc, pick, read  # noqa: E402
 

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import labelcheck
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 SIZES = ("480x480", "320x240")
 INK = {"color": "#f0f0f0", "font": "title"}
 SHADES = (0x20, 0x50, 0x80, 0xb0, 0xe0)   # the grey ramp of body text on white

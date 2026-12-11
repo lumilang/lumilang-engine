@@ -5,9 +5,9 @@ import json
 import math
 import random
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-sys.path.append(dirname(dirname(realpath(__file__))))
+sys.path.append(dirname(dirname(abspath(__file__))))
 import _art  # noqa: E402
 from _engine import *  # noqa: E402, F403 - the painter's kit, star-imported as the painter wrote it
 from _values import calc, pick, read  # noqa: E402

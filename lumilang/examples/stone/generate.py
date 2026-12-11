@@ -13,7 +13,7 @@ import pathlib
 import re
 import sys
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.append(str(pathlib.Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _stone  # noqa: E402
 import _stone_ui  # noqa: E402

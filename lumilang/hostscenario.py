@@ -18,7 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HARNESS = Path(os.environ.get("LUMILANG_RENDER_HARNESS", Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"))
+HARNESS = Path(os.environ.get("LUMILANG_RENDER_HARNESS", Path(__file__).absolute().parent / "render_harness" / "build" / "render_harness"))
 
 
 class Frame:

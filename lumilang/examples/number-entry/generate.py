@@ -7,7 +7,7 @@ Enter reports a number inside min..max; outside it the range turns red and nothi
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent))
 from _common import example_module, main  # noqa: E402
 

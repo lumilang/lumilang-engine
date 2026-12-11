@@ -6,4 +6,4 @@ import sys
 from pathlib import Path
 
 sys.exit(subprocess.run(["node", "--no-warnings", "test_lumiexpr.mjs"],
-                        cwd=Path(__file__).resolve().parent).returncode)
+                        cwd=Path(__file__).absolute().parent).returncode)

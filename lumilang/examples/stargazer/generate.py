@@ -21,7 +21,7 @@ Text sits within the inscribed square of the round panel (TOUCH.md 13). No contr
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE.parent))
 import _common  # noqa: E402
 import _recipes  # noqa: E402

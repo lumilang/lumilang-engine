@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 SCHEMA = json.loads((HERE.parent / "lumilang-tools/packages/lumilangcheck/lumilang.schema.json").read_text())
 PANEL = HERE / "engine"
 sys.path.insert(0, str(HERE))

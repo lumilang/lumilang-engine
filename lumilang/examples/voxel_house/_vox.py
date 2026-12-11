@@ -6,7 +6,7 @@ face ("l", left, lit). The sun is at the upper left (-x side): shadows fall to +
 Screen coordinates are px on the 480x320 base board, emitted as percent of the scene."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[3] / "tools"))
 from lumilangvalues import pick, read  # noqa: E402
 
 W, H = 480.0, 320.0

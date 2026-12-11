@@ -10,10 +10,10 @@ from pathlib import Path
 from generate import BANDS, BOARDS, CARD, INK, LIT, PAGE, Case, page
 from runner import node_box
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "tools"))
 from lumilangvalues import Val, calc, pick, read  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 LUMILANG = HERE.parent
 PLANES = HERE / "kernel_planes.c"
 BOARD = "rect320"

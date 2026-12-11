@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 sys.path[:0] = [str(HERE.parent / "plugin" / "host"), str(HERE / "examples")]
 import harness                                                  # noqa: E402
 from _common import _served                                     # noqa: E402

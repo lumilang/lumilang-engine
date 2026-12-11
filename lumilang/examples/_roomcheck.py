@@ -10,7 +10,7 @@ from json import dumps, loads
 from pathlib import Path
 from subprocess import PIPE, run
 
-LUMILANG = Path(__file__).resolve().parents[1]
+LUMILANG = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(LUMILANG.parent / "tools" / "lumilangdump"))
 import test_ha_dump as ha  # noqa: E402
 

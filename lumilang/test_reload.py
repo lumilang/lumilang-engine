@@ -28,7 +28,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 LEAK_CHECKED_BINARY = BIN.with_name("render_harness-san")
 EX = HERE / "examples"

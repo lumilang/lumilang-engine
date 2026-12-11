@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from _values import calc, read  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent
 
 # The clock's one input: the instance's three bindings. The globals work (g.time.*) replaces

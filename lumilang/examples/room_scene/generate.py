@@ -11,7 +11,7 @@ keys, verbs, sample states) is _room.py's, shared with the other room examples.
 import pathlib
 import sys
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.append(str(pathlib.Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _room  # noqa: E402
 from _scenery import line, poly, rect  # noqa: E402

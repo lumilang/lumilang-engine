@@ -19,10 +19,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent.parent))
 from displaysim import read_png  # noqa: E402
 
-PNG = Path(__file__).resolve().parent / "espresso-480.png"
+PNG = Path(__file__).absolute().parent / "espresso-480.png"
 
 # Not 0: a border pixel next to the fill legitimately picks up a little of
 # it from ordinary sequential compositing (border then fill, both at the

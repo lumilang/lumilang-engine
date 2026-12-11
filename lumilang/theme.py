@@ -47,7 +47,7 @@ import struct
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 DATA = json.loads((HERE / "theme.json").read_text())
 
 MODES = ("dark", "light", "night")

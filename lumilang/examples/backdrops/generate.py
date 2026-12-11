@@ -14,12 +14,12 @@ import pathlib
 import re
 import sys
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.append(str(pathlib.Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _surfaces  # noqa: E402
 from _values import pick, read  # noqa: E402
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+ROOT = pathlib.Path(__file__).absolute().parents[3]
 STATE = {"living": "21.5°", "kitchen": "19.0°", "signal": 72, "signal_txt": "72%", "pump_on": 1, "heater_on": 0}
 DANGER_STATE = {**STATE, "signal": 9, "signal_txt": "9%"}
 
@@ -208,7 +208,7 @@ def check_rules():
     """The library's rules, held on every document: tokens only, one cache box, hue only as a wash, a row in the guide
     and the notes."""
     guide = (ROOT / "lumilang" / "BACKDROPS.md").read_text()
-    notes = (pathlib.Path(__file__).resolve().parent / "NOTES.md").read_text()
+    notes = (pathlib.Path(__file__).absolute().parent / "NOTES.md").read_text()
     for name in (*RECIPES, *BUILT):
         doc = build(name)
         text = json.dumps(doc)

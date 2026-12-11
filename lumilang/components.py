@@ -25,7 +25,7 @@ parse time - a component call happens in the generator script that builds a
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
 from lumilangvalues import calc  # noqa: E402
 
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from check_examples import _class_uses, _refs
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = Path(__file__).absolute().parent.parent.parent
 # FMT-5: lumilangcheck resolves a document's `use` against lumilang/lib/, once it exists.
 # Which keys each node kind reads (FMT-24), the table lumilangcheck's kind-key holds a document to.
 sys.path.insert(0, str(ROOT / "tools"))
@@ -220,7 +220,7 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, 
     the document (<dir>.lumi.json) and the state file beside it.
     `over_budget` is `{stem: (doc, state)}`: documents past the device's
     budget on purpose, held to a refusal on the budget alone."""
-    here = Path(gen_file).resolve().parent
+    here = Path(gen_file).absolute().parent
     ap = argparse.ArgumentParser(description=f"generate {here.name}.lumi.json")
     ap.add_argument("--check", action="store_true",
                     help="diff against the committed file and validate it "
@@ -250,7 +250,7 @@ def example_module(name):
     """Another example's generate.py, loaded as a module, so examples share a helper instead of a copy."""
     import importlib.util
     location = importlib.util.spec_from_file_location(name.replace("-", "_") + "_generate",
-                                                      Path(__file__).resolve().parent / name / "generate.py")
+                                                      Path(__file__).absolute().parent / name / "generate.py")
     module = importlib.util.module_from_spec(location)
     location.loader.exec_module(module)
     return module

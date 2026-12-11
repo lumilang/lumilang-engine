@@ -34,8 +34,8 @@ import pixelrun
 from pixelrun import FAILS, fail, sendable
 from displaysim import read_png
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).absolute().parent))
 from lumilangvalues import calc, read  # noqa: E402
 import libdoc  # noqa: E402
 
@@ -473,7 +473,7 @@ POINT_CAP_STATED = (
 
 def point_cap_statements():
     """The point cap as each of its five homes states it, by path; a home that no longer states it fails the test."""
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).absolute().parents[1]
     stated = {}
     for path, pattern in POINT_CAP_STATED:
         found = re.search(pattern, (root / path).read_text(), re.MULTILINE)

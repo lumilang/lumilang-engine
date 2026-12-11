@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 PANEL = HERE / "engine"
 sys.path.insert(0, str(HERE))
 import route as R  # noqa: E402

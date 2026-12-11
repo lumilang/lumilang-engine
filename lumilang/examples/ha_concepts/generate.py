@@ -16,7 +16,7 @@ import math
 import pathlib
 import sys
 
-HERE = pathlib.Path(__file__).resolve().parent
+HERE = pathlib.Path(__file__).absolute().parent
 sys.path.append(str(HERE.parent))
 sys.path.append(str(HERE.parent.parent))
 import _common  # noqa: E402

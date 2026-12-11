@@ -15,7 +15,7 @@ from pathlib import Path
 
 import hostscenario
 
-DOCUMENT = json.loads((Path(__file__).resolve().parent / "examples" / "text-entry" / "text-entry.lumi.json").read_text())
+DOCUMENT = json.loads((Path(__file__).absolute().parent / "examples" / "text-entry" / "text-entry.lumi.json").read_text())
 STATE = {"ssid": "Workshop", "status": "Not connected"}
 LETTERS = {**{letter: (22 + 48 * index, 269) for index, letter in enumerate("qwertyuiop")},
            **{letter: (48 + 48 * index, 329) for index, letter in enumerate("asdfghjkl")},

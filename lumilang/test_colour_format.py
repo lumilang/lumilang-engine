@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).absolute().parent.parent
 sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
 from render_test_util import png_rgb, render_binary, render_raw  # noqa: E402
 

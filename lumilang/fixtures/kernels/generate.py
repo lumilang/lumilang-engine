@@ -17,7 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).absolute().parent
 FORMAT = HERE.parents[2] / "node_modules" / ".bin" / "lumilang-format"
 
 GROUND = "#101820"

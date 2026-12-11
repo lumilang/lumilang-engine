@@ -9,7 +9,7 @@ A round panel keeps two beds, drawn closer, as targets; the lamp goes.
 import pathlib
 import sys
 
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.append(str(pathlib.Path(__file__).absolute().parent.parent))
 import _common  # noqa: E402
 import _room  # noqa: E402
 import _scenery as sc  # noqa: E402

@@ -11,7 +11,7 @@ import math
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import main  # noqa: E402
 from check_examples import _class_uses, _keys, _nodes, _refs  # noqa: E402
 from _values import calc, pick, read  # noqa: E402

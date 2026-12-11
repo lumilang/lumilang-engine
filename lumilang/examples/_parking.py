@@ -28,7 +28,7 @@ def painted(doc):
 
 def parking(generator_file, build_doc):
     """_common.main() with the stop reading as the example's own state and a state file per other zone."""
-    name = Path(generator_file).resolve().parent.name
+    name = Path(generator_file).absolute().parent.name
     others = {f"{name}-{zone}.state.json": {"d": distance} for zone, distance in ZONES.items() if zone != "stop"}
     return main(generator_file, lambda: painted(build_doc()), {"d": ZONES["stop"]}, extra=others)
 

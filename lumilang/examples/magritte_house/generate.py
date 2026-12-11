@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate magritte_house.lumi.json - Magritte: a night street under a day sky, floating bowler hats."""
 import sys
-from os.path import dirname, realpath
+from os.path import abspath, dirname
 
-sys.path.append(dirname(dirname(realpath(__file__))))
+sys.path.append(dirname(dirname(abspath(__file__))))
 import _art  # noqa: E402
 from _values import Pick, calc, pick, read  # noqa: E402
 
