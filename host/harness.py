@@ -10,7 +10,6 @@ LVGL comes from $LVGL_DIR when set, else host/deps/lvgl.json's pin through tools
 import concurrent.futures
 import functools
 import hashlib
-import json
 import os
 import re
 import subprocess
