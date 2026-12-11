@@ -2,7 +2,7 @@
 
 ## need
 
-On 2026-09-30 the owner decided that animation steps every 150 ms or slower, never per frame. Today's cost, read from the branches: energy_house's four flow links cost 6.5 % of a 160 MHz core stepping at 150 ms and would cost 20.1 % reading `tick` every frame; room_iso costs 0.16 % at rest and 33 % while its blind moves every frame, because the polygons behind the window are filled again with it. None of those figures is in `benchmarks/`: they are "What it costs" snapshots in the branches' NOTES.md, without MEASURING.md's premise fields. No check refuses a per-frame expression; BUDGET rule 3 says "Not checked." The outcome: a number a card can carry, and a refusal a model hits before a board does.
+The owner decided that animation steps every 150 ms or slower, never per frame. Today's cost, read from the branches: energy_house's four flow links cost 6.5 % of a 160 MHz core stepping at 150 ms and would cost 20.1 % reading `tick` every frame; room_iso costs 0.16 % at rest and 33 % while its blind moves every frame, because the polygons behind the window are filled again with it. None of those figures is in `benchmarks/`: they are "What it costs" snapshots in the branches' NOTES.md, without MEASURING.md's premise fields. No check refuses a per-frame expression; BUDGET rule 3 says "Not checked." The outcome: a number a card can carry, and a refusal a model hits before a board does.
 
 ## accepts
 

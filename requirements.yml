@@ -171,15 +171,6 @@ requirements:
     depends_on: [UI-11]
     text: requirements/UI-45.md
 
-  - id: UI-47
-    title: N sibling nodes may be generated from one template, with per-item computed properties
-    status: obsolete
-    kind: constraint
-    projects: [lumilang, panel]
-    depends_on: [UI-41, UI-44]
-    superseded_by: UI-51
-    text: requirements/UI-47.md
-
   - id: UI-48
     title: A box may clip its own line-children's fill to its rounded radius, antialiased, without LV_STYLE_CLIP_CORNER's per-redraw layer
     status: done
@@ -339,14 +330,6 @@ requirements:
     depends_on: [UI-122]
     issue: 3006
     text: requirements/UI-123.md
-
-  - id: UI-126
-    title: An object's style lookup walks its style list only for a property set within a group of four, at no cost per object
-    status: obsolete
-    kind: capability
-    projects: [lumilang, panel]
-    depends_on: [UI-92, MEA-3, REG-7, MEA-1]
-    text: requirements/UI-126.md
 
   - id: UI-128
     title: A label inside a shapes group is drawn by the group, not by a label widget
