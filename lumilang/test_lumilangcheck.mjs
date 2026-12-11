@@ -35,8 +35,8 @@ function corpus() {
     const p = `${HERE}/examples/${name}/${name}.lumi.json`;
     if (fs.existsSync(p)) out.push([p, {}]);
   }
-  const plugins = `${ROOT}/plugin/plugins`;
-  for (const dir of fs.readdirSync(plugins).sort()) {
+  const plugins = `${ROOT}/plugin/plugins`;   // the panel firmware's plugins, where this runs inside display-fleet
+  for (const dir of fs.existsSync(plugins) ? fs.readdirSync(plugins).sort() : []) {
     const full = path.join(plugins, dir);
     if (!fs.statSync(full).isDirectory()) continue;
     for (const f of fs.readdirSync(full).sort()) if (f.endsWith(".lumi.json")) out.push([path.join(full, f), {}]);
@@ -45,7 +45,8 @@ function corpus() {
   for (const [width, height] of [[411, 731], [411, 914], [914, 411]]) {
     const panel = { ...MANIFEST.panel, w: width, h: height, dpi: 160 };
     const manifest = { ...MANIFEST, panel, classes: [width > height ? "landscape" : "portrait"] };
-    out.push([`${ROOT}/android/app/assets/launcher.lumi.json`, { manifest }]);
+    const launcher = `${ROOT}/android/app/assets/launcher.lumi.json`;
+    if (fs.existsSync(launcher)) out.push([launcher, { manifest }]);
   }
   for (const f of FIXTURES) {
     const st = f.replace(/\.lumi\.json$/, ".state.json");

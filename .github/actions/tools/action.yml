@@ -1,0 +1,27 @@
+# What a job that reads lumilang-tools needs: the node's caches, the private submodule at its pin, Node and
+# both package trees (lumilang-tools pins the packages' own dependencies; this repository consumes them by name).
+name: lumilang-tools
+description: the lumilang-tools submodule, Node and the packages
+inputs:
+  token:
+    description: a token that reads lumilang/lumilang-tools (the org secret LUMILANG_READ_TOKEN)
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/host
+    # The checkout's own token reads only this repository; the cleared extraheader keeps it off the submodule's fetch.
+    - name: The lumilang-tools submodule
+      shell: bash
+      env:
+        READ_TOKEN: ${{ inputs.token }}
+      run: |
+        [ -n "$READ_TOKEN" ] || { echo "::error::the org secret LUMILANG_READ_TOKEN is not set, so the private lumilang-tools submodule cannot be read"; exit 1; }
+        auth='!f() { echo username=x-access-token; echo "password=$READ_TOKEN"; }; f'
+        git -c credential.helper="$auth" -c http.https://github.com/.extraheader= submodule update --init --depth 1 lumilang-tools
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: The packages
+      shell: bash
+      run: npm ci --prefix lumilang-tools && npm ci

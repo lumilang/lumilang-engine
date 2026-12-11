@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-103
-"""The panel's hit-shape arithmetic is the oracle: panel/test/hit_grid.c writes lumilang/hit_golden.txt (not committed) from lumilang_hit_math.h,
+"""The panel's hit-shape arithmetic is the oracle: host/hit_grid.c writes lumilang/hit_golden.txt (not committed) from lumilang_hit_math.h,
 and uihit.py (this file) and hitshape.js (test_hit_golden.mjs, run from here) must give its answer at every point.
 
     python3 lumilang/test_hit_golden.py            # writes the git-ignored lumilang/hit_golden.txt, then holds the Python and JavaScript copies to it
@@ -26,9 +26,9 @@ def generate():
         probe = Path(directory) / "hit_grid"
         compiler = shutil.which("cc") or shutil.which("gcc") or "cc"
         result = subprocess.run([compiler, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "lumilang" / "engine"), "-I", str(ROOT / "lumilang" / "include"),
-                            str(ROOT / "panel" / "test" / "hit_grid.c"), "-o", str(probe)], capture_output=True, text=True)
+                            str(ROOT / "host" / "hit_grid.c"), "-o", str(probe)], capture_output=True, text=True)
         if result.returncode:
-            raise SystemExit("panel/test/hit_grid.c does not compile:\n" + result.stderr)
+            raise SystemExit("host/hit_grid.c does not compile:\n" + result.stderr)
         return subprocess.run([str(probe)], capture_output=True, text=True, check=True).stdout
 
 

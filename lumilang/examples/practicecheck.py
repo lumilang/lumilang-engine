@@ -136,8 +136,8 @@ def compare(found, documents, baseline):
                 failures.append(f"NEW  {document}: {rule} {count} > {allowed} baselined\n      " + "\n      ".join(texts))
             elif count < allowed:
                 failures.append(f"FIXED {document}: {rule} {count} < {allowed} baselined - lower it: practicecheck.py shrink")
-    for document in held:
-        if not (ROOT / document).exists():
+    for document in held:   # a plugin document is judged only where plugin/ sits beside the engine (display-fleet)
+        if not (ROOT / document).exists() and (ROOT / Path(document).parts[0]).is_dir():
             failures.append(f"GONE {document}: baselined, not on disk - drop its entry: practicecheck.py shrink")
     return failures
 

@@ -20,9 +20,10 @@ from _common import _served  # noqa: E402
 from check_examples import ROOT, lumilangcheck_server, scope_parser  # noqa: E402
 from doclist import documents  # noqa: E402
 
-SCREENS = "panel/main/screens/"
-sys.path.insert(0, str(ROOT / SCREENS))
-import screenpack  # noqa: E402
+SCREENS = "panel/main/screens/"   # the panel firmware's own screens, where this runs inside display-fleet
+if (ROOT / SCREENS).is_dir():
+    sys.path.insert(0, str(ROOT / SCREENS))
+    import screenpack  # noqa: E402
 
 
 def system_screen(doc, scratch):

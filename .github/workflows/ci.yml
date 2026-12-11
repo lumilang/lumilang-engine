@@ -1,0 +1,111 @@
+# LumiLang's CI: the renderer's builds and the checks that need nothing else (engine), the test files that need no
+# packages (alone), the documents (documents) and the other test files in shards (tests). The last two read the private
+# lumilang-tools submodule with the org secret LUMILANG_READ_TOKEN; without it they fail at that step, the first two still answer.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 2 * * *"   # every example and document, not only those a change touches
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same pull request or to main cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HOST_JOBS: '4'   # a runner's 4 CPUs; the node's count would overcommit them
+  npm_config_audit: 'false'
+  npm_config_fund: 'false'
+  npm_config_update_notifier: 'false'
+
+jobs:
+  engine:
+    name: engine
+    runs-on: [self-hosted, lumilang]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/host
+      # The plain and --label-check builds are the test jobs' first step.
+      - name: The renderer builds at 24- and 32-bit colour, with sanitisers, and as the minimal engine
+        run: |
+          python3 tools/ci_par.py -j 1 --timeout 600 \
+            'python3 lumilang/render_harness/build.py --depth 24' \
+            'python3 lumilang/render_harness/build.py --depth 32' \
+            'python3 lumilang/render_harness/build.py --sanitize' \
+            'python3 lumilang/render_harness/build.py --minimal'
+      - name: The engine builds alone, logs by number, and every test file has a place
+        run: |
+          python3 tools/ci_par.py -j 1 --timeout 300 \
+            'python3 tools/enginecheck.py selftest' \
+            'python3 tools/enginecheck.py check' \
+            'python3 tools/lumilanglog.py check' \
+            'python3 tools/ci_tests.py check' \
+            'python3 lumilang/fuzz/malformed.py --check' \
+            'python3 lumilang/examples/renderlock.py check'
+
+  alone:
+    name: tests without lumilang-tools
+    runs-on: [self-hosted, lumilang]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/host
+      - name: The test files that need no lumilang-tools (tools/ci_tests.py ALONE)
+        run: python3 tools/ci_tests.py run alone
+
+  documents:
+    name: documents
+    runs-on: [self-hosted, lumilang]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tools
+        with:
+          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+      # A pull request checks the documents its change can reach; main, the nightly and a dispatch check them all.
+      - name: Which documents to check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch -q --depth 1 origin "$BASE"
+            echo "SCOPE=--changed $BASE" >> "$GITHUB_ENV"
+          else
+            echo "SCOPE=--all" >> "$GITHUB_ENV"
+          fi
+      - name: Every document passes, the examples stay regenerable, and the generated tables are the schema's
+        run: |
+          python3 tools/ci_par.py -j 1 --timeout 600 \
+            'node_modules/.bin/lumilangcheck lumilang/home.lumi.json --manifest lumilang/manifest.example.json --state lumilang/state.example.json' \
+            "python3 lumilang/examples/check_docs.py $SCOPE" \
+            "python3 lumilang/examples/check_examples.py $SCOPE" \
+            "python3 lumilang/examples/practicecheck.py check $SCOPE" \
+            'node_modules/.bin/lumilang-format --check lumilang/examples/*/*.lumi.json' \
+            'python3 tools/lumilanggen.py --check' \
+            'cd lumilang && python3 theme.py check' \
+            'python3 lumilang/theme_contract.py check' \
+            'python3 lumilang/theme_js.py check' \
+            'python3 lumilang/fixtures/colour_sweep.py --check' \
+            'python3 tools/kindkeys.py selftest && python3 lumilang/render_harness/build.py --trace && python3 tools/kindkeys.py check'
+
+  tests:
+    name: tests ${{ matrix.shard }}/4
+    runs-on: [self-hosted, lumilang]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tools
+        with:
+          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+      - name: The one committed picture a test reads
+        run: git lfs pull --include=lumilang/examples/espresso/espresso-480.png
+      - name: The test files of shard ${{ matrix.shard }} (tools/ci_tests.py)
+        run: python3 tools/ci_tests.py run ${{ matrix.shard }}/4

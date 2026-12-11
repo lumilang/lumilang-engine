@@ -20,8 +20,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).absolute().parent.parent
-sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "host" / "render"))
 from render_test_util import png_rgb, render_binary, render_raw  # noqa: E402
 
 HARNESS = ROOT / "lumilang" / "render_harness" / "build" / "render_harness"

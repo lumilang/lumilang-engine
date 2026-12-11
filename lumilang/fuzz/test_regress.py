@@ -28,8 +28,6 @@ from pathlib import Path
 
 HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
-import fleetboards  # noqa: E402
 
 CASES = HERE / "regress"
 EXPECT = HERE / "regress.json"
@@ -112,6 +110,9 @@ def main():
     arguments = parser.parse_args()
     expect = json.loads(EXPECT.read_text())
     cases = sorted(CASES.glob("*.doc.json")) + sorted(CASES.glob("*.seq")) + sorted(CASES.glob("*.allocfail"))
+    if not arguments.no_boards:   # every board in boards/*.yml: display-fleet's board data, beside the engine there
+        sys.path.insert(0, str(ROOT / "tools"))
+        import fleetboards
     boards = [] if arguments.no_boards else fleetboards.profiles()
     names = [name for name, _, _ in runs(cases, boards)]
     if arguments.list:

@@ -12,7 +12,7 @@
 
 #include "lumilang.h"
 #include "lumilang_debug.h"
-#include "../../panel/test/lvglcmp/cmp_heap.h"
+#include "../../host/cmp_heap.h"
 
 const char *const cost_counter_names[COST_COUNTERS] = {
     "invalidated_pixels", "drawn_pixels", "frame_pixels_max", "frames", "work_units", "pool_built", "pool_peak",
