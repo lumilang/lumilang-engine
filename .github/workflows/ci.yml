@@ -24,7 +24,8 @@ env:
 jobs:
   engine:
     name: engine
-    runs-on: [self-hosted, lumilang]
+    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
+    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +50,7 @@ jobs:
 
   alone:
     name: tests without lumilang-tools
-    runs-on: [self-hosted, lumilang]
+    runs-on: *runner
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +60,7 @@ jobs:
 
   documents:
     name: documents
-    runs-on: [self-hosted, lumilang]
+    runs-on: *runner
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +95,7 @@ jobs:
 
   tests:
     name: tests ${{ matrix.shard }}/4
-    runs-on: [self-hosted, lumilang]
+    runs-on: *runner
     timeout-minutes: 15
     strategy:
       fail-fast: false
