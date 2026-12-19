@@ -11,7 +11,7 @@ log lives on the lab's panel claim, which outlives a reap. A sample lower than
 the one before is a new pod, counted from zero. The budget is BUDGET_CORE_HOURS,
 or LAB_CPU_BUDGET_CORE_HOURS when set; nothing is refused yet. `labctl ls`
 shows today's figure per lab; `plugc.py build` and `labhealth.py check` warn. cpu_quota() is the CPUs the
-cgroup grants, for a tool that sizes its pool (vectorframes, lumilang/fuzz/triage.py).
+cgroup grants, for a tool that sizes its pool (host/harness.py, lumilang/fuzz/triage.py).
 """
 import argparse
 import math
