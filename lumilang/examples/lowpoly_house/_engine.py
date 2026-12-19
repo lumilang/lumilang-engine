@@ -22,7 +22,7 @@ def norm(a):
     return (a[0] / l, a[1] / l, a[2] / l)
 def centroid(ps):
     n = len(ps)
-    return tuple(sum(p[i] for p in ps) / n for i in range(3))
+    return tuple(math.fsum(p[i] for p in ps) / n for i in range(3))   # fsum: sum() rounds differently before Python 3.12 (#9)
 
 def hx(c): return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 def tohex(rgb): return "#%02x%02x%02x" % tuple(max(0, min(255, int(round(v)))) for v in rgb)
