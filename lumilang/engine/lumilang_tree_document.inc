@@ -438,7 +438,7 @@ static TREE_LEAF bool tree_group_ink(shapes_t *group, const lv_area_t *within, t
     shapes_kept_box(group, &content);
     for (int area_index = 0; area_index < drawn.n; area_index++) {
         lv_area_t area = area_on_screen(&drawn.a[area_index], &content);
-        if (line_area_clip(&area, within)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &area);
+        if (line_area_clip(&area, within)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &area, AREAS_LOOSE);
     }
     return true;
 }
@@ -454,7 +454,7 @@ static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
     if (record->bound & TREE_UNBUILT) return false;
     if (tree_paints_self(at)) {
         tree_paint_area(record, tree_shape_reach(at), &in);
-        if (lv_area_intersect(&in, &in, clip)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &in);
+        if (lv_area_intersect(&in, &in, clip)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &in, AREAS_LOOSE);
         return true;
     }
     tree_area(record, &in);
@@ -504,7 +504,7 @@ static bool tree_strips_pay(const lv_area_t *from, const lv_area_t *to, int32_t 
         if (was[side] != now[side]) across[side & 1] += (uint32_t) (LV_ABS(was[side] - now[side]) + reach + 1);
     if (across[0] >= span[0] || across[1] >= span[1]) return false;   /* one axis's strips hold the joined box */
     uint32_t swept = lumim_area_px(across[0], span[1]) + lumim_area_px(span[0], across[1]);
-    return swept < lumim_area_px(span[0], span[1]) && swept < line_area_px(from) + line_area_px(to);
+    return swept < lumim_area_px(span[0], span[1]) && swept < area_px(from) + area_px(to);
 }
 
 /* How far in from an edge that moved record `at`'s own pixels follow it, `was` to `now` as drawn, where repainting

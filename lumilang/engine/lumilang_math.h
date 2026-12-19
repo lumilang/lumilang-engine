@@ -1,12 +1,13 @@
 /* Trig in degrees from one table (5.1e-5), for the value language's float kernels (UI-42) and the double a dial or a
  * look computes in; a drag's atan2 and sqrt in Q16 and its angle in degrees x 2^24. Not libm: an
  * esp32c3 has no FPU, an esp32s3 single precision only, and integers give the same bits on every target. A packed line
- * point's percent of a box, a document's decimal, libm's rounding and remainder in integers.
+ * point's percent of a box, a document's decimal, libm's rounding and remainder in integers; where a UTF-8 text is cut.
  * @req UI-42 */
 #ifndef LUMILANG_MATH_H
 #define LUMILANG_MATH_H
 #include <math.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -447,6 +448,49 @@ static const uint32_t FIXED_EXPONENT_STEPS[30] = {
     1073741827, 1073741825, 1073741825,
 };
 
+/* `power` (Q30) times 2^(2^-(k+1)) for each set bit k of the top `count` bits of `bits`: 2^x from its binary fraction,
+ * for the value language's pow and a drag's fling decay. */
+/* @cost O(count) per call; bounded: count <= 30 (FIXED_EXPONENT_STEPS) */
+LUMIM_CALL uint32_t fixed_power_of_two_steps(uint32_t power, uint32_t bits, int count)
+{
+    for (int bit = 0; bit < count; bit++)
+        if (bits >> (31 - bit) & 1u) {
+            uint32_t high, low;
+            fixed_multiply_wide(power, FIXED_EXPONENT_STEPS[bit], &high, &low);
+            power = high << 2 | low >> 30;
+        }
+    return power;
+}
+
+/* log2 of a nonzero float, its sign ignored (a zero has no leading one: the callers refuse it): the whole part returned,
+ * the top `count` of 32 bits of fraction in `fraction` by squaring the mantissa (the rest zero), for the value language's
+ * log and a drag's fling time. */
+/* @cost O(count) per call; bounded: count <= 32 */
+LUMIM_CALL int32_t fixed_log_base_two(float value, uint32_t *fraction, int count)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int32_t exponent = (int32_t) (bits >> 23 & 0xFF);
+    uint32_t mantissa = (bits & 0x7FFFFFu) | (exponent ? 0x800000u : 0);   /* a subnormal has no leading 1 */
+    int32_t top = 31 - __builtin_clz(mantissa);
+    mantissa <<= 31 - top;   /* [1, 2) in Q31 */
+    *fraction = 0;
+    for (int bit = 31; bit >= 32 - count; bit--) {
+        uint32_t high, low;
+        fixed_multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
+        if (high >> 31) mantissa = high, *fraction |= 1u << bit;
+        else mantissa = high << 1 | low >> 31;
+    }
+    return top + (exponent ? exponent : 1) - 150;
+}
+
+/* round(sqrt(value)) for `value` under 2^63, from lumilang_square_root_wide()'s floor: up where the rest passes root + 1/2. */
+LUMIM_FN inline uint32_t fixed_square_root_rounded(uint64_t value)
+{
+    uint32_t root = lumilang_square_root_wide(value);
+    return root + (value - (uint64_t) root * root > root);
+}
+
 /* ------------------------------------------------ percent of a length --- */
 /* Whether a tie rounds one pixel below half-up, as the double chain hundredths / 100.0 * length / 100.0 placed it: the
  * exact product is whole + 1/2, so the chain falls below only if hundredths / 100 rounded down (`rest` of 25 ulp) by
@@ -499,6 +543,17 @@ LUMIM_FN int fixed_sweep_shift(float value)
     memcpy(&bits, &value, sizeof bits);
     int exponent = (int) (bits >> 23 & 0xFFu), fit = 155 - exponent + !(bits & 0x7FFFFFu);   /* a power of two reaches 2^29 */
     return exponent && fit < 127 ? fit : 127;
+}
+
+/* ------------------------------------------------------------ UTF-8 --- */
+/* How many of a text's `length` bytes to keep within `room`: all of them where they fit, else `room` backed to the first
+ * byte of a character, so no sequence is cut; reads no byte past `length`. One copy for every text the engine cuts. */
+/* @cost O(room) per call; bounded: one character's continuation bytes, 3 in valid UTF-8, `room` in invalid text */
+LUMIM_CALL size_t utf8_cut_length(const char *text, size_t length, size_t room)
+{
+    if (room >= length) return length;
+    while (room && ((uint8_t) text[room] & 0xC0) == 0x80) room--;
+    return room;
 }
 
 #endif

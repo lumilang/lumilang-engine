@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "lumilang_math.h"   /* utf8_cut_length() */
+
 typedef enum {
     KEYBOARD_ENGLISH, KEYBOARD_GERMAN, KEYBOARD_FRENCH, KEYBOARD_ITALIAN, KEYBOARD_SPANISH, KEYBOARD_LANGUAGES
 } keyboard_language_t;
@@ -118,9 +120,7 @@ static inline bool keyboard_delete_last(char *text)
 {
     size_t used = strlen(text);
     if (!used) return false;
-    size_t at = used - 1;
-    while (at && ((unsigned char) text[at] & 0xC0) == 0x80) at--;
-    text[at] = '\0';
+    text[utf8_cut_length(text, used, used - 1)] = '\0';
     return true;
 }
 

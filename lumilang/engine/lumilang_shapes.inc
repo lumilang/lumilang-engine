@@ -2930,34 +2930,10 @@ static uint8_t run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, sha
 
 typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;   /* only a[0 .. n) is read: set n alone, no zero fill */
 
-static uint32_t area_px(const lv_area_t *a)
-{
-    return (uint32_t) (a->x2 - a->x1 + 1) * (uint32_t) (a->y2 - a->y1 + 1);
-}
-
-/* `r` into a list of `capacity` areas: joined where the union costs little more than the two (a quarter), or where it
- * grows least when the list is full. */
-/* @cost O(areas) per call; areas <= capacity, 8 at most (TREE_INK_AREAS) */
-LUMILANG_HOT static void areas_add(lv_area_t *areas, int *count, int capacity, const lv_area_t *r)
-{
-    int best = 0;
-    int32_t best_grow = INT32_MAX;
-    for (int k = 0; k < *count; k++) {
-        lv_area_t u = areas[k];
-        area_join(&u, r);
-        uint32_t two = area_px(&areas[k]) + area_px(r);   /* exact below 2^31 px; past it a wrapped count picks a join, which covers both anyway */
-        int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&u) - two);
-        if (grow <= sum >> 2) { areas[k] = u; return; }
-        if (grow < best_grow) { best_grow = grow; best = k; }
-    }
-    if (*count < capacity) areas[(*count)++] = *r;
-    else area_join(&areas[best], r);
-}
-
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 {
-    areas_add(d->a, &d->n, LUMILANG_SHAPES_DIRTY, r);
+    areas_add(d->a, &d->n, LUMILANG_SHAPES_DIRTY, r, AREAS_LOOSE);
 }
 
 /* A shape's area added to `d`: the list is what LVGL invalidates, in its areas. */
