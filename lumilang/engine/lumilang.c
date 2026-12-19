@@ -2078,8 +2078,8 @@ bool lumilang_display_size(int *width, int *height)
 {
     lv_display_t *display = lv_display_get_default();
     if (!display) return false;
-    *width = (int) lv_display_get_horizontal_resolution(display);
-    *height = (int) lv_display_get_vertical_resolution(display);
+    *width = (int) LUMILANG_UNPX(lv_display_get_horizontal_resolution(display));   /* a 2x display has twice the document's */
+    *height = (int) LUMILANG_UNPX(lv_display_get_vertical_resolution(display));
     return true;
 }
 
