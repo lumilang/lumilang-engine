@@ -5,4 +5,5 @@ list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../ports/esp-idf/lum
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(MINIMAL_BUILD ON)
 project(panel)   # the name the size tools read (panel.map, panel.elf)
-include(${CMAKE_CURRENT_LIST_DIR}/../../tools/ccache_namespace.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../ports/esp-idf/firmware_root.cmake)
+include(${LUMILANG_FIRMWARE_ROOT}/tools/ccache_namespace.cmake)

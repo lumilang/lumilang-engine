@@ -26,7 +26,8 @@ if(NOT lumilang_epaper)
 endif()
 
 # MaJerle/lwjson, luminode.c's stream parser, at lumilang/engine/deps/lwjson.json's pin (REG-7).
-include("${lumilang_dir}/../tools/fetchdep.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../firmware_root.cmake")
+include("${LUMILANG_FIRMWARE_ROOT}/tools/fetchdep.cmake")
 fetchdep("${LUMILANG_ENGINE_DIR}/deps/lwjson.json")
 
 idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lumilang_port_esp.c"

@@ -2,7 +2,8 @@ idf_component_register(SRCS "minimal_main.c" INCLUDE_DIRS "." PRIV_REQUIRES lvgl
                        EMBED_TXTFILES "../minimal.lumi.json" "../minimal.state.json")
 
 # The panel's LVGL wiring (panel/main/CMakeLists.txt): assert hook, patches, pool; every LUMILANG_LV_NO_ guard and capability off.
-set(lvhook "${CMAKE_CURRENT_LIST_DIR}/../../../panel/main/lvhook")
+include("${CMAKE_CURRENT_LIST_DIR}/../../ports/esp-idf/firmware_root.cmake")
+set(lvhook "${LUMILANG_FIRMWARE_ROOT}/panel/main/lvhook")
 idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
 idf_component_get_property(lvgl_dir lvgl__lvgl COMPONENT_DIR)
 idf_build_get_property(python PYTHON)
