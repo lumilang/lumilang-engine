@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(HOST / "patches"))
 import fetchdep                                             # noqa: E402
 import lvglpatch                                             # noqa: E402
+from labcpu import cpu_quota                                 # noqa: E402
 
 PANEL_MAIN = HOST   # the include root of images/icons_compiled.h, as the firmware's main/ is
 ENGINE = ROOT / "lumilang" / "engine"     # the LumiLang engine's sources (sources.cmake lists them)
@@ -152,7 +153,7 @@ def mdi_dir():
 CC = os.environ.get("HOSTCC", "cc")
 # e.g. `ccache`: the android job sets it, since its widget renders rebuild three variants from a wiped build tree each run (CI-12)
 LAUNCH = os.environ.get("CC_LAUNCHER", "").split()
-JOBS = int(os.environ.get("HOST_JOBS", os.cpu_count() or 4))
+JOBS = int(os.environ.get("HOST_JOBS", cpu_quota()))   # the container's CPUs: os.cpu_count() names the node's
 OPT = os.environ.get("HOST_OPT", "-O1")
 
 WARN = ["-Wall", "-Wextra", "-Wno-unused-parameter"]
