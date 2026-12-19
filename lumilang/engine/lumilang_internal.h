@@ -321,8 +321,7 @@ static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
          * sequence is worse than a short string. */
         unsigned len = 0;
         const char *p = luminode_span(v.d, v.h, &len);
-        size_t n = len < cap - 1 ? len : cap - 1;
-        while (n > 0 && (((unsigned char) p[n]) & 0xC0) == 0x80) n--;
+        size_t n = utf8_cut_length(p, len, cap - 1);
         memcpy(buf, p, n);
         buf[n] = '\0';
     }

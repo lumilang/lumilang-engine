@@ -141,8 +141,7 @@ static const char *value_text(const ctx_t *c, lumiv_t v, char *line, size_t capa
     }
     if (r.absent) return NULL;
     value_as_text(&x, &r);
-    size_t n = r.length < capacity ? r.length : capacity - 1;
-    while (n && n < r.length && ((uint8_t) r.chars[n] & 0xC0) == 0x80) n--;   /* a whole character */
+    size_t n = utf8_cut_length(r.chars, r.length, capacity - 1);   /* a whole character */
     if (x.cut || n < r.length) {   /* past the template's line or the caller's: said at the 1st, 2nd, 4th, ... */
         static unsigned s_cut;
         unsigned cuts = ++s_cut;

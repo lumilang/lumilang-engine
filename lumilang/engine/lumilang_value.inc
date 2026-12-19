@@ -667,11 +667,8 @@ static uint32_t value_text_tag(value_context_t *c, const char *chars, unsigned l
 /* @cost O(n) per write; n <= 160 (the line) */
 static void value_put(value_context_t *c, const char *chars, unsigned count)
 {
-    unsigned room = sizeof c->line - c->length, take = count < room ? count : room;
-    if (take < count) {
-        c->cut = 1;
-        while (take && ((uint8_t) chars[take] & 0xC0) == 0x80) take--;
-    }
+    unsigned take = (unsigned) utf8_cut_length(chars, count, sizeof c->line - c->length);
+    if (take < count) c->cut = 1;
     memmove(c->line + c->length, chars, take);   /* a part's text may lie in the line it is written to */
     c->length = (uint16_t) (c->length + take);
 }

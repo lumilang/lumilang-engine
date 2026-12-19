@@ -55,16 +55,8 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
 static lv_area_t s_line_dirty[LINE_DIRTY];
 static uint8_t s_n_line_dirty;
 
-/* The pixels of `area`, a part of the screen (lumim_area_px()). */
-static uint32_t line_area_px(const lv_area_t *area)
-{
-    return lumim_area_px((uint32_t) (area->x2 - area->x1 + 1), (uint32_t) (area->y2 - area->y1 + 1));
-}
-
-/* `a`'s part on the screen joined to the area it costs least to grow, where the join draws no more than the two apart;
- * else kept apart while there is room, else joined to the cheapest anyway. A frame's first area is kept whole and the
- * screen read only when a second is weighed against it: a part off the screen is never counted, so every count stays
- * in 32 bits. */
+/* `a`'s part on the screen into the frame's areas by AREAS_TIGHT. A frame's first area is kept whole and the screen read
+ * only when a second is weighed against it: a part off the screen is never counted, so every count stays in 32 bits. */
 /* @cost O(1) per call; bounded: LINE_DIRTY areas */
 static void line_dirty_add(const lv_area_t *a)
 {
@@ -78,16 +70,9 @@ static void line_dirty_add(const lv_area_t *a)
         s_line_dirty[0] = seen;
         return;
     }
-    int best = -1;
-    int32_t best_growth = INT32_MAX;
-    for (int i = 0; i < s_n_line_dirty; i++) {
-        lv_area_t u = s_line_dirty[i];
-        area_join(&u, &seen);
-        int32_t growth = (int32_t) (line_area_px(&u) - line_area_px(&s_line_dirty[i])) - (int32_t) line_area_px(&seen);   /* u holds both: no wrap */
-        if (growth < best_growth) { best_growth = growth; best = i; }
-    }
-    if (best >= 0 && (best_growth <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], &seen);
-    else s_line_dirty[s_n_line_dirty++] = seen;
+    int count = s_n_line_dirty;
+    areas_add(s_line_dirty, &count, LINE_DIRTY, &seen, AREAS_TIGHT);
+    s_n_line_dirty = (uint8_t) count;
 }
 
 /* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */

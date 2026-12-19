@@ -426,22 +426,6 @@ static int32_t number_scaled(float value, uint32_t scale, int shift)
     return float_bits(value) >> 31 ? -(int32_t) whole : (int32_t) whole;
 }
 
-/* round(sqrt(w)), digit by digit over two words: no division, no multiply. */
-/* @cost O(32) per call; bounded: two bits of `w` a pass */
-static uint32_t square_root_wide(uint32_t high, uint32_t low)
-{
-    uint32_t root = 0, rest_high = 0, rest_low = 0;
-    for (int pair = 31; pair >= 0; pair--) {
-        uint32_t bits = pair >= 16 ? high >> (2 * pair - 32) & 3u : low >> (2 * pair) & 3u;
-        rest_high = rest_high << 2 | rest_low >> 30, rest_low = rest_low << 2 | bits;   /* rest < 2^34 */
-        uint32_t trial_high = root >> 30, trial_low = root << 2 | 1u;   /* 4 x root + 1 */
-        bool fits = rest_high != trial_high ? rest_high > trial_high : rest_low >= trial_low;
-        if (fits) rest_high = rest_high - trial_high - (rest_low < trial_low), rest_low -= trial_low;
-        root = root << 1 | fits;
-    }
-    return root + (rest_high || rest_low > root);   /* past root + 1/2: the rest is w - root^2 */
-}
-
 /* sqrt(value), rounded once from the mantissa's own root; 0 for 0 or less. */
 static float number_square_root(float value)
 {
@@ -449,7 +433,7 @@ static float number_square_root(float value)
     int exponent;
     if (!(value > 0.0f) || !float_parts(value, &mantissa, &exponent)) return 0.0f;
     if (exponent & 1) mantissa <<= 1, exponent--;   /* an even power: the root halves it */
-    uint32_t root = square_root_wide(mantissa << 6, 0);   /* sqrt(m x 2^38): 31 or 32 bits, rounded once more below */
+    uint32_t root = fixed_square_root_rounded((uint64_t) (mantissa << 6) << 32);   /* sqrt(m x 2^38): 31 or 32 bits, rounded once more below */
     int shift = 32 - __builtin_clz(root) - 24;
     root = (root + (1u << (shift - 1))) >> shift;
     if (root >> 24) root >>= 1, shift++;
@@ -460,17 +444,10 @@ static float number_square_root(float value)
 /* @cost O(24) per call; bounded: one bit of the result a pass */
 static float number_log2(float value)
 {
-    uint32_t mantissa, fraction = 0;
-    int exponent;
-    if (!float_parts(value, &mantissa, &exponent)) return 0.0f;
-    mantissa <<= 8;   /* [1, 2) in Q31 */
-    for (int bit = 23; bit >= 0; bit--) {
-        uint32_t high, low;
-        fixed_multiply_wide(mantissa, mantissa, &high, &low);   /* [1, 4) in Q62 */
-        if (high >> 31) mantissa = high, fraction |= 1u << bit;
-        else mantissa = high << 1 | low >> 31;
-    }
-    return (float) (exponent + 23) + (float) fraction * (1.0f / 16777216.0f);
+    if ((float_bits(value) & 0x7FFFFFFFu) < 0x800000u) return 0.0f;   /* 0, or under 2^-126, as float_parts() refuses */
+    uint32_t fraction;
+    int32_t whole = fixed_log_base_two(value, &fraction, 24);
+    return (float) whole + (float) (fraction >> 8) * (1.0f / 16777216.0f);
 }
 
 /* 2^`power`: its floor as the exponent, 24 bits of its fraction by the first 24 steps of lumilang_math.h's FIXED_EXPONENT_STEPS;
@@ -482,12 +459,7 @@ static float number_power_of_two(float power)
     if (!(power > -126.0f)) return 0.0f;
     int whole = (int) power - (power < (float) (int) power);   /* floor */
     uint32_t fraction = (uint32_t) ((power - (float) whole) * 16777216.0f), result = 1u << 30;
-    for (int bit = 0; bit < 24; bit++) {
-        if (!(fraction >> (23 - bit) & 1u)) continue;
-        uint32_t high, low;
-        fixed_multiply_wide(result, FIXED_EXPONENT_STEPS[bit], &high, &low);
-        result = high << 2 | low >> 30;
-    }
+    result = fixed_power_of_two_steps(result, fraction << 8, 24);
     result = (result + 64u) >> 7;   /* Q30 to 24 bits */
     if (result >> 24) result >>= 1, whole++;
     return float_build(result, whole - 23, false);

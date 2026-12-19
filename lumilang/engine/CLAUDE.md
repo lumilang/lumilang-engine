@@ -95,7 +95,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_layout.inc` — mixed: split pending
   - lengths, the default for a side a document leaves unstated, flex, grid tracks and cells, scroll limit
   - the grid a bound value and its range keep (`bound_range_of`, `bound_value_reading`, 2^-shift of a unit)
-- `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
+- `lumilang_line_geom.inc` — a `line`'s state, points, box and projection, and the dirty-area list shapes, ink and lines share (`areas_add()`, two policies); not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: name classes, lookup, apply; not the pool or their units (`lumilang_value.inc` compiles them).
 - `lumilang_dial.inc` — a loop's wrap (a sweep on a closed loop); a scale, ticks and a needle are the std library's documents; not an arc or painting a line.
 - `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes. A radial ramp's colours are made once a draw for the roots its clip reaches (the draw's own scratch) and a horizontal ramp's four rows once a draw; both give the pixels of the plain rows, which `lumilang/test_paint_kernel.c` holds them to.

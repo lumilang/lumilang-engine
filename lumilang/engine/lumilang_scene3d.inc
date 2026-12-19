@@ -417,11 +417,7 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     char buffer[LUMILANG_TEXT_MAX];
     const char *text = node_text(context, LUMIVV_LABEL, given, buffer, sizeof buffer, NULL);
     if (!text) text = "";
-    size_t length = strlen(text);
-    if (length >= SCENE_TEXT_MAX) {
-        length = SCENE_TEXT_MAX - 1;
-        while (length && ((uint8_t) text[length] & 0xC0) == 0x80) length--;   /* a letter's first byte */
-    }
+    size_t length = utf8_cut_length(text, strlen(text), SCENE_TEXT_MAX - 1);   /* at a letter's first byte */
     memcpy(x->text, text, length);
     x->text[length] = 0;
     x->length = (uint8_t) length;

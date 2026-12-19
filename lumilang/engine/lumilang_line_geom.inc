@@ -204,13 +204,47 @@ static double line_seg_len(const line_draw_t *ld, unsigned segment, double *dx, 
     return vec_len(*dx, *dy);
 }
 
-/* `a` grown to hold `b` (lv_area_join() is LVGL-private). */
+/* `a` grown to hold `b`: LVGL's lv_area_join() where code size counts (-Os), inlined into the hot loops where speed does. */
+#ifdef __OPTIMIZE_SIZE__
+#define area_join(a, b) lv_area_join((a), (a), (b))   /* it reads each field before it writes it: the result may be an operand */
+#else
 static void area_join(lv_area_t *a, const lv_area_t *b)
 {
     a->x1 = LV_MIN(a->x1, b->x1);
     a->y1 = LV_MIN(a->y1, b->y1);
     a->x2 = LV_MAX(a->x2, b->x2);
     a->y2 = LV_MAX(a->y2, b->y2);
+}
+#endif
+
+/* The pixels of `area`, exact below 2^31: a part of the screen. */
+static uint32_t area_px(const lv_area_t *area)
+{
+    return lumim_area_px((uint32_t) (area->x2 - area->x1 + 1), (uint32_t) (area->y2 - area->y1 + 1));
+}
+
+/* How areas_add() places an area. LOOSE (a shape's or a subtree's ink): joined to the first whose union costs at most a
+ * quarter more than the two apart. TIGHT (a frame's moved lines): joined to the one it grows least where that union draws
+ * no more than the two apart. Else either keeps it apart while there is room, else joins it where it grows least. */
+typedef enum { AREAS_LOOSE, AREAS_TIGHT } areas_policy_t;
+
+/* `added` into a list of `capacity` areas by `policy`. Counts are exact below 2^31 px; past it a wrapped count picks another
+ * join, which covers both anyway. */
+/* @cost O(areas) per call; areas <= capacity, 8 at most (TREE_INK_AREAS) */
+LUMILANG_HOT static void areas_add(lv_area_t *areas, int *count, int capacity, const lv_area_t *added, areas_policy_t policy)
+{
+    int best = 0;
+    int32_t best_grow = INT32_MAX;
+    for (int area_index = 0; area_index < *count; area_index++) {
+        lv_area_t joined = areas[area_index];
+        area_join(&joined, added);
+        uint32_t two = area_px(&areas[area_index]) + area_px(added);
+        int32_t sum = (int32_t) two, grow = (int32_t) (area_px(&joined) - two);
+        if (policy == AREAS_LOOSE && grow <= sum >> 2) { areas[area_index] = joined; return; }
+        if (grow < best_grow) { best_grow = grow; best = area_index; }
+    }
+    if (*count < capacity && !(policy == AREAS_TIGHT && best_grow <= 0)) areas[(*count)++] = *added;
+    else area_join(&areas[best], added);
 }
 
 /* Whether a fill graded along `dir` is the same between `a` and `b`: none, or its axis's two edges where they were. */

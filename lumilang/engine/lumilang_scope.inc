@@ -1564,8 +1564,7 @@ static uint16_t s_value_used;
 /* @cost O(n) per text; n <= 256 (the room) */
 static const char *value_room_put(const char *s, unsigned *n)
 {
-    unsigned room = sizeof s_value_room - s_value_used, k = *n < room ? *n : room;
-    while (k && k < *n && ((uint8_t) s[k] & 0xC0) == 0x80) k--;
+    unsigned k = (unsigned) utf8_cut_length(s, *n, sizeof s_value_room - s_value_used);
     char *t = s_value_room + s_value_used;
     memcpy(t, s, k);
     s_value_used = (uint16_t) (s_value_used + k);
