@@ -142,11 +142,13 @@ const lumilang_icon_store_t lumilang_icons_ram = {
 
 /* ------------------------------------------------------- the store asked --- */
 
-static const lumilang_icon_store_t *s_icons = &lumilang_icons_ram;
+/* No ops, so no icons: the RAM store is linked only where a firmware names it. */
+static const lumilang_icon_store_t icons_none;
+static const lumilang_icon_store_t *s_icons = &icons_none;
 
 void lumilang_icons_set(const lumilang_icon_store_t *s)
 {
-    s_icons = s ? s : &lumilang_icons_ram;
+    s_icons = s ? s : &icons_none;
     luminode_pack_points = true;
 }
 
