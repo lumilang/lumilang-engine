@@ -21,8 +21,9 @@ typedef struct {
     size_t (*reclaim)(size_t need);   /* bytes freed toward `need`; asked on the UI task only */
 } lumilang_icon_store_t;
 
-/* The store lumilang asks from now on; NULL puts back lumilang's RAM store. Before the first render. */
+/* The store lumilang asks from now on; NULL, as before the first call, is none: no icons. Before the first render. */
 void lumilang_icons_set(const lumilang_icon_store_t *store);
 
-/* lumilang's own store: luminode_mem() (PSRAM where the board has it, else internal RAM above LUMINODE_HEAP_RESERVE), what no widget holds reclaimed oldest first. */
+/* lumilang's own store: luminode_mem() (PSRAM where the board has it, else internal RAM above LUMINODE_HEAP_RESERVE), what no widget holds reclaimed oldest first.
+ * Linked only where a firmware names it (pushed icons, UI-85, may). */
 extern const lumilang_icon_store_t lumilang_icons_ram;

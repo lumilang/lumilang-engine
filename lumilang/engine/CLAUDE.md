@@ -114,7 +114,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_shadow.inc` — a node's soft shadow or glow outside its box: the keys a class states, its draw beneath the node's own pixels (a box's, a line's capsule, an outline's hull), the room it asks for and its repaint; not the arithmetic (`lumilang_shadow_math.h`). `LUMILANG_SHADOW` 0 leaves it out.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_bar.inc` — a `bar` record's fill: the part of its track its value fills, clipped as lv_bar drew it; not an eased value (`lumilang_motion.inc`) or a class's gradient (`lumilang_style.inc`).
-- `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
+- `lumilang_icons.inc` — the icon store a name is asked of (none until the firmware sets one), lumilang's own RAM store, reclaim on the UI task; not the `image` node.
 - `lumilang_slider.inc` — a `slider` record's knob and the value a finger asks for; not a bound slider's finger (`lumilang_drag.inc`), a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
 - `lumilang_text.inc` — what a record's text needs beside its layout: "..." placed and cut, a run's place on its track, a label drawn clipped, a kept copy; not a text's size or box (`lumilang_tree_layout.inc`).
 - `lumilang_toggle.inc` — a `toggle` record's knob, at rest or sliding; not what a tap reports (`lumilang_tree_values.inc`) or its draw (`lumilang_tree_toggle.inc`).
