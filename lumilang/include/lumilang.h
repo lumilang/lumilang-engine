@@ -159,7 +159,7 @@ void lumilang_layer_close(const char *name);
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
 lumilang_err_t lumilang_overlay_patch(const char *state_json);
 void lumilang_overlay_close(void);
-/* The pixels a document is laid out on, the turn applied; false with no display. */
+/* The document pixels a document is laid out on (the display's over the density), the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
 /* The whole glass, every layer included, drawn again by LumiLang's next frame (the ground with no screen up): for a display
  * that kept no picture, and at boot. */
