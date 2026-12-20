@@ -29,8 +29,17 @@
 #ifndef LUMILANG_THEME_DERIVE
 #define LUMILANG_THEME_DERIVE !LUMILANG_MINIMAL /* a theme derived from direction, seed, mode and display; 0: the default theme, baked by theme.py */
 #endif
+#ifndef LUMILANG_SCROLL
+#define LUMILANG_SCROLL !LUMILANG_MINIMAL       /* `scroll`: scrollers, snapping, a throw, `on.pull`, into view, scrollbars, kept views */
+#endif
+#ifndef LUMILANG_LISTS
+#define LUMILANG_LISTS !LUMILANG_MINIMAL        /* `each`: rows bound to a list, and a list realised as it scrolls */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
+#endif
+#if LUMILANG_LISTS && !LUMILANG_SCROLL
+#error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
 #endif
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"

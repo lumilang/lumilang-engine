@@ -37,7 +37,9 @@ enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE = KIND_N
 #else
 #define KIND_BIT(kind) (1u << (kind))
 #endif
-enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
+/* Without the scroll part (LUMILANG_SCROLL) TF_SCROLL_X and TF_SCROLL_Y are 0, so what reads them drops out, and their
+ * bit marks a node that asks to scroll, whose document tree_read() refuses; with it TF_SCROLL_LEFT_OUT is 0. */
+enum { TF_SCROLL_X = LUMILANG_SCROLL ? 1 : 0, TF_SCROLL_Y = LUMILANG_SCROLL ? 2 : 0, TF_SCROLL_LEFT_OUT = LUMILANG_SCROLL ? 0 : 1, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TREE_FADES = 1, TREE_SCALES = 2 };   /* tree_t.fades */
 enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REVEALS = 8, TREE_TRANSITIONS = 16 };   /* tree_t.marks: what the walk before the build found in the document (tree_walk_document()) */
 /* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
@@ -55,7 +57,7 @@ enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REV
 #define TREE_ROW_PARKED 0x0020u
 /* On tree_node_t.bound too: a container whose rows an `each` adds (tree_add_rows()), the one record a patch asks how
  * its rows moved (tree_rows_fit()). */
-#define TREE_LIST 0x0010u
+#define TREE_LIST (LUMILANG_LISTS ? 0x0010u : 0u)   /* no list without the lists part (LUMILANG_LISTS) */
 /* On tree_node_t.bound as well: what else of the record its reader found to read the state, which a patch reads again:
  * its `hidden`, its text, its `disabled` or `checked`. */
 #define TREE_READS_HIDDEN 0x0800u
@@ -83,6 +85,10 @@ enum { TREE_BOX_PAINT = 1, TREE_BIND_IGNORED = 2, TREE_STRIP_CLAIM = 4, TREE_REV
 /* LUMILANG_OVERSCROLL 0 leaves out `overscroll: bounce`: every scroller clamps at its ends and stops at the lift. @req UI-198 */
 #ifndef LUMILANG_OVERSCROLL
 #define LUMILANG_OVERSCROLL 1
+#endif
+#if !LUMILANG_SCROLL
+#undef LUMILANG_OVERSCROLL
+#define LUMILANG_OVERSCROLL 0   /* no scroller to bounce: the scroll part is left out */
 #endif
 /* On tree_node_t.justify too: a scroller states `overscroll: bounce` (tree_bounces()), or `on.pull` (tree_pulls()). */
 #if LUMILANG_OVERSCROLL
@@ -590,6 +596,7 @@ typedef struct tree_virt {
 /* @cost O(LUMILANG_VIRT_MAX) per call; bounded: the entered tree's lists, at most 8 */
 static tree_virt_t *tree_virt_of(uint16_t at)
 {
+    if (!LUMILANG_LISTS) return NULL;   /* the part is left out */
     for (uint16_t list = 0; list < s_tree.virt_count; list++)
         if (s_tree.virt[list].record == at) return &s_tree.virt[list];
     return NULL;
