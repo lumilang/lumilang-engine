@@ -66,12 +66,20 @@ static uint8_t *s_rgb;
 static int s_w, s_h;
 static lv_color_format_t s_cf = LV_COLOR_FORMAT_NATIVE;
 
+static bool s_direct;       /* --direct: two whole-screen buffers in RENDER_MODE_DIRECT, the native format only */
+
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
 #ifdef LABEL_CHECK
     label_check_late();
 #endif
     lv_color_format_t shown = s_cf;
+    if (s_direct) {   /* the whole frame is in the buffer at the frame's last flush, the other buffer kept in step */
+        lv_area_t whole = { 0, 0, s_w - 1, s_h - 1 };
+        if (lv_display_flush_is_last(disp)) fb_flush(shown, &whole, px, s_rgb, s_w, 3);
+        lv_display_flush_ready(disp);
+        return;
+    }
     if (s_cf == LV_COLOR_FORMAT_RGB565_SWAPPED) {   /* a swapped board's bytes back in order, then drawn as any RGB565; rows are contiguous at stride align 1 */
         uint16_t *pixel = (uint16_t *) px;
         for (int32_t left = lv_area_get_size(area); left > 0; left--, pixel++) *pixel = (uint16_t) (*pixel >> 8 | *pixel << 8);
@@ -111,14 +119,14 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_rgb = calloc((size_t) w * h, 3);
     size_t bytes = fb_band_bytes(s_cf, w, s_partial ? s_band : h);
     s_buf = malloc(bytes);
-    s_buf2 = s_partial ? malloc(bytes) : NULL;
+    s_buf2 = s_partial || s_direct ? malloc(bytes) : NULL;
 
     if (s_disp) lv_display_delete(s_disp);
     s_disp = lv_display_create(w, h);
     lv_display_set_color_format(s_disp, s_cf);
     lv_display_set_flush_cb(s_disp, flush_cb);
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
-                           s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : LV_DISPLAY_RENDER_MODE_FULL);
+                           s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : s_direct ? LV_DISPLAY_RENDER_MODE_DIRECT : LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_default(s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
@@ -813,6 +821,7 @@ static void usage(void)
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
         "                      [--band LINES]  (--partial with bands LINES tall)\n"
+        "                      [--direct]  (two whole-screen buffers, RENDER_MODE_DIRECT, kept in step by LUMILANG_DIRECT_DISPLAY)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
@@ -1575,6 +1584,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
     if (!strcmp(a, "--builds"))                  { s_builds = true; return i; }
     if (!strcmp(a, "--partial"))                 { s_partial = true; return i; }
+    if (!strcmp(a, "--direct"))                  { s_direct = true; s_partial = false; return i; }
     if (!strcmp(a, "--band") && i + 1 < argc)    { s_partial = true; s_band = atoi(argv[i + 1]) > 0 ? atoi(argv[i + 1]) : 1; return i + 1; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
@@ -1669,7 +1679,11 @@ int main(int argc, char **argv)
         if (j < 0) { usage(); return 2; }
         i = j;
     }
-    if (s_cf == LV_COLOR_FORMAT_I1) s_partial = false;   /* the e-paper board draws FULL */
+    if (s_cf == LV_COLOR_FORMAT_I1) s_partial = s_direct = false;   /* the e-paper board draws FULL */
+    if (s_direct && s_cf != LV_COLOR_FORMAT_NATIVE) {
+        fprintf(stderr, "render_harness: --direct draws the native format only\n");
+        return 2;
+    }
 #if !LUMILANG_THEME_DERIVE
     if (theme_refused()) return 2;
 #endif

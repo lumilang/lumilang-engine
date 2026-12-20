@@ -1114,6 +1114,10 @@ static void tree_turned_back(unsigned refused)
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
 {
+    if (!LUMILANG_DIRECT_DISPLAY && lv_display_get_default() && tree_refr_double_direct(lv_display_get_default())) {   /* the part is left out: refused by name @req UI-208 */
+        tree_reason_once("part", "direct-display");
+        return false;
+    }
     tree_t *tree = tree_new(c->doc, layered);
     if (!tree) {
         tree_refused("memory");
