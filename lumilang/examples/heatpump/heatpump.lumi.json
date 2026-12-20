@@ -47,6 +47,7 @@
       "height": "7mm",
       "border-radius": "2mm",
       "font": "label",
+      "background-color": "surface-2",
       "when": { "regular": { "height": "8mm" }, "wide": { "height": "10mm" } }
     },
     "ctrl_primary": { "background-color": "accent", "color": "on-accent" },
