@@ -410,8 +410,10 @@ static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bo
 static const tree_bound_row_t TREE_BOUND[] = {
     { TCK_ALL, tree_bound_width },   /* rows 0 and 1: the sizes, read once at a build (tree_bound_build()) */
     { TCK_ALL, tree_bound_height },
+#if LUMILANG_IMAGES   /* the part is left out: no record is an image */
     { TCK(TK_IMAGE), tree_bound_source },
     { TCK(TK_IMAGE), tree_bound_tint },
+#endif
 };
 #define TREE_BOUND_ROWS (sizeof TREE_BOUND / sizeof TREE_BOUND[0])
 _Static_assert(TREE_BOUND_ROWS < 5, "a row is one bit of tree_node_t.bound, below TREE_LIST and the bits above it");

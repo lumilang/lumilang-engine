@@ -114,7 +114,7 @@ static void tree_fire_report(ctx_t *context, lumiv_t node, int verb, const char 
 {
     int32_t want = !((now ? now->state : state) & TST_CHECKED);
     bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
-    const tree_reading_t *reading = verb == LUMIK_CHANGE && now ? tree_reading_of((uint16_t) (now - s_tree.n)) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
+    const tree_reading_t *reading = LUMILANG_CONTROLS && verb == LUMIK_CHANGE && now ? tree_reading_of((uint16_t) (now - s_tree.n)) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
     if (reading) want = bound_whole(reading->value, reading->shift);
     double value = number_to_double(number_of_int(want));   /* FMT-30: exact under 2^24, past it rounded as a value-language number */
     lumiev_report(s_tree.doc, name, from, asks || reading ? &value : NULL);

@@ -50,6 +50,7 @@ def render(binary, document, state, out, *extra):
 REFUSED = {   # one document per part the minimal engine leaves out and refuses by name
     "shapes": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","children":[{"type":"line","points":[[0,0],[10,10]]}]}',
     "line": '{"type":"line","id":"stroke","points":[[0,0],[10,10]]}',
+    "polygon": '{"type":"polygon","id":"wedge","points":[[0,0],[100,0],[50,100]]}',
     "slider": '{"type":"slider","id":"level","value":{"$":"count","min":0,"max":10}}',
     "bar": '{"type":"bar","id":"meter","value":{"$":"count","min":0,"max":10}}',
     "arc": '{"type":"arc","id":"ring","value":{"$":"count","min":0,"max":10}}',

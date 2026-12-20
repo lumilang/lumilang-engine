@@ -12,6 +12,7 @@
 
 #include "luminode.h"
 #include "lumilang_imath.h"
+#include "lumilang_parts.h"
 #include "lumilang_json.h"
 #include "lumilang_port.h"
 
@@ -680,7 +681,7 @@ static unsigned pack_pairs(luminode_doc_t *d, uint16_t arr, bool store)
 /* Whether a number read now is a coordinate of a `points` pair that pack_points() may pack. */
 static bool in_packable_pair(const luminode_stream_t *b)
 {
-    if (!luminode_pack_points || b->depth < 3) return false;
+    if (!LUMILANG_SHAPES || !luminode_pack_points || b->depth < 3) return false;
     const frame_t *pair = &b->st[b->depth - 1], *arr = &b->st[b->depth - 2], *obj = &b->st[b->depth - 3];
     return !pair->obj && !arr->obj && arr->vkey == LUMIK_POINTS && obj->obj && obj->vkey != LUMIK_HIT;
 }
@@ -711,7 +712,7 @@ static void unpend(luminode_stream_t *b, uint16_t arr)
 static void pack_points(luminode_stream_t *b, const frame_t *f)
 {
     luminode_doc_t *d = b->doc;
-    if (!luminode_pack_points || f->obj || f->vkey != LUMIK_POINTS || !b->depth || !b->st[b->depth - 1].obj) return;
+    if (!LUMILANG_SHAPES || !luminode_pack_points || f->obj || f->vkey != LUMIK_POINTS || !b->depth || !b->st[b->depth - 1].obj) return;
     if (b->st[b->depth - 1].vkey == LUMIK_HIT) return;   /* a hit shape's points run -100 to 200 and are read as items */
     unsigned n = pack_pairs(d, f->h, false);
     if (!n) { unpend(b, f->h); return; }

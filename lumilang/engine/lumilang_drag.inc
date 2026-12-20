@@ -827,6 +827,7 @@ static bool bind_refused(ctx_t *context, lumiv_t bind, int bound_type)
 /* @cost O(parts x key) per bound number read while a drag is on; parts <= 2, key < LUMILANG_LOCAL_KEY */
 static bool drag_readout(lumiv_t binding, float value, float *snapped)
 {
+    if (!LUMILANG_DRAG) return false;   /* the part is left out */
     if (!s_drag.owner || s_drag.yielded || !s_drag.n || !state_binding(binding)) return false;
     unsigned length = 0;
     char full[LUMILANG_LOCAL_KEY];
