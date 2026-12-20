@@ -36,7 +36,7 @@ typedef enum { LUMILANG_LOG_ERROR = 1, LUMILANG_LOG_WARN, LUMILANG_LOG_INFO, LUM
 /* One line of the engine's log: `tag` names the module, `format` is printf's and `arguments` its values, the port ends the line. */
 void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, va_list arguments)
     __attribute__((format(printf, 3, 0)));
-/* lumilang_port_log() with the values given in place (lumilazy.c); `inline` keeps an unused copy, and so the port, out of a -O0 link. */
+/* LUMILANG_LOG's body; a site calling it directly skips the level gate (test_log_level.py). `inline` keeps the port out of a -O0 link. */
 static inline __attribute__((format(printf, 3, 4))) void lumilang_log_with_tag(lumilang_log_level_t level, const char *tag,
                                                                             const char *format, ...)
 {
