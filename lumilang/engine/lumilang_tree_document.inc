@@ -669,8 +669,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     s_tree_read = 0;
     bool shown = grown ? tree_rows_more(c, at, node) : tree_show_read(c, at, node);
     s_tree_depth = 0;
-#if !LUMILANG_EASE || !LUMILANG_TIMED || !LUMILANG_MATH || (LUMILANG_IMAGES && !LUMILANG_IMAGE_TRANSFORM) \
-    || (LUMILANG_SCENE3D && !SCENE3D_PARTS_KEPT)   /* not a C test: the statement alone moves tree_show()'s code on esp32s3 */
+#if !TREE_PARTS_ALL_KEPT   /* not a C test: the statement alone moves tree_show()'s code on esp32s3 */
     shown = tree_parts_kept() && shown;   /* asked whatever turned it back, as tree_build() asks */
 #endif
     if (shown && s_ease_missed) {   /* kinds: an eased value's slot is made by a build alone (gate_build()'s "ease") */
@@ -778,6 +777,9 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
     }
     if (tree_scrolls_both(r)) r->justify = (uint8_t) ((r->justify & ~TREE_SLOT_ACROSS) | (was.justify & TREE_SLOT_ACROSS));   /* the axis its slot holds */
     if (boxed) tree_repaint(c, r, node);
+#if LUMILANG_FILL && !FILL_PARTS_KEPT
+    if (s_part_left_out) return false;   /* a class it has now states a fill part the image leaves out: built again, and refused */
+#endif
     if (!tree_layout_read(c, r, node, pkind, size)) return false;
     r = &s_tree.n[at];
     bool moved = tree_box_differs(r, &was, &lay_was);
