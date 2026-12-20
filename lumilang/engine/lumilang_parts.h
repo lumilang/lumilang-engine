@@ -62,6 +62,9 @@
 #ifndef LUMILANG_MATH
 #define LUMILANG_MATH !LUMILANG_MINIMAL         /* cos, sin, tan, asin, acos, sqrt, log10, pow, atan2, hypot in a value */
 #endif
+#ifndef LUMILANG_GLOBALS
+#define LUMILANG_GLOBALS !LUMILANG_MINIMAL      /* a document's `globals`: values the host feeds (lumilang_value_set_number) */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif

@@ -69,6 +69,7 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
 REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the members after "lumilang" and "id"
     "components": '"components":{"chip":{"root":{"type":"label","text":"chip"}}},"root":{"type":"col","children":[{"type":"chip","id":"one"}]}',
     "layers": '"layers":[{"id":"sheet","anchor":"bottom","dismiss":"tap-outside","root":{"type":"col","children":[{"type":"label","text":"sheet"}]}}],"root":{"type":"col","children":[]}',
+    "globals": '"globals":{"g.time.hour":12},"root":{"type":"col","children":[{"type":"label","id":"hour","text":"{g.time.hour}"}]}',
 }
 
 
