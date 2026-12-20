@@ -5,7 +5,13 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#if LUMILANG_FOCUS
 static bool s_keys;                      /* lumilang_focus_start() ran: the board has keys */
+#else
+static const bool s_keys = false;        /* the part is left out: a board without keys (UI-208) */
+/* Keys asked for focus in a build that leaves the part out: refused, and named in the log. @req UI-208 */
+static void focus_left_out(void) { LUMILOG(W, 244, "keys refused: this build leaves out part:focus"); }
+#endif
 #define LUMILANG_RING_IDLE_MS 10000
 #define LUMILANG_HOLD_CUE_MS  300
 #define LUMILANG_EPD_SETTLE_MS 250
@@ -402,9 +408,13 @@ static void epd_hold_refresh(void)
 
 void lumilang_focus_start(bool animate, bool can_back)
 {
+#if LUMILANG_FOCUS
     s_keys = true;
     s_focus_anim = animate;
     s_can_back = can_back;
+#else
+    focus_left_out();
+#endif
 }
 
 /* @lv-obj-del NB1 lumilang_focus_group.arm: lv_obj_get_group -> lumilang_focus_group */

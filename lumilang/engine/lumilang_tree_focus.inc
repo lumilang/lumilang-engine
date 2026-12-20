@@ -19,6 +19,7 @@ static struct { tree_t *tree; uint16_t record; bool key, came; const tree_t *pag
 
 static bool tree_focus_ringed(uint16_t at)
 {
+    if (!LUMILANG_FOCUS) return false;   /* the part is left out */
     return s_tree_focus.tree == s_tree_now && s_tree_focus.record == at && s_tree_focus.key && s_ring_seen;
 }
 
@@ -112,6 +113,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 /* @cost O(classes) per record; as tree_focus_stop_node */
 static bool tree_focus_stop(ctx_t *c, uint16_t at)
 {
+    if (!LUMILANG_FOCUS) return false;   /* the part is left out */
     if (tree_repeat_stops(c, at)) return record_get_press_kind(&s_tree.n[at]) & TIN_STOP;   /* repeat: a TK_REPEAT's stops are (record, k), k-major */
     if (!tree_built(&s_tree.n[at]) || !tree_focus_stop_node(c, &s_tree.n[at]) || !tree_reached(at)) return false;   /* layers: only what the keys reach */
     record_set_press_kind(&s_tree.n[at], (uint8_t) (record_get_press_kind(&s_tree.n[at]) | TIN_STOP));

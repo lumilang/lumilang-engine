@@ -8,7 +8,7 @@ LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw 
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
 document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
 draws them, then draws the next document, draws a look's scale unscaled (LUMILANG_LOOK_SCALE), and refuses a direct
-display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. --pictures
+display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. The minimal engine refuses keys as part:focus. --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state.
 """
@@ -217,6 +217,14 @@ def shown_later_failures(full, minimal, scratch):
     return failures + (["math: the full engine refused a math call a tap showed"] if "part:math" in said[0] else [])
 
 
+def focus_failures(full, minimal, scratch):
+    """Keys the minimal engine takes, or does not refuse as part:focus; or the full engine refuses."""
+    said = {label: render(binary, DOCUMENT, STATE, scratch / f"keys-{label}.png", "--key", "next@100", "--tick", "200")[1]
+            for label, binary in (("full", full), ("minimal", minimal))}
+    failures = [] if "part:focus" in said["minimal"] else ["focus: the minimal engine took keys without refusing them as part:focus"]
+    return failures + (["focus: the full engine refused keys as part:focus"] if "part:focus" in said["full"] else [])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -229,6 +237,7 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch) + after_refusal_failures(minimal, scratch)
+        failures += focus_failures(full, minimal, scratch)
         failures += shown_later_failures(full, minimal, scratch)
         failures += theme_failures(full, minimal, scratch) if not failures else []
         failures += unscaled_failures(full, minimal, scratch)
@@ -238,7 +247,7 @@ def main():
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused")
     return 1 if failures else 0
 
 

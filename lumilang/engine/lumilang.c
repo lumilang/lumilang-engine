@@ -1876,6 +1876,9 @@ static void keys_tick(lv_timer_t *timer)
 
 bool lumilang_keys_start(lumilang_keys_read_t read)
 {
+#if !LUMILANG_FOCUS
+    return focus_left_out(), false;   /* the part is left out @req UI-208 */
+#endif
     if (!s_keys_read && !lv_timer_create(keys_tick, LV_DEF_REFR_PERIOD, NULL)) return false;   /* an input device's read period */
     s_keys_read = read;
     return true;
