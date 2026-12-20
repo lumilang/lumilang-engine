@@ -312,6 +312,7 @@ PORT = [
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
     "panel/main/lvhook/lv_pool_alloc.c",
+    "panel/main/lvhook/lv_mem_core_multi_heap.c",   # CAP-1: the pool LVGL allocates from, on ESP-IDF's multi_heap
     "plugin/host/board/host_board.c",
     "plugin/host/render/fb_format.h",   # the host renderers' flush and draw buffer, in the board's format
     "plugin/host/lv_host_pool.h",   # CAP-1: the host LVGL's pool size, as the board's sdkconfig sets the panel's
@@ -345,6 +346,11 @@ PORT_NAMES = {
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
     # lv_host_pool.h: the pool a 64-bit host brings LVGL up with, so it admits what a board admits (CAP-1).
     "LV_MEM_SIZE",
+    # lvhook/lv_mem_core_multi_heap.c: LVGL's custom allocator core (LV_STDLIB_CUSTOM) and the build options it refuses without.
+    "lv_mem_init", "lv_mem_deinit", "lv_malloc_core", "lv_realloc_core", "lv_free_core", "lv_mem_monitor_core",
+    "lv_mem_test_core", "lv_result_t", "LV_RESULT_OK", "LV_RESULT_INVALID", "LV_ASSERT_MALLOC",
+    "LV_MEM_POOL_INCLUDE", "LV_MEM_POOL_ALLOC", "LV_MEM_POOL_BYTES",
+    "LV_USE_STDLIB_MALLOC", "LV_STDLIB_CUSTOM", "LV_USE_OS", "LV_OS_NONE",
 }
 
 # 3. Host tests whose LVGL names are how they reach what a build carries, not a use of LVGL.
