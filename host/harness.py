@@ -416,7 +416,7 @@ def _pooled_config(pairs, name, pool_factor):
 # no board image does. LUMILANG_PIXEL_METER=0 in the environment builds the host without it, as a board's image is.
 PIXEL_METER_FLAGS = [] if os.environ.get("LUMILANG_PIXEL_METER") == "0" else ["-DLUMILANG_PIXEL_METER=1"]
 # The LVGL guards the firmware's build sets (LUMILANG_LV_GUARDS there), here too, with the trap that fails a run reaching one.
-LV_GUARDS = ["SHADOW", "BLUR", "TRIANGLE", "TILED_IMAGE", "FS", "CACHE_STORE", "LINE", "OBJECTS", "GRADIENT", "ARC"]
+LV_GUARDS = ["SHADOW", "BLUR", "TRIANGLE", "TILED_IMAGE", "FS", "CACHE_STORE", "LINE", "OBJECTS", "GRADIENT", "ARC", "UNREAD"]
 # @req UI-180. The capability flags (PANEL_LVGL_<FLAG>, the firmware's FLAG:GUARD pairs) a build turns off: PANEL_LVGL_<FLAG>=0
 # turns one off; the default keeps the code, as every shipped image does.
 LV_CAPABILITIES = {"BLEND_MODES": "BLEND_MODES", "PREMULTIPLIED": "PREMUL_DEST", "A8_TARGET": "A8_DEST", "RECOLOUR": "RECOLOR",
@@ -442,8 +442,8 @@ PIXEL_METER_PATCHES = (HOST / "patches" / "host" / "0020-pixel-meter.patch",) if
 
 
 def _kept_by(depth):
-    """The guards a build of LVGL leaves off: its objects for the tests of LVGL and lvglcmp's stock arm, which also draws its arcs, lines and gradients."""
-    kept = {"-DLUMILANG_LV_NO_OBJECTS=1", "-DLUMILANG_LV_NO_ARC=1"} if depth == WITH_OBJECTS else set()
+    """The guards a build of LVGL leaves off: its objects, arcs and the arms LumiLang never asks for, for the tests that drive LVGL itself."""
+    kept = {"-DLUMILANG_LV_NO_OBJECTS=1", "-DLUMILANG_LV_NO_ARC=1", "-DLUMILANG_LV_NO_UNREAD=1"} if depth == WITH_OBJECTS else set()
     if depth in ANDROID_COLOUR:
         kept.add("-DLUMILANG_LV_NO_GRADIENT=1")   # @req APP-28 the phone draws a ramp with LVGL's gradient in 8 bits (lumilang_paint.inc)
     return kept
