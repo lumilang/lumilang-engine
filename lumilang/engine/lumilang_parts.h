@@ -65,6 +65,9 @@
 #ifndef LUMILANG_GLOBALS
 #define LUMILANG_GLOBALS !LUMILANG_MINIMAL      /* a document's `globals`: values the host feeds (lumilang_value_set_number) */
 #endif
+#ifndef LUMILANG_FOCUS
+#define LUMILANG_FOCUS !LUMILANG_MINIMAL        /* keys and an encoder: focus stops, the ring, edit mode (lumilang_focus_start) */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif
