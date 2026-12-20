@@ -13,7 +13,10 @@ A third build keeps the bar, the arc and a drag without a slider, a toggle or a 
 draws a bar, an arc and an `x` drag as the full engine does, and refuses a slider and a toggle by kind and a bound arc, an
 `angle` part, a fling, a spring, a threshold and a part's ease by name (part:drag-polar, part:drag-fling, ...).
 A fourth build keeps text input, fills, shadows and the faces without their own parts (--minimal-inputs-paint): it draws a text and a pin field
-and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name. --pictures
+and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name.
+A fifth build keeps `image` without its own parts (--minimal-icons): it draws an icon at its own size and one placed by a fit of
+none as the full engine does, and refuses a link, an icon scaled to its box and one a look turns by name (part:pictures,
+part:image-transform). --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state.
 """
@@ -59,7 +62,7 @@ SUBPARTS_KEPT = ('{"type":"input","id":"name","placeholder":"Name","value":"Ada"
 
 
 def harness(variant=""):
-    """The host render harness, built: the full engine's, the minimal one's ("minimal") or the minimal one with controls ("minimal-controls")."""
+    """The host render harness, built: the full engine's, the minimal one's ("minimal") or the minimal one with controls ("minimal-controls") or icons ("minimal-icons")."""
     command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ([f"--{variant}"] if variant else [])
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
         raise Refused("the render harness did not build: " + " ".join(command))
@@ -130,6 +133,36 @@ def control_part_failures(full, controls, scratch):
             failures.append(f"{name}: the minimal engine with controls drew a document that needs a part it leaves out")
         elif f'"{name}"' not in drawn["controls"][1]:
             failures.append(f"{name}: the minimal engine with controls does not name {name}: {drawn['controls'][1].strip()[-200:]}")
+    return failures
+
+
+IMAGE_PARTS = {   # one document per part of `image` the minimal engine with icons leaves out, refused as part:<x>
+    "pictures": '{"type":"image","id":"cover","src":"https://example.com/cover.png"}',
+    "image-transform": '{"type":"image","id":"big","src":"mdi:home","width":"20mm","height":"20mm"}',
+    "turned": '{"type":"image","id":"spin","src":"mdi:home","while":[{"state":"{count > 1}","rotate":90}]}',
+}
+IMAGES_KEPT = ('{"type":"image","id":"icon","src":"mdi:home","tint":"accent"},'
+               '{"type":"image","id":"placed","src":"mdi:lightbulb","width":"20mm","height":"8mm","fit":"none"}')
+
+
+def image_part_failures(full, icons, scratch):
+    """The minimal engine with icons: an icon at its own size and one a fit of none places drawn as the full engine draws
+    them, and a document of each part of `image` it leaves out refused by name, which the full engine draws."""
+    failures = []
+    for part, nodes in dict(IMAGE_PARTS, kept=IMAGES_KEPT).items():
+        document = scratch / f"image-{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"image","root":{"type":"col","children":[' + nodes + ']}}')
+        drawn = {label: render(binary, document, STATE, scratch / f"image-{part}-{label}.png") for label, binary in (("full", full), ("icons", icons))}
+        named = "image-transform" if part == "turned" else part
+        if drawn["full"][0]:
+            failures.append(f"{part}: the full engine refuses the check's own document: {drawn['full'][1].strip()[-200:]}")
+        elif part == "kept":
+            if drawn["icons"][0] or (scratch / "image-kept-full.png").read_bytes() != (scratch / "image-kept-icons.png").read_bytes():
+                failures.append(f"images: the minimal engine with icons draws an icon other than the full engine: {drawn['icons'][1].strip()[-200:]}")
+        elif not drawn["icons"][0]:
+            failures.append(f"{part}: the minimal engine with icons drew a document that needs a part it leaves out")
+        elif f'"part:{named}"' not in drawn["icons"][1]:
+            failures.append(f"{part}: the minimal engine with icons does not name part:{named}: {drawn['icons'][1].strip()[-200:]}")
     return failures
 
 
@@ -316,7 +349,8 @@ def main():
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
     arguments = parser.parse_args()
     try:
-        full, minimal, controls, inputs_paint = harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint")
+        full, minimal, controls, inputs_paint, icons = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
+                                                       harness("minimal-icons"))
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -330,12 +364,13 @@ def main():
         failures += direct_failures(full, minimal, scratch)
         failures += sheet_failures(full, minimal, scratch)
         failures += control_part_failures(full, controls, scratch)
+        failures += image_part_failures(full, icons, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn")
     return 1 if failures else 0
 
 

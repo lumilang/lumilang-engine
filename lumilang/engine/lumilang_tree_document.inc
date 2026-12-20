@@ -669,7 +669,7 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     s_tree_read = 0;
     bool shown = grown ? tree_rows_more(c, at, node) : tree_show_read(c, at, node);
     s_tree_depth = 0;
-#if !LUMILANG_EASE || !LUMILANG_TIMED || !LUMILANG_MATH   /* not a C test: the statement alone moves tree_show()'s code on esp32s3 */
+#if !LUMILANG_EASE || !LUMILANG_TIMED || !LUMILANG_MATH || (LUMILANG_IMAGES && !LUMILANG_IMAGE_TRANSFORM)   /* not a C test: the statement alone moves tree_show()'s code on esp32s3 */
     shown = tree_parts_kept() && shown;   /* asked whatever turned it back, as tree_build() asks */
 #endif
     if (shown && s_ease_missed) {   /* kinds: an eased value's slot is made by a build alone (gate_build()'s "ease") */

@@ -51,7 +51,8 @@ static void tree_refused(const char *name)
 /* @cost O(reasons x len) per call; as tree_reason_once */
 static bool tree_parts_kept(void)
 {
-    if ((LUMILANG_EASE && LUMILANG_TIMED && LUMILANG_MATH && (!LUMILANG_TEXT_INPUT || INPUT_PARTS_KEPT) && (!LUMILANG_FILL || FILL_PARTS_KEPT))
+    if ((LUMILANG_EASE && LUMILANG_TIMED && LUMILANG_MATH && (!LUMILANG_TEXT_INPUT || INPUT_PARTS_KEPT) && (!LUMILANG_FILL || FILL_PARTS_KEPT)
+         && (!LUMILANG_IMAGES || LUMILANG_IMAGE_TRANSFORM))
         || !s_part_left_out) return true;
     tree_reason_once("part", s_part_left_out);
     s_part_left_out = NULL;

@@ -79,6 +79,22 @@ static int tree_bound_height(ctx_t *context, tree_node_t *record, lumiv_t node, 
 
 /* ---------------------------------------------------------------------------------------------------- a picture -- */
 
+/* Whether `picture` lies in laid-out image record `record` at its own size: where the build keeps the transform, or
+ * the record's fit only places it, or the box is the picture's size. A patch that brings any other is refused as
+ * part:image-transform when the document is built again (tree_parts_kept()); a frame, by lumilang_image_put(). @req UI-208 */
+static bool tree_picture_fits(const tree_node_t *record, const lv_image_dsc_t *picture)
+{
+    return LUMILANG_IMAGE_TRANSFORM || tree_fit(record) == LV_IMAGE_ALIGN_CENTER
+           || (record->w == (int32_t) picture->header.w && record->h == (int32_t) picture->header.h);
+}
+
+static bool tree_picture_unscaled(const tree_node_t *record, const lv_image_dsc_t *picture)
+{
+    if (tree_picture_fits(record, picture)) return true;
+    s_part_left_out = "image-transform";
+    return false;
+}
+
 /* A patched `src` naming a static icon fades through to it: out, the picture lands, back in; a fade in flight takes
  * the new picture as its target. False: no fade, the caller cuts. */
 /* @cost O(swaps + len + nodes x areas x areas + bytes) per call; swaps <= TREE_LOOK_SWAPS, as trig_swap_pic and tlook_swap_frame */
@@ -94,6 +110,8 @@ static bool tree_picture_swap(ctx_t *context, tree_node_t *record, const char *n
         }
         return false;
     }
+    if ((!LUMILANG_IMAGE_PICTURES && target->header.cf != LV_COLOR_FORMAT_A8) || !tree_picture_unscaled(record, target))
+        return false;   /* a part is left out: tree_picture_put() refuses it @req UI-208 */
     if (!swap) {
         if (!tree_picture_of(record) || (record->bound & TREE_BOUND_HELD) || record_get_picture(record) == target) return false;
         swap = tlook_swap_start(record);
@@ -121,7 +139,7 @@ static bool tree_icon_hold(lumilang_icon_t held)
 /* @cost O(blocks) per call; blocks <= the document's image nodes */
 static int tree_block_of(const tree_node_t *record)
 {
-    const lv_image_dsc_t *picture = tree_picture_of(record);
+    const lv_image_dsc_t *picture = LUMILANG_IMAGE_PICTURES ? tree_picture_of(record) : NULL;   /* the part is left out: no record holds a block */
     for (int at = 0; picture && at < s_tree.n_blocks; at++)
         if (&s_tree.blocks[at]->dsc == picture) return at;
     return -1;
@@ -243,6 +261,11 @@ static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, c
         return TB_REFUSED;
     }
     if (!picture) return tree_placeholder_put(context, record, node, build);
+    if (!LUMILANG_IMAGE_PICTURES && picture->header.cf != LV_COLOR_FORMAT_A8) {   /* the part is left out: only an A8 icon draws @req UI-208 */
+        if (build) tree_reason_once("part", "pictures");
+        return TB_REFUSED;
+    }
+    if (!build && !tree_picture_unscaled(record, picture)) return TB_REFUSED;
     tree_placeholder_drop(record);
     record_set_picture(record, picture);
     record->bound = (uint16_t) (held ? record->bound | TREE_BOUND_HELD : record->bound & ~TREE_BOUND_HELD);
@@ -282,6 +305,10 @@ static int tree_picture_inline(ctx_t *context, tree_node_t *record, lumiv_t node
         return tree_placeholder_put(context, record, node, build);
     }
     if (block == had) return 0;
+    if (!build && !tree_picture_unscaled(record, &block->dsc)) {
+        if (!tree_block_in(block, 0, s_tree.n_blocks)) free(block);
+        return TB_REFUSED;
+    }
     bool shared = tree_block_in(block, 0, s_tree.n_blocks);
     if (!tree_block_put(record, at, block)) {
         if (!shared) free(block);
@@ -304,12 +331,14 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
     bool remote = name && image_is_link(name, bytes);
-    if (!remote) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
+    if (!LUMILANG_IMAGE_PICTURES && (remote || (!name && lumiv_is_obj(value))))   /* the part is left out: a build refuses it, a patch builds again @req UI-208 */
+        return build ? tree_reason_once("part", "pictures"), TB_REFUSED : TB_REFUSED;
+    if (LUMILANG_IMAGE_PICTURES && !remote) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
     if (!name && lumiv_ok(value)) {
         if (lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
         kind_refused();   /* a number or a flag names no picture: the placeholder, counted (UI-142) */
     }
-    if (name && !remote) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
+    if (LUMILANG_IMAGE_PICTURES && name && !remote) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     if (remote) return reads | tree_picture_link(context, record, node, name, bytes, build);
     return reads | tree_picture_put(context, record, node, name, bytes, build);
@@ -334,6 +363,7 @@ static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block
 /* @cost O(slots + blocks) per call; as tree_slot_enter, the host asks index by index */
 bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
 {
+    if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: no link has a slot */
     image_slot_t *slot = s_slots;
     while (slot && index--) slot = slot->next;
     image_block_t *frame;
@@ -349,6 +379,7 @@ bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
 /* @cost O(slots + blocks) per frame; as tree_slot_enter */
 void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 {
+    if (!LUMILANG_IMAGE_PICTURES) return NULL;   /* the part is left out: no link has a frame */
     image_block_t *frame;
     tree_t *was;
     if (!tree_slot_enter(slot_of(slot), &was, &frame)) return NULL;
@@ -360,6 +391,7 @@ void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 /* @cost O(slots + blocks + areas x areas) per frame; as tree_slot_enter, tree_block_put and tree_invalidate */
 bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
+    if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: lumilang_image_begin() gave no frame */
     image_slot_t *entry = slot_of(slot);
     image_block_t *blk = block_of(image), *frame = NULL;
     tree_t *was = NULL;
@@ -373,6 +405,11 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
         }
         shown = same;
     } else if (image_frame_take(record ? entry : NULL, slot, blk, image, bytes)) {
+#if !LUMILANG_IMAGE_TRANSFORM   /* not a C test: the statement alone moves this function's code on esp32c3 */
+        if (!tree_picture_fits(record, &blk->dsc)) LUMILOG(W, 245, "a frame of %ux%u for a %dx%d box: this build leaves out part:image-transform",
+                                                            (unsigned) blk->dsc.header.w, (unsigned) blk->dsc.header.h, (int) record->w, (int) record->h);
+        else
+#endif
         shown = tree_block_put(record, tree_block_of(record), blk);
         if (!shown) lumilang_image_abandon(image);
     }

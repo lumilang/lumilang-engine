@@ -189,7 +189,7 @@ static const lv_image_dsc_t *image_icon(const char *want, unsigned len, lumilang
 
 void *lumilang_image_begin(size_t bytes)
 {
-    image_block_t *blk = bytes > IMAGE_HEADER ? block_new(bytes) : NULL;
+    image_block_t *blk = LUMILANG_IMAGE_PICTURES && bytes > IMAGE_HEADER ? block_new(bytes) : NULL;   /* the part is left out: no frame is taken */
     return blk ? blk->px : NULL;
 }
 

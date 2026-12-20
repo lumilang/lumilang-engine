@@ -1164,6 +1164,7 @@ static void tree_fit_scales(const tree_node_t *r, int32_t *scale_x, int32_t *sca
  * for a record no look turns or scales. */
 static const tlook_turn_t *tree_turn_of(const tree_node_t *r)
 {
+    if (!LUMILANG_IMAGE_TRANSFORM) return NULL;   /* the part is left out: no look turns a picture (tlook_turns()) */
     const tlook_t *l = r->kind == TK_IMAGE && record_get_look(r) ? s_tree.look[record_get_look(r) - 1] : NULL;
     return l && l->turns ? (const tlook_turn_t *) ((const char *) l + l->at_own) - 1 : NULL;
 }
@@ -1212,6 +1213,10 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
     lv_area_t box;
     tree_area(r, &box);
     tree_fit_scales(r, &draw->scale_x, &draw->scale_y);
+#ifdef LUMILANG_PAINT_CHECK   /* the host renders set it: a build without the part refused every picture its fit scales */
+    assert(LUMILANG_IMAGE_TRANSFORM || (draw->scale_x == LV_SCALE_NONE && draw->scale_y == LV_SCALE_NONE));
+#endif
+    if (!LUMILANG_IMAGE_TRANSFORM) draw->scale_x = draw->scale_y = LV_SCALE_NONE;   /* the part is left out @req UI-208 */
     draw->rotation = 0;
     draw->pivot = (lv_point_t) { 0, 0 };
     if (!turn || (!turn->freed && picture_align_fits(fit))) {
@@ -1248,7 +1253,7 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
 /* @cost O(1) per call; as tree_picture_place */
 static int32_t tree_fit_reach(const tree_node_t *r)
 {
-    if (r->kind != TK_IMAGE || !tree_picture_of(r)) return 0;
+    if (!LUMILANG_IMAGE_TRANSFORM || r->kind != TK_IMAGE || !tree_picture_of(r)) return 0;   /* unscaled, a picture reaches no further than its box */
     lv_draw_image_dsc_t draw;
     lv_area_t scaled;
     if (tree_turn_of(r)) {
