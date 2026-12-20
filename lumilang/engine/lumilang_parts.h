@@ -11,6 +11,18 @@
 #ifndef LUMILANG_SCENE3D
 #define LUMILANG_SCENE3D LUMILANG_SHAPES        /* a shapes group's 3D scene */
 #endif
+#ifndef LUMILANG_ROUTES
+#define LUMILANG_ROUTES LUMILANG_SHAPES         /* a line's `route`, laid around boxes; 0: refused as part:routes */
+#endif
+#ifndef LUMILANG_FLOWS
+#define LUMILANG_FLOWS LUMILANG_SHAPES          /* a line's `motion: {kind: flow}`, dots along it; 0: refused as part:flows */
+#endif
+#ifndef LUMILANG_PATHS
+#define LUMILANG_PATHS LUMILANG_SHAPES          /* a `path` in a shapes group, drawn from its `d`; 0: refused as part:paths */
+#endif
+#ifndef LUMILANG_SHAPE_TEXT
+#define LUMILANG_SHAPE_TEXT LUMILANG_SHAPES     /* a `label` in a shapes group; 0: refused as part:shape-text */
+#endif
 #ifndef LUMILANG_SCENE_TEXT
 #define LUMILANG_SCENE_TEXT LUMILANG_SCENE3D    /* a scene's `label` lying on a face (`lie`); 0: refused as part:scene-text */
 #endif
@@ -179,6 +191,7 @@
 #define FILL_PARTS_KEPT (LUMILANG_FILL_RADIAL && LUMILANG_FILL_GRAIN && LUMILANG_FILL_GLOW)
 /* Every kind of field and its pattern kept: no field names a part (input_parts_check(), tree_parts_kept()). */
 #define INPUT_PARTS_KEPT (LUMILANG_INPUT_SELECT && LUMILANG_INPUT_MULTISELECT && LUMILANG_INPUT_SEGMENTED && LUMILANG_INPUT_NUMBER && LUMILANG_INPUT_PATTERNS)
+#define SHAPE_PARTS_KEPT (LUMILANG_ROUTES && LUMILANG_FLOWS && LUMILANG_PATHS && LUMILANG_SHAPE_TEXT)
 #if LUMILANG_LISTS && !LUMILANG_SCROLL
 #error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
 #endif
@@ -187,6 +200,9 @@
 #endif
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
+#endif
+#if (LUMILANG_ROUTES || LUMILANG_FLOWS || LUMILANG_PATHS || LUMILANG_SHAPE_TEXT) && !LUMILANG_SHAPES
+#error "LUMILANG_ROUTES, LUMILANG_FLOWS, LUMILANG_PATHS and LUMILANG_SHAPE_TEXT need LUMILANG_SHAPES 1: each is a part of shapes"
 #endif
 #if (LUMILANG_SCENE_TEXT || LUMILANG_SCENE_SHADOWS || LUMILANG_SCENE_LEADS || LUMILANG_SCENE_PRESS || LUMILANG_SCENE_TURN) && !LUMILANG_SCENE3D
 #error "LUMILANG_SCENE_TEXT, _SHADOWS, _LEADS, _PRESS and _TURN need LUMILANG_SCENE3D 1: each is a part of a 3D scene"

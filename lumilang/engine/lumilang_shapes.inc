@@ -105,7 +105,7 @@ LUMIV_INLINE void record_box_take(shape_st_t *record, area16_t box)
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
 #define ST_KIND_PATH 2u   /* in a group's `kinds`: it holds a turned path, whose record shape_load() marks a path */   // namecheck: ok the record kinds share ST_KIND_TEXT's prefix
 
-static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
+static inline bool st_text(const shape_st_t *t) { return LUMILANG_SHAPE_TEXT && (t->flags & ST_TEXT) == ST_TEXT; }   /* shape_text_init() alone makes one */
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
 /* The first of a record's pairs in group_kept(), KEPT_FINE set for floats, or -1 if its points are a document node's (or it
  * is a box or a text). */
@@ -471,7 +471,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
         ld->width = LUMILANG_PX(2);
         ld->stroke = !ld->closed;
     }
-    bool path = lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH;
+    bool path = LUMILANG_PATHS && lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH;   /* with the part out, shape_init() refuses a path */
     lv_color_t fill = c->shapes->outline;   /* a path is a box record whose background is its fill: its class's fill-color */
     if (path) p->bg_opa = LV_OPA_COVER;
     c->cls_valid = false;
@@ -829,7 +829,7 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     ld->x = (line_ext_t *) &line_ext_none;
     ld->lay_w = ld->lay_h = -1;
     one->ld = ld;
-    if ((g->kinds & ST_KIND_PATH) && ld->closed && path_of(g, t->node))   /* its line is its box's corners, drawn from its path */
+    if (LUMILANG_PATHS && (g->kinds & ST_KIND_PATH) && ld->closed && path_of(g, t->node))   /* its line is its box's corners, drawn from its path */
         one->paint = (shape_paint_t) { .bg = t->l.fill, .bg_opa = LV_OPA_COVER, .opa = t->l.opa, .radius = SHAPE_PATH_RADIUS };
     return one;
 }
@@ -3205,9 +3205,9 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
         bool fresh = !frame || group->tick || !named->read;   /* a frame moved no state: only an ease or `tick` moves */
         if (fresh) binding_read(context, named, value);
-        double raw = fresh || named->ease.self || lumiv_eased(value) ? named->raw : named->v;   /* no ease: its value is what it read */
+        double raw = fresh || (LUMILANG_EASE && named->ease.self) || lumiv_eased(value) ? named->raw : named->v;   /* no ease: its value is what it read */
         double now = raw;
-        if (named->ease.self) {
+        if (LUMILANG_EASE && named->ease.self) {   /* never set without the part: shapes_eases_itself() */
             now = shapes_eased(&named->ease, lumiv_get(value, LUMIK_EASE), raw, context->tick);
         } else if (lumiv_eased(value)) {
             shapes_track(context, value, raw);
@@ -3339,7 +3339,7 @@ static bool binding_frames(const shapes_t *g)
 {
     if (g->tick) return true;
     for (uint8_t k = 0; k < g->n_bind; k++)
-        if (group_bind(g)[k].ease.self || lumiv_eased(lumiv_val(lumiv_at_scope(g->doc, group_bind(g)[k].h, g->scope)))) return true;
+        if ((LUMILANG_EASE && group_bind(g)[k].ease.self) || lumiv_eased(lumiv_val(lumiv_at_scope(g->doc, group_bind(g)[k].h, g->scope)))) return true;
     return false;
 }
 
@@ -4924,7 +4924,7 @@ static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t
 LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, const shapes_rep_t *run, uint32_t instance,
                                                             shape_t *placed, lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
 {
-    if (placed->paint.radius == SHAPE_PATH_RADIUS) {   /* a turned path's too: its line is its box's corners */
+    if (LUMILANG_PATHS && placed->paint.radius == SHAPE_PATH_RADIUS) {   /* a turned path's too: its line is its box's corners */
         held_draw(held, layer);   /* what lies under it first */
         const path_entry_t *path = path_of(group, placed->node);
         lv_area_t box = area16_on_screen(placed->box, content), reach = placed->ld ? area16_on_screen(placed->drawn, content) : box;
@@ -5615,6 +5615,7 @@ static bool line_template_apply(ctx_t *context, lumiv_t node, line_draw_t *line,
 /* @cost O(cls x keys + bytes) per text; as text_read */
 static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *group, lumiv_t node)
 {
+    if (!LUMILANG_SHAPE_TEXT) return (void) (s_part_left_out = "shape-text");   /* the part is left out @req UI-208 */
     bool reads = false, still;
     uint8_t box, paint;
     const node_reads_t *known = node_reads_find(node.h);
@@ -5730,6 +5731,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
         return;
     }
     bool path = t == LUMIVV_PATH;
+    if (path && !LUMILANG_PATHS) return (void) (s_part_left_out = "paths");   /* the part is left out @req UI-208 */
     if (path) t = path_kind(c, g, node);
     if (t != LUMIVV_BOX && t != LUMIVV_POLYGON && t != LUMIVV_LINE) {
         LUMILOG(W, 90, "a shapes group draws box, polygon, path, line, label and repeat; a child is not drawn");
@@ -5844,9 +5846,9 @@ static bool run_points_past(lumiv_t leaf)
 static bool run_leaf_kind(lumiv_t leaf, int instances)
 {
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
-    if (type == LUMIVV_LABEL) return !class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) && instances <= (int) RUN_TEXTS_MAX;
+    if (type == LUMIVV_LABEL) return LUMILANG_SHAPE_TEXT && !class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) && instances <= (int) RUN_TEXTS_MAX;
     if (type == LUMIVV_LINE || type == LUMIVV_POLYGON) return !run_points_past(leaf);
-    return type == LUMIVV_BOX || type == LUMIVV_PATH;
+    return type == LUMIVV_BOX || (LUMILANG_PATHS && type == LUMIVV_PATH);
 }
 
 /* The parts of a top-level `repeat`, its lines, polygons, boxes and labels, when each can be one template record (a

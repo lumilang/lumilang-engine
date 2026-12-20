@@ -262,6 +262,7 @@ static bool line_flow_trail_area(const flow_disc_t *trail, int32_t radius, lv_ar
 /* @cost O(dots x pts) per draw; dots <= LUMILANG_FLOW_COUNT_MAX x LUMILANG_FLOW_TRAIL, pts <= n_alloc */
 static void line_flow_draw(line_draw_t *line, lv_layer_t *layer, const lv_area_t *area, lv_opa_t opacity)
 {
+    if (!LUMILANG_FLOWS) return;   /* the part is left out: apply_flow() and s3_flow_new() refuse a flow */
     const flow_kept_t *path;
     int32_t r;
     uint8_t n;
@@ -310,7 +311,7 @@ static void flow_repaint(const line_draw_t *ld, const lv_area_t *area)
 /* @lv-obj-del FH1 line_flow_anim_exec_cb.arm: lv_obj_get_coords*2 lv_obj_invalidate lv_obj_invalidate_area -> none */
 static void line_flow_anim_exec_cb(void *var, int32_t v)
 {
-    if (!LUMILANG_SHAPES) return;   /* the part is left out */
+    if (!LUMILANG_FLOWS) return;   /* the part is left out */
     line_draw_t *ld = (line_draw_t *) var;
     uint32_t painted = ld->x->flow_painted_ms;
     ld->x->flow_phase_ms = (uint32_t) v;
@@ -350,6 +351,7 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
 /* @lv-obj-del FH1 line_flow_retime.arm: lv_obj_invalidate -> none */
 static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
 {
+    if (!LUMILANG_FLOWS) return;   /* the part is left out */
     if (loop_ms == ld->x->flow_loop_ms) return;
     _Static_assert(LUMILANG_FLOW_LOOP_MS_MIN <= 46340 && LUMILANG_FLOW_LOOP_MS_MAX <= 46340, "a phase under two loops times a loop must fit uint32");
     uint32_t phase = ld->x->flow_loop_ms ? (ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2) / ld->x->flow_loop_ms : 0;
