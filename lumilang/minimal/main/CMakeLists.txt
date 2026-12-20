@@ -12,7 +12,7 @@ target_include_directories(${lvgl_lib} PUBLIC "${lvhook}")
 if(CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)   # sdkconfig.parts-off: LVGL's default face is hearth_caption_12, the engine's one face
     target_compile_definitions(${lvgl_lib} PUBLIC "LV_FONT_DEFAULT=&hearth_caption_12" "LV_FONT_CUSTOM_DECLARE=LV_FONT_DECLARE(hearth_caption_12)")
 endif()
-# @req UI-208. LVGL's mask-rectangle task leaves with the bar (LUMILANG_CONTROLS), its picture and layer drawing with every
+# @req UI-208. LVGL's mask-rectangle task leaves with a bar's and a slider's fill (LUMILANG_BAR, LUMILANG_SLIDER), its picture and layer drawing with every
 # part that draws through them (the engine hears that guard too, and lumilang_parts.h refuses a part that needs it), and
 # its draw-buffer copy with LUMILANG_DIRECT_DISPLAY, the one caller left (patch 0039).
 set(minimal_guards SHADOW BLUR TRIANGLE TILED_IMAGE FS CACHE_STORE LINE OBJECTS GRADIENT ARC UNREAD
@@ -22,7 +22,14 @@ idf_component_get_property(lumilang_lib lumilang COMPONENT_LIB)
 if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 ")   # @req UI-208: the minimal engine keeps no log line; shipped images log at INFO
     target_compile_definitions(${lumilang_lib} PRIVATE LOG_LOCAL_LEVEL=0)
 endif()
-if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 " AND NOT minimal_parts MATCHES " LUMILANG_CONTROLS=1 ")
+# A control is kept when the build names it, or names the controls and does not leave it out (lumilang_parts.h).
+set(fill_kept FALSE)
+foreach(control BAR SLIDER)
+    if(minimal_parts MATCHES " LUMILANG_${control}=1 " OR (minimal_parts MATCHES " LUMILANG_CONTROLS=1 " AND NOT minimal_parts MATCHES " LUMILANG_${control}=0 "))
+        set(fill_kept TRUE)
+    endif()
+endforeach()
+if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 " AND NOT fill_kept)
     list(APPEND minimal_guards MASK_RECT)
     if(NOT minimal_parts MATCHES " LUMILANG_(IMAGES|LOOK_SCALE)=1 ")
         list(APPEND minimal_guards PICTURES)

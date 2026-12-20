@@ -58,6 +58,7 @@ static void drag_put_back(const char *key, const char *before)
     else if (l) local_drop(l);
 }
 enum { DRAG_KEEP, DRAG_RESTORE, DRAG_CLEAR, DRAG_SPRING, DRAG_FLING };
+#define DRAG_SWEEPS (LUMILANG_DRAG_EASE || LUMILANG_DRAG_SPRING || LUMILANG_DRAG_FLING)   /* a release that moves on after the lift */
 
 static const void *drag_owner(void) { return s_drag.owner; }
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
@@ -84,7 +85,7 @@ static void drag_state(bool on)
 /* Whether the finger is in a polar drag's centre dead zone. */
 static bool drag_in_centre(float r)
 {
-    return s_drag.n && s_drag.axis[0].kind >= DRAG_ANGLE && r < s_drag.axis[0].min_radius;
+    return LUMILANG_DRAG_POLAR && s_drag.n && s_drag.axis[0].kind >= DRAG_ANGLE && r < s_drag.axis[0].min_radius;
 }
 
 static double num_or(lumiv_t v, double d)
@@ -145,9 +146,9 @@ static void drag_key_of(lumiv_t v, char *out, size_t cap)
 static void drag_part_ends(lumiv_t part, int k)
 {
     lumiv_t rest = lumiv_get(part, LUMIK_REST), thr = lumiv_get(part, LUMIK_THRESHOLD);
-    s_drag.has_rest[k] = lumiv_is_num(rest);
+    s_drag.has_rest[k] = LUMILANG_DRAG_SPRING && lumiv_is_num(rest);
     s_drag.rest[k] = num_or(rest, 0.0);
-    if (lumiv_is_num(thr) && s_drag.thr_part < 0) {
+    if (LUMILANG_DRAG_THRESHOLD && lumiv_is_num(thr) && s_drag.thr_part < 0) {
         s_drag.thr_part = (int8_t) k;
         s_drag.threshold = lumiv_dbl(thr);
     }
@@ -160,10 +161,34 @@ static void drag_ends(lumiv_t cfg)
     s_drag.early = lumiv_is_str(start) && lumiv_vocab(start) == LUMIVV_PRESS;
     int r = lumiv_is_str(release) ? lumiv_vocab(release) : -1;
     s_drag.release = r == LUMIVV_RESTORE ? DRAG_RESTORE : r == LUMIVV_CLEAR ? DRAG_CLEAR
-                   : r == LUMIVV_SPRING ? DRAG_SPRING : r == LUMIVV_FLING ? DRAG_FLING : DRAG_KEEP;
+                   : LUMILANG_DRAG_SPRING && r == LUMIVV_SPRING ? DRAG_SPRING : LUMILANG_DRAG_FLING && r == LUMIVV_FLING ? DRAG_FLING : DRAG_KEEP;
     drag_key_of(flag, s_drag.flag, sizeof s_drag.flag);
-    drag_key_of(lumiv_get(cfg, LUMIK_PAST), s_drag.past, sizeof s_drag.past);
+    if (LUMILANG_DRAG_THRESHOLD) drag_key_of(lumiv_get(cfg, LUMIK_PAST), s_drag.past, sizeof s_drag.past);
 }
+
+#define DRAG_PARTS_KEPT (LUMILANG_DRAG_POLAR && LUMILANG_DRAG_FLING && LUMILANG_DRAG_SPRING && LUMILANG_DRAG_THRESHOLD && LUMILANG_DRAG_EASE)
+#if LUMILANG_DRAG && !DRAG_PARTS_KEPT
+/* The part of a drag this image leaves out that `node`'s drag `cfg` or its `bind` states, read as drag_config() reads them, else NULL. @req UI-208 */
+/* @cost O(parts) per drag node; four parts */
+static const char *drag_part_left_out(lumiv_t node, lumiv_t cfg)
+{
+    if (!LUMILANG_DRAG_THRESHOLD && lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_BIND), LUMIK_THRESHOLD))) return "drag-threshold";   /* a bound control's part */
+    if (!lumiv_ok(cfg)) return NULL;
+    if (!LUMILANG_DRAG_POLAR && (lumiv_ok(lumiv_get(cfg, LUMIK_ANGLE)) || lumiv_ok(lumiv_get(cfg, LUMIK_RADIUS)))) return "drag-polar";
+    lumiv_t release = lumiv_get(cfg, LUMIK_RELEASE);
+    int how = lumiv_is_str(release) ? lumiv_vocab(release) : -1;
+    if (!LUMILANG_DRAG_FLING && how == LUMIVV_FLING) return "drag-fling";
+    if (!LUMILANG_DRAG_SPRING && how == LUMIVV_SPRING) return "drag-spring";
+    if (!LUMILANG_DRAG_THRESHOLD && (lumiv_ok(lumiv_get(cfg, LUMIK_PAST)) || lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_ON), LUMIK_THRESHOLD)))) return "drag-threshold";
+    static const uint16_t AXES[] = { LUMIK_X, LUMIK_Y, LUMIK_ANGLE, LUMIK_RADIUS };
+    for (size_t axis = 0; axis < sizeof AXES / sizeof AXES[0]; axis++) {
+        lumiv_t part = lumiv_get(cfg, AXES[axis]);
+        if (!LUMILANG_DRAG_THRESHOLD && lumiv_ok(lumiv_get(part, LUMIK_THRESHOLD))) return "drag-threshold";
+        if (!LUMILANG_DRAG_EASE && lumiv_ok(lumiv_get(part, LUMIK_EASE))) return "drag-ease";
+    }
+    return NULL;
+}
+#endif
 
 /* A bound slider's part runs as the slider does, upwards; a ring's over its track. */
 /* @lv-obj-del FK1 drag_bind_track.arm: lv_obj_get_style_base_dir -> drag_bind_track */
@@ -171,7 +196,7 @@ static void drag_ends(lumiv_t cfg)
 static void drag_bind_track(drag_axis_t *axis)
 {
     axis->reverse = axis->kind == DRAG_Y;
-    if (axis->kind == DRAG_ANGLE) s_drag_hooks.ring(axis);
+    if (LUMILANG_DRAG_POLAR && axis->kind == DRAG_ANGLE) s_drag_hooks.ring(axis);
 }
 
 enum { DRAG_BIND = DRAG_RADIUS + 1 };   /* the node's `bind`, on the control's own axis */
@@ -191,8 +216,8 @@ static bool drag_config(lumiv_t node)
     /* @lv-obj-del DR1 drag_area_of: lv_obj_get_content_coords lv_obj_get_coords -> s_drag_hooks.area */
     drag_box_t box = s_drag_hooks.area();
     double w = LV_MAX(box.x2 - box.x1 + 1, 1), h = LV_MAX(box.y2 - box.y1 + 1, 1);
-    double inner, outer;
-    drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
+    double inner = 0.0, outer = 0.0;
+    if (LUMILANG_DRAG_POLAR) drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
     s_drag.n = 0;
     s_drag.parts = 0;
     s_drag.thr_part = -1;
@@ -203,7 +228,9 @@ static bool drag_config(lumiv_t node)
         if (!lumiv_is_str(set)) continue;
         drag_axis_t *a = &s_drag.axis[s_drag.n];
         /* @lv-obj-del FK1 slider_across: lv_obj_get_width lv_obj_get_height -> s_drag_hooks.bind_kind */
-        drag_axis_read(part, control ? s_drag_hooks.bind_kind() : PARTS[i].kind, w, h, a);
+        unsigned char kind = control ? s_drag_hooks.bind_kind() : PARTS[i].kind;
+        if (!LUMILANG_DRAG_POLAR && kind > DRAG_Y) continue;   /* the part is left out: its document was refused */
+        drag_axis_read(part, kind, w, h, a);
         if (control) drag_bind_track(a);
         a->min_radius = inner;
         a->max_radius = outer;
@@ -246,7 +273,7 @@ static float drag_value_at(int k, const drag_pt_t *f)
 {
     const drag_axis_t *a = &s_drag.axis[k];
     float c = f->c[a->kind], v = s_drag.run[k];
-    if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.previous[a->kind]) : drag_absolute(a, c);
+    if (!LUMILANG_DRAG_POLAR || a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.previous[a->kind]) : drag_absolute(a, c);
     float turn = drag_turn(s_drag.previous[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
                            drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
@@ -320,7 +347,7 @@ static double drag_speed(int k)
 /* @cost O(locals) per move; as drag_put_back */
 static void drag_past(bool on)
 {
-    if (!s_drag.past[0] || on == s_drag.past_on) return;
+    if (!LUMILANG_DRAG_THRESHOLD || !s_drag.past[0] || on == s_drag.past_on) return;
     s_drag.past_on = on;
     unsigned len = (unsigned) strlen(s_drag.past);
     if (!on) {
@@ -348,7 +375,7 @@ static void drag_threshold_fire(void)
 /* @cost O(locals + fp x names + groups x shapes x ptx x instr) per move; drag_past each move, drag_threshold_fire once a gesture */
 static void drag_crossing(void)
 {
-    if (s_drag.thr_part < 0) return;
+    if (!LUMILANG_DRAG_THRESHOLD || s_drag.thr_part < 0) return;
     bool past = (s_drag.v[s_drag.thr_part] - s_drag.threshold) * s_drag.thr_side >= 0.0;
     drag_past(past);
     if (!past || s_drag.crossed) return;
@@ -369,7 +396,7 @@ static void drag_track(void)
         s_drag.v[k] = v;
     }
     drag_anchor(&f);
-    drag_history();
+    if (LUMILANG_DRAG_FLING) drag_history();
     drag_crossing();
     if (!s_drag.live) return;
     if (s_drag_probe) s_drag_probe(false, false);
@@ -410,9 +437,9 @@ static void drag_part_start(int k, const ctx_t *c)
 /* @cost O(parts x locals + parts x depth x sheets) per sweep end; parts <= 2, locals = the keys the document wrote; a fling reports each part */
 static void drag_landed(void)
 {
-    for (int k = 0; k < s_drag.n && s_drag.spring_back; k++)   /* a part with a `rest` keeps it */
+    for (int k = 0; LUMILANG_DRAG_SPRING && k < s_drag.n && s_drag.spring_back; k++)   /* a part with a `rest` keeps it */
         if (!s_drag.has_rest[k]) drag_put_back(s_drag.key[k], s_drag.before[k]);
-    if (s_drag.flinging) {
+    if (LUMILANG_DRAG_FLING && s_drag.flinging) {
         const char *verb = drag_verb(drag_node(), LUMIK_DRAG_END);
         for (int k = 0; k < s_drag.n; k++) {
             float v = drag_snap(&s_drag.axis[k], s_drag.cur[k]);
@@ -460,8 +487,8 @@ static void drag_fling_cb(void *var, int32_t t)
 static void drag_stop(void)
 {
     if (!LUMILANG_DRAG) return;   /* the part is left out */
-    lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
-    lv_anim_delete(&s_drag_anim_var, drag_fling_cb);
+    if (DRAG_SWEEPS) lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
+    if (LUMILANG_DRAG_FLING) lv_anim_delete(&s_drag_anim_var, drag_fling_cb);
 }
 
 /* A new press ends a release sweep still running: its targets land first; a fling stops where it stands. */
@@ -469,7 +496,7 @@ static void drag_stop(void)
 static void drag_settle(void)
 {
     if (!LUMILANG_DRAG) return;   /* the part is left out */
-    if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb) && !lv_anim_get(&s_drag_anim_var, drag_fling_cb)) return;
+    if (!(DRAG_SWEEPS && lv_anim_get(&s_drag_anim_var, drag_ease_cb)) && !(LUMILANG_DRAG_FLING && lv_anim_get(&s_drag_anim_var, drag_fling_cb))) return;
     drag_stop();
     for (int k = 0; k < s_drag.n && !s_drag.flinging; k++)
         local_put_num(s_drag.key[k], drag_keep(&s_drag.axis[k], s_drag.to[k]), false);
@@ -582,7 +609,7 @@ static void drag_begin(const void *owner, uint16_t node)
     for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c);
     s_drag.crossed = s_drag.past_on = false;
     s_drag.hist_n = 0;
-    if (s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
+    if (LUMILANG_DRAG_THRESHOLD && s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
     s_drag.dead = true;   /* the first sample anchors: previous is read only after it */
     s_drag.wrote = false;
 }
@@ -664,7 +691,7 @@ static lumilang_motion_t drag_release_motion(lumiv_t node)
     lumiv_t part0 = lumiv_get(lumiv_get(node, LUMIK_DRAG), s_drag.axis[0].kind == DRAG_X ? LUMIK_X
                   : s_drag.axis[0].kind == DRAG_Y ? LUMIK_Y : s_drag.axis[0].kind == DRAG_ANGLE ? LUMIK_ANGLE : LUMIK_RADIUS);
     lumiv_t ease = lumiv_get(part0, LUMIK_EASE);
-    if (!lumiv_is_obj(ease)) return (lumilang_motion_t) { 0, LUMILANG_CURVE_STEP };
+    if (!LUMILANG_DRAG_EASE || !lumiv_is_obj(ease)) return (lumilang_motion_t) { 0, LUMILANG_CURVE_STEP };
     char name[16];
     lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
     lumilang_curve_from(lumiv_text(lumiv_get(ease, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
@@ -677,14 +704,14 @@ static lumilang_motion_t drag_release_motion(lumiv_t node)
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, moves <= 4; one frame at once or one animation started; the patch term as local_patch */
 static void drag_sweep_off(void)
 {
-    bool spring = s_drag.release == DRAG_SPRING;
+    bool spring = !LUMILANG_DRAG_FLING || (LUMILANG_DRAG_SPRING && s_drag.release == DRAG_SPRING);
     lumiv_t node = drag_node();
     lumilang_motion_t m = drag_release_motion(node);
     if (spring && !m.ms) m = lumilang_motion_eased(lumilang_theme_cfg()->display, LUMILANG_ROLE_VALUE_CURVE, LUMILANG_ROLE_VALUE_MS);
     int32_t ms = 0;
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
-        double vel = drag_speed(k);
+        double vel = LUMILANG_DRAG_FLING ? drag_speed(k) : 0.0;
         s_drag.v0[k] = s_drag.cur[k] = s_drag.run[k] = s_drag.v[k];
         s_drag.to[k] = spring ? (s_drag.has_rest[k] ? s_drag.rest[k] : s_drag.from_press[k])
                      : drag_fling_target(a, s_drag.v[k], (float) vel);
@@ -699,7 +726,7 @@ static void drag_sweep_off(void)
     if (m.ms && s_drag.live) {
         s_drag.fling_ms = (int32_t) m.ms;
         if (spring) anim_run(&s_drag_anim_var, drag_ease_cb, 0, 1024, m, 0);
-        else anim_run(&s_drag_anim_var, drag_fling_cb, 0, (int32_t) m.ms, m, 0);
+        else if (LUMILANG_DRAG_FLING) anim_run(&s_drag_anim_var, drag_fling_cb, 0, (int32_t) m.ms, m, 0);
         return;
     }
     drag_ease_cb(&s_drag_anim_var, 1024);
@@ -748,7 +775,7 @@ static void drag_snap_off(void)
     drag_flag(false);
     drag_stop();
     drag_let_go(true);
-    if (m.ms && s_drag.live) {
+    if (LUMILANG_DRAG_EASE && m.ms && s_drag.live) {
         anim_run(&s_drag_anim_var, drag_ease_cb, 0, 1024, m, 0);
         return;
     }
@@ -766,7 +793,7 @@ static void drag_release(void)
     s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag-end */
     drag_track();   /* read where the finger left: a flick's last move may be in this sample alone */
     drag_past(false);
-    if (s_drag.release == DRAG_SPRING || (s_drag.release == DRAG_FLING && s_drag.live)) {
+    if ((LUMILANG_DRAG_SPRING && s_drag.release == DRAG_SPRING) || (LUMILANG_DRAG_FLING && s_drag.release == DRAG_FLING && s_drag.live)) {
         drag_sweep_off();
         return;
     }

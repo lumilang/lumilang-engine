@@ -110,9 +110,17 @@ static const struct { uint16_t type, reads; const char *name; } TREE_KIND[] = {
 #if LUMILANG_IMAGES
     [TK_IMAGE] = { LUMIVV_IMAGE, K_IMAGE, "image" },
 #endif
-#if LUMILANG_CONTROLS
-    [TK_SLIDER] = { LUMIVV_SLIDER, K_SLIDER, "slider" }, [TK_BAR] = { LUMIVV_BAR, K_BAR, "bar" },
-    [TK_ARC] = { LUMIVV_ARC, K_ARC, "arc" },             [TK_TOGGLE] = { LUMIVV_TOGGLE, K_TOGGLE, "toggle" },
+#if LUMILANG_SLIDER
+    [TK_SLIDER] = { LUMIVV_SLIDER, K_SLIDER, "slider" },
+#endif
+#if LUMILANG_BAR
+    [TK_BAR] = { LUMIVV_BAR, K_BAR, "bar" },
+#endif
+#if LUMILANG_ARC
+    [TK_ARC] = { LUMIVV_ARC, K_ARC, "arc" },
+#endif
+#if LUMILANG_TOGGLE
+    [TK_TOGGLE] = { LUMIVV_TOGGLE, K_TOGGLE, "toggle" },
 #endif
 #if LUMILANG_SHAPES
     [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes" }, [TK_LINE] = { LUMIVV_LINE, K_LINE, "line" },
