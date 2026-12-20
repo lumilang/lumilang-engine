@@ -29,10 +29,14 @@ bool lumilang_touch_down(void)
 }
 
 /* The tree dump is the caller: uicheck states a contrast floor per role, and
- * reversing the map here keeps the roles defined in one place. @req UI-11 */
+ * reversing the map here keeps the roles defined in one place. A role whose face is left out
+ * (lumilang_parts.h) is named as the face it draws, caption. @req UI-11 @req UI-208 */
 const char *lumilang_font_role(const lv_font_t *f)
 {
     f = lumilang_face_swap(f);   /* a copy as its table */
+#if !LUMILANG_EVERY_FACE
+    if (f == &lumilang_caption_12)   return "caption";
+#endif
     if (f == &lumilang_display_62)   return "display";
     if (f == &lumilang_numeral_44)   return "numeral";
     if (f == &lumilang_title_22)     return "title";

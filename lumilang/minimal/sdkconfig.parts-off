@@ -1,5 +1,6 @@
-# The minimal arm's LVGL: no face of its own (LumiLang names the one it draws), RGB565 only.
-CONFIG_LV_FONT_MONTSERRAT_14=n
+# The minimal arm's LVGL: no face of its own (LumiLang names the one it draws), RGB565 only. Montserrat 14 is built and linked
+# only where a face falls back to it (LUMILANG_FACE_MONTSERRAT_14, lumilang/engine/lumilang_parts.h).
+CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_FONT_MONTSERRAT_20=n
 CONFIG_LV_FONT_MONTSERRAT_28=n
 CONFIG_LV_FONT_MONTSERRAT_48=n
