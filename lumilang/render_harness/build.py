@@ -63,7 +63,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     """
     if minimal or minimal_icons or minimal_controls:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
         fill, shadow, cache, epaper = 0, 0, 0, 0
-    if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)
+    if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows, the faces, ease, timed and math, but none of their own parts (UI-208)
         fill, shadow, cache, epaper = 2, 1, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
                                              templates=templates, overscroll=overscroll, exact_motion=exact_motion)
@@ -77,7 +77,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         parts_suffix, parts_flags = "-minimal-controls", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_CONTROLS=1", "-DLUMILANG_DRAG=1"] + [
             f"-DLUMILANG_{part}=0" for part in ("SLIDER", "TOGGLE", "DRAG_POLAR", "DRAG_FLING", "DRAG_SPRING", "DRAG_THRESHOLD", "DRAG_EASE")]
     if minimal_inputs_paint:
-        parts_suffix, parts_flags = "-minimal-inputs-paint", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_TEXT_INPUT=1", "-DLUMILANG_FACES=1"] + [
+        parts_suffix, parts_flags = "-minimal-inputs-paint", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_TEXT_INPUT=1", "-DLUMILANG_FACES=1",
+            "-DLUMILANG_EASE=1", "-DLUMILANG_TIMED=1", "-DLUMILANG_MATH=1"] + [
             f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
     if scene_out:   # a 3D scene without its parts (UI-208): what lumilang/test_minimal.py holds the refusals to
         parts_suffix, parts_flags = parts_suffix + "-scene-out", parts_flags + [f"-DLUMILANG_SCENE_{part}=0" for part in SCENE_PARTS]
@@ -189,7 +190,7 @@ if __name__ == "__main__":
     ap.add_argument("--minimal-controls", action="store_true", dest="minimal_controls",
                     help="build render_harness-minimal-controls, the minimal engine with a bar, an arc and a drag but none of a drag's own parts (UI-208)")
     ap.add_argument("--minimal-inputs-paint", action="store_true", dest="minimal_inputs_paint",
-                    help="build render_harness-minimal-inputs-paint, the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)")
+                    help="build render_harness-minimal-inputs-paint, the minimal engine with text input, fills, shadows, the faces, ease, timed and math, but none of their own parts (UI-208)")
     ap.add_argument("--keep", nargs="+", default=[], metavar="PART",
                     help="with --minimal, keep these parts of lumilang/engine/lumilang_parts.h (FACE_TITLE_22 GRID ...)")
     a = ap.parse_args()

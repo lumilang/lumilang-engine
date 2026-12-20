@@ -13,7 +13,9 @@ A third build keeps the bar, the arc and a drag without a slider, a toggle or a 
 draws a bar, an arc and an `x` drag as the full engine does, and refuses a slider and a toggle by kind and a bound arc, an
 `angle` part, a fling, a spring, a threshold and a part's ease by name (part:drag-polar, part:drag-fling, ...).
 A fourth build keeps text input, fills, shadows and the faces without their own parts (--minimal-inputs-paint): it draws a text and a pin field
-and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name.
+and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name, also where the
+part is first met after the build, at a later state: a record shown, a class picked. It keeps ease, timed and math, so only the
+parts it leaves out refuse there.
 A fifth build keeps `image` and the grid without the image's own parts (--minimal-icons): it draws an icon at its own size and one placed by a fit of
 none as the full engine does, and refuses a link, an icon scaled to its box, one a grid stretches over its cell and one a look turns by name (part:pictures,
 part:image-transform).
@@ -62,6 +64,12 @@ SUBPART_CLASSES = ('{"radial":{"background-color":"accent","gradient-to":"surfac
                    '"glow":{"background-color":"accent","fill-glow":60},'
                    '"dusk":{"radius":"2mm","background-color":"accent","gradient-via":"surface-2","gradient-to":"surface","fill-dither":true,'
                    '"shadow-y":4,"shadow-blur":8}}')
+LATE = {   # a part first met after the build, at a state the sequence moves to: a record shown, a class picked
+    "fill-radial": '{"type":"box","id":"late","class":"{count > 1 ? \'radial\' : \'dusk\'}","width":"20mm","height":"20mm"}',
+    "fill-grain": '{"type":"box","id":"late","class":"grain","hidden":"{count < 1}","width":"20mm","height":"20mm"}',
+    "fill-glow": '{"type":"box","id":"late","class":"{count > 1 ? \'glow\' : \'dusk\'}","width":"20mm","height":"20mm"}',
+    "input-select": '{"type":"input","id":"late","kind":"select","options":["a","b"],"hidden":"{count < 1}"}',
+}
 SUBPARTS_KEPT = ('{"type":"input","id":"name","placeholder":"Name","value":"Ada"},'
                  '{"type":"input","id":"code","kind":"pin","placeholder":"PIN"},'
                  '{"type":"box","id":"dusk","class":"dusk","width":"fill","height":"12mm"}')
@@ -250,6 +258,16 @@ def subpart_failures(full, kept, scratch):
                 failures.append(f"{part}: the minimal engine with text input, fills and shadows drew a document that needs a part it leaves out")
             elif f'"part:{part}"' not in drawn["kept"][1]:
                 failures.append(f"{part}: the minimal engine with text input, fills and shadows does not name part:{part}: {drawn['kept'][1].strip()[-200:]}")
+    sequence = scratch / "late.state.json"
+    sequence.write_text('[{"count": 0}, {"count": 3}]')
+    for part, nodes in LATE.items():   # met after the build: refused by name at that state, never drawn without the part
+        document = scratch / f"late-{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"late","classes":' + SUBPART_CLASSES + ',"root":{"type":"col","children":[' + nodes + ']}}')
+        drawn = {label: render(binary, document, sequence, scratch / f"late-{part}-{label}.png") for label, binary in (("full", full), ("kept", kept))}
+        if drawn["full"][0]:
+            failures.append(f"late {part}: the full engine refuses the check's own document: {drawn['full'][1].strip()[-200:]}")
+        elif not drawn["kept"][0] or not re.search(rf"\bpart:{part}\b", drawn["kept"][1]):   # a rebuild's refusal is a log line
+            failures.append(f"late {part}: the minimal engine with text input, fills and shadows does not refuse a part met after the build as part:{part}")
     if not failures and all((scratch / f"subpart-kept-{name}-full.png").exists() for name in ("rest", "tapped")) and \
             (scratch / "subpart-kept-rest-full.png").read_bytes() == (scratch / "subpart-kept-tapped-full.png").read_bytes():
         failures.append("the tap on the text field changed no pixel: the check would see no keyboard")
@@ -494,7 +512,7 @@ def main():
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused, one face kept")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused, one face kept")
     return 1 if failures else 0
 
 
