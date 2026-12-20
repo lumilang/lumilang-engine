@@ -90,7 +90,7 @@ def _styles():
         # than a genuine cool-to-heat pair. NOTES.md says so plainly.
         "flowbar": {"width": "fill", "grow": 1, "height": "2.6mm", "gradient-to": "heat",
                     "gradient-direction": "to-right", "when": {"wide": {"height": "3mm"}}},
-        "ctrl": {"height": "7mm", "border-radius": "2mm", "font": "label",
+        "ctrl": {"height": "7mm", "border-radius": "2mm", "font": "label", "background-color": "surface-2",
                  "when": {"regular": {"height": "8mm"}, "wide": {"height": "10mm"}}},
         "ctrl_primary": {"background-color": "accent", "color": "on-accent"},
         # Not `bg: warn`: it has no `on_warn` partner, and `on-accent` on it
