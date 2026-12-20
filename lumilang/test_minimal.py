@@ -8,8 +8,11 @@ LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw 
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
 document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
 draws them, then draws the next document, draws a look's scale unscaled (LUMILANG_LOOK_SCALE), and refuses a direct
-display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. The minimal engine refuses keys as part:focus. A third
-build keeps text input, fills, shadows and the faces without their own parts (--minimal-inputs-paint): it draws a text and a pin field
+display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. The minimal engine refuses keys as part:focus.
+A third build keeps the bar, the arc and a drag without a slider, a toggle or a drag's own parts (--minimal-controls): it
+draws a bar, an arc and an `x` drag as the full engine does, and refuses a slider and a toggle by kind and a bound arc, an
+`angle` part, a fling, a spring, a threshold and a part's ease by name (part:drag-polar, part:drag-fling, ...).
+A fourth build keeps text input, fills, shadows and the faces without their own parts (--minimal-inputs-paint): it draws a text and a pin field
 and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name. --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state.
@@ -55,20 +58,12 @@ SUBPARTS_KEPT = ('{"type":"input","id":"name","placeholder":"Name","value":"Ada"
                  '{"type":"box","id":"dusk","class":"dusk","width":"fill","height":"12mm"}')
 
 
-def harness(minimal):
-    """The host render harness, built: the full engine's or the minimal one's."""
-    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ["--minimal"] * minimal
+def harness(variant=""):
+    """The host render harness, built: the full engine's, the minimal one's ("minimal") or the minimal one with controls ("minimal-controls")."""
+    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ([f"--{variant}"] if variant else [])
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
         raise Refused("the render harness did not build: " + " ".join(command))
-    return ROOT / "lumilang" / "render_harness" / "build" / ("render_harness-minimal" if minimal else "render_harness")
-
-
-def harness_inputs_paint():
-    """The minimal engine's host render harness with text input, fills and shadows, but none of their own parts (UI-208)."""
-    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py"), "--minimal-inputs-paint"]
-    if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
-        raise Refused("the render harness did not build: " + " ".join(command))
-    return ROOT / "lumilang" / "render_harness" / "build" / "render_harness-minimal-inputs-paint"
+    return ROOT / "lumilang" / "render_harness" / "build" / ("render_harness-" + variant if variant else "render_harness")
 
 
 def render(binary, document, state, out, *extra):
@@ -101,6 +96,41 @@ REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the member
     "layers": '"layers":[{"id":"sheet","anchor":"bottom","dismiss":"tap-outside","root":{"type":"col","children":[{"type":"label","text":"sheet"}]}}],"root":{"type":"col","children":[]}',
     "globals": '"globals":{"g.time.hour":12},"root":{"type":"col","children":[{"type":"label","id":"hour","text":"{g.time.hour}"}]}',
 }
+
+
+CONTROL_PARTS = (   # one document per control or part of a drag the minimal engine with controls leaves out, and the name it is refused by
+    ("kind:slider", '{"type":"slider","id":"level","value":{"$":"count","min":0,"max":10}}'),
+    ("kind:toggle", '{"type":"toggle","id":"switch"}'),
+    ("part:drag-polar", '{"type":"box","id":"knob","width":"20mm","height":"20mm","drag":{"angle":{"set":"count","min":0,"max":10}}}'),
+    ("part:drag-polar", '{"type":"arc","id":"ring","width":"18mm","height":"18mm","bind":{"$":"count","min":0,"max":10}}'),
+    ("part:drag-fling", '{"type":"box","id":"wheel","width":"20mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10},"release":"fling"}}'),
+    ("part:drag-spring", '{"type":"box","id":"fader","width":"20mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10,"rest":0},"release":"spring"}}'),
+    ("part:drag-threshold", '{"type":"box","id":"unlock","width":"20mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10,"threshold":9}}}'),
+    ("part:drag-ease", '{"type":"box","id":"eased","width":"20mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10,"step":1,"ease":{"duration":200}}}}'),
+)
+CONTROLS_KEPT = ('{"type":"bar","id":"meter","value":{"$":"count","min":0,"max":10}},{"type":"arc","id":"gauge","width":"18mm","height":"18mm",'
+                 '"value":{"$":"count","min":0,"max":10}},{"type":"box","id":"handle","width":"20mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10},'
+                 '"mode":"relative","pressed":"held","release":"restore"}}')
+
+
+def control_part_failures(full, controls, scratch):
+    """The minimal engine with controls: a bar, an arc gauge and a linear drag drawn as the full engine draws them, and a
+    document of each control and each part of a drag it leaves out refused by name, which the full engine draws."""
+    failures = []
+    for index, (name, nodes) in enumerate(CONTROL_PARTS + (("kept", CONTROLS_KEPT),)):
+        document = scratch / f"control-{index}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"control","root":{"type":"col","children":[' + nodes + ']}}')
+        drawn = {label: render(binary, document, STATE, scratch / f"control-{index}-{label}.png") for label, binary in (("full", full), ("controls", controls))}
+        if drawn["full"][0]:
+            failures.append(f"{name}: the full engine refuses the check's own document: {drawn['full'][1].strip()[-200:]}")
+        elif name == "kept":
+            if drawn["controls"][0] or (scratch / f"control-{index}-full.png").read_bytes() != (scratch / f"control-{index}-controls.png").read_bytes():
+                failures.append(f"controls: the minimal engine with controls draws a bar, an arc and a drag other than the full engine: {drawn['controls'][1].strip()[-200:]}")
+        elif not drawn["controls"][0]:
+            failures.append(f"{name}: the minimal engine with controls drew a document that needs a part it leaves out")
+        elif f'"{name}"' not in drawn["controls"][1]:
+            failures.append(f"{name}: the minimal engine with controls does not name {name}: {drawn['controls'][1].strip()[-200:]}")
+    return failures
 
 
 def rgb565_rows(path):
@@ -286,7 +316,7 @@ def main():
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
     arguments = parser.parse_args()
     try:
-        full, minimal, inputs_paint = harness(False), harness(True), harness_inputs_paint()
+        full, minimal, controls, inputs_paint = harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint")
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -299,12 +329,13 @@ def main():
         failures += unscaled_failures(full, minimal, scratch)
         failures += direct_failures(full, minimal, scratch)
         failures += sheet_failures(full, minimal, scratch)
+        failures += control_part_failures(full, controls, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(SUBPARTS)} parts of text input, fills and shadows refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn")
     return 1 if failures else 0
 
 

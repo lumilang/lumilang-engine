@@ -12,7 +12,19 @@
 #define LUMILANG_SCENE3D LUMILANG_SHAPES        /* a shapes group's 3D scene */
 #endif
 #ifndef LUMILANG_CONTROLS
-#define LUMILANG_CONTROLS !LUMILANG_MINIMAL     /* `slider`, `bar`, `arc`, `toggle` */
+#define LUMILANG_CONTROLS !LUMILANG_MINIMAL     /* the value controls: the four below */
+#endif
+#ifndef LUMILANG_SLIDER
+#define LUMILANG_SLIDER LUMILANG_CONTROLS       /* `slider`; 0: refused as kind:slider */
+#endif
+#ifndef LUMILANG_BAR
+#define LUMILANG_BAR LUMILANG_CONTROLS          /* `bar`; 0: refused as kind:bar */
+#endif
+#ifndef LUMILANG_ARC
+#define LUMILANG_ARC LUMILANG_CONTROLS          /* `arc`; 0: refused as kind:arc */
+#endif
+#ifndef LUMILANG_TOGGLE
+#define LUMILANG_TOGGLE LUMILANG_CONTROLS       /* `toggle`; 0: refused as kind:toggle */
 #endif
 #ifndef LUMILANG_TEXT_INPUT
 #define LUMILANG_TEXT_INPUT !LUMILANG_MINIMAL   /* `input` and the on-screen keyboard */
@@ -45,7 +57,22 @@
 #define LUMILANG_IMAGES !LUMILANG_MINIMAL       /* `image` */
 #endif
 #ifndef LUMILANG_DRAG
-#define LUMILANG_DRAG !LUMILANG_MINIMAL         /* `drag` */
+#define LUMILANG_DRAG !LUMILANG_MINIMAL         /* `drag`: `x` and `y` parts, absolute or relative, snapped to `step` */
+#endif
+#ifndef LUMILANG_DRAG_POLAR
+#define LUMILANG_DRAG_POLAR LUMILANG_DRAG       /* a drag's `angle` and `radius` parts and its ring, and a bound arc; 0: refused as part:drag-polar */
+#endif
+#ifndef LUMILANG_DRAG_FLING
+#define LUMILANG_DRAG_FLING LUMILANG_DRAG       /* a drag's `release: fling`; 0: refused as part:drag-fling */
+#endif
+#ifndef LUMILANG_DRAG_SPRING
+#define LUMILANG_DRAG_SPRING LUMILANG_DRAG      /* a drag's `release: spring` back to `rest`; 0: refused as part:drag-spring */
+#endif
+#ifndef LUMILANG_DRAG_THRESHOLD
+#define LUMILANG_DRAG_THRESHOLD LUMILANG_DRAG   /* a drag part's `threshold`, `past` and `on.threshold`; 0: refused as part:drag-threshold */
+#endif
+#ifndef LUMILANG_DRAG_EASE
+#define LUMILANG_DRAG_EASE LUMILANG_DRAG        /* a drag part's `ease`: the release snap sweeps; 0: refused as part:drag-ease */
 #endif
 #ifndef LUMILANG_TIMED
 #define LUMILANG_TIMED !LUMILANG_MINIMAL        /* a look's `repeat` and `on` motions; 0: refused as part:timed, and fades, reveals and carries land at once */
@@ -92,8 +119,11 @@
 #ifndef LUMILANG_FOCUS
 #define LUMILANG_FOCUS !LUMILANG_MINIMAL        /* keys and an encoder: focus stops, the ring, edit mode (lumilang_focus_start) */
 #endif
-#if LUMILANG_CONTROLS && !LUMILANG_DRAG
-#error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
+#if (LUMILANG_SLIDER || LUMILANG_BAR || LUMILANG_ARC || LUMILANG_TOGGLE) && !LUMILANG_CONTROLS
+#error "LUMILANG_SLIDER, LUMILANG_BAR, LUMILANG_ARC and LUMILANG_TOGGLE need LUMILANG_CONTROLS 1: each is a value control"
+#endif
+#if (LUMILANG_DRAG_POLAR || LUMILANG_DRAG_FLING || LUMILANG_DRAG_SPRING || LUMILANG_DRAG_THRESHOLD || LUMILANG_DRAG_EASE) && !LUMILANG_DRAG
+#error "LUMILANG_DRAG_POLAR, _FLING, _SPRING, _THRESHOLD and _EASE need LUMILANG_DRAG 1: each is a part of a drag"
 #endif
 #if (LUMILANG_INPUT_SELECT || LUMILANG_INPUT_MULTISELECT || LUMILANG_INPUT_SEGMENTED || LUMILANG_INPUT_NUMBER || LUMILANG_INPUT_PATTERNS) && !LUMILANG_TEXT_INPUT
 #error "LUMILANG_INPUT_SELECT, _MULTISELECT, _SEGMENTED, _NUMBER and _PATTERNS need LUMILANG_TEXT_INPUT 1: each is a kind of field"
@@ -108,6 +138,6 @@
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
 #endif
-#if defined(LUMILANG_LV_NO_PICTURES) && LUMILANG_LV_NO_PICTURES && (LUMILANG_IMAGES || LUMILANG_CONTROLS || LUMILANG_LOOK_SCALE)
-#error "LUMILANG_LV_NO_PICTURES cuts LVGL's picture and layer drawing, which an image, a bar and a look's scale draw through"
+#if defined(LUMILANG_LV_NO_PICTURES) && LUMILANG_LV_NO_PICTURES && (LUMILANG_IMAGES || LUMILANG_BAR || LUMILANG_SLIDER || LUMILANG_LOOK_SCALE)
+#error "LUMILANG_LV_NO_PICTURES cuts LVGL's picture and layer drawing, which an image, a bar's or a slider's fill and a look's scale draw through"
 #endif

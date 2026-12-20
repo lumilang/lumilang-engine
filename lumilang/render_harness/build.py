@@ -48,7 +48,7 @@ def part_variant(**parts):
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_inputs_paint=False):
+         minimal_controls=False, minimal_inputs_paint=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -58,7 +58,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    if minimal:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
+    if minimal or minimal_controls:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
         fill, shadow, cache, epaper = 0, 0, 0, 0
     if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)
         fill, shadow, cache, epaper = 2, 1, 0, 0
@@ -66,6 +66,9 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
                                              templates=templates, overscroll=overscroll, exact_motion=exact_motion)
     if minimal:
         parts_suffix, parts_flags = "-minimal", parts_flags + ["-DLUMILANG_MINIMAL=1"]
+    if minimal_controls:   # and the bar, the arc and a drag kept, but a slider, a toggle and a drag's own parts left out (UI-208)
+        parts_suffix, parts_flags = "-minimal-controls", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_CONTROLS=1", "-DLUMILANG_DRAG=1"] + [
+            f"-DLUMILANG_{part}=0" for part in ("SLIDER", "TOGGLE", "DRAG_POLAR", "DRAG_FLING", "DRAG_SPRING", "DRAG_THRESHOLD", "DRAG_EASE")]
     if minimal_inputs_paint:
         parts_suffix, parts_flags = "-minimal-inputs-paint", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_TEXT_INPUT=1", "-DLUMILANG_FACES=1"] + [
             f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
@@ -170,9 +173,12 @@ if __name__ == "__main__":
     ap.add_argument("--label-check", action="store_true", help="build render_harness-labels, whose --label-check names each text's contrast and covered ink (DES-4)")
     ap.add_argument("--minimal", action="store_true",
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
+    ap.add_argument("--minimal-controls", action="store_true", dest="minimal_controls",
+                    help="build render_harness-minimal-controls, the minimal engine with a bar, an arc and a drag but none of a drag's own parts (UI-208)")
     ap.add_argument("--minimal-inputs-paint", action="store_true", dest="minimal_inputs_paint",
                     help="build render_harness-minimal-inputs-paint, the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
                   epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
-                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_inputs_paint=a.minimal_inputs_paint))
+                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal,
+                  minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint))
