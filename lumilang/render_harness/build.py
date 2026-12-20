@@ -33,6 +33,10 @@ spec.loader.exec_module(harness)
 BUILD = HERE / "build"
 
 
+# The parts of text input, fills and shadows that --minimal-inputs-paint leaves out (lumilang/engine/lumilang_parts.h).
+SUBPARTS_LEFT_OUT = ("INPUT_SELECT", "INPUT_MULTISELECT", "INPUT_SEGMENTED", "INPUT_NUMBER", "INPUT_PATTERNS", "FILL_RADIAL", "FILL_GRAIN", "FILL_GLOW")
+
+
 def part_variant(**parts):
     """The binary suffix and the -D flags of an image built with fewer parts: fewer fills (LUMILANG_FILL, UI-134), without
     shadows (LUMILANG_SHADOW, UI-137), without `cache` (LUMILANG_CACHE, UI-94), without e-paper (LUMILANG_EPAPER, UI-96) without the elastic scroll option (LUMILANG_OVERSCROLL, UI-198) or with every
@@ -43,7 +47,8 @@ def part_variant(**parts):
 
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
-         epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False):
+         epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
+         minimal_inputs_paint=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -55,10 +60,15 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     """
     if minimal:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
         fill, shadow, cache, epaper = 0, 0, 0, 0
+    if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)
+        fill, shadow, cache, epaper = 2, 1, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
                                              templates=templates, overscroll=overscroll, exact_motion=exact_motion)
     if minimal:
         parts_suffix, parts_flags = "-minimal", parts_flags + ["-DLUMILANG_MINIMAL=1"]
+    if minimal_inputs_paint:
+        parts_suffix, parts_flags = "-minimal-inputs-paint", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_TEXT_INPUT=1", "-DLUMILANG_FACES=1"] + [
+            f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
     if label_check:
         variant += "-labels"
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
@@ -160,7 +170,9 @@ if __name__ == "__main__":
     ap.add_argument("--label-check", action="store_true", help="build render_harness-labels, whose --label-check names each text's contrast and covered ink (DES-4)")
     ap.add_argument("--minimal", action="store_true",
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
+    ap.add_argument("--minimal-inputs-paint", action="store_true", dest="minimal_inputs_paint",
+                    help="build render_harness-minimal-inputs-paint, the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
                   epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
-                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal))
+                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_inputs_paint=a.minimal_inputs_paint))

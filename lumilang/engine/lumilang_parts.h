@@ -17,6 +17,30 @@
 #ifndef LUMILANG_TEXT_INPUT
 #define LUMILANG_TEXT_INPUT !LUMILANG_MINIMAL   /* `input` and the on-screen keyboard */
 #endif
+#ifndef LUMILANG_INPUT_SELECT
+#define LUMILANG_INPUT_SELECT LUMILANG_TEXT_INPUT    /* an `input` of kind select: its chevron and its list of options; 0: refused as part:input-select */
+#endif
+#ifndef LUMILANG_INPUT_MULTISELECT
+#define LUMILANG_INPUT_MULTISELECT LUMILANG_TEXT_INPUT   /* an `input` of kind multiselect: its chevron, its list and ticks; 0: refused as part:input-multiselect */
+#endif
+#ifndef LUMILANG_INPUT_SEGMENTED
+#define LUMILANG_INPUT_SEGMENTED LUMILANG_TEXT_INPUT /* an `input` of kind segmented: its options side by side; 0: refused as part:input-segmented */
+#endif
+#ifndef LUMILANG_INPUT_NUMBER
+#define LUMILANG_INPUT_NUMBER LUMILANG_TEXT_INPUT    /* an `input` of kind number: its pad, range and places; 0: refused as part:input-number */
+#endif
+#ifndef LUMILANG_INPUT_PATTERNS
+#define LUMILANG_INPUT_PATTERNS LUMILANG_TEXT_INPUT  /* a text field's `pattern`, checked before enter; 0: refused as part:input-patterns */
+#endif
+#ifndef LUMILANG_FILL_RADIAL
+#define LUMILANG_FILL_RADIAL !LUMILANG_MINIMAL  /* a fill's `gradient-shape: radial`, where LUMILANG_FILL builds fills; 0: refused as part:fill-radial */
+#endif
+#ifndef LUMILANG_FILL_GRAIN
+#define LUMILANG_FILL_GRAIN !LUMILANG_MINIMAL   /* a fill's `fill-grain`, specks of the far colour; 0: refused as part:fill-grain */
+#endif
+#ifndef LUMILANG_FILL_GLOW
+#define LUMILANG_FILL_GLOW !LUMILANG_MINIMAL    /* a fill's `fill-glow`, fading out from the box's middle; 0: refused as part:fill-glow */
+#endif
 #ifndef LUMILANG_IMAGES
 #define LUMILANG_IMAGES !LUMILANG_MINIMAL       /* `image` */
 #endif
@@ -71,6 +95,13 @@
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif
+#if (LUMILANG_INPUT_SELECT || LUMILANG_INPUT_MULTISELECT || LUMILANG_INPUT_SEGMENTED || LUMILANG_INPUT_NUMBER || LUMILANG_INPUT_PATTERNS) && !LUMILANG_TEXT_INPUT
+#error "LUMILANG_INPUT_SELECT, _MULTISELECT, _SEGMENTED, _NUMBER and _PATTERNS need LUMILANG_TEXT_INPUT 1: each is a kind of field"
+#endif
+/* Every part of a fill kept: no class names one (FILL_PART_LEFT_OUT(), tree_parts_kept()). */
+#define FILL_PARTS_KEPT (LUMILANG_FILL_RADIAL && LUMILANG_FILL_GRAIN && LUMILANG_FILL_GLOW)
+/* Every kind of field and its pattern kept: no field names a part (input_parts_check(), tree_parts_kept()). */
+#define INPUT_PARTS_KEPT (LUMILANG_INPUT_SELECT && LUMILANG_INPUT_MULTISELECT && LUMILANG_INPUT_SEGMENTED && LUMILANG_INPUT_NUMBER && LUMILANG_INPUT_PATTERNS)
 #if LUMILANG_LISTS && !LUMILANG_SCROLL
 #error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
 #endif

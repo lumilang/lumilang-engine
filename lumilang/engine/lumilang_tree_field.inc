@@ -57,6 +57,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
     tree_node_t *r = &s_tree.n[at];
     r->flags |= TF_TAP;
     if (state_binding(P(c, node, LUMIK_VALUE))) r->flags |= TF_DYN;
+    input_parts_check(c, node);
     if (s_tree_trial) return true;
     input_field_t *field = lumilang_calloc(1, sizeof *field);
     if (!field || !tree_host_add(at, (uint8_t) TK_INPUT, field)) {
@@ -112,7 +113,7 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
     if (!field) return;
     bool finger = s_pointer.sending;
     if (finger && !(s_tree_focus.tree == s_tree_now && s_tree_focus.record == at)) s_tree_field.focus((focus_stop_t) { s_tree_now, at });
-    if (field->kind != LUMIVV_SEGMENTED) {
+    if (!INPUT_IS(field, LUMIVV_SEGMENTED)) {
         char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
         keyboard_show_field(field, tree_field_id(c, at, true, id, sizeof id));
         return;

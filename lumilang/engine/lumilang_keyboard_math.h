@@ -9,6 +9,14 @@
 
 #include "lumilang_math.h"   /* utf8_cut_length() */
 
+/* The pads a build keeps (lumilang_input.inc sets them from the engine's parts): a choice field's list, the number pad. */
+#ifndef KEYBOARD_WITH_CHOICES
+#define KEYBOARD_WITH_CHOICES 1
+#endif
+#ifndef KEYBOARD_WITH_NUMBER
+#define KEYBOARD_WITH_NUMBER 1
+#endif
+
 typedef enum {
     KEYBOARD_ENGLISH, KEYBOARD_GERMAN, KEYBOARD_FRENCH, KEYBOARD_ITALIAN, KEYBOARD_SPANISH, KEYBOARD_LANGUAGES
 } keyboard_language_t;
@@ -378,8 +386,8 @@ static inline void keyboard_plan(keyboard_plan_t *plan, keyboard_form_t form, ke
     plan->columns = page == KEYBOARD_DIGITS ? 3 : page == KEYBOARD_NUMBER || form == KEYBOARD_COMPACT ? 4 : 20;
     if (page == KEYBOARD_CHOICES) plan->columns = (uint8_t) keyboard_choice_columns(number_keys);
     keyboard_builder_t builder = { plan, left, top, width, key_height, gap, 0, 0 };
-    if (page == KEYBOARD_CHOICES) keyboard_plan_choices(&builder, number_keys);
-    else if (page == KEYBOARD_NUMBER) keyboard_plan_number(&builder, number_keys);
+    if (KEYBOARD_WITH_CHOICES && page == KEYBOARD_CHOICES) keyboard_plan_choices(&builder, number_keys);
+    else if (KEYBOARD_WITH_NUMBER && page == KEYBOARD_NUMBER) keyboard_plan_number(&builder, number_keys);
     else if (page == KEYBOARD_DIGITS) keyboard_plan_digits(&builder);
     else if (form == KEYBOARD_FULL) keyboard_plan_full(&builder, page, language);
     else keyboard_plan_compact(&builder, page, cycles);

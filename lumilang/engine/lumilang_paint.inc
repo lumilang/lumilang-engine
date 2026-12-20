@@ -17,6 +17,15 @@
 #undef LUMILANG_LIGHTS
 #define LUMILANG_LIGHTS (LUMILANG_FILL > 0)
 #endif
+#if !LUMILANG_FILL_RADIAL
+#define PAINT_WITH_RADIAL 0
+#endif
+#if !LUMILANG_FILL_GRAIN
+#define PAINT_WITH_GRAIN 0
+#endif
+#if !LUMILANG_FILL_GLOW && !(LUMILANG_SHAPES && LUMILANG_LIGHTS)   /* a shapes light is a glow too */
+#define PAINT_WITH_GLOW 0
+#endif
 #if LUMILANG_FILL < 2
 #define PAINT_WITH_CONIC 0
 #define PAINT_WITH_LINES 0
@@ -326,7 +335,7 @@ static void paint_row_native(paint_frame_t *frame, const rast_target_t *target, 
                              const lv_opa_t *cover, lv_opa_t opacity)
 {
     const paint_recipe_t *recipe = frame->recipe;
-    const bool flat = recipe->ramp == PAINT_RAMP_FLAT && !recipe->mark && !recipe->grain && !(recipe->flags & PAINT_INKS);
+    const bool flat = recipe->ramp == PAINT_RAMP_FLAT && !recipe->mark && !PAINT_GRAIN(recipe->grain) && !(recipe->flags & PAINT_INKS);
     uint16_t *pixels = flat ? NULL : lv_malloc((size_t) count * sizeof *pixels);
     if (!flat && !pixels) return;
     if (pixels) paint_row(frame, x - box->x1, y - box->y1, count, pixels);
@@ -435,7 +444,7 @@ static inline void paint_row_inside(const lv_opa_t *cover, int32_t count, int32_
 /* Whether a made row writes its fully covered pixels whole: opaque, and not a glow's, whose cover is not one run. */
 static inline bool paint_row_writes_whole(const paint_frame_t *frame, const uint16_t *four, lv_opa_t opacity)
 {
-    return !four && LV_OPA_MIX2(LV_OPA_COVER, opacity) >= LV_OPA_MAX && !frame->recipe->light.glow;
+    return !four && LV_OPA_MIX2(LV_OPA_COVER, opacity) >= LV_OPA_MAX && !PAINT_GLOW(frame->recipe->light.glow);
 }
 
 /* A covered row of PAINT_BLEND_VECTOR_MIN px or more of a draw whose rows take the vectors (paint_scratch_rows), through paint_blend_span.
@@ -533,7 +542,7 @@ static __attribute__((noinline)) void paint_row_rounded(uint16_t *destination, c
 /* Whether a row's cover is one corner mask's over an opaque fill: not a glow's, which is not one run. */
 static inline bool paint_row_is_rounded(const paint_frame_t *frame, const lv_opa_t *cover, lv_opa_t opacity, bool swap)
 {
-    return cover && opacity >= LV_OPA_MAX && !swap && !frame->recipe->light.glow;
+    return cover && opacity >= LV_OPA_MAX && !swap && !PAINT_GLOW(frame->recipe->light.glow);
 }
 
 /* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
@@ -620,13 +629,13 @@ static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t
 }
 
 /* Whether a row is the same on every fourth row: a ramp across with no grain or mark. */
-static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ramp == PAINT_RAMP_LINEAR_X && !recipe->grain && !recipe->mark; }
+static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ramp == PAINT_RAMP_LINEAR_X && !PAINT_GRAIN(recipe->grain) && !recipe->mark; }
 
 /* Whether a fill costs enough a pixel for the pixels it skips to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105):
  * the cover walk's question (tree_draw_fill()) and the row trim's (paint_row_clear_ends()). */
 static inline __attribute__((always_inline)) bool paint_dear(const paint_recipe_t *recipe)
 {
-    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || recipe->grain || recipe->light.glow;
+    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || PAINT_GRAIN(recipe->grain) || PAINT_GLOW(recipe->light.glow);
 }
 
 /* Whether a draw's rows lose their clear ends (paint_row_clear_ends()): only a corner mask clears them, and only a dear fill pays for
@@ -681,7 +690,7 @@ static void paint_scratch_tables(paint_scratch_t *scratch, paint_frame_t *frame,
     const bool tails = roots || (frame->recipe->ramp == PAINT_RAMP_FLAT && frame->level_key != PAINT_LEVEL_OFF);
     if (paint_grain_wanted(frame, roots ? INT32_MAX : (x2 - x1 + 1) * (y2 - y1 + 1)) && (scratch->plane = lv_malloc(paint_grain_bytes(frame, tails))))
         paint_grain_open(frame, scratch->plane, tails);
-    if (roots && !(frame->recipe->grain && !frame->grain_tails) && (scratch->radial = lv_malloc(paint_radial_bytes(frame, roots))))
+    if (roots && !(PAINT_GRAIN(frame->recipe->grain) && !frame->grain_tails) && (scratch->radial = lv_malloc(paint_radial_bytes(frame, roots))))
         paint_radial_open(frame, scratch->radial, first_root, roots, x1, y1, x2, y2);
 }
 
@@ -690,7 +699,7 @@ static void paint_scratch_tables(paint_scratch_t *scratch, paint_frame_t *frame,
 /* @cost O(1) per draw */
 static inline bool paint_rows_vector(const paint_recipe_t *recipe, bool direct, bool covered, bool glow, int32_t full_count, lv_opa_t blend)
 {
-    return PAINT_BLEND_VECTOR && direct && covered && full_count >= PAINT_BLEND_VECTOR_MIN && (blend < LV_OPA_MAX || glow || (recipe->ramp | recipe->mark | recipe->grain));
+    return PAINT_BLEND_VECTOR && direct && covered && full_count >= PAINT_BLEND_VECTOR_MIN && (blend < LV_OPA_MAX || glow || (recipe->ramp | recipe->mark | PAINT_GRAIN(recipe->grain)));
 }
 
 /* The rows the draw makes at once: the kept row(s) of a ramp across, or the row of a blended draw. */
@@ -714,13 +723,13 @@ static void paint_scratch_open(paint_scratch_t *scratch, paint_frame_t *frame, c
 {
     const int32_t full_count = target->clip.x2 - target->clip.x1 + 1;
     memset(scratch, 0, sizeof *scratch);
-    scratch->glow = recipe->light.glow ? lv_malloc((size_t) full_count) : NULL;
+    scratch->glow = PAINT_GLOW(recipe->light.glow) ? lv_malloc((size_t) full_count) : NULL;
     *blend = paint_cover_opacity(recipe, scratch->glow, opacity);
     /* a row has a cover only under a corner mask or a glow (paint_row_cover); a byte-swapped panel's rows are mixed one by one */
     const bool covered = (masked || scratch->glow) && target->cf != LV_COLOR_FORMAT_RGB565_SWAPPED;
     paint_scratch_rows(scratch, frame, recipe, direct, full_count, *blend, covered);
-    const bool radial = recipe->ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
-    if (radial || recipe->grain) paint_scratch_tables(scratch, frame, target, box, radial);
+    const bool radial = PAINT_WITH_RADIAL && recipe->ramp == PAINT_RAMP_RADIAL && !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
+    if (radial || PAINT_GRAIN(recipe->grain)) paint_scratch_tables(scratch, frame, target, box, radial);
 }
 
 static void paint_scratch_close(paint_scratch_t *scratch)
@@ -807,7 +816,7 @@ static bool paint_ramp_exact(lv_layer_t *layer, const paint_t *paint, const lv_a
     if (opacity <= LV_OPA_MIN) return false;
     const paint_recipe_t *recipe = &paint->recipe;
     const bool linear = recipe->ramp == PAINT_RAMP_LINEAR_X || recipe->ramp == PAINT_RAMP_LINEAR_Y;
-    if (parts || !linear || recipe->stops != 2 || recipe->grain || recipe->mark || recipe->light.glow || recipe->blur
+    if (parts || !linear || recipe->stops != 2 || PAINT_GRAIN(recipe->grain) || recipe->mark || PAINT_GLOW(recipe->light.glow) || recipe->blur
         || (recipe->flags & PAINT_INKS) || lv_color_format_get_size(layer->color_format) < 3 || !lv_area_is_equal(box, ramp)) return false;
     lv_draw_rect_dsc_t rectangle;
     lv_draw_rect_dsc_init(&rectangle);
@@ -845,7 +854,7 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
         bool direct = target.base && target.bpp == 2
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
-        if (full_count < PAINT_LEVEL_MIN && recipe.grain) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
+        if (full_count < PAINT_LEVEL_MIN && PAINT_GRAIN(recipe.grain)) frame.level_key = PAINT_LEVEL_OFF;   /* too narrow to pay for a grain's 32 levels; one level is cheaper than the pixels of a narrow row */
         lv_opa_t blend;
         paint_scratch_open(&scratch, &frame, &recipe, &target, ramp, direct, clip != NULL, opacity, &blend);
         /* the clip whole, or its parts: paint_rows() is made once, inline here */
@@ -882,7 +891,7 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
 static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius) { paint_draw_in(layer, paint, box, box, radius, NULL); }
 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
-static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
+static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !PAINT_GLOW(paint->recipe.light.glow); }
 
 /* ----------------------------------------------------- the node's keys --- */
 
@@ -977,6 +986,10 @@ static void fill_left_out(ctx_t *context)
 }
 #endif
 
+/* A part of a fill this image leaves out, stated by a class: the build refuses it as part:<name> (UI-208). An image with
+ * every part compiles the reads it did before the parts. */
+#define FILL_PART_LEFT_OUT(stated, name) ((void) ((stated) && (s_part_left_out = (name))))
+
 /* A class's `fill-glow` and `fill-glow-at` over `light`, a node's or a shapes light's, held to their ranges (0 at: the
  * centre). Without lights a node's glow stays centred. */
 /* @cost O(1) per class; bounded: two keys read */
@@ -1004,7 +1017,11 @@ static void apply_fill_stops(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)
     }
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_COLOR))) paint->ink = token_of(value);
     paint->recipe.via_at = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_GRADIENT_VIA_AT), paint->recipe.via_at, 1, 99);
+#if LUMILANG_FILL_GLOW
     apply_fill_glow(c, st, when, &paint->recipe.light);
+#else
+    FILL_PART_LEFT_OUT(fill_number(patched_in(c, st, when, LUMIK_FILL_GLOW), 0, 0, 100) > 0, "fill-glow");
+#endif
 }
 
 /* A stated `gradient-shape`: radial or conic, else back to a plain ramp from one an earlier class gave. */
@@ -1013,7 +1030,11 @@ static void fill_ramp_shape(ctx_t *context, paint_recipe_t *recipe, int shape)
 #if PAINT_WITH_CONIC
     (void) context;
 #endif
+#if LUMILANG_FILL_RADIAL
     if (shape == LUMIVV_RADIAL) recipe->ramp = PAINT_RAMP_RADIAL;
+#else
+    if (shape == LUMIVV_RADIAL) FILL_PART_LEFT_OUT(true, "fill-radial");
+#endif
 #if PAINT_WITH_CONIC
     else if (shape == LUMIVV_CONIC) recipe->ramp = PAINT_RAMP_CONIC;
 #else
@@ -1062,7 +1083,11 @@ static void apply_fill_marks(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)
 {
     paint_recipe_t *recipe = &paint->recipe;
     lumiv_t value;
+#if LUMILANG_FILL_GRAIN
     recipe->grain = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_GRAIN), recipe->grain, 0, 20);
+#else
+    FILL_PART_LEFT_OUT(fill_number(patched_in(c, st, when, LUMIK_FILL_GRAIN), 0, 0, 20) > 0, "fill-grain");
+#endif
     recipe->seed = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_SEED), recipe->seed, 0, 255);
     recipe->level = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_LEVEL), recipe->level, 1, 99);
     recipe->alpha = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_ALPHA), recipe->alpha, 1, 100);
