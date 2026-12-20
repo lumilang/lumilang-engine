@@ -800,8 +800,9 @@ static int16_t look_repeat(ctx_t *c, lumiv_t v, bool once_only)
 }
 
 static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIVV_DISABLED, LUMIVV_FOCUSED, LUMIVV_DRAGGING, LUMIVV_EDITED };
-/* The keys an entry reads besides its look: the rest are named, never applied. */
-static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK_DURATION, LUMIK_MIN,
+/* The keys an entry reads besides its look: the rest are named, never applied. `$` and `expr` are the value an on.change
+ * entry watches. */
+static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK_DURATION, LUMIK_MIN, LUMIK__, LUMIK_EXPR,
                                            LUMIK_TIMING_FUNCTION, LUMIK_REPEAT, LUMIK_ALTERNATE, LUMIK_DIRECTION, LUMIK_EMIT, LUMIK_NAV, LUMIK_SET };
 
 /* The built-in kinds' looks, as row data. A kind is a run of state entries, each a run of sets; a set's value is a colour,

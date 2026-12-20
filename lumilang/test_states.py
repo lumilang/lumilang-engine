@@ -154,6 +154,16 @@ def main():
                  f"{touch}, a state that turns the pick to {on} beside a look draws as a fresh build of it")
         differ(fresh[0], fresh[1], f"{touch}, the picked class changes the picture")
 
+    # An on.change entry's `$` is the value it watches: read, never counted as a key no look reads.
+    watched = doc(BASE, node={"on": {"tap": "k.go", "change": {"$": "on", "background-color": "danger", "duration": 200}}})
+    src = tmp / "watched.lumi.json"
+    src.write_text(json.dumps(watched))
+    r = subprocess.run([str(BIN), "--doc", str(src), "--size", "320x240", "--out", str(tmp / "watched.png"), "--verdict"],
+                       capture_output=True, text=True)
+    said = r.stdout + r.stderr
+    if r.returncode != 0 or '@@VERDICT {"result":"ESP_OK","parsed":true' not in said or '"ignored_props":0' not in said or "not a look" in said:
+        fail(f"an on.change entry's watched `$` is counted as an unread key: {r.stderr.strip()[-200:]}")
+
     print(f"test_states: {'FAIL' if FAILS else 'ok'} ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0
 

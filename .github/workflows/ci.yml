@@ -86,6 +86,7 @@ jobs:
             "python3 lumilang/examples/check_examples.py $SCOPE" \
             "python3 lumilang/examples/practicecheck.py check $SCOPE" \
             'node_modules/.bin/lumilang-format --check lumilang/examples/*/*.lumi.json' \
+            'node_modules/.bin/lumilang-roundtrip lumilang' \
             'python3 tools/lumilanggen.py --check' \
             'cd lumilang && python3 theme.py check' \
             'python3 lumilang/theme_contract.py check' \
