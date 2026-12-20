@@ -70,8 +70,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     if minimal:   # `keep`: the parts of lumilang_parts.h it keeps, each in the binary's name (render_harness-minimal-face_title_22)
         parts_suffix = "-minimal" + "".join("-" + part.lower() for part in keep)
         parts_flags = parts_flags + ["-DLUMILANG_MINIMAL=1"] + [f"-DLUMILANG_{part}=1" for part in keep]
-    if minimal_icons:   # and `image` kept without its own parts: pictures and their transform (UI-208)
-        parts_suffix, parts_flags = "-minimal-icons", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_IMAGES=1"] + [
+    if minimal_icons:   # and `image` kept without its own parts: pictures and their transform (UI-208); the grid, which stretches an image
+        parts_suffix, parts_flags = "-minimal-icons", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_IMAGES=1", "-DLUMILANG_GRID=1"] + [
             f"-DLUMILANG_IMAGE_{part}=0" for part in ("PICTURES", "TRANSFORM")]
     if minimal_controls:   # and the bar, the arc and a drag kept, but a slider, a toggle and a drag's own parts left out (UI-208)
         parts_suffix, parts_flags = "-minimal-controls", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_CONTROLS=1", "-DLUMILANG_DRAG=1"] + [
@@ -183,7 +183,7 @@ if __name__ == "__main__":
     ap.add_argument("--minimal", action="store_true",
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
     ap.add_argument("--minimal-icons", action="store_true", dest="minimal_icons",
-                    help="build render_harness-minimal-icons, the minimal engine with `image` but none of its own parts (UI-208)")
+                    help="build render_harness-minimal-icons, the minimal engine with `image` and the grid but none of the image's own parts (UI-208)")
     ap.add_argument("--scene-out", action="store_true", dest="scene_out",
                     help="build render_harness-scene-out, the full engine with every part of a 3D scene out (UI-208)")
     ap.add_argument("--minimal-controls", action="store_true", dest="minimal_controls",
