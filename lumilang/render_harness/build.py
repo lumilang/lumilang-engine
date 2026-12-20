@@ -51,7 +51,7 @@ SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False):
+         minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=()):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -67,8 +67,9 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         fill, shadow, cache, epaper = 2, 1, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
                                              templates=templates, overscroll=overscroll, exact_motion=exact_motion)
-    if minimal:
-        parts_suffix, parts_flags = "-minimal", parts_flags + ["-DLUMILANG_MINIMAL=1"]
+    if minimal:   # `keep`: the parts of lumilang_parts.h it keeps, each in the binary's name (render_harness-minimal-face_title_22)
+        parts_suffix = "-minimal" + "".join("-" + part.lower() for part in keep)
+        parts_flags = parts_flags + ["-DLUMILANG_MINIMAL=1"] + [f"-DLUMILANG_{part}=1" for part in keep]
     if minimal_icons:   # and `image` kept without its own parts: pictures and their transform (UI-208)
         parts_suffix, parts_flags = "-minimal-icons", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_IMAGES=1"] + [
             f"-DLUMILANG_IMAGE_{part}=0" for part in ("PICTURES", "TRANSFORM")]
@@ -189,9 +190,17 @@ if __name__ == "__main__":
                     help="build render_harness-minimal-controls, the minimal engine with a bar, an arc and a drag but none of a drag's own parts (UI-208)")
     ap.add_argument("--minimal-inputs-paint", action="store_true", dest="minimal_inputs_paint",
                     help="build render_harness-minimal-inputs-paint, the minimal engine with text input, fills, shadows and the faces, but none of their own parts (UI-208)")
+    ap.add_argument("--keep", nargs="+", default=[], metavar="PART",
+                    help="with --minimal, keep these parts of lumilang/engine/lumilang_parts.h (FACE_TITLE_22 GRID ...)")
     a = ap.parse_args()
+    if a.keep and not a.minimal:
+        ap.error("--keep names the parts a --minimal build keeps")
+    flags_named = (ROOT / "lumilang" / "engine" / "lumilang_parts.h").read_text().split("#ifndef LUMILANG_")[1:]
+    unknown = sorted(set(a.keep) - {flag.split()[0] for flag in flags_named})
+    if unknown:
+        ap.error(f"--keep names {' '.join(unknown)}, which lumilang/engine/lumilang_parts.h does not")
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
                   epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
                   overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_icons=a.minimal_icons,
                   minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint,
-                  scene_out=a.scene_out))
+                  scene_out=a.scene_out, keep=a.keep))

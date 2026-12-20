@@ -102,7 +102,33 @@
 #define LUMILANG_EASE !LUMILANG_MINIMAL         /* a value's `ease`; 0: refused as part:ease */
 #endif
 #ifndef LUMILANG_FACES
-#define LUMILANG_FACES !LUMILANG_MINIMAL        /* the six text faces, the two icon faces and LVGL's fallback face; 0: every role draws hearth_caption_12 */
+#define LUMILANG_FACES !LUMILANG_MINIMAL        /* every face switch below that the build does not state; hearth_caption_12 is always kept */
+#endif
+#ifndef LUMILANG_FACE_DISPLAY_62
+#define LUMILANG_FACE_DISPLAY_62 LUMILANG_FACES   /* hearth_display_62; 0: the display role draws hearth_caption_12, as every face left out */
+#endif
+#ifndef LUMILANG_FACE_NUMERAL_44
+#define LUMILANG_FACE_NUMERAL_44 LUMILANG_FACES   /* hearth_numeral_44, the numeral role */
+#endif
+#ifndef LUMILANG_FACE_TITLE_22
+#define LUMILANG_FACE_TITLE_22 LUMILANG_FACES     /* hearth_title_22, the title role */
+#endif
+#ifndef LUMILANG_FACE_BODY_17
+#define LUMILANG_FACE_BODY_17 LUMILANG_FACES      /* hearth_body_17, the body role */
+#endif
+#ifndef LUMILANG_FACE_LABEL_14
+#define LUMILANG_FACE_LABEL_14 LUMILANG_FACES     /* hearth_label_14, the label role */
+#endif
+#ifndef LUMILANG_FACE_ICON_24
+#define LUMILANG_FACE_ICON_24 LUMILANG_FACES      /* icons_regular_24, the icon role */
+#endif
+#ifndef LUMILANG_FACE_ICON_FILL_24
+#define LUMILANG_FACE_ICON_FILL_24 LUMILANG_FACES /* icons_fill_24, the icon-fill role */
+#endif
+#ifndef LUMILANG_FACE_MONTSERRAT_14
+/* LVGL's Montserrat 14 behind the text faces: display's and numeral's letters land on it (their subsets carry digits and
+ * `: . , - % ° +`); the other text faces carry all of its text, so nothing else reaches it. 0: a letter there draws no glyph */
+#define LUMILANG_FACE_MONTSERRAT_14 (LUMILANG_FACE_DISPLAY_62 || LUMILANG_FACE_NUMERAL_44)
 #endif
 #ifndef LUMILANG_THEME_DERIVE
 #define LUMILANG_THEME_DERIVE !LUMILANG_MINIMAL /* a theme derived from direction, seed, mode and display; 0: the default theme, baked by theme.py */
@@ -155,6 +181,9 @@
 #define INPUT_PARTS_KEPT (LUMILANG_INPUT_SELECT && LUMILANG_INPUT_MULTISELECT && LUMILANG_INPUT_SEGMENTED && LUMILANG_INPUT_NUMBER && LUMILANG_INPUT_PATTERNS)
 #if LUMILANG_LISTS && !LUMILANG_SCROLL
 #error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
+#endif
+#if (LUMILANG_FACE_ICON_24 || LUMILANG_FACE_ICON_FILL_24) && !LUMILANG_FACE_BODY_17
+#error "an icon face needs LUMILANG_FACE_BODY_17 1: its table falls back to hearth_body_17, which a word in `icon` draws"
 #endif
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"

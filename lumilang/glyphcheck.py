@@ -309,11 +309,13 @@ def check_table_fallback(path, want):
     if named != [want]:
         raise Refused(f"{path.name}: lv_font_t.fallback is {named or 'missing'}, lumilang_fonts.c's chain says {want}: "
                       f"write `.fallback = &{want},` after lv_font_conv")
-    # lumilang/minimal's LVGL has no Montserrat, so a table naming an LVGL face compiles only behind LVGL's switch for it.
+    # A table names an LVGL face only behind LVGL's switch for it and the engine's (lumilang_parts.h), so an image whose
+    # LVGL lacks the face compiles and one whose faces never reach it does not link it (UI-208).
     switch = want.replace("lv_font_", "LV_FONT_", 1).upper()
-    if want.startswith("lv_font_") and not re.search(rf"#if\b.*&&\s*{switch}\b", table):
-        raise Refused(f"{path.name}: .fallback = &{want} needs `&& {switch}` on its #if line, or lumilang/minimal "
-                      f"(MEA-22), whose LVGL has no {want}, does not compile")
+    engine_switch = want.replace("lv_font_", "LUMILANG_FACE_", 1).upper()
+    if want.startswith("lv_font_") and not re.search(rf"#if\b.*&&\s*{switch}\s*&&\s*{engine_switch}\b", table):
+        raise Refused(f"{path.name}: .fallback = &{want} needs `&& {switch} && {engine_switch}` on its #if line, or "
+                      f"lumilang/minimal (MEA-22) links {want} where no face reaches it, or does not compile")
 
 
 def load_fallbacks(faces):

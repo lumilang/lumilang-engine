@@ -2,10 +2,11 @@
  * so a codepoint a subset lacks resolves instead of drawing LVGL's hollow
  * placeholder box; lumilang/glyphcheck.py reads CHAIN and holds the tables to it.
  * A mono or 2x panel draws RAM copies, made once at its first text.
- * Text falls back to montserrat_14 only: it is linked anyway (LV_FONT_DEFAULT),
+ * Text falls back to montserrat_14 only: a shipped image links it anyway (LV_FONT_DEFAULT),
  * while naming Montserrat 20/28 would pull ~59 KB into the image (UI-11's note).
  * display and numeral carry digits and `: . , - % ° +` only; letters there land
- * on montserrat_14. Icons fall back to body text, which a word in `icon` wants.
+ * on montserrat_14, so only they keep it (LUMILANG_FACE_MONTSERRAT_14). Icons fall back to body text, which a word in `icon` wants.
+ * A role whose face the build leaves out (lumilang_parts.h) draws hearth_caption_12 and falls back as caption does.
  * @req UI-11
  * @req UI-14
  */
@@ -17,12 +18,28 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A role, the table it draws and that table's fallback. */
-#if LUMILANG_FACES
-#define LUMILANG_FALLBACK(role, base, behind) { &role, &behind },
-#else   /* one face, hearth_caption_12, with no fallback: lumilang/minimal's LVGL links no Montserrat */
-#define LUMILANG_FALLBACK(role, base, behind) { &role, NULL },
+#if LUMILANG_FACE_MONTSERRAT_14 && !LV_FONT_MONTSERRAT_14
+#error "LUMILANG_FACE_MONTSERRAT_14 1 needs LVGL's Montserrat 14 (CONFIG_LV_FONT_MONTSERRAT_14): display's and numeral's letters land on it"
 #endif
+
+/* A role, the table it draws and that table's fallback; a row whose face is left out draws caption's table and fallback,
+ * so its copy is caption's. Montserrat is named only where a face keeps it: the e-paper cut below names it too. */
+#define LUMILANG_KEPT_hearth_display_62 LUMILANG_FACE_DISPLAY_62
+#define LUMILANG_KEPT_hearth_numeral_44 LUMILANG_FACE_NUMERAL_44
+#define LUMILANG_KEPT_hearth_title_22 LUMILANG_FACE_TITLE_22
+#define LUMILANG_KEPT_hearth_body_17 LUMILANG_FACE_BODY_17
+#define LUMILANG_KEPT_hearth_label_14 LUMILANG_FACE_LABEL_14
+#define LUMILANG_KEPT_hearth_caption_12 1
+#define LUMILANG_KEPT_icons_regular_24 LUMILANG_FACE_ICON_24
+#define LUMILANG_KEPT_icons_fill_24 LUMILANG_FACE_ICON_FILL_24
+#if LUMILANG_FACE_MONTSERRAT_14
+#define LUMILANG_BEHIND_lv_font_montserrat_14 &lv_font_montserrat_14
+#else
+#define LUMILANG_BEHIND_lv_font_montserrat_14 NULL
+#endif
+#define LUMILANG_BEHIND_lumilang_body_17 &lumilang_body_17
+#define LUMILANG_FALLBACK(role, base, behind) \
+    { &role, LUMILANG_KEPT_##base ? LUMILANG_BEHIND_##behind : LUMILANG_BEHIND_lv_font_montserrat_14 },
 
 static const struct {
     const lv_font_t *base;
@@ -67,9 +84,11 @@ LV_FONT_DECLARE(hearth_caption_12_2x)
 LV_FONT_DECLARE(icons_regular_24_2x)
 LV_FONT_DECLARE(icons_fill_24_2x)
 
+/* A face left out has caption's 2x face, as its row draws caption's table. */
+#define TWICE_OF(base) (LUMILANG_KEPT_##base ? &base##_2x : &hearth_caption_12_2x)
 static const lv_font_t *const TWICE[] = {
-    &hearth_display_62_2x, &hearth_numeral_44_2x, &hearth_title_22_2x, &hearth_body_17_2x,
-    &hearth_label_14_2x, &hearth_caption_12_2x, &icons_regular_24_2x, &icons_fill_24_2x,
+    TWICE_OF(hearth_display_62), TWICE_OF(hearth_numeral_44), TWICE_OF(hearth_title_22), TWICE_OF(hearth_body_17),
+    TWICE_OF(hearth_label_14), &hearth_caption_12_2x, TWICE_OF(icons_regular_24), TWICE_OF(icons_fill_24),
 };
 _Static_assert(sizeof TWICE / sizeof TWICE[0] == sizeof CHAIN / sizeof CHAIN[0], "one 2x face per face");
 
@@ -109,10 +128,12 @@ static void fonts_2x(void)
  * LUMILANG_MONO_INK of 255. Icons and the Montserrat fallback are always cut. */
 #define LUMILANG_MONO_INK 96
 
-/* Role order: display, numeral, title, body, label, caption; NULL is T's cut. */
+/* Role order: display, numeral, title, body, label, caption; NULL is T's cut. A face left out has caption's 1-bit face. */
+#define MONO_OF(base, face) (LUMILANG_KEPT_##base ? &face : &mono_d_caption_12)
 #define MONO_ROW_0 { 0 }
-#define MONO_ROW_1 { &mono_d_display_64, &mono_d_numeral_32, &mono_d_title_22, \
-                     &mono_d_body_18, &mono_d_label_14, &mono_d_caption_12 }
+#define MONO_ROW_1 { MONO_OF(hearth_display_62, mono_d_display_64), MONO_OF(hearth_numeral_44, mono_d_numeral_32), \
+                     MONO_OF(hearth_title_22, mono_d_title_22), MONO_OF(hearth_body_17, mono_d_body_18), \
+                     MONO_OF(hearth_label_14, mono_d_label_14), &mono_d_caption_12 }
 #define MONO_ROWX(n) MONO_ROW_##n
 #define MONO_ROW(n) MONO_ROWX(n)
 
@@ -155,7 +176,11 @@ static lv_font_t s_cut28;
 /* A chain's Montserrat, cut; a fallback that is one of the copies is cut where it is filled. */
 static const lv_font_t *fallback_cut(const lv_font_t *f)
 {
+#if LUMILANG_FACE_MONTSERRAT_14
     lv_font_t *c = f == &lv_font_montserrat_14 ? &s_copies[FACE_COUNT] : NULL;
+#else   /* no face falls back to it, so the image need not link it */
+    lv_font_t *c = NULL;
+#endif
 #if LUMILANG_DENSITY
     if (f == &lv_font_montserrat_28) c = &s_cut28;
 #endif

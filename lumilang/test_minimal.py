@@ -16,13 +16,17 @@ A fourth build keeps text input, fills, shadows and the faces without their own 
 and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name.
 A fifth build keeps `image` without its own parts (--minimal-icons): it draws an icon at its own size and one placed by a fit of
 none as the full engine does, and refuses a link, an icon scaled to its box and one a look turns by name (part:pictures,
-part:image-transform). --pictures
+part:image-transform).
+A sixth build keeps one face (LUMILANG_FACE_TITLE_22): its role draws as the full engine's, every other role in hearth_caption_12
+as the minimal engine's, and the tree dump names the face drawn; the engine's face objects name LVGL's Montserrat 14 only where
+display or numeral keeps it, e-paper included, and a face switch that cannot hold does not compile. --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state. The full engine with every part of a 3D scene out (--scene-out) refuses a
 scene's lying label, shadow, lead, press on its items and turn by name (part:scene-<x>), and draws a fixed scene as the
 full engine does.
 """
 import argparse
+import importlib.util
 import re
 import json
 import subprocess
@@ -63,12 +67,13 @@ SUBPARTS_KEPT = ('{"type":"input","id":"name","placeholder":"Name","value":"Ada"
                  '{"type":"box","id":"dusk","class":"dusk","width":"fill","height":"12mm"}')
 
 
-def harness(variant=""):
-    """The host render harness, built: the full engine's, the minimal one's ("minimal") or the minimal one with controls ("minimal-controls") or icons ("minimal-icons")."""
-    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ([f"--{variant}"] if variant else [])
+def harness(variant="", keep=()):
+    """The host render harness, built: the full engine's, the minimal one's ("minimal", keeping the parts `keep` names) or the minimal one with controls ("minimal-controls") or icons ("minimal-icons")."""
+    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ([f"--{variant}"] if variant else []) + (["--keep", *keep] if keep else [])
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
         raise Refused("the render harness did not build: " + " ".join(command))
-    return ROOT / "lumilang" / "render_harness" / "build" / ("render_harness-" + variant if variant else "render_harness")
+    name = "render_harness-" + variant + "".join("-" + part.lower() for part in keep) if variant else "render_harness"
+    return ROOT / "lumilang" / "render_harness" / "build" / name
 
 
 def render(binary, document, state, out, *extra):
@@ -388,6 +393,76 @@ def focus_failures(full, minimal, scratch):
     return failures + (["focus: the full engine refused keys as part:focus"] if "part:focus" in said["full"] else [])
 
 
+def face_fonts(dump):
+    """Each named node's font role in a --dump file."""
+    return {node["name"]: node.get("font") for node in json.loads(Path(dump).read_text())["nodes"] if node.get("name")}
+
+
+def face_failures(full, minimal, titled, scratch):
+    """The build that keeps the title face draws a title as the full engine does and a body in hearth_caption_12 as the minimal
+    engine does, and every dump names the face it drew: a role whose face is left out is named caption. @req UI-208"""
+    failures = []
+    for role, kept in (("title", True), ("body", False)):
+        document = scratch / f"face-{role}.lumi.json"
+        document.write_text(json.dumps({"lumilang": 1, "id": "faces", "root": {"type": "col", "children": [
+            {"type": "label", "id": "words", "style": {"font": role}, "text": "Kitchen 21"}]}}))
+        pictures, fonts = {}, {}
+        for label, binary in (("full", full), ("minimal", minimal), ("titled", titled)):
+            out, dump = scratch / f"face-{role}-{label}.png", scratch / f"face-{role}-{label}.json"
+            code, errors = render(binary, document, None, out, "--dump", str(dump))
+            if code:
+                failures.append(f"faces: the {label} engine did not draw a {role}: {errors.strip()[-200:]}")
+                continue
+            pictures[label], fonts[label] = out.read_bytes(), face_fonts(dump).get("words")
+        if len(pictures) < 3:
+            continue
+        if pictures["full"] == pictures["minimal"]:
+            failures.append(f"faces: the full and the minimal engine draw a {role} alike: the check would pass on an engine without the switch")
+        if pictures["titled"] != pictures["full" if kept else "minimal"]:
+            failures.append(f"faces: the build keeping the title face drew a {role} other than {'the full' if kept else 'the minimal'} engine")
+        wanted = {"full": role, "minimal": "caption", "titled": role if kept else "caption"}
+        failures += [f"faces: the {label} engine's dump names a {role} drawn in {fonts[label]!r}, not {wanted[label]!r}"
+                     for label in wanted if fonts[label] != wanted[label]]
+    return failures
+
+
+def face_object(source, defines, scratch):
+    """The undefined symbols of `source` compiled for the host with `defines`, or None where it does not compile."""
+    spec = importlib.util.spec_from_file_location("host_harness", ROOT / "host" / "harness.py")
+    host = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(host)
+    target = scratch / (source.stem + ".o")
+    command = ["cc", "-c", host.OPT, "-std=gnu17", *(f"-I{path}" for path in host.ENGINE_INCS), *host.lv_flags(None),
+               *(f"-D{define}" for define in defines), str(source), "-o", str(target)]
+    if subprocess.run(command, capture_output=True).returncode:
+        return None
+    return set(subprocess.run(["nm", "-u", str(target)], capture_output=True, text=True, check=True).stdout.split())
+
+
+def face_object_failures(scratch):
+    """LVGL's Montserrat 14 named by the minimal engine's faces only where display or numeral keeps it, on e-paper too, where
+    lumilang/minimal's LVGL builds it; and the switches that cannot hold refused at compile time. @req UI-208"""
+    fonts, label, numeral = (ROOT / "lumilang" / "engine" / "theme" / name for name in ("lumilang_fonts.c", "hearth_label_14.c", "hearth_numeral_44.c"))
+    minimal, montserrat, absent = ["LUMILANG_MINIMAL=1", "LUMILANG_EPAPER=1"], "lv_font_montserrat_14", "LV_FONT_MONTSERRAT_14=0"
+    cases = [   # (what, source, defines, compiles, names Montserrat)
+        ("the one-face e-paper engine with no Montserrat in LVGL", fonts, minimal + [absent], True, False),
+        ("the label face's chain", fonts, minimal + ["LUMILANG_FACE_LABEL_14=1"], True, False),
+        ("the label face", label, minimal + ["LUMILANG_FACE_LABEL_14=1"], True, False),
+        ("the numeral face's chain", fonts, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, True),
+        ("the numeral face", numeral, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, True),
+        ("the numeral face with no Montserrat in LVGL", fonts, minimal + ["LUMILANG_FACE_NUMERAL_44=1", absent], False, False),
+        ("an icon face without the body face", fonts, minimal + ["LUMILANG_FACE_ICON_24=1"], False, False),
+    ]
+    failures = []
+    for what, source, defines, compiles, named in cases:
+        symbols = face_object(source, defines, scratch)
+        if (symbols is not None) != compiles:
+            failures.append(f"faces: {what} {'did not compile' if compiles else 'compiled'}")
+        elif symbols is not None and (montserrat in symbols) != named:
+            failures.append(f"faces: {what} {'does not name' if named else 'names'} {montserrat}")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -395,6 +470,7 @@ def main():
     try:
         full, minimal, controls, inputs_paint, icons, scene_out = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
                                                        harness("minimal-icons"), harness("scene-out"))
+        titled = harness("minimal", ["FACE_TITLE_22"])
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -411,11 +487,12 @@ def main():
         failures += image_part_failures(full, icons, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
         failures += scene_failures(full, scene_out, scratch)
+        failures += face_failures(full, minimal, titled, scratch) + face_object_failures(scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused, one face kept")
     return 1 if failures else 0
 
 
