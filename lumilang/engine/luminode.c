@@ -15,41 +15,14 @@
 #include "lumilang_json.h"
 #include "lumilang_port.h"
 
-/* LwJSON's stream parser is one file with no other dependency, compiled into
- * this translation unit so a recipe that builds luminode.c needs only its
- * include path (panel/main/deps/lwjson.json, REG-7). */
+#include "lwjson/lwjson.h"   /* compiled once for the image (ports/esp-idf/lwjson); its sizes come from init */
 
-/* json_stream.c compiles its own lwjson copy (js_lwjson_*): each copy's limits are #defines that size its parser,
- * and the proof's 450 B heap goal cannot take luminode's (STRING_MAX_LEN 128, 2*LUMINODE_MAX_DEPTH+2). +1,242 B c3 (#3234). */
-#define LWJSON_IGNORE_USER_OPTS
-#define LWJSON_CFG_STREAM_STACK_SIZE        (2 * LUMINODE_MAX_DEPTH + 2)
-#define LWJSON_CFG_STREAM_KEY_MAX_LEN       1   /* names are read from the input, not its stack */
-#define LWJSON_CFG_STREAM_STRING_MAX_LEN    128
-#define LWJSON_CFG_STREAM_PRIMITIVE_MAX_LEN LUMINODE_MAX_NUMBER
-#include "lwjson/lwjson.h"
-
-/* LwJSON zeroes its 130 B buffer at every string, key and number, and every read of one is by its length: only the
- * counters restart (a ROM memset of it was 6 % of a c3 parse). Its one clear of the whole parser stays a memset. */
-#define STREAM_PARSER_OF(part) ((lwjson_stream_parser_t *) ((char *) (part) - offsetof(lwjson_stream_parser_t, data)))
-static inline void stream_clear(void *part, int value, size_t length)
-{
-    if (length == sizeof(((lwjson_stream_parser_t *) 0)->data.str)) {
-        STREAM_PARSER_OF(part)->data.str.buff_pos = 0;
-        STREAM_PARSER_OF(part)->data.str.buff_total_pos = 0;
-        STREAM_PARSER_OF(part)->data.str.is_last = 0;
-    } else if (length == sizeof(((lwjson_stream_parser_t *) 0)->data.prim)) {
-        STREAM_PARSER_OF(part)->data.prim.buff_pos = 0;
-    } else {
-        memset(part, value, length);   /* the whole parser, and any clear a LwJSON bump adds */
-    }
-}
-#undef LWJSON_MEMSET
-#define LWJSON_MEMSET(destination, value, length) stream_clear((destination), (value), (length))   // namecheck: ok LwJSON's own macro
-#include "../lwjson/lwjson_stream.c"
-_Static_assert(sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(((lwjson_stream_parser_t *) 0)->data.prim)
-               && sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(lwjson_stream_parser_t)
-               && sizeof(((lwjson_stream_parser_t *) 0)->data.prim) != sizeof(lwjson_stream_parser_t),
-               "stream_clear() tells LwJSON's three clears apart by size");
+#define STREAM_STACK_ENTRIES (2 * LUMINODE_MAX_DEPTH + 2)   /* an object level takes two: itself and its member name */
+#define STREAM_TEXT_BYTES    129u                           /* a key or string arrives in parts of up to 128 bytes */
+#define STREAM_NUMBER_BYTES  (LUMINODE_MAX_NUMBER + 1u)     /* a number arrives whole, LUMINODE_MAX_NUMBER bytes at most */
+#define STREAM_BUFFER_BYTES  (STREAM_TEXT_BYTES > STREAM_NUMBER_BYTES ? STREAM_TEXT_BYTES : STREAM_NUMBER_BYTES)
+_Static_assert(STREAM_STACK_ENTRIES <= UINT16_MAX && STREAM_BUFFER_BYTES <= UINT16_MAX && STREAM_NUMBER_BYTES >= 2,
+               "LwJSON's sizes are 16-bit and hold a byte and its terminator");
 
 /* The generated header sizes `key` and `vocab` at one byte each. If the schema
  * ever outgrows that, this fails at compile time rather than silently
@@ -293,6 +266,8 @@ typedef struct { uint16_t off, len; } slot_t;   /* len == 0xFFFF: empty */
  * built in place, chunk by chunk, and nothing is copied at the end. @req CAP-6 */
 struct luminode_stream {
     lwjson_stream_parser_t jsp;
+    lwjson_stream_stack_t  stack[STREAM_STACK_ENTRIES];
+    char                   text[STREAM_BUFFER_BYTES];   /* a key, string or number as LwJSON reads it */
     luminode_doc_t   *doc;
     luminode_err_t    err;
     luminode_pos_t    at, str_at, err_at;   /* the byte being read, the open quote, the refusal */
@@ -1096,7 +1071,7 @@ static int gather(luminode_stream_t *b, const char *p, unsigned n)
 {
     if (b->s_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     if (b->s_len + n > b->s_cap) {
-        unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * sizeof b->jsp.data.str.buff;
+        unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * STREAM_TEXT_BYTES;
         while (cap < b->s_len + n) cap *= 2u;
         char *t = mem(b, b->s, cap);
         if (!t) return 0;
@@ -1126,7 +1101,7 @@ static void on_text(luminode_stream_t *b, const lwjson_stream_parser_t *jsp, int
 
 static void on_event(lwjson_stream_parser_t *jsp, lwjson_stream_type_t type)
 {
-    luminode_stream_t *b = lwjson_stream_get_user_data(jsp);
+    luminode_stream_t *b = jsp->user_data;
     if (b->err) return;
     if (b->skip && type != LWJSON_STREAM_TYPE_KEY && type != LWJSON_STREAM_TYPE_STRING) {
         in_note(b, type, (unsigned) jsp->data.prim.buff_pos, jsp->data.prim.buff);
@@ -1161,7 +1136,7 @@ static luminode_err_t stream_error(const lwjson_stream_parser_t *jsp, lwjsonr_t 
 {
     if (r == lwjsonERRMEM) return LUMINODE_E_TOO_DEEP;
     if (jsp->parse_state == LWJSON_STREAM_STATE_PARSING_PRIMITIVE
-        && jsp->data.prim.buff_pos + 1 >= sizeof jsp->data.prim.buff) return LUMINODE_E_TOO_BIG;
+        && jsp->data.prim.buff_pos + 1u >= jsp->prim_size) return LUMINODE_E_TOO_BIG;
     return LUMINODE_E_SYNTAX;
 }
 
@@ -1178,7 +1153,7 @@ luminode_stream_t *luminode_stream_new(void)
     d->serial = __atomic_add_fetch(&s_serial, 1u, __ATOMIC_RELAXED);
     d->n = 1;                                   /* index 0 is LUMIN_NONE */
     b->at = (luminode_pos_t) { 1, 1, 0 };
-    lwjson_stream_init(&b->jsp, on_event);
+    lwjson_stream_init(&b->jsp, on_event, b->stack, STREAM_STACK_ENTRIES, b->text, STREAM_TEXT_BYTES, STREAM_NUMBER_BYTES);
     lwjson_stream_set_user_data(&b->jsp, b);
     return b;
 }
@@ -1190,7 +1165,7 @@ luminode_stream_t *luminode_stream_new(void)
 static size_t string_run(lwjson_stream_parser_t *parser, const char *bytes, size_t count)
 {
     if (parser->parse_state != LWJSON_STREAM_STATE_PARSING_STRING || parser->is_escaped) return 0;
-    size_t room = sizeof parser->data.str.buff - 2u - parser->data.str.buff_pos, run = 0;
+    size_t room = parser->str_size - 2u - parser->data.str.buff_pos, run = 0;
     if (count > room) count = room;
     while (run < count && bytes[run] >= 0x20 && bytes[run] < 0x7F && bytes[run] != '"' && bytes[run] != '\\') run++;
     memcpy(parser->data.str.buff + parser->data.str.buff_pos, bytes, run);

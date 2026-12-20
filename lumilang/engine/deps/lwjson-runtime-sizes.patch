@@ -1,0 +1,170 @@
+diff --git a/lwjson/src/include/lwjson/lwjson.h b/lwjson/src/include/lwjson/lwjson.h
+index ae6dbc0..4474dba 100644
+--- a/lwjson/src/include/lwjson/lwjson.h
++++ b/lwjson/src/include/lwjson/lwjson.h
+@@ -175,10 +175,8 @@ typedef struct {
+     lwjson_stream_type_t type; /*!< Streaming type - current value */
+ 
+     union {
+-        char name[LWJSON_CFG_STREAM_KEY_MAX_LEN
+-                  + 1]; /*!< Last known key name, used only for \ref LWJSON_STREAM_TYPE_KEY type */
+         uint16_t index; /*!< Current index when type is an array */
+-    } meta;             /*!< Meta information */
++    } meta;             /*!< Meta information (no key name: the stack's layout depends on no option) */
+ } lwjson_stream_stack_t;
+ 
+ typedef enum {
+@@ -203,8 +201,7 @@ typedef void (*lwjson_stream_parser_callback_fn)(struct lwjson_stream_parser* js
+  * \brief           LwJSON streaming structure
+  */
+ typedef struct lwjson_stream_parser {
+-    lwjson_stream_stack_t
+-        stack[LWJSON_CFG_STREAM_STACK_SIZE]; /*!< Stack used for parsing. TODO: Add conditional compilation flag */
++    lwjson_stream_stack_t* stack; /*!< Stack used for parsing, `stack_size` entries, given at init */
+     size_t stack_pos;                        /*!< Current stack position */
+ 
+     lwjson_stream_state_t parse_state; /*!< Parser state */
+@@ -216,8 +213,7 @@ typedef struct lwjson_stream_parser {
+     /* State */
+     union {
+         struct {
+-            char buff[LWJSON_CFG_STREAM_STRING_MAX_LEN
+-                      + 1];        /*!< Buffer to write temporary data. TODO: Size to be variable with define */
++            char* buff;            /*!< Buffer to write temporary data, `str_size` bytes, given at init */
+             size_t buff_pos;       /*!< Buffer position for next write (length of bytes in buffer) */
+             size_t buff_total_pos; /*!< Total buffer position used up to now (in several data chunks) */
+             uint8_t is_last;       /*!< Status indicates if this is the last part of the string */
+@@ -225,7 +221,7 @@ typedef struct lwjson_stream_parser {
+                                         Use primitive part for all other options */
+ 
+         struct {
+-            char buff[LWJSON_CFG_STREAM_PRIMITIVE_MAX_LEN + 1]; /*!< Temporary write buffer */
++            char* buff;                                         /*!< Temporary write buffer, `prim_size` bytes: str.buff */
+             size_t buff_pos;                                    /*!< Buffer position for next write */
+         } prim; /*!< Primitive object. Used for all types, except key or string */
+ 
+@@ -233,9 +229,14 @@ typedef struct lwjson_stream_parser {
+     } data; /*!< Data union used to parse various */
+ 
+     uint8_t is_escaped; /*!< Set to 1 when backslash escape is active in string parsing */
++    uint16_t stack_size; /*!< Entries of `stack` */
++    uint16_t str_size;   /*!< Bytes of the buffer a key or string is written to, its parts' terminator included */
++    uint16_t prim_size;  /*!< Bytes of the buffer a primitive is written to, its terminator included */
+ } lwjson_stream_parser_t;
+ 
+-lwjsonr_t lwjson_stream_init(lwjson_stream_parser_t* jsp, lwjson_stream_parser_callback_fn evt_fn);
++lwjsonr_t lwjson_stream_init(lwjson_stream_parser_t* jsp, lwjson_stream_parser_callback_fn evt_fn,
++                             lwjson_stream_stack_t* stack, uint16_t stack_size, char* buff, uint16_t str_size,
++                             uint16_t prim_size);
+ lwjsonr_t lwjson_stream_set_user_data(lwjson_stream_parser_t* jsp, void* user_data);
+ void* lwjson_stream_get_user_data(lwjson_stream_parser_t* jsp);
+ lwjsonr_t lwjson_stream_reset(lwjson_stream_parser_t* jsp);
+diff --git a/lwjson/src/include/lwjson/lwjson_opts.h b/lwjson/src/include/lwjson/lwjson_opts.h
+new file mode 100644
+index 0000000..017767e
+--- /dev/null
++++ b/lwjson/src/include/lwjson/lwjson_opts.h
+@@ -0,0 +1,5 @@
++/* The stream parser's sizes are given at lwjson_stream_init(), so no option shapes its structures: every unit that
++ * includes lwjson.h and the one that compiles lwjson_stream.c agree without a shared define. */
++#ifndef LWJSON_OPTS_HDR_H
++#define LWJSON_OPTS_HDR_H
++#endif /* LWJSON_OPTS_HDR_H */
+diff --git a/lwjson/src/lwjson/lwjson_stream.c b/lwjson/src/lwjson/lwjson_stream.c
+index 3fb1926..0743fb3 100644
+--- a/lwjson/src/lwjson/lwjson_stream.c
++++ b/lwjson/src/lwjson/lwjson_stream.c
+@@ -31,10 +31,14 @@
+  * Author:          Tilen MAJERLE <tilen@majerle.eu>
+  * Version:         v1.9.0
+  */
++#include <stddef.h>
+ #include <string.h>
+ #include "lwjson/lwjson.h"
+ #include "lwjson/lwjson_utils.h"
+ 
++_Static_assert(offsetof(lwjson_stream_parser_t, data.str.buff) == offsetof(lwjson_stream_parser_t, data.prim.buff),
++               "lwjson_stream_init() sets one buffer for strings and primitives");
++
+ #if defined(LWJSON_DEV)
+ #include <stdio.h>
+ #define DEBUG_STRING_PREFIX_SPACES                                                                                     \
+@@ -89,7 +93,7 @@ const char* const lwjson_type_strings[] = {
+  */
+ static uint8_t
+ prv_stack_push(lwjson_stream_parser_t* jsp, lwjson_stream_type_t type) {
+-    if (jsp->stack_pos < LWJSON_ARRAYSIZE(jsp->stack)) {
++    if (jsp->stack_pos < jsp->stack_size) {
+         jsp->stack[jsp->stack_pos].type = type;
+         jsp->stack[jsp->stack_pos].meta.index = 0;
+         LWJSON_DEBUG(jsp, "Pushed to stack: %s\r\n", lwjson_type_strings[type]);
+@@ -140,8 +144,14 @@ prv_stack_get_top(lwjson_stream_parser_t* jsp) {
+  * \return          \ref lwjsonOK on success, member of \ref lwjsonr_t otherwise
+  */
+ lwjsonr_t
+-lwjson_stream_init(lwjson_stream_parser_t* jsp, lwjson_stream_parser_callback_fn evt_fn) {
++lwjson_stream_init(lwjson_stream_parser_t* jsp, lwjson_stream_parser_callback_fn evt_fn, lwjson_stream_stack_t* stack,
++                   uint16_t stack_size, char* buff, uint16_t str_size, uint16_t prim_size) {
+     LWJSON_MEMSET(jsp, 0x00, sizeof(*jsp));
++    jsp->stack = stack;
++    jsp->stack_size = stack_size;
++    jsp->data.str.buff = buff; /* prim.buff shares it: both structures start with it */
++    jsp->str_size = str_size;
++    jsp->prim_size = prim_size;
+     jsp->parse_state = LWJSON_STREAM_STATE_WAITINGFIRSTCHAR;
+     jsp->evt_fn = evt_fn;
+     jsp->user_data = NULL;
+@@ -295,7 +305,9 @@ start_over:
+ #endif /* defined(LWJSON_DEV) */
+                 jsp->parse_state = LWJSON_STREAM_STATE_PARSING_STRING;
+                 jsp->is_escaped = 0;
+-                LWJSON_MEMSET(&jsp->data.str, 0x00, sizeof(jsp->data.str));
++                jsp->data.str.buff_pos = 0; /* every read of the buffer is by its length: only the counters restart */
++                jsp->data.str.buff_total_pos = 0;
++                jsp->data.str.is_last = 0;
+ 
+             } else if (prv_stack_get_top(jsp) == LWJSON_STREAM_TYPE_OBJECT) {
+                 /* Key must be before value */
+@@ -326,7 +338,7 @@ start_over:
+                 LWJSON_DEBUG(jsp, "Start of primitive parsing parsing - %s, First char: %c\r\n",
+                              (chr == '-' || (chr >= '0' && chr <= '9')) ? "number" : "true,false,null", chr);
+                 jsp->parse_state = LWJSON_STREAM_STATE_PARSING_PRIMITIVE;
+-                LWJSON_MEMSET(&jsp->data.prim, 0x00, sizeof(jsp->data.prim));
++                jsp->data.prim.buff_pos = 0;
+                 jsp->data.prim.buff[jsp->data.prim.buff_pos++] = chr;
+ 
+                 /* Wrong char */
+@@ -390,14 +402,7 @@ start_over:
+                 jsp->parse_state = LWJSON_STREAM_STATE_EXPECTING_COMMA_OR_END;
+                 if (type == LWJSON_STREAM_TYPE_OBJECT) {
+                     SEND_EVT(jsp, LWJSON_STREAM_TYPE_KEY);
+-                    if (prv_stack_push(jsp, LWJSON_STREAM_TYPE_KEY)) {
+-                        size_t len = jsp->data.str.buff_pos;
+-                        if (len > (sizeof(jsp->stack[0].meta.name) - 1)) {
+-                            len = sizeof(jsp->stack[0].meta.name) - 1;
+-                        }
+-                        LWJSON_MEMCPY(jsp->stack[jsp->stack_pos - 1].meta.name, jsp->data.str.buff, len);
+-                        jsp->stack[jsp->stack_pos - 1].meta.name[len] = '\0';
+-                    } else {
++                    if (!prv_stack_push(jsp, LWJSON_STREAM_TYPE_KEY)) {
+                         LWJSON_DEBUG(jsp, "Cannot push key to stack\r\n");
+                         return lwjsonERRMEM;
+                     }
+@@ -421,7 +426,7 @@ start_over:
+             jsp->data.str.buff_total_pos++;
+ 
+             /* Handle buffer "overflow" */
+-            if (jsp->data.str.buff_pos >= (sizeof(jsp->data.str.buff) - 1)) {
++            if (jsp->data.str.buff_pos >= (size_t)jsp->str_size - 1) {
+                 jsp->data.str.buff[jsp->data.str.buff_pos] = '\0';
+ 
+                 /*
+@@ -444,7 +449,7 @@ start_over:
+         case LWJSON_STREAM_STATE_PARSING_PRIMITIVE: {
+             /* Any character except space, comma, or end of array/object are valid */
+             if (!prv_is_space_char_ext(chr) && chr != ',' && chr != ']' && chr != '}') {
+-                if (jsp->data.prim.buff_pos < sizeof(jsp->data.prim.buff) - 1) {
++                if (jsp->data.prim.buff_pos < (size_t)jsp->prim_size - 1) {
+                     jsp->data.prim.buff[jsp->data.prim.buff_pos++] = chr;
+                 } else {
+                     LWJSON_DEBUG(jsp, "Buffer overflow for primitive\r\n");

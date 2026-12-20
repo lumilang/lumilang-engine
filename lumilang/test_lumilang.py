@@ -418,6 +418,11 @@ def _nest(n):
     return v
 
 
+def lwjson_tree():
+    """LwJSON's src directory at deps/lwjson.json's pin, patched (REG-7): include/ and lwjson/lwjson_stream.c."""
+    return fetchdep.source_dir(ENGINE / "deps" / "lwjson.json") / "lwjson" / "src"
+
+
 def build_depth_probe(tmp):
     """Compile lumilang/engine/luminode_depth_probe.c around the real luminode.c, the
     same shape lumilang_theme_probe.c already uses to hold lumilang/theme.py to
@@ -428,11 +433,11 @@ def build_depth_probe(tmp):
     exe = Path(tmp) / "luminode_depth_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
     generated = ENGINE / "generated"
+    lwjson = lwjson_tree()
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
            "-I", str(ENGINE), "-I", str(generated), "-I", str(ROOT / "lumilang" / "include"),
-           "-I", str(ROOT / "host" / "shim"),
-           "-I", str(fetchdep.source_dir(ENGINE / "deps" / "lwjson.json") / "lwjson" / "src" / "include"),
-           str(ENGINE / "luminode.c"),
+           "-I", str(ROOT / "host" / "shim"), "-I", str(lwjson / "include"),
+           str(ENGINE / "luminode.c"), str(lwjson / "lwjson" / "lwjson_stream.c"),
            str(generated / "lumilang_words.c"),
            str(generated / "lumilang_value.c"),
            str(ENGINE / "luminode_depth_probe.c"),
@@ -477,6 +482,16 @@ def test_depth_rule(fail):
         if "LUMINODE_MAX_DEPTH" not in r_past:
             fail(f"the real parser (luminode_parse) accepted a document one "
                  f"level past LUMINODE_MAX_DEPTH ({limit}): {r_past!r}")
+
+
+def test_lwjson_layout_takes_no_option(fail):
+    """LwJSON's stream parser is compiled once and included by every reader (REG-7's patch): its structures name no
+    LWJSON_CFG option, so a reader that defines one still agrees with the copy it links."""
+    header = (lwjson_tree() / "include" / "lwjson" / "lwjson.h").read_text()
+    start = header.index("Stream parsing stack object")
+    layout = header[start:header.index("} lwjson_stream_parser_t;", start)]
+    if "LWJSON_CFG" in layout:
+        fail("lwjson.h's stream structures size a field by an LWJSON_CFG option; deps/lwjson-runtime-sizes.patch gives sizes at init")
 
 
 def lumilangcheck_holds_define(fail, define, export):
@@ -722,7 +737,7 @@ def main():
     tests = (test_schema_matches_renderer, test_node_kind_gating,
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
-             test_manifest_motion_kinds_follow_the_model, test_depth_rule, test_value_words,
+             test_manifest_motion_kinds_follow_the_model, test_depth_rule, test_lwjson_layout_takes_no_option, test_value_words,
              test_ease_slots, test_shapes_max, test_set_keys_max, test_repeat_count_max, test_log_numbers,
              test_missing_library_refused, test_document_not_an_object_refused)
     for t in tests:
