@@ -42,6 +42,7 @@
 #include "lumilang_icons.h"
 #include "lumilang_colors.h"   /* lumilang_retheme(): --theme-at */
 #include "lumilang_input.h"
+#include "lumilang_parts.h"   /* LUMILANG_THEME_DERIVE: --theme */
 #include "lumilang_dump.h"
 #include "lumilang_imath.h"   /* lumim_fnv(): the probe's hashes */
 #include "lumibundle.h"
@@ -1548,6 +1549,27 @@ static int parse_arg_theme(const char *a, int i, int argc, char **argv)
     return i + 1;
 }
 
+#if !LUMILANG_THEME_DERIVE
+/* A build that draws its baked default theme alone takes --theme and --theme-display for that theme and refuses any
+ * other by its part's name, rather than draw the default in its place. @req UI-208 */
+static bool theme_refused(void)
+{
+    const char *asked = getenv("LUMILANG_THEME"), *display_name = getenv("LUMILANG_THEME_DISPLAY");
+    if (!asked && !display_name) return false;
+    char name[32];
+    snprintf(name, sizeof name, "%s", asked ? asked : lumilang_theme_cfg()->direction);
+    char *dash = strrchr(name, '-');
+    lumilang_mode_t mode = LUMILANG_MODE_DARK;
+    if (dash && lumilang_theme_mode_from(dash + 1, &mode)) *dash = '\0';
+    lumilang_display_t display = LUMILANG_DISPLAY_COLOUR;
+    if (display_name) lumilang_theme_display_from(display_name, &display);
+    if (lumilang_theme_set(name, LUMILANG_SEED_DEFAULT, mode, display, NULL)) return false;
+    fprintf(stderr, "render_harness: --theme %s --theme-display %s: %s\n", asked ? asked : "-", display_name ? display_name : "-",
+            lumilang_theme_error());
+    return true;
+}
+#endif
+
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
@@ -1648,6 +1670,9 @@ int main(int argc, char **argv)
         i = j;
     }
     if (s_cf == LV_COLOR_FORMAT_I1) s_partial = false;   /* the e-paper board draws FULL */
+#if !LUMILANG_THEME_DERIVE
+    if (theme_refused()) return 2;
+#endif
 
     lv_init();
     motion_edges_set();

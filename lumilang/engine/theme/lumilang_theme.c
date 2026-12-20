@@ -9,7 +9,10 @@
 #include <string.h>
 
 #include "lumilang_imath.h"
+#include "lumilang_parts.h"
 #include "theme/lumilang_theme_data.h"
+
+#if LUMILANG_THEME_DERIVE   /* 0: the compiled default is LUMILANG_BAKED_TOKENS, and no derivation is linked. @req UI-208 */
 
 /* ------------------------------------------------------------- arithmetic --
  *
@@ -95,6 +98,9 @@ static fx_t fx_cbrt(fx_t x)
     }
 }
 
+#endif
+
+/* Also the routes' and the engine's (lumilang_imath.h), so outside the derivation's part. */
 __attribute__((noinline)) uint32_t lumilang_square_root_wide(uint64_t v)
 {
     uint64_t r = 0, bit = (uint64_t) 1 << 62;
@@ -110,6 +116,7 @@ __attribute__((noinline)) uint32_t lumilang_square_root_wide(uint64_t v)
     return (uint32_t) r;
 }
 
+#if LUMILANG_THEME_DERIVE
 /* atan2(b, a) as a hue in [0, 360): CORDIC, vectoring, in the right half-plane. */
 static fx_t hue_of(fx_t a, fx_t b)
 {
@@ -514,6 +521,7 @@ static bool lattice_walk(fx_t L0, fx_t C, fx_t h, lumilang_snap_fn snap,
     }
     return false;
 }
+#endif
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -542,6 +550,7 @@ static int tok_index(const char *name)
     return LUMILANG_NAME_INDEX(LUMILANG_TOKENS, name);
 }
 
+#if LUMILANG_THEME_DERIVE
 static const lumilang_dir_t *find_dir(const char *id)
 {
     int index = LUMILANG_NAME_INDEX(LUMILANG_DIRS, id);
@@ -578,6 +587,7 @@ static int floor_class(lumilang_mode_t mode, lumilang_display_t display)
     default: return mode == LUMILANG_MODE_NIGHT ? LUMILANG_FLOOR_NIGHT : LUMILANG_FLOOR_COLOUR;
     }
 }
+#endif
 
 /* Why a theme was refused: the token, the floor and the display class.
  *
@@ -589,6 +599,8 @@ static int floor_class(lumilang_mode_t mode, lumilang_display_t display)
 static char s_err[176];   /* the longest refusal (palette, on-accent-container/accent-container) is under 165 */
 
 const char *lumilang_theme_error(void) { return s_err; }
+
+#if LUMILANG_THEME_DERIVE
 
 /* Every floor this token is subject to whose other side is already fixed.
  *
@@ -1033,6 +1045,42 @@ int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_them
     }
     return nw;
 }
+#else
+/* The one theme this build draws, as lumilang_theme_set() would derive it; anything else is refused `part:theme`. */
+static const char BAKED_REFUSAL[] = "part:theme";
+_Static_assert(sizeof(LUMILANG_BAKED_DIRECTION) <= sizeof(((lumilang_theme_cfg_t *) 0)->direction) &&
+               sizeof(LUMILANG_BAKED_PALETTE) <= sizeof(((lumilang_theme_cfg_t *) 0)->palette) &&
+               sizeof(LUMILANG_BAKED_DIRECTION "-dark") <= sizeof(s_id), "the baked theme's names fit their fields");
+bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
+                     lumilang_display_t display, const char *palette)
+{
+    if (!LUMILANG_EPAPER) display = LUMILANG_DISPLAY_COLOUR;
+    if (!direction || strcmp(direction, LUMILANG_BAKED_DIRECTION) || (seed <= 0xFFFFFFu && seed != LUMILANG_BAKED_SEED) ||
+        mode != LUMILANG_MODE_DARK || display != LUMILANG_DISPLAY_COLOUR || (palette && *palette && strcmp(palette, LUMILANG_BAKED_PALETTE))) {
+        memcpy(s_err, BAKED_REFUSAL, sizeof(BAKED_REFUSAL));
+        return false;
+    }
+    s_err[0] = 0;
+    memcpy(s_tok, LUMILANG_BAKED_TOKENS, sizeof(s_tok));
+    memset(&s_cfg, 0, sizeof(s_cfg));
+    memcpy(s_cfg.direction, LUMILANG_BAKED_DIRECTION, sizeof(LUMILANG_BAKED_DIRECTION));
+    memcpy(s_cfg.palette, LUMILANG_BAKED_PALETTE, sizeof(LUMILANG_BAKED_PALETTE));
+    s_cfg.seed = LUMILANG_BAKED_SEED;
+    s_cfg.mode = s_cfg.effective = LUMILANG_MODE_DARK;
+    s_cfg.display = LUMILANG_DISPLAY_COLOUR;
+    memcpy(s_id, LUMILANG_BAKED_DIRECTION "-dark", sizeof(LUMILANG_BAKED_DIRECTION "-dark"));
+    s_ready = true;
+    return true;
+}
+
+int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
+                     int n, lumilang_theme_walk_t *walked)
+{
+    (void) seed, (void) mode, (void) given, (void) n, (void) walked;
+    memcpy(s_err, BAKED_REFUSAL, sizeof(BAKED_REFUSAL));
+    return -1;
+}
+#endif
 
 /* ------------------------------------------------------------------- names -- */
 
@@ -1068,6 +1116,9 @@ bool lumilang_theme_display_from(const char *s, lumilang_display_t *out)
 void lumilang_theme_init(void)
 {
     if (s_ready) return;
+#if !LUMILANG_THEME_DERIVE   /* no environment: a host harness refuses its --theme itself */
+    lumilang_theme_set(LUMILANG_BAKED_DIRECTION, LUMILANG_SEED_DEFAULT, LUMILANG_MODE_DARK, LUMILANG_DISPLAY_COLOUR, NULL);
+#else
     const char *dir = LUMILANG_DIRS[0].id;
     uint32_t seed = LUMILANG_SEED_DEFAULT;
     lumilang_mode_t mode = LUMILANG_MODE_DARK;
@@ -1106,6 +1157,7 @@ void lumilang_theme_init(void)
         lumilang_theme_set(LUMILANG_DIRS[0].id, LUMILANG_SEED_DEFAULT, LUMILANG_MODE_LIGHT,
                         LUMILANG_DISPLAY_MONO, NULL);
     }
+#endif
 }
 
 /* ----------------------------------------------------------------- lookup -- */

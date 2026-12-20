@@ -59,7 +59,10 @@ typedef struct {
 
 /* Derive. Returns false and changes nothing if the direction or the palette is
  * not one this build carries - a device that half-applied a theme it did not
- * understand would be a device nobody could read the screen of. */
+ * understand would be a device nobody could read the screen of. A build without
+ * LUMILANG_THEME_DERIVE (lumilang_parts.h) carries the compiled default alone,
+ * reads no environment, and refuses any other theme, and every given colour,
+ * as `part:theme`. @req UI-208 */
 bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
                      lumilang_display_t display, const char *palette);
 

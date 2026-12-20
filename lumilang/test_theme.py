@@ -45,10 +45,11 @@ SEEDS = ["-", "#c9743a", "#e8632b", "#5b8def", "#808080", "#ffff00", "#00ffff",
          "#4cbd3b", "#638b6a"]   # the last two: the double-precision panel derived them apart from theme.py (#3302)
 
 
-def build(tmp):
-    exe = Path(tmp) / "theme_probe"
+def build(tmp, *flags):
+    """The probe around the panel's deriver; `flags` such as -DLUMILANG_THEME_DERIVE=0 build the baked theme instead."""
+    exe = Path(tmp) / ("theme_probe" + "".join(flags).replace("=", "").replace("-D", "-"))
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
-    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-DLUMILANG_THEME_PROBE",
+    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", *(flags or ["-DLUMILANG_THEME_PROBE"]),
            "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
            str(PANEL / "theme" / "lumilang_theme.c"),
            str(PANEL / "theme" / "lumilang_theme_probe.c"),
@@ -166,6 +167,37 @@ class TestGeneratedHeaderIsCurrent(unittest.TestCase):
             self.assertEqual(cur, out.read_text(),
                              "lumilang/engine/theme/lumilang_theme_data.h is stale; "
                              "run: python3 lumilang/theme.py header")
+
+
+class TestBakedTheme(unittest.TestCase):
+    """UI-208: a build without LUMILANG_THEME_DERIVE draws the default theme from a table, the very tokens the
+    panel and theme.py derive for it, and refuses every other theme as `part:theme` instead of drawing the default."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.exe = build(cls.tmp.name, "-DLUMILANG_THEME_DERIVE=0")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_the_default_is_the_derived_one(self):
+        default = T.DATA["default"]
+        baked = run(self.exe, default["direction"], "-", default["mode"], default["display"])
+        derived, _ = T.derive(default["direction"], "", default["mode"], default["display"])
+        self.assertEqual(baked["id"], f"{default['direction']}-{default['mode']}")
+        self.assertEqual({name: baked[name] for name in T.DATA["tokens"]}, {name: T.hexs(derived[name]) for name in T.DATA["tokens"]})
+        self.assertEqual(run(self.exe, default["direction"], default["seed"], default["mode"], default["display"])["id"], baked["id"])
+
+    def test_any_other_theme_is_refused_by_name(self):
+        default = T.DATA["default"]
+        for asked in (("lumen", "-", "dark", "colour"), (default["direction"], "-", "light", "colour"),
+                      (default["direction"], "#03a9f4", "dark", "colour"), (default["direction"], "-", "dark", "mono")):
+            refused = probe(self.exe, *asked)
+            self.assertEqual((refused.returncode, refused.stderr.strip()), (1, "refused: part:theme"), asked)
+        given = probe(self.exe, default["direction"], "-", default["mode"], default["display"], given={"fg": "#ffffff"})
+        self.assertEqual((given.returncode, given.stderr.strip()), (1, "refused: part:theme"))
 
 
 class TestSameAnswer(unittest.TestCase):

@@ -185,3 +185,10 @@ static const lumilang_floors_t LUMILANG_FLOORS[] = {
 #define LUMILANG_LADDER_DL 0.029999999999999999
 #define LUMILANG_LADDER_GREY_DL_Q 13421773
 #define LUMILANG_LADDER_GREY_DL 0.050000000000000003
+
+/* The compiled default (the first direction, its own seed, dark, colour glass), as derived: a build without
+ * LUMILANG_THEME_DERIVE draws it and refuses every other theme (lumilang_parts.h, UI-208). */
+#define LUMILANG_BAKED_DIRECTION "hearth"
+#define LUMILANG_BAKED_PALETTE "bwr"
+#define LUMILANG_BAKED_SEED 0xc9743au
+static const uint32_t LUMILANG_BAKED_TOKENS[LUMILANG_N_TOKENS] = {0x181008,0x211c18,0x312821,0x423831,0x5a4942,0xceb2a5,0xf7efef,0xffa66b,0x100800,0x522c10,0xffd7bd,0x6bcb84,0xffba42,0xf76d63,0xff965a,0x52baef,0x08a6ad,0x84a200,0xefb221,0xad8ae7};
