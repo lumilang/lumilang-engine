@@ -32,6 +32,7 @@ endif()
 foreach(guard IN LISTS minimal_guards)
     target_compile_definitions(${lvgl_lib} PRIVATE LUMILANG_LV_NO_${guard}=1)
 endforeach()
+target_compile_definitions(${lvgl_lib} PRIVATE LUMILANG_LV_NO_STATIC_GLYPHS=1 LUMILANG_LV_NO_KERN_PAIRS=1 LUMILANG_LV_NO_ANIM_VSYNC=1)   # patch 0040, as every image
 target_sources(${lvgl_lib} PRIVATE "${lvhook}/lv_assert_hook.c")
 include("${lvhook}/lv_patched.cmake")
 include("${lvhook}/lv_pool.cmake")

@@ -434,6 +434,7 @@ def lv_flags_off(environment):
 
 
 LV_FLAGS_OFF = lv_flags_off(os.environ)
+LV_GUARDS += ["STATIC_GLYPHS", "KERN_PAIRS", "ANIM_VSYNC"]   # patch 0040: paths no face or caller reaches, in every image
 LV_GUARDS += [LV_CAPABILITIES[flag] for flag in LV_FLAGS_OFF]
 # HW-193: SWAP_RGB565's cut is LVGL's own switch (Kconfig.projbuild sets it on a board), not a patch guard.
 LV_SWAP_OFF = ["-DLV_DRAW_SW_SUPPORT_RGB565_SWAPPED=0"] if "SWAP_RGB565" in LV_FLAGS_OFF else []
