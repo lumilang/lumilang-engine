@@ -18,7 +18,9 @@ A fifth build keeps `image` without its own parts (--minimal-icons): it draws an
 none as the full engine does, and refuses a link, an icon scaled to its box and one a look turns by name (part:pictures,
 part:image-transform). --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
-to the full engine's render of that state.
+to the full engine's render of that state. The full engine with every part of a 3D scene out (--scene-out) refuses a
+scene's lying label, shadow, lead, press on its items and turn by name (part:scene-<x>), and draws a fixed scene as the
+full engine does.
 """
 import argparse
 import re
@@ -99,6 +101,26 @@ REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the member
     "layers": '"layers":[{"id":"sheet","anchor":"bottom","dismiss":"tap-outside","root":{"type":"col","children":[{"type":"label","text":"sheet"}]}}],"root":{"type":"col","children":[]}',
     "globals": '"globals":{"g.time.hour":12},"root":{"type":"col","children":[{"type":"label","id":"hour","text":"{g.time.hour}"}]}',
 }
+
+SCENE_CAMERA = '"camera":{"angle":30,"pitch":30,"scale":[3,4],"at":[50,60],"light":[-0.3,0.55,0.78],"levels":[0.3,0.6],"shadow":0.5}'
+SCENE_BLOCK = '"type":"cuboid","id":"block","class":"wall","position":[0,0,0],"size":[8,6,4]'
+
+
+def scene(children, camera=SCENE_CAMERA):
+    """A 3D scene of `children`."""
+    return '{"type":"shapes","id":"scene","width":"40mm","height":"40mm",' + camera + ',"children":[' + children + "]}"
+
+
+SCENE_REFUSED = {   # one document per part of a 3D scene, which a build without it refuses by name
+    "scene-text": scene("{" + SCENE_BLOCK + ',"children":[{"type":"label","text":"A","lie":true,"on-face":1}]}'),
+    "scene-shadows": scene("{" + SCENE_BLOCK + ',"cast":true}'),
+    "scene-leads": scene('{"type":"polyline","id":"pin","points":[[0,0,0],[0,0,6]],"lead":[[10,20],[90,20]]}'),
+    "scene-press": '{"type":"box","id":"tap","width":"40mm","height":"40mm","hit-items":"block","on":{"tap":{"set":{"count":"{count + 1}"}}},'
+                   '"children":[' + scene("{" + SCENE_BLOCK + "}") + "]}",
+    "scene-turn": scene("{" + SCENE_BLOCK + "}", SCENE_CAMERA.replace('"angle":30', '"angle":"{count * 10}"')),
+}
+SCENE_FIXED = scene("{" + SCENE_BLOCK + '},{"type":"face","id":"tri","points":[[0,0,4],[4,0,4],[0,4,4]]},'
+                    '{"type":"box","id":"chip","position":[0,0,6],"width":20,"height":10}')
 
 
 CONTROL_PARTS = (   # one document per control or part of a drag the minimal engine with controls leaves out, and the name it is refused by
@@ -336,6 +358,28 @@ def shown_later_failures(full, minimal, scratch):
     return failures + (["math: the full engine refused a math call a tap showed"] if "part:math" in said[0] else [])
 
 
+def scene_failures(full, scene_out, scratch):
+    """A scene part's document the build without the scene's parts draws or refuses by another name, the full engine
+    refuses, or a fixed scene the two draw differently."""
+    failures = []
+    later = '{"type":"button","id":"plus","text":"Plus","on":{"tap":{"set":{"count":"{count + 10}"}}}},{"type":"col","hidden":"{count < 10}","children":[' + SCENE_REFUSED["scene-shadows"] + "]}"
+    for part, node in dict(SCENE_REFUSED, fixed=SCENE_FIXED, **{"scene-shadows shown later": later}).items():
+        document = scratch / f"{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"scene","classes":{"wall0":{"fill-color":"#404040"},"wall1":{"fill-color":"#808080"}},'
+                            '"root":{"type":"col","children":[' + node + "]}}")
+        tap = "plus@100" if "later" in part else "240:240@100"
+        shown = {label: render(binary, document, STATE, scratch / f"scene-{label}.png", "--tap", tap, "--tick", "300")
+                 for label, binary in (("full", full), ("out", scene_out))}
+        if shown["full"][0]:
+            failures.append(f"{part}: the full engine refuses the check's own document: {shown['full'][1].strip()[-200:]}")
+        elif part == "fixed":
+            if shown["out"][0] or (scratch / "scene-full.png").read_bytes() != (scratch / "scene-out.png").read_bytes():
+                failures.append(f"scene: the engine without the scene's parts draws a fixed scene otherwise: {shown['out'][1].strip()[-200:]}")
+        elif ("later" not in part and not shown["out"][0]) or f"part:{part.split()[0]}" not in shown["out"][1]:   # shown later: filed, the screen kept
+            failures.append(f"{part}: the engine without the scene's parts did not refuse it as part:{part.split()[0]}: {shown['out'][1].strip()[-200:]}")
+    return failures
+
+
 def focus_failures(full, minimal, scratch):
     """Keys the minimal engine takes, or does not refuse as part:focus; or the full engine refuses."""
     said = {label: render(binary, DOCUMENT, STATE, scratch / f"keys-{label}.png", "--key", "next@100", "--tick", "200")[1]
@@ -349,8 +393,8 @@ def main():
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
     arguments = parser.parse_args()
     try:
-        full, minimal, controls, inputs_paint, icons = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
-                                                       harness("minimal-icons"))
+        full, minimal, controls, inputs_paint, icons, scene_out = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
+                                                       harness("minimal-icons"), harness("scene-out"))
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -366,11 +410,12 @@ def main():
         failures += control_part_failures(full, controls, scratch)
         failures += image_part_failures(full, icons, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
+        failures += scene_failures(full, scene_out, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused")
     return 1 if failures else 0
 
 

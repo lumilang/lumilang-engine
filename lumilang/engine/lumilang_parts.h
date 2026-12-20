@@ -11,6 +11,21 @@
 #ifndef LUMILANG_SCENE3D
 #define LUMILANG_SCENE3D LUMILANG_SHAPES        /* a shapes group's 3D scene */
 #endif
+#ifndef LUMILANG_SCENE_TEXT
+#define LUMILANG_SCENE_TEXT LUMILANG_SCENE3D    /* a scene's `label` lying on a face (`lie`); 0: refused as part:scene-text */
+#endif
+#ifndef LUMILANG_SCENE_SHADOWS
+#define LUMILANG_SCENE_SHADOWS LUMILANG_SCENE3D /* a solid's `cast` shadow; 0: refused as part:scene-shadows */
+#endif
+#ifndef LUMILANG_SCENE_LEADS
+#define LUMILANG_SCENE_LEADS LUMILANG_SCENE3D   /* a polyline's `lead` and its `side` key; 0: refused as part:scene-leads */
+#endif
+#ifndef LUMILANG_SCENE_PRESS
+#define LUMILANG_SCENE_PRESS LUMILANG_SCENE3D   /* `hit-items`, a press on 3D items; 0: refused as part:scene-press */
+#endif
+#ifndef LUMILANG_SCENE_TURN
+#define LUMILANG_SCENE_TURN LUMILANG_SCENE3D    /* a camera `angle` that reads state: a turning scene's cheap edges; 0: refused as part:scene-turn */
+#endif
 #ifndef LUMILANG_CONTROLS
 #define LUMILANG_CONTROLS !LUMILANG_MINIMAL     /* the value controls: the four below */
 #endif
@@ -144,6 +159,10 @@
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
 #endif
+#if (LUMILANG_SCENE_TEXT || LUMILANG_SCENE_SHADOWS || LUMILANG_SCENE_LEADS || LUMILANG_SCENE_PRESS || LUMILANG_SCENE_TURN) && !LUMILANG_SCENE3D
+#error "LUMILANG_SCENE_TEXT, _SHADOWS, _LEADS, _PRESS and _TURN need LUMILANG_SCENE3D 1: each is a part of a 3D scene"
+#endif
+#define SCENE3D_PARTS_KEPT (LUMILANG_SCENE_TEXT && LUMILANG_SCENE_SHADOWS && LUMILANG_SCENE_LEADS && LUMILANG_SCENE_PRESS && LUMILANG_SCENE_TURN)   /* every part of a 3D scene kept: none refuses a document */
 #if (LUMILANG_IMAGE_PICTURES || LUMILANG_IMAGE_TRANSFORM) && !LUMILANG_IMAGES
 #error "LUMILANG_IMAGE_PICTURES and LUMILANG_IMAGE_TRANSFORM need LUMILANG_IMAGES 1: each is a part of `image`"
 #endif
