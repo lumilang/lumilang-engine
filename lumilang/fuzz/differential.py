@@ -55,11 +55,11 @@ SERVER = ROOT / "lumilang" / "examples" / "lumilangcheck_server.mjs"
 TIMEOUT = 30          # the renderer's, per input
 CHECK_TIMEOUT = 5     # lumilangcheck's, per input: a 75 KB document takes it 1 s; a fuzzed one has hung it
 LABELS = ["fuzz", "differential"]
-# Screens from boards/*.yml; each pool is CONFIG_LV_MEM_SIZE in the sdkconfig its build reads.
+# Screens from boards/*.yml; each pool is the firmware's CONFIG_PANEL_LVGL_POOL_SIZE (CONFIG_LV_MEM_SIZE before it) in the sdkconfig its build reads.
 BOARDS = {
     "esp32-4848s040c": {"size": "480x480", "dpi": 170, "shape": "rect", "sdkconfig": "panel/sdkconfig.defaults"},
     "esp32-2424s012": {"size": "240x240", "dpi": 188, "shape": "round", "sdkconfig": "panel/sdkconfig.esp32c3-4mb"},
-    # The 32 KB pool class (the C3 runs 48 KB), so a pool disagreement found on the C3 stays reproducible.
+    # The classic ESP32 class (20 KB, as the C3), so a pool disagreement found on the C3 stays reproducible.
     "dis03024h": {"size": "320x240", "dpi": 167, "shape": "rect", "sdkconfig": "panel/sdkconfig.esp32-4mb"},
 }
 HELD = ("unknown_types", "ignored_props", "truncated", "percent_of_content", "states_refused", "duplicate_keys",
@@ -74,7 +74,7 @@ MINIMISE_SECONDS, MINIMISE_TOTAL = 45, 900   # per class, and for the whole run
 @functools.cache
 def pool_of(board):
     text = (ROOT / BOARDS[board]["sdkconfig"]).read_text()
-    return int(re.search(r"^CONFIG_LV_MEM_SIZE=(\d+)$", text, re.M).group(1))
+    return int(re.search(r"^CONFIG_(?:PANEL_LVGL_POOL_SIZE|LV_MEM_SIZE)=(\d+)$", text, re.M).group(1))
 
 
 def environment():

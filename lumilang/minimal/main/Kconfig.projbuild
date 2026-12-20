@@ -1,0 +1,4 @@
+# The firmware's LVGL pool size (CONFIG_PANEL_LVGL_POOL_SIZE, set in panel/sdkconfig.defaults), found from the engine's real path
+# inside the lumilang-engine submodule (idf.py resolves the project folder) or through the firmware's lumilang link.
+orsource "../../../../panel/main/lvhook/Kconfig.pool"
+orsource "../../../panel/main/lvhook/Kconfig.pool"
