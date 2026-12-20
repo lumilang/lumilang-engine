@@ -161,7 +161,8 @@ LAUNCH = os.environ.get("CC_LAUNCHER", "").split()
 JOBS = int(os.environ.get("HOST_JOBS", cpu_quota()))   # the container's CPUs: os.cpu_count() names the node's
 OPT = os.environ.get("HOST_OPT", "-O1")
 
-WARN = ["-Wall", "-Wextra", "-Wno-unused-parameter"]
+# designated-init: lumiv_t's field order differs by target, so a positional initialiser fails here too.
+WARN = ["-Wall", "-Wextra", "-Wno-unused-parameter", "-Werror=designated-init"]
 
 class Refused(Exception):
     pass
