@@ -29,6 +29,14 @@ requirements:
     depends_on: [CAP-1, MEA-1]
     text: requirements/CAP-10.md
 
+  - id: CAP-16
+    title: LVGL is built without the glyph, kerning and animation paths no face or caller of the engine reaches
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-170]
+    text: requirements/CAP-16.md
+
   - id: CI-25
     title: A committed example PNG was redrawn when its example's documents last changed, or CI fails
     status: done
