@@ -12,7 +12,8 @@ enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8, TL_AT_EASE
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(ALIGN_STRETCH <= 3 && ALIGN_CENTER <= 3, "a cell's alignment is held in two bits");
 
-/* What only some records state: one block each, by tree_node_t.lay - 1. */
+/* What only some records state: one block each, by tree_node_t.lay - 1. Compared whole (tree_box_differs). */
+LUMILANG_UNPADDED_BEGIN
 typedef struct tree_lay {
     uint32_t at;          /* at_pos()'s packed position */
     int16_t pct100[2];    /* width, height: a bound percent in hundredths but a bare 100 %; 0: none (a written one is its spec) */
@@ -26,12 +27,16 @@ typedef struct tree_lay {
             uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
             uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
             uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
+            uint8_t spare;
             int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
         };
         tree_scroll_t other;      /* a two-way scroller's axis its slot does not hold */
     };
     int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
+    uint8_t unused[2];
 } tree_lay_t;
+LUMILANG_UNPADDED_END
+_Static_assert(offsetof(tree_lay_t, wrap_w) + sizeof(int16_t) == offsetof(tree_lay_t, margin), "the union's first member covers it");
 _Static_assert(sizeof(tree_lay_t) == 32, "a block's index scales by a shift, not a multiply");
 
 static const tree_lay_t *tree_lay(const tree_node_t *r) { return record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1] : NULL; }

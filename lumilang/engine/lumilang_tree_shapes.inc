@@ -28,6 +28,7 @@ typedef struct { lv_color_t color; lv_opa_t opa; } tree_recolor_t;
  * whether it shows no value yet (lv_arc's unset sweep). Its value and range are its reading (tree_reading_t); while
  * that value sweeps to a new reading (the value role, SPEC section 9) `behind` is how far the drawn value still is
  * from it, 0 at rest. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct {
     arc_shape_t shape;
     struct tree_s *tree;   /* whose record it is: its sweep's frames run outside every tree */
@@ -36,7 +37,9 @@ typedef struct {
     lv_color_t track, sweep;
     bool unset;
     bool dark;             /* its last read found it in a hidden part: what it reads next lands, as a part shown is drawn as built */
+    uint8_t unused[2];
 } tree_arc_t;
+LUMILANG_UNPADDED_END
 #else
 
 #define s_tree_shapes (s_tree.shapes)   /* the entered tree's */

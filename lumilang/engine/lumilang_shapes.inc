@@ -12,6 +12,7 @@
 #define LUMILANG_SHAPES_DIRTY 4
 #define LUMILANG_SHAPES_BINDINGS 8
 
+LUMILANG_UNPADDED_BEGIN
 typedef struct {
     lv_color_t bg, border;   // namecheck: ok existing name, only moved off a line that held the ramp's colour
     ramp_t ramp;
@@ -31,6 +32,7 @@ typedef struct {
 
 /* An area in int16 px, as shapes, records and frames keep one; lv_area_t only where LVGL takes it. */
 typedef struct { int16_t x1, y1, x2, y2; } area16_t;
+LUMILANG_UNPADDED_END
 
 static __attribute__((noinline)) area16_t area16_clamped(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
@@ -68,21 +70,24 @@ typedef struct {
  * with no gradient, or a text. `reads`: its box's READ_*, the paint's shifted by 2; one that reads is evaluated through a
  * stack shape_t (shape_load()). Every kind starts with `rep` (1 + its g->rep entry, 0 none) and `bits` (ST_STILL, a
  * line's n and ST_KEPT; a box's `fill-glow-at` from bit 1). A line's `pts` is its points' document node or, with
- * ST_KEPT, their first pair in group_kept(). */
+ * ST_KEPT, their first pair in group_kept(). An initialiser zeroes only the union's first member, so it covers the union. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct {
     uint16_t node;             /* the template */
     int16_t x1, y1, x2, y2;    /* its box in the group's content box */
     uint8_t flags : 4, reads : 4;
     uint8_t i;
     union {
+        struct { uint8_t rep, bits; int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, pad, opa; uint8_t glow; } b;   // namecheck: ok existing names, a light's glow added
         struct { uint8_t rep, bits; } c;   /* what every kind starts with */
         struct { uint8_t rep, bits; uint16_t pts; uint8_t width, opa; lv_color_t color, fill; float rot; } l;   /* packed `points` */
-        struct { uint8_t rep, bits; int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, pad, opa; uint8_t glow; } b;   // namecheck: ok existing names, a light's glow added
         /* a `label`: its text at g->text + text, its font role (0: the group's font) and colour; its box hugs the text */
-        struct { uint8_t rep, bits; uint16_t text, role; uint8_t cap; lv_color_t color; lv_opa_t opa; } t;
+        struct { uint8_t rep, bits; uint16_t text, role; uint8_t cap; lv_color_t color; lv_opa_t opa; uint8_t unused; } t;
     };
 } shape_st_t;
+LUMILANG_UNPADDED_END
 _Static_assert(sizeof(void *) != 4 || sizeof(shape_st_t) == 28, "shape_st_t is 28 B on a 32-bit target");
+_Static_assert(offsetof(shape_st_t, b) + sizeof(((shape_st_t *) 0)->b) == sizeof(shape_st_t), "the union's first member covers it");
 enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 #define ST_TEXT (ST_BOX | ST_CLOSED)   /* no box is closed: the pair marks a text record */
 
@@ -151,7 +156,9 @@ _Static_assert(RUN_PIXEL_POINTS * (sizeof(lv_point_precise_t) + 2u * sizeof(floa
 /* A paint resolved once per template and the branches its class conditions took: every instance taking them paints
  * alike, since a class's paint keys are literals. Up to SHAPES_LOOKS, the oldest replaced; held for one build or update
  * of the group, so a group at rest holds none (a record keeps its branches, so a later patch resolves only what flips). */
-typedef struct { shape_paint_t paint; lv_color_t color, fill; int32_t width; uint16_t node, picks; bool stroke; } shapes_look_t;
+LUMILANG_UNPADDED_BEGIN
+typedef struct { shape_paint_t paint; lv_color_t color, fill; uint8_t spare[2]; int32_t width; uint16_t node, picks; bool stroke; uint8_t unused[3]; } shapes_look_t;
+LUMILANG_UNPADDED_END
 #define SHAPES_LOOKS 8
 #define SHAPES_SHADOWS 6   /* distinct shadows one group's shapes state */
 
@@ -1361,13 +1368,14 @@ static bool shape_recordable(const shape_t *shape, bool kept)
 }
 
 /* A line's own paint, as shape_eval() compares it. */
-typedef struct { lv_color_t color, fill; int32_t width; bool stroke; } ink_t;
+LUMILANG_UNPADDED_BEGIN
+typedef struct { lv_color_t color, fill; uint8_t spare[2]; int32_t width; bool stroke; uint8_t unused[3]; } ink_t;
+LUMILANG_UNPADDED_END
 
 LUMILANG_HOT static ink_t ink_of(const line_draw_t *ld)
 {
-    ink_t k;
-    memset(&k, 0, sizeof k);
-    if (ld) k = (ink_t) { ld->color, ld->fill_color, ld->width, ld->stroke };
+    ink_t k = { 0 };
+    if (ld) k = (ink_t) { .color = ld->color, .fill = ld->fill_color, .width = ld->width, .stroke = ld->stroke };
     return k;
 }
 

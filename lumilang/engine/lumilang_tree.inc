@@ -108,7 +108,9 @@ _Static_assert(0x20u > ALIGN_SPACE_BETWEEN, "a place leaves the justify bits abo
 _Static_assert(TS_PCT - 32700 >= INT16_MIN, "a size spec holds a percent up to 327 % in hundredths");
 
 /* A scroller's offset along one axis and its content's length there. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct { int16_t scroll, extent; } tree_scroll_t;
+LUMILANG_UNPADDED_END
 
 /* One drawn node: 68 B on a 32-bit target (wasm32), 72 B on a 64-bit host, looks and blocks outside it. */
 typedef struct {

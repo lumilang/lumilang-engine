@@ -20,13 +20,23 @@ static const unsigned char LOOK_KEY[LP__N] = {
 #define LOOK_COLOURS (1u << LP_BG | 1u << LP_TEXT | 1u << LP_TINT | 1u << LP_BORDER | 1u << LP_ARC | 1u << LP_TRACK | 1u << LP_SHADE)
 #define LOOK_IS_COLOUR(lp) ((LOOK_COLOURS >> (lp)) & 1u)
 
-/* A look's value: a colour or a number, by its property. */
+/* A look's value: a colour or a number, by its property; a document set's is compared whole: look_value() sets all of it. */
 typedef union {
     int32_t num;   // namecheck: ok the field name the look files read as v.num, as LVGL's style value had it
     lv_color_t color;
 } look_value_t;
+_Static_assert(sizeof(look_value_t) == sizeof(int32_t), "the union's first member covers it");
+
+/* A colour as a look value with all four bytes set: storing `color` alone leaves the fourth unspecified (C11 6.2.6.1). */
+static look_value_t look_colour(lv_color_t colour)
+{
+    uint32_t word = 0;
+    memcpy(&word, &colour, sizeof colour);
+    return (look_value_t) { .num = (int32_t) word };
+}
 
 /* One property an entry sets: its look, and the pass or the move that takes it there. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct {
     look_value_t to, from;
     uint32_t u0;                  /* a loop's phase in this property's own cycle, as its entry last stood */
@@ -40,9 +50,12 @@ typedef struct {
 typedef struct {
     uint32_t t0, u0;
     uint8_t phase;
+    uint8_t unused[3];
 } look_time_t;
+LUMILANG_UNPADDED_END
 
 /* One entry of a node. */
+LUMILANG_UNPADDED_32BIT_BEGIN
 typedef struct {
     lumiv_t en;                      /* re-read after a patch, in its node's scope */
     uint16_t ms, min;             /* the entry's own pass; the least it stays once on (`min`) */
@@ -51,16 +64,20 @@ typedef struct {
     union {
         struct {
             uint8_t state;        /* LC_STATE: a TST bit */
+            uint8_t spare[3];
             uint32_t since;       /* LC_STATE, LC_BIND: when it last came on */
         };
         uint32_t last[2];         /* LC_CHANGE: the value last seen, a double's bits copied in and out: no 8-byte alignment */
     };
     bool kind;                    /* a built-in's: its sets are the tree's (look_node_t.kind_set) */
     uint8_t cond, dir, n_sets;
-    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1, names_state : 1;   /* wants: the condition itself; holds: the entry, kept on through `min`; names_state: its value string names an interaction state */
+    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1, names_state : 1, spare_bit : 1, unused_bit : 1;   /* wants: the condition itself; holds: the entry, kept on through `min`; names_state: its value string names an interaction state */
     uint8_t keys;                 /* the key buckets its last restate read (s_rd_keys, UI-57) */
+    uint8_t unused[2];
     look_time_t tl;
 } look_entry_t;
+LUMILANG_UNPADDED_32BIT_END
+_Static_assert(offsetof(look_entry_t, since) + sizeof(uint32_t) == offsetof(look_entry_t, kind), "the union's first member covers it");
 
 /* One property a node's looks name: its own look, what is drawn, and a move in flight. */
 typedef struct {
@@ -703,7 +720,7 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
 static look_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
 {
     look_value_t out = { 0 };
-    if (LOOK_IS_COLOUR(lp)) out.color = token_of(v);
+    if (LOOK_IS_COLOUR(lp)) out = look_colour(token_of(v));
     else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0);
     else if (lp == LP_SCALE) out.num = clampi(lumiv_int(v, 100), -LOOK_SCALE_MAX, LOOK_SCALE_MAX) * LV_SCALE_NONE / 100;
     else if (lp == LP_ROTATE) out.num = clampi(lumiv_int(v, 0), -LOOK_ROTATE_MAX, LOOK_ROTATE_MAX) * 10;

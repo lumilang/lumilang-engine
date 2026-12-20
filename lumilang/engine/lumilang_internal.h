@@ -17,6 +17,28 @@
 #include "lumilang_math.h"
 #include "luminode.h"
 
+/* A memcmp() or hash reads these types whole and an initialiser leaves padding unset (tools/paddingcheck.py): no padding. */
+#if defined(__GNUC__)
+#define LUMILANG_UNPADDED_BEGIN _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic error \"-Wpadded\"")
+#define LUMILANG_UNPADDED_END _Pragma("GCC diagnostic pop")
+#else
+#define LUMILANG_UNPADDED_BEGIN
+#define LUMILANG_UNPADDED_END
+#endif
+/* The same for a type that holds a pointer, which pads on a 64-bit host: held on a 32-bit target (the chips, wasm32). */
+#if UINTPTR_MAX == 0xFFFFFFFFu
+#define LUMILANG_UNPADDED_32BIT_BEGIN LUMILANG_UNPADDED_BEGIN
+#define LUMILANG_UNPADDED_32BIT_END LUMILANG_UNPADDED_END
+#else
+#define LUMILANG_UNPADDED_32BIT_BEGIN
+#define LUMILANG_UNPADDED_32BIT_END
+#endif
+_Static_assert(sizeof(lv_area_t) == 4 * sizeof(int32_t), "lv_area_t is compared whole: four coordinates, no padding");
+_Static_assert(sizeof(lv_point_precise_t) == 2 * sizeof(lv_value_precise_t), "lv_point_precise_t is compared whole: no padding");
+_Static_assert(sizeof(lv_image_header_t) == 3 * sizeof(uint32_t), "lv_image_header_t is compared whole: 96 bits of fields");
+_Static_assert(sizeof(luminode_unknown_t) == 3 * sizeof(uint16_t), "luminode_unknown_t is compared whole: no padding");
+_Static_assert(sizeof(luminode_t) == 2 * sizeof(uint16_t), "luminode_t is compared whole: no padding");
+
 /* A compiled value (lumilang_value.inc): its program (heap, freed by value_free()), its size and key count. Zero-init
  * safe; of a by-value copy, exactly one may be freed. @req UI-44 @req FMT-29 */
 typedef struct {
@@ -130,7 +152,9 @@ static bool s_grown;
  * component scope it is read in (lumilang_scope.inc), 0 the document; a member
  * inherits it, and one that is `{"param": ...}` reads as the value it names.
  * @req FMT-2 @req CAP-3 @req UI-58 */
+LUMILANG_UNPADDED_32BIT_BEGIN
 typedef struct { const luminode_doc_t *d; uint16_t h, s; } lumiv_t;
+LUMILANG_UNPADDED_32BIT_END
 #define LUMIS_BARE 0x8000u                         /* read in a param's default: no other param resolves */
 #define LUMIS_INDEX(s) ((uint16_t) ((s) & 0x7FFu))
 _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,

@@ -11,13 +11,16 @@ enum { ARC_NORMAL, ARC_SYMMETRICAL, ARC_REVERSE };   /* lv_arc_mode_t's order */
 #define ARC_UNSET INT32_MIN   /* lv_arc's VALUE_UNSET: until a value, the swept part is 135 to 270 */
 
 /* The ring: its value and range, its track and its look. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct {
     int32_t value, min, max;        /* in steps of 2^-shift of the document's unit (lumilang_layout.inc) */
     int16_t start, end, rotation;   /* the track, degrees clockwise from three o'clock, and the turn of all of it */
     int16_t width;                  /* the track's and the swept part's stroke */
     uint8_t mode;                   /* ARC_NORMAL, ARC_REVERSE or ARC_SYMMETRICAL */
     bool knob;
+    uint8_t unused[2];
 } arc_shape_t;
+LUMILANG_UNPADDED_END
 
 /* lv_arc's defaults: 0..100 with no value yet, a track from 135 to 45, lv_theme_default's arc_indic width, a knob. */
 /* @lv-obj-del FA1 arc_init: lv_obj_set_clickable lv_obj_set_scroll_chain lv_obj_set_scrollable lv_obj_set_ext_click_area -> arc_shape_init */

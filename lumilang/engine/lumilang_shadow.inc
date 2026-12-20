@@ -17,6 +17,7 @@
 #endif
 
 /* What a node that states a shadow keeps: 10 B and one event record on a 32-bit target. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct {
     int16_t offset_x, offset_y;   /* px */
     int8_t spread;                /* px */
@@ -24,6 +25,7 @@ typedef struct {
     uint8_t opacity;              /* 0..255 */
     lv_color_t color;
 } shadow_t;
+LUMILANG_UNPADDED_END
 
 #if LUMILANG_SHADOW
 #include "lumilang_shadow_math.h"

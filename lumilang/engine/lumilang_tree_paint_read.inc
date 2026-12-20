@@ -11,6 +11,7 @@
 enum { TP_BORDER_COLOR = 1, TP_HAIRLINE = 2 };   /* `border-color` stated; the no-ladder hairline is the border */
 
 /* What only some records state: one block each, by tree_node_t.paint - 1. */
+LUMILANG_UNPADDED_BEGIN
 typedef struct tree_paint {
     lv_color_t border;      /* `border-color`; without TP_BORDER_COLOR the kind's own, as LVGL has it */
     ramp_t ramp;            /* `gradient-to`: the far stop of the two-stop ramp over the record's fill, and its way, LV_GRAD_DIR_NONE for none */
@@ -19,6 +20,7 @@ typedef struct tree_paint {
     paint_t *fill;          /* the paint kernel's recipe where a class states a fill key (apply_fill_to); NULL: LVGL's own fill */
 #endif
 } tree_paint_t;
+LUMILANG_UNPADDED_END
 #define TREE_PAINT_KEYS (offsetof(tree_paint_t, flags) + sizeof(uint8_t))   /* the border, the ramp and the flags: bytes with no padding between, compared whole */
 _Static_assert(offsetof(tree_paint_t, flags) == 7, "tree_paint_t's keys are 8 bytes, no padding");
 

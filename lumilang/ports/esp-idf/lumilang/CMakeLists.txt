@@ -32,6 +32,11 @@ idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lu
                        REQUIRES lvgl
                        PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls lwjson)   # lwjson: ../lwjson, luminode.c's parser
 
+# Padding stays unset in an initialiser, as C has it (ESP-IDF sets =all): a type compared whole holds none (tools/paddingcheck.py).
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+    target_compile_options(${COMPONENT_LIB} PRIVATE -fzero-init-padding-bits=standard)
+endif()
+
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
 

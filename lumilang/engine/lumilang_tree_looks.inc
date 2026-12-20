@@ -866,7 +866,8 @@ static int tlook_share_find(const ctx_t *c, const tree_node_t *r)
 
 /* Whether the scratch entries and sets, read in scope `fs`, are byte for byte `definition`'s once a copy's own parts (its
  * state, its scope's place, what moves last left) are taken from the definition, and only a state moves them: each entry
- * a state's or a value's, held, with no `min`. Both are built zeroed (look_entry(), look_set()), so padding compares. */
+ * a state's or a value's, held, with no `min`. Neither holds padding on a 32-bit target; on a 64-bit host lumiv_t's tail
+ * padding can only miss a share, never draw a wrong one. */
 /* @cost O(sets) per record of a component with looks; sets = s_n_scr_set, the node's document sets */
 static bool scratch_sets_same(const look_set_t *set)
 {
