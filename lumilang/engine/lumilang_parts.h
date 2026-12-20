@@ -56,6 +56,9 @@
 #ifndef LUMILANG_SHEETS
 #define LUMILANG_SHEETS !LUMILANG_MINIMAL       /* the host's layers: lumilang_layer_load() and lumilang_overlay_load() build a document in one */
 #endif
+#ifndef LUMILANG_COMPONENTS
+#define LUMILANG_COMPONENTS !LUMILANG_MINIMAL   /* `components`: instances, their params and scopes */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif

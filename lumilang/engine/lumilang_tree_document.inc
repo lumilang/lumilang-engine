@@ -1184,6 +1184,10 @@ static bool tree_whole(ctx_t *c, bool layered, lumiv_t doc, lumiv_t root, bool r
         tree_reason_once("doc", "no-root");
         return false;
     }
+    if (!LUMILANG_COMPONENTS && lumiv_ok(lumiv_get(doc, LUMIK_COMPONENTS))) {   /* the part is left out @req UI-208 */
+        tree_reason_once("part", "components");
+        return false;
+    }
     s_kind_done = 0;   /* looks: the theme the built-ins' rows read may have moved */
     bool built = tree_build(c, layered, root, tree_walk_document(c, doc, root));
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
