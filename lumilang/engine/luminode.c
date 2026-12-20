@@ -443,7 +443,7 @@ static inline void pool_gap_keep(luminode_stream_t *b, unsigned end)
 /* The text pool's limit, named with its count: the generic refusal says neither. */
 static int pool_full(luminode_stream_t *stream, unsigned bytes)
 {
-    lumilang_log_with_tag(LUMILANG_LOG_ERROR, "luminode", "the text pool holds %u B and %u B more pass its %u B limit", stream->doc->text_len, bytes, LUMINODE_MAX_POOL);
+    LUMILANG_LOG(E, "luminode", "the text pool holds %u B and %u B more pass its %u B limit", stream->doc->text_len, bytes, LUMINODE_MAX_POOL);
     return fail(stream, LUMINODE_E_TOO_BIG);
 }
 
