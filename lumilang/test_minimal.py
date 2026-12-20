@@ -64,6 +64,7 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "timed": '{"type":"box","id":"pulse","width":"10mm","height":"10mm","while":[{"state":"{count > 1}","repeat":-1,"duration":500,"background-opacity":24}]}',
     "ease": '{"type":"box","id":"grow","height":"10mm","width":{"$":"count","ease":"follow"}}',
     "grid": '{"type":"row","id":"cells","columns":2,"children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
+    "math": '{"type":"label","id":"root","text":"{sqrt(count)}"}',
 }
 REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the members after "lumilang" and "id"
     "components": '"components":{"chip":{"root":{"type":"label","text":"chip"}}},"root":{"type":"col","children":[{"type":"chip","id":"one"}]}',
@@ -205,6 +206,16 @@ def sheet_failures(full, minimal, scratch):
     return failures
 
 
+def shown_later_failures(full, minimal, scratch):
+    """A math call in a part a tap shows: the minimal engine refuses it as part:math, the full one draws it."""
+    document = scratch / "shown-later.lumi.json"
+    document.write_text('{"lumilang":1,"id":"later","root":{"type":"col","children":[{"type":"button","id":"plus","text":"Plus",'
+                        '"on":{"tap":{"set":{"count":"{count + 10}"}}}},{"type":"label","id":"root2","hidden":"{count < 10}","text":"{sqrt(count)}"}]}}')
+    said = [render(binary, document, STATE, scratch / "later.png", "--tap", "plus@100", "--tick", "300")[1] for binary in (full, minimal)]
+    failures = [] if "part:math" in said[1] else ["math: the minimal engine drew a math call a tap showed without refusing part:math"]
+    return failures + (["math: the full engine refused a math call a tap showed"] if "part:math" in said[0] else [])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -217,6 +228,7 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch) + after_refusal_failures(minimal, scratch)
+        failures += shown_later_failures(full, minimal, scratch)
         failures += theme_failures(full, minimal, scratch) if not failures else []
         failures += unscaled_failures(full, minimal, scratch)
         failures += direct_failures(full, minimal, scratch)

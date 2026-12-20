@@ -319,6 +319,9 @@ static bool compile_call(value_compiler_t *c, const char *name, unsigned length)
     int index = word_index(FUNCTION_NAMES, name, length);
     if (index < 0) return false;
     uint8_t op = FUNCTION_OPS[index];
+#if !LUMILANG_MATH   /* the part is left out @req UI-208 */
+    if ((op >= OP_COS && op <= OP_ACOS) || op == OP_SQRT || op == OP_LOG10 || (op >= OP_POWER && op <= OP_HYPOT)) return s_part_left_out = "math", false;
+#endif
     unsigned arguments = op == OP_MAP ? 5 : op == OP_CLAMP ? 3 : op >= OP_NEGATE ? 1 : 2;
     c->at++;
     for (unsigned argument = 0; argument < arguments; argument++) {
