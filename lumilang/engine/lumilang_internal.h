@@ -614,8 +614,16 @@ void lumilang_read_trace(const char *pre, unsigned plen, const char *name, unsig
 #define LUMILANG_TRACE_READ(pre, plen, name, len) ((void) 0)
 #endif
 
-/* A binding carrying its own `ease` (UI-49). */
-static inline bool lumiv_eased(lumiv_t v) { return lumiv_ok(lumiv_get(v, LUMIK_EASE)); }
+/* The part a build met that this image leaves out, by its name: the build is refused as part:<name> (tree_parts_kept()). @req UI-208 */
+static const char *s_part_left_out;
+
+/* A binding carrying its own `ease` (UI-49); with LUMILANG_EASE 0 none is, and one met is filed as left out. */
+static inline bool lumiv_eased(lumiv_t v)
+{
+    bool eased = lumiv_ok(lumiv_get(v, LUMIK_EASE));
+    if (!LUMILANG_EASE && eased) s_part_left_out = "ease";
+    return LUMILANG_EASE && eased;
+}
 
 /* Whether a shapes group's names are local where `c` reads: in the group's own
  * scope, and in its own `binding` only where that scope has no prefix. @req UI-58 @req UI-59 */

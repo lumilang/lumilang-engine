@@ -243,7 +243,7 @@ static look_value_t look_target(look_node_t *n, uint8_t lp, int i, uint32_t now)
     if (i < 0) return look_track(n, lp)->base;
     const look_entry_t *en = &n->entry[i];
     const look_set_t *s = look_set_of(n, en, lp);
-    if (!en->repeat || !s->ms_pass) return s->to;   /* held, or a duration of 0: it snaps and holds `to` */
+    if (!LUMILANG_TIMED || !en->repeat || !s->ms_pass) return s->to;   /* held, or a duration of 0: it snaps and holds `to` */
     look_value_t from = s->from_given ? s->from : look_target(n, lp, look_owner_below(n, lp, i), now);
     /* A class that does not animate: a count shows its end; a loop is not drawn. */
     if (!look_animates()) return en->repeat > 0 ? look_mix(lp, from, s->to, look_frac(en, s, look_span(en, s))) : from;
@@ -498,7 +498,7 @@ static bool look_restarts(look_node_t *node, look_entry_t *entry, uint32_t now)
 /* @cost O(sets x node_sets) per condition change; as look_drop */
 static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
 {
-    if (!en->repeat) {
+    if (!LUMILANG_TIMED || !en->repeat) {
         en->holds = on;
         return;
     }
@@ -553,7 +553,7 @@ static __attribute__((noinline)) bool look_release(look_node_t *n, look_entry_t 
 static __attribute__((noinline)) bool look_tick(look_node_t *n, look_entry_t *en, uint32_t now)
 {
     look_time_t *t = &en->tl;
-    if (!en->repeat || t->phase != LE_ON) return false;
+    if (!LUMILANG_TIMED || !en->repeat || t->phase != LE_ON) return false;
     if (en->repeat < 0) {   /* a loop keeps each property's phase in its own cycle: time never wraps it */
         for (uint8_t k = 0; k < en->n_sets; k++) {
             look_set_t *s = &look_entry_sets(n, en)[k];
@@ -650,7 +650,7 @@ static bool look_holds(const look_node_t *node, const ctx_t *c, const look_entry
 /* A one-shot's trigger: it plays through, and a trigger mid-play does not restart it; true when it starts now. */
 static bool look_play(look_entry_t *entry, uint32_t now)
 {
-    if (!entry->repeat || entry->tl.phase == LE_ON || !look_animates()) return false;   /* a duration of 0, or a still class: nothing to see */
+    if (!LUMILANG_TIMED || !entry->repeat || entry->tl.phase == LE_ON || !look_animates()) return false;   /* a duration of 0, or a still class: nothing to see */
     entry->tl = (look_time_t) { .t0 = now, .phase = LE_ON };
     entry->holds = true;
     return true;
@@ -868,6 +868,7 @@ static bool look_kind(ctx_t *c, look_entry_t *en, lumiv_t obj)
         if (c->rep) c->rep->ignored_props++;
     }
     bool oneshot = look_oneshot(en);
+    if (!LUMILANG_TIMED && (oneshot || lumiv_ok(lumiv_get(obj, LUMIK_REPEAT)))) s_part_left_out = "timed";   /* the part is left out */
     en->repeat = look_repeat(c, lumiv_get(obj, LUMIK_REPEAT), oneshot);
     lumiv_t alt = lumiv_get(obj, LUMIK_ALTERNATE), dir = lumiv_get(obj, LUMIK_DIRECTION);
     en->alternate = lumiv_ok(alt) ? lumiv_is_true(alt) : oneshot || en->repeat < 0;
@@ -896,7 +897,7 @@ static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *o
     *curve = look_curve(lumiv_get(obj, LUMIK_TIMING_FUNCTION), *curve);
     en->ms = lumiv_ok(d) ? *in : LUMILANG_ROLE_VALUE_MS;
     en->min = lumiv_ok(lumiv_get(obj, LUMIK_MIN)) ? look_ms(lumiv_get(obj, LUMIK_MIN), 0, lumilang_motion_cap_ms(), "min") : 0;
-    if (en->repeat && !en->ms) en->repeat = 0;
+    if ((en->repeat && !en->ms) || !LUMILANG_TIMED) en->repeat = 0;
 }
 
 /* A fill on a node with none of its own paints opaque, as a class's does. */

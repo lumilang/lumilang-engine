@@ -47,6 +47,16 @@ static void tree_refused(const char *name)
     tree_reason_once("limit", name);
 }
 
+/* Whether the build met no part this image leaves out (s_part_left_out); else it is filed as part:<name>. @req UI-208 */
+/* @cost O(reasons x len) per call; as tree_reason_once */
+static bool tree_parts_kept(void)
+{
+    if ((LUMILANG_EASE && LUMILANG_TIMED) || !s_part_left_out) return true;
+    tree_reason_once("part", s_part_left_out);
+    s_part_left_out = NULL;
+    return false;
+}
+
 static void tree_reasons_reset(void)
 {
     s_tree_reasons.count = s_tree_reasons.lost = 0;
@@ -214,7 +224,7 @@ static bool motion_reveals(lumiv_t motion)
 /* @cost O(len) per key; as lumiv_span */
 static uint8_t tree_walk_motion(ctx_t *c, lumiv_t motion, int kind)
 {
-    if (motion_reveals(motion)) return TREE_REVEALS;
+    if (LUMILANG_TIMED && motion_reveals(motion)) return TREE_REVEALS;
     if (kind > TK_COL) return 0;
     unsigned length = 0;
     lumiv_t name = lumiv_get(motion, LUMIK_KIND);

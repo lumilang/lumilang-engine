@@ -3125,6 +3125,7 @@ static int32_t curve_at(uint8_t curve, int32_t t)
 /* Whether a group that updates every frame eases this value itself: its curve is one curve_at() draws. */
 static bool shapes_eases_itself(const shapes_t *g, lumiv_t v)
 {
+    if (!LUMILANG_EASE) return lumiv_eased(v);   /* false: the part is left out, and lumiv_eased() files it */
     lumiv_t spec = lumiv_get(v, LUMIK_EASE);
     if (!g->tick || !lumiv_ok(spec)) return false;
     if (lumiv_is_str(spec)) return true;

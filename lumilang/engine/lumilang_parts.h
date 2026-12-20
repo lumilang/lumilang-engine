@@ -23,6 +23,12 @@
 #ifndef LUMILANG_DRAG
 #define LUMILANG_DRAG !LUMILANG_MINIMAL         /* `drag` */
 #endif
+#ifndef LUMILANG_TIMED
+#define LUMILANG_TIMED !LUMILANG_MINIMAL        /* a look's `repeat` and `on` motions; 0: refused as part:timed, and fades, reveals and carries land at once */
+#endif
+#ifndef LUMILANG_EASE
+#define LUMILANG_EASE !LUMILANG_MINIMAL         /* a value's `ease`; 0: refused as part:ease */
+#endif
 #ifndef LUMILANG_FACES
 #define LUMILANG_FACES !LUMILANG_MINIMAL        /* the six text faces, the two icon faces and LVGL's fallback face; 0: every role draws hearth_caption_12 */
 #endif

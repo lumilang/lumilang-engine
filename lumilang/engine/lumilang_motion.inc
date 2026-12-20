@@ -118,6 +118,7 @@ static int32_t ease_slot_reading(uint8_t ease)
 /* @cost O(eases) per eased name; as ease_find */
 __attribute__((noinline)) static float ease_name(uint16_t entry, int32_t inst, lumiv_t el)
 {
+    if (!LUMILANG_EASE) return lumiv_number(el);   /* the part is left out */
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(entry, inst);
     float target = lumiv_number(el);
     if (s) return ease_value(s, target);
