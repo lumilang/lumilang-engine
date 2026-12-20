@@ -62,6 +62,7 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "lists": '{"type":"col","id":"rows","each":{"$":"rows"},"children":[{"type":"label","text":"row"}]}',
     "timed": '{"type":"box","id":"pulse","width":"10mm","height":"10mm","while":[{"state":"{count > 1}","repeat":-1,"duration":500,"background-opacity":24}]}',
     "ease": '{"type":"box","id":"grow","height":"10mm","width":{"$":"count","ease":"follow"}}',
+    "grid": '{"type":"row","id":"cells","columns":2,"children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
 }
 
 

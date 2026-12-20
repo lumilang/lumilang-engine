@@ -85,7 +85,7 @@ static lv_point_t tree_scroll_shift(const tree_node_t *record)
 static bool tree_routed(const tree_node_t *r) { return record_get_layout(r) && (s_tree.lay[record_get_layout(r) - 1].flags & TL_ROUTE); }
 
 /* Whether the record is a grid: a row whose `columns` apply_cols() took. */
-static bool tree_grid(const tree_node_t *r) { return record_get_layout(r) && s_tree.lay[record_get_layout(r) - 1].columns; }
+static bool tree_grid(const tree_node_t *r) { return LUMILANG_GRID && record_get_layout(r) && s_tree.lay[record_get_layout(r) - 1].columns; }
 
 /* A grid child's alignment in its cell on one axis, grid_cell_align()'s; ALIGN_STRETCH takes the cell's size. */
 static align_t tree_cell_fit(const tree_node_t *r, bool horizontal)
@@ -270,6 +270,8 @@ static bool tree_grid_read(ctx_t *context, tree_node_t *record, lumiv_t node, co
 {
     if (record->kind > TK_COL || !lumiv_ok(P(context, node, LUMIK_COLUMNS))) return true;
     flow_t flow = tree_flow_of(record->kind);
+    if (!LUMILANG_GRID && flow == FLOW_ROW) return tree_reason_once("part", "grid"), false;   /* the part is left out @req UI-208 */
+    if (!LUMILANG_GRID) return true;   /* `columns` off a row is unread, as apply_cols() has it */
     int columns = 0, rows = 0;
     apply_cols(context, node, type_name, (unsigned) strlen(type_name), &flow, &columns, &rows);
     if (flow != FLOW_GRID) return true;
