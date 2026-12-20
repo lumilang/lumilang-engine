@@ -64,6 +64,9 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "ease": '{"type":"box","id":"grow","height":"10mm","width":{"$":"count","ease":"follow"}}',
     "grid": '{"type":"row","id":"cells","columns":2,"children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
 }
+REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the members after "lumilang" and "id"
+    "layers": '"layers":[{"id":"sheet","anchor":"bottom","dismiss":"tap-outside","root":{"type":"col","children":[{"type":"label","text":"sheet"}]}}],"root":{"type":"col","children":[]}',
+}
 
 
 def rgb565_rows(path):
@@ -104,9 +107,10 @@ def picture_set_failures(full, minimal, scratch):
 def refusal_failures(full, minimal, scratch):
     """Each part's document the minimal engine draws, or the full engine does not."""
     failures = []
-    for part, node in REFUSED.items():
+    members = {part: '"root":{"type":"col","children":[' + node + ']}' for part, node in REFUSED.items()}
+    for part, member in dict(members, **REFUSED_BESIDE_ROOT).items():
         document = scratch / f"{part}.lumi.json"
-        document.write_text('{"lumilang":1,"id":"refused","root":{"type":"col","children":[' + node + ']}}')
+        document.write_text('{"lumilang":1,"id":"refused",' + member + '}')
         code_full, errors_full = render(full, document, STATE, scratch / "refused-full.png")
         code_minimal, errors_minimal = render(minimal, document, STATE, scratch / "refused-minimal.png")
         if code_full:
@@ -202,7 +206,7 @@ def main():
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts and a theme refused, a scale drawn unscaled, a direct display refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts and a theme refused, a scale drawn unscaled, a direct display refused")
     return 1 if failures else 0
 
 

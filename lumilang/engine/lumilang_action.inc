@@ -55,7 +55,7 @@ static size_t names_needed(const luminode_doc_t *d)
             if (luminode_flags(d, h) & LUMINODE_F_ESCAPED) n += (size_t) len + 1;
         } else if (key == LUMIK_NAV) n += (size_t) len + sizeof "nav.";
     }
-    LUMIV_FOREACH(l, lumiv_get(lumiv_of(d, luminode_root(d)), LUMIK_LAYERS)) {
+    if (LUMILANG_DOC_LAYERS) LUMIV_FOREACH(l, lumiv_get(lumiv_of(d, luminode_root(d)), LUMIK_LAYERS)) {
         unsigned len = 0;
         (void) lumiv_span(lumiv_get(l, LUMIK_ID), &len);
         n += 2 * ((len < LUMILANG_LAYER_ID_KEEP ? len : LUMILANG_LAYER_ID_KEEP) + sizeof ".scrim");

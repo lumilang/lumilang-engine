@@ -98,7 +98,7 @@ static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
 {
     int left = LUMILANG_INSTANCE_IDS;
     size_t n = numbered_walk(lumiv_get(doc, LUMIK_ROOT), 0, &left);
-    LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) n += numbered_walk(lumiv_get(l, LUMIK_ROOT), 0, &left);
+    if (LUMILANG_DOC_LAYERS) LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) n += numbered_walk(lumiv_get(l, LUMIK_ROOT), 0, &left);
     for (uint16_t s = 1; s < t->n; s++)
         if (!t->s[s].copy) n += numbered_walk(lumiv_of(doc.d, t->s[s].def), 0, &left);
     return n;

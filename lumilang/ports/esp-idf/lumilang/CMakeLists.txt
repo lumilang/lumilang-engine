@@ -108,7 +108,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_OVERSCROLL=${lumila
 if(DEFINED ENV{LUMILANG_PARTS})
     string(REPLACE " " ";" lumilang_parts "$ENV{LUMILANG_PARTS}")
     foreach(part IN LISTS lumilang_parts)
-        if(NOT part MATCHES "^LUMILANG_(MINIMAL|SHAPES|SCENE3D|CONTROLS|TEXT_INPUT|IMAGES|DRAG|TIMED|EASE|FACES|THEME_DERIVE|SCROLL|LISTS|LOOK_SCALE|DIRECT_DISPLAY|GRID)=[01]$")
+        if(NOT part MATCHES "^LUMILANG_(MINIMAL|SHAPES|SCENE3D|CONTROLS|TEXT_INPUT|IMAGES|DRAG|TIMED|EASE|FACES|THEME_DERIVE|SCROLL|LISTS|LOOK_SCALE|DIRECT_DISPLAY|GRID|DOC_LAYERS)=[01]$")
             message(FATAL_ERROR "lumilang: LUMILANG_PARTS names '${part}', which is no flag of lumilang_parts.h set to 0 or 1")
         endif()
         target_compile_definitions(${COMPONENT_LIB} PRIVATE ${part})
