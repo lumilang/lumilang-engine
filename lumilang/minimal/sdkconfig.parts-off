@@ -5,6 +5,7 @@ CONFIG_LV_FONT_MONTSERRAT_28=n
 CONFIG_LV_FONT_MONTSERRAT_48=n
 CONFIG_LV_DRAW_SW_SUPPORT_RGB565_SWAPPED=n
 CONFIG_LV_DRAW_SW_SUPPORT_L8=n
-# LVGL must name a default face: its smallest, which nothing draws.
-CONFIG_LV_FONT_UNSCII_8=y
-CONFIG_LV_FONT_DEFAULT_UNSCII_8=y
+# LVGL's default face is the one face the engine draws (main/CMakeLists.txt), so LVGL links none of its own.
+CONFIG_LV_FONT_UNSCII_8=n
+CONFIG_LV_FONT_DEFAULT_UNSCII_8=n
+CONFIG_LV_USE_CUSTOM_FONT_DEFAULT=y
