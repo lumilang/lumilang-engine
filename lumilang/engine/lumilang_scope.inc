@@ -569,6 +569,7 @@ static void scope_read_in(ctx_t *context, uint16_t scope) { context->fs = LUMIS_
 /* @cost O(scopes) per node; scopes <= 2047 (lumis_find searches linearly) */
 static lumiv_t instance_root_of(const ctx_t *context, lumiv_t node)
 {
+    if (!LUMILANG_COMPONENTS) return lumiv_none();
     uint16_t scope = lumis_find(context->scopes, node.h, LUMIS_INDEX(node.s));
     return scope ? lumiv_at_scope(context->doc, context->scopes->s[scope].def, scope) : lumiv_none();
 }
@@ -931,6 +932,7 @@ static lumis_ref_t *lumis_ref_slot(const lumilang_scopes_t *t, lumiv_t v)
 /* @cost O(1) per call; bounded: a probe, or lumis_param_walk()'s hops */
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
+    if (!LUMILANG_COMPONENTS) return v;   /* @req UI-208 */
     if (!t || (v.s & LUMIS_BARE) || !lumis_is_param_ref(v)) return v;
     s_param_read = true;
     lumis_ref_t *slot = lumis_ref_slot(t, v);
@@ -952,6 +954,7 @@ static lumiv_t lumis_param(lumiv_t v)
  * instance's own, read in its caller; none otherwise. @req UI-58 */
 static lumiv_t lumis_placed(lumiv_t node, int key)
 {
+    if (!LUMILANG_COMPONENTS) return lumiv_none();
     const lumilang_scopes_t *t = lumis_table_of(node.d);
     uint16_t s = LUMIS_INDEX(node.s);
     if (!lumis_is_root(t, s, node.h) || !lumis_placement(key)) return lumiv_none();
@@ -965,6 +968,7 @@ static lumiv_t lumis_placed(lumiv_t node, int key)
 LUMILANG_HOT static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                              unsigned len, lumiv_t *out)
 {
+    if (!LUMILANG_COMPONENTS) return false;
     uint16_t at = LUMIS_INDEX(s), in;
     bool bare, declared;
     if ((s & LUMIS_BARE) || at >= t->n || !lumis_owner(t->s, at)) return false;
@@ -1416,11 +1420,12 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned 
     *t = NULL;
     lumiv_t doc = lumiv_of(d, luminode_root(d));
     lumis_builder_t b = { .d = d, .comps = lumiv_is_obj(doc) ? lumiv_get(doc, LUMIK_COMPONENTS) : lumiv_none(), .level = 1, .deepest = 1 };
+    if (!LUMILANG_COMPONENTS) b.comps = lumiv_none();   /* no instance to build: tree_whole() refuses the document @req UI-208 */
     b.s = lumilang_malloc(16 * sizeof *b.s);
     if (!b.s) return LUMINODE_E_NOMEM;
     b.cap = 16;
     b.s[b.n++] = (lumilang_scope_t) { 0 };
-    if (lumiv_ok(b.comps)) LUMIV_FOREACH(m, doc) if (lumiv_key(m) != LUMIK_COMPONENTS) lumis_visit(&b, (lumis_at_t) { 0, false }, m, LUMIK_NONE);
+    if (LUMILANG_COMPONENTS && lumiv_ok(b.comps)) LUMIV_FOREACH(m, doc) if (lumiv_key(m) != LUMIK_COMPONENTS) lumis_visit(&b, (lumis_at_t) { 0, false }, m, LUMIK_NONE);
     size_t text = sizeof(lumilang_scopes_t) + b.n * sizeof *b.s;
     lumilang_scopes_t *blk = b.err ? NULL : lumilang_malloc(text + b.used);
     if (blk) {

@@ -66,6 +66,7 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "grid": '{"type":"row","id":"cells","columns":2,"children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
 }
 REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the members after "lumilang" and "id"
+    "components": '"components":{"chip":{"root":{"type":"label","text":"chip"}}},"root":{"type":"col","children":[{"type":"chip","id":"one"}]}',
     "layers": '"layers":[{"id":"sheet","anchor":"bottom","dismiss":"tap-outside","root":{"type":"col","children":[{"type":"label","text":"sheet"}]}}],"root":{"type":"col","children":[]}',
 }
 
