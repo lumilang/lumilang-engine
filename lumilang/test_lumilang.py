@@ -88,7 +88,7 @@ def lumilangcheck_value(expr):
 # the id -> spelling map out of the generated header and translates. The map is
 # the one lumilanggen.py wrote from the schema, which is the same schema this file
 # is checking the renderer against - so a mistranslation here would be a
-# generator bug and shows up in panel/test/test_luminode.py, not silently as a
+# generator bug and shows up in host/test/test_luminode.py, not silently as a
 # pass. @req FMT-2
 IDS_H = ROOT / "lumilang" / "engine" / "generated" / "lumilang_ids.h"
 
@@ -404,7 +404,7 @@ def test_manifest_motion_kinds_follow_the_model(fail):
 
 def _nest(n):
     """`n` JSON levels total, `[[[...0]]]` - nested arrays around one
-    scalar leaf, the shape panel/test/test_luminode.c's own `limits()`
+    scalar leaf, the shape host/test/test_luminode.c's own `limits()`
     (`[[[...]]]`, an empty innermost array) already uses to prove
     LUMINODE_MAX_DEPTH against the real luminode_parse(), with a real leaf value
     at the bottom instead so json_depth()'s leaf case is exercised too, not

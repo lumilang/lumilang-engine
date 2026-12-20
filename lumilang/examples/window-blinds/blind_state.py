@@ -62,7 +62,7 @@ FLOOR = WINDOW_H // 10
 
 def top_expr():
     """y(i), slat i's top edge - the spacer above it in generate.py, and
-    panel/test/test_lumilang_expr.c's fixture. Built, not retyped: GATHER,
+    host/test/test_lumilang_expr.c's fixture. Built, not retyped: GATHER,
     N and FLOOR feed it."""
     ng = N * GATHER
     return (f"max(max(0, i*{GATHER}+({bottom_expr()}-{WINDOW_H})*"
@@ -102,7 +102,7 @@ def state_for(pos, tilt, drive=0):
 
 def edges_reference(pos, tilt):
     """y(0..N) from the formula above, not from top_expr()'s string, and
-    rounded per edge - the independent numbers panel/test/test_lumilang_expr.c
+    rounded per edge - the independent numbers host/test/test_lumilang_expr.c
     pins the device's continuous arithmetic against (tol 1.0)."""
     rail, pitch = _rail_pitch(pos, tilt)
     bottom = max(rail, FLOOR)

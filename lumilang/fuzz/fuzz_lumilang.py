@@ -247,11 +247,12 @@ def replay_build(target):
 # ---------------------------------------------------------------- seeds --
 
 def documents():
-    """The tree's documents; research/'s hardening corpora too, where they are."""
+    """The tree's documents; the hardening corpora too, where they are."""
     docs = sorted(set((ROOT / "lumilang" / "examples").rglob("*.lumi.json"))
                   | set((ROOT / "lumilang" / "fixtures").glob("*.lumi.json"))
                   | set((ROOT / "plugin" / "plugins").rglob("*.lumi.json"))
                   | set((ROOT / "research").glob("lumilang-hardening-*/corpus/*.lumi.json"))
+                  | set((ROOT / "host" / "test" / "hardening").glob("*.lumi.json"))
                   | set((HERE / "seeds").glob("*/*.seed.json"))
                   | set((HERE / "differential").glob("*.doc.json"))
                   | set((HERE / "regress").glob("*.doc.json"))

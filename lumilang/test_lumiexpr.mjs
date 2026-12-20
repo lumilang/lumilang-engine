@@ -1,21 +1,18 @@
 /* lumilangcheck reads a value string the way lumilang_value.inc compiles it. The caps, functions and operators are parsed
  * from the C and probed at and past each edge through the checker's public check(), with the strings
- * panel/test/test_lumilang_expr.c gives the engine; each probe is also run one off its edge and must then fail, so a drift
+ * host/test/test_lumilang_expr.c gives the engine; each probe is also run one off its edge and must then fail, so a drift
  * on either side is caught. The checker's corpus is held to a subset of the engine's, and SPEC.md §6 to the C's tables.
- * `node lumilang/test_lumiexpr.mjs`; test_lumilangcheck_expr.py runs it in CI. @req FMT-29 @req UI-42 */
+ * `node lumilang/test_lumiexpr.mjs`. @req FMT-29 @req UI-42 */
 import fs from "node:fs";
 import path from "node:path";
 import { check } from "@lumilang/check";
 
-// Hazard: Node resolves this file through the lumilang link, so the firmware root is found by walking up.
-const firmwareRoot = (dir) => (path.dirname(dir) === dir ? null : fs.existsSync(path.join(dir, "plugin", "host")) ? dir : firmwareRoot(path.dirname(dir)));
-const HERE = path.dirname(new URL(import.meta.url).pathname);
-const ROOT = firmwareRoot(HERE) ?? path.dirname(HERE);
+const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));   // the engine's root: Node runs a main module by its real path
 const read = (file) => fs.readFileSync(`${ROOT}/${file}`, "utf8");
 const bad = [];
 const fail = (message) => bad.push(message);
 const engine = read("lumilang/engine/lumilang_value.inc");
-const engineTest = read("panel/test/test_lumilang_expr.c");
+const engineTest = read("host/test/test_lumilang_expr.c");
 
 function define(text, name) {
   const found = text.match(new RegExp(`#define ${name}\\s+(\\d+)`));

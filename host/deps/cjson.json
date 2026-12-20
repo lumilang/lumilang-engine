@@ -1,0 +1,10 @@
+{
+  "url": "https://github.com/DaveGamble/cJSON.git",
+  "commit": "c859b25da02955fef659d658b8f324b5cde87be3",
+  "license": "MIT",
+  "source": "https://github.com/DaveGamble/cJSON/releases/tag/v1.7.19",
+  "note": "v1.7.19; the oracle host/test/test_luminode.py compares luminode with, never in an image",
+  "patches": [],
+  "why": "cJSON for host/test/test_luminode.py: the parser it checks luminode against",
+  "ships": false
+}

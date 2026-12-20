@@ -91,7 +91,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `lumilangexpand.js` (in the lumilangcheck package) — writes a document's components out per instance, the
   oracle for what `lumilang/engine/lumilang_scope.inc` builds from a definition;
   lumilangcheck checks the written-out document and places each finding on its
-  source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
+  source (`host/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
   checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
 - lumilang-tools' `specialise.js` — resolve's last step, what every sender gets: std scale instances written out and folded, a single-use one folded into its definition.
@@ -218,6 +218,6 @@ One meaning each, here, in the docs and in the MCP guide (full text:
 apart (UI-7).
 
 **A change touching `lumilang/engine/lumilang_*.inc` or `lumilang_internal.h` needs
-`panel/CLAUDE.md`'s own `## Verifying` too.** The faked-LVGL tier
-(`panel/test/lvmock/`) is retired with the object build (DEC-294); its tests
-come back on the records build one by one (#4178).
+`panel/CLAUDE.md`'s own `## Verifying` too.** The engine's C tests (`host/test/`, run by
+`host/test/lumilang_cc.py` on the records build over the host LVGL) run in this repository's CI; the faked-LVGL
+tier is retired with the object build (DEC-294).

@@ -83,7 +83,7 @@ both say `text` is those three kinds' alone, and `KNOWN_KINDS`
 (`lumilang/engine/lumilang_action.inc`) agrees - but the function itself has no
 kind check: `text` on a `bar`, a `spacer`, a `line`, anything, resolves to a
 string and gets a centred label child drawn on it regardless, while
-`count_ignored()` still reports it as unread. `panel/test/test_lumilang_action.py`
+`count_ignored()` still reports it as unread. `host/test/test_lumilang_action.py`
 carries a fixture proving exactly this ("'text' on a bar is not read
 here") without noticing the label it also draws. Not changed here: closing
 this needs a real decision (widen the documented contract to every kind, or
