@@ -98,6 +98,7 @@ TESTS = [
     ("python3 lumilang/test_trace_residual.py", 1),
     ("python3 lumilang/test_unrun_paths.py", 20),
     ("python3 lumilang/ports/esp-idf/test_parts_names.py", 1),
+    ("python3 lumilang/minimal/test_log_level.py", 1),
     # The engine's C tests (host/test), each linked with the whole engine over the host LVGL; 30 s more for the first
     # in a job, which compiles the engine for them all.
     ("python3 host/test/test_lumilang_action.py", 2),
@@ -136,6 +137,7 @@ TESTS = [
 # The commands that need no lumilang-tools: `run alone` runs them, in the job that reads no private submodule.
 ALONE = {
     "python3 lumilang/ports/esp-idf/test_parts_names.py",
+    "python3 lumilang/minimal/test_log_level.py",
     "python3 lumilang/examples/scene3d_text/test_scene3d_text.py",
     "python3 lumilang/fuzz/test_triage_file.py",
     "python3 lumilang/test_bind_native.py",
