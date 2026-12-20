@@ -7,9 +7,10 @@ Builds the host render harness twice, with every part (lumilang/render_harness/b
 LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw lumilang/minimal/minimal.lumi.json byte for byte the
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
 document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
-draws them, then draws the next document, and draws a look's scale unscaled (LUMILANG_LOOK_SCALE). --pictures holds
-each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it) to the
-full engine's render of that state.
+draws them, then draws the next document, draws a look's scale unscaled (LUMILANG_LOOK_SCALE), and refuses a direct
+display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. --pictures
+holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
+to the full engine's render of that state.
 """
 import argparse
 import json
@@ -167,6 +168,19 @@ def unscaled_failures(full, minimal, scratch):
     return failures
 
 
+def direct_failures(full, minimal, scratch):
+    """The full engine's tap on a direct display with two buffers, drawn as on one; the minimal engine refusing that display."""
+    tap = ["--tap", "plus@100", "--tick", "300"]
+    code, errors = render(full, DOCUMENT, STATE, scratch / "full-direct.png", "--direct", *tap)
+    if code:
+        return [f"full engine, direct display: the render failed: {errors.strip()[-200:]}"]
+    failures = [] if (scratch / "full-direct.png").read_bytes() == (scratch / "full-tapped.png").read_bytes() else [
+        "the full engine drew the tap on a direct display with two buffers other than on one"]
+    if not render(minimal, DOCUMENT, STATE, scratch / "minimal-direct.png", "--direct", *tap)[0]:
+        failures.append("the minimal engine drew on a direct display with two buffers, which it does not keep in step")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -181,11 +195,12 @@ def main():
         failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch) + after_refusal_failures(minimal, scratch)
         failures += theme_failures(full, minimal, scratch) if not failures else []
         failures += unscaled_failures(full, minimal, scratch)
+        failures += direct_failures(full, minimal, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts and a theme refused, a scale drawn unscaled")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts and a theme refused, a scale drawn unscaled, a direct display refused")
     return 1 if failures else 0
 
 

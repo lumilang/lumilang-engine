@@ -44,6 +44,9 @@
 #ifndef LUMILANG_LOOK_SCALE
 #define LUMILANG_LOOK_SCALE !LUMILANG_MINIMAL   /* a look's `scale` on a box, drawn through a transform layer; 0: the box draws unscaled */
 #endif
+#ifndef LUMILANG_DIRECT_DISPLAY
+#define LUMILANG_DIRECT_DISPLAY !LUMILANG_MINIMAL   /* a direct display with two buffers, kept in step; 0: such a display draws nothing and refuses each document */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif

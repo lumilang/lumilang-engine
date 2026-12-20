@@ -266,8 +266,17 @@ static void tree_inv_join(lv_display_t *d, bool joined[TREE_INV_MAX])
 #error "LumiLang's frame turns no band by LVGL's matrix: a port turns the glass (panel_rotation.c)"
 #endif
 
-/* Whether the display has a buffer to draw a frame into. */
-static bool tree_refr_drawable(const lv_display_t *d) { return d->buf_act && d->buf_act->data && d->layer_head; }
+/* Whether the display is direct with two buffers, so what one frame drew is copied into the other (tree_refr_sync()). */
+static bool tree_refr_double_direct(const lv_display_t *d)
+{
+    return d->render_mode == LV_DISPLAY_RENDER_MODE_DIRECT && lv_display_is_double_buffered((lv_display_t *) d);
+}
+
+/* Whether the display has a buffer to draw a frame into, and the build keeps the display's kind in step (UI-208). */
+static bool tree_refr_drawable(const lv_display_t *d)
+{
+    return d->buf_act && d->buf_act->data && d->layer_head && (LUMILANG_DIRECT_DISPLAY || !tree_refr_double_direct(d));
+}
 
 /* Whether this refresh draws the entered tree's records: the whole screen is one record tree, shown, on a display with a
  * buffer. False, the frame is the ground's (tree_refr_ground), with every area this file was owed handed to it. Every
@@ -429,10 +438,7 @@ static int32_t tree_max_rows(lv_display_t *d, const lv_area_t *area)
     return 1;
 }
 
-static bool tree_refr_syncs(const lv_display_t *d)
-{
-    return d->render_mode == LV_DISPLAY_RENDER_MODE_DIRECT && lv_display_is_double_buffered((lv_display_t *) d);
-}
+static bool tree_refr_syncs(const lv_display_t *d) { return LUMILANG_DIRECT_DISPLAY && tree_refr_double_direct(d); }   /* the part is left out */
 
 /* Room for `areas` in the entered tree's sync list, which only a double-buffered direct display's refresh asks for: none
  * before the first such refresh, then as many as one refresh drew at most. False: no memory for them. */
