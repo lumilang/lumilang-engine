@@ -109,6 +109,7 @@ static void tree_scroll_ends(const tree_node_t *r, int32_t *before, int32_t *aft
 /* @cost O(nodes + areas x areas) per move; as tree_scroll_carry and tree_invalidate; a list realised as it scrolls binds its slots again (tree_virt_window()) and is laid out */
 static void tree_scroll_put(tree_node_t *r, int32_t offset)
 {
+    if (!LUMILANG_SCROLL) return;   /* the part is left out */
     if (offset == record_get_scroll(r)) return;
     int32_t moved = record_get_scroll(r);
     record_set_scroll(r, (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX));
@@ -169,6 +170,7 @@ static lv_opa_t tree_bar_opacity(const tree_node_t *r, lv_opa_t rest)
 /* @cost O(areas x areas) per change; as tree_invalidate */
 static void tree_scrolled(tree_node_t *r, bool on)
 {
+    if (!LUMILANG_SCROLL) return;   /* the part is left out */
     if (!(r->state & TST_SCROLLED) == !on) return;
     lv_opa_t rest = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70, from = tree_bar_opacity(r, rest);
     r->state = (uint8_t) (on ? r->state | TST_SCROLLED : r->state & ~TST_SCROLLED);
@@ -218,6 +220,7 @@ static int32_t tree_sweep_end(tree_node_t *r)
 /* @cost O(nodes + areas x areas) per sweep; its first step, as tree_scroll_put, and tree_scrolled */
 static void tree_sweep(tree_node_t *r, int32_t to)
 {
+    if (!LUMILANG_SCROLL) return;   /* the part is left out */
     if (to == record_get_scroll(r) || !tree_scrolls(r)) return;   /* a patch took the scroll away under a finger: its lift sweeps nowhere */
     /* @lv-obj-del FW1 tree_sweep.arm: lv_obj_get_display -> lv_display_get_default */
     lv_display_t *display = lv_display_get_default();
@@ -255,6 +258,7 @@ static int32_t tree_view_move(const tree_node_t *a, const tree_node_t *f, int32_
 /* @cost O(depth x (nodes + areas x areas)) per call; depth <= LUMILANG_MAX_DEPTH, as tree_sweep and tree_scroll_put */
 static int tree_into_view(const tree_node_t *record, bool now)
 {
+    if (!LUMILANG_SCROLL) return -1;   /* the part is left out */
     lv_point_t ahead = { 0, 0 };
     int moved = -1;
     for (uint16_t at = record->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
@@ -378,6 +382,7 @@ static void tree_scroll_move(lv_point_t vect)
 /* @cost O(moves + steps) per lift; moves = POINTER_MOVES, steps <= 200 (a speed in px falls by a tenth a step) */
 static int32_t pointer_throw(bool vertical)
 {
+    if (!LUMILANG_SCROLL) return 0;   /* the part is left out */
     int32_t speed = 0, sum = 0;
     for (int slot = 0; slot < POINTER_MOVES; slot++) {
         int32_t age = (int32_t) (s_pointer.ms - s_pointer.moved_ms[slot]), move = vertical ? s_pointer.moves[slot].y : s_pointer.moves[slot].x;

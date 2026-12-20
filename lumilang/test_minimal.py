@@ -6,8 +6,9 @@
 Builds the host render harness twice, with every part (lumilang/render_harness/build.py) and with none (--minimal:
 LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw lumilang/minimal/minimal.lumi.json byte for byte the
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
-document of each part, and a theme other than its baked default, while the full one draws them. --pictures holds each PNG of DIR (the screen the minimal program
-printed under QEMU after its tap, as the measuring tool saves it) to the full engine's render of that state.
+document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
+draws them. --pictures holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the
+measuring tool saves it) to the full engine's render of that state.
 """
 import argparse
 import subprocess
@@ -52,6 +53,8 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "input": '{"type":"input","id":"field"}',
     "image": '{"type":"image","id":"picture","src":"mdi:home"}',
     "drag": '{"type":"box","id":"handle","width":"10mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10}}}',
+    "scroll": '{"type":"col","id":"pane","height":"10mm","scroll":"y","children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
+    "lists": '{"type":"col","id":"rows","each":{"$":"rows"},"children":[{"type":"label","text":"row"}]}',
 }
 
 
@@ -97,11 +100,13 @@ def refusal_failures(full, minimal, scratch):
         document = scratch / f"{part}.lumi.json"
         document.write_text('{"lumilang":1,"id":"refused","root":{"type":"col","children":[' + node + ']}}')
         code_full, errors_full = render(full, document, STATE, scratch / "refused-full.png")
-        code_minimal, _ = render(minimal, document, STATE, scratch / "refused-minimal.png")
+        code_minimal, errors_minimal = render(minimal, document, STATE, scratch / "refused-minimal.png")
         if code_full:
             failures.append(f"{part}: the full engine refuses the check's own document: {errors_full.strip()[-200:]}")
         if not code_minimal:
             failures.append(f"{part}: the minimal engine drew a document that needs a part it leaves out")
+        elif f"part:{part}" not in errors_minimal and f"kind:{part}" not in errors_minimal:
+            failures.append(f"{part}: the minimal engine refused the document without naming part:{part} or kind:{part}")
     return failures
 
 

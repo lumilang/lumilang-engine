@@ -278,6 +278,7 @@ static uint16_t tree_first_in_view(const tree_node_t *scroller, uint32_t *place,
 static void tree_scroll_keep(int layer)
 {
     s_n_keep = 0;
+    if (!LUMILANG_SCROLL) return;   /* the part is left out */
     tree_t *tree = layer <= SCREEN_VIEWS ? surface_tree() : layer_tree(layer);
     if (!tree) return;
     tree_t *was = tree_enter(tree);
@@ -755,11 +756,12 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
         if (tree_scrolls_both(r)) lay->other = lay_was.other;
     }
     int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
-    r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y);   /* a scroll a patch takes away takes its lane with it, as in a build */
+    r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y | TF_SCROLL_LEFT_OUT);   /* a scroll a patch takes away takes its lane with it, as in a build */
     c->cls_valid = false;
     lumiv_t size[2];
     tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
+    if (r->flags & TF_SCROLL_LEFT_OUT) return false;   /* it scrolls now and the part is left out: built again, and refused */
     if ((r->flags ^ was.flags) & (TF_SCROLL_X | TF_SCROLL_Y)) {
         tree_scroll_off(r);
         if (r->kind == TK_BUTTON) memset(&r->slot, 0, sizeof r->slot);   /* a button's slot turns between its scroller and an empty caption */

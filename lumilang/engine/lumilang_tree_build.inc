@@ -92,6 +92,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (r->kind == TK_SHAPES && lumiv_ok(patched_node(c, node, LUMIK_SCROLL))) return;   /* a group reads it from a class only (kind-keys.json) */
     if (r->kind == TK_BUTTON && lumiv_ok(P(c, node, LUMIK_TEXT))) return;   /* its slot holds the caption: no scroll */
     int voc = lumiv_vocab(scroll);
+    if (!LUMILANG_SCROLL && (voc == LUMIVV_X || voc == LUMIVV_Y || voc == LUMIVV_BOTH)) r->flags |= TF_SCROLL_LEFT_OUT;   /* the part is left out @req UI-208 */
     if (voc == LUMIVV_X || voc == LUMIVV_BOTH) {   /* its slot starts across */
         r->flags |= TF_SCROLL_X;
         r->justify |= TREE_SLOT_ACROSS;
@@ -177,6 +178,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     lumiv_t size[2];
     tree_sizes(c, r, node, pkind, size);
     tree_spacing(c, r, node);
+    if (r->flags & TF_SCROLL_LEFT_OUT) return tree_reason_once("part", "scroll"), false;
     if (s_tree_trial) tree_font_read(c, r, node);
     else {
         tree_paint(c, r, node);
@@ -259,6 +261,7 @@ static int tree_rows_count(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, in
 /* @cost O(rows x count x nodes x classes x items x keys) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_add_child for each row */
 static bool tree_add_rows(ctx_t *context, uint16_t at, lumiv_t node, lumiv_t each, int from, uint16_t *last)
 {
+    if (!LUMILANG_LISTS) return tree_reason_once("part", "lists"), false;   /* the part is left out @req UI-208 */
     lumiv_t kids = P(context, node, LUMIK_CHILDREN), items = bound(context, each);
     if (context->scope.d || context->in_repeat || !lumiv_is_arr(kids) || lumiv_len(kids) != 1) {
         tree_reason_once("key", "each=nested");
