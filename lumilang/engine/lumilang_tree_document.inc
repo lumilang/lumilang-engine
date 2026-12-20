@@ -63,6 +63,11 @@ static int tree_layer_part(lumiv_t layer, uint16_t parent, int16_t w, int16_t h)
 static bool tree_layers_add(ctx_t *c)
 {
     int16_t width = (int16_t) surface_width(), height = (int16_t) (surface_height() - s_bar_inset);
+    if (!LUMILANG_DOC_LAYERS) {   /* the part is left out: a document with layers is refused @req UI-208 */
+        lumiv_t layers = lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_LAYERS);
+        if (lumiv_is_arr(layers) && lumiv_len(layers)) return tree_reason_once("part", "layers"), false;
+        return true;
+    }
     uint16_t beside = 0;
     int count = 0;
     LUMIV_FOREACH(layer, lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_LAYERS)) {
@@ -102,6 +107,7 @@ static bool tree_layers_add(ctx_t *c)
 /* @cost O(layers x (texts + instr)) per patch; as tree_layer_up */
 static bool tree_layers_moved(ctx_t *c)
 {
+    if (!LUMILANG_DOC_LAYERS) return false;
     uint16_t scrim = s_tree.n[0].next;
     int count = 0;
     LUMIV_FOREACH(layer, lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_LAYERS)) {
@@ -1435,6 +1441,7 @@ static void tree_layers_drop(void)
 /* @cost O(trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as tree_modal and tree_scrim_tap over the trees alive */
 static bool tree_layers_back(void)
 {
+    if (!LUMILANG_DOC_LAYERS) return false;
     bool went = false;
     for (tree_t *tree = s_tree_list, *next; tree && !went; tree = next) {
         next = tree->next;

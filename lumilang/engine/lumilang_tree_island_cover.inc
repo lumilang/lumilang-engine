@@ -356,7 +356,7 @@ static uint8_t tree_walk_document(ctx_t *c, lumiv_t doc, lumiv_t root)
     uint16_t scope = c->fs;
     if (doc.d->keys_seen & LUMINODE_SEEN_TRANSITION) marks |= TREE_TRANSITIONS;   /* the parser noted one: a document that states none reads none per node */
     tree_walk(c, root, &marks, 0);
-    LUMIV_FOREACH(layer, lumiv_get(doc, LUMIK_LAYERS)) {
+    if (LUMILANG_DOC_LAYERS) LUMIV_FOREACH(layer, lumiv_get(doc, LUMIK_LAYERS)) {
         lumiv_t top = lumiv_get(layer, LUMIK_ROOT);
         if (lumiv_is_obj(top)) tree_walk(c, top, &marks, 0);
     }

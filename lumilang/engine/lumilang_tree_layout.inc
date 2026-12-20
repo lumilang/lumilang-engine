@@ -1105,6 +1105,7 @@ static void tree_root_size(void)
 /* @cost O(layers x nodes x depth) per layout; layers <= LUMILANG_MAX_LAYERS, as tree_layout */
 static void tree_layers_layout(void)
 {
+    if (!LUMILANG_DOC_LAYERS) return;
     for (uint16_t scrim = s_tree.n[0].next; scrim != TREE_NONE; scrim = s_tree.n[scrim].next) {
         tree_layout(scrim);
         const tree_node_t *over = &s_tree.n[scrim];

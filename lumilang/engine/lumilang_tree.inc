@@ -343,7 +343,7 @@ static uint16_t tree_after(uint16_t at) { return tree_step(at, true); }
 
 /* layers: a layer that is up is a scrim beside the document's root (no parent; the root is the first record and the
  * scrims follow it by `next`, in the document's order), its sheet the scrim's one child, the layer's root under that. */
-static bool tree_scrim(const tree_node_t *r) { return r->parent == TREE_NONE && r != s_tree.n; }
+static bool tree_scrim(const tree_node_t *r) { return LUMILANG_DOC_LAYERS && r->parent == TREE_NONE && r != s_tree.n; }
 static bool tree_sheet(const tree_node_t *r) { return r->parent != TREE_NONE && tree_scrim(&s_tree.n[r->parent]); }
 
 /* layers: the record a press starts from: the topmost layer's scrim, the root with none up. A layer is modal (SPEC.md
@@ -351,6 +351,7 @@ static bool tree_sheet(const tree_node_t *r) { return r->parent != TREE_NONE && 
 /* @cost O(layers) per call; layers <= LUMILANG_MAX_LAYERS */
 static uint16_t tree_modal(void)
 {
+    if (!LUMILANG_DOC_LAYERS) return 0;
     uint16_t top = 0;
     while (s_tree.n[top].next != TREE_NONE) top = s_tree.n[top].next;
     return top;
