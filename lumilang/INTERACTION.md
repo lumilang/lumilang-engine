@@ -122,7 +122,7 @@ Each is one assertion the check makes per control, per board, per condition.
 
 | Tier | Proves | Cost |
 |---|---|---|
-| C unit, `panel/test/test_lumilang_drag.c`; `test_lumilangcheck.mjs` | D2, A2-A5 on the math alone, each found defect as a fixed case; D4 as a refusal | ms |
+| C unit, `host/test/test_lumilang_drag.c`; `test_lumilangcheck.mjs` | D2, A2-A5 on the math alone, each found defect as a fixed case; D4 as a refusal | ms |
 | render.wasm corpus check (section 4) | D1-D3, D5-D7, R1-R2, A1-A6, T3-T7, K1-K3 on every document, board and condition | minutes; the PR gate |
 | `uicheck` over the same run's `@@W` dumps | T1, T2, D7's geometry | seconds |
 | QEMU (`espsim`, full lab) | one control per kind on the bench reaches both ends through the target's input path and arithmetic (soft-float, Q16 once #3311 lands) | one proof set per engine change |

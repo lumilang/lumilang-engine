@@ -169,7 +169,7 @@ the screen and top layer; with LVGL's objects out of the link (DEC-294, #4145) i
 deleted with `patch_cost.inc` and `patchperf.known`. What it checked is held on records: a patch that redraws past
 what it changed by tools/invalscan.py and test_narrow_repaint.py (UI-92, CI step "A change redraws what it changes,
 not the whole screen"); a patch that builds again instead of patching by the patch-path checks of
-panel/test/test_lumilang_templates.py and test_lumilang_repeat.c; work per input by the `perf` target here.
+host/test/test_lumilang_templates.py and test_lumilang_repeat.c; work per input by the `perf` target here.
 
 ## Every night
 

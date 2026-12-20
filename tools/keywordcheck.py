@@ -53,7 +53,7 @@ from valuemigrate import FORMAT, NEVER  # noqa: E402  (the old read forms' own w
 
 BASELINE = ROOT / "tools" / "keyword-baseline.json"
 EXAMPLE_ROOTS = ("lumilang/examples", "lumilang/lib")
-TEST_ROOTS = ("lumilang", "panel/test", "lumilang-tools/packages", "tools/lumilang-lsp", "tools/lumilang-xml",
+TEST_ROOTS = ("lumilang", "host/test", "panel/test", "lumilang-tools/packages", "tools/lumilang-lsp", "tools/lumilang-xml",
               "docs", "mcp")
 SOURCE_SUFFIXES = (".py", ".c", ".h", ".mjs", ".js")
 SKIP_PARTS = ("node_modules", "vendor", "generated", "examples", "build", "dist")

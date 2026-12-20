@@ -570,7 +570,7 @@ FORMS_OF = {".json": json_forms, ".c": c_forms, ".h": c_forms, ".inc": c_forms, 
 # Files that hold old forms to prove what they do with them; nothing else is let through.
 EXEMPT = {
     "tools/valuemigrate.py": "the migration itself: its rules name the old forms",
-    "panel/test/test_luminode.c": "the JSON reader: proves the parser refuses each old form and keeps each reference",
+    "host/test/test_luminode.c": "the JSON reader: proves the parser refuses each old form and keeps each reference",
 }
 
 
@@ -581,7 +581,7 @@ def repo_files():
             and not name.endswith(".state.json") and not name.startswith(DATED)]
 
 
-DATED = ("research/",)   # dated records of what was, read as history: kept as written
+DATED = ("research/", "host/test/hardening/")   # dated records of what was, and the hostile corpus: kept as written
 
 
 def check(files):

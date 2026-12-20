@@ -1541,7 +1541,7 @@ numbers up to 16,777,216 stay exact, `g.uptime` and counters included; a fractio
 decimals. `atan2(y, x)` is the angle `cos`/`sin` take, in (-180, 180]. The
 trig is a panel's fast form, not libm's: `sin`/`cos` within 6e-5 of the
 exact value, `tan` within 2e-4 relative, `atan2`/`asin`/`acos` within 4e-3 degrees, `sqrt` correctly rounded,
-`hypot` within 2.5e-7 relative, `log10` within 2e-6 and `pow` within 3e-6 relative (`panel/test/test_lumilang_expr.c`). `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
+`hypot` within 2.5e-7 relative, `log10` within 2e-6 and `pow` within 3e-6 relative (`host/test/test_lumilang_expr.c`). `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
 less. `map(x, a, b, c, d)` moves `x` linearly from [`a`, `b`] to [`c`, `d`]
 unclamped (wrap it in `clamp`), and is `c` when `a` equals `b`. A bare word
 inside the expression is the same state-key binding the `$` form makes,
