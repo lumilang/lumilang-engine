@@ -475,6 +475,7 @@ static void sheet_drop(int slot)
 static void layers_drop(void)
 {
     tree_layers_drop();
+    if (!LUMILANG_SHEETS) return;
     for (int layer = 0; layer < LUMILANG_LAYERS; layer++)
         if (s_sheets[layer].p.doc && !layer_up(layer)) sheet_drop(layer);
 }
@@ -1780,7 +1781,7 @@ static void patch_flip(void *sheet)
 {
 #if LUMILANG_RECORDS
     struct sheet_slot *slot = sheet;
-    if (slot) {
+    if (LUMILANG_SHEETS && slot) {
         luminode_doc_t *state = slot->later;
         slot->later = NULL;
         if (state) {
@@ -1795,7 +1796,7 @@ static void patch_flip(void *sheet)
 }
 
 static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb, .ease_name = ease_name,
-#if LUMILANG_RECORDS
+#if LUMILANG_RECORDS && LUMILANG_SHEETS
                                              .sheet_set = sheet_set,
 #endif
 };
@@ -1997,6 +1998,11 @@ static void layer_free(void *unused)
 static lumilang_err_t layer_load(int layer, const char *label, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
     if (layer < 0 || !label || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
+    if (!LUMILANG_SHEETS) {   /* the part is left out @req UI-208 */
+        memset(report, 0, sizeof(*report));
+        LUMILOG(W, 226, "layer %s not built: this image leaves out part:sheets", label);
+        return LUMILANG_ERR_NOT_SUPPORTED;
+    }
     if (!surface_display()) return LUMILANG_ERR_INVALID_ARG;
     if (!s_doc_local) screen_keyboard_close();   /* it is drawn over every layer @req SEC-32 */
     /* @lv-obj-del LP1 layer_load.arm: lv_obj_add_event_cb -> line_frame_hook */

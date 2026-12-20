@@ -53,6 +53,9 @@
 #ifndef LUMILANG_DOC_LAYERS
 #define LUMILANG_DOC_LAYERS !LUMILANG_MINIMAL   /* a document's `layers`: scrims, sheets, dismiss (not LUMILANG_LAYERS, the host's slots) */
 #endif
+#ifndef LUMILANG_SHEETS
+#define LUMILANG_SHEETS !LUMILANG_MINIMAL       /* the host's layers: lumilang_layer_load() and lumilang_overlay_load() build a document in one */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif

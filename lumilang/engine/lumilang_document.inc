@@ -143,7 +143,7 @@ static int layer_named(const char *name)
     return -1;
 }
 
-static bool layer_up(int layer) { return s_layers.up >> layer & 1; }
+static bool layer_up(int layer) { return LUMILANG_SHEETS && s_layers.up >> layer & 1; }
 
 /* Whether `table` is a screen document's: only its reads see the keys the device wrote, which that document wrote;
  * a layer is the host's own and reads its own state alone. @req SEC-32 */
@@ -156,6 +156,7 @@ LUMIV_INLINE bool screen_table(const lumilang_scopes_t *table)
 /* @cost O(1) per call; bounded: LUMILANG_LAYERS sheets */
 static struct sheet_slot *sheet_of(const luminode_doc_t *doc)
 {
+    if (!LUMILANG_SHEETS) return NULL;   /* no slot ever holds one @req UI-208 */
     for (int slot = 0; slot < LUMILANG_LAYERS; slot++)
         if (doc && s_sheets[slot].p.doc == doc) return &s_sheets[slot];
     return NULL;

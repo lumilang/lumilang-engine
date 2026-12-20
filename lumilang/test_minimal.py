@@ -13,6 +13,7 @@ holds each PNG of DIR (the screen the minimal program printed under QEMU after i
 to the full engine's render of that state.
 """
 import argparse
+import re
 import json
 import subprocess
 import sys
@@ -187,6 +188,22 @@ def direct_failures(full, minimal, scratch):
     return failures
 
 
+def sheet_failures(full, minimal, scratch):
+    """The host's layer: the full engine builds a document in it, the minimal one refuses it as part:sheets."""
+    script = scratch / "sheet.script"
+    script.write_text(f"overlay {DOCUMENT}\n")
+    failures = []
+    for label, binary, refused in (("full", full, False), ("minimal", minimal, True)):
+        shown = subprocess.run([str(binary), "--cycle", "1", "--script", str(script), "--size", f"{WIDTH}x{HEIGHT}"],
+                               capture_output=True, text=True)
+        stage = re.search(r"stage=s0\.(\S+)", shown.stdout)
+        if shown.returncode or not stage:
+            failures.append(f"sheets: the {label} engine's overlay script did not run: {shown.stderr.strip()[-200:]}")
+        elif (stage.group(1) != "overlay") != refused or (refused and "part:sheets" not in shown.stderr):
+            failures.append(f"sheets: the {label} engine's overlay ended {stage.group(1)}: {shown.stderr.strip()[-200:]}")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -202,11 +219,12 @@ def main():
         failures += theme_failures(full, minimal, scratch) if not failures else []
         failures += unscaled_failures(full, minimal, scratch)
         failures += direct_failures(full, minimal, scratch)
+        failures += sheet_failures(full, minimal, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts and a theme refused, a scale drawn unscaled, a direct display refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused")
     return 1 if failures else 0
 
 
