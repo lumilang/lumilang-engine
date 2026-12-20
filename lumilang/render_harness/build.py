@@ -72,6 +72,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         harness.ENGINE / "lumilang.c",
         harness.ENGINE / "lumilang_dump.c",
         harness.ENGINE / "luminode.c",
+        harness.lwjson_source(),
         harness.ENGINE / "luminode_merge.c",
         harness.ENGINE / "lumibundle.c",
         harness.ENGINE / "lumilazy.c",

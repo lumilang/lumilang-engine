@@ -139,6 +139,11 @@ def lwjson_dir():
                       f"python3 tools/fetchdep.py {rel(pin)}") from None
 
 
+def lwjson_source():
+    """LwJSON's stream parser at the pin, the one copy a build links beside luminode.c (and json_stream.c)."""
+    return lwjson_dir().parent / "lwjson" / "lwjson_stream.c"
+
+
 @functools.cache
 def mdi_dir():
     """images/icons_compiled.c's lumilang_mdi.h, the MDI subset at host/deps/mdi.json's pin (UI-63)."""

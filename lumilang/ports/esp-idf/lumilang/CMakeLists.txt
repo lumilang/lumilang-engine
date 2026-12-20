@@ -25,18 +25,12 @@ if(NOT lumilang_epaper)
     list(FILTER lumilang_sources EXCLUDE REGEX "/theme/mono_d_[a-z_0-9]+\\.c$")
 endif()
 
-# MaJerle/lwjson, luminode.c's stream parser, at lumilang/engine/deps/lwjson.json's pin (REG-7).
-include("${CMAKE_CURRENT_LIST_DIR}/../firmware_root.cmake")
-include("${LUMILANG_FIRMWARE_ROOT}/tools/fetchdep.cmake")
-fetchdep("${LUMILANG_ENGINE_DIR}/deps/lwjson.json")
-
 idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lumilang_port_esp.c"
                             "${CMAKE_CURRENT_LIST_DIR}/../lumibundle_esp.c"
                        INCLUDE_DIRS "${lumilang_dir}/include" "${LUMILANG_ENGINE_DIR}/generated"
                        PRIV_INCLUDE_DIRS "${LUMILANG_ENGINE_DIR}" "${CMAKE_CURRENT_LIST_DIR}/.."
-                                         "${lwjson_SOURCE_DIR}/lwjson/src/include"
                        REQUIRES lvgl
-                       PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls)
+                       PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls lwjson)   # lwjson: ../lwjson, luminode.c's parser
 
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")

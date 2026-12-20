@@ -24,7 +24,7 @@ edit its entry in the same commit.
   (`tools/lv-obj-deletions.tsv`).
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
-- lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
+- lwjson is fetched (`deps/lwjson.json`, REG-7), never committed, and compiled once per build (`ports/esp-idf/lwjson`, `harness.lwjson_source()`); in the engine only `luminode.c` calls it.
 - Callers outside this list: `plug_view.c`, `plug_doc.c`, `ctrl_channel.c`, `sim_control.c`.
 - Maths (FMT-30, #4055): no 64-bit integer or double maths in the engine. Per frame, node, pixel, band or drag
   sample is 32-bit integer or fixed point; single float only outside those paths. `tools/mathhelpers.py` holds

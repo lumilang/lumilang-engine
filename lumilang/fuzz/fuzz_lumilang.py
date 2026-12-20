@@ -122,7 +122,7 @@ def lv_flags():
 
 def engine_sources():
     E = harness.ENGINE
-    return [E / "lumilang.c", E / "lumilang_dump.c", E / "luminode.c", E / "luminode_merge.c", harness.PORT_HOST_SRC,
+    return [E / "lumilang.c", E / "lumilang_dump.c", E / "luminode.c", harness.lwjson_source(), E / "luminode_merge.c", harness.PORT_HOST_SRC,
             E / "generated" / "lumilang_words.c", E / "generated" / "lumilang_value.c",
             rh.HERE / "shim.c"] + harness.theme_sources()
 
