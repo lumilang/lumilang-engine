@@ -16,6 +16,18 @@ static void tree_image(tree_node_t *r)
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(picture ? PIC_SIDE(picture, h) : IMAGE_SIDE);
 }
 
+/* Whether an image's picture lies in its box at its own size wherever the layout puts it: no picture yet, a fit of
+ * none, or a fixed box of the picture's size; without LUMILANG_IMAGE_TRANSFORM any other is refused. @req UI-208 */
+static bool tree_image_unscaled(ctx_t *c, const tree_node_t *r, lumiv_t node)
+{
+    const lv_image_dsc_t *picture = tree_picture_of(r);
+    if (!picture || image_fit_of(P(c, node, LUMIK_FIT)) == LV_IMAGE_ALIGN_CENTER) return true;
+    int32_t width = picture->header.w, height = picture->header.h;
+    return r->w_spec == width && r->h_spec == height && !(r->bound & 3u) && !record_get_grow(r)   /* rows 0 and 1: a bound size */
+           && record_get_min_width(r) <= width && record_get_min_height(r) <= height
+           && record_get_max_width(r) >= width && record_get_max_height(r) >= height;
+}
+
 /* `min_*` and `max_*`: a floor and a ceiling on a worked-out size. */
 static void tree_bounds(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -110,6 +122,8 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node, const lumiv_t
     if (!tree_bound_build(c, r, node, size)) return false;   /* values: the keys a state change reads again */
     if (r->kind == TK_IMAGE) tree_image(r);
     if (s_tree_trial) return true;
+    if (!LUMILANG_IMAGE_TRANSFORM && r->kind == TK_IMAGE && !tree_image_unscaled(c, r, node))
+        return tree_reason_once("part", "image-transform"), false;   /* the part is left out @req UI-208 */
     if (r->kind == TK_LABEL || tree_captioned(r->kind)) tree_text(c, r, node, NULL);
     if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);

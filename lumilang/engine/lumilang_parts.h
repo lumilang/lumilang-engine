@@ -54,7 +54,13 @@
 #define LUMILANG_FILL_GLOW !LUMILANG_MINIMAL    /* a fill's `fill-glow`, fading out from the box's middle; 0: refused as part:fill-glow */
 #endif
 #ifndef LUMILANG_IMAGES
-#define LUMILANG_IMAGES !LUMILANG_MINIMAL       /* `image` */
+#define LUMILANG_IMAGES !LUMILANG_MINIMAL       /* `image`: an icon by name at its own size, tinted */
+#endif
+#ifndef LUMILANG_IMAGE_PICTURES
+#define LUMILANG_IMAGE_PICTURES LUMILANG_IMAGES /* a picture: `src` as inline `data` or a link, or an icon not in A8; 0: refused as part:pictures */
+#endif
+#ifndef LUMILANG_IMAGE_TRANSFORM
+#define LUMILANG_IMAGE_TRANSFORM LUMILANG_IMAGES   /* a picture its fit scales to its box, or a look turns or scales; 0: refused as part:image-transform */
 #endif
 #ifndef LUMILANG_DRAG
 #define LUMILANG_DRAG !LUMILANG_MINIMAL         /* `drag`: `x` and `y` parts, absolute or relative, snapped to `step` */
@@ -137,6 +143,15 @@
 #endif
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
+#endif
+#if (LUMILANG_IMAGE_PICTURES || LUMILANG_IMAGE_TRANSFORM) && !LUMILANG_IMAGES
+#error "LUMILANG_IMAGE_PICTURES and LUMILANG_IMAGE_TRANSFORM need LUMILANG_IMAGES 1: each is a part of `image`"
+#endif
+#if defined(LUMILANG_LV_NO_TRANSFORM) && LUMILANG_LV_NO_TRANSFORM && (LUMILANG_IMAGE_TRANSFORM || LUMILANG_LOOK_SCALE || LUMILANG_BAR || LUMILANG_SLIDER)
+#error "LUMILANG_LV_NO_TRANSFORM cuts LVGL's scaled and turned pictures, which a picture's transform and a look's scale draw through"
+#endif
+#if defined(LUMILANG_LV_NO_IMAGE_BLEND) && LUMILANG_LV_NO_IMAGE_BLEND && (LUMILANG_IMAGE_PICTURES || LUMILANG_LOOK_SCALE || LUMILANG_BAR || LUMILANG_SLIDER)
+#error "LUMILANG_LV_NO_IMAGE_BLEND cuts LVGL's blend of a source buffer, which a picture's pixels and a layer are drawn by"
 #endif
 #if defined(LUMILANG_LV_NO_PICTURES) && LUMILANG_LV_NO_PICTURES && (LUMILANG_IMAGES || LUMILANG_BAR || LUMILANG_SLIDER || LUMILANG_LOOK_SCALE)
 #error "LUMILANG_LV_NO_PICTURES cuts LVGL's picture and layer drawing, which an image, a bar's or a slider's fill and a look's scale draw through"

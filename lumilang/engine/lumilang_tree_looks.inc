@@ -1269,7 +1269,8 @@ static bool tlook_turns(const tree_node_t *r, const uint8_t *own_rows, uint8_t n
 {
     bool turns = false;
     for (uint8_t i = 0; r->kind == TK_IMAGE && i < n_own_tracks; i++) turns |= own_rows[i] == LP_ROTATE || own_rows[i] == LP_SCALE;
-    return turns;
+    if (!LUMILANG_IMAGE_TRANSFORM && turns) s_part_left_out = "image-transform";   /* the part is left out: the build is refused @req UI-208 */
+    return turns && LUMILANG_IMAGE_TRANSFORM;
 }
 
 /* A block's document looks as lumilang_look.inc's carry keeps a node: entries, sets, tracks, key and signature. A built-in's
