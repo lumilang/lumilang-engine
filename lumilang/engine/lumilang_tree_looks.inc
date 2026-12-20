@@ -218,6 +218,7 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
 /* @cost O(tracks + areas x areas) per write; as tlook_own_track and tree_scale_invalidate */
 static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
 {
+    if (!LUMILANG_LOOK_SCALE) return;   /* the part is left out */
     const look_track_t *t = tlook_own_track(s_tree.look[record_get_look(r) - 1], LP_SCALE);
     int32_t was = t && (t->flags & LT_DRAWN) ? t->drawn.num : LV_SCALE_NONE;
     s_layer_dirty |= (scale == LV_SCALE_NONE) != (was == LV_SCALE_NONE);   /* a layer starts or ends: the guard looks again */
@@ -349,7 +350,7 @@ static int32_t tlook_scale_drawn(const tlook_t *l)
 /* @cost O(tracks) per call; as tlook_scale_drawn */
 static int32_t tlook_layer_scale(const tlook_t *look)
 {
-    return look->turns || look->unlayered ? LV_SCALE_NONE : tlook_scale_drawn(look);
+    return !LUMILANG_LOOK_SCALE || look->turns || look->unlayered ? LV_SCALE_NONE : tlook_scale_drawn(look);
 }
 
 /* The pool a record's layer takes now; 0 when it draws none. */
@@ -418,7 +419,7 @@ static tlook_t *tlook_layer_largest(uint32_t *need)
 /* @cost O(looks x looks x depth x (tracks + depth)) per scale change; one tlook_layer_peak per record taken back or dropped */
 static void tlook_layer_guard(void)
 {
-    if (!s_layer_dirty || !(s_tree.fades & TREE_SCALES)) return;
+    if (!LUMILANG_LOOK_SCALE || !s_layer_dirty || !(s_tree.fades & TREE_SCALES)) return;
     s_layer_dirty = false;
     lv_mem_monitor_t pool = { 0 };
     lv_mem_monitor(&pool);
@@ -1046,12 +1047,12 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
             s_tree.fades |= TREE_FADES;
         }
         if (own_rows[i] < LP_ROTATE || own_rows[i] >= LP__DOC || l->turns || (own_rows[i] == LP_ROTATE && TK_SHAPE_KIND(r->kind))) continue;   /* an image turns and scales by its own transform (tlook_turn_put), a shape turns through its points */
-        if (own_rows[i] == LP_SCALE) {
+        if (own_rows[i] == LP_SCALE && LUMILANG_LOOK_SCALE) {
             s_tree.fades |= TREE_FADES | TREE_SCALES;   /* another record's scale draws through a layer (tree_draw_layered()) */
             s_layer_dirty = true;   /* a rebuild's carried scale moves no track: the guard reads the new records */
             continue;
         }
-        LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
+        LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", !LUMILANG_LOOK_SCALE && own_rows[i] == LP_SCALE ? "scale" : "rotate");   /* scale: the part is left out, drawn unscaled @req UI-208 */
         c->rep->ignored_props++;
     }
 }

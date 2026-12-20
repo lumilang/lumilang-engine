@@ -7,10 +7,12 @@ Builds the host render harness twice, with every part (lumilang/render_harness/b
 LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw lumilang/minimal/minimal.lumi.json byte for byte the
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
 document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
-draws them, then draws the next document. --pictures holds each PNG of DIR (the screen the minimal program printed
-under QEMU after its tap, as the measuring tool saves it) to the full engine's render of that state.
+draws them, then draws the next document, and draws a look's scale unscaled (LUMILANG_LOOK_SCALE). --pictures holds
+each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it) to the
+full engine's render of that state.
 """
 import argparse
+import json
 import subprocess
 import sys
 import tempfile
@@ -48,6 +50,7 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "shapes": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","children":[{"type":"line","points":[[0,0],[10,10]]}]}',
     "line": '{"type":"line","id":"stroke","points":[[0,0],[10,10]]}',
     "slider": '{"type":"slider","id":"level","value":{"$":"count","min":0,"max":10}}',
+    "bar": '{"type":"bar","id":"meter","value":{"$":"count","min":0,"max":10}}',
     "arc": '{"type":"arc","id":"ring","value":{"$":"count","min":0,"max":10}}',
     "toggle": '{"type":"toggle","id":"switch"}',
     "input": '{"type":"input","id":"field"}',
@@ -141,6 +144,29 @@ def theme_failures(full, minimal, scratch):
     return failures
 
 
+def unscaled_failures(full, minimal, scratch):
+    """The minimal engine's press of a key whose look scales it, drawn as the full engine draws the key without the scale."""
+    document = json.loads(DOCUMENT.read_text())
+    document["classes"]["key"]["width"] = "20mm"   # a layer as wide as the glass does not fit the pool, and is drawn unscaled
+    plain = scratch / "plain.lumi.json"
+    plain.write_text(json.dumps(document))
+    document["classes"]["key"]["while"][0]["scale"] = 120
+    scaled = scratch / "scaled.lumi.json"
+    scaled.write_text(json.dumps(document))
+    press = ["--press", "minus", "--tick", "100"]
+    drawn = {name: render(binary, source, STATE, scratch / f"{name}.png", *press)
+             for name, binary, source in (("full-scaled", full, scaled), ("full-plain", full, plain), ("minimal-scaled", minimal, scaled))}
+    failures = [f"{name}: the render failed: {errors.strip()[-200:]}" for name, (code, errors) in drawn.items() if code]
+    if failures:
+        return failures
+    picture = {name: (scratch / f"{name}.png").read_bytes() for name in drawn}
+    if picture["full-scaled"] == picture["full-plain"]:
+        failures.append("the full engine drew the pressed key's scale as no scale: the check would pass on an engine that ignores it")
+    if picture["minimal-scaled"] != picture["full-plain"]:
+        failures.append("the minimal engine drew a look's scale other than unscaled")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -154,11 +180,12 @@ def main():
         scratch = Path(scratch)
         failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch) + after_refusal_failures(minimal, scratch)
         failures += theme_failures(full, minimal, scratch) if not failures else []
+        failures += unscaled_failures(full, minimal, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts and a theme refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts and a theme refused, a scale drawn unscaled")
     return 1 if failures else 0
 
 

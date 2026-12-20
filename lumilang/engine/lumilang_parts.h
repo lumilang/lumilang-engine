@@ -41,6 +41,9 @@
 #ifndef LUMILANG_LISTS
 #define LUMILANG_LISTS !LUMILANG_MINIMAL        /* `each`: rows bound to a list, and a list realised as it scrolls */
 #endif
+#ifndef LUMILANG_LOOK_SCALE
+#define LUMILANG_LOOK_SCALE !LUMILANG_MINIMAL   /* a look's `scale` on a box, drawn through a transform layer; 0: the box draws unscaled */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif
@@ -49,4 +52,7 @@
 #endif
 #if LUMILANG_SCENE3D && !LUMILANG_SHAPES
 #error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
+#endif
+#if defined(LUMILANG_LV_NO_PICTURES) && LUMILANG_LV_NO_PICTURES && (LUMILANG_IMAGES || LUMILANG_CONTROLS || LUMILANG_LOOK_SCALE)
+#error "LUMILANG_LV_NO_PICTURES cuts LVGL's picture and layer drawing, which an image, a bar and a look's scale draw through"
 #endif

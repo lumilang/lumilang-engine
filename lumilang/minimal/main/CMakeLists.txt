@@ -9,8 +9,20 @@ idf_component_get_property(lvgl_dir lvgl__lvgl COMPONENT_DIR)
 idf_build_get_property(python PYTHON)
 target_compile_definitions(${lvgl_lib} PUBLIC LV_ASSERT_USE_CUSTOM_INCLUDE=1 "LV_ASSERT_CUSTOM_INCLUDE=\"lv_assert_hook.h\"")
 target_include_directories(${lvgl_lib} PUBLIC "${lvhook}")
-foreach(guard SHADOW BLUR TRIANGLE TILED_IMAGE FS CACHE_STORE LINE OBJECTS GRADIENT ARC UNREAD
-              BLEND_MODES PREMUL_DEST A8_DEST RECOLOR IMAGE_CACHE SWAP_RGB565)
+# @req UI-208. LVGL's mask-rectangle task leaves with the bar (LUMILANG_CONTROLS), its picture and layer drawing with every
+# part that draws through them; the engine hears the picture guard too, and lumilang_parts.h refuses a part that needs it.
+set(minimal_guards SHADOW BLUR TRIANGLE TILED_IMAGE FS CACHE_STORE LINE OBJECTS GRADIENT ARC UNREAD
+                   BLEND_MODES PREMUL_DEST A8_DEST RECOLOR IMAGE_CACHE SWAP_RGB565)
+set(minimal_parts " $ENV{LUMILANG_PARTS} ")
+if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 " AND NOT minimal_parts MATCHES " LUMILANG_CONTROLS=1 ")
+    list(APPEND minimal_guards MASK_RECT)
+    if(NOT minimal_parts MATCHES " LUMILANG_(IMAGES|LOOK_SCALE)=1 ")
+        list(APPEND minimal_guards PICTURES)
+        idf_component_get_property(lumilang_lib lumilang COMPONENT_LIB)
+        target_compile_definitions(${lumilang_lib} PRIVATE LUMILANG_LV_NO_PICTURES=1)
+    endif()
+endif()
+foreach(guard IN LISTS minimal_guards)
     target_compile_definitions(${lvgl_lib} PRIVATE LUMILANG_LV_NO_${guard}=1)
 endforeach()
 target_sources(${lvgl_lib} PRIVATE "${lvhook}/lv_assert_hook.c")

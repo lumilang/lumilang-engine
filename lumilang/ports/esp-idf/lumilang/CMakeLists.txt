@@ -64,8 +64,8 @@ endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill} LUMILANG_LAZY=0)   # DEV-36: no panel loads a bundle yet
 
 # @req UI-94. Whether an image builds `cache`: its copies live in external RAM alone (lumilang_port_cache_policy()), so an image whose
-# sdkconfig has none (CONFIG_SPIRAM unset: the esp32c3, the 4 MB classes) leaves the part out.
-if(CONFIG_SPIRAM)
+# sdkconfig has none (CONFIG_SPIRAM unset: the esp32c3, the 4 MB classes) leaves the part out, as LUMILANG_MINIMAL does (UI-208).
+if(CONFIG_SPIRAM AND NOT " $ENV{LUMILANG_PARTS} " MATCHES " LUMILANG_MINIMAL=1 ")
     set(lumilang_cache 1)
 else()
     set(lumilang_cache 0)
@@ -108,7 +108,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_OVERSCROLL=${lumila
 if(DEFINED ENV{LUMILANG_PARTS})
     string(REPLACE " " ";" lumilang_parts "$ENV{LUMILANG_PARTS}")
     foreach(part IN LISTS lumilang_parts)
-        if(NOT part MATCHES "^LUMILANG_(MINIMAL|SHAPES|SCENE3D|CONTROLS|TEXT_INPUT|IMAGES|DRAG|TIMED|EASE|FACES|THEME_DERIVE|SCROLL|LISTS)=[01]$")
+        if(NOT part MATCHES "^LUMILANG_(MINIMAL|SHAPES|SCENE3D|CONTROLS|TEXT_INPUT|IMAGES|DRAG|TIMED|EASE|FACES|THEME_DERIVE|SCROLL|LISTS|LOOK_SCALE)=[01]$")
             message(FATAL_ERROR "lumilang: LUMILANG_PARTS names '${part}', which is no flag of lumilang_parts.h set to 0 or 1")
         endif()
         target_compile_definitions(${COMPONENT_LIB} PRIVATE ${part})
