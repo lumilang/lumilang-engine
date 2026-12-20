@@ -96,6 +96,7 @@ TESTS = [
     ("python3 lumilang/test_states.py", 1),
     ("python3 lumilang/test_text_label.py", 1),
     ("python3 lumilang/test_trace_residual.py", 1),
+    ("python3 lumilang/test_unrun_paths.py", 20),
 ]
 
 # The commands that need no lumilang-tools: `run alone` runs them, in the job that reads no private submodule.
@@ -137,6 +138,7 @@ ALONE = {
     "python3 lumilang/test_text_label.py",
     "python3 lumilang/test_text_list.py",
     "python3 lumilang/test_trace_residual.py",
+    "python3 lumilang/test_unrun_paths.py",
     "python3 lumilang/fuzz/test_worst.py && python3 lumilang/fuzz/test_worst.py selftest",
 }
 

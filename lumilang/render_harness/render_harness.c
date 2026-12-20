@@ -97,6 +97,7 @@ static uint32_t tick_cb(void)
 }
 
 static lv_display_t *s_disp;
+static float s_text_scale = 1.0f;   /* --scale: the person's text size, as a board's setting gives it */
 static lv_timer_t *s_pointer;   /* --tap/--hold's finger's clock, below */
 static void pointer_open(void);
 static void *s_buf, *s_buf2;
@@ -131,7 +132,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
     lumilang_set_shape(shape ? shape : "rect");
-    lumilang_set_scale(1.0f);
+    lumilang_set_scale(s_text_scale);
     pointer_open();   /* before the load: LumiLang wraps the one pointer for grab areas, as a board's */
 }
 
@@ -261,11 +262,13 @@ bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* a re
 bool lumilang_tree_pressed_debug(char *id, size_t id_room, char *verb, size_t verb_room);   /* what the finger holds: --probe */
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
-/* @@EVENT <kind> <verb> <from> <value>: a tap's verb, or a change's number in the document's own unit. */
+/* @@EVENT <kind> <verb> <from> <value> [local]: a tap's verb, or a change's number in the document's own unit; `local`
+ * when a document the host ships emitted it. */
 static void event_print(const lumilang_event_t *event)
 {
-    if (event->kind == LUMILANG_EVENT_VALUE) fprintf(stderr, "@@EVENT value %s %s %.9g\n", event->verb ? event->verb : "", event->from ? event->from : "", event->value);
-    else fprintf(stderr, "@@EVENT verb %s %s\n", event->verb ? event->verb : "", event->from ? event->from : "");
+    const char *local = event->local ? " local" : "";
+    if (event->kind == LUMILANG_EVENT_VALUE) fprintf(stderr, "@@EVENT value %s %s %.9g%s\n", event->verb ? event->verb : "", event->from ? event->from : "", event->value, local);
+    else fprintf(stderr, "@@EVENT verb %s %s%s\n", event->verb ? event->verb : "", event->from ? event->from : "", local);
 }
 /* @@LOOKS: the looks' heap and nodes, and what the frames since `mark` visited. @req UI-66 */
 static void looks_report(uint32_t frames0, uint32_t visits0)
@@ -565,11 +568,16 @@ static char *read_doc(const char *doc_path, int *status)
     return doc;
 }
 
+/* --layer: the document up as a host layer, no document on the screen, so a --theme-at recolours it in place. @req UI-162 */
+static bool s_layer;
+
 /* --state array step `i`, --step-ms after the one before it. */
 static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep, int64_t *now)
 {
     *now = pump_ms(*now, (i + 1) * s_step_ms);
-    return s_split ? lumilang_patch(s_state_step[i], rep) : lumilang_load(doc_json, s_state_step[i], rep);
+    return s_split ? lumilang_patch(s_state_step[i], rep)
+         : s_layer ? lumilang_layer_load("host", doc_json, s_state_step[i], rep)
+                   : lumilang_load(doc_json, s_state_step[i], rep);
 }
 
 /* --verdict: what the renderer made of the document, one line on stderr for lumilang/fuzz/differential.py; its pointer
@@ -693,7 +701,10 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     unsigned refused_before = lumilang_records_refused(NULL);
     heap_mark();
     if (s_keys) keypad_open();
+    static const char *const host_layer[] = { "host" };
+    if (s_layer) lumilang_layers_name(host_layer, 1);
     esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
+                     : s_layer ? lumilang_layer_load("host", doc_json, s_state_json, report)
                                : lumilang_load(doc_json, s_state_json, report);
     for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
         result = render_step(doc_json, step, report, now);
@@ -806,7 +817,7 @@ static void usage(void)
 {
     fprintf(stderr,
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
-        "                      [--dpi N] [--shape rect|round]\n"
+        "                      [--dpi N] [--shape rect|round] [--scale F]  (F: the text size setting, 0.5 to 2)\n"
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--color rgb565|rgb565s|i1|l8]  (the board's colour format, rgb565)\n"
         "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
@@ -834,6 +845,7 @@ static void usage(void)
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--label-check]  (OUT.labels.json beside --out: each text's contrast and covered ink; only in build.py --label-check's render_harness-labels)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
+        "                      [--layer]  (--doc up as a host layer over an empty screen: --theme-at recolours it in place)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
         "                      [--heap BYTES]  (LumiLang's heap with a board's BYTES of room above its reserve, where records live)\n"
@@ -1254,6 +1266,11 @@ static int parse_arg_group1(const char *a, int i, int argc, char **argv,
     if (!strcmp(a, "--shape") && i + 1 < argc) { o->shape = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--press") && i + 1 < argc) { s_press_ids = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--release") && i + 1 < argc) { s_release_ms = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--scale") && i + 1 < argc) {   /* lumilang_set_scale() keeps 1 past 0.5..2: say so, not draw at 1 */
+        s_text_scale = (float) atof(argv[i + 1]);
+        if (!(s_text_scale >= 0.5f && s_text_scale <= 2.0f)) { fprintf(stderr, "--scale is 0.5 to 2, not %s\n", argv[i + 1]); exit(2); }
+        return i + 1;
+    }
     return -1;
 }
 
@@ -1391,7 +1408,9 @@ static int run_cycle(int cycles, const char *docs, const char *size, int dpi, co
 /* --cycle N --script FILE: each cycle runs FILE's steps, one a line, `@@MEM` after each, named by the step (`mem NAME`
  * names one); every document is read once, before the first cycle. Steps: load PATH [STATE], patch STATE, theme NAME,
  * dpi N and turn (width and height swapped, as panel_rotation.c turns) each loading the document again, tap, down, move
- * and up at ID or X:Y, key NAME, wait MS, overlay PATH [STATE], overlay-close, layer leak PATH, layer-close leak, unload.
+ * and up at ID or X:Y, key NAME, wait MS, overlay PATH [STATE], overlay-patch STATE, overlay-close, layer leak PATH,
+ * layer-close leak, unload, local PATH [STATE] (a document the host ships), held TEXT (the glass held for an update,
+ * TEXT said on it, `\n` a new line, as ota_screen.c holds it), resume, and shot PATH (the glass as a PNG).
  * @req MEA-4 */
 enum { SCRIPT_STEPS = 128, SCRIPT_TEXTS = 16, SCRIPT_LINE = 4096 };
 static struct { char path[256]; char *text; } s_script_text[SCRIPT_TEXTS];
@@ -1430,6 +1449,25 @@ static bool script_input(const char *verb, const char *first, int64_t *now)
     return false;
 }
 
+/* `held TEXT`: the document unloaded once, then TEXT said on the ground, as ota_screen.c says an update's progress. */
+static void script_held(const char *text)
+{
+    char said[SCRIPT_LINE];
+    size_t length = 0;
+    for (const char *at = text; *at && length + 1 < sizeof said; at++)
+        said[length++] = at[0] == '\\' && at[1] == 'n' ? (at++, '\n') : *at;
+    said[length] = '\0';
+    if (!lumilang_unloaded()) lumilang_unload();
+    lumilang_unload_notice(said);
+}
+
+/* `shot PATH`: what the glass shows now, as a PNG. */
+static esp_err_t script_shot(const char *path)
+{
+    lumilang_refresh_now();
+    return png_write_rgb(path, s_rgb, s_w, s_h) ? ESP_OK : ESP_FAIL;
+}
+
 /* A step that loads, patches or drops a document, or turns the glass; ESP_ERR_NOT_FOUND when `verb` is none of them. */
 static esp_err_t script_document(const char *verb, const char *first, const char *word, const char *rest)
 {
@@ -1450,11 +1488,16 @@ static esp_err_t script_document(const char *verb, const char *first, const char
         return s_loaded_doc ? lumilang_load(s_loaded_doc, s_loaded_state, &report) : ESP_OK;
     }
     if (!strcmp(verb, "patch")) return lumilang_patch(first, &report);
+    if (!strcmp(verb, "local")) return lumilang_load_local(script_text(word), rest, &report);
     if (!strcmp(verb, "overlay")) return lumilang_overlay_load("leak", script_text(word), rest, &report);
     if (!strcmp(verb, "layer")) return lumilang_layer_load(word, script_text(rest ? rest : ""), NULL, &report);
+    if (!strcmp(verb, "overlay-patch")) return lumilang_overlay_patch(first);
     if (!strcmp(verb, "overlay-close")) lumilang_overlay_close();
     else if (!strcmp(verb, "layer-close")) lumilang_layer_close(first);
     else if (!strcmp(verb, "unload")) { lumilang_unload(); lumilang_resume(); }
+    else if (!strcmp(verb, "resume")) lumilang_resume();
+    else if (!strcmp(verb, "held")) script_held(first);
+    else if (!strcmp(verb, "shot")) return script_shot(first);
     else return ESP_ERR_NOT_FOUND;
     return ESP_OK;
 }
@@ -1490,7 +1533,7 @@ static int script_read(char *script, char **steps)
     }
     for (int step = 0; step < count; step++) {
         char *copy = strdup(steps[step]), *verb = strtok(copy, " \t"), *first = strtok(NULL, " \t");
-        if (first && (!strcmp(verb, "load") || !strcmp(verb, "overlay"))) script_text(first);
+        if (first && (!strcmp(verb, "load") || !strcmp(verb, "overlay") || !strcmp(verb, "local"))) script_text(first);
         char *layer_path = first && !strcmp(verb, "layer") ? strtok(NULL, " \t") : NULL;
         if (layer_path) script_text(layer_path);
         s_keys |= !strcmp(verb, "key");
@@ -1516,6 +1559,7 @@ static int run_script(int cycles, const char *path, const char *size, int dpi, c
     static const char *const layers[] = { "leak", "sys_overlay" };   /* a `layer` step's NAME is "leak" */
     lumilang_layers_name(layers, 2);
     if (s_keys) keypad_open();
+    if (s_events) lumilang_on_event(event_print);
     mem_line(0, "boot");
     int64_t now = 0;
     char line[SCRIPT_LINE], stage[300], named[320];
@@ -1608,6 +1652,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 static int parse_arg_split(const char *a, int i, int argc, char **argv)
 {
     if (!strcmp(a, "--split"))                  { s_split = true; return i; }
+    if (!strcmp(a, "--layer"))                  { s_layer = true; return i; }
     if (!strcmp(a, "--lazy"))                   { s_lazy_config.lazy = true; return i; }
     if (!strcmp(a, "--budget") && i + 1 < argc) { s_lazy_config.budget = (uint32_t) atol(argv[i + 1]); return i + 1; }
     return -1;
