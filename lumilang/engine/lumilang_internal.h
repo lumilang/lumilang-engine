@@ -93,6 +93,9 @@ FLOG_FUNCTION(D)
 #else
 #define LUMILANG_CACHE_PART 1
 #endif
+#if defined(LUMILANG_LV_NO_PICTURES) && LUMILANG_LV_NO_PICTURES && LUMILANG_CACHE_PART
+#error "LUMILANG_LV_NO_PICTURES cuts LVGL's picture drawing, which the cache's copies draw through"
+#endif
 
 /* The renderer's per-document memory, as malloc/calloc/realloc, where the
  * parser's goes (luminode_mem(): PSRAM where the board has it, else internal RAM)

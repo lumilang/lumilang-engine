@@ -425,7 +425,7 @@ LV_GUARDS = ["SHADOW", "BLUR", "TRIANGLE", "TILED_IMAGE", "FS", "CACHE_STORE", "
 # @req UI-180. The capability flags (PANEL_LVGL_<FLAG>, the firmware's FLAG:GUARD pairs) a build turns off: PANEL_LVGL_<FLAG>=0
 # turns one off; the default keeps the code, as every shipped image does.
 LV_CAPABILITIES = {"BLEND_MODES": "BLEND_MODES", "PREMULTIPLIED": "PREMUL_DEST", "A8_TARGET": "A8_DEST", "RECOLOUR": "RECOLOR",
-                   "IMAGE_CACHE": "IMAGE_CACHE", "SWAP_RGB565": "SWAP_RGB565"}   # the panel firmware's PANEL_LVGL_CAPABILITIES
+                   "IMAGE_CACHE": "IMAGE_CACHE", "SWAP_RGB565": "SWAP_RGB565", "PICTURES": "PICTURES"}   # the panel firmware's PANEL_LVGL_CAPABILITIES
 
 
 def lv_flags_off(environment):

@@ -356,7 +356,7 @@ static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t
                                                         tree_draw_fn *draw)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (!record_get_look(r) || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;
+    if (!LUMILANG_LOOK_SCALE || !record_get_look(r) || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;   /* the part is left out: drawn unscaled */
     const tlook_t *l = s_tree.look[record_get_look(r) - 1];
     int32_t scale = tlook_layer_scale(l);
     if (scale == LV_SCALE_NONE) return false;
