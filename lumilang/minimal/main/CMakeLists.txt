@@ -9,6 +9,9 @@ idf_component_get_property(lvgl_dir lvgl__lvgl COMPONENT_DIR)
 idf_build_get_property(python PYTHON)
 target_compile_definitions(${lvgl_lib} PUBLIC LV_ASSERT_USE_CUSTOM_INCLUDE=1 "LV_ASSERT_CUSTOM_INCLUDE=\"lv_assert_hook.h\"")
 target_include_directories(${lvgl_lib} PUBLIC "${lvhook}")
+if(CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)   # sdkconfig.parts-off: LVGL's default face is hearth_caption_12, the engine's one face
+    target_compile_definitions(${lvgl_lib} PUBLIC "LV_FONT_DEFAULT=&hearth_caption_12" "LV_FONT_CUSTOM_DECLARE=LV_FONT_DECLARE(hearth_caption_12)")
+endif()
 # @req UI-208. LVGL's mask-rectangle task leaves with the bar (LUMILANG_CONTROLS), its picture and layer drawing with every
 # part that draws through them (the engine hears that guard too, and lumilang_parts.h refuses a part that needs it), and
 # its draw-buffer copy with LUMILANG_DIRECT_DISPLAY, the one caller left (patch 0039).
