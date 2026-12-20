@@ -38,11 +38,13 @@ jobs:
             'python3 lumilang/render_harness/build.py --depth 32' \
             'python3 lumilang/render_harness/build.py --sanitize' \
             'python3 lumilang/render_harness/build.py --minimal'
-      - name: The engine builds alone, logs by number, and every test file has a place
+      - name: The engine builds alone, logs by number, compares no padding, and every test file has a place
         run: |
           python3 tools/ci_par.py -j 1 --timeout 300 \
             'python3 tools/enginecheck.py selftest' \
             'python3 tools/enginecheck.py check' \
+            'python3 tools/paddingcheck.py selftest' \
+            'python3 tools/paddingcheck.py check' \
             'python3 tools/lumilanglog.py check' \
             'python3 tools/ci_tests.py check' \
             'python3 lumilang/fuzz/malformed.py --check' \

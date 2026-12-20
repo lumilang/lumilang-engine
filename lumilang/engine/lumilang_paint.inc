@@ -27,10 +27,14 @@
 #endif
 
 /* A two-stop ramp's far colour and its way, `direction` LV_GRAD_DIR_NONE for none: how a box, a bar's or slider's fill and a shapes box keep `gradient-to`. @req UI-170 */
+LUMILANG_UNPADDED_BEGIN
 typedef struct { lv_color_t to; uint8_t direction; } ramp_t;
+LUMILANG_UNPADDED_END
 
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
+_Static_assert(sizeof(paint_recipe_t) == 16, "paint_recipe_t is compared whole: sixteen bytes, no padding");
+_Static_assert(sizeof(paint_light_t) == 2, "paint_light_t is compared whole in shape_paint_t: two bytes, no padding");
 #if defined(PIXEL_KERNELS_PIE)   /* the build links the PIE bodies: esp32s3 with CONFIG_PANEL_VECTOR_BODIES (panel/main/lvhook/lv_blend_pie.cmake) */
 #include "pixel_kernels.h"
 #define PAINT_BLEND_VECTOR 1   /* a covered row is mixed on the PIE unit (pixel_blend_cover_pie) from a row placed to the layer's alignment */
