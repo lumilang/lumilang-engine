@@ -25,6 +25,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -256,6 +257,9 @@ def same_frame(r, d, what):
 
 
 def check_formats(r):
+    taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", (HERE / "engine" / "lumilang_image_bin.inc").read_text())
+    if not taken or sorted(taken) != sorted(CF):   # each format the engine takes is drawn here, under the host's LVGL guard trap
+        fail(f"lumilang_image_bin.inc's IMAGE_CF takes {taken}, CF draws {sorted(CF)}")
     bg = px(r.harness(box("bg")), (5, 5))
     red, blue = px(r.harness(box("#ff0000")), (CX, CY)), px(r.harness(box("#0000ff")), (CX, CY))
     for cf in CF:

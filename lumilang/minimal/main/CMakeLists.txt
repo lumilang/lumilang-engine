@@ -9,7 +9,7 @@ idf_component_get_property(lvgl_dir lvgl__lvgl COMPONENT_DIR)
 idf_build_get_property(python PYTHON)
 target_compile_definitions(${lvgl_lib} PUBLIC LV_ASSERT_USE_CUSTOM_INCLUDE=1 "LV_ASSERT_CUSTOM_INCLUDE=\"lv_assert_hook.h\"")
 target_include_directories(${lvgl_lib} PUBLIC "${lvhook}")
-foreach(guard SHADOW BLUR TRIANGLE TILED_IMAGE FS CACHE_STORE LINE OBJECTS GRADIENT ARC
+foreach(guard SHADOW BLUR TRIANGLE TILED_IMAGE FS CACHE_STORE LINE OBJECTS GRADIENT ARC UNREAD
               BLEND_MODES PREMUL_DEST A8_DEST RECOLOR IMAGE_CACHE SWAP_RGB565)
     target_compile_definitions(${lvgl_lib} PRIVATE LUMILANG_LV_NO_${guard}=1)
 endforeach()
