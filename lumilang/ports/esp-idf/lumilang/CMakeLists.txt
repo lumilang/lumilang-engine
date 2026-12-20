@@ -36,6 +36,8 @@ idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lu
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
     target_compile_options(${COMPONENT_LIB} PRIVATE -fzero-init-padding-bits=standard)
 endif()
+# lumiv_t's field order differs by target (lumilang_internal.h): a positional initialiser of it fails the build.
+target_compile_options(${COMPONENT_LIB} PRIVATE -Werror=designated-init)
 
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")

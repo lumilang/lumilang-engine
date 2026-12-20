@@ -156,7 +156,16 @@ static bool s_grown;
  * inherits it, and one that is `{"param": ...}` reads as the value it names.
  * @req FMT-2 @req CAP-3 @req UI-58 */
 LUMILANG_UNPADDED_32BIT_BEGIN
-typedef struct { const luminode_doc_t *d; uint16_t h, s; } lumiv_t;
+/* The field order differs by target, so an initialiser names its fields: a positional one is an error
+ * (-Werror=designated-init: ports/esp-idf/lumilang/CMakeLists.txt, host/harness.py). */
+typedef struct __attribute__((designated_init)) {
+    const luminode_doc_t *d;
+#if defined(__riscv) && !defined(__riscv_zbb)
+    uint16_t s, h;   /* h in the high half: one shift reads it, the low half takes two without Zbb's zext.h */
+#else
+    uint16_t h, s;
+#endif
+} lumiv_t;
 LUMILANG_UNPADDED_32BIT_END
 #define LUMIS_BARE 0x8000u                         /* read in a param's default: no other param resolves */
 #define LUMIS_INDEX(s) ((uint16_t) ((s) & 0x7FFu))
@@ -180,15 +189,15 @@ _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
 /* Part of a stackbound.json level's frame, merged by decision: such a frame calls only these, noinline helpers
  * and LUMIV_INLINE accessors, or what GCC inlines into it moves with lumilang.c's size (#1780). @req DEV-21 */
 #define LEVEL_PART static inline __attribute__((always_inline))
-LUMIV_INLINE lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0, 0 }; return v; }
+LUMIV_INLINE lumiv_t lumiv_none(void) { lumiv_t v = { .d = NULL, .h = 0, .s = 0 }; return v; }
 LUMIV_INLINE lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
-{ lumiv_t v = { h ? d : NULL, h, 0 }; return v; }
+{ lumiv_t v = { .d = h ? d : NULL, .h = h, .s = 0 }; return v; }
 /* Handle `h` of `in`'s document, read in `in`'s scope. */
 LUMIV_INLINE lumiv_t lumiv_in(lumiv_t in, uint16_t h)
-{ lumiv_t v = { h ? in.d : NULL, h, in.s }; return v; }
+{ lumiv_t v = { .d = h ? in.d : NULL, .h = h, .s = in.s }; return v; }
 /* `h` of `d` read in scope `s`: a handle kept apart from its value, taken up again. */
 LUMIV_INLINE lumiv_t lumiv_at_scope(const luminode_doc_t *d, uint16_t h, uint16_t s)
-{ lumiv_t v = { h ? d : NULL, h, s }; return v; }
+{ lumiv_t v = { .d = h ? d : NULL, .h = h, .s = s }; return v; }
 static inline uint16_t lumiv_scope(lumiv_t v) { return LUMIS_INDEX(v.s); }
 /* Defined in lumilang_scope.inc: the value a `{"param"}` names, read in its scope. */
 static lumiv_t lumis_param(lumiv_t v);
@@ -246,7 +255,7 @@ static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 #ifdef LUMILANG_KEY_TRACE
     lumilang_key_trace(key);
 #endif
-    lumiv_t v = { obj.d, h, obj.s };
+    lumiv_t v = { .d = obj.d, .h = h, .s = obj.s };
     /* in a component scope the member inherits it, and a param reads as its value */
     return obj.s && luminode_type(obj.d, h) == LUMIN_OBJECT ? lumis_param(v) : v;
 }
