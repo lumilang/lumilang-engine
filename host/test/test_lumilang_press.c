@@ -1,6 +1,6 @@
 /* What a drag's parts hold and report when the finger lifts or is taken away, that a `pressed` key never outlives its
  * press, and which actions a button's press delivers, and when. Numbers: 5 value units to a pixel on a 200 px track, a
- * step of 30. @req UI-57 @req UI-197 (and UI-196) */
+ * step of 30. @req UI-57 @req UI-196 @req UI-197 */
 #include <stdlib.h>
 
 #include "lumilang_colors.h"

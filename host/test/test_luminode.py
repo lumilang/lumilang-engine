@@ -55,7 +55,7 @@ WARN = ["-Wall", "-Wextra", "-Werror"]
 # document must hand back every byte it took (CAP-6).
 # AddressSanitizer and UBSan over the parser: no out-of-bounds access or use after free. @req DEV-23
 SANITIZE = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
-# LeakSanitizer and the counting allocator: every parse hands back what it took (DEV-22).
+# LeakSanitizer and the counting allocator: every parse hands back what it took. @req DEV-22
 WRAP = ["-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free"]
 
 

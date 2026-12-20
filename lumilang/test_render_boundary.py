@@ -349,23 +349,13 @@ PORT_NAMES = {
 
 # 3. Host tests whose LVGL names are how they reach what a build carries, not a use of LVGL.
 DOUBLE = [
-    # UI-58: whether two component instances rebuilt, and by_id().
-    "panel/test/test_lumilang_expand.c",
-    "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_expand.c's class, of a `shapes` group
     "panel/test/test_rast_units.c",  # UI-181: two threads each draw into a layer of their own, which takes lv_layer_t and a draw buffer
-    "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
-    "panel/test/test_lumilang_snap.c",  # UI-5: test_lumilang_expand.c's class, a swipe's release read off the faked scroller
-    "panel/test/test_lumilang_scroll_room.c",  # UI-5: test_lumilang_snap.c's class, a swipe and a scroll-to through lumilang_node_reveal()
-    # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
-    # harness the faked-tree tests (test_lumilang_expand.c among them) share rather than
-    # each carrying its own copy (copycheck/jscpd caught the duplicate).
-    # Same class as either file alone: the LVGL names here ARE the
-    # rebuild-vs-patch assertion, with LVGL faked away.
+    # The harness the faked-tree tests shared; the engine's C tests (UI-58's expand, scope and templates, UI-59's shapes,
+    # UI-5's snap and scroll room) moved to lumilang-engine's host/test, outside this scan.
     "panel/test/lumilang_test_util.h",
     # UI-157: lumilang_test_util.h's successor on the records build, the board its host tests run on: the real host
     # LVGL brought up as a port brings it up, the document read back only through lumilang_dump's records.
     "panel/test/lumilang_records_rig.c",
-    "panel/test/test_lumilang_oom.c",  # UI-71: lumilang_icons_ram hands back lv_image_dsc_t; the test puts an A8 frame in
     "panel/test/test_panel_keys.c",  # HW-144: the tick panel_keys.c reads, stubbed, so a key press runs with no LVGL
     "panel/test/keys_shim/lvgl.h",  # HW-144: the three LVGL names panel_keys.c's headers need, declared for that test alone
     "panel/test/blend_floor.c",  # UI-190: the four LVGL names the cut blend kernels read, declared so they build on the host alone
