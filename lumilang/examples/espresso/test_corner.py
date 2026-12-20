@@ -171,6 +171,8 @@ def report(checks, failures):
 
 
 def main():
+    if PNG.read_bytes().startswith(b"version https://git-lfs.github.com/spec/v1"):
+        sys.exit(f"{PNG.name} is a Git LFS pointer, not the picture: git lfs pull --include={PNG.relative_to(PNG.parents[3])}")
     w, h, rows = read_png(PNG)
 
     def px(x, y):
