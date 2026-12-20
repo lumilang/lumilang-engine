@@ -33,15 +33,16 @@ typedef int32_t fx_t;
 #define DEG(d) ((fx_t) (d) << HQ)                                     /* whole degrees as a Q20 hue */
 #define TURN DEG(360)
 
-static fx_t mul(fx_t a, fx_t b) { return (fx_t) (((int64_t) a * b + FX_HALF) >> FX_Q); }
+/* Out of line: GCC copied each 64-bit product 9 to 20 times, and a derivation runs only at boot and on a theme or mode change. */
+static __attribute__((noinline)) fx_t mul(fx_t a, fx_t b) { return (fx_t) (((int64_t) a * b + FX_HALF) >> FX_Q); }
 
-static fx_t dot2(fx_t k0, fx_t x0, fx_t k1, fx_t x1)
+static __attribute__((noinline)) fx_t dot2(fx_t k0, fx_t x0, fx_t k1, fx_t x1)
 {
     return (fx_t) (((int64_t) k0 * x0 + (int64_t) k1 * x1 + FX_HALF) >> FX_Q);
 }
 
 /* Wider than fx_t: a colour far out of gamut has linear channels past 8. */
-static int64_t dot3(fx_t k0, fx_t x0, fx_t k1, fx_t x1, fx_t k2, fx_t x2)
+static __attribute__((noinline)) int64_t dot3(fx_t k0, fx_t x0, fx_t k1, fx_t x1, fx_t k2, fx_t x2)
 {
     return ((int64_t) k0 * x0 + (int64_t) k1 * x1 + (int64_t) k2 * x2 + FX_HALF) >> FX_Q;
 }
@@ -212,7 +213,7 @@ static lch_t oklch(uint32_t rgb)
 #define CONTRAST_FIXED(x) ((int32_t) ((x) * 1073741824.0 + 0.5))   /* a positive literal as Q30: contrast_fixed() */
 #define CONTRAST_STEP_BITS 5                                         /* 32 table steps */
 
-static int32_t contrast_multiply(int32_t left, int32_t right)
+static __attribute__((noinline)) int32_t contrast_multiply(int32_t left, int32_t right)
 {
     return (int32_t) (((int64_t) left * right + CONTRAST_HALF) >> CONTRAST_BITS);
 }
