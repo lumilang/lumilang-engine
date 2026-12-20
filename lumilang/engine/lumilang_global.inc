@@ -4,6 +4,8 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#if LUMILANG_GLOBALS
+
 /* Static: a host feeds these from a timer and must not fail for want of heap. A value is held raw
  * and written out as JSON only when the values tree is parsed again, so a set nothing reads formats
  * nothing; an unchanged number is one compare. A slot keeps the setter's key, not a copy (lumilang.h). */
@@ -232,3 +234,25 @@ int lumilang_values_debug(int *n_keys)
     *n_keys = s_n_global;
     return s_global_patches;
 }
+
+#else   /* the part is left out: no host value is held, and tree_whole() refuses a document stating `globals` @req UI-208 */
+static uint32_t s_global_moved;   /* never set: lumilang_values_apply() patches nothing */
+static int      s_global_patches;
+static void global_refresh(void) {}
+static unsigned global_of(lumiv_t globals, const char *name, unsigned length, lumiv_t *out) { return 0; }
+static bool global_is(lumiv_t decl, const char *name, unsigned len) { return false; }
+static void global_before_build(lumiv_t decl, uint64_t fp, bool screen) {}
+bool lumilang_value_set_number(const char *key, double value) { return false; }
+bool lumilang_value_set_string(const char *key, const char *text) { return false; }
+bool lumilang_value_clear(const char *key) { return false; }
+bool lumilang_value_wanted(const char *key) { return false; }
+void lumilang_values_on_want(void (*callback)(void)) {}
+#if LUMILANG_TEST_COUNTERS
+int lumilang_values_set_json(const char *json) { return -1; }
+#endif
+int lumilang_values_debug(int *n_keys)
+{
+    *n_keys = 0;
+    return s_global_patches;
+}
+#endif

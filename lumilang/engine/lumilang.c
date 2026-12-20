@@ -2166,6 +2166,7 @@ static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .pat
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per host feed; as fast_patch */
 int lumilang_values_apply(void)
 {
+    if (!LUMILANG_GLOBALS) return 0;   /* the part is left out: nothing is fed */
     uint32_t moved = s_global_moved;
     if (!moved) return 0;
     s_global_moved = 0;
