@@ -26,6 +26,9 @@
 #ifndef LUMILANG_FACES
 #define LUMILANG_FACES !LUMILANG_MINIMAL        /* the six text faces, the two icon faces and LVGL's fallback face; 0: every role draws hearth_caption_12 */
 #endif
+#ifndef LUMILANG_THEME_DERIVE
+#define LUMILANG_THEME_DERIVE !LUMILANG_MINIMAL /* a theme derived from direction, seed, mode and display; 0: the default theme, baked by theme.py */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif

@@ -1152,18 +1152,40 @@ def _header_walk():
             "#define LUMILANG_LADDER_GREY_DL_Q " + _fixed_text(grey_step), "#define LUMILANG_LADDER_GREY_DL " + _double_literal(grey_step)]
 
 
+def _header_baked():
+    """The compiled default as derived: what a build without LUMILANG_THEME_DERIVE draws (lumilang_parts.h, UI-208)."""
+    default, first = DATA["default"], next(iter(DATA["directions"]))
+    if (default["direction"], default["mode"], default["display"], default["seed"]) != (
+            first, "dark", "colour", DATA["directions"][first]["seed"]):
+        sys.exit("theme.py: lumilang_theme_init() derives the first direction's own seed, dark, on colour glass; "
+                 "theme.json's default is %s" % default)
+    try:
+        tokens, _ = derive(first)
+    except Unsatisfiable as refusal:   # lumilang_theme_init() falls back further; a baked build does not compile
+        return ["/* No LUMILANG_BAKED_TOKENS: the compiled default does not derive (%s). */" % refusal]
+    return ["/* The compiled default (the first direction, its own seed, dark, colour glass), as derived: a build without",
+            " * LUMILANG_THEME_DERIVE draws it and refuses every other theme (lumilang_parts.h, UI-208). */",
+            '#define LUMILANG_BAKED_DIRECTION "%s"' % first,
+            '#define LUMILANG_BAKED_PALETTE "%s"' % next(name for name in DATA["palettes"] if not name.startswith("_")),
+            "#define LUMILANG_BAKED_SEED 0x%su" % DATA["directions"][first]["seed"].lstrip("#"),
+            "static const uint32_t LUMILANG_BAKED_TOKENS[LUMILANG_N_TOKENS] = {%s};" % ",".join(
+                "0x%06x" % (red << 16 | green << 8 | blue) for red, green, blue in (tokens[name] for name in DATA["tokens"]))]
+
+
 def header(out=None):
     """Emit lumilang/engine/theme/lumilang_theme_data.h - the same numbers, in C.
 
     The panel derives rather than carries a table, so what crosses into C is
     the direction constants and not the answers. A table would have been
     smaller; it would also have meant a seed the server never sent could not
-    be honoured, which is the entire user-facing promise of the model.
+    be honoured, which is the entire user-facing promise of the model. The
+    one table it carries is the compiled default, for a build that leaves the
+    derivation out (_header_baked()).
     """
     _chroma_fits()
     lines = [*HEADER_PREAMBLE, *HEADER_TYPES, *_header_directions(), *channel_tables(),
              *_header_night(), *_header_tokens(), *_header_semantics(), *_header_grey_and_mono(),
-             *_header_palettes(), *_header_floors(), *_header_walk()]
+             *_header_palettes(), *_header_floors(), *_header_walk(), "", *_header_baked()]
     text = "\n".join(lines) + "\n"
     if out:
         Path(out).write_text(text)

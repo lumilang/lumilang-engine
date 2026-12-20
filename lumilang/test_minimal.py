@@ -6,7 +6,7 @@
 Builds the host render harness twice, with every part (lumilang/render_harness/build.py) and with none (--minimal:
 LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw lumilang/minimal/minimal.lumi.json byte for byte the
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
-document of each part while the full one draws it. --pictures holds each PNG of DIR (the screen the minimal program
+document of each part, and a theme other than its baked default, while the full one draws them. --pictures holds each PNG of DIR (the screen the minimal program
 printed under QEMU after its tap, as the measuring tool saves it) to the full engine's render of that state.
 """
 import argparse
@@ -105,6 +105,22 @@ def refusal_failures(full, minimal, scratch):
     return failures
 
 
+def theme_failures(full, minimal, scratch):
+    """The minimal engine draws its baked theme when asked for it by name, and refuses any other (part:theme)."""
+    failures = []
+    code, errors = render(minimal, DOCUMENT, STATE, scratch / "minimal-default.png", "--theme", "hearth-dark")
+    if code:
+        failures.append(f"theme: the minimal engine refused its own default theme: {errors.strip()[-200:]}")
+    elif (scratch / "minimal-default.png").read_bytes() != (scratch / "full-rest.png").read_bytes():
+        failures.append("theme: the minimal engine's hearth-dark differs from the full engine's default")
+    drawn = [render(binary, DOCUMENT, STATE, scratch / "other-theme.png", "--theme", "lumen-light") for binary in (full, minimal)]
+    if drawn[0][0]:
+        failures.append(f"theme: the full engine refuses lumen-light: {drawn[0][1].strip()[-200:]}")
+    if not drawn[1][0] or "part:theme" not in drawn[1][1]:
+        failures.append("theme: the minimal engine did not refuse lumen-light as part:theme")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -117,11 +133,12 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch)
+        failures += theme_failures(full, minimal, scratch) if not failures else []
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED)} parts and a theme refused")
     return 1 if failures else 0
 
 
