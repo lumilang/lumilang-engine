@@ -426,6 +426,7 @@ static int32_t number_scaled(float value, uint32_t scale, int shift)
     return float_bits(value) >> 31 ? -(int32_t) whole : (int32_t) whole;
 }
 
+#if LUMILANG_MATH   /* the math part's functions (UI-208); a build without it refuses them at compile (compile_call) */
 /* sqrt(value), rounded once from the mantissa's own root; 0 for 0 or less. */
 static float number_square_root(float value)
 {
@@ -464,6 +465,7 @@ static float number_power_of_two(float power)
     if (result >> 24) result >>= 1, whole++;
     return float_build(result, whole - 23, false);
 }
+#endif
 
 /* A float rounded to a whole number from its bits: `op` OP_FLOOR, OP_CEIL or OP_ROUND (half away from zero). */
 static float number_whole(uint8_t op, float value)
@@ -475,6 +477,7 @@ static float number_whole(uint8_t op, float value)
     return cut;
 }
 
+#if LUMILANG_MATH
 /* |a|^n for a whole n under 64, exact by squaring, its inverse for a negative b. */
 /* @cost O(6) per call; bounded: n < 64 squares at most 6 times */
 static float number_power_whole(float magnitude, uint32_t n, bool inverse)
@@ -543,6 +546,7 @@ static float number_trig(uint8_t op, float a)
     float cosine = number_sine(a + 90.0f);
     return number_nonzero(cosine) ? number_hold(sine / cosine) : 0.0f;
 }
+#endif
 
 /* `x` clamped to `[lo, hi]`; `lo > hi` lands on `hi`, a stated, tested behaviour. */
 static float number_clamp(float x, float lo, float hi)
@@ -557,9 +561,11 @@ static __attribute__((noinline)) float number_binary_costly(uint8_t operation, f
 {
     switch (operation) {
     case OP_REMAINDER: return number_nonzero(right) ? lumilang_remainder_float(left, right) : 0.0f;
+#if LUMILANG_MATH   /* else never compiled: compile_call() refuses them */
     case OP_POWER:     return number_power(left, right);
     case OP_ATAN2:     return number_arctangent(left, right);
     case OP_HYPOT:     return number_square_root(number_hold(left * left + right * right));
+#endif
     default:           return number_wrap(left, right);   /* OP_WRAP */
     }
 }
@@ -586,19 +592,28 @@ static float number_binary(uint8_t operation, float left, float right)
 /* A function of one number from OP_COS to OP_RAND: out of line; out of its domain a stated 0 (UI-42). */
 static __attribute__((noinline)) float number_function(uint8_t operation, float value)
 {
+#if LUMILANG_MATH   /* else never compiled: compile_call() refuses them */
     if (operation >= OP_COS && operation <= OP_ACOS) return number_trig(operation, value);
+#endif
     switch (operation) {
     case OP_FLOOR: case OP_CEIL: case OP_ROUND: return number_whole(operation, value);
     case OP_ABS:    return number_order(value) < 0 ? -value : value;
+#if LUMILANG_MATH
     case OP_SQRT:   return number_square_root(value);
+#endif
     case OP_SIGN:   return number_order(value) > 0 ? 1.0f : number_order(value) < 0 ? -1.0f : 0.0f;
+#if LUMILANG_MATH
     case OP_LOG10:  return number_order(value) > 0 ? number_log2(value) * 0.30102999566f : 0.0f;
+#endif
     default:   /* OP_RAND: the seed's floor, mod 2^32, hashed; [0, 1) in 24 bits */
         return (float) (number_hash((uint32_t) (int32_t) number_whole(OP_FLOOR, number_clamp(value, -2e9f, 2e9f))) >> 8) * (1.0f / 16777216.0f);
     }
 }
 
 #if PANEL_PYTHON
+#if !LUMILANG_MATH
+#error "PANEL_PYTHON needs LUMILANG_MATH 1: Python's math module computes through the math part"
+#endif
 /* The python capability's math (python_math.c) calls the evaluator's functions here: the table maps its enum to opcodes, LOG2 to 0; every one is a
  * costly operator, so it calls their one out-of-line copy (DEC-431). */
 float lumilang_python_number(cap_python_number_t function, float first, float second)

@@ -59,6 +59,9 @@
 #ifndef LUMILANG_COMPONENTS
 #define LUMILANG_COMPONENTS !LUMILANG_MINIMAL   /* `components`: instances, their params and scopes */
 #endif
+#ifndef LUMILANG_MATH
+#define LUMILANG_MATH !LUMILANG_MINIMAL         /* cos, sin, tan, asin, acos, sqrt, log10, pow, atan2, hypot in a value */
+#endif
 #if LUMILANG_CONTROLS && !LUMILANG_DRAG
 #error "LUMILANG_CONTROLS 1 needs LUMILANG_DRAG 1: a finger moves a bound slider and an arc through the drag part"
 #endif

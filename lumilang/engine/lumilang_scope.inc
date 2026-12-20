@@ -1101,7 +1101,11 @@ static bool parameter_read_take(void)
 static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t *scratch)
 {
     const lumis_expr_t *hit = lumis_expr_take(c->scopes, v, false, c->shapes || !s_building || c->doc != s_doc_building);
+#if LUMILANG_MATH
     if (hit) return hit->e.valid ? &hit->e : NULL;
+#else
+    if (hit && hit->e.valid) return &hit->e;   /* a kept failure compiles again: the rebuild a patch turns back meets part:math */
+#endif
     unsigned len = 0;
     const char *src = lumis_expr_text(v, &len);
     if (value_compile(src, len, scratch, false) == VALUE_OK) return scratch;
