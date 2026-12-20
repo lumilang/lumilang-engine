@@ -1179,7 +1179,7 @@ static bool tlook_tick(uint32_t now)
         running |= moving;
         if (!moving && tlook_idle(l)) tlook_free(i);
     }
-    for (uint8_t i = 0; s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
+    for (uint8_t i = 0; LUMILANG_TIMED && s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on) running |= tlook_swap_frame(&s_tree.swap[i], now);
     s_tree.tl_running = running;
 #if LUMILANG_TEST_COUNTERS
@@ -1288,6 +1288,7 @@ static look_node_t tlook_carried(tlook_t *l)
 /* @cost O(looks x (node_sets + tracks)) per call; as tlook_carried and look_carry_add */
 static void tlook_carry_tree(tree_t *tree)
 {
+    if (!LUMILANG_TIMED) return;
     tree_t *was = tree_enter(tree);
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         if (s_tree.look[i]->n_own == s_tree.look[i]->kind_count || !*tlook_key(s_tree.look[i])) continue;
@@ -1324,7 +1325,7 @@ static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
     if (l->n_own == l->kind_count) return;
     uint32_t key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0;
     *tlook_key(l) = key;
-    if (!s_n_carry || !key) return;
+    if (!LUMILANG_TIMED || !s_n_carry || !key) return;
     look_node_t n = tlook_carried(l);
     look_value_t base[LP__N];
     for (uint8_t i = 0; i < n.n_tracks; i++) base[i] = n.track[i].base;
@@ -1338,7 +1339,7 @@ static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
 /* @cost O(len) per node; as motion_reveals, on a document with a reveal only */
 static lumilang_motion_t tlook_reveal_of(lumiv_t node)
 {
-    if (!(s_tree.marks & TREE_REVEALS) || !motion_reveals(lumiv_get(node, LUMIK_MOTION))) return (lumilang_motion_t) { 0 };
+    if (!LUMILANG_TIMED || !(s_tree.marks & TREE_REVEALS) || !motion_reveals(lumiv_get(node, LUMIK_MOTION))) return (lumilang_motion_t) { 0 };
     return lumilang_motion_for(LUMILANG_MOTION_REVEAL, lumilang_theme_cfg()->display, 0);
 }
 
@@ -1732,7 +1733,7 @@ static void tlook_cut(uint16_t from)   // namecheck: ok tlook_ is this file's pr
 static char *tlook_swap_copy(const char *shown)
 {
     size_t bytes = strlen(shown) + 1;
-    char *own = !s_local_pass && trig_state_motion().ms > 1 ? lumilang_malloc(bytes) : NULL;
+    char *own = LUMILANG_TIMED && !s_local_pass && trig_state_motion().ms > 1 ? lumilang_malloc(bytes) : NULL;
     if (own) memcpy(own, shown, bytes);
     return own;
 }

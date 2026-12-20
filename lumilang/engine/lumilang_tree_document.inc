@@ -663,6 +663,9 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     s_tree_read = 0;
     bool shown = grown ? tree_rows_more(c, at, node) : tree_show_read(c, at, node);
     s_tree_depth = 0;
+#if !LUMILANG_EASE || !LUMILANG_TIMED   /* not a C test: the statement alone moves tree_show()'s code on esp32s3 */
+    shown = tree_parts_kept() && shown;   /* asked whatever turned it back, as tree_build() asks */
+#endif
     if (shown && s_ease_missed) {   /* kinds: an eased value's slot is made by a build alone (gate_build()'s "ease") */
         tree_refused("ease");
         shown = false;
@@ -1126,6 +1129,7 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
     bool built = tree_open() && tree_add(c, root, TREE_NONE, -1) >= 0
         && (!c->record || tree_layers_add(c))   /* a sheet's layers: render_tree() names them unbuilt */
         && tree_pages_show(c);   /* last: the last page's records end the tree */
+    built = tree_parts_kept() && built;   /* asked whatever turned it back: a part met stays filed for no later build */
     for (uint16_t at = 0; built && at < s_tree.count; at++) {
         read += tree_built(&s_tree.n[at]) && !(record_get_press_kind(&s_tree.n[at]) & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
         if (tree_built(&s_tree.n[at])) tree_percent_count(&s_tree.n[at]);   /* layout: SEC-22 */

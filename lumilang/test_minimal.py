@@ -7,8 +7,8 @@ Builds the host render harness twice, with every part (lumilang/render_harness/b
 LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw lumilang/minimal/minimal.lumi.json byte for byte the
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
 document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
-draws them. --pictures holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the
-measuring tool saves it) to the full engine's render of that state.
+draws them, then draws the next document. --pictures holds each PNG of DIR (the screen the minimal program printed
+under QEMU after its tap, as the measuring tool saves it) to the full engine's render of that state.
 """
 import argparse
 import subprocess
@@ -55,6 +55,8 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "drag": '{"type":"box","id":"handle","width":"10mm","height":"10mm","drag":{"x":{"set":"count","min":0,"max":10}}}',
     "scroll": '{"type":"col","id":"pane","height":"10mm","scroll":"y","children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
     "lists": '{"type":"col","id":"rows","each":{"$":"rows"},"children":[{"type":"label","text":"row"}]}',
+    "timed": '{"type":"box","id":"pulse","width":"10mm","height":"10mm","while":[{"state":"{count > 1}","repeat":-1,"duration":500,"background-opacity":24}]}',
+    "ease": '{"type":"box","id":"grow","height":"10mm","width":{"$":"count","ease":"follow"}}',
 }
 
 
@@ -105,9 +107,22 @@ def refusal_failures(full, minimal, scratch):
             failures.append(f"{part}: the full engine refuses the check's own document: {errors_full.strip()[-200:]}")
         if not code_minimal:
             failures.append(f"{part}: the minimal engine drew a document that needs a part it leaves out")
-        elif f"part:{part}" not in errors_minimal and f"kind:{part}" not in errors_minimal:
-            failures.append(f"{part}: the minimal engine refused the document without naming part:{part} or kind:{part}")
+        elif f'"kind:{part}"' not in errors_minimal and f'"part:{part}"' not in errors_minimal:
+            failures.append(f"{part}: the minimal engine's refusal does not name kind:{part} or part:{part}: {errors_minimal.strip()[-200:]}")
     return failures
+
+
+def after_refusal_failures(minimal, scratch):
+    """A part met in a document refused for another reason stays filed for no later document: the next one draws."""
+    refused = scratch / "two-reasons.lumi.json"
+    refused.write_text('{"lumilang":1,"id":"refused","root":{"type":"col","children":[' + REFUSED["ease"] + "," + REFUSED["image"] + "]}}")
+    script = scratch / "after-refusal.script"
+    script.write_text(f"load {refused} {{}}\nload {DOCUMENT} {STATE.read_text().strip()}\n")
+    shown = subprocess.run([str(minimal), "--cycle", "1", "--script", str(script), "--size", f"{WIDTH}x{HEIGHT}"], capture_output=True, text=True)
+    stages = [line.split()[2] for line in (shown.stdout + shown.stderr).splitlines() if line.startswith("@@MEM cycle=1 ")]
+    if shown.returncode or stages != ["stage=s0.load-ESP_ERR_NOT_SUPPORTED", "stage=s1.load"]:
+        return [f"after a refused document the next one did not draw: {stages or shown.stderr.strip()[-200:]}"]
+    return []
 
 
 def theme_failures(full, minimal, scratch):
@@ -137,7 +152,7 @@ def main():
         return 2
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
-        failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch)
+        failures = picture_set_failures(full, minimal, scratch) + refusal_failures(full, minimal, scratch) + after_refusal_failures(minimal, scratch)
         failures += theme_failures(full, minimal, scratch) if not failures else []
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
