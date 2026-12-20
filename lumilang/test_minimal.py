@@ -21,7 +21,9 @@ none as the full engine does, and refuses a link, an icon scaled to its box, one
 part:image-transform).
 A sixth build keeps one face (LUMILANG_FACE_TITLE_22): its role draws as the full engine's, every other role in hearth_caption_12
 as the minimal engine's, and the tree dump names the face drawn; the engine's face objects name LVGL's Montserrat 14 only where
-display or numeral keeps it, e-paper included, and a face switch that cannot hold does not compile. --pictures
+display or numeral keeps it, e-paper included, and a face switch that cannot hold does not compile.
+A seventh build keeps shapes without its own parts (--minimal-shapes): it draws a group and a line as the full engine does, and
+refuses a route, a flow, a path and a group's label by name (part:routes, part:flows, part:paths, part:shape-text). --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state. The full engine with every part of a 3D scene out (--scene-out) refuses a
 scene's lying label, shadow, lead, press on its items and turn by name (part:scene-<x>), and draws a fixed scene as the
@@ -76,7 +78,7 @@ SUBPARTS_KEPT = ('{"type":"input","id":"name","placeholder":"Name","value":"Ada"
 
 
 def harness(variant="", keep=()):
-    """The host render harness, built: the full engine's, the minimal one's ("minimal", keeping the parts `keep` names) or the minimal one with controls ("minimal-controls") or icons ("minimal-icons")."""
+    """The host render harness, built: the full engine's, the minimal one's ("minimal", keeping the parts `keep` names) or the minimal one with controls ("minimal-controls"), icons ("minimal-icons") or shapes ("minimal-shapes")."""
     command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ([f"--{variant}"] if variant else []) + (["--keep", *keep] if keep else [])
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
         raise Refused("the render harness did not build: " + " ".join(command))
@@ -134,6 +136,39 @@ SCENE_REFUSED = {   # one document per part of a 3D scene, which a build without
 }
 SCENE_FIXED = scene("{" + SCENE_BLOCK + '},{"type":"face","id":"tri","points":[[0,0,4],[4,0,4],[0,4,4]]},'
                     '{"type":"box","id":"chip","position":[0,0,6],"width":20,"height":10}')
+
+
+SHAPE_PARTS = {   # one document per part of shapes the minimal engine with shapes leaves out, refused as part:<x>
+    "routes": '{"type":"box","id":"from","width":"5mm","height":"5mm"},{"type":"box","id":"to","width":"5mm","height":"5mm"},'
+              '{"type":"line","id":"wire","route":{"from":"from","to":"to"}}',
+    "flows": '{"type":"line","id":"stream","points":[[0,0],[200,0]],"motion":{"kind":"flow","count":3}}',
+    "paths": '{"type":"shapes","id":"icon","width":"20mm","height":"20mm","children":[{"type":"path","width":"10mm","height":"10mm",'
+             '"view":[0,0,24,24],"d":"M2 2L22 2 22 22Z"}]}',
+    "shape-text": '{"type":"shapes","id":"dial","width":"20mm","height":"20mm","children":[{"type":"label","text":"4","at":[10,10]}]}',
+}
+SHAPES_KEPT = ('{"type":"shapes","id":"group","width":"40mm","height":"20mm","children":[{"type":"box","at":[0,0],"width":30,"height":20},'
+               '{"type":"line","points":[[0,0],[120,60]]},{"type":"polygon","points":[[60,0],[100,0],[80,40]]}]},'
+               '{"type":"line","id":"stroke","points":[[0,0],[200,30]]}')
+
+
+def shape_part_failures(full, shapes, scratch):
+    """The minimal engine with shapes: a group of a box, a line and a polygon and a lone line drawn as the full engine
+    draws them, and a document of each part of shapes it leaves out refused by name, which the full engine draws."""
+    failures = []
+    for part, nodes in dict(SHAPE_PARTS, kept=SHAPES_KEPT).items():
+        document = scratch / f"shape-{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"shape","root":{"type":"col","children":[' + nodes + ']}}')
+        drawn = {label: render(binary, document, STATE, scratch / f"shape-{part}-{label}.png") for label, binary in (("full", full), ("shapes", shapes))}
+        if drawn["full"][0]:
+            failures.append(f"{part}: the full engine refuses the check's own document: {drawn['full'][1].strip()[-200:]}")
+        elif part == "kept":
+            if drawn["shapes"][0] or (scratch / "shape-kept-full.png").read_bytes() != (scratch / "shape-kept-shapes.png").read_bytes():
+                failures.append(f"shapes: the minimal engine with shapes draws a group of a box, a line and a polygon other than the full engine: {drawn['shapes'][1].strip()[-200:]}")
+        elif not drawn["shapes"][0]:
+            failures.append(f"{part}: the minimal engine with shapes drew a document that needs a part it leaves out")
+        elif f'"part:{part}"' not in drawn["shapes"][1]:
+            failures.append(f"{part}: the minimal engine with shapes does not name part:{part}: {drawn['shapes'][1].strip()[-200:]}")
+    return failures
 
 
 CONTROL_PARTS = (   # one document per control or part of a drag the minimal engine with controls leaves out, and the name it is refused by
@@ -490,6 +525,7 @@ def main():
     try:
         full, minimal, controls, inputs_paint, icons, scene_out = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
                                                        harness("minimal-icons"), harness("scene-out"))
+        shapes = harness("minimal-shapes")
         titled = harness("minimal", ["FACE_TITLE_22"])
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
@@ -506,13 +542,14 @@ def main():
         failures += control_part_failures(full, controls, scratch)
         failures += image_part_failures(full, icons, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
+        failures += shape_part_failures(full, shapes, scratch)
         failures += scene_failures(full, scene_out, scratch)
         failures += face_failures(full, minimal, titled, scratch) + face_object_failures(scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused, one face kept")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused, {len(SHAPE_PARTS)} parts of shapes refused, one face kept")
     return 1 if failures else 0
 
 

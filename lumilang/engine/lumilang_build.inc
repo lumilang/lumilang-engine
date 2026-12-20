@@ -194,6 +194,7 @@ static bool transition_read(ctx_t *context, lumiv_t property_name, lumiv_t durat
 /* @cost O(names) per node; names = state names */
 static void apply_flow(ctx_t *c, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
 {
+    if (!LUMILANG_FLOWS) return (void) (s_part_left_out = "flows");   /* the part is left out @req UI-208 */
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
     cnt = clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
     lumiv_t val = lumiv_get(mo, LUMIK_VALUE);
@@ -663,6 +664,7 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
 /* @cost O(routes) per node; routes = connector lines, a sorted linked-list insert */
 static void build_line_route(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
+    if (!LUMILANG_ROUTES) return (void) (s_part_left_out = "routes");   /* the part is left out @req UI-208 */
     lumiv_t r = P(c, node, LUMIK_ROUTE);
     /* @lv-obj-del BL2 build_line_route.arm: lv_obj_add_flag lv_obj_set_pos lv_obj_set_size -> none */
     if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->x->r_id[0], &ld->x->r_len[0], &ld->x->r_port[0])

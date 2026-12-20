@@ -53,7 +53,12 @@ bool lumilang_exact_motion(void) { return s_exact_motion; }
 #define RAST_FULL 0    /* edge quality: exact coverage */
 #define RAST_WHOLE 1   /* whole pixels */
 #define RAST_CHEAP 2   /* a quarter-step blend an edge */
+#if LUMILANG_SCENE3D || LUMILANG_SHAPE_SINK
 static uint8_t s_rast_whole;   /* the next fills' edge quality while a 3D scene turns (S3_MOVING_WHOLE) */
+#else
+static const uint8_t s_rast_whole = RAST_FULL;   /* only a turning scene sets a quality: a write does not compile @req UI-208 */
+#endif
+#define RAST_WHOLE_DRAWN (LUMILANG_SCENE3D || LUMILANG_EPAPER)   /* else s_rast_whole and a palette's inks are constants @req UI-208 */
 
 #if LUMILANG_SHAPE_SINK   /* the WebGL proof of concept, tools/webgl-poc/shape_sink.c; no other build defines it. @req CAP-15 */
 bool lumilang_shape_take(const lv_layer_t *layer, const int32_t *points, int count, lv_color_t color, lv_opa_t opacity, uint8_t quality, bool coarse, int8_t winding, uint32_t snap);
@@ -628,7 +633,7 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     t->base = NULL;
     t->row565 = NULL;
     bool inks = lumilang_theme_inks_only();
-    t->whole = s_rast_whole || inks;   /* UI-102: a palette's inks are whole too */
+    t->whole = RAST_WHOLE_DRAWN && (s_rast_whole || inks);   /* UI-102: a palette's inks are whole too */
     t->cheap = s_rast_whole == RAST_CHEAP && !inks;
     if (!line_area_clip(&t->clip, &layer->_clip_area) || (mask && !line_area_clip(&t->clip, &mask->rect))) return false;
     if (!rast_direct(layer, t)) t->base = NULL;
@@ -1159,7 +1164,7 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, unsigned n, lv_col
     if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return;   /* nothing of it in this pass */
     PIXEL_METER_CALL(s_pixel_meter_kind);
     t.pend = &pend;
-    if (t.whole) rast_fill_whole(&t, pt, n, snap);
+    if (RAST_WHOLE_DRAWN && t.whole) rast_fill_whole(&t, pt, n, snap);   /* the compiler cannot see through rast_target() */
     else if (!rast_fill_soft(&t, &box, pt, n, snap, winding)) return;   /* out of memory: not drawn */
     if (!t.bpp) rast_pend_flush(&t);
 }

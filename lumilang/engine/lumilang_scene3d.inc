@@ -865,6 +865,7 @@ static bool scene_item_again(s3_t *scene, ctx_t *context, lumiv_t node, s3_item_
 /* @cost O(len) per flow; as bound_range_of */
 static void s3_flow_new(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
 {
+    if (!LUMILANG_FLOWS) return (void) (s_part_left_out = "flows");   /* the part is left out @req UI-208 */
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(lumilang_theme_cfg()->display, "flow") || it->nv < 2) return;
     line_draw_t *ld = calloc(1, sizeof *ld + it->nv * sizeof ld->pt[0] + sizeof(line_ext_t));
@@ -2725,12 +2726,16 @@ static void s3_fill(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const s3_it
         corners[corner] = (rast_pt_t) { (at->x + cc->x1) * RAST_PX, (at->y + cc->y1) * RAST_PX };
     }
     lv_color_t col = it->ramp ? f->col : it->col;
+#if LUMILANG_SCENE3D   /* without scenes s_rast_whole is a constant (lumilang_poly_raster.inc) */
     s_rast_whole = s3_whole(g);
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_moving_fills += s_rast_whole != RAST_FULL;
 #endif
+#endif
     rast_fill(layer, corners, count, col, LV_OPA_COVER, f->snap, NULL, 0);
+#if LUMILANG_SCENE3D
     s_rast_whole = RAST_FULL;
+#endif
     lumilang_s3_faces_drawn++;
 }
 
