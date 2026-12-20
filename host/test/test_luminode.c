@@ -2085,7 +2085,7 @@ static void dropping(void)
 
 /* Memory short at every point of a parse whose coordinates are written to the pool only when their array closes
  * unpacked: each budget either parses to the same document or refuses with every byte given back. The pool's first
- * block is taken there, so some budget refuses inside that write. @req DEV-21 (and DEV-22) */
+ * block is taken there, so some budget refuses inside that write. @req DEV-21 @req DEV-22 */
 static void pending_numbers_short_of_memory(void)
 {
     start("pending numbers short of memory");

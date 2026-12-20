@@ -10,7 +10,7 @@ enter; a server value shows until someone types, cleaned of control characters; 
 
 @req UI-106
 @req UI-111
-(and UI-107)
+@req UI-107
 """
 import sys
 

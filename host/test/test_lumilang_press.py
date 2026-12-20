@@ -7,7 +7,7 @@
 What the keys hold and what is reported when the finger lifts, is taken away, or hands the press to a scroll, that a
 `pressed` key never outlives its press, and which actions a button's press delivers (lumilang/examples/button-events).
 
-@req UI-57 @req UI-197 (and UI-196)
+@req UI-57 @req UI-196 @req UI-197
 """
 import sys
 

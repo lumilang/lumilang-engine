@@ -343,7 +343,7 @@ static void a_widget_condition_reads_its_instance(void)
     "[\"{50+27*cos(60-yaw)}\", 50]]},{\"type\":\"box\",\"width\":10,\"height\":10,\"class\":\"c\"," \
     "\"at\":{\"x\": \"{yaw / 4}\", \"y\": 50}}]}]}}"
 
-/* @req UI-44 (and DEV-22): replacing a document gives back its compiled expressions, templates and names. */
+/* @req UI-44 @req DEV-22: replacing a document gives back its compiled expressions, templates and names. */
 static void a_replaced_document_gives_back_its_expressions(void)
 {
     lumilang_report_t rep;
@@ -676,7 +676,7 @@ static const char *DOC_TWIN_TEXTS =
     "]}}},\"root\":{\"type\":\"col\",\"children\":[{\"type\":\"dot\",\"id\":\"a\",\"x\":20},{\"type\":\"dot\",\"id\":\"b\",\"x\":80}]}}";
 
 /* A text read by several template nodes, in several instances, is compiled once; a replaced document gives its
- * compiles back: the world after it holds the heap the world before it held. @req UI-58 (and DEV-22) */
+ * compiles back: the world after it holds the heap the world before it held. @req UI-58 @req DEV-22 */
 static void one_compile_per_text(void)
 {
     lumilang_report_t report;
