@@ -14,8 +14,8 @@ draws a bar, an arc and an `x` drag as the full engine does, and refuses a slide
 `angle` part, a fling, a spring, a threshold and a part's ease by name (part:drag-polar, part:drag-fling, ...).
 A fourth build keeps text input, fills, shadows and the faces without their own parts (--minimal-inputs-paint): it draws a text and a pin field
 and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name.
-A fifth build keeps `image` without its own parts (--minimal-icons): it draws an icon at its own size and one placed by a fit of
-none as the full engine does, and refuses a link, an icon scaled to its box and one a look turns by name (part:pictures,
+A fifth build keeps `image` and the grid without the image's own parts (--minimal-icons): it draws an icon at its own size and one placed by a fit of
+none as the full engine does, and refuses a link, an icon scaled to its box, one a grid stretches over its cell and one a look turns by name (part:pictures,
 part:image-transform).
 A sixth build keeps one face (LUMILANG_FACE_TITLE_22): its role draws as the full engine's, every other role in hearth_caption_12
 as the minimal engine's, and the tree dump names the face drawn; the engine's face objects name LVGL's Montserrat 14 only where
@@ -167,9 +167,11 @@ IMAGE_PARTS = {   # one document per part of `image` the minimal engine with ico
     "pictures": '{"type":"image","id":"cover","src":"https://example.com/cover.png"}',
     "image-transform": '{"type":"image","id":"big","src":"mdi:home","width":"20mm","height":"20mm"}',
     "turned": '{"type":"image","id":"spin","src":"mdi:home","while":[{"state":"{count > 1}","rotate":90}]}',
+    "stretched": '{"type":"row","id":"cells","width":"40mm","height":"20mm","columns":2,"children":[{"type":"image","id":"cell","src":"mdi:home"}]}',
 }
 IMAGES_KEPT = ('{"type":"image","id":"icon","src":"mdi:home","tint":"accent"},'
-               '{"type":"image","id":"placed","src":"mdi:lightbulb","width":"20mm","height":"8mm","fit":"none"}')
+               '{"type":"image","id":"placed","src":"mdi:lightbulb","width":"20mm","height":"8mm","fit":"none"},'
+               '{"type":"row","id":"cells","width":"40mm","columns":2,"children":[{"type":"image","id":"cell","src":"mdi:home","fit":"none"}]}')
 
 
 def image_part_failures(full, icons, scratch):
@@ -180,7 +182,7 @@ def image_part_failures(full, icons, scratch):
         document = scratch / f"image-{part}.lumi.json"
         document.write_text('{"lumilang":1,"id":"image","root":{"type":"col","children":[' + nodes + ']}}')
         drawn = {label: render(binary, document, STATE, scratch / f"image-{part}-{label}.png") for label, binary in (("full", full), ("icons", icons))}
-        named = "image-transform" if part == "turned" else part
+        named = "image-transform" if part in ("turned", "stretched") else part
         if drawn["full"][0]:
             failures.append(f"{part}: the full engine refuses the check's own document: {drawn['full'][1].strip()[-200:]}")
         elif part == "kept":
