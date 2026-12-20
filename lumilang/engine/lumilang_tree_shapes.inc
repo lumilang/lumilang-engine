@@ -122,6 +122,7 @@ static bool tree_flows_restart(uint16_t at, bool restart)
 /* @cost O(nodes x log hosts) per flip; as tree_flows_restart */
 static void tree_flows_gate(uint16_t at)
 {
+    if (!LUMILANG_SHAPES) return;   /* the part is left out */
     tree_node_t *gate = &s_tree.n[at];
     if (!(gate->bound & TREE_RUNS)) return;
     bool shows = tree_shown(gate);

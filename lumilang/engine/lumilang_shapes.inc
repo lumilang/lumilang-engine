@@ -4010,6 +4010,7 @@ static bool marks_reach(const uint8_t *bits, unsigned n, unsigned min)
 /* @cost O(groups x shapes x keys) per build; bounded: each group's children are walked once */
 static bool shapes_drop_defaults(luminode_doc_t *d)
 {
+    if (!LUMILANG_SHAPES) return true;   /* the part is left out: no shape reads the proof */
     uint16_t root = luminode_root(d), tree = root ? luminode_get(d, root, LUMIK_ROOT) : 0;
     bool class_sized = root && classes_size(d);
     uint8_t *bits = NULL;
