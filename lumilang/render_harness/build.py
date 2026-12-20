@@ -46,9 +46,12 @@ def part_variant(**parts):
     return "".join(f"-{name}{value}" for name, value in given.items()), [f"-DLUMILANG_{name.upper()}={value}" for name, value in given.items()]
 
 
+SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h's LUMILANG_SCENE_<part>
+
+
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False):
+         minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -75,6 +78,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     if minimal_inputs_paint:
         parts_suffix, parts_flags = "-minimal-inputs-paint", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_TEXT_INPUT=1", "-DLUMILANG_FACES=1"] + [
             f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
+    if scene_out:   # a 3D scene without its parts (UI-208): what lumilang/test_minimal.py holds the refusals to
+        parts_suffix, parts_flags = parts_suffix + "-scene-out", parts_flags + [f"-DLUMILANG_SCENE_{part}=0" for part in SCENE_PARTS]
     if label_check:
         variant += "-labels"
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
@@ -178,6 +183,8 @@ if __name__ == "__main__":
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
     ap.add_argument("--minimal-icons", action="store_true", dest="minimal_icons",
                     help="build render_harness-minimal-icons, the minimal engine with `image` but none of its own parts (UI-208)")
+    ap.add_argument("--scene-out", action="store_true", dest="scene_out",
+                    help="build render_harness-scene-out, the full engine with every part of a 3D scene out (UI-208)")
     ap.add_argument("--minimal-controls", action="store_true", dest="minimal_controls",
                     help="build render_harness-minimal-controls, the minimal engine with a bar, an arc and a drag but none of a drag's own parts (UI-208)")
     ap.add_argument("--minimal-inputs-paint", action="store_true", dest="minimal_inputs_paint",
@@ -186,4 +193,5 @@ if __name__ == "__main__":
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
                   epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
                   overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_icons=a.minimal_icons,
-                  minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint))
+                  minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint,
+                  scene_out=a.scene_out))

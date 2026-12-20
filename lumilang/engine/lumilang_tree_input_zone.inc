@@ -138,6 +138,7 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumiv_t zone = P(c, node, LUMIK_ZONE), drag_zone = lumiv_get(lumiv_get(node, LUMIK_DRAG), LUMIK_ZONE);
     lumiv_t pad = lumiv_ok(lumiv_get(zone, LUMIK_PAD)) ? lumiv_get(zone, LUMIK_PAD) : (record_get_press_kind(r) & TIN_DRAG) ? lumiv_get(drag_zone, LUMIK_PAD) : lumiv_none();
     bool on_items = (lumiv_is_str(items) || lumiv_is_arr(items)) && tree_answers(r);
+    if (LUMILANG_SCENE3D && !LUMILANG_SCENE_PRESS && on_items) s_part_left_out = "scene-press";   /* the part is left out @req UI-208 */
     int16_t words[HIT_WORDS_MAX];
     int count = lumiv_ok(hit) && !on_items ? tree_hit_words(c, r, node, drag_zone, words) : 0;
     if (!count && !on_items && !lumiv_ok(pad)) return;
