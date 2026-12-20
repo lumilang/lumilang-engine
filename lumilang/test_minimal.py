@@ -8,7 +8,9 @@ LUMILANG_MINIMAL, lumilang/engine/lumilang_parts.h), and fails unless both draw 
 same at rest, with a button pressed and after a tap, the tap changes pixels, and the build without the parts refuses a
 document of each part by name (part:<x> or kind:<x>), and a theme other than its baked default, while the full one
 draws them, then draws the next document, draws a look's scale unscaled (LUMILANG_LOOK_SCALE), and refuses a direct
-display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. The minimal engine refuses keys as part:focus. --pictures
+display with two buffers (LUMILANG_DIRECT_DISPLAY), on which the full engine draws a tap as on one buffer. The minimal engine refuses keys as part:focus. A third
+build keeps text input, fills, shadows and the faces without their own parts (--minimal-inputs-paint): it draws a text and a pin field
+and the keyboard a tap opens as the full engine does, and refuses a document of each part it leaves out by name. --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state.
 """
@@ -33,12 +35,40 @@ class Refused(Exception):
     pass
 
 
+SUBPARTS = {   # one document per part of text input, fills and shadows the minimal engine with them leaves out, refused as part:<x>
+    "input-select": '{"type":"input","id":"pick","kind":"select","options":["a","b"]}',
+    "input-multiselect": '{"type":"input","id":"picks","kind":"multiselect","options":["a","b"]}',
+    "input-segmented": '{"type":"input","id":"side","kind":"segmented","options":["a","b"]}',
+    "input-number": '{"type":"input","id":"amount","kind":"number"}',
+    "input-patterns": '{"type":"input","id":"mail","pattern":"email"}',
+    "fill-radial": '{"type":"box","id":"sun","class":"radial","width":"20mm","height":"20mm"}',
+    "fill-grain": '{"type":"box","id":"sand","class":"grain","width":"20mm","height":"20mm"}',
+    "fill-glow": '{"type":"box","id":"lamp","class":"glow","width":"20mm","height":"20mm"}',
+}
+SUBPART_CLASSES = ('{"radial":{"background-color":"accent","gradient-to":"surface","gradient-shape":"radial"},'
+                   '"grain":{"background-color":"accent","gradient-to":"surface","fill-grain":8},'
+                   '"glow":{"background-color":"accent","fill-glow":60},'
+                   '"dusk":{"radius":"2mm","background-color":"accent","gradient-via":"surface-2","gradient-to":"surface","fill-dither":true,'
+                   '"shadow-y":4,"shadow-blur":8}}')
+SUBPARTS_KEPT = ('{"type":"input","id":"name","placeholder":"Name","value":"Ada"},'
+                 '{"type":"input","id":"code","kind":"pin","placeholder":"PIN"},'
+                 '{"type":"box","id":"dusk","class":"dusk","width":"fill","height":"12mm"}')
+
+
 def harness(minimal):
     """The host render harness, built: the full engine's or the minimal one's."""
     command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py")] + ["--minimal"] * minimal
     if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
         raise Refused("the render harness did not build: " + " ".join(command))
     return ROOT / "lumilang" / "render_harness" / "build" / ("render_harness-minimal" if minimal else "render_harness")
+
+
+def harness_inputs_paint():
+    """The minimal engine's host render harness with text input, fills and shadows, but none of their own parts (UI-208)."""
+    command = [sys.executable, str(ROOT / "lumilang" / "render_harness" / "build.py"), "--minimal-inputs-paint"]
+    if subprocess.run(command, stdout=subprocess.DEVNULL).returncode:
+        raise Refused("the render harness did not build: " + " ".join(command))
+    return ROOT / "lumilang" / "render_harness" / "build" / "render_harness-minimal-inputs-paint"
 
 
 def render(binary, document, state, out, *extra):
@@ -105,6 +135,32 @@ def picture_set_failures(full, minimal, scratch):
             failures.append(f"{name}: the minimal engine's picture differs from the full engine's")
     if not failures and (scratch / "full-rest.png").read_bytes() == (scratch / "full-tapped.png").read_bytes():
         failures.append("the tap changed no pixel: the check would pass on an engine that ignores it")
+    return failures
+
+
+def subpart_failures(full, kept, scratch):
+    """The minimal engine with text input, fills and shadows: a text and a pin field, at rest and with the keyboard a tap
+    opened, drawn as the full engine draws them, and a document of each part it leaves out refused by name."""
+    failures = []
+    for part, nodes in dict(SUBPARTS, kept=SUBPARTS_KEPT).items():
+        document = scratch / f"subpart-{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"subpart","classes":' + SUBPART_CLASSES + ',"root":{"type":"col","children":[' + nodes + ']}}')
+        for name, extra in (("rest", []), ("tapped", ["--tap", "name@100", "--tick", "300"])) if part == "kept" else (("rest", []),):
+            drawn = {label: render(binary, document, STATE, scratch / f"subpart-{part}-{name}-{label}.png", *extra)
+                     for label, binary in (("full", full), ("kept", kept))}
+            if drawn["full"][0]:
+                failures.append(f"{part}: the full engine refuses the check's own document: {drawn['full'][1].strip()[-200:]}")
+            elif part == "kept":
+                pictures = [(scratch / f"subpart-kept-{name}-{label}.png").read_bytes() if not drawn[label][0] else b"" for label in ("full", "kept")]
+                if drawn["kept"][0] or pictures[0] != pictures[1]:
+                    failures.append(f"kept, {name}: the minimal engine with text input, fills and shadows draws other than the full engine: {drawn['kept'][1].strip()[-200:]}")
+            elif not drawn["kept"][0]:
+                failures.append(f"{part}: the minimal engine with text input, fills and shadows drew a document that needs a part it leaves out")
+            elif f'"part:{part}"' not in drawn["kept"][1]:
+                failures.append(f"{part}: the minimal engine with text input, fills and shadows does not name part:{part}: {drawn['kept'][1].strip()[-200:]}")
+    if not failures and all((scratch / f"subpart-kept-{name}-full.png").exists() for name in ("rest", "tapped")) and \
+            (scratch / "subpart-kept-rest-full.png").read_bytes() == (scratch / "subpart-kept-tapped-full.png").read_bytes():
+        failures.append("the tap on the text field changed no pixel: the check would see no keyboard")
     return failures
 
 
@@ -230,7 +286,7 @@ def main():
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
     arguments = parser.parse_args()
     try:
-        full, minimal = harness(False), harness(True)
+        full, minimal, inputs_paint = harness(False), harness(True), harness_inputs_paint()
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -243,11 +299,12 @@ def main():
         failures += unscaled_failures(full, minimal, scratch)
         failures += direct_failures(full, minimal, scratch)
         failures += sheet_failures(full, minimal, scratch)
+        failures += subpart_failures(full, inputs_paint, scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(SUBPARTS)} parts of text input, fills and shadows refused")
     return 1 if failures else 0
 
 

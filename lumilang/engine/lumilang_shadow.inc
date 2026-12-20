@@ -16,6 +16,9 @@
 #define SHADOW_REFUSED 1
 #endif
 
+/* A polygon's hull is cast only by a shapes `line` or `polygon`: an image without shapes leaves its rows out (UI-208). */
+#define SHADOW_POLYGONS LUMILANG_SHAPES
+
 /* What a node that states a shadow keeps: 10 B and one event record on a 32-bit target. */
 LUMILANG_UNPADDED_BEGIN
 typedef struct {
@@ -138,7 +141,7 @@ static void shadow_run(rast_target_t *target, const shadow_sweep_t *sweep, int32
     for (int32_t at = from; at <= to; at += SHADOW_CHUNK) {
         int32_t count = to - at + 1 < SHADOW_CHUNK ? to - at + 1 : SHADOW_CHUNK;
         if (sweep->level) shadow_level_pixels(sweep->shape, &sweep->columns, y, sweep->row, at, count, alpha);
-        else if (sweep->polygon) shadow_polygon_row(sweep->shape, at, y, count, alpha);
+        else if (SHADOW_POLYGONS && sweep->polygon) shadow_polygon_row(sweep->shape, at, y, count, alpha);
         else shadow_round_row(sweep->shape, at, y, count, alpha);
         shadow_blend(target, at, y, rows, count, alpha);
     }
@@ -238,7 +241,7 @@ static inline bool shadow_row_cut(rast_target_t *target, shadow_sweep_t *sweep, 
         *banded = shadow_level_past(sweep->shape, y) <= 0;
     } else {
         int32_t first = 0, last = -1, width = target->clip.x2 - target->clip.x1 + 1;
-        if (!(sweep->polygon ? shadow_polygon_span(sweep->shape, target->clip.x1, y, width, &first, &last)
+        if (!(SHADOW_POLYGONS && sweep->polygon ? shadow_polygon_span(sweep->shape, target->clip.x1, y, width, &first, &last)
                              : shadow_round_span(sweep->shape, target->clip.x1, y, width, &first, &last)))
             return false;
         cut->from = target->clip.x1 + first;
