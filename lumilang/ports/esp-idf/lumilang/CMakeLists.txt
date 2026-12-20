@@ -106,11 +106,15 @@ if(NOT lumilang_overscroll MATCHES "^[01]$")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_OVERSCROLL=${lumilang_overscroll})
 # @req UI-208. The parts a build leaves out (lumilang/engine/CLAUDE.md): LUMILANG_PARTS in the shell, a list such as
-# "LUMILANG_MINIMAL=1 LUMILANG_SHAPES=1"; unset, as every shipped image is built, the engine keeps every part.
+# "LUMILANG_MINIMAL=1 LUMILANG_SHAPES=1"; unset, as every shipped image is built, the engine keeps every part. The names a build
+# may give are the header's `#ifndef LUMILANG_<PART>` lines, read here, so a new part needs no second list (lumilang/ports/esp-idf/test_parts_names.py).
 if(DEFINED ENV{LUMILANG_PARTS})
+    file(STRINGS "${LUMILANG_ENGINE_DIR}/lumilang_parts.h" lumilang_part_names REGEX "^#ifndef LUMILANG_[A-Z0-9_]+$")
+    list(TRANSFORM lumilang_part_names REPLACE "^#ifndef " "")
     string(REPLACE " " ";" lumilang_parts "$ENV{LUMILANG_PARTS}")
     foreach(part IN LISTS lumilang_parts)
-        if(NOT part MATCHES "^LUMILANG_(MINIMAL|SHAPES|SCENE3D|CONTROLS|TEXT_INPUT|IMAGES|DRAG|TIMED|EASE|FACES|THEME_DERIVE|SCROLL|LISTS|LOOK_SCALE|DIRECT_DISPLAY|GRID|DOC_LAYERS|SHEETS|COMPONENTS)=[01]$")
+        string(REGEX REPLACE "=[01]$" "" part_name "${part}")
+        if(part_name STREQUAL part OR NOT part_name IN_LIST lumilang_part_names)
             message(FATAL_ERROR "lumilang: LUMILANG_PARTS names '${part}', which is no flag of lumilang_parts.h set to 0 or 1")
         endif()
         target_compile_definitions(${COMPONENT_LIB} PRIVATE ${part})

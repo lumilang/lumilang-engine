@@ -42,3 +42,10 @@ set(LV_OBJECT_SOURCES "/src/(core/lv_(obj|group)[a-z_]*|misc/lv_style[a-z_]*)[.]
 get_target_property(lvgl_srcs ${lvgl_lib} SOURCES)
 list(FILTER lvgl_srcs EXCLUDE REGEX "${LV_OBJECT_SOURCES}")
 set_property(TARGET ${lvgl_lib} PROPERTY SOURCES ${lvgl_srcs})
+# The port also compiles with no log line kept (LOG_LOCAL_LEVEL 0), as a minimal image may be built: one object, never linked.
+idf_component_get_property(lumilang_lib lumilang COMPONENT_LIB)
+add_library(lumilang_port_silent OBJECT "${CMAKE_CURRENT_LIST_DIR}/../../ports/esp-idf/lumilang_port_esp.c")
+target_link_libraries(lumilang_port_silent PRIVATE $<TARGET_PROPERTY:${lumilang_lib},LINK_LIBRARIES>)
+target_include_directories(lumilang_port_silent PRIVATE $<TARGET_PROPERTY:${lumilang_lib},INCLUDE_DIRECTORIES>)
+target_compile_options(lumilang_port_silent PRIVATE $<TARGET_PROPERTY:${lumilang_lib},COMPILE_OPTIONS>)
+target_compile_definitions(lumilang_port_silent PRIVATE $<TARGET_PROPERTY:${lumilang_lib},COMPILE_DEFINITIONS> LOG_LOCAL_LEVEL=0)

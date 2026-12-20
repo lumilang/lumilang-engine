@@ -84,7 +84,8 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
 {
     static const char *const heads[] = { LOG_COLOR_E "E (%" PRIu32 ") ", LOG_COLOR_W "W (%" PRIu32 ") ",
                                          LOG_COLOR_I "I (%" PRIu32 ") ", LOG_COLOR_D "D (%" PRIu32 ") " };
-    if (!_ESP_LOG_ENABLED(level)) return;
+    /* Under ESP_LOG_NONE no line is kept, and heads[level - 1] would index before the table. */
+    if (LOG_LOCAL_LEVEL == ESP_LOG_NONE || !_ESP_LOG_ENABLED(level)) return;
     char line[LOG_FORMAT_BYTES];
     size_t used = (size_t) snprintf(line, sizeof line, heads[level - 1], esp_log_timestamp());
     const char *cursor = tag;
