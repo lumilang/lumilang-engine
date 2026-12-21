@@ -16,8 +16,8 @@
 #define SHADOW_REFUSED 1
 #endif
 
-/* A polygon's hull is cast only by a shapes `line` or `polygon`: an image without shapes leaves its rows out (UI-208). */
-#define SHADOW_POLYGONS LUMILANG_SHAPES
+/* A polygon's hull is cast only by a `line` or `polygon`: an image without lines leaves its rows out (UI-208). */
+#define SHADOW_POLYGONS LUMILANG_LINES
 
 /* What a node that states a shadow keeps: 10 B and one event record on a 32-bit target. */
 LUMILANG_UNPADDED_BEGIN

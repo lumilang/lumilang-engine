@@ -64,6 +64,7 @@
     "drag_threshold",
     "drag_ease",
     "scene3d",
+    "lines",
     "routes",
     "flows",
     "paths",
@@ -84,10 +85,6 @@
     "fill_grain",
     "fill_glow",
     "fill_pattern",
-    "routes",
-    "flows",
-    "paths",
-    "shape_text",
     "pictures",
     "image_transform",
     "shadow", "inline_values"

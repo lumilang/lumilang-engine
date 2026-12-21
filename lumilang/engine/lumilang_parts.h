@@ -6,19 +6,23 @@
 #define LUMILANG_MINIMAL 0
 #endif
 #ifndef LUMILANG_SHAPES
-#define LUMILANG_SHAPES !LUMILANG_MINIMAL       /* `shapes` groups, `line`, `polygon`, paths, flows, routes */
+#define LUMILANG_SHAPES !LUMILANG_MINIMAL       /* `shapes` groups of boxes and their repeats, and the parts below */
+#endif
+#ifndef LUMILANG_LINES
+/* a `line` or `polygon`, alone or in a shapes group, and what draws as one; 0: refused as kind:line, kind:polygon, part:lines */
+#define LUMILANG_LINES LUMILANG_SHAPES
 #endif
 #ifndef LUMILANG_SCENE3D
-#define LUMILANG_SCENE3D LUMILANG_SHAPES        /* a shapes group's 3D scene */
+#define LUMILANG_SCENE3D LUMILANG_LINES         /* a shapes group's 3D scene */
 #endif
 #ifndef LUMILANG_ROUTES
-#define LUMILANG_ROUTES LUMILANG_SHAPES         /* a line's `route`, laid around boxes; 0: refused as part:routes */
+#define LUMILANG_ROUTES LUMILANG_LINES          /* a line's `route`, laid around boxes; 0: refused as part:routes */
 #endif
 #ifndef LUMILANG_FLOWS
-#define LUMILANG_FLOWS LUMILANG_SHAPES          /* a line's `motion: {kind: flow}`, dots along it; 0: refused as part:flows */
+#define LUMILANG_FLOWS LUMILANG_LINES           /* a line's `motion: {kind: flow}`, dots along it; 0: refused as part:flows */
 #endif
 #ifndef LUMILANG_PATHS
-#define LUMILANG_PATHS LUMILANG_SHAPES          /* a `path` in a shapes group, drawn from its `d`; 0: refused as part:paths */
+#define LUMILANG_PATHS LUMILANG_LINES           /* a `path` in a shapes group, drawn from its `d`; 0: refused as part:paths */
 #endif
 #ifndef LUMILANG_SHAPE_TEXT
 #define LUMILANG_SHAPE_TEXT LUMILANG_SHAPES     /* a `label` in a shapes group; 0: refused as part:shape-text */
@@ -191,18 +195,18 @@
 #define FILL_PARTS_KEPT (LUMILANG_FILL_RADIAL && LUMILANG_FILL_GRAIN && LUMILANG_FILL_GLOW)
 /* Every kind of field and its pattern kept: no field names a part (input_parts_check(), tree_parts_kept()). */
 #define INPUT_PARTS_KEPT (LUMILANG_INPUT_SELECT && LUMILANG_INPUT_MULTISELECT && LUMILANG_INPUT_SEGMENTED && LUMILANG_INPUT_NUMBER && LUMILANG_INPUT_PATTERNS)
-#define SHAPE_PARTS_KEPT (LUMILANG_ROUTES && LUMILANG_FLOWS && LUMILANG_PATHS && LUMILANG_SHAPE_TEXT)
+#define SHAPE_PARTS_KEPT (LUMILANG_LINES && LUMILANG_ROUTES && LUMILANG_FLOWS && LUMILANG_PATHS && LUMILANG_SHAPE_TEXT)
 #if LUMILANG_LISTS && !LUMILANG_SCROLL
 #error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
 #endif
 #if (LUMILANG_FACE_ICON_24 || LUMILANG_FACE_ICON_FILL_24) && !LUMILANG_FACE_BODY_17
 #error "an icon face needs LUMILANG_FACE_BODY_17 1: its table falls back to hearth_body_17, which a word in `icon` draws"
 #endif
-#if LUMILANG_SCENE3D && !LUMILANG_SHAPES
-#error "LUMILANG_SCENE3D 1 needs LUMILANG_SHAPES 1: a scene is a shapes group"
+#if (LUMILANG_LINES || LUMILANG_SHAPE_TEXT) && !LUMILANG_SHAPES
+#error "LUMILANG_LINES and LUMILANG_SHAPE_TEXT need LUMILANG_SHAPES 1: each is a part of shapes"
 #endif
-#if (LUMILANG_ROUTES || LUMILANG_FLOWS || LUMILANG_PATHS || LUMILANG_SHAPE_TEXT) && !LUMILANG_SHAPES
-#error "LUMILANG_ROUTES, LUMILANG_FLOWS, LUMILANG_PATHS and LUMILANG_SHAPE_TEXT need LUMILANG_SHAPES 1: each is a part of shapes"
+#if (LUMILANG_SCENE3D || LUMILANG_ROUTES || LUMILANG_FLOWS || LUMILANG_PATHS) && !LUMILANG_LINES
+#error "LUMILANG_SCENE3D, LUMILANG_ROUTES, LUMILANG_FLOWS and LUMILANG_PATHS need LUMILANG_LINES 1: each draws as a line or polygon"
 #endif
 #if (LUMILANG_SCENE_TEXT || LUMILANG_SCENE_SHADOWS || LUMILANG_SCENE_LEADS || LUMILANG_SCENE_PRESS || LUMILANG_SCENE_TURN) && !LUMILANG_SCENE3D
 #error "LUMILANG_SCENE_TEXT, _SHADOWS, _LEADS, _PRESS and _TURN need LUMILANG_SCENE3D 1: each is a part of a 3D scene"
