@@ -764,7 +764,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
         *lay = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
         if (tree_scrolls_both(r)) lay->other = lay_was.other;
     }
-    int pkind = r->parent == TREE_NONE ? -1 : s_tree.n[r->parent].kind;
+    int pkind = r->parent == TREE_NONE ? -1 : tree_flow_kind(c, r->parent);
     r->flags &= (uint8_t) ~(TF_WRAP | TF_SCROLL_X | TF_SCROLL_Y | TF_SCROLL_LEFT_OUT);   /* a scroll a patch takes away takes its lane with it, as in a build */
     c->cls_valid = false;
     lumiv_t size[2];

@@ -468,6 +468,10 @@ static void tree_kind_sizes(tree_node_t *r, const lumiv_t size[2], int pkind)
 {
     if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(size[0], TS_FILL);
     if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(size[1], TS_FILL);
+    if (GROUPS_AS_BOXES && pkind == TK_SHAPES) {   /* a group's box: a side stated as none or as content is the group's (shape_side()) */
+        if (r->w_spec == TS_HUG) r->w_spec = TS_FILL;
+        if (r->h_spec == TS_HUG) r->h_spec = TS_FILL;
+    }
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
     if (r->kind == TK_TOGGLE) tree_toggle_sizes(r, size);   /* controls */
     if (r->kind == TK_INPUT) tree_field_sizes(r);   /* controls */
