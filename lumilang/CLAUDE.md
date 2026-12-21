@@ -200,7 +200,6 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_paint.py                  # UI-134; needs render_harness/build.py first; the fill kernel's golden, bands, ground and ink
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
-    python3 test_template_break.py         # UI-59; template runs against every repeat expanded (build.py --templates 0); builds both
     python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
     python3 test_picture_in_layer.py       # UI-173; a scaled box's picture enters LVGL's picture-into-ARGB8888 blender; needs render_harness/build.py first and gdb

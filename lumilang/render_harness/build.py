@@ -39,8 +39,7 @@ SUBPARTS_LEFT_OUT = ("INPUT_SELECT", "INPUT_MULTISELECT", "INPUT_SEGMENTED", "IN
 
 def part_variant(**parts):
     """The binary suffix and the -D flags of an image built with fewer parts: fewer fills (LUMILANG_FILL, UI-134), without
-    shadows (LUMILANG_SHADOW, UI-137), without `cache` (LUMILANG_CACHE, UI-94), without e-paper (LUMILANG_EPAPER, UI-96) without the elastic scroll option (LUMILANG_OVERSCROLL, UI-198) or with every
-    repeat expanded (LUMILANG_TEMPLATES, UI-59), or of the records-only build (LUMILANG_RECORDS, UI-157). Each part given is its own binary, render_harness-<part><n>, and the
+    shadows (LUMILANG_SHADOW, UI-137), without `cache` (LUMILANG_CACHE, UI-94), without e-paper (LUMILANG_EPAPER, UI-96) or without the elastic scroll option (LUMILANG_OVERSCROLL, UI-198), or of the records-only build (LUMILANG_RECORDS, UI-157). Each part given is its own binary, render_harness-<part><n>, and the
     engine's LUMILANG_<PART>=<n>."""
     given = {name: value for name, value in parts.items() if value is not None}
     return "".join(f"-{name}{value}" for name, value in given.items()), [f"-DLUMILANG_{name.upper()}={value}" for name, value in given.items()]
@@ -50,7 +49,7 @@ SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h
 
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
-         epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
+         epaper=None, records=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
          minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=()):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
@@ -68,7 +67,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows, the faces, ease, timed and math, but none of their own parts (UI-208)
         fill, shadow, cache, epaper = 2, 1, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
-                                             templates=templates, overscroll=overscroll, exact_motion=exact_motion)
+                                             overscroll=overscroll, exact_motion=exact_motion)
     if minimal:   # `keep`: the parts of lumilang_parts.h it keeps, each in the binary's name (render_harness-minimal-face_title_22)
         parts_suffix = "-minimal" + "".join("-" + part.lower() for part in keep)
         parts_flags = parts_flags + ["-DLUMILANG_MINIMAL=1"] + [f"-DLUMILANG_{part}=1" for part in keep]
@@ -181,9 +180,6 @@ if __name__ == "__main__":
                          "own; 0, the object build, is refused (lumilang.c)")
     ap.add_argument("--exact-motion", type=int, choices=(0, 1), default=None, dest="exact_motion",
                     help="build render_harness-exact_motion1, which draws moving edges as at rest, as a phone's wallpaper does (UI-205)")
-    ap.add_argument("--templates", type=int, choices=(0, 1), default=None,
-                    help="build render_harness-templates0, an image that expands every repeat of a shapes group (0), "
-                         "the oracle lumilang/test_template_break.py holds the template runs to")
     ap.add_argument("--trace", action="store_true",
                     help="build render_harness-trace, whose --probe also counts the keys the renderer reads")
     ap.add_argument("--no-pixel-meter", action="store_true",
@@ -213,7 +209,7 @@ if __name__ == "__main__":
     if unknown:
         ap.error(f"--keep names {' '.join(unknown)}, which lumilang/engine/lumilang_parts.h does not")
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
-                  epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
+                  epaper=a.epaper, records=a.records, label_check=a.label_check,
                   overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_icons=a.minimal_icons, minimal_shapes=a.minimal_shapes, minimal_boxes=a.minimal_boxes,
                   minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint,
                   scene_out=a.scene_out, keep=a.keep))

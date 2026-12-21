@@ -40,7 +40,7 @@ static size_t modelled_free(void)
 static const char *SMALL =
     "{\"lumilang\":1,\"root\":{\"type\":\"col\",\"children\":[{\"type\":\"label\",\"id\":\"before\",\"text\":\"before\"}]}}";
 
-/* A kilobyte of text that builds eight groups of 16 bound cells, each a template run: a cheap
+/* A kilobyte of text that builds eight groups of 16 bound cells, each a repeat: a cheap
  * parse and an expensive build, the incident's shape. */
 static const char *big_doc(void)
 {

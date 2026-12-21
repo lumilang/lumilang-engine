@@ -1581,24 +1581,6 @@ static const char *value_room_put(const char *s, unsigned *n)
     return t;
 }
 
-/* While a run's instances are read (run_tabulate()): `value`'s number for instance `index` from what its program leaves
- * once every name alike on the instances is folded in; false where it must be read. NULL outside one. */
-typedef struct run_values run_values_t;
-typedef bool run_value_fn(run_values_t *values, const ctx_t *context, lumiv_t value, int32_t index, float *number);
-static struct run_values_head { run_value_fn *read; } *s_run_values;   /* run_values_t's start (lumilang_shapes.inc) */
-
-/* An outermost read `out` of `value` in a run while s_run_values folds it, `reading` as value_read() leaves a number. */
-LUMIV_INLINE bool value_read_folded(const ctx_t *context, lumiv_t value, int32_t index, value_context_t *reading, value_result_t *out,
-                                 const bool *reads)
-{
-    if (!s_run_values || reads || s_value_depth || !s_run_values->read((run_values_t *) s_run_values, context, value, index, &out->number))
-        return false;
-    out->is_text = out->absent = 0;
-    reading->length = reading->missing = reading->cut = reading->pad = 0;
-    reading->decimals = -1;
-    return true;
-}
-
 /* `v`'s value read with `x`'s line, its keys through `lookup` reading `user` (`v`'s context and scope when NULL); false when it does not compile, logged at the 1st, 2nd, 4th, ..., `*out` the text as written, or when it is a param's
  * text past the bounds above, `*out` absent. `*reads`: it reads the state or the clock, so a patch reads it again. */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes, keys <= VALUE_KEYS; the compile is kept (expr_compiled); bounded: a program runs once */
@@ -1607,7 +1589,6 @@ static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, valu
 {
     static unsigned s_refused, s_unread;
     if (!c->in_repeat) lumis_counted(c->scopes, lumiv_scope(v), &i, &total);   /* read in a copy: its own numbers, UI-58 */
-    else if (value_read_folded(c, v, i, x, out, reads)) return true;   /* only a run's reads pay for the fold */
     if (!s_value_depth) s_parameter_reads = LUMIS_PARAMETER_READS;
     else if (s_value_depth > LUMIS_EXPR_DEPTH || !parameter_read_take()) {
         s_unread++;

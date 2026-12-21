@@ -1486,21 +1486,6 @@ static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colou
 #endif
 }
 
-/* The paints a shapes group's runs keep for their instances. */
-/* @cost O(runs x looks x colours) per group; runs <= 63, looks <= RUN_LOOKS; bounded: five colours a look, recolour() walks the theme's few tokens */
-static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
-{
-    bool moved = false;
-    for (uint8_t run = 0; run < group->run_count; run++) {
-        const shapes_run_t *table = &group_runs(group)[run];
-        shapes_look_t *looks = (table->varies & RV_PAINT) ? (shapes_look_t *) run_part(table, PART_LOOKS) : NULL;
-        for (uint8_t look = 0; looks && look < run_looks(table); look++)
-            moved |= recolour(colours, &looks[look].paint.bg) | recolour(colours, &looks[look].paint.ramp.to) | recolour(colours, &looks[look].paint.border)
-                   | recolour(colours, &looks[look].color) | recolour(colours, &looks[look].fill);
-    }
-    return moved;
-}
-
 /* A static shape's own colours, whichever kind it is. */
 /* @cost O(colours x tokens) per shape; bounded: five colours a shape, recolour() walks the theme's few tokens */
 static bool recolour_fixed(shape_st_t *shape, const recolour_t *colours)
@@ -1526,21 +1511,20 @@ static bool recolour_line(line_draw_t *ld, const recolour_t *r)
     return ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
 }
 
-/* What a shapes group paints from its own copy: its fixed and dynamic shapes, its outline and its runs' looks. */
-/* @cost O(shapes + runs x looks) per group; as recolour_fixed, recolour_dynamic and recolour_run_looks; bounded: recolour() walks the theme's few tokens */
+/* What a shapes group paints from its own copy: its fixed and dynamic shapes and its outline. */
+/* @cost O(shapes) per group; as recolour_fixed and recolour_dynamic; bounded: recolour() walks the theme's few tokens */
 static bool recolour_group(shapes_t *g, const recolour_t *r)
 {
     bool moved = false;
     for (uint16_t fixed = 0; g && fixed < g->n_st; fixed++) moved |= recolour_fixed(&g->st[fixed], r);
     for (uint16_t dynamic = 0; g && dynamic < g->n_dyn; dynamic++) moved |= recolour_dynamic(&g->dyn[dynamic], r);
     if (g) moved |= recolour(r, &g->outline);
-    if (g) moved |= recolour_run_looks(g, r);
     return moved;
 }
 
 /* What the records' hosts paint from their own copies: a group's shapes and
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
-/* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
+/* @cost O(trees x hosts x shapes) per retheme; as recolour_group, hosts <= TREE_MAX */
 /* @lv-obj-del DC1 recolour_tree: lv_obj_invalidate -> recolour_records */
 /* @lv-obj-del RT1 recolour_styles,recolour_tree: lv_obj_get_local_style_prop lv_obj_set_local_style_prop -> recolour_records */
 /* @lv-obj-del RT1 paint_recolour,recolour_tree: lv_obj_invalidate lv_obj_get_child_count lv_obj_get_child -> recolour_records */
@@ -1563,7 +1547,7 @@ static void recolour_records(const recolour_t *r)
 
 /* The retained document built again at this state, which draws the new theme (records keep no copy of each colour to
  * recolour, DEC-264); with none up, the live trees' hosts recoloured and the glass repainted for the ground. */
-/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x (shapes + runs x looks)) per retheme; as lumilang_refresh_now and recolour_records */
+/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x shapes) per retheme; as lumilang_refresh_now and recolour_records */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
