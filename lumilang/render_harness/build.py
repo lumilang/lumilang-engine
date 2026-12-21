@@ -51,7 +51,7 @@ SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, templates=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_shapes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=()):
+         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=()):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -61,7 +61,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    if minimal or minimal_shapes or minimal_icons or minimal_controls:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
+    if minimal or minimal_shapes or minimal_boxes or minimal_icons or minimal_controls:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
         fill, shadow, cache, epaper = 0, 0, 0, 0
     if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows, the faces, ease, timed and math, but none of their own parts (UI-208)
         fill, shadow, cache, epaper = 2, 1, 0, 0
@@ -76,6 +76,9 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     if minimal_shapes:   # and shapes kept without their own parts: routes, flows, paths, text in a group, 3D scenes (UI-208)
         parts_suffix, parts_flags = "-minimal-shapes", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_SHAPES=1"] + [
             f"-DLUMILANG_{part}=0" for part in ("SCENE3D", "ROUTES", "FLOWS", "PATHS", "SHAPE_TEXT")]
+    if minimal_boxes:   # and shapes kept as groups of boxes alone: no line or polygon, and so none of what draws as one (UI-208)
+        parts_suffix, parts_flags = "-minimal-boxes", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_SHAPES=1"] + [
+            f"-DLUMILANG_{part}=0" for part in ("LINES", "SHAPE_TEXT")]
     if minimal_controls:   # and the bar, the arc and a drag kept, but a slider, a toggle and a drag's own parts left out (UI-208)
         parts_suffix, parts_flags = "-minimal-controls", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_CONTROLS=1", "-DLUMILANG_DRAG=1"] + [
             f"-DLUMILANG_{part}=0" for part in ("SLIDER", "TOGGLE", "DRAG_POLAR", "DRAG_FLING", "DRAG_SPRING", "DRAG_THRESHOLD", "DRAG_EASE")]
@@ -188,6 +191,8 @@ if __name__ == "__main__":
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
     ap.add_argument("--minimal-shapes", action="store_true", dest="minimal_shapes",
                     help="build render_harness-minimal-shapes, the minimal engine with shapes but none of its own parts (UI-208)")
+    ap.add_argument("--minimal-boxes", action="store_true", dest="minimal_boxes",
+                    help="build render_harness-minimal-boxes, the minimal engine with shapes groups of boxes alone (UI-208)")
     ap.add_argument("--minimal-icons", action="store_true", dest="minimal_icons",
                     help="build render_harness-minimal-icons, the minimal engine with `image` and the grid but none of the image's own parts (UI-208)")
     ap.add_argument("--scene-out", action="store_true", dest="scene_out",
@@ -207,6 +212,6 @@ if __name__ == "__main__":
         ap.error(f"--keep names {' '.join(unknown)}, which lumilang/engine/lumilang_parts.h does not")
     sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
                   epaper=a.epaper, records=a.records, templates=a.templates, label_check=a.label_check,
-                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_icons=a.minimal_icons, minimal_shapes=a.minimal_shapes,
+                  overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_icons=a.minimal_icons, minimal_shapes=a.minimal_shapes, minimal_boxes=a.minimal_boxes,
                   minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint,
                   scene_out=a.scene_out, keep=a.keep))

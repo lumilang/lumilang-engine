@@ -20,15 +20,15 @@ _Static_assert(TREE_MAX == LUMILANG_RECORDS_MAX_NODES, "lumilang_max_nodes() sta
 #define TREE_LEAF __attribute__((noinline))   /* off tree_draw()'s frame, which recurses a record level each */
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
 #define LUMILANG_MAX_LAYERS 4          /* a document's layers up at once (SPEC.md section 11); one past is not built, logged */
-/* A kind its part leaves out (LUMILANG_SHAPES, LUMILANG_SLIDER, LUMILANG_BAR, LUMILANG_ARC, LUMILANG_TOGGLE, LUMILANG_TEXT_INPUT, LUMILANG_IMAGES at 0) is numbered past what tree_node_t.kind
+/* A kind its part leaves out (LUMILANG_SHAPES, LUMILANG_LINES, LUMILANG_SLIDER, LUMILANG_BAR, LUMILANG_ARC, LUMILANG_TOGGLE, LUMILANG_TEXT_INPUT, LUMILANG_IMAGES at 0) is numbered past what tree_node_t.kind
  * holds: no record is one, every test of it is false at compile time, and what only it reaches is not in the image. */
 #define KIND_LEFT_OUT 0x100
 #define KIND_NUMBER(part, number) ((part) ? (number) : KIND_LEFT_OUT + (number))
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE = KIND_NUMBER(LUMILANG_IMAGES, 6), TK_SLIDER = KIND_NUMBER(LUMILANG_SLIDER, 7),
-       TK_SHAPES = KIND_NUMBER(LUMILANG_SHAPES, 8), TK_BAR = KIND_NUMBER(LUMILANG_BAR, 9), TK_LINE = KIND_NUMBER(LUMILANG_SHAPES, 10),
-       TK_POLYGON = KIND_NUMBER(LUMILANG_SHAPES, 11), TK_ARC = KIND_NUMBER(LUMILANG_ARC, 12), TK_TOGGLE = KIND_NUMBER(LUMILANG_TOGGLE, 13),
+       TK_SHAPES = KIND_NUMBER(LUMILANG_SHAPES, 8), TK_BAR = KIND_NUMBER(LUMILANG_BAR, 9), TK_LINE = KIND_NUMBER(LUMILANG_LINES, 10),
+       TK_POLYGON = KIND_NUMBER(LUMILANG_LINES, 11), TK_ARC = KIND_NUMBER(LUMILANG_ARC, 12), TK_TOGGLE = KIND_NUMBER(LUMILANG_TOGGLE, 13),
        TK_INPUT = KIND_NUMBER(LUMILANG_TEXT_INPUT, 14), TK_REPEAT = 15 };   /* shapes: line, polygon, arc; controls: toggle, input; repeat: a `repeat` outside a group (lane C) */
-#define KINDS_LEFT_OUT (!(LUMILANG_IMAGES && LUMILANG_SLIDER && LUMILANG_BAR && LUMILANG_ARC && LUMILANG_TOGGLE && LUMILANG_SHAPES && LUMILANG_TEXT_INPUT))   /* some kind is left out */
+#define KINDS_LEFT_OUT (!(LUMILANG_IMAGES && LUMILANG_SLIDER && LUMILANG_BAR && LUMILANG_ARC && LUMILANG_TOGGLE && LUMILANG_SHAPES && LUMILANG_LINES && LUMILANG_TEXT_INPUT))   /* some kind is left out */
 #if KINDS_LEFT_OUT
 #define KIND_BIT(kind) ((unsigned) (kind) >> 8 ? 0u : 1u << ((kind) & 31))   /* a kind's bit in a set of kinds; a kind left out has none */
 #pragma GCC diagnostic ignored "-Wtype-limits"       /* a test of a kind left out is always false: that is the mechanism */

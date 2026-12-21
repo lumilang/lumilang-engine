@@ -127,8 +127,10 @@ static const struct { uint16_t type, reads; const char *name; } TREE_KIND[] = {
     [TK_TOGGLE] = { LUMIVV_TOGGLE, K_TOGGLE, "toggle" },
 #endif
 #if LUMILANG_SHAPES
-    [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes" }, [TK_LINE] = { LUMIVV_LINE, K_LINE, "line" },
-    [TK_POLYGON] = { LUMIVV_POLYGON, K_POLYGON, "polygon" },
+    [TK_SHAPES] = { LUMIVV_SHAPES, K_SHAPES, "shapes" },
+#endif
+#if LUMILANG_LINES
+    [TK_LINE] = { LUMIVV_LINE, K_LINE, "line" }, [TK_POLYGON] = { LUMIVV_POLYGON, K_POLYGON, "polygon" },
 #endif
 #if LUMILANG_TEXT_INPUT
     [TK_INPUT] = { LUMIVV_INPUT, K_INPUT, "input" },
