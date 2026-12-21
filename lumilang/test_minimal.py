@@ -517,7 +517,8 @@ def face_failures(full, minimal, titled, scratch):
 
 def face_object(source, defines, scratch):
     """The undefined symbols of `source` compiled for the host with `defines`, or None where it does not compile."""
-    spec = importlib.util.spec_from_file_location("host_harness", ROOT / "host" / "harness.py")
+    # the engine's own host build, also when the firmware runs this through its lumilang link
+    spec = importlib.util.spec_from_file_location("host_harness", Path(__file__).resolve().parent.parent / "host" / "harness.py")
     host = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(host)
     target = scratch / (source.stem + ".o")
