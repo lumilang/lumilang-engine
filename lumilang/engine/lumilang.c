@@ -2208,7 +2208,7 @@ lumilang_screen_t lumilang_screen(void)
 /* LUMILANG_CAPS_<macros>: the generated name for the macros this image defines, in lumilangcaps.py's sorted order. */
 #if LUMILANG_FILL >= 2
 #define CAPS_FILL _LUMILANG_FILL_FULL   /* @req UI-134 */
-#elif LUMILANG_FILL == 1
+#elif LUMILANG_FILL == 1 && LUMILANG_FILL_KEYS   /* without the keys a `gradient-to` ramp needs no cap */
 #define CAPS_FILL _LUMILANG_FILL_RAMP
 #else
 #define CAPS_FILL

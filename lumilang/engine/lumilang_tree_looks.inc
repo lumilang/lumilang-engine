@@ -475,7 +475,7 @@ _Static_assert(TREE_SEEN_AREAS <= TREE_SEEN_MAX, "tree_seen_less() makes its rec
 /* Whether a record's box paints: a fill key, a colour over LV_OPA_MIN or a border; its looks only fade them. */
 static bool tree_box_paints(const tree_node_t *record)
 {
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     if (record_get_paint(record) && tree_paint_of(record)->fill) return true;
 #endif
     return record_get_background_opacity(record) > LV_OPA_MIN || tree_border_width(record);

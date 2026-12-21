@@ -75,14 +75,18 @@
 #ifndef LUMILANG_INPUT_PATTERNS
 #define LUMILANG_INPUT_PATTERNS LUMILANG_TEXT_INPUT  /* a text field's `pattern`, checked before enter; 0: refused as part:input-patterns */
 #endif
+#ifndef LUMILANG_FILL_KEYS
+/* a class's fill keys (`gradient-shape`, `gradient-via`, `fill-dither`, `fill-*`), where LUMILANG_FILL builds fills (2 has only keys); 0: a `gradient-to` ramp is still drawn, a fill key refused as part:fill-keys */
+#define LUMILANG_FILL_KEYS (!LUMILANG_MINIMAL || LUMILANG_FILL >= 2)
+#endif
 #ifndef LUMILANG_FILL_RADIAL
-#define LUMILANG_FILL_RADIAL !LUMILANG_MINIMAL  /* a fill's `gradient-shape: radial`, where LUMILANG_FILL builds fills; 0: refused as part:fill-radial */
+#define LUMILANG_FILL_RADIAL !LUMILANG_MINIMAL  /* a fill's `gradient-shape: radial`; 0: refused as part:fill-radial */
 #endif
 #ifndef LUMILANG_FILL_GRAIN
 #define LUMILANG_FILL_GRAIN !LUMILANG_MINIMAL   /* a fill's `fill-grain`, specks of the far colour; 0: refused as part:fill-grain */
 #endif
 #ifndef LUMILANG_FILL_GLOW
-#define LUMILANG_FILL_GLOW !LUMILANG_MINIMAL    /* a fill's `fill-glow`, fading out from the box's middle; 0: refused as part:fill-glow */
+#define LUMILANG_FILL_GLOW !LUMILANG_MINIMAL    /* a fill's `fill-glow`, fading out from the box's middle, and a shapes light; 0: refused as part:fill-glow */
 #endif
 #ifndef LUMILANG_IMAGES
 #define LUMILANG_IMAGES !LUMILANG_MINIMAL       /* `image`: an icon by name at its own size, tinted */
@@ -191,8 +195,11 @@
 #if (LUMILANG_INPUT_SELECT || LUMILANG_INPUT_MULTISELECT || LUMILANG_INPUT_SEGMENTED || LUMILANG_INPUT_NUMBER || LUMILANG_INPUT_PATTERNS) && !LUMILANG_TEXT_INPUT
 #error "LUMILANG_INPUT_SELECT, _MULTISELECT, _SEGMENTED, _NUMBER and _PATTERNS need LUMILANG_TEXT_INPUT 1: each is a kind of field"
 #endif
+#if (LUMILANG_FILL_RADIAL || LUMILANG_FILL_GRAIN || LUMILANG_FILL_GLOW) && !LUMILANG_FILL_KEYS
+#error "LUMILANG_FILL_RADIAL, _GRAIN and _GLOW need LUMILANG_FILL_KEYS 1: each is a fill key"
+#endif
 /* Every part of a fill kept: no class names one (FILL_PART_LEFT_OUT(), tree_parts_kept()). */
-#define FILL_PARTS_KEPT (LUMILANG_FILL_RADIAL && LUMILANG_FILL_GRAIN && LUMILANG_FILL_GLOW)
+#define FILL_PARTS_KEPT (LUMILANG_FILL_KEYS && LUMILANG_FILL_RADIAL && LUMILANG_FILL_GRAIN && LUMILANG_FILL_GLOW)
 /* Every kind of field and its pattern kept: no field names a part (input_parts_check(), tree_parts_kept()). */
 #define INPUT_PARTS_KEPT (LUMILANG_INPUT_SELECT && LUMILANG_INPUT_MULTISELECT && LUMILANG_INPUT_SEGMENTED && LUMILANG_INPUT_NUMBER && LUMILANG_INPUT_PATTERNS)
 #define SHAPE_PARTS_KEPT (LUMILANG_LINES && LUMILANG_ROUTES && LUMILANG_FLOWS && LUMILANG_PATHS && LUMILANG_SHAPE_TEXT)

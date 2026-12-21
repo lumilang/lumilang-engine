@@ -525,7 +525,7 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
     if (r->kind > TK_SPACER || tree_scrolls(r) || (record_get_press_kind(r) & TREE_PLACEHOLDER) || tree_focus_ringed(at)
         || (s_tree.fades & TREE_SCALES) || tree_shadow_reach(at)) return 0;
     const tree_paint_t *keys = tree_paint_of(r);
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     if (keys && keys->fill) return 0;
 #endif
     if (keys && !grad_holds(keys->ramp.direction, was, now)) return 0;
@@ -731,7 +731,7 @@ static bool tree_keys_differ(const tree_node_t *r, const tree_node_t *was, const
 {
     if (tree_paint_differs(r, record_get_background(was), record_get_color(was), record_get_background_opacity(was), record_get_font(was), record_get_radius(was)) || record_get_paint(r) != record_get_paint(was)) return true;
     if (!record_get_paint(r)) return false;
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     if (s_tree.paint[record_get_paint(r) - 1].fill) return true;
 #endif
     return memcmp(&s_tree.paint[record_get_paint(r) - 1], keys_was, sizeof *keys_was) != 0;

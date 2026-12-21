@@ -1,6 +1,7 @@
 #pragma once
 /* A procedural fill's pixels: a colour as a function of the place inside the node's box and of the node's keys alone, in
  * 32-bit integers and LVGL-free, so a band, a clip stripe or a whole draw give the same pixels. @req UI-134 */
+#include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -38,6 +39,12 @@
 #ifndef PAINT_WITH_GLOW
 #define PAINT_WITH_GLOW 1      /* a glow's coverage, fading out from its place */
 #endif
+#ifndef PAINT_WITH_DITHER
+#define PAINT_WITH_DITHER 1    /* `fill-dither`: a ramp rounded by the ordered matrix */
+#endif
+#ifndef PAINT_WITH_VIA
+#define PAINT_WITH_VIA 1       /* a middle stop */
+#endif
 /* A field read where its kind is built, else 0, so the code behind it folds away (UI-208); the read itself where it is. */
 #if PAINT_WITH_GRAIN
 #define PAINT_GRAIN(grain) (grain)
@@ -55,6 +62,19 @@
 #define PAINT_NEEDS_TURN (PAINT_WITH_CONIC || PAINT_WITH_SPOKES)
 #define PAINT_NEEDS_TRACK (PAINT_WITH_LINES || PAINT_WITH_STREAKS || PAINT_WITH_RINGS || PAINT_WITH_SPOKES)
 #define PAINT_WITH_MARKS (PAINT_NEEDS_TRACK || PAINT_WITH_DOTS)
+#if PAINT_WITH_MARKS
+#define PAINT_MARK(recipe) ((recipe)->mark)
+#else
+#define PAINT_MARK(recipe) 0
+#endif
+#if PAINT_WITH_DITHER
+#define PAINT_DITHERED(recipe) ((recipe)->flags & PAINT_DITHER)
+#else
+#define PAINT_DITHERED(recipe) 0
+#endif
+#define PAINT_VIA(recipe) (PAINT_WITH_VIA && (recipe)->stops > 2)
+/* Rows whose colour moves along them other than a plain ramp across (paint_moving_row()); without, every such row is paint_linear_row()'s. */
+#define PAINT_MOVES (PAINT_WITH_GRAIN || PAINT_WITH_INKS || PAINT_WITH_RADIAL || PAINT_WITH_CONIC)
 
 enum { PAINT_RAMP_FLAT, PAINT_RAMP_LINEAR_X, PAINT_RAMP_LINEAR_Y, PAINT_RAMP_RADIAL, PAINT_RAMP_CONIC };
 enum { PAINT_MARK_NONE, PAINT_MARK_LINES, PAINT_MARK_GRID, PAINT_MARK_STREAKS, PAINT_MARK_RINGS, PAINT_MARK_SPOKES,
@@ -254,6 +274,9 @@ static void paint_frame_marks(paint_frame_t *frame, const paint_recipe_t *recipe
 static void paint_frame_rows(paint_frame_t *frame, const paint_recipe_t *recipe)
 {
     const bool plain = !(PAINT_WITH_INKS && (recipe->flags & PAINT_INKS));
+#if LUMILANG_TEST_COUNTERS   /* host builds: paint_row() and paint_phases() fold to rows of one colour or a ramp across */
+    assert(PAINT_MOVES || recipe->ramp <= PAINT_RAMP_LINEAR_Y);
+#endif
     frame->radial = NULL;
     frame->radial_n = 0;
     frame->radial_phase = -1;
@@ -270,17 +293,19 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
     frame->height = height;
     frame->ink = ink;
     frame->colour[0] = stop[0];
-    frame->colour[1] = recipe->stops > 2 ? stop[1] : stop[2];
+    frame->colour[1] = PAINT_VIA(recipe) ? stop[1] : stop[2];
     frame->colour[2] = stop[2];
     frame->place[0] = 0;
-    frame->place[1] = recipe->stops > 2 ? recipe->via_at * PAINT_PARAMETER_MAX / 100 : PAINT_PARAMETER_MAX;
+    frame->place[1] = PAINT_VIA(recipe) ? recipe->via_at * PAINT_PARAMETER_MAX / 100 : PAINT_PARAMETER_MAX;
     frame->place[2] = PAINT_PARAMETER_MAX;
     frame->inverse[0] = (4096 << 14) / frame->place[1];
-    frame->inverse[1] = recipe->stops > 2 ? (4096 << 14) / (PAINT_PARAMETER_MAX - frame->place[1]) : 0;
+    frame->inverse[1] = PAINT_VIA(recipe) ? (4096 << 14) / (PAINT_PARAMETER_MAX - frame->place[1]) : 0;
     frame->step_x = width > 1 ? (PAINT_PARAMETER_MAX << 12) / (width - 1) : 0;
     frame->step_y = recipe->ramp == PAINT_RAMP_LINEAR_Y && height > 1 ? (PAINT_PARAMETER_MAX << 12) / (height - 1) : 0;   /* 0: flat */
-    frame->reach = shorter > 2 ? shorter - 1 : 1;
-    frame->step_r = (PAINT_PARAMETER_MAX << 12) / frame->reach;
+    if (PAINT_WITH_RADIAL) {   /* read by the radial ramp alone */
+        frame->reach = shorter > 2 ? shorter - 1 : 1;
+        frame->step_r = (PAINT_PARAMETER_MAX << 12) / frame->reach;
+    }
 #if PAINT_WITH_MARKS
     paint_frame_marks(frame, recipe);
 #endif
@@ -308,7 +333,7 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
  * bits; past the middle stop's place the far segment, which two stops never reach (their place[1] is the maximum). */
 PAINT_PIXEL_PART void paint_ramp(const paint_frame_t *frame, int32_t parameter, int32_t *red, int32_t *green, int32_t *blue)
 {
-    int32_t segment = parameter > frame->place[1];
+    int32_t segment = PAINT_WITH_VIA && parameter > frame->place[1];   /* two stops: place[1] is the maximum, never passed */
     int32_t mix = ((parameter - frame->place[segment]) * frame->inverse[segment]) >> 14;   /* 0..4096 */
     mix = mix < 0 ? 0 : mix > 4096 ? 4096 : mix;
     *red = frame->base[segment][0] + (frame->gain[segment][0] * mix >> 4);
@@ -637,7 +662,7 @@ static __attribute__((noinline)) void paint_pixels(const paint_frame_t *frame, i
 {
     int32_t round_by[4];   /* the threshold's 1/32 steps of a level, centred, or a half undithered */
     for (int32_t phase = 0; phase < 4; phase++)
-        round_by[phase] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
+        round_by[phase] = PAINT_DITHERED(frame->recipe) ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
     int32_t red = 0, green = 0, blue = 0, held = -1;   /* the ramp's colour at parameter `held` */
     for (int32_t index = 0; index < length; index++) {
         int32_t shift = paint_noise(frame, noise[index]), by = round_by[(at + index) & 3];
@@ -697,17 +722,17 @@ static const uint16_t *paint_phases(paint_frame_t *frame, int32_t row, uint16_t 
 {
     const paint_recipe_t *recipe = frame->recipe;
     if (PAINT_GRAIN(recipe->grain)) return NULL;
-    if (!recipe->ramp && !recipe->mark) {   /* flat: every pixel is the near stop */
+    if (!recipe->ramp && !PAINT_MARK(recipe)) {   /* flat: every pixel is the near stop */
         one[0] = one[1] = one[2] = one[3] = frame->colour[0];
         return one;
     }
-    if (recipe->ramp == PAINT_RAMP_LINEAR_Y && !recipe->mark && !(recipe->flags & (PAINT_DITHER | PAINT_INKS))) {   /* a plain ramp down: one colour a row, no table */
+    if (recipe->ramp == PAINT_RAMP_LINEAR_Y && !PAINT_MARK(recipe) && !PAINT_DITHERED(recipe) && !(recipe->flags & PAINT_INKS)) {   /* a plain ramp down: one colour a row, no table */
         int32_t red, green, blue;
         paint_ramp(frame, paint_down_parameter(frame, row), &red, &green, &blue);
         one[0] = one[1] = one[2] = one[3] = paint_pack(red + 128, green + 128, blue + 128);
         return one;
     }
-    return frame->level_key == PAINT_LEVEL_OFF ? NULL : paint_level_table(frame, row);
+    return !(PAINT_WITH_DITHER || PAINT_WITH_MARKS) || frame->level_key == PAINT_LEVEL_OFF ? NULL : paint_level_table(frame, row);
 }
 
 /* `count` pixels from `from` to `out`, a word at a time where the addresses allow it: the destination is made whole first, then the source
@@ -839,7 +864,7 @@ static void paint_linear_row(const paint_frame_t *frame, int32_t column, int32_t
 {
     int32_t round_by[4], red = 0, green = 0, blue = 0, held = -1;
     for (int32_t phase = 0; phase < 4; phase++)
-        round_by[phase] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
+        round_by[phase] = PAINT_DITHERED(frame->recipe) ? PAINT_BAYER[(row & 3) * 4 + phase] * 16 + 8 : 128;
     for (int32_t index = 0; index < count; index++) {
         const int32_t parameter = ((column + index) * frame->step_x) >> 12;
         if (parameter != held) paint_ramp(frame, held = parameter, &red, &green, &blue);
@@ -855,7 +880,7 @@ static void paint_linear_row(const paint_frame_t *frame, int32_t column, int32_t
 static __attribute__((noinline, unused)) void paint_linear_rows(const paint_frame_t *frame, int32_t column, int32_t count, uint16_t *rows)
 {
     int32_t round_by[16], red = 0, green = 0, blue = 0, held = -1;
-    for (int32_t slot = 0; slot < 16; slot++) round_by[slot] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[slot] * 16 + 8 : 128;
+    for (int32_t slot = 0; slot < 16; slot++) round_by[slot] = PAINT_DITHERED(frame->recipe) ? PAINT_BAYER[slot] * 16 + 8 : 128;
     for (int32_t index = 0; index < count; index++) {
         const int32_t parameter = ((column + index) * frame->step_x) >> 12, phase = (column + index) & 3;
         if (parameter != held) paint_ramp(frame, held = parameter, &red, &green, &blue);
@@ -1040,7 +1065,7 @@ static __attribute__((noinline)) void paint_radial_phase(paint_frame_t *frame, i
 {
     int32_t round_by[4];
     for (int32_t column = 0; column < 4; column++)
-        round_by[column] = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
+        round_by[column] = PAINT_DITHERED(frame->recipe) ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
     uint16_t *four = frame->radial;
     for (int32_t index = 0; index < frame->radial_n; index++, four += 4) {
         int32_t red, green, blue;
@@ -1066,7 +1091,7 @@ static __attribute__((noinline)) void paint_radial_offsets(paint_frame_t *frame,
     const uint16_t *red_lut = tail + 128, *blue_lut = red_lut + PAINT_RADIAL_LUT_RB, *green_lut = blue_lut + PAINT_RADIAL_LUT_RB;
     const int16_t *far = (const int16_t *) frame->radial + 3 * (frame->radial_n - 1);
     for (int32_t column = 0; column < 4; column++) {
-        const int32_t by = frame->recipe->flags & PAINT_DITHER ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
+        const int32_t by = PAINT_DITHERED(frame->recipe) ? PAINT_BAYER[phase * 4 + column] * 16 + 8 : 128;
         for (int32_t level = 0; level < 32; level++) {
             const int32_t shift = paint_noise(frame, level), slot = level * 4 + column;
             first[slot] = (int16_t) (shift + by + (PAINT_RADIAL_BIAS << 8));
@@ -1310,10 +1335,10 @@ static void paint_row(paint_frame_t *frame, int32_t column, int32_t row, int32_t
     uint16_t one[4];
     const uint16_t *four = paint_phases(frame, row, one);
     if (four) paint_fill_phases(out, count, column, four);
-    else if (frame->level_key != PAINT_LEVEL_OFF && frame->grain_plane) paint_level_row(frame, column, row, count, out);
+    else if (PAINT_WITH_GRAIN && frame->level_key != PAINT_LEVEL_OFF && frame->grain_plane) paint_level_row(frame, column, row, count, out);
     else if (PAINT_WITH_RADIAL && frame->radial && column >= frame->radial_box[0] && column + count - 1 <= frame->radial_box[2] && row >= frame->radial_box[1]
              && row <= frame->radial_box[3]) paint_radial_row(frame, column, row, count, out);
-    else if (frame->linear_row) paint_linear_row(frame, column, row, count, out);
+    else if (frame->linear_row || !PAINT_MOVES) paint_linear_row(frame, column, row, count, out);
     else paint_moving_row(frame, column, row, count, out);
 #if PAINT_WITH_MARKS
     if (frame->recipe->mark) paint_mark_row(frame, column, row, count, out);

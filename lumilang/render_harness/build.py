@@ -63,6 +63,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     """
     if minimal or minimal_shapes or minimal_boxes or minimal_icons or minimal_controls:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
         fill, shadow, cache, epaper = 0, 0, 0, 0
+    if minimal_boxes:   # with ramps but no fill keys (LUMILANG_FILL_KEYS 0), as the Home Assistant cards build keeps them
+        fill = 1
     if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows, the faces, ease, timed and math, but none of their own parts (UI-208)
         fill, shadow, cache, epaper = 2, 1, 0, 0
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
@@ -192,7 +194,7 @@ if __name__ == "__main__":
     ap.add_argument("--minimal-shapes", action="store_true", dest="minimal_shapes",
                     help="build render_harness-minimal-shapes, the minimal engine with shapes but none of its own parts (UI-208)")
     ap.add_argument("--minimal-boxes", action="store_true", dest="minimal_boxes",
-                    help="build render_harness-minimal-boxes, the minimal engine with shapes groups of boxes alone (UI-208)")
+                    help="build render_harness-minimal-boxes, the minimal engine with shapes groups of boxes alone and ramps without the fill keys (UI-208)")
     ap.add_argument("--minimal-icons", action="store_true", dest="minimal_icons",
                     help="build render_harness-minimal-icons, the minimal engine with `image` and the grid but none of the image's own parts (UI-208)")
     ap.add_argument("--scene-out", action="store_true", dest="scene_out",

@@ -12,10 +12,19 @@
 #ifndef LUMILANG_FILL
 #define LUMILANG_FILL 2
 #endif
-/* A `box` in a `shapes` group whose class states `fill-glow` is a light this kernel draws; 0 draws it flat, named. */
+/* A `box` in a `shapes` group whose class states `fill-glow` is a light this kernel draws; 0 refuses it as part:fill-glow. */
 #if !defined(LUMILANG_LIGHTS) || !LUMILANG_FILL
 #undef LUMILANG_LIGHTS
-#define LUMILANG_LIGHTS (LUMILANG_FILL > 0)
+#define LUMILANG_LIGHTS (LUMILANG_FILL > 0 && LUMILANG_FILL_GLOW)   /* else a shapes light is refused as part:fill-glow (shape_read_class) */
+#endif
+#if LUMILANG_FILL >= 2 && !LUMILANG_FILL_KEYS
+#error "PANEL_FILL 2's conic ramp and patterns are fill keys: it needs LUMILANG_FILL_KEYS 1"
+#endif
+/* A class's fill keys read into a node's own paint_t (tree_paint_t's `fill`); else a fill is a `gradient-to` ramp alone (paint_ramp_make()). */
+#define FILL_KEYS_READ (LUMILANG_FILL && LUMILANG_FILL_KEYS)
+#if !LUMILANG_FILL_KEYS   /* a ramp is two stops, undithered */
+#define PAINT_WITH_DITHER 0
+#define PAINT_WITH_VIA 0
 #endif
 #if !LUMILANG_FILL_RADIAL
 #define PAINT_WITH_RADIAL 0
@@ -25,6 +34,9 @@
 #endif
 #if !LUMILANG_FILL_GLOW && !(LUMILANG_SHAPES && LUMILANG_LIGHTS)   /* a shapes light is a glow too */
 #define PAINT_WITH_GLOW 0
+#endif
+#if !LUMILANG_EPAPER   /* colour glass alone: lumilang_theme_inks_only() is false, so no fill is drawn in two inks */
+#define PAINT_WITH_INKS 0
 #endif
 #if LUMILANG_FILL < 2
 #define PAINT_WITH_CONIC 0
@@ -335,7 +347,7 @@ static void paint_row_native(paint_frame_t *frame, const rast_target_t *target, 
                              const lv_opa_t *cover, lv_opa_t opacity)
 {
     const paint_recipe_t *recipe = frame->recipe;
-    const bool flat = recipe->ramp == PAINT_RAMP_FLAT && !recipe->mark && !PAINT_GRAIN(recipe->grain) && !(recipe->flags & PAINT_INKS);
+    const bool flat = recipe->ramp == PAINT_RAMP_FLAT && !PAINT_MARK(recipe) && !PAINT_GRAIN(recipe->grain) && !(recipe->flags & PAINT_INKS);
     uint16_t *pixels = flat ? NULL : lv_malloc((size_t) count * sizeof *pixels);
     if (!flat && !pixels) return;
     if (pixels) paint_row(frame, x - box->x1, y - box->y1, count, pixels);
@@ -558,14 +570,14 @@ static void paint_row_direct(paint_frame_t *frame, const rast_target_t *target, 
         return;
     }
     uint16_t one[4];
-    const uint16_t *four = kept || frame->recipe->mark ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
+    const uint16_t *four = kept || PAINT_MARK(frame->recipe) ? NULL : paint_phases(frame, y - box->y1, one);   /* a mark goes over fresh pixels */
     if (four && paint_row_is_rounded(frame, cover, opacity, swap)) {
         paint_row_rounded(destination, four, x - box->x1, cover, count, opacity, x, y);
         return;
     }
     if (paint_vector_row(frame, box, y, x, count, destination, cover, opacity, whole, four)) return;   /* esp32s3: on the PIE unit */
     if (kept || four) {   /* the whole row is there already: kept, or four colours by column phase */
-        paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, frame->recipe->flags & PAINT_DITHER, x, y);
+        paint_blend(destination, kept ? kept : four, kept ? -1 : 3, kept ? 0 : x - box->x1, cover, count, opacity, swap, PAINT_DITHERED(frame->recipe), x, y);
         return;
     }
     paint_row_blended(frame, box, y, x, count, destination, cover, opacity, swap, whole);
@@ -608,7 +620,7 @@ static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, ra
         if (result == LV_DRAW_SW_MASK_RES_TRANSP) return false;
         if (result == LV_DRAW_SW_MASK_RES_CHANGED) *cover = clip->buf, paint_row_clear_ends(clip->buf, from, to, trim);
     }
-    if (glow_coverage) {
+    if (PAINT_WITH_GLOW && glow_coverage) {   /* the scratch's glow is read back after a call: the build's own answer folds it */
         const bool inks = PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS);
         paint_glow_row(frame, x - box->x1, y - box->y1, count, glow_coverage, from, to);
         for (int32_t index = *from; (*cover || inks) && index < *to; index++) {
@@ -629,13 +641,13 @@ static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t
 }
 
 /* Whether a row is the same on every fourth row: a ramp across with no grain or mark. */
-static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ramp == PAINT_RAMP_LINEAR_X && !PAINT_GRAIN(recipe->grain) && !recipe->mark; }
+static bool paint_row_repeats(const paint_recipe_t *recipe) { return recipe->ramp == PAINT_RAMP_LINEAR_X && !PAINT_GRAIN(recipe->grain) && !PAINT_MARK(recipe); }
 
 /* Whether a fill costs enough a pixel for the pixels it skips to pay (PROFILE: a flat or down ramp 1.6 to 1.9 Ir, the rest 10 to 105):
  * the cover walk's question (tree_draw_fill()) and the row trim's (paint_row_clear_ends()). */
 static inline __attribute__((always_inline)) bool paint_dear(const paint_recipe_t *recipe)
 {
-    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || recipe->mark || PAINT_GRAIN(recipe->grain) || PAINT_GLOW(recipe->light.glow);
+    return (recipe->ramp != PAINT_RAMP_FLAT && recipe->ramp != PAINT_RAMP_LINEAR_Y) || PAINT_MARK(recipe) || PAINT_GRAIN(recipe->grain) || PAINT_GLOW(recipe->light.glow);
 }
 
 /* Whether a draw's rows lose their clear ends (paint_row_clear_ends()): only a corner mask clears them, and only a dear fill pays for
@@ -699,7 +711,7 @@ static void paint_scratch_tables(paint_scratch_t *scratch, paint_frame_t *frame,
 /* @cost O(1) per draw */
 static inline bool paint_rows_vector(const paint_recipe_t *recipe, bool direct, bool covered, bool glow, int32_t full_count, lv_opa_t blend)
 {
-    return PAINT_BLEND_VECTOR && direct && covered && full_count >= PAINT_BLEND_VECTOR_MIN && (blend < LV_OPA_MAX || glow || (recipe->ramp | recipe->mark | PAINT_GRAIN(recipe->grain)));
+    return PAINT_BLEND_VECTOR && direct && covered && full_count >= PAINT_BLEND_VECTOR_MIN && (blend < LV_OPA_MAX || glow || (recipe->ramp | PAINT_MARK(recipe) | PAINT_GRAIN(recipe->grain)));
 }
 
 /* The rows the draw makes at once: the kept row(s) of a ramp across, or the row of a blended draw. */
@@ -816,7 +828,7 @@ static bool paint_ramp_exact(lv_layer_t *layer, const paint_t *paint, const lv_a
     if (opacity <= LV_OPA_MIN) return false;
     const paint_recipe_t *recipe = &paint->recipe;
     const bool linear = recipe->ramp == PAINT_RAMP_LINEAR_X || recipe->ramp == PAINT_RAMP_LINEAR_Y;
-    if (parts || !linear || recipe->stops != 2 || PAINT_GRAIN(recipe->grain) || recipe->mark || PAINT_GLOW(recipe->light.glow) || recipe->blur
+    if (parts || !linear || recipe->stops != 2 || PAINT_GRAIN(recipe->grain) || PAINT_MARK(recipe) || PAINT_GLOW(recipe->light.glow) || recipe->blur
         || (recipe->flags & PAINT_INKS) || lv_color_format_get_size(layer->color_format) < 3 || !lv_area_is_equal(box, ramp)) return false;
     lv_draw_rect_dsc_t rectangle;
     lv_draw_rect_dsc_init(&rectangle);
@@ -843,6 +855,7 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
 {
     lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
     if (opacity <= LV_OPA_MIN) return;
+    if (!LUMILANG_FILL_KEYS) parts = NULL;   /* only a node's fill (tree_draw_fill_seen()) is drawn in parts */
     rast_target_t target;
     rast_clip_t clip_storage;
     rast_clip_t *clip = line_fill_clip_build(&clip_storage, radius, box);
@@ -887,11 +900,13 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
 }
 #endif
 
+#if LUMILANG_FILL_KEYS
 /* @cost O(w x h) per draw; as paint_draw_in */
 static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius) { paint_draw_in(layer, paint, box, box, radius, NULL); }
 
 /* Whether the fill alone hides what is under it: opaque and no glow; its box's corners and reach are the caller's. */
 static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !PAINT_GLOW(paint->recipe.light.glow); }
+#endif
 
 /* ----------------------------------------------------- the node's keys --- */
 
@@ -909,6 +924,7 @@ static void paint_reset(paint_t *paint)
     paint->opacity = LV_OPA_COVER;
 }
 
+#if LUMILANG_FILL_KEYS
 /* A fill at its defaults; NULL with no memory. */
 static paint_t *paint_new(void)
 {
@@ -916,6 +932,7 @@ static paint_t *paint_new(void)
     if (paint) paint_reset(paint);
     return paint;
 }
+#endif
 
 /* A two-stop ramp of `from` to `to`, down or across, as LVGL's gradient drew it: banded, the rounding to the nearest level and no noise added. @req UI-170 */
 /* @cost O(1) per call */
@@ -977,7 +994,7 @@ static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t
     return number < low ? low : number > high ? high : number;
 }
 
-#if LUMILANG_FILL < 2
+#if LUMILANG_FILL < 2 && LUMILANG_FILL_KEYS
 /* A kind this image does not carry: the ramp or mark is left out and counted; lumilangcheck refuses it against the caps. */
 static void fill_left_out(ctx_t *context)
 {
@@ -989,6 +1006,8 @@ static void fill_left_out(ctx_t *context)
 /* A part of a fill this image leaves out, stated by a class: the build refuses it as part:<name> (UI-208). An image with
  * every part compiles the reads it did before the parts. */
 #define FILL_PART_LEFT_OUT(stated, name) ((void) ((stated) && (s_part_left_out = (name))))
+
+#if LUMILANG_FILL_KEYS   /* else a class stating a fill key is refused as part:fill-keys (tree_class_paints()) */
 
 /* A class's `fill-glow` and `fill-glow-at` over `light`, a node's or a shapes light's, held to their ranges (0 at: the
  * centre). Without lights a node's glow stays centred. */
@@ -1088,7 +1107,10 @@ static void apply_fill_marks(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)
 #else
     FILL_PART_LEFT_OUT(fill_number(patched_in(c, st, when, LUMIK_FILL_GRAIN), 0, 0, 20) > 0, "fill-grain");
 #endif
+#if PAINT_WITH_GRAIN || PAINT_WITH_MARKS
     recipe->seed = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_SEED), recipe->seed, 0, 255);
+#endif
+#if PAINT_WITH_MARKS   /* else no mark is drawn, so nothing reads how one is laid */
     recipe->level = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_LEVEL), recipe->level, 1, 99);
     recipe->alpha = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_ALPHA), recipe->alpha, 1, 100);
     recipe->jitter = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_JITTER), recipe->jitter, 0, 100);
@@ -1099,6 +1121,7 @@ static void apply_fill_marks(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)
         int32_t pitch = length_of(c, value, LUMIK_FILL_PITCH, "style", recipe->pitch);
         recipe->pitch = (uint8_t) (pitch < 2 ? 2 : pitch > 64 ? 64 : pitch);
     }
+#endif
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_PATTERN))) fill_mark_named(c, recipe, value);
 }
 
@@ -1119,6 +1142,8 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
         context->rep->ignored_props++;
     }
 }
+
+#endif
 
 #else   /* an image without fills: the keys are known and drawn as nothing, a ramp as the flat colour (ramp_drawn()) */
 typedef struct paint_s paint_t;
