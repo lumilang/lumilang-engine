@@ -344,7 +344,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 /* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
  * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER, in a grid a cell of its own (DEC-265 1). -1,
  * named: the records do not draw it. */
-/* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
+/* @cost O(kinds + rows + reasons x len + children x inner x keys) per node; as tree_node_kind, node_kind_known and tree_reason_once */
 static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
 {
     lumiv_t type = P(c, node, LUMIK_TYPE);
