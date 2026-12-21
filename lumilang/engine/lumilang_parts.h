@@ -97,6 +97,9 @@
 #ifndef LUMILANG_IMAGE_TRANSFORM
 #define LUMILANG_IMAGE_TRANSFORM LUMILANG_IMAGES   /* a picture its fit scales to its box, or a look turns or scales; 0: refused as part:image-transform */
 #endif
+#ifndef LUMILANG_IMAGE_FORMATS
+#define LUMILANG_IMAGE_FORMATS (LUMILANG_IMAGE_PICTURES && !LUMILANG_MINIMAL)   /* a picture in RGB565A8, I1, I2 or I4; 0: only RGB565 and A8, what a server sends */
+#endif
 #ifndef LUMILANG_DRAG
 #define LUMILANG_DRAG !LUMILANG_MINIMAL         /* `drag`: `x` and `y` parts, absolute or relative, snapped to `step` */
 #endif
@@ -221,6 +224,9 @@
 #define SCENE3D_PARTS_KEPT (LUMILANG_SCENE_TEXT && LUMILANG_SCENE_SHADOWS && LUMILANG_SCENE_LEADS && LUMILANG_SCENE_PRESS && LUMILANG_SCENE_TURN)   /* every part of a 3D scene kept: none refuses a document */
 #if (LUMILANG_IMAGE_PICTURES || LUMILANG_IMAGE_TRANSFORM) && !LUMILANG_IMAGES
 #error "LUMILANG_IMAGE_PICTURES and LUMILANG_IMAGE_TRANSFORM need LUMILANG_IMAGES 1: each is a part of `image`"
+#endif
+#if LUMILANG_IMAGE_FORMATS && !LUMILANG_IMAGE_PICTURES
+#error "LUMILANG_IMAGE_FORMATS needs LUMILANG_IMAGE_PICTURES 1: it widens the formats a picture may come in"
 #endif
 #if defined(LUMILANG_LV_NO_TRANSFORM) && LUMILANG_LV_NO_TRANSFORM && (LUMILANG_IMAGE_TRANSFORM || LUMILANG_LOOK_SCALE || LUMILANG_BAR || LUMILANG_SLIDER)
 #error "LUMILANG_LV_NO_TRANSFORM cuts LVGL's scaled and turned pictures, which a picture's transform and a look's scale draw through"

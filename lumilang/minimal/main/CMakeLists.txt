@@ -47,6 +47,11 @@ if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 " AND NOT fill_kept AND NOT minima
         endif()
     endforeach()
 endif()
+# @req UI-208. A picture in RGB565 or A8 alone (LUMILANG_IMAGE_FORMATS 0) and no layer with alpha: LVGL keeps no (premultiplied)
+# ARGB8888 arm, and lumilang_internal.h refuses a part that would need one.
+if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 " AND NOT fill_kept AND NOT minimal_parts MATCHES " LUMILANG_(LOOK_SCALE|IMAGE_FORMATS)=1 ")
+    target_compile_definitions(${lvgl_lib} PUBLIC LV_DRAW_SW_SUPPORT_ARGB8888=0 LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED=0)
+endif()
 if(minimal_parts MATCHES " LUMILANG_MINIMAL=1 " AND NOT minimal_parts MATCHES " LUMILANG_DIRECT_DISPLAY=1 ")
     list(APPEND minimal_guards BUF_COPY)
 endif()
