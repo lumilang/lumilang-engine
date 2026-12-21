@@ -34,9 +34,11 @@ scene's lying label, shadow, lead, press on its items and turn by name (part:sce
 full engine does.
 """
 import argparse
+import base64
 import importlib.util
 import re
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -279,6 +281,44 @@ def image_part_failures(full, icons, scratch):
             failures.append(f"{part}: the minimal engine with icons drew a document that needs a part it leaves out")
         elif f'"part:{named}"' not in drawn["icons"][1]:
             failures.append(f"{part}: the minimal engine with icons does not name part:{named}: {drawn['icons'][1].strip()[-200:]}")
+    return failures
+
+
+FORMAT_CODES = {"RGB565": 0x12, "RGB565A8": 0x14, "I4": 0x09}   # LVGL's colour formats
+
+
+def picture_data(cf, *planes):
+    """A 16 x 16 LVGL binary image in format `cf`, its left half one value and its right half another, as inline data."""
+    stride = 8 if cf == FORMAT_CODES["I4"] else 32
+    head = struct.pack("<BBHHHHH", 0x19, cf, 0, 16, 16, stride, 0)
+    return '{"data":"' + base64.b64encode(head + b"".join(planes)).decode() + '"}'
+
+
+RGB565_HALVES = (struct.pack("<H", 0xF800) * 8 + struct.pack("<H", 0x001F) * 8) * 16
+PICTURE_FORMATS = {   # inline pictures by format: RGB565 is what a server sends, the rest needs LUMILANG_IMAGE_FORMATS
+    "RGB565": picture_data(FORMAT_CODES["RGB565"], RGB565_HALVES),
+    "RGB565A8": picture_data(FORMAT_CODES["RGB565A8"], RGB565_HALVES, bytes([0] * 8 + [255] * 8) * 16),
+    "I4": picture_data(FORMAT_CODES["I4"], bytes((0, 0, 255, 255, 255, 0, 0, 255)) + bytes(56), bytes([0x00] * 4 + [0x11] * 4) * 16),
+}
+
+
+def picture_format_failures(full, pictured, scratch):
+    """The minimal engine with pictures and no LUMILANG_IMAGE_FORMATS: an RGB565 picture drawn as the full engine draws it,
+    one in RGB565A8 or I4 refused and logged, its placeholder drawn, which the full engine draws. @req UI-208"""
+    failures = []
+    for name, data in PICTURE_FORMATS.items():
+        refused = f"format {FORMAT_CODES[name]}: refused"   # image_decode()'s log line
+        document = scratch / f"format-{name}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"formats","root":{"type":"col","children":[{"type":"image","id":"picture","alt":"Halves","fit":"none","src":' + data + '}]}}')
+        drawn = {label: render(binary, document, STATE, scratch / f"format-{name}-{label}.png") for label, binary in (("full", full), ("pictured", pictured))}
+        same = not drawn["full"][0] and not drawn["pictured"][0] and \
+            (scratch / f"format-{name}-full.png").read_bytes() == (scratch / f"format-{name}-pictured.png").read_bytes()
+        if drawn["full"][0] or refused in drawn["full"][1]:
+            failures.append(f"formats: the full engine does not draw the {name} picture: {drawn['full'][1].strip()[-200:]}")
+        elif name == "RGB565" and not same:
+            failures.append(f"formats: the minimal engine with pictures draws an RGB565 picture other than the full engine: {drawn['pictured'][1].strip()[-200:]}")
+        elif name != "RGB565" and (same or refused not in drawn["pictured"][1]):
+            failures.append(f"formats: the minimal engine with pictures draws or does not log the {name} picture it leaves out")
     return failures
 
 
@@ -525,17 +565,19 @@ def face_failures(full, minimal, titled, scratch):
     return failures
 
 
-def face_object(source, defines, scratch):
-    """The undefined symbols of `source` compiled for the host with `defines`, or None where it does not compile."""
+def face_object(source, defines, scratch, syntax_only=False):
+    """The undefined symbols of `source` compiled for the host with `defines` (none when `syntax_only`), or None where it does not compile."""
     # the engine's own host build, also when the firmware runs this through its lumilang link
     spec = importlib.util.spec_from_file_location("host_harness", Path(__file__).resolve().parent.parent / "host" / "harness.py")
     host = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(host)
     target = scratch / (source.stem + ".o")
-    command = ["cc", "-c", host.OPT, "-std=gnu17", *(f"-I{path}" for path in host.ENGINE_INCS), *host.lv_flags(None),
-               *(f"-D{define}" for define in defines), str(source), "-o", str(target)]
+    command = ["cc", "-fsyntax-only" if syntax_only else "-c", host.OPT, "-std=gnu17", *(f"-I{path}" for path in host.ENGINE_INCS),
+               *host.lv_flags(None), *(f"-D{define}" for define in defines), str(source)] + ([] if syntax_only else ["-o", str(target)])
     if subprocess.run(command, capture_output=True).returncode:
         return None
+    if syntax_only:
+        return set()
     return set(subprocess.run(["nm", "-u", str(target)], capture_output=True, text=True, check=True).stdout.split())
 
 
@@ -563,6 +605,17 @@ def face_object_failures(scratch):
     return failures
 
 
+def argb_object_failures(scratch):
+    """An LVGL without (premultiplied) ARGB8888, as lumilang/minimal builds it for a picture in RGB565 or A8 alone, compiles
+    with the engine only where no part draws an indexed picture or a layer with alpha. @req UI-208"""
+    engine = ROOT / "lumilang" / "engine" / "lumilang.c"
+    lean = ["LUMILANG_MINIMAL=1", "LUMILANG_IMAGES=1", "LV_DRAW_SW_SUPPORT_ARGB8888=0", "LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED=0"]
+    cases = [("pictures in RGB565 and A8", lean, True), ("every picture format", lean + ["LUMILANG_IMAGE_FORMATS=1"], False),
+             ("a look's scale", lean + ["LUMILANG_LOOK_SCALE=1"], False), ("a bar", lean + ["LUMILANG_CONTROLS=1", "LUMILANG_BAR=1"], False)]
+    return [f"formats: the engine with {what} and an LVGL without ARGB8888 {'did not compile' if compiles else 'compiled'}"
+            for what, defines, compiles in cases if (face_object(engine, defines, scratch, syntax_only=True) is not None) != compiles]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pictures", help="a directory of PNGs the minimal program printed under QEMU")
@@ -571,7 +624,7 @@ def main():
         full, minimal, controls, inputs_paint, icons, scene_out = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
                                                        harness("minimal-icons"), harness("scene-out"))
         shapes, boxes = harness("minimal-shapes"), harness("minimal-boxes")
-        titled = harness("minimal", ["FACE_TITLE_22"])
+        titled, pictured = harness("minimal", ["FACE_TITLE_22"]), harness("minimal", ["IMAGES"])
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -585,16 +638,16 @@ def main():
         failures += direct_failures(full, minimal, scratch)
         failures += sheet_failures(full, minimal, scratch)
         failures += control_part_failures(full, controls, scratch)
-        failures += image_part_failures(full, icons, scratch)
+        failures += image_part_failures(full, icons, scratch) + picture_format_failures(full, pictured, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
         failures += shape_part_failures(full, shapes, scratch) + box_part_failures(full, boxes, scratch)
         failures += scene_failures(full, scene_out, scratch)
-        failures += face_failures(full, minimal, titled, scratch) + face_object_failures(scratch)
+        failures += face_failures(full, minimal, titled, scratch) + face_object_failures(scratch) + argb_object_failures(scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(SCENE_REFUSED)} scene parts refused, {len(SHAPE_PARTS)} parts of shapes refused, {len(LINES_REFUSED)} lines refused beside boxes, one face kept")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(PICTURE_FORMATS) - 1} picture formats refused, {len(SCENE_REFUSED)} scene parts refused, {len(SHAPE_PARTS)} parts of shapes refused, {len(LINES_REFUSED)} lines refused beside boxes, one face kept")
     return 1 if failures else 0
 
 

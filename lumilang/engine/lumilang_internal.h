@@ -99,6 +99,9 @@ FLOG_FUNCTION(D)
 #if ((defined(LUMILANG_LV_NO_TRANSFORM) && LUMILANG_LV_NO_TRANSFORM) || (defined(LUMILANG_LV_NO_IMAGE_BLEND) && LUMILANG_LV_NO_IMAGE_BLEND)) && LUMILANG_CACHE_PART
 #error "LUMILANG_LV_NO_TRANSFORM and LUMILANG_LV_NO_IMAGE_BLEND cut what the cache's copies and kept masks are drawn by"
 #endif
+#if LV_USE_DRAW_SW && !(LV_DRAW_SW_SUPPORT_ARGB8888 && LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED) && (LUMILANG_IMAGE_FORMATS || LUMILANG_LOOK_SCALE || LUMILANG_BAR || LUMILANG_SLIDER)
+#error "an LVGL without (premultiplied) ARGB8888 draws no indexed picture, decoded to it, and no layer with alpha: a look's scale, a bar's or a slider's fill"
+#endif
 
 /* The renderer's per-document memory, as malloc/calloc/realloc, where the
  * parser's goes (luminode_mem(): PSRAM where the board has it, else internal RAM)

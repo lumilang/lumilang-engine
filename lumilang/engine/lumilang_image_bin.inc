@@ -7,10 +7,12 @@
 
 #define IMAGE_HEADER 12        /* LVGL's binary header, and the 16 base64 characters of it */
 
-/* The manifest's `image_formats`, with their bits per pixel. */
+/* The manifest's `image_formats`, with their bits per pixel: without LUMILANG_IMAGE_FORMATS the two a server sends. */
 static const struct { uint8_t cf, bpp; } IMAGE_CF[] = {
-    { LV_COLOR_FORMAT_RGB565, 16 }, { LV_COLOR_FORMAT_RGB565A8, 16 }, { LV_COLOR_FORMAT_A8, 8 },
-    { LV_COLOR_FORMAT_I1, 1 }, { LV_COLOR_FORMAT_I2, 2 }, { LV_COLOR_FORMAT_I4, 4 },
+    { LV_COLOR_FORMAT_RGB565, 16 }, { LV_COLOR_FORMAT_A8, 8 },
+#if LUMILANG_IMAGE_FORMATS
+    { LV_COLOR_FORMAT_RGB565A8, 16 }, { LV_COLOR_FORMAT_I1, 1 }, { LV_COLOR_FORMAT_I2, 2 }, { LV_COLOR_FORMAT_I4, 4 },
+#endif
 };
 
 static uint16_t le16(const uint8_t *p) { return (uint16_t) (p[0] | p[1] << 8); }
@@ -37,7 +39,7 @@ static size_t image_bytes(const lv_image_header_t *h)
     if (!bpp || h->magic != LV_IMAGE_HEADER_MAGIC || h->flags || !h->w || !h->h
         || h->w > max_width || h->h > max_height || h->stride < (h->w * bpp + 7) / 8
         || (bpp == 16 && h->stride % 2)) return 0;   /* LVGL reads an odd stride's alpha plane past its end */
-    uint64_t bytes = (uint64_t) h->stride * h->h + (bpp < 8 ? 4u << bpp : 0);
-    if (h->cf == LV_COLOR_FORMAT_RGB565A8) bytes += (uint64_t) (h->stride / 2) * h->h;
+    uint64_t bytes = (uint64_t) h->stride * h->h + (LUMILANG_IMAGE_FORMATS && bpp < 8 ? 4u << bpp : 0);   /* an indexed format's palette */
+    if (LUMILANG_IMAGE_FORMATS && h->cf == LV_COLOR_FORMAT_RGB565A8) bytes += (uint64_t) (h->stride / 2) * h->h;
     return bytes < SIZE_MAX / 2 ? (size_t) bytes : 0;
 }
