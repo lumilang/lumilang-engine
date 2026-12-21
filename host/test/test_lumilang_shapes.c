@@ -1581,10 +1581,12 @@ static void boxes_then_resized(const char *doc, char *out, char *resized, size_t
     areas_listed(resized, cap, rect_draws(), rect_draw);
 }
 
+/* An instance's heap on this host: its 28 B record and its 2 B place in the draw order, each instance exactly that. */
+#define INSTANCE_BYTES (28 + 2)
+
 /* @req UI-59: a repeat of one box reading only its index draws what its instances written out draw, fresh and resized,
- * placed in even steps or not and some hidden; an instance placed in even steps holds no heap, one placed otherwise only
- * its place (4 B). */
-static void a_repeat_of_one_box_is_a_template(void)
+ * placed in even steps or not and some hidden; each instance is one record. */
+static void a_repeat_of_one_box_draws_written_out(void)
 {
     static const struct { const char *name, *run, *written; } cases[] = {
         { "4 boxes placed in even steps", DOTS("4", EVEN("i"), ""),
@@ -1608,12 +1610,12 @@ static void a_repeat_of_one_box_is_a_template(void)
         else passed();
     }
     long even = (built_bytes(DOTS("16", EVEN("i"), "")) - built_bytes(DOTS("4", EVEN("i"), ""))) / 12;
-    start("a box placed in even steps holds no heap an instance");
-    if (even > 0) broke("%ld B an instance", even);
+    start("a box placed in even steps holds one record an instance");
+    if (even != INSTANCE_BYTES) broke("%ld B an instance", even);
     else passed();
     long uneven = (built_bytes(DOTS("16", UNEVEN("i"), "")) - built_bytes(DOTS("4", UNEVEN("i"), ""))) / 12;
-    start("one placed by a cosine holds its place, 4 B an instance");
-    if (uneven > 4) broke("%ld B an instance", uneven);
+    start("one placed by a cosine holds one record an instance");
+    if (uneven != INSTANCE_BYTES) broke("%ld B an instance", uneven);
     else passed();
 }
 
@@ -1639,8 +1641,8 @@ static int boxes_drawn(const char *kids, int *ignored)
 
 #define BOX "{\"type\":\"box\",\"width\":2,\"height\":2,\"class\":\"c\"}"
 
-/* @req UI-59: a template counts against the 1024-shape cap as its instances written out, as lumilangcheck counts it. */
-static void templates_count_their_instances(void)
+/* @req UI-59: a repeat counts against the 1024-shape cap as its instances written out, as lumilangcheck counts it. */
+static void repeats_count_their_instances(void)
 {
     static char kids[4096];
     int ignored, drawn;
@@ -1882,9 +1884,9 @@ static void a_repeat_whose_points_read_is_a_record(void)
 #define WIDE(W) "{\"type\":\"box\",\"class\":\"c\",\"height\":8,\"at\":{\"x\":30,\"y\":30},\"width\":\"{" W "}\"}"
 #define TAG(Y) "{\"type\":\"label\",\"class\":\"c\",\"text\":\"{i < lvl ? 'on' : 'off'}\",\"at\":{\"x\":30,\"y\":\"{" Y "}\"}}"
 
-/* @req UI-59: a repeat whose `at`, `hidden` or `rotate` reads state or a bound value is one template, re-read when the
- * value moves: it draws what its instances written out draw and marks the areas they mark. */
-static void a_repeat_that_reads_is_a_template(void)
+/* @req UI-59: a repeat whose `at`, `hidden` or `rotate` reads state or a bound value is re-read when the value moves:
+ * it draws what its instances written out draw and marks the areas they mark. */
+static void a_repeat_that_reads_draws_written_out(void)
 {
     static const struct { const char *name, *run, *written, *state, *then[4]; } cases[] = {
         { "hidden by a bound value",
@@ -1956,7 +1958,7 @@ static void a_repeat_that_reads_is_a_template(void)
           BAR_DOC(WIDE("4 + 0 * 3") "," WIDE("4 + 1 * 3") "," WIDE("4 + 2 * 3") "," WIDE("4 + 3 * 3") "," WIDE("4 + 4 * 3")),
           "{\"lvl\":2}", { "{\"lvl\":5}" } },
     };
-    luminode_pack_points = true;   /* as the panel parses: a line's points are packed, which a template record needs */
+    luminode_pack_points = true;   /* as the panel parses: a line's points are packed, which a record needs */
     for (size_t index = 0; index < sizeof cases / sizeof cases[0]; index++) {
         static char run[4096], written[4096];
         int patches = 0;
@@ -1978,19 +1980,19 @@ static void a_repeat_instance_holds_little(void)
     luminode_pack_points = false;
     long hidden = (built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":16,\"children\":[" BAR("\"{10 + 5 * i}\"", "lvl <= i") "]}"))
                  - built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":4,\"children\":[" BAR("\"{10 + 5 * i}\"", "lvl <= i") "]}"))) / 12;
-    start("one hidden by a bound value holds a bit, 1 B at most, an instance");
-    if (hidden > 1) broke("%ld B an instance", hidden);
+    start("one hidden by a bound value holds one record an instance");
+    if (hidden != INSTANCE_BYTES) broke("%ld B an instance", hidden);
     else passed();
     luminode_pack_points = false;
     long sized = (built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":16,\"children\":[" WIDE("4 + i * 3") "]}"))
                  - built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":4,\"children\":[" WIDE("4 + i * 3") "]}"))) / 12;
-    start("one sized by its index holds its size and its place, 8 B at most, an instance");
-    if (sized > 8) broke("%ld B an instance", sized);
+    start("one sized by its index holds one record an instance");
+    if (sized != INSTANCE_BYTES) broke("%ld B an instance", sized);
     else passed();
     long tagged = (built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":16,\"children\":[" TAG("10 + i * 9") "]}"))
                   - built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":4,\"children\":[" TAG("10 + i * 9") "]}"))) / 12;
-    start("one label holds its place and its text's start, 8 B at most, an instance");
-    if (tagged > 8) broke("%ld B an instance", tagged);
+    start("one label holds one record and its text's start, 4 B, an instance");
+    if (tagged != INSTANCE_BYTES + 4) broke("%ld B an instance", tagged);
     else passed();
 }
 
@@ -2101,13 +2103,13 @@ int main(void)
     points_read_a_flat_repeats_as();
     points_of_the_index_alone_are_records();
     a_line_keeps_only_the_points_that_read();
-    templates_count_their_instances();
-    a_repeat_of_one_box_is_a_template();
+    repeats_count_their_instances();
+    a_repeat_of_one_box_draws_written_out();
     nested_caps_count_as_lumilangcheck();
     kept_points_draw_in_the_bands_they_reach();
     off_grid_points_are_kept_as_floats();
     a_repeat_whose_points_read_is_a_record();
-    a_repeat_that_reads_is_a_template();
+    a_repeat_that_reads_draws_written_out();
     a_repeat_instance_holds_little();
     a_replaced_scene_gives_back_its_group();
     printf("\nUI-59: %d check(s), %d failure(s)\n", checks, fails);
