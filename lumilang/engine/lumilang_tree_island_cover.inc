@@ -145,6 +145,68 @@ static int tree_kind(int type)
     return -1;
 }
 
+#if GROUPS_AS_BOXES
+/* shapes: a key a group's box states that draws as the group draws it; another (anchor, rotate, children, a min- or
+ * max- side, drag ...) the box layout reads its own way. */
+static bool tree_group_box_key(int key)
+{
+    return key == LUMIK_TYPE || key == LUMIK_ID || key == LUMIK_CLASS || key == LUMIK_STYLE || key == LUMIK_WIDTH || key == LUMIK_HEIGHT
+        || key == LUMIK_AT || key == LUMIK_HIDDEN || key == LUMIK_ON;
+}
+
+/* shapes: a side a group's box states that the box layout reads as the group does: px, mm, a whole percent up to 100,
+ * fill, content or a value. Not a written fraction of a percent, which the layout rounds and the group truncates, nor
+ * another (a percent past 100, a fraction of a px), which the group reads as its whole side and the layout as 0. */
+static bool tree_group_box_side(lumiv_t side)
+{
+    if (!lumiv_ok(side) || lumiv_type(side) == LUMIN_INT || lumiv_is_bound(side)) return true;
+    int word = lumiv_is_str(side) ? lumiv_vocab(side) : LUMIVV_FREE;
+    if (word == LUMIVV_PCT) return luminode_int(side.d, side.h) % 100 == 0;
+    return word == LUMIVV_FILL || word == LUMIVV_HUG || word == LUMIVV_MM;
+}
+
+/* shapes: a group's child a box draws as the group would: a box stating only tree_group_box_key()'s keys and sides of
+ * tree_group_box_side(), or (`nests`) a repeat of such boxes with no `as`. */
+/* @cost O(children x keys) per child; a repeat's children, one level */
+static bool tree_group_box(lumiv_t child, bool nests)
+{
+    int type = lumiv_vocab(lumiv_get(child, LUMIK_TYPE));
+    if (type == LUMIVV_REPEAT && nests && !lumiv_ok(lumiv_get(child, LUMIK_AS))) {
+        LUMIV_FOREACH(inner, lumiv_get(child, LUMIK_CHILDREN)) if (!tree_group_box(inner, false)) return false;
+        return true;
+    }
+    if (type != LUMIVV_BOX) return false;
+    LUMIV_FOREACH(member, child) if (!tree_group_box_key(lumiv_key(member))) return false;
+    return tree_group_box_side(lumiv_get(child, LUMIK_WIDTH)) && tree_group_box_side(lumiv_get(child, LUMIK_HEIGHT));
+}
+
+/* A node's kind by its type, as tree_kind(); a group of boxes alone is a box, its boxes records read under TK_SHAPES
+ * (tree_flow_kind()) and drawn as the group draws them. Not one with a `binding` or a `camera`, or one reading the
+ * clock, which only a group's own frames move, nor one stating a border, which the group draws its boxes over and the
+ * box layout insets them by. @req UI-208 */
+/* @cost O(kinds + nodes + len + classes) per node; as tree_kind, tree_group_box, subtree_reads_tick and tree_key */
+static int tree_node_kind(ctx_t *context, lumiv_t node, lumiv_t type)
+{
+    int vocabulary = lumiv_is_str(type) ? lumiv_vocab(type) : -1;
+    if (vocabulary != LUMIVV_SHAPES) return vocabulary < 0 ? -1 : tree_kind(vocabulary);
+    if (lumiv_ok(lumiv_get(node, LUMIK_BINDING)) || lumiv_ok(lumiv_get(node, LUMIK_CAMERA)) || subtree_reads_tick(context, node)) return -1;
+    if (lumiv_ok(tree_key(context, node, LUMIK_BORDER_WIDTH))) return -1;
+    LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) if (!tree_group_box(child, true)) return -1;
+    return TK_BOX;
+}
+#else
+#define tree_node_kind(context, node, type) (lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1)   /* as tree_kind() */
+#endif
+
+/* The kind record `at`'s children are read under: its own, or TK_SHAPES for a box that stands for a group (tree_node_kind()). */
+static int tree_flow_kind(const ctx_t *context, uint16_t at)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    if (!GROUPS_AS_BOXES || record->kind != TK_BOX) return record->kind;
+    lumiv_t type = lumiv_get(lumiv_at_scope(context->doc, record->node, record->scope), LUMIK_TYPE);
+    return lumiv_vocab(type) == LUMIVV_SHAPES ? TK_SHAPES : TK_BOX;
+}
+
 #define TCK(kind) KIND_BIT(kind)   // namecheck: ok TCK is this macro's name since before the parts
 #define TCK_DRAWN 0xFFu   /* box, row, col, spacer, label, button, image, slider */
 #define TCK_SHAPE (TCK(TK_LINE) | TCK(TK_POLYGON))   /* shapes: a line or a polygon the layout places */
@@ -335,7 +397,7 @@ static TREE_LEAF int tree_walk_own(ctx_t *c, lumiv_t node, uint8_t *marks)
     scope_read_in(c, node.s);
     c->cls_valid = false;
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
-    int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
+    int kind = tree_node_kind(c, node, type);
     if (kind < 0) return lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type)) ? TK_SPACER : -1;
     LUMIV_FOREACH(member, node) {
         tree_walk_key(c, member, kind, marks);

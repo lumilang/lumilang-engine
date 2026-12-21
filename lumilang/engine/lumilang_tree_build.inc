@@ -335,6 +335,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     uint16_t last = TREE_NONE;
     lumiv_t each = lumiv_get_out(node, LUMIK_EACH);
     if (lumiv_is_obj(each) && kind != TK_ARC) return tree_add_rows(c, at, node, each, 0, &last);   /* shapes: an arc's `each` is read by neither path */
+    if (GROUPS_AS_BOXES) kind = tree_flow_kind(c, at);   /* shapes: a group's boxes read as its shapes */
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
         if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
     return true;
@@ -347,7 +348,7 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
 {
     lumiv_t type = P(c, node, LUMIK_TYPE);
-    int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
+    int kind = tree_node_kind(c, node, type);
     (void) parent;
     if (kind >= 0) return kind;
     if (lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type))) {

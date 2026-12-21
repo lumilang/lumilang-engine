@@ -123,7 +123,15 @@ static bool tree_route_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     lumiv_t at = P(c, node, LUMIK_AT);
-    if (!lumiv_ok(at)) return true;
+    if (!lumiv_ok(at) && (!GROUPS_AS_BOXES || pkind != TK_SHAPES)) return true;
+    if (!lumiv_ok(at)) {   /* a group's box with no `at` is centred in it, as shape_at_box() places it */
+        tree_lay_t *lay = tree_lay_make(r);
+        if (!lay) return false;
+        _Static_assert(50u * AT_UNIT <= 0xFFFFu, "a centre packs into at_pos()'s 16 bits a coordinate");
+        lay->at = 50u * AT_UNIT << 16 | 50u * AT_UNIT;
+        lay->flags |= TL_AT;
+        return true;
+    }
     if (pkind == TK_ROW || pkind == TK_COL) {
         at_refused(c);
         return true;

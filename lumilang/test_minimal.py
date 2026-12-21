@@ -27,7 +27,9 @@ refuses a route, a flow, a path and a group's label by name (part:routes, part:f
 eighth keeps shapes as groups of boxes alone (--minimal-boxes): it draws boxes and their repeat as the full engine does, and
 refuses a line or polygon in a group or a repeat (part:lines), also when shown after the build, and alone (kind:line,
 kind:polygon); it has ramps without the fill keys, draws a `gradient-to` ramp across and down, rounded and on a group's box, as the
-full engine does, and refuses a fill key (part:fill-keys) and a shapes light (part:fill-glow). --pictures
+full engine does, and refuses a fill key (part:fill-keys) and a shapes light (part:fill-glow). The minimal engine keeping GROUP_BOXES
+draws a group of boxes and their repeat as boxes (no shapes part), as the full engine draws the group, and refuses a group holding a
+line or stating a `binding` or a border, or a box the box layout reads otherwise, as kind:shapes. --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state. The full engine with every part of a 3D scene out (--scene-out) refuses a
 scene's lying label, shadow, lead, press on its items and turn by name (part:scene-<x>), and draws a fixed scene as the
@@ -194,6 +196,42 @@ def box_part_failures(full, boxes, scratch):
                 failures.append(f"boxes: the minimal engine with groups of boxes draws boxes and their repeat other than the full engine: {drawn['boxes'][1].strip()[-200:]}")
         elif reason not in drawn["boxes"][1]:   # shown later: the log line names it, as the records' reasons do at a build
             failures.append(f"boxes: the minimal engine with groups of boxes does not name {reason} for the {part} document: {drawn['boxes'][1].strip()[-200:]}")
+    return failures
+
+
+GROUP_BOXES = ('{"type":"box","id":"plus","width":"10mm","height":"10mm","on":{"tap":{"set":{"count":"{count + 1}"}}}},{"type":"shapes","id":"dots",'
+               '"width":"40mm","height":"20mm","children":[{"type":"box","width":"10%","class":"dusk"},{"type":"repeat","count":4,"children":'
+               '[{"type":"box","class":["dusk","{i < count ? \'lit\' : \'\'}"],"width":"8%","height":"{(i + count - 2) * 15 * 1%}","at":{"x":"{i * 20 + 30}","y":50}}]}]}')
+GROUPS_REFUSED = {   # a group the minimal engine does not draw as boxes: a line, a `binding`, a border, a box key or side the box layout reads its own way
+    "line": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","children":[{"type":"box","width":"50%"},{"type":"line","points":[[0,0],[10,10]]}]}',
+    "binding": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","binding":{"x":{"$":"count"}},"children":[{"type":"box","width":"50%","at":["{x}",50]}]}',
+    "border": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","style":{"border-width":3},"children":[{"type":"box","width":"50%","at":[0,0]}]}',
+    "min-height": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","children":[{"type":"box","width":"10%","height":"10%","min-height":"60%"}]}',
+    "side past 100 %": '{"type":"shapes","id":"group","width":"20mm","height":"20mm","children":[{"type":"box","width":"30%","height":"140%"}]}',
+}
+
+
+def group_box_failures(full, plain, minimal, scratch):
+    """The minimal engine keeping GROUP_BOXES (no shapes part) draws a group of boxes and their repeat as the full engine does, sized and
+    placed as the group places them, at rest and after a tap that picks a class and grows a box; it refuses a group
+    holding a line, stating a `binding` or a border, or a box stating a min- side or a percent past 100, as kind:shapes, and the plain minimal engine refuses every group so."""
+    failures = []
+    document = scratch / "group-boxes.lumi.json"
+    document.write_text('{"lumilang":1,"id":"dots","classes":{"dusk":{"background-color":"#406080"},"lit":{"background-color":"#e0a020",'
+                        '"border-radius":"1mm"}},"root":{"type":"col","children":[' + GROUP_BOXES + ']}}')
+    for label, extra in (("rest", ()), ("tapped", ("--tap", "plus@100", "--tick", "300"))):
+        drawn = [render(binary, document, STATE, scratch / f"group-{label}-{name}.png", *extra) for name, binary in (("full", full), ("minimal", minimal))]
+        if drawn[0][0] or drawn[1][0] or (scratch / f"group-{label}-full.png").read_bytes() != (scratch / f"group-{label}-minimal.png").read_bytes():
+            failures.append(f"groups: the minimal engine draws a group of boxes {label} other than the full engine: {drawn[1][1].strip()[-200:]}")
+    refused = render(plain, document, STATE, scratch / "group-plain.png")
+    if not refused[0] or '"kind:shapes"' not in refused[1]:
+        failures.append(f"groups: the minimal engine without GROUP_BOXES does not refuse a group of boxes as kind:shapes: {refused[1].strip()[-200:]}")
+    for part, nodes in GROUPS_REFUSED.items():
+        document = scratch / f"group-{part}.lumi.json"
+        document.write_text('{"lumilang":1,"id":"group","root":{"type":"col","children":[' + nodes + ']}}')
+        drawn = [render(binary, document, STATE, scratch / f"group-{part}.png") for binary in (full, minimal)]
+        if drawn[0][0] or not drawn[1][0] or '"kind:shapes"' not in drawn[1][1]:
+            failures.append(f"groups: a group with a {part} is not drawn by the full engine and refused as kind:shapes by the minimal one: {drawn[1][1].strip()[-200:]}")
     return failures
 
 
@@ -624,7 +662,7 @@ def main():
         full, minimal, controls, inputs_paint, icons, scene_out = (harness(), harness("minimal"), harness("minimal-controls"), harness("minimal-inputs-paint"),
                                                        harness("minimal-icons"), harness("scene-out"))
         shapes, boxes = harness("minimal-shapes"), harness("minimal-boxes")
-        titled, pictured = harness("minimal", ["FACE_TITLE_22"]), harness("minimal", ["IMAGES"])
+        titled, pictured, group_boxes = harness("minimal", ["FACE_TITLE_22"]), harness("minimal", ["IMAGES"]), harness("minimal", ["GROUP_BOXES"])
     except Refused as refusal:
         print(f"test_minimal: {refusal}", file=sys.stderr)
         return 2
@@ -641,13 +679,14 @@ def main():
         failures += image_part_failures(full, icons, scratch) + picture_format_failures(full, pictured, scratch)
         failures += subpart_failures(full, inputs_paint, scratch)
         failures += shape_part_failures(full, shapes, scratch) + box_part_failures(full, boxes, scratch)
+        failures += group_box_failures(full, minimal, group_boxes, scratch)
         failures += scene_failures(full, scene_out, scratch)
         failures += face_failures(full, minimal, titled, scratch) + face_object_failures(scratch) + argb_object_failures(scratch)
         for picture in sorted(Path(arguments.pictures).glob("*.png")) if arguments.pictures else []:
             failures += picture_failures(full, picture, scratch)
     for failure in failures:
         print(f"test_minimal: {failure}")
-    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(PICTURE_FORMATS) - 1} picture formats refused, {len(SCENE_REFUSED)} scene parts refused, {len(SHAPE_PARTS)} parts of shapes refused, {len(LINES_REFUSED)} lines refused beside boxes, one face kept")
+    print(f"test_minimal: {len(failures)} failure(s)" if failures else f"test_minimal: ok: 3 pictures equal, {len(REFUSED) + len(REFUSED_BESIDE_ROOT)} parts, a host's layer and a theme refused, a scale drawn unscaled, a direct display refused, keys refused, {len(CONTROL_PARTS)} controls and parts of a drag refused, {len(SUBPARTS)} parts of text input, fills and shadows refused, {len(LATE)} also when met after the build, and the rest drawn, {len(IMAGE_PARTS)} documents of the parts of `image` refused and icons drawn, {len(PICTURE_FORMATS) - 1} picture formats refused, {len(SCENE_REFUSED)} scene parts refused, {len(SHAPE_PARTS)} parts of shapes refused, {len(LINES_REFUSED)} lines refused beside boxes, a group of boxes drawn without shapes and {len(GROUPS_REFUSED)} groups refused, one face kept")
     return 1 if failures else 0
 
 

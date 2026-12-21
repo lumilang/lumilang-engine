@@ -6,7 +6,10 @@
 #define LUMILANG_MINIMAL 0
 #endif
 #ifndef LUMILANG_SHAPES
-#define LUMILANG_SHAPES !LUMILANG_MINIMAL       /* `shapes` groups of boxes and their repeats, and the parts below */
+#define LUMILANG_SHAPES !LUMILANG_MINIMAL       /* `shapes` groups and the parts below */
+#endif
+#ifndef LUMILANG_GROUP_BOXES
+#define LUMILANG_GROUP_BOXES !LUMILANG_MINIMAL  /* with LUMILANG_SHAPES 0, a group of boxes alone drawn as boxes (tree_node_kind()); 0: kind:shapes */
 #endif
 #ifndef LUMILANG_LINES
 /* a `line` or `polygon`, alone or in a shapes group, and what draws as one; 0: refused as kind:line, kind:polygon, part:lines */
@@ -206,6 +209,8 @@
 /* Every kind of field and its pattern kept: no field names a part (input_parts_check(), tree_parts_kept()). */
 #define INPUT_PARTS_KEPT (LUMILANG_INPUT_SELECT && LUMILANG_INPUT_MULTISELECT && LUMILANG_INPUT_SEGMENTED && LUMILANG_INPUT_NUMBER && LUMILANG_INPUT_PATTERNS)
 #define SHAPE_PARTS_KEPT (LUMILANG_LINES && LUMILANG_ROUTES && LUMILANG_FLOWS && LUMILANG_PATHS && LUMILANG_SHAPE_TEXT)
+/* A group of boxes alone is box records read under TK_SHAPES (tree_node_kind()): only without the shapes part. */
+#define GROUPS_AS_BOXES (LUMILANG_GROUP_BOXES && !LUMILANG_SHAPES)
 #if LUMILANG_LISTS && !LUMILANG_SCROLL
 #error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
 #endif
