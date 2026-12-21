@@ -28,7 +28,7 @@ static const char *tree_field_shown(uint16_t at)
 /* The opacity the record's fill covers what is under it with: its fill's, else its own `background-opacity`. */
 static lv_opa_t tree_fill_opacity(const tree_node_t *record)
 {
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill) return paint->fill->opacity;
 #endif
@@ -41,7 +41,7 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
 {
     if (tree_fill_opacity(record) < LV_OPA_80) return false;
     *near_stop = *far_stop = record_get_background(record);
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill && paint->fill->recipe.stops > 1) *far_stop = paint->fill->stop[2];
 #endif
@@ -417,7 +417,7 @@ static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *reco
 {
     if (!tree_fill_ends(ground, &row->ground, &row->ground_far)) return false;
     const tree_paint_t *keys = tree_paint_of(ground);
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     if (keys && keys->fill) {   /* a fill's ends are its own stops, as tree_fill_ends() gives them; the record's `bg` is the colour under it */
         row->ground = keys->fill->stop[0];
         row->ground_far = keys->fill->recipe.stops > 1 ? keys->fill->stop[2] : keys->fill->stop[0];

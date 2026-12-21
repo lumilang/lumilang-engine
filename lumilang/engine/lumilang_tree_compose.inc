@@ -107,7 +107,7 @@ static bool tree_copy_plain(const tree_node_t *above, const lv_area_t *box)
 static bool tree_copy_paints(uint16_t at)
 {
     const tree_node_t *record = &s_tree.n[at];
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     const tree_paint_t *paint = tree_paint_of(record);
     if (paint && paint->fill) return true;
 #endif

@@ -1093,6 +1093,8 @@ indicator, a polygon's fill or a `shapes` group's children, which keep their own
 `fill-dither`, `fill-grain`) or 2 (also `conic` and every `fill-pattern`); an esp32c3 builds 1, every other chip 2. The
 announce's `caps` say so, as `fill_ramp` and `fill-pattern`, and lumilangcheck refuses a class that wants more than the panel's
 `features` list. An image that is handed one anyway leaves the kind out, draws the ramp it can, and counts it in the report.
+A build at 1 without the fill keys (`LUMILANG_FILL_KEYS` 0, UI-208) draws a plain `gradient-to` ramp alone, announces no
+`fill_ramp`, and refuses a class stating a key above as `part:fill-keys`.
 
 ### A node may cast a soft shadow or glow
 

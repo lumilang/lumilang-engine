@@ -395,11 +395,8 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
     apply_gradient_read(c, st, when, &p->ramp);
 #if LUMILANG_LIGHTS
     apply_fill_glow(c, st, when, &p->light);
-#elif LUMILANG_FILL
-    if (lumiv_ok(patched_in(c, st, when, LUMIK_FILL_GLOW))) {
-        LUMILOG(W, 193, "fill: no lights in this image; a shapes box draws flat");
-        c->rep->ignored_props++;
-    }
+#elif LUMILANG_FILL   /* a light needs fill-glow's part: refused as part:fill-glow, as a node's glow is */
+    FILL_PART_LEFT_OUT(fill_number(patched_in(c, st, when, LUMIK_FILL_GLOW), 0, 0, 100) > 0, "fill-glow");
 #endif
 }
 

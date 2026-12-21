@@ -163,7 +163,7 @@ static __attribute__((noinline)) void tree_draw_ramp(lv_layer_t *layer, const tr
     paint->bg_opa = LV_OPA_TRANSP;
 }
 
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
 /* A record's dear `fill` in the rectangles of the clip that later opaque records leave visible (tree_seen()): the kernel draws them under one
  * set-up; a ramp across keeps rows laid from its clip's left, so each rectangle is a draw of its own. False: all of it is hidden. */
 /* @cost O(w x h + nodes x depth) per draw; as paint_draw_in and tree_seen; bounded: at most TREE_SEEN_MAX rectangles are drawn */
@@ -206,7 +206,7 @@ static TREE_LEAF void tree_draw_fill(lv_layer_t *layer, const tree_node_t *recor
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
     const tree_paint_t *keys = tree_paint_of(record);
-#if LUMILANG_FILL
+#if FILL_KEYS_READ
     if (keys && keys->fill) {   /* the fill's own opacity under the node's, mixed once: a second mix by a whole 255 drops a level */
         lv_opa_t opacity_was = layer->opa;
         layer->opa = tlook_layer_opa(layer, record);

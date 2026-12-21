@@ -26,7 +26,8 @@ A seventh build keeps shapes without its own parts (--minimal-shapes): it draws 
 refuses a route, a flow, a path and a group's label by name (part:routes, part:flows, part:paths, part:shape-text). An
 eighth keeps shapes as groups of boxes alone (--minimal-boxes): it draws boxes and their repeat as the full engine does, and
 refuses a line or polygon in a group or a repeat (part:lines), also when shown after the build, and alone (kind:line,
-kind:polygon). --pictures
+kind:polygon); it has ramps without the fill keys, draws a `gradient-to` ramp across and down, rounded and on a group's box, as the
+full engine does, and refuses a fill key (part:fill-keys) and a shapes light (part:fill-glow). --pictures
 holds each PNG of DIR (the screen the minimal program printed under QEMU after its tap, as the measuring tool saves it)
 to the full engine's render of that state. The full engine with every part of a 3D scene out (--scene-out) refuses a
 scene's lying label, shadow, lead, press on its items and turn by name (part:scene-<x>), and draws a fixed scene as the
@@ -161,18 +162,27 @@ LINES_REFUSED = {   # what the minimal engine with groups of boxes alone refuses
                     '"hidden":"{count < 10}","width":"20mm","height":"20mm","children":[{"type":"polygon","points":[[0,0],[10,0],[0,10]]}]}', "part:lines"),
     "line": ('{"type":"line","id":"stroke","points":[[0,0],[10,10]]}', "kind:line"),
     "polygon": ('{"type":"polygon","id":"wedge","points":[[0,0],[100,0],[50,100]]}', "kind:polygon"),
+    "fill key": ('{"type":"box","id":"dusk","class":"via","width":"20mm","height":"8mm"}', "part:fill-keys"),
+    "shapes light": ('{"type":"shapes","id":"lamp","width":"20mm","height":"20mm","children":[{"type":"box","class":"lamp","at":[0,0],"width":60,"height":60}]}',
+                     "part:fill-glow"),
 }
 BOXES_KEPT = ('{"type":"shapes","id":"bars","width":"40mm","height":"20mm","children":[{"type":"box","at":[0,0],"width":30,"height":20,'
-              '"class":"dusk"},{"type":"repeat","count":4,"children":[{"type":"box","at":["{i * 24}",30],"width":20,"height":"{10 + i * 6}"}]}]}')
+              '"class":"dusk"},{"type":"box","at":[40,0],"width":60,"height":20,"class":"ramp"},'
+              '{"type":"repeat","count":4,"children":[{"type":"box","at":["{i * 24}",30],"width":20,"height":"{10 + i * 6}"}]}]},'
+              '{"type":"box","id":"warm","class":"ramp","width":"fill","height":"8mm"},{"type":"box","id":"fall","class":"down","width":"20mm","height":"12mm"}')
+BOX_CLASSES = ('{"dusk":{"background-color":"#406080"},"ramp":{"background-color":"#ffa757","gradient-to":"#dbe8ff","border-radius":"1mm"},'
+               '"down":{"background-color":"accent","gradient-to":"surface","gradient-direction":"to-bottom","border-radius":"2mm","background-opacity":70},'
+               '"via":{"background-color":"accent","gradient-via":"surface-2","gradient-to":"surface"},"lamp":{"background-color":"accent","fill-glow":60}}')
 
 
 def box_part_failures(full, boxes, scratch):
-    """The minimal engine with groups of boxes alone: boxes and their repeat drawn as the full engine draws them, and a
-    line or polygon refused by name, in a group or a repeat, shown after the build, and alone, which the full engine draws."""
+    """The minimal engine with groups of boxes alone and ramps without the fill keys: boxes, their repeat and `gradient-to` ramps drawn
+    as the full engine draws them, and a line or polygon refused by name, in a group or a repeat, shown after the build, and alone, a fill
+    key and a shapes light by their part, which the full engine draws."""
     failures = []
     for part, (nodes, reason) in dict(LINES_REFUSED, kept=(BOXES_KEPT, None)).items():
         document = scratch / f"box-{part.replace(' ', '-')}.lumi.json"
-        document.write_text('{"lumilang":1,"id":"boxes","classes":{"dusk":{"background-color":"#406080"}},"root":{"type":"col","children":[' + nodes + ']}}')
+        document.write_text('{"lumilang":1,"id":"boxes","classes":' + BOX_CLASSES + ',"root":{"type":"col","children":[' + nodes + ']}}')
         tap = ("--tap", "plus@100", "--tick", "300") if "later" in part else ()
         drawn = {label: render(binary, document, STATE, scratch / f"box-{label}.png", *tap) for label, binary in (("full", full), ("boxes", boxes))}
         if drawn["full"][0]:
