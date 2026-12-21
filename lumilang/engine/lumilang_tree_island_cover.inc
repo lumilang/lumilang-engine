@@ -184,7 +184,7 @@ static bool tree_group_box(lumiv_t child, bool nests)
  * (tree_flow_kind()) and drawn as the group draws them. Not one with a `binding` or a `camera`, or one reading the
  * clock, which only a group's own frames move, nor one stating a border, which the group draws its boxes over and the
  * box layout insets them by. @req UI-208 */
-/* @cost O(kinds + nodes + len + classes) per node; as tree_kind, tree_group_box, subtree_reads_tick and tree_key */
+/* @cost O(kinds + nodes + len + classes + children x inner x keys) per node; as tree_kind, subtree_reads_tick, tree_key, and tree_group_box on each child */
 static int tree_node_kind(ctx_t *context, lumiv_t node, lumiv_t type)
 {
     int vocabulary = lumiv_is_str(type) ? lumiv_vocab(type) : -1;
@@ -390,7 +390,7 @@ static uint8_t tree_walk_mark(lumiv_t member, int kind)
 
 /* Node `node`'s own keys, in its instance's scope: its kind, -1 for none of the table's, TK_SPACER for
  * build_placeholder()'s card, whose keys no record reads. `*marks`: what they mark the document for. */
-/* @cost O(keys x keys + classes x keys) per node; as tree_walk_key and tree_walk_paints */
+/* @cost O(keys x keys + classes x keys + children x inner x keys) per node; as tree_walk_key, tree_walk_paints and tree_node_kind */
 static TREE_LEAF int tree_walk_own(ctx_t *c, lumiv_t node, uint8_t *marks)
 {
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
