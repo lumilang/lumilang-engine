@@ -186,14 +186,14 @@ static TREE_LEAF bool tree_draw_fill_seen(lv_layer_t *layer, const tree_node_t *
 }
 #endif
 
-/* A box with no radius, border or ramp: its colour straight into the band, as tree_box_paint() would have LVGL fill it;
+/* A box with no border or ramp: its colour straight into the band, as tree_box_paint() would have LVGL fill it;
  * false: that path draws it. */
 /* @cost O(depth x tracks + w x h) per call; as tlook_fade and box_fill_direct */
 static bool tree_draw_fill_plain(lv_layer_t *layer, const tree_node_t *record, const tree_paint_t *keys, const lv_area_t *box, int32_t edge, tree_recolor_t recolor)
 {
-    if (edge || record_get_radius(record) || (keys && keys->ramp.direction != LV_GRAD_DIR_NONE)) return false;
+    if (edge || (keys && keys->ramp.direction != LV_GRAD_DIR_NONE)) return false;
     lv_opa_t opacity = tlook_fade(record, record_get_background_opacity(record));
-    return opacity <= LV_OPA_MIN || box_fill_direct(layer, tree_recolored(record_get_background(record), recolor), opacity, box);
+    return opacity <= LV_OPA_MIN || box_fill_direct(layer, tree_recolored(record_get_background(record), recolor), opacity, box, record_get_radius(record));
 }
 
 /* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
@@ -468,9 +468,7 @@ static bool tree_fill_hides(const tree_node_t *r, const lv_area_t *clip)
     tree_area(r, &box);
     int32_t grow = tlook_grow_of(r), radius = record_get_radius(r);
     lv_area_increase(&box, grow, grow);
-    bool corner = (clip->x1 == box.x1 || clip->x2 == box.x2) && (clip->y1 == box.y1 || clip->y2 == box.y2);
-    if (corner && radius > 0 && box.x2 > box.x1 && box.y2 > box.y1) return false;   /* the corner pixel lies outside any rounding, as lv_area_is_in() finds */
-    return lv_area_is_in(clip, &box, radius);
+    return area_in_rounded(clip, &box, radius);
 }
 
 /* Whether record `r` holds an opaque colour or a paint block: a fill that may hide what lies under it. */
@@ -568,8 +566,54 @@ LUMIV_INLINE uint16_t tree_hider(const lv_area_t *clip)
     return tree_hider_walk(at >= s_tree.count || at < s_tree.fill_from ? 0 : at, clip);
 }
 
-/* The entered tree into `layer`, in the document's order: from `hider` on, a record under the root that hides all of
- * `clip` (tree_hider(); TREE_NONE: the root), and what lies beside it after it and beside each of its ancestors after
+#if LUMILANG_SHAPES
+/* Among record `at`, its siblings after it and what they hold, the group drawn last with a shape that hides all of `clip`
+ * (shapes_hiding()), its record into `*hider` and the shape's place into s_tree_hiding: as tree_hider_walk(), reached whole through
+ * records that draw nothing over it, here down the tree. */
+/* @cost O(nodes x tracks + shapes) per call; nodes = the records holding `clip`, as tree_keeps_hider, tree_hider_faded and shapes_hiding */
+static void tree_shape_hider_in(uint16_t at, const lv_area_t *clip, uint16_t *hider)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].next) {
+        const tree_node_t *record = &s_tree.n[at];
+        if (record->kind != TK_SHAPES && record->first == TREE_NONE) continue;   /* no group, nor one in it */
+        if (!tree_reaches_whole(record, clip) || (record->bound & TREE_UNBUILT) || !tree_keeps_hider(record, at, clip)) continue;
+        lv_area_t box;
+        tree_area(record, &box);
+        if (record_get_radius(record) && !area_in_rounded(clip, &box, record_get_radius(record))) continue;   /* a `clip` cuts what it holds there */
+        const shapes_t *group = record->kind == TK_SHAPES ? tree_group_of(at) : NULL;
+        int32_t shape = group && !s_tree_scene.owns(group) && !tree_hider_faded(at) ? shapes_hiding(group, clip) : -1;
+        if (shape >= 0) {
+            *hider = at;
+            s_tree_hiding.record = at;
+            s_tree_hiding.shape = (uint16_t) shape;
+        }
+        if (record->first != TREE_NONE) tree_shape_hider_in(record->first, clip, hider);
+    }
+}
+
+/* tree_hider()'s record for `clip`, or a group drawn after it whose shape hides `clip` as well: looked for in what
+ * tree_draw_all() would draw from `hider` on. */
+/* @cost O(nodes x tracks + shapes) per area; as tree_shape_hider_in; bounded: the climb and the walks count each record once */
+static uint16_t tree_shape_hider(const lv_area_t *clip, uint16_t hider)
+{
+    s_tree_hiding.record = TREE_NONE;
+    uint16_t host = s_tree.count ? s_tree_kinds.count : 0;
+    while (host && !(s_tree_kinds.host[host - 1u].kind == TK_SHAPES && s_tree_kinds.host[host - 1u].group->hides)) host--;
+    if (!host) return hider;   /* no group with a shape that hides */
+    uint16_t found = hider;
+    for (uint16_t at = hider == TREE_NONE ? 0 : hider, sibling = at;;) {
+        tree_shape_hider_in(sibling, clip, &found);
+        if (!at) return found;
+        at = s_tree.n[at].parent;
+        sibling = s_tree.n[at].next;
+    }
+}
+#else
+static uint16_t tree_shape_hider(const lv_area_t *clip, uint16_t hider) { (void) clip; return hider; }
+#endif
+
+/* The entered tree into `layer`, in the document's order: from `hider` on, a record under the root or a layer that hides all of
+ * `clip` (tree_refr_area(); TREE_NONE: the root), and what lies beside it after it and beside each of its ancestors after
  * them, then each layer that is up over the root. None of the hider's ancestors draws over it, and each holds `clip`. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as tree_draw; bounded: the loops climb the hider's ancestors (depth <= LUMILANG_MAX_DEPTH) and walk what lies beside them and at most LUMILANG_MAX_LAYERS scrims, all counted in nodes */
 static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, uint16_t hider)
@@ -578,8 +622,8 @@ static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip, ui
     for (uint16_t sibling = at;;) {
         for (; sibling != TREE_NONE; sibling = s_tree.n[sibling].next)
             if (tree_shown(&s_tree.n[sibling])) tree_draw(layer, c, sibling, clip, (tree_recolor_t) { 0 });
-        if (!at) break;   /* the layers were beside the root */
         at = s_tree.n[at].parent;
+        if (at == TREE_NONE) break;   /* the root, or a layer's scrim: the layers over it were beside it */
         sibling = s_tree.n[at].next;
     }
     tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */

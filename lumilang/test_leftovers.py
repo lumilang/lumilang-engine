@@ -39,6 +39,11 @@ def screen(name, *children):
     return {"lumilang": 1, "id": name, "root": {"type": "box", "width": "fill", "height": "fill", "children": list(children)}}
 
 
+def arches(count):
+    """An outline of `count` equal arches, each two curves and two sloped feet."""
+    return " ".join(f"M{x} 950C{x} -250 {x + 500} -250 {x + 500} 950L{x + 485} 980C{x + 485} -220 {x + 15} -220 {x + 15} 980Z" for x in range(10, 10 + 14 * count, 14))
+
+
 # One small document a fault, and its states: what a repaint once missed.
 FAULTS = {
     "path-changes-size": (screen("path-changes-size", shapes(
@@ -52,6 +57,53 @@ FAULTS = {
         {"type": "polygon", "style": WHITE, "points": ROOF, "rotate": "{on * 90}"}, hidden="{on == 0}")), [{"on": 1}, {"on": 0}]),
     "page-of-shapes-hides": (screen("page-of-shapes-hides", {"type": "box", "width": "80%", "height": "80%", "children": [
         shapes({"type": "polygon", "style": WHITE, "points": ROOF}, hidden="{page != 3}"), shapes(), shapes()]}), [{"page": 3}, {"page": 2}]),
+    "rich-path": (screen("rich-path", shapes({"type": "path", "style": WHITE, "view": [0, 0, 1000, 1000], "d": arches(16)}),   # its curves alone fill the edges one draw cuts, its feet pass them
+        {"type": "box", "width": "12%", "height": "9%", "at": ["{x}", "{y}"], "style": {"background-color": "#4060FF"}}),
+        [{"x": 30, "y": 91}, {"x": 14, "y": 91}, {"x": 60, "y": 90}, {"x": 82, "y": 92}, {"x": 45, "y": 45}]),
+    "group-moves-in-a-box": (screen("group-moves-in-a-box", {"type": "box", "width": "50%", "height": "60%", "at": {   # its line reaches past the group
+        "x": {"expr": "x", "ease": {"timing-function": "linear", "duration": 400}}, "y": "{y}"}, "children": [
+            shapes({"type": "line", "style": {"color": "#FFFFFF", "stroke-width": "2mm"}, "points": [[0, 10], [100, 90]]},
+                   {"type": "box", "style": {"background-color": "#30C060", "border-radius": 400}, "width": "30%", "height": "30%", "at": [80, 20]}, overflow="8mm")]}),
+        [{"x": 30, "y": 40}, {"x": 60, "y": 40}, {"x": 60, "y": 55}, {"x": 31, "y": 56}]),
+    "shape-hides-what-lies-under": (screen("shape-hides-what-lies-under", shapes(   # a dot moves over a disc over a roof: the roof shows as soon as the disc is not whole
+        {"type": "polygon", "style": WHITE, "points": ROOF},
+        {"type": "box", "style": {"background-color": "#C03020", "border-radius": 400}, "width": "{wide}%", "height": "80%", "at": [50, 45], "hidden": "{gone == 1}"},
+        {"type": "box", "style": {"background-color": "#A06020", "border-radius": 400, "shadow-blur": "1mm", "shadow-y": 3},   # a shadow: kept in the full form
+         "width": "40%", "height": "40%", "at": [50, 30], "hidden": "{gone > 0}"},
+        {"type": "box", "style": {"background-color": "#30C060", "border-radius": 400}, "width": "9%", "height": "9%", "at": ["{x}", 30]}),
+        {"type": "box", "width": "20%", "height": "20%", "at": ["{x}", 70], "style": {"background-color": "#4060FF", "border-radius": 40}, "hidden": "{gone == 2}"}),
+        [{"x": 50, "wide": 80, "gone": 0}, {"x": 20, "wide": 80, "gone": 0}, {"x": 50, "wide": 80, "gone": 1}, {"x": 54, "wide": 80, "gone": 1}, {"x": 40, "wide": 30, "gone": 2}]),
+    "only-a-box-hides": (screen("only-a-box-hides", shapes(   # a dot moves on the roof beside a stroke and between two letters, inside what bounds them
+        {"type": "polygon", "style": WHITE, "points": ROOF},
+        {"type": "line", "style": {"background-color": "#C03020", "stroke-width": "2mm"}, "points": [[2, 2], [98, 98]]},
+        {"type": "label", "text": "I            I", "style": {"color": "#C03020", "font": "display"}, "at": [60, 29]},
+        {"type": "box", "style": {"background-color": "#30C060", "border-radius": 400}, "width": "2%", "height": "2%", "at": ["{x}", 31]})),
+        [{"x": 45}, {"x": 60}, {"x": 61}, {"x": 80}, {"x": 20}]),
+    "hider-under-a-fading-box": (screen("hider-under-a-fading-box", shapes({"type": "polygon", "style": WHITE, "points": ROOF}),
+        {"type": "box", "width": "90%", "height": "90%", "at": [50, 50], "style": {"opacity": 100, "while": [{"state": "{dim == 1}", "opacity": 40, "duration": 300}]}, "children": [
+            shapes({"type": "box", "style": {"background-color": "#C03020"}, "width": "100%", "height": "100%", "at": [50, 50]},
+                   {"type": "box", "style": {"background-color": "#30C060", "border-radius": 400}, "width": "9%", "height": "9%", "at": ["{x}", 30]})]}),
+        [{"dim": 0, "x": 30}, {"dim": 0, "x": 33}, {"dim": 1, "x": 33}, {"dim": 1, "x": 60}, {"dim": 0, "x": 62}]),
+    "popup-of-shapes": ({**screen("popup-of-shapes"), "layers": [{"id": "sheet", "anchor": "center", "dismiss": "none", "hidden": "{x > 90}", "root": {"type": "col", "width": "100%", "children": [   # a shape of a layer hides what moves over it
+        shapes({"type": "polygon", "style": WHITE, "points": ROOF}, {"type": "box", "style": {"background-color": "#C03020"}},
+               {"type": "box", "style": {"background-color": "#30C060", "border-radius": 400}, "width": "9%", "height": "9%", "at": ["{x}", 30]}, height="30mm")]}}]},
+        [{"x": 30}, {"x": 33}, {"x": 60}]),
+    "box-cuts-what-it-holds": (screen("box-cuts-what-it-holds", {"type": "box", "width": "50%", "height": "50%", "at": ["{x}", "{y}"], "children": [   # it paints nothing; what it cuts moves with it, against it or not at all
+        {"type": "box", "width": "120%", "height": "30%", "at": [50, 20], "style": {"background-color": "#C03020"}},
+        {"type": "box", "width": "120%", "height": "30%", "at": ["{150 - 2 * x}", 60], "style": {"background-color": "#30C060"}},
+        {"type": "box", "width": "60%", "height": "20%", "at": [100, 90], "children": [{"type": "box", "style": {"background-color": "#4060FF"}, "width": "100%", "height": "100%"}]}]}),
+        [{"x": 40, "y": 40}, {"x": 43, "y": 40}, {"x": 43, "y": 44}, {"x": 60, "y": 60}]),
+    "scaled-box-in-a-box": (screen("scaled-box-in-a-box", {"type": "box", "width": "40%", "height": "40%", "at": ["{x}", 50], "children": [
+        {"type": "box", "width": "50%", "height": "50%", "at": [50, 50], "style": {"background-color": "#C03020", "while": [{"state": "{on == 1}", "scale": 120}]}}]}),
+        [{"x": 40, "on": 1}, {"x": 60, "on": 1}, {"x": 42, "on": 1}]),
+    "shape-in-the-overflow": (screen("shape-in-the-overflow", shapes({"type": "box", "style": {"background-color": "#C03020"}, "width": "20%", "height": "20%", "at": ["{x}", 50]},
+        overflow="8mm", width="50%", height="50%", at=[50, 50])), [{"x": 90}, {"x": 104}, {"x": 60}]),
+    "border-wider-than-its-box": (screen("border-wider-than-its-box", {**shapes({"type": "box", "width": "60%", "height": "2%", "at": [50, 50], "style": {"border-width": "3mm", "border-color": "#C03020"}},
+        width="50%", height="50%"), "at": ["{x}", 50]}), [{"x": 40}, {"x": 60}, {"x": 42}]),
+    "border-fades": (screen("border-fades", shapes({"type": "polygon", "style": WHITE, "points": ROOF}), *(
+        {"type": "box", "width": "50%", "height": "60%", "at": [at, 50], "style": {"border-width": "2mm", "border-color": "#C03020", "border-radius": radius, "opacity": 0,
+         "while": [{"state": "{on == 1}", "opacity": 100, "duration": 400}, {"state": "{on == 2}", "border-color": "#30C060", "opacity": 60, "duration": 200}]}}
+        for at, radius in ((26, 400), (76, 12)))), [{"on": 0}, {"on": 1}, {"on": 2}, {"on": 0}]),
 }
 
 

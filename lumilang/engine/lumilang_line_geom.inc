@@ -248,6 +248,15 @@ LUMILANG_HOT static void areas_add(lv_area_t *areas, int *count, int capacity, c
     else area_join(&areas[best], added);
 }
 
+/* Whether `area` lies in `box` clear of its corners rounded by `radius`; one that holds a corner pixel of a rounded box does
+ * not, which lv_area_is_in() finds in. */
+static bool area_in_rounded(const lv_area_t *area, const lv_area_t *box, int32_t radius)
+{
+    bool corner = (area->x1 == box->x1 || area->x2 == box->x2) && (area->y1 == box->y1 || area->y2 == box->y2);
+    if (corner && radius > 0 && box->x2 > box->x1 && box->y2 > box->y1) return false;
+    return lv_area_is_in(area, box, radius);
+}
+
 /* Whether a fill graded along `dir` is the same between `a` and `b`: none, or its axis's two edges where they were. */
 static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
 {

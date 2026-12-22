@@ -21,6 +21,7 @@ typedef struct {
     int32_t row0, row1;         /* the rows it crosses, [row0, row1) */
     int8_t d;                   /* +1 down, -1 up */
     uint8_t kind;               /* RAST_SOFT, or as below */
+    uint16_t next;              /* the next edge of its list in raster_rows() */
     int32_t *run;               /* a convex outline's: the row's run of cells it widens (entering or leaving), else NULL */
 } rast_edge_t;
 enum {
@@ -600,7 +601,7 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
     if (!s_shape_replaying)   /* a polygon the host held was taken before every task still waiting: it goes in first */
 #endif
     for (lv_draw_task_t *k = layer->draw_task_head; k; k = k->next) {
-        lv_area_t a = k->area;
+        lv_area_t a = k->_real_area;   /* where a scaled or turned layer lands */
         bool done = k->state == LV_DRAW_TASK_STATE_FINISHED || k->state == LV_DRAW_TASK_STATE_FAILED;
         if (!done && line_area_clip(&a, &t->clip)) return false;
     }
@@ -648,11 +649,61 @@ void lumilang_box_drawn_debug(const lv_area_t *box, lv_color_t colour, lv_opa_t 
 #define BOX_DRAWN_DEBUG(box, colour, opacity) ((void) 0)
 #endif
 _Static_assert(LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR == 6, "box_fill_direct() does what LVGL 9.6's lv_draw_sw_blend() does for a plain fill: compare it with the new one");
-/* A box's plain fill blended into the layer's own buffer by the function LVGL's fill task ends in (lv_draw_sw_fill() with
- * no radius and no ramp: lv_draw_sw_blend() of one colour), without the task; false: LVGL must draw it (another format, a
- * blend handler of its own, or a task still to land under it). */
+/* Column `x` of the row `pixels` (the clip's first) mixed toward the target's colour by `cover`, if the clip holds it. */
+static void box_corner_pixel(const rast_target_t *target, uint16_t *pixels, int32_t x, lv_opa_t cover)
+{
+    if (x < target->clip.x1 || x > target->clip.x2) return;
+    uint16_t *pixel = pixels + (x - target->clip.x1), under = target->swapped ? lv_color_swap_16(*pixel) : *pixel;
+    under = rast_mix565(target->c16, under, cover);
+    *pixel = target->swapped ? lv_color_swap_16(under) : under;
+}
+
+/* A box of corner radius `radius` (0: square) filled in an RGB565 target as lv_draw_sw_fill() fills it, without a mask a row: the
+ * corners' covers are LVGL's own circle (lv_draw_sw_mask_radius_init()), each written where it falls; the rest of such a row and the
+ * rows between the corners are each one fill by the function LVGL's task ends in (lv_draw_sw_blend() of one colour). */
+/* @cost O(rows x w) per fill; rows <= 40 per band, w <= 800; bounded: a row's corner cells lie in its columns */
+static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int32_t radius, lv_opa_t opacity)
+{
+    const lv_area_t *clip = &target->clip;
+    lv_draw_sw_mask_radius_param_t corner;
+    if (radius > 0) {
+        lv_draw_sw_mask_radius_init(&corner, box, radius, false);
+        if (!corner.circle) return;   /* no room for it, and LVGL draws nothing either */
+    }
+    lv_draw_sw_blend_fill_dsc_t fill = { .dest_stride = target->stride, .color = target->color, .opa = opacity };
+    uint8_t *row = target->base;
+    for (int32_t y = clip->y1; y <= clip->y2; y += fill.dest_h, row += (size_t) fill.dest_h * target->stride) {
+        int32_t up = radius - 1 - LV_MIN(y - box->y1, box->y2 - y), inset = 0;   /* the circle's row, counted from its middle */
+        fill.dest_h = up >= 0 ? 1 : LV_MIN(box->y2 - radius, clip->y2) - y + 1;
+        if (up >= 0) {
+            const uint16_t *first = &corner.circle->opa_start_on_y[up];
+            inset = radius - corner.circle->x_start_on_y[up];
+            for (int32_t cell = 0; cell < first[1] - first[0]; cell++) {
+                lv_opa_t cover = corner.circle->cir_opa[first[1] - 1 - cell];
+                if (opacity < LV_OPA_MAX) cover = (lv_opa_t) LV_UDIV255(cover * opacity);
+                box_corner_pixel(target, (uint16_t *) row, box->x1 + inset - 1 - cell, cover);
+                box_corner_pixel(target, (uint16_t *) row, box->x2 - inset + 1 + cell, cover);
+            }
+        }
+        int32_t from = LV_MAX(box->x1 + inset, clip->x1);
+        fill.dest_w = LV_MIN(box->x2 - inset, clip->x2) - from + 1;
+        if (fill.dest_w <= 0) continue;
+        fill.dest_buf = row + (size_t) (from - clip->x1) * target->bpp;
+        PIXEL_METER_FILL(opacity, (int64_t) fill.dest_w * fill.dest_h);
+#if LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
+        if (target->swapped) { lv_draw_sw_blend_color_to_rgb565_swapped(&fill); continue; }
+#endif
+#if LV_DRAW_SW_SUPPORT_RGB565
+        lv_draw_sw_blend_color_to_rgb565(&fill);
+#endif
+    }
+    if (radius > 0) lv_draw_sw_mask_free_param(&corner);
+}
+
+/* A box's plain fill blended into the layer's own buffer as LVGL's fill task would, without the task; false: LVGL
+ * must draw it (another format, a blend handler of its own, or a task still to land under it). `radius` rounds its corners. */
 /* @cost O(tasks + w x h) per fill; tasks as rast_direct, w x h the box in the band */
-static bool box_fill_direct(lv_layer_t *layer, lv_color_t colour, lv_opa_t opacity, const lv_area_t *box)
+static bool box_fill_direct(lv_layer_t *layer, lv_color_t colour, lv_opa_t opacity, const lv_area_t *box, int32_t radius)
 {
     rast_target_t target;   /* rast_direct() reads the clip and colour and sets the rest it writes through */
     target.clip = *box;
@@ -662,21 +713,10 @@ static bool box_fill_direct(lv_layer_t *layer, lv_color_t colour, lv_opa_t opaci
         return true;
     }
     if (!rast_direct(layer, &target) || target.cf != layer->color_format || lv_draw_sw_get_blend_handler(target.cf)) return false;   /* lv_draw_sw_blend()'s choice */
-    const lv_area_t *buffer = &layer->buf_area;
-    lv_draw_sw_blend_fill_dsc_t fill = { .dest_buf = target.base, .dest_w = target.clip.x2 - target.clip.x1 + 1, .dest_h = target.clip.y2 - target.clip.y1 + 1,
-                                         .dest_stride = target.stride, .color = colour, .opa = opacity,
-                                         .relative_area = { target.clip.x1 - buffer->x1, target.clip.y1 - buffer->y1, target.clip.x2 - buffer->x1, target.clip.y2 - buffer->y1 } };
-    void (*blend)(lv_draw_sw_blend_fill_dsc_t *) = NULL;   /* lv_draw_sw_blend_color()'s two RGB565 arms */
-#if LV_DRAW_SW_SUPPORT_RGB565
-    if (target.cf == LV_COLOR_FORMAT_RGB565) blend = lv_draw_sw_blend_color_to_rgb565;
-#endif
-#if LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
-    if (target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED) blend = lv_draw_sw_blend_color_to_rgb565_swapped;
-#endif
-    if (!blend) return false;
+    if (target.cf != LV_COLOR_FORMAT_RGB565 && target.cf != LV_COLOR_FORMAT_RGB565_SWAPPED) return false;   /* lv_draw_sw_blend_color()'s two RGB565 arms */
     BOX_DRAWN_DEBUG(box, colour, opacity);
-    PIXEL_METER_FILL(opacity, (int64_t) fill.dest_w * fill.dest_h);
-    blend(&fill);
+    if (radius > 0) radius = LV_MIN(radius, LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) >> 1);
+    box_fill_rows(&target, box, radius, opacity);
     return true;
 }
 
@@ -921,19 +961,44 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
  * a load), and a path's fill is its second caller, which a host build would otherwise inline twice (7 KB). */
 #define RAST_OWN_FRAME __attribute__((noinline))
 
-/* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. Out of rast_fill() on
- * an esp32s3, whose frame holds the edges; a path's edges come through here too (lumilang_path.inc). */
-/* @cost O(rows x (edges + w)) per draw; rows <= 40 per band, edges <= LUMILANG_POINTS_MAX_EXPANDED or LUMILANG_PATH_EDGES_MAX, w <= 800; bounded: an edge row writes only the cells that edge crosses */
+#define RAST_ROW_LISTS 8u   /* lists of waiting edges by the row they start on, a power of two: few of a fill's edges share one */   // namecheck: ok RAST_ is the rasteriser's existing prefix
+_Static_assert((RAST_ROW_LISTS & (RAST_ROW_LISTS - 1u)) == 0, "a row above the screen wraps to its own list only when the count is a power of two");
+#define RAST_LIST_END 0xFFFFu   // namecheck: ok RAST_ is the rasteriser's existing prefix
+_Static_assert(LUMILANG_POINTS_MAX_EXPANDED < RAST_LIST_END, "an edge's place in its fill fits rast_edge_t's next");
+
+/* Each row of the clip: the cells of the edges that cross it, then the row's pixels from the runs or the sorted list. An
+ * edge waits in the list of the row it starts on, and is let go past its last row. Out of
+ * rast_fill() on an esp32s3, whose frame holds the edges; a path's edges come through here too (lumilang_path.inc). */
+/* @cost O(edges + rows x w + edge rows) per draw; rows <= 40 per band, edges <= LUMILANG_POINTS_MAX_EXPANDED or LUMILANG_PATH_EDGES_MAX, w <= 800; bounded: an edge row writes only the cells that edge crosses */
 static RAST_OWN_FRAME void raster_rows(rast_row_t *row, rast_target_t *target, rast_edge_t *edges, const rast_edge_t *end, int8_t in)
 {
     bool plain = rast_plain(target);
+    uint16_t waiting[RAST_ROW_LISTS], crossing = RAST_LIST_END;
+    memset(waiting, 0xFF, sizeof waiting);
+    for (rast_edge_t *edge = edges; edge < end; edge++) {
+        uint16_t *list = edge->row0 <= target->clip.y1 ? &crossing : &waiting[(uint32_t) edge->row0 % RAST_ROW_LISTS];
+        edge->next = *list;
+        *list = (uint16_t) (edge - edges);
+    }
     for (int32_t y = target->clip.y1; y <= target->clip.y2; y++) {
         if (plain) rast_row_at(target, y);
         row->t0 = row->run[0][0] = row->run[1][0] = INT32_MAX;
         row->t1 = row->run[0][1] = row->run[1][1] = -1;
         row->nt = 0;
-        for (rast_edge_t *edge = edges; edge < end; edge++)
-            if (y >= edge->row0 && y < edge->row1) rast_edge_at(row, edge, y, in);
+        for (uint16_t *link = &waiting[(uint32_t) y % RAST_ROW_LISTS]; *link != RAST_LIST_END;) {
+            uint16_t at = *link;
+            rast_edge_t *edge = &edges[at];
+            if (edge->row0 > y) { link = &edge->next; continue; }   /* a later row of this list */
+            *link = edge->next;
+            edge->next = crossing;
+            crossing = at;
+        }
+        for (uint16_t *link = &crossing; *link != RAST_LIST_END;) {
+            rast_edge_t *edge = &edges[*link];
+            if (y >= edge->row1) { *link = edge->next; continue; }
+            rast_edge_at(row, edge, y, in);
+            link = &edge->next;
+        }
         if (row->runs && (row->run[0][1] >= 0 || row->run[1][1] >= 0)) rast_flush_runs(row, target, y);
         else if (row->t1 >= 0) rast_flush_row(row, target, y);
     }

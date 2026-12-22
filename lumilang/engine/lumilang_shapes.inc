@@ -185,6 +185,7 @@ struct shapes_s {
     char *text;                       /* the text records' texts, each NUL-terminated in its record's room, whose size is the byte before it */
     uint16_t text_used;
     bool texts;                       /* it holds a text record */
+    bool hides;                       /* a look it holds, or held, hides what lies under a box (look_hides()) */
 };
 typedef struct shapes_s shapes_t;
 
@@ -489,6 +490,15 @@ static uint16_t look_unused(const shapes_t *group, uint16_t except)
     return look;
 }
 
+/* Whether `look` fills a box with one opaque colour: not a line, a text, a path or a light, and faded nowhere. */
+static bool look_hides(const shape_paint_t *look)
+{
+#if LUMILANG_LIGHTS
+    if (look->light.glow) return false;
+#endif
+    return !look->form && look->radius != SHAPE_PATH_RADIUS && look->bg_opa >= LV_OPA_MAX && look->opa >= LV_OPA_MAX && look->ramp.direction == LV_GRAD_DIR_NONE;
+}
+
 /* The look painting as `paint`, `near` tried first: one the group holds, else a new one, in the place of one nothing paints
  * with, record `shape`'s own included, once the group is built (`shape` LOOK_NONE: it builds). LOOK_NONE with no memory. */
 /* @cost O(looks) per call, a new one as look_unused; looks <= 1024, a group's distinct paints */
@@ -505,6 +515,7 @@ static uint16_t look_of(shapes_t *group, const shape_paint_t *paint, uint16_t ne
         group->n_look++;
     }
     group->look[place] = *paint;
+    group->hides |= look_hides(paint);
     return place;
 }
 
@@ -2059,14 +2070,14 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
 {
     /* The whole node's `opa`, under its ancestors' (the layer's). */
     lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
-    if (!p->radius && !p->border_w && p->ramp.direction == LV_GRAD_DIR_NONE   /* a plain box: its colour alone, no descriptor */
-        && box_fill_direct(layer, p->bg, opacity < LV_OPA_MAX ? LV_OPA_MIX2(p->bg_opa, opacity) : p->bg_opa, a)) return;
+    if (!p->border_w && p->ramp.direction == LV_GRAD_DIR_NONE   /* a plain box: its colour alone, no descriptor */
+        && box_fill_direct(layer, p->bg, opacity < LV_OPA_MAX ? LV_OPA_MIX2(p->bg_opa, opacity) : p->bg_opa, a, p->radius)) return;
     lv_draw_rect_dsc_t d;
     lv_draw_rect_dsc_init(&d);
     d.radius = p->radius;
     d.bg_color = p->bg;
     d.bg_opa = p->bg_opa;
-    d.border_width = p->border_w;
+    d.border_width = LV_MIN(p->border_w, LV_MIN(lv_area_get_width(a), lv_area_get_height(a)));   /* a wider one LVGL draws past the box, where no repaint reaches */
     d.border_color = p->border;
     d.border_opa = p->border_w ? LV_OPA_COVER : LV_OPA_TRANSP;
     d.border_side = LV_BORDER_SIDE_FULL;
@@ -2775,12 +2786,40 @@ static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
 }
 #endif
 
+/* Whether `group` was laid out in the box it has now, which its next draw would else do first, starting its eases. */
+static bool shapes_laid_out(const shapes_t *group, lv_area_t *content)
+{
+    shapes_box(group, content);
+    return lv_area_get_width(content) == group->layout_width && lv_area_get_height(content) == group->layout_height;
+}
+
+/* The last shape of `group` that hides all of `clip`: a plain opaque box, its rounded corners outside `clip`; -1 for none.
+ * What lies under it is not drawn (tree_shape_hider()). */
+/* @cost O(shapes) per call; shapes <= 1024, only a box that holds `clip` reads its paint */
+static int32_t shapes_hiding(const shapes_t *group, const lv_area_t *clip)
+{
+    lv_area_t content;
+    if (!group->hides || !shapes_laid_out(group, &content)) return -1;
+    const area16_t seen = area16_clamped(clip->x1 - content.x1, clip->y1 - content.y1, clip->x2 - content.x1, clip->y2 - content.y1);
+    const shape_st_t *records = group_records(group);
+    for (int32_t position = group->n; position-- > 0;) {
+        const shape_st_t *record = &records[position];
+        if (record->hidden || seen.x1 < record->x1 || seen.y1 < record->y1 || seen.x2 > record->x2 || seen.y2 > record->y2) continue;
+        const shape_paint_t *look = record_look(group, record);
+        if (!look_hides(look)) continue;
+        const lv_area_t across = area_wide(seen), held = { record->x1, record->y1, record->x2, record->y2 };
+        if (area_in_rounded(&across, &held, look->radius)) return position;
+    }
+    return -1;
+}
+
+/* `from`: the first shape to draw, one that hides those before it in this clip (shapes_hiding()); 0: all of them. */
 /* @cost O(shapes x pts x rows x w) per draw; as shapes_draw_range */
-static void shapes_draw(shapes_t *g, lv_layer_t *layer)
+static void shapes_draw(shapes_t *g, lv_layer_t *layer, uint16_t from)
 {
     lv_area_t cc;
     shapes_kept_box(g, &cc);   /* shapes_layout() just kept it */
-    shapes_draw_range(g, layer, &cc, shapes_cached(g, layer, &cc), g->n);
+    shapes_draw_range(g, layer, &cc, from ? from : shapes_cached(g, layer, &cc), g->n);
 }
 
 /* All `group` holds, not `group` itself: a 3D scene's host group lies inside the scene's block. */

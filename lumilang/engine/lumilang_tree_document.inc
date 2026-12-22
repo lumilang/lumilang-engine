@@ -465,6 +465,8 @@ static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
         return true;
     }
     tree_area(record, &in);
+    int32_t reach = tree_shape_reach(at);   /* a group's `overflow` */
+    lv_area_increase(&in, reach, reach);
     if (!lv_area_intersect(&in, &in, clip)) return true;
     shapes_t *group = tree_group_of(at);
     if (group && !tree_group_ink(group, &in, ink)) return false;
@@ -533,28 +535,73 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
     return reach && tree_strips_pay(was, now, reach) ? reach : 0;
 }
 
+/* How far record `at` paints past its box, wherever that stands: tree_reach_past(), its shape's reach with it. */
+/* @cost O(tracks + log shadows) per call; as tlook_grow_of and tree_reach_past */
+static int32_t tree_reach_drawn(uint16_t at)
+{
+    return tree_reach_past(at, tlook_grow_of(&s_tree.n[at]) + tree_shape_reach(at));
+}
+
+/* Whether what record `at` paints in its box `box` reaches out of `holder`, a box above it, which cuts it there. */
+/* @cost O(tracks + log shadows) per call; as tree_reach_drawn */
+static bool tree_reaches_out(uint16_t at, const lv_area_t *box, const lv_area_t *holder)
+{
+    lv_area_t reach = *box;
+    int32_t past = tree_reach_drawn(at);
+    lv_area_increase(&reach, past, past);
+    return !lv_area_is_in(&reach, holder, 0);
+}
+
+/* Record `at`, which kept its size and paints nothing itself, stands (dx, dy) from where it was: what its group's shapes paint
+ * repaints in both places, its children each repaint themselves; false: it repaints whole (it paints, its rounding may cut
+ * what it holds, a look may scale it, or its ink is not known, as of a group yet to be laid out in its box). @req UI-92 */
+/* @cost O(shapes x pts x instr + areas x areas) per call; as tree_paints_self, tree_group_ink and tree_inv; bounded: <= TREE_INK_AREAS areas, each through tree_inv twice */
+static bool tree_moved_ink(uint16_t at, int32_t dx, int32_t dy)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    if (!LUMILANG_SHAPES || (s_tree.fades & TREE_SCALES) || (record->bound & TREE_UNBUILT) || record_get_radius(record) || tree_paints_self(at)) return false;
+    shapes_t *group = tree_group_of(at);
+    lv_area_t within;
+    if (group && !shapes_laid_out(group, &within)) return false;
+    tree_ink_t ink = { .count = 0 };
+    if (group) {
+        tree_area(record, &within);
+        int32_t reach = tree_shape_reach(at);
+        lv_area_increase(&within, reach, reach);
+        if (!tree_group_ink(group, &within, &ink)) return false;
+    }
+    tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
+    for (int area_index = 0; area_index < ink.count; area_index++) {
+        tree_inv(&ink.area[area_index]);
+        lv_area_move(&ink.area[area_index], -dx, -dy);
+        tree_inv(&ink.area[area_index]);
+    }
+    return true;
+}
+
 /* Record `at` moved from `was` (NULL: not known) to `now`, its box: the copies holding it are stale, and both places
  * repaint, each grown by what it draws past its box at that size; of a plain box (tree_edge_reach()) only the strip
- * each moved edge swept, where the strips cost less than the boxes (tree_strips_pay()). @req UI-92 */
-/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tlook_grow_of, tree_reach_past, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX; bounded: at most four strips, each through tree_inv once */
-static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now)
+ * each moved edge swept, where the strips cost less than the boxes (tree_strips_pay()), unless a box above that repainted
+ * nothing itself (tree_moved_ink()) cuts it (`cut`). @req UI-92 */
+/* @cost O(tracks + log shadows + depth + areas x areas) per record; as tree_reach_drawn, tree_edge_reach and tree_inv; areas <= TREE_INV_MAX; bounded: at most four strips, each through tree_inv once */
+static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was, lv_area_t *now, bool cut)
 {
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     tree_node_t *record = &s_tree.n[at];
-    int32_t grow = tlook_grow_of(record) + tree_shape_reach(at), reach = tree_reach_past(at, grow);   /* shapes: their reach passed in */
+    int32_t reach = tree_reach_drawn(at);
     lv_area_increase(now, reach, reach);
     if (was) {
         int16_t width = record->w, height = record->h;
         if (lv_area_get_width(was) != width || lv_area_get_height(was) != height) {   /* resized: the reach it drew `was` with */
             record->w = (int16_t) lv_area_get_width(was);
             record->h = (int16_t) lv_area_get_height(was);
-            reach = tree_reach_past(at, grow);
+            reach = tree_reach_drawn(at);
             record->w = width;
             record->h = height;
         }
         lv_area_increase(was, reach, reach);
         bool apart = was->x1 > now->x2 || now->x1 > was->x2 || was->y1 > now->y2 || now->y1 > was->y2;   /* strips >= both boxes */
-        int32_t edge = apart ? 0 : tree_edge_reach(at, was, now);
+        int32_t edge = apart || cut ? 0 : tree_edge_reach(at, was, now);
         lv_area_t strip[4];
         int strips = edge ? edge_strips(was, now, edge, strip) : 0;
         for (int i = 0; i < strips; i++) tree_inv(&strip[i]);
@@ -563,6 +610,10 @@ static __attribute__((noinline)) void tree_moved_inv(uint16_t at, lv_area_t *was
     }
     tree_inv(now);
 }
+
+/* tree_relayout()'s mark in a record's content length once read: it moved and repainted only its shapes (tree_moved_ink()), so
+ * what it holds repaints itself; `CUT`: a box above it did as well and cuts it. */
+enum { TREE_MOVED = INT16_MIN, TREE_MOVED_CUT };
 
 /* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
  * patch what it paints where it now stands. */
@@ -580,16 +631,25 @@ static void tree_relayout(void)
     for (uint16_t at = 0; at < s_tree.count; at++) {
         lv_area_t now;
         tree_area(&s_tree.n[at], &now);
-        if (was && !memcmp(&was[at], &now, sizeof now)) {
+        uint16_t parent = s_tree.n[at].parent;
+        bool cut = false;   /* by a box above it that moved and repainted only its shapes: elsewhere than it was, though it stood still */
+        if (LUMILANG_SHAPES && was && parent != TREE_NONE && length_was[parent] <= TREE_MOVED_CUT) {
+            lv_area_t holder;
+            tree_area(&s_tree.n[parent], &holder);
+            cut = length_was[parent] == TREE_MOVED_CUT || tree_reaches_out(at, &was[at], &was[parent]) || tree_reaches_out(at, &now, &holder);
+        }
+        if (was && !cut && !memcmp(&was[at], &now, sizeof now)) {
             if (length_was[at] != record_get_extent(&s_tree.n[at])) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
             continue;
         }
         if (!was) {
-            tree_moved_inv(at, NULL, &now);   /* no room to compare: the root's box, the whole screen */
+            tree_moved_inv(at, NULL, &now, false);   /* no room to compare: the root's box, the whole screen */
             break;
         }
-        if (tree_moved_drew(at)) tree_moved_inv(at, &was[at], &now);
-        else tree_copy_touch(at);   /* compose: the copies holding it are stale all the same */
+        bool kept_size = lv_area_get_width(&was[at]) == lv_area_get_width(&now) && lv_area_get_height(&was[at]) == lv_area_get_height(&now);
+        if (!tree_moved_drew(at)) tree_copy_touch(at);   /* compose: the copies holding it are stale all the same */
+        else if (kept_size && tree_moved_ink(at, now.x1 - was[at].x1, now.y1 - was[at].y1)) length_was[at] = cut ? TREE_MOVED_CUT : TREE_MOVED;
+        else tree_moved_inv(at, &was[at], &now, cut);
     }
     free(was);
     for (uint16_t at = 0; at < s_tree.count; at++) {
@@ -1328,9 +1388,10 @@ static bool tree_virt_window(ctx_t *reading, uint16_t list)   // namecheck: ok v
     return tree_virt_park(v) || relayout || was_first != first;
 }
 
-/* motion: record `at`, and what it holds, shifted by (dx, dy) where shown; each repaints where it was and where it is. */
+/* motion: record `at`, and what it holds, shifted by (dx, dy) where shown; each repaints where it was and where it is. `cut`: a
+ * box above it shifted with it, repainted nothing itself and cuts it. */
 /* @cost O(nodes x areas x areas) per shift; nodes = the record's subtree, as tree_moved_inv on each */
-static void tree_shift(uint16_t at, int32_t dx, int32_t dy)
+static void tree_shift(uint16_t at, int32_t dx, int32_t dy, bool cut)
 {
     tree_node_t *r = &s_tree.n[at];
     lv_area_t was, now;
@@ -1338,9 +1399,14 @@ static void tree_shift(uint16_t at, int32_t dx, int32_t dy)
     r->x = (int16_t) (r->x + dx);
     r->y = (int16_t) (r->y + dy);
     tree_area(r, &now);
-    tree_moved_inv(at, &was, &now);
+    bool inked = tree_moved_ink(at, dx, dy);
+    if (!inked) tree_moved_inv(at, &was, &now, cut);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
-        if (tree_shown(&s_tree.n[k])) tree_shift(k, dx, dy);
+        if (tree_shown(&s_tree.n[k])) {
+            lv_area_t box;
+            tree_area(&s_tree.n[k], &box);
+            tree_shift(k, dx, dy, inked && (cut || tree_reaches_out(k, &box, &was)));
+        }
 }
 
 /* motion: record `at`, whose `at` moved, placed in its box's content as tree_place_box() places it, and what it holds
@@ -1360,7 +1426,7 @@ static bool tree_at_move(uint16_t at)
     int32_t dx = q->x - x, dy = q->y - y;
     q->x = x;
     q->y = y;
-    if (dx || dy) tree_shift(at, dx, dy);
+    if (dx || dy) tree_shift(at, dx, dy, false);
     return true;
 }
 
