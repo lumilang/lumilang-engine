@@ -86,7 +86,7 @@ static lumis_frame_t *lumis_frame_of(const lumilang_scopes_t *t)
 /* @cost O(keys) per compile; keys <= VALUE_KEYS (8) */
 static void lumis_expr_free(lumis_expr_t *entry)
 {
-    for (unsigned k = 0; entry->e.valid && k < entry->e.n_names; k++) value_key_drop(value_key_id(&entry->e, k));
+    value_keys_drop(&entry->e);
     free(entry);
 }
 
@@ -196,12 +196,11 @@ static lumis_expr_t *lumis_expr_take(const lumilang_scopes_t *shared, lumiv_t va
         unsigned length = 0;
         const char *text = lumis_expr_text(value, &length);
         if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4)
-            || !(entry = lumilang_malloc(sizeof *entry + VALUE_PROGRAM_MAX + 1u))) return NULL;   /* the program its tail */
-        *entry = (lumis_expr_t) { .text = (uint16_t) key, .form = (uint8_t) (key >> 16) };
-        value_compile_in(text, length, &entry->e, line, (uint8_t *) (entry + 1), entry->form & LUMIS_FORM_BARE);
-        lumis_expr_t *own = lumilang_trim(entry, sizeof *entry + (entry->e.valid ? entry->e.size : 0u));   /* cut to the program */
+            || !(entry = lumilang_malloc(offsetof(lumis_expr_t, e.program) + VALUE_PROGRAM_MAX + 1u))) return NULL;   /* the program its tail */
+        entry->text = (uint16_t) key, entry->form = (uint8_t) (key >> 16), entry->keep = false;
+        value_compile_in(text, length, &entry->e, line, entry->form & LUMIS_FORM_BARE);
+        lumis_expr_t *own = lumilang_trim(entry, LV_MAX(sizeof *entry, offsetof(lumis_expr_t, e.program) + entry->e.size));   /* cut to the program */
         if (own) entry = own;
-        if (entry->e.valid) entry->e.program = (const uint8_t *) (entry + 1);
         memmove(&table->u[at + 1u], &table->u[at], (size_t) (table->n_u - at) * sizeof *table->u);
         table->u[at] = entry;
         table->n_u++;
@@ -308,8 +307,8 @@ static lumis_pm_t *lumis_memo_add(lumis_memos_t *m, uint16_t s, uint16_t id)
 static lumis_pm_t *lumis_pm_slot(const lumilang_scopes_t *ct, const value_code_t *x, uint16_t s, const char *name)
 {
     unsigned k = 0;
-    while (k < x->n_names && value_key(x, k, NULL) != name) k++;   /* the key table's pointer, as the lookup got it */
-    if (!ct || k == x->n_names) return NULL;
+    while (k < value_code_names(x) && value_key(x, k, NULL) != name) k++;   /* the key table's pointer, as the lookup got it */
+    if (!ct || k == value_code_names(x)) return NULL;
     uint16_t id = value_key_id(x, k);
     lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the memo is the table's one mutable part, with `x` */
     lumis_memos_t *m = t->memo;
@@ -1098,19 +1097,18 @@ static bool parameter_read_take(void)
  * frame, a patch, an ease or a drag step, and its keys' memo with it), else freed at the build's end (lumis_trim()); into
  * `scratch`, which the caller frees, only with no table or memory; NULL on a compile error. @req UI-59 */
 /* @cost O(log compiles + compiles) per call; as lumis_expr_take: the slot's memmove on a text's first read */
-static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t *scratch)
+static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t **scratch)
 {
     const lumis_expr_t *hit = lumis_expr_take(c->scopes, v, false, c->shapes || !s_building || c->doc != s_doc_building);
 #if LUMILANG_MATH
-    if (hit) return hit->e.valid ? &hit->e : NULL;
+    if (hit) return hit->e.size ? &hit->e : NULL;
 #else
-    if (hit && hit->e.valid) return &hit->e;   /* a kept failure compiles again: the rebuild a patch turns back meets part:math */
+    if (hit && hit->e.size) return &hit->e;   /* a kept failure compiles again: the rebuild a patch turns back meets part:math */
 #endif
     unsigned len = 0;
     const char *src = lumis_expr_text(v, &len);
-    if (value_compile(src, len, scratch, false) == VALUE_OK) return scratch;
-    value_free(scratch);
-    return NULL;
+    value_status_t status;
+    return *scratch = value_compile(src, len, false, &status);
 }
 
 /* READ_STATE | READ_TICK for `x` read in scope `s`, as its written-out text reads; READ_STATE past LUMIS_PARAMETER_READS. */
@@ -1118,8 +1116,8 @@ static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t
 static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s, int depth)
 {
     if (!depth && !s_value_depth) s_parameter_reads = LUMIS_PARAMETER_READS;
-    unsigned r = x->uses_tick ? READ_TICK : 0u;
-    for (uint8_t k = 0; k < x->n_names && depth < LUMIS_EXPR_DEPTH; k++) {
+    unsigned r = value_code_ticks(x) ? READ_TICK : 0u;
+    for (uint8_t k = 0; k < value_code_names(x) && depth < LUMIS_EXPR_DEPTH; k++) {
         lumiv_t pv;
         unsigned len = 0;
         const char *nm = value_key(x, k, &len);
@@ -1129,10 +1127,10 @@ static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s,
             r |= READ_STATE;
         } else if (lumiv_is_expr_binding(pv)) {
             if (!parameter_read_take()) return r | READ_STATE;   /* unread: patched as if it read the state */
-            value_code_t e = {0};
+            value_code_t *e = NULL;
             const value_code_t *nx = expr_compiled(c, pv, &e);
             if (nx) r |= expr_reads_in(c, nx, pv.s, depth + 1);
-            value_free(&e);
+            value_free(e);
         }
     }
     return r;
@@ -1534,7 +1532,10 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 #endif
 }
 
-static bool s_outer_read;   /* a lookup answered an outer repeat's index or count: a param that names one differs by instance */
+/* What a key's answer hangs on beside the state: the outer repeat's index, or this instance (a slot, a param). A lookup
+ * ORs it in, so a repeat's instances share the keys that hang on neither. */
+enum { KEY_BY_OUTER = 1, KEY_BY_INSTANCE = 2 };
+static uint8_t s_key_by;
 
 /* The lookup a build's or a patch's own `ctx_t` resolves a value's key against, read in scope `s`: a shapes group's
  * outer repeat index, a param, this instance's repeat.binding slot, a shapes binding, then the state (lumis_state). A
@@ -1546,13 +1547,14 @@ static bool ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned
     bool total, found = false;
     double group;
     if (outer_name(c->doc, c->outer_as, name, len, &total))   /* hides any other name */
-        return s_outer_read = true, *out = number_of_int(total ? c->outer_total : c->outer_i), true;
+        return s_key_by |= KEY_BY_OUTER, *out = number_of_int(total ? c->outer_total : c->outer_i), true;
     lumis_pm_t *pm = tx ? lumis_pm_slot(c->scopes, tx, s, name) : NULL;
-    if ((!pm || pm->st != 2) && expr_param(c, s, name, len, out, &found, pm)) return found;   /* st 2: known not a param */
+    if ((!pm || pm->st != 2) && expr_param(c, s, name, len, out, &found, pm)) return s_key_by |= KEY_BY_INSTANCE, found;   /* st 2: known not a param */
     bool local = false;
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
-        if (repeat_binding_number(c->repeat_binding, c->repeat_i, c->state, c->scopes, name, len, out)) return true;
+        if (repeat_binding_number(c->repeat_binding, c->repeat_i, c->state, c->scopes, name, len, out)) return s_key_by |= KEY_BY_INSTANCE, true;
         local = lumiv_ok(lumiv_get_name(c->repeat_binding, name, len));
+        if (local) s_key_by |= KEY_BY_INSTANCE;
     }
     if (ctx_group_local(c, s) && group_bind_lookup(c, name, len, &group)) return *out = number_of_double(group), true;
     if (ctx_memo_num(c, pm, local, &found, out)) {
@@ -1581,6 +1583,57 @@ static const char *value_room_put(const char *s, unsigned *n)
     return t;
 }
 
+/* A repeat's loop reads one value per instance: what does not move between them, the compile and the keys' numbers, is
+ * read by the first and held for the rest of the group's pass, in which neither the state nor the clock moves. */
+#define VALUE_HOISTS 16u   /* a power of two: a value's node handle picks its place */
+#define VALUE_HOIST_KEYS 4u
+typedef struct {
+    uint16_t node, scope;      /* the value's; node 0: free */
+    uint8_t outer, names;      /* the outer index its keys read, if `by` says so; the `binding` names they read */
+    uint8_t by;                /* KEY_BY_*; KEY_BY_INSTANCE: its keys are read each time */
+    const value_code_t *code;
+    uint32_t traced;           /* s_tr_bits of its keys */
+    uint32_t key[VALUE_HOIST_KEYS];
+} value_hoisted_t;
+/* A shape's sides as found in its node or classes, unless a condition may swap in a class that states one (`by_instance`). */
+#define SIZE_HOISTS 8u
+typedef struct { uint16_t node, side[2], scope[2]; bool by_instance; } size_hoisted_t;
+typedef struct value_hoist { value_hoisted_t value[VALUE_HOISTS]; size_hoisted_t size[SIZE_HOISTS]; } value_hoist_t;
+_Static_assert((VALUE_HOISTS & (VALUE_HOISTS - 1u)) == 0 && (SIZE_HOISTS & (SIZE_HOISTS - 1u)) == 0, "a handle's low bits pick the place");
+
+/* `code`'s keys for an evaluation of `v` in `x`: the ones held for the repeat, else read into `own`, and held if every
+ * instance reads the same. What they read is noted for the group's trace either way. */
+/* @cost O(keys) per read; keys <= VALUE_KEYS (8) */
+static const uint32_t *value_hoist_keys(const ctx_t *c, value_hoisted_t *held, const value_code_t *code, value_context_t *x, uint32_t *own)
+{
+    if (held->by & KEY_BY_INSTANCE) return value_keys_take(code, x, own), own;
+    uint32_t *keys = value_code_names(code) <= VALUE_HOIST_KEYS ? held->key : own;
+    if (!held->code || ((held->by & KEY_BY_OUTER) && held->outer != c->outer_i)) {
+        uint32_t traced = s_tr_bits;
+        uint8_t names = s_names_read;
+        s_tr_bits = s_names_read = s_key_by = 0;
+        value_keys_take(code, x, keys);
+        held->code = code, held->outer = c->outer_i, held->traced = s_tr_bits, held->names = s_names_read;
+        held->by = keys == own || x->texts ? KEY_BY_INSTANCE : s_key_by;   /* a text is held by this evaluation alone */
+        s_tr_bits |= traced, s_names_read |= names;
+        return keys;
+    }
+    s_tr_bits |= held->traced, s_names_read |= held->names;
+    return keys;
+}
+
+/* `v`'s place in the group's pass, its own or taken over; NULL where nothing is held: no repeat, or a value inside another's. */
+static value_hoisted_t *value_hoist_place(const ctx_t *c, lumiv_t v)
+{
+#ifdef LUMILANG_READ_TRACE
+    return NULL;   /* the trace lists every read */
+#endif
+    if (!LUMILANG_SHAPES || !c->hoist || !c->in_repeat || s_value_depth) return NULL;
+    value_hoisted_t *held = &c->hoist->value[v.h & (VALUE_HOISTS - 1u)];
+    if (held->node != v.h || held->scope != v.s) *held = (value_hoisted_t) { .node = v.h, .scope = v.s };
+    return held;
+}
+
 /* `v`'s value read with `x`'s line, its keys through `lookup` reading `user` (`v`'s context and scope when NULL); false when it does not compile, logged at the 1st, 2nd, 4th, ..., `*out` the text as written, or when it is a param's
  * text past the bounds above, `*out` absent. `*reads`: it reads the state or the clock, so a patch reads it again. */
 /* @cost O(program) per read; program <= VALUE_PROGRAM_MAX bytes, keys <= VALUE_KEYS; the compile is kept (expr_compiled); bounded: a program runs once */
@@ -1596,8 +1649,9 @@ static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, valu
         *out = (value_result_t) { .chars = "", .is_text = 1, .absent = 1 };
         return false;
     }
-    value_code_t scratch = { 0 };
-    const value_code_t *code = expr_compiled(c, v, &scratch);
+    value_code_t *scratch = NULL;
+    value_hoisted_t *held = value_hoist_place(c, v);
+    const value_code_t *code = held && held->code ? held->code : expr_compiled(c, v, &scratch);
     if (!code) {
         unsigned len = 0;
         const char *src = lumis_expr_text(v, &len);
@@ -1606,16 +1660,21 @@ static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, valu
         *out = (value_result_t) { .chars = src, .length = (uint16_t) len, .is_text = 1 };
         return false;
     }
-    value_user_t own = { c, v.s, code == &scratch ? NULL : code };   /* a kept compile memoises its keys */
+    value_user_t own = { c, v.s, code == scratch ? NULL : code };   /* a kept compile memoises its keys */
     x->index = i, x->total = total, x->uptime = c->tick, x->named = NULL;
     x->lookup = lookup, x->user = user ? user : &own;
     if (!s_value_depth++) s_value_used = 0;   /* the outermost read takes the room from its start */
-    s_value_transient += code == &scratch;
-    value_evaluate(code, x, out);
+    s_value_transient += code == scratch;
+    uint32_t own_keys[VALUE_KEYS];
+    const uint32_t *keys = own_keys;
+    value_open(x);
+    if (held && !scratch) keys = value_hoist_keys(c, held, code, x, own_keys);
+    else value_keys_take(code, x, own_keys);
+    value_result_of(code, x, keys, out);
     s_value_depth--;
-    if (reads) *reads = code->uses_tick || expr_reads_in(c, code, v.s, 0) != 0;
-    s_value_transient -= code == &scratch;
-    value_free(&scratch);
+    if (reads) *reads = value_code_ticks(code) || expr_reads_in(c, code, v.s, 0) != 0;
+    s_value_transient -= code == scratch;
+    value_free(scratch);
     return true;
 }
 

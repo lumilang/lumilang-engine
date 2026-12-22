@@ -325,7 +325,7 @@ static lumis_expr_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
     const lumilang_scopes_t *table = lumiv_is_bound(coord) ? lumis_table_of(coord.d) : NULL;   /* none: not a document's point */
     if (!table || !lumis_expr_has(coord)) return NULL;
     lumis_expr_t *entry = lumis_expr_take(table, coord, true, false);
-    if (entry && entry->e.valid) return entry;
+    if (entry && entry->e.size) return entry;
     if (report) {
         LUMILOG(W, 23, "line point expression: %s", entry ? "it does not compile" : "no memory for its compile");
         c->rep->ignored_props++;
@@ -337,15 +337,15 @@ static lumis_expr_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
  * identifier), not a one-off value baked into `ld->pt[]` at build. @req UI-43 */
 static bool line_pt_coord_dynamic(const value_code_t *e)
 {
-    return e->uses_tick || e->n_names > 0;
+    return value_code_ticks(e) || value_code_names(e) > 0;
 }
 
 /* `e` is dynamic (line_pt_coord_dynamic()): counts one more dynamic run and folds its tick use into `any_tick`. */
 /* @cost O(xnames) per point; xnames <= 8 */
 static uint16_t line_pt_note_dynamic(const value_code_t *e, bool *any_tick, uint16_t runs)   // namecheck: ok names as before; the line only widens a point count past 255
 {
-    /* `progress` needs the tick path a literal `tick` does, though `uses_tick` never saw it; else it freezes. @req UI-44 */
-    *any_tick |= e->uses_tick || (line_pt_expr_names(e) >> PT_PROGRESS & 1u);
+    /* `progress` needs the tick path a literal `tick` does, though value_code_ticks() never saw it; else it freezes. @req UI-44 */
+    *any_tick |= value_code_ticks(e) || (line_pt_expr_names(e) >> PT_PROGRESS & 1u);
     return (uint16_t) (runs + 1);
 }
 
@@ -388,8 +388,8 @@ static uint16_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, boo
 /* @cost O(xnames x names) per point expression; xnames <= 8, names = state names */
 static bool line_pt_run_eased(const value_code_t *e, lumiv_t binding)
 {
-    if (e->uses_tick) return true;
-    for (uint8_t k = 0; k < e->n_names; k++) {
+    if (value_code_ticks(e)) return true;
+    for (uint8_t k = 0; k < value_code_names(e); k++) {
         unsigned len = 0;
         const char *nm = value_key(e, k, &len);
         if (lumiv_eased(lumiv_get_name(binding, nm, len))) return true;

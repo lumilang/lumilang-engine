@@ -76,7 +76,7 @@ static float reserved_name_number(int reserved, const pt_expr_lookup_ctx_t *cont
 static unsigned line_pt_expr_names(const value_code_t *e)
 {
     unsigned names = 0;
-    for (uint8_t k = 0; k < e->n_names; k++) {
+    for (uint8_t k = 0; k < value_code_names(e); k++) {
         unsigned len = 0;
         const char *name = value_key(e, k, &len);
         int r = pt_expr_reserved(name, len);
@@ -135,7 +135,7 @@ static float point_name_number(const value_code_t *expression, uint8_t name_inde
 static void point_names_read(const value_code_t *expression, const pt_expr_lookup_ctx_t *context, pt_names_t *memo,
                              float *named)
 {
-    for (uint8_t name_index = 0; name_index < expression->n_names; name_index++)
+    for (uint8_t name_index = 0; name_index < value_code_names(expression); name_index++)
         named[name_index] = point_name_number(expression, name_index, context, memo);
 }
 
@@ -160,7 +160,7 @@ static float line_point_evaluate(const value_code_t *expression, int32_t index, 
     pt_names_t memo;
     float named[VALUE_KEYS];
     memo.n = 0;
-    if (!expression->valid || (s_points_unsized && (line_pt_expr_names(expression) & PT_NAMES_BOX))) return 0.0f;
+    if (!expression->size || (s_points_unsized && (line_pt_expr_names(expression) & PT_NAMES_BOX))) return 0.0f;
     if (s_xr) point_names_read(expression, context, &memo, named);
     else point_names_read_outermost(expression, context, &memo, named);
     return value_run_named(expression, index, total, context->tick, named);
@@ -219,7 +219,7 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h, uint32_t t
                                     .tx = &entry->compile->e };
         const value_code_t *expression = &entry->compile->e;
         float named[VALUE_KEYS];
-        if (expression->valid && expression->n_names) {
+        if (expression->size && value_code_names(expression)) {
             if (s_xr) point_names_read(expression, &lookup, &names, named);
             else point_names_read_outermost(expression, &lookup, &names, named);
         }

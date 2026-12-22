@@ -93,13 +93,15 @@ static bool value_lookup(void *user, const char *name, unsigned len, value_resul
     lumiv_t node = lumiv_none(), entry = lumiv_none();
     out->is_text = 0;
     if (name[0] == '.') {
+        s_key_by |= KEY_BY_INSTANCE;
         node = lumiv_ok(u->c->scope) ? lumiv_get_name(u->c->scope, name + 1, len - 1) : lumiv_none();
     } else if (node = ctx_binding_el(u->c, name, len, &entry), !lumiv_ok(entry)) {   /* a binding's slot, any kind */
         lumiv_t parameter;
         lumis_pm_t *memo;
         if (value_lookup_scoped(u, name, len, &node, &parameter, &memo, out)) return true;
-        if (lumiv_ok(parameter)) return value_parameter(u, parameter, out, value_lookup, memo);
+        if (lumiv_ok(parameter)) return s_key_by |= KEY_BY_INSTANCE, value_parameter(u, parameter, out, value_lookup, memo);
     }
+    if (lumiv_ok(entry)) s_key_by |= KEY_BY_INSTANCE;
     if (lumiv_ok(entry) && lumiv_is_num(node))   /* a slot, eased or not, in its instance @req UI-49 */
         return out->number = binding_number(entry, u->c->repeat_binding, u->c->repeat_i, node), true;
     if (lumiv_is_num(node)) return out->number = lumiv_number(node), true;
@@ -185,10 +187,10 @@ static lumiv_t value_class(const ctx_t *c, lumiv_t v, uint16_t *out, int *n)
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 static bool value_names_each(const ctx_t *c, lumiv_t v, bool (*each)(void *user, const char *s, unsigned len), void *user)
 {
-    value_code_t scratch = { 0 };
+    value_code_t *scratch = NULL;
     const value_code_t *code = expr_compiled(c, v, &scratch);
     bool all = code && value_picks_texts(code) && value_each_text(code, each, user);
-    value_free(&scratch);
+    value_free(scratch);
     return all;
 }
 
@@ -200,10 +202,10 @@ static uint16_t value_class_sig(const ctx_t *c, lumiv_t v) { return value_class(
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 static bool value_fades(const ctx_t *c, lumiv_t v)
 {
-    value_code_t scratch = { 0 };
+    value_code_t *scratch = NULL;
     const value_code_t *code = value_is(v) ? expr_compiled(c, v, &scratch) : NULL;
     bool fades = code && value_picks_texts(code);
-    value_free(&scratch);
+    value_free(scratch);
     return fades;
 }
 
@@ -211,10 +213,10 @@ static bool value_fades(const ctx_t *c, lumiv_t v)
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 static bool value_string_reads(const ctx_t *c, lumiv_t v)
 {
-    value_code_t scratch = { 0 };
+    value_code_t *scratch = NULL;
     const value_code_t *code = expr_compiled(c, v, &scratch);
-    bool reads = code && (code->uses_tick || expr_reads_in(c, code, v.s, 0) != 0);   /* its keys, not a second read */
-    value_free(&scratch);
+    bool reads = code && (value_code_ticks(code) || expr_reads_in(c, code, v.s, 0) != 0);   /* its keys, not a second read */
+    value_free(scratch);
     return reads;
 }
 
@@ -237,23 +239,23 @@ static bool value_debug_lookup(void *user, const char *name, unsigned len, value
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255); bounded: a program runs once */
 int lumilang_value_debug_eval(const char *src, size_t len, const lumilang_value_debug_in_t *in, lumilang_value_debug_t *out)
 {
-    value_code_t code;
+    value_status_t status;
     memset(out, 0, sizeof *out);
-    value_status_t status = value_compile(src, len, &code, false);
-    if (status != VALUE_OK) return out->status = (int) status;
+    value_code_t *code = value_compile(src, len, false, &status);
+    if (!code) return out->status = (int) status;
     s_value_debug_key = in->key;
     value_context_t x = { .index = in->index, .total = in->total, .uptime = in->uptime,
                           .lookup = in->key ? value_debug_lookup : NULL, .named = in->named };
     value_result_t r;
-    out->keys = code.n_names, out->size = code.size, out->ticks = code.uses_tick, out->constant = value_is_constant(&code);
-    out->index_class = value_index_class(&code, in->index_keys, in->total_keys);
-    out->percent = value_holds(&code, OP_PERCENT, OP_PERCENT), out->picks = value_picks_texts(&code);
-    for (unsigned k = 0; k < code.n_names && k < 8; k++) out->key[k] = value_key(&code, k, NULL);
-    value_evaluate(&code, &x, &r);
+    out->keys = value_code_names(code), out->size = code->size, out->ticks = value_code_ticks(code), out->constant = value_is_constant(code);
+    out->index_class = value_index_class(code, in->index_keys, in->total_keys);
+    out->percent = value_holds(code, OP_PERCENT, OP_PERCENT), out->picks = value_picks_texts(code);
+    for (unsigned k = 0; k < value_code_names(code) && k < 8; k++) out->key[k] = value_key(code, k, NULL);
+    value_evaluate(code, &x, &r);
     out->number = r.number, out->text = r.is_text, out->absent = r.absent, out->missing = x.missing;
     if (!r.absent) value_as_text(&x, &r);
     snprintf(out->line, sizeof out->line, "%.*s", r.absent ? 0 : (int) r.length, r.absent ? "" : r.chars);
-    value_free(&code);
+    value_free(code);
     return 0;
 }
 
@@ -262,17 +264,17 @@ int lumilang_value_debug_eval(const char *src, size_t len, const lumilang_value_
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 int lumilang_value_debug_keys(const char *src, char *out, size_t cap)
 {
-    value_code_t code;
+    value_status_t status;
     size_t at = 0;
     *out = '\0';
-    value_status_t status = value_compile(src, strlen(src), &code, false);
-    if (status != VALUE_OK) return (int) status;
-    for (unsigned pc = 1, end = value_code_end(&code); pc < end; pc = value_next(code.program, pc)) {
-        if (code.program[pc] != OP_KEY) continue;
+    value_code_t *code = value_compile(src, strlen(src), false, &status);
+    if (!code) return (int) status;
+    for (unsigned pc = 1, end = value_code_end(code); pc < end; pc = value_next(code->program, pc)) {
+        if (code->program[pc] != OP_KEY) continue;
         unsigned length;
-        const char *name = value_key(&code, code.program[pc + 1], &length);
+        const char *name = value_key(code, code->program[pc + 1], &length);
         at += (size_t) snprintf(out + at, at < cap ? cap - at : 0, "%.*s\n", (int) length, name);
     }
-    value_free(&code);
+    value_free(code);
     return 0;
 }
