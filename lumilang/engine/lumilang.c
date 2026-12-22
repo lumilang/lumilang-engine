@@ -1269,14 +1269,16 @@ static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t
     local_on_server(st);
     tree_scroll_keep(SCREEN_VIEWS);
     swap_out();
+    luminode_doc_t *was = s_state_owned;
+    s_state_owned = st;   /* held from the start, as server_pass() holds it: a group laid out in the build reads the new state */
     lumilang_err_t err = build_screen(&q, report);
     if (err != LUMILANG_OK) {
+        s_state_owned = was;
         luminode_free(st);
         restore_screen(err);
         return err;
     }
-    luminode_free(s_state_owned);
-    s_state_owned = st;
+    luminode_free(was);
     track_screen(report);
     return LUMILANG_OK;
 }
