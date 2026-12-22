@@ -43,6 +43,7 @@ TESTS = [
     ("python3 lumilang/test_inline_style.py", 6),
     ("python3 lumilang/test_shapes.py", 6),
     ("python3 lumilang/test_uicheck.py", 4),
+    ("python3 lumilang/test_leftovers.py", 2),
     ("python3 lumilang/examples/room_pixel/test_room_pixel.py", 3),
     ("python3 lumilang/test_percent_budget.py", 3),
     ("python3 lumilang/test_specification_layout.py", 3),

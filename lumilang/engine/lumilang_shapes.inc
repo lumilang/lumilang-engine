@@ -64,6 +64,9 @@ typedef struct {
  * keep none, so what only a line reaches is not linked (test_minimal.py's boxes build holds it). @req UI-208 */
 #define SHAPE_LINE(line) (LUMILANG_LINES ? (line) : NULL)
 
+/* A path, turned or not: it is drawn from its own curves, not from its box or its line. */
+static inline bool shape_is_path(const shape_t *shape) { return LUMILANG_PATHS && shape->paint.radius == SHAPE_PATH_RADIUS; }
+
 /* A shape kept as what it paints, in place of its shape_t (56 B, 60 with lights) and line_draw_t: packed points, a box
  * with no gradient, or a text. `reads`: its box's READ_*, the paint's shifted by 2; one that reads is evaluated through a
  * stack shape_t (shape_load()). Every kind starts with `rep` (1 + its g->rep entry, 0 none) and `bits` (ST_STILL, a
@@ -1114,8 +1117,11 @@ static bool shape_eval(ctx_t *c, shapes_t *g, shape_t *sh, bool all, bool dyn, c
                 || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
     bool moved = false;
     if (all || sh->pts_dyn || resized) {
+        bool turns = shape_is_path(sh) && SHAPE_LINE(sh->ld);
+        float turn_was = turns ? SHAPE_LINE(sh->ld)->rot : 0;
         shape_turn_read(c, node, sh);
         moved = shape_points(c, sh);
+        if (turns) moved |= memcmp(&turn_was, &SHAPE_LINE(sh->ld)->rot, sizeof turn_was) != 0;   /* drawn at its exact turn, not from its rounded corners */
     }
     repeat_scope_swap(c, &rs);
     shape_bounds(sh);
@@ -1643,6 +1649,7 @@ static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: four strips, one dirty_add() each */
 static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const area16_t *before, const shape_paint_t *paint)
 {
+    if (shape_is_path(sh)) return false;   /* a path's outline crosses its whole box */
 #if LUMILANG_LIGHTS
     if (sh->paint.light.glow) return false;   /* every pixel of a light follows its box: it repaints whole */
 #endif
@@ -2654,7 +2661,7 @@ static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t
 LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, shape_t *placed, lv_layer_t *layer,
                                                             const lv_area_t *content, held_fill_t *held)
 {
-    if (LUMILANG_PATHS && placed->paint.radius == SHAPE_PATH_RADIUS) {   /* a turned path's too: its line is its box's corners */
+    if (shape_is_path(placed)) {   /* a turned path's too: its line is its box's corners */
         held_draw(held, layer);   /* what lies under it first */
         const path_entry_t *path = path_of(group, placed->node);
         lv_area_t box = area16_on_screen(placed->box, content), reach = SHAPE_LINE(placed->ld) ? area16_on_screen(placed->drawn, content) : box;

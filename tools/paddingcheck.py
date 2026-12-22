@@ -54,6 +54,7 @@ SITES = {
     "lumilang_shapes.inc shapes_shadow": ("shadow_t",),
     "lumilang_shapes.inc paint_differs": ("shape_paint_t",),
     "lumilang_shapes.inc shape_changed": ("area16_t", "ink_t"),
+    "lumilang_shapes.inc shape_eval": ("float",),
     "lumilang_shapes.inc shapes_sig": ("int32_t",),
     "lumilang_shapes.inc shape_text_update": ("area16_t",),
     "lumilang_tree_compose.inc tree_copy_ground": ("lv_area_t",),
