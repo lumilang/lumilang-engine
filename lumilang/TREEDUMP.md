@@ -24,7 +24,7 @@ fixture, which is how `test_uicheck.py` exists at all.
 ```
 
 `panel` is not optional. Every `TOUCH.md` rule is in millimetres, and a 7 mm
-target is 46 px on the bench and 127 px on the 1.43" round panel (rule 1). A
+target is 46 px on the bench and 90 px on the 1.43" round panel (rule 1). A
 dump without `dpi` is graded against 150 — `lumilang.c`'s own default — and
 should be assumed wrong.
 
