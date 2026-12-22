@@ -1524,7 +1524,7 @@ static bool recolour_group(shapes_t *g, const recolour_t *r)
 
 /* What the records' hosts paint from their own copies: a group's shapes and
  * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
-/* @cost O(trees x hosts x shapes) per retheme; as recolour_group, hosts <= TREE_MAX */
+/* @cost O(trees x hosts x (shapes + tracks + areas x areas)) per retheme; as recolour_group and tree_invalidate, hosts <= TREE_MAX */
 /* @lv-obj-del DC1 recolour_tree: lv_obj_invalidate -> recolour_records */
 /* @lv-obj-del RT1 recolour_styles,recolour_tree: lv_obj_get_local_style_prop lv_obj_set_local_style_prop -> recolour_records */
 /* @lv-obj-del RT1 paint_recolour,recolour_tree: lv_obj_invalidate lv_obj_get_child_count lv_obj_get_child -> recolour_records */
@@ -1547,7 +1547,7 @@ static void recolour_records(const recolour_t *r)
 
 /* The retained document built again at this state, which draws the new theme (records keep no copy of each colour to
  * recolour, DEC-264); with none up, the live trees' hosts recoloured and the glass repainted for the ground. */
-/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x shapes) per retheme; as lumilang_refresh_now and recolour_records */
+/* @cost O(areas x bands x (nodes x tracks + shapes x pts x rows x w) + hosts x (shapes + tracks + areas x areas)) per retheme; as lumilang_refresh_now and recolour_records */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
