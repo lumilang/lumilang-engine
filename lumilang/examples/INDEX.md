@@ -494,6 +494,10 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   domains a tap acts on: `tile`'s tap flips `<id>.on` with `set` and reports
   `<id>.toggle` through the `emit` beside it; `tile_run` reports a one-shot
   `<id>.run`; the `screen` tile is a `nav` to the next page.
+- `ha_controls/` — a living room in Home Assistant's own tile cards: two lights
+  and the blinds with a slider, a fan and a television to switch, two scenes; by
+  day and by night, in English and German, on a square and a wide panel; on a
+  round one everything lies at an angle and a radius, the slider an arc along the rim.
 - `ha_widgets_readings/` — the catalogue's other thirteen domains: `tile_info`
   draws each instance's own `state` text and lit `on`, a tap reporting
   `<id>.more`; `tile_picture` is the camera's and the image's picture, an

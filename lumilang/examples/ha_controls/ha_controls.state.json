@@ -1,0 +1,18 @@
+{
+  "dark": 0,
+  "ring": 0,
+  "ceiling.v": 72,
+  "ceiling.was": 72,
+  "floor.v": 0,
+  "floor.was": 40,
+  "blind.v": 60,
+  "blind.was": 60,
+  "fan.on": 0,
+  "tv.on": 1,
+  "movie.on": 1,
+  "movie.ago": 2,
+  "night.on": 1,
+  "night.ago": 2,
+  "humid.on": 1,
+  "window.on": 0
+}

@@ -49,6 +49,7 @@ TESTS = [
     ("python3 lumilang/test_specification_layout.py", 3),
     ("python3 lumilang/examples/room_glass/test_room.py", 2),
     ("python3 lumilang/examples/room_iso/test_room.py", 2),
+    ("python3 lumilang/examples/ha_controls/test_ha_controls.py", 2),
     ("python3 lumilang/examples/room_scene/test_room.py", 2),
     ("python3 lumilang/test_displaysim.py", 2),
     ("python3 lumilang/test_hostile_render.py", 2),

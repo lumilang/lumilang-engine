@@ -24,7 +24,7 @@ from test_reload import compact_states
 
 HERE = Path(__file__).absolute().parent
 BINARY = HERE / "render_harness" / "build" / "render_harness"
-MOVING = ("dali_house", "doom_house", "garden", "hero-calendar", "kusama_house", "orchard", "turning-path", "weather-epaper",
+MOVING = ("dali_house", "doom_house", "garden", "ha_controls", "hero-calendar", "kusama_house", "orchard", "turning-path", "weather-epaper",
           "instrument_attitude", "thermostat", "turntable_house_v2")
 STEPS_MAX = 500   # render_harness.c's SCRIPT_STEPS, less the load
 NUMBERS_MAX = 12
