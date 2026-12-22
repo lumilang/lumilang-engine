@@ -6,7 +6,9 @@
 
 `render_harness --partial --script FILE` replays each document's states, a change of each number of its state and three
 drags. `leftovers` compares the glass with a whole redraw while things move and at rest, and keeps the glass as it was,
-so what one repaint misses stays seen. Without --all: the documents of MOVING. Needs `render_harness/build.py`.
+so what one repaint misses stays seen. Each fault's settled glass after every patch also equals that state loaded anew,
+which a redraw of a tree that read the wrong state cannot show. Without --all: the documents of MOVING. Needs
+`render_harness/build.py`.
 """
 import argparse
 import json
@@ -17,6 +19,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pngread
 from test_reload import compact_states
 
 HERE = Path(__file__).absolute().parent
@@ -26,6 +29,7 @@ MOVING = ("dali_house", "doom_house", "garden", "hero-calendar", "kusama_house",
 STEPS_MAX = 500   # render_harness.c's SCRIPT_STEPS, less the load
 NUMBERS_MAX = 12
 LINE_MAX = 3900
+SETTLE_MS = 48 + 160 + 1500   # moved()'s waits: a fresh load is shot as long after its build
 LEFTOVERS = re.compile(r"@@LEFTOVERS (\S+) (\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)")
 WHITE = {"fill-color": "#FFFFFF"}
 ROOF = [[16, 25], [84, 25], [88, 34], [12, 34]]
@@ -100,6 +104,10 @@ FAULTS = {
         overflow="8mm", width="50%", height="50%", at=[50, 50])), [{"x": 90}, {"x": 104}, {"x": 60}]),
     "border-wider-than-its-box": (screen("border-wider-than-its-box", {**shapes({"type": "box", "width": "60%", "height": "2%", "at": [50, 50], "style": {"border-width": "3mm", "border-color": "#C03020"}},
         width="50%", height="50%"), "at": ["{x}", 50]}), [{"x": 40}, {"x": 60}, {"x": 42}]),
+    "class-from-a-binding": (screen("class-from-a-binding", shapes(   # a class built from a binding refuses the patch: the build after it reads the new state
+        {"type": "path", "style": WHITE, "d": "M0 0 10 0 10 6 0 6Z", "view": [0, 0, 10, 6], "width": "80%", "height": "60%", "hidden": "{!night}"}),
+        {"type": "label", "text": "Friday", "class": ["{night ? 'paper' : 'ink'}text"]}) | {"classes": {"papertext": {"color": "#C03020"}, "inktext": {"color": "#30C060"}}},
+        [{"night": 1}, {"night": 0}]),
     "border-fades": (screen("border-fades", shapes({"type": "polygon", "style": WHITE, "points": ROOF}), *(
         {"type": "box", "width": "50%", "height": "60%", "at": [at, 50], "style": {"border-width": "2mm", "border-color": "#C03020", "border-radius": radius, "opacity": 0,
          "while": [{"state": "{on == 1}", "opacity": 100, "duration": 400}, {"state": "{on == 2}", "border-color": "#30C060", "opacity": 60, "duration": 200}]}}
@@ -140,26 +148,57 @@ def drags(width, height):
     return steps
 
 
-def replay_script(document, states, width, height):
+def replay_script(document, states, width, height, shots=None):
+    """The replay, and with `shots`, a folder, the settled glass after each patch shot into it: [(path, state)]."""
     states = [state for state in states if len(one_line(state)) < LINE_MAX]
     steps = [f"load {document}" + (f" {one_line(states[0])}" if states else ""), "wait 1000", "leftovers loaded"]
-    for name, state in changed_states(states) if states else ():
+    taken = []
+    for index, (name, state) in enumerate(changed_states(states) if states else ()):
         steps += [f"patch {one_line(state)}"] + moved(re.sub(r"\W", "_", name))
+        if shots:
+            taken.append((shots / f"patched{index}.png", state))
+            steps.append(f"shot {taken[-1][0]}")
     touches = drags(width, height)
-    return "\n".join(steps[:STEPS_MAX - len(touches)] + touches) + "\n"
+    return "\n".join(steps[:STEPS_MAX - len(touches)] + touches) + "\n", taken
 
 
-def replayed(binary, document, states, folder, size, dpi):
-    """The samples of one document that differ, [(name, pixels, area)], and how many were taken."""
+def fresh_differs(binary, document, taken, folder, size, dpi):
+    """The settled patches whose glass differs from their state loaded anew, [(state, pixels)]."""
+    steps = []
+    for index, (_, state) in enumerate(taken):
+        steps += [f"load {document} {one_line(state)}", f"wait {SETTLE_MS}", f"shot {folder / f'fresh{index}.png'}", "unload"]
+    script = folder / "fresh.script"
+    script.write_text("\n".join(steps) + "\n")
+    run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)],
+                         capture_output=True, text=True, timeout=600)
+    if run.returncode:
+        return [("not-loaded " + run.stderr[-200:].replace("\n", " "), 0)]
+    differs = []
+    for index, (patched, state) in enumerate(taken):
+        pictures = [pngread.decode_png(path.read_bytes())[2] for path in (patched, folder / f"fresh{index}.png")]
+        pixels = sum(patched_row[at:at + 3] != fresh_row[at:at + 3] for patched_row, fresh_row in zip(*pictures) for at in range(0, len(patched_row), 3))
+        if pixels:
+            differs.append((one_line(state), pixels))
+    return differs
+
+
+def replayed(binary, document, states, folder, size, dpi, fault=False):
+    """The samples of one document that differ, [(name, pixels, area)], and how many were taken; a fault's settled
+    patches that differ from a fresh load are samples named `fresh STATE`."""
     width, height = map(int, size.split("x"))
     script = folder / (document.name + ".script")
-    script.write_text(replay_script(document, states, width, height))
+    shots = folder / (document.name + ".shots") if fault else None
+    if shots:
+        shots.mkdir()
+    text, taken = replay_script(document, states, width, height, shots)
+    script.write_text(text)
     run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)],
                          capture_output=True, text=True, timeout=600)
     samples = [(match[1], int(match[2]), tuple(map(int, match.group(3, 4, 5, 6)))) for match in LEFTOVERS.finditer(run.stdout)]
     if run.returncode or not samples or "stage=s0.load-" in run.stdout:
         return [("not-replayed " + run.stderr[-200:].replace("\n", " "), 0, ())], len(samples)
-    return [sample for sample in samples if sample[1]], len(samples)
+    fresh = [(f"fresh {state}", pixels, ()) for state, pixels in fresh_differs(binary, document, taken, shots, size, dpi)] if shots else []
+    return [sample for sample in samples if sample[1]] + fresh, len(samples) + len(taken)
 
 
 def main():
@@ -183,14 +222,14 @@ def main():
             work.append((name, path, states))
         work += [(name, examples[name], compact_states(examples[name])) for name in names]
         with ThreadPoolExecutor(chosen.jobs) as pool:
-            results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, chosen.dpi), work)
+            results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, chosen.dpi, row[0] in FAULTS), work)
             for (name, _, _), (wrong, taken) in zip(work, results):
                 if not wrong:
                     continue
                 failures += 1
                 worst = max(wrong, key=lambda sample: sample[1])
                 at_rest = max((sample[1] for sample in wrong if sample[0].endswith("-rest")), default=0)
-                print(f"FAIL {name}: {len(wrong)} of {taken} samples differ from a whole redraw, worst {worst[0]} {worst[1]} px in {worst[2]}, at rest {at_rest} px")
+                print(f"FAIL {name}: {len(wrong)} of {taken} samples differ from a whole redraw or a fresh load, worst {worst[0]} {worst[1]} px in {worst[2]}, at rest {at_rest} px")
     print(f"{len(work)} documents at {chosen.size}: {failures} with leftovers")
     return failures != 0
 
