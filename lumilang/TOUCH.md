@@ -37,10 +37,10 @@ An earlier draft carried a flat pixel floor, which is wrong on some panels:
 | 480x320 @ 3.5" | 165 | 46 px | 6.8 mm — about right |
 | 800x480 @ 7" | 133 | 37 px | 8.4 mm — generous |
 | 240x240 round @ 1.28" | 188 | 52 px | **5.9 mm — too small** |
-| 466x466 round @ 1.43" | 461 | **127 px** | **2.4 mm — unusable** |
+| 466x466 round @ 1.43" | 326 | **90 px** | **3.4 mm — unusable** |
 
-Product corollary: **a 1.43" round panel fits about 3.7 minimum targets
-across, fewer inside its inscribed square** — three or four controls, not six.
+Product corollary: **a 1.43" round panel fits about 5 minimum targets
+across, 3.7 inside its inscribed square** — three or four controls, not six.
 
 **A label is not a target.** Switch and label go inside one tappable row.
 Half of all "unresponsive" reports are people tapping the word.
@@ -181,7 +181,7 @@ square one, a factor of two in what a finger needs. Three sources, by trust:
    `panel:` — `width_mm`/`height_mm` where the active area is published,
    `diagonal_mm` where only the diagonal is (`dlc35010r.yml` says 88.9). A
    round panel's size is its diameter: `esp32-2424s012.yml`'s 32.4 mm disc is
-   188 dpi, where 1.28" read as a diagonal gives 265. `tools/boardgen.py` generates it, the probe's
+   188 dpi, where 1.28" read as a diagonal gives 265, 1.41 times too many. `tools/boardgen.py` generates it, the probe's
    handover carries it, `panel_config_t` receives it. `HW-11`.
 2. **The flasher.** The bring-up page sends a measured configuration over the
    console after flashing (`WEB-3`); size rides in it as `wmm`, `hmm`, `dmm`,
@@ -208,7 +208,7 @@ on all of these and is *looked at* on the starred ones.
 | Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow CrowPanel 7.0" (`dis08070h`); its 153.84x85.63 mm glass is 132 dpi across, 142 down. |
 | Square panel | 480x480 | 4.0" | 170 | 47 px | rect | Guition ESP32-4848S040 (`esp32-4848s040c`; dpi from its `boards/esp32-4848s040c.yml`). The `regular` square. |
 | **★ Small round** | 240x240 | 1.28" | 188 | **52 px** | round | GC9A01 1.28", a 32.4 mm disc (`esp32-2424s012`, `m5dial`). About 3 targets across its inscribed square. |
-| Large round | 466x466 | 1.43" | 461 | **127 px** | round | AMOLED. Densest panel here by a factor of three. |
+| Large round | 466x466 | 1.43" | 326 | **90 px** | round | AMOLED, a 36.3 mm disc. Densest panel here. |
 
 The starred rows are rule 16's check set, chosen to be maximally different.
 The round panels are the *densest* and *physically smallest* — the largest
@@ -406,7 +406,7 @@ why the tree dump carries `scroll`.
 
 **A drag is 2 mm of travel.** Below it the stroke is a tap; above it the list
 moves and the tap is cancelled — LVGL sends no click once a scroll starts.
-LVGL's own threshold is a fixed 10 device pixels: 1.5 mm on the bench, **0.55
+LVGL's own threshold is a fixed 10 device pixels: 1.5 mm on the bench, **0.78
 mm on the 1.43" round panel**, where a press's tremor swallows the tap. 2 mm
 is above a gloved finger's wobble (rule 10), below the 4 mm an edge gesture
 needs, under a third of the 7 mm floor.
@@ -564,7 +564,7 @@ settings sheet and navigation bar live; that half was missing until each
 boundary got a test, because no document in the tree scrolled.
 
 The scroll threshold is 2 mm, not LVGL's fixed **10 device pixels** — 1.5 mm
-on the bench, 1.9 mm on the 7", 1.35 mm on the 1.28" round, **0.55 mm** on a
+on the bench, 1.9 mm on the 7", 1.35 mm on the 1.28" round, **0.78 mm** on a
 466x466 AMOLED. `lumilang.c` states it in millimetres (`SCROLL_LIMIT_MILLI`, via
 `lv_indev_set_scroll_limit()`). The opposite failure matters as much: a press
 that wobbles a pixel or two **must still be a tap**; too low a threshold gives

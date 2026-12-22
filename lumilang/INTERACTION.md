@@ -147,7 +147,7 @@ gains `shape`, `theme` and `nav` parameters):
    `hitshape.js`), not its box, which on `excavator` is larger than the screen.
 3. **Conditions.** Every board in `tools/fleetboards.py` at its own size, dpi
    and shape, plus 320x240 at the 150 dpi default, a portrait turn of each rect
-   board that can rotate (UI-18), 466x466 round at 461 dpi (TOUCH §13); each
+   board that can rotate (UI-18), 466x466 round at 461 dpi (denser than TOUCH §13's); each
    theme its `renders.conf` names, at density 1 and 2 (`--density`); `nav`
    gesture, buttons and edge. A 1-bit
    board judges the value written on release.

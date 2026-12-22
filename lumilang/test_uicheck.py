@@ -363,8 +363,8 @@ def test_geometry(fail):
              f"checker that rounds differently grades against a floor the "
              f"panel is not using")
     if uicheck.Panel({"w": 240, "h": 240, "dpi": 461}).px(7.0) != 127:
-        fail("7 mm on the 461 dpi round panel is 127 px — the number that "
-             "makes a flat pixel floor wrong, per TOUCH.md rule 1")
+        fail("7 mm at 461 dpi is 127 px: a flat pixel floor is wrong, per "
+             "TOUCH.md rule 1")
     if uicheck.Panel({"w": 320, "h": 240}).dpi != 150:
         fail("a dump that states no density must assume 150, the same default "
              "lumilang.c states, or the two disagree silently")
@@ -636,7 +636,7 @@ def test_millimetres_agree(fail):
     Two implementations of one rule agreeing on a wrong answer is the failure
     mode this file exists for.
     """
-    table = [(167, 46), (165, 46), (133, 37), (265, 73), (461, 127), (150, 42)]
+    table = [(167, 46), (165, 46), (133, 37), (188, 52), (326, 90), (461, 127), (150, 42)]
     for dpi, want in table:
         got = uicheck.Panel({"w": 320, "h": 240, "dpi": dpi}).px(7.0)
         if got != want:
