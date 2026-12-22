@@ -1410,9 +1410,11 @@ static int run_cycle(int cycles, const char *docs, const char *size, int dpi, co
  * dpi N and turn (width and height swapped, as panel_rotation.c turns) each loading the document again, tap, down, move
  * and up at ID or X:Y, key NAME, wait MS, overlay PATH [STATE], overlay-patch STATE, overlay-close, layer leak PATH,
  * layer-close leak, unload, local PATH [STATE] (a document the host ships), held TEXT (the glass held for an update,
- * TEXT said on it, `\n` a new line, as ota_screen.c holds it), resume, and shot PATH (the glass as a PNG).
+ * TEXT said on it, `\n` a new line, as ota_screen.c holds it), resume, shot PATH (the glass as a PNG), and leftovers NAME [PATH]
+ * (with --partial: `@@LEFTOVERS NAME PIXELS X1 Y1 X2 Y2`, where the glass differs from a whole redraw of the same instant,
+ * and that redraw as a PNG).
  * @req MEA-4 */
-enum { SCRIPT_STEPS = 128, SCRIPT_TEXTS = 16, SCRIPT_LINE = 4096 };
+enum { SCRIPT_STEPS = 512, SCRIPT_TEXTS = 16, SCRIPT_LINE = 4096 };
 static struct { char path[256]; char *text; } s_script_text[SCRIPT_TEXTS];
 static int s_script_texts;
 
@@ -1468,6 +1470,31 @@ static esp_err_t script_shot(const char *path)
     return png_write_rgb(path, s_rgb, s_w, s_h) ? ESP_OK : ESP_FAIL;
 }
 
+/* `leftovers NAME`: a repaint's areas against a whole redraw at the same instant; the glass then keeps what it showed. */
+static esp_err_t script_leftovers(const char *name, const char *redraw_path)
+{
+    lumilang_refresh_now();
+    size_t bytes = (size_t) s_w * s_h * 3, pixels = 0;
+    uint8_t *shown = malloc(bytes);
+    if (!shown) return ESP_ERR_NO_MEM;
+    memcpy(shown, s_rgb, bytes);
+    lumilang_redraw();
+    lumilang_refresh_now();
+    lv_area_t differs = { s_w, s_h, -1, -1 };
+    for (int y = 0; y < s_h; y++)
+        for (int x = 0; x < s_w; x++) {
+            size_t at = ((size_t) y * s_w + x) * 3;
+            if (!memcmp(shown + at, s_rgb + at, 3)) continue;
+            pixels++;
+            differs = (lv_area_t) { LV_MIN(differs.x1, x), LV_MIN(differs.y1, y), LV_MAX(differs.x2, x), LV_MAX(differs.y2, y) };
+        }
+    bool written = !redraw_path || png_write_rgb(redraw_path, s_rgb, s_w, s_h);
+    memcpy(s_rgb, shown, bytes);
+    free(shown);
+    printf("@@LEFTOVERS %s %zu %d %d %d %d\n", name, pixels, (int) differs.x1, (int) differs.y1, (int) differs.x2, (int) differs.y2);
+    return written ? ESP_OK : ESP_FAIL;
+}
+
 /* A step that loads, patches or drops a document, or turns the glass; ESP_ERR_NOT_FOUND when `verb` is none of them. */
 static esp_err_t script_document(const char *verb, const char *first, const char *word, const char *rest)
 {
@@ -1498,6 +1525,7 @@ static esp_err_t script_document(const char *verb, const char *first, const char
     else if (!strcmp(verb, "resume")) lumilang_resume();
     else if (!strcmp(verb, "held")) script_held(first);
     else if (!strcmp(verb, "shot")) return script_shot(first);
+    else if (!strcmp(verb, "leftovers")) return script_leftovers(word, rest);
     else return ESP_ERR_NOT_FOUND;
     return ESP_OK;
 }

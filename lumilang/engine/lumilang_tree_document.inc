@@ -877,14 +877,13 @@ static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* Record `at` hid or showed at a state change: what it paints repaints (a record that paints nothing itself, what its
- * children paint: a screen-filling col swapped for another is its texts, not the screen), on a hide now and on a show
- * once laid out; its looks read the state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
+ * children paint: a screen-filling col swapped for another is its texts, not the screen), on a hide before the patch and
+ * on a show once laid out; its looks read the state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
 /* @cost O(nodes x tracks + entries x tracks x entries x sets + areas x areas) per flip; as tree_ink_repaint, tlook_binds and tlook_reshown */
 static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t now)
 {
     tree_node_t *record = &s_tree.n[at];
     if (hidden_was) record_set_press_kind(record, (uint8_t) (record_get_press_kind(record) | TREE_JUST_SHOWN));
-    else tree_ink_repaint(at);
     if (!record_get_look(record)) return;
     tlook_binds(c, record, now);
     if (hidden_was) tlook_reshown(s_tree.look[record_get_look(record) - 1], now);
@@ -905,6 +904,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
         return;
     }
+    if (!hidden_was && (r->flags & TF_HIDDEN)) tree_ink_repaint(at);   /* before the patch moves what it hides: the glass holds the old places */
     bool held = false, moved = false;
     if (!tree_patch_classes(c, at, node, relayout, &held, &moved)) {
         s_bound_refused = true;
@@ -1041,9 +1041,9 @@ static bool tree_unbuild(void)
     uint16_t at = (uint16_t) (s_tree.page - 1u);
     mark.mark.lay = (uint16_t) LV_MAX(record_get_layout(&s_tree.n[at]), mark.mark.lay);   /* its own box, which its parent's layout asks */
     if (!tree_page_owns(&mark, at, false)) return false;
+    tree_ink_repaint(at);   /* before the cut reorders the hosts its groups are found in */
     tree_page_owns(&mark, at, true);
     s_tree.page = 0;
-    tree_ink_repaint(at);
     tree_node_t *page = &s_tree.n[at];
     if (record_get_look(page) > mark.look) record_set_look(page, 0);   /* its own block, which the cut then frees */
     tree_cut(&mark);
