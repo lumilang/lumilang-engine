@@ -144,18 +144,16 @@ this and see what it looks like".
   a `line.points` sized by `grow` inside certain `when`-conditioned
   ancestors silently fails to draw (`lumilangcheck` warns; both documented in
   `NOTES.md` with the working, millimetre-stated fallback used here).
-- `excavator/` — a crawler excavator's diagnostic screen: a side view in
-  four `shapes` groups with a value-first tag and a leader at each point a
-  pressure or temperature is measured, and a footer of fuel, DEF, battery
-  and hours. Every tag, the footer values and the status bar turn amber or
-  red through conditional classes over the reading's own thresholds; the
-  status words come from the sender. The boom, arm and bucket stand where
-  `boom_deg`, `arm_deg` and `bucket_deg` put them: each is one polygon
-  placed by `at` and turned by `rotate`, expressions the generator derives
-  from the kinematic chain, and each turns about its own pivot under a
-  polar `angle` drag on a box centred there, taken by a 7 mm grip on the
-  part. A state file per pose (digging, boom high,
-  full reach, transport) and one with an alarm and a warning.
+- `excavator/` — a crawler excavator's working screen: the machine from the
+  side in a cut of earth, its boom, arm and bucket each one `path` placed by
+  `at` and turned by `rotate` over three eased joint angles, turned by finger
+  about its pin through a relative `angle` drag on a box centred there. The
+  reach and depth of the teeth are measured on the drawing; the load in the
+  bucket is held against the rated load at that reach, a dashed line marks
+  where it runs out, and past it a red striped plate with a warning sign says
+  so. A top view slews by finger. Wide and square, English and German; a
+  state file per pose (digging, boom high, full reach, transport) and one
+  with an overload and hot oil.
 - `energy_house/` — a home's solar, battery and grid as a cut-away house:
   line pictograms, each one `shapes` widget in a millimetre box, placed by
   `at` on a stage; every link one `shapes` group whose dots read `g.uptime` and
