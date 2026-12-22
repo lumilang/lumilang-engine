@@ -1,0 +1,842 @@
+{
+  "lumilang": 1,
+  "id": "ha_controls",
+  "classes": {
+    "page": { "background-color": "#f7f7f7" },
+    "page_n": { "background-color": "#101010" },
+    "name": { "color": "#141414" },
+    "name_n": { "color": "#efefef" },
+    "note": { "color": "#5e5e5e" },
+    "note_n": { "color": "#b5b5b5" },
+    "card": {
+      "border-width": 1,
+      "border-radius": 15,
+      "background-color": "#ffffff",
+      "border-color": "#dedede",
+      "when": { "wide": { "border-radius": 19 } },
+      "while": [
+        {
+          "state": "{/dark}",
+          "background-color": "#202020",
+          "border-color": "#393939",
+          "duration": 0
+        }
+      ]
+    },
+    "track": { "border-radius": 15, "when": { "wide": { "border-radius": 18 } } },
+    "cover": { "border-radius": 14, "when": { "wide": { "border-radius": 18 } } },
+    "title": {
+      "font": "body",
+      "when": { "wide": { "font": "title" }, "round": { "font": "title" } }
+    },
+    "line": {
+      "font": "label",
+      "when": { "wide": { "font": "body" }, "round": { "font": "body" } }
+    }
+  },
+  "components": {
+    "dimmer": {
+      "params": { "name": null, "icon": null },
+      "classes": {
+        "warm": { "background-color": "#fff7de" },
+        "warm_n": { "background-color": "#422c18" }
+      },
+      "root": {
+        "type": "box",
+        "class": "card",
+        "height": 152,
+        "when": { "wide": { "height": 190 }, "round": { "height": 232 } },
+        "children": [
+          {
+            "type": "box",
+            "width": "fill",
+            "height": "fill",
+            "class": ["cover", "{/dark ? 'warm_n' : 'warm'}"],
+            "style": {
+              "opacity": 0,
+              "while": [
+                { "state": "{v > 0}", "opacity": 25, "duration": 220 },
+                { "state": "{was && v > 20}", "opacity": 50, "duration": 220 },
+                { "state": "{v > 45}", "opacity": 75, "duration": 220 },
+                { "state": "{was && v > 70}", "opacity": 100, "duration": 220 }
+              ]
+            }
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "height": "fill",
+            "gap": 7,
+            "when": { "wide": { "gap": 8 }, "round": { "gap": 10 } },
+            "children": [
+              {
+                "type": "row",
+                "width": "fill",
+                "height": 70,
+                "padding": 12,
+                "gap": 12,
+                "align": "center",
+                "when": {
+                  "wide": { "height": 88, "padding": 16, "gap": 14 },
+                  "round": { "height": 110, "padding": 19, "gap": 16 }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "width": 44,
+                    "height": 44,
+                    "when": {
+                      "wide": { "width": 56, "height": 56 },
+                      "round": { "width": 72, "height": 72 }
+                    },
+                    "style": {
+                      "border-radius": "10mm",
+                      "background-color": "#e7e7e7",
+                      "while": [
+                        { "state": "{/dark}", "background-color": "#393939", "duration": 0 },
+                        {
+                          "state": "checked",
+                          "background-color": "#ffc107",
+                          "background-opacity": 24,
+                          "duration": 220
+                        },
+                        {
+                          "state": "{/dark && v > 0}",
+                          "background-color": "#5a3c10",
+                          "background-opacity": 100,
+                          "duration": 220
+                        },
+                        {
+                          "state": "pressed",
+                          "background-color": "#ffc107",
+                          "background-opacity": 45,
+                          "duration": [0, 220]
+                        }
+                      ]
+                    },
+                    "checked": "{v > 0}",
+                    "children": [
+                      {
+                        "type": "shapes",
+                        "style": {
+                          "while": [{ "state": "{v > 0}", "opacity": 0, "duration": 220 }]
+                        },
+                        "width": 30,
+                        "height": 30,
+                        "at": [50, 50],
+                        "when": {
+                          "wide": { "width": 38, "height": 38 },
+                          "round": { "width": 46, "height": 46 }
+                        },
+                        "children": [
+                          {
+                            "type": "path",
+                            "view": [0, 0, 24, 24],
+                            "style": { "fill-color": "#9e9e9e" },
+                            "d": { "param": "icon" }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "shapes",
+                        "style": {
+                          "opacity": 0,
+                          "while": [
+                            { "state": "{v > 0}", "opacity": 60, "duration": 220 },
+                            { "state": "{was && v > 20}", "opacity": 72, "duration": 220 },
+                            { "state": "{v > 45}", "opacity": 86, "duration": 220 },
+                            { "state": "{was && v > 70}", "opacity": 100, "duration": 220 }
+                          ]
+                        },
+                        "width": 30,
+                        "height": 30,
+                        "at": [50, 50],
+                        "when": {
+                          "wide": { "width": 38, "height": 38 },
+                          "round": { "width": 46, "height": 46 }
+                        },
+                        "children": [
+                          {
+                            "type": "path",
+                            "view": [0, 0, 24, 24],
+                            "style": { "fill-color": "#ffc107" },
+                            "d": { "param": "icon" }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "col",
+                    "width": "fill",
+                    "gap": 1,
+                    "margin-top": 5,
+                    "when": { "round": { "margin-top": 12 } },
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": ["title", "{/dark ? 'name_n' : 'name'}"],
+                        "width": "fill",
+                        "text": { "param": "name" }
+                      },
+                      {
+                        "type": "label",
+                        "class": ["line", "{/dark ? 'note_n' : 'note'}"],
+                        "width": "fill",
+                        "text": "{v > 0 ? '{round(v)}%' : 'Off'}"
+                      }
+                    ]
+                  }
+                ],
+                "id": "head",
+                "on": {
+                  "tap": {
+                    "set": { "v": "{v > 0 ? 0 : was}", "was": "{v > 0 ? v : was}" },
+                    "emit": "toggle"
+                  }
+                }
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": 0,
+                "children": [
+                  {
+                    "type": "spacer",
+                    "width": 12,
+                    "when": { "wide": { "width": 16 }, "round": { "width": 19 } }
+                  },
+                  {
+                    "type": "box",
+                    "id": "slider",
+                    "class": "track",
+                    "style": {
+                      "background-color": "#e7e7e7",
+                      "while": [
+                        { "state": "{/dark}", "background-color": "#393939", "duration": 0 },
+                        {
+                          "state": "checked",
+                          "background-color": "#ffc107",
+                          "background-opacity": 24,
+                          "duration": 220
+                        },
+                        {
+                          "state": "{/dark && v > 0}",
+                          "background-color": "#5a3c10",
+                          "background-opacity": 100,
+                          "duration": 220
+                        }
+                      ]
+                    },
+                    "checked": "{v > 0}",
+                    "width": "fill",
+                    "height": 61,
+                    "when": { "wide": { "height": 78 }, "round": { "height": 92 } },
+                    "drag": {
+                      "x": { "set": "v", "min": 1, "max": 100, "step": 1 },
+                      "start": "press"
+                    },
+                    "on": { "drag-end": "set" },
+                    "children": [
+                      {
+                        "type": "shapes",
+                        "width": "fill",
+                        "height": "fill",
+                        "binding": {
+                          "end": {
+                            "expr": "(v > 0 ? 9 + v * 0.91 : 0) * w / 100",
+                            "ease": { "timing-function": "ease-out", "duration": 260 }
+                          },
+                          "full": "{max(w, 1)}",
+                          "stub": "{w * 0.09}"
+                        },
+                        "children": [
+                          {
+                            "type": "box",
+                            "width": "{round(end)}",
+                            "height": "100%",
+                            "at": { "x": "{floor(round(end) / 2) * 100 / full}", "y": 50 },
+                            "class": "track",
+                            "style": { "background-color": "#ffc107" }
+                          },
+                          {
+                            "type": "box",
+                            "width": 5,
+                            "height": "50%",
+                            "at": { "x": "{(end - stub / 2) * 100 / full}", "y": 50 },
+                            "hidden": "{end < stub - 1}",
+                            "style": { "background-color": "#ffffff", "border-radius": 3 }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "spacer",
+                    "width": 12,
+                    "when": { "wide": { "width": 16 }, "round": { "width": 19 } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "blind": {
+      "params": { "name": null },
+      "root": {
+        "type": "box",
+        "class": "card",
+        "height": 152,
+        "when": { "wide": { "height": 190 }, "round": { "height": 232 } },
+        "children": [
+          {
+            "type": "col",
+            "width": "fill",
+            "height": "fill",
+            "gap": 7,
+            "when": { "wide": { "gap": 8 }, "round": { "gap": 10 } },
+            "children": [
+              {
+                "type": "row",
+                "width": "fill",
+                "height": 70,
+                "padding": 12,
+                "gap": 12,
+                "align": "center",
+                "when": {
+                  "wide": { "height": 88, "padding": 16, "gap": 14 },
+                  "round": { "height": 110, "padding": 19, "gap": 16 }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "width": 44,
+                    "height": 44,
+                    "when": {
+                      "wide": { "width": 56, "height": 56 },
+                      "round": { "width": 72, "height": 72 }
+                    },
+                    "style": {
+                      "border-radius": "10mm",
+                      "background-color": "#e7e7e7",
+                      "while": [
+                        { "state": "{/dark}", "background-color": "#393939", "duration": 0 },
+                        {
+                          "state": "checked",
+                          "background-color": "#926bc7",
+                          "background-opacity": 24,
+                          "duration": 220
+                        },
+                        {
+                          "state": "pressed",
+                          "background-color": "#926bc7",
+                          "background-opacity": 45,
+                          "duration": [0, 220]
+                        }
+                      ]
+                    },
+                    "checked": "{v > 0}",
+                    "children": [
+                      {
+                        "type": "shapes",
+                        "style": {
+                          "while": [{ "state": "{v > 0}", "opacity": 0, "duration": 220 }]
+                        },
+                        "width": 30,
+                        "height": 30,
+                        "at": [50, 50],
+                        "when": {
+                          "wide": { "width": 38, "height": 38 },
+                          "round": { "width": 46, "height": 46 }
+                        },
+                        "children": [
+                          {
+                            "type": "path",
+                            "view": [0, 0, 24, 24],
+                            "style": { "fill-color": "#9e9e9e" },
+                            "d": "M20 19L20 3 4 3 4 19 2 19 2 21 22 21 22 19 20 19M16 9L18 9 18 11 16 11 16 9M14 11L6 11 6 9 14 9 14 11M18 7L16 7 16 5 18 5 18 7M14 5L14 7 6 7 6 5 14 5M6 19L6 13 14 13 14 14.82C13.55 15.14 13.25 15.66 13.25 16.25 13.25 17.22 14.03 18 15 18 15.97 18 16.75 17.22 16.75 16.25 16.75 15.66 16.45 15.13 16 14.82L16 13 18 13 18 19 6 19Z",
+                            "hidden": "{v < 1}"
+                          },
+                          {
+                            "type": "path",
+                            "view": [0, 0, 24, 24],
+                            "style": { "fill-color": "#9e9e9e" },
+                            "d": "M20 19L20 3 4 3 4 19 2 19 2 21 13.25 21C13.25 21.97 14.03 22.75 15 22.75 15.97 22.75 16.75 21.97 16.75 21L22 21 22 19 20 19M18 11L16 11 16 9 18 9 18 11M14 11L6 11 6 9 14 9 14 11M14 13L14 15 6 15 6 13 14 13M16 13L18 13 18 15 16 15 16 13M18 7L16 7 16 5 18 5 18 7M14 5L14 7 6 7 6 5 14 5M6 19L6 17 14 17 14 19 6 19M16 19L16 17 18 17 18 19 16 19Z",
+                            "hidden": "{v >= 1}"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "shapes",
+                        "style": {
+                          "opacity": 0,
+                          "while": [{ "state": "{v > 0}", "opacity": 100, "duration": 220 }]
+                        },
+                        "width": 30,
+                        "height": 30,
+                        "at": [50, 50],
+                        "when": {
+                          "wide": { "width": 38, "height": 38 },
+                          "round": { "width": 46, "height": 46 }
+                        },
+                        "children": [
+                          {
+                            "type": "path",
+                            "view": [0, 0, 24, 24],
+                            "style": { "fill-color": "#926bc7" },
+                            "d": "M20 19L20 3 4 3 4 19 2 19 2 21 22 21 22 19 20 19M16 9L18 9 18 11 16 11 16 9M14 11L6 11 6 9 14 9 14 11M18 7L16 7 16 5 18 5 18 7M14 5L14 7 6 7 6 5 14 5M6 19L6 13 14 13 14 14.82C13.55 15.14 13.25 15.66 13.25 16.25 13.25 17.22 14.03 18 15 18 15.97 18 16.75 17.22 16.75 16.25 16.75 15.66 16.45 15.13 16 14.82L16 13 18 13 18 19 6 19Z",
+                            "hidden": "{v < 1}"
+                          },
+                          {
+                            "type": "path",
+                            "view": [0, 0, 24, 24],
+                            "style": { "fill-color": "#926bc7" },
+                            "d": "M20 19L20 3 4 3 4 19 2 19 2 21 13.25 21C13.25 21.97 14.03 22.75 15 22.75 15.97 22.75 16.75 21.97 16.75 21L22 21 22 19 20 19M18 11L16 11 16 9 18 9 18 11M14 11L6 11 6 9 14 9 14 11M14 13L14 15 6 15 6 13 14 13M16 13L18 13 18 15 16 15 16 13M18 7L16 7 16 5 18 5 18 7M14 5L14 7 6 7 6 5 14 5M6 19L6 17 14 17 14 19 6 19M16 19L16 17 18 17 18 19 16 19Z",
+                            "hidden": "{v >= 1}"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "col",
+                    "width": "fill",
+                    "gap": 1,
+                    "margin-top": 5,
+                    "when": { "round": { "margin-top": 12 } },
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": ["title", "{/dark ? 'name_n' : 'name'}"],
+                        "width": "fill",
+                        "text": { "param": "name" }
+                      },
+                      {
+                        "type": "label",
+                        "class": ["line", "{/dark ? 'note_n' : 'note'}"],
+                        "width": "fill",
+                        "text": "{v > 0 ? 'Open · {round(v)}%' : 'Closed'}"
+                      }
+                    ]
+                  }
+                ],
+                "id": "head",
+                "on": {
+                  "tap": {
+                    "set": { "v": "{v > 0 ? 0 : was}", "was": "{v > 0 ? v : was}" },
+                    "emit": "toggle"
+                  }
+                }
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": 0,
+                "children": [
+                  {
+                    "type": "spacer",
+                    "width": 12,
+                    "when": { "wide": { "width": 16 }, "round": { "width": 19 } }
+                  },
+                  {
+                    "type": "box",
+                    "id": "slider",
+                    "class": "track",
+                    "style": {
+                      "background-color": "#e7e7e7",
+                      "while": [
+                        { "state": "{/dark}", "background-color": "#393939", "duration": 0 },
+                        {
+                          "state": "checked",
+                          "background-color": "#926bc7",
+                          "background-opacity": 24,
+                          "duration": 220
+                        }
+                      ]
+                    },
+                    "checked": "{1}",
+                    "width": "fill",
+                    "height": 61,
+                    "when": { "wide": { "height": 78 }, "round": { "height": 92 } },
+                    "drag": {
+                      "x": { "set": "v", "min": 0, "max": 100, "step": 1 },
+                      "start": "press"
+                    },
+                    "on": { "drag-end": "set" },
+                    "children": [
+                      {
+                        "type": "shapes",
+                        "width": "fill",
+                        "height": "fill",
+                        "binding": {
+                          "end": {
+                            "expr": "(1 ? 9 + v * 0.91 : 0) * w / 100",
+                            "ease": { "timing-function": "ease-out", "duration": 260 }
+                          },
+                          "full": "{max(w, 1)}",
+                          "stub": "{w * 0.09}"
+                        },
+                        "children": [
+                          {
+                            "type": "box",
+                            "width": "{round(end)}",
+                            "height": "100%",
+                            "at": { "x": "{floor(round(end) / 2) * 100 / full}", "y": 50 },
+                            "class": "track",
+                            "style": { "background-color": "#926bc7" }
+                          },
+                          {
+                            "type": "box",
+                            "width": 5,
+                            "height": "50%",
+                            "at": { "x": "{(end - stub / 2) * 100 / full}", "y": 50 },
+                            "hidden": "{end < stub - 1}",
+                            "style": { "background-color": "#ffffff", "border-radius": 3 }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "spacer",
+                    "width": 12,
+                    "when": { "wide": { "width": 16 }, "round": { "width": 19 } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tile": {
+      "params": { "name": null, "icon": null, "hue": "#4a7ba8", "note": null, "act": {} },
+      "root": {
+        "type": "box",
+        "class": "card",
+        "width": "fill",
+        "height": 70,
+        "when": { "wide": { "height": 88 }, "round": { "height": 110 } },
+        "on": { "param": "act" },
+        "children": [
+          {
+            "type": "box",
+            "width": "fill",
+            "height": "fill",
+            "class": "cover",
+            "style": {
+              "opacity": 0,
+              "background-color": "#9e9e9e",
+              "while": [{ "state": "pressed", "opacity": 22, "duration": [0, 200] }]
+            }
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "height": 70,
+            "padding": 12,
+            "gap": 12,
+            "align": "center",
+            "when": {
+              "wide": { "height": 88, "padding": 16, "gap": 14 },
+              "round": { "height": 110, "padding": 19, "gap": 16 }
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": 44,
+                "height": 44,
+                "when": {
+                  "wide": { "width": 56, "height": 56 },
+                  "round": { "width": 72, "height": 72 }
+                },
+                "style": {
+                  "border-radius": "10mm",
+                  "background-color": "#e7e7e7",
+                  "while": [
+                    { "state": "{/dark}", "background-color": "#393939", "duration": 0 },
+                    {
+                      "state": "checked",
+                      "background-color": { "param": "hue" },
+                      "background-opacity": 24,
+                      "duration": 220
+                    },
+                    {
+                      "state": "pressed",
+                      "background-color": { "param": "hue" },
+                      "background-opacity": 45,
+                      "duration": [0, 220]
+                    }
+                  ]
+                },
+                "checked": "{on}",
+                "children": [
+                  {
+                    "type": "shapes",
+                    "style": { "while": [{ "state": "{on}", "opacity": 0, "duration": 220 }] },
+                    "width": 30,
+                    "height": 30,
+                    "at": [50, 50],
+                    "when": {
+                      "wide": { "width": 38, "height": 38 },
+                      "round": { "width": 46, "height": 46 }
+                    },
+                    "children": [
+                      {
+                        "type": "path",
+                        "view": [0, 0, 24, 24],
+                        "style": { "fill-color": "#9e9e9e" },
+                        "d": { "param": "icon" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "shapes",
+                    "style": {
+                      "opacity": 0,
+                      "while": [{ "state": "{on}", "opacity": 100, "duration": 220 }]
+                    },
+                    "width": 30,
+                    "height": 30,
+                    "at": [50, 50],
+                    "when": {
+                      "wide": { "width": 38, "height": 38 },
+                      "round": { "width": 46, "height": 46 }
+                    },
+                    "children": [
+                      {
+                        "type": "path",
+                        "view": [0, 0, 24, 24],
+                        "style": { "fill-color": { "param": "hue" } },
+                        "d": { "param": "icon" }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "gap": 1,
+                "margin-top": 5,
+                "when": { "round": { "margin-top": 12 } },
+                "children": [
+                  {
+                    "type": "label",
+                    "class": ["title", "{/dark ? 'name_n' : 'name'}"],
+                    "width": "fill",
+                    "text": { "param": "name" }
+                  },
+                  {
+                    "type": "label",
+                    "class": ["line", "{/dark ? 'note_n' : 'note'}"],
+                    "width": "fill",
+                    "text": { "param": "note" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": 14,
+    "gap": 12,
+    "class": "{dark ? 'page_n' : 'page'}",
+    "when": { "wide": { "padding": 16 }, "round": { "padding": 56 } },
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "height": 40,
+        "align": "center",
+        "gap": 8,
+        "when": { "wide": { "height": 44 }, "round": { "hidden": true } },
+        "children": [
+          {
+            "type": "shapes",
+            "width": 24,
+            "height": 24,
+            "when": { "wide": { "width": 28, "height": 28 } },
+            "children": [
+              {
+                "type": "path",
+                "view": [0, 0, 24, 24],
+                "d": "M12.5 7C12.5 5.89 13.39 5 14.5 5L18 5C19.1 5 20 5.9 20 7L20 9.16C18.84 9.57 18 10.67 18 11.97L18 14 12.5 14 12.5 7M6 11.96L6 14 11.5 14 11.5 7C11.5 5.89 10.61 5 9.5 5L6 5C4.9 5 4 5.9 4 7L4 9.15C5.16 9.56 6 10.67 6 11.96M20.66 10.03C19.68 10.19 19 11.12 19 12.12L19 15 5 15 5 12C5 10.9 4.11 10 3 10 1.89 10 1 10.9 1 12L1 17C1 18.1 1.9 19 3 19L3 21 5 21 5 19 19 19 19 21 21 21 21 19C22.1 19 23 18.1 23 17L23 12C23 10.79 21.91 9.82 20.66 10.03Z",
+                "style": { "fill-color": "#9e9e9e" }
+              }
+            ]
+          },
+          {
+            "type": "label",
+            "width": "fill",
+            "class": "{dark ? 'name_n' : 'name'}",
+            "style": { "font": "title" },
+            "text": "Living room"
+          },
+          {
+            "type": "shapes",
+            "width": 24,
+            "height": 24,
+            "when": { "wide": { "width": 28, "height": 28 } },
+            "children": [
+              {
+                "type": "path",
+                "view": [0, 0, 24, 24],
+                "d": "M15 13L15 5C15 3.343 13.657 2 12 2 10.343 2 9 3.343 9 5L9 13C7.278 14.291 6.576 16.539 7.257 18.581 7.937 20.623 9.848 22 12 22 14.152 22 16.063 20.623 16.743 18.581 17.424 16.539 16.722 14.291 15 13M12 4C12.552 4 13 4.448 13 5L13 8 11 8 11 5C11 4.448 11.448 4 12 4Z",
+                "style": { "fill-color": "#4a7ba8" }
+              }
+            ]
+          },
+          { "type": "label", "class": ["title", "{dark ? 'name_n' : 'name'}"], "text": "21.4 °C" }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "columns": 2,
+        "gap": 12,
+        "when": {
+          "compact": { "columns": 1, "height": "fill", "scroll": "y" },
+          "wide": { "columns": 3 },
+          "portrait": { "columns": 1, "height": "fill", "scroll": "y" },
+          "round": { "height": "hug", "scroll": "none", "width": 320, "margin-left": 34 }
+        },
+        "children": [
+          {
+            "type": "dimmer",
+            "id": "ceiling",
+            "name": "Ceiling light",
+            "icon": "M8 9L11 9 11 4 13 4 13 9 16 9 20 17 4 17 8 9M14 18C14 19.105 13.105 20 12 20 10.895 20 10 19.105 10 18L14 18Z"
+          },
+          {
+            "type": "dimmer",
+            "id": "floor",
+            "name": "Floor lamp",
+            "icon": "M15 2L17 9 7 9 9 2M11 10L13 10 13 20 16 20 16 22 8 22 8 20 11 20 11 10Z",
+            "when": { "wide": { "height": 190 }, "round": { "hidden": true } }
+          },
+          {
+            "type": "blind",
+            "id": "blind",
+            "name": "Blinds",
+            "when": { "wide": { "height": 190 }, "round": { "hidden": true } }
+          },
+          {
+            "type": "col",
+            "gap": 12,
+            "children": [
+              {
+                "type": "tile",
+                "id": "fan",
+                "name": "Fan",
+                "icon": "M12 11C11.448 11 11 11.448 11 12 11 12.552 11.448 13 12 13 12.552 13 13 12.552 13 12 13 11.448 12.552 11 12 11M12.5 2C17 2 17.11 5.57 14.75 6.75 13.76 7.24 13.32 8.29 13.13 9.22 13.61 9.42 14.03 9.73 14.35 10.13 18.05 8.13 22.03 8.92 22.03 12.5 22.03 17 18.46 17.1 17.28 14.73 16.78 13.74 15.72 13.3 14.79 13.11 14.59 13.59 14.28 14 13.88 14.34 15.87 18.03 15.08 22 11.5 22 7 22 6.91 18.42 9.27 17.24 10.25 16.75 10.69 15.71 10.89 14.79 10.4 14.59 9.97 14.27 9.65 13.87 5.96 15.85 2 15.07 2 11.5 2 7 5.56 6.89 6.74 9.26 7.24 10.25 8.29 10.68 9.22 10.87 9.41 10.39 9.73 9.97 10.14 9.65 8.15 5.96 8.94 2 12.5 2Z",
+                "hue": "#00bcd4",
+                "note": "{fan.on ? 'On' : 'Off'}",
+                "act": { "tap": { "set": { "fan.on": "{1 - fan.on}" }, "emit": "fan.toggle" } }
+              },
+              {
+                "type": "tile",
+                "id": "tv",
+                "name": "Television",
+                "icon": "M21 17L3 17 3 5 21 5M21 3L3 3C1.895 3 1 3.895 1 5L1 17C1 18.105 1.895 19 3 19L8 19 8 21 16 21 16 19 21 19C22.105 19 23 18.105 23 17L23 5C23 3.895 22.105 3 21 3Z",
+                "hue": "#03a9f4",
+                "note": "{tv.on ? 'On' : 'Off'}",
+                "act": { "tap": { "set": { "tv.on": "{1 - tv.on}" }, "emit": "tv.toggle" } },
+                "when": { "wide": { "height": 88 }, "round": { "hidden": true } }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "span": 2,
+            "width": "fill",
+            "gap": 12,
+            "when": {
+              "compact": { "span": 1 },
+              "wide": { "type": "col", "span": 1 },
+              "portrait": { "span": 1 },
+              "round": { "hidden": true }
+            },
+            "children": [
+              {
+                "type": "tile",
+                "id": "movie",
+                "name": "Movie night",
+                "icon": "M20.84 2.18L16.91 2.96 19.65 6.5 21.62 6.1 20.84 2.18M13.97 3.54L12 3.93 14.75 7.46 16.71 7.07 13.97 3.54M9.07 4.5L7.1 4.91 9.85 8.44 11.81 8.05 9.07 4.5M4.16 5.5L3.18 5.69C2.098 5.906 1.396 6.958 1.61 8.04L2 10 6.9 9.03 4.16 5.5M2 10L2 20C2 21.11 2.9 22 4 22L20 22C21.11 22 22 21.11 22 20L22 10 2 10Z",
+                "act": {
+                  "tap": {
+                    "set": {
+                      "ceiling.v": 0,
+                      "floor.v": 20,
+                      "blind.v": 0,
+                      "tv.on": 1,
+                      "ceiling.was": "{ceiling.v > 0 ? ceiling.v : ceiling.was}",
+                      "floor.was": "{floor.v > 0 ? floor.v : floor.was}",
+                      "movie.ago": 0,
+                      "night.ago": "{night.ago == 0 ? 1 : night.ago}"
+                    },
+                    "emit": "movie.turn_on"
+                  }
+                },
+                "note": "{movie.ago == 0 ? 'Now' : ''}{movie.ago == 1 ? '1 minute ago' : ''}{movie.ago == 2 ? 'Yesterday' : ''}"
+              },
+              {
+                "type": "tile",
+                "id": "night",
+                "name": "Good night",
+                "icon": "M17.75 4.09L15.22 6.03 16.13 9.09 13.5 7.28 10.87 9.09 11.78 6.03 9.25 4.09 12.44 4 13.5 1 14.56 4 17.75 4.09M21.25 11L19.61 12.25 20.2 14.23 18.5 13.06 16.8 14.23 17.39 12.25 15.75 11 17.81 10.95 18.5 9 19.19 10.95 21.25 11M18.97 15.95C19.8 15.87 20.69 17.05 20.16 17.8 19.84 18.25 19.5 18.67 19.08 19.07 15.17 23 8.84 23 4.94 19.07 1.03 15.17 1.03 8.83 4.94 4.93 5.34 4.53 5.76 4.17 6.21 3.85 6.96 3.32 8.14 4.21 8.06 5.04 7.79 7.9 8.75 10.87 10.95 13.06 13.14 15.26 16.1 16.22 18.97 15.95M17.33 17.97C14.5 17.81 11.7 16.64 9.53 14.5 7.36 12.31 6.2 9.5 6.04 6.68 3.23 9.82 3.34 14.64 6.35 17.66 9.37 20.67 14.19 20.78 17.33 17.97Z",
+                "act": {
+                  "tap": {
+                    "set": {
+                      "ceiling.v": 0,
+                      "floor.v": 0,
+                      "blind.v": 0,
+                      "tv.on": 0,
+                      "fan.on": 0,
+                      "ceiling.was": "{ceiling.v > 0 ? ceiling.v : ceiling.was}",
+                      "floor.was": "{floor.v > 0 ? floor.v : floor.was}",
+                      "night.ago": 0,
+                      "movie.ago": "{movie.ago == 0 ? 1 : movie.ago}"
+                    },
+                    "emit": "night.turn_on"
+                  }
+                },
+                "note": "{night.ago == 0 ? 'Now' : ''}{night.ago == 1 ? '1 minute ago' : ''}{night.ago == 2 ? 'Yesterday' : ''}"
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "gap": 12,
+            "children": [
+              {
+                "type": "tile",
+                "id": "humid",
+                "name": "Humidity",
+                "icon": "M12 3.25C12 3.25 6 10 6 14 6 17.32 8.69 20 12 20 15.314 20 18 17.314 18 14 18 10 12 3.25 12 3.25M14.47 9.97L15.53 11.03 9.53 17.03 8.47 15.97M9.75 10C10.44 10 11 10.56 11 11.25 11 11.94 10.44 12.5 9.75 12.5 9.06 12.5 8.5 11.94 8.5 11.25 8.5 10.56 9.06 10 9.75 10M14.25 14.5C14.94 14.5 15.5 15.06 15.5 15.75 15.5 16.44 14.94 17 14.25 17 13.56 17 13 16.44 13 15.75 13 15.06 13.56 14.5 14.25 14.5Z",
+                "note": "46%"
+              },
+              {
+                "type": "tile",
+                "id": "window",
+                "name": "Window",
+                "icon": "M21 20L21 2 3 2 3 20 1 20 1 23 23 23 23 20M19 4L19 11 13 11 13 4M5 4L11 4 11 11 5 11M5 20L5 13 11 13 11 20M13 20L13 13 19 13 19 20Z",
+                "note": "Closed"
+              }
+            ],
+            "hidden": true,
+            "when": { "wide": { "hidden": false } }
+          }
+        ]
+      }
+    ]
+  }
+}
