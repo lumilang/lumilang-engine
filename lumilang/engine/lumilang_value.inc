@@ -134,7 +134,7 @@ static void value_key_drop(uint16_t id)
 typedef enum { VALUE_OK, VALUE_EMPTY, VALUE_REFUSED, VALUE_NO_MEMORY } value_status_t;
 
 /* The code's end: where its key ids start. */
-static unsigned value_code_end(const value_code_t *code) { return code->size - 2u * code->n_names; }
+static unsigned value_code_end(const value_code_t *code) { return code->size - 2u * value_code_names(code); }
 
 /* Key `k`'s id in the shared table: equal keys, equal ids. */
 static uint16_t value_key_id(const value_code_t *code, unsigned k)
@@ -143,7 +143,7 @@ static uint16_t value_key_id(const value_code_t *code, unsigned k)
     return (uint16_t) (at[0] | at[1] << 8);
 }
 
-/* Key `k` of `code` (< n_names), NUL-terminated, and its length; the pointer stays put while any program names it. */
+/* Key `k` of `code` (< value_code_names()), NUL-terminated, and its length; the pointer stays put while any program names it. */
 static const char *value_key(const value_code_t *code, unsigned k, unsigned *length)
 {
     const value_key_t *key = value_key_at(value_key_id(code, k));
@@ -448,48 +448,52 @@ static bool value_blank(const char *text, size_t length)
     return !text || blank == length;
 }
 
-/* `text` compiled into `program` (VALUE_PROGRAM_MAX + 1 bytes the caller owns: a table entry's tail, or value_compile()'s
- * block): a bare expression (`bare`: a kept `expr`), else a value string; `line`: a line's point, its units read. `out`
- * is zeroed on every path. */
+/* `text` compiled into `out`, whose program has room for VALUE_PROGRAM_MAX + 1 bytes: a bare expression (`bare`: a kept
+ * `expr`), else a value string; `line`: a line's point, its units read. A failure leaves an empty program. */
 /* @cost O(len + keys) per compile; len <= 255; bounded: a program is at most VALUE_PROGRAM_MAX (255) bytes */
-static value_status_t value_compile_in(const char *text, size_t length, value_code_t *out, bool line, uint8_t *program, bool bare)
+static value_status_t value_compile_in(const char *text, size_t length, value_code_t *out, bool line, bool bare)
 {
-    memset(out, 0, sizeof *out);
+    out->size = out->program[0] = 0;
     if (value_blank(text, length)) return VALUE_EMPTY;
-    int size = compile_program(text, (unsigned) length, program, false, bare, line);
-    if (size <= 0)   /* a check that interns nothing tells a refused text from a key the table had no room for */
-        return compile_program(text, (unsigned) length, program, true, bare, line) > 0 ? VALUE_NO_MEMORY : VALUE_REFUSED;
-    *out = (value_code_t) { .valid = true, .uses_tick = program[0] >> 7, .size = (uint8_t) size, .n_names = program[0] & 15,
-                            .program = program };
-    return VALUE_OK;
-}
-
-/* value_compile_in() into a block of its own, cut to the program; a text with no brace is a bare expression. */
-/* @cost O(len + keys) per compile; as value_compile_in, made once */
-static value_status_t value_compile(const char *text, size_t length, value_code_t *out, bool line)
-{
-    memset(out, 0, sizeof *out);
-    if (value_blank(text, length)) return VALUE_EMPTY;
-    uint8_t *program = lumilang_malloc(VALUE_PROGRAM_MAX + 1);   /* the program's room on the heap, not the asking task's stack (DEV-21) */
-    if (!program) return VALUE_NO_MEMORY;
-    value_status_t status = value_compile_in(text, length, out, line, program, !memchr(text, '{', length));
-    if (status != VALUE_OK) {
-        free(program);
-        return status;
+    int size = compile_program(text, (unsigned) length, out->program, false, bare, line);
+    if (size <= 0) {   /* a check that interns nothing tells a refused text from a key the table had no room for */
+        bool sound = compile_program(text, (unsigned) length, out->program, true, bare, line) > 0;
+        out->program[0] = 0;
+        return sound ? VALUE_NO_MEMORY : VALUE_REFUSED;
     }
-    uint8_t *own = lumilang_trim(program, out->size);   /* cut to the program */
-    if (own) out->program = own;
+    out->size = (uint8_t) size;
     return VALUE_OK;
 }
 
-/* Drops `code`'s key references, frees its program and zeroes it: safe twice, and on a zeroed one. */
+/* value_compile_in() into a block of its own, cut to the program; a text with no brace is a bare expression. NULL, with why
+ * in `*status`, for a text that gives none. */
+/* @cost O(len + keys) per compile; as value_compile_in, made once */
+static value_code_t *value_compile(const char *text, size_t length, bool line, value_status_t *status)
+{
+    value_code_t *code = value_blank(text, length) ? NULL : lumilang_malloc(sizeof *code + VALUE_PROGRAM_MAX + 1u);   /* on the heap, not the asking task's stack (DEV-21) */
+    *status = !code ? (value_blank(text, length) ? VALUE_EMPTY : VALUE_NO_MEMORY) : value_compile_in(text, length, code, line, !memchr(text, '{', length));
+    if (*status != VALUE_OK) {
+        free(code);
+        return NULL;
+    }
+    value_code_t *own = lumilang_trim(code, sizeof *code + code->size);   /* cut to the program */
+    return own ? own : code;
+}
+
+/* `code`'s key references dropped, as it goes. */
 /* @cost O(keys) per program; keys <= VALUE_KEYS (8) */
+static void value_keys_drop(const value_code_t *code)
+{
+    for (unsigned k = 0; k < value_code_names(code); k++) value_key_drop(value_key_id(code, k));
+}
+
+/* A value_compile() block freed; NULL is none. */
+/* @cost O(keys) per program; as value_keys_drop */
 static void value_free(value_code_t *code)
 {
     if (!code) return;
-    for (unsigned k = 0; code->valid && k < code->n_names; k++) value_key_drop(value_key_id(code, k));
-    if (code->valid) free((void *) code->program);
-    memset(code, 0, sizeof *code);
+    value_keys_drop(code);
+    free(code);
 }
 
 int lumilang_value_debug_keys_live(void)
@@ -510,7 +514,7 @@ static unsigned value_next(const uint8_t *program, unsigned pc)
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 static bool value_holds(const value_code_t *code, uint8_t low, uint8_t high)
 {
-    for (unsigned pc = 1, end = code->valid ? value_code_end(code) : 0; pc < end; pc = value_next(code->program, pc))
+    for (unsigned pc = 1, end = value_code_end(code); pc < end; pc = value_next(code->program, pc))
         if (code->program[pc] >= low && code->program[pc] <= high) return true;
     return false;
 }
@@ -519,13 +523,13 @@ static bool value_holds(const value_code_t *code, uint8_t low, uint8_t high)
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 static bool value_is_constant(const value_code_t *code)
 {
-    return code->valid && !code->n_names && !value_holds(code, OP_INDEX, OP_PERCENT) && !value_holds(code, OP_RAND, OP_RAND);
+    return code->size && !value_code_names(code) && !value_holds(code, OP_INDEX, OP_PERCENT) && !value_holds(code, OP_RAND, OP_RAND);
 }
 
 /* Two compiles that run alike: the same program. */
 static bool value_same(const value_code_t *a, const value_code_t *b)
 {
-    return a->valid == b->valid && a->size == b->size && (!a->valid || !memcmp(a->program, b->program, a->size));
+    return a->size == b->size && !memcmp(a->program, b->program, a->size);
 }
 
 /* How `code` varies over a repeat's instances. */
@@ -571,7 +575,7 @@ static bool value_span_step(const uint8_t *program, unsigned pc, value_span_t un
 /* @cost O(program) per call; program <= 255 bytes; bounded: a span step a byte */
 static int value_index_class(const value_code_t *code, uint8_t index, uint8_t total)
 {
-    if (!code->valid || code->uses_tick) return VALUE_VARIES;
+    if (!code->size || value_code_ticks(code)) return VALUE_VARIES;
     const uint8_t *program = code->program;
     unsigned end = value_code_end(code);
     bool same = true;
@@ -597,7 +601,7 @@ static int value_index_class(const value_code_t *code, uint8_t index, uint8_t to
 static bool value_picks_texts(const value_code_t *code)
 {
     uint8_t literal[VALUE_STACK + 1], frame[VALUE_NEST_MAX + 2], last = 0;
-    unsigned depth = 0, frames = 0, end = code->valid ? value_code_end(code) : 0;
+    unsigned depth = 0, frames = 0, end = value_code_end(code);
     for (unsigned pc = 1; pc < end; last = code->program[pc], pc = value_next(code->program, pc)) {
         uint8_t op = code->program[pc];
         if (op <= OP_UPTIME) literal[depth++] = 0;
@@ -736,7 +740,7 @@ static lumis_xr_t *s_xr;
 /* @cost O(keys) per evaluation; keys <= VALUE_KEYS (8) */
 static void value_keys_read(const value_code_t *code, value_context_t *c, uint32_t *snapshot)
 {
-    for (unsigned k = 0; k < code->n_names; k++) {
+    for (unsigned k = 0; k < value_code_names(code); k++) {
         value_result_t got;
         const value_key_t *key = value_key_at(value_key_id(code, k));
         if (!c->lookup || !c->lookup(c->user, key->text, key->length, &got)) snapshot[k] = VALUE_ABSENT;
@@ -849,23 +853,42 @@ static uint32_t value_run(const uint8_t *at, const uint8_t *end, const value_slo
     return top;
 }
 
-/* `code` run in `c`: its keys read once each, then its ops. Never fails: a /0 or an absent key is 0. */
-/* @cost O(program) per run; as value_run */
-static void value_evaluate(const value_code_t *code, value_context_t *c, value_result_t *out)
+/* An evaluation in `c` opened: nothing written, no text held. */
+static void value_open(value_context_t *c)
 {
-    uint32_t snapshot[VALUE_KEYS];
     c->length = c->texts = c->missing = c->cut = c->pad = 0;
     c->decimals = -1;
-    if (code->n_names && !c->named) {
-        if (s_xr) value_keys_read(code, c, snapshot);
-        else value_keys_read_outermost(code, c, snapshot);
-    }
-    uint32_t slot = value_run(code->program + 1, code->program + value_code_end(code), c->named ? (const value_slot_t *) c->named : snapshot, c);
+}
+
+/* `code`'s keys read once each into `snapshot`, through `c`'s lookup. */
+/* @cost O(keys) per evaluation; keys <= VALUE_KEYS (8) */
+static void value_keys_take(const value_code_t *code, value_context_t *c, uint32_t *snapshot)
+{
+    if (!value_code_names(code)) return;
+    if (s_xr) value_keys_read(code, c, snapshot);
+    else value_keys_read_outermost(code, c, snapshot);
+}
+
+/* `code`'s ops run over the keys in `snapshot`, in the evaluation `c` opened. */
+/* @cost O(program) per run; as value_run */
+static void value_result_of(const value_code_t *code, value_context_t *c, const value_slot_t *snapshot, value_result_t *out)
+{
+    uint32_t slot = value_run(code->program + 1, code->program + value_code_end(code), snapshot, c);
     out->is_text = value_is_text(slot);
     out->absent = slot == VALUE_ABSENT;
     out->number = value_number_of(slot);
     out->chars = out->is_text ? c->text[VALUE_TEXT_INDEX(slot)].chars : NULL;
     out->length = out->is_text ? c->text[VALUE_TEXT_INDEX(slot)].length : 0;
+}
+
+/* `code` run in `c`: its keys read once each, then its ops. Never fails: a /0 or an absent key is 0. */
+/* @cost O(program) per run; as value_run */
+static void value_evaluate(const value_code_t *code, value_context_t *c, value_result_t *out)
+{
+    uint32_t snapshot[VALUE_KEYS];
+    value_open(c);
+    if (!c->named) value_keys_take(code, c, snapshot);
+    value_result_of(code, c, c->named ? (const value_slot_t *) c->named : snapshot, out);
 }
 
 /* `code` over its keys' numbers `named`, given in their order: a number, no lookup. */
@@ -874,7 +897,7 @@ static float value_run_named(const value_code_t *code, int32_t index, int32_t to
 {
     value_context_t c;
     value_result_t out;
-    if (!code->valid) return 0.0f;
+    if (!code->size) return 0.0f;
     c.index = index, c.total = total, c.uptime = uptime, c.lookup = NULL, c.named = named;
     value_evaluate(code, &c, &out);
     return out.number;

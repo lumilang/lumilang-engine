@@ -1581,8 +1581,8 @@ static void boxes_then_resized(const char *doc, char *out, char *resized, size_t
     areas_listed(resized, cap, rect_draws(), rect_draw);
 }
 
-/* An instance's heap on this host: its 28 B record and its 2 B place in the draw order, each instance exactly that. */
-#define INSTANCE_BYTES (28 + 2)
+/* An instance's heap on this host: its record, exactly that. */
+#define INSTANCE_BYTES 16
 
 /* @req UI-59: a repeat of one box reading only its index draws what its instances written out draw, fresh and resized,
  * placed in even steps or not and some hidden; each instance is one record. */
@@ -1862,8 +1862,8 @@ static void a_repeat_whose_points_read_is_a_record(void)
     else passed();
     long eased = (built_bytes(EASED_BARS("12")) - built_bytes(EASED_BARS("4"))) / 8;
     long wide = (built_bytes(READ_BARS_STROKE("12", "300")) - built_bytes(READ_BARS_STROKE("4", "300"))) / 8;
-    start("but one reading an eased binding, or whose class strokes past 255 px, stays a whole shape (over 200 B)");
-    if (eased < 200 || wide < 200) broke("%ld B eased, %ld B wide", eased, wide);
+    start("as does one whose class strokes past 255 px; one reading an eased binding keeps its line (over 200 B)");
+    if (eased < 200 || wide >= 128) broke("%ld B eased, %ld B wide", eased, wide);
     else passed();
 }
 
@@ -1953,10 +1953,26 @@ static void a_repeat_that_reads_draws_written_out(void)
           BAR_DOC(LIT("0 < lvl", "10") "," LIT("1 < lvl", "25") "," LIT("2 < lvl", "40") "," LIT("3 < lvl", "55") "," LIT("4 < lvl", "70") ","
                   LIT("5 < lvl", "85")),
           "{\"lvl\":2}", { "{\"lvl\":5}", "{\"lvl\":0}", "{\"lvl\":6}", "{\"lvl\":3}" } },
+        { "lit by a condition on its index and a key",
+          BAR_DOC("{\"type\":\"repeat\",\"count\":6,\"children\":[" LIT("i < level", "\"{10 + 15 * i}\"") "]}"),
+          BAR_DOC(LIT("0 < level", "10") "," LIT("1 < level", "25") "," LIT("2 < level", "40") "," LIT("3 < level", "55") "," LIT("4 < level", "70") ","
+                  LIT("5 < level", "85")),
+          "{\"level\":2}", { "{\"level\":5}", "{\"level\":0}", "{\"level\":6}", "{\"level\":3}" } },
         { "sized by its index",
           BAR_DOC("{\"type\":\"repeat\",\"count\":5,\"children\":[" WIDE("4 + i * 3") "]}"),
           BAR_DOC(WIDE("4 + 0 * 3") "," WIDE("4 + 1 * 3") "," WIDE("4 + 2 * 3") "," WIDE("4 + 3 * 3") "," WIDE("4 + 4 * 3")),
           "{\"lvl\":2}", { "{\"lvl\":5}" } },
+        { "placed by its own entry of a list and a key",
+          BAR_DOC("{\"type\":\"repeat\",\"count\":5,\"binding\":{\"spot\":{\"$\":\"spots\"}},\"children\":[" BAR("\"{spot * step}\"", "spot > lvl") "]}"),
+          BAR_DOC(BAR("\"{a * step}\"", "a > lvl") "," BAR("\"{b * step}\"", "b > lvl") "," BAR("\"{c * step}\"", "c > lvl") ","
+                  BAR("\"{d * step}\"", "d > lvl") "," BAR("\"{e * step}\"", "e > lvl")),
+          "{\"lvl\":9,\"step\":10,\"spots\":[1,7,3,9,5],\"a\":1,\"b\":7,\"c\":3,\"d\":9,\"e\":5}",
+          { "{\"lvl\":9,\"step\":8,\"spots\":[1,7,3,9,5],\"a\":1,\"b\":7,\"c\":3,\"d\":9,\"e\":5}",
+            "{\"lvl\":6,\"step\":8,\"spots\":[2,7,4,9,5],\"a\":2,\"b\":7,\"c\":4,\"d\":9,\"e\":5}" } },
+        { "hidden by its index and a text",
+          BAR_DOC("{\"type\":\"repeat\",\"count\":5,\"children\":[" BAR("\"{10 + 15 * i}\"", "mode == 'half' && i > 2") "]}"),
+          BAR_DOC(BAR("10", "0") "," BAR("25", "0") "," BAR("40", "0") "," BAR("55", "mode == 'half'") "," BAR("70", "mode == 'half'")),
+          "{\"mode\":\"half\"}", { "{\"mode\":\"full\"}", "{\"mode\":\"half\"}" } },
     };
     luminode_pack_points = true;   /* as the panel parses: a line's points are packed, which a record needs */
     for (size_t index = 0; index < sizeof cases / sizeof cases[0]; index++) {
@@ -1991,8 +2007,8 @@ static void a_repeat_instance_holds_little(void)
     else passed();
     long tagged = (built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":16,\"children\":[" TAG("10 + i * 9") "]}"))
                   - built_bytes(BAR_DOC("{\"type\":\"repeat\",\"count\":4,\"children\":[" TAG("10 + i * 9") "]}"))) / 12;
-    start("one label holds one record and its text's start, 4 B, an instance");
-    if (tagged != INSTANCE_BYTES + 4) broke("%ld B an instance", tagged);
+    start("one label holds one record and its text's room, \"off\" with its size and its end, an instance");
+    if (tagged != INSTANCE_BYTES + 5) broke("%ld B an instance", tagged);
     else passed();
 }
 

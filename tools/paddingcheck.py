@@ -53,6 +53,7 @@ SITES = {
     "lumilang_scene3d.inc s3_frame_all": ("lv_area_t",),
     "lumilang_shapes.inc shapes_shadow": ("shadow_t",),
     "lumilang_shapes.inc paint_differs": ("shape_paint_t",),
+    "lumilang_shapes.inc look_of": ("shape_paint_t", "shape_paint_t"),
     "lumilang_shapes.inc shape_changed": ("area16_t", "ink_t"),
     "lumilang_shapes.inc shape_eval": ("float",),
     "lumilang_shapes.inc shapes_sig": ("int32_t",),

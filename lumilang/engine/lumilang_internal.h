@@ -39,15 +39,15 @@ _Static_assert(sizeof(lv_image_header_t) == 3 * sizeof(uint32_t), "lv_image_head
 _Static_assert(sizeof(luminode_unknown_t) == 3 * sizeof(uint16_t), "luminode_unknown_t is compared whole: no padding");
 _Static_assert(sizeof(luminode_t) == 2 * sizeof(uint16_t), "luminode_t is compared whole: no padding");
 
-/* A compiled value (lumilang_value.inc): its program (heap, freed by value_free()), its size and key count. Zero-init
- * safe; of a by-value copy, exactly one may be freed. @req UI-44 @req FMT-29 */
+/* A compiled value (lumilang_value.inc), its program with it: `size` bytes, key ids included, whose first holds
+ * value_code_names() and value_code_ticks(). A failed compile's `size` is 0 and its first byte too: it names nothing and
+ * is not run. @req UI-44 @req FMT-29 */
 typedef struct {
-    bool valid : 1;       /* false: the compile failed, do not run it */
-    bool uses_tick : 1;   /* it reads g.uptime: re-read every frame (UI-43) */
-    uint8_t size;         /* program bytes, key ids included */
-    uint8_t n_names;      /* distinct keys */
-    const uint8_t *program;
+    uint8_t size;
+    uint8_t program[];
 } value_code_t;
+static inline unsigned value_code_names(const value_code_t *code) { return code->program[0] & 15u; }   /* distinct keys */
+static inline bool value_code_ticks(const value_code_t *code) { return code->program[0] >> 7; }   /* it reads g.uptime: re-read every frame (UI-43) */
 #define VALUE_KEYS 8              /* distinct keys one value reads */
 #define LUMILANG_NAME_LENGTH 16      /* a global's key, and a set key a tap reports, NUL included */
 
@@ -573,6 +573,7 @@ typedef struct {
     /* The `shapes` group being built or updated: its named values and compiled expressions. @req UI-59 */
     const struct shapes_s *shapes;
     shapes_names_t group_names;   /* the names of `shapes`; context_group_set() writes both */
+    struct value_hoist *hoist;    /* a shapes group's repeat values, read once for its instances (value_read()); NULL: none */
     /* `tick` for a binding's expression: the frame's clock inside a group, else 0. @req UI-59 */
     uint32_t tick;
 } ctx_t;

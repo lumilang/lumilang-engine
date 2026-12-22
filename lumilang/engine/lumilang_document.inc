@@ -35,7 +35,7 @@ _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on ever
  * after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
 #define LUMIS_FORM_LINE 1u   /* compiled with a line's units (lumilang_line_expr.inc) */
 #define LUMIS_FORM_BARE 2u   /* a kept `expr`, one expression: a program's equal text is pooled at the same offset */
-typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis_expr_t;
+typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis_expr_t;   /* the program its tail */
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
  * a resolution depends on nothing else. Entries live in chunks that never move, so a slot handed out stays put across

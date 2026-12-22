@@ -81,7 +81,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
-- `lumilang_scope.inc` — the document's one compile table (every node, instance and line point reads a text's one compile; what only a build read is freed at its end, `lumis_trim`); component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, the room escaped texts are decoded into, the class a name picks); not their table's types (`lumilang_document.inc`) or a widget.
+- `lumilang_scope.inc` — the document's one compile table (every node, instance and line point reads a text's one compile; what only a build read is freed at its end, `lumis_trim`); component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, what a repeat's instances read alike and so read once (`value_hoist_t`), the room escaped texts are decoded into, the class a name picks); not their table's types (`lumilang_document.inc`) or a widget.
 - `lumilang_value_use.inc` — a value where it goes once read: a number slot, a flag, a text, a name (class, colour, icon), a pick's texts and a parameter's typed value; not the language or the lookup (`lumilang_scope.inc`).
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
@@ -143,7 +143,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - `line` construction
   - label and text construction
   - transitions, reveal, ambient motion and press motion
-- `lumilang_shapes.inc` — a `shapes` group drawing its children itself, each instance of a repeat its own record; not a `line`.
+- `lumilang_shapes.inc` — a `shapes` group drawing its children itself, each shape a 16-byte record, its paint one of the group's looks, its points pairs the group keeps; not a `line`.
 - `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint, and the fade-through of a patched `src`; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending
   - size classes a resolution resolves to; what survives a screen replacement

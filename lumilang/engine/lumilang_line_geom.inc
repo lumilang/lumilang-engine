@@ -83,25 +83,25 @@ typedef struct line_draw_s {
      * clamp against regardless of which kind (`points`/`route`/`trend`) this node turned out to be. @req UI-32 */
     uint16_t n_alloc;   // namecheck: ok names as before; the line only widens a point count past 255
     lv_color_t color;
-    int32_t width;
     /* A polygon closes pt[n-1] to pt[0] and fills. @req UI-50 */
     bool closed;
+    int32_t width;
     lv_color_t fill_color;
     /* Strokes: always a line, a polygon once a class states an outline; and
      * line_src() exists: the shape has `points`. @req UI-50 */
     bool stroke, projects;
     /* `route` (UI-37): which of its two ends have been found. `routed` and `trend_val` below say which union arm is live. */
     bool routed;
+    /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
+    bool flow_active;
+    /* `rotate` stated, and whether some point is {radius, angle}: line_point_polar() says which. @req UI-50 */
+    bool turns, polar;
     /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
      * is allocated only for a line that has one. */
     int32_t *trend_val;
     /* route, trend and flow state: `x` is the zero block shared by every line that has none (reads
      * see zeros, as a calloc'd line's did), else a tail of this block. A write to the shared one faults. */
     struct line_ext_s *x;
-    /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
-    bool flow_active;
-    /* `rotate` stated, and whether some point is {radius, angle}: line_point_polar() says which. @req UI-50 */
-    bool turns, polar;
     /* `points` with an `{"expr":...}` coordinate (POC, UI-43). Allocated
      * only for the dynamic (tick- or named-binding-referencing) coordinates
      * a line has - the same "allocated only for a line that has one" rule
@@ -110,6 +110,7 @@ typedef struct line_draw_s {
     line_pt_expr_t *pt_expr;
     uint16_t n_pt_expr;   // namecheck: ok names as before; the line only widens a point count past 255
     uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_line_reach()) */
+    uint8_t reads;   /* a shapes group's line: READ_* of its points and turn (shape_load()) */
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
      * instance's slot. @req UI-51 */

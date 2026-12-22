@@ -889,12 +889,12 @@ static int line_compiles_in(const lumilang_scopes_t *table, const value_code_t *
 /* @cost O(tables x compiles) per call; test-only; bounded: value_same compares one program, <= VALUE_PROGRAM_MAX */
 static int line_compiles_up(const char *source, unsigned length)
 {
-    value_code_t code = { 0 };
-    if (source && value_compile(source, length, &code, true) != VALUE_OK) return 0;
-    const value_code_t *only = source ? &code : NULL;
+    value_status_t status;
+    value_code_t *only = source ? value_compile(source, length, true, &status) : NULL;
+    if (source && !only) return 0;
     int count = line_compiles_in(s_scopes_owned, only) + (s_scopes_building != s_scopes_owned ? line_compiles_in(s_scopes_building, only) : 0);
     for (int sheet = 0; sheet < LUMILANG_LAYERS; sheet++) count += s_sheets[sheet].p.doc ? line_compiles_in(s_sheets[sheet].p.scopes, only) : 0;
-    value_free(&code);
+    value_free(only);
     return count;
 }
 
@@ -1486,24 +1486,6 @@ static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colou
 #endif
 }
 
-/* A static shape's own colours, whichever kind it is. */
-/* @cost O(colours x tokens) per shape; bounded: five colours a shape, recolour() walks the theme's few tokens */
-static bool recolour_fixed(shape_st_t *shape, const recolour_t *colours)
-{
-    return st_text(shape) ? recolour(colours, &shape->t.color)
-         : shape->flags & ST_BOX ? recolour(colours, &shape->b.bg) | recolour(colours, &shape->b.border)
-         : recolour(colours, &shape->l.color) | recolour(colours, &shape->l.fill);
-}
-
-/* A dynamic shape's own colours and its line's. */
-/* @cost O(colours x tokens) per shape; bounded: five colours a shape, recolour() walks the theme's few tokens */
-static bool recolour_dynamic(shape_t *shape, const recolour_t *colours)
-{
-    bool moved = recolour(colours, &shape->paint.bg) | recolour(colours, &shape->paint.ramp.to) | recolour(colours, &shape->paint.border);
-    if (shape->ld) moved |= recolour(colours, &shape->ld->color) | recolour(colours, &shape->ld->fill_color);
-    return moved;
-}
-
 /* What a line paints from its own copy: its stroke and its fill. */
 /* @cost O(tokens) per line; as recolour */
 static bool recolour_line(line_draw_t *ld, const recolour_t *r)
@@ -1511,14 +1493,15 @@ static bool recolour_line(line_draw_t *ld, const recolour_t *r)
     return ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
 }
 
-/* What a shapes group paints from its own copy: its fixed and dynamic shapes and its outline. */
-/* @cost O(shapes) per group; as recolour_fixed and recolour_dynamic; bounded: recolour() walks the theme's few tokens */
+/* What a shapes group paints from its own copy: its looks, the lines no record holds and its outline. */
+/* @cost O(looks + lines) per group; as recolour_line; bounded: recolour() walks the theme's few tokens */
 static bool recolour_group(shapes_t *g, const recolour_t *r)
 {
-    bool moved = false;
-    for (uint16_t fixed = 0; g && fixed < g->n_st; fixed++) moved |= recolour_fixed(&g->st[fixed], r);
-    for (uint16_t dynamic = 0; g && dynamic < g->n_dyn; dynamic++) moved |= recolour_dynamic(&g->dyn[dynamic], r);
-    if (g) moved |= recolour(r, &g->outline);
+    if (!g) return false;
+    bool moved = recolour(r, &g->outline);
+    for (shape_paint_t *look = g->look; look < g->look + g->n_look; look++)
+        moved |= recolour(r, &look->bg) | recolour(r, &look->ramp.to) | recolour(r, &look->border);
+    for (uint16_t line = 0; line < g->n_line; line++) moved |= recolour_line(g->line[line].line, r);
     return moved;
 }
 
