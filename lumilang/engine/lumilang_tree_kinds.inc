@@ -155,17 +155,20 @@ static void tree_group_coords_in(const tree_node_t *r, lv_area_t *outer, lv_area
     if (content) *content = (lv_area_t) { box.x1 + padding, box.y1 + padding, box.x2 - (r ? record_get_side_padding(r, 1) : 0), box.y2 - (r ? record_get_side_padding(r, 2) : 0) };   /* a scroller's lane narrows it */
 }
 
-/* A hosted group's repaint: the area cut by its record's box and every ancestor's, nothing while one
+/* A hosted group's repaint: the area cut by its record's box, grown by its `overflow` (`reach`), and every ancestor's, nothing while one
  * of them is hidden or while the group is being drawn. Into the owned refresh's list only from that refresh's own
  * frame step; anywhere else (a patch, LVGL's own refresh start) into LVGL's list, which a refresh by LVGL
  * draws and an owned refresh collects. */
 /* @cost O(depth + areas x areas) per call; as tree_cut_up and tree_inv; depth <= LUMILANG_MAX_DEPTH */
 /* @lv-obj-del FH1 tree_group_invalidate_in.arm: lv_obj_invalidate_area -> none */
-static void tree_group_invalidate_in(const tree_node_t *r, const lv_area_t *area)
+static void tree_group_invalidate_in(const tree_node_t *r, const lv_area_t *area, int32_t reach)
 {
     if (s_tree_kinds.drawing) return;
-    lv_area_t cut = *area;
-    if (!r || !tree_cut_up(r, &cut)) return;
+    if (!r || !tree_shown(r)) return;
+    lv_area_t box, cut = *area;
+    tree_area(r, &box);
+    lv_area_increase(&box, reach, reach);
+    if (!line_area_clip(&cut, &box) || !tree_cut_up(tree_parent(r), &cut)) return;
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
     else surface_dirty(&cut);
@@ -183,7 +186,7 @@ static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t
 static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
     tree_t *was;
-    tree_group_invalidate_in(tree_enter_of_host(group, &was), area);
+    tree_group_invalidate_in(tree_enter_of_host(group, &was), area, group->reach);
     tree_leave(was);
 }
 
@@ -260,6 +263,9 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
     return true;
 }
 
+/* The group record whose shape hides the area being drawn (tree_shape_hider()), drawn from that shape on; TREE_NONE: none. */
+static struct { uint16_t record, shape; } s_tree_hiding = { TREE_NONE, 0 };
+
 /* A shapes record's group into `layer`, whose clip is the record's box: laid out where the box's size moved, then
  * drawn, under the recolour the looks over it lay on the layer and under `opa`, its ancestors' opacity, which
  * shapes_draw() reads off the layer as an object's refresh hands it down. */
@@ -275,7 +281,7 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     s_tree_kinds.drawing = true;
     if (!s_tree_scene.draw(group, layer)) {   /* a scene draws itself */
         shapes_layout(group);
-        shapes_draw(group, layer);
+        shapes_draw(group, layer, s_tree_hiding.record == at ? s_tree_hiding.shape : 0);
     }
     s_tree_kinds.drawing = false;
     layer->recolor = recolor_was;

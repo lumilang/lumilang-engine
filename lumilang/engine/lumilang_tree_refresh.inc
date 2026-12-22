@@ -400,17 +400,22 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     alpha_clear(d, layer, band);
     if (!f->covered) {
         if (hider == TREE_NONE) {
-            if (GROUND_OPACITY == LV_OPA_COVER && (f->ground.bg_opa < LV_OPA_MAX || !lv_area_is_in(band, &f->screen, 0)) && !box_fill_direct(layer, lv_color_white(), LV_OPA_COVER, band)) {
+            if (GROUND_OPACITY == LV_OPA_COVER && (f->ground.bg_opa < LV_OPA_MAX || !lv_area_is_in(band, &f->screen, 0)) && !box_fill_direct(layer, lv_color_white(), LV_OPA_COVER, band, 0)) {
                 lv_draw_rect_dsc_t white;
                 lv_draw_rect_dsc_init(&white);   /* white and opaque: the bottom layer's */
                 lv_draw_rect(layer, &white, band);
             }
-            if (f->ground.bg_opa > LV_OPA_MIN && !box_fill_direct(layer, f->ground.bg_color, f->ground.bg_opa, &f->screen)) lv_draw_rect(layer, &f->ground, &f->screen);   /* a plain box: tree_refr_area() sets its colour alone */
+            if (f->ground.bg_opa > LV_OPA_MIN && !box_fill_direct(layer, f->ground.bg_color, f->ground.bg_opa, &f->screen, 0)) lv_draw_rect(layer, &f->ground, &f->screen);   /* a plain box: tree_refr_area() sets its colour alone */
         }
         if (tree_active()) tree_draw_all(layer, c, band, hider);
         else ground_words(layer);
     }
-    if (s_layers.drawn) layers_draw(layer);
+    if (s_layers.drawn) {   /* their trees count records of their own */
+        uint16_t hiding = s_tree_hiding.record;
+        s_tree_hiding.record = TREE_NONE;
+        layers_draw(layer);
+        s_tree_hiding.record = hiding;
+    }
     layer->all_tasks_added = true;
     LUMILANG_FRAME_STAMP(LUMILANG_FRAME_DISPATCH_BEGIN, frame_tasks_queued(layer), NULL);
     while (layer->draw_task_head) {
@@ -487,19 +492,24 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 static void tree_refr_area(lv_display_t *d, ctx_t *c, tree_refr_t *f, const lv_area_t *area, bool last)
 {
     LUMILANG_FRAME_STAMP(LUMILANG_FRAME_AREA, 0, area);
-    uint16_t hider = f->covered || !tree_active() ? TREE_NONE : tree_hider(area);   /* hides each band; the root: all of it draws */
+    uint16_t hider = f->covered || !tree_active() ? TREE_NONE : tree_shape_hider(area, tree_hider(area));   /* hides each band; the root: all of it draws */
     if (hider == TREE_NONE && !f->covered && !f->grounded) {
         lv_draw_rect_dsc_init(&f->ground);
         f->ground.bg_opa = tree_ground(&f->ground.bg_color, &f->screen);
         f->grounded = true;
     }
-    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last, f, hider); return; }
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) {
+        tree_refr_band(d, c, area, 0, last, f, hider);
+        s_tree_hiding.record = TREE_NONE;
+        return;
+    }
     int32_t rows = tree_max_rows(d, area), y_off = 0;   /* before the first band: the port sees the areas of its rounding */
     for (int32_t y = area->y1; y <= area->y2; y += rows) {
         lv_area_t band = { area->x1, y, area->x2, LV_MIN(y + rows - 1, area->y2) };
         tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2, f, hider);
         y_off += lv_area_get_height(&band);
     }
+    s_tree_hiding.record = TREE_NONE;   /* another area, or a layer drawn between refreshes, draws from the first shape */
 }
 
 /* The areas of this refresh, joined; the last one to draw, -1 when there is nothing. The list shows them while they are

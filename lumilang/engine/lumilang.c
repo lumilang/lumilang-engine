@@ -197,7 +197,7 @@ void lumilang_screen_shift(int32_t dx)
     if (!tree || !tree->count) return;
     tree_t *was = tree_enter(tree);
     dx = tree_clamp(INT16_MIN, dx, INT16_MAX);
-    if (dx != s_tree.page_shift) tree_shift(0, dx - s_tree.page_shift, 0);
+    if (dx != s_tree.page_shift) tree_shift(0, dx - s_tree.page_shift, 0, false);
     s_tree.page_shift = (int16_t) dx;
     tree_leave(was);
 }

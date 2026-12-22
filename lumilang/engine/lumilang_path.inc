@@ -10,6 +10,7 @@
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
 #define PATH_DEPTH_MAX 5              /* a curve is halved at most five times: 32 pieces */
 #define PATH_CORNERS 4                /* a turned path's line: its box's corners, which the polygon's turn places */
+_Static_assert((LUMILANG_PATH_COMMANDS_MAX + 1) << PATH_DEPTH_MAX < RAST_LIST_END, "an edge's place in its path fits rast_edge_t's next");
 
 enum { PATH_MOVE, PATH_LINE, PATH_CUBIC, PATH_CLOSE };
 static const char PATH_LETTERS[] = "MLCZ";             /* by command: the letter `d` writes it with */
@@ -227,12 +228,13 @@ static bool path_hull_misses(const int32_t *control, const lv_area_t *clip)
 }
 
 /* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into `edges` at *count,
- * or only counted when `edges` is NULL; none when it is level or its rows miss the clip's. */
+ * none when it is level or misses the clip's; only counted, all of them, when `edges` is NULL. */
 static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y0, int32_t x1, int32_t y1, const lv_area_t *clip)
 {
     int32_t top = LV_MIN(y0, y1), bottom = LV_MAX(y0, y1);
-    if (top == bottom || path_rows_miss(top, bottom, clip)) return;
-    if (edges) {
+    if (edges) {   /* else counted whatever the clip, as a curve is: how coarse a path is drawn is no matter of the area repainted */
+        if (top == bottom || path_rows_miss(top, bottom, clip)) return;
+        if (LV_MIN(x0, x1) >> RAST_FX > clip->x2) return;   /* right of every column drawn: it covers none of them */
         if (*count >= s_raster_scratch.edge_bytes / sizeof *edges) return;
         rast_edge_init(&edges[*count], (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
         edges[*count].run = NULL;

@@ -1,0 +1,109 @@
+/* UI-92: a rounded box with no border is filled straight into an RGB565 band of either byte order, pixel for pixel as LVGL's fill task fills it.
+ * The same document is drawn twice: with a blend handler registered the engine leaves every box to LVGL. @req UI-92 */
+#include <stdlib.h>
+#include <string.h>
+
+#include "draw/sw/blend/lv_draw_sw_blend.h"
+#include "draw/sw/lv_draw_sw.h"
+#include "lumilang_records_rig.h"
+#include "lvgl.h"
+
+enum { WIDTH = 480, HEIGHT = 320, SCREENS = 24, BOXES = 24 };
+
+static uint16_t direct[HEIGHT][WIDTH], task[HEIGHT][WIDTH];
+static char document[16384];
+static long blends;
+static lv_color_format_t format;
+
+static void blend_as_lvgl(lv_draw_task_t *draw_task, const lv_draw_sw_blend_dsc_t *blend);
+static lv_draw_sw_custom_blend_handler_t handler = { .handler = blend_as_lvgl };
+
+static void blend_as_lvgl(lv_draw_task_t *draw_task, const lv_draw_sw_blend_dsc_t *blend)
+{
+    blends++;
+    lv_draw_sw_unregister_blend_handler(format);
+    lv_draw_sw_blend(draw_task, blend);
+    lv_draw_sw_register_blend_handler(&handler);
+}
+
+static int between(int least, int most) { return least + rand() % (most - least + 1); }
+
+/* Boxes of random size, place (some past the glass), rounding, colour and opacity: half shapes of a group, half records. */
+static void write_document(void)
+{
+    size_t used = 0;
+#define ADD(...) (used += (size_t) snprintf(document + used, sizeof document - used, __VA_ARGS__))
+    ADD("{\"lumilang\":1,\"id\":\"round\",\"root\":{\"type\":\"box\",\"width\":\"fill\",\"height\":\"fill\",\"children\":[");
+    for (int half = 0; half < 2; half++) {
+        if (!half) ADD("{\"type\":\"shapes\",\"width\":\"100%%\",\"height\":\"100%%\",\"children\":[");
+        for (int box = 0; box < BOXES; box++) {
+            ADD("%s{\"type\":\"box\",\"width\":\"%d.%d%%\",\"height\":\"%d.%d%%\",\"at\":[%d.%d,%d.%d],", box ? "," : "", between(0, 60), between(1, 9),
+                between(0, 60), between(1, 9), between(0, 100), between(0, 9), between(0, 100), between(0, 9));
+            ADD("\"style\":{\"background-color\":\"#%06X\",\"background-opacity\":%d,\"border-radius\":%d}}", (unsigned) (rand() & 0xFFFFFF),
+                rand() % 3 ? 100 : between(1, 99), rand() % 3 ? between(1, 60) : 400);
+        }
+        ADD(half ? "]}}" : "]},");
+    }
+}
+
+static void draw(uint16_t pixels[HEIGHT][WIDTH])
+{
+    lumilang_report_t report;
+    world();
+    lv_display_set_color_format(lv_display_get_default(), format);
+    rig_load(document, "{}", &report);
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++) pixels[y][x] = rig_pixel(x, y);
+}
+
+static void rounded_boxes(void)
+{
+    long different = 0, coloured = 0, direct_blends = 0, task_blends = 0;
+    char first[80] = "";
+    srand(92);
+    for (int screen = 0; screen < SCREENS; screen++) {
+        write_document();
+        handler.dest_cf = format = screen % 2 ? LV_COLOR_FORMAT_RGB565_SWAPPED : LV_COLOR_FORMAT_RGB565;
+        blends = 0;
+        draw(direct);
+        direct_blends += blends;
+        lv_draw_sw_register_blend_handler(&handler);
+        draw(task);
+        lv_draw_sw_unregister_blend_handler(format);
+        task_blends += blends;
+        for (int y = 0; y < HEIGHT; y++)
+            for (int x = 0; x < WIDTH; x++) {
+                coloured += direct[y][x] != direct[0][0];
+                if (direct[y][x] == task[y][x]) continue;
+                if (!different++) snprintf(first, sizeof first, "screen %d at %d,%d: %04x, LVGL %04x", screen, x, y, direct[y][x], task[y][x]);
+            }
+    }
+    char counted[120];
+    snprintf(counted, sizeof counted, "%ld pixels differ; %s", different, first);
+    check("a rounded box is LVGL's, pixel for pixel", different == 0, counted);
+    snprintf(counted, sizeof counted, "%ld pixels coloured, %ld blends by LVGL with the handler, %ld without", coloured, task_blends, direct_blends);
+    check("setup: the boxes are drawn, by LVGL only while the handler is there", coloured > 100000 && task_blends > SCREENS * BOXES && !direct_blends, counted);
+}
+
+/* A box over the part of a scaled-up one that lies outside its own box: the scaled one's layer goes in first. */
+static void over_a_scaled_box(void)
+{
+    long different = 0;
+    handler.dest_cf = format = LV_COLOR_FORMAT_RGB565;
+    for (int radius = 0; radius < 10; radius += 9) {
+        snprintf(document, sizeof document, "{\"lumilang\":1,\"id\":\"scaled\",\"root\":{\"type\":\"box\",\"width\":\"fill\",\"height\":\"fill\",\"children\":["
+                 "{\"type\":\"box\",\"width\":\"20%%\",\"height\":\"20%%\",\"at\":[30,50],\"style\":{\"background-color\":\"#C03020\",\"while\":[{\"state\":\"{1 == 1}\",\"scale\":160}]}},"
+                 "{\"type\":\"box\",\"width\":\"10%%\",\"height\":\"20%%\",\"at\":[46,50],\"style\":{\"background-color\":\"#30C060\",\"border-radius\":%d}}]}}", radius);
+        draw(direct);
+        lv_draw_sw_register_blend_handler(&handler);
+        draw(task);
+        lv_draw_sw_unregister_blend_handler(format);
+        for (int y = 0; y < HEIGHT; y++)
+            for (int x = 0; x < WIDTH; x++) different += direct[y][x] != task[y][x];
+    }
+    char counted[80];
+    snprintf(counted, sizeof counted, "%ld pixels differ", different);
+    check("a box covers the scaled one under it", different == 0, counted);
+}
+
+RUN_ALL(rounded_boxes, over_a_scaled_box)
