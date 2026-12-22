@@ -2,1097 +2,1237 @@
   "lumilang": 1,
   "id": "excavator",
   "classes": {
-    "hero": { "background-color": "#1f5f33", "border-radius": "1.2mm", "padding": "1mm" },
-    "hero_w": { "background-color": "#7a4e00" },
-    "hero_a": { "background-color": "#9a1c1c" },
-    "tag": {
-      "background-color": "#1b2026",
-      "border-color": "#4a535c",
+    "grid": { "stroke-color": "#4e5a66", "stroke-width": 1 },
+    "grid_text": { "color": "#7f8a95", "font": "caption" },
+    "wheel": { "background-color": "#3b4149", "border-radius": 512 },
+    "hub": { "background-color": "#59616b", "border-radius": 512 },
+    "steel": { "background-color": "#30353c" },
+    "weight": { "fill-color": "#3a4048" },
+    "body": { "fill-color": "#e0a035" },
+    "body_lit": { "fill-color": "#f3c46c" },
+    "body_shade": { "fill-color": "#a8711f" },
+    "louvre": { "background-color": "#a8711f" },
+    "glass": { "fill-color": "#3e5868" },
+    "barrel": { "stroke-color": "#3d444c", "stroke-width": "2.4mm" },
+    "rod": { "stroke-color": "#d3d9de", "stroke-width": "1.3mm" },
+    "pin": {
+      "background-color": "#2b3036",
+      "border-radius": 512,
       "border-width": 1,
-      "border-radius": "0.8mm",
-      "padding": "0.5mm"
+      "border-color": "#c9b07a"
     },
-    "tag_w": { "background-color": "#241a00", "border-color": "#ffb300", "border-width": 2 },
-    "tag_a": { "background-color": "#9a1c1c", "border-color": "#ff8a80", "border-width": 2 },
-    "val": { "font": "body", "color": "#ffffff" },
-    "val_w": { "color": "#ffd34d" },
-    "on_alarm": { "color": "#ffffff" },
-    "unit": { "font": "caption", "color": "#d8dee4" },
-    "name": { "font": "caption", "color": "#d0d7de" },
-    "fname": { "font": "caption", "color": "#d0d7de" },
-    "fval": { "font": "label", "color": "#ffffff" },
-    "fval_a": { "color": "#ffffff", "background-color": "#9a1c1c", "border-radius": "0.5mm" },
-    "wheel": { "background-color": "#59616a", "border-radius": "3mm" },
-    "roller": { "background-color": "#59616a", "border-radius": "1mm" },
-    "steel": { "fill-color": "#f2b705", "stroke-color": "#8a6500", "stroke-width": 1 },
-    "barrel": { "stroke-color": "#3a4047", "stroke-width": 8 },
-    "rod": { "stroke-color": "#d4d9de", "stroke-width": 4 },
-    "pin": { "background-color": "#1b1e22", "border-radius": "1mm" },
-    "lead": { "stroke-color": "#c7d0d8", "stroke-width": 1 },
-    "dot": { "background-color": "#ffffff", "border-radius": "1mm" },
-    "handle": {
-      "border-color": "#c7d0d8",
-      "border-width": 1,
-      "border-radius": "2.5mm",
-      "background-color": "#ffffff",
-      "background-opacity": 0,
-      "while": [
-        { "state": "dragging", "border-color": "#ffffff", "background-opacity": 35 },
-        { "state": "pressed", "border-color": "#ffffff", "background-opacity": 35 }
-      ]
+    "grip_ring": {
+      "background-color": "#efe8da",
+      "background-opacity": 14,
+      "border-width": 3,
+      "border-color": "#efe8da",
+      "border-radius": 512,
+      "opacity": 85
     },
+    "witness": { "stroke-color": "#7f8a95", "stroke-width": 1 },
+    "measure": { "stroke-color": "#efe8da", "stroke-width": 2 },
+    "measure_box": { "background-color": "#0e1318", "opacity": 82, "border-radius": 4 },
+    "measure_text": { "color": "#efe8da", "font": "label" },
     "grip": {
-      "background-color": "#ffffff",
-      "background-opacity": 0,
-      "border-radius": "4mm",
-      "while": [{ "state": "pressed", "background-opacity": 20 }]
-    }
+      "border-radius": 512,
+      "while": [{ "state": "pressed", "background-color": "#efe8da", "background-opacity": 18 }]
+    },
+    "grip_on": { "border-width": 3, "opacity": 100 },
+    "plate": { "background-color": "#1c242c", "border-radius": 8 },
+    "plate_bad": { "background-color": "#a9271d", "border-radius": 8 },
+    "caption": { "color": "#97a1ab", "font": "caption" },
+    "big": { "color": "#efe8da", "font": "numeral" },
+    "big_bad": { "color": "#ff8a7c" },
+    "mid": { "color": "#efe8da", "font": "title" },
+    "mid_bad": { "color": "#ff8a7c" },
+    "unit": { "color": "#97a1ab", "font": "label" },
+    "small": { "color": "#97a1ab", "font": "caption" },
+    "bar": { "background-color": "#e0a035", "border-radius": 512 },
+    "bar_near": { "background-color": "#f08a3c", "border-radius": 512 },
+    "bar_bad": { "background-color": "#e5483a", "border-radius": 512 },
+    "track_top": { "background-color": "#3b4149", "border-radius": 3 }
   },
   "root": {
-    "type": "col",
+    "type": "row",
     "width": "fill",
     "height": "fill",
-    "padding": "1mm",
-    "gap": "1mm",
-    "style": { "background-color": "#121518" },
+    "gap": 0,
     "children": [
       {
-        "type": "row",
-        "id": "hero",
-        "width": "fill",
-        "height": "6.5mm",
-        "align": "center",
-        "gap": "1.5mm",
-        "class": [
-          "hero",
-          "{(coolant_c > 102) + ((eng_oil_bar < 2) * (eng_rpm > 1400)) + (eng_rpm > 2150) + (hyd_oil_c > 85) + (p1_bar > 340) + (p2_bar > 340) + ((pilot_bar < 30) + (pilot_bar > 45)) + (boom_bar > 340) > 0 ? 'hero_w' : ''}",
-          "{(arm_bar > 340) + (bucket_bar > 340) + (fuel_pct < 15) + (def_pct < 10) + ((batt_v < 24) + (batt_v > 29.5)) > 0 ? 'hero_w' : ''}",
-          "{(coolant_c > 105) + (eng_oil_bar < 1) + (hyd_oil_c > 95) + (p1_bar > 360) + (p2_bar > 360) + (pilot_bar < 25) + (fuel_pct < 5) + (def_pct < 3) > 0 ? 'hero_a' : ''}",
-          "{(batt_v < 22) > 0 ? 'hero_a' : ''}"
-        ],
-        "children": [
-          {
-            "type": "label",
-            "id": "hero_txt",
-            "width": "fill",
-            "text-overflow": "ellipsis",
-            "max-lines": 1,
-            "text": "{status_text}",
-            "style": { "font": "title", "color": "#ffffff" }
-          }
-        ]
-      },
-      {
         "type": "box",
-        "id": "scene",
-        "width": "fill",
+        "width": "68%",
         "height": "fill",
         "children": [
           {
             "type": "shapes",
-            "id": "mach_a",
+            "id": "ground",
             "width": "100%",
             "height": "100%",
-            "at": [50, 50],
             "children": [
               {
-                "type": "polygon",
-                "points": [
-                  [73.33, 97.57],
-                  [80.42, 91.5],
-                  [89.17, 88.66],
-                  [97.92, 91.5],
-                  [100, 94.33],
-                  [100, 97.57]
-                ],
-                "style": { "fill-color": "#4a3a28" }
+                "type": "box",
+                "at": [50, 31.35],
+                "width": "100%",
+                "height": "62.69%",
+                "style": { "background-color": "#1a2330" }
               },
               {
-                "type": "line",
-                "points": [[0, 97.57], [100, 97.57]],
-                "style": { "stroke-color": "#5c4a34", "stroke-width": 2 }
+                "type": "path",
+                "d": "M -8 61.79 C 16 50 40 56.35 56 51.81 C 72 47.28 88 55.44 108 50.91 L 108 61.79 Z",
+                "style": { "fill-color": "#26313d" }
               },
               {
                 "type": "box",
-                "at": [39.3, 91.29],
-                "width": "37%",
-                "height": "11%",
-                "style": { "background-color": "#23272c", "border-radius": "3mm" }
+                "at": [50, 80.89],
+                "width": "100%",
+                "height": "38.21%",
+                "style": { "background-color": "#5a4634" }
               },
               {
                 "type": "box",
-                "at": [39.3, 90.96],
-                "width": "29%",
-                "height": "5%",
-                "style": { "background-color": "#3b4249", "border-radius": "1mm" }
+                "at": [50, 62.51],
+                "width": "100%",
+                "height": "1.45%",
+                "style": { "background-color": "#7a6049" }
               },
               {
                 "type": "box",
-                "at": [23.93, 91.29],
-                "width": "4%",
-                "height": "9%",
-                "class": "wheel"
+                "at": [50, 79.01],
+                "width": "100%",
+                "height": "3.63%",
+                "style": { "background-color": "#4d3c2d" }
               },
               {
                 "type": "box",
-                "at": [54.68, 91.29],
-                "width": "4%",
-                "height": "8%",
-                "class": "wheel"
-              },
-              {
-                "type": "box",
-                "at": [31.1, 93.95],
-                "width": "2%",
-                "height": "3%",
-                "class": "roller"
-              },
-              {
-                "type": "box",
-                "at": [36.57, 93.95],
-                "width": "2%",
-                "height": "3%",
-                "class": "roller"
-              },
-              {
-                "type": "box",
-                "at": [42.04, 93.95],
-                "width": "2%",
-                "height": "3%",
-                "class": "roller"
-              },
-              {
-                "type": "box",
-                "at": [47.5, 93.95],
-                "width": "2%",
-                "height": "3%",
-                "class": "roller"
-              },
-              {
-                "type": "box",
-                "at": [39.3, 84.32],
-                "width": "21%",
-                "height": "3%",
-                "style": { "background-color": "#191c20" }
-              },
-              {
-                "type": "box",
-                "at": [20.17, 74.03],
-                "width": "8%",
-                "height": "18%",
-                "style": { "background-color": "#3a4047", "border-radius": "2mm" }
-              },
-              {
-                "type": "box",
-                "at": [39.3, 75.69],
-                "width": "36%",
-                "height": "15%",
-                "style": { "background-color": "#f2b705", "border-radius": "0.5mm" }
+                "at": [50, 97.21],
+                "width": "100%",
+                "height": "5.57%",
+                "style": { "background-color": "#3e3126" }
               },
               {
                 "type": "polygon",
+                "points": [[44.8, 61.79], [54.4, 94.43], [89.6, 97.15], [100, 78.29], [100, 61.79]],
+                "style": { "fill-color": "#141b24" }
+              },
+              {
+                "type": "polygon",
+                "points": [[44.8, 61.79], [54.4, 94.43], [56.8, 94.61], [47.52, 61.79]],
+                "style": { "fill-color": "#2a2620" }
+              },
+              { "type": "line", "class": "grid", "points": [[44.8, 70.85], [100, 70.85]] },
+              { "type": "label", "class": "grid_text", "text": "-1 m", "at": [40, 70.85] },
+              { "type": "line", "class": "grid", "points": [[44.8, 79.92], [100, 79.92]] },
+              { "type": "label", "class": "grid_text", "text": "-2 m", "at": [40, 79.92] },
+              { "type": "line", "class": "grid", "points": [[44.8, 88.99], [100, 88.99]] },
+              { "type": "label", "class": "grid_text", "text": "-3 m", "at": [40, 88.99] }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "machine",
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              {
+                "type": "box",
+                "at": [24.8, 61.79],
+                "width": "41.6%",
+                "height": "3.26%",
+                "style": { "background-color": "#000000", "opacity": 45, "border-radius": 512 }
+              },
+              {
+                "type": "box",
+                "at": [24.4, 57.8],
+                "width": "34.4%",
+                "height": "7.98%",
+                "style": { "background-color": "#1b1e22", "border-radius": 512 }
+              },
+              {
+                "type": "box",
+                "at": [24.48, 57.89],
+                "width": "26.56%",
+                "height": "3.81%",
+                "style": { "background-color": "#30353c", "border-radius": 6 }
+              },
+              {
+                "type": "box",
+                "at": [24.48, 56.35],
+                "width": "24.96%",
+                "height": "0.73%",
+                "style": { "background-color": "#4a525b" }
+              },
+              {
+                "type": "box",
+                "class": "wheel",
+                "at": [11.2, 57.62],
+                "width": "6.4%",
+                "height": "6.89%"
+              },
+              {
+                "type": "box",
+                "class": "wheel",
+                "at": [37.6, 57.43],
+                "width": "6.08%",
+                "height": "6.89%"
+              },
+              {
+                "type": "box",
+                "class": "hub",
+                "at": [11.2, 57.62],
+                "width": "1.92%",
+                "height": "2.18%"
+              },
+              {
+                "type": "box",
+                "class": "hub",
+                "at": [37.6, 57.43],
+                "width": "1.92%",
+                "height": "2.18%"
+              },
+              {
+                "type": "repeat",
+                "count": 5,
+                "as": "r",
+                "children": [
+                  {
+                    "type": "box",
+                    "at": { "x": "{16.8+r*4.96}", "y": 60.25 },
+                    "width": "1.92%",
+                    "height": "2.18%",
+                    "style": { "background-color": "#4a525b", "border-radius": 512 }
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 22,
+                "as": "g",
+                "children": [
+                  {
+                    "type": "box",
+                    "at": { "x": "{10.4+g*1.31}", "y": 61.61 },
+                    "width": "0.56%",
+                    "height": "0.63%",
+                    "style": { "background-color": "#3a3f46" }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [24, 53.35],
+                "width": "14.4%",
+                "height": "1.27%",
+                "style": { "background-color": "#15181b" }
+              },
+              {
+                "type": "box",
+                "class": "steel",
+                "at": [19.6, 51.45],
+                "width": "34.4%",
+                "height": "2.9%"
+              },
+              {
+                "type": "path",
+                "class": "weight",
+                "d": "M 0.4 52.54 L 11.6 52.54 L 11.6 43.83 L 2.4 43.83 C 0.8 44.56 0 47.28 0.4 52.54 Z"
+              },
+              {
+                "type": "box",
+                "at": [6.92, 44.2],
+                "width": "9.36%",
+                "height": "0.73%",
+                "style": { "background-color": "#59626c" }
+              },
+              {
+                "type": "polygon",
+                "class": "body",
                 "points": [
-                  [22.22, 68.39],
-                  [22.22, 63.08],
-                  [23.93, 60.75],
-                  [36.91, 60.75],
-                  [36.91, 68.39]
-                ],
-                "style": { "fill-color": "#d99d00" }
+                  [11.2, 50.18],
+                  [26.4, 50.18],
+                  [26.4, 44.56],
+                  [12.16, 43.65],
+                  [11.2, 44.11]
+                ]
               },
               {
-                "type": "box",
-                "at": [32.47, 58.43],
-                "width": "1%",
-                "height": "5%",
-                "style": { "background-color": "#2a2e33" }
-              },
-              {
-                "type": "box",
-                "at": [39.48, 60.09],
-                "width": "5%",
-                "height": "17%",
-                "style": { "background-color": "#c98f00", "border-radius": "0.5mm" }
-              },
-              {
-                "type": "box",
-                "at": [26.66, 76.69],
-                "width": "8%",
-                "height": "9%",
-                "style": { "background-color": "#d99d00", "border-radius": "0.5mm" }
-              },
-              {
-                "type": "line",
+                "type": "polygon",
+                "class": "body_lit",
                 "points": [
-                  [23.59, 74.03],
-                  [29.74, 74.03],
-                  [29.74, 76.69],
-                  [23.59, 76.69],
-                  [23.59, 79.34],
-                  [29.74, 79.34]
-                ],
-                "style": { "stroke-color": "#8a6500", "stroke-width": 2 }
+                  [11.2, 44.11],
+                  [12.16, 43.65],
+                  [26.4, 44.56],
+                  [26.4, 45.1],
+                  [12.16, 44.38]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "body_shade",
+                "points": [[11.2, 50.18], [26.4, 50.18], [26.4, 49.27], [11.2, 49.27]]
               },
               {
                 "type": "box",
-                "at": [53.65, 67.39],
-                "width": "1%",
-                "height": "2%",
-                "class": "pin"
+                "class": "steel",
+                "at": [16.72, 42.11],
+                "width": "1.12%",
+                "height": "3.45%"
+              },
+              {
+                "type": "box",
+                "class": "louvre",
+                "at": [18, 48.14],
+                "width": "8.8%",
+                "height": "0.45%"
+              },
+              {
+                "type": "box",
+                "class": "louvre",
+                "at": [18, 47.05],
+                "width": "8.8%",
+                "height": "0.45%"
+              },
+              {
+                "type": "box",
+                "class": "louvre",
+                "at": [18, 45.97],
+                "width": "8.8%",
+                "height": "0.45%"
               }
             ]
           },
           {
             "type": "shapes",
-            "id": "mach_b",
+            "id": "arm",
             "width": "100%",
             "height": "100%",
-            "at": [50, 50],
-            "children": [
-              {
-                "type": "polygon",
-                "points": [
-                  [42.21, 68.39],
-                  [42.21, 44.15],
-                  [48.87, 42.83],
-                  [53.48, 54.78],
-                  [53.48, 68.39]
-                ],
-                "style": { "fill-color": "#f2b705" }
+            "binding": {
+              "b": {
+                "$": "boom_deg",
+                "ease": { "duration": 900, "timing-function": "ease-in-out" }
               },
-              {
-                "type": "polygon",
-                "points": [
-                  [43.4, 66.06],
-                  [43.4, 46.48],
-                  [48.36, 45.15],
-                  [52.12, 55.44],
-                  [52.12, 66.06]
-                ],
-                "style": { "fill-color": "#2f5566" }
+              "a": {
+                "$": "arm_deg",
+                "ease": { "duration": 900, "timing-function": "ease-in-out" }
               },
-              {
-                "type": "line",
-                "points": [[47.85, 45.48], [47.85, 66.06]],
-                "style": { "stroke-color": "#f2b705", "stroke-width": 3 }
+              "c": {
+                "$": "bucket_deg",
+                "ease": { "duration": 900, "timing-function": "ease-in-out" }
               }
-            ]
-          },
-          {
-            "type": "shapes",
-            "id": "equip",
-            "width": "100%",
-            "height": "100%",
-            "at": [50, 50],
+            },
             "children": [
               {
-                "type": "polygon",
-                "points": [
-                  [7.65, 90.01],
-                  [19.04, 97.67],
-                  [61.74, 32.12],
-                  [94.49, 38.93],
-                  [96.62, 21.91],
-                  [57.47, 2.33],
-                  [3.38, 78.09]
-                ],
-                "width": "24%",
-                "height": "39%",
-                "at": {
-                  "x": "{53.7 + 11.0 * cos(boom_deg + 9)}",
-                  "y": "{67.4 - 23.8 * sin(boom_deg + 9)}"
-                },
-                "rotate": "{27.9 - boom_deg}",
-                "class": "steel"
-              },
-              {
                 "type": "line",
+                "class": "rod",
                 "points": [
-                  [54.68, 81.67],
-                  ["{53.7 + 11.6 * cos(boom_deg + 10)}", "{67.4 - 25.1 * sin(boom_deg + 10)}"]
-                ],
-                "class": "rod"
-              },
-              {
-                "type": "line",
-                "points": [
-                  [54.68, 81.67],
+                  ["{24+8*(1.36)}", "{61.79-9.07*(1.12)}"],
                   [
-                    "{54.7 + (-1.0 + 11.6 * cos(boom_deg + 10)) * 54.9 / pow(4139 + 3577 * cos(boom_deg - 89), 0.5)}",
-                    "{81.7 + (-14.3 - 25.1 * sin(boom_deg + 10)) * 54.9 / pow(4139 + 3577 * cos(boom_deg - 89), 0.5)}"
+                    "{24+8*(1+2.1*cos(b)-0.06*sin(b))}",
+                    "{61.79-9.07*(1.6+2.1*sin(b)+0.06*cos(b))}"
                   ]
-                ],
-                "class": "barrel"
+                ]
               },
               {
-                "type": "polygon",
-                "points": [
-                  [8.07, 4.67],
-                  [40.68, 1.48],
-                  [91.93, 92.14],
-                  [71.74, 98.52],
-                  [12.73, 28.93]
-                ],
-                "width": "11%",
-                "height": "52%",
+                "type": "line",
+                "class": "barrel",
+                "width": "26.4%",
+                "height": "29.92%",
+                "at": { "x": "{24+8*(1.36)}", "y": "{61.79-9.07*(1.12)}" },
+                "rotate": "{-atan2(1.6+2.1*sin(b)+0.06*cos(b)-(1.12),1+2.1*cos(b)-0.06*sin(b)-(1.36))}",
+                "points": [[50, 50], [93.94, 50]]
+              },
+              {
+                "type": "path",
+                "class": "body",
+                "width": "47.2%",
+                "height": "53.49%",
                 "at": {
-                  "x": "{53.7 + 21.7 * cos(boom_deg + 0) + 8.0 * cos(boom_deg + arm_deg - 175)}",
-                  "y": "{67.4 - 46.8 * sin(boom_deg + 0) - 17.3 * sin(boom_deg + arm_deg - 175)}"
+                  "x": "{24+8*(1+2.45*cos(b)-0.39*sin(b))}",
+                  "y": "{61.79-9.07*(1.6+2.45*sin(b)+0.39*cos(b))}"
                 },
-                "rotate": "{-249.7 - boom_deg - arm_deg}",
-                "class": "steel"
+                "rotate": "{-b}",
+                "d": "M 3.05 59.25 C 18.64 63.22 40.68 55.51 50.85 50.44 C 64.41 54.41 83.05 61.46 95.93 61.02 L 96.61 51.32 C 83.05 49.56 66.1 42.95 51.69 36.34 C 37.29 41.19 16.95 49.56 3.39 50.88 Z"
               },
               {
-                "type": "line",
-                "points": [
-                  ["{53.7 + 12.7 * cos(boom_deg + 31)}", "{67.4 - 27.4 * sin(boom_deg + 31)}"],
-                  [
-                    "{53.7 + 21.7 * cos(boom_deg + 0) + 3.7 * cos(boom_deg + arm_deg - 15)}",
-                    "{67.4 - 46.8 * sin(boom_deg + 0) - 8.0 * sin(boom_deg + arm_deg - 15)}"
-                  ]
-                ],
-                "class": "rod"
-              },
-              {
-                "type": "line",
-                "points": [
-                  ["{53.7 + 12.7 * cos(boom_deg + 31)}", "{67.4 - 27.4 * sin(boom_deg + 31)}"],
-                  [
-                    "{53.7 + 12.7 * cos(boom_deg + 31) + (12.7 * cos(boom_deg - 31) + 3.7 * cos(boom_deg + arm_deg - 15)) * 40.2 / pow(4011 + 2160 * cos(arm_deg + 16), 0.5)}",
-                    "{67.4 - 27.4 * sin(boom_deg + 31) + (-27.4 * sin(boom_deg - 31) - 8.0 * sin(boom_deg + arm_deg - 15)) * 40.2 / pow(4011 + 2160 * cos(arm_deg + 16), 0.5)}"
-                  ]
-                ],
-                "class": "barrel"
-              },
-              {
-                "type": "polygon",
-                "points": [
-                  [29.36, 18.55],
-                  [72.07, 4.57],
-                  [93.42, 39.52],
-                  [79.18, 79.7],
-                  [47.86, 91.93],
-                  [6.58, 95.43],
-                  [16.55, 84.95],
-                  [25.09, 56.99]
-                ],
-                "width": "12%",
-                "height": "19%",
+                "type": "path",
+                "class": "body",
+                "width": "27.2%",
+                "height": "30.83%",
                 "at": {
-                  "x": "{53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180) + 2.2 * cos(boom_deg + arm_deg - bucket_deg - 74)}",
-                  "y": "{67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180) - 4.7 * sin(boom_deg + arm_deg - bucket_deg - 74)}"
+                  "x": "{24+8*(1+5*cos(b)-1*cos(b+a)+0.05*sin(b+a))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-1*sin(b+a)-0.05*cos(b+a))}"
                 },
-                "rotate": "{-344.7 - boom_deg - arm_deg + bucket_deg}",
-                "style": { "fill-color": "#d99d00", "stroke-color": "#8a6500", "stroke-width": 1 }
+                "rotate": "{180-b-a}",
+                "d": "M 2.35 38.97 L 14.71 36.03 C 38.24 40.44 73.53 45.59 97.65 47.06 L 97.65 56.62 C 73.53 58.82 38.24 61.03 17.06 60.29 L 1.18 47.79 Z"
+              },
+              {
+                "type": "path",
+                "class": "body_lit",
+                "width": "27.2%",
+                "height": "30.83%",
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-1*cos(b+a)+0.05*sin(b+a))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-1*sin(b+a)-0.05*cos(b+a))}"
+                },
+                "rotate": "{180-b-a}",
+                "d": "M 2.35 38.97 L 14.71 36.03 C 38.24 40.44 73.53 45.59 97.65 47.06 L 97.65 50 C 73.53 48.88 38.24 44.12 14.71 40.06 L 2.94 42.65 Z"
               },
               {
                 "type": "line",
+                "class": "rod",
                 "points": [
                   [
-                    "{53.7 + 21.7 * cos(boom_deg + 0) + 3.6 * cos(boom_deg + arm_deg - 79)}",
-                    "{67.4 - 46.8 * sin(boom_deg + 0) - 7.8 * sin(boom_deg + arm_deg - 79)}"
+                    "{24+8*(1+2.45*cos(b)-1.12*sin(b))}",
+                    "{61.79-9.07*(1.6+2.45*sin(b)+1.12*cos(b))}"
                   ],
                   [
-                    "{53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180) + 3.5 * cos(boom_deg + arm_deg - bucket_deg + 36)}",
-                    "{67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180) - 7.7 * sin(boom_deg + arm_deg - bucket_deg + 36)}"
+                    "{24+8*(1+5*cos(b)+0.56*cos(b+a)+0.35*sin(b+a))}",
+                    "{61.79-9.07*(1.6+5*sin(b)+0.56*sin(b+a)-0.35*cos(b+a))}"
                   ]
-                ],
-                "style": { "stroke-color": "#d4d9de", "stroke-width": 3 }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "barrel",
+                "width": "23.2%",
+                "height": "26.29%",
+                "at": {
+                  "x": "{24+8*(1+2.45*cos(b)-1.12*sin(b))}",
+                  "y": "{61.79-9.07*(1.6+2.45*sin(b)+1.12*cos(b))}"
+                },
+                "rotate": "{-atan2(1.6+5*sin(b)+0.56*sin(b+a)-0.35*cos(b+a)-(1.6+2.45*sin(b)+1.12*cos(b)),1+5*cos(b)+0.56*cos(b+a)+0.35*sin(b+a)-(1+2.45*cos(b)-1.12*sin(b)))}",
+                "points": [[50, 50], [93.1, 50]]
+              },
+              {
+                "type": "path",
+                "class": "body",
+                "width": "13.6%",
+                "height": "15.41%",
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-2.5*cos(b+a)-0.56*cos(b+a-c)+0.25*sin(b+a-c))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-0.56*sin(b+a-c)-0.25*cos(b+a-c))}"
+                },
+                "rotate": "{180-b-a+c}",
+                "d": "M 5.29 74.12 L 26.47 77.65 L 87.65 68.24 L 88.82 60 C 82.94 35.29 65.29 14.12 38.24 14.12 C 18.24 15.29 1.76 35.29 5.29 74.12 Z"
+              },
+              {
+                "type": "path",
+                "class": "body_shade",
+                "width": "13.6%",
+                "height": "15.41%",
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-2.5*cos(b+a)-0.56*cos(b+a-c)+0.25*sin(b+a-c))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-0.56*sin(b+a-c)-0.25*cos(b+a-c))}"
+                },
+                "rotate": "{180-b-a+c}",
+                "d": "M 88.82 60 C 82.94 35.29 65.29 14.12 38.24 14.12 C 18.24 15.29 1.76 35.29 2.94 52.94 C 10 31.76 24.12 23.53 40.59 23.53 C 62.94 23.53 75.88 38.82 80.59 60 Z"
+              },
+              {
+                "type": "path",
+                "width": "13.6%",
+                "height": "15.41%",
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-2.5*cos(b+a)-0.56*cos(b+a-c)+0.25*sin(b+a-c))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-0.56*sin(b+a-c)-0.25*cos(b+a-c))}"
+                },
+                "rotate": "{180-b-a+c}",
+                "d": "M 26.47 77.65 L 87.65 68.24 L 86.47 63.53 L 27.65 71.76 Z",
+                "style": { "fill-color": "#7d858d" }
+              },
+              {
+                "type": "path",
+                "width": "13.6%",
+                "height": "15.41%",
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-2.5*cos(b+a)-0.56*cos(b+a-c)+0.25*sin(b+a-c))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-0.56*sin(b+a-c)-0.25*cos(b+a-c))}"
+                },
+                "rotate": "{180-b-a+c}",
+                "d": "M 80.59 68.24 L 97.06 65.88 L 97.06 63.53 L 81.76 60 Z M 65.29 70.59 L 80.59 69.41 L 79.41 65.88 L 66.47 67.06 Z",
+                "style": { "fill-color": "#5d646c" }
               },
               {
                 "type": "line",
                 "points": [
                   [
-                    "{53.7 + 21.7 * cos(boom_deg + 0) + 3.6 * cos(boom_deg + arm_deg - 79)}",
-                    "{67.4 - 46.8 * sin(boom_deg + 0) - 7.8 * sin(boom_deg + arm_deg - 79)}"
+                    "{24+8*(1+5*cos(b)-0.15*cos(b+a)+0.38*sin(b+a))}",
+                    "{61.79-9.07*(1.6+5*sin(b)-0.15*sin(b+a)-0.38*cos(b+a))}"
                   ],
                   [
-                    "{53.7+21.7*cos(boom_deg+0)+3.6*cos(boom_deg+arm_deg-79)+(20.6*cos(boom_deg+arm_deg+170)+3.5*cos(boom_deg+arm_deg-bucket_deg+36))*75.4/pow(10079+3368*cos(bucket_deg+134),0.5)}",
-                    "{67.4-46.8*sin(boom_deg+0)-7.8*sin(boom_deg+arm_deg-79)+(-44.6*sin(boom_deg+arm_deg+170)-7.7*sin(boom_deg+arm_deg-bucket_deg+36))*75.4/pow(10079+3368*cos(bucket_deg+134),0.5)}"
+                    "{24+8*(1+5*cos(b)-2.5*cos(b+a)+0.16*cos(b+a-c)-0.12*sin(b+a-c))}",
+                    "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)+0.16*sin(b+a-c)+0.12*cos(b+a-c))}"
                   ]
                 ],
-                "style": { "stroke-color": "#3a4047", "stroke-width": 6 }
+                "style": { "stroke-color": "#d3d9de", "stroke-width": "1mm" }
+              },
+              {
+                "type": "line",
+                "width": "20%",
+                "height": "22.67%",
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-0.15*cos(b+a)+0.38*sin(b+a))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-0.15*sin(b+a)-0.38*cos(b+a))}"
+                },
+                "rotate": "{-atan2(1.6+5*sin(b)-2.5*sin(b+a)+0.16*sin(b+a-c)+0.12*cos(b+a-c)-(1.6+5*sin(b)-0.15*sin(b+a)-0.38*cos(b+a)),1+5*cos(b)-2.5*cos(b+a)+0.16*cos(b+a-c)-0.12*sin(b+a-c)-(1+5*cos(b)-0.15*cos(b+a)+0.38*sin(b+a)))}",
+                "points": [[50, 50], [92, 50]],
+                "style": { "stroke-color": "#3d444c", "stroke-width": "1.9mm" }
+              },
+              {
+                "type": "box",
+                "class": "pin",
+                "at": { "x": "{24+8*(1)}", "y": "{61.79-9.07*(1.6)}" },
+                "width": "1.6%",
+                "height": "1.81%"
+              },
+              {
+                "type": "box",
+                "class": "pin",
+                "at": { "x": "{24+8*(1+5*cos(b))}", "y": "{61.79-9.07*(1.6+5*sin(b))}" },
+                "width": "1.6%",
+                "height": "1.81%"
               },
               {
                 "type": "box",
                 "class": "pin",
                 "at": {
-                  "x": "{53.7 + 21.7 * cos(boom_deg + 0)}",
-                  "y": "{67.4 - 46.8 * sin(boom_deg + 0)}"
+                  "x": "{24+8*(1+5*cos(b)-2.5*cos(b+a))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a))}"
                 },
-                "width": "1%",
-                "height": "2%"
+                "width": "1.6%",
+                "height": "1.81%"
+              },
+              {
+                "type": "polygon",
+                "class": "body",
+                "points": [
+                  [21.6, 50.18],
+                  [34.24, 50.18],
+                  [34.4, 42.75],
+                  [31.84, 34.41],
+                  [22.08, 34.41],
+                  [21.6, 35.49]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "body_shade",
+                "points": [
+                  [32.8, 50.18],
+                  [34.24, 50.18],
+                  [34.4, 42.75],
+                  [31.84, 34.41],
+                  [30.88, 34.41],
+                  [33.12, 42.75]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "glass",
+                "points": [[22.72, 44.38], [32.96, 44.38], [30.88, 35.86], [23.04, 35.86]]
+              },
+              {
+                "type": "polygon",
+                "points": [[26.88, 44.38], [28.8, 44.38], [26.88, 35.86], [24.96, 35.86]],
+                "style": { "fill-color": "#5d7e90" }
               },
               {
                 "type": "box",
-                "class": "pin",
-                "at": {
-                  "x": "{53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180)}",
-                  "y": "{67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180)}"
-                },
-                "width": "1%",
-                "height": "2%"
-              }
-            ]
-          },
-          {
-            "type": "shapes",
-            "id": "leads",
-            "width": "100%",
-            "height": "100%",
-            "at": [50, 50],
-            "children": [
-              { "type": "line", "points": [[8.75, 7.66], [25.3, 61.75]], "class": "lead" },
-              { "type": "box", "at": [25.3, 61.75], "width": "1%", "height": "2%", "class": "dot" },
-              { "type": "line", "points": [[26.46, 7.66], [29.91, 61.08]], "class": "lead" },
+                "class": "steel",
+                "at": [27.68, 40.12],
+                "width": "0.64%",
+                "height": "8.52%"
+              },
               {
                 "type": "box",
-                "at": [29.91, 61.08],
-                "width": "1%",
-                "height": "2%",
-                "class": "dot"
+                "at": [26.88, 34.31],
+                "width": "10.56%",
+                "height": "0.91%",
+                "style": { "background-color": "#2a2e33", "border-radius": 3 }
               },
-              { "type": "line", "points": [[42.92, 7.66], [39.48, 51.12]], "class": "lead" },
               {
-                "type": "box",
-                "at": [39.48, 51.12],
-                "width": "1%",
-                "height": "2%",
-                "class": "dot"
+                "type": "repeat",
+                "count": 22,
+                "as": "q",
+                "children": [
+                  {
+                    "type": "line",
+                    "points": [
+                      ["{24+8*min(24/max(load_t,0.1),10.5)}", "{59.07+q*1.4}"],
+                      ["{24+8*min(24/max(load_t,0.1),10.5)}", "{59.77+q*1.4}"]
+                    ],
+                    "style": { "stroke-color": "#e5483a", "stroke-width": 2 }
+                  }
+                ]
               },
-              { "type": "line", "points": [[7.71, 33.78], [22.56, 63.41]], "class": "lead" },
               {
-                "type": "box",
-                "at": [22.56, 63.41],
-                "width": "1%",
-                "height": "2%",
-                "class": "dot"
+                "type": "label",
+                "text": "limit {fixed(min(24/max(load_t,0.1),99),1)} m",
+                "at": { "x": "{min(24+8*min(24/max(load_t,0.1),10.5),90.07)}", "y": 88.53 },
+                "style": { "color": "#ff9d90", "font": "caption" }
               },
-              { "type": "line", "points": [[7.71, 51.8], [24.27, 74.03]], "class": "lead" },
-              {
-                "type": "box",
-                "at": [24.27, 74.03],
-                "width": "1%",
-                "height": "2%",
-                "class": "dot"
-              },
-              { "type": "line", "points": [[7.71, 69.82], [24.27, 76.69]], "class": "lead" },
-              {
-                "type": "box",
-                "at": [24.27, 76.69],
-                "width": "1%",
-                "height": "2%",
-                "class": "dot"
-              },
-              { "type": "line", "points": [[7.71, 87.84], [24.27, 79.34]], "class": "lead" },
-              {
-                "type": "box",
-                "at": [24.27, 79.34],
-                "width": "1%",
-                "height": "2%",
-                "class": "dot"
-              },
+              { "type": "line", "class": "witness", "points": [[24, 61.79], [24, 93.97]] },
               {
                 "type": "line",
+                "class": "witness",
                 "points": [
-                  [91.67, 18.02],
-                  ["{53.7 + 12.7 * cos(boom_deg + 31)}", "{67.4 - 27.4 * sin(boom_deg + 31)}"]
-                ],
-                "class": "lead"
-              },
-              {
-                "type": "line",
-                "points": [
-                  [91.67, 35.59],
                   [
-                    "{53.7 + 21.7 * cos(boom_deg + 0) + 3.6 * cos(boom_deg + arm_deg - 79)}",
-                    "{67.4 - 46.8 * sin(boom_deg + 0) - 7.8 * sin(boom_deg + arm_deg - 79)}"
-                  ]
-                ],
-                "class": "lead"
+                    "{24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))}",
+                    "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-1.35*sin(b+a-c))}"
+                  ],
+                  ["{24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))}", 93.97]
+                ]
               },
-              { "type": "line", "points": [[59.58, 7.66], [54.68, 81.67]], "class": "lead" },
+              {
+                "type": "line",
+                "class": "measure",
+                "points": [
+                  [24, 93.97],
+                  ["{24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))}", 93.97]
+                ]
+              },
               {
                 "type": "box",
-                "class": "dot",
-                "at": { "x": 54.68, "y": 81.67 },
-                "width": "1%",
-                "height": "2%"
-              }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_rpm",
-            "class": ["tag", "{eng_rpm > 2150 ? 'tag_w' : ''}"],
-            "at": [8.75, 7.66],
-            "width": 80,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_rpm_v",
-                    "class": ["val", "{eng_rpm > 2150 ? 'val_w' : ''}"],
-                    "text": { "$": "eng_rpm", "min": 0, "max": 2500, "step": 10 }
-                  },
-                  { "type": "label", "class": ["unit"], "text": "rpm" }
-                ]
-              },
-              { "type": "label", "class": ["name"], "text": "Engine" }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_eoil",
-            "class": [
-              "tag",
-              "{(eng_oil_bar < 2) * (eng_rpm > 1400) ? 'tag_w' : ''}",
-              "{eng_oil_bar < 1 ? 'tag_a' : ''}"
-            ],
-            "at": [26.46, 7.66],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_eoil_v",
-                    "class": [
-                      "val",
-                      "{(eng_oil_bar < 2) * (eng_rpm > 1400) ? 'val_w' : ''}",
-                      "{eng_oil_bar < 1 ? 'on_alarm' : ''}"
-                    ],
-                    "text": { "$": "eng_oil_bar", "min": 0, "max": 10, "step": 0.1 }
-                  },
-                  {
-                    "type": "label",
-                    "class": ["unit", "{eng_oil_bar < 1 ? 'on_alarm' : ''}"],
-                    "text": "bar"
-                  }
-                ]
+                "class": "measure_box",
+                "at": {
+                  "x": "{(24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))+24)/2}",
+                  "y": 93.97
+                },
+                "width": "17%",
+                "height": "5.98%"
               },
               {
                 "type": "label",
-                "class": ["name", "{eng_oil_bar < 1 ? 'on_alarm' : ''}"],
-                "text": "Engine oil"
-              }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_hoil",
-            "class": ["tag", "{hyd_oil_c > 85 ? 'tag_w' : ''}", "{hyd_oil_c > 95 ? 'tag_a' : ''}"],
-            "at": [42.92, 7.66],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
+                "class": "measure_text",
+                "at": {
+                  "x": "{(24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))+24)/2}",
+                  "y": 93.97
+                },
+                "text": "Reach {fixed(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c),2)} m"
+              },
               {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_hoil_v",
-                    "class": [
-                      "val",
-                      "{hyd_oil_c > 85 ? 'val_w' : ''}",
-                      "{hyd_oil_c > 95 ? 'on_alarm' : ''}"
-                    ],
-                    "text": { "$": "hyd_oil_c", "min": 0, "max": 130, "step": 1 }
-                  },
-                  {
-                    "type": "label",
-                    "class": ["unit", "{hyd_oil_c > 95 ? 'on_alarm' : ''}"],
-                    "text": "°C"
-                  }
+                "type": "line",
+                "class": "measure",
+                "points": [
+                  ["{24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))}", 61.79],
+                  [
+                    "{24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c))}",
+                    "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-1.35*sin(b+a-c))}"
+                  ]
                 ]
+              },
+              {
+                "type": "box",
+                "class": "measure_box",
+                "at": {
+                  "x": "{min(24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c)),90)}",
+                  "y": "{(61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-1.35*sin(b+a-c))+61.79)/2}"
+                },
+                "width": "17%",
+                "height": "5.98%"
               },
               {
                 "type": "label",
-                "class": ["name", "{hyd_oil_c > 95 ? 'on_alarm' : ''}"],
-                "text": "Hyd oil"
+                "class": "measure_text",
+                "at": {
+                  "x": "{min(24+8*(1+5*cos(b)-2.5*cos(b+a)-1.35*cos(b+a-c)),90)}",
+                  "y": "{(61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-1.35*sin(b+a-c))+61.79)/2}"
+                },
+                "text": "{1.6+5*sin(b)-2.5*sin(b+a)-1.35*sin(b+a-c) < 0 ? 'Depth' : 'Height'} {fixed(abs(1.6+5*sin(b)-2.5*sin(b+a)-1.35*sin(b+a-c)),2)} m"
+              },
+              {
+                "type": "box",
+                "class": ["grip_ring", "{part == 1 ? 'grip_on' : ''}"],
+                "at": {
+                  "x": "{24+8*(1+3.3*cos(b)-0.52*sin(b))}",
+                  "y": "{61.79-9.07*(1.6+3.3*sin(b)+0.52*cos(b))}"
+                },
+                "width": "6mm",
+                "height": "6mm"
+              },
+              {
+                "type": "box",
+                "class": ["grip_ring", "{part == 2 ? 'grip_on' : ''}"],
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-1.55*cos(b+a)+0.05*sin(b+a))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-1.55*sin(b+a)-0.05*cos(b+a))}"
+                },
+                "width": "6mm",
+                "height": "6mm"
+              },
+              {
+                "type": "box",
+                "class": ["grip_ring", "{part == 3 ? 'grip_on' : ''}"],
+                "at": {
+                  "x": "{24+8*(1+5*cos(b)-2.5*cos(b+a)-0.62*cos(b+a-c)+0.3*sin(b+a-c))}",
+                  "y": "{61.79-9.07*(1.6+5*sin(b)-2.5*sin(b+a)-0.62*sin(b+a-c)-0.3*cos(b+a-c))}"
+                },
+                "width": "6mm",
+                "height": "6mm"
               }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_cool",
-            "class": [
-              "tag",
-              "{coolant_c > 102 ? 'tag_w' : ''}",
-              "{coolant_c > 105 ? 'tag_a' : ''}"
-            ],
-            "at": [7.71, 33.78],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_cool_v",
-                    "class": [
-                      "val",
-                      "{coolant_c > 102 ? 'val_w' : ''}",
-                      "{coolant_c > 105 ? 'on_alarm' : ''}"
-                    ],
-                    "text": { "$": "coolant_c", "min": 0, "max": 130, "step": 1 }
-                  },
-                  {
-                    "type": "label",
-                    "class": ["unit", "{coolant_c > 105 ? 'on_alarm' : ''}"],
-                    "text": "°C"
-                  }
-                ]
-              },
-              {
-                "type": "label",
-                "class": ["name", "{coolant_c > 105 ? 'on_alarm' : ''}"],
-                "text": "Coolant"
-              }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_pil",
-            "class": [
-              "tag",
-              "{(pilot_bar < 30) + (pilot_bar > 45) > 0 ? 'tag_w' : ''}",
-              "{pilot_bar < 25 ? 'tag_a' : ''}"
-            ],
-            "at": [7.71, 51.8],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_pil_v",
-                    "class": [
-                      "val",
-                      "{(pilot_bar < 30) + (pilot_bar > 45) > 0 ? 'val_w' : ''}",
-                      "{pilot_bar < 25 ? 'on_alarm' : ''}"
-                    ],
-                    "text": { "$": "pilot_bar", "min": 0, "max": 60, "step": 1 }
-                  },
-                  {
-                    "type": "label",
-                    "class": ["unit", "{pilot_bar < 25 ? 'on_alarm' : ''}"],
-                    "text": "bar"
-                  }
-                ]
-              },
-              {
-                "type": "label",
-                "class": ["name", "{pilot_bar < 25 ? 'on_alarm' : ''}"],
-                "text": "Pilot"
-              }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_p1",
-            "class": ["tag", "{p1_bar > 340 ? 'tag_w' : ''}", "{p1_bar > 360 ? 'tag_a' : ''}"],
-            "at": [7.71, 69.82],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_p1_v",
-                    "class": [
-                      "val",
-                      "{p1_bar > 340 ? 'val_w' : ''}",
-                      "{p1_bar > 360 ? 'on_alarm' : ''}"
-                    ],
-                    "text": { "$": "p1_bar", "min": 0, "max": 400, "step": 1 }
-                  },
-                  {
-                    "type": "label",
-                    "class": ["unit", "{p1_bar > 360 ? 'on_alarm' : ''}"],
-                    "text": "bar"
-                  }
-                ]
-              },
-              {
-                "type": "label",
-                "class": ["name", "{p1_bar > 360 ? 'on_alarm' : ''}"],
-                "text": "Pump P1"
-              }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_p2",
-            "class": ["tag", "{p2_bar > 340 ? 'tag_w' : ''}", "{p2_bar > 360 ? 'tag_a' : ''}"],
-            "at": [7.71, 87.84],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_p2_v",
-                    "class": [
-                      "val",
-                      "{p2_bar > 340 ? 'val_w' : ''}",
-                      "{p2_bar > 360 ? 'on_alarm' : ''}"
-                    ],
-                    "text": { "$": "p2_bar", "min": 0, "max": 400, "step": 1 }
-                  },
-                  {
-                    "type": "label",
-                    "class": ["unit", "{p2_bar > 360 ? 'on_alarm' : ''}"],
-                    "text": "bar"
-                  }
-                ]
-              },
-              {
-                "type": "label",
-                "class": ["name", "{p2_bar > 360 ? 'on_alarm' : ''}"],
-                "text": "Pump P2"
-              }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_arm",
-            "class": ["tag", "{arm_bar > 340 ? 'tag_w' : ''}"],
-            "at": [91.67, 18.02],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_arm_v",
-                    "class": ["val", "{arm_bar > 340 ? 'val_w' : ''}"],
-                    "text": { "$": "arm_bar", "min": 0, "max": 400, "step": 1 }
-                  },
-                  { "type": "label", "class": ["unit"], "text": "bar" }
-                ]
-              },
-              { "type": "label", "class": ["name"], "text": "Arm cyl" }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_bkt",
-            "class": ["tag", "{bucket_bar > 340 ? 'tag_w' : ''}"],
-            "at": [91.67, 35.59],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_bkt_v",
-                    "class": ["val", "{bucket_bar > 340 ? 'val_w' : ''}"],
-                    "text": { "$": "bucket_bar", "min": 0, "max": 400, "step": 1 }
-                  },
-                  { "type": "label", "class": ["unit"], "text": "bar" }
-                ]
-              },
-              { "type": "label", "class": ["name"], "text": "Bucket cyl" }
-            ]
-          },
-          {
-            "type": "col",
-            "id": "t_boom",
-            "class": ["tag", "{boom_bar > 340 ? 'tag_w' : ''}"],
-            "at": [59.58, 7.66],
-            "width": 72,
-            "height": 34,
-            "gap": 0,
-            "align": "start",
-            "justify": "center",
-            "children": [
-              {
-                "type": "row",
-                "gap": "0.6mm",
-                "align": "end",
-                "children": [
-                  {
-                    "type": "label",
-                    "id": "t_boom_v",
-                    "class": ["val", "{boom_bar > 340 ? 'val_w' : ''}"],
-                    "text": { "$": "boom_bar", "min": 0, "max": 400, "step": 1 }
-                  },
-                  { "type": "label", "class": ["unit"], "text": "bar" }
-                ]
-              },
-              { "type": "label", "class": ["name"], "text": "Boom cyl" }
             ]
           },
           {
             "type": "box",
-            "id": "drag_boom",
-            "width": "{160%}",
-            "height": "{345.95%}",
-            "at": [53.65, 67.39],
-            "hit": { "shape": "poly", "points": [[0, 0], [15, 0], [0, 15]] },
+            "id": "turn_boom",
+            "width": "{300%}",
+            "height": "{340%}",
+            "at": [32, 47.28],
+            "hit": { "shape": "poly", "points": [[0, 0], [4, 0], [0, 4]] },
             "drag": {
               "mode": "relative",
-              "slop": 0,
-              "min-radius": 1,
+              "slop": "1.5mm",
+              "min-radius": 0.5,
               "angle": {
                 "set": "boom_deg",
-                "min": -10,
-                "max": 60,
+                "min": -30,
+                "max": 50,
                 "step": 1,
                 "direction": "counter-clockwise",
                 "min-angle": 0,
-                "max-angle": 70
+                "max-angle": 80
               }
             },
             "on": { "drag-end": "boom.set" },
             "children": [
               {
                 "type": "box",
-                "id": "drag_boom_h",
+                "id": "grip_boom",
                 "class": "grip",
-                "width": "7mm",
-                "height": "7mm",
-                "children": [{ "type": "box", "class": "handle", "width": "5mm", "height": "5mm" }],
+                "width": "8mm",
+                "height": "8mm",
                 "at": {
-                  "x": "{clamp(50 + 11.00 * cos(boom_deg + 25.0), 53.12 - (53.7) * 0.6250, 109.38 - (53.7) * 0.6250)}",
-                  "y": "{clamp(50 - 11.00 * sin(boom_deg + 25.0), 53.18 - (67.4) * 0.2891, 75.73 - (67.4) * 0.2891)}"
+                  "x": "{50+8.8*cos(boom_deg)-1.39*sin(boom_deg)}",
+                  "y": "{50-8.8*sin(boom_deg)-1.39*cos(boom_deg)}"
                 },
-                "on": { "tap": { "set": { "grab": "boom_deg" } } },
-                "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; each rides its own part, and a press drags only the part it lands on"
+                "on": { "tap": { "set": { "part": 1 } } }
               }
             ]
           },
           {
             "type": "box",
-            "id": "drag_arm",
-            "width": "{160%}",
-            "height": "{345.95%}",
-            "at": {
-              "x": "{53.7 + 21.7 * cos(boom_deg + 0)}",
-              "y": "{67.4 - 46.8 * sin(boom_deg + 0)}"
-            },
-            "hit": { "shape": "poly", "points": [[0, 0], [15, 0], [0, 15]] },
+            "id": "turn_arm",
+            "width": "{300%}",
+            "height": "{340%}",
+            "at": { "x": "{24+8*(1+5*cos(boom_deg))}", "y": "{61.79-9.07*(1.6+5*sin(boom_deg))}" },
+            "hit": { "shape": "poly", "points": [[0, 0], [4, 0], [0, 4]] },
             "drag": {
               "mode": "relative",
-              "slop": 0,
-              "min-radius": 1,
+              "slop": "1.5mm",
+              "min-radius": 0.5,
               "angle": {
                 "set": "arm_deg",
-                "min": 30,
-                "max": 150,
+                "min": 35,
+                "max": 160,
                 "step": 1,
                 "direction": "counter-clockwise",
                 "min-angle": 0,
-                "max-angle": 120
+                "max-angle": 125
               }
             },
             "on": { "drag-end": "arm.set" },
             "children": [
               {
                 "type": "box",
-                "id": "drag_arm_h",
+                "id": "grip_arm",
                 "class": "grip",
-                "width": "7mm",
-                "height": "7mm",
-                "children": [{ "type": "box", "class": "handle", "width": "5mm", "height": "5mm" }],
+                "width": "8mm",
+                "height": "8mm",
                 "at": {
-                  "x": "{clamp(50 + 5.08 * cos(boom_deg + arm_deg - 165.0), 53.12 - (53.7 + 21.7 * cos(boom_deg + 0)) * 0.6250, 109.38 - (53.7 + 21.7 * cos(boom_deg + 0)) * 0.6250)}",
-                  "y": "{clamp(50 - 5.07 * sin(boom_deg + arm_deg - 165.0), 53.18 - (67.4 - 46.8 * sin(boom_deg + 0)) * 0.2891, 75.73 - (67.4 - 46.8 * sin(boom_deg + 0)) * 0.2891)}"
+                  "x": "{50-4.13*cos(boom_deg+arm_deg)+0.13*sin(boom_deg+arm_deg)}",
+                  "y": "{50+4.13*sin(boom_deg+arm_deg)+0.13*cos(boom_deg+arm_deg)}"
                 },
-                "on": { "tap": { "set": { "grab": "arm_deg" } } },
-                "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; each rides its own part, and a press drags only the part it lands on"
+                "on": { "tap": { "set": { "part": 2 } } }
               }
             ]
           },
           {
             "type": "box",
-            "id": "drag_bkt",
-            "width": "{160%}",
-            "height": "{345.95%}",
+            "id": "turn_bucket",
+            "width": "{300%}",
+            "height": "{340%}",
             "at": {
-              "x": "{53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180)}",
-              "y": "{67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180)}"
+              "x": "{24+8*(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg))}",
+              "y": "{61.79-9.07*(1.6+5*sin(boom_deg)-2.5*sin(boom_deg+arm_deg))}"
             },
-            "hit": { "shape": "poly", "points": [[0, 0], [15, 0], [0, 15]] },
+            "hit": { "shape": "poly", "points": [[0, 0], [4, 0], [0, 4]] },
             "drag": {
               "mode": "relative",
-              "slop": 0,
-              "min-radius": 1,
+              "slop": "1.5mm",
+              "min-radius": 0.5,
               "angle": {
                 "set": "bucket_deg",
                 "min": 0,
-                "max": 130,
+                "max": 150,
                 "step": 1,
                 "direction": "clockwise",
                 "min-angle": 0,
-                "max-angle": 130
+                "max-angle": 150
               }
             },
             "on": { "drag-end": "bucket.set" },
             "children": [
               {
                 "type": "box",
-                "id": "drag_bkt_h",
+                "id": "grip_bucket",
                 "class": "grip",
-                "width": "7mm",
-                "height": "7mm",
-                "children": [{ "type": "box", "class": "handle", "width": "5mm", "height": "5mm" }],
+                "width": "8mm",
+                "height": "8mm",
                 "at": {
-                  "x": "{clamp(50+2.54*cos(boom_deg+arm_deg-bucket_deg-125.3),53.12-(53.7+21.7*cos(boom_deg+0)+19.7*cos(boom_deg+arm_deg-180))*0.6250,109.38-(53.7+21.7*cos(boom_deg+0)+19.7*cos(boom_deg+arm_deg-180))*0.6250)}",
-                  "y": "{clamp(50-2.54*sin(boom_deg+arm_deg-bucket_deg-125.3),53.18-(67.4-46.8*sin(boom_deg+0)-42.5*sin(boom_deg+arm_deg-180))*0.2891,75.73-(67.4-46.8*sin(boom_deg+0)-42.5*sin(boom_deg+arm_deg-180))*0.2891)}"
+                  "x": "{50-1.65*cos(boom_deg+arm_deg-bucket_deg)+0.8*sin(boom_deg+arm_deg-bucket_deg)}",
+                  "y": "{50+1.65*sin(boom_deg+arm_deg-bucket_deg)+0.8*cos(boom_deg+arm_deg-bucket_deg)}"
                 },
-                "on": { "tap": { "set": { "grab": "bucket_deg" } } },
-                "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; each rides its own part, and a press drags only the part it lands on"
+                "on": { "tap": { "set": { "part": 3 } } }
               }
             ]
           }
         ]
       },
       {
-        "type": "row",
-        "id": "footer",
+        "type": "col",
         "width": "fill",
-        "height": "4.6mm",
-        "justify": "space-between",
-        "align": "center",
-        "style": { "background-color": "#1b2026", "border-radius": "1mm", "padding": "0.6mm" },
+        "height": "fill",
+        "padding": "3.5mm",
+        "gap": "3mm",
         "children": [
           {
-            "type": "row",
-            "id": "f_fuel",
-            "gap": "0.8mm",
-            "align": "center",
+            "type": "box",
+            "id": "status",
+            "width": "fill",
+            "height": "13mm",
             "children": [
-              { "type": "label", "class": "fname", "text": "Fuel" },
               {
-                "type": "label",
-                "id": "f_fuel_v",
-                "class": [
-                  "fval",
-                  "{fuel_pct < 15 ? 'val_w' : ''}",
-                  "{fuel_pct < 5 ? 'fval_a' : ''}"
-                ],
-                "text": { "$": "fuel_pct", "min": 0, "max": 100, "step": 1 }
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "binding": {
+                  "bad": "{load_t*max(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg)-1.35*cos(boom_deg+arm_deg-bucket_deg),4.0)/24 > 1 || hyd_oil_c > 95 || fuel_pct < 10}"
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "class": "{bad ? 'plate_bad' : 'plate'}",
+                    "width": "100%",
+                    "height": "100%"
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 8,
+                    "as": "s",
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "hidden": "{!bad}",
+                        "points": [
+                          ["{s*12}", 100],
+                          ["{s*12+5}", 100],
+                          ["{s*12+11}", 0],
+                          ["{s*12+6}", 0]
+                        ],
+                        "style": { "fill-color": "#c6382b" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "polygon",
+                    "hidden": "{!bad}",
+                    "width": "6mm",
+                    "height": "6mm",
+                    "at": [13.24, 50],
+                    "points": [[50, 4], [97, 92], [3, 92]],
+                    "style": { "fill-color": "#ffd34d" }
+                  },
+                  {
+                    "type": "label",
+                    "hidden": "{!bad}",
+                    "text": "!",
+                    "at": [13.24, 55],
+                    "style": { "color": "#1a1a1a", "font": "label" }
+                  },
+                  {
+                    "type": "box",
+                    "hidden": "{bad}",
+                    "width": "5.4mm",
+                    "height": "5.4mm",
+                    "at": [13.24, 50],
+                    "style": {
+                      "background-opacity": 0,
+                      "border-width": 2,
+                      "border-color": "#8fc79a",
+                      "border-radius": 512
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "hidden": "{bad}",
+                    "width": "6mm",
+                    "height": "6mm",
+                    "at": [13.24, 50],
+                    "points": [[30, 52], [45, 66], [72, 38]],
+                    "style": { "stroke-color": "#8fc79a", "stroke-width": 2 }
+                  }
+                ]
               },
-              { "type": "label", "class": "unit", "text": "%" }
+              {
+                "type": "row",
+                "width": "fill",
+                "height": "fill",
+                "gap": 0,
+                "children": [
+                  { "type": "box", "width": "11mm", "height": "fill" },
+                  {
+                    "type": "col",
+                    "width": "fill",
+                    "height": "fill",
+                    "gap": 0,
+                    "justify": "center",
+                    "padding": "1mm",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "{load_t*max(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg)-1.35*cos(boom_deg+arm_deg-bucket_deg),4.0)/24 > 1 ? 'Overload' : (hyd_oil_c > 95 ? 'Hydraulic oil hot' : (fuel_pct < 10 ? 'Fuel low' : 'Within limits'))}",
+                        "width": "fill",
+                        "max-lines": 1,
+                        "style": { "color": "#efe8da", "font": "label" }
+                      },
+                      {
+                        "type": "label",
+                        "text": "{load_t*max(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg)-1.35*cos(boom_deg+arm_deg-bucket_deg),4.0)/24 > 1 ? 'Pull the arm in' : (hyd_oil_c > 95 ? 'Let the machine idle' : (fuel_pct < 10 ? 'Refuel soon' : 'Drag boom, arm or bucket'))}",
+                        "width": "fill",
+                        "max-lines": 1,
+                        "style": { "color": "#c9c3b8", "font": "caption" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "style": { "border-radius": 8 }
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "gap": "1mm",
+            "align": "start",
+            "children": [
+              { "type": "label", "class": "caption", "text": "Load in the bucket" },
+              {
+                "type": "row",
+                "gap": "1.5mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": [
+                      "big",
+                      "{load_t*max(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg)-1.35*cos(boom_deg+arm_deg-bucket_deg),4.0)/24 > 1 ? 'big_bad' : ''}"
+                    ],
+                    "text": { "$": "load_t", "min": 0, "max": 9.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "t" },
+                  {
+                    "type": "label",
+                    "class": "small",
+                    "text": "of {fixed(24/max(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg)-1.35*cos(boom_deg+arm_deg-bucket_deg),4.0),1)} t"
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "width": "fill",
+                "height": "5mm",
+                "binding": {
+                  "q": "{min(load_t*max(1+5*cos(boom_deg)-2.5*cos(boom_deg+arm_deg)-1.35*cos(boom_deg+arm_deg-bucket_deg),4.0)/24,1.25)}"
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "100%",
+                    "height": "56%",
+                    "at": [50, 50],
+                    "style": { "background-color": "#262e37", "border-radius": 512 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "{q > 1 ? 'bar_bad' : (q > 0.9 ? 'bar_near' : 'bar')}",
+                    "width": "{q*80%}",
+                    "height": "56%",
+                    "at": { "x": "{q*40}", "y": 50 }
+                  },
+                  {
+                    "type": "box",
+                    "width": "0.6mm",
+                    "height": "100%",
+                    "at": [80, 50],
+                    "style": { "background-color": "#efe8da" }
+                  }
+                ]
+              },
+              { "type": "label", "class": "small", "text": "rated at this reach" }
             ]
           },
           {
             "type": "row",
-            "id": "f_def",
-            "gap": "0.8mm",
+            "gap": "2.5mm",
             "align": "center",
             "children": [
-              { "type": "label", "class": "fname", "text": "DEF" },
               {
-                "type": "label",
-                "id": "f_def_v",
-                "class": ["fval", "{def_pct < 10 ? 'val_w' : ''}", "{def_pct < 3 ? 'fval_a' : ''}"],
-                "text": { "$": "def_pct", "min": 0, "max": 100, "step": 1 }
+                "type": "box",
+                "id": "slew",
+                "width": "14mm",
+                "height": "14mm",
+                "drag": {
+                  "mode": "relative",
+                  "slop": "1.5mm",
+                  "angle": {
+                    "set": "slew_deg",
+                    "min": -180,
+                    "max": 180,
+                    "step": 1,
+                    "cyclic": true,
+                    "min-angle": 0,
+                    "max-angle": 360
+                  },
+                  "zone": { "pad": "1.5mm" }
+                },
+                "on": { "drag-end": "slew.set" },
+                "children": [
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "children": [
+                      {
+                        "type": "box",
+                        "width": "100%",
+                        "height": "100%",
+                        "style": { "background-color": "#1c242c", "border-radius": 512 }
+                      },
+                      {
+                        "type": "repeat",
+                        "count": 8,
+                        "as": "t",
+                        "children": [
+                          {
+                            "type": "line",
+                            "points": [
+                              { "radius": 43, "angle": "{t*45}" },
+                              { "radius": 49, "angle": "{t*45}" }
+                            ],
+                            "style": { "stroke-color": "#56616c", "stroke-width": 1 }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "box",
+                        "class": "track_top",
+                        "width": "13%",
+                        "height": "62%",
+                        "at": [31, 50]
+                      },
+                      {
+                        "type": "box",
+                        "class": "track_top",
+                        "width": "13%",
+                        "height": "62%",
+                        "at": [69, 50]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "body",
+                        "width": "100%",
+                        "height": "100%",
+                        "rotate": {
+                          "$": "slew_deg",
+                          "ease": { "duration": 900, "timing-function": "ease-in-out" }
+                        },
+                        "points": [[35, 50], [65, 50], [65, 76], [35, 76]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "weight",
+                        "width": "100%",
+                        "height": "100%",
+                        "rotate": {
+                          "$": "slew_deg",
+                          "ease": { "duration": 900, "timing-function": "ease-in-out" }
+                        },
+                        "points": [[36, 74], [64, 74], [62, 80], [38, 80]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "body",
+                        "width": "100%",
+                        "height": "100%",
+                        "rotate": {
+                          "$": "slew_deg",
+                          "ease": { "duration": 900, "timing-function": "ease-in-out" }
+                        },
+                        "points": [[46, 52], [54, 52], [53, 12], [47, 12]]
+                      },
+                      {
+                        "type": "polygon",
+                        "class": "glass",
+                        "width": "100%",
+                        "height": "100%",
+                        "rotate": {
+                          "$": "slew_deg",
+                          "ease": { "duration": 900, "timing-function": "ease-in-out" }
+                        },
+                        "points": [[36, 51], [44, 51], [44, 61], [36, 61]]
+                      },
+                      {
+                        "type": "line",
+                        "width": "100%",
+                        "height": "100%",
+                        "rotate": {
+                          "$": "slew_deg",
+                          "ease": { "duration": 900, "timing-function": "ease-in-out" }
+                        },
+                        "points": [
+                          [59, 17],
+                          [57.79, 21.5],
+                          [54.5, 24.79],
+                          [50, 26],
+                          [45.5, 24.79],
+                          [42.21, 21.5],
+                          [41, 17],
+                          [42.21, 12.5],
+                          [45.5, 9.21],
+                          [50, 8],
+                          [54.5, 9.21],
+                          [57.79, 12.5],
+                          [59, 17]
+                        ],
+                        "style": { "stroke-color": "#b9b4aa", "stroke-width": 2 }
+                      }
+                    ]
+                  }
+                ]
               },
-              { "type": "label", "class": "unit", "text": "%" }
+              {
+                "type": "col",
+                "gap": 0,
+                "children": [
+                  { "type": "label", "class": "caption", "text": "Slew" },
+                  {
+                    "type": "row",
+                    "gap": "1mm",
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "mid",
+                        "text": "{abs(round(slew_deg))}",
+                        "reserve": "188"
+                      },
+                      { "type": "label", "class": "unit", "text": "°" }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": "small",
+                    "text": "{abs(slew_deg) < 0.5 ? '' : (slew_deg < 0 ? 'to the left' : 'to the right')}"
+                  }
+                ]
+              }
             ]
           },
           {
             "type": "row",
-            "id": "f_batt",
-            "gap": "0.8mm",
-            "align": "center",
+            "width": "fill",
+            "gap": "2mm",
             "children": [
-              { "type": "label", "class": "fname", "text": "Battery" },
               {
-                "type": "label",
-                "id": "f_batt_v",
-                "class": [
-                  "fval",
-                  "{(batt_v < 24) + (batt_v > 29.5) > 0 ? 'val_w' : ''}",
-                  "{batt_v < 22 ? 'fval_a' : ''}"
-                ],
-                "text": { "$": "batt_v", "min": 0, "max": 32, "step": 0.1 }
+                "type": "col",
+                "gap": 0,
+                "width": "fill",
+                "children": [
+                  { "type": "label", "class": "caption", "text": "Fuel" },
+                  {
+                    "type": "row",
+                    "gap": "1mm",
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": ["mid", "{fuel_pct < 10 ? 'mid_bad' : ''}"],
+                        "text": "{round(fuel_pct)}",
+                        "reserve": "888"
+                      },
+                      { "type": "label", "class": "unit", "text": "%" }
+                    ]
+                  }
+                ]
               },
-              { "type": "label", "class": "unit", "text": "V" }
+              {
+                "type": "col",
+                "gap": 0,
+                "width": "fill",
+                "children": [
+                  { "type": "label", "class": "caption", "text": "Oil" },
+                  {
+                    "type": "row",
+                    "gap": "1mm",
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": ["mid", "{hyd_oil_c > 95 ? 'mid_bad' : ''}"],
+                        "text": "{round(hyd_oil_c)}",
+                        "reserve": "888"
+                      },
+                      { "type": "label", "class": "unit", "text": "°C" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "width": "fill",
+                "children": [
+                  { "type": "label", "class": "caption", "text": "Hours" },
+                  {
+                    "type": "row",
+                    "gap": "1mm",
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "mid",
+                        "text": "{round(hours)}",
+                        "reserve": "88888"
+                      },
+                      { "type": "label", "class": "unit", "text": "h" }
+                    ]
+                  }
+                ]
+              }
             ]
           },
+          { "type": "box", "width": "fill", "height": "fill" },
           {
-            "type": "row",
-            "id": "f_hrs",
-            "gap": "0.8mm",
-            "align": "center",
-            "children": [
-              { "type": "label", "class": "fname", "text": "Hours" },
-              {
-                "type": "label",
-                "id": "f_hrs_v",
-                "class": ["fval"],
-                "text": { "$": "hours", "min": 0, "max": 99999, "step": 1 }
-              },
-              { "type": "label", "class": "unit", "text": "h" }
-            ]
+            "type": "button",
+            "id": "transport",
+            "width": "fill",
+            "height": "10mm",
+            "text": "Transport position",
+            "on": {
+              "tap": {
+                "set": { "boom_deg": 5, "arm_deg": 36, "bucket_deg": 145, "slew_deg": 0 },
+                "emit": "pose.transport"
+              }
+            },
+            "style": {
+              "background-color": "#232c35",
+              "color": "#efe8da",
+              "font": "label",
+              "border-radius": 8,
+              "while": [{ "state": "pressed", "background-color": "#34404c" }]
+            }
           }
         ]
       }
-    ]
+    ],
+    "style": { "background-color": "#11161c" }
   }
 }
