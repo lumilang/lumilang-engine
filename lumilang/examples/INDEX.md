@@ -210,6 +210,8 @@ this and see what it looks like".
   pill, a lamp's glow (a shadow with no offset), a hard offset, a button, a two-point line, a needle and a polygon hand.
   No stacked copies; a one-bit render dithers the shadow between its two inks.
 - `stone/` — five stone surfaces lit from one stated direction, each carrying an application cut into it or raised from it by that same light (a scene board on slate, timers on terrazzo, a bathroom control on marble, a house number and bell on granite, a sundial in a limestone floor driven by `sun_az`/`sun_el`): recesses with an inset shadow, raised keys with a close contact shadow that sink when pressed, engraved lettering, an e-paper twin and a measured cost each; recipes in `_stone.py`, controls in `_stone_ui.py`.
+- `street_answers/` — a lamp over a table by the window: a finger pulls it up, its light reaches further in flat planes and shows what things are made of, and the
+  windows across the street do as it does, each with its own delay; pulled too fast they drop their blinds, near to far; a tap switches it. Wide and square.
 - `sunburst/` — a sun/flower disc: `N_PETALS` trapezoid petals, each a
   4-point `polygon` of polar points turned into place by `rotate`
   (UI-50), plus a plain `box` disc drawn after them so its z-order covers
