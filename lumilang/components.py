@@ -104,6 +104,7 @@ def dial(*, w, h, count, id=None, from_deg=270, to_deg=270, inner=35,
     to - lumilang_build.inc's `w_is_main`/`h_is_main`), so the box's own
     concrete size has to be restated on every child that draws by
     percentage. `hand()` shares the same requirement, for the same reason.
+    A sender writes both out before a panel reads them (libdoc.py).
     """
     return _tagged({"type": "line", "width": w, "height": h,
                     "ticks": {"count": count, "from": from_deg, "to": to_deg,
