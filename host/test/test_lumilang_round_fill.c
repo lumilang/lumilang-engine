@@ -106,4 +106,28 @@ static void over_a_scaled_box(void)
     check("a box covers the scaled one under it", different == 0, counted);
 }
 
-RUN_ALL(rounded_boxes, over_a_scaled_box)
+#if LUMILANG_PIXEL_METER
+static uint64_t metered(int size, int radius, lumilang_pixel_kind_t kind)
+{
+    snprintf(document, sizeof document, "{\"lumilang\":1,\"id\":\"metered\",\"root\":{\"type\":\"box\",\"width\":\"fill\",\"height\":\"fill\",\"children\":["
+             "{\"type\":\"box\",\"width\":%d,\"height\":%d,\"at\":[50,50],\"style\":{\"background-color\":\"#C03020\",\"border-radius\":%d}}]}}", size, size, radius);
+    draw(direct);
+    const lumilang_pixel_meter_draw_t *first = &lumilang_pixel_meter()->first;
+    return kind == LUMILANG_PX_KINDS ? first->raster_px : first->px[kind];
+}
+#endif
+
+/* The meter files a rounded box's corners as masked, so its pixels are its box's however it is drawn. @req UI-92 */
+static void corners_are_metered(void)
+{
+#if LUMILANG_PIXEL_METER
+    format = LV_COLOR_FORMAT_RGB565;
+    long square = (long) metered(80, 0, LUMILANG_PX_KINDS), round = (long) metered(80, 12, LUMILANG_PX_KINDS), circle = (long) metered(80, 400, LUMILANG_PX_KINDS);
+    long corners = (long) metered(80, 12, LUMILANG_PX_MASKED), none = (long) metered(80, 0, LUMILANG_PX_MASKED);
+    char counted[120];
+    snprintf(counted, sizeof counted, "square %ld, rounded %ld, circle %ld; masked %ld and %ld", square, round, circle, none, corners);
+    check("a rounded box is metered as its box, the corners masked", square == round && square == circle && !none && corners > 0, counted);
+#endif
+}
+
+RUN_ALL(rounded_boxes, over_a_scaled_box, corners_are_metered)
