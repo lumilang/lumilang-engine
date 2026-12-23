@@ -311,10 +311,10 @@ this and see what it looks like".
   readout is drawn in seven polygons a digit, and the night behind him is
   one `cache`d box. Refused where the firmware has no patterns (`boards.json`).
 - `parking_tennis/` — the same aid as the tennis ball on a string, seen from
-  the side: the car's place is a sum of `clamp`s of `d`, the ball's a sum of
-  products of comparisons, the room's light is stacked `fill-glow` boxes, and
-  a drawn road sign changes shape with the zone. No `shadow-*` key: every
-  cast shadow is an offset shape. Refused where the firmware has no patterns.
+  the side, for 800x480 only: a finger pushes the car or the server rolls it
+  in, its body pitches by the gaps between eased copies of `d`, the ball swings
+  from its hook when the glass hits it, the sign turns on its rod between five
+  faces, and the bulb's light stays put as the car passes under it.
 - `parking_chart/` — as a harbour pilot's chart: a launch eases along a
   leading line to her fender, mooring lines pull taut, a red stamp says STOP,
   and past the line a `while` loop on the root throbs the table under the
