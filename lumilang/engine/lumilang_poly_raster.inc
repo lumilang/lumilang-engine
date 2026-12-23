@@ -687,6 +687,7 @@ static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int
         }
         int32_t from = LV_MAX(box->x1 + inset, clip->x1);
         fill.dest_w = LV_MIN(box->x2 - inset, clip->x2) - from + 1;
+        if (up >= 0) PIXEL_METER_ADD(LUMILANG_PX_MASKED, lv_area_get_width(clip) - LV_MAX(fill.dest_w, 0));   /* the row's corners: their area, as patch 0020 files a mask's */
         if (fill.dest_w <= 0) continue;
         fill.dest_buf = row + (size_t) (from - clip->x1) * target->bpp;
         PIXEL_METER_FILL(opacity, (int64_t) fill.dest_w * fill.dest_h);
