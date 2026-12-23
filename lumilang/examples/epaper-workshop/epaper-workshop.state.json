@@ -1,0 +1,16 @@
+{
+  "job": "Shelf bracket, PETG, 0.2 mm layers",
+  "layers": 29,
+  "percent": 64,
+  "left_h": 1,
+  "left_m": 10,
+  "job_when": "Done at 17:30",
+  "door_open": 0,
+  "door_say": "Shut",
+  "bat_say": "1 charging",
+  "freezer": -19,
+  "humid": 54,
+  "tank": 7.5,
+  "stamp": "16:20",
+  "note": "Compressor off since 15:52"
+}

@@ -1,0 +1,13 @@
+{
+  "room": "Study",
+  "floor": "First floor",
+  "busy": 0,
+  "until_h": 13,
+  "until_m": 0,
+  "now": "Nobody booked",
+  "next1_at": "13:00",
+  "next1": "Tax papers, Ben",
+  "next2_at": "15:30",
+  "next2": "Piano lesson online",
+  "stamp": "11:31"
+}
