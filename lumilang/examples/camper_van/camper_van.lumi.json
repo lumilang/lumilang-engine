@@ -60,9 +60,9 @@
     "s20": { "fill-color": "#fff3dc", "opacity": 100 },
     "c17": { "font": "body", "color": "#fff3dc" },
     "c22": { "font": "title", "color": "#fff3dc" },
-    "a22": { "font": "title", "color": "#ffc23f" },
+    "a22": { "font": "title", "color": "#ffcf67" },
     "c14": { "font": "label", "color": "#fff3dc" },
-    "a14": { "font": "label", "color": "#ffc23f" },
+    "a14": { "font": "label", "color": "#ffcf67" },
     "touch": {
       "border-radius": "2mm",
       "opacity": 14,
@@ -320,7 +320,7 @@
             "style": {
               "background-color": "#125b78",
               "gradient-to": "#ffe3b4",
-              "gradient-via": "#25809a",
+              "gradient-via": "#22768e",
               "gradient-via-at": 46,
               "gradient-direction": "to-bottom"
             }
@@ -3884,7 +3884,7 @@
             "text": "{fixed(wish,1)}°",
             "at": ["{(386-rem*-0.651)/8}", "{(269.1+rem*1.05+down)/4.8}"],
             "hidden": "{online<1||wish<=inside}",
-            "style": { "font": "body", "color": "#ffc23f" }
+            "style": { "font": "body", "color": "#ffcf67" }
           },
           {
             "type": "label",

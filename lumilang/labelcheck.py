@@ -3,13 +3,20 @@
 """Names the labels of a document that a later draw covers, or whose colour is lost against the pixels under them.
 
     python3 lumilang/labelcheck.py DOC... [--size 480x480] [--near] [--harness PATH]
+    python3 lumilang/labelcheck.py DOC... --variants [--floor 4.5]
+
+`--variants` draws each document at every size its renders.conf names (480x480 when it names none), with each of its state files (the German
+ones aside) and in lumen-dark and lumen-light, and reports a label under `--floor` (default 3.0:1) or covered in any of them.
 
 One line a finding: `covered` (5 % or more of the ink hidden, with the nodes drawn after it that meet the lost pixels) or `contrast` (the tenth-worst
 pixel under the glyphs below 3.0:1, WCAG's ratio); `near` adds normal-size text between 3.0 and 4.5. Exit 1 when any covered or contrast finding
 stands. Draws with the harness `python3 lumilang/render_harness/build.py --label-check` builds; a harness without the check is an error, never "no findings".
 """
 import argparse
+import concurrent.futures
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -74,7 +81,7 @@ def covering_nodes(own, label, rows, limit=3):
     return [f"{name} ({kind})" for _, name, kind in sorted(found)[:limit]]
 
 
-def findings(labels, rows, near=False):
+def findings(labels, rows, near=False, floor=FLOOR):
     """One dict a finding: kind, the node's name, its text and box, and what to say about it."""
     found = []
     for label in merge_twins(labels):
@@ -86,23 +93,44 @@ def findings(labels, rows, near=False):
         if label["ink"] >= MIN_INK and label["covered"] * 100 >= COVER_PERCENT * label["ink"]:
             by = covering_nodes(own, label, rows) if own is not None else []
             found.append(dict(entry, kind="covered", hidden_percent=round(100 * label["covered"] / label["ink"]), by=by))
-        elif label["p10"] < FLOOR:
+        elif label["p10"] < floor:
             found.append(dict(entry, kind="contrast"))
         elif near and label["p10"] < NEAR_FLOOR and label["line"] * 25.4 / DPI < LARGE_LINE_MILLIMETRES and row.get("font") not in ICON_FONTS:
             found.append(dict(entry, kind="near"))
     return found
 
 
-def measure(document, size="480x480", harness=HARNESS):
-    """(label lines, dump rows) of one document drawn at `size` (WIDTHxHEIGHT); RuntimeError when the harness cannot run the check."""
+THEMES = ("lumen-dark", "lumen-light")
+
+
+def variants(document):
+    """(size, state file or None) for each way `document` is drawn: the sizes of its renders.conf, every state file of its name."""
+    document = Path(document)
+    name = document.name.replace(".lumi.json", "")
+    conf = document.with_name("renders.conf")
+    sizes = []
+    for line in conf.read_text().splitlines() if conf.is_file() else []:
+        words = line.split()
+        size = words[2] if words[:2] == ["#", "size"] and len(words) > 2 else words[0] if words else ""   # `# size WxH` or a drawn row
+        if re.fullmatch(r"\d+x\d+r?", size) and size not in sizes:
+            sizes.append(size)
+    states = sorted(path for path in document.parent.glob(f"{name}*.state.json") if not path.name.startswith(f"{name}-de"))
+    return [(size, state) for size in sizes or ["480x480"] for state in states or [None]]
+
+
+def measure(document, size="480x480", harness=HARNESS, state=None, theme=None):
+    """(label lines, dump rows) of one document drawn at `size` (WIDTHxHEIGHT), with `state` (its own state file when None) and `theme`;
+    RuntimeError when the harness cannot run the check."""
     document = Path(document)
     with tempfile.TemporaryDirectory() as scratch:
         picture, dump = Path(scratch, "frame.png"), Path(scratch, "frame.json")
         command = [str(harness), "--doc", str(libdoc.resolved_path(document, scratch)), "--size", size, "--dpi", str(DPI), "--band", "51",
                    "--out", str(picture), "--dump", str(dump), "--label-check"]
-        state = document.with_name(document.name.replace(".lumi.json", ".state.json"))
-        if state.is_file():
+        state = state or document.with_name(document.name.replace(".lumi.json", ".state.json"))
+        if Path(state).is_file():
             command += ["--state", str(state)]
+        if theme:
+            command += ["--theme", theme]
         ran = subprocess.run(command, capture_output=True, text=True, timeout=120, check=False)
         labels_file = Path(f"{picture}.labels.json")
         if ran.returncode or not labels_file.is_file():
@@ -112,8 +140,8 @@ def measure(document, size="480x480", harness=HARNESS):
         return [json.loads(line) for line in lines], json.loads(dump.read_text())["nodes"]
 
 
-def check(document, size="480x480", harness=HARNESS, near=False):
-    return findings(*measure(document, size, harness), near)
+def check(document, size="480x480", harness=HARNESS, near=False, state=None, theme=None, floor=FLOOR):
+    return findings(*measure(document, size, harness, state, theme), near, floor)
 
 
 def describe(finding):
@@ -129,12 +157,22 @@ def main():
     parser.add_argument("--size", default="480x480", help="the panel size drawn, WIDTHxHEIGHT (default 480x480)")
     parser.add_argument("--near", action="store_true", help="also name normal-size text between 3.0:1 and 4.5:1")
     parser.add_argument("--harness", default=str(HARNESS), help="a render harness built with --label-check")
+    parser.add_argument("--variants", action="store_true", help="every size of renders.conf, every state file, lumen-dark and lumen-light")
+    parser.add_argument("--floor", type=float, default=FLOOR / 100, help="the ratio a label's tenth-worst pixel must reach (default 3.0)")
     options = parser.parse_args()
+    floor = round(options.floor * 100)
+    jobs = [(document, size, state, theme) for document in options.documents
+            for size, state in (variants(document) if options.variants else [(options.size, None)]) for theme in (THEMES if options.variants else [None])]
+    def run(job):
+        document, size, state, theme = job
+        return job, check(document, size, Path(options.harness), options.near, state, theme, floor)
     failed = False
-    for document in options.documents:
-        for finding in check(document, options.size, Path(options.harness), options.near):
-            print(f"{document} {options.size} {describe(finding)}")
-            failed |= finding["kind"] != "near"
+    with concurrent.futures.ThreadPoolExecutor(max(1, min(8, os.cpu_count() or 1))) as pool:
+        for (document, size, state, theme), found in pool.map(run, jobs):
+            for finding in found:
+                where = " ".join(part for part in (size, Path(state).name if state else "", theme or "") if part)
+                print(f"{document} {where} {describe(finding)}")
+                failed |= finding["kind"] != "near"
     return 1 if failed else 0
 
 

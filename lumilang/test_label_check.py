@@ -206,6 +206,33 @@ def test_rules():
         fail("body text at 4.0:1 is not near the floor")
 
 
+def test_floor(directory):
+    """Body text at about 3.4:1 passes the default 3.0:1 floor and fails a 4.5:1 floor, in both lumen themes."""
+    for theme in labelcheck.THEMES:
+        path = Path(directory, "floor.lumi.json")
+        path.write_text(json.dumps(near_document("body")))
+        labels, rows = labelcheck.measure(path, "480x480", theme=theme)
+        if labelcheck.findings(labels, rows) or [finding["kind"] for finding in labelcheck.findings(labels, rows, floor=450)] != ["contrast"]:
+            fail(f"{theme}: body text at about 3.4:1 against the floors 3.0 and 4.5: {labelcheck.findings(labels, rows)}, {labelcheck.findings(labels, rows, floor=450)}")
+
+
+def test_variants(directory):
+    """Every renders.conf size once, drawn or `# size`, and every state file but the German ones; 480x480 and the own state without either."""
+    example = Path(directory, "variants")
+    example.mkdir(exist_ok=True)
+    doc = example / "variants.lumi.json"
+    doc.write_text(json.dumps(near_document("body")))
+    if labelcheck.variants(doc) != [("480x480", None)]:
+        fail(f"an example with no renders.conf and no state: {labelcheck.variants(doc)}")
+    (example / "renders.conf").write_text("# size 800x480\n800x480 colour 3000\n320x240 colour 3000 -night night\n")
+    for name in ("variants.state.json", "variants-night.state.json", "variants-de.state.json", "variants-de-night.state.json"):
+        (example / name).write_text("{}")
+    sizes = sorted({size for size, _ in labelcheck.variants(doc)})
+    states = sorted({state.name for _, state in labelcheck.variants(doc)})
+    if sizes != ["320x240", "800x480"] or states != ["variants-night.state.json", "variants.state.json"]:
+        fail(f"variants drew sizes {sizes} and states {states}")
+
+
 def test_no_check(directory):
     """A harness that accepts the flag and draws no label lines must raise, so a harness built without the check cannot pass as clean."""
     stub = Path(directory, "stub_harness")
@@ -228,7 +255,7 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         directory = options.keep or scratch
         Path(directory).mkdir(parents=True, exist_ok=True)
-        for test in (test_cases, test_ratios, test_near, test_no_check):
+        for test in (test_cases, test_ratios, test_near, test_floor, test_variants, test_no_check):
             test(directory)
         test_rules()
         test_table()

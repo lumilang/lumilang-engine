@@ -3101,6 +3101,7 @@
         "at": { "x": 13.85, "y": 78.75 },
         "on": { "tap": { "set": { "was": "{view}", "view": 1 } } },
         "style": {
+          "background-color": "#0E5A50",
           "while": [{ "state": "pressed", "background-color": "#093B36", "duration": [0, 120] }]
         },
         "children": [
@@ -3141,6 +3142,7 @@
         "at": { "x": 37.92, "y": 78.75 },
         "on": { "tap": { "set": { "was": "{view}", "view": 1 } } },
         "style": {
+          "background-color": "#0E5A50",
           "while": [{ "state": "pressed", "background-color": "#093B36", "duration": [0, 120] }]
         },
         "children": [
@@ -3181,6 +3183,7 @@
         "at": { "x": 61.98, "y": 78.75 },
         "on": { "tap": { "set": { "was": "{view}", "view": 1 } } },
         "style": {
+          "background-color": "#0E5A50",
           "while": [{ "state": "pressed", "background-color": "#093B36", "duration": [0, 120] }]
         },
         "children": [
@@ -3215,6 +3218,7 @@
         "at": { "x": 86.04, "y": 78.75 },
         "on": { "tap": { "set": { "was": "{view}", "view": 2 } } },
         "style": {
+          "background-color": "#0E5A50",
           "while": [{ "state": "pressed", "background-color": "#093B36", "duration": [0, 120] }]
         },
         "children": [
@@ -3761,7 +3765,7 @@
         "width": 60,
         "text-align": "end",
         "at": { "x": 7.71, "y": 63.33 },
-        "style": { "font": "label", "color": "#A9CDBF" },
+        "style": { "font": "label", "color": "#A9CDBF", "background-color": "#0E5A50" },
         "hidden": "{run==0}"
       },
       {
