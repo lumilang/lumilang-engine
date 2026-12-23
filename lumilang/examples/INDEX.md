@@ -382,6 +382,11 @@ this and see what it looks like".
   glint that fades out under the reading window, a bezelled window with a level bar) and a turned aluminium knob (a lobe of light, a rim that slopes into
   the face, a dished cap). Shown as a hi-fi amplifier front on one metal wall, in both themes, and as a two-up sheet. A ladder of theme
   tokens per theme, the static metal in one `cache` box, each finish's cost in frames in `NOTES.md`.
+- `thermostat_glass/` — a thermostat as one surface of warmth, composed for
+  round, square and wide glass: a `polygon` whose points read a few eased
+  `binding` numbers, a relative drag that lifts it, a ripple and a drop when
+  the room arrives, a night valley on wide that a finger sets, an off sign to
+  tap, and figures rolled from `path`.
 - `thermostat/` — a thermostat: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre; + and - keys whose `set` computes
