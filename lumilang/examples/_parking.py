@@ -26,11 +26,11 @@ def painted(doc):
     return json.loads(done.stdout)
 
 
-def parking(generator_file, build_doc):
-    """_common.main() with the stop reading as the example's own state and a state file per other zone."""
+def parking(generator_file, build_doc, **local):
+    """_common.main() with the stop reading as the example's own state and a state file per other zone; `local` are keys only the panel writes."""
     name = Path(generator_file).absolute().parent.name
-    others = {f"{name}-{zone}.state.json": {"d": distance} for zone, distance in ZONES.items() if zone != "stop"}
-    return main(generator_file, lambda: painted(build_doc()), {"d": ZONES["stop"]}, extra=others)
+    others = {f"{name}-{zone}.state.json": {"d": distance, **local} for zone, distance in ZONES.items() if zone != "stop"}
+    return main(generator_file, lambda: painted(build_doc()), {"d": ZONES["stop"], **local}, extra=others)
 
 
 def ellipse_arc(centre_x, centre_y, radius_x, radius_y, start, end, count):

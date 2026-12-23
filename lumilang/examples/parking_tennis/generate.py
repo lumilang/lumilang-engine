@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Generate parking_tennis.lumi.json - a garage parking aid as the tennis ball
-on a string: the car rolls in under a workshop lamp until its windscreen meets
-the ball, and a road sign on the wall says what to do.
+"""Generate parking_tennis.lumi.json - a garage parking aid as the tennis ball on a string: the car rolls in under a
+bare bulb until its windscreen meets the ball, and the sign on the ceiling rod turns to say what to do.
 
-One state key, `d`, the distance to the stop line in cm (above 0 still to go,
-below 0 past it). All geometry is stated in px of the 800x480 stage and written
-out in percent of the box it lives in, so the picture scales whole; smaller
-boards crop it from the left.
+One state key, `d`, the distance to the stop line in cm (above 0 still to go, below 0 past it), pushed by a finger or
+sent by the server. All geometry is px of the 800x480 stage at true scale, SCALE px a cm, written out in percent of
+its group, so the picture scales whole; smaller boards crop it from the left.
 """
 import math
 import sys
@@ -14,864 +12,766 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import tidy  # noqa: E402
-from _parking import ellipse_arc, parking  # noqa: E402
+from _parking import parking  # noqa: E402
 
 W, H = 800, 480
-
-# ---- the one state key ------------------------------------------------------------------------------------
-# d = cm to the stop line. Comparisons are 1 or 0, so a value that differs per zone is a sum of products.
-PUSH = "clamp(d-15,-30,0)"                                   # px the glass has pushed the ball, 0 .. -30
-ANG = "(acos(0.5736+0.004096*%s)-55)" % PUSH                 # string angle off plumb; the glass leans 55 deg
-TAUT_X = "62.5+25*sin%s" % ANG                               # hook at 500 px, string 200 px
-TAUT_Y = "4.58+41.67*cos%s" % ANG
-SHOVE = "clamp(-d-15,0,20)"                                  # cm past the stop zone, 0 .. 20
-ROOF_X = "51.88+0.375*%s" % SHOVE                            # the ball lying on the roof rides with the car
-BALL_X = "{(d<-15)*(%s)+(d>=-15)*(%s)}" % (ROOF_X, TAUT_X)
-BALL_Y = "{(d<-15)*27.5+(d>=-15)*(%s)}" % TAUT_Y
-IN_GO, IN_SLOW, IN_STOP, IN_BACK = "{d <= 100}", "{d > 100 || d <= 15}", "{d > 15 || d < -15}", "{d >= -15}"
-
-
-def car_x(at_stop_pct):
-    """x (percent of the stage) of a point that rides with the car; at_stop_pct is where it is at d = 15."""
-    return ("{%s-0.3*clamp(d-15,0,85)-0.075*clamp(d-100,0,300)-0.125*clamp(d-15,-30,0)-0.375*clamp(d+15,-20,0)}"
-            % at_stop_pct)
+SCALE = 1.5                         # px of the stage per cm of `d`
+TOUCH = 10                          # cm: the windscreen meets the ball
+NEAREST, FARTHEST = -40, 493        # cm: the boxes against the wall; the bay empty. The stage is 533 cm wide: a finger moves the car as far as itself
+HOOK = (478, 22)                    # where the string hangs
+STRING = 200                        # px, hook to ball centre
+BALL = 40                           # px, the ball's radius
+RAKE = 52                           # degrees, the windscreen off level
+BULB = (396, 70)
+GROUND = 446                        # px, where the tyres stand
+WHEEL = 42                          # px, a tyre's radius
+ROLL = 900                          # ms a value from the server takes to roll in
 
 
-def n(v, nd=2):
-    v = round(float(v), nd)
-    return int(v) if v == int(v) else v
+def n(value, digits=2):
+    value = round(float(value), digits)
+    return int(value) if value == int(value) else value
 
 
-def pct(v):
-    return "%s%%" % n(max(v, 0.01))
+# ---- paint: a class per distinct look, one node's own look in its `style` ------------------------------------
+PAINTS = {}
 
 
-def mix(a, b, t):
-    """Colour a moved t of the way to colour b."""
-    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
-    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * t)) for x, y in zip(pa, pb))
+def paint(**keys):
+    keys = {key.replace("_", "-"): value for key, value in keys.items()}
+    for name, held in PAINTS.items():
+        if held == keys:
+            return name
+    PAINTS["p%d" % len(PAINTS)] = keys
+    return "p%d" % (len(PAINTS) - 1)
 
 
-CLASSES = {}
+def ink(colour, opacity=100):
+    return paint(fill_color=colour, **({} if opacity == 100 else {"opacity": opacity}))
 
 
-def cls(name, **style):
-    CLASSES[name] = {k.replace("_", "-"): v for k, v in style.items()}
-    return name
+def flat(colour, opacity=100, **more):
+    return paint(background_color=colour, **({} if opacity == 100 else {"opacity": opacity}), **more)
 
 
-def by(wide, regular=None, compact=None):
-    """A `when` for the three stages. An 800x480 board is `regular` and `wide` at once and patches apply in
-    the order listed, so `wide` is restated last."""
-    out = {}
-    if compact is not None:
-        out["compact"] = compact
-    if regular is not None:
-        out["regular"] = regular
-        out["wide"] = wide
-    return out
-
-
-K_REG, K_CMP = 2.0 / 3.0, 0.5                      # the stage on 480x320 and on 320x240
-
-
-def stroke_w(name, colour, w, **more):
-    r, c = max(1, int(round(w * K_REG))), max(1, int(round(w * K_CMP)))
-    return cls(name, stroke_color=colour, stroke_width=w,
-               when=by({"stroke-width": w}, {"stroke-width": r}, {"stroke-width": c}), **more)
-
-
-def sized_class(name, size, **style):
-    r, c = int(round(size * K_REG)), int(round(size * K_CMP))
-    return cls(name, width=size, height=size,
-               when=by({"width": size, "height": size}, {"width": r, "height": r}, {"width": c, "height": c}),
-               **style)
-
-
-def glow(name, size, colour, opa):
-    return sized_class(name, size, background_color=colour, fill_glow=100, background_opacity=opa, border_width=0)
-
-
-def radius(v):
-    return {"border-radius": v, "when": by({"border-radius": v}, {"border-radius": max(1, int(round(v * K_REG)))},
-                                           {"border-radius": max(1, int(round(v * K_CMP)))})}
+def light(colour, opacity):
+    return paint(background_color=colour, fill_glow=100, opacity=opacity)
 
 
 ROUND = "60mm"
 
 
-class Canvas:
-    """Nodes drawn in px of the stage, written in percent of one frame. Plain shapes are gathered into
-    `shapes` groups (one widget each); nodes that need a finish (ramp, glow, pattern, loop) stay boxes."""
+# ---- outlines ------------------------------------------------------------------------------------------------
+KAPPA = 0.5523
 
-    def __init__(self, x0, y0, w, h, mirror=None):
-        self.x0, self.y0, self.w, self.h, self.mirror = x0, y0, w, h, mirror
-        self.items = []      # (plain?, node)
 
-    def X(self, x):
-        return self.mirror - x if self.mirror is not None else x
+def num(value):
+    return ("%.1f" % value).rstrip("0").rstrip(".") if abs(value) >= 0.05 else "0"
 
-    def P(self, x, y, nd=1):
-        return [n((self.X(x) - self.x0) / self.w * 100, nd), n((y - self.y0) / self.h * 100, nd)]
 
-    def _add(self, plain, node):
-        self.items.append((plain, node))
-        return node
+def path(*commands):
+    """`M`/`L`/`C`/`Z` commands from (letter, x, y, ...) tuples."""
+    return " ".join(c[0] + " ".join(num(v) for v in c[1:]) for c in commands)
 
-    def poly(self, pts, c, **kw):
-        node = {"type": "polygon", "class": c, "points": [self.P(x, y) for x, y in pts]}
-        node.update(kw)
-        return self._add(True, node)
 
-    def spin(self, cx, cy, size, pts, c, rotate, **kw):
-        """A polygon in its own square box centred on (cx, cy), so it can turn about that point."""
-        h = size / 2.0
-        node = {"type": "polygon", "class": c, "at": self.P(cx, cy, 2), "width": pct(size / self.w * 100),
-                "height": pct(size / self.h * 100), "rotate": rotate,
-                "points": [[n((x - cx + h) / size * 100, 1), n((y - cy + h) / size * 100, 1)] for x, y in pts]}
-        node.update(kw)
-        return self._add(True, node)
+def oval(cx, cy, rx, ry, hole=False):
+    kx, ky = rx * KAPPA, ry * KAPPA
+    s = -1 if hole else 1
+    return path(("M", cx, cy - ry), ("C", cx + s * kx, cy - ry, cx + s * rx, cy - ky, cx + s * rx, cy),
+                ("C", cx + s * rx, cy + ky, cx + s * kx, cy + ry, cx, cy + ry),
+                ("C", cx - s * kx, cy + ry, cx - s * rx, cy + ky, cx - s * rx, cy),
+                ("C", cx - s * rx, cy - ky, cx - s * kx, cy - ry, cx, cy - ry), ("Z",))
 
-    def line(self, pts, c, **kw):
-        node = {"type": "line", "class": c, "points": [self.P(x, y) for x, y in pts]}
-        node.update(kw)
-        return self._add(True, node)
 
-    def rect(self, x0, y0, x1, y1, c, fancy=False, **kw):
-        node = {"type": "box", "class": c, "at": self.P((x0 + x1) / 2.0, (y0 + y1) / 2.0, 2),
-                "width": pct((x1 - x0) / self.w * 100), "height": pct((y1 - y0) / self.h * 100)}
-        node.update(kw)
-        return self._add(not fancy, node)
+def clockwise(*commands):
+    """`path`, wound as every other solid contour here, so overlapping ones join (`non-zero`)."""
+    ends = [c[-2:] for c in commands if len(c) > 1]
+    if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ends, ends[1:] + ends[:1])) >= 0:
+        return path(*commands)
+    curves, at = [("M", *ends[-1])], ends[-1]
+    for before, command in zip(reversed([ends[-1]] + ends[:-1]), reversed(commands[:-1])):
+        if command[0] == "C":
+            curves.append(("C", *command[3:5], *command[1:3], *before))
+        elif command[0] == "L":
+            curves.append(("L", *before))
+    return path(*curves, ("Z",))
 
-    def disc(self, cx, cy, r, c, fancy=False, **kw):
-        return self.rect(cx - r, cy - r, cx + r, cy + r, c, fancy, **kw)
 
-    def sized(self, cx, cy, c, **kw):
-        """A box whose size comes from its class in px (it may be larger than the stage)."""
-        node = {"type": "box", "class": c, "at": self.P(cx, cy, 2)}
-        node.update(kw)
-        return self._add(False, node)
+def outline(points):
+    return clockwise(("M", *points[0]), *[("L", *p) for p in points[1:]], ("Z",))
 
-    def raw(self, node, plain=False):
-        return self._add(plain, node)
 
-    def children(self):
-        out, run = [], []
-        for plain, node in self.items:
-            if plain:
-                for key in ("width", "height"):
-                    if node.get(key) == "100%":
-                        del node[key]
-                run.append(node)
-                continue
-            if run:
-                out.append({"type": "shapes", "width": "100%", "height": "100%", "at": [50, 50], "children": run})
-                run = []
-            if node.get("type") in ("polygon", "line") and "width" not in node:
-                node.update({"width": "100%", "height": "100%", "at": [50, 50]})
-            out.append(node)
-        if run:
-            out.append({"type": "shapes", "width": "100%", "height": "100%", "at": [50, 50], "children": run})
-        return out
-
-    def group(self, at=None, **kw):
-        """The canvas as one node placed on the stage: a shapes group when every item is plain, else a box."""
-        kids = self.children()
-        if at is None:
-            at = [n((self.x0 + self.w / 2.0) / W * 100), n((self.y0 + self.h / 2.0) / H * 100)]
-        size = {"at": at, "width": pct(self.w / W * 100), "height": pct(self.h / H * 100)}
-        if len(kids) == 1 and kids[0]["type"] == "shapes":
-            node = kids[0]
-            node.update(size)
-        else:
-            node = {"type": "box", "padding": 0, "children": kids}
-            node.update(size)
-        node.update(kw)
-        return node
-
-
-# ---- drawing helpers --------------------------------------------------------------------------------------
-def arc_pts(cx, cy, rx, ry, a0, a1, step=30.0):
-    """Points on an ellipse from a0 to a1 degrees (clockwise on screen from three o'clock), one about every `step`."""
-    return ellipse_arc(cx, cy, rx, ry, a0, a1, max(1, int(round(abs(a1 - a0) / step))) + 1)
-
-
-def stroke(path, width):
-    """A thick line with mitred joins and square ends as one polygon."""
-    P = [(float(x), float(y)) for x, y in path]
-    cnt = len(P)
-
-    def seg_n(a, b):
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        ln = math.hypot(dx, dy) or 1.0
-        return (-dy / ln, dx / ln)
-
-    offs = []
-    for i in range(cnt):
-        na = seg_n(P[i - 1], P[i]) if i > 0 else None
-        nb = seg_n(P[i], P[i + 1]) if i < cnt - 1 else None
-        na, nb = na or nb, nb or na
-        mx, my = na[0] + nb[0], na[1] + nb[1]
-        ln = math.hypot(mx, my)
-        if ln < 1e-6:
-            m, k = na, 1.0
-        else:
-            m = (mx / ln, my / ln)
-            k = 1.0 / max(0.5, m[0] * na[0] + m[1] * na[1])
-        offs.append((m[0] * k * width / 2.0, m[1] * k * width / 2.0))
-    left = [(x + dx, y + dy) for (x, y), (dx, dy) in zip(P, offs)]
-    right = [(x - dx, y - dy) for (x, y), (dx, dy) in zip(P, offs)]
-    return left + right[::-1]
-
-
-def ellipse(cx, cy, rx, ry, k=16, turn=0.0):
-    return [(cx + rx * math.cos(math.radians(turn + 360.0 * j / k)), cy + ry * math.sin(math.radians(turn + 360.0 * j / k)))
-            for j in range(k)]
-
-
-def spark(cx, cy, r):
-    w = r * 0.2
-    return [(cx, cy - r), (cx + w, cy - w), (cx + r, cy), (cx + w, cy + w), (cx, cy + r), (cx - w, cy + w), (cx - r, cy),
-            (cx - w, cy - w)]
-
-
-def move(pts, dx, dy):
-    return [(x + dx, y + dy) for x, y in pts]
-
-
-# ---- the drawn alphabet: road-sign block gothic, cap height 100, stroke 17 ---------------------------------
-# A glyph is a list of marks painted in order: a pill (a box with fully round ends), a rect or a polygon, in
-# the ink or in the colour of the sign's face (a counter, or a cut that opens a ring). Round bowls are pills,
-# so the panel draws true curves; only S and 2 are thick curved strokes.
-ST = 17.0
-
-
-def pill(x0, y0, x1, y1, ink=True):
-    return ("pill", x0, y0, x1, y1, ink)
-
-
-def rect(x0, y0, x1, y1, ink=True):
-    return ("rect", x0, y0, x1, y1, ink)
-
-
-def gp(pts, ink=True):
-    return ("poly", pts, ink)
-
-
-def flip(ops, wd):
-    out = []
-    for op in ops:
-        if op[0] == "poly":
-            out.append(("poly", [(wd - x, 100 - y) for x, y in op[1]], op[2]))
-        else:
-            out.append((op[0], wd - op[3], 100 - op[4], wd - op[1], 100 - op[2], op[5]))
-    return out
-
-
-FINE = 12.0
-SIX = [pill(0, 34, 56, 100), pill(17, 51, 39, 83, False), gp([(31, 0), (50, 0), (21, 58), (2, 58)])]
-GLYPHS = {
-    "S": (56, [gp(stroke(arc_pts(28, 29.25, 19.5, 20.75, 368, 90, FINE)
-                          + arc_pts(28, 70.75, 19.5, 20.75, 270, 548, FINE)[1:], ST))]),
-    "T": (54, [gp([(0, 0), (54, 0), (54, 17), (35.5, 17), (35.5, 100), (18.5, 100), (18.5, 17), (0, 17)])]),
-    "O": (58, [pill(0, 0, 58, 100), pill(17, 17, 41, 83, False)]),
-    "P": (56, [pill(0, 0, 56, 55), rect(8, 0, 29, 17), rect(8, 38, 29, 55), pill(8, 17, 39, 38, False),
-               rect(0, 0, 17, 100)]),
-    "B": (58, [pill(0, 0, 54, 56.5), pill(0, 39.5, 58, 100), rect(8, 0, 28, 17), rect(8, 39.5, 30, 56.5),
-               rect(8, 83, 30, 100), pill(8, 17, 37, 39.5, False), pill(8, 56.5, 41, 83, False), rect(0, 0, 17, 100)]),
-    "A": (68, [gp([(0, 100), (24.5, 0), (42, 0), (17.5, 100)]), gp([(68, 100), (43.5, 0), (26, 0), (50.5, 100)]),
-               gp([(24, 62), (44, 62), (47, 77), (21, 77)])]),
-    "C": (56, [pill(0, 0, 56, 100), pill(17, 17, 39, 83, False), rect(32, 36, 58, 64, False)]),
-    "K": (60, [rect(0, 0, 17, 100), gp([(39, 0), (60, 0), (17, 64.8), (17, 33.2)]),
-               gp([(40, 100), (60, 100), (29.5, 39), (18.1, 56.2)])]),
-    "0": (56, [pill(0, 0, 56, 100), pill(17, 17, 39, 83, False)]),
-    "1": (38, [gp([(38, 0), (38, 100), (21, 100), (21, 26), (7, 36), (0, 23), (23, 0)])]),
-    "2": (56, [gp(stroke(arc_pts(28, 29, 19.5, 20.5, 172, 405, 14.6) + [(7.5, 86.5)], ST)), rect(0, 83, 56, 100)]),
-    "3": (56, [pill(2, 0, 54, 58), pill(0, 42, 56, 100), pill(19, 17, 37, 41, False), pill(17, 59, 39, 83, False),
-               rect(-2, 26, 22, 74, False)]),
-    "4": (58, [rect(36, 0, 53, 100), gp([(30, 0), (50, 0), (15.2, 72), (0, 72), (0, 62)]), rect(0, 62, 58, 79)]),
-    "5": (56, [pill(0, 38, 56, 100), pill(17, 55, 39, 83, False), rect(-2, 50, 4, 75, False), rect(-2, 59, 24, 73, False),
-               gp([(5, 0), (54, 0), (54, 17), (22, 17), (21, 57), (4, 57)])]),
-    "6": (56, SIX),
-    "7": (54, [rect(0, 0, 54, 17), gp([(36, 0), (54, 0), (29, 100), (11, 100)])]),
-    "8": (56, [pill(2, 0, 54, 57), pill(0, 43, 56, 100), pill(19, 17, 37, 40, False), pill(17, 60, 39, 83, False)]),
-    "9": (56, flip(SIX, 56)),
-}
-
-
-def text_width(text, cap, gap):
-    return sum(GLYPHS[ch][0] * cap / 100.0 for ch in text) + gap * (len(text) - 1)
-
-
-def palette(name, ink, face):
-    """The six classes one sign's lettering needs."""
-    cls(name + "_ip", background_color=ink, border_radius=ROUND)
-    cls(name + "_ir", background_color=ink)
-    cls(name + "_ig", fill_color=ink)
-    cls(name + "_fp", background_color=face, border_radius=ROUND)
-    cls(name + "_fr", background_color=face)
-    cls(name + "_fg", fill_color=face)
-    return name
-
-
-def write(canvas, text, cx, y_top, cap, pal, gap, **kw):
-    """Draw `text` in the alphabet, centred on cx, cap height `cap` px, letter gap `gap` px."""
-    k = cap / 100.0
-    x = cx - text_width(text, cap, gap) / 2.0
-    for ch in text:
-        wd, ops = GLYPHS[ch]
-        for op in ops:
-            tone = "i" if op[-1] else "f"
-            if op[0] == "poly":
-                canvas.poly([(x + u * k, y_top + v * k) for u, v in op[1]], "%s_%sg" % (pal, tone), **kw)
-            else:
-                canvas.rect(x + op[1] * k, y_top + op[2] * k, x + op[3] * k, y_top + op[4] * k,
-                            "%s_%s%s" % (pal, tone, "p" if op[0] == "pill" else "r"), **kw)
-        x += wd * k + gap
-
-
-# ============================================================================================ the back wall
-S = Canvas(0, 0, W, H)
-BULB = (430, 62)
-
-glow("glow_a", 900, "#93481a", 48)
-glow("glow_b", 460, "#de8232", 50)
-glow("glow_c", 230, "#ffcf80", 56)
-for g in ("glow_a", "glow_b", "glow_c"):
-    S.sized(BULB[0], BULB[1], g)
-
-# block courses: they show in the light and drown in the shade
-cls("course", background_color="#0d0703", opacity=34)
-S.raw({"type": "repeat", "count": 8, "children": [
-    {"type": "box", "class": "course", "at": {"x": 50, "y": "{14.17 + i * 9.58}"}, "height": "0.42%"}]},
-    plain=True)
-S.raw({"type": "repeat", "count": 64, "children": [
-    {"type": "box", "class": "course",
-     "at": {"x": "{7.5 + wrap(i, 8) * 13.75 + wrap(floor(i / 8), 2) * 6.88}", "y": "{9.38 + floor(i / 8) * 9.58}"},
-     "width": "0.25%", "height": "9.58%"}]}, plain=True)
-
-# the bulb's cone on the wall
-cls("cone", fill_color="#ffa858", opacity=6)
-S.poly([(408, 78), (452, 78), (745, 410), (115, 410)], "cone")
-S.poly([(414, 78), (446, 78), (672, 410), (188, 410)], "cone")
-S.poly([(421, 78), (439, 78), (575, 410), (285, 410)], "cone")
-
-# ceiling joist, lit from below
-cls("joist", background_color="#0f0804", gradient_to="#34200f", gradient_direction="to-bottom")
-cls("joist_lit", background_color="#8a5e30", opacity=60)
-cls("iron", fill_color="#0d0703")
-S.rect(0, 0, W, 22, "joist", fancy=True)
-S.rect(0, 21, W, 23, "joist_lit")
-S.poly([(496, 22), (504, 22), (504, 29), (500, 33), (496, 29)], "iron")          # the string's hook
-
-# ---- shelf, pegboard and tools on the far wall, in the shade (stated as on a right wall, then mirrored)
-R = Canvas(0, 0, W, H, mirror=806)
-DARK = "#120a05"
-
-
-def sh(c, t=0.64):
-    return mix(c, DARK, t)
-
-
-cls("bracket", fill_color="#0d0703")
-cls("board", background_color=sh("#70491f"))
-cls("board_lit", background_color=sh("#b98444", 0.4))
-cls("can_cream", background_color=sh("#cbb98f"), border_radius=2)
-cls("can_lid", background_color=sh("#e6dbbc"), border_radius=2)
-cls("can_teal", background_color=sh("#3c7873"))
-cls("can_drip", fill_color=sh("#c5562e"))
-cls("can_blue", background_color=sh("#3b6a94"), border_radius=2)
-cls("can_lid2", background_color=sh("#9fb3c2"), border_radius=2)
-cls("can_tag", background_color=sh("#dde5e8"), opacity=85)
-cls("jar", background_color=sh("#a9c2b0"), opacity=45, border_radius=3)
-cls("jar_fill", background_color="#1c140e", opacity=85, border_radius=2)
-cls("jar_lid", background_color=sh("#8a6a3a"), border_radius=1)
-cls("oil", fill_color=sh("#8c2f22"))
-stroke_w("oil_l", sh("#8c2f22"), 2)
-cls("glint", background_color="#ffd9a0", opacity=24)
-R.poly([(616, 84), (624, 84), (616, 106)], "bracket")
-R.poly([(764, 84), (772, 84), (764, 106)], "bracket")
-R.rect(600, 76, 786, 85, "board")
-R.rect(600, 76, 786, 78, "board_lit")
-R.rect(612, 44, 646, 76, "can_cream")
-R.rect(612, 54, 646, 68, "can_teal")
-R.rect(610, 41, 648, 46, "can_lid")
-R.poly([(630, 46), (640, 46), (640, 58), (638, 63), (636, 58), (636, 52), (630, 50)], "can_drip")
-R.rect(613, 46, 616, 76, "glint")
-R.rect(654, 54, 678, 76, "can_blue")
-R.rect(652, 51, 680, 56, "can_lid2")
-R.rect(660, 61, 672, 69, "can_tag")
-R.rect(655, 56, 657, 76, "glint")
-R.rect(692, 52, 712, 76, "jar")
-R.rect(694, 63, 710, 75, "jar_fill")
-R.rect(691, 47, 713, 53, "jar_lid")
-R.rect(693, 54, 695, 74, "glint")
-R.poly([(724, 76), (728, 59), (748, 59), (752, 76)], "oil")
-R.poly([(733, 59), (743, 59), (741, 52), (735, 52)], "oil")
-R.line([(738, 53), (770, 40)], "oil_l")
-
-# pegboard: the holes are one fill pattern; its shadow is an offset box (no shadow-* key in the document)
-cls("peg_sh", background_color="#050302", opacity=45, border_radius=3)
-cls("peg", background_color=sh("#6f4e2b", 0.7), gradient_to=sh("#a67c4a", 0.6), gradient_direction="to-right",
-    fill_dither=True, fill_pattern="dots", fill_color="#0d0703", fill_pitch=10, fill_level=22, fill_alpha=40,
-    border_color=sh("#553a1d", 0.6), border_width=2, border_radius=2,
-    when=by({"fill-pitch": 10, "border-width": 2}, {"fill-pitch": 7, "border-width": 1},
-            {"fill-pitch": 5, "border-width": 1}))
-R.rect(611, 110, 787, 264, "peg_sh")
-R.rect(606, 104, 780, 256, "peg", fancy=True)
-cls("t_shadow", fill_color="#050302", opacity=40)
-cls("t_shadow_b", background_color="#050302", opacity=40, border_radius=3)
-cls("t_wood", fill_color=sh("#8f5f30"))
-cls("t_wood_b", background_color=sh("#9a6a36"), border_radius=3)
-cls("t_steel", fill_color=sh("#6f7c80"))
-cls("t_steel_b", background_color=sh("#6f7c80"))
-cls("t_steel_d", background_color=sh("#6f7c80"), border_radius=ROUND)
-cls("t_hole", background_color=sh("#7a5630", 0.6), border_radius=ROUND)
-cls("t_red", background_color=sh("#a3352a"), border_radius=5)
-cls("t_lit", fill_color="#ffd9a0", opacity=26)
-cls("t_lit_b", background_color="#ffd9a0", opacity=22)
-
-SAW_H = [(620, 120), (650, 116), (654, 144), (640, 150), (624, 148)]
-SAW_B = [(628, 148), (652, 144), (648, 242), (641, 244)]
-HAMMER = [(676, 118), (708, 118), (708, 116), (716, 116), (716, 138), (708, 138), (708, 136), (676, 136),
-          (672, 130), (664, 135), (661, 132), (668, 122)]
-JAW = [(724, 216), (746, 216), (748, 230), (742, 240), (739, 240), (739, 228), (731, 228), (731, 240),
-       (728, 240), (722, 230)]
-TIP = [(759, 226), (765, 226), (763, 236), (761, 236)]
-for shape in (SAW_H, SAW_B, HAMMER, JAW, TIP):                      # cast shadows fall away from the bulb
-    R.poly(move(shape, 3, 4), "t_shadow")
-R.rect(689, 134, 697, 240, "t_shadow_b")
-R.rect(734, 140, 742, 218, "t_shadow_b")
-R.rect(759, 118, 771, 156, "t_shadow_b")
-R.rect(763.5, 156, 766.5, 226, "t_shadow_b")
-R.disc(738, 131, 11, "t_shadow_b")
-R.poly(SAW_H, "t_wood")
-R.disc(637, 132, 5, "t_hole")
-R.poly(SAW_B, "t_steel")
-R.poly([(628, 148), (631, 147.5), (642.5, 244), (641, 244)], "t_lit")
-R.rect(686, 130, 694, 240, "t_wood_b")
-R.rect(686, 138, 687.5, 240, "t_lit_b")
-R.poly(HAMMER, "t_steel")
-R.poly([(661, 132), (668, 122), (676, 118), (677, 120), (670, 124), (664, 133)], "t_lit")
-R.disc(735, 127, 11, "t_steel_d")
-R.disc(735, 127, 5, "t_hole")
-R.rect(731, 136, 739, 218, "t_steel_b")
-R.rect(731, 138, 732.5, 216, "t_lit_b")
-R.poly(JAW, "t_steel")
-R.rect(756, 114, 768, 152, "t_red")
-R.rect(756, 118, 757.5, 148, "t_lit_b")
-R.rect(759, 152, 765, 158, "t_steel_b")
-R.rect(760.5, 158, 763.5, 226, "t_steel_b")
-R.poly(TIP, "t_steel")
-S.items.extend(R.items)
-
-# ---- floor
-cls("floor", background_color="#2b1c11", gradient_to="#0e0805", gradient_direction="to-bottom", fill_dither=True,
-    fill_grain=6, fill_seed=3)
-cls("pool", fill_color="#ffa258", opacity=5)
-cls("stain", fill_color="#070403", opacity=38)
-cls("skirt", background_color="#0d0703", opacity=70)
-S.rect(0, 410, W, H, "floor", fancy=True)
-S.rect(0, 407, W, 411, "skirt")
-for rx, ry in ((335, 32), (275, 27), (212, 21), (150, 15), (88, 9)):
-    S.poly(ellipse(440, 447, rx, ry), "pool")
-S.poly([(548, 455), (566, 451), (592, 452), (611, 456), (604, 462), (580, 464), (556, 461)], "stain")
-S.poly([(618, 466), (628, 464), (634, 467), (626, 470)], "stain")
-
-# ---- the bare bulb
-stroke_w("flex", "#0d0703", 2)
-cls("socket", background_color="#3b2a14", border_radius=2)
-cls("socket_lit", background_color="#b98a3c", opacity=70)
-cls("bulb_halo", background_color="#fff3cc", fill_glow=100, background_opacity=80, border_width=0)
-cls("bulb", background_color="#fffbe8", gradient_to="#ffd070", gradient_shape="radial", fill_dither=True,
-    border_radius=ROUND)
-S.line([(430, 22), (430, 34)], "flex")
-S.rect(423, 32, 437, 47, "socket")
-S.rect(423, 44, 437, 47, "socket_lit")
-S.disc(BULB[0], BULB[1], 56, "bulb_halo", fancy=True)
-S.disc(BULB[0], BULB[1], 15, "bulb", fancy=True)
-
-cls("wall", background_color="#170e07", fill_grain=5, fill_seed=11)
-BACKDROP = {"type": "box", "class": "wall", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0,
-            "cache": True, "children": S.children()}
-
-# ======================================================================== on the mark: the room lights up
-L = Canvas(0, 0, W, H)
-glow("flare_a", 1500, "#a8621f", 68)
-glow("flare_b", 520, "#f2a04a", 40)
-cls("flare_bulb", background_color="#ffe9b0", fill_glow=100, background_opacity=30, border_width=0)
-cls("halo", background_color="#ffd98a", fill_glow=100, background_opacity=70, border_width=0)
-cls("pool_hot", fill_color="#ffae62", opacity=9)
-L.sized(500, 205, "flare_a")
-L.sized(500, 215, "flare_b")
-L.disc(BULB[0], BULB[1], 100, "flare_bulb", fancy=True)
-L.disc(506, 222, 140, "halo", fancy=True)                       # round the ball, behind the car
-for rx, ry in ((335, 32), (240, 24), (150, 15)):
-    L.poly(ellipse(440, 447, rx, ry), "pool_hot")
-cls("bulb_star", fill_color="#fff4d6", opacity=70)
-L.poly(spark(BULB[0], BULB[1], 26), "bulb_star")                 # the bulb burns brighter for the moment
-L.disc(BULB[0], BULB[1], 16, "bulb", fancy=True)
-FLARE = {"type": "box", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0, "hidden": IN_STOP,
-         "children": L.children()}
-
-# brake light on the wall behind the car: a haze at the edge while slowing, a flood from the mark on
-glow("haze_s", 460, "#ff3b2a", 52)
-glow("haze_l", 600, "#ff2f1f", 58)
-HAZE_S = {"type": "box", "class": "haze_s", "at": [0, 54], "hidden": "{d > 100 || d <= 15}"}
-cls("brake_floor", fill_color="#ff3b2a", opacity=13)
-BRAKE_FLOOR = {"type": "shapes", "width": "100%", "height": "100%", "at": [50, 50], "hidden": "{d > 100}", "children": [
-    {"type": "polygon", "class": "brake_floor", "points": [[n(x / 8.0, 1), n(y / 4.8, 1)] for x, y in
-                                                            ellipse(0, 452, rx, ry)[12:] + ellipse(0, 452, rx, ry)[:5]]}
-    for rx, ry in ((300, 27), (190, 18))]}
-HAZE_L = {"type": "box", "class": "haze_l", "at": [8, 68], "hidden": "{d > 15}"}
-
-# ======================================================================================== the sign on the wall
-SX, SY = 682, 150                                            # where every sign hangs
-FRAME = (560, 20, 240, 262)
-ENAMEL_W, ENAMEL_K = "#f7f1e3", "#17130f"
-cls("sg_sh", fill_color="#000000", opacity=44)
-cls("sg_sh_b", background_color="#000000", opacity=44, **radius(14))
-cls("sg_white", fill_color=ENAMEL_W)
-cls("sg_white_b", background_color=ENAMEL_W, **radius(14))
-cls("sg_black", fill_color=ENAMEL_K)
-cls("sg_gloss", fill_color="#ffffff", opacity=9)
-cls("sg_shade", fill_color="#000000", opacity=8)
-cls("sg_veil", fill_color="#0a0603", opacity=14)
-cls("sg_veil_b", background_color="#0a0603", opacity=28, **radius(14))
-cls("sg_rust", fill_color="#4a2614")
-cls("bolt", background_color="#efe7d2", border_radius=ROUND)
-cls("bolt_sh", background_color="#000000", opacity=45, border_radius=ROUND)
-
-
-def bolt(c, x, y, r=3.5):
-    c.disc(x + 1, y + 1.5, r, "bolt_sh")
-    c.disc(x, y, r, "bolt")
-
-
-def ngon(cx, cy, pts, cut=0.0, pull=0.0):
-    """A polygon about (cx, cy); with `cut`, every corner becomes a short chamfer (or, with `pull`, a soft
-    three-point round)."""
-    out, k = [], len(pts)
-    for i, (x, y) in enumerate(pts):
-        if not cut:
-            out.append((cx + x, cy + y))
-            continue
-        ax, ay = pts[i - 1]
-        bx, by = pts[(i + 1) % k]
+def soft(points, radius):
+    """A polygon whose corners are rounded by `radius` px (one number, or one a corner)."""
+    commands, count = [], len(points)
+    for index, (x, y) in enumerate(points):
+        r = radius[index] if isinstance(radius, (list, tuple)) else radius
+        (ax, ay), (bx, by) = points[index - 1], points[(index + 1) % count]
         la, lb = math.hypot(ax - x, ay - y), math.hypot(bx - x, by - y)
-        out.append((cx + x + (ax - x) / la * cut, cy + y + (ay - y) / la * cut))
-        if pull:
-            lc = math.hypot(x, y)
-            out.append((cx + x - x / lc * pull, cy + y - y / lc * pull))
-        out.append((cx + x + (bx - x) / lb * cut, cy + y + (by - y) / lb * cut))
+        ra, rb = min(r, la / 2), min(r, lb / 2)
+        start = (x + (ax - x) / la * ra, y + (ay - y) / la * ra)
+        end = (x + (bx - x) / lb * rb, y + (by - y) / lb * rb)
+        commands.append(("L" if commands else "M", *start))
+        commands.append(("C", start[0] + (x - start[0]) * KAPPA, start[1] + (y - start[1]) * KAPPA,
+                         end[0] + (x - end[0]) * KAPPA, end[1] + (y - end[1]) * KAPPA, *end))
+    return path(*commands, ("Z",))
+
+
+def through(points, closed=False):
+    """Cubics through `points` (Catmull-Rom), without the first `M`."""
+    out, count = [], len(points)
+    for i in range(count if closed else count - 1):
+        p1, p2 = points[i], points[(i + 1) % count]
+        p0 = points[i - 1] if i or closed else p1
+        p3 = points[(i + 2) % count] if i + 2 < count or closed else p2
+        out.append(("C", p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+                    p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, *p2))
     return out
 
 
-def octagon(half):
-    t = half * math.tan(math.radians(22.5))
-    return [(t, -half), (half, -t), (half, t), (t, half), (-t, half), (-half, t), (-half, -t), (-t, -half)]
+def band(centre, width):
+    """A thick curve with square ends about the points `centre`."""
+    left, right = [], []
+    for i, (x, y) in enumerate(centre):
+        (ax, ay), (bx, by) = centre[max(i - 1, 0)], centre[min(i + 1, len(centre) - 1)]
+        length = math.hypot(bx - ax, by - ay)
+        nx, ny = -(by - ay) / length * width / 2, (bx - ax) / length * width / 2
+        left.append((x + nx, y + ny))
+        right.append((x - nx, y - ny))
+    right.reverse()
+    return clockwise(("M", *left[0]), *through(left), ("L", *right[0]), *through(right), ("Z",))
 
 
-def diamond(half):
-    return [(0, -half), (half, 0), (0, half), (-half, 0)]
+def arc(cx, cy, rx, ry, start, end, step=22.5):
+    count = max(2, int(abs(end - start) / step + 1.5))
+    return [(cx + rx * math.cos(math.radians(start + (end - start) * i / (count - 1))),
+             cy + ry * math.sin(math.radians(start + (end - start) * i / (count - 1)))) for i in range(count)]
 
 
-# ---- keep coming: a blue square plate, white arrow up ("ahead")
-cls("go_face", background_color="#1d5fa9", **radius(8))
-G = Canvas(*FRAME)
-G.rect(SX - 72 + 7, SY - 72 + 10, SX + 72 + 7, SY + 72 + 10, "sg_sh_b")
-G.rect(SX - 72, SY - 72, SX + 72, SY + 72, "sg_white_b")
-G.rect(SX - 64, SY - 64, SX + 64, SY + 64, "go_face")
-G.poly([(SX, SY - 54), (SX + 40, SY - 4), (SX + 14, SY - 4), (SX + 14, SY + 54), (SX - 14, SY + 54), (SX - 14, SY - 4),
-        (SX - 40, SY - 4)], "sg_white")
-G.poly([(SX - 60, SY - 60), (SX + 26, SY - 60), (SX - 60, SY + 26)], "sg_gloss")
-G.poly([(SX + 60, SY + 60), (SX - 26, SY + 60), (SX + 60, SY - 26)], "sg_shade")
-bolt(G, SX - 52, SY + 52)
-bolt(G, SX + 52, SY - 52)
-G.poly([(SX - 73, SY + 52), (SX - 66, SY + 49), (SX - 64, SY + 58), (SX - 70, SY + 62)], "sg_rust")
-G.rect(SX - 72, SY - 72, SX + 72, SY + 72, "sg_veil_b")
-SIGN_GO = G.group(hidden=IN_GO)
+# ---- lettering: road-sign block capitals, cap height 100, stroke 18 --------------------------------------------
+def pill(x0, y0, x1, y1, hole=False):
+    """A stadium, clockwise, or counter-clockwise as a counter."""
+    r = (x1 - x0) / 2.0
+    k, cx = r * KAPPA, (x0 + x1) / 2.0
+    if y1 - y0 <= 2 * r + 0.01:
+        return oval(cx, (y0 + y1) / 2.0, r, (y1 - y0) / 2.0, hole)
+    top, low = y0 + r, y1 - r
+    if hole:
+        return path(("M", cx, y0), ("C", cx - k, y0, x0, top - k, x0, top), ("L", x0, low),
+                    ("C", x0, low + k, cx - k, y1, cx, y1), ("C", cx + k, y1, x1, low + k, x1, low), ("L", x1, top),
+                    ("C", x1, top - k, cx + k, y0, cx, y0), ("Z",))
+    return path(("M", cx, y0), ("C", cx + k, y0, x1, top - k, x1, top), ("L", x1, low),
+                ("C", x1, low + k, cx + k, y1, cx, y1), ("C", cx - k, y1, x0, low + k, x0, low), ("L", x0, top),
+                ("C", x0, top - k, cx - k, y0, cx, y0), ("Z",))
 
-# ---- slow down: an amber diamond, black line border, the distance in black digits
-cls("sl_face", fill_color="#f2a61c")
-D = Canvas(*FRAME)
-D.poly(move(ngon(SX, SY, diamond(96), 9, 3), 7, 10), "sg_sh")
-D.poly(ngon(SX, SY, diamond(96), 9, 3), "sl_face")
-D.poly(ngon(SX, SY, diamond(85), 7, 2.5), "sg_black")
-D.poly(ngon(SX, SY, diamond(77), 5, 2), "sl_face")
-palette("ka", ENAMEL_K, "#f2a61c")
-bolt(D, SX, SY - 60)
-bolt(D, SX, SY + 60)
-D.poly([(SX + 60, SY + 37), (SX + 66, SY + 31), (SX + 70, SY + 35), (SX + 63, SY + 42)], "sg_rust")
-CAP, GAP = 58.0, 9.0
-SLOT = 56 * CAP / 100.0                                      # a digit's slot
-for t in range(1, 10):
-    write(D, str(t), SX - (SLOT + GAP) / 2.0, SY - CAP / 2.0, CAP, "ka", 0, hidden="{floor(d / 10) != %d}" % t)
-for o in range(10):
-    write(D, str(o), SX + (SLOT + GAP) / 2.0, SY - CAP / 2.0, CAP, "ka", 0,
-          hidden="{wrap(d, 10) != %d || d > 99}" % o)
-write(D, "100", SX, SY - 23, 46.0, "ka", 7.0, hidden="{d < 100}")
-D.poly([(SX, SY - 73), (SX + 12, SY - 61), (SX - 61, SY + 12), (SX - 73, SY)], "sg_gloss")
-D.poly([(SX, SY + 73), (SX - 12, SY + 61), (SX + 61, SY - 12), (SX + 73, SY)], "sg_shade")
-D.poly(ngon(SX, SY, diamond(96), 9, 3), "sg_veil")
-SIGN_SLOW = D.group(hidden=IN_SLOW)
 
-# ---- stop: the red octagon
-cls("st_face", fill_color="#cf2a1f")
-O = Canvas(*FRAME)
-O.poly(move(ngon(SX, SY, octagon(106), 4), 7, 10), "sg_sh")
-O.poly(ngon(SX, SY, octagon(106), 4), "sg_white")
-O.poly(ngon(SX, SY, octagon(96), 3), "st_face")
-write(O, "STOP", SX, SY - 33, 66.0, palette("wr", ENAMEL_W, "#cf2a1f"), 9.0)
-O.poly([(SX - 39, SY - 93), (SX - 10, SY - 93), (SX - 93, SY - 10), (SX - 93, SY - 39)], "sg_gloss")
-O.poly([(SX + 39, SY + 93), (SX + 10, SY + 93), (SX + 93, SY + 10), (SX + 93, SY + 39)], "sg_shade")
-bolt(O, SX, SY - 72)
-bolt(O, SX, SY + 72)
-O.poly([(SX + 62, SY + 82), (SX + 70, SY + 74), (SX + 75, SY + 77), (SX + 66, SY + 87)], "sg_rust")
-SIGN_STOP = O.group(hidden=IN_STOP)
+def plate(x0, y0, x1, y1):
+    return path(("M", x0, y0), ("L", x1, y0), ("L", x1, y1), ("L", x0, y1), ("Z",))
 
-# ---- back up: a white board, BACK in black, a red rim that throbs
-cls("bk_under", background_color="#5a120d", **radius(12))
-cls("bk_rim", background_color="#e0271b", **radius(12))
-cls("bk_face", background_color=ENAMEL_W, **radius(5))
-A = Canvas(*FRAME)
-BW, BH = 110, 58
-A.rect(SX - BW + 7, SY - BH + 10, SX + BW + 7, SY + BH + 10, "sg_sh_b")
-A.rect(SX - BW, SY - BH, SX + BW, SY + BH, "bk_under")
-A.rect(SX - BW, SY - BH, SX + BW, SY + BH, "bk_rim", fancy=True,
-       **{"while": [{"state": "{d < -15}", "repeat": -1, "duration": 420, "background-opacity": 12}]})
-A.rect(SX - BW + 10, SY - BH + 10, SX + BW - 10, SY + BH - 10, "bk_face")
-write(A, "BACK", SX, SY - 31, 62.0, palette("kw", ENAMEL_K, ENAMEL_W), 10.0)
-bolt(A, SX, SY - BH + 5, 3)
-bolt(A, SX, SY + BH - 5, 3)
-SIGN_BACK = A.group(hidden=IN_BACK)
 
-# ================================================================================ the cardboard boxes
-# The bumper meets the lower box at the end of the stop zone and shoves it; the upper box tips back against
-# the nose; the tin leaves it (it is drawn again on the bonnet, with the car).
-K = Canvas(620, 250, 180, 190)
-cls("card", background_color="#6f5230")
-cls("card_lit", background_color="#967446")
-cls("card_dk", background_color="#3d2c17", opacity=60)
-cls("tape", background_color="#b39c74", opacity=70)
-cls("card_label", background_color="#cfc4a8", opacity=62)
-cls("card_p", fill_color="#80603a")
-cls("card_p_lit", fill_color="#a27f50")
-cls("tape_p", fill_color="#b39c74", opacity=70)
-cls("tin", fill_color="#c2b89d")
-cls("tin_band", fill_color="#3c7873")
-cls("tin_lid", fill_color="#dcd4bd")
-cls("tin_b", background_color="#d9cfb4")
-cls("tin_band_b", background_color="#3c7873")
-cls("tin_lid_b", background_color="#f1ead6", border_radius=1)
-cls("paint", fill_color="#efe6cc")
-K.rect(696, 372, 800, 440, "card")
-K.rect(696, 372, 800, 377, "card_lit")
-K.rect(696, 420, 800, 440, "card_dk")
-K.rect(696, 386, 800, 388, "card_dk")
-K.rect(742, 372, 756, 440, "tape")
-K.rect(706, 398, 730, 414, "card_label")
-TILT = "{-1.4 * %s}" % SHOVE
-PIV = (706, 372)
-K.spin(PIV[0], PIV[1], 180, [(706, 320), (782, 320), (782, 372), (706, 372)], "card_p", TILT)
-K.spin(PIV[0], PIV[1], 180, [(706, 320), (782, 320), (782, 325), (706, 325)], "card_p_lit", TILT)
-K.spin(PIV[0], PIV[1], 180, [(738, 320), (750, 320), (750, 372), (738, 372)], "tape_p", TILT)
-K.poly([(730, 292), (758, 292), (758, 320), (730, 320)], "tin", hidden="{d < -15}")
-K.poly([(730, 300), (758, 300), (758, 312), (730, 312)], "tin_band", hidden="{d < -15}")
-K.poly([(728, 288), (760, 288), (760, 293), (728, 293)], "tin_lid", hidden="{d < -15}")
-CRATES = K.group(at={"x": "{88.75 + 0.375 * %s}" % SHOVE, "y": 71.88})
+ST = 18.0
+GLYPHS = {
+    "S": (57, [band(arc(28.5, 28.75, 19.5, 19.75, 352, 90) + arc(28.5, 71.25, 19.5, 19.75, 270, 532)[1:], ST)]),
+    "T": (54, [outline([(0, 0), (54, 0), (54, ST), (36, ST), (36, 100), (18, 100), (18, ST), (0, ST)])]),
+    "O": (58, [pill(0, 0, 58, 100), pill(ST, ST, 58 - ST, 100 - ST, True)]),
+    "P": (56, [path(("M", 0, 0), ("L", 28, 0), ("C", 46, 0, 56, 12, 56, 28.5), ("C", 56, 45, 46, 57, 28, 57), ("L", 18, 57),
+                    ("L", 18, 100), ("L", 0, 100), ("Z",)),
+               path(("M", 18, 17), ("L", 18, 40), ("L", 27, 40), ("C", 34, 40, 38, 36, 38, 28.5), ("C", 38, 21, 34, 17, 27, 17), ("Z",))]),
+    "0": (56, [pill(0, 0, 56, 100), pill(ST, ST, 56 - ST, 100 - ST, True)]),
+    "1": (38, [outline([(38, 0), (38, 100), (20, 100), (20, 27), (6, 36), (0, 22), (24, 0)])]),
+    "2": (56, [band(arc(28, 28.5, 19, 19.5, 180, 382) + [(36, 51), (24, 68), (11, 86)], ST), plate(0, 82, 56, 100)]),
+    "3": (56, [band(arc(27, 28, 18, 19, 195, 450), ST), band(arc(28, 71, 19, 20, 270, 525), ST), plate(17, 41, 28, 56)]),
+    "4": (58, [plate(35, 0, 53, 100), outline([(29, 0), (48, 0), (17, 72), (0, 72), (0, 62)]), plate(0, 62, 58, 79)]),
+    "5": (56, [plate(6, 0, 52, 18), outline([(6, 0), (24, 0), (21, 58), (4, 58)]), band(arc(27, 69, 20, 22, 215, 505), ST)]),
+    "6": (56, [oval(28, 68, 28, 32), oval(28, 68, 10, 14.5, True), outline([(27, 0), (47, 0), (20, 58), (0.6, 64), (4, 50)])]),
+    "7": (54, [plate(0, 0, 54, 18), outline([(35, 0), (54, 0), (54, 18), (29, 100), (10, 100)])]),
+    "?": (54, [band(arc(27, 28, 18, 19, 180, 395) + [(29, 50), (27, 68)], ST), plate(18, 82, 36, 100)]),
+    "8": (56, [oval(28, 28.5, 25.5, 28.5), oval(28, 28.5, 8.5, 11.5, True), oval(28, 71, 28, 29), oval(28, 71, 10, 12.5, True)]),
+}
+GLYPHS["c"] = (48, [band(arc(25, 65, 17, 26, 318, 42), 17)])
+GLYPHS["m"] = (78, [plate(0, 32, 16, 100), band([(8, 60), (10, 47), (23, 40), (36, 47), (39, 60), (39, 100)], 16), band([(39, 60), (41, 47), (54, 40), (67, 47), (70, 60), (70, 100)], 16)])
+GLYPHS["9"] = (56, None)
 
-# ============================================================================================== the car
-# One shapes group, drawn where it stands when the glass first touches the ball (d = 15); it slides with d.
-C = Canvas(48, 170, 672, 280)
-cls("ground_sh", background_color="#000000", opacity=34, border_radius=ROUND)
-cls("body", fill_color="#3b6a94")
-cls("body_lit", fill_color="#86b6dc")
-cls("body_dk", fill_color="#162c44", opacity=50)
-cls("body_mid", fill_color="#2c5378")
-cls("body_band", fill_color="#b5dcf7", opacity=15)
-cls("body_core", fill_color="#d6ecfa", opacity=26)
-cls("body_warm", fill_color="#ffd9a0", opacity=34)
-cls("body_hot", fill_color="#fff0cf", opacity=86)
-cls("spark", fill_color="#ffffff", opacity=92)
-stroke_w("seam", "#1b3552", 2)
-cls("glass", fill_color="#2c4d60")
-cls("glass_top", fill_color="#0a161e", opacity=42)
-cls("sheen", fill_color="#cfe8f0", opacity=16)
-cls("screen", fill_color="#c4e9f2")
-cls("sil", fill_color="#0a141b")
-cls("sil_b", background_color="#0a141b", border_radius=ROUND)
-stroke_w("sil_l", "#0a141b", 5)
-cls("chrome", background_color="#cfd6d6", border_radius=ROUND)
-cls("chrome_dk", background_color="#7d898c", border_radius=ROUND)
-cls("trim", background_color="#cfd6d6", opacity=75)
-cls("arch", background_color="#0a1118", border_radius=ROUND)
-cls("tyre", background_color="#17130f", border_radius=ROUND)
-cls("tyre_in", background_color="#2a2520", border_radius=ROUND)
-cls("hub", background_color="#aeb8ba", border_radius=ROUND)
-cls("hub_hi", fill_color="#f4f7f7")
-cls("hub_lo", fill_color="#66737a")
-cls("hub_cap", background_color="#e3e9e9", border_radius=ROUND)
-cls("arch_lip", fill_color="#7fb0d8")
-cls("slat", background_color="#122438", opacity=85, border_radius=1)
-cls("lens", background_color="#fff2c4", border_radius=ROUND)
-cls("lens_in", background_color="#fffdf2", border_radius=ROUND)
-cls("bloom", background_color="#ffe9a8", opacity=13, border_radius=ROUND)
-cls("amber", background_color="#e89a2c", border_radius=ROUND)
-cls("tail", border_radius=2)
-cls("tail_off", background_color="#6a1712")
-cls("tail_on", background_color="#ff4a34")
 
-BODY = [(500, 290), (596, 293), (630, 302), (650, 318), (658, 340), (658, 376), (646, 404), (610, 412),
-        (140, 412), (62, 404), (52, 376), (54, 330), (66, 304), (90, 290)]
-HOUSE = [(496, 290), (419, 180), (392, 174), (330, 171), (250, 171), (196, 177), (158, 196), (126, 236),
-         (100, 272), (86, 290)]
-ROOF_EDGE = [(419, 180), (392, 174), (330, 171), (250, 171), (196, 177), (158, 196), (163, 201), (198, 182),
-             (250, 176), (330, 176), (391, 179), (415, 186)]
-BONNET_EDGE = [(500, 290), (596, 293), (630, 302), (650, 318), (645, 321), (627, 307), (595, 298), (500, 295)]
-WARM_ROOF = [(262, 171), (330, 171), (392, 174), (419, 180), (416, 184), (391, 177.5), (330, 174.5), (262, 174.5)]
-WARM_PILLAR = [(419, 180), (424, 187), (496, 290), (492, 290), (416, 184)]
-WARM_BONNET = [(500, 290), (596, 293), (630, 302), (628, 305), (595, 296.5), (500, 293.5)]
-C.rect(70, 435, 652, 447, "ground_sh")
-for wx in (566, 188):
-    C.rect(wx - 36, 437, wx + 36, 447, "ground_sh")
-C.poly(HOUSE, "body")
-C.poly(BODY, "body")
-C.poly([(90, 290), (498, 290), (498, 293), (88, 293)], "body_lit")
-C.poly(ROOF_EDGE, "body_lit")
-C.poly(BONNET_EDGE, "body_lit")
-# the flank's reflection: one long band under the shoulder that tapers at both ends, and a brighter core
-C.poly([(74, 313), (110, 305), (300, 302), (500, 302), (598, 305), (632, 315), (644, 326), (600, 319), (500, 316),
-        (300, 316), (110, 321)], "body_band")
-C.poly([(128, 307), (300, 305), (500, 305), (596, 308), (624, 316), (596, 312), (500, 309.5), (300, 309.5),
-        (128, 311)], "body_core")
-C.poly([(53, 348), (658, 348), (658, 376), (646, 404), (610, 412), (140, 412), (62, 404), (52, 376)], "body_dk")
-C.rect(72, 343, 640, 346, "trim")
-# lamplight on the edges that face the bulb; on the mark they burn
-for edge in (WARM_ROOF, WARM_BONNET):
-    C.poly(edge, "body_warm")
-for edge in (WARM_ROOF, WARM_PILLAR, WARM_BONNET):
-    C.poly(edge, "body_hot", hidden=IN_STOP)
-# glass, and who is behind it
-C.poly([(476, 284), (407, 186), (304, 186), (304, 284)], "glass")
-C.poly([(292, 284), (292, 186), (206, 188), (182, 202), (150, 240), (122, 284)], "glass")
-C.poly([(407, 186), (304, 186), (304, 214), (427, 214)], "glass_top")
-C.poly([(292, 186), (206, 188), (182, 202), (172, 214), (292, 214)], "glass_top")
-C.poly([(334, 284), (338, 224), (346, 210), (358, 212), (362, 238), (366, 284)], "sil")
-BACK, LEAN = "{d <= 100}", "{d > 100}"
-C.poly([(368, 284), (370, 256), (380, 244), (398, 244), (410, 256), (416, 284)], "sil", hidden=BACK)
-C.disc(390, 228, 15, "sil_b", hidden=BACK)
-C.poly([(373, 223), (377, 211), (390, 207), (402, 210), (408, 217), (421, 222), (421, 226), (373, 226)], "sil",
-       hidden=BACK)
-C.poly([(368, 284), (376, 258), (394, 247), (412, 250), (424, 262), (426, 284)], "sil", hidden=LEAN)
-C.disc(410, 236, 15, "sil_b", hidden=LEAN)
-C.poly([(394, 229), (399, 218), (412, 215), (424, 219), (429, 226), (441, 233), (440, 237), (394, 234)], "sil",
-       hidden=LEAN)
-C.line([(444, 243), (457, 275)], "sil_l")
-# the dog on the back seat, watching the ball too
-C.poly([(226, 284), (229, 262), (237, 249), (252, 246), (262, 254), (266, 284)], "sil")
-C.poly([(238, 252), (240, 236), (250, 228), (262, 230), (268, 238), (286, 243), (288, 249), (282, 253), (266, 254),
-        (256, 258), (244, 258)], "sil")
-C.poly([(240, 238), (243, 218), (251, 230)], "sil")
-C.poly([(250, 230), (256, 215), (262, 231)], "sil")
-C.poly([(441, 284), (372, 186), (392, 186), (461, 284)], "sheen")
-C.poly([(421, 284), (352, 186), (358, 186), (427, 284)], "sheen")
-C.poly([(232, 284), (190, 196), (204, 189), (252, 284)], "sheen")
-# the windscreen, edge on: the ball touches this line
-C.poly([(496, 290), (419, 180), (412, 180), (489, 290)], "screen")
-C.poly([(462, 271), (481, 268), (485, 281), (466, 285)], "body_mid")
-C.line([(298, 290), (298, 408)], "seam")
-C.line([(484, 293), (480, 404)], "seam")
-C.rect(308, 302, 330, 307, "chrome")
-# wheels: arch, tyre, a hubcap of discs and wedges, a lit lip on the arch
-for wx in (566, 188):
-    C.disc(wx, 404, 44, "arch")
-    C.disc(wx, 404, 37, "tyre")
-    C.disc(wx, 404, 24, "tyre_in")
-    C.poly(stroke(arc_pts(wx, 404, 46, 46, 194, 346, 21.7), 2.6), "arch_lip")
-    C.disc(wx, 404, 20, "hub")
-    for a0, c in ((205, "hub_hi"), (25, "hub_hi"), (115, "hub_lo"), (295, "hub_lo")):
-        C.poly([(wx, 404)] + arc_pts(wx, 404, 20, 20, a0, a0 + 50, 12.5), c)
-    C.disc(wx, 404, 7, "hub_cap")
-C.rect(604, 374, 665, 388, "chrome")
-C.rect(49, 374, 106, 388, "chrome")
-for sy in (346, 352, 358):
-    C.rect(641, sy, 656, sy + 3, "slat")
-C.disc(642, 330, 30, "bloom")
-C.disc(642, 330, 21, "bloom")
-C.disc(642, 330, 13, "chrome_dk")
-C.disc(642, 330, 10, "lens")
-C.disc(642, 330, 5, "lens_in")
-C.disc(650, 356, 4, "amber")
-C.poly(spark(655, 377, 10), "spark")
-C.rect(53, 308, 61, 332, ["tail", "{d > 100 ? 'tail_off' : 'tail_on'}"])
-# past the mark: the tin lies on the bonnet and its paint runs down the wing
-FALLEN = "{d >= -15}"
-C.poly([(574, 276), (578, 290), (566, 294), (562, 318), (558, 324), (554, 318), (552, 296), (543, 296), (541, 336),
-        (537, 343), (533, 336), (531, 296), (522, 294), (518, 289), (530, 285), (560, 284)], "paint", hidden=FALLEN)
-C.rect(576, 265, 606, 292, "tin_b", hidden=FALLEN)
-C.rect(584, 265, 596, 292, "tin_band_b", hidden=FALLEN)
-C.rect(572, 263, 577, 294, "tin_lid_b", hidden=FALLEN)
-CAR = C.group(at={"x": car_x(48), "y": 64.58})
+def half_turn(d, width):
+    out = []
+    for piece in d.replace("M", " M ").replace("L", " L ").replace("C", " C ").replace("Z", " Z ").split():
+        out.append(piece)
+    text, axis = [], 0
+    for piece in out:
+        if piece in "MLCZ":
+            text.append(piece)
+            axis = 0
+        else:
+            text.append(num((width if axis % 2 == 0 else 100) - float(piece)))
+            axis += 1
+    return " ".join(text)
 
-# ====================================================================================== string and shadow
-F = Canvas(0, 0, W, H)
-stroke_w("string", "#eadfc4", 2)
-cls("ball_sh", fill_color="#04090f", opacity=20)
-CAP_SH = [(0, 0), (100, 0), (97, 33), (87, 66), (70, 90), (50, 100), (30, 90), (13, 66), (3, 33)]
-for wd, dp in ((76, 11), (52, 7)):
-    F.raw({"type": "polygon", "class": "ball_sh", "at": {"x": "{63.2+25*sin%s}" % ANG, "y": n((291 + dp / 2.0) / H * 100)},
-           "width": pct(wd / float(W) * 100), "height": pct(dp / float(H) * 100), "points": CAP_SH,
-           "hidden": "{d > 53 || d < -15}"}, plain=True)
-F.raw({"type": "line", "class": "string", "points": [[62.5, 4.58], ["{%s}" % TAUT_X, "{%s}" % TAUT_Y]],
-       "hidden": "{d < -15}"}, plain=True)
-F.raw({"type": "line", "class": "string", "hidden": "{d >= -15}", "points": [
-    [62.5, 4.58], [63.1, 12], ["{%s+7.75}" % ROOF_X, 22.5], ["{%s+7.6}" % ROOF_X, 28.5], ["{%s+6.2}" % ROOF_X, 31.3],
-    ["{%s+4.6}" % ROOF_X, 30.4], ["{%s+3.6}" % ROOF_X, 27.5]]}, plain=True)
-FRONT = F.group()
+
+GLYPHS["9"] = (56, [half_turn(d, 56) for d in GLYPHS["6"][1]])
+
+
+def shifted(d, scale, dx, dy):
+    text, axis = [], 0
+    for piece in d.replace("M", " M ").replace("L", " L ").replace("C", " C ").replace("Z", " Z ").split():
+        if piece in "MLCZ":
+            text.append(piece)
+            axis = 0
+        else:
+            text.append(num(float(piece) * scale + (dx if axis % 2 == 0 else dy)))
+            axis += 1
+    return " ".join(text).replace("M ", "M").replace("L ", "L").replace("C ", "C")
+
+
+def lettering(text, cx, top, cap, gap):
+    """`text` as one outline, centred on cx, `cap` px high."""
+    k = cap / 100.0
+    width = sum(GLYPHS[ch][0] * k for ch in text) + gap * (len(text) - 1)
+    x, out = cx - width / 2.0, []
+    for ch in text:
+        out += [shifted(d, k, x, top) for d in GLYPHS[ch][1]]
+        x += GLYPHS[ch][0] * k + gap
+    return " ".join(out)
+
+
+# ---- a group: everything in px of the stage, `x0, y0` its corner -------------------------------------------------
+def pct(px, whole):
+    share = n(max(px / whole * 100, 0.01))
+    return "%s%%" % share if share <= 100 else "{%s * 1%%}" % share     # a written percent stops at 100
+
+
+class Group:
+    def __init__(self, x0, y0, w, h, binding=None):
+        self.x0, self.y0, self.w, self.h, self.binding, self.items = x0, y0, w, h, binding, []
+
+    def at(self, x, y):
+        return [n((x - self.x0) / self.w * 100), n((y - self.y0) / self.h * 100)]
+
+    def fx(self, x, moving="0"):
+        """An `at` coordinate: x px of the stage, plus an expression in px."""
+        return "{%s + (%s) / %s}" % (n((x - self.x0) / self.w * 100, 3), moving, n(self.w / 100.0, 3))
+
+    def fy(self, y, moving="0"):
+        return "{%s + (%s) / %s}" % (n((y - self.y0) / self.h * 100, 3), moving, n(self.h / 100.0, 3))
+
+    def add(self, **node):
+        self.items.append(node)
+        return node
+
+    def path(self, d, look, **more):
+        """An outline in px of the stage, over the whole group, so every turned one turns about one point."""
+        return self.add(type="path", **{"class": look}, view=[n(self.x0), n(self.y0), self.w, self.h], d=d, **more)
+
+    def own(self, cx, cy, size, d, look, at=None, **more):
+        """An outline about (0, 0) in its own square of `size` px, centred at (cx, cy)."""
+        return self.add(type="path", **{"class": look}, at=at or self.at(cx, cy), width="%s%%" % n(size / self.w * 100),
+                        height="%s%%" % n(size / self.h * 100), view=[-size / 2, -size / 2, size, size], d=d, **more)
+
+    def box(self, x0, y0, x1, y1, look, at=None, **more):
+        return self.add(type="box", **{"class": look}, at=at or self.at((x0 + x1) / 2.0, (y0 + y1) / 2.0),
+                        width=pct(abs(x1 - x0), self.w),
+                        height=pct(abs(y1 - y0), self.h), **more)
+
+    def disc(self, cx, cy, r, look, at=None, **more):
+        return self.box(cx - r, cy - r, cx + r, cy + r, look, at, **more)
+
+    def line(self, points, look, **more):
+        return self.add(type="line", **{"class": look}, points=[self.at(x, y) if not isinstance(x, str) else [x, y] for x, y in points], **more)
+
+    def node(self, **more):
+        for item in self.items:                               # a path that moves or resizes with no `rotate` repaints its edges alone
+            if item["type"] == "path" and ("width" in item or isinstance(item.get("at"), dict)):
+                item.setdefault("rotate", 0)
+        node = {"type": "shapes", "at": self.at_stage(), "width": "%s%%" % n(self.w / W * 100),
+                "height": "%s%%" % n(self.h / H * 100), "children": self.items}
+        if self.binding:
+            node["binding"] = self.binding
+        node.update(more)
+        return node
+
+    def at_stage(self):
+        return [n((self.x0 + self.w / 2.0) / W * 100), n((self.y0 + self.h / 2.0) / H * 100)]
+
+
+# ---- what moves, said once -----------------------------------------------------------------------------------------
+# A group that reads `g.uptime` runs its eases under a finger too; anywhere else a finger's write lands at once. The car
+# itself must do both, follow the finger and roll in for the server, so each group keeps `d` twice: `m`, on the
+# `overshoot` curve, which a finger moves at once everywhere, only tells who moves the car; `r` carries the roll.
+CLAMPED = "clamp(d, %d, %d)" % (NEAREST, FARTHEST)
+
+
+def eased(expression, duration, curve="linear", unread=0):
+    """`unread` is what it says while there is no reading: `min`, which an entry whose key is missing takes."""
+    return {"expr": expression, "min": unread, "ease": {"timing-function": curve, "duration": duration}}
+
+
+def place(duration, curve="linear"):
+    return eased(CLAMPED, duration, curve, FARTHEST)          # no reading, no car
+
+
+LIVE = {
+    "c": {"expr": CLAMPED + " + 0 * g.uptime", "min": FARTHEST + 1},      # one past the farthest: no reading
+    "m": place(ROLL + 200, "overshoot"),
+    "r": place(ROLL, "ease-out"),
+}
+X = "(m == c ? m : r)"                                        # the car as drawn, cm to the stop line
+SIN, COS = math.sin(math.radians(RAKE)), math.cos(math.radians(RAKE))
+# Degrees the ball hangs off plumb, away from the car. The glass holds it from the touch on; `g`, where the car was, is
+# the speed it was hit or left with and dies away; `t` runs 0..1 since the touch, 1..0 since the glass let go.
+HELD = "%d + asin(max(%s - %s * %s, -1))" % (90 - RAKE, n(-COS + SIN * SCALE / STRING * TOUCH, 4), n(SIN * SCALE / STRING, 5), X)
+SWINGS = "clamp((g - %s) * 0.2, -14, 0) * sin((1 - t) * 620) * t * clamp(%s / 25 - 0.4, 0, 1)" % (X, X)
+KICKED = "abs(sin(t * 620)) * (1 - t) * clamp((g - %s) * 0.5, 0, 20) * clamp(0.83 - %s / 12, 0, 1)" % (X, X)
+
+# ================================================================================================ the car
+# Nobody's model. Drawn where it stands at the touch, in its own px (the stage's, CAR to the right); it rides on `x`.
+CAR = 22
+PETROL = {"deep": "#0b2732", "low": "#124150", "side": "#1a6275", "body": "#22798d", "lit": "#3a9cae", "edge": "#8fd8dc",
+          "warm": "#ffe2ac"}
+LAMP = "(%s + %s * %s)" % (n(BULB[0] + CAR - TOUCH * SCALE), X, SCALE)      # the bulb, as the car sees it
+MOVED = "(%d - %s) * %s" % (TOUCH, X, SCALE)                      # px the car stands right of the touch
+
+
+def roof(x):
+    return 171.0 + ((x - 292) / 130.0) ** 2 * 6.0
+
+
+def car():
+    c = Group(42, 150, 680, 380, {
+        **LIVE,
+        "l": place(ROLL + 60),                       # memories of the place, long to short: their differences are the push
+        "v": place(360),                             # and the brake, and cancel out while the car rolls evenly
+        "u": place(90),
+        "f": eased("d < -24", 1500, "ease-in-out"),            # the paint tin has gone over
+    })
+    # degrees the body pitches, nose up as it sets off, nose down as it stops
+    turn = {"rotate": "{clamp(m == c ? 0.04 * (v - c) - 0.16 * (u - c) : 0.055 * (l - r) - 0.05 * (r - v), -1.7, 1.7)}"}
+
+    # the shadow under it, thrown away from the bulb
+    for grow, dark in ((26, 26), (8, 34), (-12, 40)):
+        c.add(type="path", **{"class": ink("#07040a", dark)}, at={"x": c.fx(362, "clamp((362 - %s) * 0.05, -14, 14)" % LAMP), "y": n((GROUND - 150) / 3.8)},
+              width="%s%%" % n((590 + grow * 2) / 6.8), height="%s%%" % n((18 + grow * 0.3) / 3.8), d=oval(50, 50, 50, 50))
+
+    c.path(plate(196, 404, 552, 440), ink("#0a0508", 60))      # no light gets under it
+    body = path(("M", 92, 408), ("C", 70, 408, 57, 398, 56, 378), ("L", 56, 318), ("C", 56, 286, 61, 256, 71, 232),
+                ("C", 85, 199, 108, 178, 150, 176.5), *through([(150, 176.5)] + [(x, roof(x)) for x in (220, 292, 350, 392)]),
+                ("C", 404, 175.5, 413, 177, 419.6, 184), ("L", 498, 284), ("C", 505, 289, 512, 289, 522, 289),
+                ("C", 566, 290, 600, 294, 626, 305), ("C", 650, 316, 661, 332, 661, 354), ("L", 661, 382),
+                ("C", 661, 398, 650, 408, 632, 408), ("Z",))
+    c.path(body, ink(PETROL["body"]), **turn)
+    # the flank below its crease falls into shade, the sill deeper still
+    c.path(path(("M", 56.4, 344), ("C", 200, 338, 470, 338, 660.6, 346), ("L", 661, 382), ("C", 661, 398, 650, 408, 632, 408),
+                ("L", 92, 408), ("C", 70, 408, 57, 398, 56, 378), ("Z",)), ink(PETROL["side"]), **turn)
+    c.path(path(("M", 56.2, 368), ("C", 200, 372, 470, 372, 661, 366), ("L", 661, 382), ("C", 661, 398, 650, 408, 632, 408),
+                ("L", 92, 408), ("C", 70, 408, 57, 398, 56, 378), ("Z",)), ink(PETROL["low"]), **turn)
+    c.path(path(("M", 86, 398), ("L", 646, 398), ("C", 642, 404, 638, 408, 632, 408), ("L", 92, 408), ("C", 88, 408, 84, 404, 80, 398), ("Z",)),
+           ink(PETROL["deep"]), **turn)
+    # the shoulder catches the ceiling light along its whole length
+    c.path(path(("M", 58, 293), ("C", 200, 287, 480, 288, 520, 291), ("C", 566, 292, 600, 297, 622, 306), ("C", 634, 311, 642, 318, 646, 325),
+                ("C", 600, 312, 540, 306, 500, 306), ("C", 380, 303, 200, 303, 56.2, 311), ("L", 58, 293), ("Z",)),
+           ink(PETROL["lit"]), **turn)
+    # glass, and the cabin behind it: the far windows lit by the wall, seats, wheel, a racket on the back seat
+    front = [(312, 284), (314, 190), (404, 190), (477, 284)]
+    rear = [(298, 284), (300, 190), (150, 190), (104, 206), (88, 284)]
+    c.path(soft(front, [5, 8, 9, 6]), ink("#0c222c"), **turn)
+    c.path(soft(rear, [5, 8, 26, 34, 14]), ink("#0c222c"), **turn)
+    c.path(soft([(322, 268), (324, 202), (396, 202), (447, 268)], 7), ink("#6b4a3c"), **turn)
+    c.path(soft([(288, 268), (290, 202), (156, 202), (116, 216), (106, 268)], [7, 7, 20, 26, 10]), ink("#6b4a3c"), **turn)
+    seat = "#08161d"
+    c.path(path(("M", 322, 284), ("C", 322, 262, 326, 238, 332, 226), ("C", 336, 217, 352, 217, 354, 227), ("C", 357, 244, 352, 256, 362, 266), ("L", 392, 270), ("L", 394, 284), ("Z",)), ink(seat), **turn)
+    c.path(path(("M", 140, 284), ("C", 146, 262, 154, 244, 164, 235), ("C", 170, 230, 182, 231, 183, 239), ("C", 185, 252, 182, 262, 190, 269), ("L", 284, 272), ("L", 284, 284), ("Z",)), ink(seat), **turn)
+    c.path(band([(438, 246), (446, 258), (450, 274)], 5), ink(seat), **turn)
+    c.path(oval(238, 232, 17, 23) + " " + oval(238, 232, 13, 19, True), ink(seat), **turn)
+    c.path(" ".join([plate(x, 232 - h, x + 1.4, 232 + h) for x, h in ((230, 17), (237.4, 20), (244.8, 17))] + [plate(238 - w, y, 238 + w, y + 1.4) for y, w in ((223, 13), (231, 14), (239, 13))]), ink(seat, 80), **turn)
+    c.path(outline([(234, 253), (242, 253), (240.6, 284), (235.4, 284)]), ink(seat), **turn)
+    # what the panes mirror
+    c.path(outline([(344, 190), (366, 190), (432, 284), (410, 284)]) + " " + outline([(374, 190), (380, 190), (446, 284), (440, 284)]), ink("#bfe9ee", 20), **turn)
+    c.path(outline([(212, 191), (238, 190.5), (200, 284), (174, 284)]), ink("#bfe9ee", 16), **turn)
+    # the windscreen, edge on: the ball meets this line
+    c.path(outline([(419.6, 184), (498, 284), (490, 284), (412, 184)]), ink("#a9dfe6"), **turn)
+    c.path(soft([(470, 284), (456, 266), (478, 264), (490, 279), (488, 286)], 5), ink(PETROL["side"]), **turn)      # the mirror
+    # seams, handle, lamps, bumpers
+    seam = paint(stroke_color=PETROL["low"], stroke_width=2)
+    c.line([(305, 288), (305, 386), (318, 396)], seam, **turn)
+    c.line([(492, 292), (490, 372), (482, 396)], seam, **turn)
+    c.path(soft([(318, 316), (346, 316), (346, 322), (318, 322)], 3), ink(PETROL["edge"]), **turn)
+    for x0, x1 in ((48, 112), (606, 670)):
+        c.path(soft([(x0, 376), (x1, 376), (x1, 390), (x0, 390)], 7), ink("#c9d3d2"), **turn)
+        c.path(soft([(x0 + 1, 384), (x1 - 1, 384), (x1 - 2, 390), (x0 + 2, 390)], 3), ink("#6d8086"), **turn)
+    for look, off in (("#8e1c1a", "{d <= 100}"), ("#ff4a2c", "{d > 100}")):
+        c.path(soft([(56, 312), (66, 309), (66, 344), (56, 345)], 4), ink(look), hidden=off, **turn)
+    c.path(oval(645, 338, 13, 15), ink("#c9d3d2"), **turn)
+    c.path(oval(646, 338, 10, 12), ink("#fff0c0"), **turn)
+    c.path(oval(647, 336, 5, 6), ink("#fffdf4"), **turn)
+    # a finger on the car switches its lamps on
+    c.path(oval(646, 338, 10, 12), ink("#fffdf4"), hidden="{held != 1}", **turn)
+    c.disc(660, 338, 60, light("#fff0c0", 100), hidden="{held != 1}")
+
+    # lamplight on the metal stays under the bulb while the car passes below it
+    marks = (-1, -0.6, -0.2, 0.2, 0.6, 1)
+    for reach, thick, strong in ((90, 6.5, 38), (50, 5, 100)):
+        look = ink(PETROL["warm"], strong)
+        for x0, x1, height in ((176, 398, "22.6 + pow((%s - 292) / 130, 2) * 6"), (518, 622, "140.6 + pow(max(%s - 540, 0) / 76, 2) * 11")):
+            edge = []
+            for side, along in ((0, marks), (1, marks[-2:0:-1])):
+                for m in along:
+                    x = "clamp(%s + %s, %d, %d)" % (LAMP, n(m * reach), x0, x1)
+                    lamp = BULB[0] + CAR - TOUCH * SCALE + m * reach
+                    depth = " + clamp(min(%s * 1.5 + %s, %s - %s * 1.5) * 0.2, 0, %s)" % (X, n(lamp - x0), n(x1 - lamp), X, n(thick * (1 - m * m))) if side else ""
+                    edge.append(["{(%s - 42) / 6.8}" % x, "{(%s%s) / 3.8}" % (height % x, depth)])
+            c.add(type="polygon", points=edge, **{"class": look}, **turn)
+        edge = []
+        for side, along in ((0, (-1, 0, 1)), (1, (0,))):       # down the edge of the windscreen
+            for m in along:
+                t = "clamp((%s + %s - 420) / 78, 0.03, 0.97)" % (LAMP, n(m * reach * 0.6))
+                edge.append(["{(%s + 78.4 * %s) / 6.8}" % (n(376.5 - side * thick * 1.5), t), "{(34.5 + 100 * %s) / 3.8}" % t])
+        c.add(type="polygon", points=edge, **{"class": look}, **turn)
+    # past the mark the tin's paint runs down the wing
+    spill = path(("M", -21, 0), ("C", -8, -4, 12, -2, 21, 2), ("C", 22, 8, 17, 10, 15, 14), ("C", 14, 22, 15, 30, 11, 31), ("C", 7, 31, 8, 20, 6, 15),
+                 ("C", 4, 11, 0, 12, -1, 17), ("C", -2, 28, 0, 46, -5, 47), ("C", -10, 46, -7, 28, -9, 17), ("C", -11, 12, -17, 12, -21, 0), ("Z",))
+    run = "clamp(f * 5 - 4, 0, 1)"
+    c.add(type="path", **{"class": ink("#f6efdc")}, d=spill, view=[-22, -4, 44, 52], width="6.47%", height="{max(%s * 13.7, 0.1) * 1%%}" % run,
+          at={"x": n((582 - 42) / 6.8), "y": "{%s + %s * 6.85}" % (n((289 - 150) / 3.8), run)}, hidden="{f <= 0.8}", **turn)
+
+    # wheels stand on the floor and turn by the distance rolled
+    for wx in (182, 566):
+        c.path(path(("M", wx - 54, 409), ("C", wx - 54, 372, wx - 30, 350, wx, 350), ("C", wx + 30, 350, wx + 54, 372, wx + 54, 409), ("Z",)), ink("#071219"), **turn)
+        c.disc(wx, GROUND - WHEEL, WHEEL, flat("#15120f", border_radius=ROUND))
+        c.disc(wx, GROUND - WHEEL, 29, flat("#2b2724", border_radius=ROUND))
+        c.disc(wx, GROUND - WHEEL, 26, flat("#b9c4c4", border_radius=ROUND))
+        holes = " ".join(oval(16.2 * math.cos(math.radians(a)), 16.2 * math.sin(math.radians(a)), 4.6, 4.6) for a in range(0, 360, 60))
+        c.own(wx, GROUND - WHEEL, 60, holes, ink("#26313a"), rotate="{wrap(%s * (%d - %s), 360)}" % (n(SCALE / WHEEL * 180 / math.pi, 4), TOUCH, X))
+        c.own(wx, GROUND - WHEEL, 60, band(arc(0, 0, 23.5, 23.5, 200, 310), 3), ink("#f6fbfa"))      # its rim faces the bulb
+        c.disc(wx, GROUND - WHEEL, 7, flat("#e8eeec", border_radius=ROUND))
+    return riding(c.node(at={"x": rides(42 + 340 - CAR), "y": 50}, width="100%", height="100%"), 340, 680, 380)
+
+
+LANE = 2400                                                   # px, wide enough that no place on it is below 0 %
+
+
+def rides(px):
+    """A place on the lane that rides with the car, `px` where it stands at the touch."""
+    return {"expr": "%s + (%d - %s) * %s" % (n((px + (LANE - W) / 2) / LANE * 100, 3), TOUCH, CLAMPED, n(SCALE / LANE * 100, 5)), "ease": LIVE["r"]["ease"]}
+
+
+def riding(node, y, w, h):
+    """`node`, w by h px about height y, on a lane past both edges of the stage: `at` stops at 0 and 100 %."""
+    node.update(width=pct(w, LANE), height=n(h))
+    return {"type": "box", "at": [50, n(y / 4.8)], "width": pct(LANE, W), "height": pct(h, H), "padding": 0, "hidden": "{!has(d)}", "children": [dict(node, height="100%")]}
+
 
 # ================================================================================================ the ball
-B = Canvas(350, 72, 300, 300)
-stroke_w("ray", "#fffbea", 4)
-cls("felt", background_color="#d6e83c", gradient_to="#8a9f1c", gradient_shape="radial", fill_dither=True,
-    fill_grain=12, fill_seed=5, border_radius=ROUND)
-cls("felt_hi", background_color="#fdffc8", fill_glow=100, background_opacity=85, border_width=0)
-cls("felt_dk", background_color="#4d5d0c", fill_glow=100, background_opacity=60, border_width=0)
-cls("seam_w", fill_color="#f7f9e6")
-B.raw({"type": "line", "class": "ray", "at": [50, 50], "width": "100%", "height": "100%",
-       "ticks": {"count": 3, "from": 194, "to": 230, "inner": 16.5, "outer": 22.5}, "hidden": IN_STOP})
-B.disc(500, 222, 42, "felt", fancy=True)
-B.disc(486, 206, 24, "felt_hi", fancy=True)
-B.disc(515, 240, 24, "felt_dk", fancy=True)
-for ang, a_from, a_to in ((200, -19, 59), (20, 161, 239)):       # the seam: arcs of circles that sit outside the ball
-    cx = 500 + 64 * math.cos(math.radians(ang))
-    cy = 222 + 64 * math.sin(math.radians(ang))
-    B.poly(stroke(arc_pts(cx, cy, 46, 46, a_from, a_to, 11.2), 5.0), "seam_w")
-B.poly(spark(500 - 35.5, 222 + 25, 17), "spark", hidden=IN_STOP)         # where glass and ball meet
-BALL = B.group(at={"x": BALL_X, "y": BALL_Y})
+def crescent(r, dx, dy, r2):
+    """What a disc of `r` keeps outside a disc of `r2` centred (dx, dy) from it, as one outline."""
+    away = math.hypot(dx, dy)
+    along = (away * away + r * r - r2 * r2) / (2 * away)
+    half = math.degrees(math.acos(along / r))
+    toward = math.degrees(math.atan2(dy, dx))
+    inner = math.degrees(math.asin(math.sin(math.radians(half)) * r / r2))
+    if along < away:                                          # the lens closes on the near side of the second disc
+        inner = 180 - inner
+    outer = arc(0, 0, r, r, toward + half, toward + 360 - half, 20)
+    back = arc(dx, dy, r2, r2, toward + 360 - inner, toward + inner, 20)
+    return path(("M", *outer[0]), *through(outer), *through(back), ("Z",))
 
-# ================================================================================================ the stage
-cls("ground", background_color="bg")
-STAGE = {"type": "box", "width": 800, "height": 480, "padding": 0,
-         "when": by({"width": 800, "height": 480}, {"width": 534, "height": 320}, {"width": 400, "height": 240}),
-         "children": [BACKDROP, FLARE, HAZE_S, HAZE_L, BRAKE_FLOOR, SIGN_GO, SIGN_SLOW, SIGN_STOP, SIGN_BACK, CRATES, CAR, FRONT,
-                      BALL]}
 
-DOC = {
-    "lumilang": 1,
-    "id": "parking_tennis",
-    "_doc": "d = cm to the stop line (above 0 still to go, below 0 past it). Display only. Smaller boards crop "
-            "the picture from the left.",
-    "classes": CLASSES,
-    "root": {"type": "row", "width": "fill", "height": "fill", "gap": 0, "padding": 0, "justify": "end",
-             "class": "ground", "children": [STAGE]},
-}
+def blackout(g):
+    """The light fails the moment the reading is lost or found, and comes back while the sign turns: the car leaves and arrives in the dark."""
+    dark = "(c > %d ? z + 1 : 0 - z)" % FARTHEST
+    for layer in range(10):
+        g.box(0, 0, W, H, flat("#0b0509", 24), hidden="{%s <= %s}" % (dark, n(layer * 0.095)))
+
+
+def front():
+    """The ball on its string and the paint tin. All of the ball turns about the hook: its boxes are centred there."""
+    b = Group(0, 0, W, H, {
+        **LIVE,
+        "g": place(1600),
+        "t": eased("d < %d" % TOUCH, 2000),
+        "f": eased("d < -24", 1500, "ease-out"),
+        "z": eased(ZONE, 700, "ease-in-out", -1),            # not `overshoot`: a finger would swap the plate at once
+        "b": eased("max(-15 - d, 0) * %s" % SCALE, 1100, "ease-in-out"),
+    })
+    crates(b)
+    angle = "max(%s, %s) + %s" % (HELD, SWINGS, KICKED)
+    tall = STRING + BALL + 4
+
+    def hung(d, look, dx=0, dy=0):
+        """An outline about the ball's middle, moved (dx, dy)."""
+        b.add(type="path", **{"class": look}, at=b.at(*HOOK), width=pct(BALL * 2 + 8, W), height=pct(tall * 2, H),
+              view=[-BALL - 4 - dx, -tall - STRING - dy, BALL * 2 + 8, tall * 2], d=d, rotate="{0 - (%s)}" % angle)
+
+    # its shadow on the bricks and the bonnet, away from the bulb
+    b.disc(0, 0, 62, light("#1c080c", 74), at={"x": "{%s + 0.436 * (%s)}" % (n((HOOK[0] + 26) / 8, 2), angle), "y": n((HOOK[1] + STRING + 38) / 4.8)})
+    hung(plate(-1, -STRING + 5, 1, -BALL + 2), ink("#e8d3a6"))
+    hung(oval(0, 0, BALL + 2, BALL + 2), ink("#b9cf30", 40))      # the nap at its edge
+    hung(oval(0, 0, BALL, BALL), ink("#d2e437"))
+
+    def lit(dx, dy, r, colour, strong):                       # what the light paints stays on the bulb's side as it swings
+        b.disc(0, 0, r, light(colour, strong), at={"x": "{%s + 0.436 * (%s)}" % (n((HOOK[0] + dx) / 8, 2), angle),
+                                                   "y": "{%s - 0.0063 * pow(%s, 2)}" % (n((HOOK[1] + STRING + dy) / 4.8, 2), angle)})
+
+    lit(-7, -8, 32, "#faff8e", 80)
+    for off, grow in ((8, 0), (15, 1), (23, 3), (31, 6)):         # it turns away from the bulb
+        hung(crescent(BALL, -off * 0.5, -off * 0.87, BALL + grow), ink("#5c7d12", 26))
+    seams = " ".join(band(arc(63 * math.cos(math.radians(side)), 63 * math.sin(math.radians(side)), 47, 47, side + 180 - 36, side + 180 + 36, 12), 4.4) for side in (205, 25))
+    hung(seams, ink("#fbfdf0"))
+    hung(crescent(BALL, -11, -19, BALL + 1), ink("#3d5a0c", 26))
+    lit(-15, -21, 13, "#ffffff", 80)
+
+    # the paint tin: its box tips, a beat, then it turns over once and lies on the bonnet
+    fall = "clamp(f * 2.6 - 1.1, 0, 1)"
+    slid = "%s * 0.8" % SHOVE
+    hop = "(26 + 44 * clamp((-15 - %s) / 10, 0, 1))" % X      # on its way home it stays below the sign
+    at = {"x": "{(%d + %s + (%d + %s - %s) * %s) / 8}" % (TIN[0], slid, 628 - TIN[0], SHOVE, slid, fall),
+          "y": "{(%d - 35 * %s - %s * sin(%s * 180)) / 4.8}" % (TIN[1], fall, hop, fall)}
+    turn = "{%s * -0.26 * (1 - %s) - 446 * %s}" % (SHOVE, fall, fall)
+    for d, colour in ((soft([(-15, -14), (15, -14), (15, 15), (-15, 15)], 2), "#d8d2c0"), (plate(-15, -5, 15, 8), "#2f7f78"),
+                      (soft([(-17, -17), (17, -17), (17, -11), (-17, -11)], 2), "#f6efdc"), (plate(-12, -11, -8, 15), "#ffffff")):
+        b.own(0, 0, 56, d, ink(colour), at=at, rotate=turn)
+    blackout(b)
+    sign(b)
+    return b.node()
+
+
+# ================================================================================================ the room
+BRICK_H, BRICK_W = 24.25, 66.0
+
+
+def room():
+    """Everything that never moves, drawn once into the stage's own copy."""
+    g = Group(0, 0, W, H)
+    nodes = []
+
+    def glow(cx, cy, size, colour, strong):
+        g.disc(cx, cy, size / 2.0, light(colour, strong))
+
+    glow(BULB[0], BULB[1] + 30, 1240, "#8c3a26", 92)
+    glow(BULB[0], BULB[1] + 10, 640, "#d2693a", 74)
+    glow(BULB[0], BULB[1], 300, "#ffb766", 66)
+    # bricks: the joints, then a few that were fired darker or paler
+    joint = flat("#2a0f12", 34)
+    odd = [(3, 1), (5, 3), (9, 2), (2, 5), (7, 4), (4, 7), (8, 6), (10, 5), (1, 8), (6, 9), (3, 11), (9, 9), (5, 12), (10, 12), (7, 13), (2, 14), (6, 1), (11, 8), (1, 3)]
+    for index, (column, row) in enumerate(odd):
+        x0 = 34 + (column - 1) * BRICK_W + (row % 2) * BRICK_W / 2
+        g.box(x0, 22 + row * BRICK_H, x0 + BRICK_W, 22 + (row + 1) * BRICK_H, flat("#2a0f12", 26) if index % 3 else flat("#ffb070", 12))
+    g.add(type="repeat", count=15, children=[{"type": "box", "class": joint, "width": "100%", "height": "0.42%", "at": {"x": 50, "y": "{%s + (i + 1) * %s}" % (n(22 / 4.8), n(BRICK_H / 4.8, 4))}}])
+    g.add(type="repeat", count=192, children=[{"type": "box", "class": joint, "width": "0.25%", "height": "%s%%" % n(BRICK_H / 4.8), "at": {
+        "x": "{%s + wrap(i, 12) * %s + wrap(floor(i / 12), 2) * %s}" % (n(34 / 8.0), n(BRICK_W / 8, 4), n(BRICK_W / 16, 4)),
+        "y": "{%s + floor(i / 12) * %s}" % (n((22 + BRICK_H / 2) / 4.8, 3), n(BRICK_H / 4.8, 4))}}])
+
+    # shelf and tools, hidden behind the parked car
+    dark, wood, edge = ink("#2b1216"), ink("#6b3a24"), ink("#c98548")
+    g.path(plate(92, 118, 292, 126), wood)
+    g.path(plate(92, 118, 292, 120), edge)
+    g.path(outline([(110, 126), (118, 126), (110, 146)]) + " " + outline([(266, 126), (274, 126), (266, 146)]), dark)
+    g.path(soft([(112, 84), (146, 84), (146, 118), (112, 118)], 3), ink("#4d7a78"))
+    g.path(plate(112, 95, 146, 107), ink("#e0c491"))
+    g.path(soft([(109, 80), (149, 80), (149, 87), (109, 87)], 2), ink("#8fb0a4"))
+    g.path(soft([(158, 96), (184, 96), (184, 118), (158, 118)], 3), ink("#b8502f"))
+    g.path(soft([(155, 92), (187, 92), (187, 98), (155, 98)], 2), ink("#e08a56"))
+    g.path(soft([(204, 76), (216, 76), (216, 88), (224, 96), (224, 118), (196, 118), (196, 96), (204, 88)], 3), ink("#5a3340"))
+    g.path(plate(196, 102, 224, 112), ink("#d8b98a"))
+    # one light: every lit side faces the bulb
+    lit = ink("#ffcf8a", 60)
+    g.path(plate(143, 87, 146, 118) + " " + plate(181, 98, 184, 118) + " " + plate(221, 97, 224, 118), lit)
+    for x in (128, 170, 214, 254):
+        g.path(oval(x, 150, 2.5, 2.5), dark)
+    g.path(soft([(113, 152), (143, 152), (149, 170), (137, 174), (134, 164), (122, 164), (118, 174), (108, 170)], 4), ink("#4a211c"))   # a saw
+    g.path(outline([(118, 174), (138, 174), (128, 252), (122, 252)]), ink("#8d6a60"))
+    g.path(soft([(166, 152), (174, 152), (175, 246), (165, 246)], 3), ink("#6b3a24"))                                                  # a hammer
+    g.path(soft([(152, 154), (184, 154), (184, 168), (166, 168), (152, 160)], 3), ink("#8d6a60"))
+    g.path(oval(214, 158, 12, 12) + " " + oval(214, 158, 5.5, 5.5, True) + " " + plate(210, 168, 218, 236) + " " + soft([(204, 232), (210, 232), (210, 243), (218, 243), (218, 232), (224, 232), (223, 252), (205, 252)], 3), ink("#8d6a60"))
+    g.path(oval(254, 180, 22, 28) + " " + oval(254, 180, 15, 21, True), ink("#4a211c"))                                                # a coil of hose
+    g.path(oval(258, 184, 22, 28) + " " + oval(258, 184, 15, 21, True), ink("#6d3326"))
+
+    # floor: a pool under the bulb, the painted line where the bumper stops
+    nodes.append(None)
+    g2 = Group(0, 0, W, H)
+    g2.box(6, 398, 794, 500, light("#e87a3c", 62))
+    g2.box(BULB[0] - 250, 414, BULB[0] + 270, 480, light("#ffb066", 40))
+    g2.path(outline([(655, 412), (665, 412), (673, 480), (660, 480)]), ink("#f3d9a0", 62))
+    g2.path(plate(0, 410, W, 412), ink("#1a0c10"))
+    # the open door, and the night outside
+    g2.path(plate(26, 22, 38, 410), ink("#4a1f1d"))
+    g2.path(plate(36, 22, 38, 410), ink("#e08a56", 70))
+    nodes[nodes.index(None):] = []
+    floor = {"type": "box", "at": [50, n(445 / 4.8)], "width": "100%", "height": "14.58%",
+             "class": paint(background_color="#4a2a2a", gradient_to="#24141a", gradient_direction="to-bottom", fill_dither=True)}
+    night = {"type": "box", "at": [n(13 / 8.0), 50], "width": "3.25%", "height": "100%",
+             "class": paint(background_color="#101a3c", gradient_to="#33406e", gradient_direction="to-bottom", fill_dither=True)}
+    return {"type": "box", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0, "cache": True,
+            "class": paint(background_color="#371619"), "children": nodes + [g.node(), floor, night, g2.node()]}
+
+
+def ceiling(g2):
+    """The joist, the door's drum and the bulb, over the light they throw."""
+    # joist, door drum, the bulb
+    g2.box(0, 0, W, 22, flat("#200d10"))
+    g2.box(0, 20, W, 22, flat("#c0733f", 70))
+    g2.path(soft([(-8, 22), (54, 22), (54, 58), (44, 66), (-8, 66)], 5), ink("#30161a"))
+    g2.path(plate(52, 24, 54, 57), ink("#e08a56", 80))
+    g2.path(plate(0, 66, 24, 74) + " " + plate(0, 76, 24, 84), ink("#4a5a86"))
+    g2.path(outline([(474, 22), (482, 22), (482, 29), (478, 33), (474, 29)]), ink("#200d10"))
+    g2.box(BULB[0] - 1, 22, BULB[0] + 1, 40, flat("#200d10"))
+    g2.path(soft([(BULB[0] - 8, 38), (BULB[0] + 8, 38), (BULB[0] + 7, 54), (BULB[0] - 7, 54)], 3), ink("#4a2a1c"))
+    g2.box(BULB[0] - 7, 51, BULB[0] + 7, 54, flat("#e8a860"))
+    g2.disc(BULB[0], BULB[1], 65, light("#fff0c4", 90))
+    g2.disc(BULB[0], BULB[1], 16, flat("#ffdf8e", border_radius=ROUND))
+    g2.disc(BULB[0], BULB[1], 17, light("#ffffff", 100))
+
+
+# ================================================================================================ light and shade that answer
+def lamplight(g):
+    """On the mark the room warms, by as much as the car is on it."""
+    k = "(clamp((24 - %s) / 20, 0, 1) * clamp((%s + 30) / 20, 0, 1))" % (X, X)
+    for cx, cy, size, colour, strong in ((BULB[0], BULB[1], 860, "#ff8a34", 38), (BULB[0], BULB[1], 300, "#ffdc96", 60)):
+        g.add(type="box", at=g.at(cx, cy), width="{%s * %s%%}" % (k, n(size / 8.0)), height="{%s * %s%%}" % (k, n(size / 4.8)), hidden="{%s == 0}" % k, **{"class": light(colour, strong)})
+
+
+def brakes(g):
+    """The brake lamp's light, behind the car: only the night, the jamb and the floor take it."""
+    lit = "clamp((115 - %s) / 20, 0, 1)" % X
+    for dx, y, wide, high, colour, strong in ((-6, 335, 150, 130, "#ff3a1e", 72), (-16, 436, 180, 27, "#ff5a30", 66)):
+        g.add(type="box", at={"x": "{max(%s + %s, 0) / 8}" % (62 - CAR + dx, MOVED), "y": n(y / 4.8)}, width="{%s * %s%%}" % (lit, n(wide / 8)),
+              height="{%s * %s%%}" % (lit, n(high / 4.8)), hidden="{%s > 114}" % X, **{"class": light(colour, strong)})
+
+
+# ================================================================================================ the sign
+SIGN = (690, 150)
+
+
+ZONE = "(d <= 100) + (d <= 15) + (d < -15)"
+LOST = "c > %d" % FARTHEST                  # the plate turns blank until it says so
+TURNED = "max(abs(cos(z * 180)), 0.03)"     # 1 face on, 0 edge on
+
+
+def sign(g):
+    """A plate on a ceiling rod: it turns about the rod, edge on between two faces."""
+    cx, cy = SIGN
+    white, black, red, amber, blue = "#fbf3e2", "#1a1214", "#cf2a22", "#f6a81c", "#1f5cab"
+    g.box(cx - 2, 20, cx + 2, cy, flat("#200d10"))
+    g.box(cx + 1, 20, cx + 2, cy, flat("#c0733f", 60))
+
+    def on(d, look, hidden, dx=0, dy=0):
+        g.add(type="path", **{"class": look}, at=g.at(cx + dx, cy + dy), width="{%s * 27.5%%}" % TURNED, height=pct(220, H),
+              view=[cx - 110, cy - 110, 220, 220], d=d, hidden=hidden)
+
+    def face(index, layers, words=()):
+        for d, colour, strong, dx, dy in layers:
+            on(d, ink(colour, strong), "{round(z) != %d}" % index, dx, dy)
+        for d, colour in words:
+            on(d, ink(colour), "{round(z) != %d || %s}" % (index, LOST))
+        d = layers[1][0]
+        for below, dark in ((0.9, 14), (0.6, 18), (0.35, 24)):   # it darkens as it turns from the bulb
+            on(d, ink("#12060a", dark), "{round(z) != %d || %s > %s}" % (index, TURNED, below))
+
+    def right(sx, ox, k, down=0):                                       # an arrow, pointing right (sx 1) or left (-1)
+        pts = [(-56, -13), (6, -13), (6, -42), (58, 0), (6, 42), (6, 13), (-56, 13)]
+        return soft([(ox + sx * x * k, cy + down + y * k) for x, y in pts], [2, 3, 5, 5, 5, 3, 2])
+
+    disc = oval(cx, cy, 92, 92)
+    grey = "#7d8791"
+    face(-1, [(disc, "#12060a", 42, 12, 14), (disc, white, 100, 0, 0), (oval(cx, cy, 83, 83), grey, 100, 0, 0), (lettering("?", cx, cy - 46, 92.0, 0), white, 100, 0, 0)])
+    face(0, [(disc, "#12060a", 42, 12, 14), (disc, white, 100, 0, 0), (oval(cx, cy, 83, 83), blue, 100, 0, 0)],
+         [(right(1, cx, 0.66, -40), white), (plate(cx - 24.5, cy + 41.5, cx - 15.5, cy + 50.5) + " " + lettering("m", cx + 42, cy + 11.5, 39.0, 0), white)])
+
+    def rhomb(half, r):
+        return soft([(cx, cy - half), (cx + half, cy), (cx, cy + half), (cx - half, cy)], r)
+
+    face(1, [(rhomb(102, 13), "#12060a", 42, 12, 14), (rhomb(102, 13), amber, 100, 0, 0), (rhomb(92, 10), black, 100, 0, 0), (rhomb(84, 8), amber, 100, 0, 0)],
+         [(lettering("cm", cx, cy + 19, 29.0, 3.5), black)])
+    # the distance as drawn: metres and tenths under the arrow, whole centimetres from 100 down; one set of digits for both
+    far = "(z < 0.5)"
+    reading = "(%s ? clamp(round(%s / 10), 10, 49) : clamp(round(%s), 15, 100))" % (far, X, X)
+    cap, gap = 62.0, 7.5
+    slot = 56 * cap / 100
+    ink_of = "{z < 0.5 ? '%s' : '%s'}" % (ink(white), ink(black))
+
+    def digit(d, hidden, side):
+        g.add(type="path", **{"class": ink_of}, at={"x": "{%s + (%d * %s - 2.45 * %s) * %s}" % (n(cx / 8), side, far, far, TURNED), "y": "{%s + 7.7 * %s}" % (n((cy - 11) / 4.8, 2), far)},
+              width="{%s * (25.5 - 4 * %s) * 1%%}" % (TURNED, far), height="{(42.5 - 6.67 * %s) * 1%%}" % far, view=[cx - 110, cy - 110, 220, 220], d=d, hidden=hidden)
+
+    for number in range(10):
+        for side, value in ((-1, "floor(%s / 10)" % reading), (1, "wrap(%s, 10)" % reading)):
+            digit(lettering(str(number), cx + side * (slot + gap) / 2, cy - cap / 2, cap, 0), "{z < -0.5 || z >= 1.5 || %s != %d || %s > 99 || %s}" % (value, number, reading, LOST), side)
+    on(lettering("100", cx, cy - 33, 46.0, 5.0), ink(black), "{round(z) != 1 || %s < 100 || %s}" % (reading, LOST))
+
+    def octagon(half, r):
+        t = half * math.tan(math.radians(22.5))
+        return soft([(cx + x, cy + y) for x, y in ((t, -half), (half, -t), (half, t), (t, half), (-t, half), (-half, t), (-half, -t), (-t, -half))], r)
+
+    face(2, [(octagon(96, 5), "#12060a", 42, 12, 14), (octagon(96, 5), white, 100, 0, 0), (octagon(88, 4), red, 100, 0, 0),
+             (lettering("STOP", cx, cy - 31, 62.0, 6.5), white, 100, 0, 0)])
+
+    def board(w, h, r):
+        return soft([(cx - w, cy - h), (cx + w, cy - h), (cx + w, cy + h), (cx - w, cy + h)], r)
+
+    face(3, [(board(93, 63, 14), "#12060a", 42, 12, 14), (board(93, 63, 14), red, 100, 0, 0), (board(80, 50, 6), white, 100, 0, 0),
+             (right(-1, cx, 0.95), black, 100, 0, 0)])
+
+# ================================================================================================ what the bumper meets
+# The bumper drives the boxes; `b` remembers how far, so that they come home by themselves once it lets go.
+SHOVE = "max(max(-15 - %s, 0) * %s, (c < -15 ? 0 : b))" % (X, SCALE)
+CRATE = 687                                                   # px, the lower box's near side
+
+
+def crates(g):
+    def slab(x0, y0, x1, y1, colour, strong=100):
+        g.box(x0, y0, x1, y1, flat(colour, strong), at={"x": g.fx((x0 + x1) / 2.0, SHOVE), "y": n(((y0 + y1) / 2.0 - g.y0) / g.h * 100)})
+
+    x0, x1 = CRATE, CRATE + 82
+    slab(x0 - 4, 442, x1 + 16, 450, "#0b0508", 50)
+    slab(x0, 382, x1, 446, "#a9683a")
+    slab(x0, 382, x1, 386, "#e0a062")
+    slab(x0, 386, x0 + 3, 446, "#d08d52")
+    slab(x0, 424, x1, 446, "#6b3a26", 55)
+    slab(x0 + 34, 382, x0 + 48, 446, "#e6bd84", 75)
+    slab(x0 + 10, 398, x0 + 26, 410, "#f1dcb4", 80)
+    # the upper one tips toward the bonnet as the lower is driven from under it
+    px, py = x0 + 8, 382
+    tip = "{%s * -0.26}" % SHOVE
+    where = {"x": g.fx(px, "%s * 0.8" % SHOVE), "y": n((py - g.y0) / g.h * 100)}
+    for d, colour, strong in ((plate(0, -46, 62, 0), "#b87642", 100), (plate(0, -46, 62, -42), "#eeb274", 100), (plate(0, -42, 3, 0), "#dc9a5e", 100),
+                              (plate(0, -14, 62, 0), "#6b3a26", 45), (plate(25, -46, 36, 0), "#e6bd84", 75)):
+        g.own(px, py, 150, d, ink(colour, strong), at=where, rotate=tip)
+
+
+TIN = (724, 320)                                              # px, its middle on the upper box
+
+
+def back():
+    g = Group(0, 0, W, H, {
+        **LIVE,
+    })
+    lamplight(g)
+    ceiling(g)
+    brakes(g)
+    return g.node()
+
+
+def tight(node):
+    """A long value written without its spaces: the panel reads 255 bytes of one."""
+    if isinstance(node, dict):
+        return {key: tight(value) for key, value in node.items()}
+    if isinstance(node, list):
+        return [tight(value) for value in node]
+    return node.replace(" ", "") if isinstance(node, str) and node.startswith("{") and len(node) > 150 else node
 
 
 def build_doc():
-    return tidy(DOC)
+    PAINTS.clear()
+    stage = tight([room(), back(), car(), front()])
+    return tidy({
+        "lumilang": 1,
+        "id": "parking_tennis",
+        "root": {"type": "row", "width": "fill", "height": "fill", "gap": 0, "padding": 0, "justify": "end", "align": "center", "style": {"background-color": "#200d10"},
+                 "children": [{"type": "box", "id": "bay", "width": W, "height": H, "padding": 0, "children": stage,
+                               "drag": {"mode": "relative", "start": "press", "release": "fling", "pressed": "held",
+                                        "x": {"set": "d", "min": NEAREST, "max": FARTHEST, "step": 1, "direction": "to-left"}},
+                               "on": {"drag-end": "car.push"}}]},
+        "classes": dict(PAINTS),
+    })
 
 
 if __name__ == "__main__":
-    sys.exit(parking(__file__, build_doc))
+    sys.exit(parking(__file__, build_doc, held=0))

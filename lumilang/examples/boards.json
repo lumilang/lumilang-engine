@@ -28,7 +28,6 @@
  "parking_gauge/parking_gauge.lumi.json@dis08070h": "check:capability",
  "parking_gauge/parking_gauge.lumi.json@esp32-2424s012": "check:capability",
  "parking_gauge/parking_gauge.lumi.json@m5dial": "check:capability",
- "parking_tennis/parking_tennis.lumi.json@esp32-2424s012": "check:capability",
  "procedural-fills/procedural-fills.lumi.json@esp32-2424s012": "check:capability",
  "shadows/shadows.lumi.json@dis08070h": "check:capability",
  "shadows/shadows.lumi.json@m5dial": "check:capability",
