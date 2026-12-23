@@ -2128,6 +2128,12 @@ int main(void)
     a_repeat_that_reads_draws_written_out();
     a_repeat_instance_holds_little();
     a_replaced_scene_gives_back_its_group();
+    start("every update judged each shape due from its record as from the shape loaded from it");
+    if (lumilang_due_differs) broke("%u shape(s) judged otherwise", (unsigned) lumilang_due_differs);
+    else passed();
+    start("no read met a pass's value hoist before its first due shape made it");
+    if (lumilang_hoist_early) broke("%u read(s) met it early", (unsigned) lumilang_hoist_early);
+    else passed();
     printf("\nUI-59: %d check(s), %d failure(s)\n", checks, fails);
     return fails ? 1 : 0;
 }

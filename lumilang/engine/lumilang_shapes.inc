@@ -626,6 +626,9 @@ static bool swaps_size(ctx_t *context, lumiv_t reference) { return class_any(con
 /* @cost O(refs) per call; as shape_size and, on a node's first read, swaps_size */
 static void shape_sizes(ctx_t *c, lumiv_t node, lumiv_t sides[2])
 {
+#if LUMILANG_TEST_HOOKS
+    lumilang_hoist_early += c->hoist == HOIST_LATER;
+#endif
     size_hoisted_t *held = c->hoist && c->in_repeat ? &c->hoist->size[node.h & (SIZE_HOISTS - 1u)] : NULL;
     if (held && held->node == node.h && !held->by_instance) {
         for (int side = 0; side < 2; side++) sides[side] = held->side[side] ? lumiv_at_scope(node.d, held->side[side], held->scope[side]) : lumiv_none();
@@ -1610,12 +1613,17 @@ static void shape_traced(shapes_t *g, uint16_t k, const shape_t *sh)
     if (g->name_mask) g->name_mask[k] = (uint8_t) s_tr_bits == 0xFF ? 0xFF : s_names_read;
 }
 
-/* Whether an update re-reads `sh`: every shape after a resize, else one that reads; a frame only `tick` ones unless a
- * named value moved. */
-static bool shape_due(const shape_t *sh, bool all, bool frame, bool named)
+/* Whether an update re-reads `record`: every shape after a resize, else one that reads; a frame only `tick` ones unless a
+ * named value moved. Read from the record, as shape_load() would make the shape's box_dyn, paint_dyn and pts_dyn, so a
+ * record that is not due is never loaded. */
+static bool record_due(const shapes_t *group, const shape_st_t *record, bool all, bool frame, bool named)
 {
-    uint8_t reads = sh->box_dyn | sh->paint_dyn | sh->pts_dyn;
-    return all || (reads && (!frame || named || (reads & READ_TICK)));
+    if (all) return true;
+    uint8_t reads = (uint8_t) ((record->reads & 3u) | record->reads >> 2 | (record->still ? BOX_STILL : 0u));
+    if (reads && (!frame || named || (reads & READ_TICK))) return true;   /* its own reads decide: no look is read */
+    if (!LUMILANG_LINES || !(record_look(group, record)->form & FORM_LIVE)) return false;
+    reads |= group->line[record->pts].line->reads;
+    return reads && (!frame || named || (reads & READ_TICK));
 }
 
 static void shapes_cache_stale(shapes_t *g);
@@ -1744,6 +1752,16 @@ static bool shape_text_reread(ctx_t *context, shapes_t *group, lumiv_t node, uin
     return hides ? moved : shape_text_read(context, group, node, at) || moved;
 }
 
+/* The room a pass over `count` shapes holds its repeats' values in; NULL for a few shapes, or with no memory: each is read. */
+static value_hoist_t *shapes_hoist(uint16_t count) { return count > 4 ? lumilang_calloc(1, sizeof(value_hoist_t)) : NULL; }
+
+/* shapes_update()'s pass makes that room at its first shape that is due, so a frame that re-reads none zeroes none: till
+ * then its context holds HOIST_LATER, which no read reaches (lumilang_hoist_early counts one in tests). */
+LUMIV_INLINE void shapes_hoist_take(ctx_t *context, const shapes_t *group)
+{
+    if (context->hoist == HOIST_LATER) context->hoist = shapes_hoist(group->n);
+}
+
 /* Text `k` of `group` re-read as shape_update() re-reads a shape: all of it when it reads something, else only its place
  * after a resize; what it left and took added to `dirty`. Kept out of line, so the loops over other shapes stay small. */
 /* @cost O(cls x keys + bytes) per text; as text_read */
@@ -1752,6 +1770,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     shape_st_t *record = &group_records(group)[k];
     uint8_t reads = (uint8_t) ((record->reads & 3u) | record->reads >> 2);
     if (!all && !(reads && (!frame || named || (reads & READ_TICK)))) return;
+    shapes_hoist_take(context, group);
     shape_t view;
     record_place(group, k, shape_load(group, k, &view, NULL));   /* a text record is a box: no line room is written */
     bool had = view.vis;
@@ -1807,22 +1826,42 @@ static void record_points_keep(const shapes_t *group, uint16_t record, const poi
     if (slot) record_pixels_keep(slot, SHAPE_LINE(shape->ld), shape->box.x2 - shape->box.x1 + 1, shape->box.y2 - shape->box.y1 + 1);
 }
 
+#if LUMILANG_TEST_HOOKS
+uint32_t lumilang_due_differs;   /* test: records record_due() judged otherwise than the shape loaded from them */
+uint32_t lumilang_hoist_early;   /* test: reads that met a pass's hoist before its first due shape made it */
+/* record_due()'s verdict `due` on shape `k` set against what the shape loaded from it reads, as updates judged before. */
+/* @cost O(pts) per shape, in host tests only; pts <= LUMILANG_POINTS_MAX_EXPANDED */
+static void record_due_check(const shapes_t *group, uint16_t k, bool due, bool all, bool frame, bool named)
+{
+    shape_t one;
+    shape_ld_t points;
+    shape_t *shape = shape_load(group, k, &one, &points);
+    record_points_open(group, k, shape);
+    uint8_t reads = shape->box_dyn | shape->paint_dyn | shape->pts_dyn;
+    lumilang_due_differs += due != (all || (reads && (!frame || named || (reads & READ_TICK))));
+}
+#endif
+
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
 /* @cost O(ptx x instr) per shape; a text as shape_text_update, a record as shape_eval */
 static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
                          shapes_dirty_t *d)
 {
     const shape_st_t *record = &group_records(g)[k];
-    if (!all && !record->reads && !(record_look(g, record)->form & FORM_LIVE)) return;   /* a record that reads nothing */
     if (shape_text_record(g, k)) {
         shape_text_update(c, g, k, all, frame, named, d);
         return;
     }
+    bool due = record_due(g, record, all, frame, named);
+#if LUMILANG_TEST_HOOKS
+    record_due_check(g, k, due, all, frame, named);
+#endif
+    if (!due) return;
+    shapes_hoist_take(c, g);
     shape_t one;
     shape_ld_t b;
     shape_t *sh = shape_load(g, k, &one, &b);
     point_runs_t *runs = record_points_open(g, k, sh);
-    if (!shape_due(sh, all, frame, named)) return;
     if (!all) record_place(g, k, sh);   /* what it painted, to invalidate */
     bool had = sh->vis;
     area16_t before = sh->drawn;
@@ -1874,9 +1913,6 @@ static void shapes_learn_close(shapes_t *g, bool learn)
 /* Whether a value no shape tracks moved: a `binding` name, or on a frame a component parameter that reads the clock. */
 static inline bool shapes_named(const shapes_t *group, uint8_t names, bool frame) { return names || (frame && group->tick > 1); }
 
-/* The room a pass over `count` shapes holds its repeats' values in; NULL for a few shapes, or with no memory: each is read. */
-static value_hoist_t *shapes_hoist(uint16_t count) { return count > 4 ? lumilang_calloc(1, sizeof(value_hoist_t)) : NULL; }
-
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
  * shapes unless a named value moved, and a patch (`keyed`) only the shapes that read a key or name that moved. */
 /* @cost O(shapes x (ptx x instr)) per patch; shapes <= 1024 a group, only those whose keys moved (#1665) */
@@ -1893,10 +1929,10 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     shapes_dirty_t d;
     d.n = 0;
     s_shapes_moved = false;
-    c.hoist = shapes_hoist(g->n);
+    c.hoist = HOIST_LATER;
     for (uint16_t k = 0; k < g->n; k++)
         if (!keyed || shape_keyed(g, k, moved, g->fickle ? 0xFF : names)) shape_update(&c, g, k, all, frame, named, keyed || all ? &moved : NULL, &d);
-    free(c.hoist);
+    if (c.hoist != HOIST_LATER) free(c.hoist);
     look_memos_drop();
     if (s_shapes_moved && g->mov) g->mov[0] = lv_tick_get();
     dirty_flush(g, &d);

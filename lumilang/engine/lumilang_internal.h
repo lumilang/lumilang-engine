@@ -573,7 +573,8 @@ typedef struct {
     /* The `shapes` group being built or updated: its named values and compiled expressions. @req UI-59 */
     const struct shapes_s *shapes;
     shapes_names_t group_names;   /* the names of `shapes`; context_group_set() writes both */
-    struct value_hoist *hoist;    /* a shapes group's repeat values, read once for its instances (value_read()); NULL: none */
+    struct value_hoist *hoist;    /* a shapes group's repeat values, read once for its instances (value_read()); NULL: none;
+                                   * HOIST_LATER: its pass makes it at its first due shape */
     /* `tick` for a binding's expression: the frame's clock inside a group, else 0. @req UI-59 */
     uint32_t tick;
 } ctx_t;
