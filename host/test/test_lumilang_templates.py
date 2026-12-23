@@ -21,7 +21,6 @@ through the scope. Exits non-zero on any difference.
 import json
 import re
 import subprocess
-from pathlib import Path
 
 import lumilang_cc as fc
 
@@ -54,9 +53,6 @@ CASES = {
 # as written. Each is held to that, so one whose twin compiles again leaves the list. @req UI-58
 NO_TWIN = {"audio_mixer", "mixer", "pages", "pages_sheet", "physical_controls", "physical_controls-amp",
            "physical_controls-instruments", "std-instrument"}
-# The twin draws 0 where a binding's expr reads a parameter given as an expression (lumilang/lumilang-tools#31): each
-# is held to having such a read, so the list shrinks when the expander is fixed.
-EXPR_PARAM = {"camper_van", "lever_espresso", "lever_espresso-de", "stove", "stove-de"}
 # Reads of a scoped string outside lumilang_scope.inc, per file: b2 and b3 take these down.
 BOUNDARY = {"lumilang_action.inc": 5, "lumilang_build.inc": 3, "lumilang_drag.inc": 4, "lumilang_image.inc": 1,
             "lumilang_internal.h": 3, "lumilang_prop.inc": 4, "lumilang_shapes.inc": 5}
@@ -138,35 +134,6 @@ def case_lines(tmp, all_cases):
     return lines
 
 
-def expr_reads_expression_param(doc):
-    """Whether one of `doc`'s components has a binding expr naming a parameter an instance passes as "{...}"."""
-    document = json.loads(Path(doc).read_text())
-    passed = set()
-
-    def instances(node):
-        if isinstance(node, dict):
-            if node.get("type") in document.get("components", {}):
-                passed.update((node["type"], key) for key, value in node.items() if isinstance(value, str) and value.startswith("{"))
-            for value in node.values():
-                instances(value)
-        elif isinstance(node, list):
-            for value in node:
-                instances(value)
-
-    def exprs(node):
-        if isinstance(node, dict):
-            yield from (value["expr"] for value in node.get("binding", {}).values() if isinstance(value, dict) and "expr" in value)
-            for value in node.values():
-                yield from exprs(value)
-        elif isinstance(node, list):
-            for value in node:
-                yield from exprs(value)
-
-    instances(document)
-    return any(re.search(rf"\b{param}\b", expr) for name, component in document.get("components", {}).items()
-               for expr in exprs(component.get("root")) for kind, param in passed if kind == name)
-
-
 def compare(tmp, all_cases):
     bad = []
     tool = RENDER / "render_harness"
@@ -175,10 +142,6 @@ def compare(tmp, all_cases):
             verdict(tool.exists() and any(uncompiled(tool, wide_doc, tmp / f"{name}.{state}.state.json", tmp / "b.png") for state in range(2))
                     and not any(uncompiled(tool, tpl_doc, tmp / f"{name}.{state}.state.json", tmp / "a.png") for state in range(2)),
                     f"{name}: every value of the template compiles, and its written-out twin is past the panel's value limits (NO_TWIN)", bad)
-            continue
-        if name in EXPR_PARAM:
-            verdict(expr_reads_expression_param(tpl_doc),
-                    f"{name}: a binding's expr reads a parameter given as an expression (EXPR_PARAM)", bad)
             continue
         for size in ("800x480", "320x240"):
             same = tool.exists() and all(
