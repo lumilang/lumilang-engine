@@ -44,6 +44,7 @@ ASSERTED = {"lv_area_t", "lv_point_precise_t", "lv_image_header_t", "luminode_t"
 SITES = {
     "lumibundle.c lumibundle_find_sha": ("char",),
     "lumilang.c lumilang_retheme": ("uint32_t",),
+    "lumilang_frame_list.c clip_row": ("int16_t",),
     "lumilang_image.inc image_frame_back": ("lv_image_header_t",),
     "lumilang_line_frame.inc line_edge_moved": ("lv_point_precise_t", "lv_point_precise_t"),
     "lumilang_line_frame.inc line_trend_push": ("lv_point_precise_t",),

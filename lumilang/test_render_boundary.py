@@ -186,6 +186,10 @@ RENDERER = [
     "lumilang/engine/lumilang_flow.inc",
     "lumilang/engine/lumilang_route.inc",
     "lumilang/engine/lumilang_poly_raster.inc",
+    "lumilang/engine/lumilang_scope.inc",
+    "lumilang/engine/lumilang_frame_list.c",    # the frame list (CAP-15): host ports alone, sources.cmake does not list it
+    "lumilang/engine/lumilang_frame_mesh.c",
+    "lumilang/engine/lumilang_frame_hooks.h",
     "lumilang/engine/lumilang_paint.inc",
     "lumilang/engine/lumilang_path.inc",
     "lumilang/engine/lumilang_shadow.inc",
@@ -355,6 +359,7 @@ PORT_NAMES = {
 
 # 3. Host tests whose LVGL names are how they reach what a build carries, not a use of LVGL.
 DOUBLE = [
+    "lumilang/frame_list/test/test_frame_list_layers.c",  # CAP-15: an opacity group and a cache under the list, which takes LVGL's own dispatch and display
     "panel/test/test_rast_units.c",  # UI-181: two threads each draw into a layer of their own, which takes lv_layer_t and a draw buffer
     # The harness the faked-tree tests shared; the engine's C tests (UI-58's expand, scope and templates, UI-59's shapes,
     # UI-5's snap and scroll room) moved to lumilang-engine's host/test, outside this scan.

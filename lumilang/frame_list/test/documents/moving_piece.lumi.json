@@ -1,0 +1,28 @@
+{
+  "lumilang": 1,
+  "id": "moving_piece",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "box",
+        "width": "40%",
+        "height": "30%",
+        "at": ["{place}", 50],
+        "style": {
+          "background-color": "#ff4020",
+          "fill-pattern": "dots",
+          "fill-color": "#2040ff",
+          "fill-pitch": "2mm",
+          "fill-level": 40,
+          "background-opacity": 50,
+          "border-radius": "60mm",
+          "fill-glow": 100
+        }
+      }
+    ]
+  }
+}

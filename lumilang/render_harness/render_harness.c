@@ -54,6 +54,9 @@
 #include "fb_format.h"
 #include "dither.h"
 #include "cost_probe.h"
+#if LUMILANG_FRAME_LIST
+#include "frame_list_file.h"
+#endif
 #ifdef LABEL_CHECK
 #include "label_check.h"
 static bool s_label_check;   /* --label-check: label_check.c's three redraws, beside --out as OUT.labels.json */
@@ -129,6 +132,9 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
                            s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : s_direct ? LV_DISPLAY_RENDER_MODE_DIRECT : LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_default(s_disp);
+#if LUMILANG_FRAME_LIST   /* build.py --frame-list: every frame's list into $FRAME_LIST_OUT. @req CAP-15 */
+    frame_list_recorded();
+#endif
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
     lumilang_set_shape(shape ? shape : "rect");

@@ -844,6 +844,24 @@ static bool paint_ramp_exact(lv_layer_t *layer, const paint_t *paint, const lv_a
 }
 #endif
 
+#if LUMILANG_FRAME_LIST
+_Static_assert((int) PAINT_MARK_DITHER == (int) FRAME_MARK_LAST && (int) PAINT_INKS == (int) FRAME_PAINT_INKS && (int) PAINT_RAMP_CONIC == (int) FRAME_RAMP_LAST,
+               "the list and its shader number the marks and ramps as lumilang_paint_math.h does");
+
+/* Whether the host's frame list took this paint: the kernel then draws nothing. @req CAP-15 */
+static bool paint_listed(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius)
+{
+    const paint_recipe_t *stated = &paint->recipe;
+    const lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
+    if (opacity <= LV_OPA_MIN) return true;   /* the kernel draws nothing either */
+    const lumilang_frame_paint_t listed = { stated->ramp, stated->mark, stated->stops, stated->flags | (lumilang_theme_inks_only() ? PAINT_INKS : 0), stated->grain, stated->light.glow,
+                                         stated->light.at, stated->via_at, stated->blur, stated->seed, stated->level, stated->pitch, stated->angle_step, stated->jitter,
+                                         stated->alpha, stated->count, opacity,
+                                         { lv_color_to_u32(paint->stop[0]) & 0xFFFFFF, lv_color_to_u32(paint->stop[1]) & 0xFFFFFF, lv_color_to_u32(paint->stop[2]) & 0xFFFFFF },
+                                         lv_color_to_u32(paint->ink) & 0xFFFFFF };
+    return lumilang_frame_paint(layer, &listed, box, ramp, radius);
+}
+#endif
 #ifdef LUMILANG_FULL_COLOUR
 #define paint_draw_in paint_draw_kernel   /* the Android build tries paint_ramp_exact() first; the kernel's own text is the chips' */
 #endif
@@ -896,6 +914,9 @@ static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area
 /* @cost O(w x h) per draw; as paint_draw_kernel or one LVGL gradient */
 static void paint_draw_in(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, const lv_area_t *ramp, int32_t radius, paint_parts_t *parts)
 {
+#if LUMILANG_FRAME_LIST
+    if (paint_listed(layer, paint, box, ramp, radius)) return;
+#endif
     if (!paint_ramp_exact(layer, paint, box, ramp, radius, parts)) paint_draw_kernel(layer, paint, box, ramp, radius, parts);
 }
 #endif

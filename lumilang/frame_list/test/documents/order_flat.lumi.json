@@ -1,0 +1,62 @@
+{
+  "lumilang": 1,
+  "id": "order_flat",
+  "classes": {
+    "land": { "fill-color": "#0a3a28" },
+    "tri": { "fill-color": "#d03030" },
+    "cap": { "fill-color": "#3050d0" },
+    "ring": { "border-color": "#e8a33d", "border-width": 6, "border-radius": 100 }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "class": "land",
+            "width": "100%",
+            "height": "100%",
+            "points": [[5, 20], [95, 20], [95, 55], [60, 55], [60, 90], [5, 90]]
+          },
+          {
+            "type": "polygon",
+            "class": "tri",
+            "width": "100%",
+            "height": "100%",
+            "points": [[30, 35], [70, 35], [50, 75]]
+          }
+        ]
+      },
+      { "type": "box", "class": "ring", "width": 220, "height": 220, "at": [50, 50] },
+      {
+        "type": "label",
+        "text": "ORDER",
+        "at": [30, 30],
+        "style": { "color": "#ffffff", "font": "label" }
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "class": "cap",
+            "width": "100%",
+            "height": "100%",
+            "points": [[50, 40], [90, 40], [90, 48], [50, 48]]
+          }
+        ]
+      }
+    ]
+  }
+}

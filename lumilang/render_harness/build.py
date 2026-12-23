@@ -23,6 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent   # the engine repository, also through the firmware's lumilang link
+FRAME_LIST = ROOT / "lumilang" / "frame_list"
 HOST = ROOT / "host"   # the host build of LVGL and the engine (host/harness.py)
 
 spec = importlib.util.spec_from_file_location("host_harness", HOST / "harness.py")
@@ -50,7 +51,7 @@ SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=()):
+         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=(), frame_list=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -89,6 +90,10 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
             f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
     if scene_out:   # a 3D scene without its parts (UI-208): what lumilang/test_minimal.py holds the refusals to
         parts_suffix, parts_flags = parts_suffix + "-scene-out", parts_flags + [f"-DLUMILANG_SCENE_{part}=0" for part in SCENE_PARTS]
+    if frame_list:   # @req CAP-15 every draw into the list a graphics chip draws, at the phones' 32-bit colour
+        depth, variant = "android", variant + "-list"
+        extra_srcs = [*extra_srcs, harness.ENGINE / "lumilang_frame_list.c", harness.ENGINE / "lumilang_frame_mesh.c", FRAME_LIST / "test" / "frame_list_file.c"]
+        parts_flags = parts_flags + ["-DLUMILANG_FRAME_LIST=1", f"-I{FRAME_LIST / 'test'}"]
     if label_check:
         variant += "-labels"
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
@@ -127,7 +132,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san
             + ["-DLUMILANG_PAINT_CHECK=1"]   # host renders check paint_blend_plain never gets an opaque row
-            + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else [])   # an internal tool's seams (WEB-22)
+            + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs and not frame_list else [])   # an internal tool's seams (WEB-22)
             + parts_flags + (["-DLABEL_CHECK=1"] if label_check else [])
             + (["-DLUMILANG_KEY_TRACE=1"] if trace else [])   # every key lumiv_get() finds, counted for --probe (FMT-24)
             + ([] if meter else ["-ULUMILANG_PIXEL_METER"]))   # the engine as a board's image has it, no pixel meter (MEA-8)
@@ -185,6 +190,8 @@ if __name__ == "__main__":
     ap.add_argument("--no-pixel-meter", action="store_true",
                     help="build render_harness-nometer, the engine without the pixel meter, as a board image has it (MEA-8)")
     ap.add_argument("--label-check", action="store_true", help="build render_harness-labels, whose --label-check names each text's contrast and covered ink (DES-4)")
+    ap.add_argument("--frame-list", action="store_true", dest="frame_list",
+                    help="build render_harness_android-list, which writes each frame's list for a graphics chip into $FRAME_LIST_OUT (CAP-15)")
     ap.add_argument("--minimal", action="store_true",
                     help="build render_harness-minimal, the engine with every optional part out (LUMILANG_MINIMAL, MEA-22)")
     ap.add_argument("--minimal-shapes", action="store_true", dest="minimal_shapes",
@@ -212,4 +219,4 @@ if __name__ == "__main__":
                   epaper=a.epaper, records=a.records, label_check=a.label_check,
                   overscroll=a.overscroll, exact_motion=a.exact_motion, minimal=a.minimal, minimal_icons=a.minimal_icons, minimal_shapes=a.minimal_shapes, minimal_boxes=a.minimal_boxes,
                   minimal_controls=a.minimal_controls, minimal_inputs_paint=a.minimal_inputs_paint,
-                  scene_out=a.scene_out, keep=a.keep))
+                  scene_out=a.scene_out, keep=a.keep, frame_list=a.frame_list))

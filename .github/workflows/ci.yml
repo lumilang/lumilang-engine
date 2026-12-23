@@ -1,5 +1,6 @@
 # LumiLang's CI: the renderer's builds and the checks that need nothing else (engine), the test files that need no
-# packages (alone), the documents (documents) and the other test files in shards (tests). The last two read the private
+# packages (alone), the frame list on a graphics host (graphics), the documents (documents) and the other test files in
+# shards (tests). The last three read the private
 # lumilang-tools submodule with the org secret LUMILANG_READ_TOKEN; without it they fail at that step, the first two still answer.
 name: ci
 on:
@@ -65,6 +66,19 @@ jobs:
         run: python3 -c 'import lizard' 2>/dev/null || python3 -m pip install --quiet --user lizard==1.24.0 || python3 -m pip install --quiet --break-system-packages lizard==1.24.0
       - name: The test files that need no lumilang-tools (tools/ci_tests.py ALONE)
         run: python3 tools/ci_tests.py run alone
+
+  graphics:
+    name: the frame list, by WebGL2 and OpenGL ES
+    runs-on: *runner
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tools
+        with:
+          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+      - uses: ./.github/actions/graphics
+      - name: The tests that need a graphics host (tools/ci_tests.py GRAPHICS)
+        run: python3 tools/ci_tests.py run graphics
 
   documents:
     name: documents

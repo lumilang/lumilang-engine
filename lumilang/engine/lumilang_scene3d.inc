@@ -98,10 +98,6 @@ typedef struct {
     lv_area_t drawn;               /* x2 < x1: nothing */
     uint16_t bill;                 /* a box's entry in g->bill, S3_NONE otherwise */
     const char *name;              /* its id (what `hit-items` names), or a lead's side key as the scope writes it */
-#if LUMILANG_SCENE_SINK
-    bool hosted;                   /* the WebGL host draws it: it is not projected, sorted or filled here */
-    uint8_t type;                  /* S3T_*: a shadow's faces are made from its solid's corners */
-#endif
 } s3_item_t;
 
 typedef struct { shape_paint_t paint; int16_t w, h; } s3_bill_t;
@@ -181,20 +177,8 @@ typedef struct s3_s {
     bool light_live;               /* the lighting reads state or the clock: read again with the view */
     bool view_fixed;               /* pitch, scale and at are literals: the build's reading stands */
     bool ramp_full;                /* F118 said once */
-#if LUMILANG_SCENE_SINK
-    bool sink;                     /* the WebGL host takes its solids, faces, lines and shadows */
-    bool sink_sort;                /* a top-level box or face stays on the CPU: it is sorted among the solids, so they are projected and sorted here too */
-    bool sink_cpu;                 /* something of the scene stays on the CPU: the host draws it at its place in the order, from what the CPU left in the frame */
-#endif
 } s3_t;
 static s3_t *s_s3;
-#if LUMILANG_SCENE_SINK
-static bool s_sink_pick;   /* a press is being answered: the hosted items are projected, sorted and framed too, as the CPU draws them */
-/* Whether a sort or a press needs the hosted items projected and framed here. */
-static bool scene_sink_wants(const s3_t *scene) { return scene->sink_sort || s_sink_pick; }
-/* Whether the host, not this code, projects and frames `item`: hosted, not a flow's dots, and nothing here wants it. */
-static bool scene_sink_leaves(const s3_item_t *item, bool wanted) { return item->hosted && !item->flow && !wanted; }
-#endif
 
 uint32_t lumilang_s3_faces_drawn;     /* test and bench: faces filled */
 #if LUMILANG_TEST_HOOKS
@@ -1004,9 +988,6 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
     *it = (s3_item_t) { .node = k.h, .v0 = g->n_vert, .f0 = g->n_face, .on = -1, .parent = parent, .bill = S3_NONE,
                         .kind = t == S3T_LINE ? S3_LINE : t == S3T_BILL ? S3_BILL : S3_FACE, .drawn = { 0, 0, -1, -1 },
                         .place_whole = scene_points_kind(t) > 1u, .place_axes = 7 };
-#if LUMILANG_SCENE_SINK
-    it->type = (uint8_t) t;
-#endif
     if (t == S3T_BILL) it->bill = g->n_bill++;
     unsigned corners, faces, indices;
     s3_count_own(k, t, &corners, &faces, &indices);
@@ -1273,14 +1254,8 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
     s3_origin(g, cs, sn, origin);
     const int32_t origin_x = s3_held(&origin[0]), origin_y = s3_held(&origin[2]);
     bool narrow = s3_within(origin_x, 1u << 29) && s3_within(origin_y, 1u << 29) && s3_within(g->kx, 16383) && s3_within(g->kd, 16383) && s3_within(g->kz, 16383);
-#if LUMILANG_SCENE_SINK
-    const bool wanted = scene_sink_wants(g);
-#endif
     for (uint16_t k = 0; k < g->n_item; k++) {
         const s3_item_t *it = &g->item[k];
-#if LUMILANG_SCENE_SINK
-        if (scene_sink_leaves(it, wanted)) continue;   /* the host projects it */
-#endif
         bool cast = LUMILANG_SCENE_SHADOWS && it->kind == S3_CAST;
         for (uint16_t i = it->v0; i < it->v0 + it->nv; i++) {
             int32_t x = g->wv[i][0], y = g->wv[i][1], z = g->wv[i][2];
@@ -1310,264 +1285,6 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
     }
 }
 
-#if LUMILANG_SCENE_SINK
-/* Proof of concept (tools/webgl-poc/): the host draws what `hosted` marks from these int32 words and puts back what the CPU drew among it. @req CAP-15 */
-enum { SINK_HEADER_WORDS = 8, SINK_ITEM_WORDS = 11, SINK_FACE_WORDS = 6, SINK_RAMP_WORDS = 1 + 2 * S3_STEPS, SINK_CAMERA_WORDS = 24, SINK_FRAME_WORDS = 5 };
-enum { SINK_CAM_GENERATION, SINK_CAM_COS, SINK_CAM_SIN, SINK_CAM_PITCH_SIN, SINK_CAM_PITCH_COS, SINK_CAM_KX, SINK_CAM_KD, SINK_CAM_KZ,
-       SINK_CAM_ORIGIN_X, SINK_CAM_ORIGIN_Y, SINK_CAM_NARROW, SINK_CAM_LIGHT_U, SINK_CAM_LIGHT_D, SINK_CAM_LIGHT_Z, SINK_CAM_SHADOW_U,
-       SINK_CAM_SHADOW_D, SINK_CAM_CONTENT_X, SINK_CAM_CONTENT_Y, SINK_CAM_WIDTH, SINK_CAM_HEIGHT, SINK_CAM_UNDER, SINK_CAM_CPU };
-
-static struct {
-    int32_t *words, *frame, camera[SINK_CAMERA_WORDS];   /* frame: each update the draw order, then each entry's reach, x1 y1 x2 y2 in content px */
-    uint16_t *under;               /* RGB565 of the scene's box as it was when the scene came to be drawn */
-    uint16_t *after;               /* and as the scene left it: what a later draw changes from it lies over the scene whole */
-    uint32_t word_count, under_count, after_count;
-    bool enabled, dirty;
-    s3_t *scene;
-} s_sink;
-
-/* A shadow's faces from its solid's corners (0xFFFF ends a face): the tables s3_faces() holds for its types. */
-/* @cost O(faces x pts) per shadow; faces <= 18, pts <= 16 */
-static uint8_t scene_sink_cast_faces(const s3_item_t *it, uint16_t faces[S3_PTS + 2][S3_PTS])
-{
-    static const uint8_t BOX[5][4] = { { 0, 1, 5, 4 }, { 2, 3, 7, 6 }, { 3, 0, 4, 7 }, { 1, 2, 6, 5 }, { 4, 5, 6, 7 } };
-    static const uint8_t ROOF[2][4] = { { 1, 0, 3, 2 }, { 4, 5, 2, 3 } };
-    uint16_t half = (uint16_t) (it->nv / 2);
-    uint8_t count = it->type == S3T_BOX ? 5 : it->type == S3T_PRISM ? 2 : (uint8_t) (half + 2);
-    for (uint8_t face = 0; face < count; face++) {
-        for (uint8_t corner = 0; corner < S3_PTS; corner++) faces[face][corner] = 0xFFFF;
-        if (it->type == S3T_BOX || it->type == S3T_PRISM)
-            for (uint8_t corner = 0; corner < 4; corner++) faces[face][corner] = it->type == S3T_BOX ? BOX[face][corner] : ROOF[face][corner];
-        else if (face < half) {
-            const uint16_t quad[4] = { face, (uint16_t) ((face + 1) % half), (uint16_t) (half + (face + 1) % half), (uint16_t) (half + face) };
-            for (uint8_t corner = 0; corner < 4; corner++) faces[face][corner] = quad[corner];
-        } else
-            for (uint16_t corner = 0; corner < half; corner++) faces[face][corner] = (uint16_t) ((face - half) * half + corner);
-    }
-    return count;
-}
-
-enum { SINK_SHADOWS_COUNT, SINK_SHADOWS_FACES, SINK_SHADOWS_CORNERS };
-
-/* The shadows' faces, after the scene's own: counted into `*faces_added` and `*corners_added`, written as face records, or as their corner numbers. */
-/* @cost O(items x faces x pts) per export; items <= 4096, faces <= 18, pts <= 16 */
-static int32_t *scene_sink_shadows(int32_t *out, const s3_t *scene, int mode, uint32_t *faces_added, uint32_t *corners_added)
-{
-    uint32_t index_at = scene->n_idx;
-    for (uint16_t index = 0; index < scene->n_item; index++) {
-        if (!(scene->item[index].hosted && scene->item[index].kind == S3_CAST)) continue;
-        uint16_t faces[S3_PTS + 2][S3_PTS];
-        uint8_t count = scene_sink_cast_faces(&scene->item[index], faces);
-        for (uint8_t face = 0; face < count; face++) {
-            uint8_t corners = 0;
-            while (corners < S3_PTS && faces[face][corners] != 0xFFFF) corners++;
-            if (mode == SINK_SHADOWS_COUNT) { (*faces_added)++; *corners_added += corners; }
-            if (mode == SINK_SHADOWS_FACES) { *out++ = (int32_t) index_at; *out++ = corners; *out++ = 0; *out++ = 0; *out++ = 0; *out++ = 0; }
-            for (uint8_t corner = 0; mode == SINK_SHADOWS_CORNERS && corner < corners; corner++) *out++ = scene->item[index].v0 + faces[face][corner];
-            index_at += corners;
-        }
-    }
-    return out;
-}
-
-/* Which top-level items stay on the CPU (sink_cpu), whether one is sorted among the solids (sink_sort), and the room for the host's order and reach words. False: no memory. */
-/* @cost O(items) per build; items <= S3_ITEMS_MAX (4096) */
-static bool scene_sink_keeps(s3_t *scene)
-{
-    for (uint16_t index = 0; index < scene->n_item; index++) {
-        const s3_item_t *top = &scene->item[index];
-        if (top->parent != S3_NONE) continue;
-        scene->sink_cpu |= !top->hosted || top->flow;
-        scene->sink_sort |= !top->hosted && (top->kind == S3_SOLID || top->kind == S3_FACE || top->kind == S3_BILL);
-    }
-    if (scene->sink_cpu) s_sink.frame = lumilang_malloc((size_t) scene->n_ord * SINK_FRAME_WORDS * sizeof *s_sink.frame);
-    return !scene->sink_cpu || s_sink.frame;
-}
-
-/* Which top-level items the host takes (and their decals), if the scene is one it can take: no label lying on a face, the first scene only. */
-/* @cost O(items x decals + shadows x faces x pts) per build; items <= 4096 */
-static void scene_sink_classify(s3_t *scene)
-{
-    if (!s_sink.enabled || s_sink.scene || scene->text_count) return;
-    for (uint16_t index = 0; index < scene->n_item; index++) {
-        const s3_item_t *top = &scene->item[index];
-        if (top->parent != S3_NONE) continue;
-        bool takes = !top->lead && top->kind != S3_BILL;
-        for (uint16_t decal = index + 1; decal <= index + top->kids; decal++) takes &= scene->item[decal].kind == S3_FACE || scene->item[decal].kind == S3_LINE;
-        for (uint16_t member = index; member <= index + top->kids; member++) scene->item[member].hosted = takes;
-    }
-    uint32_t faces_added = 0, corners_added = 0;
-    scene_sink_shadows(NULL, scene, SINK_SHADOWS_COUNT, &faces_added, &corners_added);
-    s_sink.word_count = SINK_HEADER_WORDS + scene->n_ord + 1 + S3_RAMPS * SINK_RAMP_WORDS + scene->n_item * SINK_ITEM_WORDS
-                        + (scene->n_face + faces_added) * SINK_FACE_WORDS + scene->n_idx + corners_added + scene->n_vert * 3u;
-    s_sink.words = lumilang_malloc(s_sink.word_count * sizeof *s_sink.words);
-    if (!s_sink.words) {   /* out of memory: the CPU draws all of it */
-        for (uint16_t index = 0; index < scene->n_item; index++) scene->item[index].hosted = false;
-        return;
-    }
-    scene->sink = true;
-    if (!scene_sink_keeps(scene)) {   /* out of memory: the CPU draws all of it */
-        for (uint16_t index = 0; index < scene->n_item; index++) scene->item[index].hosted = false;
-        free(s_sink.words);
-        s_sink.words = NULL;
-        scene->sink = scene->sink_cpu = false;
-        return;
-    }
-    s_sink.scene = scene;
-    s_sink.dirty = true;
-}
-
-/* The ramps, each its colour count, colours and knots. */
-static int32_t *scene_sink_put_ramps(int32_t *out, const s3_t *scene)
-{
-    for (uint8_t ramp = 0; ramp < S3_RAMPS; ramp++) {
-        const s3_ramp_t *shades = &scene->ramp[ramp];
-        *out++ = ramp < scene->n_ramp ? shades->n : 0;
-        for (uint8_t step = 0; step < S3_STEPS; step++) *out++ = (int32_t) lv_color_to_u32(shades->col[step]) & 0xFFFFFF;
-        for (uint8_t step = 0; step < S3_STEPS; step++) *out++ = shades->kn[step];
-    }
-    return out;
-}
-
-/* Each item: kind and type, flags, ramp, colour, width, corners, faces (a shadow's, those after the scene's own), parent, decals. */
-/* @cost O(items x faces x pts) per export; as scene_sink_shadows */
-static int32_t *scene_sink_put_items(int32_t *out, const s3_t *scene)
-{
-    uint32_t cast_face_at = scene->n_face;
-    for (uint16_t index = 0; index < scene->n_item; index++) {
-        const s3_item_t *it = &scene->item[index];
-        line_draw_t *flow = it->flow ? s3_flow_of(scene, index) : NULL;
-        lv_color_t colour = flow ? line_track_color(flow) : it->col;
-        bool cast = it->hosted && it->kind == S3_CAST;
-        uint16_t faces[S3_PTS + 2][S3_PTS];
-        uint8_t cast_count = cast ? scene_sink_cast_faces(it, faces) : 0;
-        *out++ = it->kind | it->type << 8;
-        *out++ = (it->hosted ? 1 : 0) | (it->hidden ? 2 : 0) | (it->flow ? 4 : 0);
-        *out++ = it->ramp;
-        *out++ = (int32_t) lv_color_to_u32(colour) & 0xFFFFFF;
-        *out++ = it->width;
-        *out++ = it->v0; *out++ = it->nv;
-        *out++ = cast ? (int32_t) cast_face_at : it->f0;
-        *out++ = cast ? cast_count : it->nf;
-        *out++ = (it->parent & 0xFFFF) | (it->on & 0xFF) << 16;
-        *out++ = it->kids;
-        cast_face_at += cast_count;
-    }
-    return out;
-}
-
-/* The scene's geometry as words: header, draw order, ramps, items, faces, corner indices, world corners. */
-/* @cost O(items x faces x pts + corners) per export; items <= 4096, faces <= 18, pts <= 16 a shadow, corners <= 32768 */
-static void scene_sink_export(s3_t *scene)
-{
-    int32_t *out = s_sink.words;
-    uint32_t faces_added = 0, corners_added = 0;
-    scene_sink_shadows(NULL, scene, SINK_SHADOWS_COUNT, &faces_added, &corners_added);
-    *out++ = scene->n_item; *out++ = scene->n_face + (int32_t) faces_added; *out++ = scene->n_idx + (int32_t) corners_added; *out++ = scene->n_vert;
-    *out++ = scene->n_ord; *out++ = ++s_sink.camera[SINK_CAM_GENERATION]; *out++ = S3_RAMPS; *out++ = 0;
-    for (uint16_t order = 0; order < scene->n_ord; order++) *out++ = scene->ord[order];
-    *out++ = -1;
-    out = scene_sink_put_items(scene_sink_put_ramps(out, scene), scene);
-    for (uint16_t face = 0; face < scene->n_face; face++) {
-        const s3_face_t *record = &scene->face[face];
-        *out++ = record->i0; *out++ = record->n; *out++ = record->flags; *out++ = record->nx; *out++ = record->ny; *out++ = record->nz;
-    }
-    out = scene_sink_shadows(out, scene, SINK_SHADOWS_FACES, NULL, NULL);
-    for (uint16_t at = 0; at < scene->n_idx; at++) *out++ = scene->idx[at];
-    out = scene_sink_shadows(out, scene, SINK_SHADOWS_CORNERS, NULL, NULL);
-    for (uint16_t vertex = 0; vertex < scene->n_vert; vertex++)
-        for (int axis = 0; axis < 3; axis++) *out++ = scene->wv[vertex][axis];
-    s_sink.dirty = false;
-}
-
-/* This update's camera in the integers s3_project() uses, after the geometry where it changed. */
-/* @cost O(items x faces x pts + corners) per update that changed geometry, else O(1); as scene_sink_export */
-static __attribute__((noinline)) void scene_sink_frame(s3_t *scene, int32_t cosine, int32_t sine)
-{
-    if (!scene->sink) return;
-    if (s_sink.dirty) scene_sink_export(scene);
-    uint32_t origin[4];
-    s3_origin(scene, cosine, sine, origin);
-    int32_t origin_x = s3_held(&origin[0]), origin_y = s3_held(&origin[2]);
-    int32_t *camera = s_sink.camera;
-    camera[SINK_CAM_COS] = cosine; camera[SINK_CAM_SIN] = sine; camera[SINK_CAM_PITCH_SIN] = scene->sp; camera[SINK_CAM_PITCH_COS] = scene->cp;
-    camera[SINK_CAM_KX] = scene->kx; camera[SINK_CAM_KD] = scene->kd; camera[SINK_CAM_KZ] = scene->kz;
-    camera[SINK_CAM_ORIGIN_X] = origin_x; camera[SINK_CAM_ORIGIN_Y] = origin_y;
-    camera[SINK_CAM_NARROW] = s3_within(origin_x, 1u << 29) && s3_within(origin_y, 1u << 29) && s3_within(scene->kx, 16383) && s3_within(scene->kd, 16383) && s3_within(scene->kz, 16383);
-    camera[SINK_CAM_LIGHT_U] = scene->lu; camera[SINK_CAM_LIGHT_D] = scene->ld; camera[SINK_CAM_LIGHT_Z] = scene->lz;
-    camera[SINK_CAM_SHADOW_U] = scene->su; camera[SINK_CAM_SHADOW_D] = scene->sd;
-    camera[SINK_CAM_WIDTH] = scene->lay_w; camera[SINK_CAM_HEIGHT] = scene->lay_h;
-    camera[SINK_CAM_CPU] = scene->sink_cpu;
-    for (uint16_t order = 0; scene->sink_cpu && order < scene->n_ord; order++) {
-        int32_t *entry = s_sink.frame + (size_t) order * SINK_FRAME_WORDS;
-        entry[0] = scene->ord[order];
-        entry[1] = scene->reach[order].x1, entry[2] = scene->reach[order].y1, entry[3] = scene->reach[order].x2, entry[4] = scene->reach[order].y2;
-    }
-}
-
-/* The part of the scene's box this draw reaches, from the layer into `*copy` (one row each memcpy). */
-/* @cost O(rows) per call; rows <= the layer's height, one memcpy each */
-static void scene_sink_copy(uint16_t **copy, uint32_t *copy_count, const s3_t *scene, const lv_layer_t *layer, const lv_area_t *content)
-{
-    const lv_draw_buf_t *buffer = layer->draw_buf;
-    uint32_t width = (uint32_t) scene->lay_w, height = (uint32_t) scene->lay_h;
-    if (!buffer || !buffer->data || buffer->header.cf != LV_COLOR_FORMAT_RGB565 || scene->lay_w <= 0 || scene->lay_h <= 0) return;   /* the host needs RGB565 */
-    if (!*copy || *copy_count < width * height) {
-        free(*copy);
-        *copy_count = 0;
-        *copy = lumilang_calloc((size_t) width * height, sizeof **copy);
-        if (!*copy) return;
-        *copy_count = width * height;
-    }
-    lv_area_t area = layer->_clip_area;
-    if (!line_area_clip(&area, content) || !line_area_clip(&area, &layer->buf_area)) return;
-    for (int32_t y = area.y1; y <= area.y2; y++)
-        memcpy(*copy + (size_t) (y - content->y1) * width + (size_t) (area.x1 - content->x1),
-               buffer->data + (size_t) (y - layer->buf_area.y1) * buffer->header.stride + (size_t) (area.x1 - layer->buf_area.x1) * 2,
-               (size_t) (area.x2 - area.x1 + 1) * 2);
-}
-
-/* What lies under the scene as it comes to be drawn: the host puts what is drawn after it back over its pixels. */
-/* @cost O(rows) per draw; as scene_sink_copy */
-static __attribute__((noinline)) void scene_sink_snapshot(s3_t *scene, lv_layer_t *layer, const lv_area_t *content)
-{
-    scene_sink_copy(&s_sink.under, &s_sink.under_count, scene, layer, content);
-    if (!s_sink.under) return;
-    s_sink.camera[SINK_CAM_CONTENT_X] = content->x1;
-    s_sink.camera[SINK_CAM_CONTENT_Y] = content->y1;
-    s_sink.camera[SINK_CAM_UNDER] = 1;
-}
-
-/* What lies there once the scene's own CPU items are drawn: only a draw after the scene differs from it. */
-/* @cost O(rows) per draw; as scene_sink_copy */
-static __attribute__((noinline)) void scene_sink_after(s3_t *scene, lv_layer_t *layer, const lv_area_t *content)
-{
-    if (scene->sink_cpu) scene_sink_copy(&s_sink.after, &s_sink.after_count, scene, layer, content);
-}
-
-static void scene_sink_free(s3_t *scene)
-{
-    if (scene != s_sink.scene) return;
-    free(s_sink.words);
-    free(s_sink.frame);
-    free(s_sink.under);
-    free(s_sink.after);
-    s_sink.words = NULL;
-    s_sink.frame = NULL;
-    s_sink.under = s_sink.after = NULL;
-    s_sink.word_count = s_sink.under_count = s_sink.after_count = 0;
-    s_sink.scene = NULL;
-    s_sink.camera[SINK_CAM_UNDER] = 0;
-}
-
-__attribute__((export_name("lumilang_scene_enable"))) void lumilang_scene_enable(void) { s_sink.enabled = true; }
-__attribute__((export_name("lumilang_scene_words"))) const int32_t *lumilang_scene_words(void) { return s_sink.words; }
-__attribute__((export_name("lumilang_scene_word_count"))) int lumilang_scene_word_count(void) { return (int) s_sink.word_count; }
-__attribute__((export_name("lumilang_scene_camera"))) const int32_t *lumilang_scene_camera(void) { return s_sink.camera; }
-__attribute__((export_name("lumilang_scene_under"))) const uint16_t *lumilang_scene_under(void) { return s_sink.under; }
-__attribute__((export_name("lumilang_scene_after"))) const uint16_t *lumilang_scene_after(void) { return s_sink.after; }
-__attribute__((export_name("lumilang_scene_frame"))) const int32_t *lumilang_scene_frame(void) { return s_sink.frame; }
-#endif
 
 static void s3_grow(lv_area_t *a, const s3_pt_t *p)
 {
@@ -2441,9 +2158,6 @@ SCENE_INLINE bool scene_read_item(s3_t *scene, ctx_t *context, uint16_t item_ind
     }
     if (item->flow) changed |= s3_flow_tune(scene, context, item_index, node);
     item->km = s_tr_bits;
-#if LUMILANG_SCENE_SINK
-    if (changed) s_sink.dirty = true;
-#endif
     return changed;
 }
 
@@ -2483,18 +2197,12 @@ static void s3_reach_add(area16_t *reach, const lv_area_t *box)
 /* @cost O(items x faces x pts) per update; as s3_item_frame; bounded: each item once */
 static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shapes_dirty_t *dirty)
 {
-#if LUMILANG_SCENE_SINK
-    const bool wanted = s_sink_pick;
-#endif
     for (uint16_t o = 0; o < g->n_ord; o++) {
         uint16_t top = g->ord[o];
         bool hid = g->item[top].hidden;
         g->reach[o] = (area16_t) { 0, 0, -1, -1 };
         for (uint16_t k = top; k <= top + g->item[top].kids; k++) {
             s3_item_t *it = &g->item[k];
-#if LUMILANG_SCENE_SINK
-            if (scene_sink_leaves(it, wanted)) continue;   /* the host draws it: `drawn` stays empty, so no band here paints it */
-#endif
             uint32_t sig;
             lv_area_t box;
             if (S3_LEAD(it)) s3_side(g, it);
@@ -2693,9 +2401,6 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     int32_t cs = scene_cosine(g->turn), sn = scene_sine(g->turn);
     if (moved) {
         s3_project(g, cs, sn);
-#if LUMILANG_SCENE_SINK
-        if (!g->sink || g->sink_sort)   /* the host's depth buffer orders what it draws, but not where the CPU's items fall among it */
-#endif
         s3_sort(g, cs, sn);
     }
     if (moved || all) s3_flow_pts(g);
@@ -2705,10 +2410,6 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     dirty.n = 0;
     s3_frame_all(g, all, cs, sn, &dirty);
     if (LUMILANG_SCENE_LEADS && g->pub_due) s3_pub_arm(g);
-#if LUMILANG_SCENE_SINK
-    scene_sink_frame(g, cs, sn);
-    if (!g->sink)
-#endif
     if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */
     dirty_flush(g->host, &dirty);
     return dirty.n;
@@ -2745,9 +2446,6 @@ static void s3_draw_line(const s3_t *g, lv_layer_t *layer, const lv_area_t *cc, 
 {
     line_draw_t *ld = it->flow ? s3_flow_of(g, (uint16_t) (it - g->item)) : NULL;
     lv_color_t col = ld ? line_track_color(ld) : it->col;   /* under dots, a rail */
-#if LUMILANG_SCENE_SINK
-    if (!it->hosted)   /* the host draws the rail */
-#endif
     for (uint16_t i = it->v0; i + 1 < it->v0 + it->nv + (S3_LEAD(it) ? 1 : 0); i++) {
         const s3_pt_t *a = &g->sv[i], *b = &g->sv[S3_LEAD(it) && i + 1 == it->v0 + it->nv ? i + 1 + !it->left : i + 1];
         lv_point_precise_t p = { a->x + cc->x1, a->y + cc->y1 }, q = { b->x + cc->x1, b->y + cc->y1 };
@@ -2957,9 +2655,6 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
     lv_area_t cc;
     /* @lv-obj-del D1 s3_draw.arm: lv_obj_get_content_coords -> group_coords */
     group_coords(g->host, NULL, &cc);
-#if LUMILANG_SCENE_SINK
-    if (g->sink) scene_sink_snapshot(g, layer, &cc);
-#endif
     const lv_area_t *clip = &layer->_clip_area;
     for (uint16_t o = 0; o < g->n_ord; o++) {
         const area16_t *reach = &g->reach[o];
@@ -2967,9 +2662,6 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
             || reach->y1 + cc.y1 > clip->y2 || reach->y2 + cc.y1 < clip->y1) continue;   /* nothing of it in this band */
         s3_draw_item(g, layer, &cc, g->ord[o]);
     }
-#if LUMILANG_SCENE_SINK
-    if (g->sink) scene_sink_after(g, layer, &cc);
-#endif
     if (g->turn_pending) {
         g->turn_pending = false;
         g->turn_drawn_at = lv_tick_get();
@@ -3063,43 +2755,6 @@ static bool s3_record_under(const s3_t *g, int32_t x, int32_t y, lv_area_t *cc)
     return x >= cc->x1 && x <= cc->x2 && y >= cc->y1 && y <= cc->y2;
 }
 
-#if LUMILANG_SCENE_SINK
-typedef struct { uint16_t *order; area16_t *reach; } sink_pick_t;
-
-/* The hosted items made ready for a press at this turn, as the CPU draws them; what the update left is kept in `*kept`. False: no memory, nothing was changed. */
-/* @cost O(items x faces x pts) per press; as s3_update */
-static bool scene_sink_pick_begin(s3_t *scene, sink_pick_t *kept)
-{
-    kept->order = lumilang_malloc((size_t) scene->n_ord * sizeof *kept->order);
-    kept->reach = lumilang_malloc((size_t) scene->n_ord * sizeof *kept->reach);
-    if (!kept->order || !kept->reach) {
-        free(kept->order);
-        free(kept->reach);
-        return false;
-    }
-    memcpy(kept->order, scene->ord, (size_t) scene->n_ord * sizeof *kept->order);
-    memcpy(kept->reach, scene->reach, (size_t) scene->n_ord * sizeof *kept->reach);
-    int32_t cs = scene_cosine(scene->turn), sn = scene_sine(scene->turn);
-    s_sink_pick = true;
-    s3_project(scene, cs, sn);
-    s3_sort(scene, cs, sn);
-    s3_frame_all(scene, true, cs, sn, NULL);
-    s_sink_pick = false;
-    return true;
-}
-
-/* The draw order and reach the update left, and the hosted items drawn nowhere here again. */
-/* @cost O(items) per press; items <= S3_ITEMS_MAX (4096) */
-static void scene_sink_pick_end(s3_t *scene, sink_pick_t *kept)
-{
-    memcpy(scene->ord, kept->order, (size_t) scene->n_ord * sizeof *kept->order);
-    memcpy(scene->reach, kept->reach, (size_t) scene->n_ord * sizeof *kept->reach);
-    for (uint16_t index = 0; index < scene->n_item; index++)
-        if (scene->item[index].hosted && !scene->item[index].flow) scene->item[index].drawn = (lv_area_t) { 0, 0, -1, -1 };
-    free(kept->order);
-    free(kept->reach);
-}
-#endif
 
 /* Whether screen point (x, y) lands on a 3D item named in `names` (an id or a list) where it shows: its drawn faces and
  * decals, not where another item covers it or where it is turned away. @req UI-88 */
@@ -3112,17 +2767,6 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
         if (!s3_record_under(g, x, y, &cc)) continue;
         int top = -1;
         hit_pt_t u = { 2 * (x - cc.x1) + 1, 2 * (y - cc.y1) + 1 };
-#if LUMILANG_SCENE_SINK
-        sink_pick_t kept;
-        if (g->sink && !scene_sink_pick_begin((s3_t *) g, &kept)) continue;   /* out of memory: what the host drew cannot be asked */
-        if (g->sink) {
-            for (uint16_t order = 0; order < g->n_ord; order++) s3_item_at(g, g->ord[order], u, &top);
-            bool named = top >= 0 && s3_named(g, top, names);
-            scene_sink_pick_end((s3_t *) g, &kept);
-            if (named) return true;
-            continue;
-        }
-#endif
         for (uint16_t o = 0; o < g->n_ord; o++) s3_item_at(g, g->ord[o], u, &top);
         if (top >= 0 && s3_named(g, top, names)) return true;
     }
@@ -3169,9 +2813,6 @@ static void s3_free(s3_t *g)
             break;
         }
     shapes_release(g->host);   /* the keys its reads kept, a box's shadows */
-#if LUMILANG_SCENE_SINK
-    scene_sink_free(g);
-#endif
     free(g);
 }
 
@@ -3262,9 +2903,6 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   /
         return;
     }
     scene_set_up(scene, context, node, counts[S3N_NAMES]);
-#if LUMILANG_SCENE_SINK
-    scene_sink_classify(scene);
-#endif
     s3_inner_sides(scene);
     s3_tee_edges(scene);
     s3_sides_now(scene, context);

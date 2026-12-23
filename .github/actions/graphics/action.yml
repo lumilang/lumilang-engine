@@ -1,0 +1,35 @@
+# What the frame list's tests need (CAP-15): headless Chrome, whose WebGL2 runs on its own software renderer, and Mesa's
+# OpenGL ES. The browser is the runner image's when it holds the pinned version, else fetched once onto the node's disk.
+name: graphics
+description: headless Chrome ($CHROME) and Mesa's OpenGL ES with its headers
+runs:
+  using: composite
+  steps:
+    - name: Mesa, Chrome's libraries and Chrome
+      shell: bash
+      env:
+        CHROME_VERSION: 154.0.8037.57
+      run: |
+        sudo=$([ "$(id -u)" = 0 ] || echo sudo)
+        $sudo apt-get update -qq
+        $sudo apt-get install -y -qq --no-install-recommends libegl-dev libgles-dev libegl-mesa0 python3-numpy python3-pil fontconfig fonts-dejavu-core \
+          libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libudev1 libx11-6 \
+          libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 > /dev/null
+        folder=chrome-headless-shell-linux64
+        chrome=/opt/chrome-headless-shell-$CHROME_VERSION/$folder/chrome-headless-shell
+        if [ ! -x "$chrome" ]; then
+          cache=/arc-cache/lumilang
+          [ -w /arc-cache ] || cache=$RUNNER_TEMP/cache
+          chrome=$cache/chrome-headless-shell-$CHROME_VERSION/$folder/chrome-headless-shell
+        fi
+        if [ ! -x "$chrome" ]; then
+          fetched=$(mktemp -d "$RUNNER_TEMP/chrome.XXXXXX")
+          curl -fsSL --max-time 300 --retry 2 -o "$fetched/chrome.zip" "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/$folder.zip"
+          python3 -m zipfile -e "$fetched/chrome.zip" "$fetched"
+          chmod +x "$fetched/$folder/chrome-headless-shell"
+          mkdir -p "$(dirname "$(dirname "$chrome")")"
+          cp -a "$fetched/$folder" "$(dirname "$(dirname "$chrome")")/$folder.$$"
+          mv -T "$(dirname "$(dirname "$chrome")")/$folder.$$" "$(dirname "$chrome")" || [ -x "$chrome" ]   # another job on this node may have been first
+        fi
+        "$chrome" --version
+        echo "CHROME=$chrome" >> "$GITHUB_ENV"

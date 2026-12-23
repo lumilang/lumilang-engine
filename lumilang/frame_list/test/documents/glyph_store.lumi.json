@@ -1,0 +1,36 @@
+{
+  "lumilang": 1,
+  "id": "glyph_store",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "label",
+        "text": "{t < 50 ? 'ABCDEFGHIJKLM' : 'abcdefghijklm'}",
+        "at": [50, 20],
+        "style": { "color": "#ffffff", "font": "title" }
+      },
+      {
+        "type": "label",
+        "text": "{t < 50 ? 'NOPQRSTUVWXYZ' : 'nopqrstuvwxyz'}",
+        "at": [50, 35],
+        "style": { "color": "#ffffff", "font": "title" }
+      },
+      {
+        "type": "label",
+        "text": "{t < 50 ? '01234' : '.,:;!?'}",
+        "at": [50, 50],
+        "style": { "color": "#ffffff", "font": "title" }
+      },
+      {
+        "type": "label",
+        "text": "{t < 50 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'abcdefghijklmnopqrstuvwxyz'}",
+        "at": [50, 70],
+        "style": { "color": "#ffffff", "font": "body" }
+      }
+    ]
+  }
+}
