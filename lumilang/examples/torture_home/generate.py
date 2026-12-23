@@ -135,6 +135,9 @@ class Doc:
                 users.setdefault(used, set()).add(tree)
         shared = {}
         for style, body in raw.get("classes", {}).items():
+            if style[-1:].isdigit() and style[:-1] in users:   # a 3D ramp's step: a node names the ramp, the panel its steps
+                self._put(self.classes, style, body, "class")
+                continue
             owners = users.get(style, set())
             if len(owners) == 1:
                 owner = trees[next(iter(owners))]
