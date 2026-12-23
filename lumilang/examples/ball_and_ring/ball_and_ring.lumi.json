@@ -1,0 +1,502 @@
+{
+  "lumilang": 1,
+  "id": "ball_and_ring",
+  "components": {
+    "drum": {
+      "params": {
+        "shows": null,
+        "place": null,
+        "detent": 0,
+        "value": "{(v - detent * 0.07 * sin(v * 720)) / place}",
+        "turn": "{floor(value) + clamp((value % 1 - 1) * place * 10 + 1, 0, 1)}"
+      },
+      "root": {
+        "type": "shapes",
+        "binding": {
+          "v": { "expr": "shows", "ease": { "duration": 700, "timing-function": "ease-in-out" } }
+        },
+        "children": [
+          {
+            "type": "path",
+            "class": "ink",
+            "height": "{300%}",
+            "at": [50, "{(0 - turn % 10) * 100}"],
+            "anchor": [50, 0],
+            "rotate": 0,
+            "view": [0, 0, 64, 384],
+            "d": "M0 48C0 30 14 16 32 16C50 16 64 30 64 48L64 80C64 98 50 112 32 112C14 112 0 98 0 80ZM12 48L12 80C12 91 21 100 32 100C43 100 52 91 52 80L52 48C52 37 43 28 32 28C21 28 12 37 12 48ZM12 158L30 144L42 144L42 240L30 240L30 160L12 173ZM0 297C3 284 14 274 28 272C41 271 55 278 60 291C66 304 63 318 52 328L21 356L62 356L62 368L1 368L1 358L44 319C51 313 53 304 49 296C46 288 38 283 29 284C20 285 13 291 11 300Z"
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "height": "{300%}",
+            "at": [50, "{(3 - turn % 10) * 100}"],
+            "anchor": [50, 0],
+            "rotate": 0,
+            "view": [0, 0, 64, 384],
+            "d": "M8 32C13 20 25 14 37 17C48 19 56 31 55 43C53 55 43 64 31 64L31 52C37 52 42 47 43 41C44 35 40 30 34 28C28 27 22 30 20 36ZM31 52C46 52 59 64 61 79C62 94 52 108 37 111C22 115 7 106 2 91L14 88C17 96 26 102 35 100C44 98 50 89 49 80C48 71 40 64 31 64ZM41 144L53 144L53 240L41 240ZM0 208L64 208L64 220L0 220ZM39 144L53 144L7 220L-7 220ZM9 272L57 272L57 284L9 284ZM9 272L21 272L17 323L5 320ZM5 320C13 308 28 303 41 308C54 312 63 325 62 339C61 354 50 365 36 368C22 370 8 363 3 350L14 345C17 353 26 357 34 356C43 354 49 347 50 338C51 330 45 322 37 319C29 316 20 319 15 327Z"
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "height": "{300%}",
+            "at": [50, "{(6 - turn % 10) * 100}"],
+            "anchor": [50, 0],
+            "rotate": 0,
+            "view": [0, 0, 64, 384],
+            "d": "M0 80C0 62 14 48 32 48C50 48 64 62 64 80C64 98 50 112 32 112C14 112 0 98 0 80ZM12 80C12 91 21 100 32 100C43 100 52 91 52 80C52 69 43 60 32 60C21 60 12 69 12 80ZM42 16L58 16L19 64L4 64ZM0 144L63 144L63 156L0 156ZM51 150L63 150L28 240L15 240ZM8 296C8 283 19 272 32 272C45 272 56 283 56 296C56 309 45 320 32 320C19 320 8 309 8 296ZM20 296C20 303 25 308 32 308C39 308 44 303 44 296C44 289 39 284 32 284C25 284 20 289 20 296ZM2 338C2 321 15 308 32 308C49 308 62 321 62 338C62 355 49 368 32 368C15 368 2 355 2 338ZM14 338C14 348 22 356 32 356C42 356 50 348 50 338C50 328 42 320 32 320C22 320 14 328 14 338Z"
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "height": "{200%}",
+            "at": [50, "{(9 - turn % 10) * 100}"],
+            "anchor": [50, 0],
+            "rotate": 0,
+            "view": [0, 0, 64, 256],
+            "d": "M64 48C64 66 50 80 32 80C14 80 0 66 0 48C0 30 14 16 32 16C50 16 64 30 64 48ZM52 48C52 37 43 28 32 28C21 28 12 37 12 48C12 59 21 68 32 68C43 68 52 59 52 48ZM22 112L6 112L45 64L60 64ZM0 176C0 158 14 144 32 144C50 144 64 158 64 176L64 208C64 226 50 240 32 240C14 240 0 226 0 208ZM12 176L12 208C12 219 21 228 32 228C43 228 52 219 52 208L52 176C52 165 43 156 32 156C21 156 12 165 12 176Z"
+          }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "paper": { "background-color": "#FFFBF7" },
+    "ember": { "background-color": "#E5401F", "border-radius": 100 },
+    "ash": { "background-color": "#B3A794", "border-radius": 100 },
+    "glow": { "background-color": "#FF7A3C", "fill-glow": 100, "opacity": 75 },
+    "frost": { "background-color": "#1C6FDC", "border-radius": 100 },
+    "chill": { "background-color": "#3C9BFF", "fill-glow": 100, "opacity": 75 },
+    "ink": { "background-color": "#191410", "fill-color": "#191410", "border-radius": 100 },
+    "shine": { "background-color": "#FFFFFF", "fill-glow": 100, "opacity": 60 }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#EFE7DE" },
+    "children": [
+      {
+        "type": "box",
+        "style": { "background-color": "#FFFFFF", "border-radius": "40mm" },
+        "width": "91.67%",
+        "height": "91.67%",
+        "at": [50, 50.5]
+      },
+      {
+        "type": "box",
+        "style": { "background-color": "#B5AA9C", "border-radius": "40mm" },
+        "width": "91.67%",
+        "height": "91.67%",
+        "at": [50, 50]
+      },
+      {
+        "type": "box",
+        "style": { "background-color": "#CEC2B5", "border-radius": "40mm" },
+        "width": "90.83%",
+        "height": "90.83%",
+        "at": [50, 50.42]
+      },
+      {
+        "type": "box",
+        "style": { "background-color": "#DED7CE", "border-radius": "40mm" },
+        "width": "89.58%",
+        "height": "89.58%",
+        "at": [50, 51.04]
+      },
+      {
+        "type": "box",
+        "style": {
+          "background-color": "#FFFBF7",
+          "border-radius": "40mm",
+          "shadow-y": 6,
+          "shadow-blur": 7,
+          "shadow-color": "#6A5338",
+          "shadow-opacity": 45
+        },
+        "width": "75%",
+        "height": "75%",
+        "at": [50, 50]
+      },
+      {
+        "type": "shapes",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 25,
+            "children": [
+              {
+                "type": "box",
+                "style": { "background-color": "#FFFFFF", "border-radius": 100 },
+                "width": "2.08%",
+                "height": "2.08%",
+                "at": [
+                  "{50 + 41.67 * cos(135 + (i) * 11.25)}",
+                  "{50 + 41.67 * sin(135 + (i) * 11.25) + 0.4292}"
+                ]
+              },
+              {
+                "type": "box",
+                "style": { "background-color": "#94897A", "border-radius": 100 },
+                "width": "2.08%",
+                "height": "2.08%",
+                "at": { "radius": 41.67, "angle": "{135 + (i) * 11.25}" }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "dial",
+        "hit": [
+          { "shape": "poly", "points": [[50, -3], [87.5, 12.5], [72.6, 27.4], [50, 18]] },
+          { "shape": "poly", "points": [[87.5, 12.5], [103, 50], [82, 50], [72.6, 27.4]] },
+          { "shape": "poly", "points": [[103, 50], [87.5, 87.5], [72.6, 72.6], [82, 50]] },
+          { "shape": "poly", "points": [[87.5, 87.5], [50, 103], [50, 82], [72.6, 72.6]] },
+          { "shape": "poly", "points": [[50, 103], [12.5, 87.5], [27.4, 72.6], [50, 82]] },
+          { "shape": "poly", "points": [[12.5, 87.5], [-3, 50], [18, 50], [27.4, 72.6]] },
+          { "shape": "poly", "points": [[-3, 50], [12.5, 12.5], [27.4, 27.4], [18, 50]] },
+          { "shape": "poly", "points": [[12.5, 12.5], [50, -3], [50, 18], [27.4, 27.4]] }
+        ],
+        "width": "fill",
+        "height": "fill",
+        "drag": {
+          "mode": "relative",
+          "start": "press",
+          "pressed": "held",
+          "angle": {
+            "set": "target",
+            "min": 16,
+            "max": 28,
+            "step": 0.5,
+            "ease": { "duration": 240 },
+            "min-angle": 135,
+            "max-angle": 45
+          }
+        },
+        "on": { "drag-end": "target.set" },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "fill",
+            "height": "fill",
+            "binding": {
+              "here": {
+                "expr": "(room - 16) * 2",
+                "ease": { "duration": 900, "timing-function": "linear" }
+              },
+              "want": {
+                "expr": "(((heat || held) || known == 0 ? target : room) - 16) * 2",
+                "ease": { "duration": 700, "timing-function": "ease-in-out" }
+              },
+              "open": {
+                "expr": "((heat || held) != 0)",
+                "ease": { "duration": 500, "timing-function": "ease-in-out" }
+              },
+              "grip": { "expr": "held", "ease": { "duration": 180 } },
+              "cool": "{cools}",
+              "lost": {
+                "expr": "known ? 0 : 1",
+                "ease": { "duration": 1400, "timing-function": "bounce" }
+              },
+              "near": {
+                "expr": "(known && heat && held == 0 && abs(target - room) < 0.15)",
+                "ease": { "duration": 200, "timing-function": "ease-in" }
+              },
+              "drop": {
+                "expr": "(known && heat && held == 0 && abs(target - room) < 0.15) * heat",
+                "ease": { "duration": 1800, "timing-function": "linear" }
+              }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 25,
+                "children": [
+                  {
+                    "type": "box",
+                    "class": "{want > here ? 'glow' : 'chill'}",
+                    "width": "{4.17% * 2.5 * (want > here || cool || heat < 0) * clamp(abs(want - here) * 4, 0, 1) * clamp((want - i) * sign(want - here) * 2 - 1.2, 0, 1) * clamp((i - here) * sign(want - here) / 2 + 1, 0, 1) * open * (1 - lost) * (1 - abs(drop))}",
+                    "height": "{4.17% * 2.5 * (want > here || cool || heat < 0) * clamp(abs(want - here) * 4, 0, 1) * clamp((want - i) * sign(want - here) * 2 - 1.2, 0, 1) * clamp((i - here) * sign(want - here) / 2 + 1, 0, 1) * open * (1 - lost) * (1 - abs(drop))}",
+                    "at": { "radius": 41.67, "angle": "{135 + (i) * 11.25}" }
+                  },
+                  {
+                    "type": "box",
+                    "class": "{i < want ? 'ember' : cool || heat < 0 ? 'frost' : 'ash'}",
+                    "width": "{4.17% * (i < want || cool || heat < 0 ? 1 : 0.75) * clamp((want - i) * sign(want - here) * 2 - 1.4, 0, 1) * clamp((i - here) * sign(want - here) * 2.5 - 0.75, 0, 1) * (1 - lost)}",
+                    "height": "{4.17% * (i < want || cool || heat < 0 ? 1 : 0.75) * clamp((want - i) * sign(want - here) * 2 - 1.4, 0, 1) * clamp((i - here) * sign(want - here) * 2.5 - 0.75, 0, 1) * (1 - lost)}",
+                    "at": { "radius": 41.67, "angle": "{135 + (i) * 11.25}" }
+                  },
+                  {
+                    "type": "box",
+                    "class": "{drop < 0 ? 'chill' : 'glow'}",
+                    "width": "{4.17% * 2.5 * clamp(min((abs(drop) * 32 - abs(i - want)) * 2 - 2, (8 + abs(i - want) - abs(drop) * 32) / 6), 0, 1) * (near > 0.99) * (abs(drop) * 32 - abs(i - want) < 5)}",
+                    "height": "{4.17% * 2.5 * clamp(min((abs(drop) * 32 - abs(i - want)) * 2 - 2, (8 + abs(i - want) - abs(drop) * 32) / 6), 0, 1) * (near > 0.99) * (abs(drop) * 32 - abs(i - want) < 5)}",
+                    "at": { "radius": 41.67, "angle": "{135 + (i) * 11.25}" }
+                  },
+                  {
+                    "type": "box",
+                    "class": "{drop < 0 ? 'frost' : 'ember'}",
+                    "width": "{4.17% * clamp(min((abs(drop) * 32 - abs(i - want)) * 2 - 2, (8 + abs(i - want) - abs(drop) * 32) / 6), 0, 1) * (near > 0.99)}",
+                    "height": "{4.17% * clamp(min((abs(drop) * 32 - abs(i - want)) * 2 - 2, (8 + abs(i - want) - abs(drop) * 32) / 6), 0, 1) * (near > 0.99)}",
+                    "at": { "radius": 41.67, "angle": "{135 + (i) * 11.25}" }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "style": {
+                  "background-color": "#191410",
+                  "border-radius": 100,
+                  "shadow-y": 4,
+                  "shadow-blur": 6,
+                  "shadow-opacity": 45
+                },
+                "width": "6.04%",
+                "height": "6.04%",
+                "at": {
+                  "radius": 41.67,
+                  "angle": "{135 + ((here + (want - here) * near + 0.11 * near * sin(drop * 1440) * pow(1 - abs(drop), 2)) * (1 - lost) - 4 * lost) * 11.25}"
+                }
+              },
+              {
+                "type": "box",
+                "style": {
+                  "border-color": "#524142",
+                  "border-width": "0.53mm",
+                  "border-radius": 100,
+                  "opacity": 40
+                },
+                "width": "{4.17% * (1.4 + 1.6 * open + 0.25 * grip) * (open > 0.02)}",
+                "height": "{4.17% * (1.4 + 1.6 * open + 0.25 * grip) * (open > 0.02)}",
+                "at": [
+                  "{50 + 41.67 * cos(135 + (want - 0.14 * sin(want * 360)) * 11.25)}",
+                  "{50 + 41.67 * sin(135 + (want - 0.14 * sin(want * 360)) * 11.25) + 0.9 + 0.7 * grip}"
+                ]
+              },
+              {
+                "type": "box",
+                "style": {
+                  "border-color": "#191410",
+                  "border-width": "0.53mm",
+                  "border-radius": 100,
+                  "shadow-y": 5,
+                  "shadow-blur": 8,
+                  "shadow-opacity": 30
+                },
+                "width": "{4.17% * (1.4 + 1.6 * open + 0.25 * grip) * (open > 0.02)}",
+                "height": "{4.17% * (1.4 + 1.6 * open + 0.25 * grip) * (open > 0.02)}",
+                "at": {
+                  "radius": 41.67,
+                  "angle": "{135 + (want - 0.14 * sin(want * 360)) * 11.25}"
+                }
+              },
+              {
+                "type": "box",
+                "class": "shine",
+                "width": "7.5%",
+                "height": "{4.17% * 0.5 * open}",
+                "at": [
+                  "{50 + 41.67 * cos(135 + (want - 0.14 * sin(want * 360)) * 11.25)}",
+                  "{50 + 41.67 * sin(135 + (want - 0.14 * sin(want * 360)) * 11.25) + -5.1}"
+                ]
+              },
+              {
+                "type": "box",
+                "class": "shine",
+                "width": "3.75%",
+                "height": "3.75%",
+                "at": [
+                  "{50 + 41.67 * cos(135 + ((here + (want - here) * near + 0.11 * near * sin(drop * 1440) * pow(1 - abs(drop), 2)) * (1 - lost) - 4 * lost) * 11.25)}",
+                  "{50 + 41.67 * sin(135 + ((here + (want - here) * near + 0.11 * near * sin(drop * 1440) * pow(1 - abs(drop), 2)) * (1 - lost) - 4 * lost) * 11.25) + -1.4}"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "21.88%",
+        "height": "11.46%",
+        "at": [57.71, 29.17],
+        "children": [
+          {
+            "type": "drum",
+            "id": "ten_now",
+            "shows": "{room}",
+            "place": 10,
+            "width": "25.4%",
+            "height": "96.97%",
+            "at": [14.76, 50]
+          },
+          {
+            "type": "drum",
+            "id": "one_now",
+            "shows": "{room}",
+            "place": 1,
+            "width": "25.4%",
+            "height": "96.97%",
+            "at": [45.24, 50]
+          },
+          {
+            "type": "drum",
+            "id": "tenth_now",
+            "shows": "{room}",
+            "place": 0.1,
+            "width": "25.4%",
+            "height": "96.97%",
+            "at": [83.33, 50]
+          },
+          {
+            "type": "shapes",
+            "width": "fill",
+            "height": "fill",
+            "children": [
+              {
+                "type": "box",
+                "class": "ink",
+                "width": "6.86%",
+                "height": "13.09%",
+                "at": [64.29, 79.82]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": "paper",
+            "width": "fill",
+            "height": "fill",
+            "at": [50, 50],
+            "style": { "background-opacity": 100 },
+            "while": [
+              {
+                "state": "{((heat || held) && known && (known && heat && held == 0 && abs(target - room) < 0.15) == 0)}",
+                "background-opacity": 0,
+                "duration": 250
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "52.08%",
+        "height": "33.33%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "drum",
+            "id": "ten",
+            "shows": "{(heat || held) || known == 0 ? target : room}",
+            "place": 10,
+            "detent": "{held || heat != 0}",
+            "width": "32%",
+            "height": "100%",
+            "at": [18, 50]
+          },
+          {
+            "type": "drum",
+            "id": "one",
+            "shows": "{(heat || held) || known == 0 ? target : room}",
+            "place": 1,
+            "detent": "{held || heat != 0}",
+            "width": "32%",
+            "height": "100%",
+            "at": [54, 50]
+          },
+          {
+            "type": "drum",
+            "id": "half",
+            "shows": "{(heat || held) || known == 0 ? target : room}",
+            "place": 0.1,
+            "detent": "{held || heat != 0}",
+            "width": "16%",
+            "height": "50%",
+            "at": [90, 68.75]
+          },
+          {
+            "type": "shapes",
+            "width": "fill",
+            "height": "fill",
+            "binding": { "open": { "expr": "((heat || held) != 0)", "ease": { "duration": 500 } } },
+            "children": [
+              {
+                "type": "box",
+                "class": "ink",
+                "width": "6%",
+                "height": "9.38%",
+                "at": [76, 82.81]
+              },
+              {
+                "type": "box",
+                "style": {
+                  "border-color": "#191410",
+                  "border-width": "0.27mm",
+                  "border-radius": 100
+                },
+                "width": "{8% * 1.5 * open}",
+                "height": "{12.5% * 1.5 * open}",
+                "at": [90, 21.88]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": "paper",
+            "width": "fill",
+            "height": "fill",
+            "at": [50, 50],
+            "style": { "background-opacity": 0 },
+            "while": [
+              { "state": "{(heat || held) == 0}", "background-opacity": 50, "duration": 700 }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "4.17%",
+        "height": "25%",
+        "at": [70.83, 35.68],
+        "children": [
+          {
+            "type": "shapes",
+            "width": "fill",
+            "height": "fill",
+            "binding": {
+              "fall": {
+                "expr": "((heat || held) && known && (known && heat && held == 0 && abs(target - room) < 0.15) == 0) ? 0 : 1",
+                "ease": { "duration": 900, "timing-function": "bounce" }
+              },
+              "seen": { "expr": "known", "ease": { "duration": 300 } }
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": "ink",
+                "width": "{100% * 0.775 * seen}",
+                "height": "{16.67% * 0.775 * seen}",
+                "at": [50, "{13.54 + fall * 56.25}"]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": "paper",
+            "width": "fill",
+            "height": "fill",
+            "at": [50, 50],
+            "style": { "background-opacity": 0 },
+            "while": [
+              { "state": "{(heat || held) == 0}", "background-opacity": 50, "duration": 700 }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

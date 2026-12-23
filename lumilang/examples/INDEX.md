@@ -382,6 +382,10 @@ this and see what it looks like".
   glint that fades out under the reading window, a bezelled window with a level bar) and a turned aluminium knob (a lobe of light, a rim that slopes into
   the face, a dished cap). Shown as a hi-fi amplifier front on one metal wall, in both themes, and as a two-up sheet. A ladder of theme
   tokens per theme, the static metal in one `cache` box, each finish's cost in frames in `NOTES.md`.
+- `ball_and_ring/` — a thermostat for round glass that warms and cools: one
+  `repeat` of dots whose size counts in the direction from ball to ring and
+  whose `class` follows it, red or blue, a wave whose colour is the sign of an
+  eased `binding`, and a key the server may leave out.
 - `thermostat_glass/` — a thermostat as one surface of warmth, composed for
   round, square and wide glass: a `polygon` whose points read a few eased
   `binding` numbers, a relative drag that lifts it, a ripple and a drop when
