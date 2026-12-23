@@ -964,7 +964,7 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 #define RAST_ROW_LISTS 8u   /* lists of waiting edges by the row they start on, a power of two: few of a fill's edges share one */   // namecheck: ok RAST_ is the rasteriser's existing prefix
 _Static_assert((RAST_ROW_LISTS & (RAST_ROW_LISTS - 1u)) == 0, "a row above the screen wraps to its own list only when the count is a power of two");
 #define RAST_LIST_END 0xFFFFu   // namecheck: ok RAST_ is the rasteriser's existing prefix
-_Static_assert(LUMILANG_POINTS_MAX_EXPANDED < RAST_LIST_END, "an edge's place in its fill fits rast_edge_t's next");
+_Static_assert(RAST_LIST_END > LUMILANG_POINTS_MAX_EXPANDED, "an edge's place in its fill fits rast_edge_t's next");   /* `>`: lizard reads an assertion's `<` as a template and loses every function after it */
 
 /* Each row of the clip: the cells of the edges that cross it, then the row's pixels from the runs or the sorted list. An
  * edge waits in the list of the row it starts on, and is let go past its last row. Out of

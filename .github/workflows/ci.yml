@@ -38,7 +38,8 @@ jobs:
             'python3 lumilang/render_harness/build.py --depth 32' \
             'python3 lumilang/render_harness/build.py --sanitize' \
             'python3 lumilang/render_harness/build.py --minimal'
-      - name: The engine builds alone, logs by number, compares no padding, and every test file has a place
+      # partgraph: a part calls down the layers (lumilang/engine/CLAUDE.md, Layers); loopscan: a function that loops states its cost.
+      - name: The engine builds alone, logs by number, compares no padding, calls down its layers, states its loop costs, and every test file has a place
         run: |
           python3 tools/ci_par.py -j 1 --timeout 300 \
             'python3 tools/enginecheck.py selftest' \
@@ -48,7 +49,9 @@ jobs:
             'python3 tools/lumilanglog.py check' \
             'python3 tools/ci_tests.py check' \
             'python3 lumilang/fuzz/malformed.py --check' \
-            'python3 lumilang/examples/renderlock.py check'
+            'python3 lumilang/examples/renderlock.py check' \
+            'python3 tools/partgraph.py check' \
+            'python3 tools/loopscan.py check'
 
   alone:
     name: tests without lumilang-tools
@@ -57,6 +60,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/host
+      # lizard at the firmware's pin: test_loopscan compares its function list with lizard's.
+      - name: lizard
+        run: python3 -c 'import lizard' 2>/dev/null || python3 -m pip install --quiet --user lizard==1.24.0 || python3 -m pip install --quiet --break-system-packages lizard==1.24.0
       - name: The test files that need no lumilang-tools (tools/ci_tests.py ALONE)
         run: python3 tools/ci_tests.py run alone
 

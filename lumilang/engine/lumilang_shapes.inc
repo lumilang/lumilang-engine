@@ -585,7 +585,42 @@ LUMILANG_HOT static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
     return patched_node(c, node, key);
 }
 
-static bool swaps_size(ctx_t *context, lumiv_t reference);
+/* A class's test: `style`, named in a condition's branch if `branch`. */
+typedef bool class_test_fn(ctx_t *context, lumiv_t style, bool branch);
+
+typedef struct { ctx_t *c; lumiv_t v; class_test_fn *test; bool any; } class_any_t;
+
+/* One name a class value can give, tested as a branch. */
+/* @cost O(1) per name; bounded: class_by_name is indexed */
+static bool class_any_name(void *user, const char *name, unsigned len)
+{
+    class_any_t *a = user;
+    a->any = a->any || (len && a->test(a->c, class_by_name(a->c, a->v, name, len), true));
+    return true;
+}
+
+/* Whether `test` holds for a class `ref` names, each name a value can give included. */
+/* @cost O(refs) per class reference; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8, a value's texts <= VALUE_TEXTS (12); bounded: class_get is indexed */
+static bool class_any(ctx_t *context, lumiv_t reference, bool branch, int depth, class_test_fn *test)
+{
+    if (depth > LUMILANG_NODE_CLASSES) return false;
+    if (lumiv_is_str(reference)) return test(context, class_named(context, reference), branch);
+    if (value_is(reference)) {   /* each name the value can give, as a branch; one it cannot list may be any @req FMT-29 */
+        class_any_t a = { context, reference, test, false };
+        return !value_names_each(context, reference, class_any_name, &a) || a.any;
+    }
+    LUMIV_FOREACH(item, lumiv_is_arr(reference) ? reference : lumiv_none()) if (class_any(context, item, branch, depth + 1, test)) return true;
+    return false;
+}
+
+static bool style_sizes_branch(ctx_t *context, lumiv_t style, bool branch)
+{
+    return branch && (lumiv_ok(patched(context, style, LUMIK_WIDTH)) || lumiv_ok(patched(context, style, LUMIK_HEIGHT)));
+}
+
+/* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
+/* @cost O(refs) per class reference; as class_any */
+static bool swaps_size(ctx_t *context, lumiv_t reference) { return class_any(context, reference, false, 0, style_sizes_branch); }
 
 /* Both of a shape's shape_size() into `sides`, found once for a repeat's instances unless a condition picks their class. */
 /* @cost O(refs) per call; as shape_size and, on a node's first read, swaps_size */
@@ -1160,43 +1195,6 @@ static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t r
 {
     return role ? font_role_v(role) : group_text_font(group);
 }
-
-/* A class's test: `style`, named in a condition's branch if `branch`. */
-typedef bool class_test_fn(ctx_t *context, lumiv_t style, bool branch);
-
-typedef struct { ctx_t *c; lumiv_t v; class_test_fn *test; bool any; } class_any_t;
-
-/* One name a class value can give, tested as a branch. */
-/* @cost O(1) per name; bounded: class_by_name is indexed */
-static bool class_any_name(void *user, const char *name, unsigned len)
-{
-    class_any_t *a = user;
-    a->any = a->any || (len && a->test(a->c, class_by_name(a->c, a->v, name, len), true));
-    return true;
-}
-
-/* Whether `test` holds for a class `ref` names, each name a value can give included. */
-/* @cost O(refs) per class reference; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8, a value's texts <= VALUE_TEXTS (12); bounded: class_get is indexed */
-static bool class_any(ctx_t *context, lumiv_t reference, bool branch, int depth, class_test_fn *test)
-{
-    if (depth > LUMILANG_NODE_CLASSES) return false;
-    if (lumiv_is_str(reference)) return test(context, class_named(context, reference), branch);
-    if (value_is(reference)) {   /* each name the value can give, as a branch; one it cannot list may be any @req FMT-29 */
-        class_any_t a = { context, reference, test, false };
-        return !value_names_each(context, reference, class_any_name, &a) || a.any;
-    }
-    LUMIV_FOREACH(item, lumiv_is_arr(reference) ? reference : lumiv_none()) if (class_any(context, item, branch, depth + 1, test)) return true;
-    return false;
-}
-
-static bool style_sizes_branch(ctx_t *context, lumiv_t style, bool branch)
-{
-    return branch && (lumiv_ok(patched(context, style, LUMIK_WIDTH)) || lumiv_ok(patched(context, style, LUMIK_HEIGHT)));
-}
-
-/* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
-/* @cost O(refs) per class reference; as class_any */
-static bool swaps_size(ctx_t *context, lumiv_t reference) { return class_any(context, reference, false, 0, style_sizes_branch); }
 
 /* ------------------------------------------------------- invalidation --- */
 
@@ -2787,6 +2785,7 @@ static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
 #endif
 
 /* Whether `group` was laid out in the box it has now, which its next draw would else do first, starting its eases. */
+/* @cost O(hosts) per call; as shapes_box */
 static bool shapes_laid_out(const shapes_t *group, lv_area_t *content)
 {
     shapes_box(group, content);

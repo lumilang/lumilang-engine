@@ -1,0 +1,25 @@
+# Upward calls of the renderer's parts (a lower layer calling a higher one, lumilang/engine/CLAUDE.md "Layers") and the
+# forward declarations of their static functions. `python3 tools/partgraph.py check`; this file only shrinks.
+# A raise is a hand-added line with `# <reason>`.
+forward: bound_group
+forward: expr_reads_in
+forward: focus_return
+forward: focus_want
+forward: lumis_counted
+forward: lumis_param
+forward: lumis_prefix
+forward: lumis_state
+forward: lumis_value
+forward: look_begin
+forward: look_carry_add
+forward: look_carry_drop
+forward: look_forget
+forward: look_stop
+forward: render_parsed
+forward: render_tree_doc
+forward: s3_build
+forward: shapes_cache_stale
+forward: shapes_snap_forget
+forward: shapes_track
+forward: truthy
+forward: value_number

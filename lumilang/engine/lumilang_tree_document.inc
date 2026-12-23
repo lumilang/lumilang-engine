@@ -536,17 +536,20 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 }
 
 /* How far record `at` paints past its box, wherever that stands: tree_reach_past(), its shape's reach with it. */
-/* @cost O(tracks + log shadows) per call; as tlook_grow_of and tree_reach_past */
+/* @cost O(tracks + log shadows + trees x hosts) per call; as tlook_grow_of, tree_reach_past and tree_shape_reach */
 static int32_t tree_reach_drawn(uint16_t at)
 {
     return tree_reach_past(at, tlook_grow_of(&s_tree.n[at]) + tree_shape_reach(at));
 }
 
-/* Whether what record `at` paints in its box `box` reaches out of `holder`, a box above it, which cuts it there. */
-/* @cost O(tracks + log shadows) per call; as tree_reach_drawn */
+/* Whether what record `at` paints in its box `box`, or where it stands when NULL, reaches out of `holder`, a box above it,
+ * which cuts it there. */
+/* @cost O(tracks + log shadows + trees x hosts) per call; as tree_reach_drawn */
 static bool tree_reaches_out(uint16_t at, const lv_area_t *box, const lv_area_t *holder)
 {
-    lv_area_t reach = *box;
+    lv_area_t reach;
+    if (box) reach = *box;
+    else tree_area(&s_tree.n[at], &reach);   /* here, not in tree_shift's frame: it is one level of a recursion */
     int32_t past = tree_reach_drawn(at);
     lv_area_increase(&reach, past, past);
     return !lv_area_is_in(&reach, holder, 0);
@@ -617,7 +620,7 @@ enum { TREE_MOVED = INT16_MIN, TREE_MOVED_CUT };
 
 /* The entered tree laid out again; what moved and drew repaints where it was and where it is, and what showed in this
  * patch what it paints where it now stands. */
-/* @cost O(nodes x (depth + areas x areas) + inks) per relayout; as tree_layout_all, tree_moved_drew and tree_moved_inv on every record, tree_ink_repaint on each shown; areas <= TREE_INV_MAX */
+/* @cost O(nodes x (depth + areas x areas + shapes x pts x instr) + inks) per relayout; as tree_layout_all, tree_moved_drew, tree_moved_ink and tree_moved_inv on every record, tree_ink_repaint on each shown; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
 {
     lv_area_t *was = lumilang_malloc((sizeof(lv_area_t) + sizeof(int16_t)) * s_tree.count);
@@ -1402,11 +1405,7 @@ static void tree_shift(uint16_t at, int32_t dx, int32_t dy, bool cut)
     bool inked = tree_moved_ink(at, dx, dy);
     if (!inked) tree_moved_inv(at, &was, &now, cut);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
-        if (tree_shown(&s_tree.n[k])) {
-            lv_area_t box;
-            tree_area(&s_tree.n[k], &box);
-            tree_shift(k, dx, dy, inked && (cut || tree_reaches_out(k, &box, &was)));
-        }
+        if (tree_shown(&s_tree.n[k])) tree_shift(k, dx, dy, inked && (cut || tree_reaches_out(k, NULL, &was)));
 }
 
 /* motion: record `at`, whose `at` moved, placed in its box's content as tree_place_box() places it, and what it holds
@@ -1474,7 +1473,7 @@ static void tree_names_eased(ctx_t *context, uint16_t instance, bool *relayout)
 /* motion: a frame of the sweep of the eased binding `binding` in slot instance `instance` (ease_exec_cb()): every line
  * record whose `rotate` is that binding reads its turn again, in its repeat instance; a line of another instance
  * reads its own slot and stays. A name's readers (tree_names_eased()) and an eased `at` (tree_at_eased()) move with it. */
-/* @cost O(trees x hosts x (frames + ptx x instr + texts) + trees x nodes x (frames + classes + len) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, tree_names_eased and tree_at_eased */
+/* @cost O(trees x hosts x frames + trees x hosts x ptx x instr + trees x hosts x texts + trees x nodes x (frames + classes + len + areas x areas + shapes x pts x instr)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, tree_names_eased and tree_at_eased */
 static void tree_turns_eased(uint16_t binding, uint16_t instance)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
