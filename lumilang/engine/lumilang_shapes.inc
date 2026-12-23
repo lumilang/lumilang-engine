@@ -2269,7 +2269,7 @@ static inline bool record_kept_outside(const shapes_t *group, const shape_st_t *
     if (record->hidden) return true;   /* it paints nothing anywhere */
     const shape_paint_t *look = record_look(group, record);
     unsigned count = look->form & FORM_POINTS;
-    if (!LUMILANG_LINES || !count) return false;
+    if (!LUMILANG_LINES || !count || look->shadow) return false;   /* a shadow lies past the points: shape_in() asks `drawn` */
     if (clip->x1 <= content->x1 && clip->x2 >= content->x2 && clip->y1 <= content->y1 && clip->y2 >= content->y2)
         return false;   /* `clip` holds the group's box: only a record painting off it could be culled */
     kept_walk_t walk;
