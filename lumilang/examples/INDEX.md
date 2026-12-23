@@ -322,6 +322,10 @@ this and see what it looks like".
   and past the line a `while` loop on the root throbs the table under the
   sheet. Paper in hex, the same in both themes. Refused where the firmware
   has no shadows or patterns (`boards.json`).
+- `sundial_house/` — a house whose turning is the day: one relative spring drag, `look`, sets the hour, and the
+  camera's angle, a cast shadow that points at now, sixteen shade ramps with their levels in hours, a dithered air in steps,
+  lit windows and their light on the ground follow from it. Its things are touched where they stand (roof, battery, car, chimney,
+  windows, door): the world glides aside and the answer comes up beside them. A square composition of its own (`-square`), German (`-de`).
 - `evening_lamp/` — a dark living room lit by pulling a pendant lamp: one key, `level`, places the lamp, picks every
   surface's colour from a 26-step class ramp and raises the shadow a still life throws on the wall; a second light that
   mixes with it, and a square composition of its own (`-square`).
