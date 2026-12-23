@@ -7,6 +7,9 @@
  */
 #include <stdarg.h>
 #include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "lumilang_records_rig.h"
 
@@ -154,6 +157,26 @@ static void run_doc(const char *doc, const char *s0, const char *s1, run_t *out)
     listen_events(NULL, NULL);
 }
 
+/* run_doc() in a child process: both documents of a pair start from the same engine and the same clock, since the keys
+ * read can depend on `g.uptime` (kitchen_garden). False when the child died. */
+static bool run_apart(const char *doc, const char *s0, const char *s1, run_t *out)
+{
+    run_t *shared = mmap(NULL, sizeof *shared, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (shared == MAP_FAILED) return false;
+    fflush(NULL);
+    pid_t child = fork();
+    if (child == 0) {
+        run_doc(doc, s0, s1, shared);
+        fflush(NULL);
+        _exit(0);
+    }
+    int status = 0;
+    bool ran = child > 0 && waitpid(child, &status, 0) == child && status == 0;
+    memcpy(out, shared, sizeof *out);
+    munmap(shared, sizeof *shared);
+    return ran;
+}
+
 /* The smallest node ceiling `doc` renders under, as lumilang_set_max_nodes() sets it; -1 past 2048. */
 static int ceiling(const char *doc, const char *st)
 {
@@ -212,8 +235,12 @@ static void hold(const char *what, bool ok)
 static void compare(const char *name, char *tpl, char *wide, char *s0, char *s1)
 {
     char what[160];
-    run_doc(tpl, s0, s1, &s_tpl);
-    run_doc(wide, s0, s1, &s_wide);
+    if (!run_apart(tpl, s0, s1, &s_tpl) || !run_apart(wide, s0, s1, &s_wide)) {
+        snprintf(got, sizeof got, "the process of one ended early");
+        snprintf(what, sizeof what, "%s: the template and the written-out document run to their end", name);
+        expect(what, false);
+        return;
+    }
     if (s_tpl.err != ESP_OK || s_wide.err != ESP_OK) {
         snprintf(got, sizeof got, "template %s, written out %s", esp_err_to_name(s_tpl.err), esp_err_to_name(s_wide.err));
         snprintf(what, sizeof what, "%s: refused alike", name);

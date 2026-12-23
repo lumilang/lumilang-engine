@@ -65,7 +65,7 @@ BOUNDARY = {"lumilang_action.inc": 5, "lumilang_build.inc": 3, "lumilang_drag.in
 # keys more often than the written-out twin (audio_mixer ch1.fader.v 10 against 6, sonos_mixer s1.vol.v
 # 8 against 2, ha_widgets_sliders 9 against 6). @req UI-58
 KNOWN = [f"{doc}.lumi.json: the same state keys read, patching" for doc in
-         ("audio_mixer", "ha_widgets_sliders", "sonos_mixer", "kitchen_garden")]
+         ("audio_mixer", "ha_widgets_sliders", "sonos_mixer")]
 SCOPED_READ = re.compile(r"lumiv_get\([^()]*(?:\([^()]*\))*[^()]*, LUMIK_(?:_|SET|EMIT|ID|EXPR)\)")
 
 
