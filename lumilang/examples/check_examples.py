@@ -56,8 +56,9 @@ def indexed_names():
 def _refs(s, cond=False):
     """(name, conditional) for every class a node's `class` names."""
     if isinstance(s, str):
-        if "{" in s:   # a value: the names it can pick are its quoted texts
-            return [(name.replace("\\'", "'"), True) for name in re.findall(r"'((?:[^'\\]|\\.)*)'", s) if name]
+        if "{" in s:   # a value: the names it can pick are its quoted texts; a text with a value in it, `s{n}`, a ramp (UI-104)
+            texts = re.findall(r"'((?:[^'\\]|\\.)*)'", s) if s.startswith("{") else [s]
+            return [(name.replace("\\'", "'").split("{")[0], True) for name in texts if name]
         return [(s, cond)]
     if isinstance(s, list):
         return [r for x in s for r in _refs(x, cond)]

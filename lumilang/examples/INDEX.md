@@ -639,3 +639,20 @@ painter's own builder.
   boom, arm and bucket posed by expressions of three angle keys, each a
   relative drag on a handle at its joint.
 - `watch_braid/` — one watch on three dials: hour, minute and second hands that each cast a soft shadow away from the lamp, a moon phase, a date window and a battery gauge, on braided wire, engraved guilloche or a satin sunray, each as a kernel document and an esp32c3 one, plus a plasma variant whose filaments are the battery level; `NOTES.md` prices every document in instructions and frames and measures the shadows.
+- `aquarium/` — the panel as the front glass of a planted tank: five fish that turn as one towards a touch, from one
+  point behind a chain of eases; light through its day, food, pump and heater are set on the things themselves (en, de).
+- `camper_van/` — a camper van cut open by a lake: the lake is the spirit level, a wedge dragged under the tyre
+  levels the van while tanks, coffee and lamp stay level, and its water, power and gas say how many nights are left.
+- `kitchen_garden/` — four rows of vegetables on a summer morning, wide: the
+  plants hang when their row is dry, and a finger pulls the water along the
+  furrow and they stand up behind it. One dragged key moves the water at once,
+  the soil a moment later and forty leaves last, all in one eased `binding`; a
+  rain cloud, a greenhouse roof and the row's names are the other controls.
+- `stove/` — a range from above as four kitchen timers: lids that are fans of one blade a minute over food that gets ready, a plate whose stripes end at one minute once they are tuned, and dishes that boil over with a face until one touch.
+- `lever_espresso/` — a lever espresso machine cut open at tank, boiler, group and cup, all of it outlines in `shapes`
+  widgets: a lever dragged along its arc with a `threshold`, cups that change places under the finger, a shot whose
+  stream, colour and layers follow four numbers, steam as one `repeat`, and words and figures as outlines from
+  `letters.json` (Hanken Grotesk, OFL-1.1). `plate.py` turns plate pixels into percent. One composition, 480x480, with a
+  German twin.
+- `printer/` — a 3D printer's own panel: a part that grows layer by layer as a cut solid, the head and its thread over the
+  bed, first-layer height, temperatures, filament change and skipping one part of four; English and German.

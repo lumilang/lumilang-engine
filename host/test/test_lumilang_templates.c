@@ -32,7 +32,7 @@ void lumilang_read_trace(const char *pre, unsigned plen, const char *name, unsig
 typedef struct {
     int nodes, fast, eases, patch_rows;
     esp_err_t err;   /* the first render's: a refusal ends the run */
-    bool rebuilt;
+    bool rebuilt, cut;   /* cut: the build's or the patch's read trace overflowed READS */
     char reads0[READS], reads1[READS], tree[READS], taps[READS];
 } run_t;
 
@@ -123,6 +123,7 @@ static void trace_reset(void)
 {
     s_n_reads = 0;
     s_reads[0] = '\0';
+    s_reads_cut = false;
 }
 
 /* `doc` rendered at `s0`, then given `s1`. */
@@ -147,6 +148,7 @@ static void run_doc(const char *doc, const char *s0, const char *s1, run_t *out)
     out->rebuilt = lumilang_builds_debug() != built || rig_screen() != screen;
     out->patch_rows = rig_rows_in((void *) rig_screen());
     memcpy(out->reads1, s_reads, s_n_reads + 1);
+    out->cut = s_reads_cut;
     listen_events(on_emit, on_value);
     tap_all(out->taps);
     listen_events(NULL, NULL);
@@ -223,11 +225,12 @@ static void compare(const char *name, char *tpl, char *wide, char *s0, char *s1)
     snprintf(what, sizeof what, "%s: the same records, patch path and ease slots", name);
     expect(what, s_tpl.nodes == s_wide.nodes && s_tpl.fast == s_wide.fast && s_tpl.eases == s_wide.eases
                  && s_tpl.nodes > 0);
-    if (s_reads_cut) snprintf(got, sizeof got, "the read trace overflowed READS");
+    bool cut = s_tpl.cut || s_wide.cut;
+    if (cut) snprintf(got, sizeof got, "the read trace overflowed READS");
     snprintf(what, sizeof what, "%s: the same state keys read, in order, building", name);
-    hold(what, same_reads(s_tpl.reads0, s_wide.reads0) && !s_reads_cut);
+    hold(what, same_reads(s_tpl.reads0, s_wide.reads0) && !cut);
     snprintf(what, sizeof what, "%s: the same state keys read, patching", name);
-    hold(what, same_reads(s_tpl.reads1, s_wide.reads1) && !s_reads_cut);
+    hold(what, same_reads(s_tpl.reads1, s_wide.reads1) && !cut);
     snprintf(got, sizeof got, "template %s (%d rows), written out %s (%d rows)",
              s_tpl.rebuilt ? "rebuilt" : "patched", s_tpl.patch_rows,
              s_wide.rebuilt ? "rebuilt" : "patched", s_wide.patch_rows);

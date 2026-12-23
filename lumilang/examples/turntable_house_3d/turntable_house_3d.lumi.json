@@ -69,6 +69,8 @@
     "tabt": { "font": "label", "color": "muted" },
     "tabt_on": { "color": "on-accent" },
     "name": { "font": "caption", "color": "muted" },
+    "qs0": { "fill-color": "#33302f" },
+    "qs1": { "fill-color": "#423e3c" },
     "wall0": { "fill-color": "#5b534d" },
     "wall1": { "fill-color": "#7d7268" },
     "wall2": { "fill-color": "#a2968a" },
@@ -118,9 +120,7 @@
     "pole1": { "fill-color": "#4f3a29" },
     "pole2": { "fill-color": "#664b35" },
     "pole3": { "fill-color": "#7d5d42" },
-    "pole4": { "fill-color": "#946f50" },
-    "qs0": { "fill-color": "#33302f" },
-    "qs1": { "fill-color": "#423e3c" }
+    "pole4": { "fill-color": "#946f50" }
   },
   "root": {
     "type": "box",
