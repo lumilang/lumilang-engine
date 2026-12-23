@@ -1083,8 +1083,6 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
  * held to LUMIS_EXPR_DEPTH nested reads and LUMIS_PARAMETER_READS in all, the rest reading as absent. @req SEC-27 */
 #define LUMIS_PARAMETER_READS 512
 static uint8_t s_value_depth;     /* value_read() calls open: every read of a param's text goes through one */
-static char s_hoist_later;        /* only its address: ctx_t.hoist before a shapes pass's first due shape made it */
-#define HOIST_LATER ((struct value_hoist *) (void *) &s_hoist_later)
 static uint16_t s_parameter_reads;    /* param texts the open value, or its analysis, may still read */
 
 /* One of the open value's param reads taken; false when it has none left. */
@@ -1629,9 +1627,6 @@ static value_hoisted_t *value_hoist_place(const ctx_t *c, lumiv_t v)
 {
 #ifdef LUMILANG_READ_TRACE
     return NULL;   /* the trace lists every read */
-#endif
-#if LUMILANG_TEST_HOOKS
-    lumilang_hoist_early += c->hoist == HOIST_LATER;
 #endif
     if (!LUMILANG_SHAPES || !c->hoist || !c->in_repeat || s_value_depth) return NULL;
     value_hoisted_t *held = &c->hoist->value[v.h & (VALUE_HOISTS - 1u)];

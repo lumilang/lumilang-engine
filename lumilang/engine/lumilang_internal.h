@@ -552,6 +552,7 @@ typedef struct {
      * reads are worth recording. False for a sheet. */
     bool record;
     bool keyed;                    /* a screen's `each` item: its looks carry across a rebuild as the screen's do */
+    bool hoist_later;              /* a shapes pass makes `hoist` at its first due shape (shapes_hoist_take()) */
     /* px between connectors, inherited down the tree from the class that set
      * `route-gap`; 0 until one does, and a `route` then takes the design
      * default (lumilang-tools/packages/lumilangcheck/route.json). @req UI-37 */
@@ -573,8 +574,7 @@ typedef struct {
     /* The `shapes` group being built or updated: its named values and compiled expressions. @req UI-59 */
     const struct shapes_s *shapes;
     shapes_names_t group_names;   /* the names of `shapes`; context_group_set() writes both */
-    struct value_hoist *hoist;    /* a shapes group's repeat values, read once for its instances (value_read()); NULL: none;
-                                   * HOIST_LATER: its pass makes it at its first due shape */
+    struct value_hoist *hoist;    /* a shapes group's repeat values, read once for its instances (value_read()); NULL: none */
     /* `tick` for a binding's expression: the frame's clock inside a group, else 0. @req UI-59 */
     uint32_t tick;
 } ctx_t;
