@@ -702,7 +702,7 @@ static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int
 }
 
 /* A box's plain fill blended into the layer's own buffer as LVGL's fill task would, without the task; false: LVGL
- * must draw it (another format, a blend handler of its own, or a task still to land under it). `radius` rounds its corners. */
+ * must draw it (another format, a blend handler of its own, whole-pixel corners, or a task still to land under it). `radius` rounds its corners. */
 /* @cost O(tasks + w x h) per fill; tasks as rast_direct, w x h the box in the band */
 static bool box_fill_direct(lv_layer_t *layer, lv_color_t colour, lv_opa_t opacity, const lv_area_t *box, int32_t radius)
 {
@@ -715,6 +715,7 @@ static bool box_fill_direct(lv_layer_t *layer, lv_color_t colour, lv_opa_t opaci
     }
     if (!rast_direct(layer, &target) || target.cf != layer->color_format || lv_draw_sw_get_blend_handler(target.cf)) return false;   /* lv_draw_sw_blend()'s choice */
     if (target.cf != LV_COLOR_FORMAT_RGB565 && target.cf != LV_COLOR_FORMAT_RGB565_SWAPPED) return false;   /* lv_draw_sw_blend_color()'s two RGB565 arms */
+    if (radius > 0 && !lv_display_get_antialiasing(layer->display)) return false;   /* e-paper: LVGL's mask gives a corner whole pixels (patch 0009) */
     BOX_DRAWN_DEBUG(box, colour, opacity);
     if (radius > 0) radius = LV_MIN(radius, LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) >> 1);
     box_fill_rows(&target, box, radius, opacity);

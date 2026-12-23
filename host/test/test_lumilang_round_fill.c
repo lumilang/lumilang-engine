@@ -14,6 +14,7 @@ static uint16_t direct[HEIGHT][WIDTH], task[HEIGHT][WIDTH];
 static char document[16384];
 static long blends;
 static lv_color_format_t format;
+static bool antialiased = true;
 
 static void blend_as_lvgl(lv_draw_task_t *draw_task, const lv_draw_sw_blend_dsc_t *blend);
 static lv_draw_sw_custom_blend_handler_t handler = { .handler = blend_as_lvgl };
@@ -51,6 +52,7 @@ static void draw(uint16_t pixels[HEIGHT][WIDTH])
     lumilang_report_t report;
     world();
     lv_display_set_color_format(lv_display_get_default(), format);
+    lv_display_set_antialiasing(lv_display_get_default(), antialiased);
     rig_load(document, "{}", &report);
     for (int y = 0; y < HEIGHT; y++)
         for (int x = 0; x < WIDTH; x++) pixels[y][x] = rig_pixel(x, y);
@@ -130,4 +132,29 @@ static void corners_are_metered(void)
 #endif
 }
 
-RUN_ALL(rounded_boxes, over_a_scaled_box, corners_are_metered)
+/* Pixels of a rounded box's screen that hold neither its colour nor the page's. */
+static long blended_pixels(void)
+{
+    long blended = 0;
+    snprintf(document, sizeof document, "{\"lumilang\":1,\"id\":\"inks\",\"root\":{\"type\":\"box\",\"width\":\"fill\",\"height\":\"fill\",\"children\":["
+             "{\"type\":\"box\",\"width\":80,\"height\":28,\"at\":[50,50],\"style\":{\"background-color\":\"#D8B020\",\"border-radius\":400}}]}}");
+    draw(direct);
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++) blended += direct[y][x] != direct[0][0] && direct[y][x] != direct[HEIGHT / 2][WIDTH / 2];
+    return blended;
+}
+
+/* A display without antialiasing (e-paper in three inks) has no colour between a rounded box's and the page's. @req UI-96 */
+static void inks_stay_whole(void)
+{
+    format = LV_COLOR_FORMAT_RGB565;
+    long smooth = blended_pixels();
+    antialiased = false;
+    long whole = blended_pixels();
+    antialiased = true;
+    char counted[80];
+    snprintf(counted, sizeof counted, "%ld pixels blended with antialiasing, %ld without", smooth, whole);
+    check("a rounded box has whole pixels on a display without antialiasing", smooth > 0 && !whole, counted);
+}
+
+RUN_ALL(rounded_boxes, over_a_scaled_box, corners_are_metered, inks_stay_whole)

@@ -108,6 +108,10 @@ FAULTS = {
         {"type": "path", "style": WHITE, "d": "M0 0 10 0 10 6 0 6Z", "view": [0, 0, 10, 6], "width": "80%", "height": "60%", "hidden": "{!night}"}),
         {"type": "label", "text": "Friday", "class": ["{night ? 'paper' : 'ink'}text"]}) | {"classes": {"papertext": {"color": "#C03020"}, "inktext": {"color": "#30C060"}}},
         [{"night": 1}, {"night": 0}]),
+    "repeat-class-reads-late": (screen("repeat-class-reads-late", shapes({"type": "repeat", "count": 6, "children": [   # its own size reads the first instance's class before the reads are traced
+        {"type": "box", "at": ["{i * 16 + 10}", 50], "style": {"width": "9%", "height": "9%"}, "class": "{(i < 3 ? left : right) == 0 ? 'dry' : 'wet'}"}]}))
+        | {"classes": {"dry": {"background-color": "#C03020"}, "wet": {"background-color": "#30C060"}}},
+        [{"left": 1, "right": 1}, {"left": 1, "right": 0}, {"left": 0, "right": 0}, {"left": 0, "right": 1}]),
     "border-fades": (screen("border-fades", shapes({"type": "polygon", "style": WHITE, "points": ROOF}), *(
         {"type": "box", "width": "50%", "height": "60%", "at": [at, 50], "style": {"border-width": "2mm", "border-color": "#C03020", "border-radius": radius, "opacity": 0,
          "while": [{"state": "{on == 1}", "opacity": 100, "duration": 400}, {"state": "{on == 2}", "border-color": "#30C060", "opacity": 60, "duration": 200}]}}
