@@ -320,6 +320,9 @@ this and see what it looks like".
   and past the line a `while` loop on the root throbs the table under the
   sheet. Paper in hex, the same in both themes. Refused where the firmware
   has no shadows or patterns (`boards.json`).
+- `evening_lamp/` — a dark living room lit by pulling a pendant lamp: one key, `level`, places the lamp, picks every
+  surface's colour from a 26-step class ramp and raises the shadow a still life throws on the wall; a second light that
+  mixes with it, and a square composition of its own (`-square`).
 - `parking_gauge/` — as one machined dashboard instrument cropped by the
   panel: a needle turned by `rotate` on an eased binding over a scale that
   opens up through the last metre, nickel from conic ramps under `fill-pattern`
