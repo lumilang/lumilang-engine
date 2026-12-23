@@ -74,7 +74,7 @@ C={'sky':0,'hill':'#5fa9a4','hill2':'#2f7f80','pine':'#175a55','pine2':'#0f4542'
  'mead':'#a9bd45','mead2':'#6c9b3f','deep':'#0f3d36','deep2':'#17504a','shade':('#0c3c3a',62),'shaden':('#0a2433',50),
  'yel':'#f9b52e','yel2':'#de9320','red':'#e4502f','red2':'#b93a26','cut':'#fff0d2','ink':'#2b1a24','tyre':'#241c26','hub':'#ffe3ae','glass':('#bfeee6',55),
  'wall':'#ffd79b','wall2':'#f3a45c','floor':'#8c4430','wood':'#c26a3c','wood2':'#9a4c30','petrol':'#15606a','petrol2':'#0e4852','linen':'#fff2dc','linen2':'#efcfa6','quilt':'#1f8a86','quilt2':'#176d70',
- 'water':'#156fa0','water2':'#7fd0e8','grey':'#4c5c63','tank':'#1a2f3a','bat':'#33213a','gas':'#dfe3d8','gasl':'#a5bdb6','flame':'#e4502f','pv':'#1d2f63','pv2':'#ffcf4f','coffee':'#4a2415','cream':'#fff3dc','cloud':'#cfe4dd','cloud2':'#ffd9ae','hill3':'#4c9495','pinel':'#3c7f63','lakep':('#1b6a66',70),'star':'#fff3dc','yel3':'#ffd377','wall3':'#f6c27f','charge':'#5a3c66','gleam':('#cfe6ff',34),'seat':'#7c3328','locker':'#7a3b2c','bulb':'#fff6cf','amber':'#ffc23f','lamp':'#c9362a','lamp2':'#8f2320','beam':('#fff0b0',38),'wedge':'#ffc53a','wedge2':'#a8431f','curt':'#d9b98a','metal':'#d9e2df','line':'#fffbe8','hub2':'#f0c98a','pipe':'#3b5a68','awn':'#c9a982','red3':'#f06a43'}
+ 'water':'#156fa0','water2':'#7fd0e8','grey':'#4c5c63','tank':'#1a2f3a','bat':'#33213a','gas':'#dfe3d8','gasl':'#a5bdb6','flame':'#e4502f','pv':'#1d2f63','pv2':'#ffcf4f','coffee':'#4a2415','cream':'#fff3dc','cloud':'#cfe4dd','cloud2':'#ffd9ae','hill3':'#4c9495','pinel':'#3c7f63','lakep':('#1b6a66',70),'star':'#fff3dc','yel3':'#ffd377','wall3':'#f6c27f','charge':'#5a3c66','gleam':('#cfe6ff',34),'seat':'#7c3328','locker':'#7a3b2c','bulb':'#fff6cf','amber':'#ffc23f','amber_text':'#ffcf67','lamp':'#c9362a','lamp2':'#8f2320','beam':('#fff0b0',38),'wedge':'#ffc53a','wedge2':'#a8431f','curt':'#d9b98a','metal':'#d9e2df','line':'#fffbe8','hub2':'#f0c98a','pipe':'#3b5a68','awn':'#c9a982','red3':'#f06a43'}
 class G:
     def __init__(s): s.o=[]
     def a(s,n,hide=None,**m):
@@ -428,8 +428,8 @@ def document(L=EN):
         if c: cl[k]={'fill-color':c} if isinstance(c,str) else {'fill-color':c[0],'opacity':c[1]}
     for i in range(1,21): cl[f's{i}']={'fill-color':C['cream'],'opacity':i*5}
     for z,t_ in FACE.items():
-        for q in('cream','amber'): cl[q[0]+str(z)]={'font':t_,'color':C[q]}
-    cl['sky']={'background-color':'#125b78','gradient-to':'#ffe3b4','gradient-via':'#25809a','gradient-via-at':46,'gradient-direction':'to-bottom'}
+        for q in('cream','amber'): cl[q[0]+str(z)]={'font':t_,'color':C.get(q+'_text',C[q])}   # amber text a shade lighter: 4.5:1 on the dark tanks
+    cl['sky']={'background-color':'#125b78','gradient-to':'#ffe3b4','gradient-via':'#22768e','gradient-via-at':46,'gradient-direction':'to-bottom'}
     cl['touch']={'border-radius':'2mm','opacity':14,'while':[{'state':'pressed','background-color':C['cream']}]}
     cl['glint']={'background-color':C['glint']}
     cl['lake']={'background-color':'#6fd6cb','gradient-to':'#1f929a','gradient-direction':'to-bottom'}

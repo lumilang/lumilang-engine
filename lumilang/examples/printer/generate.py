@@ -392,7 +392,8 @@ def overview(c,t):
     dy="{(%s-clamp(layer*lh,4,54)*%s)/4.8}"%(g(yb),g(PX*COS/10))
     out+=[group(dim,'layer',{"z":z,"hh":"{layers*lh}"},hidden="{run==0}")]
     out+=[{"type":"label","text":"{layer}","width":44,"text-align":"end","at":{"x":pc(34,480),"y":dy},"style":{"font":"title","color":c['cream']},"hidden":"{run==0}"}]
-    out+=[lab(t['of']+" {layers}",67,yb+13,c['dim'],'label',60,'end',hidden="{run==0}")]
+    of=lab(t['of']+" {layers}",67,yb+13,c['dim'],'label',60,'end',hidden="{run==0}"); of["style"]["background-color"]=c['bed']   # the plate's grid stops under the words
+    out+=[of]
     tap=lambda id,x,y,w,h,on,**k:{"type":"box","id":id,"width":w,"height":h,"at":{"x":pc(x+w/2,480),"y":pc(y+h/2,480)},"on":on,"style":{"background-color":c['cream'],"background-opacity":0,"border-radius":7,"while":[{"state":"pressed","background-opacity":14,"duration":[0,200]}]},**k}
     out+=[tap('spool_touch',338,8,134,134,go(3)),tap('part_touch',95,180,376,165,go(4)),tap('layer_touch',9,180,86,165,go(2))]
     return stage,things,out
@@ -400,7 +401,7 @@ def cells(c,t):
     out=[]; Y=349
     for i,(n,v,s,go_) in enumerate(((t['nozzle'],"{round(nozzle)}°","{nozzle_set>0?'/ {nozzle_set}':'/ %s'}"%t['off'],1),(t['bed'],"{round(bedt)}°","{bed_set>0?'/ {bed_set}':'/ %s'}"%t['off'],1),(t['fan'],"{fan} %","",1),(t['height'],dec('height',2),"mm",2))):
         x=9+i*115.5
-        out.append({"type":"box","id":f"cell{i}","width":115,"height":58,"at":{"x":pc(x+57.5,480),"y":pc(Y+29,480)},"on":go(go_),"style":{"while":[{"state":"pressed","background-color":c['edge'],"duration":[0,120]}]},"children":[
+        out.append({"type":"box","id":f"cell{i}","width":115,"height":58,"at":{"x":pc(x+57.5,480),"y":pc(Y+29,480)},"on":go(go_),"style":{"background-color":c['bed'],"while":[{"state":"pressed","background-color":c['edge'],"duration":[0,120]}]},"children":[
           {"type":"label","text":n,"at":{"x":50,"y":26},"width":95,"style":{"font":"label","color":c['dim']}},
           {"type":"row","width":95,"at":{"x":50,"y":64},"gap":5,"align":"end","children":[{"type":"label","text":v,"style":{"font":"title","color":c['cream']},**({"reserve":"210°"} if i<2 else {"reserve":"-0,00" if COMMA[0] else "-0.00"} if i==3 else {})},*([{"type":"label","text":s,"style":{"font":"label","color":c['dim']}}] if s else [])]}]})
     return out

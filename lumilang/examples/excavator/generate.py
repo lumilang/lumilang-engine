@@ -315,14 +315,15 @@ def measures(scene, lang, square):
     middle_x = "{" + f"({teeth[0][1:-1]}+{f(axis)})/2" + "}"
     middle_y = "{" + f"({teeth[1][1:-1]}+{f(scene.y(0))})/2" + "}"
     label_w = "17%" if not square else "19%"
+    limit_at = {"x": "{" + f"min({limit[1:-1]},{f(100 - 9 * 100 / scene.width * 6)})" + "}", "y": round(scene.y(scene.view[2] + 1.05), 2)}
     depth_x = "{" + f"min({teeth[0][1:-1]},{90 if not square else 89})" + "}"   # the label stays on the glass at full reach
     return [
         # the load's limit: a dashed line standing at the reach where the rated load equals the load
         {"type": "repeat", "count": 22, "as": "q", "children": [
             {"type": "line", "class": "limit", "points": [
                 [limit, "{" + f"{f(top)}+q*{f(dash)}" + "}"], [limit, "{" + f"{f(top + dash / 2)}+q*{f(dash)}" + "}"]]}]},
-        {"type": "label", "class": "limit_text", "text": f"{words['limit']} {{fixed(min({RATED}/max(load_t,0.1),99),1)}} m",
-         "at": {"x": "{" + f"min({limit[1:-1]},{f(100 - 9 * 100 / scene.width * 6)})" + "}", "y": round(scene.y(scene.view[2] + 1.05), 2)}},
+        {"type": "box", "class": "measure_box", "at": limit_at, "width": label_w, "height": scene.tall(0.55)},
+        {"type": "label", "class": "limit_text", "text": f"{words['limit']} {{fixed(min({RATED}/max(load_t,0.1),99),1)}} m", "at": limit_at},
         # reach: from the slew axis to the teeth, along the floor
         {"type": "line", "class": "witness", "points": [scene.at(0, 0.0), [axis, floor]]},
         {"type": "line", "class": "witness", "points": [teeth, [teeth[0], floor]]},
@@ -524,7 +525,7 @@ CLASSES = {
     "cut": {"fill-color": CUT},
     "cut_wall": {"fill-color": "#2a2620"},
     "grid": {"stroke-color": "#4e5a66", "stroke-width": 1},
-    "grid_text": {"color": "#7f8a95", "font": "caption"},
+    "grid_text": {"color": "#b6bdc3", "font": "caption"},
     "shadow": {"background-color": "#000000", "opacity": 45, "border-radius": 512},
     "track": {"background-color": RUBBER, "border-radius": 512},
     "frame": {"background-color": STEEL, "border-radius": 6},
@@ -569,8 +570,8 @@ CLASSES = {
     "sign_mark": {"color": "#1a1a1a", "font": "label"},
     "ok_ring": {"background-opacity": 0, "border-width": 2, "border-color": "#8fc79a", "border-radius": 512},
     "ok_tick": {"stroke-color": "#8fc79a", "stroke-width": 2},
-    "status_word": {"color": INK, "font": "label"},
-    "status_hint": {"color": "#c9c3b8", "font": "caption"},
+    "status_word": {"color": "#f6f2ea", "font": "label"},
+    "status_hint": {"color": "#f4f2f0", "font": "caption"},
     "caption": {"color": DIM, "font": "caption"},
     "big": {"color": INK, "font": "numeral"},
     "big_bad": {"color": "#ff8a7c"},
@@ -598,7 +599,7 @@ def scene_group(scene, lang, square):
     back = {"type": "shapes", "id": "ground", "width": "100%", "height": "100%", "children": ground(scene, lang)}
     still = {"type": "shapes", "id": "machine", "width": "100%", "height": "100%", "children": machine(scene)}
     moving = {"type": "shapes", "id": "arm", "width": "100%", "height": "100%", "binding": binding,
-              "children": equipment(scene) + cab(scene) + measures(scene, lang, square) + grip_marks(scene)}
+              "children": equipment(scene) + cab(scene) + grip_marks(scene) + measures(scene, lang, square)}
     return [back, still, moving, *drags(scene)]
 
 
