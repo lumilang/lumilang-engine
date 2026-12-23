@@ -1,0 +1,3 @@
+# Renderer functions that loop and carry no @cost yet (tools/loopscan.py, CI-26). May only shrink:
+# annotate one and run `python3 tools/loopscan.py record`. A raise is a line ending `# <reason>`,
+# approved in its PR's review.

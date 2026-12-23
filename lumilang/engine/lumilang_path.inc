@@ -10,7 +10,8 @@
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
 #define PATH_DEPTH_MAX 5              /* a curve is halved at most five times: 32 pieces */
 #define PATH_CORNERS 4                /* a turned path's line: its box's corners, which the polygon's turn places */
-_Static_assert((LUMILANG_PATH_COMMANDS_MAX + 1) << PATH_DEPTH_MAX < RAST_LIST_END, "an edge's place in its path fits rast_edge_t's next");
+enum { PATH_EDGE_PLACES = (LUMILANG_PATH_COMMANDS_MAX + 1) << PATH_DEPTH_MAX };   /* the places a path's edges can take */
+_Static_assert(RAST_LIST_END > PATH_EDGE_PLACES, "an edge's place in its path fits rast_edge_t's next");   /* `>`: lizard reads an assertion's `<` as a template and loses every function after it */
 
 enum { PATH_MOVE, PATH_LINE, PATH_CUBIC, PATH_CLOSE };
 static const char PATH_LETTERS[] = "MLCZ";             /* by command: the letter `d` writes it with */

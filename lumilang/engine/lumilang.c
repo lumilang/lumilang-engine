@@ -821,7 +821,7 @@ static void reason_screen(lumilang_err_t refused, lumilang_err_t restore)
     ground_say(lumilang_text_scratch);
 }
 
-/* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; as tree_eased and tree_turns_eased */
+/* @cost O(trees x hosts x frames + trees x hosts x ptx x instr + trees x hosts x texts + trees x nodes x shapes x pts x instr + nodes x areas x areas) per frame; as tree_eased and tree_turns_eased */
 static void ease_exec_cb(void *var, int32_t p)
 {
     if (!LUMILANG_EASE) return;   /* the part is left out */

@@ -570,7 +570,7 @@ LUMIV_INLINE uint16_t tree_hider(const lv_area_t *clip)
 /* Among record `at`, its siblings after it and what they hold, the group drawn last with a shape that hides all of `clip`
  * (shapes_hiding()), its record into `*hider` and the shape's place into s_tree_hiding: as tree_hider_walk(), reached whole through
  * records that draw nothing over it, here down the tree. */
-/* @cost O(nodes x tracks + shapes) per call; nodes = the records holding `clip`, as tree_keeps_hider, tree_hider_faded and shapes_hiding */
+/* @cost O(nodes x depth x tracks + shapes) per call; nodes = the records holding `clip`, as tree_keeps_hider, tree_hider_faded and shapes_hiding */
 static void tree_shape_hider_in(uint16_t at, const lv_area_t *clip, uint16_t *hider)
 {
     for (; at != TREE_NONE; at = s_tree.n[at].next) {
