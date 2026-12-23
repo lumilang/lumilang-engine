@@ -31,6 +31,7 @@ TESTS = [
     ("python3 lumilang/test_theme.py", 23),
     ("python3 lumilang/test_shadow.py", 22),
     ("python3 lumilang/examples/garden/test_garden.py", 21),
+    ("python3 lumilang/examples/test_keys_read.py", 21),
     ("python3 lumilang/test_paint_alloc.py", 21),
     ("python3 lumilang/test_scroll_elastic.py", 21),
     ("python3 lumilang/test_epaper_off.py", 20),

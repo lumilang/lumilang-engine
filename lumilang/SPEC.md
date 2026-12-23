@@ -659,6 +659,11 @@ sit where LVGL's `lv_scale` put them, and the device no longer links
 `line.needle` node (below) composed beside it, sharing the scale's own box
 centre, the same primitive every other hand in the format uses. @req UI-31
 
+The panel reads none of `scale`, `ticks` and `needle`: a sender writes them out
+as `std` instances before it sends the document, as it inlines a `use`
+(`lumilanglib resolve`). Sent as written, a `scale` is an unknown type's
+placeholder, `ticks` and `needle` draw nothing, and the render report counts each.
+
 | property | means |
 |---|---|
 | `scale-mode` | `round-inner`, `round-outer` (a dial), or `horizontal-top`, `horizontal-bottom`, `vertical-left`, `vertical-right` (a graduated bar). Default `round-inner`. |
@@ -979,12 +984,9 @@ convention).
 
 `value` is the same binding shape arc's/bar's own `value` already is
 (a number, or a `$` reference with its `min` and `max`); a bound needle **sweeps
-continuously** between values, reusing §9's UI-28 animation bridge
-byte-for-byte (retarget, never a second concurrent sweep on the same
-line). A `line` states `points`, `needle` or `ticks` — never more than
-one; `lumilangcheck` warns rather than refuses if a document states more,
-naming which one wins (build()'s own dispatch order: `points`, then
-`needle`, then `ticks`).
+continuously** between values (retarget, never a second concurrent sweep on the
+same line). A `line` states `points`, `needle` or `ticks` — never more than
+one; `lumilangcheck` refuses a document that states more.
 
 ### A dial is a ring of computed segments
 
