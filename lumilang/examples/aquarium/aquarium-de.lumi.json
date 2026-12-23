@@ -1,0 +1,1801 @@
+{
+  "lumilang": 1,
+  "id": "aquarium",
+  "classes": {
+    "blade": { "fill-color": "#2f9a4a" },
+    "blade_lit": { "fill-color": "#9ade58" },
+    "leaf_near": { "fill-color": "#083f35" },
+    "fish": { "fill-color": "#ff5633" },
+    "fish_lit": { "fill-color": "#ffc27a" },
+    "ink": { "fill-color": "#f3ffe2" },
+    "rock": { "fill-color": "#28564f" },
+    "rock_lit": { "fill-color": "#8bb49c" },
+    "off": { "fill-color": "#5b7f74" },
+    "slot": { "background-color": "#062a25" },
+    "cap": { "background-color": "#fff0cf", "border-radius": 4 },
+    "flake": { "background-color": "#ffd08a", "border-radius": 1 },
+    "eye": { "background-color": "#0a1614", "border-radius": 2 },
+    "acid": { "background-color": "#f2d24a", "border-radius": 12 },
+    "good": { "background-color": "#8fdc4e", "border-radius": 12 },
+    "base": { "background-color": "#3a9bd8", "border-radius": 12 },
+    "mute": { "background-color": "#5b7f74", "border-radius": 12 },
+    "n0": { "fill-color": "#0d2f52", "opacity": 56 },
+    "b0": { "fill-color": "#a8805a" },
+    "n1": { "fill-color": "#0e3052", "opacity": 55 },
+    "b1": { "fill-color": "#aa825c" },
+    "n2": { "fill-color": "#103051", "opacity": 54 },
+    "b2": { "fill-color": "#ac855d" },
+    "n3": { "fill-color": "#113151", "opacity": 53 },
+    "b3": { "fill-color": "#af875f" },
+    "n4": { "fill-color": "#123250", "opacity": 52 },
+    "b4": { "fill-color": "#b18961" },
+    "n5": { "fill-color": "#143350", "opacity": 51 },
+    "b5": { "fill-color": "#b38c63" },
+    "n6": { "fill-color": "#16344f", "opacity": 50 },
+    "b6": { "fill-color": "#b58e64" },
+    "n7": { "fill-color": "#17354f", "opacity": 49 },
+    "b7": { "fill-color": "#b79066" },
+    "n8": { "fill-color": "#19354e", "opacity": 48 },
+    "b8": { "fill-color": "#b99268" },
+    "n9": { "fill-color": "#1b364e", "opacity": 47 },
+    "b9": { "fill-color": "#bc956a" },
+    "n10": { "fill-color": "#1c374d", "opacity": 46 },
+    "b10": { "fill-color": "#be976c" },
+    "n11": { "fill-color": "#1e384d", "opacity": 45 },
+    "b11": { "fill-color": "#c0996d" },
+    "n12": { "fill-color": "#20394c", "opacity": 44 },
+    "b12": { "fill-color": "#c29c6f" },
+    "n13": { "fill-color": "#223b4c", "opacity": 43 },
+    "b13": { "fill-color": "#c49e71" },
+    "n14": { "fill-color": "#253c4b", "opacity": 42 },
+    "b14": { "fill-color": "#c6a072" },
+    "n15": { "fill-color": "#273d4a", "opacity": 41 },
+    "b15": { "fill-color": "#c9a274" },
+    "n16": { "fill-color": "#293e4a", "opacity": 40 },
+    "b16": { "fill-color": "#cba576" },
+    "n17": { "fill-color": "#2c4049", "opacity": 39 },
+    "b17": { "fill-color": "#cda778" },
+    "n18": { "fill-color": "#2e4148", "opacity": 38 },
+    "b18": { "fill-color": "#cfa97a" },
+    "n19": { "fill-color": "#314347", "opacity": 37 },
+    "b19": { "fill-color": "#d1ac7b" },
+    "n20": { "fill-color": "#344446", "opacity": 36 },
+    "b20": { "fill-color": "#d4ae7d" },
+    "n21": { "fill-color": "#374645", "opacity": 36 },
+    "b21": { "fill-color": "#d6b07f" },
+    "n22": { "fill-color": "#3a4844", "opacity": 35 },
+    "b22": { "fill-color": "#d8b380" },
+    "n23": { "fill-color": "#3e4943", "opacity": 34 },
+    "b23": { "fill-color": "#dab582" },
+    "n24": { "fill-color": "#424b42", "opacity": 33 },
+    "b24": { "fill-color": "#dcb784" },
+    "n25": { "fill-color": "#454e41", "opacity": 32 },
+    "b25": { "fill-color": "#deba86" },
+    "n26": { "fill-color": "#4a5040", "opacity": 31 },
+    "b26": { "fill-color": "#e1bc88" },
+    "n27": { "fill-color": "#4e523f", "opacity": 30 },
+    "b27": { "fill-color": "#e3be89" },
+    "n28": { "fill-color": "#53553d", "opacity": 29 },
+    "b28": { "fill-color": "#e5c08b" },
+    "n29": { "fill-color": "#58573c", "opacity": 28 },
+    "b29": { "fill-color": "#e7c38d" },
+    "n30": { "fill-color": "#5d5a3a", "opacity": 27 },
+    "b30": { "fill-color": "#e9c58e" },
+    "n31": { "fill-color": "#635e38", "opacity": 26 },
+    "b31": { "fill-color": "#ebc790" },
+    "n32": { "fill-color": "#696137", "opacity": 25 },
+    "b32": { "fill-color": "#eeca92" },
+    "n33": { "fill-color": "#706535", "opacity": 24 },
+    "b33": { "fill-color": "#f0cc94" },
+    "n34": { "fill-color": "#776932", "opacity": 23 },
+    "b34": { "fill-color": "#f2ce96" },
+    "n35": { "fill-color": "#7f6d30", "opacity": 22 },
+    "b35": { "fill-color": "#f4d097" },
+    "n36": { "fill-color": "#88722d", "opacity": 21 },
+    "b36": { "fill-color": "#f6d399" },
+    "n37": { "fill-color": "#92772b", "opacity": 20 },
+    "b37": { "fill-color": "#f8d59b" },
+    "n38": { "fill-color": "#9c7d27", "opacity": 19 },
+    "b38": { "fill-color": "#fbd79c" },
+    "n39": { "fill-color": "#a88324", "opacity": 18 },
+    "b39": { "fill-color": "#fdda9e" },
+    "n40": { "fill-color": "#b58a20", "opacity": 17 },
+    "b40": { "fill-color": "#ffdca0" },
+    "n41": { "fill-color": "#b58a20", "opacity": 17 },
+    "b41": { "fill-color": "#ffdda1" },
+    "n42": { "fill-color": "#b58a21", "opacity": 16 },
+    "b42": { "fill-color": "#ffdda3" },
+    "n43": { "fill-color": "#b58b21", "opacity": 16 },
+    "b43": { "fill-color": "#ffdea4" },
+    "n44": { "fill-color": "#b58b21", "opacity": 16 },
+    "b44": { "fill-color": "#ffdea5" },
+    "n45": { "fill-color": "#b58b22", "opacity": 16 },
+    "b45": { "fill-color": "#ffdfa6" },
+    "n46": { "fill-color": "#b58c22", "opacity": 15 },
+    "b46": { "fill-color": "#ffe0a8" },
+    "n47": { "fill-color": "#b58c22", "opacity": 15 },
+    "b47": { "fill-color": "#ffe0a9" },
+    "n48": { "fill-color": "#b58c23", "opacity": 15 },
+    "b48": { "fill-color": "#ffe1aa" },
+    "n49": { "fill-color": "#b58d23", "opacity": 14 },
+    "b49": { "fill-color": "#ffe2ac" },
+    "n50": { "fill-color": "#b68d24", "opacity": 14 },
+    "b50": { "fill-color": "#ffe2ad" },
+    "n51": { "fill-color": "#b68d24", "opacity": 14 },
+    "b51": { "fill-color": "#ffe3ae" },
+    "n52": { "fill-color": "#b68e25", "opacity": 13 },
+    "b52": { "fill-color": "#ffe3af" },
+    "n53": { "fill-color": "#b68e25", "opacity": 13 },
+    "b53": { "fill-color": "#ffe4b1" },
+    "n54": { "fill-color": "#b68e26", "opacity": 13 },
+    "b54": { "fill-color": "#ffe5b2" },
+    "n55": { "fill-color": "#b68f26", "opacity": 12 },
+    "b55": { "fill-color": "#ffe5b3" },
+    "n56": { "fill-color": "#b68f27", "opacity": 12 },
+    "b56": { "fill-color": "#ffe6b4" },
+    "n57": { "fill-color": "#b69027", "opacity": 12 },
+    "b57": { "fill-color": "#ffe7b6" },
+    "n58": { "fill-color": "#b69028", "opacity": 12 },
+    "b58": { "fill-color": "#ffe7b7" },
+    "n59": { "fill-color": "#b69129", "opacity": 11 },
+    "b59": { "fill-color": "#ffe8b8" },
+    "n60": { "fill-color": "#b69129", "opacity": 11 },
+    "b60": { "fill-color": "#ffe8ba" },
+    "n61": { "fill-color": "#b6922a", "opacity": 11 },
+    "b61": { "fill-color": "#ffe9bb" },
+    "n62": { "fill-color": "#b7932b", "opacity": 10 },
+    "b62": { "fill-color": "#ffeabc" },
+    "n63": { "fill-color": "#b7932c", "opacity": 10 },
+    "b63": { "fill-color": "#ffeabd" },
+    "n64": { "fill-color": "#b7942d", "opacity": 10 },
+    "b64": { "fill-color": "#ffebbf" },
+    "n65": { "fill-color": "#b7952d", "opacity": 10 },
+    "b65": { "fill-color": "#ffecc0" },
+    "n66": { "fill-color": "#b7962e", "opacity": 9 },
+    "b66": { "fill-color": "#ffecc1" },
+    "n67": { "fill-color": "#b79630", "opacity": 9 },
+    "b67": { "fill-color": "#ffedc3" },
+    "n68": { "fill-color": "#b79731", "opacity": 9 },
+    "b68": { "fill-color": "#ffedc4" },
+    "n69": { "fill-color": "#b89832", "opacity": 8 },
+    "b69": { "fill-color": "#ffeec5" },
+    "n70": { "fill-color": "#b89933", "opacity": 8 },
+    "b70": { "fill-color": "#ffefc6" },
+    "n71": { "fill-color": "#b89a35", "opacity": 8 },
+    "b71": { "fill-color": "#ffefc8" },
+    "n72": { "fill-color": "#b89c36", "opacity": 7 },
+    "b72": { "fill-color": "#fff0c9" },
+    "n73": { "fill-color": "#b99d38", "opacity": 7 },
+    "b73": { "fill-color": "#fff0ca" },
+    "n74": { "fill-color": "#b99e3a", "opacity": 7 },
+    "b74": { "fill-color": "#fff1cc" },
+    "n75": { "fill-color": "#b9a03c", "opacity": 6 },
+    "b75": { "fill-color": "#fff2cd" },
+    "n76": { "fill-color": "#b9a23e", "opacity": 6 },
+    "b76": { "fill-color": "#fff2ce" },
+    "n77": { "fill-color": "#baa440", "opacity": 6 },
+    "b77": { "fill-color": "#fff3cf" },
+    "n78": { "fill-color": "#baa643", "opacity": 6 },
+    "b78": { "fill-color": "#fff4d1" },
+    "n79": { "fill-color": "#bba846", "opacity": 5 },
+    "b79": { "fill-color": "#fff4d2" },
+    "n80": { "fill-color": "#bbab49", "opacity": 5 },
+    "b80": { "fill-color": "#fff5d3" },
+    "n81": { "fill-color": "#bcae4d", "opacity": 5 },
+    "b81": { "fill-color": "#fff5d4" },
+    "n82": { "fill-color": "#bcb151", "opacity": 4 },
+    "b82": { "fill-color": "#fff6d6" },
+    "n83": { "fill-color": "#bdb556", "opacity": 4 },
+    "b83": { "fill-color": "#fff7d7" },
+    "n84": { "fill-color": "#beb95b", "opacity": 4 },
+    "b84": { "fill-color": "#fff7d8" },
+    "n85": { "fill-color": "#bfbe62", "opacity": 4 },
+    "b85": { "fill-color": "#fff8da" },
+    "n86": { "fill-color": "#c0c56a", "opacity": 3 },
+    "b86": { "fill-color": "#fff9db" },
+    "n87": { "fill-color": "#c1cc73", "opacity": 3 },
+    "b87": { "fill-color": "#fff9dc" },
+    "n88": { "fill-color": "#c3d57f", "opacity": 3 },
+    "b88": { "fill-color": "#fffadd" },
+    "n89": { "fill-color": "#c5e18d", "opacity": 2 },
+    "b89": { "fill-color": "#fffadf" },
+    "n90": { "fill-color": "#c8f0a0", "opacity": 2 },
+    "b90": { "fill-color": "#fffbe0" },
+    "n91": { "fill-color": "#c7dc8a", "opacity": 2 },
+    "b91": { "fill-color": "#fffade" },
+    "n92": { "fill-color": "#c7ce7a", "opacity": 3 },
+    "b92": { "fill-color": "#fff9dc" },
+    "n93": { "fill-color": "#c6c36d", "opacity": 3 },
+    "b93": { "fill-color": "#fff7da" },
+    "n94": { "fill-color": "#c6ba64", "opacity": 3 },
+    "b94": { "fill-color": "#fff6d8" },
+    "n95": { "fill-color": "#c6b35c", "opacity": 4 },
+    "b95": { "fill-color": "#fff5d6" },
+    "n96": { "fill-color": "#c6ad55", "opacity": 4 },
+    "b96": { "fill-color": "#fff4d4" },
+    "n97": { "fill-color": "#c6a84f", "opacity": 5 },
+    "b97": { "fill-color": "#fff3d1" },
+    "n98": { "fill-color": "#c5a44b", "opacity": 5 },
+    "b98": { "fill-color": "#fff1cf" },
+    "n99": { "fill-color": "#c5a047", "opacity": 5 },
+    "b99": { "fill-color": "#fff0cd" },
+    "n100": { "fill-color": "#c59d43", "opacity": 6 },
+    "b100": { "fill-color": "#ffefcb" },
+    "n101": { "fill-color": "#c59a40", "opacity": 6 },
+    "b101": { "fill-color": "#ffeec9" },
+    "n102": { "fill-color": "#c5983d", "opacity": 6 },
+    "b102": { "fill-color": "#ffedc7" },
+    "n103": { "fill-color": "#c5963b", "opacity": 7 },
+    "b103": { "fill-color": "#ffebc5" },
+    "n104": { "fill-color": "#c59439", "opacity": 7 },
+    "b104": { "fill-color": "#ffeac3" },
+    "n105": { "fill-color": "#c59237", "opacity": 7 },
+    "b105": { "fill-color": "#ffe9c1" },
+    "n106": { "fill-color": "#c59035", "opacity": 8 },
+    "b106": { "fill-color": "#ffe8bf" },
+    "n107": { "fill-color": "#c58f33", "opacity": 8 },
+    "b107": { "fill-color": "#ffe7bd" },
+    "n108": { "fill-color": "#c58e32", "opacity": 8 },
+    "b108": { "fill-color": "#ffe5bb" },
+    "n109": { "fill-color": "#c58c30", "opacity": 9 },
+    "b109": { "fill-color": "#ffe4b8" },
+    "n110": { "fill-color": "#c58b2f", "opacity": 9 },
+    "b110": { "fill-color": "#ffe3b6" },
+    "n111": { "fill-color": "#c48a2e", "opacity": 10 },
+    "b111": { "fill-color": "#ffe2b4" },
+    "n112": { "fill-color": "#c4892d", "opacity": 10 },
+    "b112": { "fill-color": "#ffe1b2" },
+    "n113": { "fill-color": "#c4882c", "opacity": 10 },
+    "b113": { "fill-color": "#ffdfb0" },
+    "n114": { "fill-color": "#c4872b", "opacity": 11 },
+    "b114": { "fill-color": "#ffdeae" },
+    "n115": { "fill-color": "#c4872a", "opacity": 11 },
+    "b115": { "fill-color": "#ffddac" },
+    "n116": { "fill-color": "#c48629", "opacity": 11 },
+    "b116": { "fill-color": "#ffdcaa" },
+    "n117": { "fill-color": "#c48528", "opacity": 12 },
+    "b117": { "fill-color": "#ffdba8" },
+    "n118": { "fill-color": "#c48427", "opacity": 12 },
+    "b118": { "fill-color": "#ffd9a6" },
+    "n119": { "fill-color": "#c48427", "opacity": 12 },
+    "b119": { "fill-color": "#ffd8a4" },
+    "n120": { "fill-color": "#c48326", "opacity": 13 },
+    "b120": { "fill-color": "#ffd7a2" },
+    "n121": { "fill-color": "#c48326", "opacity": 13 },
+    "b121": { "fill-color": "#ffd6a0" },
+    "n122": { "fill-color": "#c48225", "opacity": 14 },
+    "b122": { "fill-color": "#ffd59d" },
+    "n123": { "fill-color": "#c48224", "opacity": 14 },
+    "b123": { "fill-color": "#ffd39b" },
+    "n124": { "fill-color": "#c48124", "opacity": 14 },
+    "b124": { "fill-color": "#ffd299" },
+    "n125": { "fill-color": "#c48123", "opacity": 15 },
+    "b125": { "fill-color": "#ffd197" },
+    "n126": { "fill-color": "#c48023", "opacity": 15 },
+    "b126": { "fill-color": "#ffd095" },
+    "n127": { "fill-color": "#c48022", "opacity": 15 },
+    "b127": { "fill-color": "#ffcf93" },
+    "n128": { "fill-color": "#c48022", "opacity": 16 },
+    "b128": { "fill-color": "#ffcd91" },
+    "n129": { "fill-color": "#c47f22", "opacity": 16 },
+    "b129": { "fill-color": "#ffcc8f" },
+    "n130": { "fill-color": "#c47f21", "opacity": 16 },
+    "b130": { "fill-color": "#ffcb8d" },
+    "n131": { "fill-color": "#c47e21", "opacity": 17 },
+    "b131": { "fill-color": "#ffca8b" },
+    "n132": { "fill-color": "#c47e20", "opacity": 17 },
+    "b132": { "fill-color": "#ffc989" },
+    "n133": { "fill-color": "#c47e20", "opacity": 17 },
+    "b133": { "fill-color": "#ffc787" },
+    "n134": { "fill-color": "#c47e20", "opacity": 18 },
+    "b134": { "fill-color": "#ffc684" },
+    "n135": { "fill-color": "#c47d1f", "opacity": 18 },
+    "b135": { "fill-color": "#ffc582" },
+    "n136": { "fill-color": "#c47d1f", "opacity": 19 },
+    "b136": { "fill-color": "#ffc480" },
+    "n137": { "fill-color": "#c47d1f", "opacity": 19 },
+    "b137": { "fill-color": "#ffc37e" },
+    "n138": { "fill-color": "#c47c1f", "opacity": 19 },
+    "b138": { "fill-color": "#ffc17c" },
+    "n139": { "fill-color": "#c47c1e", "opacity": 20 },
+    "b139": { "fill-color": "#ffc07a" },
+    "n140": { "fill-color": "#c47c1e", "opacity": 20 },
+    "b140": { "fill-color": "#ffbf78" },
+    "n141": { "fill-color": "#bb7822", "opacity": 21 },
+    "b141": { "fill-color": "#febd77" },
+    "n142": { "fill-color": "#b27425", "opacity": 21 },
+    "b142": { "fill-color": "#fdbc77" },
+    "n143": { "fill-color": "#aa7029", "opacity": 22 },
+    "b143": { "fill-color": "#fdba76" },
+    "n144": { "fill-color": "#a26c2c", "opacity": 23 },
+    "b144": { "fill-color": "#fcb975" },
+    "n145": { "fill-color": "#9a692f", "opacity": 23 },
+    "b145": { "fill-color": "#fbb774" },
+    "n146": { "fill-color": "#936632", "opacity": 24 },
+    "b146": { "fill-color": "#fab674" },
+    "n147": { "fill-color": "#8d6334", "opacity": 25 },
+    "b147": { "fill-color": "#fab473" },
+    "n148": { "fill-color": "#876037", "opacity": 25 },
+    "b148": { "fill-color": "#f9b272" },
+    "n149": { "fill-color": "#815d39", "opacity": 26 },
+    "b149": { "fill-color": "#f8b172" },
+    "n150": { "fill-color": "#7b5b3c", "opacity": 26 },
+    "b150": { "fill-color": "#f7af71" },
+    "n151": { "fill-color": "#76583e", "opacity": 27 },
+    "b151": { "fill-color": "#f6ae70" },
+    "n152": { "fill-color": "#715640", "opacity": 28 },
+    "b152": { "fill-color": "#f6ac70" },
+    "n153": { "fill-color": "#6c5442", "opacity": 28 },
+    "b153": { "fill-color": "#f5ab6f" },
+    "n154": { "fill-color": "#675144", "opacity": 29 },
+    "b154": { "fill-color": "#f4a96e" },
+    "n155": { "fill-color": "#634f45", "opacity": 30 },
+    "b155": { "fill-color": "#f3a76e" },
+    "n156": { "fill-color": "#5e4d47", "opacity": 30 },
+    "b156": { "fill-color": "#f3a66d" },
+    "n157": { "fill-color": "#5a4c49", "opacity": 31 },
+    "b157": { "fill-color": "#f2a46c" },
+    "n158": { "fill-color": "#564a4a", "opacity": 32 },
+    "b158": { "fill-color": "#f1a36b" },
+    "n159": { "fill-color": "#53484c", "opacity": 32 },
+    "b159": { "fill-color": "#f0a16b" },
+    "n160": { "fill-color": "#4f464d", "opacity": 33 },
+    "b160": { "fill-color": "#f0a06a" },
+    "n161": { "fill-color": "#4b454f", "opacity": 34 },
+    "b161": { "fill-color": "#ef9e69" },
+    "n162": { "fill-color": "#484350", "opacity": 34 },
+    "b162": { "fill-color": "#ee9c69" },
+    "n163": { "fill-color": "#454251", "opacity": 35 },
+    "b163": { "fill-color": "#ed9b68" },
+    "n164": { "fill-color": "#424053", "opacity": 36 },
+    "b164": { "fill-color": "#ec9967" },
+    "n165": { "fill-color": "#3f3f54", "opacity": 36 },
+    "b165": { "fill-color": "#ec9866" },
+    "n166": { "fill-color": "#3c3e55", "opacity": 37 },
+    "b166": { "fill-color": "#eb9666" },
+    "n167": { "fill-color": "#393c56", "opacity": 38 },
+    "b167": { "fill-color": "#ea9465" },
+    "n168": { "fill-color": "#363b57", "opacity": 38 },
+    "b168": { "fill-color": "#e99364" },
+    "n169": { "fill-color": "#343a58", "opacity": 39 },
+    "b169": { "fill-color": "#e99164" },
+    "n170": { "fill-color": "#313959", "opacity": 40 },
+    "b170": { "fill-color": "#e89063" },
+    "n171": { "fill-color": "#2f385a", "opacity": 40 },
+    "b171": { "fill-color": "#e78e62" },
+    "n172": { "fill-color": "#2c375b", "opacity": 41 },
+    "b172": { "fill-color": "#e68d62" },
+    "n173": { "fill-color": "#2a365c", "opacity": 41 },
+    "b173": { "fill-color": "#e58b61" },
+    "n174": { "fill-color": "#28345d", "opacity": 42 },
+    "b174": { "fill-color": "#e58960" },
+    "n175": { "fill-color": "#26345e", "opacity": 43 },
+    "b175": { "fill-color": "#e48860" },
+    "n176": { "fill-color": "#24335f", "opacity": 43 },
+    "b176": { "fill-color": "#e3865f" },
+    "n177": { "fill-color": "#223260", "opacity": 44 },
+    "b177": { "fill-color": "#e2855e" },
+    "n178": { "fill-color": "#203160", "opacity": 45 },
+    "b178": { "fill-color": "#e2835d" },
+    "n179": { "fill-color": "#1e3061", "opacity": 45 },
+    "b179": { "fill-color": "#e1825d" },
+    "n180": { "fill-color": "#1c2f62", "opacity": 46 },
+    "b180": { "fill-color": "#e0805c" },
+    "n181": { "fill-color": "#1b2e60", "opacity": 46 },
+    "b181": { "fill-color": "#df8361" },
+    "n182": { "fill-color": "#1a2d5e", "opacity": 47 },
+    "b182": { "fill-color": "#dd8567" },
+    "n183": { "fill-color": "#192c5d", "opacity": 47 },
+    "b183": { "fill-color": "#dc886c" },
+    "n184": { "fill-color": "#182b5b", "opacity": 48 },
+    "b184": { "fill-color": "#da8b72" },
+    "n185": { "fill-color": "#172a59", "opacity": 48 },
+    "b185": { "fill-color": "#d98e77" },
+    "n186": { "fill-color": "#162958", "opacity": 49 },
+    "b186": { "fill-color": "#d7907d" },
+    "n187": { "fill-color": "#152856", "opacity": 49 },
+    "b187": { "fill-color": "#d69382" },
+    "n188": { "fill-color": "#142854", "opacity": 50 },
+    "b188": { "fill-color": "#d49687" },
+    "n189": { "fill-color": "#132753", "opacity": 50 },
+    "b189": { "fill-color": "#d3998d" },
+    "n190": { "fill-color": "#132651", "opacity": 51 },
+    "b190": { "fill-color": "#d19b92" },
+    "n191": { "fill-color": "#122550", "opacity": 51 },
+    "b191": { "fill-color": "#d09e98" },
+    "n192": { "fill-color": "#11244e", "opacity": 52 },
+    "b192": { "fill-color": "#cea19d" },
+    "n193": { "fill-color": "#10244d", "opacity": 52 },
+    "b193": { "fill-color": "#cda4a3" },
+    "n194": { "fill-color": "#0f234c", "opacity": 53 },
+    "b194": { "fill-color": "#cba6a8" },
+    "n195": { "fill-color": "#0e224a", "opacity": 53 },
+    "b195": { "fill-color": "#caa9ae" },
+    "n196": { "fill-color": "#0e2149", "opacity": 53 },
+    "b196": { "fill-color": "#c9acb3" },
+    "n197": { "fill-color": "#0d2148", "opacity": 54 },
+    "b197": { "fill-color": "#c7aeb8" },
+    "n198": { "fill-color": "#0c2046", "opacity": 54 },
+    "b198": { "fill-color": "#c6b1be" },
+    "n199": { "fill-color": "#0b1f45", "opacity": 55 },
+    "b199": { "fill-color": "#c4b4c3" },
+    "n200": { "fill-color": "#0b1e44", "opacity": 55 },
+    "b200": { "fill-color": "#c3b7c9" },
+    "n201": { "fill-color": "#0a1e42", "opacity": 56 },
+    "b201": { "fill-color": "#c1b9ce" },
+    "n202": { "fill-color": "#091d41", "opacity": 56 },
+    "b202": { "fill-color": "#c0bcd4" },
+    "n203": { "fill-color": "#091c40", "opacity": 57 },
+    "b203": { "fill-color": "#bebfd9" },
+    "n204": { "fill-color": "#081c3f", "opacity": 57 },
+    "b204": { "fill-color": "#bdc2de" },
+    "n205": { "fill-color": "#071b3e", "opacity": 58 },
+    "b205": { "fill-color": "#bbc4e4" },
+    "n206": { "fill-color": "#071a3c", "opacity": 58 },
+    "b206": { "fill-color": "#bac7e9" },
+    "n207": { "fill-color": "#061a3b", "opacity": 59 },
+    "b207": { "fill-color": "#b8caef" },
+    "n208": { "fill-color": "#05193a", "opacity": 59 },
+    "b208": { "fill-color": "#b7cdf4" },
+    "n209": { "fill-color": "#051939", "opacity": 60 },
+    "b209": { "fill-color": "#b5cffa" },
+    "n210": { "fill-color": "#041838", "opacity": 60 },
+    "b210": { "fill-color": "#b4d2ff" },
+    "o9": { "opacity": 9 },
+    "o10": { "opacity": 10 },
+    "o11": { "opacity": 11 },
+    "o12": { "opacity": 12 },
+    "o13": { "opacity": 13 },
+    "o14": { "opacity": 14 },
+    "o15": { "opacity": 15 },
+    "o16": { "opacity": 16 },
+    "o17": { "opacity": 17 },
+    "o18": { "opacity": 18 },
+    "say": { "color": "#f3ffe2", "font": "body" }
+  },
+  "components": {
+    "figure": {
+      "params": { "v": null, "dot": 0, "least": 0 },
+      "root": {
+        "type": "shapes",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M28.2 0.8C47.5 0.8 51.2-18.5 51.2-35.1C51.2-51.2 47.6-70.7 27.9-70.7C7.7-70.7 4.8-50.4 4.8-35.1C4.8-19.4 7.9 0.8 28.2 0.8ZM28.2-8.6C17.3-8.6 14.8-21 14.8-34.8C14.8-49.2 17.3-61.3 27.9-61.3C38.2-61.3 41.3-50 41.3-34.7C41.3-20.1 38.2-8.6 28.2-8.6Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=0}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M28.4 0L38.3 0L38.3-69.7L28.4-69.7L28.4-64.8C28.4-60.3 26.2-58.7 22-58.7L10.4-58.7L10.4-50.9L31.4-50.9L28.4-55.8Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=1}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M4.6-7.8L4.6 0L51.6 0L51.6-9.1L15-9.1L12.4-5.4C31.2-15.5 48.8-30.5 48.8-48.9C48.8-61.9 40.1-70.4 27.5-70.4C12.5-70.4 4.3-58.7 4.3-45.8L13.9-45.1C14.1-53.8 18.1-60.9 27.2-60.9C35.1-60.9 39.2-55.8 39.2-48.5C39.2-31.3 16-16.5 4.6-7.8Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=2}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M27.5 0.8C42.4 0.8 52.7-8 52.7-20.8C52.7-30.4 45.8-35.7 38-37.7C44.1-39.9 48.8-44.6 48.8-52C48.8-62.9 40-70.5 27.7-70.5C14.7-70.5 5.4-62.3 5.4-50.5L15-49.9C15.1-56.6 19.7-61.2 27.4-61.2C34.3-61.2 39-57.2 39-51C39-43 31.8-40.4 23.7-40.4L23.7-32.7C34.7-32.7 42.9-29.9 42.9-20.9C42.9-13.3 37.2-8.6 27.8-8.6C18.2-8.6 11.9-13.8 11.9-22.1L2.2-21.5C2.2-8.1 12.3 0.8 27.5 0.8Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=3}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M33.7 0L43.6 0L43.6-16.5L54.7-16.5L54.7-25.7L43.6-25.7L43.6-69.7L34.7-69.7L1.3-24.2L1.3-16.5L33.7-16.5ZM9.3-22.2L35-58.2L33.7-59.3L33.7-25.7L8.8-25.7Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=4}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M27.8 0.9C42.2 0.9 52.6-10.8 52.6-24.1C52.6-36.7 43.1-47.4 29.5-47.4C24.1-47.4 18.3-45.6 13.1-39.6L16-38.9L20.7-64.7L15.5-60.6L49.5-60.6L49.5-69.7L11.9-69.7L5.3-33.4L14.8-30.9C17.8-35.4 22.3-38.2 28.1-38.2C37.5-38.2 42.3-31.8 42.3-24.1C42.3-16.1 37.1-8.5 27.6-8.5C19.1-8.5 13.9-14.4 12.8-21.4L3.2-19.7C5.2-7.8 15.2 0.9 27.8 0.9Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=5}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M37.6-69.7L26.4-69.7L5.5-35.6C3.1-31.7 1.7-27.3 1.7-22.7C1.7-9.2 12.9 0.9 26.4 0.9C39.9 0.9 51-9.2 51-22.8C51-35.8 40.9-46 27.7-46C24.7-46 21.6-45.1 18.8-43.4L20-41.9ZM26.4-37.4C34.6-37.4 41.1-31.3 41.1-22.9C41.1-14.4 34.5-8.4 26.4-8.4C18.3-8.4 11.7-14.4 11.7-22.8C11.7-31.4 18.4-37.4 26.4-37.4Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=6}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M9.8 0L20.7 0L52.9-62.3L52.9-69.7L2.8-69.7L2.8-60.6L45.9-60.6L43.2-64.2Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=7}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M28 0.9C40.9 0.9 52.8-6.2 52.8-20.3C52.8-28.2 48.8-34.7 41.4-37.9C46.2-40.5 49.2-45.1 49.2-51.4C49.2-63.2 39.6-70.6 28.1-70.6C17.2-70.6 6.8-63.6 6.8-51.6C6.8-45.2 9.8-40.5 14.6-37.9C7.2-34.7 3.2-28.3 3.2-20.3C3.2-6.2 15.2 0.9 28 0.9ZM28-8.4C19.9-8.4 13-12.7 13-21.2C13-29.2 19.2-34 28-34C36.8-34 43-29.1 43-21.2C43-12.7 36.2-8.4 28-8.4ZM28.2-40.7C21.3-40.7 16.6-44.7 16.6-51C16.6-57.4 21.7-61.3 28.1-61.3C35-61.3 39.5-57 39.5-50.7C39.5-44.7 34.7-40.7 28.2-40.7Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=8}"
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "path",
+                "class": "ink",
+                "d": "M16.7 0L27.9 0L48.8-34.1C51.2-38 52.6-42.4 52.6-47C52.6-60.5 41.4-70.6 27.9-70.6C14.4-70.6 3.3-60.5 3.3-46.9C3.3-33.9 13.4-23.7 26.6-23.7C29.6-23.7 32.7-24.6 35.5-26.3L34.3-27.8ZM27.9-32.3C19.7-32.3 13.2-38.4 13.2-46.8C13.2-55.3 19.8-61.3 27.9-61.3C36-61.3 42.6-55.3 42.6-46.9C42.6-38.3 35.9-32.3 27.9-32.3Z",
+                "view": [0, -80, 56, 100],
+                "width": "22.40%",
+                "height": "100%",
+                "at": ["{(222-i*56-(i>=dot)*(dot>0)*26)*0.4}", 50],
+                "hidden": "{/online==0||(i>least&&v<pow(10,i))||floor(v/pow(10,i))%10!=9}"
+              }
+            ]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{dot!=1||/online==0}",
+            "d": "M6.5 0L17.5 0L17.5-12.1L6.5-12.1Z",
+            "view": [0, -80, 26, 100],
+            "width": "10.40%",
+            "height": "100%",
+            "at": [72.4, 50]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{dot!=2||/online==0}",
+            "d": "M6.4-34.9L17.6-34.9L17.6-47.1L6.4-47.1ZM6.4 0L17.6 0L17.6-12.1L6.4-12.1Z",
+            "view": [0, -80, 26, 100],
+            "width": "10.40%",
+            "height": "100%",
+            "at": [50, 50]
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "box",
+    "id": "tank",
+    "width": "100%",
+    "height": "100%",
+    "children": [
+      {
+        "type": "box",
+        "id": "scene",
+        "cache": true,
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "shapes",
+            "id": "still",
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              {
+                "type": "path",
+                "d": "M40.4 342C40.4 342 38.6 325.2 33.8 291.7C29 258.2 31.2 275 25.9 241.5C20.6 208 23.3 224.7 18 191.2C12.6 157.7 15.7 174.5 10 141C4.3 107.5 0.9 90.7 0.9 90.7C0.9 90.7 1.7 90.7 1.7 90.7C1.7 90.7 7.3 107.5 15.9 141C24.6 174.5 20.3 157.7 27.7 191.2C35.1 224.7 31.6 208 38.2 241.5C44.7 275 42 258.2 47.4 291.7C52.8 325.2 54.4 342 54.4 342C54.4 342 40.4 342 40.4 342ZM58 342C58 342 56.5 319.3 55.8 273.8C55.1 228.3 54.8 251.1 56 205.6C57.1 160.1 56 182.9 59.2 137.4C62.4 91.9 60.5 114.7 65.5 69.2C70.6 23.7 74.4 1 74.4 1C74.4 1 75.4 1 75.4 1C75.4 1 74 23.7 72.3 69.2C70.6 114.7 71.1 91.9 70.3 137.4C69.5 182.9 69.6 160.1 70 205.6C70.3 251.1 70 228.3 71.4 273.8C72.7 319.3 74 342 74 342C74 342 58 342 58 342ZM77.9 342C77.9 342 77.2 324 73.2 287.9C69.3 251.9 71.4 269.9 66 233.8C60.7 197.8 63.6 215.8 57.1 179.8C50.6 143.7 54.4 161.7 46.5 125.7C38.7 89.6 33.6 71.6 33.6 71.6C33.6 71.6 34.4 71.6 34.4 71.6C34.4 71.6 41.4 89.6 52 125.7C62.6 161.7 57.6 143.7 66.1 179.8C74.5 215.8 70.8 197.8 77.3 233.8C83.9 269.9 81.3 251.9 85.8 287.9C90.3 324 90.9 342 90.9 342C90.9 342 77.9 342 77.9 342ZM97.3 342C97.3 342 95.6 319.9 94.8 275.8C94.1 231.6 93.7 253.7 95.1 209.5C96.5 165.4 95.2 187.4 98.9 143.3C102.7 99.1 100.4 121.2 106.4 77C112.4 32.9 116.8 10.8 116.8 10.8C116.8 10.8 117.8 10.8 117.8 10.8C117.8 10.8 115.8 32.9 113.2 77C110.6 121.2 111.4 99.1 110 143.3C108.7 187.4 109 165.4 109.1 209.5C109.2 253.7 109 231.6 110.4 275.8C111.8 319.9 113.3 342 113.3 342C113.3 342 97.3 342 97.3 342ZM108.2 342C108.2 342 110.9 321.4 115.7 280.2C120.4 239 118.6 259.6 122.5 218.4C126.4 177.2 124.8 197.8 127.3 156.6C129.8 115.4 128.4 136 130.1 94.8C131.9 53.6 132.5 33 132.5 33C132.5 33 133.5 33 133.5 33C133.5 33 135.2 53.6 136.8 94.8C138.3 136 138.4 115.4 138.2 156.6C138 197.8 138.6 177.2 136.2 218.4C133.8 259.6 135 239 130.9 280.2C126.8 321.4 124 342 124 342C124 342 108.2 342 108.2 342ZM123.2 342C123.2 342 121.7 321.6 119.5 280.7C117.2 239.8 117.9 260.2 116.4 219.4C114.9 178.5 115.4 198.9 114.9 158C114.4 117.2 114.7 137.6 115 96.7C115.3 55.8 115.9 35.4 115.9 35.4C115.9 35.4 116.9 35.4 116.9 35.4C116.9 35.4 118.6 55.8 121.5 96.7C124.5 137.6 122.8 117.2 125.6 158C128.4 198.9 126.9 178.5 129.9 219.4C132.8 260.2 131.6 239.8 134.5 280.7C137.4 321.6 138.6 342 138.6 342C138.6 342 123.2 342 123.2 342ZM143.4 342C143.4 342 143.8 325.3 146.1 292C148.4 258.7 147.1 275.4 150.2 242.1C153.3 208.8 151.6 225.4 155.3 192.1C159 158.8 156.8 175.5 161.4 142.2C166 108.9 169.1 92.2 169.1 92.2C169.1 92.2 170.1 92.2 170.1 92.2C170.1 92.2 169.6 108.9 168.5 142.2C167.5 175.5 168.1 158.8 166.9 192.1C165.7 225.4 166.3 208.8 164.8 242.1C163.3 275.4 163.9 258.7 162.4 292C160.8 325.3 160.1 342 160.1 342C160.1 342 143.4 342 143.4 342ZM159.5 342C159.5 342 162 319.3 166.6 274C171.3 228.7 169.5 251.3 173.5 206C177.5 160.7 175.7 183.3 178.7 138C181.7 92.7 179.9 115.3 182.4 70C184.8 24.7 186 2 186 2C186 2 186.8 2 186.8 2C186.8 2 188 24.7 188.7 70C189.4 115.3 189.8 92.7 189 138C188.3 183.3 189.1 160.7 186.5 206C183.9 251.3 185.2 228.7 181.1 274C177.1 319.3 174.5 342 174.5 342C174.5 342 159.5 342 159.5 342ZM178.6 342C178.6 342 177.1 323 174.4 284.9C171.6 246.8 172.6 265.9 170.3 227.8C168 189.7 169 208.8 167.5 170.7C165.9 132.6 166.8 151.7 165.8 113.6C164.8 75.5 164.4 56.5 164.4 56.5C164.4 56.5 165.4 56.5 165.4 56.5C165.4 56.5 168 75.5 172.1 113.6C176.3 151.7 174.1 132.6 177.9 170.7C181.7 208.8 179.8 189.7 183.5 227.8C187.2 265.9 185.6 246.8 189 284.9C192.3 323 193.6 342 193.6 342C193.6 342 178.6 342 178.6 342Z",
+                "view": [0, 0, 194, 344],
+                "width": 194,
+                "height": 344,
+                "at": [75.88, 57.5],
+                "style": { "fill-color": "#1a7a5e" }
+              },
+              {
+                "type": "path",
+                "class": "blade",
+                "d": "M36 213C36 213 38.1 201 40.8 176.9C43.4 152.8 42.7 164.9 44 140.8C45.3 116.7 45 128.8 44.6 104.7C44.2 80.6 44.5 92.7 42.7 68.6C41 44.5 39.5 32.5 39.5 32.5C39.5 32.5 40.3 32.5 40.3 32.5C40.3 32.5 44 44.5 48.7 68.6C53.4 92.7 51.8 80.6 54.4 104.7C56.9 128.8 56.2 116.7 56.2 140.8C56.2 164.9 56.5 152.8 54.4 176.9C52.3 201 50 213 50 213C50 213 36 213 36 213ZM51 213C51 213 53.8 202.7 53.6 182.1C53.4 161.6 54.8 171.9 50.4 151.3C46 130.7 49.3 141 40.3 120.4C31.3 99.8 36.6 110.1 23.4 89.6C10.2 69 0.8 58.7 0.8 58.7C0.8 58.7 1.6 58.7 1.6 58.7C1.6 58.7 13.2 69 29.3 89.6C45.5 110.1 38.9 99.8 50 120.4C61.1 141 56.9 130.7 62.6 151.3C68.4 171.9 66.5 161.6 67.2 182.1C68 202.7 65 213 65 213C65 213 51 213 51 213ZM66 213C66 213 68.6 198.8 69.3 170.5C70 142.1 70.7 156.3 68 128C65.3 99.6 67.6 113.8 61.2 85.4C54.8 57.1 58.5 71.3 48.9 42.9C39.2 14.6 32.2 0.4 32.2 0.4C32.2 0.4 33 0.4 33 0.4C33 0.4 42.2 14.6 54.8 42.9C67.5 71.3 62.4 57.1 70.9 85.4C79.4 113.8 76.3 99.6 80.3 128C84.3 156.3 83 142.1 82.9 170.5C82.8 198.8 80 213 80 213C80 213 66 213 66 213ZM81 213C81 213 83.4 199.4 84.8 172.3C86.2 145.2 86.4 158.7 85.2 131.6C83.9 104.5 85.3 118 81 90.9C76.8 63.8 79.3 77.3 72.4 50.2C65.6 23.1 60.6 9.5 60.6 9.5C60.6 9.5 61.4 9.5 61.4 9.5C61.4 9.5 68.6 23.1 78.4 50.2C88.2 77.3 84.4 63.8 90.7 90.9C97.1 118 94.9 104.5 97.4 131.6C100 158.7 99.2 145.2 98.4 172.3C97.6 199.4 95 213 95 213C95 213 81 213 81 213ZM96 213C96 213 97.9 200.7 101.3 176.1C104.6 151.6 103.4 163.9 106.1 139.3C108.7 114.7 107.6 127 109.3 102.4C110.9 77.8 110 90.1 111 65.6C112 41 112.4 28.7 112.4 28.7C112.4 28.7 113.2 28.7 113.2 28.7C113.2 28.7 115 41 116.9 65.6C118.9 90.1 118.5 77.8 119 102.4C119.4 127 119.7 114.7 118.3 139.3C116.9 163.9 117.7 151.6 114.9 176.1C112.1 200.7 110 213 110 213C110 213 96 213 96 213Z",
+                "view": [0, 0, 120, 214],
+                "width": 120,
+                "height": 214,
+                "at": [82.12, 70.83]
+              },
+              {
+                "type": "path",
+                "class": "blade_lit",
+                "d": "M36 213C36 213 38.1 201 40.8 176.9C43.4 152.8 42.7 164.9 44 140.8C45.3 116.7 45 128.8 44.6 104.7C44.2 80.6 44.5 92.7 42.7 68.6C41 44.5 39.5 32.5 39.5 32.5C39.5 32.5 39.9 32.5 39.9 32.5C39.9 32.5 42.7 44.5 46 68.6C49.4 92.7 48.4 80.6 50 104.7C51.5 128.8 51.3 116.7 50.7 140.8C50.2 164.9 50.6 152.8 48.3 176.9C45.9 201 43.7 213 43.7 213C43.7 213 36 213 36 213ZM51 213C51 213 53.8 202.7 53.6 182.1C53.4 161.6 54.8 171.9 50.4 151.3C46 130.7 49.3 141 40.3 120.4C31.3 99.8 36.6 110.1 23.4 89.6C10.2 69 0.8 58.7 0.8 58.7C0.8 58.7 1.2 58.7 1.2 58.7C1.2 58.7 11.8 69 26.6 89.6C41.4 110.1 35.5 99.8 45.6 120.4C55.8 141 52 130.7 57.1 151.3C62.3 171.9 60.6 161.6 61.1 182.1C61.6 202.7 58.7 213 58.7 213C58.7 213 51 213 51 213ZM66 213C66 213 68.6 198.8 69.3 170.5C70 142.1 70.7 156.3 68 128C65.3 99.6 67.6 113.8 61.2 85.4C54.8 57.1 58.5 71.3 48.9 42.9C39.2 14.6 32.2 0.4 32.2 0.4C32.2 0.4 32.6 0.4 32.6 0.4C32.6 0.4 40.8 14.6 52.1 42.9C63.4 71.3 59 57.1 66.6 85.4C74.1 113.8 71.4 99.6 74.8 128C78.2 156.3 77.1 142.1 76.8 170.5C76.4 198.8 73.7 213 73.7 213C73.7 213 66 213 66 213ZM81 213C81 213 83.4 199.4 84.8 172.3C86.2 145.2 86.4 158.7 85.2 131.6C83.9 104.5 85.3 118 81 90.9C76.8 63.8 79.3 77.3 72.4 50.2C65.6 23.1 60.6 9.5 60.6 9.5C60.6 9.5 61 9.5 61 9.5C61 9.5 67.3 23.1 75.7 50.2C84.2 77.3 81 63.8 86.4 90.9C91.8 118 89.9 104.5 91.9 131.6C93.9 158.7 93.4 145.2 92.3 172.3C91.2 199.4 88.7 213 88.7 213C88.7 213 81 213 81 213ZM96 213C96 213 97.9 200.7 101.3 176.1C104.6 151.6 103.4 163.9 106.1 139.3C108.7 114.7 107.6 127 109.3 102.4C110.9 77.8 110 90.1 111 65.6C112 41 112.4 28.7 112.4 28.7C112.4 28.7 112.8 28.7 112.8 28.7C112.8 28.7 113.7 41 114.3 65.6C114.9 90.1 115.1 77.8 114.6 102.4C114.1 127 114.7 114.7 112.8 139.3C110.8 163.9 111.8 151.6 108.8 176.1C105.7 200.7 103.7 213 103.7 213C103.7 213 96 213 96 213Z",
+                "view": [0, 0, 116, 214],
+                "width": 116,
+                "height": 214,
+                "at": [81.88, 70.83]
+              },
+              {
+                "type": "path",
+                "d": "M-20 39C-20 39 43.3 27.7 160 27C276.7 26.3 210 39 330 37C450 35 396.7 31 520 21C643.3 11 600 13.7 700 7C800 0.3 820 1 820 1C820 1 820 99 820 99C820 99 -20 99 -20 99C-20 99 -20 39 -20 39Z",
+                "view": [0, 0, 800, 80],
+                "width": 800,
+                "height": 80,
+                "at": [50, 91.88],
+                "style": { "fill-color": "#8fae7f" }
+              },
+              {
+                "type": "box",
+                "width": 88,
+                "height": 344,
+                "at": [94.5, 55.83],
+                "style": { "background-color": "#0a3a32" }
+              },
+              { "type": "box", "class": "slot", "width": 64, "height": 102, "at": [94.5, 48.96] },
+              {
+                "type": "box",
+                "width": 56,
+                "height": 94,
+                "at": [94.5, 48.96],
+                "style": { "background-color": "#6fbf6a" }
+              },
+              {
+                "type": "box",
+                "width": 56,
+                "height": "{94*clamp((30-days)/30,0,1)}",
+                "at": [94.5, "{(282-94*clamp((30-days)/30,0,1)/2)/4.8}"],
+                "style": { "background-color": "#7a5a34" }
+              },
+              { "type": "box", "class": "slot", "width": 56, "height": 5, "at": [94.5, 43.02] },
+              { "type": "box", "class": "slot", "width": 56, "height": 5, "at": [94.5, 46.98] },
+              { "type": "box", "class": "slot", "width": 56, "height": 5, "at": [94.5, 50.94] },
+              { "type": "box", "class": "slot", "width": 56, "height": 5, "at": [94.5, 54.9] },
+              {
+                "type": "path",
+                "d": "M420 194C420 194 390 197.3 340 186C290 174.7 313.3 184 270 160C226.7 136 246.7 149.3 210 114C173.3 78.7 190 82.7 160 54C130 25.3 153.3 39.3 120 28C86.7 16.7 92 29.3 60 20C28 10.7 24 0 24 0C24 0 35.3 18.7 66 34C96.7 49.3 91.3 32 116 46C140.7 60 143.3 64 140 76C136.7 88 136 70 106 82C76 94 85.3 100 50 112C14.7 124 0 118 0 118C0 118 18.7 133.3 60 130C101.3 126.7 89 114 124 108C159 102 143 98 165 112C187 126 185 120.7 190 150C195 179.3 196.7 166.7 180 200C163.3 233.3 167.3 218 140 250C112.7 282 98 296 98 296C98 296 139.3 306.7 180 290C220.7 273.3 193.3 268 220 246C246.7 224 226.7 226.7 260 224C293.3 221.3 280 222 320 238C360 254 346.7 257.3 380 272C413.3 286.7 420 282 420 282C420 282 420 194 420 194Z",
+                "view": [0, 0, 420, 300],
+                "width": 420,
+                "height": 300,
+                "at": [73.75, 62.92],
+                "style": { "fill-color": "#432826" }
+              },
+              {
+                "type": "path",
+                "d": "M396 194C396 194 366 197.3 316 186C266 174.7 289.3 184 246 160C202.7 136 222.7 149.3 186 114C149.3 78.7 166 82.7 136 54C106 25.3 129.3 39.3 96 28C62.7 16.7 68 29.3 36 20C4 10.7 0 0 0 0C0 0 4.7 15 36 27C67.3 39 62 23 94 36C126 49 103.3 36 132 66C160.7 96 144 90 180 126C216 162 196 149.3 240 174C284 198.7 260 188 312 200C364 212 396 210 396 210C396 210 396 194 396 194Z",
+                "view": [0, 0, 396, 212],
+                "width": 396,
+                "height": 212,
+                "at": [75.25, 53.75],
+                "style": { "fill-color": "#c07d4e" }
+              },
+              {
+                "type": "path",
+                "d": "M0 45C0 45 14.7 51 50 39C85.3 27 76 21 106 9C136-3 125.3 0.3 140 3C154.7 5.7 160 9.7 150 17C140 24.3 141.3 14.3 110 25C78.7 35.7 92.7 42.3 56 49C19.3 55.7 0 45 0 45Z",
+                "view": [0, 0, 156, 52],
+                "width": 156,
+                "height": 52,
+                "at": [57.25, 52.29],
+                "style": { "fill-color": "#7c4a38" }
+              },
+              {
+                "type": "path",
+                "d": "M136 136C136 136 122.7 137.4 110.2 125.3C97.7 113.1 102.2 117.3 98.5 99.6C94.7 81.8 99 71.9 99 71.9C99 71.9 107.9 72.4 120.7 85C133.5 97.6 132.2 92.6 137.3 109.6C142.4 126.6 136 136 136 136ZM140 138C140 138 129 128.8 129 109.6C128.9 90.3 129.1 97.2 139.8 80.2C150.6 63.3 161.2 58.8 161.2 58.8C161.2 58.8 167.5 66.1 167.4 85.9C167.3 105.7 170.1 100.8 161 118.2C151.8 135.5 140 138 140 138ZM148 142C148 142 146.8 128.5 159.8 115.6C172.7 102.6 168.2 107.3 186.8 103.1C205.4 98.9 215.5 103 215.5 103C215.5 103 214.8 112.1 201.4 125.3C188 138.5 193.2 137.1 175.4 142.7C157.6 148.2 148 142 148 142ZM36 50C36 50 28.3 53.9 18.4 49.6C8.4 45.2 12 46.7 6.1 37C0.2 27.3 0.8 20.4 0.8 20.4C0.8 20.4 6.2 18.7 16.4 23.2C26.6 27.8 24.8 25.1 31.4 34.1C37.9 43 36 50 36 50ZM40 50C40 50 31.7 45.6 29.4 34C27 22.4 27.9 26.5 32.9 15.3C37.9 4 44.4 0.2 44.4 0.2C44.4 0.2 49.3 4 51.7 15.9C54 27.8 55.2 24.6 51.3 35.9C47.5 47.3 40 50 40 50ZM44 54C44 54 42.2 45.6 49 37.1C55.8 28.6 53.4 31.6 64.3 28.5C75.2 25.3 81.7 27.6 81.7 27.6C81.7 27.6 81.9 33.3 74.9 42C67.9 50.7 70.9 49.7 60.6 53.7C50.3 57.6 44 54 44 54Z",
+                "view": [0, 0, 216, 146],
+                "width": 216,
+                "height": 146,
+                "at": [71.5, 43.12],
+                "style": { "fill-color": "#13703f" }
+              },
+              {
+                "type": "path",
+                "d": "M136 136C136 136 122.7 137.4 110.2 125.3C97.7 113.1 102.2 117.3 98.5 99.6C94.7 81.8 99 71.9 99 71.9C99 71.9 104 83.3 116.3 104.6C128.7 126 136 136 136 136ZM140 138C140 138 129 128.8 129 109.6C128.9 90.3 129.1 97.2 139.8 80.2C150.6 63.3 161.2 58.8 161.2 58.8C161.2 58.8 156.3 71.6 149.2 98C142.1 124.4 140 138 140 138ZM148 142C148 142 146.8 128.5 159.8 115.6C172.7 102.6 168.2 107.3 186.8 103.1C205.4 98.9 215.5 103 215.5 103C215.5 103 203.6 108.3 181.1 121.3C158.6 134.3 148 142 148 142ZM36 50C36 50 28.3 53.9 18.4 49.6C8.4 45.2 12 46.7 6.1 37C0.2 27.3 0.8 20.4 0.8 20.4C0.8 20.4 6.1 26 17.8 35.9C29.6 45.7 36 50 36 50ZM40 50C40 50 31.7 45.6 29.4 34C27 22.4 27.9 26.5 32.9 15.3C37.9 4 44.4 0.2 44.4 0.2C44.4 0.2 42.7 8.4 41.2 25C39.8 41.6 40 50 40 50ZM44 54C44 54 42.2 45.6 49 37.1C55.8 28.6 53.4 31.6 64.3 28.5C75.2 25.3 81.7 27.6 81.7 27.6C81.7 27.6 74.9 31.3 62.3 40.1C49.8 48.9 44 54 44 54Z",
+                "view": [0, 0, 216, 142],
+                "width": 216,
+                "height": 142,
+                "at": [71.5, 42.71],
+                "style": { "fill-color": "#5bcb66" }
+              },
+              {
+                "type": "path",
+                "class": "blade",
+                "d": "M26 64C26 64 20.5 64.7 13.4 58.8C6.3 52.9 8.8 54.9 4.6 46.3C0.4 37.7 0.8 32.9 0.8 32.9C0.8 32.9 4.7 33.2 12 39.3C19.3 45.4 18 43 22.7 51.2C27.4 59.5 26 64 26 64ZM35 64C35 64 29.3 62.9 22.8 53.9C16.4 44.9 18.7 48.1 15.8 37.1C12.8 26 14 20.9 14 20.9C14 20.9 17.9 22.5 24.5 31.7C31 41 30.1 37.9 33.6 48.7C37.1 59.4 35 64 35 64ZM44 64C44 64 38.5 61.1 33.9 49.1C29.3 37.1 30.9 41.3 30.1 28.1C29.3 14.9 31.4 9.4 31.4 9.4C31.4 9.4 35 12.4 39.7 24.8C44.5 37.1 44.1 33.3 45.5 46.4C47 59.5 44 64 44 64ZM53 64C53 64 48.3 59.3 46.5 44.8C44.7 30.3 45.4 35.4 47.5 20.5C49.7 5.5 53 0 53 0C53 0 55.9 4.3 57.7 19.2C59.5 34.1 60 29.9 58.5 44.8C56.9 59.7 53 64 53 64ZM62 64C62 64 58.4 58.9 59.4 46.2C60.5 33.4 60.2 37.9 65.2 25.7C70.3 13.4 74.6 9.4 74.6 9.4C74.6 9.4 76.5 13.7 75.4 26.9C74.2 40 75.6 36.5 71.1 48.9C66.6 61.2 62 64 62 64ZM71 64C71 64 68.3 58.8 71.5 48.2C74.6 37.6 73.5 41.4 80.4 32.3C87.3 23.2 92 20.9 92 20.9C92 20.9 93.2 25 89.9 35.9C86.7 46.7 88.5 44.1 82.2 53.5C75.9 62.8 71 64 71 64ZM80 64C80 64 78.2 58.8 82.5 50.6C86.8 42.4 85.3 45.3 92.9 39.4C100.4 33.5 105.2 32.9 105.2 32.9C105.2 32.9 105.7 36.8 101.3 45.2C96.8 53.6 98.9 51.8 91.8 58.1C84.7 64.4 80 64 80 64Z",
+                "view": [0, 0, 106, 66],
+                "width": 106,
+                "height": 66,
+                "at": [61.12, 89.79]
+              },
+              {
+                "type": "path",
+                "class": "blade_lit",
+                "d": "M26 64C26 64 20.5 64.7 13.4 58.8C6.3 52.9 8.8 54.9 4.6 46.3C0.4 37.7 0.8 32.9 0.8 32.9C0.8 32.9 4.6 38.4 13 48.8C21.4 59.1 26 64 26 64ZM35 64C35 64 29.3 62.9 22.8 53.9C16.4 44.9 18.7 48.1 15.8 37.1C12.8 26 14 20.9 14 20.9C14 20.9 17 28.3 24 42.7C31 57 35 64 35 64ZM44 64C44 64 38.5 61.1 33.9 49.1C29.3 37.1 30.9 41.3 30.1 28.1C29.3 14.9 31.4 9.4 31.4 9.4C31.4 9.4 33 18.6 37.2 36.8C41.4 55 44 64 44 64ZM53 64C53 64 48.3 59.3 46.5 44.8C44.7 30.3 45.4 35.4 47.5 20.5C49.7 5.5 53 0 53 0C53 0 52.5 10.7 52.5 32C52.5 53.3 53 64 53 64ZM62 64C62 64 58.4 58.9 59.4 46.2C60.5 33.4 60.2 37.9 65.2 25.7C70.3 13.4 74.6 9.4 74.6 9.4C74.6 9.4 72 18.4 67.8 36.6C63.6 54.8 62 64 62 64ZM71 64C71 64 68.3 58.8 71.5 48.2C74.6 37.6 73.5 41.4 80.4 32.3C87.3 23.2 92 20.9 92 20.9C92 20.9 88.1 27.8 81.1 42.2C74 56.6 71 64 71 64ZM80 64C80 64 78.2 58.8 82.5 50.6C86.8 42.4 85.3 45.3 92.9 39.4C100.4 33.5 105.2 32.9 105.2 32.9C105.2 32.9 100.6 37.8 92.2 48.1C83.8 58.5 80 64 80 64Z",
+                "view": [0, 0, 106, 66],
+                "width": 106,
+                "height": 66,
+                "at": [61.12, 89.79]
+              },
+              {
+                "type": "path",
+                "class": "rock",
+                "d": "M0 34C0 34 10 8 10 8C10 8 38 0 38 0C38 0 55.3 2.7 68 14C80.7 25.3 76 34 76 34C76 34 0 34 0 34Z",
+                "view": [0, 0, 78, 36],
+                "width": 78,
+                "height": 36,
+                "at": [57.88, 92.92]
+              },
+              {
+                "type": "path",
+                "class": "rock_lit",
+                "d": "M0 8C0 8 28 0 28 0C28 0 58 14 58 14C58 14 45.3 20 26 18C6.7 16 0 8 0 8Z",
+                "view": [0, 0, 58, 20],
+                "width": 58,
+                "height": 20,
+                "at": [57.88, 91.25]
+              },
+              {
+                "type": "path",
+                "class": "rock",
+                "d": "M0 61C0 61 16 17 16 17C16 17 54 1 54 1C54 1 73.3-1 94 19C114.7 39 116 61 116 61C116 61 0 61 0 61Z",
+                "view": [0, 0, 116, 62],
+                "width": 116,
+                "height": 62,
+                "at": [48.5, 88.75]
+              },
+              {
+                "type": "path",
+                "class": "rock_lit",
+                "d": "M0 16C0 16 38 0 38 0C38 0 78 18 78 18C78 18 60 24.7 34 24C8 23.3 0 16 0 16Z",
+                "view": [0, 0, 78, 24],
+                "width": 78,
+                "height": 24,
+                "at": [48.12, 85]
+              },
+              {
+                "type": "path",
+                "d": "M-20 15C-20 15 13.3 3 120 1C226.7-1 200 4.3 300 9C400 13.7 333.3 17 420 15C506.7 13 486.7 3 560 3C633.3 3 686.7 3.7 640 15C593.3 26.3 566.7 23.7 420 37C273.3 50.3 346.7 47.7 200 55C53.3 62.3 -20 59 -20 59C-20 59 -20 15 -20 15Z",
+                "view": [0, 0, 658, 40],
+                "width": 658,
+                "height": 40,
+                "at": [41.12, 96.04],
+                "style": { "fill-color": "#dcd9a2" }
+              },
+              {
+                "type": "path",
+                "class": "leaf_near",
+                "d": "M195 103C195 103 177.6 111.2 145 99.6C112.5 87.9 124.1 91.9 97.4 68C70.8 44.2 65.1 28 65.1 28C65.1 28 78.6 24.6 112 36.8C145.4 48.9 137.6 42.4 165.3 64.5C192.9 86.6 195 103 195 103ZM185 113C185 113 167.8 111.9 148.2 89.2C128.6 66.5 135.6 74.4 126.3 44.8C116.9 15.2 120 0.4 120 0.4C120 0.4 132 3.5 152 27C172 50.5 169 42.2 180 70.8C191.1 99.5 185 113 185 113ZM135 119C135 119 123.1 129.2 95.6 127.1C68 124.9 77.8 125.5 52.3 112.5C26.8 99.4 19.1 87.9 19.1 87.9C19.1 87.9 28.9 82.4 57.2 84.7C85.6 87.1 78.2 83.7 104.1 95.1C130.1 106.5 135 119 135 119ZM85 123C85 123 71 127.2 48.8 114.8C26.6 102.4 34.5 106.7 18.5 85.9C2.5 65 0.7 52.3 0.7 52.3C0.7 52.3 11.2 51.3 33.9 64.1C56.6 77 51.9 71.2 68.9 90.8C85.9 110.5 85 123 85 123ZM207 63C207 63 194.8 74.6 167.1 73C139.3 71.4 149.2 71.8 123.8 58.1C98.5 44.4 91.1 31.9 91.1 31.9C91.1 31.9 101.1 25.5 129.6 27.3C158.1 29.2 150.8 25.6 176.6 37.5C202.4 49.3 207 63 207 63Z",
+                "view": [0, 0, 196, 108],
+                "width": 196,
+                "height": 108,
+                "at": [87.88, 88.96]
+              },
+              {
+                "type": "path",
+                "class": "leaf_near",
+                "d": "M-13 77C-13 77 -12.3 72.2 -9.6 62.7C-6.8 53.1 -8.3 57.9 -4.8 48.3C-1.3 38.8 -3.2 43.5 0.9 34C4.9 24.4 2.6 29.2 7.5 19.6C12.4 10.1 15.6 5.3 15.6 5.3C15.6 5.3 16.4 5.3 16.4 5.3C16.4 5.3 15.3 10.1 13.4 19.6C11.5 29.2 12.6 24.4 10.6 34C8.6 43.5 9.6 38.8 7.4 48.3C5.3 57.9 6.2 53.1 4 62.7C1.9 72.2 1 77 1 77C1 77 -13 77 -13 77ZM0 77C0 77 0.7 71.9 3.3 61.6C5.9 51.4 4.6 56.5 7.7 46.3C10.9 36 9.2 41.2 12.8 30.9C16.4 20.7 14.3 25.8 18.5 15.6C22.8 5.3 25.6 0.2 25.6 0.2C25.6 0.2 26.4 0.2 26.4 0.2C26.4 0.2 25.8 5.3 24.5 15.6C23.2 25.8 24 20.7 22.5 30.9C21 41.2 21.8 36 20 46.3C18.1 56.5 18.9 51.4 16.9 61.6C14.9 71.9 14 77 14 77C14 77 0 77 0 77ZM13 77C13 77 13.8 73.3 16.2 65.8C18.6 58.3 17.4 62 20.2 54.5C23.1 47 21.6 50.8 24.7 43.3C27.8 35.8 26 39.5 29.6 32C33.2 24.5 35.6 20.8 35.6 20.8C35.6 20.8 36.4 20.8 36.4 20.8C36.4 20.8 36.2 24.5 35.6 32C34.9 39.5 35.5 35.8 34.4 43.3C33.4 50.8 34 47 32.5 54.5C30.9 62 31.6 58.3 29.8 65.8C28 73.3 27 77 27 77C27 77 13 77 13 77ZM26 77C26 77 26.8 72.1 29.1 62.2C31.3 52.3 30.2 57.3 32.8 47.4C35.3 37.5 34 42.5 36.6 32.6C39.3 22.7 37.7 27.7 40.7 17.8C43.7 7.9 45.6 3 45.6 3C45.6 3 46.4 3 46.4 3C46.4 3 46.7 7.9 46.6 17.8C46.6 27.7 46.9 22.7 46.3 32.6C45.8 42.5 46.2 37.5 45 47.4C43.8 57.3 44.3 52.3 42.7 62.2C41 72.1 40 77 40 77C40 77 26 77 26 77ZM39 77C39 77 39.8 74 41.9 68.1C44 62.1 43.1 65.1 45.3 59.2C47.5 53.2 46.4 56.2 48.5 50.2C50.7 44.3 49.4 47.3 51.8 41.3C54.1 35.4 55.6 32.4 55.6 32.4C55.6 32.4 56.4 32.4 56.4 32.4C56.4 32.4 57.1 35.4 57.7 41.3C58.3 47.3 58.3 44.3 58.3 50.2C58.2 56.2 58.4 53.2 57.5 59.2C56.6 65.1 57.1 62.1 55.6 68.1C54.1 74 53 77 53 77C53 77 39 77 39 77ZM52 77C52 77 52.9 74.2 54.8 68.7C56.8 63.2 55.9 66 57.8 60.5C59.7 55 58.8 57.7 60.5 52.2C62.1 46.7 61.2 49.5 62.9 44C64.6 38.5 65.6 35.7 65.6 35.7C65.6 35.7 66.4 35.7 66.4 35.7C66.4 35.7 67.5 38.5 68.8 44C70.1 49.5 69.8 46.7 70.2 52.2C70.6 57.7 70.6 55 70 60.5C69.5 66 69.8 63.2 68.4 68.7C67.1 74.2 66 77 66 77C66 77 52 77 52 77Z",
+                "view": [0, 0, 72, 72],
+                "width": 72,
+                "height": 72,
+                "at": [4.5, 92.71]
+              },
+              {
+                "type": "box",
+                "width": "100%",
+                "height": 44,
+                "at": [50, "{((48+(100-lv)*2.4)+22)/4.8}"],
+                "style": { "background-color": "#d8ffc0", "opacity": 16 }
+              }
+            ],
+            "binding": { "lv": "{level}" }
+          }
+        ],
+        "style": {
+          "background-color": "#55c08e",
+          "gradient-via": "#14634d",
+          "gradient-via-at": 24,
+          "gradient-to": "#0d5142",
+          "gradient-direction": "to-bottom"
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "bubbles",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 5,
+            "children": [
+              {
+                "type": "box",
+                "width": "{5+i%3*2}",
+                "height": "{5+i%3*2}",
+                "hidden": "{i>=n}",
+                "at": [
+                  "{(688+6*sin(g.uptime*0.2+i*77))/8}",
+                  "{(432-wrap(g.uptime/(3000+(i%4==1)*360+(i%4==2)*600+(i%4==3)*1200)+i*0.618,1)*(432-(48+(100-lv)*2.4)))/4.8}"
+                ],
+                "style": { "background-color": "#d9f5cf", "border-radius": 8 }
+              }
+            ]
+          }
+        ],
+        "binding": { "lv": "{level}", "n": "{online*pump*0.05}" }
+      },
+      {
+        "type": "shapes",
+        "id": "shoal0",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 3,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "fish",
+                "at": [
+                  "{x3+s*(i*15-19+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))}",
+                  "{y2+s*((i%2*17-13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+i%4*0.08)*max(0.13,clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+i%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [84.6, 51.8],
+                  [74.2, 44],
+                  [56.9, 40.4],
+                  [37.9, 44],
+                  [22.3, 48.8],
+                  [22.3, 53.6],
+                  [36.2, 63.2],
+                  [53.5, 70.4],
+                  [69, 66.2],
+                  [79.8, 57.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)<0}"
+              },
+              {
+                "type": "polygon",
+                "class": "fish_lit",
+                "at": [
+                  "{x3+s*(i*15-19+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))}",
+                  "{y2+s*((i%2*17-13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+i%4*0.08)*max(0.13,clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+i%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [84.6, 51.8],
+                  [78.4, 41.6],
+                  [67.3, 33.2],
+                  [51.7, 30.2],
+                  [36.2, 38],
+                  [22.3, 46.4],
+                  ["{5.0+2.6*sin(g.uptime*0.42+x3*16)}", 29.6],
+                  ["{10.5+2.6*sin(g.uptime*0.42+x3*16)}", 51.2],
+                  ["{6.4+2.6*sin(g.uptime*0.42+x3*16)}", 72.8],
+                  [22.3, 53.6],
+                  [37.9, 48.8],
+                  [56.9, 44.6],
+                  [74.2, 48.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)<0}"
+              },
+              {
+                "type": "polygon",
+                "class": "fish",
+                "at": [
+                  "{x3+s*(i*15-19+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))}",
+                  "{y2+s*((i%2*17-13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+i%4*0.08)*max(0.13,-clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+i%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [15.4, 51.8],
+                  [25.8, 44],
+                  [43.1, 40.4],
+                  [62.1, 44],
+                  [77.7, 48.8],
+                  [77.7, 53.6],
+                  [63.8, 63.2],
+                  [46.5, 70.4],
+                  [31, 66.2],
+                  [20.2, 57.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)>=0}"
+              },
+              {
+                "type": "polygon",
+                "class": "fish_lit",
+                "at": [
+                  "{x3+s*(i*15-19+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))}",
+                  "{y2+s*((i%2*17-13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+i%4*0.08)*max(0.13,-clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+i%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [15.4, 51.8],
+                  [21.6, 41.6],
+                  [32.7, 33.2],
+                  [48.3, 30.2],
+                  [63.8, 38],
+                  [77.7, 46.4],
+                  ["{95.0+-2.6*sin(g.uptime*0.42+x3*16)}", 29.6],
+                  ["{89.5+-2.6*sin(g.uptime*0.42+x3*16)}", 51.2],
+                  ["{93.6+-2.6*sin(g.uptime*0.42+x3*16)}", 72.8],
+                  [77.7, 53.6],
+                  [62.1, 48.8],
+                  [43.1, 44.6],
+                  [25.8, 48.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)>=0}"
+              },
+              {
+                "type": "box",
+                "class": "eye",
+                "width": 4,
+                "height": 5,
+                "at": [
+                  "{x3+s*(i*15-19+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))+2.79*clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1)}",
+                  "{y2+s*((i%2*17-13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))-0.5+abs(clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5))*1.7,-1,1))*(clamp((y1-y2)*0.56,-2.2,2.2)-max(0,24-y2)*0.21)}"
+                ]
+              }
+            ]
+          }
+        ],
+        "binding": {
+          "l1": {
+            "expr": "here || feeding",
+            "ease": { "duration": 2000, "timing-function": "linear" }
+          },
+          "l2": { "expr": "l1", "ease": { "duration": 2000, "timing-function": "linear" } },
+          "x1": {
+            "expr": "(1-min(1,(here||feeding)+250*l2))*(38-6*clamp(4.4-oxy*0.8,0,1)+(17-10*clamp(4.4-oxy*0.8,0,1))*sin(g.uptime*0.0085714))+min(1,(here||feeding)+250*l2)*clamp(tx,14,72)",
+            "ease": { "duration": 420, "timing-function": "linear" }
+          },
+          "x2": { "expr": "x1", "ease": { "duration": 420, "timing-function": "linear" } },
+          "x3": { "expr": "x2", "ease": { "duration": 420, "timing-function": "linear" } },
+          "y1": {
+            "expr": "58 - 42 * clamp(4.4 - oxy * 0.8, 0, 1) + 22 * (online == 0) + min(1, (here || feeding) + 250 * l2) * (clamp(ty, 20, 84) - 58 + 42 * clamp(4.4 - oxy * 0.8, 0, 1))",
+            "ease": { "duration": 600, "timing-function": "linear" }
+          },
+          "y2": { "expr": "y1", "ease": { "duration": 600, "timing-function": "linear" } },
+          "s": "{clamp(temp*0.35-6.9,0.3,1)+min(1,l2*80)*(0.6-clamp(temp*0.35-6.9,0.3,1))}"
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "shoal1",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 2,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "fish",
+                "at": [
+                  "{x3+s*(i*13-8+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))}",
+                  "{y2+s*((12-i%2*13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+(i+3)%4*0.08)*max(0.13,clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+(i+3)%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [84.6, 51.8],
+                  [74.2, 44],
+                  [56.9, 40.4],
+                  [37.9, 44],
+                  [22.3, 48.8],
+                  [22.3, 53.6],
+                  [36.2, 63.2],
+                  [53.5, 70.4],
+                  [69, 66.2],
+                  [79.8, 57.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)<0}"
+              },
+              {
+                "type": "polygon",
+                "class": "fish_lit",
+                "at": [
+                  "{x3+s*(i*13-8+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))}",
+                  "{y2+s*((12-i%2*13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+(i+3)%4*0.08)*max(0.13,clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+(i+3)%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [84.6, 51.8],
+                  [78.4, 41.6],
+                  [67.3, 33.2],
+                  [51.7, 30.2],
+                  [36.2, 38],
+                  [22.3, 46.4],
+                  ["{5.0+2.6*sin(g.uptime*0.42+x3*16)}", 29.6],
+                  ["{10.5+2.6*sin(g.uptime*0.42+x3*16)}", 51.2],
+                  ["{6.4+2.6*sin(g.uptime*0.42+x3*16)}", 72.8],
+                  [22.3, 53.6],
+                  [37.9, 48.8],
+                  [56.9, 44.6],
+                  [74.2, 48.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)<0}"
+              },
+              {
+                "type": "polygon",
+                "class": "fish",
+                "at": [
+                  "{x3+s*(i*13-8+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))}",
+                  "{y2+s*((12-i%2*13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+(i+3)%4*0.08)*max(0.13,-clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+(i+3)%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [15.4, 51.8],
+                  [25.8, 44],
+                  [43.1, 40.4],
+                  [62.1, 44],
+                  [77.7, 48.8],
+                  [77.7, 53.6],
+                  [63.8, 63.2],
+                  [46.5, 70.4],
+                  [31, 66.2],
+                  [20.2, 57.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)>=0}"
+              },
+              {
+                "type": "polygon",
+                "class": "fish_lit",
+                "at": [
+                  "{x3+s*(i*13-8+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))}",
+                  "{y2+s*((12-i%2*13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))}"
+                ],
+                "width": "{104*(0.84+(i+3)%4*0.08)*max(0.13,-clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1))}",
+                "height": "{60*(0.84+(i+3)%4*0.08)}",
+                "rotate": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)*(clamp((y1-y2)*7,-28,28)-max(0,24-y2)*2.6)}",
+                "points": [
+                  [15.4, 51.8],
+                  [21.6, 41.6],
+                  [32.7, 33.2],
+                  [48.3, 30.2],
+                  [63.8, 38],
+                  [77.7, 46.4],
+                  ["{95.0+-2.6*sin(g.uptime*0.42+x3*16)}", 29.6],
+                  ["{89.5+-2.6*sin(g.uptime*0.42+x3*16)}", 51.2],
+                  ["{93.6+-2.6*sin(g.uptime*0.42+x3*16)}", 72.8],
+                  [77.7, 53.6],
+                  [62.1, 48.8],
+                  [43.1, 44.6],
+                  [25.8, 48.8]
+                ],
+                "hidden": "{clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)>=0}"
+              },
+              {
+                "type": "box",
+                "class": "eye",
+                "width": 4,
+                "height": 5,
+                "at": [
+                  "{x3+s*(i*13-8+5*sin(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))+2.79*clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1)}",
+                  "{y2+s*((12-i%2*13)*min(1,y2*0.03-0.2)+3*cos(g.uptime*0.01+i*137.5))-0.5+abs(clamp((x2-x3+s*0.75*cos(g.uptime*0.0128571*(1-i%3*0.111111)+i*137.5+52.5))*1.7,-1,1))*(clamp((y1-y2)*0.56,-2.2,2.2)-max(0,24-y2)*0.21)}"
+                ]
+              }
+            ]
+          }
+        ],
+        "binding": {
+          "l1": {
+            "expr": "here || feeding",
+            "ease": { "duration": 2000, "timing-function": "linear" }
+          },
+          "l2": { "expr": "l1", "ease": { "duration": 2000, "timing-function": "linear" } },
+          "x1": {
+            "expr": "(1-min(1,(here||feeding)+250*l2))*(38-6*clamp(4.4-oxy*0.8,0,1)+(17-10*clamp(4.4-oxy*0.8,0,1))*sin(g.uptime*0.0085714))+min(1,(here||feeding)+250*l2)*clamp(tx,14,72)",
+            "ease": { "duration": 420, "timing-function": "linear" }
+          },
+          "x2": { "expr": "x1", "ease": { "duration": 420, "timing-function": "linear" } },
+          "x3": { "expr": "x2", "ease": { "duration": 420, "timing-function": "linear" } },
+          "y1": {
+            "expr": "58 - 42 * clamp(4.4 - oxy * 0.8, 0, 1) + 22 * (online == 0) + min(1, (here || feeding) + 250 * l2) * (clamp(ty, 20, 84) - 58 + 42 * clamp(4.4 - oxy * 0.8, 0, 1))",
+            "ease": { "duration": 600, "timing-function": "linear" }
+          },
+          "y2": { "expr": "y1", "ease": { "duration": 600, "timing-function": "linear" } },
+          "s": "{clamp(temp*0.35-6.9,0.3,1)+min(1,l2*80)*(0.6-clamp(temp*0.35-6.9,0.3,1))}"
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "day",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[0, 10], [100, 10], [100, 100], [0, 100]],
+            "class": ["{'n'}{round((clamp(sun,6,10.5)+clamp(sun,16,22)-22)*20)}"],
+            "hidden": "{sun>10.4&&sun<16.1}"
+          },
+          {
+            "type": "polygon",
+            "points": [[0, 10], [100, 10], [100, 100], [0, 100]],
+            "hidden": "{online==1}",
+            "style": { "fill-color": "#0c2f2c", "opacity": 72 }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "light",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "polygon",
+            "class": [
+              "{'b'}{round((clamp(sun,6,10.5)+clamp(sun,16,22)-22)*20)}",
+              "{'o'}{round(sun<8?9+(sun-6)*2:sun<10.5?13+(sun-8):sun<16?16:min(18,16+(sun-16)*0.8)-max(0,sun-18.5)*0.8)}"
+            ],
+            "points": [
+              ["{(lx+-60)/8}", "{(48+(100-lv)*2.4)/4.8}"],
+              ["{(lx+-14)/8}", "{(48+(100-lv)*2.4)/4.8}"],
+              ["{(lx+10+(lx-400)*-0.45+0*sin(g.uptime*0.003+0))/8}", 100],
+              ["{(lx+-190+(lx-400)*-0.45+0*sin(g.uptime*0.003+0))/8}", 100]
+            ]
+          },
+          {
+            "type": "polygon",
+            "class": [
+              "{'b'}{round((clamp(sun,6,10.5)+clamp(sun,16,22)-22)*20)}",
+              "{'o'}{round(sun<8?9+(sun-6)*2:sun<10.5?13+(sun-8):sun<16?16:min(18,16+(sun-16)*0.8)-max(0,sun-18.5)*0.8)}"
+            ],
+            "points": [
+              ["{(lx+34)/8}", "{(48+(100-lv)*2.4)/4.8}"],
+              ["{(lx+88)/8}", "{(48+(100-lv)*2.4)/4.8}"],
+              ["{(lx+350+(lx-400)*-0.45+17*sin(g.uptime*0.003+170))/8}", 100],
+              ["{(lx+180+(lx-400)*-0.45+17*sin(g.uptime*0.003+170))/8}", 100]
+            ]
+          }
+        ],
+        "binding": { "lv": "{level}", "lx": "{235+(sun-6)*29.1}" },
+        "hidden": "{online==0}"
+      },
+      {
+        "type": "shapes",
+        "id": "surface",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [0, 0],
+              [100, 0],
+              [100, "{(48+(100-lv)*2.4)/4.8}"],
+              [0, "{(48+(100-lv)*2.4)/4.8}"]
+            ],
+            "style": { "fill-color": "#0b3a31" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              {
+                "repeat": {
+                  "count": 13,
+                  "period": 1000,
+                  "x": "{i/(total-1)*100}",
+                  "y": "{((48+(100-lv)*2.4)+1.6*sin(floor(g.uptime/120)*7+i*95)+1.2*sin(floor(g.uptime/120)*5-i*70))/4.8}"
+                }
+              },
+              [100, "{(48+(100-lv)*2.4)/4.8+0.63}"],
+              [0, "{(48+(100-lv)*2.4)/4.8+0.63}"]
+            ],
+            "style": { "fill-color": "#eaffdc" }
+          }
+        ],
+        "binding": { "lv": "{level}" }
+      },
+      {
+        "type": "shapes",
+        "id": "food",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "box",
+            "width": 60,
+            "height": 9,
+            "at": [41.25, "{((48+(100-lv)*2.4)+1)/4.8}"],
+            "style": { "background-color": "#ff9d5c", "border-radius": 4 }
+          },
+          {
+            "type": "box",
+            "class": "cap",
+            "width": 44,
+            "height": 9,
+            "at": [41.25, "{((48+(100-lv)*2.4)-6+pull*0.1)/4.8}"],
+            "hidden": "{full==0}"
+          },
+          {
+            "type": "repeat",
+            "count": 6,
+            "children": [
+              {
+                "type": "box",
+                "class": "flake",
+                "height": 4,
+                "width": "{6+i%2*2}",
+                "hidden": "{feeding||full}",
+                "at": [
+                  "{(330+(i%3-1)*7+(i>2)*4)/8}",
+                  "{((48+(100-lv)*2.4)-3-(i>2)*3+pull*1.3+(i%2)*pull*0.06)/4.8}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 9,
+            "children": [
+              {
+                "type": "box",
+                "class": "flake",
+                "height": 4,
+                "width": "{5+i%3*2}",
+                "hidden": "{feeding==0||sunk>0.5+i%5*0.08+i*0.015}",
+                "at": [
+                  "{(330+(i-4)*(3+sunk*11)+5*sin(sunk*500+i*90))/8}",
+                  "{((48+(100-lv)*2.4)+56+sunk*(80+(i*5) % 4*24))/4.8}"
+                ]
+              }
+            ]
+          }
+        ],
+        "binding": {
+          "lv": "{level}",
+          "sunk": {
+            "expr": "feeding + 0 * g.uptime",
+            "ease": { "duration": 2000, "timing-function": "linear" }
+          }
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "hood",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "box",
+            "width": 800,
+            "height": 1,
+            "at": [50, 11.15],
+            "style": { "background-color": "#eaffdc", "opacity": 30 }
+          },
+          {
+            "type": "box",
+            "width": 800,
+            "height": 30,
+            "at": [50, 3.12],
+            "style": { "background-color": "#04211c" }
+          },
+          {
+            "type": "box",
+            "width": 524,
+            "height": 3,
+            "at": [61, 3.85],
+            "style": { "background-color": "#0e3f35" }
+          },
+          {
+            "type": "path",
+            "class": [
+              "{online?'b':'off'}{online?round((clamp(sun,6,10.5)+clamp(sun,16,22)-22)*20):''}"
+            ],
+            "d": "M12 0L132 0L144 12L0 12Z",
+            "view": [0, 0, 144, 12],
+            "width": 144,
+            "height": 12,
+            "at": ["{(235+(sun-6)*29.1)/8}", 5]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "heater",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "box",
+            "width": 14,
+            "height": 150,
+            "at": [4.25, 58.54],
+            "style": { "background-color": "#eafff0", "opacity": 26, "border-radius": 8 }
+          },
+          {
+            "type": "box",
+            "width": 6,
+            "hidden": "{online==0}",
+            "height": "{8+(clamp(temp,20,28)-20)*16}",
+            "at": [4.25, "{(346-(clamp(temp,20,28)-20)*16/2)/4.8}"],
+            "style": { "background-color": "#ff5633", "border-radius": 3 }
+          },
+          {
+            "type": "box",
+            "class": "cap",
+            "width": 28,
+            "height": 9,
+            "at": [4.25, "{(346-(want-20)*16)/4.8}"]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "drop",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "box",
+            "width": 34,
+            "height": 34,
+            "at": [9.88, 81.04],
+            "style": { "background-color": "#eafff0", "opacity": 34, "border-radius": 17 }
+          },
+          {
+            "type": "box",
+            "class": ["{online==0?'mute':ph<6.2?'acid':ph>7.4?'base':'good'}"],
+            "width": 24,
+            "height": 24,
+            "at": [9.88, 81.04]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "ripple",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "box",
+            "width": "{18+r*50}",
+            "height": "{18+r*50}",
+            "at": ["{tx}", "{ty}"],
+            "hidden": "{r<0.02}",
+            "style": {
+              "background-opacity": 0,
+              "border-color": "#f3ffe2",
+              "border-width": 2,
+              "border-radius": 60
+            }
+          }
+        ],
+        "binding": {
+          "r": {
+            "expr": "here + 0 * g.uptime",
+            "ease": { "duration": 420, "timing-function": "ease-out" }
+          }
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "words",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M20.9-41.9C28.8-41.9 35.3-48.4 35.3-56.3C35.3-64.1 28.8-70.6 20.9-70.6C13.1-70.6 6.6-64.1 6.6-56.3C6.6-48.4 13.1-41.9 20.9-41.9ZM20.9-48.6C16.7-48.6 13.3-52 13.3-56.3C13.3-60.6 16.7-63.9 20.9-63.9C25.2-63.9 28.7-60.6 28.7-56.3C28.7-52 25.2-48.6 20.9-48.6Z",
+            "view": [-6, -96, 54, 122],
+            "width": 45,
+            "height": 102,
+            "at": [29.7, 28.46]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M7 20L17 20L17-14L14-13C16-4 23 1 32 1C44 1 54-9 54-25C54-39 45-50 32-50C23-50 16-46 14-36L17-35L17-49L7-49ZM30-8C21-8 16-15 16-25C16-34 21-41 30-41C38-41 44-34 44-25C44-15 38-8 30-8ZM66 0L76 0L76-31L109-31L109 0L119 0L119-70L109-70L109-40L76-40L76-70L66-70Z",
+            "view": [-6, -96, 140, 122],
+            "width": 25,
+            "height": 22,
+            "at": [20.94, 82.02]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M7 0L17 0L17-26C17-36 21-42 28-42C34-42 37-37 37-29L37 0L47 0L47-26C47-36 51-42 58-42C64-42 67-37 67-28L67 0L77 0L77-30C77-41 72-50 60-50C51-50 45-45 42-33L47-34C46-46 39-50 31-50C24-50 17-46 15-36L17-37L17-49L7-49ZM110 21C124 21 132 16 132 7C132-4 122-5 108-7C101-8 97-9 97-13C97-16 99-18 103-19L98-23C92-20 88-16 88-11C88-3 98 0 107 2C117 3 122 4 122 8C122 12 117 14 110 14C102 14 96 12 96 7C96 7 96 6 96 6L103-3L100-5L87 4C87 5 87 6 87 7C87 16 96 21 110 21ZM109-15C121-15 128-22 128-32C128-43 119-50 109-50C98-50 89-43 89-32C89-22 97-15 109-15ZM109-23C103-23 99-27 99-33C99-38 103-42 109-42C115-42 119-38 119-32C119-27 115-23 109-23ZM125-40L134-47L129-53L118-44ZM130 21L138 21L174-70L166-70ZM194 1C196 1 199 0 201-1L201-9C200-8 198-8 197-8C195-8 193-10 193-13L193-70L184-70L184-11C184-3 188 1 194 1Z",
+            "view": [-6, -96, 216, 122],
+            "width": 37,
+            "height": 21,
+            "at": [93.07, 33.34]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M37 1C57 1 70-13 70-35C70-57 57-71 37-71C18-71 5-57 5-35C5-13 18 1 37 1ZM37-8C24-8 15-18 15-35C15-51 24-61 37-61C51-61 60-51 60-35C60-19 51-8 37-8Z",
+            "view": [-6, -96, 88, 122],
+            "width": 15,
+            "height": 21,
+            "at": [96.59, 33.34]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M5-8L5 0L52 0L52-9L15-9L12-5C31-16 49-30 49-49C49-62 40-70 28-70C12-70 4-59 4-46L14-45C14-54 18-61 27-61C35-61 39-56 39-48C39-31 16-16 5-8Z",
+            "view": [-6, -96, 68, 122],
+            "width": 8,
+            "height": 15,
+            "at": [97.92, 34.54]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M24 0L34 0L34-61L57-61L57-70L1-70L1-61L24-61ZM88 0L97 0L97-31C97-43 90-50 77-50C68-50 61-48 55-41L61-35C66-40 70-42 76-42C83-42 88-38 88-31L88-9ZM72 1C82 1 89-6 91-16L88-21C88-13 81-7 74-7C68-7 64-10 64-15C64-17 65-19 66-20C68-22 71-22 74-22L88-22L88-29L73-29C68-29 64-29 60-26C56-24 54-20 54-15C54-5 61 1 72 1ZM131 21C144 21 152 16 152 7C152-4 142-5 129-7C122-8 118-9 118-13C118-16 119-18 123-19L118-23C112-20 109-16 109-11C109-3 118 0 127 2C137 3 142 4 142 8C142 12 138 14 131 14C123 14 117 12 117 7C117 7 117 6 117 6L124-3L121-5L108 4C107 5 107 6 107 7C107 16 116 21 131 21ZM130-15C141-15 149-22 149-32C149-43 140-50 129-50C118-50 110-43 110-32C110-22 118-15 130-15ZM129-23C123-23 119-27 119-33C119-38 123-42 129-42C135-42 139-38 139-32C139-27 135-23 129-23ZM145-40L154-47L149-53L138-44ZM182 1C191 1 196-2 202-7L196-14C192-10 188-8 183-8C174-8 169-13 169-22L204-22C204-23 204-25 204-26C204-39 197-50 182-50C166-50 159-38 159-24C159-11 166 1 182 1ZM194-26L197-29L168-29C169-36 174-42 182-42C190-42 194-36 194-30C194-29 194-28 194-26Z",
+            "view": [-6, -96, 220, 122],
+            "width": 37,
+            "height": 21,
+            "at": [96.28, 65.84]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M27 21C41 21 48 16 48 7C48-4 38-5 25-7C18-8 14-9 14-13C14-16 16-18 20-19L14-23C9-20 5-16 5-11C5-3 15 0 24 2C33 3 39 4 39 8C39 12 34 14 27 14C19 14 13 12 13 7C13 7 13 6 13 6L20-3L17-5L4 4C4 5 4 6 4 7C4 16 13 21 27 21ZM26-15C37-15 45-22 45-32C45-43 36-50 26-50C15-50 6-43 6-32C6-22 14-15 26-15ZM26-23C19-23 16-27 16-33C16-38 20-42 26-42C32-42 35-38 35-32C35-27 32-23 26-23ZM42-40L50-47L46-53L35-44ZM79 1C87 1 93-2 99-7L93-14C89-10 84-8 79-8C71-8 66-13 65-22L100-22C100-23 100-25 100-26C100-39 93-50 78-50C62-50 55-38 55-24C55-11 63 1 79 1ZM90-26L94-29L65-29C66-36 70-42 78-42C86-42 91-36 91-30C91-29 91-28 90-26ZM115 0L125 0L125-42L136-42L136-49L125-49L125-55C125-60 127-62 131-62C132-62 134-62 135-61L139-68C136-70 133-71 130-71C122-71 115-67 115-55L115-49L105-49L105-42L115-42ZM162 1C170 1 176-3 179-10L177-11L177 0L187 0L187-49L177-49L177-26C177-14 173-8 165-8C157-8 154-12 154-21L154-49L144-49L144-18C144-6 151 1 162 1ZM169-58L180-58L180-70L169-70ZM150-58L162-58L162-70L150-70ZM218 1C220 1 223 0 225-0L225-8C223-8 221-7 220-7C216-7 214-10 214-16L214-67L204-62L204-13C204-3 210 1 218 1ZM194-42L225-42L225-49L194-49ZM253 1C255 1 258 0 261-0L261-8C259-8 257-7 255-7C251-7 250-10 250-16L250-67L240-62L240-13C240-3 245 1 253 1ZM230-42L261-42L261-49L230-49ZM291 1C299 1 305-2 311-7L305-14C301-10 297-8 291-8C283-8 278-13 277-22L312-22C312-23 313-25 313-26C313-39 306-50 290-50C275-50 268-38 268-24C268-11 275 1 291 1ZM303-26L306-29L277-29C278-36 282-42 291-42C299-42 303-36 303-30C303-29 303-28 303-26ZM324 0L334 0L334-22C334-28 334-30 335-32C337-38 341-40 346-40C348-40 350-40 352-39L357-48C354-50 351-50 348-50C341-50 333-44 332-36L334-36L334-49L324-49ZM382 1C385 1 388 0 390-0L390-8C388-8 386-7 385-7C381-7 379-10 379-16L379-67L369-62L369-13C369-3 375 1 382 1ZM359-42L390-42L390-49L359-49Z",
+            "view": [-6, -96, 406, 122],
+            "width": 73,
+            "height": 22,
+            "at": [50.7, 8.06]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M11 0L18 0L63-70L56-70ZM54 1C63 1 70-6 70-15C70-24 63-31 54-31C46-31 39-25 39-15C39-6 46 1 54 1ZM54-6C50-6 46-9 46-15C46-21 50-25 54-25C59-25 63-21 63-15C63-10 59-6 54-6ZM20-38C29-38 35-46 35-54C35-64 29-71 20-71C12-71 5-64 5-54C5-45 12-38 20-38ZM20-45C15-45 11-49 11-54C11-60 15-64 20-64C25-64 29-60 29-54C29-49 25-45 20-45Z",
+            "view": [-6, -96, 86, 122],
+            "width": 15,
+            "height": 22,
+            "at": [97.91, 8.06]
+          },
+          {
+            "type": "path",
+            "class": "ink",
+            "hidden": "{online==0}",
+            "d": "M23 0L33 0L49-54L47-54L64 0L74 0L94-70L84-70L68-16L53-66L43-66L28-16L13-70L2-70ZM131 0L140 0L140-31C140-43 132-50 119-50C110-50 103-48 98-41L104-35C108-40 113-42 118-42C126-42 130-38 130-31L130-9ZM115 1C124 1 132-6 133-16L130-21C130-13 124-7 116-7C110-7 106-10 106-15C106-17 107-19 109-20C111-22 114-22 116-22L131-22L131-29L115-29C110-29 106-29 102-26C99-24 96-20 96-15C96-5 104 1 115 1ZM169 1C181 1 188-5 188-15C188-26 178-28 170-30C164-32 160-34 160-37C160-40 164-42 168-42C174-42 178-40 180-36L187-41C183-47 176-50 169-50C158-50 151-44 151-36C151-26 160-24 167-22C174-20 179-19 179-14C179-10 175-7 169-7C163-7 158-11 155-16L149-10C152-4 159 1 169 1ZM216 1C228 1 236-5 236-15C236-26 226-28 217-30C211-32 207-34 207-37C207-40 211-42 216-42C221-42 225-40 228-36L234-41C230-47 224-50 216-50C205-50 198-44 198-36C198-26 207-24 214-22C221-20 226-19 226-14C226-10 222-7 216-7C210-7 205-11 202-16L196-10C199-4 206 1 216 1ZM268 1C276 1 282-2 288-7L282-14C278-10 274-8 268-8C260-8 255-13 254-22L289-22C290-23 290-25 290-26C290-39 283-50 267-50C252-50 245-38 245-24C245-11 252 1 268 1ZM280-26L283-29L254-29C255-36 259-42 268-42C276-42 280-36 280-30C280-29 280-28 280-26ZM301 0L311 0L311-22C311-28 311-30 312-32C314-38 318-40 323-40C325-40 327-40 329-39L334-48C331-50 328-50 325-50C318-50 310-44 309-36L311-36L311-49L301-49Z",
+            "view": [-6, -96, 348, 122],
+            "width": 63,
+            "height": 22,
+            "at": [88.48, 8.06]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "say",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Das Becken antwortet nicht",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=1}"
+          },
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Das war genug für heute",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=2}"
+          },
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Zu wenig Luft. Zieh die Blasen hoch",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=3}"
+          },
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Zu kalt für sie",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=4}"
+          },
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Zu warm für sie",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=5}"
+          },
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Zeit, Wasser nachzufüllen",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=6}"
+          },
+          {
+            "type": "label",
+            "class": "say",
+            "text": "Filter waschen, dann antippen",
+            "anchor": [0, 50],
+            "at": [7.75, 39.79],
+            "hidden": "{m!=7}"
+          }
+        ],
+        "binding": {
+          "m": "{online==0?1:full&&pull>1?2:oxy<5?3:temp<22?4:temp>27.5?5:level<90?6:days<=0?7:0}"
+        }
+      },
+      {
+        "type": "figure",
+        "id": "f_temp",
+        "v": "{round(temp*10)}",
+        "dot": 1,
+        "least": 1,
+        "width": 210,
+        "height": 84,
+        "at": [14.62, 29.33]
+      },
+      {
+        "type": "figure",
+        "id": "f_clock",
+        "v": "{floor(sun)*100+floor((sun%1)*60+0.01)}",
+        "dot": 2,
+        "least": 2,
+        "width": 60,
+        "height": 24,
+        "at": [12.25, 3.5]
+      },
+      {
+        "type": "figure",
+        "id": "f_oxy",
+        "v": "{round(oxy*10)}",
+        "dot": 1,
+        "least": 1,
+        "width": 90,
+        "height": 36,
+        "at": [92.88, 28.17]
+      },
+      {
+        "type": "figure",
+        "id": "f_level",
+        "v": "{round(level)}",
+        "dot": 0,
+        "least": 0,
+        "width": 45,
+        "height": 18,
+        "at": [93.56, 8.25]
+      },
+      {
+        "type": "figure",
+        "id": "f_ph",
+        "v": "{round(ph*10)}",
+        "dot": 1,
+        "least": 1,
+        "width": 85,
+        "height": 34,
+        "at": [13.44, 81.21]
+      },
+      {
+        "type": "figure",
+        "id": "f_days",
+        "v": "{max(days,0)}",
+        "dot": 0,
+        "least": 0,
+        "width": 65,
+        "height": 26,
+        "at": [89.19, 65.46]
+      },
+      {
+        "type": "figure",
+        "id": "f_fed",
+        "v": "{fed}",
+        "dot": 2,
+        "least": 2,
+        "width": 45,
+        "height": 18,
+        "at": [58.44, 8.25]
+      },
+      {
+        "type": "figure",
+        "id": "f_want",
+        "v": "{round(want*10)}",
+        "dot": 1,
+        "least": 1,
+        "width": 65,
+        "height": 26,
+        "at": [9.19, "{(353-(want-20)*16)/4.8}"],
+        "hidden": "{abs(want-temp)<0.3||online==0}"
+      },
+      {
+        "type": "box",
+        "id": "glass",
+        "width": 800,
+        "height": 480,
+        "at": [50, 50],
+        "drag": {
+          "x": { "set": "tx", "min": 0, "max": 100, "step": 1 },
+          "y": { "set": "ty", "min": 0, "max": 100, "step": 1 },
+          "start": "press",
+          "pressed": "here"
+        }
+      },
+      {
+        "type": "box",
+        "id": "t_heat",
+        "width": 62,
+        "height": 128,
+        "at": [3.88, 58.75],
+        "drag": {
+          "y": { "set": "want", "min": 20, "max": 28, "step": 0.5, "direction": "to-top" },
+          "mode": "relative"
+        },
+        "on": { "drag-end": "heat.set" }
+      },
+      {
+        "type": "box",
+        "id": "t_light",
+        "width": 640,
+        "height": 42,
+        "at": [60, 4.38],
+        "drag": {
+          "x": { "set": "sun", "min": 6, "max": 23, "step": 0.05, "travel": "93.8mm" },
+          "mode": "relative"
+        },
+        "on": { "drag": "light.set", "drag-end": "light.set" }
+      },
+      {
+        "type": "box",
+        "id": "t_food",
+        "width": 120,
+        "height": 66,
+        "at": [41.25, 15.21],
+        "drag": {
+          "y": {
+            "set": "pull",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "travel": "24.6mm",
+            "threshold": 45,
+            "rest": 0,
+            "ease": { "duration": 900, "timing-function": "ease-out" }
+          },
+          "mode": "relative",
+          "release": "spring"
+        },
+        "on": {
+          "threshold": {
+            "set": { "feeding": "{full?0:1}", "tx": 46, "ty": 47 },
+            "emit": "feed.give"
+          }
+        }
+      },
+      {
+        "type": "box",
+        "id": "t_pump",
+        "width": 60,
+        "height": 340,
+        "at": [85.75, 55.42],
+        "drag": {
+          "y": { "set": "pump", "min": 0, "max": 100, "step": 10, "direction": "to-top" },
+          "mode": "relative"
+        },
+        "on": { "drag-end": "pump.set" }
+      },
+      {
+        "type": "box",
+        "id": "t_filter",
+        "width": 88,
+        "height": 240,
+        "at": [94.5, 45],
+        "disabled": "{days>0}",
+        "on": { "tap": "filter.washed" },
+        "style": {
+          "background-color": "#f3ffe2",
+          "background-opacity": 0,
+          "while": [{ "state": "pressed", "background-opacity": 18 }]
+        }
+      }
+    ]
+  }
+}

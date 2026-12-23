@@ -209,8 +209,9 @@ def tidy(doc):
     names plainly into that node's `style` (UI-52), so a generator may name classes freely."""
     _trim(doc)
     classes = doc["classes"]
-    uses, held = _class_uses([doc["root"]])
-    for name in [n for n in classes if n not in held and len(uses.get(n, [])) < 2]:
+    uses, held = _class_uses([doc["root"], doc.get("layers"), [c.get("root") for c in (doc.get("components") or {}).values()]])
+    ramp = lambda name: name.rstrip("0123456789") != name and name.rstrip("0123456789") in held   # `s{n}` names s0, s1, ... (UI-104)
+    for name in [n for n in classes if n not in held and not ramp(n) and len(uses.get(n, [])) < 2]:
         if all(_inline(classes, name, node) for node in uses.get(name, [])):
             del classes[name]
     return doc
