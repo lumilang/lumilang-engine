@@ -1534,7 +1534,7 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 
 /* What a key's answer hangs on beside the state: the outer repeat's index, or this instance (a slot, a param). A lookup
  * ORs it in, so a repeat's instances share the keys that hang on neither. */
-enum { KEY_BY_OUTER = 1, KEY_BY_INSTANCE = 2 };
+enum { KEY_BY_OUTER = 1, KEY_BY_INSTANCE = 2, KEY_UNTRACED = 4 };   /* KEY_UNTRACED: a held read made while no trace ran, so what it read is not known */
 static uint8_t s_key_by;
 
 /* The lookup a build's or a patch's own `ctx_t` resolves a value's key against, read in scope `s`: a shapes group's
@@ -1590,7 +1590,7 @@ static const char *value_room_put(const char *s, unsigned *n)
 typedef struct {
     uint16_t node, scope;      /* the value's; node 0: free */
     uint8_t outer, names;      /* the outer index its keys read, if `by` says so; the `binding` names they read */
-    uint8_t by;                /* KEY_BY_*; KEY_BY_INSTANCE: its keys are read each time */
+    uint8_t by;                /* KEY_BY_* and KEY_UNTRACED; KEY_BY_INSTANCE: its keys are read each time */
     const value_code_t *code;
     uint32_t traced;           /* s_tr_bits of its keys */
     uint32_t key[VALUE_HOIST_KEYS];
@@ -1608,13 +1608,13 @@ static const uint32_t *value_hoist_keys(const ctx_t *c, value_hoisted_t *held, c
 {
     if (held->by & KEY_BY_INSTANCE) return value_keys_take(code, x, own), own;
     uint32_t *keys = value_code_names(code) <= VALUE_HOIST_KEYS ? held->key : own;
-    if (!held->code || ((held->by & KEY_BY_OUTER) && held->outer != c->outer_i)) {
+    if (!held->code || ((held->by & KEY_BY_OUTER) && held->outer != c->outer_i) || ((held->by & KEY_UNTRACED) && s_tr_g)) {
         uint32_t traced = s_tr_bits;
         uint8_t names = s_names_read;
         s_tr_bits = s_names_read = s_key_by = 0;
         value_keys_take(code, x, keys);
         held->code = code, held->outer = c->outer_i, held->traced = s_tr_bits, held->names = s_names_read;
-        held->by = keys == own || x->texts ? KEY_BY_INSTANCE : s_key_by;   /* a text is held by this evaluation alone */
+        held->by = keys == own || x->texts ? KEY_BY_INSTANCE : s_tr_g ? s_key_by : s_key_by | KEY_UNTRACED;   /* a text is held by this evaluation alone */
         s_tr_bits |= traced, s_names_read |= names;
         return keys;
     }
