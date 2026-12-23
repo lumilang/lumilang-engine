@@ -99,7 +99,7 @@ decimals of three places.
 |---|---|---|
 | `flat` | an opaque rect LVGL blends whole: exact | one blend |
 | `blend` | a rect blended with alpha or a gradient: exact | one blend |
-| `masked` | a blend through a mask (a rounded corner, an arc, a line): its bounding area, an **upper bound**: a 100x50 box of radius 12 reports 160 masked of its 5,000, the corner rows' ends, about 120 of them not written; one LVGL draws itself (a border, a ramp) reports those rows' full width | one blend, or one corner row |
+| `masked` | a blend through a mask (a rounded corner, an arc, a line): its bounding area, an **upper bound**: a 100x50 box of radius 12 reports 160 masked of its 5,000, the corner rows' ends, about 120 of them not written; one LVGL draws itself (a border, a ramp) reports those rows' full width | one blend; those corner rows' ends add none |
 | `kernel` | LumiLang's per-pixel kernels, a fill's ramp, grain, marks and glow, a shadow: exact, a pixel of alpha 0 included; about 400 instructions each | one node painted or shadowed |
 | `poly` | the spans LumiLang's rasteriser writes for a shape, line or 3D face: exact | one polygon or stroke filled |
 | `image` | an image or icon blended, a `cache` group's surface blitted | one blend |
