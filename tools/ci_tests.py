@@ -2,11 +2,11 @@
 """ci_tests - the engine's test files, which CI shard runs each, and which run only where the panel firmware is.
 
     python3 tools/ci_tests.py check            exit 1 when a test file is in neither list, or a listed one is gone
-    python3 tools/ci_tests.py list [K/N|alone] the commands of shard K of N, or of ALONE (all without either), one a line
-    python3 tools/ci_tests.py run K/N|alone    build the renderer they need, then run them through tools/ci_par.py -j 1
+    python3 tools/ci_tests.py list [K/N|alone|graphics] the commands of shard K of N, of ALONE or of GRAPHICS (TESTS without), one a line
+    python3 tools/ci_tests.py run K/N|alone|graphics    build the renderer they need, then run them through tools/ci_par.py -j 1
 
 ALONE need no lumilang-tools; the shards hold the rest, filled by the measured seconds below, longest first into
-the emptiest shard, so the shards end together.
+the emptiest shard, so the shards end together. GRAPHICS need a browser and OpenGL ES, which one job has.
 TESTS run from this repository alone. PANEL names each test file that needs the panel firmware's tree (display-fleet:
 plugins, the plugin harness, the wasm simulator, board data, panel tests); display-fleet runs those.
 """
@@ -138,6 +138,14 @@ TESTS = [
     ("python3 tools/test_partgraph.py", 1),
 ]
 
+# The job that has a browser and OpenGL ES (`run graphics`): the frame list, which no chip has (CAP-15).
+GRAPHICS = [
+    "python3 lumilang/frame_list/test/test_frame_list.py",
+    "python3 lumilang/frame_list/test/test_frame_list_layers.py",
+    "python3 lumilang/frame_list/test/test_frame_list_macro.py",
+    "python3 lumilang/frame_list/test/test_frame_mesh.py",
+]
+
 # The commands that need no lumilang-tools: `run alone` runs them, in the job that reads no private submodule.
 ALONE = {
     "python3 tools/test_loopscan.py",
@@ -223,6 +231,7 @@ NEEDS = {
     "test_reload.py": "--sanitize",
     "test_label_check.py": "--label-check",
     "test_minimal.py": "--minimal",
+    "test_frame_list.py": "--frame-list",
 }
 
 
@@ -238,19 +247,21 @@ def test_files():
 
 
 def check():
-    named = " ".join(command for command, _ in TESTS)
-    problems = [f"{path}: in neither TESTS nor PANEL of tools/ci_tests.py" for path in test_files()
+    named = " ".join([command for command, _ in TESTS] + GRAPHICS)
+    problems = [f"{path}: in none of TESTS, GRAPHICS and PANEL of tools/ci_tests.py" for path in test_files()
                 if path not in named and path not in PANEL]
     problems += [f"{path}: listed in PANEL, and not in the repository" for path in PANEL if not (ROOT / path).exists()]
     problems += [f"{command}: in ALONE, and not in TESTS" for command in sorted(ALONE - {command for command, _ in TESTS})]
-    problems += [f"{word}: listed in TESTS, and not in the repository" for command, _ in TESTS
+    problems += [f"{word}: listed in TESTS or GRAPHICS, and not in the repository" for command in [command for command, _ in TESTS] + GRAPHICS
                  for word in command.split() if TEST_FILE.search(word) and not (ROOT / word).exists()]
-    print("\n".join(problems) or f"ci_tests: {len(test_files())} test files, {len(TESTS)} commands here, {len(PANEL)} in display-fleet")
+    print("\n".join(problems) or f"ci_tests: {len(test_files())} test files, {len(TESTS) + len(GRAPHICS)} commands here, {len(PANEL)} in display-fleet")
     return 1 if problems else 0
 
 
 def shard(spec):
-    """ALONE's commands, or those of shard K of N of the rest: longest first, each into the shard with the fewest seconds so far."""
+    """GRAPHICS's or ALONE's commands, or those of shard K of N of the rest: longest first, each into the shard with the fewest seconds so far."""
+    if spec == "graphics":
+        return GRAPHICS
     if spec == "alone":
         return [command for command, _ in TESTS if command in ALONE]
     index, count = (int(part) for part in spec.split("/"))

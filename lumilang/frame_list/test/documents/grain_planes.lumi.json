@@ -1,0 +1,83 @@
+{
+  "lumilang": 1,
+  "id": "grain_planes",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "10%",
+        "at": [50, 8],
+        "style": { "background-color": "#406080", "fill-grain": 20, "fill-seed": 7 }
+      },
+      {
+        "type": "box",
+        "width": 656,
+        "height": "10%",
+        "at": [50, 20],
+        "style": { "background-color": "#406080", "fill-grain": 20, "fill-seed": 7 }
+      },
+      {
+        "type": "box",
+        "width": 1312,
+        "height": "10%",
+        "at": [70, 32],
+        "style": { "background-color": "#406080", "fill-grain": 20, "fill-seed": 7 }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "10%",
+        "at": [50, 44],
+        "style": {
+          "background-color": "#406080",
+          "fill-grain": 20,
+          "fill-seed": 7,
+          "gradient-to": "#c0a060",
+          "gradient-via": "#802040",
+          "gradient-direction": "to-right"
+        }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "10%",
+        "at": [50, 56],
+        "style": {
+          "background-color": "#406080",
+          "fill-grain": 20,
+          "fill-seed": 7,
+          "gradient-to": "#c0a060",
+          "gradient-via": "#802040",
+          "gradient-via-at": 30
+        }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "10%",
+        "at": [50, 68],
+        "style": {
+          "background-color": "#406080",
+          "fill-grain": 20,
+          "fill-seed": 7,
+          "fill-pattern": "dots",
+          "fill-color": "#f0e0c0",
+          "fill-pitch": 7,
+          "fill-level": 30
+        }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "10%",
+        "at": [50, 80],
+        "style": { "background-color": "#406080", "fill-grain": 12, "fill-seed": 200 }
+      }
+    ]
+  }
+}

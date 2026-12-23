@@ -1,0 +1,122 @@
+{
+  "lumilang": 1,
+  "id": "slanted_lines",
+  "classes": {
+    "w1": { "stroke-color": "#f0f000", "stroke-width": 1 },
+    "w2": { "stroke-color": "#f0f000", "stroke-width": 2 },
+    "w3": { "stroke-color": "#f0f000", "stroke-width": 3 },
+    "w4": { "stroke-color": "#f0f000", "stroke-width": 4 },
+    "w5": { "stroke-color": "#f0f000", "stroke-width": 5 },
+    "w6": { "stroke-color": "#f0f000", "stroke-width": 6 },
+    "w7": { "stroke-color": "#f0f000", "stroke-width": 7 },
+    "w8": { "stroke-color": "#f0f000", "stroke-width": 8 },
+    "w9": { "stroke-color": "#f0f000", "stroke-width": 9 },
+    "w10": { "stroke-color": "#f0f000", "stroke-width": 10 },
+    "w11": { "stroke-color": "#f0f000", "stroke-width": 11 },
+    "w12": { "stroke-color": "#f0f000", "stroke-width": 12 }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "shapes",
+        "id": "stage",
+        "width": "100%",
+        "height": "100%",
+        "camera": {
+          "angle": "{yaw}",
+          "pitch": 90,
+          "scale": [4.5, 2.2],
+          "at": [50, 50],
+          "light": [-0.5, 0.5, 0.7],
+          "levels": [0.3]
+        },
+        "children": [
+          {
+            "type": "polyline",
+            "class": "w1",
+            "points": [[-9, -10.8, 0], [-1.7, -11.8, 0], [8, -10, 0]]
+          },
+          {
+            "type": "polyline",
+            "class": "w2",
+            "points": [[-9, -8.6, 0], [-1.4, -9.399999999999999, 0], [8, -7.8, 0]]
+          },
+          {
+            "type": "polyline",
+            "class": "w3",
+            "points": [[-9, -6.3999999999999995, 0], [-1.1, -7, 0], [8, -5.6, 0]]
+          },
+          {
+            "type": "polyline",
+            "class": "w4",
+            "points": [[-9, -4.199999999999999, 0], [-0.8, -4.6, 0], [8, -3.3999999999999995, 0]]
+          },
+          {
+            "type": "polyline",
+            "class": "w5",
+            "points": [[-9, -2, 0], [-0.5, -2.2, 0], [8, -1.2, 0]]
+          },
+          {
+            "type": "polyline",
+            "class": "w6",
+            "points": [
+              [-9, 0.20000000000000107, 0],
+              [-0.20000000000000018, 0.2000000000000013, 0],
+              [8, 1.000000000000001, 0]
+            ]
+          },
+          {
+            "type": "polyline",
+            "class": "w7",
+            "points": [
+              [-9, 2.400000000000002, 0],
+              [0.10000000000000009, 2.6000000000000023, 0],
+              [8, 3.200000000000002, 0]
+            ]
+          },
+          {
+            "type": "polyline",
+            "class": "w8",
+            "points": [
+              [-9, 4.600000000000001, 0],
+              [0.3999999999999999, 5.000000000000002, 0],
+              [8, 5.400000000000001, 0]
+            ]
+          },
+          {
+            "type": "polyline",
+            "class": "w9",
+            "points": [
+              [-9, 6.800000000000001, 0],
+              [0.6999999999999997, 7.4, 0],
+              [8, 7.6000000000000005, 0]
+            ]
+          },
+          { "type": "polyline", "class": "w10", "points": [[-9, 9, 0], [1, 9.8, 0], [8, 9.8, 0]] },
+          {
+            "type": "polyline",
+            "class": "w11",
+            "points": [
+              [-9, 11.200000000000003, 0],
+              [1.2999999999999998, 12.200000000000003, 0],
+              [8, 12.000000000000004, 0]
+            ]
+          },
+          {
+            "type": "polyline",
+            "class": "w12",
+            "points": [
+              [-9, 13.400000000000002, 0],
+              [1.5999999999999996, 14.600000000000003, 0],
+              [8, 14.200000000000003, 0]
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

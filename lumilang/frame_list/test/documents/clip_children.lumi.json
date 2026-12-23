@@ -1,0 +1,74 @@
+{
+  "lumilang": 1,
+  "id": "clip_children",
+  "classes": { "lens": { "clip": true, "border-radius": 60, "background-color": "#203048" } },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "box",
+        "class": "lens",
+        "width": 300,
+        "height": 240,
+        "at": [50, 18],
+        "children": [
+          {
+            "type": "box",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "style": { "background-color": "#e8d040" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "class": "lens",
+        "width": 300,
+        "height": 240,
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "points": [[0, 0], [100, 0], [100, 100], [0, 100]],
+            "style": { "fill-color": "#40c060" }
+          },
+          {
+            "type": "line",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "points": [[0, 0], [100, 100]],
+            "style": { "stroke-color": "#ffffff", "stroke-width": 10 }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "class": "lens",
+        "width": 300,
+        "height": 160,
+        "at": [50, 84],
+        "children": [
+          {
+            "type": "box",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "style": {
+              "background-color": "#c03060",
+              "gradient-to": "#3060c0",
+              "gradient-direction": "to-right"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

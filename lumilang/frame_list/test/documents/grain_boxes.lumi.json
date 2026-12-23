@@ -1,0 +1,92 @@
+{
+  "lumilang": 1,
+  "id": "grain_boxes",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "11%",
+        "at": [50, 8],
+        "style": { "background-color": "#808080", "fill-grain": 20, "fill-seed": 11 }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "11%",
+        "at": [50, 21],
+        "style": { "background-color": "#406080", "fill-grain": 20, "fill-seed": 3 }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "11%",
+        "at": [50, 34],
+        "style": { "background-color": "#a06040", "fill-grain": 16, "fill-seed": 11 }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "11%",
+        "at": [50, 47],
+        "style": {
+          "background-color": "#808080",
+          "fill-grain": 20,
+          "fill-seed": 11,
+          "gradient-to": "#c0c040",
+          "gradient-direction": "to-right"
+        }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "11%",
+        "at": [50, 60],
+        "style": {
+          "background-color": "#808080",
+          "fill-grain": 20,
+          "fill-seed": 90,
+          "gradient-to": "#202060",
+          "gradient-direction": "to-bottom"
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "11%",
+        "at": [27, 74],
+        "style": {
+          "background-color": "#808080",
+          "fill-grain": 20,
+          "fill-seed": 11,
+          "border-radius": 16
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "11%",
+        "at": [73, 74],
+        "style": { "background-color": "#60a060", "fill-grain": 10, "fill-seed": 11 }
+      },
+      {
+        "type": "box",
+        "width": "90%",
+        "height": "11%",
+        "at": [50, 88],
+        "style": {
+          "background-color": "#808080",
+          "fill-grain": 20,
+          "fill-seed": 200,
+          "gradient-to": "#c0a060",
+          "gradient-via": "#802040",
+          "gradient-direction": "to-right"
+        }
+      }
+    ]
+  }
+}

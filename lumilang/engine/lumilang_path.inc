@@ -24,9 +24,28 @@ typedef struct path_entry {
     uint16_t node, commands, points;
     int16_t top, bottom;   /* the least and greatest point y: every edge and curve of it lies between them */
     bool even_odd;
+#if LUMILANG_FRAME_LIST
+    struct path_mesh *mesh;   /* its triangles for the frame list, made at its first draw there */
+#endif
     int16_t point[];   /* 2 x points, then the commands as bytes */
 } path_entry_t;
+#if LUMILANG_FRAME_LIST
+/* @req CAP-15 A path's triangles for the frame list: its `d` cut once in its own view steps, each cubic halved as often as the
+ * finest draw so far asks; a draw moves the points by its box and turn alone. Host ports only. */
+typedef struct path_mesh {
+    lumilang_frame_mesh_t mesh;
+    uint8_t depth[];   /* by command: the halvings its cubic was cut with */
+} path_mesh_t;
+
+static void path_mesh_free(path_mesh_t *mesh)
+{
+    if (!mesh) return;
+    lumilang_frame_mesh_free(&mesh->mesh);
+    free(mesh);
+}
+#else
 _Static_assert(sizeof(void *) != 4 || sizeof(path_entry_t) == 20, "a path costs 20 B, 4 B a point and 1 B a command on a 32-bit target");
+#endif
 
 static path_entry_t *s_paths;   /* every group's paths, a list: a screen holds a few */
 
@@ -49,6 +68,9 @@ static void paths_drop(const void *group)
         path_entry_t *entry = *link;
         if (entry->group != group) { link = &entry->next; continue; }
         *link = entry->next;
+#if LUMILANG_FRAME_LIST
+        path_mesh_free(entry->mesh);
+#endif
         free(entry);
     }
 }
@@ -312,6 +334,138 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
     return count;
 }
 
+#if LUMILANG_FRAME_LIST
+/* What path_depth() asks of a cubic whose view-step control points are `control`, drawn through the linear part of `map`. */
+static uint8_t path_depth_mapped(const int16_t *control, const float map[6])
+{
+    float bend = 0;
+    for (int which = 0; which < 2; which++) {
+        const float across = (float) (control[2 * which] - 2 * control[2 * which + 2] + control[2 * which + 4]);
+        const float down = (float) (control[2 * which + 1] - 2 * control[2 * which + 3] + control[2 * which + 5]);
+        bend = fmaxf(bend, (fabsf(map[0] * across + map[1] * down) + fabsf(map[3] * across + map[4] * down)) * RAST_PX);
+    }
+    bend = bend * 3 / 4;
+    uint8_t depth = 0;
+    for (; depth < PATH_DEPTH_MAX && bend > PATH_TOLERANCE; depth++) bend /= 4;
+    return depth;
+}
+
+/* (x, y) as point `count` of `points` (NULL: only counted); the count after it. */
+static uint32_t path_put(float *points, uint32_t count, float x, float y)
+{
+    if (points) points[2 * count] = x, points[2 * count + 1] = y;
+    return count + 1;
+}
+
+/* `entry`'s contours in view steps, closed as path_cut() closes them, each cubic in 2^depth[command] chords, into `points`
+ * and `ends` (both NULL: only counted). */
+/* @cost O(commands x pieces) per cut; commands <= 255, pieces <= 32 a cubic */
+static void path_flattened(const path_entry_t *entry, const uint8_t *depth, float *points, uint32_t *ends, uint32_t *point_count, uint32_t *contour_count)
+{
+    const uint8_t *codes = path_commands(entry);
+    const int16_t *point = entry->point;
+    uint32_t count = 0, contours = 0;
+    float x = 0, y = 0, start_x = 0, start_y = 0;
+    bool open = false;
+    for (uint16_t index = 0; index <= entry->commands; index++) {
+        const uint8_t code = index < entry->commands ? codes[index] : PATH_CLOSE;   /* the last contour closes as a Z would */
+        if (code == PATH_MOVE || code == PATH_CLOSE) {
+            if (open && ends) ends[contours] = count;
+            contours += open, open = false;
+            x = start_x, y = start_y;
+            if (code == PATH_CLOSE) continue;
+            x = start_x = point[0], y = start_y = point[1];
+            point += 2;
+            count = path_put(points, count, x, y);
+            open = true;
+            continue;
+        }
+        if (!open) count = path_put(points, count, x, y);   /* a segment after a Z opens a contour at the last start */
+        open = true;
+        const int pieces = code == PATH_CUBIC ? 1 << depth[index] : 1;
+        for (int piece = 1; piece <= pieces; piece++) {
+            const float done = (float) piece / (float) pieces, rest = 1 - done;
+            const float weight[4] = { rest * rest * rest, 3 * rest * rest * done, 3 * rest * done * done, done * done * done };
+            if (code == PATH_LINE) count = path_put(points, count, point[0], point[1]);
+            else count = path_put(points, count, weight[0] * x + weight[1] * point[0] + weight[2] * point[2] + weight[3] * point[4],
+                                  weight[0] * y + weight[1] * point[1] + weight[2] * point[3] + weight[3] * point[5]);
+        }
+        point += 2 * PATH_PAIRS[code];
+        x = point[-2], y = point[-1];
+    }
+    *point_count = count, *contour_count = contours;
+}
+
+/* View steps to layer pixels for a box `area` turned by `turn` about its centre, as path_cut() places a point. */
+static void path_map(const lv_area_t *area, const path_turn_t *turn, float map[6])
+{
+    const float width = (float) (area->x2 - area->x1 + 1), height = (float) (area->y2 - area->y1 + 1);
+    const float across = width / PATH_UNIT, down = height / PATH_UNIT, left = (float) area->x1, top = (float) area->y1;
+    const float cosine = turn->turned ? (float) turn->cos_q27 / (float) (1 << 27) : 1, sine = turn->turned ? (float) turn->sin_q27 / (float) (1 << 27) : 0;
+    const float centre_x = left + width / 2, centre_y = top + height / 2;
+    map[0] = cosine * across, map[1] = -sine * down, map[2] = cosine * (left - centre_x) - sine * (top - centre_y) + centre_x;
+    map[3] = sine * across, map[4] = cosine * down, map[5] = sine * (left - centre_x) + cosine * (top - centre_y) + centre_y;
+}
+
+/* Each cubic's halvings at this draw into `depth`, never fewer than the mesh's; whether any is more. */
+/* @cost O(commands) per draw; commands <= 255 */
+static bool path_depths_grew(const path_entry_t *entry, const float map[6], uint8_t *depth)
+{
+    const uint8_t *codes = path_commands(entry);
+    const int16_t *point = entry->point;
+    int16_t x = 0, y = 0, start_x = 0, start_y = 0;
+    bool grew = !entry->mesh;
+    for (uint16_t index = 0; index < entry->commands; index++) {
+        const uint8_t code = codes[index];
+        depth[index] = entry->mesh ? entry->mesh->depth[index] : 0;
+        if (code == PATH_CLOSE) { x = start_x, y = start_y; continue; }
+        if (code == PATH_CUBIC) {
+            const int16_t control[8] = { x, y, point[0], point[1], point[2], point[3], point[4], point[5] };
+            const uint8_t asked = path_depth_mapped(control, map);
+            grew |= asked > depth[index];
+            depth[index] = LV_MAX(depth[index], asked);
+        }
+        point += 2 * PATH_PAIRS[code];
+        x = point[-2], y = point[-1];
+        if (code == PATH_MOVE) start_x = x, start_y = y;
+    }
+    return grew;
+}
+
+/* `entry` over its box `area`, turned by `line`'s turn (NULL: none), as the list's triangles; false when they cannot be made. */
+/* @cost O(commands x pieces) per cut, once a box outgrows the mesh's halvings, else O(commands) per draw; commands <= 255, pieces <= 32 */
+static bool path_listed(path_entry_t *entry, const lv_area_t *area, const line_draw_t *line)
+{
+    path_turn_t turn = { .turned = false };
+    if (line) turn.turned = line_turn_q27(line, &turn.cos_q27, &turn.sin_q27);
+    float map[6];
+    path_map(area, &turn, map);
+    uint8_t depth[LUMILANG_PATH_COMMANDS_MAX];
+    if (path_depths_grew(entry, map, depth)) {   /* cut again, finer: a box grown past what its curves were cut for */
+        path_mesh_free(entry->mesh);
+        entry->mesh = calloc(1, sizeof *entry->mesh + entry->commands);
+        uint32_t point_count, contours;
+        path_flattened(entry, depth, NULL, NULL, &point_count, &contours);
+        float *points = entry->mesh ? malloc(sizeof *points * 2 * (point_count + 1)) : NULL;
+        uint32_t *ends = points ? malloc(sizeof *ends * (contours + 1)) : NULL;
+        bool made = ends != NULL;
+        if (made) {
+            memcpy(entry->mesh->depth, depth, entry->commands);
+            path_flattened(entry, depth, points, ends, &point_count, &contours);
+            made = lumilang_frame_mesh_cut(&entry->mesh->mesh, points, ends, contours, entry->even_odd ? FRAME_FILL_EVEN_ODD : FRAME_FILL_NONZERO);
+            lumilang_frame_mesh_fitted(&entry->mesh->mesh);
+        }
+        free(points), free(ends);
+        if (!made) {
+            path_mesh_free(entry->mesh);
+            entry->mesh = NULL;
+            return false;
+        }
+    }
+    return lumilang_frame_fill(&entry->mesh->mesh, map);
+}
+#endif
+
 /* `entry` filled in `color` at `opa` over its box `area` (screen px), turned by `line`'s turn when it is a turned path's
  * (else NULL) and cut to `reach` (the box, or the turned box's bounds), within the layer's clip: its edges through the
  * polygon rasteriser's rows, the coverage folded by its fill rule. */
@@ -319,6 +473,9 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
 static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_area_t *area, const line_draw_t *line, const lv_area_t *reach,
                       lv_color_t color, lv_opa_t opacity)
 {
+#if LUMILANG_FRAME_LIST
+    if (lumilang_frame_fill_begin(layer, reach, lv_color_to_u32(color) & 0xFFFFFF, opacity) && path_listed((path_entry_t *) entry, area, line)) return;
+#endif
     rast_target_t target;
     struct rast_pend pending = { 0 };
     if (!rast_target(layer, reach, color, opacity, NULL, &target)) return;   /* nothing of it in this pass */

@@ -1,0 +1,98 @@
+{
+  "lumilang": 1,
+  "id": "ramps",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background-color": "#000000" },
+    "children": [
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [25, 12],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "radial"
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [75, 12],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "conic"
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [25, 34],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "radial",
+          "gradient-via": "#a03050",
+          "gradient-via-at": 35
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [75, 34],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "conic",
+          "gradient-via": "#30a060"
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [25, 56],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "radial",
+          "border-radius": 512
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [75, 56],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "conic",
+          "border-radius": 24,
+          "fill-grain": 10,
+          "fill-seed": 4
+        }
+      },
+      {
+        "type": "box",
+        "width": "44%",
+        "height": "18%",
+        "at": [50, 80],
+        "style": {
+          "background-color": "#102040",
+          "gradient-to": "#e0c080",
+          "gradient-shape": "radial",
+          "fill-grain": 15,
+          "fill-seed": 9
+        }
+      }
+    ]
+  }
+}

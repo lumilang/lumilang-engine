@@ -42,6 +42,9 @@ void lumilang_ground_opacity_set(uint8_t opacity) { s_ground_opacity = opacity; 
 static void alpha_clear(const lv_display_t *display, const lv_layer_t *layer, const lv_area_t *band)
 {
     if (!lv_color_format_has_alpha(display->color_format)) return;
+#if LUMILANG_FRAME_LIST
+    if (lumilang_frame_cleared((lv_layer_t *) layer)) return;   /* @req CAP-15: not 4 bytes a pixel of the whole frame each refresh */
+#endif
     lv_area_t cleared = *band;
     lv_area_move(&cleared, -layer->buf_area.x1, -layer->buf_area.y1);
     lv_draw_buf_clear(layer->draw_buf, &cleared);

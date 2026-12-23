@@ -69,7 +69,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 
 `python3 tools/wasmsim/wasmsim.py check` (`--help`) holds its wasm32 build to the host's, drawn on node by
 `tools/wasmsim/wasmrun.mjs` (`--help`); `wasmsim.py render` and `ram` run it under WAMR (`wasmrun.c`).
-`tools/webgl-poc/run.py` (`--help`): proof of concept, polygons and strokes (`LUMILANG_SHAPE_SINK`) or a 3D scene's solids, faces, lines and shadows (`LUMILANG_SCENE_SINK`, `run_scenes.sh`) drawn by WebGL, measured in headless Chrome; neither macro is set in a firmware or CI build. `tools/webgl-poc/test_faults.py` (CAP-15) holds its order, line caps and press to the CPU's on four small documents. `tools/webgl-poc/sink_macros_check.py` (`--help`; CI's logic job) fails when a build sets either macro.
+`frame_list/` (CAP-15) draws a whole frame on a graphics chip from the engine's ordered list (`LUMILANG_FRAME_LIST`, `include/lumilang_frame_list.h`; no firmware sets it): `webgl/` the browser's WebGL2 painter and the wasm module's doors to it, `opengl/` the OpenGL ES 3.0 host, `shaders/` both hosts' one program. `python3 frame_list/test/frame_list_compare.py DOC...` (`--help`; `$CHROME`) draws documents both ways and names those that differ by more than an edge's blending; `test_frame_list.py` holds small documents to it.
 
 `python3 tools/lumilangmin.py measure` (`--help`; MEA-22) builds `lumilang/minimal`, the engine with every optional part out and no log line (UI-208) and the LVGL it needs alone, for esp32c3 and esp32s3 and prints its flash and the RAM its two-label, two-button document needs; `check` holds its pixels to the full engine's, `parts` prints each part's cost.
 

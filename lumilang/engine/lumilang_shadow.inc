@@ -255,6 +255,27 @@ static inline bool shadow_row_cut(rast_target_t *target, shadow_sweep_t *sweep, 
     return true;
 }
 
+#if LUMILANG_FRAME_LIST
+_Static_assert(SHADOW_UNIT == 8 && SHADOW_TURN_ONE == 16384, "lumilang_frame_list.c shadow_item() and its shader read a shadow in these units");
+
+/* Whether the host's frame list took a hull's shadow, its edges as shadow_polygon_make() made them. @req CAP-15 */
+static bool shadow_hull_listed(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *area, const shadow_polygon_t *polygon)
+{
+    _Static_assert(SHADOW_POINTS_MAX == FRAME_HULL_EDGES && sizeof(shadow_edge_t) == FRAME_HULL_EDGE_WORDS * sizeof(int32_t), "lumilang_frame_hull_t carries shadow_edge_t's fields");
+    lumilang_frame_hull_t hull = { polygon->count, polygon->fall.half, polygon->fall.reach, polygon->fall.opacity, { { 0 } } };
+    memcpy(hull.edge, polygon->edge, (size_t) polygon->count * sizeof(shadow_edge_t));
+    return lumilang_frame_hull(layer, area, &hull, lv_color_to_u32(shadow->color) & 0xFFFFFF);
+}
+
+/* Whether the host's frame list took the shadow of a rounded rectangle (`shape`): the rows below then draw nothing. @req CAP-15 */
+static bool shadow_listed(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *area, const shadow_round_t *shape, const shadow_knock_t *knock)
+{
+    const lumilang_frame_shadow_t listed = { shape->centre_x, shape->centre_y, shape->straight_x, shape->straight_y, shape->radius,
+                                          shape->cosine, shape->sine, shape->fall.half, shape->fall.reach, shape->fall.opacity };
+    return lumilang_frame_shadow(layer, area, &listed, knock ? &knock->box : NULL, lv_color_to_u32(shadow->color) & 0xFFFFFF);
+}
+#endif
+
 /* The shadow of `shape` (a shadow_round_t, or with `polygon` a shadow_polygon_t) over `area` in the layer's band, row by row;
  * `knock` the box it is not drawn under, or NULL. Level rows of the straight band that take one alpha and one cut are
  * drawn as one block: their pixels are the same row's. */
@@ -262,6 +283,9 @@ static inline bool shadow_row_cut(rast_target_t *target, shadow_sweep_t *sweep, 
 static void shadow_rows(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *area, const void *shape, bool polygon,
                         const shadow_knock_t *knock)
 {
+#if LUMILANG_FRAME_LIST
+    if (polygon ? shadow_hull_listed(layer, shadow, area, shape) : shadow_listed(layer, shadow, area, shape, knock)) return;
+#endif
     rast_target_t target;
     struct rast_pend pending = { 0 };
     if (!rast_target(layer, area, shadow->color, LV_OPA_COVER, NULL, &target)) return;
