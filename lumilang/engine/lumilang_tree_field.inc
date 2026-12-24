@@ -65,7 +65,7 @@ static bool tree_field_build(ctx_t *c, uint16_t at, lumiv_t node)
         tree_refused("memory");
         return false;
     }
-    field->tree = s_tree_now;
+    field->tree = s_tree.number;
     field->record = at;
     input_read(c, node, field);
     field->layered = s_tree.layered;
@@ -137,14 +137,15 @@ static void tree_field_tap(ctx_t *c, uint16_t at)
 /* --------------------------------------------------------------------------------------- the keyboard's hooks -- */
 
 /* The field record whose block is `field`, in the tree that holds it, entered; -1 none. */
-static int tree_field_enter(const input_field_t *field, tree_t **was)
+/* @cost O(trees) per call; as tree_enter_host */
+static LUMILANG_NOCLONE int tree_field_enter(const input_field_t *field, tree_t **was)
 {
     const tree_node_t *r = tree_enter_host(field->tree, field->record, was);
     return r && r->kind == TK_INPUT ? (int) (r - s_tree.n) : -1;
 }
 
-/* @cost O(looks x entries x tracks x node_sets + areas x areas) per call; as tree_state_set */
-static void tree_field_edited(const input_field_t *field, bool on)
+/* @cost O(trees + looks x entries x tracks x node_sets + areas x areas) per call; as tree_field_enter and tree_state_set */
+static LUMILANG_NOCLONE void tree_field_edited(const input_field_t *field, bool on)
 {
     tree_t *was;
     int at = tree_field_enter(field, &was);
@@ -155,7 +156,7 @@ static void tree_field_edited(const input_field_t *field, bool on)
     tree_leave(was);
 }
 
-/* @cost O(areas x areas) per call; as tree_invalidate */
+/* @cost O(trees + areas x areas) per call; as tree_field_enter and tree_invalidate */
 static void tree_field_repaint(const input_field_t *field)
 {
     tree_t *was;

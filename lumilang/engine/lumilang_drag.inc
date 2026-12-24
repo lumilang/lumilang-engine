@@ -836,13 +836,12 @@ static inline __attribute__((always_inline)) void bind_write(lumiv_t bind, int32
     local_repaint(false, false);
 }
 
-/* `bind` on a node that is no slider or arc, or beside `value`: counted and logged. @req UI-141 */
-static bool bind_refused(ctx_t *context, lumiv_t bind, int bound_type)
+/* `bind` on a node that is no slider or arc, or beside `value`: counted and logged; the caller tests, as most nodes
+ * state none. @req UI-141 */
+static void bind_refused(ctx_t *context)
 {
-    if (!lumiv_ok(bind) || bound_type) return false;
     LUMILOG(W, 188, "'bind' on a node that is no slider or arc, or beside 'value': not bound");
     context->rep->ignored_props++;
-    return true;
 }
 
 /* A number bound to a key the finger drags reads what a release would land on, snapped, while what it moves moves

@@ -47,7 +47,7 @@ static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *
 }
 
 /* An anchor's id: its record's as the names arena keeps it; NULL none. */
-/* @cost O(frames) per call; as tree_frame_enter */
+/* @cost O(trees + frames) per call; as tree_enter_host and tree_frame_enter */
 static const char *tree_route_id(const line_draw_t *line, uint16_t anchor)
 {
     tree_t *was;

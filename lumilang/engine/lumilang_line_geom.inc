@@ -96,14 +96,14 @@ typedef struct line_draw_s {
     bool flow_active;
     /* `rotate` stated, and whether some point is {radius, angle}: line_point_polar() says which. @req UI-50 */
     bool turns, polar;
-    uint16_t record;   /* the record that hosts it, in `tree`: in padding */
+    uint8_t tree;      /* the number of the tree whose record hosts it (tree_numbered()); 0: none, a scene's flow line */
+    uint16_t record;   /* the record that hosts it, in `tree`; both in padding */
     /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
      * is allocated only for a line that has one. */
     int32_t *trend_val;
     /* route, trend and flow state: `x` is the zero block shared by every line that has none (reads
      * see zeros, as a calloc'd line's did), else a tail of this block. A write to the shared one faults. */
     struct line_ext_s *x;
-    struct tree_s *tree;   /* the tree whose record hosts it (lumilang_tree_shapes.inc); NULL: none, a scene's flow line */
     /* `points` with an `{"expr":...}` coordinate (POC, UI-43). Allocated
      * only for the dynamic (tick- or named-binding-referencing) coordinates
      * a line has - the same "allocated only for a line that has one" rule
@@ -148,6 +148,8 @@ typedef struct line_draw_s {
      * already have. @req UI-32 */
     lv_point_precise_t pt[];
 } line_draw_t;
+_Static_assert(offsetof(line_draw_t, tree) == offsetof(line_draw_t, polar) + 1 && offsetof(line_draw_t, trend_val) == offsetof(line_draw_t, record) + 2,
+               "a line's tree number and record fill the room before trend_val");
 
 /* What a line a record hosts asks of the tree parts above this one (lumilang_tree_shapes.inc); lumilang.c fills the
  * table. @req CI-31 */

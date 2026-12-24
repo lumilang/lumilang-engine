@@ -7,13 +7,18 @@
 
 /* ---------------------------------------------------------------------------------------------------- instances -- */
 
-/* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run), no area list until an area
- * is kept, no fade slots until a text fades. NULL: no memory. */
+/* A tree with no records yet, on the list, numbered by the lowest number no tree alive holds; no clock until a look moves
+ * (tree_timer_run), no area list until an area is kept, no fade slots until a text fades. NULL: no memory, or no number
+ * left, 255 trees alive, which the caller refuses as memory. */
+/* @cost O(trees x trees) per tree; as tree_numbered */
 static tree_t *tree_new(const luminode_doc_t *doc, bool layered)
 {
-    tree_t *tree = lumilang_malloc(sizeof *tree);
+    uint8_t number = 0;
+    while (tree_numbered(++number)) {}   /* past 255 it wraps to 0, which no tree holds */
+    tree_t *tree = number ? lumilang_malloc(sizeof *tree) : NULL;
     if (!tree) return NULL;
     memset(tree, 0, sizeof *tree);
+    tree->number = number;
     tree->press = tree->scroller = -1;
     tree->doc = doc;
     tree->layered = layered;

@@ -5,7 +5,7 @@
 #endif
 
 /* The box of the record that hosts the line. */
-/* @cost O(1) per call; as s_line_hooks.box */
+/* @cost O(trees) per call; as s_line_hooks.box */
 /* @lv-obj-del FH1 line_box.arm: lv_obj_get_coords*2 -> none */
 static void line_box(const line_draw_t *line, lv_area_t *box)
 {
@@ -13,7 +13,7 @@ static void line_box(const line_draw_t *line, lv_area_t *box)
 }
 
 /* The line's size as laid out: its record's box. */
-/* @cost O(1) per call; as line_box */
+/* @cost O(trees) per call; as line_box */
 /* @lv-obj-del FH1 line_size.arm: lv_obj_get_height lv_obj_get_width -> none */
 static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
 {
@@ -97,7 +97,7 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 }
 
 /* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
-/* @cost O(pts + areas x areas) per frame; pts <= 32, as s_line_hooks.repaint */
+/* @cost O(pts + trees + areas x areas) per frame; pts <= 32, as s_line_hooks.repaint */
 static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
@@ -139,7 +139,7 @@ static void line_layout(line_draw_t *ld)
 }
 
 /* A turned corner reaches half the diagonal from the centre, past the box. */
-/* @cost O(1) per call; as line_size */
+/* @cost O(trees) per call; as line_size */
 /* @lv-obj-del FH1 line_turn_ext.arm: lv_obj_get_height lv_obj_get_width -> none */
 static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 {

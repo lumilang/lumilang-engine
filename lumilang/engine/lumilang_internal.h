@@ -192,6 +192,12 @@ _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
 
 /* Forced: -Os outlines them once the scope is set, +0.3 % build ir (lvglcmp). */
 #define LUMIV_INLINE static inline __attribute__((always_inline))
+/* No clone of it with its pointer's fields as arguments, which every caller would then load (GCC's IPA-SRA). */
+#if defined(__GNUC__) && !defined(__clang__)
+#define LUMILANG_NOCLONE __attribute__((noclone))
+#else
+#define LUMILANG_NOCLONE
+#endif
 /* Part of a stackbound.json level's frame, merged by decision: such a frame calls only these, noinline helpers
  * and LUMIV_INLINE accessors, or what GCC inlines into it moves with lumilang.c's size (#1780). @req DEV-21 */
 #define LEVEL_PART static inline __attribute__((always_inline))

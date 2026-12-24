@@ -99,7 +99,7 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool binds = r->kind == TK_SLIDER || r->kind == TK_ARC;
     lumiv_t bind = binds || (s_tree.marks & TREE_BIND_IGNORED) ? lumiv_get(node, LUMIK_BIND) : lumiv_none();
     bool bound = !layered && binds && control_bound(P(c, node, LUMIK_VALUE), LUMIVV_SLIDER) && lumiv_ok(bind);   /* a one-part drag with no `drag` object (apply_drag()): along a slider, round an arc's ring */
-    bind_refused(c, bind, bound);
+    if (lumiv_ok(bind) && !bound) bind_refused(c);
     if (!lumiv_ok(P(c, node, LUMIK_DRAG)) && !bound) return;
     bool inside = false;
     for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = record_get_press_kind(above) & TIN_DRAG;

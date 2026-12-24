@@ -188,9 +188,11 @@ struct shapes_s {
     bool texts;                       /* it holds a text record */
     bool hides;                       /* a look it holds, or held, hides what lies under a box (look_hides()) */
     uint16_t record;                  /* the record that hosts it, in `tree` */
-    struct tree_s *tree;              /* the tree whose record hosts it; NULL while it builds */
+    uint8_t tree;                     /* the number of the tree whose record hosts it (tree_numbered()); 0 while it builds */
 };
 typedef struct shapes_s shapes_t;
+_Static_assert(offsetof(shapes_t, tree) == offsetof(shapes_t, record) + 2 && offsetof(shapes_t, tree) % sizeof(void *),
+               "a group's tree number lies in the room after record, at the end");
 
 /* A group is drawn from a record of the tree (lumilang_tree_kinds.inc), which answers what a group asks: its boxes, its
  * inherited text style, an area to repaint. */
@@ -208,14 +210,14 @@ typedef struct {
 static const group_hooks_t s_group_hooks;
 
 /* The group's box on the screen and the box inside its padding; either may be NULL. */
-/* @cost O(hosts) per call; hosts = the groups a record tree hosts, <= TREE_MAX, as s_group_hooks.coords; bounded: the trees alive are a screen's and the one replacing it */
+/* @cost O(trees) per call; as s_group_hooks.coords; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 /* @lv-obj-del FH1 group_coords.arm: lv_obj_get_content_coords lv_obj_get_coords -> none */
 static void group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
     s_group_hooks.coords(group, outer, content);
 }
 
-/* @cost O(hosts + depth + areas x areas) per call; as s_group_hooks.invalidate */
+/* @cost O(trees + depth + areas x areas) per call; as s_group_hooks.invalidate */
 /* @lv-obj-del FH1 group_invalidate.arm: lv_obj_invalidate_area -> none */
 static void group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
@@ -223,14 +225,14 @@ static void group_invalidate(const shapes_t *group, const lv_area_t *area)
 }
 
 /* The text style a group's texts inherit, where a text object in the group would. */
-/* @cost O(hosts + depth) per call; as s_group_hooks.font; bounded: the trees alive are a screen's and the one replacing it */
+/* @cost O(trees + depth) per call; as s_group_hooks.font; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 /* @lv-obj-del FH1 group_text_font.arm: lv_obj_get_style_text_font -> none */
 static const lv_font_t *group_text_font(const shapes_t *group)
 {
     return s_group_hooks.font(group);
 }
 
-/* @cost O(hosts) per call; as s_group_hooks.color; bounded: the trees alive are a screen's and the one replacing it */
+/* @cost O(trees) per call; as s_group_hooks.color; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 /* @lv-obj-del FH1 group_text_color.arm: lv_obj_get_style_text_color -> none */
 static lv_color_t group_text_color(const shapes_t *group)
 {
@@ -1231,16 +1233,25 @@ LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t
 LUMIV_INLINE lv_area_t area16_on_screen(area16_t a, const lv_area_t *cc) { return (lv_area_t) { a.x1 + cc->x1, a.y1 + cc->y1, a.x2 + cc->x1, a.y2 + cc->y1 }; }
 
 /* The box `g` is laid out in and drawn from, on the screen: its content box. */
-/* @cost O(hosts) per call; as group_coords */
+/* @cost O(trees) per call; as group_coords */
 /* @lv-obj-del FH1 shapes_box.arm: lv_obj_get_content_coords -> none */
 static void shapes_box(const shapes_t *group, lv_area_t *box)
 {
     group_coords(group, NULL, box);
 }
 
+/* `box`, the group's outer box, made the box its last layout kept: that layout's inset and size. */
+static void shapes_kept_in(const shapes_t *group, lv_area_t *box)
+{
+    box->x1 += group->inset_x;
+    box->y1 += group->inset_y;
+    box->x2 = box->x1 + group->layout_width - 1;
+    box->y2 = box->y1 + group->layout_height - 1;
+}
+
 /* shapes_box() from the inset the last layout kept: no style walk. A style change between invalidates the whole object,
  * and LVGL clips the draw to it, so an area placed on a stale inset is redrawn anyway. */
-/* @cost O(hosts) per call; as group_coords */
+/* @cost O(trees) per call; as group_coords */
 /* @lv-obj-del FH1 shapes_kept_box.arm: lv_obj_get_coords -> none */
 static void shapes_kept_box(const shapes_t *group, lv_area_t *box)
 {
@@ -1249,10 +1260,7 @@ static void shapes_kept_box(const shapes_t *group, lv_area_t *box)
         return;
     }
     group_coords(group, box, NULL);
-    box->x1 += group->inset_x;
-    box->y1 += group->inset_y;
-    box->x2 = box->x1 + group->layout_width - 1;
-    box->y2 = box->y1 + group->layout_height - 1;
+    shapes_kept_in(group, box);
 }
 
 /* @cost O(areas) per patch; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: group_invalidate walks the hosting tree's hosts and its refresh list (<= TREE_MAX, <= 32) */
@@ -2199,17 +2207,15 @@ typedef struct { int16_t ax, ay, bx, by; uint16_t last; } shared_edge_t;
 typedef struct { shared_edge_t *e; uint32_t cap; } shared_edges_t;
 #define EDGE_NONE UINT16_MAX   /* an empty slot's `last`, and a slot index for an edge not kept */
 
-/* Laid out against the group's box (shapes_box()), evaluating every child, when that box's size moved. */
+/* Laid out against `box`, its content box, inside `coords`, its outer box, evaluating every child, when that box's size
+ * moved. */
 /* @cost O(shapes x ptx x instr) per layout; shapes <= 1024 */
-/* @lv-obj-del FH1 shapes_resized: lv_obj_get_content_height lv_obj_get_content_width -> shapes_layout */
-/* @lv-obj-del FH1 shapes_layout.arm: lv_obj_get_coords -> none */
-static bool shapes_layout(shapes_t *g)
+/* @lv-obj-del FH1 shapes_resized: lv_obj_get_content_height lv_obj_get_content_width -> shapes_layout_in */
+static bool shapes_layout_in(shapes_t *g, const lv_area_t *coords, const lv_area_t *box)
 {
-    lv_area_t box, coords;
-    group_coords(g, &coords, &box);
-    g->inset_x = (int16_t) (box.x1 - coords.x1);
-    g->inset_y = (int16_t) (box.y1 - coords.y1);
-    int32_t width = lv_area_get_width(&box), height = lv_area_get_height(&box);
+    g->inset_x = (int16_t) (box->x1 - coords->x1);
+    g->inset_y = (int16_t) (box->y1 - coords->y1);
+    int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
     if (width == g->layout_width && height == g->layout_height) return false;
     g->layout_width = (int16_t) clampi(width, 0, INT16_MAX);
     g->layout_height = (int16_t) clampi(height, 0, INT16_MAX);
@@ -2788,7 +2794,7 @@ static void shapes_cache_drop(shapes_t *g) { cache_px_drop(&g->cache); }
 
 /* Told once: the group keeps no prefix and draws directly from now on, by its record's id. `bytes`: the room its
  * copy found none of; 0: nothing plain lies under it. */
-/* @cost O(bytes) per refusal; bytes = the id's; as s_group_hooks.name */
+/* @cost O(trees + bytes) per refusal; bytes = the id's; as s_group_hooks.name */
 static void group_cache_refused(const shapes_t *group, size_t bytes)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
@@ -2879,12 +2885,13 @@ static int32_t shapes_hiding(const shapes_t *group, const lv_area_t *clip)
     return -1;
 }
 
-/* `from`: the first shape to draw, one that hides those before it in this clip (shapes_hiding()); 0: all of them. */
+/* Laid out (shapes_layout_in()) in its outer box `coords`; `from`: the first shape to draw, one that hides those before it
+ * in this clip (shapes_hiding()); 0: all of them. */
 /* @cost O(shapes x pts x rows x w) per draw; as shapes_draw_range */
-static void shapes_draw(shapes_t *g, lv_layer_t *layer, uint16_t from)
+static void shapes_draw(shapes_t *g, lv_layer_t *layer, uint16_t from, const lv_area_t *coords)
 {
-    lv_area_t cc;
-    shapes_kept_box(g, &cc);   /* shapes_layout() just kept it */
+    lv_area_t cc = *coords;
+    shapes_kept_in(g, &cc);
     shapes_draw_range(g, layer, &cc, from ? from : shapes_cached(g, layer, &cc), g->n);
 }
 
@@ -3607,7 +3614,7 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lumiv_t n
     context->tick = lv_tick_get();
     shapes_bindings(context, group, false);   /* still 0 x 0: `w` and `h` read 0, never a state key */
     group->layout_width = group->layout_height = -1;
-    s_points_unsized = true;   /* its first layout (shapes_layout()) evaluates every point reading its box */
+    s_points_unsized = true;   /* its first layout (shapes_layout_in()) evaluates every point reading its box */
     context->hoist = shapes_hoist(group->room);
     shapes_children(context, group, lumiv_get(node, LUMIK_CHILDREN));
     free(context->hoist);

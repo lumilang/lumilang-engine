@@ -2649,11 +2649,10 @@ static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16
 }
 
 /* @cost O(items x faces x pts x rows x w) per draw; as s3_draw_item; bounded: each item drawn once */
-static void s3_draw(s3_t *g, lv_layer_t *layer)
+static void s3_draw(s3_t *g, lv_layer_t *layer, const lv_area_t *content)
 {
-    lv_area_t cc;
-    /* @lv-obj-del D1 s3_draw.arm: lv_obj_get_content_coords -> group_coords */
-    group_coords(g->host, NULL, &cc);
+    /* @lv-obj-del D1 s3_draw.arm: lv_obj_get_content_coords -> scene_record_draw */
+    const lv_area_t cc = *content;
     const lv_area_t *clip = &layer->_clip_area;
     for (uint16_t o = 0; o < g->n_ord; o++) {
         const area16_t *reach = &g->reach[o];
@@ -2748,7 +2747,7 @@ static bool s3_named(const s3_t *g, int k, lumiv_t names)
 /* @cost O(depth) per call; as tree_shown_up */
 static bool s3_record_under(const s3_t *g, int32_t x, int32_t y, lv_area_t *cc)
 {
-    const tree_node_t *record = g->host->tree == s_tree_now ? &s_tree.n[g->host->record] : NULL;
+    const tree_node_t *record = g->host->tree == s_tree.number ? &s_tree.n[g->host->record] : NULL;   /* a built scene's number is never s_tree_none's 0 */
     if (!record || !tree_shown_up((uint16_t) (record - s_tree.n))) return false;
     group_coords(g->host, NULL, cc);
     return x >= cc->x1 && x <= cc->x2 && y >= cc->y1 && y <= cc->y2;
@@ -2776,12 +2775,9 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 
 /* records: whether a scene's box inside its record's padding, as an object's content box, is not the size last kept,
  * which then keeps the new one (shapes_resized()). */
-/* @cost O(trees) per call; as group_coords */
-static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *scene)
+static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *scene, const lv_area_t *content)
 {
-    lv_area_t content;
-    group_coords(scene->host, NULL, &content);
-    int32_t w = lv_area_get_width(&content), h = lv_area_get_height(&content);
+    int32_t w = lv_area_get_width(content), h = lv_area_get_height(content);
     if (w == scene->lay_w && h == scene->lay_h) return false;
     scene->lay_w = w;
     scene->lay_h = h;
@@ -2914,7 +2910,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   /
         tree_refused("memory");
         return;
     }
-    scene->host->tree = s_tree_now;
+    scene->host->tree = s_tree.number;
     scene->host->record = (uint16_t) (s_tree_kinds.building - 1u);
 }
 
@@ -2928,15 +2924,15 @@ static s3_t *scene_of_group(const shapes_t *group)
     return NULL;
 }
 
-/* records: a hosted scene drawn into `layer`, laid out first where its box moved, as its object's DRAW_MAIN does; with
- * no layer laid out only, as the tree's other groups are at build (UI-160). */
+/* records: a hosted scene drawn into `layer` in `content`, its record's content box, laid out first where its box moved,
+ * as its object's DRAW_MAIN does; with no layer laid out only, as the tree's other groups are at build (UI-160). */
 /* @cost O(scenes + items x faces x pts x rows x w) per draw; as scene_of_group, scene_relayout and s3_draw */
-SCENE_HOOK_INLINE bool scene_record_draw(shapes_t *group, lv_layer_t *layer)
+SCENE_HOOK_INLINE bool scene_record_draw(shapes_t *group, lv_layer_t *layer, const lv_area_t *content)
 {
     s3_t *scene = scene_of_group(group);
     if (!scene) return false;
-    if (scene_record_resized(scene)) scene_relayout(scene);
-    if (layer) s3_draw(scene, layer);
+    if (scene_record_resized(scene, content)) scene_relayout(scene);
+    if (layer) s3_draw(scene, layer, content);
     return true;
 }
 
