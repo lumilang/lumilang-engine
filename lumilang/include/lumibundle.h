@@ -27,9 +27,10 @@ typedef enum {
     LUMIBUNDLE_ERR_ENTRY,     /* an index entry out of bounds, out of order or unreadable */
     LUMIBUNDLE_ERR_DIGEST,    /* the trailer is not the sha256 of the content */
     LUMIBUNDLE_ERR_CODEC,     /* a codec this build cannot decode */
-    LUMIBUNDLE_ERR_SPACE,     /* the caller's buffer is smaller than the entry */
+    LUMIBUNDLE_ERR_SPACE,     /* the caller's buffer is smaller than the entry, or the decoder found no memory */
     LUMIBUNDLE_ERR_CORRUPT,   /* a compressed entry is not its sha256, or decoded to another length */
     LUMIBUNDLE_ERR_NOT_FOUND,
+    LUMIBUNDLE_ERR_REFUSED,   /* lumibundle_pour()'s sink refused the decoded bytes; the sink says why */
 } lumibundle_err_t;
 
 typedef enum { LUMIBUNDLE_CODEC_NONE = 0, LUMIBUNDLE_CODEC_DEFLATE = 1 } lumibundle_codec_t;
@@ -40,12 +41,20 @@ typedef enum {
     LUMIBUNDLE_ROLE_SCRIPT = 10,                            /* a Python app's script (PLG-126) */
 } lumibundle_role_t;
 
+/* Where lumibundle_pour() hands decoded bytes; false refuses them and stops the decoder. */
+typedef bool (*lumibundle_sink_t)(void *context, const char *bytes, size_t length);
+
+/* What a poured entry may reach back for: the decoder holds this much of its past, and one step more. Every port
+ * refuses a farther distance as corrupt, so no sender's window can decode to other bytes. @req FMT-14 */
+#define LUMIBUNDLE_WINDOW 4096u
+#define LUMIBUNDLE_WINDOW_STEP 1024u
+
 /* What the platform lends: sha256 over one span, and a raw deflate decoder (RFC 1951, no zlib wrapper; NULL: such
- * entries answer LUMIBUNDLE_ERR_CODEC) returning the bytes written into `dst`, or -1. It is handed only hashed bytes. */
+ * entries answer LUMIBUNDLE_ERR_CODEC) returning the bytes decoded, or a negated lumibundle_err_t. It writes `raw` bytes
+ * into `dst`, or with no `dst` hands them to `sink` through a window of its own. It is handed only hashed bytes. */
 typedef struct {
     void (*sha256)(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST]);
-    long (*inflate)(void *dst, size_t dst_len, const void *src, size_t src_len, void *ctx);
-    void *inflate_ctx;
+    long (*inflate)(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context);
 } lumibundle_ops_t;
 
 /* Refused past, each one counted in the error and named by the caller's log (no silent limits). 0 is no limit
@@ -90,6 +99,11 @@ bool lumibundle_entry(const lumibundle_t *b, int i, lumibundle_entry_t *out);
 const void *lumibundle_view(const lumibundle_t *b, int i, size_t *len);
 /* The entry into `out`: a compressed one hashed before it is inflated, then checked against its decoded length. */
 lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t cap, size_t *got);
+/* The one entry of the bundle `bytes`, neither longer than `limit`, handed to `sink` piece by piece, so the decoded entry
+ * is never held whole. NULL `bytes`, a bundle there was no memory to hold, is LUMIBUNDLE_ERR_SPACE. A decoder that ran
+ * may have handed bytes over before it found the entry corrupt: only LUMIBUNDLE_OK makes them good. */
+lumibundle_err_t lumibundle_pour(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit,
+                                 lumibundle_sink_t sink, void *context);
 /* The signature block, when the bundle carries one: its algorithm and bytes, over lumibundle_digest(), the bundle's id. */
 bool lumibundle_signature(const lumibundle_t *b, uint16_t *algorithm, const uint8_t **signature, size_t *signature_len);
 const uint8_t *lumibundle_digest(const lumibundle_t *b);

@@ -7,8 +7,8 @@
 #include "miniz.h"
 #include "psa/crypto.h"
 
-#include "lumilang_port.h"
 #include "lumibundle.h"
+#include "luminode.h"
 
 /* The SHA engine through PSA; a failed compute leaves zeros, which match no digest. */
 static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
@@ -18,20 +18,37 @@ static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
         memset(out, 0, LUMIBUNDLE_DIGEST);
 }
 
-static long inflate_rom(void *dst, size_t dst_len, const void *src, size_t src_len, void *ctx)
+/* Poured, the window is one flat block that slides a step whenever it is full: tinfl checks each distance against what the
+ * block holds, but only where a match starts, so one cut by the full block must still reach it after the slide. @req FMT-14 */
+static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
 {
-    (void) ctx;
-    tinfl_decompressor *decoder = lumilang_port_realloc(NULL, sizeof *decoder, LUMILANG_MEM_DOCUMENT);
-    if (!decoder) return -1;
-    tinfl_init(decoder);
-    size_t in = src_len, out = dst_len;
-    tinfl_status status = tinfl_decompress(decoder, src, &in, dst, dst, &out, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-    free(decoder);
-    return status == TINFL_STATUS_DONE ? (long) out : -1;
+    struct { tinfl_decompressor decoder; uint8_t window[]; } *work =
+        luminode_mem(NULL, sizeof *work + (dst ? 0 : LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP), !dst);   /* poured: the parse's rule @req DEV-24 */
+    if (!work) return -LUMIBUNDLE_ERR_SPACE;
+    tinfl_init(&work->decoder);
+    uint8_t *out = dst ? dst : work->window;
+    size_t at = 0, room = dst ? raw : LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP;
+    long total = 0;
+    for (;;) {
+        size_t in = src_len, made = room - at;
+        tinfl_status status = tinfl_decompress(&work->decoder, src, &in, out, out + at, &made, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+        src = (const uint8_t *) src + in;
+        src_len -= in;
+        total += (long) made;
+        if (!dst && !sink(context, (const char *) out + at, made)) total = -LUMIBUNDLE_ERR_REFUSED;
+        else if (status == TINFL_STATUS_HAS_MORE_OUTPUT && (size_t) total < raw && work->decoder.m_dist <= LUMIBUNDLE_WINDOW) {   /* full, so `at` is the window again */
+            memmove(out, out + LUMIBUNDLE_WINDOW_STEP, LUMIBUNDLE_WINDOW);
+            work->decoder.m_dist_from_out_buf_start -= LUMIBUNDLE_WINDOW_STEP;   /* a match cut by the end resumes from it */
+            at = LUMIBUNDLE_WINDOW;
+            continue;
+        } else if (status != TINFL_STATUS_DONE || src_len) total = -LUMIBUNDLE_ERR_CORRUPT;
+        free(work);
+        return total;
+    }
 }
 
 const lumibundle_ops_t *lumibundle_port_ops(void)
 {
-    static const lumibundle_ops_t ops = { sha256, inflate_rom, NULL };
+    static const lumibundle_ops_t ops = { sha256, inflate_rom };
     return &ops;
 }

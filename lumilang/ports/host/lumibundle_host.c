@@ -22,7 +22,8 @@ typedef struct {
     unsigned long adler, reserved;   // namecheck: ok zlib's z_stream field
 } inflate_stream_t;
 
-enum { Z_FINISH = 4, Z_STREAM_END = 1, RAW_WINDOW = -15 };
+enum { Z_SYNC_FLUSH = 2, Z_FINISH = 4, Z_STREAM_END = 1, RAW_WINDOW = -15, POUR_WINDOW = -12 };
+_Static_assert(1u << -POUR_WINDOW == LUMIBUNDLE_WINDOW, "zlib keeps the window the chip keeps");
 
 typedef unsigned char *(*sha256_fn)(const unsigned char *, size_t, unsigned char *);
 static sha256_fn s_sha256;
@@ -38,17 +39,27 @@ static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
 /* A host with no libcrypto to open, an Android app, defines this. @req APP-16 */
 __attribute__((weak)) void bundle_sha256_fallback(const void *data, size_t length, uint8_t out[LUMIBUNDLE_DIGEST]);
 
-static long inflate_raw(void *destination, size_t destination_size, const void *source, size_t source_size, void *context)
+/* Poured, zlib keeps LUMIBUNDLE_WINDOW of its past and decodes a step at a time, so it refuses the distances the chip's
+ * decoder refuses (lumibundle_esp.c). @req FMT-14 */
+static long inflate_raw(void *destination, size_t raw, const void *source, size_t source_size, lumibundle_sink_t sink, void *context)
 {
-    (void) context;
-    if (destination_size > UINT32_MAX || source_size > UINT32_MAX) return -1;
-    inflate_stream_t stream = { .next_in = source, .avail_in = (unsigned) source_size, .next_out = destination,
-                                .avail_out = (unsigned) destination_size };
-    if (s_inflate.init(&stream, RAW_WINDOW, s_inflate.version(), (int) sizeof stream) != 0) return -1;
-    int status = s_inflate.run(&stream, Z_FINISH);
-    long written = (long) (destination_size - stream.avail_out);
+    if (raw > UINT32_MAX || source_size > UINT32_MAX) return -LUMIBUNDLE_ERR_CORRUPT;
+    unsigned char step[LUMIBUNDLE_WINDOW_STEP];
+    inflate_stream_t stream = { .next_in = source, .avail_in = (unsigned) source_size };
+    if (s_inflate.init(&stream, destination ? RAW_WINDOW : POUR_WINDOW, s_inflate.version(), (int) sizeof stream) != 0)
+        return -LUMIBUNDLE_ERR_SPACE;
+    int status = 0;
+    bool taken = true;
+    do {
+        unsigned room = destination ? (unsigned) raw : sizeof step;
+        stream.next_out = destination ? destination : step;
+        stream.avail_out = room;
+        status = s_inflate.run(&stream, destination ? Z_FINISH : Z_SYNC_FLUSH);
+        if (!destination) taken = sink(context, (const char *) step, room - stream.avail_out);
+    } while (taken && !destination && status == 0 && stream.avail_out == 0 && stream.total_out < raw);
+    long written = status == Z_STREAM_END && !stream.avail_in ? (long) stream.total_out : -LUMIBUNDLE_ERR_CORRUPT;
     s_inflate.end(&stream);
-    return status == Z_STREAM_END ? written : -1;
+    return taken ? written : -LUMIBUNDLE_ERR_REFUSED;
 }
 
 const lumibundle_ops_t *lumibundle_port_ops(void)
