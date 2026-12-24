@@ -909,6 +909,111 @@ static void a_frame_reads_a_ticking_side_and_a_shown_box(void)
     else passed();
 }
 
+/* A meter whose `level` follows the clock (3, then 9 from 100 ms after the load) and LEVEL; EXTRA: more of its cells. */
+#define DOC_CLOCK_METER(LEVEL, EXTRA) \
+    "{\"lumilang\":1,\"classes\":{\"c\":{\"background-color\":\"ok\"},\"d\":{\"background-opacity\":25}},\"root\":{\"type\":\"box\",\"width\":200,\"height\":200,\"children\":[" \
+    "{\"type\":\"shapes\",\"id\":\"meter\",\"width\":100,\"height\":100,\"binding\":{\"level\":\"{(g.uptime >= %u ? 9 : 3) + " LEVEL "}\"},\"children\":[" \
+    "{\"type\":\"repeat\",\"count\":10,\"children\":[{\"type\":\"box\",\"class\":[\"c\",\"{level > i ? '' : 'd'}\"],\"width\":10,\"height\":5,\"at\":[50,\"{95 - 10 * i}\"]}]}" \
+    EXTRA "]}]}}"
+
+static uint32_t clock_meter_patch(const char *doc, const char *state)
+{
+    lumilang_report_t report;
+    uint32_t before = lumilang_group_reads;
+    inv_reset();
+    render(doc, state, &report);
+    return lumilang_group_reads - before;
+}
+
+/* @req UI-59: a patch reads a group that follows the clock only when one of its names moved, or a shape reads state itself. */
+static void a_clock_group_rests_while_its_names_hold(void)
+{
+    lumilang_report_t report;
+    char doc[1024];
+    static const uint32_t RESOLVED[2] = { 5, 6 };   /* its two looks once; the one a cell takes at its size once more */
+    world();
+    s_loaded = rig_now();
+    snprintf(doc, sizeof doc, DOC_CLOCK_METER("gain", ""), (unsigned) (s_loaded + 100));
+    render(doc, "{\"gain\":0,\"other\":0}", &report);
+    if (!group_at("meter")) { start("the clock meter builds"); broke("no record with id 'meter'"); return; }
+    uint32_t checked = lumilang_rest_checked, read = clock_meter_patch(doc, "{\"gain\":0,\"other\":1}");
+    start("a patch that leaves `level` reads no cell of a meter on the clock");
+    if (read || lumilang_rest_checked - checked != 10) broke("%u cell(s) read, %u checked", (unsigned) read, (unsigned) (lumilang_rest_checked - checked));
+    else passed();
+    read = clock_meter_patch(doc, "{\"gain\":1,\"other\":1}");
+    start("one that moves it reads them all and repaints the cell it lights");
+    if (read != 10 || !one_covers_box(46, 63, 53, 66)) broke("%u cell(s) read, covered %d", (unsigned) read, one_covers_box(46, 63, 53, 66));
+    else passed();
+    tick_frame(200);
+    read = clock_meter_patch(doc, "{\"gain\":1,\"other\":2}");
+    start("after a frame moved `level`, a patch that leaves it reads none again");
+    if (read) broke("%u cell(s) read", (unsigned) read);
+    else passed();
+    world();
+    s_loaded = rig_now();
+    snprintf(doc, sizeof doc, DOC_CLOCK_METER("gain", ",{\"type\":\"box\",\"class\":\"c\",\"width\":\"{thin}\",\"height\":2,\"at\":[10,20]},{\"type\":\"box\",\"class\":\"c\",\"hidden\":\"{level < 5}\",\"width\":\"{wide}\",\"height\":10,\"at\":[50,20]}"),
+             (unsigned) (s_loaded + 100));
+    render(doc, "{\"gain\":0,\"thin\":4,\"wide\":20}", &report);
+    tick_frame(200);
+    clock_meter_patch(doc, "{\"gain\":0,\"thin\":4,\"wide\":60}");
+    start("a width first read on the frame that showed its box is read by the patch that moves it, also beside a shape that read state before");
+    if (!one_covers_box(21, 16, 39, 23) || !one_covers_box(61, 16, 78, 23)) broke("%d area(s), not over 21..39 and 61..78", inv_areas());
+    else passed();
+    world();
+    s_loaded = rig_now();
+    snprintf(doc, sizeof doc, DOC_CLOCK_METER("gain", ",{\"type\":\"box\",\"class\":\"c\",\"hidden\":\"{level < 5}\",\"width\":\"{wide}\",\"height\":10,\"at\":[50,20]}"),
+             (unsigned) (s_loaded + 100));
+    render(doc, "{\"gain\":0,\"wide\":20}", &report);
+    tick_frame(200);
+    clock_meter_patch(doc, "{\"gain\":0,\"wide\":60}");
+    start("and where no shape had read state");
+    if (!one_covers_box(21, 16, 39, 23) || !one_covers_box(61, 16, 78, 23)) broke("%d area(s), not over 21..39 and 61..78", inv_areas());
+    else passed();
+    world();
+    s_loaded = rig_now();
+    snprintf(doc, sizeof doc, DOC_CLOCK_METER("gain", ",{\"type\":\"box\",\"class\":\"c\",\"width\":\"{g.uptime > 9 ? 20 : 10}\",\"height\":10,\"at\":[50,20]}"),
+             (unsigned) (s_loaded + 100));
+    render(doc, "{\"gain\":0,\"other\":0}", &report);
+    read = clock_meter_patch(doc, "{\"gain\":0,\"other\":1}");
+    start("a group with a shape that reads the clock itself is read by every patch");
+    if (read < 11) broke("%u shape(s) read, want all 11, and what the frame after reads", (unsigned) read);
+    else passed();
+    for (int sized = 0; sized < 2; sized++) {   /* `w` is 0 while the group builds */
+        world();
+        s_loaded = rig_now();
+        snprintf(doc, sizeof doc, sized ? DOC_CLOCK_METER("(w > 50 ? 4 : 0)", "") : DOC_CLOCK_METER("gain", ""), (unsigned) (s_loaded + 1000));
+        uint32_t resolved = lumilang_class_debug_count();
+        render(doc, "{\"gain\":0,\"other\":0}", &report);
+        resolved = lumilang_class_debug_count() - resolved;
+        start(sized ? "a level its first layout moves resolves their look once more" : "a clock meter's first layout resolves no class its build resolved");
+        if (resolved != RESOLVED[sized]) broke("%u class resolution(s), want %u", (unsigned) resolved, (unsigned) RESOLVED[sized]);
+        else passed();
+        uint32_t differs = lumilang_due_differs;
+        clock_meter_patch(doc, "{\"gain\":0,\"other\":1}");
+        start("and every cell holds what it would read now");
+        if (lumilang_due_differs != differs) broke("%u cell(s) do not", (unsigned) (lumilang_due_differs - differs));
+        else passed();
+    }
+}
+
+/* @req UI-59: a repeat's class that reads one of two names is read again by that name alone: the first layout learnt which. */
+static void a_class_is_read_by_its_own_name(void)
+{
+    static const char *doc = "{\"lumilang\":1,\"classes\":{\"c\":{\"background-color\":\"ok\"},\"d\":{\"background-opacity\":25}},"
+        "\"root\":{\"type\":\"box\",\"width\":200,\"height\":200,\"children\":["
+        "{\"type\":\"shapes\",\"id\":\"meter\",\"width\":100,\"height\":100,\"binding\":{\"left\":\"{a}\",\"right\":\"{b}\"},\"children\":["
+        "{\"type\":\"repeat\",\"count\":5,\"children\":["
+        "{\"type\":\"box\",\"class\":[\"c\",\"{left > i ? '' : 'd'}\"],\"width\":10,\"height\":5,\"at\":[20,\"{95 - 10 * i}\"]},"
+        "{\"type\":\"box\",\"class\":[\"c\",\"{right > i ? '' : 'd'}\"],\"width\":10,\"height\":5,\"at\":[80,\"{95 - 10 * i}\"]}]}]}]}}";
+    lumilang_report_t report;
+    world();
+    render(doc, "{\"a\":1,\"b\":1}", &report);
+    uint32_t read = clock_meter_patch(doc, "{\"a\":2,\"b\":1}");
+    start("a patch that moves one name reads the 5 cells whose class reads it, not the other 5");
+    if (read != 5) broke("%u cell(s) read", (unsigned) read);
+    else passed();
+}
+
 /* Polygon A's class reads `v`, B's reads `k` past 50; both points read `k`. */
 static const char *DOC_PICKS =
     "{\"lumilang\":1,\"classes\":{\"p\":{\"fill-color\":\"ok\"},\"q\":{\"fill-color\":\"danger\"}},"
@@ -2104,6 +2209,8 @@ int main(void)
     a_hidden_shape_reads_nothing_until_shown();
     a_frame_reads_only_what_tick_feeds();
     a_frame_reads_a_ticking_side_and_a_shown_box();
+    a_clock_group_rests_while_its_names_hold();
+    a_class_is_read_by_its_own_name();
     a_class_resolves_only_when_a_branch_moves();
     repeat_instances_share_a_resolution();
     a_class_costs_the_same_anywhere_in_the_table();
