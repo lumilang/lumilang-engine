@@ -1,9 +1,9 @@
 {
   "url": "https://github.com/lvgl/lvgl.git",
-  "commit": "80ca777e37a2b176770726a02e07a6fb79ef0b39",
-  "note": "v9.6.0, the release the panel firmware's ESP-IDF component manifest resolves; host/patches/lvgl/ is written against it",
+  "commit": "a57f5f6880774798fed780267f0c7f7ed28e4973",
+  "note": "v9.6.1, the release the panel firmware's ESP-IDF component manifest resolves; host/patches/lvgl/ is written against it",
   "patches": [],
   "license": "MIT",
-  "source": "https://github.com/lvgl/lvgl/releases/tag/v9.6.0",
+  "source": "https://github.com/lvgl/lvgl/releases/tag/v9.6.1",
   "why": "the host build of the renderer (host/harness.py) compiles LVGL from it"
 }

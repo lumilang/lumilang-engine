@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""harness - the host build of LumiLang's renderer: LVGL 9.6.0 for this machine, configured and patched as the panel
+"""harness - the host build of LumiLang's renderer: LVGL 9.6.1 for this machine, configured and patched as the panel
 firmware builds it, and the small make that compiles the engine against it.
 
 A trimmed copy of display-fleet's plugin/host/harness.py (the render tier only), so the engine's tests run from this
