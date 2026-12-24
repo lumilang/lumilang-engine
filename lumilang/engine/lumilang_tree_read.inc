@@ -55,9 +55,9 @@ static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 /* A record's `class` folded over the values that read the state, as the object path keeps one per value
- * (record_cond_refs()'s walk and value_class_sig()): picks_of() reading; 0 where no value reads it. */
-/* @cost O(refs x (program + keys)) per class list; as picks_of */
-static inline uint16_t tree_picks_fold(const ctx_t *context, lumiv_t classes) { return lumiv_ok(classes) ? picks_of(context, classes, 0, 0, true) : 0; }   /* most records name no class: no call */
+ * (record_cond_refs()'s walk and value_class()): picks_read(); 0 where no value reads it. */
+/* @cost O(refs x (program + keys)) per class list; as picks_read */
+static inline uint16_t tree_picks_fold(const ctx_t *context, lumiv_t classes) { return lumiv_ok(classes) ? picks_read(context, classes, 0, 0) : 0; }   /* most records name no class: no call */
 
 /* On a record's kept fold: a class states a colour that is a value, so its paint is read at every patch. A fold itself is odd. */
 #define TREE_PICKS_LIVE(picks) (LUMILANG_COLOR_VALUES && (picks) && !((picks) & 1u))

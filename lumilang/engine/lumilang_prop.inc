@@ -125,46 +125,76 @@ static inline uint16_t pick_mix(uint16_t signature, uint16_t handle) { return (u
 /* The picks kept while a class states a colour that is a value: even and never 0, so no fold (odd) equals them. */
 static inline uint16_t picks_live(uint16_t fold) { return fold & (uint16_t) ~1u ? (uint16_t) (fold & ~1u) : 2u; }
 
-/* Flatten one `class` entry onto `out`, in application order: last named wins. A
- * style name stays a by-name lookup, because the document invents it.
- * @req UI-8 @req UI-19 */
-/* @cost O(1) per call; bounded: class_get indexed */
-static void flatten_ref(ctx_t *c, lumiv_t ref, class_ref_t *out, int *n, int depth)
+#if LUMILANG_TEST_HOOKS
+uint32_t lumilang_picks_differ;   /* test: classes taken from class_picks() that a read of the value now names otherwise */
+#endif
+/* A `class` entry's classes in application order, last named wins, onto the node's when `put`; the branch each condition
+ * takes is folded onto `cls_picks`: two equal answers flatten to the same classes. A style name stays a by-name lookup,
+ * because the document invents it. @req UI-8 @req UI-19 @req UI-59 */
+/* @cost O(texts + instr) per call; as value_class; depth <= LUMILANG_NODE_CLASSES */
+static void class_walk(ctx_t *c, lumiv_t ref, int depth, bool put)
 {
     if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
     ref = lumiv_val(ref);   /* an array's param element, UI-58 */
     if (lumiv_is_str(ref)) {
+        if (!put) return;
         unsigned len = 0;
         const char *nm = lumiv_span(ref, &len);
-        class_put(class_named(c, ref), nm, len, out, n);
+        class_put(c, class_named(c, ref), nm, len);
     } else if (lumiv_is_arr(ref)) {
-        LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
-    } else if (value_is(ref)) {   /* a value string names the class, its pick as picks_of() folds it @req FMT-29 */
-        c->cls_picks = pick_mix(c->cls_picks, value_class(c, ref, out, n).h);
+        LUMIV_FOREACH(element, ref) class_walk(c, element, depth + 1, put);
+    } else if (value_is(ref)) {   /* a value string names the class @req FMT-29 */
+        class_ref_t picked;
+        if (put && s_class_picked.next < s_class_picked.count) {
+            picked = s_class_picked.picked[s_class_picked.next++];
+#if LUMILANG_TEST_HOOKS
+            lumiv_t named = value_class(c, ref, NULL);
+            lumilang_picks_differ += named.h != picked.handle || (picked.handle && named.s != picked.scope);
+#endif
+            if (picked.handle && c->n_cls < LUMILANG_NODE_CLASSES) c->cls[c->n_cls++] = picked;
+            else if (picked.handle) value_class(c, ref, c);   /* past the limit: said */
+        } else {
+            lumiv_t named = value_class(c, ref, put ? c : NULL);
+            picked = (class_ref_t) { named.h, named.s };
+            if (!put && s_class_picked.count < LUMILANG_NODE_CLASSES) s_class_picked.picked[s_class_picked.count++] = picked;
+        }
+        c->cls_picks = pick_mix(c->cls_picks, picked.handle);
     }
 }
 
-/* The branch each condition in `ref` takes, in flatten_ref()'s order and as it records them in `cls_picks`, a bit each
- * under a leading 1: two equal answers flatten to the same classes. `reading`: the record tree's re-read check, which
- * folds only the values that read the state and takes an array's param element as written. @req UI-59 */
+/* class_walk()'s answer over the values that read the state, an array's param element as written: the record tree's
+ * re-read check. @req UI-59 */
 /* @cost O(texts + instr) per call; as truthy; depth <= LUMILANG_NODE_CLASSES, as value_string_reads */
-static uint16_t picks_of(const ctx_t *context, lumiv_t entry, uint16_t signature, int depth, bool reading)
+static uint16_t picks_read(const ctx_t *context, lumiv_t entry, uint16_t signature, int depth)
 {
     if (!lumiv_ok(entry) || depth > LUMILANG_NODE_CLASSES) return signature;
-    if (!reading) entry = lumiv_val(entry);
     if (lumiv_is_arr(entry)) {
-        LUMIV_FOREACH(element, entry) signature = picks_of(context, element, signature, depth + 1, reading);
+        LUMIV_FOREACH(element, entry) signature = picks_read(context, element, signature, depth + 1);
         return signature;
     }
-    return value_is(entry) && (!reading || value_string_reads(context, entry)) ? pick_mix(signature, value_class_sig(context, entry)) : signature;   /* a value names the class */
+    return value_is(entry) && value_string_reads(context, entry) ? pick_mix(signature, value_class(context, entry, NULL).h) : signature;
 }
 
-/* resolve_node_classes()'s `class`, as picks_of() answers it. */
-/* @cost O(texts + instr) per node; as picks_of */
+/* A node's `class`, as the active size class patches it. */
+/* @cost O(1) per lookup; as patched */
+static inline lumiv_t class_of(const ctx_t *c, lumiv_t node)
+{
+    return lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
+}
+
+/* resolve_node_classes()'s picks of `node`, its classes noted for the resolution that follows. */
+/* @cost O(texts + instr) per node; as class_walk */
 static uint16_t class_picks(ctx_t *c, lumiv_t node)
 {
-    lumiv_t sref = lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
-    return picks_of(c, sref, 1, 0, false);
+    s_class_picked.count = s_class_picked.next = 0;
+    lumiv_t sref = class_of(c, node);
+    if (!lumiv_ok(sref) || lumiv_is_str(sref)) return 1;   /* most name one class: no walk */
+    uint16_t held = c->cls_picks;   /* the resolution `c` still holds keeps its own */
+    c->cls_picks = 1;
+    class_walk(c, sref, 0, false);
+    uint16_t picks = c->cls_picks;
+    c->cls_picks = held;
+    return picks;
 }
 
 /* The keys a pick may move in place, as bits: first the paint apply_paint_in() writes, then the box keys
@@ -337,7 +367,7 @@ static int32_t class_instance(const ctx_t *context, lumiv_t node)
 }
 
 /* Whether `context` holds `node`'s classes resolved in this instance. */
-static bool classes_held(const ctx_t *context, lumiv_t node)
+static inline bool classes_held(const ctx_t *context, lumiv_t node)
 {
     return context->cls_valid && context->cls_node == node.h && context->cls_inst == class_instance(context, node)
         && context->cls_scope.d == context->scope.d && context->cls_scope.h == context->scope.h;
@@ -360,11 +390,11 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     c->cls_keys = 0;
     c->cls_ref = 0;
     /* `class` is not a class key, so this cannot recurse. */
-    lumiv_t sref = lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
+    lumiv_t sref = class_of(c, node);
     if (lumiv_ok(sref)) {
         c->cls_ref = sref.h;
         c->cls_ref_s = sref.s;
-        flatten_ref(c, sref, c->cls, &c->n_cls, 0);
+        class_walk(c, sref, 0, true);
     }
     /* A nameless class, last so it wins; never read from a `when`. @req UI-52 */
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);

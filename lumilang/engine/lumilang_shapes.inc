@@ -1123,6 +1123,7 @@ static void shape_paint_due(ctx_t *c, shapes_t *g, lumiv_t node, shape_t *sh, bo
         shape_paint_looked(c, g, node, sh, picks);
         p->picks = c->cls_picks;
     }
+    s_class_picked.count = 0;   /* taken by this paint only: the state may move before the next */
     if (!s_tr_g) p->picks = 0;   /* untraced, what it read is not known */
     p->reads = s_tr_bits;
     s_tr_bits |= outer;
@@ -1192,14 +1193,6 @@ static bool classes_live_read(ctx_t *context, lumiv_t node)
 /* classes_live_read(), skipped inline where the parser saw no colour that is a value. */
 /* @cost O(cls) per call; as classes_live_read */
 static inline bool classes_live(ctx_t *context, lumiv_t node) { return CLASS_VALUES_SEEN(node.d) && classes_live_read(context, node); }
-
-/* class_picks() of `node`, from the resolution a size read already made in this instance if it did; what it read is
- * then not traced again, so only a build, which traces nothing, reads it so. */
-/* @cost O(cls) per call, as class_picks(); bounded: none when the size read resolved it */
-static uint16_t held_picks(ctx_t *context, lumiv_t node)
-{
-    return classes_held(context, node) ? context->cls_picks : class_picks(context, node);
-}
 
 
 /* @cost O(hosts + depth) per call; as group_text_font */
@@ -3349,15 +3342,17 @@ static bool path_turn_build(ctx_t *context, lumiv_t node, line_draw_t *line)
 
 /* A new shape's paint. In a repeat its class's branches are picked traced, so the first layout picks them again only where
  * a key they read has moved since; the ones a size read already picked were not. */
-/* @cost O(cls + memos) per shape; as held_picks and shape_paint_looked */
+/* @cost O(cls + memos) per shape; as class_picks and shape_paint_looked */
 static void shape_paint_built(ctx_t *context, shapes_t *group, lumiv_t node, shape_t *shape)
 {
-    bool traced = shape->total && shape->paint_dyn && !classes_held(context, node);
+    bool held = classes_held(context, node);   /* a size read resolved them in this instance: not traced again, so only a build reads them so */
+    bool traced = shape->total && shape->paint_dyn && !held;
     if (traced) shapes_trace_from(group, context->state);
-    uint16_t picks = shape->total ? held_picks(context, node) : 0;
+    uint16_t picks = !shape->total ? 0 : held ? context->cls_picks : class_picks(context, node);
     uint32_t reads = s_tr_bits;
     s_tr_g = NULL;
     shape_paint_looked(context, group, node, shape, picks);
+    s_class_picked.count = 0;   /* as shape_paint_due() */
     if (LUMILANG_COLOR_VALUES && !(context->cls_picks & 1u)) shape->paint_dyn |= READ_STATE;   /* a colour that is a value */
     if (!traced || !(context->cls_picks & 1u) || (reads & ~0xFFu)) return;   /* a colour that is a value, or a pick past the keys kept, is read again */
     shape->paint.picks = context->cls_picks;

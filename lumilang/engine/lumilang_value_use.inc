@@ -162,24 +162,30 @@ static const char *value_name(const ctx_t *c, lumiv_t v, char *line, size_t capa
     return t && *t ? t : NULL;
 }
 
-/* A class a `class` entry names, onto `out`: said when the document lacks it or the node names its most already. */
+/* A class a `class` entry names, onto the node's: said when the document lacks it or the node names its most already. */
 /* @cost O(1) per call */
-static __attribute__((noinline)) void class_put(lumiv_t st, const char *nm, unsigned len, class_ref_t *out, int *n)
+static __attribute__((noinline)) void class_put(ctx_t *c, lumiv_t st, const char *nm, unsigned len)
 {
     if (!lumiv_ok(st)) LUMILOG(W, 49, "style '%.*s' is not in the document", (int) len, nm);
-    else if (*n >= LUMILANG_NODE_CLASSES) LUMILOG(W, 50, "'%.*s' is past the %d classes one node may name; it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
-    else out[(*n)++] = (class_ref_t) { st.h, st.s };
+    else if (c->n_cls >= LUMILANG_NODE_CLASSES) LUMILOG(W, 50, "'%.*s' is past the %d classes one node may name; it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
+    else c->cls[c->n_cls++] = (class_ref_t) { st.h, st.s };
 }
 
-/* A class value: its text names the class, in the scope it was written in; onto `out` when it is given. */
+/* The classes class_picks() found, 0 for none, in class_walk()'s order: the resolution that follows takes them in turn
+ * and reads what is past the room itself. Empty between a shape's picks; one engine thread, as the trace's s_tr_g. */
+static struct { class_ref_t picked[LUMILANG_NODE_CLASSES]; uint8_t count, next; } s_class_picked;
+
+/* A class value: its text names the class, in the scope it was written in; onto the node's of `into` when it is given.
+ * @req UI-59 */
 /* @cost O(program + keys) per read; as value_read; bounded: a program runs once */
-static lumiv_t value_class(const ctx_t *c, lumiv_t v, class_ref_t *out, int *n)
+static lumiv_t value_class(const ctx_t *c, lumiv_t v, ctx_t *into)
 {
     char line[48];
     const char *nm = value_name(c, v, line, sizeof line);
     if (!nm) return lumiv_none();
     lumiv_t own = class_by_name(c, v, nm, (unsigned) strlen(nm));
-    if (out) class_put(own, nm, (unsigned) strlen(nm), out, n);
+    if (!lumiv_ok(own)) s_class_picked.next = LUMILANG_NODE_CLASSES;   /* none is taken: the resolution says it is missing */
+    if (into) class_put(into, own, nm, (unsigned) strlen(nm));
     return own;
 }
 
@@ -193,10 +199,6 @@ static bool value_names_each(const ctx_t *c, lumiv_t v, bool (*each)(void *user,
     value_free(scratch);
     return all;
 }
-
-/* The style a class value picks, as its handle: exact, 0 for none. @req UI-59 */
-/* @cost O(program + keys) per read; as value_class; bounded: a program runs once */
-static uint16_t value_class_sig(const ctx_t *c, lumiv_t v) { return value_class(c, v, NULL, NULL).h; }
 
 /* Whether value `v` picks between texts written out: a label fades between them. @req UI-66 */
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
