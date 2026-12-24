@@ -404,8 +404,10 @@ screen whose only exit verb is below a fold; a `note` does not excuse it.
 one drag away; only whether an ancestor scrolls distinguishes them, which is
 why the tree dump carries `scroll`.
 
-**A drag is 2 mm of travel.** Below it the stroke is a tap; above it the list
-moves and the tap is cancelled — LVGL sends no click once a scroll starts.
+**A drag is 2 mm of travel.** Below it the stroke is a tap; above it the tap is
+cancelled, and the list moves where there is one: where nothing scrolls the
+stroke is no tap, so a try to scroll never fires what it began on. A `toggle`
+is flicked: it turns however far the finger slid, unless something scrolled.
 LVGL's own threshold is a fixed 10 device pixels: 1.5 mm on the bench, **0.78
 mm on the 1.43" round panel**, where a press's tremor swallows the tap. 2 mm
 is above a gloved finger's wobble (rule 10), below the 4 mm an edge gesture
@@ -517,7 +519,7 @@ graded by the same checker: 7 mm targets, 2 mm gaps.
 | 1 | **Wake** | the panel was off when the finger landed | `panel/main/gesture.c` (`wake_t`), wired in `panel_gesture.c`'s read callback |
 | 2 | **System gesture** | the press was in an edge strip and travelled 4 mm inward within 300 ms | `panel/main/gesture.c` (`gest_t`), same read callback |
 | 3 | **Scroll** | the press was on a view that can scroll and travelled 2 mm | LVGL, with the threshold set by `lumilang.c` |
-| 4 | **Tap** | the finger lifted and nothing above took it | `lumilang.c`, on `LV_EVENT_CLICKED` |
+| 4 | **Tap** | the finger lifted within 2 mm of where it landed, never having been further, and nothing above took it | `lumilang_tree_input.inc`, at the lift |
 
 > **A layer that claims a stroke cancels every layer below it, and a claim is
 > never partial.**
@@ -535,10 +537,9 @@ Each layer cancels the one below differently:
 2. **A system gesture** takes the pointer with `lv_indev_wait_release()`:
    `LV_EVENT_PRESS_LOST` to the widget, further press samples dropped until
    the lift.
-3. **A scroll** is LVGL's and rests on one line: the renderer binds `tap` to
-   `LV_EVENT_CLICKED`, which LVGL does not send once a press became a scroll.
-   Bind `LV_EVENT_RELEASED` instead and every scroll fires whatever it started
-   on, silently. Hence `plugin/host/scenarios/stroke-precedence.yml`: correct
+3. **A scroll** takes the press at 2 mm, and a stroke that long is no tap even
+   where nothing scrolls (`tree_past_tap()`). Without that line a try to scroll
+   fires whatever it started on, silently. Hence `plugin/host/scenarios/stroke-precedence.yml`: correct
    by construction is exactly what nothing fails when it changes.
 
 ### A drag sits between the scroll and the tap

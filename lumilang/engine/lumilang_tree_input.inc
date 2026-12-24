@@ -56,7 +56,7 @@ static void tree_on_press(lv_point_t point)
     s_tree.down.x = (int16_t) point.x;
     s_tree.down.y = (int16_t) point.y;
     s_tree.down_ms = lv_tick_get();
-    s_tree.dragging = s_tree.held = false;
+    s_tree.dragging = s_tree.held = s_tree_input.stroked = false;
     s_tree_run.sent = false;   /* controls: and a run's count from the press, as repeat_gate() hears it */
     s_repeat.at = s_tree.down_ms;
     s_repeat.steps = 0;
@@ -113,7 +113,7 @@ static void tree_pull(ctx_t *context, uint16_t at)
 #endif
 
 /* The lift: the drag hears it first, a bound slider's too, which lands on its step there; a scroll comes to rest, and may pull; if it was
- * no scroll, a tap target fires its `set` (LVGL's CLICKED: anywhere the press began on it), silent under a drag that claimed the press. */
+ * no scroll and no stroke, which turns a toggle alone, a tap target fires its `set`, silent under a drag that claimed the press. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + parts x moves + children + nodes + areas x areas) per lift; as tree_drag_end, tree_fire and tree_scroll_lift */
 static void tree_on_release(ctx_t *c, int target)
 {
@@ -122,9 +122,17 @@ static void tree_on_release(ctx_t *c, int target)
     if (pulled >= 0) tree_pull(c, (uint16_t) pulled);
     tree_node_t *pressed = tree_pressed_record(target);
     if (!pressed || s_tree.dragging) return;
-    if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || s_press_claimed || s_repeat.steps) return;   /* controls: a release after a run is no tap */
+    if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || (s_tree_input.stroked && pressed->kind != TK_TOGGLE) || s_press_claimed || s_repeat.steps) return;   /* controls: a release after a run is no tap */
     if (tree_scrim(pressed)) tree_scrim_tap(c, pressed);   /* layers: its layer's way out, if that is a tap outside */
     else if (!tree_sheet(pressed)) tree_fire(c, pressed, LUMIK_TAP);   /* layers: a sheet takes the press and says nothing */
+}
+
+/* The finger at `point` is past what a tap may travel, scroller or none: 2 mm, or the longer slop of the drag that hears the press. */
+static bool tree_past_tap(lv_point_t point)
+{
+    int32_t across = point.x - s_tree.down.x, down = point.y - s_tree.down.y, slop = tree_slop();
+    if (s_tree_input.hears) slop = LV_MAX(slop, s_drag.slop);
+    return across * across + down * down >= slop * slop;
 }
 
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -139,6 +147,7 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     }
     p.x += s_tree_input.shift.x;
     p.y += s_tree_input.shift.y;
+    s_tree_input.stroked |= tree_past_tap(p);
     if (code == LV_EVENT_PRESSING) {
         tree_on_move(&c, s_tree_input.target, p);
         return;

@@ -2143,8 +2143,8 @@ point:
    the finger, no jump. The owner then stops looking pressed and reports no
    `tap` and no `hold`. A press that does not move, or is held first, stays
    with the owner; a drag node that gives the press up (a 1-D slider the finger
-   left across its axis) leaves the owner its tap; a tap-only owner with no drag
-   node under it keeps a press that moves, as a tap. A drag node drawn over a tap
+   left across its axis) leaves the owner a press that no longer taps, as does a
+   tap-only owner's press with no drag node under it. A drag node drawn over a tap
    node keeps every press, and a drag node that holds the tap node is its
    container's drag, as before. A press that begins where no node takes a
    press (tap, hold, drag or scroll) belongs to nobody: sliding onto a list or
@@ -2160,12 +2160,12 @@ states, in this order:
 | the finger lands | the node takes the `pressed` state (§5, Looks); nothing is reported |
 | 400 ms later, the finger still down | `hold`, once; it ends the press, so the lift reports nothing |
 | 500 ms later, then every 200 ms (e-paper: 600 ms, then every 600 ms) | a `button`'s `repeat`, at most 50 steps; after a step the lift reports nothing |
-| the finger lifts | `tap`, if no `hold` fired and no run stepped, however long it stayed; `pressed` ends |
+| the finger lifts | `tap`, if it moved less than 2 mm, no `hold` fired and no run stepped, however long it stayed; `pressed` ends |
 
 - Only a `button` runs `repeat`: a `box`, `row` or `col` that states one just taps at the lift.
-- The press stays with the node it landed on. A finger that slides off cancels nothing: the node stays
-  `pressed`, `hold` still fires, a run goes on and the lift taps. A finger that slides onto a node does
-  nothing there.
+- The press stays with the node it landed on. A finger that moves 2 mm or more, or a drag's longer `slop`,
+  cancels the `tap` and nothing else, whether or not anything scrolls: the node stays `pressed`, `hold` still
+  fires, a run goes on and a `toggle` still turns, as a switch is flicked. A finger that slides onto a node does nothing there.
 - A press is taken away, and delivers nothing more, when a scroll takes it (the finger moves along an
   axis that a container round the node can still scroll), a drag under the node takes it (above), the
   node's page is left, the node turns `disabled`, another document replaces this one, a theme builds the
