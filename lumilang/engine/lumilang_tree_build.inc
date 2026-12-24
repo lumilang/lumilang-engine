@@ -128,7 +128,6 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node, const lumiv_t
     if (!LUMILANG_IMAGE_TRANSFORM && r->kind == TK_IMAGE && !tree_image_unscaled(c, r, node, size))
         return tree_reason_once("part", "image-transform"), false;   /* the part is left out @req UI-208 */
     if (r->kind == TK_LABEL || tree_captioned(r->kind)) tree_text(c, r, node, NULL);
-    if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);
     if (tree_action_fires(lumiv_get(on, LUMIK_TAP))) r->flags |= TF_TAP;     /* values: a `set` to write or a verb to report */
     if (tree_action_fires(lumiv_get(on, LUMIK_HOLD))) r->flags |= TF_HOLD;

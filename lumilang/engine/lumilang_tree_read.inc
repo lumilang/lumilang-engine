@@ -133,33 +133,6 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     return moved | keys_moved;   /* paint: both bools, no branch */
 }
 
-/* A bound slider's range, whole numbers only in this POC: min, max and step as integers (a fraction reads as 1). */
-static lumiv_t tree_bind(ctx_t *c, lumiv_t node, int32_t *min, int32_t *max, int32_t *step)
-{
-    lumiv_t bind = P(c, node, LUMIK_BIND);
-    lumiv_t lo = lumiv_get(bind, LUMIK_MIN), hi = lumiv_get(bind, LUMIK_MAX), st = lumiv_get(bind, LUMIK_STEP);
-    *min = lumiv_ok(lo) ? lumiv_int(lo, 0) : 0;
-    *max = lumiv_ok(hi) ? lumiv_int(hi, 100) : 100;
-    *step = lumiv_ok(st) && lumiv_int(st, 1) > 0 ? lumiv_int(st, 1) : 1;
-    return bind;
-}
-
-/* @cost O(names + len) per read; as bound_value_reading */
-static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
-{
-    int32_t min, max, step;
-    lumiv_t bind = tree_bind(c, node, &min, &max, &step);
-    if (!lumiv_ok(bind)) return false;
-    r->flags |= TF_DYN;
-    bound_range_t range = { 0, 0, 0 };   /* whole units: shift 0 */
-    int32_t now = bound_value_reading(c, bind, range, min);
-    now = tree_clamp(min, now, max);
-    int16_t steps = (int16_t) ((now - min + step / 2) / step);
-    if (steps == record_get_value(r)) return false;
-    record_set_value(r, steps);
-    return true;
-}
-
 /* `disabled` and `checked`, as truthy; whether either moved. */
 /* @cost O(texts + instr + names + hosts + anims + areas x areas + looks x entries x tracks x node_sets) per read; as truthy and tree_toggle_patch */
 static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node, bool patched)

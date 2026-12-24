@@ -923,7 +923,7 @@ static void on_literal(luminode_stream_t *b, unsigned type)
 
 /* The first entry of the sorted `unknown[]` table at or after node `node`: value_begin() appends in preorder. */
 /* @cost O(log names) per call */
-static const luminode_unknown_t *unknown_from(const luminode_doc_t *doc, uint16_t node)
+const luminode_unknown_t *luminode_unknown_from(const luminode_doc_t *doc, uint16_t node)
 {
     unsigned low = 0, high = doc->n_unknown;
     while (low < high) {
@@ -1003,7 +1003,7 @@ static void replay(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_
     unsigned depth = 0;
     uint16_t stop = luminode_container(luminode_meta(doc, member)) ? (uint16_t) (member + luminode_at(doc, member)->pl)
                                                               : luminode_step(doc, member);
-    const luminode_unknown_t *name = unknown_from(doc, member), *names_end = doc->unknown + doc->n_unknown;   /* walked along */
+    const luminode_unknown_t *name = luminode_unknown_from(doc, member), *names_end = doc->unknown + doc->n_unknown;   /* walked along */
     for (uint16_t at = member; at < stop && !stream->err;) {
         for (; depth && at >= end[depth - 1u]; depth--) on_end(stream);
         if (renamed && at == member) on_key(stream, renamed, (unsigned) strlen(renamed));
@@ -1467,7 +1467,7 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 /* Member `h`'s entry in the sorted `unknown[]` table, or NULL. */
 static const luminode_unknown_t *unknown_of(const luminode_doc_t *d, uint16_t h)
 {
-    const luminode_unknown_t *entry = unknown_from(d, h);
+    const luminode_unknown_t *entry = luminode_unknown_from(d, h);
     return entry < d->unknown + d->n_unknown && entry->node == h ? entry : NULL;
 }
 
@@ -1670,7 +1670,7 @@ uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, cons
     if (key != LUMIK_UNKNOWN) return luminode_get(d, obj, key);
     const luminode_t *n = luminode_nd(d, obj);
     if ((luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || n->pl <= 1u) return 0;
-    const luminode_unknown_t *named = unknown_from(d, (uint16_t) (obj + 1u)), *end = d->unknown + d->n_unknown;
+    const luminode_unknown_t *named = luminode_unknown_from(d, (uint16_t) (obj + 1u)), *end = d->unknown + d->n_unknown;
     for (unsigned k = obj + 1u;;) {
         const luminode_t *c = luminode_nd(d, (uint16_t) k);
         unsigned m = luminode_mt(c);
