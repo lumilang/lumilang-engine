@@ -95,22 +95,24 @@ static bool ramp_flat(ctx_t *c)
 }
 
 /* A class's `gradient-to` and `gradient-direction` onto `*ramp`, unless the panel draws a ramp flat. */
+/* @cost O(program + keys + tokens) per class with a ramp; as color_of */
 static void ramp_take(ctx_t *context, lumiv_t style, lumiv_t when, ramp_t *ramp)
 {
     if (ramp_flat(context)) return;
-    ramp->to = token_of(patched_in(context, style, when, LUMIK_GRADIENT_TO));
+    ramp->to = color_of(context, patched_in(context, style, when, LUMIK_GRADIENT_TO));
     lumiv_t axis = patched_in(context, style, when, LUMIK_GRADIENT_DIRECTION);
     ramp->direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
 }
 
 /* `*ramp` takes a class's `gradient-to` and `gradient-direction`, and is left as it was where the class states no ramp: inline, as a class that states one is rare and a build reads every class. The handles are const: copied, they cost the host build two moves a class. */
+/* @cost O(program + keys + tokens) per class with a ramp; as ramp_take */
 static inline __attribute__((always_inline)) void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, ramp_t *ramp)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
     if (lumiv_ok(patched_in(c, st, when, LUMIK_GRADIENT_TO))) ramp_take(c, st, when, ramp);
 }
 
 /* apply_styles()'s value for paint key `key`: the last class of `node` stating it, patched for the size classes. */
-/* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES) */
+/* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES); bounded: color_of only for an overridden colour, one program or name */
 static lumiv_t class_paint_key(ctx_t *context, lumiv_t node, int key)
 {
     lumiv_t winner = lumiv_none();
@@ -119,7 +121,7 @@ static lumiv_t class_paint_key(ctx_t *context, lumiv_t node, int key)
         lumiv_t value = patched(context, cls_node(context, class_index), key);
         if (!lumiv_ok(value)) continue;
         if (!lumiv_ok(winner)) winner = value;
-        else if (key == LUMIK_COLOR) (void) token_of(value);   /* an overridden hex still makes a theme change rebuild, as under apply_styles() */
+        else if (key == LUMIK_COLOR) (void) color_of(context, value);   /* an overridden hex still makes a theme change rebuild, as under apply_styles() */
     }
     return winner;
 }
@@ -131,17 +133,11 @@ static void classify_style_key(ctx_t *c, lumiv_t v, int key, const char *name,
                                 int namelen, bool in_when, bool active,
                                 uint32_t *mask)
 {
-    int idx = class_key_index(key);
-    bool known = idx >= 0;
-    if (known) {
-        /* A key inside an INACTIVE `when` counts as read - this panel is
-         * simply not in that class - but must not enter the mask, which
-         * describes what P()'s walk would find. */
-        if (mask && !(in_when && !active)) *mask |= 1u << idx;
-    } else {
-        known = is_style_paint_key(key);
-    }
-    if (!known) {
+    /* A key inside an INACTIVE `when` counts as read - this panel is
+     * simply not in that class - but must not enter the mask, which
+     * describes what P()'s walk would find. */
+    if (mask && !(in_when && !active)) *mask |= class_key_bits(v, key, CLASS_VALUES_SEEN(v.d));
+    if (class_key_index(key) < 0 && !is_style_paint_key(key)) {
         unsigned klen = 0;
         const char *ks = luminode_key_span(v.d, v.h, &klen);
         c->rep->ignored_props++;

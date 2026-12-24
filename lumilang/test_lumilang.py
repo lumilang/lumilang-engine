@@ -314,10 +314,10 @@ def test_schema_matches_renderer(fail):
         fail(f"style key '{k}' is in exactly one of STYLE_PAINT_ID/STYLE_CTX_ID and the "
              f"records' node read - count_ignored_styles() and the records have "
              f"to agree about what a class carries")
-    # The layout subset is defined as what a `when` patch takes minus four, so
+    # The layout subset is defined as what a `when` patch takes minus five, so
     # a key added to a patch and to no class is a promise half-kept.
-    for k in sorted(layout ^ (patch - {"type", "class", "hidden", "padding"})):
-        fail(f"'{k}' is in exactly one of $defs/patch (minus type/class/hidden/padding) "
+    for k in sorted(layout ^ (patch - {"type", "class", "hidden", "padding", "at"})):
+        fail(f"'{k}' is in exactly one of $defs/patch (minus type/class/hidden/padding/at) "
              f"and lumilang.c's CLASS_IDX1")
     # A `when` inside a class takes the class's keys minus `when` and `while`.
     sp = set(defs["style_patch"]["properties"])

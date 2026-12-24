@@ -287,15 +287,11 @@ static int32_t image_radius(ctx_t *context, lumiv_t node, int32_t otherwise)
 }
 
 /* False for an absent value, and `*now` is then not written. */
-/* @cost O(texts + instr) per call; as value_name and bound */
+/* @cost O(texts + instr) per call; as value_color and bound */
 static bool tint_read(const ctx_t *context, lumiv_t tint, lv_color_t *now)
 {
-    char line[48];
-    const char *name = value_is(tint) ? value_name(context, tint, line, sizeof line) : NULL;   /* a value names it @req FMT-29 */
-    lumiv_t value = bound(context, tint);
-    if (!name && (value_is(tint) || !lumiv_ok(value))) return false;
-    *now = name ? lumilang_token(name) : token_of(value);
-    return true;
+    lumiv_t value = value_is(tint) ? tint : bound(context, tint);
+    return lumiv_ok(value) && value_color(context, value, now);
 }
 
 /* A picture's side in document px: a 2x icon (LUMILANG_DENSITY) covers half its pixels. */

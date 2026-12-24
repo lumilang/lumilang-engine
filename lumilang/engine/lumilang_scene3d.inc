@@ -389,7 +389,7 @@ static bool scene_text_measure(scene_text_t *x)
 /* A lying label's colour (the last class stating one wins), its text cut at a letter to SCENE_TEXT_MAX, and what that
  * measures. Its font is always the title role: the quad fits any size, a small table magnified blurs, and the display
  * and numeral roles carry digits only. */
-/* @cost O(cls + bytes) per read; cls <= 8, bytes < SCENE_TEXT_MAX */
+/* @cost O(cls + bytes) per read; cls <= 8, bytes < SCENE_TEXT_MAX; bounded: a class states one colour, one program or name */
 static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t node)
 {
     scene_text_t *x = &scene->texts[it->bill];
@@ -398,7 +398,7 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     x->color = token_by_id(LUMIVV_FG);
     for (int index = 0; index < context->n_cls; index++) {
         lumiv_t color = patched(context, cls_node(context, index), LUMIK_COLOR);
-        if (lumiv_ok(color)) x->color = token_of(color);
+        if (lumiv_ok(color)) x->color = color_of(context, color);
     }
     lumiv_t given = lumiv_get(node, LUMIK_TEXT);
     char buffer[LUMILANG_TEXT_MAX];
@@ -447,25 +447,24 @@ static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
         b->paint = sh.paint;
         b->w = (int16_t) shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, 0, 0);
         b->h = (int16_t) shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, 0, 0);
-        return;
-    }
-    if (LUMILANG_SCENE_TEXT && it->bill != S3_NONE) {   /* a label lying on its parent's face (UI-135): S3_BILL returned above, a line never sets `bill` */
+    } else if (LUMILANG_SCENE_TEXT && it->bill != S3_NONE) {   /* a label lying on its parent's face (UI-135): S3_BILL is above, a line never sets `bill` */
         scene_text_read(g, c, it, node);
-        return;
+    } else {
+        unsigned len = 0;
+        char line[S3_NAME_ROOM];
+        const char *name = s3_last_name(c, lumiv_get(node, LUMIK_CLASS), &len, 0, line);
+        int r = name && it->kind != S3_LINE ? s3_ramp_of(g, c, name, len) : -1;
+        it->ramp = (uint8_t) (r + 1);
+        if (r >= 0) return;
+        union { line_draw_t ld; char room[sizeof(line_draw_t) + 2 * sizeof(lv_point_precise_t)]; } b;
+        memset(&b, 0, sizeof b);
+        b.ld.color = b.ld.fill_color = g->host->outline;
+        b.ld.width = LUMILANG_PX(2);
+        line_style_classes(c, &b.ld, node);
+        it->col = it->kind == S3_LINE ? b.ld.color : b.ld.fill_color;
+        it->width = (int16_t) b.ld.width;
     }
-    unsigned len = 0;
-    char line[S3_NAME_ROOM];
-    const char *name = s3_last_name(c, lumiv_get(node, LUMIK_CLASS), &len, 0, line);
-    int r = name && it->kind != S3_LINE ? s3_ramp_of(g, c, name, len) : -1;
-    it->ramp = (uint8_t) (r + 1);
-    if (r >= 0) return;
-    union { line_draw_t ld; char room[sizeof(line_draw_t) + 2 * sizeof(lv_point_precise_t)]; } b;
-    memset(&b, 0, sizeof b);
-    b.ld.color = b.ld.fill_color = g->host->outline;
-    b.ld.width = LUMILANG_PX(2);
-    line_style_classes(c, &b.ld, node);
-    it->col = it->kind == S3_LINE ? b.ld.color : b.ld.fill_color;
-    it->width = (int16_t) b.ld.width;
+    it->dyn_class |= LUMILANG_COLOR_VALUES && (c->cls_keys & CLASS_COLOR_VALUE);   /* a colour of the classes just read is a value */
 }
 
 /* ------------------------------------------------------------ the build --- */

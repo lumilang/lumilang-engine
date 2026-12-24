@@ -164,16 +164,16 @@ static const char *value_name(const ctx_t *c, lumiv_t v, char *line, size_t capa
 
 /* A class a `class` entry names, onto `out`: said when the document lacks it or the node names its most already. */
 /* @cost O(1) per call */
-static __attribute__((noinline)) void class_put(lumiv_t st, const char *nm, unsigned len, uint16_t *out, int *n)
+static __attribute__((noinline)) void class_put(lumiv_t st, const char *nm, unsigned len, class_ref_t *out, int *n)
 {
     if (!lumiv_ok(st)) LUMILOG(W, 49, "style '%.*s' is not in the document", (int) len, nm);
     else if (*n >= LUMILANG_NODE_CLASSES) LUMILOG(W, 50, "'%.*s' is past the %d classes one node may name; it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
-    else out[(*n)++] = st.h;
+    else out[(*n)++] = (class_ref_t) { st.h, st.s };
 }
 
 /* A class value: its text names the class, in the scope it was written in; onto `out` when it is given. */
 /* @cost O(program + keys) per read; as value_read; bounded: a program runs once */
-static lumiv_t value_class(const ctx_t *c, lumiv_t v, uint16_t *out, int *n)
+static lumiv_t value_class(const ctx_t *c, lumiv_t v, class_ref_t *out, int *n)
 {
     char line[48];
     const char *nm = value_name(c, v, line, sizeof line);

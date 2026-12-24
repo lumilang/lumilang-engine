@@ -606,8 +606,8 @@ static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
 {
     tree_arc_t was = *arc;
     lumiv_t track = tree_key(c, node, LUMIK_TRACK_COLOR), sweep = tree_key(c, node, LUMIK_ARC_COLOR);
-    arc->track = lumiv_ok(track) ? token_of(track) : token_by_id(LUMIVV_SURFACE_3);
-    arc->sweep = lumiv_ok(sweep) ? token_of(sweep) : token_by_id(LUMIVV_ACCENT);
+    arc->track = lumiv_ok(track) ? color_of(c, track) : token_by_id(LUMIVV_SURFACE_3);
+    arc->sweep = lumiv_ok(sweep) ? color_of(c, sweep) : token_by_id(LUMIVV_ACCENT);
     for (int class_index = 0; class_index < c->n_cls; class_index++) {   /* resolved by tree_key */
         lumiv_t style = cls_node(c, class_index);
         tree_arc_class(c, &arc->shape, style, lumiv_get(style, LUMIK_WHEN));

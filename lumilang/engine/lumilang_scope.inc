@@ -532,13 +532,14 @@ static lumiv_t class_get(lumiv_t table, lumiv_t name)
     return plain && class_index_last(table)->slot ? class_get_text(table, text, length) : lumiv_get_ref(table, name);
 }
 
+/* The class `ref` names: its component's own first, whose values read in the instance that names it, else the document's. */
 /* @cost O(1) per lookup; bounded: class_get is indexed */
 static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref)
 {
-    s = s < t->n ? lumis_owner(t->s, s) : 0;
-    if (s && t->s[s].classes) {
-        lumiv_t own = class_get(lumiv_of(ref.d, t->s[s].classes), ref);
-        if (lumiv_ok(own)) return own;
+    uint16_t owner = s < t->n ? lumis_owner(t->s, s) : 0;
+    if (owner && t->s[owner].classes) {
+        lumiv_t own = class_get(lumiv_of(ref.d, t->s[owner].classes), ref);
+        if (lumiv_ok(own)) return own.s = s, own;
     }
     return class_get(styles, ref);
 }
@@ -1685,7 +1686,7 @@ static lumiv_t class_by_name(const ctx_t *c, lumiv_t v, const char *nm, unsigned
     const lumilang_scopes_t *t = c->scopes;
     uint16_t s = v.s < t->n ? lumis_owner(t->s, v.s) : 0;
     lumiv_t own = s && t->s[s].classes ? class_get_text(lumiv_of(v.d, t->s[s].classes), nm, len) : lumiv_none();
-    return lumiv_ok(own) ? own : class_get_text(c->styles, nm, len);
+    return lumiv_ok(own) ? own.s = v.s, own : class_get_text(c->styles, nm, len);
 }
 
 /* A literal, or a {"$": key} binding or a value string of one key (binding_key()); a "." key reads the `each` item, and

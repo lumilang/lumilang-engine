@@ -114,7 +114,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_ZONE] = K_BOX | K_ROW | K_SPACER | K_LABEL | K_BUTTON | K_ARC | K_BAR | K_SLIDER | K_TOGGLE | K_SCALE | K_LINE | K_POLYGON | K_IMAGE | K_INPUT,
 };
 
-/* A class's layout keys, one-based: $defs/patch minus type, class, hidden, padding. */
+/* A class's layout keys, one-based: $defs/patch minus type, class, hidden, padding, at. */
 static const unsigned char CLASS_IDX1[LUMIK__COUNT] = {
     [LUMIK_WIDTH] = 1,
     [LUMIK_HEIGHT] = 2,

@@ -118,6 +118,7 @@ REFUSED = {   # one document per part the minimal engine leaves out and refuses 
     "ease": '{"type":"box","id":"grow","height":"10mm","width":{"$":"count","ease":"follow"}}',
     "grid": '{"type":"row","id":"cells","columns":2,"children":[{"type":"label","text":"a"},{"type":"label","text":"b"}]}',
     "math": '{"type":"label","id":"root","text":"{sqrt(count)}"}',
+    "color-values": '{"type":"box","id":"root","width":"10mm","height":"10mm","style":{"background-color":"{mix(#081021, #6fb4e8, count / 10)}"}}',
 }
 REFUSED_BESIDE_ROOT = {   # a part a document states beside its root: the members after "lumilang" and "id"
     "components": '"components":{"chip":{"root":{"type":"label","text":"chip"}}},"root":{"type":"col","children":[{"type":"chip","id":"one"}]}',

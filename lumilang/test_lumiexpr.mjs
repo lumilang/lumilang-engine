@@ -82,9 +82,10 @@ function engineFunctions() {
   const value = {};
   let next = 0;
   for (const entry of order) { const [name, at] = entry.split(" = "); next = at === undefined ? next : Number(at); value[name] = next++; }
-  const rule = engine.match(/arguments = op == (OP_\w+) \? (\d+) : op == (OP_\w+) \? (\d+) : op >= (OP_\w+) \? (\d+) : (\d+);/);
+  const rule = engine.match(/arguments = op == (OP_\w+) \? (\d+) : op >= (OP_\w+) \? (\d+) : op >= (OP_\w+) \? (\d+) : (\d+);/);
   if (!rule || names.length !== ops.length) throw new Error("lumilang_value.inc's function table or arity line changed shape: update this parse");
-  const arity = (op) => (op === rule[1] ? Number(rule[2]) : op === rule[3] ? Number(rule[4]) : value[op] >= value[rule[5]] ? Number(rule[6]) : Number(rule[7]));
+  /* ramp's three are its fewest: a further stop is two more */
+  const arity = (op) => Number(op === rule[1] ? rule[2] : value[op] >= value[rule[3]] ? rule[4] : value[op] >= value[rule[5]] ? rule[6] : rule[7]);
   return Object.fromEntries(names.map((name, index) => [name, arity(ops[index])]));
 }
 

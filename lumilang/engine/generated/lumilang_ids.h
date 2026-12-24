@@ -461,4 +461,7 @@ unsigned lumilang_key_classes(int key);
  * first, then the non-word syntaxes this key admits. */
 int lumilang_classify(int key, const char *p, unsigned len);
 
+/* The hex digits `p` starts with, at most `len`, as `*number`: how many. */
+unsigned lumilang_hex_digits(const char *p, unsigned len, unsigned *number);
+
 #endif /* LUMILANG_IDS_H */

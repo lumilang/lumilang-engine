@@ -205,30 +205,27 @@ static uint32_t millimetre_thousandths(const char *text, unsigned length)
     return whole > 2147483u || whole * 1000u + milli > 0x7fffffffu ? 0x7fffffffu : whole * 1000u + milli;
 }
 
-static unsigned hex_digit(char ch)
-{
-    return ch <= '9' ? (unsigned) (ch - '0') : (unsigned) ((ch | 0x20) - 'a' + 10);
-}
-
 /* A classified string's value goes in the node where it fits: a word as its
  * id, a length as a number, a colour as RGB. Returns 1 when held so; 0 when
  * the span is pooled under *type. */
 static int held_in_node(int vkey, const char *p, unsigned len, unsigned *type, uint32_t *v)
 {
-    int vocab = vkey > LUMIK_UNKNOWN ? lumilang_classify(vkey, p, len) : LUMIVV_FREE;
+    unsigned color;
     *v = 0;
     *type = LUMIN_STRING;
+    if (vkey <= LUMIK_UNKNOWN) return 0;   /* a state's own key has no words */
+    if (len == 7 && *p == '#' && lumilang_hex_digits(p + 1, 6, &color) == 6 && (lumilang_key_classes(vkey) & LUMIC_HEX)) {   /* no word starts with `#`: none is looked up */
+        *v = color;
+        *type = LUMINODE_STRING_HEX;
+        return 1;
+    }
+    int vocab = lumilang_classify(vkey, p, len);
     if (vocab > LUMIVV_FREE && vocab < LUMIVV_PX) { *v = (uint32_t) vocab; *type = LUMINODE_STRING_WORD; return 1; }
     if (vocab == LUMIVV_MM) { *v = millimetre_thousandths(p, len - 2); *type = LUMINODE_STRING_MM; return 1; }
     if (vocab == LUMIVV_PCT) {
         int hundredths = luminode_decimal_hundredths(p, len - 1);
         *v = (uint32_t) hundredths;
         if (hundredths > 0) { *type = LUMINODE_STRING_PCT; return 1; }
-    }
-    if (vocab == LUMIVV_HEX) {
-        for (unsigned i = 1; i < len; i++) *v = (*v << 4) | hex_digit(p[i]);
-        *type = LUMINODE_STRING_HEX;
-        return 1;
     }
     return 0;   /* LUMIVV_PX too: a bare integer string reads as text */
 }
@@ -874,6 +871,9 @@ _Static_assert(LUMIK_CLASSES + 1 == LUMIK_ROOT && LUMIK_ROOT + 1 == LUMIK_LAYERS
 static void program_set(luminode_stream_t *stream, uint16_t handle, const char *text, unsigned length, unsigned flags)
 {
     uint16_t offset;
+    const frame_t *in = &stream->st[stream->depth - 1];
+    if ((lumilang_key_classes(stream->cur_vkey) & LUMIC_HEX) && (in->vkey != LUMIK_CHILDREN || in[-1].obj))   /* a child's own `tint` is no class's; a class may be named `children` */
+        stream->doc->keys_seen |= LUMINODE_SEEN_COLOR_VALUE;
     if (handle && pool_ref(stream, text, length, &offset)) value_set(stream, handle, LUMIN_PROGRAM | flags, offset);
 }
 
@@ -1714,18 +1714,7 @@ int32_t luminode_int(const luminode_doc_t *d, uint16_t h)
 
 static int hex4(const char *p, unsigned *out)
 {
-    unsigned v = 0;
-    for (int i = 0; i < 4; i++) {
-        char ch = p[i];
-        unsigned dv;
-        if      (ch >= '0' && ch <= '9') dv = (unsigned) (ch - '0');
-        else if (ch >= 'a' && ch <= 'f') dv = (unsigned) (ch - 'a' + 10);
-        else if (ch >= 'A' && ch <= 'F') dv = (unsigned) (ch - 'A' + 10);
-        else return 0;
-        v = v * 16 + dv;
-    }
-    *out = v;
-    return 1;
+    return lumilang_hex_digits(p, 4, out) == 4;
 }
 
 static int utf8(unsigned cp, char *o)

@@ -331,11 +331,11 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
 {
     lumiv_t v;
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
-        p->bg = token_of(v);
+        p->bg = color_of(c, v);
         p->bg_opa = LV_OPA_COVER;
         shape_hairline(c, st, when, v, p);
     }
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR))) p->border = token_of(v);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR))) p->border = color_of(c, v);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = lumim_percent_opa(lumiv_int(v, 100));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = to_i16(length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = to_i16(length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0));
@@ -431,7 +431,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
         lumiv_t st = cls_node(c, k), when = lumiv_get(st, LUMIK_WHEN), v;
         shape_paint_class(c, st, when, p);
         if (ld) apply_line_style_ld(c, ld, st, when);
-        if (path && lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR))) fill = token_of(v);
+        if (path && lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR))) fill = color_of(c, v);
         if (!path && lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY))) opa = v;   /* a path fades by `opacity` alone */
         if (shadow_states(st)) {
             apply_shadow_keys(c, st, when, &shadow);
@@ -535,6 +535,7 @@ static void shape_paint_looked(ctx_t *context, const shapes_t *group, lumiv_t no
     if (!LUMILANG_SHAPES) return;   /* the part is left out */
     uint16_t form = shape->paint.form;
     shape->resolved = 0;
+    if (!(picks & 1u)) picks = 0;   /* a colour that is a value is each instance's own */
     for (uint8_t memo = 0; shape->total && picks && memo < s_look_memos; memo++) {
         if (s_look_memo[memo].node != node.h || s_look_memo[memo].picks != picks) continue;
         shape->look = s_look_memo[memo].look;
@@ -1181,6 +1182,17 @@ static bool class_is_conditional(lumiv_t ref, int depth)
     return false;
 }
 
+/* Whether a class of `node` states a colour that is a value, read again whatever its classes pick. */
+/* @cost O(cls) per call; as resolve_node_classes */
+static bool classes_live_read(ctx_t *context, lumiv_t node)
+{
+    resolve_node_classes(context, node);
+    return context->cls_keys & CLASS_COLOR_VALUE;
+}
+/* classes_live_read(), skipped inline where the parser saw no colour that is a value. */
+/* @cost O(cls) per call; as classes_live_read */
+static inline bool classes_live(ctx_t *context, lumiv_t node) { return CLASS_VALUES_SEEN(node.d) && classes_live_read(context, node); }
+
 /* class_picks() of `node`, from the resolution a size read already made in this instance if it did; what it read is
  * then not traced again, so only a build, which traces nothing, reads it so. */
 /* @cost O(cls) per call, as class_picks(); bounded: none when the size read resolved it */
@@ -1681,7 +1693,7 @@ static shape_paint_t shape_text_paint(ctx_t *context, const shapes_t *group, lum
     lumiv_t value;
     shape_paint_t paint = { .form = FORM_TEXT };
     context->cls_valid = false;
-    paint.bg = lumiv_ok(value = class_paint_key(context, node, LUMIK_COLOR)) ? token_of(value) : group_text_color(group);
+    paint.bg = lumiv_ok(value = class_paint_key(context, node, LUMIK_COLOR)) ? color_of(context, value) : group_text_color(group);
     paint.radius = lumiv_ok(value = class_paint_key(context, node, LUMIK_FONT)) ? (int16_t) scaled_role_v(lumiv_vocab(value)) : 0;
     paint.opa = lumiv_ok(value = class_paint_key(context, node, LUMIK_OPACITY)) ? lumim_percent_opa(lumiv_int(value, 100)) : LV_OPA_COVER;
     return paint;
@@ -1718,9 +1730,9 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, uint1
 {
     shape_st_t *record = &group_records(group)[at], was = *record;
     shape_paint_t paint = shape_text_paint(context, group, node);
+    bool changed = memcmp(&paint, record_look(group, record), sizeof paint) != 0;   /* read first: look_of() may write a look only this text has in place */
     uint16_t look = look_of(group, &paint, was.look, at);
-    bool changed = look != LOOK_NONE && look != was.look;   /* no memory: the old one stays */
-    if (changed) record->look = look;
+    if (look != LOOK_NONE) record->look = look;   /* no memory: the old one stays */
     lumiv_t text = P(context, node, LUMIK_TEXT);
     char scratch[LUMILANG_TEXT_MAX];
     const char *shown = lumiv_ok(text) ? node_text(context, LUMIVV_LABEL, text, scratch, sizeof scratch, NULL) : NULL;
@@ -3255,6 +3267,7 @@ static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *
         uint8_t at = value_reads(group->doc, lumiv_get(node, LUMIK_AT)), text = value_reads(group->doc, lumiv_get(node, LUMIK_TEXT));
         box = (uint8_t) (at | value_reads(group->doc, lumiv_get(node, LUMIK_HIDDEN)) | text);
         paint = class_is_conditional(cls, 0) ? value_reads(group->doc, cls) : 0;
+        if (classes_live(context, node)) paint |= READ_STATE;
         still = box && !at && !text;
         node_reads_keep(node.h, box, paint, still);
     }
@@ -3345,7 +3358,8 @@ static void shape_paint_built(ctx_t *context, shapes_t *group, lumiv_t node, sha
     uint32_t reads = s_tr_bits;
     s_tr_g = NULL;
     shape_paint_looked(context, group, node, shape, picks);
-    if (!traced || (reads & ~0xFFu)) return;   /* a pick past the keys kept is read again */
+    if (LUMILANG_COLOR_VALUES && !(context->cls_picks & 1u)) shape->paint_dyn |= READ_STATE;   /* a colour that is a value */
+    if (!traced || !(context->cls_picks & 1u) || (reads & ~0xFFu)) return;   /* a colour that is a value, or a pick past the keys kept, is read again */
     shape->paint.picks = context->cls_picks;
     shape->paint.reads = (uint8_t) reads;
 }

@@ -79,6 +79,22 @@ static int scan_dim(const char *p, unsigned len, unsigned cls)
     return LUMIVV_FREE;
 }
 
+/* The hex digits `p` starts with, at most `len`, as `*number`; how many there are. The one reader of hex text. */
+unsigned lumilang_hex_digits(const char *p, unsigned len, unsigned *number)
+{
+    unsigned at = 0, read = 0;
+    for (; at < len; at++) {
+        unsigned byte = (unsigned char) p[at], digit = byte - (unsigned) '0';
+        if (digit > 9u) {
+            digit = (byte | 32u) - ((unsigned) 'a' - 10u);
+            if (digit - 10u > 5u) break;
+        }
+        read = read << 4 | digit;
+    }
+    *number = read;
+    return at;
+}
+
 /* `#` and exactly LUMIHEX_DIGITS hex digits. Also a fixed template; the digit
  * count is the datum, taken from the schema's own regex.
  *
@@ -86,14 +102,9 @@ static int scan_dim(const char *p, unsigned len, unsigned cls)
  * every "fill" and "14mm" walks; the colours documents write come here. */
 static int scan_hex(const char *p, unsigned len)
 {
-    unsigned i;
+    unsigned number;
     if (len != LUMIHEX_DIGITS + 1u || p[0] != '#') return LUMIVV_FREE;
-    for (i = 1; i <= LUMIHEX_DIGITS; i++) {
-        char c = p[i];
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-              || (c >= 'A' && c <= 'F'))) return LUMIVV_FREE;
-    }
-    return LUMIVV_HEX;
+    return lumilang_hex_digits(p + 1, LUMIHEX_DIGITS, &number) == LUMIHEX_DIGITS ? LUMIVV_HEX : LUMIVV_FREE;
 }
 
 /* A string value, classified: a word first, then only the syntaxes the schema
