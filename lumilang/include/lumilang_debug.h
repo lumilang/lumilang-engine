@@ -241,6 +241,8 @@ extern int lumilang_s3_moving;
 extern uint32_t lumilang_s3_settles, lumilang_s3_moving_fills;
 /* Test: shapes an update judged due, or not, from their record otherwise than from the shape loaded from it. */
 extern uint32_t lumilang_due_differs;
+/* Test: classes a resolution took from class_picks() that a read of the value then named otherwise (none). */
+extern uint32_t lumilang_picks_differ;
 extern uint32_t lumilang_rest_checked, lumilang_group_reads;   /* shapes a resting clock group left unread and had read after all; shapes updates re-read */
 /* Test: a 3D scene's live items placed again, since boot. */
 extern uint32_t lumilang_scene_placed_again;

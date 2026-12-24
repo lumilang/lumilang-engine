@@ -1056,6 +1056,30 @@ static void a_class_resolves_only_when_a_branch_moves(void)
     else passed();
 }
 
+/* @req UI-59: a condition that comes to name a class the document lacks says so, though its picks were found before. */
+static void a_missing_class_is_said_once_picked(void)
+{
+    static const char *document =
+        "{\"lumilang\":1,\"classes\":{\"p\":{\"fill-color\":\"ok\"},\"q\":{\"fill-color\":\"danger\"}},\"root\":{\"type\":\"box\",\"width\":200,\"height\":200,\"children\":["
+        "{\"type\":\"shapes\",\"id\":\"meter\",\"width\":100,\"height\":100,\"children\":[{\"type\":\"polygon\","
+        "\"class\":[\"{v ? 'q' : 'p'}\", \"{v == 1 ? 'absent-class' : 'p'}\"],\"points\":[[10, 10], [20, 10], [20, 20]]}]}]}}";
+    if (!meter_laid_out(document, "{\"v\":0}")) return;
+    lumilang_report_t report;
+    char said[2048];
+    FILE *terminal = stderr, *kept = tmpfile();
+    start("a condition that picks a class the document lacks is said");
+    if (!kept) { broke("no temporary file"); return; }
+    stderr = kept;
+    render(document, "{\"v\":1}", &report);
+    stderr = terminal;
+    rewind(kept);
+    said[fread(said, 1, sizeof said - 1, kept)] = 0;
+    fclose(kept);
+    if (!strstr(said, "absent-class")) broke("the log holds: %s", said);
+    else passed();
+    render(document, "{\"v\":2}", &report);   /* two conditions, two classes: lumilang_picks_differ sees them taken out of order */
+}
+
 extern bool luminode_pack_points;
 
 /* 16 polygons of one template, their points packed, their class or `hidden` read from `v`; a class stating a width
@@ -2212,6 +2236,7 @@ int main(void)
     a_clock_group_rests_while_its_names_hold();
     a_class_is_read_by_its_own_name();
     a_class_resolves_only_when_a_branch_moves();
+    a_missing_class_is_said_once_picked();
     repeat_instances_share_a_resolution();
     a_class_costs_the_same_anywhere_in_the_table();
     a_computed_class_name_is_found_without_a_walk();
@@ -2237,6 +2262,9 @@ int main(void)
     a_replaced_scene_gives_back_its_group();
     start("every update judged each shape due from its record as from the shape loaded from it");
     if (lumilang_due_differs) broke("%u shape(s) judged otherwise", (unsigned) lumilang_due_differs);
+    else passed();
+    start("every class a paint took from its picks is the one its value names");
+    if (lumilang_picks_differ) broke("%u class(es) named otherwise", (unsigned) lumilang_picks_differ);
     else passed();
     printf("\nUI-59: %d check(s), %d failure(s)\n", checks, fails);
     return fails ? 1 : 0;
