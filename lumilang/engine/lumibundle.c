@@ -14,7 +14,7 @@ static uint16_t read16(const uint8_t *p) { return (uint16_t) (p[0] | p[1] << 8);
 const char *lumibundle_err_name(lumibundle_err_t err)
 {
     static const char *const names[] = { "ok", "arg", "short", "magic", "layout", "limit", "entry", "digest",
-                                         "codec", "space", "corrupt", "not-found" };
+                                         "codec", "space", "corrupt", "not-found", "refused" };
     return (unsigned) err < sizeof names / sizeof names[0] ? names[err] : "?";
 }
 
@@ -166,6 +166,21 @@ const void *lumibundle_view(const lumibundle_t *b, int i, size_t *len)
     return e.stored;
 }
 
+/* Entry `e` into `out`, or with no `out` to `sink`. */
+static lumibundle_err_t decode(const lumibundle_t *b, const lumibundle_entry_t *e, void *out, lumibundle_sink_t sink, void *context)
+{
+    if (e->codec == LUMIBUNDLE_CODEC_NONE) {
+        if (out) memcpy(out, e->stored, e->raw_len);
+        else if (!sink(context, (const char *) e->stored, e->raw_len)) return LUMIBUNDLE_ERR_REFUSED;
+        return LUMIBUNDLE_OK;
+    }
+    if (!b->ops->inflate) return LUMIBUNDLE_ERR_CODEC;
+    if (!sha_matches(b->ops, e->stored, e->stored_len, e->sha256)) return LUMIBUNDLE_ERR_CORRUPT;
+    long n = b->ops->inflate(out, e->raw_len, e->stored, e->stored_len, sink, context);
+    if (n < 0) return (lumibundle_err_t) -n;
+    return (uint32_t) n == e->raw_len ? LUMIBUNDLE_OK : LUMIBUNDLE_ERR_CORRUPT;
+}
+
 lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t cap, size_t *got)
 {
     lumibundle_entry_t e;
@@ -173,16 +188,20 @@ lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t
     if (!out) return LUMIBUNDLE_ERR_ARG;
     if (!lumibundle_entry(b, i, &e)) return LUMIBUNDLE_ERR_NOT_FOUND;
     if (cap < e.raw_len) return LUMIBUNDLE_ERR_SPACE;
-    if (e.codec == LUMIBUNDLE_CODEC_NONE) {
-        memcpy(out, e.stored, e.raw_len);
-    } else {
-        if (!b->ops->inflate) return LUMIBUNDLE_ERR_CODEC;
-        if (!sha_matches(b->ops, e.stored, e.stored_len, e.sha256)) return LUMIBUNDLE_ERR_CORRUPT;
-        long n = b->ops->inflate(out, e.raw_len, e.stored, e.stored_len, b->ops->inflate_ctx);
-        if (n < 0 || (uint32_t) n != e.raw_len) return LUMIBUNDLE_ERR_CORRUPT;
-    }
-    if (got) *got = e.raw_len;
-    return LUMIBUNDLE_OK;
+    lumibundle_err_t err = decode(b, &e, out, NULL, NULL);
+    if (got && err == LUMIBUNDLE_OK) *got = e.raw_len;
+    return err;
+}
+
+lumibundle_err_t lumibundle_pour(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit,
+                                 lumibundle_sink_t sink, void *context)
+{
+    const lumibundle_limits_t limits = { .max_bytes = limit, .max_raw = limit };
+    lumibundle_t b;
+    lumibundle_entry_t e;
+    lumibundle_err_t err = bytes ? lumibundle_open(&b, bytes, len, ops, &limits) : len > limit ? LUMIBUNDLE_ERR_LIMIT : LUMIBUNDLE_ERR_SPACE;
+    if (err != LUMIBUNDLE_OK) return err;
+    return b.count == 1 && lumibundle_entry(&b, 0, &e) ? decode(&b, &e, NULL, sink, context) : LUMIBUNDLE_ERR_ENTRY;
 }
 
 bool lumibundle_signature(const lumibundle_t *b, uint16_t *algorithm, const uint8_t **signature, size_t *signature_len)
