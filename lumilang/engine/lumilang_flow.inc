@@ -286,20 +286,12 @@ static void line_flow_draw(line_draw_t *line, lv_layer_t *layer, const lv_area_t
     line->x->flow_painted_ms = line->x->flow_phase_ms;
 }
 
-/* What a flow on a record's line (lumilang_tree_shapes.inc) asks of the tree parts above this one;
- * lumilang.c fills the table. @req CI-31 */
-typedef struct {
-    void (*box)(const line_draw_t *line, lv_area_t *box);               /* tree_line_box() */
-    void (*repaint)(const line_draw_t *line, const lv_area_t *area);    /* tree_line_repaint(): `area` of the screen; NULL: all the line paints */
-} flow_hooks_t;
-static const flow_hooks_t s_flow_hooks;
-
 /* The line's record repaints `area` of the screen; NULL: all the line paints. */
-/* @cost O(1) per call; bounded: a record's repaint (s_flow_hooks.repaint) finds its tree among the few alive and marks one area */
+/* @cost O(1) per call; bounded: a record's repaint (s_line_hooks.repaint) marks one area */
 /* @lv-obj-del FH1 flow_repaint.arm: lv_obj_invalidate*2 lv_obj_invalidate_area*2 -> none */
 static void flow_repaint(const line_draw_t *ld, const lv_area_t *area)
 {
-    s_flow_hooks.repaint(ld, area);
+    s_line_hooks.repaint(ld, area);
 }
 
 /* The rail does not move; the dots do. Invalidating the line's own box -
@@ -320,7 +312,7 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     uint8_t n;
     if (!line_flow_geometry(ld, &path, &r, &n)) { flow_repaint(ld, NULL); return; }
     lv_area_t box, was[LUMILANG_FLOW_COUNT_MAX];
-    s_flow_hooks.box(ld, &box);
+    s_line_hooks.box(ld, &box);
     /* All of the painted phase first: placing the new one overwrites the kept discs. */
     const flow_disc_t *disc = line_flow_discs(ld, path, r, n, painted);
     bool had[LUMILANG_FLOW_COUNT_MAX];

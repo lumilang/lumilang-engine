@@ -187,6 +187,8 @@ struct shapes_s {
     uint16_t text_used;
     bool texts;                       /* it holds a text record */
     bool hides;                       /* a look it holds, or held, hides what lies under a box (look_hides()) */
+    uint16_t record;                  /* the record that hosts it, in `tree` */
+    struct tree_s *tree;              /* the tree whose record hosts it; NULL while it builds */
 };
 typedef struct shapes_s shapes_t;
 
@@ -2786,7 +2788,7 @@ static void shapes_cache_drop(shapes_t *g) { cache_px_drop(&g->cache); }
 
 /* Told once: the group keeps no prefix and draws directly from now on, by its record's id. `bytes`: the room its
  * copy found none of; 0: nothing plain lies under it. */
-/* @cost O(trees x hosts + bytes) per refusal; bytes = the id's; as s_group_hooks.name */
+/* @cost O(bytes) per refusal; bytes = the id's; as s_group_hooks.name */
 static void group_cache_refused(const shapes_t *group, size_t bytes)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];

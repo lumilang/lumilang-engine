@@ -86,7 +86,7 @@ static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const l
 }
 
 /* How far past its box a line paints: the stroke, a flow dot, a turn's reach. */
-/* @cost O(trees x hosts) per call; as line_turn_ext */
+/* @cost O(1) per call; as line_turn_ext */
 static int32_t line_ext_draw(const line_draw_t *line)
 {
     const int32_t ext = LV_MAX(LUMILANG_LINE_EXT_DRAW, line->flow_active ? line_flow_dot_r(line) + 2 : 0);

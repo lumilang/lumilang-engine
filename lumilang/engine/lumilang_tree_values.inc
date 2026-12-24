@@ -168,7 +168,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
 }
 
 /* Enter on `field`: the report first, then its `set`, which may rebuild the screen (input_submitted(), on_set()). @req UI-106 */
-/* @cost O(trees x hosts + chars + bytes + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as tree_field_enter, tree_field_report and tree_fire */
+/* @cost O(chars + bytes + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as tree_field_enter, tree_field_report and tree_fire */
 static void tree_field_submitted(input_field_t *field)
 {
     tree_t *was;

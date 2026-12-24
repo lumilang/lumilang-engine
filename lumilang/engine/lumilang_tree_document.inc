@@ -419,7 +419,7 @@ static void tree_scroll_restore(ctx_t *context)
 
 /* Whether record `at` paints anything itself, as tree_draw() draws it: a kind other than a box, row, col, spacer or
  * group (its shapes are tree_ink()'s), a look, a fill or border, a shadow, a scrollbar, a placeholder's bars or a focus ring. */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach */
+/* @cost O(log shadows + scenes x flows) per call; as tree_shadow_reach */
 static bool tree_paints_self(uint16_t at)
 {
     const tree_node_t *record = &s_tree.n[at];
@@ -520,7 +520,7 @@ static bool tree_strips_pay(const lv_area_t *from, const lv_area_t *to, int32_t 
  * only those strips costs less (tree_strips_pay()): a box, row, col or spacer whose fill holds (no paint kernel fill,
  * a ramp across the edges that held, a corner radius both boxes clamp alike) changes only there, its corner and its
  * border; 0 where it repaints whole, as where a shadow's room moves with it. @req UI-92 */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_reach and tree_strips_pay */
+/* @cost O(log shadows + scenes x flows) per call; as tree_shadow_reach and tree_strips_pay */
 static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_t *now)
 {
     const tree_node_t *r = &s_tree.n[at];
@@ -536,7 +536,7 @@ static int32_t tree_edge_reach(uint16_t at, const lv_area_t *was, const lv_area_
 }
 
 /* How far record `at` paints past its box, wherever that stands: tree_reach_past(), its shape's reach with it. */
-/* @cost O(tracks + log shadows + trees x hosts) per call; as tlook_grow_of, tree_reach_past and tree_shape_reach */
+/* @cost O(tracks + log shadows + hosts + scenes x flows) per call; as tlook_grow_of, tree_reach_past and tree_shape_reach */
 static int32_t tree_reach_drawn(uint16_t at)
 {
     return tree_reach_past(at, tlook_grow_of(&s_tree.n[at]) + tree_shape_reach(at));
@@ -544,7 +544,7 @@ static int32_t tree_reach_drawn(uint16_t at)
 
 /* Whether what record `at` paints in its box `box`, or where it stands when NULL, reaches out of `holder`, a box above it,
  * which cuts it there. */
-/* @cost O(tracks + log shadows + trees x hosts) per call; as tree_reach_drawn */
+/* @cost O(tracks + log shadows + hosts + scenes x flows) per call; as tree_reach_drawn */
 static bool tree_reaches_out(uint16_t at, const lv_area_t *box, const lv_area_t *holder)
 {
     lv_area_t reach;

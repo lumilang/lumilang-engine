@@ -319,7 +319,7 @@ static TREE_LEAF void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_ar
 }
 
 /* How far record `at` draws: its box grown by its press look's `grow` and by what it draws past its box. */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_reach_past */
+/* @cost O(log shadows + hosts + scenes x flows) per call; as tree_shape_reach and tree_reach_past */
 static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_t *reach)
 {
     int32_t past = tree_reach_past(at, grow + tree_shape_reach(at));   /* shapes: a line's caps or a group's overflow */

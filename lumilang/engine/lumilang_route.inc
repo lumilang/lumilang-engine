@@ -41,7 +41,6 @@ typedef struct {
     uint16_t (*find)(const line_draw_t *line, const char *id, unsigned length);   /* tree_route_find() */
     void (*box)(const line_draw_t *line, uint16_t anchor, lv_area_t *box);         /* tree_route_box(); 0: the line's own */
     const char *(*id)(const line_draw_t *line, uint16_t anchor);                   /* tree_route_id() */
-    void (*repaint)(const line_draw_t *line);                                      /* tree_route_repaint() */
 } route_hooks_t;
 static const route_hooks_t s_route_hooks;
 
@@ -109,7 +108,7 @@ static uint16_t route_anchor(line_draw_t *ld, int k)
 static lumilang_rect_t route_rect(lv_area_t a) { return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 }; }
 
 /* The box of `anchor` in the line's tree; 0: the line itself. */
-/* @cost O(trees x hosts) per call; as s_route_hooks.box */
+/* @cost O(1) per call; as s_route_hooks.box */
 static lumilang_rect_t route_rect_of(const line_draw_t *ld, uint16_t anchor)
 {
     lv_area_t a;
@@ -221,7 +220,7 @@ static void route_take(line_draw_t *ld)
     }
     ld->n = n;
     route_simplify(ld);
-    s_route_hooks.repaint(ld);
+    s_line_hooks.repaint(ld, NULL);
 }
 
 /* A line whose end names nothing drops out here: route_anchor() unregisters

@@ -609,7 +609,6 @@ static bool tree_frame_records(lv_display_t *d)
     if (!owner) return false;
     tree_t *was = tree_enter(owner);   /* LVGL calls outside every tree */
     tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
-    line_dirty_flush();   /* lines a patch moved, before the areas are collected: after them they cost a second refresh */
     bool whole = tree_refr_whole_screen(d);
     if (whole) {
         tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */

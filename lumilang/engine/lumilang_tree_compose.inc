@@ -155,11 +155,11 @@ static bool tree_copy_base(uint16_t at, const lv_area_t *box, lv_color_t *base)
 /* What a hosted group's kept prefix is drawn over: its record's plain background, else what lies under a record that
  * paints nothing. None under a darken of its own or of a record between, and none under any fade, where a record's
  * parts blend alone into `layer`. */
-/* @cost O(trees x hosts + depth x siblings x tracks) per call; as tree_enter_of_host, tlook_fade and tree_copy_base */
+/* @cost O(depth x siblings x tracks) per call; as tlook_fade and tree_copy_base */
 static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *box, lv_color_t *base)
 {
     tree_t *was;
-    const tree_node_t *record = tree_enter_of_host(group, &was);
+    const tree_node_t *record = tree_enter_host(group->tree, group->record, &was);
     bool found = record && layer->opa >= LV_OPA_MAX && tlook_fade(record, LV_OPA_COVER) >= LV_OPA_MAX && !tlook_darken_of(record).opa;
     if (found && tree_copy_plain(record, box)) *base = record_get_background(record);
     else if (found) found = !tree_copy_paints((uint16_t) (record - s_tree.n)) && tree_copy_base((uint16_t) (record - s_tree.n), box, base);
@@ -168,11 +168,11 @@ static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, cons
 }
 
 /* The id a hosted group's refusal is told by: its record's. */
-/* @cost O(trees x hosts + bytes) per refusal; as tree_enter_of_host and tree_node_id */
+/* @cost O(bytes) per refusal; as tree_node_id */
 static const char *tree_group_name(const shapes_t *group, char *out, size_t capacity)
 {
     tree_t *was;
-    const tree_node_t *record = tree_enter_of_host(group, &was);
+    const tree_node_t *record = tree_enter_host(group->tree, group->record, &was);
     ctx_t context = tree_ctx();
     if (record) tree_node_id(&context, record, out, capacity);
     tree_leave(was);
@@ -312,16 +312,6 @@ static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **c
     return record_get_radius(record);
 }
 
-/* A record's line moved its points: the copies its record lies in are stale (line_repaint()). */
-/* @cost O(trees x hosts + depth x log copies) per repaint; as tree_enter_of_host and tree_copy_touch */
-static void tree_line_touch(const line_draw_t *line)
-{
-    tree_t *was;
-    const tree_node_t *record = tree_enter_of_host(line, &was);
-    if (record) tree_copy_touch((uint16_t) (record - s_tree.n));
-    tree_leave(was);
-}
-
 /* --------------------------------------------------------------------------------------------- a record's shadow -- */
 
 #if LUMILANG_SHADOW
@@ -340,7 +330,7 @@ LUMIV_INLINE const shadow_t *tree_shadow_of(uint16_t at)
 }
 
 /* The room past its box record `at`'s shadow asks for: shadow_room(), its object's ext draw size. 0: no shadow. */
-/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_of and tree_line_of */
+/* @cost O(shadows + hosts + scenes x flows) per call; as tree_shadow_of, tree_line_of and line_ext_draw */
 static int32_t tree_shadow_reach(uint16_t at)
 {
     const shadow_t *shadow = tree_shadow_of(at);
@@ -350,7 +340,7 @@ static int32_t tree_shadow_reach(uint16_t at)
 /* Record `at`'s shadow under what it paints: shadow_draw(), the object path's, with the record's radius or its line.
  * The layer carries for the call what LVGL's refresh hands the record's object: the opacity folded down to it
  * (tlook_layer_opa) and the recolour the looks over it lay. */
-/* @cost O(log shadows + depth x tracks + trees x hosts + w x h + ptx x instr) per draw; as tree_shadow_of, tlook_layer_opa, tree_line_of and shadow_draw */
+/* @cost O(log shadows + depth x tracks + w x h + ptx x instr) per draw; as tree_shadow_of, tlook_layer_opa, tree_line_of and shadow_draw */
 /* @lv-obj-del DC1 shadow_event: lv_obj_get_coords lv_obj_get_style_radius -> tree_shadow_draw */
 static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor)
 {
@@ -400,7 +390,7 @@ static int tree_shadow_add(uint16_t at)
 /* Record `at`'s shadow read from its classes and kept: made the first time a class states a shadow key, and left
  * with no opacity once none does. A line keeps the reach its repaint takes (shadow_line_reach()).
  * `*moved`: what is drawn changed. False: no room to keep it. */
-/* @cost O(classes x keys + shadows + trees x hosts) per read; as tree_shadow_stated, tree_shadow_add and tree_line_of */
+/* @cost O(classes x keys + shadows) per read; as tree_shadow_stated, tree_shadow_add and tree_line_of */
 static bool tree_shadow_read(ctx_t *context, uint16_t at, lumiv_t node, bool *moved)
 {
     shadow_t shadow;
@@ -419,7 +409,7 @@ static bool tree_shadow_read(ctx_t *context, uint16_t at, lumiv_t node, bool *mo
 
 /* Record `at`, whose `class` picks by the state, read again (tree_pick_reread): the classes it has now may state another
  * shadow, or none; the room the old and the new one take repaints. */
-/* @cost O(classes x keys + shadows + trees x hosts + areas x areas) per patch; as tree_shadow_read and tree_invalidate */
+/* @cost O(classes x keys + shadows + areas x areas) per patch; as tree_shadow_read and tree_invalidate */
 static void tree_compose_patch(ctx_t *context, uint16_t at, lumiv_t node)
 {
     int32_t reach = tree_shadow_reach(at);
