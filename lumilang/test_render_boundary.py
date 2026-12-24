@@ -209,6 +209,7 @@ RENDERER = [
     "lumilang/engine/lumilang_look.inc",
     "lumilang/engine/lumilang_virt.inc",
     "lumilang/engine/lumilang_text_value.inc",
+    "lumilang/engine/lumilang_value.inc",
     "lumilang/engine/lumilang_build.inc",
     "lumilang/engine/lumilang_scope.inc",
     "lumilang/engine/lumilang_shapes.inc",
