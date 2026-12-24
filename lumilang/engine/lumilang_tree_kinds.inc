@@ -44,7 +44,7 @@ typedef struct {
 /* What a hosted group that is a 3D scene asks of lumilang_scene3d.inc, which comes after every part; lumilang.c fills the
  * table. Each answers false (NULL) for a group or a line that is no scene's. @req CI-31 */
 typedef struct {
-    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw(); no layer: laid out only */
+    bool (*draw)(shapes_t *group, lv_layer_t *layer, const lv_area_t *content);   /* scene_record_draw(); no layer: laid out only */
     bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
     bool (*free)(shapes_t *group);                            /* scene_record_free() */
     bool (*owns)(const shapes_t *group);                      /* scene_record_owns() */
@@ -119,12 +119,14 @@ static bool tree_host_add(uint16_t at, uint8_t kind, void *hosted)
     return host != NULL;
 }
 
-/* The record a hosted block (a group, a line, a field) keeps as its host, `record` of `tree`, with that tree entered: a
- * tree's cut frees the block before the tree goes. NULL `tree`: not hosted yet, so the one entered again and, while a
- * group is built, the record it is built for; lumilang_shapes.inc asks a group's questions from LVGL's refresh start and
- * an ease's frame too, outside every tree. The tree entered before goes to `was`. */
-static const tree_node_t *tree_enter_host(tree_t *tree, uint16_t record, tree_t **was)
+/* The record a hosted block (a group, a line, a field) keeps as its host, `record` of the tree numbered `number`, with
+ * that tree entered: a tree's cut frees the block before the tree goes. Number 0: not hosted yet, so the one entered
+ * again and, while a group is built, the record it is built for; lumilang_shapes.inc asks a group's questions from LVGL's
+ * refresh start and an ease's frame too, outside every tree. The tree entered before goes to `was`. */
+/* @cost O(trees) per call; as tree_numbered */
+static const tree_node_t *tree_enter_host(uint8_t number, uint16_t record, tree_t **was)
 {
+    tree_t *tree = tree_numbered(number);
     *was = tree_enter(tree ? tree : s_tree_now);
     if (tree) return &s_tree.n[record];
     return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
@@ -160,15 +162,15 @@ static void tree_group_invalidate_in(const tree_node_t *r, const lv_area_t *area
     else surface_dirty(&cut);
 }
 
-/* @cost O(trees) per call; as tree_leave, the group's tree entered for tree_group_coords_in */
-static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
+/* @cost O(trees) per call; as tree_enter_host, the group's tree entered for tree_group_coords_in */
+static LUMILANG_NOCLONE void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
     tree_t *was;
     tree_group_coords_in(tree_enter_host(group->tree, group->record, &was), outer, content);
     tree_leave(was);
 }
 
-/* @cost O(depth + areas x areas) per call; as tree_enter_host, then tree_group_invalidate_in in the group's tree */
+/* @cost O(trees + depth + areas x areas) per call; as tree_enter_host, then tree_group_invalidate_in in the group's tree */
 static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
     tree_t *was;
@@ -177,7 +179,7 @@ static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 }
 
 /* The text font and colour a hosted group's texts inherit: its record's. */
-/* @cost O(depth) per call; as tree_font */
+/* @cost O(trees + depth) per call; as tree_enter_host and tree_font */
 static const lv_font_t *tree_group_font(const shapes_t *group)
 {
     tree_t *was;
@@ -189,7 +191,7 @@ static const lv_font_t *tree_group_font(const shapes_t *group)
 /* @cost O(trees) per call; as tree_leave */
 static lv_color_t tree_group_color(const shapes_t *group)
 {
-tree_t *was;
+    tree_t *was;
     const tree_node_t *r = tree_enter_host(group->tree, group->record, &was);
     lv_color_t answer = r ? record_get_color(r) : s_tree.color;
     tree_leave(was);
@@ -243,7 +245,7 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
         shapes_free(group);
         return false;
     }
-    group->tree = s_tree_now;
+    group->tree = s_tree.number;
     group->record = at;
     if (dynamic) s_tree.n[at].flags |= TF_DYN;
     shapes_reach_read(c, group, node);   /* shapes: `overflow`, the room its object's ext draw size leaves */
@@ -257,7 +259,7 @@ static struct { uint16_t record, shape; } s_tree_hiding = { TREE_NONE, 0 };
 /* A shapes record's group into `layer`, whose clip is the record's box: laid out where the box's size moved, then
  * drawn, under the recolour the looks over it lay on the layer and under `opa`, its ancestors' opacity, which
  * shapes_draw() reads off the layer as an object's refresh hands it down. */
-/* @cost O(log hosts + shapes x pts x rows x w) per draw; as shapes_layout and shapes_draw */
+/* @cost O(log hosts + shapes x pts x rows x w) per draw; as tree_group_of, shapes_layout_in and shapes_draw */
 static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor, lv_opa_t opa)
 {
     shapes_t *group = tree_group_of(at);
@@ -267,9 +269,11 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     layer->recolor = recolor;
     layer->opa = opa;
     s_tree_kinds.drawing = true;
-    if (!s_tree_scene.draw(group, layer)) {   /* a scene draws itself */
-        shapes_layout(group);
-        shapes_draw(group, layer, s_tree_hiding.record == at ? s_tree_hiding.shape : 0);
+    lv_area_t coords, content;
+    tree_group_coords_in(&s_tree.n[at], &coords, &content);   /* the record drawn is the group's host: no hook asked */
+    if (!s_tree_scene.draw(group, layer, &content)) {   /* a scene draws itself */
+        shapes_layout_in(group, &coords, &content);
+        shapes_draw(group, layer, s_tree_hiding.record == at ? s_tree_hiding.shape : 0, &coords);
     }
     s_tree_kinds.drawing = false;
     layer->recolor = recolor_was;
@@ -279,7 +283,7 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
 /* The groups of the tree on `root` the first draw reaches laid out, so that draw reads records only: each record above
  * shown, its box meeting the glass and every box above it (one off the glass fails at once). The draw lays out the
  * rest when it reaches them. @req UI-160 */
-/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_cut_up and shapes_layout; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
+/* @cost O(trees + hosts x (depth + shapes x ptx x instr)) per build; as tree_cut_up and shapes_layout_in; bounded: the trees alive are a screen's, its sheets' and the one replacing it */
 static void tree_groups_layout(bool layered)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -289,8 +293,10 @@ static void tree_groups_layout(bool layered)
         s_tree_kinds.drawing = true;   /* a new tree is drawn whole: no area to mark */
         for (const tree_host_t *host = s_tree_kinds.host; host < s_tree_kinds.host + s_tree_kinds.count; host++) {
             if (host->kind != TK_SHAPES || host->group->tick) continue;   /* a tick's shapes lay out again at each frame */
-            lv_area_t seen = glass;
-            if (tree_cut_up(&s_tree.n[host->record], &seen) && !s_tree_scene.draw(host->group, NULL)) shapes_layout(host->group);
+            lv_area_t seen = glass, coords, content;
+            if (!tree_cut_up(&s_tree.n[host->record], &seen)) continue;
+            tree_group_coords_in(&s_tree.n[host->record], &coords, &content);
+            if (!s_tree_scene.draw(host->group, NULL, &content)) shapes_layout_in(host->group, &coords, &content);
         }
         s_tree_kinds.drawing = false;
         tree_leave(was);
@@ -543,7 +549,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
         tree_refused("memory");
         return false;
     }
-    line->tree = s_tree_now;
+    line->tree = s_tree.number;
     line->record = at;
     int32_t gap_outer = c->route_gap;
     if (!closed && line_is_route(c, node)) {   /* motion: read ahead of the shape, which registers the route by its id */

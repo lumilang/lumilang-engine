@@ -36,15 +36,16 @@ typedef struct {
     uint8_t decimals;          /* a number's places after the point */
     uint8_t pattern;           /* a text field's keyboard_pattern_t, checked before enter */
     bool layered;              /* in a layer of the host's, not the screen's document */
-    uint16_t record;           /* the record that hosts it, in `tree`: in padding */
+    uint16_t record;           /* the record that hosts it, in `tree`; both in padding */
     double min, max;           /* a number's range: enter outside it does nothing */
     bool typed;                /* typed into since the server's value: a server change waits for submit */
-    struct tree_s *tree;       /* the tree whose record hosts it */
+    uint8_t tree;              /* the number of the tree whose record hosts it (tree_numbered()) */
     const char *verb;          /* on.submit's emit or nav verb, or NULL */
     input_choices_t *choices;  /* a choice field's options, else NULL */
     char placeholder[LUMILANG_PLACEHOLDER_MAX + 1];
     char text[LUMILANG_INPUT_BYTES];
 } input_field_t;
+_Static_assert(offsetof(input_field_t, verb) == offsetof(input_field_t, typed) + sizeof(void *), "a field's tree number lies in the room after typed");
 
 static struct {
     input_field_t *draft;               /* the typed field a rebuild deleted, until its successor takes it */

@@ -175,6 +175,7 @@ typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
     bool layered;                      /* its records draw on the layers, else on the screen */
+    uint8_t number;                    /* 1.. among the trees alive, by which a hosted block names it (tree_numbered()); 0 none; in padding */
     uint16_t virt_count;               // namecheck: ok an existing field, read as s_tree.virt_count in four parts; the lists in `virt`
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
@@ -236,6 +237,7 @@ typedef struct tree_s {
     /* lists: */
     struct tree_virt *virt;            /* its lists realised as they scroll (tree_virt_add()), in record order */
 } tree_t;
+_Static_assert(offsetof(tree_t, virt_count) == offsetof(tree_t, number) + 1, "a tree's number lies in the room after layered");
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one.
  * All zero and const, in flash: a write to it faults, and tree_enter() counts no entry on it. Its press and scroller of
@@ -399,6 +401,15 @@ static tree_t *surface_tree(void)
     for (tree_t *tree = s_tree_list; tree; tree = tree->next)
         if (!tree->layered && tree_live(tree)) return tree;
     return NULL;
+}
+
+/* The tree alive numbered `number`, NULL for 0 or none: a hosted block keeps its tree's number, a byte, not its address. */
+/* @cost O(trees) per call; trees = the trees alive, a screen's, the one replacing it and the layers' */
+LUMIV_INLINE tree_t *tree_numbered(uint8_t number)
+{
+    tree_t *tree = s_tree_list;   /* none is numbered 0 */
+    while (tree && tree->number != number) tree = tree->next;
+    return tree;
 }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */

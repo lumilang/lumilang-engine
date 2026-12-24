@@ -155,7 +155,7 @@ static bool tree_copy_base(uint16_t at, const lv_area_t *box, lv_color_t *base)
 /* What a hosted group's kept prefix is drawn over: its record's plain background, else what lies under a record that
  * paints nothing. None under a darken of its own or of a record between, and none under any fade, where a record's
  * parts blend alone into `layer`. */
-/* @cost O(depth x siblings x tracks) per call; as tlook_fade and tree_copy_base */
+/* @cost O(trees + depth x siblings x tracks) per call; as tree_enter_host, tlook_fade and tree_copy_base */
 static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *box, lv_color_t *base)
 {
     tree_t *was;
@@ -168,7 +168,7 @@ static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, cons
 }
 
 /* The id a hosted group's refusal is told by: its record's. */
-/* @cost O(bytes) per refusal; as tree_node_id */
+/* @cost O(trees + bytes) per refusal; as tree_enter_host and tree_node_id */
 static const char *tree_group_name(const shapes_t *group, char *out, size_t capacity)
 {
     tree_t *was;

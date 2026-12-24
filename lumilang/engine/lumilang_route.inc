@@ -108,7 +108,7 @@ static uint16_t route_anchor(line_draw_t *ld, int k)
 static lumilang_rect_t route_rect(lv_area_t a) { return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 }; }
 
 /* The box of `anchor` in the line's tree; 0: the line itself. */
-/* @cost O(1) per call; as s_route_hooks.box */
+/* @cost O(trees) per call; as s_route_hooks.box */
 static lumilang_rect_t route_rect_of(const line_draw_t *ld, uint16_t anchor)
 {
     lv_area_t a;

@@ -7,7 +7,8 @@
 `render_harness --partial --script FILE` replays each document's states, a change of each number of its state and three
 drags. `leftovers` compares the glass with a whole redraw while things move and at rest, and keeps the glass as it was,
 so what one repaint misses stays seen. Each fault's settled glass after every patch also equals that state loaded anew,
-which a redraw of a tree that read the wrong state cannot show. Without --all: the documents of MOVING. Needs
+which a redraw of a tree that read the wrong state cannot show; UNDER_LAYER replays one under a host's layer. Without
+--all: the documents of MOVING. Needs
 `render_harness/build.py`.
 """
 import argparse
@@ -121,6 +122,16 @@ FAULTS = {
         for at, radius in ((26, 400), (76, 12)))), [{"on": 0}, {"on": 1}, {"on": 2}, {"on": 0}]),
 }
 
+# One fault a host's layer (`layer leak`, a tree of its own) stays up over: what the screen's tree repaints while another
+# tree is alive and newer.
+UNDER_LAYER = {
+    "group-under-a-host-layer": (screen("group-under-a-host-layer", shapes(
+        {"type": "box", "style": {"background-color": "#30C060"}, "width": "20%", "height": "30%", "at": ["{x}", 50]}, width="60%", height="40%", at=[30, 20])),
+        [{"x": 20}, {"x": 70}, {"x": 40}],
+        {"lumilang": 1, "id": "host-layer", "root": {"type": "box", "width": "40%", "height": "20%", "at": [50, 85], "style": {"background-color": "#202020"},
+                                                    "children": [shapes({"type": "box", "style": {"background-color": "#C03020"}, "width": "30%", "height": "50%", "at": [50, 50]})]}}),
+}
+
 # judged by the fresh load alone: a scaled picture's edge is resampled a step apart by a part draw and a whole one
 FRESH_ONLY = ("scaled-look-ends",)
 
@@ -158,10 +169,11 @@ def drags(width, height):
     return steps
 
 
-def replay_script(document, states, width, height, shots=None):
-    """The replay, and with `shots`, a folder, the settled glass after each patch shot into it: [(path, state)]."""
+def replay_script(document, states, width, height, shots=None, layer=None):
+    """The replay, and with `shots`, a folder, the settled glass after each patch shot into it: [(path, state)]. `layer`:
+    a document a host's layer holds from the load on."""
     states = [state for state in states if len(one_line(state)) < LINE_MAX]
-    steps = [f"load {document}" + (f" {one_line(states[0])}" if states else ""), "wait 1000", "leftovers loaded"]
+    steps = [f"load {document}" + (f" {one_line(states[0])}" if states else ""), "wait 1000"] + ([f"layer leak {layer}", "wait 500"] if layer else []) + ["leftovers loaded"]
     taken = []
     for index, (name, state) in enumerate(changed_states(states) if states else ()):
         steps += [f"patch {one_line(state)}"] + moved(re.sub(r"\W", "_", name))
@@ -172,11 +184,12 @@ def replay_script(document, states, width, height, shots=None):
     return "\n".join(steps[:STEPS_MAX - len(touches)] + touches) + "\n", taken
 
 
-def fresh_differs(binary, document, taken, folder, size, dpi):
+def fresh_differs(binary, document, taken, folder, size, dpi, layer=None):
     """The settled patches whose glass differs from their state loaded anew, [(state, pixels)]."""
     steps = []
     for index, (_, state) in enumerate(taken):
-        steps += [f"load {document} {one_line(state)}", f"wait {SETTLE_MS}", f"shot {folder / f'fresh{index}.png'}", "unload"]
+        steps += [f"load {document} {one_line(state)}"] + ([f"layer leak {layer}"] if layer else [])
+        steps += [f"wait {SETTLE_MS}", f"shot {folder / f'fresh{index}.png'}"] + (["layer-close leak"] if layer else []) + ["unload"]
     script = folder / "fresh.script"
     script.write_text("\n".join(steps) + "\n")
     run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)],
@@ -192,7 +205,7 @@ def fresh_differs(binary, document, taken, folder, size, dpi):
     return differs
 
 
-def replayed(binary, document, states, folder, size, dpi, fault=False):
+def replayed(binary, document, states, folder, size, dpi, fault=False, layer=None):
     """The samples of one document that differ, [(name, pixels, area)], and how many were taken; a fault's settled
     patches that differ from a fresh load are samples named `fresh STATE`."""
     width, height = map(int, size.split("x"))
@@ -200,14 +213,14 @@ def replayed(binary, document, states, folder, size, dpi, fault=False):
     shots = folder / (document.name + ".shots") if fault else None
     if shots:
         shots.mkdir()
-    text, taken = replay_script(document, states, width, height, shots)
+    text, taken = replay_script(document, states, width, height, shots, layer)
     script.write_text(text)
     run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)],
                          capture_output=True, text=True, timeout=600)
     samples = [(match[1], int(match[2]), tuple(map(int, match.group(3, 4, 5, 6)))) for match in LEFTOVERS.finditer(run.stdout)]
     if run.returncode or not samples or "stage=s0.load-" in run.stdout:
         return [("not-replayed " + run.stderr[-200:].replace("\n", " "), 0, ())], len(samples)
-    fresh = [(f"fresh {state}", pixels, ()) for state, pixels in fresh_differs(binary, document, taken, shots, size, dpi)] if shots else []
+    fresh = [(f"fresh {state}", pixels, ()) for state, pixels in fresh_differs(binary, document, taken, shots, size, dpi, layer)] if shots else []
     return [sample for sample in samples if sample[1]] + fresh, len(samples) + len(taken)
 
 
@@ -226,14 +239,16 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         work = []
-        for name, (document, states) in {} if chosen.only else FAULTS.items():
+        for name, (document, states, *layer) in {} if chosen.only else {**FAULTS, **UNDER_LAYER}.items():
             path = folder / f"{name}.lumi.json"
             path.write_text(json.dumps(document))
-            work.append((name, path, states))
-        work += [(name, examples[name], compact_states(examples[name])) for name in names]
+            if layer:
+                (folder / f"{name}.layer.lumi.json").write_text(json.dumps(layer[0]))
+            work.append((name, path, states, folder / f"{name}.layer.lumi.json" if layer else None))
+        work += [(name, examples[name], compact_states(examples[name]), None) for name in names]
         with ThreadPoolExecutor(chosen.jobs) as pool:
-            results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, chosen.dpi, row[0] in FAULTS), work)
-            for (name, _, _), (wrong, taken) in zip(work, results):
+            results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, chosen.dpi, row[0] in FAULTS or row[0] in UNDER_LAYER, row[3]), work)
+            for (name, *_), (wrong, taken) in zip(work, results):
                 if name in FRESH_ONLY:
                     wrong = [sample for sample in wrong if sample[0].startswith(("fresh", "not-"))]
                 if not wrong:

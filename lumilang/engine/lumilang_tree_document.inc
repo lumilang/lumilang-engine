@@ -433,16 +433,18 @@ static bool tree_paints_self(uint16_t at)
 #define TREE_INK_AREAS 8
 typedef struct { lv_area_t area[TREE_INK_AREAS]; int count; } tree_ink_t;
 
-/* A group's shapes inside `within`, added to `ink`; false: a scene's items. */
-/* @cost O(scenes + shapes x pts x instr) per call; as shapes_layout and shapes_painted */
-static TREE_LEAF bool tree_group_ink(shapes_t *group, const lv_area_t *within, tree_ink_t *ink)
+/* The shapes of `group`, record `at`'s, inside `within`, added to `ink`; false: a scene's items. */
+/* @cost O(scenes + shapes x pts x instr) per call; as shapes_layout_in and shapes_painted */
+static TREE_LEAF bool tree_group_ink(uint16_t at, shapes_t *group, const lv_area_t *within, tree_ink_t *ink)
 {
     shapes_dirty_t drawn = { .n = 0 };
-    lv_area_t content;
+    lv_area_t coords, content;
     if (s_tree_scene.owns(group)) return false;
-    shapes_layout(group);   /* shown before it ever drew: laid out as its draw would, which repaints its shapes */
+    tree_group_coords_in(&s_tree.n[at], &coords, &content);
+    shapes_layout_in(group, &coords, &content);   /* shown before it ever drew: laid out as its draw would, which repaints its shapes */
     shapes_painted(group, false, &drawn);
-    shapes_kept_box(group, &content);
+    content = coords;
+    shapes_kept_in(group, &content);
     for (int area_index = 0; area_index < drawn.n; area_index++) {
         lv_area_t area = area_on_screen(&drawn.a[area_index], &content);
         if (line_area_clip(&area, within)) areas_add(ink->area, &ink->count, TREE_INK_AREAS, &area, AREAS_LOOSE);
@@ -469,7 +471,7 @@ static bool tree_ink(uint16_t at, const lv_area_t *clip, tree_ink_t *ink)
     lv_area_increase(&in, reach, reach);
     if (!lv_area_intersect(&in, &in, clip)) return true;
     shapes_t *group = tree_group_of(at);
-    if (group && !tree_group_ink(group, &in, ink)) return false;
+    if (group && !tree_group_ink(at, group, &in, ink)) return false;
     for (uint16_t child = record->first; child != TREE_NONE; child = s_tree.n[child].next)
         if (tree_shown(&s_tree.n[child]) && !tree_ink(child, &in, ink)) return false;
     return true;
@@ -571,7 +573,7 @@ static bool tree_moved_ink(uint16_t at, int32_t dx, int32_t dy)
         tree_area(record, &within);
         int32_t reach = tree_shape_reach(at);
         lv_area_increase(&within, reach, reach);
-        if (!tree_group_ink(group, &within, &ink)) return false;
+        if (!tree_group_ink(at, group, &within, &ink)) return false;
     }
     tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
     for (int area_index = 0; area_index < ink.count; area_index++) {
