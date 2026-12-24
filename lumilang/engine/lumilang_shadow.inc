@@ -449,7 +449,7 @@ static void shadow_draw(lv_layer_t *layer, const shadow_t *shadow, const lv_area
 }
 
 /* The room round its box a node asks for its shadow: the reach, past a turned line's own room; 0 at no opacity. */
-/* @cost O(trees x hosts) per call; as line_ext_draw */
+/* @cost O(1) per call; as line_ext_draw */
 static int32_t shadow_room(const shadow_t *shadow, const line_draw_t *line)
 {
     if (!shadow->opacity) return 0;

@@ -48,16 +48,16 @@ LUMILANG_UNPADDED_END
 
 /* lv_obj_get_coords() of a line with no object: its record's box, in the tree that hosts it. lumilang_line_frame.inc
  * asks from a patch, an expression's frame and the draw, outside every tree. */
-/* @cost O(trees x hosts) per call; as tree_enter_of_host */
+/* @cost O(scenes x flows) per call, for a line no record hosts; as scene_flow_group */
 static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 {
-    const shapes_t *scene = s_tree_scene.flow_group(line);
+    const shapes_t *scene = line->tree ? NULL : s_tree_scene.flow_group(line);
     if (scene) {   /* a scene's flow line: its group's box */
         group_coords(scene, box, NULL);
         return;
     }
     tree_t *was;
-    const tree_node_t *r = tree_enter_of_host(line, &was);
+    const tree_node_t *r = tree_enter_host(line->tree, line->record, &was);
     *box = (lv_area_t) { 0, 0, -1, -1 };
     if (r) tree_area(r, box);
     tree_leave(was);
@@ -65,10 +65,10 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 
 /* motion: lv_obj_invalidate_area() of a line with no object, for the dots of its flow: `area` of the screen repainted
  * where the record is shown, the copies it lies in stale; NULL: all its record paints (lv_obj_invalidate()). */
-/* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_host, tree_invalidate and tree_inv; depth <= LUMILANG_MAX_DEPTH */
+/* @cost O(depth + areas x areas) per call, and O(scenes x flows) for a line no record hosts; as tree_invalidate, tree_inv and scene_flow_group; depth <= LUMILANG_MAX_DEPTH */
 static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
 {
-    const shapes_t *scene = s_tree_scene.flow_group(line);
+    const shapes_t *scene = line->tree ? NULL : s_tree_scene.flow_group(line);
     if (scene) {   /* a scene's flow line: its group repaints there */
         lv_area_t box;
         if (!area) group_coords(scene, &box, NULL);
@@ -76,12 +76,13 @@ static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
         return;
     }
     tree_t *was;
-    const tree_node_t *record = tree_enter_of_host(line, &was);
+    const tree_node_t *record = tree_enter_host(line->tree, line->record, &was);
     bool shown = record && tree_shown_up((uint16_t) (record - s_tree.n));
     if (shown && !area) {
         tree_invalidate(record, line_ext_draw(line));
     } else if (shown) {
-        s_tree_compose.copy_touch((uint16_t) (record - s_tree.n));
+        s_tree_inv_at = (uint16_t) (record - s_tree.n);   /* the area's record, as tree_invalidate() hands it */
+        s_tree_compose.copy_touch(s_tree_inv_at);
         tree_inv(area);
     }
     tree_leave(was);

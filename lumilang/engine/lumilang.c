@@ -138,9 +138,8 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_tree.inc"
 #include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
 /* What the lower parts ask of the tree parts (@req CI-31). */
-static const line_hooks_t s_line_hooks = { .box = tree_line_box, .touch = tree_line_touch };
-static const flow_hooks_t s_flow_hooks = { .box = tree_line_box, .repaint = tree_line_repaint };
-static const route_hooks_t s_route_hooks = { .find = tree_route_find, .box = tree_route_box, .id = tree_route_id, .repaint = tree_route_repaint };
+static const line_hooks_t s_line_hooks = { .box = tree_line_box, .repaint = tree_line_repaint };
+static const route_hooks_t s_route_hooks = { .find = tree_route_find, .box = tree_route_box, .id = tree_route_id };
 static const group_hooks_t s_group_hooks = {
     .coords = tree_group_coords, .invalidate = tree_group_invalidate, .font = tree_group_font, .color = tree_group_color,
 #if LUMILANG_CACHE_PART
@@ -398,7 +397,6 @@ static void line_frame_cb(lv_event_t *e)
     cache_refresh_start();
     lumilang_route_refresh();
     shapes_flush_pending();
-    line_dirty_flush();
 }
 
 /* Whether a frame follows this refresh: an animation runs, or on a record screen a look's clock (tree_timer_run()). */

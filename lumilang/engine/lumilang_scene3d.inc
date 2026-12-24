@@ -2745,10 +2745,10 @@ static bool s3_named(const s3_t *g, int k, lumiv_t names)
 
 /* records: scene `g`'s box inside its record's padding (`*cc`, an object's content box), and whether screen point (x, y)
  * lands in it where it shows: a scene of the entered tree, so a press lands in one tree (s3_hit()). */
-/* @cost O(trees x hosts + depth) per call; as tree_host_record and tree_shown_up */
+/* @cost O(depth) per call; as tree_shown_up */
 static bool s3_record_under(const s3_t *g, int32_t x, int32_t y, lv_area_t *cc)
 {
-    const tree_node_t *record = tree_host_record(g->host);
+    const tree_node_t *record = g->host->tree == s_tree_now ? &s_tree.n[g->host->record] : NULL;
     if (!record || !tree_shown_up((uint16_t) (record - s_tree.n))) return false;
     group_coords(g->host, NULL, cc);
     return x >= cc->x1 && x <= cc->x2 && y >= cc->y1 && y <= cc->y2;
@@ -2776,7 +2776,7 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 
 /* records: whether a scene's box inside its record's padding, as an object's content box, is not the size last kept,
  * which then keeps the new one (shapes_resized()). */
-/* @cost O(trees x hosts) per call; as group_coords */
+/* @cost O(trees) per call; as group_coords */
 static inline __attribute__((always_inline)) bool scene_record_resized(s3_t *scene)
 {
     lv_area_t content;
@@ -2912,7 +2912,10 @@ static __attribute__((noinline)) void s3_build(ctx_t *context, lumiv_t node)   /
     if (!tree_host_add((uint16_t) (s_tree_kinds.building - 1u), (uint8_t) TK_SHAPES, scene->host)) {   /* the record hosts its group; the tree frees it */
         s3_free(scene);
         tree_refused("memory");
+        return;
     }
+    scene->host->tree = s_tree_now;
+    scene->host->record = (uint16_t) (s_tree_kinds.building - 1u);
 }
 
 /* records: the scene whose host group is `group` (lumilang_tree_kinds.inc hosts it); NULL for a group that is no scene. */

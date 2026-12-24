@@ -23,14 +23,14 @@ static const tree_node_t *tree_route_record(uint16_t anchor)
 static uint16_t tree_route_find(const line_draw_t *line, const char *id, unsigned length)
 {
     tree_t *was;
-    tree_enter_of_host(line, &was);
+    tree_enter_host(line->tree, line->record, &was);
     uint16_t found = tree_named(id, length, false);
     tree_leave(was);
     return found == TREE_NONE ? 0 : (uint16_t) (found + 1u);
 }
 
 /* An anchor's box: its record's in the line's tree; the line's own for 0. */
-/* @cost O(trees x hosts) per call; as tree_enter_of_host and tree_line_box */
+/* @cost O(trees + scenes x flows) per call; as tree_leave and tree_line_box */
 /* @lv-obj-del FR1 tree_route_box.arm,tree_route_screen,tree_route_repaint.arm: lv_obj_get_coords lv_obj_get_screen lv_obj_invalidate -> tree_route_box */
 static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *box)
 {
@@ -39,7 +39,7 @@ static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *
         return;
     }
     tree_t *was;
-    tree_enter_of_host(line, &was);
+    tree_enter_host(line->tree, line->record, &was);
     const tree_node_t *record = tree_route_record(anchor);
     *box = (lv_area_t) { 0, 0, -1, -1 };
     if (record) tree_area(record, box);
@@ -47,11 +47,11 @@ static void tree_route_box(const line_draw_t *line, uint16_t anchor, lv_area_t *
 }
 
 /* An anchor's id: its record's as the names arena keeps it; NULL none. */
-/* @cost O(trees x hosts + frames) per call; as tree_enter_of_host and tree_frame_enter */
+/* @cost O(frames) per call; as tree_frame_enter */
 static const char *tree_route_id(const line_draw_t *line, uint16_t anchor)
 {
     tree_t *was;
-    tree_enter_of_host(line, &was);
+    tree_enter_host(line->tree, line->record, &was);
     const tree_node_t *record = tree_route_record(anchor);
     const char *id = NULL;
     if (record) {
@@ -63,11 +63,4 @@ static const char *tree_route_id(const line_draw_t *line, uint16_t anchor)
     }
     tree_leave(was);
     return id;
-}
-
-/* The line's repaint once its points were taken again: its record's box with the stroke's reach. */
-/* @cost O(trees x hosts + depth + areas x areas) per call; as tree_line_repaint */
-static void tree_route_repaint(const line_draw_t *line)
-{
-    tree_line_repaint(line, NULL);
 }

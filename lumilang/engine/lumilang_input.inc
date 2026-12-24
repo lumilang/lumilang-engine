@@ -36,8 +36,10 @@ typedef struct {
     uint8_t decimals;          /* a number's places after the point */
     uint8_t pattern;           /* a text field's keyboard_pattern_t, checked before enter */
     bool layered;              /* in a layer of the host's, not the screen's document */
+    uint16_t record;           /* the record that hosts it, in `tree`: in padding */
     double min, max;           /* a number's range: enter outside it does nothing */
     bool typed;                /* typed into since the server's value: a server change waits for submit */
+    struct tree_s *tree;       /* the tree whose record hosts it */
     const char *verb;          /* on.submit's emit or nav verb, or NULL */
     input_choices_t *choices;  /* a choice field's options, else NULL */
     char placeholder[LUMILANG_PLACEHOLDER_MAX + 1];

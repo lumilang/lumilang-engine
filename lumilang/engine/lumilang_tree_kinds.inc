@@ -119,28 +119,14 @@ static bool tree_host_add(uint16_t at, uint8_t kind, void *hosted)
     return host != NULL;
 }
 
-/* The record hosting `hosted` (a group, a line); while a group is built, the record it is built for. */
-/* @cost O(hosts) per call; hosts = the document's hosted groups and lines, <= TREE_MAX */
-static const tree_node_t *tree_host_record(const void *hosted)
+/* The record a hosted block (a group, a line, a field) keeps as its host, `record` of `tree`, with that tree entered: a
+ * tree's cut frees the block before the tree goes. NULL `tree`: not hosted yet, so the one entered again and, while a
+ * group is built, the record it is built for; lumilang_shapes.inc asks a group's questions from LVGL's refresh start and
+ * an ease's frame too, outside every tree. The tree entered before goes to `was`. */
+static const tree_node_t *tree_enter_host(tree_t *tree, uint16_t record, tree_t **was)
 {
-    for (uint16_t i = 0; i < s_tree_kinds.count; i++)
-        if (s_tree_kinds.host[i].hosted == hosted) return &s_tree.n[s_tree_kinds.host[i].record];
-    return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
-}
-
-/* The record hosting `hosted` (a group, a line), its tree entered, else the one entered again and, while a group is
- * built, the record it is built for: lumilang_shapes.inc asks a group's questions from LVGL's refresh start and an ease's
- * frame too, outside every tree. A tree off the list (none, or dropped) hosts nothing. The tree entered before goes to `was`. */
-/* @cost O(trees x hosts) per call; trees = the trees alive, hosts = each one's groups and lines; stops at the host */
-static const tree_node_t *tree_enter_of_host(const void *hosted, tree_t **was)
-{
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
-        for (uint16_t i = 0; i < tree->kinds.count; i++)
-            if (tree->kinds.host[i].hosted == hosted) {
-                *was = tree_enter(tree);
-                return &s_tree.n[tree->kinds.host[i].record];
-            }
-    *was = tree_enter(s_tree_now);
+    *was = tree_enter(tree ? tree : s_tree_now);
+    if (tree) return &s_tree.n[record];
     return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
 }
 
@@ -174,37 +160,37 @@ static void tree_group_invalidate_in(const tree_node_t *r, const lv_area_t *area
     else surface_dirty(&cut);
 }
 
-/* @cost O(trees x hosts) per call; as tree_enter_of_group, then tree_group_coords_in in the group's tree */
+/* @cost O(trees) per call; as tree_leave, the group's tree entered for tree_group_coords_in */
 static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
     tree_t *was;
-    tree_group_coords_in(tree_enter_of_host(group, &was), outer, content);
+    tree_group_coords_in(tree_enter_host(group->tree, group->record, &was), outer, content);
     tree_leave(was);
 }
 
-/* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_group, then tree_group_invalidate_in in the group's tree */
+/* @cost O(depth + areas x areas) per call; as tree_enter_host, then tree_group_invalidate_in in the group's tree */
 static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
     tree_t *was;
-    tree_group_invalidate_in(tree_enter_of_host(group, &was), area, group->reach);
+    tree_group_invalidate_in(tree_enter_host(group->tree, group->record, &was), area, group->reach);
     tree_leave(was);
 }
 
 /* The text font and colour a hosted group's texts inherit: its record's. */
-/* @cost O(trees x hosts + depth) per call; as tree_enter_of_host and tree_font */
+/* @cost O(depth) per call; as tree_font */
 static const lv_font_t *tree_group_font(const shapes_t *group)
 {
     tree_t *was;
-    const lv_font_t *answer = tree_font(tree_enter_of_host(group, &was));
+    const lv_font_t *answer = tree_font(tree_enter_host(group->tree, group->record, &was));
     tree_leave(was);
     return answer;
 }
 
-/* @cost O(trees x hosts) per call; as tree_enter_of_host */
+/* @cost O(trees) per call; as tree_leave */
 static lv_color_t tree_group_color(const shapes_t *group)
 {
 tree_t *was;
-    const tree_node_t *r = tree_enter_of_host(group, &was);
+    const tree_node_t *r = tree_enter_host(group->tree, group->record, &was);
     lv_color_t answer = r ? record_get_color(r) : s_tree.color;
     tree_leave(was);
     return answer;
@@ -257,6 +243,8 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
         shapes_free(group);
         return false;
     }
+    group->tree = s_tree_now;
+    group->record = at;
     if (dynamic) s_tree.n[at].flags |= TF_DYN;
     shapes_reach_read(c, group, node);   /* shapes: `overflow`, the room its object's ext draw size leaves */
     tree_group_runs(at);
@@ -555,6 +543,8 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
         tree_refused("memory");
         return false;
     }
+    line->tree = s_tree_now;
+    line->record = at;
     int32_t gap_outer = c->route_gap;
     if (!closed && line_is_route(c, node)) {   /* motion: read ahead of the shape, which registers the route by its id */
         line->x->r_own = node_id_of(c, node);
@@ -656,7 +646,7 @@ static line_draw_t *tree_line_of(uint16_t record)
 
 /* How far record `at`'s shape paints past its box: a line's stroke caps and a turn's reach (line_ext_draw()), a group's
  * `overflow`; 0 for another kind (an arc's knob edge is tree_knob_draw_reach()'s, in every repaint of it). */
-/* @cost O(trees x hosts) per call; as tree_line_of and line_ext_draw */
+/* @cost O(hosts + scenes x flows) per call; as tree_group_of, tree_line_of and line_ext_draw */
 static int32_t tree_shape_reach(uint16_t at)
 {
     if (s_tree.n[at].kind == TK_SHAPES) {
