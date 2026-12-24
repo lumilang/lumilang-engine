@@ -937,14 +937,11 @@ static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayo
     return true;
 }
 
-/* controls: a slider's value that moved repaints with its knob's reach; a field reads its bound value again. */
-/* @cost O(len + names + chars + areas x areas) per record; as tree_value and tree_field_patch */
+/* controls: a field reads its bound value again; a slider's knob repaints through its reading (tree_reading_moved()). */
+/* @cost O(names + chars + areas x areas) per record; as tree_field_patch */
 static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    tree_node_t *r = &s_tree.n[at];
-    if (r->kind == TK_SLIDER && tree_value(c, r, node))
-        tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
-    if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
+    if (s_tree.n[at].kind == TK_INPUT) tree_field_patch(c, at, node);
 }
 
 /* Record `at` hid or showed at a state change: what it paints repaints (a record that paints nothing itself, what its

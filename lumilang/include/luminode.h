@@ -390,6 +390,8 @@ static inline bool luminode_keys_hold(const uint32_t *keys, int key)
 /* Member `name` (`len` bytes) of object `obj`, 0 if absent: by `key` when it is the format's word spelled exactly
  * (a word's members carry its id), else LUMIK_UNKNOWN and the members the document names compared as text. */
 uint16_t luminode_get_named(const luminode_doc_t *d, uint16_t obj, int key, const char *name, unsigned len);
+/* The first entry of the sorted `unknown[]` table at or after node `node`. */
+const luminode_unknown_t *luminode_unknown_from(const luminode_doc_t *doc, uint16_t node);
 
 /* Number of children of an object or array; 0 for a packed one, which has none to walk. */
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h);

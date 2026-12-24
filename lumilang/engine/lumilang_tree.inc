@@ -136,7 +136,6 @@ typedef struct {
         char *text;                    /* lumilang_malloc'd: a label's, a button's, an arc's, an image's caption (TREE_IMAGE_CAPTION) */
         const lv_image_dsc_t *picture; /* an image's */
         tree_scroll_t scroller;        /* a box's, a row's or a col's along the axis a drag moves (tree_axis()) */
-        int16_t value;                 /* a slider's value in steps from min */
     } slot;
     /* layout: */
     uint16_t lay;                      /* 1 + the record's layout block (`at`, a percent's hundredths); 0 none */
@@ -303,8 +302,6 @@ static inline uint32_t record_get_keys(const tree_node_t *record)
 #define record_set_font(record, value) ((record)->font = (uint8_t) (value))
 #define record_get_look(record) ((record)->look)
 #define record_set_look(record, value) ((record)->look = (value))
-#define record_get_value(record) ((record)->slot.value)
-#define record_set_value(record, steps) ((record)->slot.value = (steps))
 #define record_get_picks(record) ((record)->picks)
 #define record_set_picks(record, value) ((record)->picks = (value))
 #define record_get_text(record) ((record)->slot.text)

@@ -428,21 +428,12 @@ typedef struct { uint32_t serial; uint16_t obj, mask; uint16_t *slot; } cls_ix_t
 static cls_ix_t s_cls_ix[CLS_IX_N];
 static uint8_t s_cls_ix_next;
 
-/* A name's bytes (FNV-1a), not an address: the probe count follows the document, not where the heap put it (#1710). */
-/* @cost O(len) per call; len = a class name's, under 48 B */
-static uint32_t name_hash(const char *name, unsigned length)
-{
-    uint32_t hash = 2166136261u;
-    for (unsigned at = 0; at < length; at++) hash = (hash ^ (uint8_t) name[at]) * 16777619u;
-    return hash;
-}
-
 /* The first member of the indexed object named `name`, as lumiv_get_name() walks to it: 0 when none. A slot names the
  * member's unknown[] entry, which holds its name's span and its node. */
 /* @cost O(len) per call; bounded: one probe run, the index is at most half full */
 static uint16_t class_index_find(const cls_ix_t *index, const luminode_doc_t *document, const char *name, unsigned length)
 {
-    for (uint32_t slot = name_hash(name, length) >> 16 & index->mask; index->slot[slot]; slot = (slot + 1u) & index->mask) {
+    for (uint32_t slot = lumim_fnv(LUMIM_FNV0, name, length) >> 16 & index->mask; index->slot[slot]; slot = (slot + 1u) & index->mask) {
         LUMILANG_COUNT(s_name_probes++);
         const luminode_unknown_t *entry = &document->unknown[index->slot[slot] - 1u];
         if (entry->len == length && !memcmp(luminode_pool_at(document, entry->off), name, length)) return entry->node;
@@ -450,30 +441,17 @@ static uint16_t class_index_find(const cls_ix_t *index, const luminode_doc_t *do
     return 0;
 }
 
-/* The unknown[] entry of member `node` or the first after it (the table is sorted by node). */
-/* @cost O(log unknowns) per call; bounded: a binary search, the range halves each pass */
-static const luminode_unknown_t *cls_unknown_from(const luminode_doc_t *d, uint16_t node)
-{
-    unsigned low = 0, high = d->n_unknown;
-    while (low < high) {
-        unsigned middle = (low + high) / 2u;
-        if (d->unknown[middle].node < node) low = middle + 1u;
-        else high = middle;
-    }
-    return d->unknown + low;
-}
-
 /* `ix`'s slots filled from `obj`'s members named outside the format, the first of each name. */
 /* @cost O(classes) per index; bounded: unknown[] is walked once beside the members, a probe ends in a table at most half full */
 static void cls_ix_fill(cls_ix_t *ix, lumiv_t obj)
 {
-    const luminode_unknown_t *u = cls_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */
+    const luminode_unknown_t *u = luminode_unknown_from(obj.d, obj.h), *end = obj.d->unknown + obj.d->n_unknown;   /* walked along */
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         while (u < end && u->node < k) u++;
         if (u == end || u->node != k || luminode_key(obj.d, k) != LUMIK_UNKNOWN) continue;
         const char *name = luminode_pool_at(obj.d, u->off);
         if (class_index_find(ix, obj.d, name, u->len)) continue;   /* a later duplicate: the walk stops at the first */
-        uint32_t slot = name_hash(name, u->len) >> 16 & ix->mask;
+        uint32_t slot = lumim_fnv(LUMIM_FNV0, name, u->len) >> 16 & ix->mask;
         while (ix->slot[slot]) slot = (slot + 1u) & ix->mask;
         ix->slot[slot] = (uint16_t) (u - obj.d->unknown + 1);
     }
