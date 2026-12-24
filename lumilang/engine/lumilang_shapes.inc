@@ -1774,12 +1774,10 @@ LUMIV_INLINE void shapes_hoist_take(ctx_t *context, const shapes_t *group)
 /* Text `k` of `group` re-read as shape_update() re-reads a shape: all of it when it reads something, else only its place
  * after a resize; what it left and took added to `dirty`. Kept out of line, so the loops over other shapes stay small. */
 /* @cost O(cls x keys + bytes) per text; as text_read */
-static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t *group, uint16_t k, bool all, bool frame, bool named, shapes_dirty_t *dirty)
+static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t *group, uint16_t k, bool all, bool frame, shapes_dirty_t *dirty)
 {
     shape_st_t *record = &group_records(group)[k];
-    uint8_t reads = (uint8_t) ((record->reads & 3u) | record->reads >> 2);
-    if (!all && !(reads && (!frame || named || (reads & READ_TICK)))) return;
-    shapes_hoist_take(context, group);
+    uint8_t reads = (uint8_t) ((record->reads & 3u) | record->reads >> 2);   /* due: shape_update() asked record_due() */
     shape_t view;
     record_place(group, k, shape_load(group, k, &view, NULL));   /* a text record is a box: no line room is written */
     bool had = view.vis;
@@ -1878,12 +1876,12 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     if (!(g->texts && record_text(g, record))) record_due_check(g, k, due, all, frame, named);
     lumilang_group_reads += due;
 #endif
-    if (!due) return;   /* a text too: its own test, in shape_text_update(), is narrower */
+    if (!due) return;   /* a text too: its record's 4 read bits decide as its box's and paint's would */
+    shapes_hoist_take(c, g);
     if (g->texts && record_text(g, record)) {
-        shape_text_update(c, g, k, all, frame, named, d);
+        shape_text_update(c, g, k, all, frame, d);
         return;
     }
-    shapes_hoist_take(c, g);
     shape_t one;
     shape_ld_t b;
     shape_t *sh = shape_load(g, k, &one, &b);

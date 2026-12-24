@@ -35,6 +35,12 @@ LUMIM_FN inline int32_t lumilang_round_float(float value)
 #endif
 }
 
+/* The quotient of `value` by `divisor` > 0, rounded down. */
+LUMIM_FN inline int32_t floor_divide(int32_t value, int32_t divisor)
+{
+    return value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
+}
+
 /* roundf(value) from its bits, as libm does it: halves away from zero, a float already whole (2^23 on, an infinity, a NaN) as it is, a zero its sign. */
 LUMIM_CALL float lumilang_round_float_whole(float value)
 {

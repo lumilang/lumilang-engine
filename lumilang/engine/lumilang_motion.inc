@@ -18,23 +18,34 @@ static float ease_float(const ease_slot_t *s)
     return number_of_steps(ease_now(s), s->shift);
 }
 
+/* The curve a `timing-function` value names, else `fallback`. */
+static uint8_t curve_named(lumiv_t name, uint8_t fallback)
+{
+    char text[16];
+    lumilang_curve_t curve = (lumilang_curve_t) fallback;
+    if (lumiv_is_str(name)) lumilang_curve_from(lumiv_text(name, text, sizeof text), &curve);
+    return (uint8_t) curve;
+}
+
 /* An `ease` object's curve, the value role's when it names none. */
 static lumilang_curve_t ease_curve_of(lumiv_t spec)
 {
-    lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
-    char name[16];
-    lumilang_curve_from(lumiv_text(lumiv_get(spec, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
-    return curve;
+    return (lumilang_curve_t) curve_named(lumiv_get(spec, LUMIK_TIMING_FUNCTION), LUMILANG_ROLE_VALUE_CURVE);
 }
 
-/* `"follow"` is the follow role; an object's timing-function and duration default to the value role's. */
+/* An `ease` object's motion: its timing-function and duration, the value role's where it names none. */
+static lumilang_motion_t ease_object_motion(lumiv_t spec)
+{
+    int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
+    return lumilang_motion_eased(lumilang_theme_cfg()->display, ease_curve_of(spec), ms > 0 ? (uint32_t) ms : 0);
+}
+
+/* `"follow"` is the follow role; an object as ease_object_motion() reads it. */
 static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms)
 {
-    lumilang_display_t d = lumilang_theme_cfg()->display;
     uint32_t period = follow_step(last_ms, interval_ms);
-    if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, d, period);
-    int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
-    return lumilang_motion_eased(d, ease_curve_of(spec), ms > 0 ? (uint32_t) ms : 0);
+    if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display, period);
+    return ease_object_motion(spec);
 }
 
 /* @cost O(eases) per retarget; as ease_tick */
