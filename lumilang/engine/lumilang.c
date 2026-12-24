@@ -76,6 +76,7 @@ static bool s_keys_reading;   /* inside the port's key read: a focus move is a k
 
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
+#include "lumilang_theme.inc"
 #include "lumilang_value.inc"
 #include "lumilang_document.inc"
 #include "lumilang_claim.inc"
@@ -84,7 +85,6 @@ static bool s_keys_reading;   /* inside the port's key read: a focus move is a k
 #include "lumilang_local.inc"
 #include "lumilang_scope.inc"
 #include "lumilang_value_use.inc"
-#include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
 LUMILANG_HOT_BEGIN

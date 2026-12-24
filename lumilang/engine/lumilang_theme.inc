@@ -7,20 +7,34 @@
 
 /* ---------------------------------------------------------------- theme --- */
 
-/* A token is a NAME; lumilang_theme.h decides the colour. `#rrggbb` is the escape
- * for a real colour rather than a role, and the only way a document can look
- * wrong at night. @req UI-11 */
-lv_color_t lumilang_token(const char *name)
-{
-    if (name && name[0] == '#') return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
-    return lv_color_hex(lumilang_theme_rgb(name));
-}
-
 /* A token by its vocabulary id, LUMIVV_BG to LUMIVV_SHADE: the vocabulary lists the theme's tokens in the theme's own order
  * (test_theme.py holds the two lists equal), so the id less LUMIVV_BG is the token's index and no name is compared. */
 static lv_color_t token_by_id(int vocabulary)
 {
     return lv_color_hex(lumilang_theme_rgb_at(vocabulary - LUMIVV_BG));
+}
+
+/* A colour token or `#rrggbb` by its text and length; any other name is the theme's text colour. */
+/* @cost O(len) per name; bounded: the words are looked up indexed */
+static lv_color_t token_named(const char *name, unsigned length)
+{
+    if (length && name[0] == '#') {
+        unsigned color;
+        lumilang_hex_digits(name + 1, length - 1, &color);
+        return lv_color_hex(color);
+    }
+    int vocabulary = lumilang_classify(LUMIK_COLOR, name, length);
+    bool token = vocabulary >= LUMIVV_BG && vocabulary <= LUMIVV_SHADE;   /* outside the call: theme_contract.py reads its ids as painted */
+    return token_by_id(token ? vocabulary : LUMIVV_FG);
+}
+
+/* A token is a NAME; lumilang_theme.h decides the colour. `#rrggbb` is the escape
+ * for a real colour rather than a role, and the only way a document can look
+ * wrong at night. @req UI-11 */
+/* @cost O(len) per name; as token_named */
+lv_color_t lumilang_token(const char *name)
+{
+    return token_named(name ? name : "", name ? (unsigned) strlen(name) : 0u);
 }
 
 bool lumilang_touch_down(void)
@@ -83,16 +97,24 @@ uint32_t lumilang_rand(void)
     return s_rng = x;
 }
 
+/* A colour text the parser did not resolve: a name the schema does not know needs a C string. */
+/* @cost O(len) per text; len < 32 */
+static __attribute__((noinline)) lv_color_t token_spelled(lumiv_t v)
+{
+    char buf[32];
+    const char *name = lumiv_text(v, buf, sizeof buf);
+    return token_named(name, (unsigned) strlen(name));
+}
+
 /* Keyed on the value id the parser resolved; lumilang_token() takes a NAME, the
  * theme's public interface. @req UI-11 */
+/* @cost O(len) per colour the parser did not resolve; len < 32 */
 static lv_color_t token_of(lumiv_t v)
 {
     int voc = lumiv_vocab(v);
     if (voc >= LUMIVV_BG && voc <= LUMIVV_SHADE) return token_by_id(voc);
     if (voc == LUMIVV_HEX) return lv_color_hex((uint32_t) luminode_int(v.d, v.h));
-    /* A name the schema does not know needs a C string. */
-    char buf[32];
-    return lumilang_token(lumiv_text(v, buf, sizeof buf));
+    return token_spelled(v);
 }
 
 /* Font *roles*, never pixel sizes. A fallback behind each face makes a

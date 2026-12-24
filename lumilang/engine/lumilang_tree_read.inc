@@ -59,6 +59,9 @@ static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* @cost O(refs x (program + keys)) per class list; as picks_of */
 static inline uint16_t tree_picks_fold(const ctx_t *context, lumiv_t classes) { return lumiv_ok(classes) ? picks_of(context, classes, 0, 0, true) : 0; }   /* most records name no class: no call */
 
+/* On a record's kept fold: a class states a colour that is a value, so its paint is read at every patch. A fold itself is odd. */
+#define TREE_PICKS_LIVE(picks) (LUMILANG_COLOR_VALUES && (picks) && !((picks) & 1u))
+
 /* At the build, a `class` that names a class by a value reading the state: the record keeps the fold. A pick
  * repaint_pick() moves in place, one whose every class states the keys it paints, is marked (TREE_PICK_RESHAPE where it
  * may move a box key, else TREE_PICK_PAINT) and read again where it stands (tree_reread, tree_paint); any other, one
@@ -68,10 +71,15 @@ static inline uint16_t tree_picks_fold(const ctx_t *context, lumiv_t classes) { 
 static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t ref = patched(c, node, LUMIK_CLASS);
-    record_set_picks(r, tree_picks_fold(c, ref));
+    uint16_t fold = tree_picks_fold(c, ref);
+    record_set_picks(r, CLASS_VALUES_SEEN(node.d) && classes_live_read(c, node) ? picks_live(fold) : fold);   /* the test inline: every record asks it */
     r->bound &= (uint16_t) ~(TREE_PICK_RESHAPE | TREE_PICK_PAINT);
     if (!record_get_picks(r)) return;
     r->flags |= TF_DYN;
+    if (!fold) {   /* no pick, only its colours move */
+        r->bound |= TREE_PICK_PAINT;
+        return;
+    }
     int keys = repaint_pick(c, node, ref);
     if (!keys) return;
     r->bound |= keys & REPAINT_RESHAPE ? TREE_PICK_RESHAPE : TREE_PICK_PAINT;
@@ -108,9 +116,9 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     int16_t radius = record_get_radius(r);
     lumiv_t v;
     bool filled = lumiv_ok(v = tree_key(c, node, LUMIK_BACKGROUND_COLOR));
-    if (filled) { record_set_background(r, token_of(v)); record_set_background_opacity(r, LV_OPA_COVER); }
+    if (filled) { record_set_background(r, color_of(c, v)); record_set_background_opacity(r, LV_OPA_COVER); }
     else if (tree_control(r)) tree_ground_set(r);
-    if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { record_set_color(r, token_of(v)); r->state |= TST_OWN_COLOR; }
+    if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { record_set_color(r, color_of(c, v)); r->state |= TST_OWN_COLOR; }
     else if (tree_color_stops(r)) record_set_color(r, s_tree.color);
     else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) record_set_color(r, tree_color_down(&s_tree.n[r->parent]));   /* inherited, as LVGL's text colour is */
     tree_font_read(c, r, node);

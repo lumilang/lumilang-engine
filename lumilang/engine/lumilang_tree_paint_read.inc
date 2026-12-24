@@ -227,7 +227,7 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
 #endif
     lumiv_t value = tree_key(context, node, LUMIK_BORDER_COLOR);
     if (lumiv_ok(value)) {
-        read.keys.border = token_of(value);
+        read.keys.border = color_of(context, value);
         read.keys.flags |= TP_BORDER_COLOR;
     }
     for (int class_index = 0; class_index < context->n_cls; class_index++) tree_paint_class(context, cls_node(context, class_index), &read);

@@ -5,6 +5,35 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* A colour: a token or `#rrggbb` as written, or what a value gives, a number 0xRRGGBB or a name; false, `*now` not
+ * written, where it gives none. */
+/* @cost O(program + keys + tokens) per read; as value_read; bounded: a program runs once */
+static bool value_color(const ctx_t *c, lumiv_t v, lv_color_t *now)
+{
+    if (!value_is(v)) return *now = token_of(v), true;
+#if LUMILANG_COLOR_VALUES
+    value_context_t x;
+    value_result_t r;
+    if (!value_read(c, v, repeat_i_of(c), repeat_total_of(c), &x, &r, NULL, value_lookup, NULL) || r.absent || (r.is_text && !r.length)) return false;
+    *now = color_of_result(r.chars, r.length, r.number);
+    return true;
+#else
+    char line[48];
+    const char *name = value_name(c, v, line, sizeof line);
+    if (name) *now = token_named(name, (unsigned) strlen(name));
+    return name != NULL;
+#endif
+}
+
+/* value_color(), black where a value gives none. */
+/* @cost O(program + keys + tokens) per read; as value_color */
+static lv_color_t color_of(const ctx_t *c, lumiv_t v)
+{
+    lv_color_t color = { 0 };
+    value_color(c, v, &color);
+    return color;
+}
+
 /* ------------------------------------------------------- property lookup --- */
 
 /* CLASS_IDX1 (generated/lumilang_tables.h) indexes a `when` patch's layout keys;
@@ -14,6 +43,24 @@ static inline int class_key_index(int key)
 {
     return (key > LUMIK_UNKNOWN && key < LUMIK__COUNT)
          ? (int) CLASS_IDX1[key] - 1 : -1;
+}
+
+#define CLASS_COLOR_VALUE (1u << 31)   /* in a class's key mask, past its layout keys: it states a colour that is a value */
+
+/* Whether a class of document `d` may state a colour that is a value: the parser saw one. */
+#define CLASS_VALUES_SEEN(d) (LUMILANG_COLOR_VALUES && ((d)->keys_seen & LUMINODE_SEEN_COLOR_VALUE))
+
+/* CLASS_COLOR_VALUE where `value`, a class's member `key`, is a value in a key that takes `#rrggbb`. */
+static uint32_t class_color_bit(lumiv_t value, int key)
+{
+    return (lumilang_key_classes(key) & LUMIC_HEX) && value_is(value) ? CLASS_COLOR_VALUE : 0u;
+}
+
+/* The bits a class's member `value` under `key` adds to its key mask; `live`: CLASS_VALUES_SEEN() of its document. */
+LUMIV_INLINE uint32_t class_key_bits(lumiv_t value, int key, bool live)
+{
+    int index = class_key_index(key);
+    return index >= 0 ? 1u << index : live ? class_color_bit(value, key) : 0u;
 }
 
 /* The slot a `when` member's name is for when it applies, else -1. Every reader of a `when` asks this one helper. */
@@ -75,11 +122,14 @@ static __attribute__((noinline)) lumiv_t class_named(const ctx_t *context, lumiv
 /* The pick signature once a class value picks class handle `handle`: 1 under the leading bit, 33 times the last. */
 static inline uint16_t pick_mix(uint16_t signature, uint16_t handle) { return (uint16_t) ((signature * 33u ^ handle) | 1u); }
 
+/* The picks kept while a class states a colour that is a value: even and never 0, so no fold (odd) equals them. */
+static inline uint16_t picks_live(uint16_t fold) { return fold & (uint16_t) ~1u ? (uint16_t) (fold & ~1u) : 2u; }
+
 /* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
  * @req UI-8 @req UI-19 */
 /* @cost O(1) per call; bounded: class_get indexed */
-static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
+static void flatten_ref(ctx_t *c, lumiv_t ref, class_ref_t *out, int *n, int depth)
 {
     if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
     ref = lumiv_val(ref);   /* an array's param element, UI-58 */
@@ -251,25 +301,19 @@ static int repaint_pick(ctx_t *context, lumiv_t node, lumiv_t reference)
 
 /* Which layout keys one class states. Inactive `when` patches are left out
  * because P() would not read them either. @req UI-19 */
-/* @cost O(keys) per class; keys <= 48 over its body and its active `when` patches (<= N_CLASSES, 6), each read once */
+/* @cost O(keys) per class; bounded: keys <= 48 over its body and its active `when` patches (<= N_CLASSES, 6), each read once */
 static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
 {
-    uint32_t m = 0;
-    LUMIV_FOREACH(v, st) {
-        int i = class_key_index(lumiv_key(v));
-        if (i >= 0) m |= 1u << i;
+    uint32_t mask = 0;
+    bool live = CLASS_VALUES_SEEN(st.d);   /* the colour bit is asked only in a document with a colour that is a value */
+    lumiv_t when = lumiv_get(st, LUMIK_WHEN), members = st;   /* lumiv_get() indexes `st`, which the node's next reads ask */
+    for (int slot = 0;; members = when_patch(when, slot++)) {
+        for (uint16_t member = luminode_first(st.d, members.h); member; member = luminode_next(st.d, member))
+            mask |= class_key_bits(lumiv_in(st, member), luminode_key(st.d, member), live);
+        if (!lumiv_ok(when)) return mask;
+        while (slot < N_CLASSES && !(c->active >> slot & 1u)) slot++;
+        if (slot == N_CLASSES) return mask;
     }
-    lumiv_t when = lumiv_get(st, LUMIK_WHEN);
-    if (!lumiv_ok(when)) return m;
-    for (int slot = 0; slot < N_CLASSES; slot++) {
-        if (!(c->active >> slot & 1u)) continue;
-        lumiv_t patch = when_patch(when, slot);
-        LUMIV_FOREACH(v, patch) {
-            int i = class_key_index(lumiv_key(v));
-            if (i >= 0) m |= 1u << i;
-        }
-    }
-    return m;
 }
 
 /* count_ignored_styles() fills the cache at the top of the render. A document
@@ -324,11 +368,10 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     }
     /* A nameless class, last so it wins; never read from a `when`. @req UI-52 */
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);
-    c->cls_own = lumiv_is_obj(own);
-    c->cls_own_s = own.s;
-    if (c->cls_own) c->cls[c->n_cls++] = own.h;
+    if (lumiv_is_obj(own)) c->cls[c->n_cls++] = (class_ref_t) { own.h, own.s };
     for (int i = 0; i < c->n_cls; i++)
         c->cls_keys |= class_keys_cached(c, cls_node(c, i));
+    if (c->cls_keys & CLASS_COLOR_VALUE) c->cls_picks = picks_live(c->cls_picks);   /* its paint is read again whatever its picks */
 }
 
 /* One `when` probe per node, since the calls arrive grouped by node. A handle,

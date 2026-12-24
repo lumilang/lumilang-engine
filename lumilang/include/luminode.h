@@ -182,6 +182,7 @@ typedef struct luminode_doc luminode_doc_t;
 #define LUMINODE_POOL_CHUNK (1u << LUMINODE_POOL_SHIFT)
 
 #define LUMINODE_SEEN_TRANSITION 1u   /* a `transition-property` member stands somewhere in the document */
+#define LUMINODE_SEEN_COLOR_VALUE 2u  /* a value stands under a key that takes `#rrggbb`: a class's paint may follow the state */
 struct luminode_doc {
     luminode_t        **node;       /* handle h: node[h >> SHIFT][h & (CHUNK-1)] */
     char           **pool;       /* offset o: pool[o >> SHIFT] + (o & (CHUNK-1)); bit 0 marks an allocation's first chunk */

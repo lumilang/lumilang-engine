@@ -98,6 +98,7 @@ TESTS = [
     ("python3 lumilang/test_states.py", 1),
     ("python3 lumilang/test_text_label.py", 1),
     ("python3 lumilang/test_repeat_index.py", 1),
+    ("python3 lumilang/test_computed_colour.py", 2),
     ("python3 lumilang/test_unrun_paths.py", 20),
     ("python3 lumilang/ports/esp-idf/test_parts_names.py", 1),
     ("python3 lumilang/minimal/test_log_level.py", 1),
@@ -189,6 +190,7 @@ ALONE = {
     "python3 lumilang/test_text_label.py",
     "python3 lumilang/test_text_list.py",
     "python3 lumilang/test_repeat_index.py",
+    "python3 lumilang/test_computed_colour.py",
     "python3 lumilang/test_unrun_paths.py",
     "python3 lumilang/fuzz/test_worst.py && python3 lumilang/fuzz/test_worst.py selftest",
 }

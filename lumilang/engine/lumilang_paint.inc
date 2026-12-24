@@ -1046,16 +1046,16 @@ static void apply_fill_glow(ctx_t *c, lumiv_t st, lumiv_t when, paint_light_t *l
 static void apply_fill_stops(ctx_t *c, paint_t *paint, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
     lumiv_t value;
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) paint->stop[0] = token_of(value);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) paint->stop[0] = color_of(c, value);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_TO))) {
-        paint->stop[2] = token_of(value);
+        paint->stop[2] = color_of(c, value);
         paint->recipe.stops = 2;
     }
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_VIA))) {
-        paint->stop[1] = token_of(value);
+        paint->stop[1] = color_of(c, value);
         paint->recipe.stops = 3;
     }
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_COLOR))) paint->ink = token_of(value);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_COLOR))) paint->ink = color_of(c, value);
     paint->recipe.via_at = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_GRADIENT_VIA_AT), paint->recipe.via_at, 1, 99);
 #if LUMILANG_FILL_GLOW
     apply_fill_glow(c, st, when, &paint->recipe.light);

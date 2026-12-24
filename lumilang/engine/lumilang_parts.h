@@ -186,6 +186,9 @@
 #ifndef LUMILANG_MATH
 #define LUMILANG_MATH !LUMILANG_MINIMAL         /* cos, sin, tan, asin, acos, sqrt, log10, pow, atan2, hypot in a value */
 #endif
+#ifndef LUMILANG_COLOR_VALUES
+#define LUMILANG_COLOR_VALUES !LUMILANG_MINIMAL /* a class's colour as a value: `#rrggbb`, mix() and ramp() in an expression; 0: refused as part:color-values */
+#endif
 #ifndef LUMILANG_GLOBALS
 #define LUMILANG_GLOBALS !LUMILANG_MINIMAL      /* a document's `globals`: values the host feeds (lumilang_value_set_number) */
 #endif

@@ -485,6 +485,8 @@ typedef struct {
  * `binding` slots, which sit in the group's block (context_group_set(), lumilang_shapes.inc). */
 typedef struct { const shapes_bind_t *bind; uint16_t scope; uint8_t count; } shapes_names_t;
 
+typedef struct { uint16_t handle, scope; } class_ref_t;   /* a class a node wears: its document node, the scope its values read in */
+
 typedef struct {
     /* Every bare handle in this struct indexes it. */
     const luminode_doc_t *doc;
@@ -515,11 +517,8 @@ typedef struct {
     lumiv_t cls_scope;
     /* The `class` resolution read, so apply_styles() need not ask twice, and the scope it reads in. */
     uint16_t cls_ref, cls_ref_s;
-    /* The last of `cls` is the node's own `style`, read in the node's scope. @req UI-58 */
-    bool cls_own;
-    uint16_t cls_own_s;
-    /* +1: the inline style, which the name limit does not crowd out. */
-    uint16_t cls[LUMILANG_NODE_CLASSES + 1];
+    /* +1: the node's own `style`, last, which the name limit does not crowd out. @req UI-58 */
+    class_ref_t cls[LUMILANG_NODE_CLASSES + 1];
     int n_cls;
     uint16_t cls_picks;   /* the branches that resolution's conditions took, as class_picks() answers */
     bool cls_valid;
@@ -626,7 +625,7 @@ __attribute__((noinline)) static void repeat_scope_swap(ctx_t *c, repeat_scope_t
 
 /* Class `i` of the node being resolved: a named class is the document's, its own `style` its scope's. */
 LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
-{ return lumiv_at_scope(c->doc, c->cls[i], c->cls_own && i == c->n_cls - 1 ? c->cls_own_s : 0); }
+{ return lumiv_at_scope(c->doc, c->cls[i].handle, c->cls[i].scope); }
 
 /* A record's own states, as bits; the look engine's `pressed`, `checked` ... read them too. @req UI-57 */
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */

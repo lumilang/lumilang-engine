@@ -122,12 +122,12 @@ static void apply_line_style_ld(ctx_t *c, line_draw_t *ld, lumiv_t st, lumiv_t w
 {
     lumiv_t v;
     lumiv_t w = patched_in(c, st, when, LUMIK_STROKE_WIDTH);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_STROKE_COLOR))) ld->color = token_of(v);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_STROKE_COLOR))) ld->color = color_of(c, v);
     if (lumiv_ok(w)) ld->width = length_of(c, w, LUMIK_STROKE_WIDTH, "style", 0);
     ld->stroke |= lumiv_ok(v) || lumiv_ok(w);
     /* A line never fills; a polygon always does. @req UI-50 */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR)))
-        ld->fill_color = token_of(v);
+        ld->fill_color = color_of(c, v);
 }
 
 /* Every class of `node` laid over `line` in apply_styles()' order, the classes resolved anew so a picked class reads

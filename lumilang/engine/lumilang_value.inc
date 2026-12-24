@@ -36,7 +36,7 @@ enum {
     OP_FIXED, OP_PAD,
     OP_NEGATE, OP_COS, OP_SIN, OP_TAN, OP_ASIN, OP_ACOS, OP_FLOOR, OP_CEIL, OP_ROUND, OP_ABS, OP_SQRT, OP_SIGN,
     OP_LOG10, OP_RAND,                                       /* number_function(), past OP_NEGATE */
-    OP_CLAMP, OP_MAP, OP_RUN, OP_PUT, OP_BEGIN, OP_END, OP_NOT, OP_HAS,
+    OP_CLAMP, OP_MIX, OP_RAMP, OP_MAP, OP_RUN, OP_PUT, OP_BEGIN, OP_END, OP_NOT, OP_HAS,
 };
 _Static_assert(OP_KEY == OP_NUMBER + 5, "a literal is OP_NUMBER + n with at most 4 bytes after it");
 
@@ -160,6 +160,7 @@ typedef struct value_compiler {
     bool dry;    /* a check only: keys are counted, not interned */
     bool line;   /* a line's point: `N%`, `Nmm`, `Nvw`, `Nvh` read N x the name the line resolves (lumilang_line_expr.inc) */
     uint16_t ids[VALUE_KEYS];
+    uint32_t literal;   /* the bits of the last literal written */
     bool (*expression)(struct value_compiler *c);   /* compile_pick(), passed in: the descent recurses with no forward declaration */
 } value_compiler_t;
 
@@ -275,6 +276,17 @@ static bool compile_unit(value_compiler_t *c)
     return !(c->at < c->end && is_letter(*c->at));
 }
 
+/* The literal `bits`: its opcode and the bytes it keeps. */
+/* @cost O(1) per literal; bounded: at most four bytes */
+static bool compile_literal(value_compiler_t *c, uint32_t bits)
+{
+    unsigned bytes = value_literal_size(bits);
+    c->literal = bits;
+    bool ok = compile_emit(c, (uint8_t) (OP_NUMBER + bytes), 1);
+    for (unsigned k = 0; ok && k < bytes; k++) ok = compile_emit(c, (uint8_t) (bits >> (24 - 8 * k)), 0);
+    return ok;
+}
+
 /* A literal, rounded once to its float (number_of_text(): Clinger's one division when it fits), and its unit; the
  * float's zero low bytes are not kept. */
 /* @cost O(len) per number; len <= 255 */
@@ -286,11 +298,7 @@ static bool compile_number(value_compiler_t *c)
         if (++c->at >= c->end || !is_digit(*c->at)) return false;   /* "5." */
         while (c->at < c->end && is_digit(*c->at)) c->at++;
     }
-    uint32_t bits = float_bits(number_of_text(from, (unsigned) (c->at - from)));
-    unsigned bytes = value_literal_size(bits);
-    if (!compile_emit(c, (uint8_t) (OP_NUMBER + bytes), 1)) return false;
-    for (unsigned k = 0; k < bytes; k++) if (!compile_emit(c, (uint8_t) (bits >> (24 - 8 * k)), 0)) return false;
-    return compile_unit(c);
+    return compile_literal(c, float_bits(number_of_text(from, (unsigned) (c->at - from)))) && compile_unit(c);
 }
 
 /* `name`'s index among the space-ended `words`, or -1. Byte by byte: strchr()'s instruction count moves with the table's address. */
@@ -307,14 +315,43 @@ static int word_index(const char *words, const char *name, unsigned length)
     return -1;
 }
 
+/* `#rrggbb` as the number 0xRRGGBB, which a float holds exactly; the cursor is on the `#`. */
+/* @cost O(len) per literal; len <= 255 */
+static bool compile_color(value_compiler_t *c)
+{
+#if LUMILANG_COLOR_VALUES
+    unsigned color, digits = lumilang_hex_digits(c->at + 1, (unsigned) (c->end - c->at) - 1, &color);
+    c->at += 1 + digits;   /* a letter after them is refused as any text after a value is */
+    return digits == 6 && compile_literal(c, float_bits((float) color));
+#else
+    (void) c;
+    return s_part_left_out = "color-values", false;   /* the part is left out @req UI-208 */
+#endif
+}
+
+/* One argument of `ramp()`: a stop written as a number is at or past `*last_stop`, the stop before when that one was
+ * written as a number too. */
+/* @cost O(len) per argument; as compile_pick */
+static bool compile_ramp_argument(value_compiler_t *c, unsigned argument, uint32_t *last_stop)
+{
+    unsigned start = c->size;
+    bool written = (argument & 1u) && is_digit((char) compile_peek(c));
+    if (!c->expression(c)) return false;
+    if (!(argument & 1u)) return true;
+    bool literal = written && c->size == start + 1u + value_literal_size(c->literal);
+    if (literal && c->literal < *last_stop) return false;   /* stops written as numbers fall: no sign is written, so their bits order as they do */
+    *last_stop = literal ? c->literal : 0;
+    return true;
+}
+
 /* @cost O(len) per call; len <= 255; bounded: the compile reads each of at most 255 bytes once */
 static bool compile_call(value_compiler_t *c, const char *name, unsigned length)
 {
     static const char FUNCTION_NAMES[] =
-        "cos sin tan asin acos floor ceil round abs sqrt sign log10 rand min max pow atan2 hypot wrap clamp map fixed pad ";
+        "cos sin tan asin acos floor ceil round abs sqrt sign log10 rand min max pow atan2 hypot wrap clamp map fixed pad mix ramp ";
     static const uint8_t FUNCTION_OPS[] = {
         OP_COS, OP_SIN, OP_TAN, OP_ASIN, OP_ACOS, OP_FLOOR, OP_CEIL, OP_ROUND, OP_ABS, OP_SQRT, OP_SIGN, OP_LOG10, OP_RAND,
-        OP_MIN, OP_MAX, OP_POWER, OP_ATAN2, OP_HYPOT, OP_WRAP, OP_CLAMP, OP_MAP, OP_FIXED, OP_PAD,
+        OP_MIN, OP_MAX, OP_POWER, OP_ATAN2, OP_HYPOT, OP_WRAP, OP_CLAMP, OP_MAP, OP_FIXED, OP_PAD, OP_MIX, OP_RAMP,
     };
     int index = word_index(FUNCTION_NAMES, name, length);
     if (index < 0) return false;
@@ -322,16 +359,21 @@ static bool compile_call(value_compiler_t *c, const char *name, unsigned length)
 #if !LUMILANG_MATH   /* the part is left out @req UI-208 */
     if ((op >= OP_COS && op <= OP_ACOS) || op == OP_SQRT || op == OP_LOG10 || (op >= OP_POWER && op <= OP_HYPOT)) return s_part_left_out = "math", false;
 #endif
-    unsigned arguments = op == OP_MAP ? 5 : op == OP_CLAMP ? 3 : op >= OP_NEGATE ? 1 : 2;
+#if !LUMILANG_COLOR_VALUES
+    if (op == OP_MIX || op == OP_RAMP) return s_part_left_out = "color-values", false;
+#endif
+    unsigned arguments = op == OP_MAP ? 5 : op >= OP_CLAMP ? 3 : op >= OP_NEGATE ? 1 : 2;
+    uint32_t last_stop = 0;   /* the bits of the stop before, when written as a number */
     c->at++;
     for (unsigned argument = 0; argument < arguments; argument++) {
         if (argument && compile_peek(c) != ',') return false;
         if (argument) c->at++;
-        if (!c->expression(c)) return false;
+        if (op == OP_RAMP ? !compile_ramp_argument(c, argument, &last_stop) : !c->expression(c)) return false;
+        if (op == OP_RAMP && argument + 1 == arguments && compile_peek(c) == ',') arguments += 2;   /* one more stop: where it is, its colour */
     }
     if (compile_peek(c) != ')') return false;
     c->at++;
-    return compile_emit(c, op, 1 - (int) arguments);
+    return compile_emit(c, op, 1 - (int) arguments) && (op != OP_RAMP || compile_emit(c, (uint8_t) (arguments / 2), 0));
 }
 
 /* @cost O(len) per primary; len <= 255; bounded: the compile reads each of at most 255 bytes once */
@@ -346,6 +388,7 @@ static bool compile_primary(value_compiler_t *c)
         return true;
     }
     if (is_digit(ch)) return compile_number(c);
+    if (ch == '#') return compile_color(c);
     if (!is_letter(ch) && ch != '/' && ch != '.') return false;
     for (c->at++; c->at < c->end && (is_letter(*c->at) || is_digit(*c->at) || *c->at == '.'); c->at++) {}
     unsigned length = (unsigned) (c->at - from);
@@ -507,7 +550,7 @@ int lumilang_value_debug_keys_live(void)
 static unsigned value_next(const uint8_t *program, unsigned pc)
 {
     uint8_t op = program[pc++];
-    return op <= OP_NUMBER + 4 ? pc + op : op == OP_KEY ? pc + 1 : op == OP_RUN ? pc + 1 + program[pc] : pc;
+    return op <= OP_NUMBER + 4 ? pc + op : op == OP_KEY || op == OP_RAMP ? pc + 1 : op == OP_RUN ? pc + 1 + program[pc] : pc;
 }
 
 /* Whether `code` holds an op in [low, high]. */
@@ -609,7 +652,7 @@ static bool value_picks_texts(const value_code_t *code)
         else if (op == OP_PUT) depth--, frame[frames - 1] = 0;
         else if (op == OP_END) literal[depth++] = frame[--frames];
         else if (op == OP_PICK) depth -= 2, literal[depth - 1] = literal[depth] & literal[depth + 1];
-        else if (op == OP_CLAMP || op == OP_MAP) depth -= op == OP_MAP ? 4 : 2, literal[depth - 1] = 0;
+        else if (op >= OP_CLAMP && op <= OP_MAP) depth -= op == OP_MAP ? 4 : op == OP_RAMP ? 2u * code->program[pc + 1] : 2, literal[depth - 1] = 0;
         else if (op != OP_RUN) depth -= (op >= OP_OR && op <= OP_PAD), literal[depth - 1] = 0;
     }
     return last == OP_PICK && depth == 1 && literal[0];
@@ -767,6 +810,51 @@ static __attribute__((noinline)) uint32_t value_binary(uint8_t operation, uint32
     return float_bits(number_binary(operation, value_number_of(left), value_number_of(right)));
 }
 
+#if LUMILANG_COLOR_VALUES
+/* A result as a colour: the token or `#rrggbb` a text at `chars` names, else `number` as 0xRRGGBB, held to the 24 bits. */
+/* @cost O(len) per text; as token_named */
+static __attribute__((noinline)) lv_color_t color_of_result(const char *chars, unsigned length, float number)
+{
+    return chars ? token_named(chars, length) : lv_color_hex((uint32_t) number_clamp(number, 0.0f, 16777215.0f));
+}
+
+/* A slot as a colour; black for an absent key. */
+/* @cost O(len) per text; as color_of_result */
+static lv_color_t value_slot_color(const value_context_t *context, uint32_t slot)
+{
+    if (!value_is_text(slot)) return color_of_result(NULL, 0, value_number_of(slot));
+    return color_of_result(context->text[VALUE_TEXT_INDEX(slot)].chars, context->text[VALUE_TEXT_INDEX(slot)].length, 0.0f);
+}
+
+/* The colour `share` (0 to 1) of the way from `from` to `to`, as a look's ease and a scene's ramp mix two, in the slot
+ * that holds it: its number 0xRRGGBB. */
+/* @cost O(len) per mix; as value_slot_color */
+static __attribute__((noinline)) uint32_t value_mix(const value_context_t *context, uint32_t from, uint32_t to, float share)
+{
+    lv_color_t color = lv_color_mix(value_slot_color(context, to), value_slot_color(context, from), (uint8_t) (number_clamp(share, 0.0f, 1.0f) * 255.0f + 0.5f));
+    return float_bits((float) (lv_color_to_u32(color) & 0xFFFFFFu));
+}
+
+/* The colour at slots[0] on `stops` pairs after it, where a stop is and its colour: the first's up to it, the last's past
+ * it and for NaN. */
+/* @cost O(stops) per call; stops <= (VALUE_STACK - 1) / 2 (23) */
+static __attribute__((noinline)) uint32_t value_ramp(const value_context_t *context, const uint32_t *slots, unsigned stops)
+{
+    float at = value_number_of(slots[0]), before = 0.0f, share = 0.0f;
+    uint32_t from = slots[2], to = from;   /* the first stop's colour mixed with itself is itself */
+    for (; stops; stops--, slots += 2, from = to) {
+        float here = value_number_of(slots[1]);
+        to = slots[2];
+        if (at <= here) {
+            if (from != to) share = (at - before) / (here - before);   /* past the first stop: before < here */
+            break;
+        }
+        before = here;
+    }
+    return value_mix(context, from, to, share);
+}
+#endif
+
 typedef uint32_t __attribute__((may_alias)) value_slot_t;   /* a key's slot: its number's bits or its tag */
 
 /* The ops from `at` to `end` run in `context` over the slots `keys`: the slot they leave, 0 for none. `top` is the last value
@@ -834,6 +922,10 @@ static uint32_t value_run(const uint8_t *at, const uint8_t *end, const value_slo
             top = float_bits(number_map(values));
             continue;
         }
+#if LUMILANG_COLOR_VALUES
+        case OP_MIX: under -= 2, top = value_mix(context, under[0], under[1], value_number_of(top)); continue;
+        case OP_RAMP: *under = top, under -= 2u * *at, top = value_ramp(context, under, *at++); continue;
+#endif
         case OP_FIXED: case OP_PAD: value_count(context, operation, value_number_of(top)), top = *--under; continue;
         case OP_RUN:
             context->length = frame_end[-1], value_put(context, (const char *) at + 1, *at), frame_end[-1] = context->length;

@@ -427,13 +427,13 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
     lumiv_t own = P(context, node, LUMIK_TINT), picked = patched(context, node, LUMIK_CLASS);
-    bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : tree_picks_fold(context, picked) != 0;
+    bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : tree_picks_fold(context, picked) != 0 || classes_live(context, node);
     int answer = reads ? TB_READS : 0;
     lv_color_t was = record_get_color(record), now;
     if (!lumiv_ok(own) || !tint_read(context, own, &now)) {
         if (lumiv_ok(own) && !build) return answer;
         lumiv_t classed = class_paint_key(context, node, LUMIK_TINT);
-        now = lumiv_ok(classed) ? token_of(classed) : lumiv_ok(own) ? lv_color_black() : token_by_id(LUMIVV_FG);
+        now = lumiv_ok(classed) ? color_of(context, classed) : lumiv_ok(own) ? lv_color_black() : token_by_id(LUMIVV_FG);
     }
     record_set_color(record, now);
     if (record_get_look(record)) tlook_rebase_field(record, s_tree.look[record_get_look(record) - 1], LP_TINT, false);   /* the tint alone: tree_paint() rebased the rest */

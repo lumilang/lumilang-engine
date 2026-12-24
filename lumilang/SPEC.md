@@ -543,6 +543,18 @@ that way; the panel itself reads only `style`. A key a kind takes itself (`width
 an image, `from` on a scale) is written on the node as always, and `from` and `to` on an arc are paint. Said on the node
 and in its `style` both, a key is refused. @req FMT-25
 
+**A colour may be computed.** Every paint colour of a class or a `style` (`background-color`, `gradient-via`, `gradient-to`,
+`border-color`, `color`, `fill-color`, `stroke-color`, `arc-color` ...) takes a value (§6), and what wears the class is painted
+again when the value moves: a box, a text, a control, a shape, a label in a group, a scene's face and its shadow.
+
+```json
+"sky":  { "background-color": "{ramp(hour, 4, #081021, 6, #e8a05a, 12, #6fb4e8)}" },
+"wall": { "fill-color": "{mix(#fff0df, #23375b, night)}" }
+```
+
+A group's class may read the group's `binding` names; a component's own class reads the component's parameters, each instance
+its own. A colour a `while` look moves to, and a scene's `camera.ramps`, stay fixed colours. @req FMT-29
+
 ### A class carries shape as well as look
 
 Besides paint, a style entry may carry the **layout subset** of a `when`
@@ -565,13 +577,14 @@ and its own `when`, so a class carries its own breakpoints:
 ```
 
 A `when` inside a class takes the class's keys minus `when`; paint may vary
-by size class too. Four `when`-patch keys are **not** admitted in a class:
+by size class too. Five `when`-patch keys are **not** admitted in a class:
 
 | | why not |
 |---|---|
 | `type` | what a node *is* is the document's structure, not its appearance. The widget budget (§8) counts the structure without resolving classes, so a class that could change `type` would make a document's cost unknowable from the document. |
 | `hidden` | the same: whether a node exists at all. |
 | `class` | a class referencing a class is a graph, and this is a list. |
+| `at` | a node's own place in its box. |
 | `padding`, `margin` and its sides | already style keys. |
 
 The reference is unchanged: `"class"` takes a name, a list or a condition; a
@@ -1420,13 +1433,19 @@ A range may run high to low (`min` above `max`). The value maps linearly, `min` 
   `each` item, a component's parameter, a repeat's `binding` name, `i` and `total` (a repeat's index and count, so no state
   key may be called that), `g.uptime` (milliseconds since boot) and, in a `shapes` group's `binding`, a child's `at`
   and `points`, `w` and `h`: the group's laid-out width and height in pixels;
+- a colour `#rrggbb`, six digits, which is the number 0xRRGGBB;
 - a quoted text `'...'`, itself a template (`'{n}px'`), nested at most four deep;
 - the operators, loosest first: `c ? a : b`, `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %` (a `%` after an operand is
   the remainder, after a number the unit), and the unary `-` and `!`;
 - the functions `cos sin tan asin acos floor ceil round abs sqrt sign log10 rand min max pow atan2 hypot wrap clamp map`,
   `fixed(x, d)` (d decimals, a half rounded up), `pad(x, n)` (the whole part zero-filled to n digits, a wider number never
-  cut), and `has(key)`: whether the state holds `key`. `has` takes a bare name only: `has(level)`; `has('level')` and
-  `has(level + 1)` are refused, by the panel as by the fleet API.
+  cut), `mix(a, b, t)` and `ramp(x, at, colour, ...)` for colours (below), and `has(key)`: whether the state holds `key`.
+  `has` takes a bare name only: `has(level)`; `has('level')` and `has(level + 1)` are refused, by the panel as by the fleet API.
+
+**Colours.** `mix(a, b, t)` is the colour `t` of the way from `a` to `b`, `t` held in 0 to 1; `ramp(x, at, colour, at, colour, ...)`
+is the colour at `x` on one to 23 stops in rising order, mixed between two and held past the ends. Both mix each of red, green
+and blue in 255 steps, as a look's ease does. A colour is `#rrggbb`, a token or a hex colour in quotes (`'accent'`), or a key
+holding any of them; an absent key is black. The result is a number, so `mix(ramp(...), 'fg', t)` nests.
 
 **Kinds.** A brace that is the whole string keeps its kind, so `"{level}"` is a number; a template is text. A number shows its
 shortest decimal, up to four places, unless `fixed()` says how many. Arithmetic is IEEE single precision (float32), the
