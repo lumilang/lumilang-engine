@@ -74,6 +74,10 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
 - `lumilang_display.inc` — the display's shape, dpi and density, a millimetre in pixels (`mm_milli_px`), the range a size is held to and the counters of what was held (`s_guard`), and the surface the engine draws on (`surface_*`: the display, its size, a dirty area), the one place outside refresh and input that names LVGL's display or screen; not a length read from a node (`lumilang_layout.inc`).
 - `lumilang_pixel_meter.inc` — the pixel meter: the one-line counters the drawing parts call (nothing unless LUMILANG_PIXEL_METER), the first, last and total draw it files at each refresh, and the JSON of them (`lumilang/fuzz/README.md`); not what is drawn.
+- `lumilang_theme.inc` — mixed: split pending
+  - colour token, font role, display scale
+  - per-device seed and its random source
+  - straggler: touch-down probe
 - `lumilang_value.inc` — the value language (FMT-29), its one evaluator: a value string or bare expression compiled to one program (keys interned, refcounted), run on a float32 stack with a typed result, its templates, texts and functions, and the keys one evaluation has read (`s_xr`); and `value_run()`, the one switch every program runs through; not where a value goes.
 - `lumilang_value_number.inc` — the evaluator's float32 arithmetic in integers from the float's bits: a decimal read and written exactly, holding at +-3.4e38, square root, log2, 2^x, atan2 and sine, rand's hash, mm and percent; included by `lumilang_value.inc` after its opcode enum; under PANEL_PYTHON it ends in `lumilang_python_number()`, the one entry `python_math.c` (`math`) calls (PLG-176); not parsing.
 - `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the scope table's and the fragment's types and whether the screen shows the held document's tree (`s_screen_tracked`); the live-state reads over them and the document fingerprint; not building or patching one.
@@ -83,10 +87,6 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
 - `lumilang_scope.inc` — the document's one compile table (every node, instance and line point reads a text's one compile; what only a build read is freed at its end, `lumis_trim`); component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, what a repeat's instances read alike and so read once (`value_hoist_t`), the room escaped texts are decoded into, the class a name picks); not their table's types (`lumilang_document.inc`) or a widget.
 - `lumilang_value_use.inc` — a value where it goes once read: a number slot, a flag, a text, a name (class, colour, icon), a pick's texts and a parameter's typed value; not the language or the lookup (`lumilang_scope.inc`).
-- `lumilang_theme.inc` — mixed: split pending
-  - colour token, font role, display scale
-  - per-device seed and its random source
-  - straggler: touch-down probe
 - `lumilang_prop.inc` — mixed: split pending
   - property lookup: size-class cascade, `P()`, `bound()`, `truthy()`
   - the table a state change is patched from (`fp_*`)
@@ -103,7 +103,10 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`: the lines registered by id, their ends asked of the tree (`s_route_hooks`), the router run when their boxes moved, its points taken back; not the router itself.
 - `lumilang_mix_math.h` — a 32-bit layer's mix (`LUMILANG_FULL_COLOUR`, the Android build alone): one colour or a row of RGB565 colours into B G R A pixels at one opacity or each pixel's coverage, the one-pixel specification and its vector rows, which `lumilang/test_pixel_mix.py` holds equal, LVGL-free; not which pixels a span or a fill's row holds.
 - `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, and a plain box's fill without an LVGL task, straight into the layer's buffer; not which edges it shares.
-- `lumilang_frame_list.c`, `lumilang_frame_mesh.c`, `lumilang_frame_hooks.h` — under `LUMILANG_FRAME_LIST` (host ports with 32-bit colour alone; `sources.cmake` lists none of them): a frame's draws kept as one ordered list a graphics chip draws, paths and concave polygons cut into triangles, and what the list cannot hold drawn by the CPU as a piece in its place; not drawing the list (`lumilang/frame_list/`).
+- `lumilang_frame_list.c` — under `LUMILANG_FRAME_LIST` (host ports with 32-bit colour alone; `sources.cmake` lists none of the frame files): a frame's draws kept as one ordered list a graphics chip draws, and what the list cannot hold drawn by the CPU as a piece in its place; not drawing the list (`lumilang/frame_list/`).
+- `lumilang_frame_mesh.c` — under `LUMILANG_FRAME_LIST`: paths and concave polygons cut into the triangles the frame list holds; not keeping the list.
+- `lumilang_frame_hooks.h` — under `LUMILANG_FRAME_LIST`: what the engine's drawing hands the frame list instead of rasterising it; not the list itself.
+- `lumilang_frame_mesh.h` — under `LUMILANG_FRAME_LIST`: the mesh cutter's interface; not the cut.
 - `lumilang_paint.inc` — a node's own fill: the keys a class states for it, its draw before the node's border and children, and what retheme and the dump read of it; not the pixel arithmetic (`lumilang_paint_math.h`) or a polygon's fill. `LUMILANG_FILL` 0/1/2 leaves the whole fill, the conic ramp and patterns out of an image (stubs at 0).
 - `lumilang_path.inc` — a shapes group's `path`: its `d` read once per node into packed commands and points, cut into edges at the drawn size and filled by covered area by its fill rule; not where it sits in the group (`lumilang_shapes.inc`).
 - `lumilang_native.inc` — the base an object kind is made from (no kind is made any more): the kind record its class heads, one event route, one value interface; a value's map to a range in 64 bits; and the toggle's ease; not a kind's own drawing or input.
