@@ -1027,8 +1027,8 @@ bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mo
     return theme_derive(direction, seed, mode, display, palette, NULL, steps);
 }
 
-int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
-                     int n, lumilang_theme_walk_t *walked)
+int lumilang_theme_give_look(const char *direction, uint32_t seed, lumilang_mode_t mode,
+                             const lumilang_theme_given_t *given, int n, lumilang_theme_walk_t *walked)
 {
     lumilang_theme_cfg_t cfg = *lumilang_theme_cfg();   /* theme_derive() rewrites s_cfg */
     int32_t giv[LUMILANG_N_TOKENS];
@@ -1037,7 +1037,7 @@ int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_them
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) giv[i] = -1;
     for (int i = 0; take && i < n; i++)
         if ((unsigned) given[i].tok < LUMILANG_N_TOKENS) giv[given[i].tok] = (int32_t) (given[i].rgb & 0xFFFFFFu);
-    if (!theme_derive(cfg.direction, seed, mode, cfg.display, cfg.palette, giv, steps)) return -1;
+    if (!theme_derive(direction ? direction : cfg.direction, seed, mode, cfg.display, cfg.palette, giv, steps)) return -1;
     int nw = 0;
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
         if (giv[i] < 0 || steps[i] == 0) continue;
@@ -1074,10 +1074,10 @@ bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mo
     return true;
 }
 
-int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
-                     int n, lumilang_theme_walk_t *walked)
+int lumilang_theme_give_look(const char *direction, uint32_t seed, lumilang_mode_t mode,
+                             const lumilang_theme_given_t *given, int n, lumilang_theme_walk_t *walked)
 {
-    (void) seed, (void) mode, (void) given, (void) n, (void) walked;
+    (void) direction, (void) seed, (void) mode, (void) given, (void) n, (void) walked;
     memcpy(s_err, BAKED_REFUSAL, sizeof(BAKED_REFUSAL));
     return -1;
 }

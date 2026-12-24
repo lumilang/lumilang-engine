@@ -24,6 +24,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef enum {
@@ -79,15 +80,21 @@ bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mo
 typedef struct { uint8_t tok; uint32_t rgb; } lumilang_theme_given_t;
 typedef struct { uint8_t tok; uint32_t given, shown; } lumilang_theme_walk_t;
 
-/* lumilang_theme_set() in the current direction, display class and palette, with
+/* lumilang_theme_set() in `direction` (NULL: the current one) and the current display class and palette, with
  * each `given` colour the ideal its token walks from instead of the seed's: a
  * grey snapped onto the lattice's neutral axis, lightness walked until every
  * floor holds. Ignored at night and on any display class but colour. Fills
  * `walked` (lumilang_theme_count() long) with each given colour the walk moved and
  * returns how many, or -1 having changed nothing, as lumilang_theme_set().
- * @req UI-61 */
-int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
-                     int n, lumilang_theme_walk_t *walked);
+ * One derivation: a new look and its colours need no lumilang_theme_set() first. @req UI-61 */
+int lumilang_theme_give_look(const char *direction, uint32_t seed, lumilang_mode_t mode,
+                             const lumilang_theme_given_t *given, int n, lumilang_theme_walk_t *walked);
+
+static inline int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
+                                      int n, lumilang_theme_walk_t *walked)
+{
+    return lumilang_theme_give_look(NULL, seed, mode, given, n, walked);
+}
 
 /* Why the last lumilang_theme_set() refused, or "" if it did not.
  *

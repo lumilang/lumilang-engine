@@ -14,7 +14,7 @@
  * prints one "name #rrggbb" line per token, plus the theme id; given colours
  * (UI-61) add a "walked name #given #shown" line for each the floors moved.
  * --sweep derives n LCG seeds in every direction, mode and display class, each
- * colour one again with three given colours, one line each: test_theme.py's
+ * colour one again with three given colours from the next look, one line each: test_theme.py's
  * sweep() is the same lines from theme.py. --apca reads "rrggbb rrggbb" pairs (text, ground) on stdin and
  * prints each Lc as its Q30 integer, which test_theme.py holds to theme.py's apca_fixed().
  */
@@ -50,7 +50,9 @@ static int sweep(int n)
                         {0, GIV[k % 9]}, {1, GIV[(k / 9) % 9]},
                         {(uint8_t) (k % lumilang_theme_count()), (x >> 3) & 0xffffff}};
                     lumilang_theme_walk_t w[32];
-                    int nw = lumilang_theme_give(seed, (lumilang_mode_t) m, g, 3, w);
+                    /* From another look, so the pinned G lines hold give_look() to set() then give(). */
+                    lumilang_theme_set(DIRS[(d + 1) % 6], seed, (lumilang_mode_t) m, LUMILANG_DISPLAY_COLOUR, NULL);
+                    int nw = lumilang_theme_give_look(DIRS[d], seed, (lumilang_mode_t) m, g, 3, w);
                     printf("G %d", nw);
                     if (nw >= 0) {
                         dump();
