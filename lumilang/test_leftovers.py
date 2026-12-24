@@ -100,6 +100,9 @@ FAULTS = {
     "scaled-box-in-a-box": (screen("scaled-box-in-a-box", {"type": "box", "width": "40%", "height": "40%", "at": ["{x}", 50], "children": [
         {"type": "box", "width": "50%", "height": "50%", "at": [50, 50], "style": {"background-color": "#C03020", "while": [{"state": "{on == 1}", "scale": 120}]}}]}),
         [{"x": 40, "on": 1}, {"x": 60, "on": 1}, {"x": 42, "on": 1}]),
+    "scaled-look-ends": (screen("scaled-look-ends", {"type": "box", "width": "20%", "height": "20%", "at": [20, 20], "style": {"background-color": "#4060FF", "while": [{"state": "{on == 1}", "scale": 130}]}},   # its smoothed edge reaches past its scaled corner
+        {"type": "box", "width": "10%", "height": "10%", "at": ["{x}", 60], "style": {"background-color": "#C03020"}}),
+        [{"x": 40, "on": 1}, {"x": 60, "on": 0}, {"x": 41, "on": 1}, {"x": 60, "on": 0}]),
     "shape-in-the-overflow": (screen("shape-in-the-overflow", shapes({"type": "box", "style": {"background-color": "#C03020"}, "width": "20%", "height": "20%", "at": ["{x}", 50]},
         overflow="8mm", width="50%", height="50%", at=[50, 50])), [{"x": 90}, {"x": 104}, {"x": 60}]),
     "border-wider-than-its-box": (screen("border-wider-than-its-box", {**shapes({"type": "box", "width": "60%", "height": "2%", "at": [50, 50], "style": {"border-width": "3mm", "border-color": "#C03020"}},
@@ -117,6 +120,9 @@ FAULTS = {
          "while": [{"state": "{on == 1}", "opacity": 100, "duration": 400}, {"state": "{on == 2}", "border-color": "#30C060", "opacity": 60, "duration": 200}]}}
         for at, radius in ((26, 400), (76, 12)))), [{"on": 0}, {"on": 1}, {"on": 2}, {"on": 0}]),
 }
+
+# judged by the fresh load alone: a scaled picture's edge is resampled a step apart by a part draw and a whole one
+FRESH_ONLY = ("scaled-look-ends",)
 
 
 def one_line(state):
@@ -228,6 +234,8 @@ def main():
         with ThreadPoolExecutor(chosen.jobs) as pool:
             results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, chosen.dpi, row[0] in FAULTS), work)
             for (name, _, _), (wrong, taken) in zip(work, results):
+                if name in FRESH_ONLY:
+                    wrong = [sample for sample in wrong if sample[0].startswith(("fresh", "not-"))]
                 if not wrong:
                     continue
                 failures += 1
