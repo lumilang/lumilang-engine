@@ -178,6 +178,7 @@ struct shapes_s {
     uint16_t n_look, n_line, pre;
     uint8_t n_key;
     bool fickle;                      /* a shape reads `tick` or a name a frame moves: what it reads moves between patches */
+    bool stirs;                       /* a shape reads a state key or the clock itself, so a patch with no name moved may move it (shapes_make(), shapes_key()) */
     bool pre_moved;                   /* this update moved one of [0, pre): drawn directly till they rest */
     uint32_t *snap;                   /* per shape, the edges a later shape shares: this refresh's, NULL between refreshes */
     uint32_t *mov;                    /* in motion: [0] the last move's tick, then a bit per shape drawn coarse; NULL at rest */
@@ -1108,7 +1109,7 @@ static void shape_outer(ctx_t *c, const shapes_t *g, const shape_t *sh)
 static void shape_paint_due(ctx_t *c, shapes_t *g, lumiv_t node, shape_t *sh, bool all, const uint8_t *keys)
 {
     shape_paint_t *p = &sh->paint;
-    bool known = p->picks && !(sh->paint_dyn & READ_TICK) && !(all && (!keys || (p->reads & SHAPES_KEY_BIND)));   /* a layout learns which names are read */
+    bool known = p->picks && !(sh->paint_dyn & READ_TICK) && !(all && (!keys || ((p->reads & SHAPES_KEY_BIND) && g->name_mask && !g->tick)));   /* a layout learns which names are read, where that is asked (shape_traced()) */
     if (known && keys && !(p->reads & *keys)) {
         s_tr_bits |= p->reads;   /* what it read still holds: the shape's trace keeps it */
         if (p->reads & SHAPES_KEY_BIND) s_names_read = 0xFF;   /* which names is not kept */
@@ -1538,7 +1539,9 @@ static uint8_t shapes_key(shapes_t *g, uint16_t s, const char *name, unsigned le
 {
     uint8_t i = 0;
     while (i < g->n_key && !key_is(&g->key[i], s, name, len, local)) i++;
-    if (i < g->n_key || len > UINT8_MAX || g->n_key == SHAPES_KEYS_MAX) return i;
+    if (i < g->n_key) return i;
+    g->stirs = true;
+    if (len > UINT8_MAX || g->n_key == SHAPES_KEYS_MAX) return i;
     shapes_key_t *t = lumilang_realloc(g->key, (g->n_key + 1u) * sizeof *t);   /* a group reads few keys: no slack */
     if (!t) return g->n_key;
     g->key = t;
@@ -1555,6 +1558,7 @@ LUMILANG_HOT static void shapes_trace(uint16_t s, const char *name, unsigned len
     static uint8_t last;   /* the key the read before read: most reads repeat it */
     shapes_t *g = s_tr_g;
     if (s_value_transient) {   /* its name is freed after this read: re-read on every patch instead */
+        g->stirs = true;
         s_tr_bits = ~0u;
         return;
     }
@@ -1779,7 +1783,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     repeat_scope_t scope = { view.total > 0, view.i, view.total, lumiv_at_scope(group->doc, view.rbind, group->scope) };
     repeat_scope_swap(context, &scope);
     shape_outer(context, group, &view);
-    shapes_trace_from(frame ? NULL : group, context->state);
+    shapes_trace_from(frame && group->stirs ? NULL : group, context->state);
     s_names_read = 0;
     bool moved = reads && shape_text_reread(context, group, node, k);
     if (!record->hidden) shape_text_place(context, group, node, record);   /* placed once shown: its `at` is not read before */
@@ -1839,6 +1843,23 @@ static void record_due_check(const shapes_t *group, uint16_t k, bool due, bool a
     uint8_t reads = shape->box_dyn | shape->paint_dyn | shape->pts_dyn;
     lumilang_due_differs += due != (all || (reads && (!frame || named || (reads & READ_TICK))));
 }
+
+uint32_t lumilang_rest_checked, lumilang_group_reads;   /* test: shapes a patch left unread, each read after all; one it would move counts in lumilang_due_differs */
+/* @cost O(shapes x ptx x instr) per patch, in host tests only; shapes <= 1024 */
+static void group_rest_check(ctx_t *context, shapes_t *group)
+{
+    for (uint16_t shape_index = 0; group->fickle && shape_index < group->n; shape_index++) {
+        const shape_st_t *record = &group_records(group)[shape_index];
+        if (record_look(group, record)->form & (FORM_TEXT | FORM_LIVE)) continue;   /* read in place, not on the stack */
+        shape_t one;
+        shape_ld_t points;
+        shape_t *shape = shape_load(group, shape_index, &one, &points);
+        record_points_open(group, shape_index, shape);
+        shape_outer(context, group, shape);
+        lumilang_rest_checked++;
+        lumilang_due_differs += shape_eval(context, group, shape, false, NULL, false);
+    }
+}
 #endif
 
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
@@ -1850,6 +1871,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     bool due = record_due(g, record, all, frame, named);
 #if LUMILANG_TEST_HOOKS
     if (!(g->texts && record_text(g, record))) record_due_check(g, k, due, all, frame, named);
+    lumilang_group_reads += due;
 #endif
     if (!due) return;   /* a text too: its own test, in shape_text_update(), is narrower */
     if (g->texts && record_text(g, record)) {
@@ -1866,7 +1888,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     area16_t before = sh->drawn;
     shape_paint_t paint = sh->paint;
     s_trace_key_read = shapes_trace;
-    s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
+    s_tr_g = frame && g->stirs ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides; traced until a shape reads state */
     s_tr_state = c->state;
     s_tr_bits = 0;
     s_names_read = 0;
@@ -1923,8 +1945,13 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     uint8_t names = shapes_bindings(&c, g, frame);   /* a frame is never keyed nor a relayout */
     bool named = shapes_named(g, names, frame);
     g->pre_moved = false;
-    uint8_t moved = keyed || all ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
-    if (keyed && !moved) return 0;
+    uint8_t moved = keyed || all ? (uint8_t) (shapes_moved_keys(g, state) | (named || (g->fickle && g->stirs) ? SHAPES_KEY_BIND : 0u)) : 0xFF;
+    if (keyed && !moved) {
+#if LUMILANG_TEST_HOOKS
+        group_rest_check(&c, g);
+#endif
+        return 0;
+    }
     shapes_dirty_t d;
     d.n = 0;
     s_shapes_moved = false;
@@ -3318,7 +3345,7 @@ static void shape_paint_built(ctx_t *context, shapes_t *group, lumiv_t node, sha
     uint32_t reads = s_tr_bits;
     s_tr_g = NULL;
     shape_paint_looked(context, group, node, shape, picks);
-    if (!traced || (reads & (SHAPES_KEY_BIND | ~0xFFu))) return;   /* a name's or the clock's pick is read again, as is one past the keys kept */
+    if (!traced || (reads & ~0xFFu)) return;   /* a pick past the keys kept is read again */
     shape->paint.picks = context->cls_picks;
     shape->paint.reads = (uint8_t) reads;
 }
@@ -3582,7 +3609,10 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lumiv_t n
     context_group_set(context, outer);
     context->tick = tick;
     *dynamic = reads;
-    for (uint16_t shape = 0; shape < group->n; shape++) *dynamic |= shape_reads(group, shape) != 0;
+    uint8_t shape_read = 0;
+    for (uint16_t shape = 0; shape < group->n; shape++) shape_read |= shape_reads(group, shape);
+    *dynamic |= shape_read != 0;
+    group->stirs |= group->tick > 1 || (shape_read & READ_TICK);
     group->kept = s_kept_pairs ? lumilang_trim(s_kept_pairs, 2u * s_kept_pair_count * sizeof *s_kept_pairs) : NULL;
     if (!group->kept) group->kept = s_kept_pairs;
     s_kept_pairs = NULL;
