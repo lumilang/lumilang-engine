@@ -766,14 +766,6 @@ static bool look_ms_pair(lumiv_t v, uint16_t dflt, uint16_t *in, uint16_t *out)
     return pair;
 }
 
-static uint8_t look_curve(lumiv_t v, uint8_t dflt)
-{
-    char name[16];
-    lumilang_curve_t curve = (lumilang_curve_t) dflt;
-    if (lumiv_is_str(v)) lumilang_curve_from(lumiv_text(v, name, sizeof name), &curve);
-    return (uint8_t) curve;
-}
-
 /* The node being collected, before it has a block of its own: grown, reused, freed with the screen. */
 static look_entry_t *s_scr_entry;
 static look_set_t *s_scr_set;
@@ -799,7 +791,7 @@ static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, u
             s->split = look_ms_pair(d, in, &s->ms_in, &s->ms_out);
             s->ms_pass = s->ms_in;
         }
-        s->curve = look_curve(lumiv_get(v, LUMIK_TIMING_FUNCTION), curve);
+        s->curve = curve_named(lumiv_get(v, LUMIK_TIMING_FUNCTION), curve);
     }
     s->to = look_value(c, lp, to);
     return s;
@@ -911,7 +903,7 @@ static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *o
     look_role(en->state, in, out, curve);
     lumiv_t d = lumiv_get(obj, LUMIK_DURATION);
     if (lumiv_ok(d)) en->split = look_ms_pair(d, (uint16_t) trig_state_motion().ms, in, out);
-    *curve = look_curve(lumiv_get(obj, LUMIK_TIMING_FUNCTION), *curve);
+    *curve = curve_named(lumiv_get(obj, LUMIK_TIMING_FUNCTION), *curve);
     en->ms = lumiv_ok(d) ? *in : LUMILANG_ROLE_VALUE_MS;
     en->min = lumiv_ok(lumiv_get(obj, LUMIK_MIN)) ? look_ms(lumiv_get(obj, LUMIK_MIN), 0, lumilang_motion_cap_ms(), "min") : 0;
     if ((en->repeat && !en->ms) || !LUMILANG_TIMED) en->repeat = 0;

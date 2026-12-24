@@ -248,12 +248,6 @@ static void rast_edge_row_runs(rast_row_t *r, int32_t xt, int32_t xb, int32_t d,
     rast_edge_row_in(r, xt, xb, d, h, run);
 }
 
-/* Floor division by a positive `d`. */
-static inline int32_t rast_floordiv32(int32_t n, int32_t d)
-{
-    return n >= 0 ? n / d : -((-n + d - 1) / d);
-}
-
 /* floor(`value` x `times` / `divisor`) modulo 2^32 for `divisor` > 0, its remainder in *rest: an edge's x and step past
  * RAST_EDGE_32, exactly as a 64-bit product, in 32 bits (the products here wrap; the remainder lies in [0, divisor)). */
 static __attribute__((noinline)) int32_t edge_scaled_floor(int32_t value, int32_t times, int32_t divisor, int32_t *rest)
@@ -270,7 +264,7 @@ static __attribute__((noinline)) int32_t edge_scaled_floor(int32_t value, int32_
 /* e stood at row `row` (clamped to its rows) from its top: k whole rows of q and r, all in 32 bits. */
 static void rast_edge_stand(rast_edge_t *e, int32_t dx, int32_t row)
 {
-    int32_t n = -dx * (e->y0 & (RAST_PX - 1)), f = rast_floordiv32(n, e->dy);
+    int32_t n = -dx * (e->y0 & (RAST_PX - 1)), f = floor_divide(n, e->dy);
     int32_t k = LV_MIN(LV_MAX(row, e->row0), e->row1) - e->row0, t = n - f * e->dy + k * e->r;
     e->x = e->x0 + f + k * e->q + t / e->dy;
     e->err = t % e->dy;
@@ -292,7 +286,7 @@ static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row
     int32_t dx = q.x - p.x;
     e->kind = RAST_SOFT;
     if (dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && e->dy < RAST_EDGE_32) {
-        e->q = rast_floordiv32(dx * RAST_PX, e->dy);
+        e->q = floor_divide(dx * RAST_PX, e->dy);
         e->r = dx * RAST_PX - e->q * e->dy;
         rast_edge_stand(e, dx, row);
         return true;
@@ -1078,16 +1072,16 @@ static unsigned rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, un
         edge->hard = edge_snapped(snap, corner);
         edge->d = p.y < q.y ? 1 : -1;
         if (edge->d < 0) { rast_pt_t s = p; p = q; q = s; }
-        int32_t first = rast_floordiv32(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
-        edge->y1 = rast_floordiv32(q.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below q: out */
+        int32_t first = floor_divide(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
+        edge->y1 = floor_divide(q.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below q: out */
         edge->y0 = LV_MAX(first, t->clip.y1);
         if (edge->y0 >= edge->y1 || edge->y0 > t->clip.y2) continue;
         live++;
         int32_t dx = q.x - p.x;
         edge->dy = q.y - p.y;
         if (dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && edge->dy < RAST_EDGE_32) {   /* as rast_edge_stand(): no 64-bit divide */
-            int32_t lead = dx * (first * RAST_PX + RAST_PX / 2 - p.y), whole = rast_floordiv32(lead, edge->dy);
-            edge->dq = rast_floordiv32(dx * RAST_PX, edge->dy);
+            int32_t lead = dx * (first * RAST_PX + RAST_PX / 2 - p.y), whole = floor_divide(lead, edge->dy);
+            edge->dq = floor_divide(dx * RAST_PX, edge->dy);
             edge->dr = dx * RAST_PX - edge->dq * edge->dy;
             int32_t rows = edge->y0 - first, rest = lead - whole * edge->dy + rows * edge->dr;
             edge->x = p.x + whole + rows * edge->dq + rest / edge->dy;

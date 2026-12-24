@@ -98,12 +98,6 @@ LUMIM_FN void shadow_round_make(shadow_round_t *shape, int32_t centre_x, int32_t
     shape->far_square = far > 0 ? far * far : 0;
 }
 
-/* The quotient of `value` by `divisor` > 0, rounded down. */
-static inline int32_t shadow_floor_divide(int32_t value, int32_t divisor)
-{
-    return value >= 0 ? value / divisor : -((-value + divisor - 1) / divisor);
-}
-
 /* [*low, *high] narrowed to the steps k where -bound <= start + step k <= bound; false when none are left. */
 LUMIM_FN bool shadow_steps_within(int32_t start, int32_t step, int32_t bound, int32_t *low, int32_t *high)
 {
@@ -111,11 +105,11 @@ LUMIM_FN bool shadow_steps_within(int32_t start, int32_t step, int32_t bound, in
     if (step == 0) return start >= -bound && start <= bound;
     int32_t size = shadow_absolute(step), top, bottom;
     if (step > 0) {   /* k >= ceil((-bound - start) / size), k <= floor((bound - start) / size) */
-        top = shadow_floor_divide(bound - start, size);
-        bottom = -shadow_floor_divide(start + bound, size);
+        top = floor_divide(bound - start, size);
+        bottom = -floor_divide(start + bound, size);
     } else {          /* size k <= start + bound, size k >= start - bound */
-        top = shadow_floor_divide(start + bound, size);
-        bottom = -shadow_floor_divide(bound - start, size);
+        top = floor_divide(start + bound, size);
+        bottom = -floor_divide(bound - start, size);
     }
     if (bottom > *low) *low = bottom;
     if (top < *high) *high = top;
@@ -192,10 +186,10 @@ typedef struct {
 LUMIM_FN bool shadow_level_make(const shadow_round_t *shape, shadow_level_t *level)
 {
     const int32_t centre = shape->centre_x - SHADOW_UNIT / 2, bound = shape->straight_x + shape->radius + shape->fall.reach;
-    level->left = -shadow_floor_divide(bound - centre, SHADOW_UNIT);   /* 8 x + 4 - centre_x >= -bound */
-    level->right = shadow_floor_divide(centre + bound, SHADOW_UNIT);
-    level->straight_left = -shadow_floor_divide(shape->straight_x - centre, SHADOW_UNIT);
-    level->straight_right = shadow_floor_divide(centre + shape->straight_x, SHADOW_UNIT);
+    level->left = -floor_divide(bound - centre, SHADOW_UNIT);   /* 8 x + 4 - centre_x >= -bound */
+    level->right = floor_divide(centre + bound, SHADOW_UNIT);
+    level->straight_left = -floor_divide(shape->straight_x - centre, SHADOW_UNIT);
+    level->straight_right = floor_divide(centre + shape->straight_x, SHADOW_UNIT);
     if (level->left > level->right) return false;
     int32_t across = shadow_absolute(level->left * SHADOW_UNIT - centre), count = 0;
     for (; count < SHADOW_RAMP_MAX; count++, across -= SHADOW_UNIT) {
@@ -375,10 +369,10 @@ LUMIM_FN bool shadow_polygon_span(const shadow_polygon_t *polygon, int32_t x, in
         if (step == 0) {
             if (room < 0) return false;
         } else if (step > 0) {
-            int32_t top = shadow_floor_divide(room, step);
+            int32_t top = floor_divide(room, step);
             if (top < high) high = top;
         } else {
-            int32_t bottom = -shadow_floor_divide(room, -step);
+            int32_t bottom = -floor_divide(room, -step);
             if (bottom > low) low = bottom;
         }
     }

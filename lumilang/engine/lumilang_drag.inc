@@ -692,11 +692,7 @@ static lumilang_motion_t drag_release_motion(lumiv_t node)
                   : s_drag.axis[0].kind == DRAG_Y ? LUMIK_Y : s_drag.axis[0].kind == DRAG_ANGLE ? LUMIK_ANGLE : LUMIK_RADIUS);
     lumiv_t ease = lumiv_get(part0, LUMIK_EASE);
     if (!LUMILANG_DRAG_EASE || !lumiv_is_obj(ease)) return (lumilang_motion_t) { 0, LUMILANG_CURVE_STEP };
-    char name[16];
-    lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
-    lumilang_curve_from(lumiv_text(lumiv_get(ease, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
-    int32_t ms = lumiv_int(lumiv_get(ease, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
-    return lumilang_motion_eased(lumilang_theme_cfg()->display, curve, ms > 0 ? (uint32_t) ms : 0);
+    return ease_object_motion(ease);
 }
 
 /* A release that sweeps on its own: a spring back to rest, reporting nothing, or a fling on with the finger's
