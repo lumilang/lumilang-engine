@@ -126,7 +126,8 @@ static void tree_scaled_area(const tree_node_t *r, int32_t scale, bool back, lv_
 {
     lv_point_t pivot = { r->x + r->w / 2, r->y + r->h / 2 };
     if (back) scale = (LV_SCALE_NONE * LV_SCALE_NONE + scale - 1) / scale;
-    lv_point_t p[4] = { { area->x1, area->y1 }, { area->x1, area->y2 + 1 }, { area->x2 + 1, area->y1 }, { area->x2 + 1, area->y2 + 1 } };
+    int32_t left = area->x1 - !back, top = area->y1 - !back;   /* the scaled picture's smoothed edge reaches a pixel of its own further */
+    lv_point_t p[4] = { { left, top }, { left, area->y2 + 1 }, { area->x2 + 1, top }, { area->x2 + 1, area->y2 + 1 } };
     lv_point_array_transform(p, 4, 0, scale, scale, &pivot, !back);
     area->x1 = LV_MIN(LV_MIN(p[0].x, p[1].x), LV_MIN(p[2].x, p[3].x));
     area->x2 = LV_MAX(LV_MAX(p[0].x, p[1].x), LV_MAX(p[2].x, p[3].x));
