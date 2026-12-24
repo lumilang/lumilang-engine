@@ -71,6 +71,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 `tools/wasmsim/wasmrun.mjs` (`--help`); `wasmsim.py render` and `ram` run it under WAMR (`wasmrun.c`).
 `frame_list/` (CAP-15) draws a whole frame on a graphics chip from the engine's ordered list (`LUMILANG_FRAME_LIST`, `include/lumilang_frame_list.h`; no firmware sets it): `webgl/` the browser's WebGL2 painter and the wasm module's doors to it, `opengl/` the OpenGL ES 3.0 host, `shaders/` both hosts' one program. `python3 frame_list/test/frame_list_compare.py DOC...` (`--help`; `$CHROME`) draws documents both ways and names those that differ by more than an edge's blending; `test_frame_list.py` holds small documents to it.
 
+`python3 tools/enginegate.py` (`--help`; CI-64, CI-65) is the engine's merge gate in `.github/workflows/gates.yml`: callgrind Ir per phase and heap per band document (`render_harness --phases`) against main's cached figures and `benchmarks/instruction-cap.json` and `ram-cap.json`, and the engine's code and static RAM per chip, compiled alone, against `flash-cap.json`; one report comment per pull request.
+
 `python3 tools/lumilangmin.py measure` (`--help`; MEA-22) builds `lumilang/minimal`, the engine with every optional part out and no log line (UI-208) and the LVGL it needs alone, for esp32c3 and esp32s3 and prints its flash and the RAM its two-label, two-button document needs; `check` holds its pixels to the full engine's, `parts` prints each part's cost.
 
 **A renderer function that loops, or calls one that does, states its cost**

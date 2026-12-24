@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "rows": {
+  "heap_after_build": {
+   "unit": "B [host, 64-bit]",
+   "main": 1565439,
+   "cap": 1573266
+  },
+  "heap_peak": {
+   "unit": "B [host, 64-bit]",
+   "main": 8681048,
+   "cap": 8724453
+  },
+  "static_esp32c3": {
+   "unit": "B [chip compiler, engine objects alone]",
+   "main": 8935,
+   "cap": 8979
+  },
+  "static_esp32s3": {
+   "unit": "B [chip compiler, engine objects alone]",
+   "main": 8935,
+   "cap": 8979
+  }
+ },
+ "band": "b677f259acf6",
+ "frozen_at": "904b9a18",
+ "reason": "main's level plus 0.5 %, the ruling of 2026-11-20 for every ceiling, measured on this pull request's head before main has figures",
+ "note": "cap = floor(main x 1.005); only the owner raises one (`flash-go` label and a `Cause:` line), and none moves by itself"
+}
