@@ -856,6 +856,8 @@ static void usage(void)
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
         "                      [--heap BYTES]  (LumiLang's heap with a board's BYTES of room above its reserve, where records live)\n"
         "                      [--psram-free BYTES]  (PSRAM free for `cache` copies; 0 as a board with none, which keeps none)\n"
+        "       render_harness --phases --doc FILE [--size WxH] [--state FILE]  (@@PHASES: build, draw, intro, patch to the second\n"
+        "                      reading, settle, each a ph_ symbol for callgrind; no picture)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
         "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE pixel, tree and touch hashes, ignored_props, reads)\n");
 }
@@ -1249,10 +1251,97 @@ static int run_server(int port, const char *default_assets)
     }
 }
 
+/* --------------------------------------------------------------- phases -- */
+/* --phases: each phase a noinline ph_ symbol whose inclusive Ir tools/enginegate.py reads; the flush only counts. @req CI-64 */
+static uint64_t s_phase_pixels;
+static int64_t s_phase_ms;
+static volatile int s_phase_tag;
+
+static void flush_counted(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
+{
+    (void) px;
+    s_phase_pixels += (uint64_t) lv_area_get_size(area);
+    lv_display_flush_ready(disp);
+}
+
+static __attribute__((noinline)) esp_err_t ph_build(const char *doc, lumilang_report_t *report)   // namecheck: ok ph_ is the phase prefix callgrind readers match
+{
+    return lumilang_load(doc, s_state_json, report);
+}
+
+static __attribute__((noinline)) void ph_draw(void)   // namecheck: ok ph_ is the phase prefix callgrind readers match
+{
+    lumilang_refresh_now();
+}
+
+static __attribute__((noinline)) esp_err_t ph_patch(lumilang_report_t *report)   // namecheck: ok ph_ is the phase prefix callgrind readers match
+{
+    return s_n_state_steps ? lumilang_patch(s_state_step[0], report) : ESP_OK;
+}
+
+/* @cost O(frames) frame passes; bounded: 30 */
+static void phase_frames(int frames)
+{
+    for (int frame = 0; frame < frames; frame++) {
+        s_phase_ms += 33;
+        host_clock_set_us(1000 * s_phase_ms);
+        lv_timer_handler();
+    }
+}
+
+/* Distinct tags, or identical-code folding merges the two into one symbol. */
+static __attribute__((noinline)) void ph_intro(void) { s_phase_tag = 1; phase_frames(30); }   // namecheck: ok ph_ is the phase prefix callgrind readers match
+static __attribute__((noinline)) void ph_settle(void) { s_phase_tag = 2; phase_frames(30); }   // namecheck: ok ph_ is the phase prefix callgrind readers match
+
+static int run_phases(const char *doc_path, const char *size, int dpi, const char *shape)
+{
+    int w = 0, h = 0;
+    if (sscanf(size, "%dx%d", &w, &h) != 2 || w < 1 || h < 1) {
+        fprintf(stderr, "render_harness: not a geometry: %s\n", size);
+        return 2;
+    }
+#if defined(__SANITIZE_ADDRESS__)
+    (void) dpi; (void) shape;
+    fprintf(stderr, "render_harness: --phases: a sanitiser build measures nothing a board runs\n");
+    return 2;
+#else
+    if (!heap_counted()) { fprintf(stderr, "render_harness: --phases: this build counts no heap\n"); return 2; }
+    int status = 0;
+    char *doc = read_doc(doc_path, &status);
+    if (!doc) return status;
+    display_open(w, h, dpi, shape);
+    lv_display_set_flush_cb(s_disp, flush_counted);
+    lumilang_set_seed(1);
+    host_clock_set_us(0);
+    (void) lumilang_theme_cfg();   /* derived before the build, as a panel's boot does */
+    lumilang_report_t report = { 0 };
+    esp_err_t result = ph_build(doc, &report);
+    size_t heap_after_build = heap_live();
+    if (result == ESP_OK) {
+        ph_draw();
+        uint64_t draw_pixels = s_phase_pixels;
+        ph_intro();
+        result = ph_patch(&report);
+        uint64_t before_patch = s_phase_pixels;
+        ph_settle();
+        cmp_heap_t lumilang;
+        cmp_heap_read_lumilang(&lumilang);
+        printf("@@PHASES {\"ok\":%s,\"nodes\":%d,\"heap_after_build\":%zu,\"heap_peak\":%zu,\"draw_px\":%llu,\"settle_px\":%llu}\n",
+               result == ESP_OK ? "true" : "false", report.nodes, heap_after_build, lumilang.peak,
+               (unsigned long long) draw_pixels, (unsigned long long) (s_phase_pixels - before_patch));
+    } else {
+        printf("@@PHASES {\"ok\":false,\"err\":\"%s\"}\n", esp_err_to_name(result));
+    }
+    free(doc);
+    return result == ESP_OK ? 0 : 3;
+#endif
+}
+
 /* ------------------------------------------------------------------ main -- */
 
 struct cli_args {
     const char *doc, *size, *shape, *display, *assets, *out, *dump, *probe;
+    bool phases;
     int dpi, serve_port, cycle;
     const char *script;   /* --cycle's steps: run_script() */
 };
@@ -1342,6 +1431,7 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
     if (!strcmp(a, "--serve") && i + 1 < argc)   { o->serve_port = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--tick") && i + 1 < argc)    { s_tick_ms = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--state") && i + 1 < argc)   { s_state_json = read_state(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--phases"))                  { o->phases = true; return i; }
     return -1;
 }
 
@@ -1776,6 +1866,7 @@ int main(int argc, char **argv)
     if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape, args.script);
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
     if (args.probe) return run_probe(args.probe, args.size, args.dpi, args.shape);
+    if (args.phases) return run_phases(args.doc, args.size, args.dpi, args.shape);
     return run_cli(args.doc, args.size, args.dpi, args.shape, args.display,
                    args.assets, args.out, args.dump);
 }

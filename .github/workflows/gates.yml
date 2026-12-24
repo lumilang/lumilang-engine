@@ -1,0 +1,134 @@
+# The engine against main (tools/enginegate.py): callgrind Ir and heap per band document on the host (speed), the engine's
+# code and static RAM per chip (size), and one report comment per pull request. Main's figures are cached under a key of
+# the trees they read, so a pull request measures main again only when its base has none. @req CI-64 @req CI-65
+name: gates
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+# A pull request's newer push cancels its older run; main's runs all finish, so every main commit leaves its figures.
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  HOST_JOBS: '4'
+  npm_config_audit: 'false'
+  npm_config_fund: 'false'
+  npm_config_update_notifier: 'false'
+
+jobs:
+  speed:
+    name: speed and RAM against main
+    outputs: {report: "${{ steps.compare.outputs.report }}"}
+    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      # The merge commit's first parent is the main it was built on; the event's base.sha stays where the pull request opened.
+      - name: Main
+        if: github.event_name == 'pull_request'
+        run: echo "BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/tools
+        with:
+          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+      - name: valgrind and the comparison's own test
+        run: |
+          sudo=$([ "$(id -u)" = 0 ] || echo sudo)
+          command -v valgrind > /dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq --no-install-recommends valgrind > /dev/null; }
+          python3 tools/enginegate.py selftest
+      - name: The content keys of head and main
+        id: keys
+        run: |
+          echo "head=$(python3 tools/enginegate.py key)" >> "$GITHUB_OUTPUT"
+          echo "main=$(python3 tools/enginegate.py key --ref "${BASE:-HEAD}")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: cached
+        if: github.event_name == 'pull_request'
+        with:
+          path: ${{ runner.temp }}/main
+          key: enginegate-${{ steps.keys.outputs.main }}
+      - name: Measure head, and main when the cache has no figures for its key
+        env:
+          HIT: ${{ steps.cached.outputs.cache-hit }}
+          SAME: ${{ steps.keys.outputs.head == steps.keys.outputs.main }}
+        run: python3 tools/enginegate.py ci speed
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/main
+          key: enginegate-${{ steps.keys.outputs.head }}
+      - name: Head against main and the caps
+        id: compare
+        run: python3 tools/enginegate.py compare --main "$RUNNER_TEMP/main/figures.json" --head "$RUNNER_TEMP/head/figures.json" ${BASE:+--base "$BASE"}
+
+  size:
+    name: code and static RAM per chip against main
+    outputs: {report: "${{ steps.compare.outputs.report }}"}
+    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang-esp32","esp32"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - name: Main
+        if: github.event_name == 'pull_request'
+        run: echo "BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/host
+      - name: The content keys of head and main
+        id: keys
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          echo "head=$(python3 tools/enginegate.py key --kind size)" >> "$GITHUB_OUTPUT"
+          echo "main=$(python3 tools/enginegate.py key --kind size --ref "${BASE:-HEAD}")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: cached
+        if: github.event_name == 'pull_request'
+        with:
+          path: ${{ runner.temp }}/main
+          key: enginegate-${{ steps.keys.outputs.main }}
+      - name: Compile head, and main when the cache has no figures for its key
+        env:
+          HIT: ${{ steps.cached.outputs.cache-hit }}
+          SAME: ${{ steps.keys.outputs.head == steps.keys.outputs.main }}
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          python3 tools/enginegate.py ci size
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/main
+          key: enginegate-${{ steps.keys.outputs.head }}
+      - name: Head against main and the caps
+        id: compare
+        run: python3 tools/enginegate.py compare --main "$RUNNER_TEMP/main/figures.json" --head "$RUNNER_TEMP/head/figures.json" ${BASE:+--base "$BASE"}
+
+  report:
+    name: the gates' report comment
+    needs: [speed, size]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: *runner
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: One comment, edited in place
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SPEED: ${{ needs.speed.outputs.report }}
+          SIZE: ${{ needs.size.outputs.report }}
+        run: |
+          printf '%s\n' "Engine gates for head ${HEAD_SHA:0:8}, merged onto main (tools/enginegate.py)." > "$RUNNER_TEMP/head.md"
+          printf '%s\n' "${SPEED:-**The speed and RAM gate wrote no report**; read its job.}" > "$RUNNER_TEMP/speed.md"
+          printf '%s\n' "${SIZE:-**The size gate wrote no report**; read its job.}" > "$RUNNER_TEMP/size.md"
+          python3 tools/enginegate.py comment --pr "$PR" --report "$RUNNER_TEMP/head.md" "$RUNNER_TEMP/speed.md" "$RUNNER_TEMP/size.md"

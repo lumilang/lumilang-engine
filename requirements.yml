@@ -55,6 +55,22 @@ requirements:
       The differential ran on the fuzz pool by hand (run 38495204106, 22 classes filed and kept); no scheduled night has run it yet.
     text: requirements/CI-34.md
 
+  - id: CI-64
+    title: An engine pull request slower or heavier than main fails its own CI, row by row and against frozen caps
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [MEA-1]
+    text: requirements/CI-64.md
+
+  - id: CI-65
+    title: An engine pull request that grows the engine's code or static RAM per chip past its cap fails its own CI
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [CI-64]
+    text: requirements/CI-65.md
+
   - id: DES-1
     title: A scene ingredient animates by stepping at 150 ms or slower, and a document that reads `tick` every frame is refused
     status: open
