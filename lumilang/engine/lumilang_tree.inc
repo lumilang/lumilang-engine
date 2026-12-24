@@ -446,7 +446,7 @@ static tree_t *tree_enter_of(const void *record)
     return tree_enter(holder);
 }
 
-static int32_t tree_slop(void) { return mm_milli_px(2000); }   /* SCROLL_LIMIT_MILLI: the drag threshold main sets on LVGL's pointer */
+static __attribute__((noinline)) int32_t tree_slop(void) { return mm_milli_px(2000); }   /* SCROLL_LIMIT_MILLI: the drag threshold main sets on LVGL's pointer */
 
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors; bounded: scaled_role_v walks the six roles */
 static const lv_font_t *tree_font(const tree_node_t *r)

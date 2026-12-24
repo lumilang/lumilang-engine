@@ -101,8 +101,9 @@ Each is one assertion the check makes per control, per board, per condition.
   inside its edge, fires that target's action once and no neighbour's.
 - **T4 Feedback.** On a colour panel the target's pixels change in the first
   frame after the press (TOUCH §6); a 1-bit panel is exempt (UI-101).
-- **T5 Tap versus stroke.** A press that moves under 2 mm taps; past it on a
-  scroller or a drag, no tap fires (TOUCH §23, `test_touch_arbitration.mjs`).
+- **T5 Tap versus stroke.** A press that moves under 2 mm taps; past it no tap
+  fires, on a scroller, a drag or neither (TOUCH §23, `test_touch_arbitration.mjs`,
+  `test_lumilang_press.py`).
 - **T6 Toggle, hold, repeat.** A tap flips a toggle once and it shows its state;
   a hold fires once after its time and never on a tap; a repeat stops at the
   lift.

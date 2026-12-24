@@ -29,6 +29,7 @@ static struct {
     int16_t scroller;          /* the last scroller drawn that the press lands on; -1 none */
     bool claimed;              /* a drag or `touch-action: none` the press lands on claimed its gesture strip back */
     int16_t target, host;      /* the record that owns the press; the drag record the drag part's one gesture runs on; -1 none */
+    bool stroked;              /* the press's finger travelled past a tap */
     bool hears;                /* this press goes to the drag on `host` too */
     lv_point_t shift;          /* a grab pad's win moves the press into the box, until the lift */
     uint32_t refused;          /* what a cap turned away: grab blocks, presses past TREE_CANDIDATES */

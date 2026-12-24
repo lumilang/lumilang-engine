@@ -440,13 +440,55 @@ static void a_tap_comes_at_the_lift(void)
     snprintf(got, sizeof got, "the fill reads %04x with the finger slid off; want %04x", off, down);
     expect("a finger slid off the button leaves it looking pressed", off == down);
     lift();
-    heard_is("and the lift off the button still taps", "button.tap@40");
+    heard_is("and the lift off the button is no tap", "");
     middle_of("tap", &x, &y);
     land("hold");
     finger_to(x + 200, y);   /* across more than down: the list scrolls down only, so no scroll takes it */
     stay(100);
     lift();
-    heard_is("a finger slid across onto another button stays the first one's press", "button.short@120");
+    heard_is("a finger slid across onto another button taps neither", "");
+}
+
+#define TILE \
+    "{\"lumilang\":1,\"id\":\"tile\",\"root\":{\"type\":\"col\",\"align\":\"center center\",\"width\":\"fill\",\"height\":\"fill\",\"children\":[" \
+    "{\"type\":\"box\",\"id\":\"tile\",\"width\":\"80%\",\"height\":\"80%\",\"on\":{\"tap\":\"tile.tap\"}}]}}"
+
+/* The finger lands on the tile, moves by (`across`, `down`) and, with `back`, returns; the lift then reports `want`. */
+static void stroke(const char *what, int32_t across, int32_t down, bool back, const char *want)
+{
+    land("tile");
+    int32_t x = s_finger_x, y = s_finger_y;
+    for (int32_t step = 1; step <= 4; step++) finger_to(x + across * step / 4, y + down * step / 4);
+    if (back) finger_to(x, y);
+    lift();
+    heard_is(what, want);
+}
+
+/* Past 2 mm of travel a stroke is no tap where nothing scrolls, on every glass (TOUCH.md rule 20). @req UI-197 */
+static void a_stroke_on_a_tile_is_no_tap(void)
+{
+    static const struct { const char *shape; int32_t width, height, dpi; } boards[] = {
+        { "round", 466, 466, 329 }, { "rect", 480, 320, 165 }, { "round", 240, 240, 240 }, { "rect", 800, 480, 133 }, { "rect", 1280, 720, 294 },
+    };
+    for (size_t board = 0; board < sizeof boards / sizeof *boards; board++) {
+        char what[120];
+        int32_t slop = (int32_t) (2.0 * boards[board].dpi / 25.4 + 0.5), diagonal = slop * 3 / 4 + 1;
+        rig_boot(boards[board].width, boards[board].height);
+        lumilang_set_dpi(boards[board].dpi);
+        lumilang_set_shape(boards[board].shape);
+        rig_load(TILE, "{}", &report);
+        listen_events(on_press_verb, on_press_value);
+#define ON_BOARD(text) (snprintf(what, sizeof what, "%s %dx%d at %d dpi: " text, boards[board].shape, (int) boards[board].width, (int) boards[board].height, (int) boards[board].dpi), what)
+        stroke(ON_BOARD("a still finger taps"), 0, 0, false, "tile.tap@100");
+        stroke(ON_BOARD("a finger rolling just under 2 mm taps"), slop - 2, 0, false, "tile.tap@100");
+        stroke(ON_BOARD("a finger 2 mm down is no tap"), 0, slop + 1, false, "");
+        stroke(ON_BOARD("a finger 2 mm across is no tap"), -slop - 1, 0, false, "");
+        stroke(ON_BOARD("a finger 2 mm along the diagonal is no tap"), diagonal, diagonal, false, "");
+        stroke(ON_BOARD("a finger back where it landed is no tap"), 0, boards[board].height / 4, true, "");
+        land("tile");
+        sample(false, s_finger_x, s_finger_y + slop + 1);
+        heard_is(ON_BOARD("a stroke whose only move is its lift is no tap"), "");
+    }
 }
 
 /* The list of buttons pulls: a drag down from a button at its top past the slop is the list's, never a press. @req UI-207 */
@@ -595,6 +637,24 @@ static void a_scroll_or_a_drag_takes_a_press_that_moves(void)
     land("b");
     finger_to(s_finger_x + 40, s_finger_y);
     heard_after("a drag under the button takes a press that moves past its slop", "");
+    boot_button(PRESSED_DOC("{\"type\":\"box\",\"width\":300,\"height\":100,\"drag\":{\"slop\":\"6mm\",\"x\":{\"set\":\"v\",\"min\":0,\"max\":100}},"
+                            "\"children\":[" BUTTON("b", "\"tap\":\"b.tap\"", "") "]}"), "{\"v\":0}");
+    land("b");
+    finger_to(s_finger_x + 24, s_finger_y);   /* 4 mm: past 2 mm, under the drag's own 6 mm */
+    lift();
+    heard_is("under a drag that states a longer slop a tap lasts to that slop", "b.tap@40");
+    boot_button(PRESSED_DOC("{\"type\":\"toggle\",\"id\":\"b\",\"on\":{\"change\":\"b.change\"}}"), "{\"on\":0}");
+    land("b");
+    finger_to(s_finger_x + 20, s_finger_y);
+    lift();
+    heard_is("a toggle is flicked: a slide along it turns it", "b.change@40");
+    boot_button(PRESSED_DOC("{\"type\":\"box\",\"height\":60,\"width\":20}," "{\"type\":\"box\",\"id\":\"b\",\"width\":12,\"height\":12,\"on\":{\"tap\":\"b.tap\"}}"), "{}");
+    const lumilang_dump_record_t row = record_of("b");
+    s_heard[0] = '\0';
+    s_landed = rig_now() + 20;
+    finger_to(row.area.x2 + 8, row.area.y2 + 8);
+    lift();
+    heard_is("a still finger in the grab pad beside it taps", "b.tap@20");
 }
 
 static void only_a_button_runs_and_epaper_runs_slower(void)
@@ -619,6 +679,7 @@ static void only_a_button_runs_and_epaper_runs_slower(void)
     lumilang_theme_set(was.direction, was.seed, was.mode, was.display, was.palette);
 }
 
-RUN_ALL(kept, restored_and_cleared, taken_away, given_to_the_scroll, tapped, shapes_drag, held_to_act, a_tap_comes_at_the_lift, a_drag_down_from_a_button_pulls_the_list,
+RUN_ALL(kept, restored_and_cleared, taken_away, given_to_the_scroll, tapped, shapes_drag, held_to_act, a_tap_comes_at_the_lift, a_stroke_on_a_tile_is_no_tap,
+        a_drag_down_from_a_button_pulls_the_list,
         a_hold_ends_the_press, a_held_button_runs, the_talk_key_says_only_that_a_finger_is_there, a_press_taken_away_delivers_nothing,
         a_scroll_or_a_drag_takes_a_press_that_moves, only_a_button_runs_and_epaper_runs_slower)

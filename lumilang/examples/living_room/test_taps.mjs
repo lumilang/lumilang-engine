@@ -103,7 +103,7 @@ for (const id of ["blind_w", "blind_d"]) {
 
 /* A drag that starts on a lamp hanging in front of the door's drag box is the door's: one cover.set from blind_d on the lift, no
  * light.toggle (the lamp's tap is cancelled); a press that moves less than the slop is still the lamp's tap; a lamp with no drag node
- * under it keeps a press that moves, as a tap. */
+ * under it answers a press that moves as far with nothing. */
 {
   const start = { ...START, blind_d: 40 };
   for (const lamp of ["lamp1", "lamp2"]) {
@@ -133,7 +133,7 @@ for (const id of ["blind_w", "blind_d"]) {
   }
   const [x3, y3] = centre("lamp3");
   const away = drag([x3, y3], [x3, y3 + 40], START);
-  check(one(away, "light.toggle", "lamp3"), `a press on lamp3, which has no drag node under it, that moves is still its tap (${JSON.stringify(away)})`);
+  check(!away.length, `a press on lamp3, which has no drag node under it, that moves 40 px reports nothing (${JSON.stringify(away)})`);
 }
 
 /* Two tap areas that overlap: the press goes to the node whose centre is nearest, symmetric about the midpoint, on the boards
