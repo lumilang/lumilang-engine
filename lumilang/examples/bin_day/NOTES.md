@@ -31,6 +31,6 @@ more drawing in the same document.
 
 ## Look at
 
-At 800x480 from two metres: the bin's name in white on black reads first, then the weekday, then the drawing. The
+At 800x480 the bin's name in white on black reads first, then the weekday, then the drawing. The
 evening states (`bin_day.state.json`, `-two`) show the lamp-lit kerb and `Done`; `-morning` the same bins by
 daylight; `-day` the next collection by the fence; `-done` the heading after the tap.
