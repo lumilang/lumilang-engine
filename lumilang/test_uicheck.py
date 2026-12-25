@@ -24,6 +24,7 @@ Runs on a host in milliseconds. No toolchain, no emulator, no board.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -245,7 +246,7 @@ def test_hit_reference(fail):
 
 
 def test_hit_outline(fail):
-    """A polygon target: exact outline plus the pad it states, warned (not failed) under 7 mm, graded on its real area. @req UI-88"""
+    """A polygon target: exact outline plus the pad it states, warned (not failed) under 6 mm, graded on its real area. @req UI-88"""
     errs = _errs
     star = [50, 2, 60, 38, 98, 38, 67, 60, 79, 96, 50, 74, 21, 96, 33, 60, 2, 38, 40, 38]
     u = [0, 0, 25, 0, 25, 50, 75, 50, 75, 0, 100, 0, 100, 100, 0, 100]
@@ -358,6 +359,8 @@ def test_hit_model(fail):
 def test_geometry(fail):
     """The millimetre conversion is lumilang.c's, not an approximation of it."""
     p = uicheck.Panel({"w": 320, "h": 240, "dpi": 167})
+    if p.px(6.0) != 40:
+        fail(f"the 6 mm floor at 167 dpi is 40 px in lumilang.c and {p.px(6.0)} here")
     if p.px(7.0) != 46:
         fail(f"7 mm at 167 dpi is 46 px in lumilang.c and {p.px(7.0)} here; a "
              f"checker that rounds differently grades against a floor the "
@@ -374,7 +377,7 @@ def test_clipping(fail):
     """A rect is what survives its ancestors, not what lv_obj_get_coords says."""
     s = load("clipped.json")
     w = next(x for x in s.widgets if x.name == "btn_in_list")
-    if w.visible_rect(s.panel) != (10, 120, 120, 40):
+    if w.visible_rect(s.panel) != (10, 125, 120, 35):
         fail(f"a child of a container that ran out of room is clipped to it; "
              f"got {w.visible_rect(s.panel)}, and trusting the dumped rect is "
              f"how a button two thirds off the panel passes a size check")
@@ -485,8 +488,54 @@ def test_exemptions(fail):
              "that disappears from the output is an exemption nobody reviews")
 
 
+def test_clear_square(fail):
+    """TOUCH.md rule 1: a target from 6 to 7 mm keeps a 7 mm square, centred on it, clear of other targets' hit areas. @req UI-2"""
+    def room(*widgets):
+        return [f for f in uicheck.check_clear_square(_shaped(list(widgets))) if f.level == "error"]
+    # 167 dpi: 6.5 mm is 43 px, the 7 mm square 46 px, 0.2 mm 1 px, 0.5 mm 3 px
+    if room(_target("a", 20, 20, 43, 43)):
+        fail("a 6.5 mm target alone keeps its square")
+    near = room(_target("a", 20, 20, 43, 60), _target("b", 64, 20, 60, 60))
+    if [f.where for f in near] != ["a"] or "b reaches 0.08 mm (1 px) into the 7 mm square (46 px)" not in near[0].message:
+        fail(f"a 6.5 mm target 0.2 mm from its neighbour: {[(f.where, f.message) for f in near]}")
+    if room(_target("l", 20, 20, 60, 60), _target("a", 83, 20, 43, 60), _target("r", 129, 20, 60, 60)):
+        fail("a 6.5 mm target with 0.5 mm clear on each side keeps its square")
+    if room(_target("a", 20, 20, 46, 46), _target("b", 66, 20, 46, 46)):
+        fail("two 7 mm targets touching need no square")
+    if uicheck.check_clear_square(_shaped([_target("a", 20, 20, 39, 60), _target("b", 60, 20, 60, 60)])):
+        fail("a target under the floor is rule 1's size finding, not the square's")
+    listed = {"name": "list", "type": "obj", "depth": 1, "x": 20, "y": 20, "w": 200, "h": 80, "scroll": "y"}
+    if room(listed, _target("above", 20, 20, 200, 60, depth=2), _target("row", 20, 82, 200, 43, depth=2)):
+        fail("a row the fold cuts keeps the square round its whole box")
+    if room(listed, _target("row", 20, 75, 200, 43, depth=2), _target("save", 20, 115, 200, 60)):
+        fail("a row the fold cuts is judged inside its viewport, not against a button below the list")
+    if room(listed, _target("row", 20, 57, 200, 43, depth=2), _target("save", 20, 101, 200, 60)):
+        fail("a row at its viewport's edge reaches no further than the viewport")
+    if not room(listed, _target("above", 20, 20, 200, 36, depth=2), _target("row", 20, 57, 200, 43, depth=2)):
+        fail("two rows of one list are still held to the square")
+    track = _target("track", 20, 20, 250, 60, drag=True)
+    if room(track, _target("key", 100, 28, 43, 43)):
+        fail("a key over a drag track shares its pixels on purpose")
+    ring = _target("ring", 20, 20, 43, 43, outline=[0, 0, 43, 0, 43, 43, 0, 43], pad=0)
+    if [f.level for f in uicheck.check_clear_square(_shaped([ring, _target("b", 64, 20, 60, 60)]))] != ["advice"]:
+        fail("a polygon's square is advice, as its size is")
+    excused = uicheck.check_clear_square(_shaped([_target("a", 20, 20, 43, 60, note="a keypad on a 1.28 inch face"), _target("b", 64, 20, 60, 60)]))
+    if [f.level for f in excused] != ["advice"]:
+        fail(f"a note turns the square's error into advice: {[(f.level, f.message) for f in excused]}")
+    if ("TOUCH-1/room", "a") not in _errs(_shaped([_target("a", 20, 20, 43, 60), _target("b", 64, 20, 60, 60)])):
+        fail("uicheck.run() reports the square")
+
+
+def test_engine_floor(fail):
+    """The engine grows a grab area to touch.json's floor: lumilang_zone_math.h's ZONE_FLOOR_MILLI_MM is min_target_mm. @req UI-64"""
+    header = (Path(__file__).absolute().parent / "engine" / "lumilang_zone_math.h").read_text()
+    found = re.search(r"#define ZONE_FLOOR_MILLI_MM (\d+)", header)
+    if not found or int(found.group(1)) != round(float(uicheck.TOUCH["min_target_mm"]) * 1000):
+        fail(f"ZONE_FLOOR_MILLI_MM ({found and found.group(1)}) is not touch.json's min_target_mm ({uicheck.TOUCH['min_target_mm']} mm)")
+
+
 def test_touch_numbers(fail):
-    """The 7 mm, the 2 mm and the rounding slack are lumilang-tools' touch.json, the file lumilangcheck reads: changing it changes this checker. @req UI-2"""
+    """The 6 mm floor, the 7 mm square, the 2 mm and the rounding slack are lumilang-tools' touch.json, the file lumilangcheck reads: changing it changes this checker. @req UI-2"""
     nine = _shaped([_target("nine", 20, 20, 59, 59)])         # 9 mm at 167 dpi
     apart = _shaped([_target("left", 20, 20, 59, 59), _target("right", 99, 20, 59, 59)])   # 3 mm between them
     def seen(screen, rule):
@@ -1113,7 +1162,7 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_hit_shapes, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_rule, test_touch_numbers, test_swipe_claims,
+              test_exemptions, test_exit_rule, test_touch_numbers, test_clear_square, test_engine_floor, test_swipe_claims,
               test_scrolling,
               test_scroll_state,
               test_millimetres_agree, test_derived_documents,

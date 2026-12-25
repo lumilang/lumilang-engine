@@ -197,7 +197,7 @@ static void tree_dump_shape(const tree_node_t *r, lumilang_dump_record_t *row)
 
 /* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
  * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
- * over the 7 mm floor a press uses. */
+ * over the 6 mm floor a press uses. */
 /* @cost O(lines) per record; as tree_dump_shape */
 static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
@@ -208,7 +208,7 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     lumiv_t on = P(&c, node, LUMIK_ON), tap = lumiv_get(on, LUMIK_TAP), hold = lumiv_get(on, LUMIK_HOLD);
     if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
         row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
-    row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(7000)) : -1;
+    row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(ZONE_FLOOR_MILLI_MM)) : -1;
     tree_dump_shape(r, row);
 }
 

@@ -13,8 +13,9 @@ settled (1000 ms) and mid-motion (250 ms). A node may not be `clip`, `off`
 `glyph_gap`, nor draw through a layer past lumilangcheck's `layer_bytes`
 (#1173); every render finishes within 30 s (a hang is a finding); and on
 every board, the rounds included (look.md 11), each tap target - an emit, a
-set, a nav or a drag - is the finger's for 7 mm (TOUCH.md 1): lumilang grows a
-smaller one's grab to 7 mm, so a grown grab may not share another target's.
+set, a nav or a drag - is the finger's for the 6 mm floor (TOUCH.md 1): lumilang grows a
+smaller one's grab to it, so a grown grab may not share another target's,
+and one under 7 mm keeps its centred 7 mm square clear of every other grab.
 A layer and a grab control prove each judgement can see what it judges.
 Prints the counts per board and judgement, and every finding with --list.
 @req UI-65 @req UI-66
@@ -41,7 +42,9 @@ BOARDS = (("320x240", 167, "rect"), ("480x320", 165, "rect"), ("800x480", 133, "
           ("240x240", 188, "round"), ("466x466", 461, "round"))
 JUDGEMENTS = ("clip", "off", "starved", "glyph_gap")
 TICKS = (1000, 250)
-GRAB_MM = 7.0
+TOUCH = json.loads((ROOT / "lumilang-tools/packages/lumilangcheck/touch.json").read_text())
+GRAB_MM = float(TOUCH["min_target_mm"])   # the engine's ZONE_FLOOR_MILLI_MM
+CLEAR_SQUARES = float(TOUCH["clear_square_mm"]) / GRAB_MM   # the clear square's side in floors
 # lumilangcheck's motion.json: the most a look's layer may take of the 96 KB pool beside a page's widgets
 LAYER_BYTES = json.loads((ROOT / "lumilang-tools/packages/lumilangcheck/motion.json").read_text())["while"]["budget"]["colour"]["layer_bytes"]
 RENDER_S = 30   # one render's limit: a render past it is a finding (a hang), not a stalled run
@@ -107,8 +110,13 @@ def overlaps(a, b):
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
+def holds(outer, inner):
+    return outer["x"] <= inner["x"] and outer["y"] <= inner["y"] and outer["x"] + outer["w"] >= inner["x"] + inner["w"] and outer["y"] + outer["h"] >= inner["y"] + inner["h"]
+
+
 def grab_findings(nodes, floor):
-    """A target under 7 mm is grown to it (zone.pad), but only a grab no other target's grab shares is the finger's."""
+    """A target under the floor is grown to it (zone.pad), but only a grab no other target's grab shares is the finger's;
+    from the floor to the clear square, no other grab reaches into the square centred on it."""
     targets = [n for n in nodes if tappable(n) and n.get("grab")]
     found = []
     for n in targets:
@@ -119,6 +127,12 @@ def grab_findings(nodes, floor):
             shared = [m["name"] for m in targets if m is not n and overlaps(g, m["grab"])]
             if shared:
                 found.append((n["name"], "grab", f"{min(n['w'], n['h'])} px grown to {floor:.0f} px into {shared[0]}'s"))
+        elif min(n["w"], n["h"]) < floor * CLEAR_SQUARES - 0.5:
+            side = floor * CLEAR_SQUARES - 0.1   # less a rounding's worth
+            square = (n["x"] + (n["w"] - side) / 2, n["y"] + (n["h"] - side) / 2, side, side)
+            near = [m["name"] for m in targets if m is not n and not holds(m, n) and not holds(n, m) and overlaps(square, m["grab"])]
+            if near:
+                found.append((n["name"], "grab", f"{min(n['w'], n['h'])} px, and {near[0]}'s grab reaches into its {floor * CLEAR_SQUARES:.0f} px square"))
     return found
 
 
@@ -137,7 +151,7 @@ def judge(nodes, board):
 def controls_seen(exe, tmp):
     """The controls: an 18 mm box held scaled reads a layer past the budget (a whole tile's no longer does: the pool
     guard draws it untransformed, #1174), and 3 mm targets packed in a row
-    - each grown to 7 mm into its neighbours' - a shared grab."""
+    - each grown to 6 mm into its neighbours' - a shared grab."""
     tiny = lambda i: {"type": "box", "id": f"tiny{i}", "width": "3mm", "height": "3mm", "on": {"tap": {"set": {"x": i}}},
                       "style": {"background-color": "surface-2"}}
     doc = tmp / "control.lumi.json"
@@ -146,7 +160,9 @@ def controls_seen(exe, tmp):
          "while": [{"state": calc("1"), "scale": 96}]},
         {"type": "row", "gap": 0, "children": [tiny(i) for i in range(4)]}]}}))
     found = [f[:2] for f in judge(dump(exe, doc, BOARDS[0], {"x": 0}, 1000, tmp), BOARDS[0])]
-    return {"layer": ("big", "layer") in found, "grab": ("tiny1", "grab") in found}
+    keys = [{"name": name, "clickable": True, "x": left, "y": 0, "w": 43, "h": 60, "grab": [left, 0, 43, 60]} for name, left in (("a", 0), ("b", 44), ("c", 100))]
+    crowded = [name for name, _, _ in grab_findings(keys, GRAB_MM * 167 / 25.4)]   # 6.5 mm keys at 167 dpi, 1 px and 13 px apart
+    return {"layer": ("big", "layer") in found, "grab": ("tiny1", "grab") in found, "square": crowded == ["a", "b"]}
 
 
 def page_jobs(exe, tmp, name, doc, state, board):

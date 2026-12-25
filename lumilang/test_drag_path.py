@@ -142,8 +142,8 @@ def grabbed(pad, above):
 
 
 def tapped(pad, aside):
-    """The verbs a tap `aside` px left of a 6 mm button reported, its grab area grown by `pad` (none: the default)."""
-    small = {"type": "button", "id": "small", "text": "x", "width": "6mm", "height": "6mm", "on": {"tap": {"emit": "small.tap"}}}
+    """The verbs a tap `aside` px left of a 5 mm button reported, its grab area grown by `pad` (none: the default)."""
+    small = {"type": "button", "id": "small", "text": "x", "width": "5mm", "height": "5mm", "on": {"tap": {"emit": "small.tap"}}}
     if pad:
         small["zone"] = {"pad": pad}
     page = {"lumilang": 1, "id": "zones", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "10mm", "children": [small]}}

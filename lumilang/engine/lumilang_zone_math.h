@@ -3,6 +3,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* TOUCH.md rule 1's floor in thousandths of a mm, a grab area's default size; test_uicheck.py holds it to touch.json's min_target_mm. */
+#define ZONE_FLOOR_MILLI_MM 6000
+
 /* The pad that grows a w x h box's shorter side to `floor`, all three px. */
 static inline int32_t zone_pad_auto(int32_t w, int32_t h, int32_t floor)
 {

@@ -186,7 +186,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.
-- `lumilang_zone_math.h` — a grab area's geometry and the 7 mm grab floor, LVGL-free; not which record a press lands on (`lumilang_tree_input_zone.inc`) or a drag's value.
+- `lumilang_zone_math.h` — a grab area's geometry and the 6 mm grab floor, LVGL-free; not which record a press lands on (`lumilang_tree_input_zone.inc`) or a drag's value.
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_math.h` — the sine table and trig, a drag's roots, log2 and exp2 in Q16 fixed point, a document's decimal as a double, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.

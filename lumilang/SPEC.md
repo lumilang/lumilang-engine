@@ -135,7 +135,7 @@ The rules, each explained below:
 **Millimetres for anything a finger meets or an eye measures.** 44 px is
 6.7 mm on the 2.4" board and 2.4 mm on the 1.43" round panel (`TOUCH.md`
 rule 1). `"Nmm"` is converted with the panel's declared density and rounded
-*up* (a 7 mm floor rounded down is 6.9 mm), by one function in `lumilang.c` and
+*up* (a 7 mm square rounded down is 6.9 mm), by one function in `lumilang.c` and
 one in `uicheck.py`, held equal by a test; `border-radius` and `border-width`
 take it too. Pixels are for genuine pixels: a 1 px rule, a 10 px bar.
 
@@ -203,7 +203,7 @@ calculator; `columns` states it, with no width, height, millimetre or `when`.
   write `fill`; `lumilangcheck` warns. On a round panel the inscribed-square
   inset belongs on the grid or an ancestor, as for a row (`TOUCH.md` rule 13).
 - **At most 12 columns** (a thirteenth on the widest target panel is 4.6 mm
-  before any gap against a 7 mm floor) and **at most 16 rows** (sixteen on
+  before any gap against a 6 mm floor) and **at most 16 rows** (sixteen on
   the shortest panel are 11 px against a 46 px target), in `lumilang.c` and
   `lumilangcheck.js`, from `TOUCH.md` rule 1. The checker refuses past either; a
   renderer meeting one falls back to the flow and says so in the report and
@@ -310,7 +310,7 @@ length, a bound number its `reserve`.
   the main axis of a child that grows it is refused** the same way, since the
   share leaves no room: put it on a neighbour. Across the flow it is kept.
 - A margin takes no press and the touch-gap check counts it as room between
-  targets; a target under 7 mm still has its 7 mm grab area, which may reach
+  targets; a target under 6 mm still has its 6 mm grab area, which may reach
   into it (`TOUCH.md`). It does not turn with the axes (`when` patches it),
   and a list measures its items with it (§6). A class or `style` may carry it.
 - **`spacer` is a `box` that defaults to growing.** With no size along its
@@ -491,7 +491,7 @@ announce (`display.classes`, `DEV-25`), so the server knows which patches apply:
 | Class | When |
 |---|---|
 | `round` | The panel is not rectangular |
-| `compact` | The short side is under 42 mm — fewer than six 7 mm targets |
+| `compact` | The short side is under 42 mm — fewer than six 7 mm squares |
 | `regular` | The short side is 42–100 mm |
 | `wide` | The long side is over 100 mm |
 | `portrait`, `landscape` | Orientation |
@@ -1629,7 +1629,7 @@ and 0 turns a length off:
 | `mode` | `absolute` |
 | `slop` | `2mm` |
 | axis handoff | on for a drag with one linear part; off for `x`+`y` and polar |
-| `zone.pad` | enough to make the box's shorter side 7 mm (`TOUCH.md`), else 0 |
+| `zone.pad` | enough to make the box's shorter side 6 mm (`TOUCH.md`), else 0 |
 | `zone.ring.inner` | max(`3mm`, 25% of the outer radius) |
 | `zone.ring.outer` | the box's edge |
 | `travel` | the node's own length |
@@ -2123,7 +2123,7 @@ document's, so a held key cannot flood the server.
 A node with `on.tap` or `on.hold` takes a press a finger's width round it
 (`UI-64`): `"zone": {"pad": "2mm"}` grows its grab area that far beyond the
 drawn box on every side, past its parent's box too; by default a node drawn
-under 7 mm grows to 7 mm (`TOUCH.md`), and `pad: 0` keeps it to its box. It
+under 6 mm grows to 6 mm (`TOUCH.md`), and `pad: 0` keeps it to its box. It
 is hit test only: nothing moves or draws differently. A press on a node's
 drawn box (or hit shape, §7) is that node's; one in grab areas only goes to the node whose
 centre is nearest, so a keypad's gap between rows belongs to the key the
@@ -2267,7 +2267,7 @@ up, and `lumilangcheck` refuses one with the instruction to:
   the shape is the whole grab area, so a thin one is drawn larger, not padded.
   Not a `when` patch's to carry.
 - **Size** is the widest disc the area holds, measured on the glass against the
-  7 mm floor (`TOUCH.md` rule 1): a rectangle's short side, a circle's
+  6 mm floor (`TOUCH.md` rule 1; under 7 mm it keeps a 7 mm square clear of other targets): a rectangle's short side, a circle's
   diameter. A star's thin arm adds nothing, its body counts. Overlap
   (`TOUCH.md` rule 2) is shared area and the gap (rule 3) the distance between
   shapes, not between boxes.
@@ -2294,8 +2294,8 @@ the window polygon the `on` or `drag`, not a box over it.
 - **No default pad.** `zone: {"pad": "1.5mm"}` (`drag.zone.pad` on a drag) inflates the
   outline: a point inside it, or within the pad of an edge, takes the press, past the
   polygon's box and its parent's too. `pad: 0`, or no `zone`, is the exact outline. A box or
-  button keeps its 7 mm default; a polygon does not, because its drawn size says nothing about
-  its box. `uicheck` warns when the widest disc the area (pad included) holds is under 7 mm,
+  button keeps its 6 mm default; a polygon does not, because its drawn size says nothing about
+  its box. `uicheck` warns when the widest disc the area (pad included) holds is under 6 mm,
   and names `zone.pad`.
 - **Overlap.** A press on a polygon's own outline is its own, even inside another target's
   pad. A press in the pads of two targets goes to the one whose box centre is nearer, as for

@@ -7,7 +7,7 @@
 
 /* ------------------------------------------------------------- entry ------ */
 
-/* A size class is a physical size in units of TOUCH.md rule 1's 7 mm floor (UI-5 `need`); a panel told no density gets lumilang.h's default. @req UI-5 @req UI-7 */
+/* A size class is a physical size in units of TOUCH.md rule 1's 7 mm square (UI-5 `need`); a panel told no density gets lumilang.h's default. @req UI-5 @req UI-7 */
 #define CLASS_COMPACT_TENTH_MILLIMETRES  420
 #define CLASS_WIDE_TENTH_MILLIMETRES    1000
 
