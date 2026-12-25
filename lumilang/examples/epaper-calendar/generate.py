@@ -85,7 +85,7 @@ def grid(sheet):
     sheet.shapes.append({"type": "repeat", "count": 42, "binding": {"day": {"$": "days"}, "waste": {"$": "wastes"}}, "children": cells})
     sheet.labels.append({"type": "repeat", "count": 42, "binding": {"name": {"$": "names"}}, "children": [
         {"type": "label", "text": "{name}", "width": 30, "class": "body",
-         "at": [f"{{({GX}+(i%7)*{CW}+19)*100/{W}}}", f"{{({GY}+floor(i/7)*row+14)*100/{H}}}"]}]})
+         "at": [f"{{({GX}+(i%7)*{CW}+23)*100/{W}}}", f"{{({GY}+floor(i/7)*row+18)*100/{H}}}"]}]})
 
 
 def document():
