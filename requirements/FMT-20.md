@@ -18,7 +18,7 @@ generators). No llms-style dump exists yet; one is built from this corpus.
 - no example is shrunk or deleted to pass (DEC-78); a budget breach stays recorded (#2998)
 - `practicecheck.py selftest` plants each defect and sees it caught
 - lumilang-mcp's guide examples pass the same rules in its CI
-- clipping, overflow and targets under 7 mm after layout are graded by uicheck over every example (#3000)
+- clipping, overflow and targets under 6 mm after layout are graded by uicheck over every example (#3000)
 
 ## note
 

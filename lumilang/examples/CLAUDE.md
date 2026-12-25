@@ -73,7 +73,7 @@ They, and `plugin/plugins/`'s, are how LumiLang looks to a model, so they follow
   (`shrink`); a raise is a hand edit whose PR names the issue and reason, approved by the lumilang owner.
 - A reviewer judges from the committed renders: one focal point, one accent, at most three font
   roles, hex only for art (MCP guide topic `design`).
-- Not yet checked: clipping, overflow and targets under 7 mm after layout (#3000).
+- Not yet checked: clipping, overflow and targets under 6 mm after layout (#3000).
 
 ## A PR that changes what a screen shows
 

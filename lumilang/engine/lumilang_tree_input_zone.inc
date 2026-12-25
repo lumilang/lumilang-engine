@@ -155,7 +155,7 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static int32_t tree_knob_reach(const tree_node_t *r) { return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) : 0; }   /* a slider's knob stands out of its bar */
 
-/* A target's pad in px: none around a shape, the stated one, else enough to grow its shorter side to 7 mm. */
+/* A target's pad in px: none around a shape, the stated one, else enough to grow its shorter side to the 6 mm floor. */
 static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
 {
     const tree_grab_t *grab = tree_grab(r);
@@ -278,7 +278,7 @@ static const tree_candidate_t *tree_pick(lv_point_t p, bool exact, int drag, con
 /* @cost O(nodes x (depth + pieces x vertices)) per press; as tree_consider over the records near point */
 static void tree_gather(lv_point_t point)
 {
-    int32_t floor = mm_milli_px(7000), reach = tree_press_reach(floor);
+    int32_t floor = mm_milli_px(ZONE_FLOOR_MILLI_MM), reach = tree_press_reach(floor);
     s_tree_input.n_candidates = 0;
     s_tree_input.full = s_tree_input.claimed = false;
     s_tree_input.top = s_tree_input.scroller = -1;

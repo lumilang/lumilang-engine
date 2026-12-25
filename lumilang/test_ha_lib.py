@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # @req UI-65
-"""The HA library's round-face rule, over every component: keys at the 7 mm floor, fewer of them.
+"""The HA library's round-face rule, over every component: keys at 7 mm, fewer of them.
 
     python3 lumilang/test_ha_lib.py
 
-TOUCH.md 1's floor is 7 mm on every panel, a 1.28" or 1.43" round face
-included, so a round face shows fewer keys rather than smaller ones:
+TOUCH.md 1's floor is 6 mm on every panel, and a target under 7 mm needs a clear 7 mm
+square that 1 mm between keys does not give, so the library's keys stay 7 mm and a round
+face shows fewer keys rather than smaller ones:
 
 - the `key` and `seg` classes are never under 7 mm, round or not, and a row of keys keeps
   at least 1 mm between them on a round face;
@@ -65,7 +66,7 @@ def hidden_on_round(n):
 
 
 def check_key_class(lib):
-    """A key and a segment are tap targets: neither under TOUCH.md's 7 mm, on any class, round included."""
+    """A key and a segment are tap targets: neither under 7 mm, TOUCH.md's clear square, on any class, round included."""
     for name, axes in (("key", ("width", "height")), ("seg", ("height",))):
         cls = lib["classes"][name]
         sizes = [cls.get(a) for a in axes]
@@ -73,7 +74,7 @@ def check_key_class(lib):
             sizes += [patch.get(a) for a in axes]
         small = [s for s in sizes if s is not None and (mm(s) or 0) < 7]
         if small:
-            fail(f"the {name} class is under TOUCH.md's 7 mm floor somewhere: {small}")
+            fail(f"the {name} class is under TOUCH.md's 7 mm square somewhere: {small}")
 
 
 def round_of(n, key, default=None):

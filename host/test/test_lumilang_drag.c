@@ -298,8 +298,8 @@ static void slop(void)
     near(drag_slop(13, 2, 12, DRAG_Y), DRAG_YIELD, "and across a vertical one's");
     near(drag_slop(2, 13, 12, -1), DRAG_TAKE, "a 2-D or polar drag takes any direction");
     near(drag_slop(0, 0, 0, DRAG_X), DRAG_TAKE, "slop 0: the first move drags");
-    near(zone_pad_auto(300, 18, 42), 12, "a 3 mm track's grab area grows 2 mm each side, to 7 mm");
-    near(zone_pad_auto(300, 42, 42), 0, "a 7 mm one needs no pad");
+    near(zone_pad_auto(300, 18, 36), 9, "a 3 mm track's grab area grows 1.5 mm each side, to 6 mm");
+    near(zone_pad_auto(300, 36, 36), 0, "a 6 mm one needs no pad");
 }
 
 /* The key padded 9 px whose grab area holds (x, y) with the nearest centre, as zone_walk() picks; -1 none. */
