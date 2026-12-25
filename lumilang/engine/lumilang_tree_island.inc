@@ -232,22 +232,6 @@ static void tree_settle(ctx_t *c)
 
 /* ------------------------------------------------------------------------------------------- the screen's tree -- */
 
-/* @lv-obj-del FJ1 tree_root_hook: lv_obj_remove_flag -> tree_screen_drop */
-/* @lv-obj-del SW1 tree_root_hook,tree_unhook: lv_obj_remove_flag lv_obj_add_event_cb lv_obj_remove_event_cb_with_user_data -> tree_screen_drop */
-/* The screen's tree let go of by the entry part, which LVGL's DELETE told before: its looks kept for the build that
- * replaces it (tlook_carry_going), the glass owed to what comes next. A layer's tree stays (UI-162). */
-/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tlook_carry_going and tree_drop */
-static void tree_screen_drop(void)
-{
-    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
-        next = tree->next;
-        if (tree->dead || tree->layered) continue;
-        tlook_carry_going(tree);
-        tree_drop(tree);
-        surface_dirty_glass();
-    }
-}
-
 /* A screen's tree just built takes the refresh and the whole glass is drawn again; a layer's is drawn by layers_draw(). */
 /* @cost O(trees x areas) per build; as tree_refr_take */
 static void tree_screen_take(tree_t *tree)

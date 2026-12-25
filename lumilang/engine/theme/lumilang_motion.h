@@ -43,8 +43,4 @@ uint32_t lumilang_motion_ease_cap_ms(void);
 /* One stagger step per sibling; 0 on a class that does not animate. */
 uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t index);
 
-bool lumilang_motion_role_from(const char *s, lumilang_motion_role_t *out);
-const char *lumilang_curve_name(lumilang_curve_t curve);
 bool lumilang_curve_from(const char *s, lumilang_curve_t *out);
-/* Here, not lumilang_theme.c's, so this file links alone. */
-bool lumilang_motion_display_from(const char *s, lumilang_display_t *out);

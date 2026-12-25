@@ -139,12 +139,9 @@ LUMIM_FN uint32_t turn_remainder(uint32_t high, uint32_t low)
 
 /* round(fmod(degrees, 360) x 4096), halves away from zero, in -FX_TURN..FX_TURN, exactly, from the double's bits in 32-bit words (a float's degrees
  * are a double's); NaN and the infinities read 0. @cost O(shift / 11) per call; shift <= 88, a float's 2^128 degrees: bounded */
-LUMIM_CALL int32_t fixed_turn_steps_double(double degrees)
+LUMIM_CALL int32_t fixed_turn_steps_words(uint32_t high, uint32_t low)
 {
-    _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the double's high word is its second");
-    uint32_t words[2];
-    memcpy(words, &degrees, sizeof words);
-    uint32_t low = words[0], high = words[1], magnitude = 0;
+    uint32_t magnitude = 0;
     int exponent = (int) (high >> 20 & 0x7FFu);
     if (exponent == 0x7FF) return 0;
     bool negative = high >> 31;
@@ -161,6 +158,15 @@ LUMIM_CALL int32_t fixed_turn_steps_double(double degrees)
         magnitude = turn_remainder(whole_high, whole_low) + half;
     }
     return negative ? -(int32_t) magnitude : (int32_t) magnitude;
+}
+
+/* fixed_turn_steps_words() of a double. */
+static inline int32_t fixed_turn_steps_double(double degrees)
+{
+    _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the double's high word is its second");
+    uint32_t words[2];
+    memcpy(words, &degrees, sizeof words);
+    return fixed_turn_steps_words(words[1], words[0]);
 }
 
 /* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, and from there the

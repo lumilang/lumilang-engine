@@ -1695,6 +1695,11 @@ uint16_t luminode_next(const luminode_doc_t *d, uint16_t h)
     return member_after(luminode_at(d, h), h);
 }
 
+const char *luminode_program(const luminode_doc_t *doc, uint16_t handle)
+{
+    return luminode_type(doc, handle) == LUMIN_PROGRAM ? luminode_pool_at(doc, luminode_at(doc, handle)->pl) : NULL;
+}
+
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h)
 {
     unsigned k = 0;

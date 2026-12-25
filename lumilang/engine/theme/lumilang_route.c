@@ -355,7 +355,6 @@ void lumilang_route(const lumilang_rect_t *anchors, int n_anchors,
 }
 
 static const char *const SIDE_NAMES[] = {"n", "e", "s", "w"};
-static const char *const SHAPE_NAMES[] = {"curve", "ortho", "straight"};
 
 bool lumilang_side_from(const char *s, lumilang_side_t *out)
 {
@@ -369,9 +368,3 @@ const char *lumilang_side_name(lumilang_side_t s)
     return (unsigned) s < 4 ? SIDE_NAMES[s] : "?";
 }
 
-bool lumilang_route_shape_from(const char *s, lumilang_route_shape_t *out)
-{
-    int index = LUMILANG_NAME_INDEX(SHAPE_NAMES, s);
-    if (index >= 0) *out = (lumilang_route_shape_t) index;
-    return index >= 0;
-}

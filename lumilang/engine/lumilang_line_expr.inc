@@ -153,16 +153,18 @@ static __attribute__((noinline)) void point_names_read_outermost(const value_cod
     s_xr = NULL;
 }
 
-/* One coordinate of point `index` of `total` at a build: `expression` over its names, read now. */
+enum { POINT_BOX_NOT = 0, POINT_BOX_READ = 1, POINT_BOX_FIND = 2 };   /* whether a point reads its box: known either way, or found by line_point_evaluate() */
+/* One coordinate of point `index` of `total` at a build: `expression` over its names, read now. `boxed` (POINT_BOX_*): it
+ * reads its box (line_pt_expr_names() & PT_NAMES_BOX), so a build before the first layout leaves it at 0. */
 /* @cost O(xnames + program) per point; as point_names_read and value_run_named */
-static float line_point_evaluate(const value_code_t *expression, int32_t index, int32_t total, const pt_expr_lookup_ctx_t *context)
+static __attribute__((noinline)) float line_point_evaluate(const value_code_t *expression, int32_t index, int32_t total, const pt_expr_lookup_ctx_t *context,
+                                 unsigned boxed, pt_names_t *memo)
 {
-    pt_names_t memo;
     float named[VALUE_KEYS];
-    memo.n = 0;
-    if (!expression->size || (s_points_unsized && (line_pt_expr_names(expression) & PT_NAMES_BOX))) return 0.0f;
-    if (s_xr) point_names_read(expression, context, &memo, named);
-    else point_names_read_outermost(expression, context, &memo, named);
+    if (!expression->size) return 0.0f;
+    if (s_points_unsized && (boxed == POINT_BOX_FIND ? line_pt_expr_names(expression) & PT_NAMES_BOX : boxed)) return 0.0f;
+    if (s_xr) point_names_read(expression, context, memo, named);
+    else point_names_read_outermost(expression, context, memo, named);
     return value_run_named(expression, index, total, context->tick, named);
 }
 

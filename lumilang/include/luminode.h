@@ -366,9 +366,9 @@ static inline bool luminode_is_value(const luminode_doc_t *d, uint16_t h)
 static inline unsigned luminode_flags(const luminode_doc_t *d, uint16_t h)
 { unsigned m = luminode_meta(d, h);
   return m & ((m & LUMINODE_TYPE_MASK) == LUMIN_STRING ? LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC : LUMINODE_F_KEY_ESC); }
-/* A value program's text, NUL-terminated; NULL for any other node, so no string reader draws the braces. */
-static inline const char *luminode_program(const luminode_doc_t *doc, uint16_t handle)
-{ return luminode_type(doc, handle) == LUMIN_PROGRAM ? luminode_pool_at(doc, luminode_at(doc, handle)->pl) : NULL; }
+/* A value program's text, NUL-terminated; NULL for any other node, so no string reader draws the braces. Out of line: inlined,
+ * each unit that reads documents kept a copy. */
+const char *luminode_program(const luminode_doc_t *doc, uint16_t handle);
 /* An LUMIN_INT, or a value luminode_is_value() says is held in the node. */
 int32_t luminode_int(const luminode_doc_t *d, uint16_t h);
 

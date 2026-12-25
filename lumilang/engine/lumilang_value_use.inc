@@ -171,7 +171,7 @@ static __attribute__((noinline)) void class_put(ctx_t *c, lumiv_t st, const char
     else c->cls[c->n_cls++] = (class_ref_t) { st.h, st.s };
 }
 
-/* The classes class_picks() found, 0 for none, in class_walk()'s order: the resolution that follows takes them in turn
+/* The classes class_picks_of() found, 0 for none, in class_walk()'s order: the resolution that follows takes them in turn
  * and reads what is past the room itself. Empty between a shape's picks; one engine thread, as the trace's s_tr_g. */
 static struct { class_ref_t picked[LUMILANG_NODE_CLASSES]; uint8_t count, next; } s_class_picked;
 
@@ -183,33 +183,28 @@ static lumiv_t value_class(const ctx_t *c, lumiv_t v, ctx_t *into)
     char line[48];
     const char *nm = value_name(c, v, line, sizeof line);
     if (!nm) return lumiv_none();
-    lumiv_t own = class_by_name(c, v, nm, (unsigned) strlen(nm));
+    unsigned length = (unsigned) strlen(nm);
+    lumiv_t own = class_by_name(c, v, nm, length);
     if (!lumiv_ok(own)) s_class_picked.next = LUMILANG_NODE_CLASSES;   /* none is taken: the resolution says it is missing */
-    if (into) class_put(into, own, nm, (unsigned) strlen(nm));
+    if (into) class_put(into, own, nm, length);
     return own;
 }
 
-/* Each class name a picking class value can give ('' for none) into `each`; false when it can give another, a key's. */
+/* Each class name a picking class value can give ('' for none) into `each`; false when it can give another, a key's, or
+ * picks no texts. With no `each`, only whether it picks between texts. */
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
 static bool value_names_each(const ctx_t *c, lumiv_t v, bool (*each)(void *user, const char *s, unsigned len), void *user)
 {
     value_code_t *scratch = NULL;
     const value_code_t *code = expr_compiled(c, v, &scratch);
-    bool all = code && value_picks_texts(code) && value_each_text(code, each, user);
+    bool all = code && value_picks_texts(code) && (!each || value_each_text(code, each, user));
     value_free(scratch);
     return all;
 }
 
 /* Whether value `v` picks between texts written out: a label fades between them. @req UI-66 */
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */
-static bool value_fades(const ctx_t *c, lumiv_t v)
-{
-    value_code_t *scratch = NULL;
-    const value_code_t *code = value_is(v) ? expr_compiled(c, v, &scratch) : NULL;
-    bool fades = code && value_picks_texts(code);
-    value_free(scratch);
-    return fades;
-}
+static bool value_fades(const ctx_t *c, lumiv_t v) { return value_is(v) && value_names_each(c, v, NULL, NULL); }
 
 /* Whether a value reads the state or the clock, so a patch must read it again. */
 /* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) */

@@ -7,7 +7,7 @@ static const lumilang_motion_t STILL = {0, LUMILANG_CURVE_STEP_END};
 
 _Static_assert(sizeof LUMILANG_CLASS_ANIMATES == LUMILANG_DISPLAY_PALETTE + 1, "a display class each");
 
-/* display: lumilang_theme_cfg()'s, or a lumilang_motion_display_from() answer. */
+/* display: lumilang_theme_cfg()'s, or a lumilang_theme_display_from() answer. */
 static bool animates(lumilang_display_t display)
 {
     return LUMILANG_CLASS_ANIMATES[display];
@@ -111,19 +111,6 @@ uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t in
     return d > latest ? latest : d;
 }
 
-bool lumilang_motion_role_from(const char *s, lumilang_motion_role_t *out)
-{
-    int index = lumilang_name_index(LUMILANG_MOTION_ROLES, sizeof *LUMILANG_MOTION_ROLES, LUMILANG_MOTION_ROLE_COUNT, s);
-    if (index >= 0) *out = (lumilang_motion_role_t) index;
-    return index >= 0;
-}
-
-const char *lumilang_curve_name(lumilang_curve_t curve)
-{
-    unsigned c = (unsigned) curve;
-    return c < sizeof LUMILANG_CURVES / sizeof LUMILANG_CURVES[0] ? LUMILANG_CURVES[c] : "?";
-}
-
 bool lumilang_curve_from(const char *s, lumilang_curve_t *out)
 {
     int index = LUMILANG_NAME_INDEX(LUMILANG_CURVES, s);
@@ -131,9 +118,3 @@ bool lumilang_curve_from(const char *s, lumilang_curve_t *out)
     return index >= 0;
 }
 
-bool lumilang_motion_display_from(const char *s, lumilang_display_t *out)
-{
-    int index = LUMILANG_NAME_INDEX(LUMILANG_CLASS_NAMES, s);
-    if (index >= 0) *out = (lumilang_display_t) index;
-    return index >= 0;
-}
