@@ -343,20 +343,27 @@ static double drag_speed(int k)
     return dt ? (s_drag.hist[last][k] - s_drag.hist[i][k]) / dt : 0.0;
 }
 
+/* Flag `key` 1 while `on`, what it held kept in `before`; back to that otherwise. True where the 1 was written. */
+/* @cost O(locals) per call; as drag_put_back */
+static bool drag_hold(const char *key, char before[LUMILANG_LOCAL_SHORT], bool on)
+{
+    if (!on) {
+        drag_put_back(key, before);
+        return false;
+    }
+    unsigned len = (unsigned) strlen(key);
+    local_t *l = local_find(key, len);
+    snprintf(before, LUMILANG_LOCAL_SHORT, "%s", l && strlen(l->literal) < LUMILANG_LOCAL_SHORT ? l->literal : "");   /* a longer value is not restored */
+    return local_put(key, len, "1", true);
+}
+
 /* `past`: 1 while the threshold part is past it, back to what it was otherwise. */
-/* @cost O(locals) per move; as drag_put_back */
+/* @cost O(locals) per move; as drag_hold */
 static void drag_past(bool on)
 {
     if (!LUMILANG_DRAG_THRESHOLD || !s_drag.past[0] || on == s_drag.past_on) return;
     s_drag.past_on = on;
-    unsigned len = (unsigned) strlen(s_drag.past);
-    if (!on) {
-        drag_put_back(s_drag.past, s_drag.past_before);
-        return;
-    }
-    local_t *l = local_find(s_drag.past, len);
-    snprintf(s_drag.past_before, sizeof s_drag.past_before, "%s", l && strlen(l->literal) < sizeof s_drag.past_before ? l->literal : "");   /* a longer value is not restored */
-    local_put(s_drag.past, len, "1", true);
+    drag_hold(s_drag.past, s_drag.past_before, on);
 }
 
 /* `on.threshold`, once a gesture: a `set` written, and an `emit` reporting it, or the verb alone `from` the part's key. */
@@ -515,17 +522,10 @@ static void drag_let_go(bool was_dragging)
 }
 
 /* The `pressed` flag: 1 from touch-down, back to what it was when the press ends. @req UI-91 */
-/* @cost O(locals) per press or lift; as drag_put_back */
+/* @cost O(locals) per press or lift; as drag_hold */
 static void drag_flag(bool down)
 {
-    if (!s_drag.flag[0]) return;
-    if (!down) {
-        drag_put_back(s_drag.flag, s_drag.flag_before);
-        return;
-    }
-    local_t *l = local_find(s_drag.flag, (unsigned) strlen(s_drag.flag));
-    snprintf(s_drag.flag_before, sizeof s_drag.flag_before, "%s", l && strlen(l->literal) < sizeof s_drag.flag_before ? l->literal : "");   /* a longer value is not restored */
-    s_drag.wrote |= local_put(s_drag.flag, (unsigned) strlen(s_drag.flag), "1", true);
+    if (s_drag.flag[0]) s_drag.wrote |= drag_hold(s_drag.flag, s_drag.flag_before, down);
 }
 
 /* The press's writes go back. */

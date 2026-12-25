@@ -9,7 +9,7 @@
 #define PATH_UNIT 8192                /* a point's steps across its view; a point lies within four views of it */
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
 #define PATH_DEPTH_MAX 5              /* a curve is halved at most five times: 32 pieces */
-#define PATH_CORNERS 4                /* a turned path's line: its box's corners, which the polygon's turn places */
+#define PATH_CORNERS 4                /* a turned path's line: its bounds' corners, which the polygon's turn places */
 enum { PATH_EDGE_PLACES = (LUMILANG_PATH_COMMANDS_MAX + 1) << PATH_DEPTH_MAX };   /* the places a path's edges can take */
 _Static_assert(RAST_LIST_END > PATH_EDGE_PLACES, "an edge's place in its path fits rast_edge_t's next");   /* `>`: lizard reads an assertion's `<` as a template and loses every function after it */
 
@@ -172,6 +172,17 @@ static bool path_read(const char *text, unsigned length, const float *view, path
     return true;
 }
 
+/* The least and greatest x (`axis` 0) or y (1) of `entry`'s points, in PATH_UNIT steps: its curves lie between them. */
+/* @cost O(points) per call; points <= 3 a command */
+static __attribute__((noinline)) void path_extent(const path_entry_t *entry, unsigned axis, int16_t *least, int16_t *most)
+{
+    *least = *most = entry->point[axis];
+    for (uint16_t index = 1; index < entry->points; index++) {
+        *least = LV_MIN(*least, entry->point[2u * index + axis]);
+        *most = LV_MAX(*most, entry->point[2u * index + axis]);
+    }
+}
+
 /* Path node `node` of `group` read once, for every instance of it: a malformed `d` or `view` is logged, counted and
  * draws nothing. */
 /* @cost O(len) per node; as path_read */
@@ -199,18 +210,23 @@ static __attribute__((noinline)) void path_keep(ctx_t *context, const void *grou
     *entry = (path_entry_t) { .next = s_paths, .group = group, .node = node.h, .commands = commands, .points = points,
                               .even_odd = lumiv_vocab(lumiv_get(node, LUMIK_FILL_RULE)) == LUMIVV_EVEN_ODD };
     path_read(text, length, view, entry, &commands, &points, &why, &at);
-    entry->top = entry->bottom = entry->point[1];
-    for (uint16_t index = 1; index < points; index++) {
-        entry->top = LV_MIN(entry->top, entry->point[2u * index + 1u]);
-        entry->bottom = LV_MAX(entry->bottom, entry->point[2u * index + 1u]);
-    }
+    path_extent(entry, 1, &entry->top, &entry->bottom);
     s_paths = entry;
 }
 
-/* A turned path's line: its box's four corners as a polygon's points, so the polygon's turn, ease and drawn area serve it. @req UI-206 */
-static void path_corners(line_draw_t *line)
+/* A turned path's line: the four corners of what bounds its points as a polygon's, so the polygon's turn, ease and drawn
+ * area serve it; its box's own where a point leaves the box, which cuts the path. @req UI-206 */
+/* @cost O(points) per path; points <= 3 a command */
+static void path_corners(line_draw_t *line, const path_entry_t *entry)
 {
-    static const float corners[2 * PATH_CORNERS] = { 0, 0, 100, 0, 100, 100, 0, 100 };
+    float left = 0, top = 0, right = 100, bottom = 100;
+    int16_t least = -1, most = 0;
+    if (entry) path_extent(entry, 0, &least, &most);
+    if (least >= 0 && most <= PATH_UNIT && entry->top >= 0 && entry->bottom <= PATH_UNIT) {
+        const float share = 100.0f / PATH_UNIT;
+        left = least * share, right = most * share, top = entry->top * share, bottom = entry->bottom * share;
+    }
+    const float corners[2 * PATH_CORNERS] = { left, top, right, top, right, bottom, left, bottom };
     memcpy(line_src(line), corners, sizeof corners);
     line->n = PATH_CORNERS;
 }

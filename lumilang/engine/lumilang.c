@@ -1284,22 +1284,29 @@ static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t
 static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report);
 
+/* What every load opens with: a missing `report` (or `doc`, where one is `taken`) refused before the report is zeroed, a
+ * load after lumilang_unload() (or one that `grows` a document this engine does not own) after; `doc` is freed when
+ * refused. A patch or a skip never reaches render_tree(), so the value memo is cleared here. @req DEV-2 */
+static __attribute__((noinline)) lumilang_err_t load_open(luminode_doc_t *doc, bool taken, bool grows, lumilang_report_t *report)
+{
+    lumilang_err_t err = LUMILANG_ERR_INVALID_ARG;
+    if (report && (doc || !taken)) {
+        memset(report, 0, sizeof(*report));
+        err = s_unloaded || (grows && !s_doc_owned) ? LUMILANG_ERR_INVALID_STATE : LUMILANG_OK;
+    }
+    if (err != LUMILANG_OK) luminode_free(doc);
+    else when_memo_clear();
+    return err;
+}
+
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
 /* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets) + nodes x (cls x keys + pts x count x instr)) per load; len = the document's bytes, a patch when it is the document already up */
 lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
 {
-    /* A public entry point that writes through `report` from its first line
-     * says so rather than dereferencing NULL. @req DEV-2 */
-    if (!report) {
-        return LUMILANG_ERR_INVALID_ARG;
-    }
-    memset(report, 0, sizeof(*report));
-    if (s_unloaded) return LUMILANG_ERR_INVALID_STATE;
-    /* A patch or a skip never reaches render_tree(), so the memo is cleared here. */
-    when_memo_clear();
-
+    lumilang_err_t opened = load_open(NULL, false, false, report);
+    if (opened != LUMILANG_OK) return opened;
     if (same_keys() && same_document(doc_json)) {
         if (patch_or_skip(state_json, report)) return LUMILANG_OK;
         if (retained_up()) return rebuild_retained(state_json, report);
@@ -1337,16 +1344,8 @@ static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t l
 lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len,
                            const char *state_json, lumilang_report_t *report)
 {
-    if (!report || !doc) {
-        luminode_free(doc);
-        return LUMILANG_ERR_INVALID_ARG;
-    }
-    memset(report, 0, sizeof(*report));
-    if (s_unloaded) {
-        luminode_free(doc);
-        return LUMILANG_ERR_INVALID_STATE;
-    }
-    when_memo_clear();
+    lumilang_err_t opened = load_open(doc, true, false, report);
+    if (opened != LUMILANG_OK) return opened;
     if (same_keys() && same_identity(fp, len)) {
         bool done = patch_or_skip(state_json, report);
         if (done || retained_up()) {
@@ -2094,16 +2093,8 @@ lumilang_guard_t lumilang_guard(void)
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 lumilang_err_t lumilang_load_grown(luminode_doc_t *doc, size_t len, const char *state_json, lumilang_report_t *report)
 {
-    if (!report || !doc) {
-        luminode_free(doc);
-        return LUMILANG_ERR_INVALID_ARG;
-    }
-    memset(report, 0, sizeof(*report));
-    if (s_unloaded || !s_doc_owned) {
-        luminode_free(doc);
-        return LUMILANG_ERR_INVALID_STATE;
-    }
-    when_memo_clear();
+    lumilang_err_t opened = load_open(doc, true, true, report);
+    if (opened != LUMILANG_OK) return opened;
     s_grown = true;
     lumilang_err_t err = render_tree_doc(doc, s_doc_fingerprint, len, state_json, report);
     s_grown = false;

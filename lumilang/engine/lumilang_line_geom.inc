@@ -341,23 +341,17 @@ static int32_t line_fixed(float number, int bits)
     return raw >> 31 ? -(int32_t) magnitude : (int32_t) magnitude;
 }
 
-/* cos and sin of `degrees` in Q27, at the step fx_sin_d() takes for it; 0 for both past 1e15, as there. */
-/* @cost O(shift) per call; shift <= 38: past 1e15 (2^50 degrees, mantissa x 2^38 steps) it returns first */
+/* cos and sin of `degrees` in Q27, at the step fx_sin_d() takes for it (fixed_turn_steps_double()); 0 for both past 1e15,
+ * the infinities and NaN, as there, and not cos 1 as a step of 0 would give. */
+/* @cost O(shift / 11) per call; as fixed_turn_steps_double */
 static void line_cos_sin(float degrees, int32_t *cos_q27, int32_t *sin_q27)
 {
     uint32_t raw;
     memcpy(&raw, &degrees, sizeof raw);
     *cos_q27 = *sin_q27 = 0;
     if ((raw & 0x7FFFFFFFu) > 0x58635FA9u) return;   /* past 1e15f, the infinities, NaN */
-    int shift = (int) (raw >> 23 & 0xFFu) - 150 + 12;
-    int32_t steps;
-    if (shift <= 7) {
-        steps = line_fixed(degrees, 12) % FX_TURN;
-    } else {   /* past 2^18 degrees a float is whole steps, its mantissa x 2^shift: reduced as fmod() reduces it */
-        uint32_t rest = ((raw & 0x7FFFFFu) | 0x800000u) % FX_TURN;
-        while (shift-- > 0) rest = rest * 2u % FX_TURN;
-        steps = raw >> 31 ? -(int32_t) rest : (int32_t) rest;
-    }
+    uint32_t exponent = raw >> 23 & 0xFFu;   /* the float's bits widened to a double's words; a subnormal is under a step */
+    int32_t steps = exponent ? fixed_turn_steps_words((raw & 0x80000000u) | (exponent + 1023u - 127u) << 20 | (raw & 0x7FFFFFu) >> 3, raw << 29) : 0;
     *sin_q27 = fixed_sine_q27(steps);
     *cos_q27 = fixed_sine_q27(steps + 90 * FX_STEPS);
 }

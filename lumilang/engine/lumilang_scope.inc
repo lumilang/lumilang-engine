@@ -510,16 +510,18 @@ static lumiv_t class_get(lumiv_t table, lumiv_t name)
     return plain && class_index_last(table)->slot ? class_get_text(table, text, length) : lumiv_get_ref(table, name);
 }
 
-/* The class `ref` names: its component's own first, whose values read in the instance that names it, else the document's. */
+/* The class `ref` names, or the text `name` where one is given, read in scope `s`: its component's own first, whose values
+ * read in the instance that names it, else the document's. */
 /* @cost O(1) per lookup; bounded: class_get is indexed */
-static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref)
+static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref, const char *name, unsigned length)
 {
     uint16_t owner = s < t->n ? lumis_owner(t->s, s) : 0;
     if (owner && t->s[owner].classes) {
-        lumiv_t own = class_get(lumiv_of(ref.d, t->s[owner].classes), ref);
+        lumiv_t table = lumiv_of(ref.d, t->s[owner].classes);
+        lumiv_t own = name ? class_get_text(table, name, length) : class_get(table, ref);
         if (lumiv_ok(own)) return own.s = s, own;
     }
-    return class_get(styles, ref);
+    return name ? class_get_text(styles, name, length) : class_get(styles, ref);
 }
 
 /* The prefix names in scope `s` take, `ch1.eq.`; "" at the document. */
@@ -1013,6 +1015,11 @@ static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lu
     return repeat_binding_el(c->repeat_binding, name, len, c->state, c->scopes, c->repeat_i, entry);
 }
 
+/* What a key's answer hangs on beside the state: the outer repeat's index, or this instance (a slot, a param's text). A lookup
+ * ORs it in, so a repeat's instances share the keys that hang on neither. */
+enum { KEY_BY_OUTER = 1, KEY_BY_INSTANCE = 2, KEY_UNTRACED = 4 };   /* KEY_UNTRACED: a held read made while no trace ran, so what it read is not known */
+static uint8_t s_key_by;
+
 /* Param value `member`, no number itself, as a number: a state key's, a value string's (kept in `memo` when it reads no state
  * or clock: an index is no param, so it reads as state), else 0, counted. */
 /* @cost O(texts + program) per call; as value_number */
@@ -1027,6 +1034,7 @@ static void parameter_value_number(const ctx_t *context, lumiv_t member, float *
         lumis_counted(context->scopes, LUMIS_INDEX(member.s), &index, &total);
         bool reads = true;
         *found = value_number(context, member, index, total, number, &reads);
+        if (reads && !context->scopes->s[LUMIS_INDEX(member.s)].copy) s_key_by |= KEY_BY_INSTANCE;   /* its text may name `i`, the instance's here */
         parameter_memo_keep(memo, *found && !reads, *number);
     } else if (lumiv_ok(member)) {
         kind_refused();   /* a string, flag, list or plain object is no number */
@@ -1511,11 +1519,6 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 #endif
 }
 
-/* What a key's answer hangs on beside the state: the outer repeat's index, or this instance (a slot, a param). A lookup
- * ORs it in, so a repeat's instances share the keys that hang on neither. */
-enum { KEY_BY_OUTER = 1, KEY_BY_INSTANCE = 2, KEY_UNTRACED = 4 };   /* KEY_UNTRACED: a held read made while no trace ran, so what it read is not known */
-static uint8_t s_key_by;
-
 /* The lookup a build's or a patch's own `ctx_t` resolves a value's key against, read in scope `s`: a shapes group's
  * outer repeat index, a param, this instance's repeat.binding slot, a shapes binding, then the state (lumis_state). A
  * binding name is local only where it is declared. `tx`: the kept program `name` is a key of, whose params memoise per
@@ -1528,7 +1531,7 @@ static bool ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned
     if (outer_name(c->doc, c->outer_as, name, len, &total))   /* hides any other name */
         return s_key_by |= KEY_BY_OUTER, *out = number_of_int(total ? c->outer_total : c->outer_i), true;
     lumis_pm_t *pm = tx ? lumis_pm_slot(c->scopes, tx, s, name) : NULL;
-    if ((!pm || pm->st != 2) && expr_param(c, s, name, len, out, &found, pm)) return s_key_by |= KEY_BY_INSTANCE, found;   /* st 2: known not a param */
+    if ((!pm || pm->st != 2) && expr_param(c, s, name, len, out, &found, pm)) return found;   /* st 2: known not a param; scope `s`'s own, alike for every instance */
     bool local = false;
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
         if (repeat_binding_number(c->repeat_binding, c->repeat_i, c->state, c->scopes, name, len, out)) return s_key_by |= KEY_BY_INSTANCE, true;
@@ -1597,7 +1600,7 @@ static const uint32_t *value_hoist_keys(const ctx_t *c, value_hoisted_t *held, c
         s_tr_bits |= traced, s_names_read |= names;
         return keys;
     }
-    s_tr_bits |= held->traced, s_names_read |= held->names;
+    s_tr_bits |= held->traced, s_names_read |= held->names, s_key_by |= held->by & KEY_BY_OUTER;   /* a point's param read through it hangs on it too */
     return keys;
 }
 
@@ -1659,13 +1662,7 @@ static bool value_read(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, valu
 
 /* The class `nm` names where value `v` was written: its component's own, else the document's. */
 /* @cost O(keys) per name; keys = a styles object's names */
-static lumiv_t class_by_name(const ctx_t *c, lumiv_t v, const char *nm, unsigned len)
-{
-    const lumilang_scopes_t *t = c->scopes;
-    uint16_t s = v.s < t->n ? lumis_owner(t->s, v.s) : 0;
-    lumiv_t own = s && t->s[s].classes ? class_get_text(lumiv_of(v.d, t->s[s].classes), nm, len) : lumiv_none();
-    return lumiv_ok(own) ? own.s = v.s, own : class_get_text(c->styles, nm, len);
-}
+static __attribute__((noinline)) lumiv_t class_by_name(const ctx_t *c, lumiv_t v, const char *nm, unsigned len) { return lumis_style_at(c->scopes, v.s, c->styles, v, nm, len); }
 
 /* A literal, or a {"$": key} binding or a value string of one key (binding_key()); a "." key reads the `each` item, and
  * outside a template resolves to nothing, logged as a document error; a key

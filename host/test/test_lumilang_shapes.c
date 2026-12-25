@@ -1997,7 +1997,7 @@ static void a_repeat_whose_points_read_is_a_record(void)
 }
 
 #define BAR_DOC(KIDS) \
-    "{\"lumilang\":1,\"classes\":{\"c\":{\"background-color\":\"ok\"},\"d\":{\"background-color\":\"warn\"},\"l\":{\"stroke-color\":\"ok\"}},\"root\":{\"type\":\"box\"," \
+    "{\"lumilang\":1,\"classes\":{\"c\":{\"background-color\":\"ok\"},\"d\":{\"background-color\":\"warn\"},\"l\":{\"stroke-color\":\"ok\"},\"t\":{\"color\":\"warn\"}},\"root\":{\"type\":\"box\"," \
     "\"width\":200,\"height\":200,\"children\":[{\"type\":\"shapes\",\"id\":\"meter\",\"width\":60,\"height\":60," \
     "\"binding\":{\"lvl\":{\"$\":\"lvl\"}},\"children\":[" KIDS "]}]}}"
 #define BAR(X, HIDDEN) "{\"type\":\"box\",\"width\":8,\"height\":8,\"class\":\"c\",\"at\":{\"x\":" X ",\"y\":30}," \
@@ -2006,11 +2006,20 @@ static void a_repeat_whose_points_read_is_a_record(void)
 #define SPOKE(ROTATE) "{\"type\":\"line\",\"class\":\"l\",\"points\":[[50,10],[50,40]],\"rotate\":\"{" ROTATE "}\"}"
 #define SPOKE_HIDING(ROTATE, HIDDEN) "{\"type\":\"line\",\"class\":\"l\",\"points\":[[50,10],[50,40]],\"rotate\":\"{" ROTATE \
     "}\",\"hidden\":\"{" HIDDEN "}\"}"
+#define STRUT(X, Y) "{\"type\":\"line\",\"class\":\"l\",\"points\":[[5,\"{" Y "}\"],[\"{" X "}\",\"{" Y "}\"]]}"
+#define DIAL_LINE(K, A) "{\"type\":\"line\",\"class\":\"l\",\"points\":[[\"{10 + 16 * " K "}\",\"{" A "}\"],[\"{18 + 16 * " K "}\",\"{" A "}\"]]}"
+#define DIAL_DOC(KIDS) \
+    "{\"lumilang\":1,\"classes\":{\"l\":{\"stroke-color\":\"ok\"}},\"components\":{\"dial\":{\"params\":{\"a\":0},\"root\":{\"type\":\"shapes\"," \
+    "\"width\":60,\"height\":60,\"children\":[" KIDS "]}}},\"root\":{\"type\":\"box\",\"width\":200,\"height\":200,\"children\":[" \
+    "{\"type\":\"dial\",\"id\":\"meter\",\"a\":\"{i * 9 + gain}\"}]}}"
+#define TURNED_PATH(POINTS, X) "{\"type\":\"path\",\"class\":\"c\"," POINTS "\"width\":40,\"height\":40,\"at\":{\"x\":" #X ",\"y\":40},\"d\":\"M 10 40 L 90 40 L 90 60 Z\"," \
+    "\"rotate\":\"{gain}\"}"
 #define TURNED_BAR(ROTATE) "{\"type\":\"box\",\"width\":8,\"height\":8,\"class\":\"c\",\"at\":{\"x\":30,\"y\":30},\"rotate\":\"{" ROTATE "}\"}"
 #define PETAL(ROTATE, HIDDEN) "{\"type\":\"polygon\",\"class\":\"c\",\"points\":[[30,20],[38,20],[38,34],[30,34],[28,27]],\"rotate\":\"{" ROTATE \
     "}\",\"hidden\":\"{" HIDDEN "}\"}"
 #define LIT(COND, X) "{\"type\":\"box\",\"width\":8,\"height\":8,\"class\":[\"c\",\"{" COND " ? 'd' : ''}\"],\"at\":{\"x\":" X ",\"y\":30}}"
 #define WIDE(W) "{\"type\":\"box\",\"class\":\"c\",\"height\":8,\"at\":{\"x\":30,\"y\":30},\"width\":\"{" W "}\"}"
+#define TINT(COND, Y) "{\"type\":\"label\",\"class\":[\"c\",\"{" COND " ? 't' : ''}\"],\"text\":\"ab\",\"at\":{\"x\":30,\"y\":\"{" Y "}\"}}"
 #define TAG(Y) "{\"type\":\"label\",\"class\":\"c\",\"text\":\"{i < lvl ? 'on' : 'off'}\",\"at\":{\"x\":30,\"y\":\"{" Y "}\"}}"
 
 /* @req UI-59: a repeat whose `at`, `hidden` or `rotate` reads state or a bound value is re-read when the value moves:
@@ -2098,10 +2107,35 @@ static void a_repeat_that_reads_draws_written_out(void)
           "{\"lvl\":9,\"step\":10,\"spots\":[1,7,3,9,5],\"a\":1,\"b\":7,\"c\":3,\"d\":9,\"e\":5}",
           { "{\"lvl\":9,\"step\":8,\"spots\":[1,7,3,9,5],\"a\":1,\"b\":7,\"c\":3,\"d\":9,\"e\":5}",
             "{\"lvl\":6,\"step\":8,\"spots\":[2,7,4,9,5],\"a\":2,\"b\":7,\"c\":4,\"d\":9,\"e\":5}" } },
+        { "a label coloured by a class its index picks",
+          BAR_DOC("{\"type\":\"repeat\",\"count\":5,\"children\":[" TINT("i % 2 == 1", "6 + 11 * i") "]}"),   /* past 4 shapes: the pass holds paints */
+          BAR_DOC(TINT("0 % 2 == 1", "6 + 11 * 0") "," TINT("1 % 2 == 1", "6 + 11 * 1") "," TINT("2 % 2 == 1", "6 + 11 * 2") ","
+                  TINT("3 % 2 == 1", "6 + 11 * 3") "," TINT("4 % 2 == 1", "6 + 11 * 4")),
+          "{\"lvl\":2}", { "{\"lvl\":3}" } },
         { "hidden by its index and a text",
           BAR_DOC("{\"type\":\"repeat\",\"count\":5,\"children\":[" BAR("\"{10 + 15 * i}\"", "mode == 'half' && i > 2") "]}"),
           BAR_DOC(BAR("10", "0") "," BAR("25", "0") "," BAR("40", "0") "," BAR("55", "mode == 'half'") "," BAR("70", "mode == 'half'")),
           "{\"mode\":\"half\"}", { "{\"mode\":\"full\"}", "{\"mode\":\"half\"}" } },
+        { "turned by a key a later repeat's `as` hides",
+          BAR_DOC("{\"type\":\"repeat\",\"count\":4,\"children\":[" SPOKE("row + 20 * i") "]},{\"type\":\"repeat\",\"count\":2,\"as\":\"row\","
+                  "\"children\":[{\"type\":\"repeat\",\"count\":2,\"children\":[" SPOKE("120 + row * 50 + 15 * i") "]}]}"),
+          BAR_DOC(SPOKE("row + 0") "," SPOKE("row + 20") "," SPOKE("row + 40") "," SPOKE("row + 60") ","
+                  SPOKE("120") "," SPOKE("135") "," SPOKE("170") "," SPOKE("185")),
+          "{\"row\":7}", { "{\"row\":14}", "{\"row\":3}" } },
+        { "drawn to a key a later repeat's `binding` hides",
+          BAR_DOC("{\"type\":\"repeat\",\"count\":4,\"children\":[" STRUT("spot", "20") "]},"
+                  "{\"type\":\"repeat\",\"count\":3,\"binding\":{\"spot\":{\"$\":\"spots\"}},\"children\":[" STRUT("spot", "spot - 5") "]}"),
+          BAR_DOC(STRUT("spot", "20") "," STRUT("spot", "20") "," STRUT("spot", "20") "," STRUT("spot", "20") ","
+                  STRUT("a", "a - 5") "," STRUT("b", "b - 5") "," STRUT("c", "c - 5")),
+          "{\"spot\":30,\"spots\":[50,70,90],\"a\":50,\"b\":70,\"c\":90}",
+          { "{\"spot\":45,\"spots\":[50,70,90],\"a\":50,\"b\":70,\"c\":90}", "{\"spot\":45,\"spots\":[80,60,40],\"a\":80,\"b\":60,\"c\":40}" } },
+        { "drawn to a param whose text reads its index and a key",
+          DIAL_DOC("{\"type\":\"repeat\",\"count\":5,\"as\":\"k\",\"children\":[" DIAL_LINE("k", "a") "]}"),
+          BAR_DOC(DIAL_LINE("0", "gain") "," DIAL_LINE("1", "9 + gain") "," DIAL_LINE("2", "18 + gain") "," DIAL_LINE("3", "27 + gain") "," DIAL_LINE("4", "36 + gain")),
+          "{\"gain\":20}", { "{\"gain\":30}", "{\"gain\":5}" } },
+        { "a turned path that states points, which only lines have",
+          BAR_DOC(TURNED_PATH("\"points\":[],", 10) "," TURNED_PATH("\"points\":[[1,2]],", 60)),
+          BAR_DOC(TURNED_PATH("", 10) "," TURNED_PATH("", 60)), "{\"gain\":20}", { "{\"gain\":30}", "{\"gain\":5}" } },
     };
     luminode_pack_points = true;   /* as the panel parses: a line's points are packed, which a record needs */
     for (size_t index = 0; index < sizeof cases / sizeof cases[0]; index++) {

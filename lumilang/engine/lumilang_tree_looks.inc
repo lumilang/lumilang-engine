@@ -57,17 +57,20 @@ _Static_assert(LP__N <= 16 && LOOK_KIND_ENTRY_MAX < 4, "tlook_t's ease_row holds
 /* @cost O(1) per call */
 static look_track_t *tlook_own_tracks(const tlook_t *l) { return (look_track_t *) ((char *) l + l->at_own); }
 
-/* What a look drew for a property the record keeps no field of (a recolour's colour and share, the px grown): its
- * identity, 0, while no look has it. */
+/* What a look drew for row `row`: the track's drawn value while the look holds it, else `rest` (a toggle's state's own). */
 /* @cost O(tracks) per call; tracks <= LP__N */
-static look_value_t tlook_drawn(const tlook_t *look, uint8_t row)   // namecheck: ok tlook_ is this file's prefix
+static look_value_t tlook_drawn_or(const tlook_t *look, uint8_t row, look_value_t rest)   // namecheck: ok tlook_ is this file's prefix
 {
     const look_track_t *track = tlook_own_tracks(look);
-    look_value_t none = { .num = 0 };
     for (uint8_t at = 0; at < look->n_own_tracks; at++)
-        if (track[at].lp == row) return (track[at].flags & LT_DRAWN) ? track[at].drawn : none;
-    return none;
+        if (track[at].lp == row) return (track[at].flags & LT_DRAWN) ? track[at].drawn : rest;
+    return rest;
 }
+
+/* What a look drew for a property the record keeps no field of (a recolour's colour and share, the px grown): its
+ * identity, 0, while no look has it. */
+/* @cost O(tracks) per call; as tlook_drawn_or */
+static inline look_value_t tlook_drawn(const tlook_t *look, uint8_t row) { return tlook_drawn_or(look, row, (look_value_t) { .num = 0 }); }   // namecheck: ok tlook_ is this file's prefix
 
 /* What the looks and the layout ask of the refresh and the document parts, which come after them; lumilang.c fills the
  * table. @req CI-31 */

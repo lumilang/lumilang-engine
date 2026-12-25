@@ -179,7 +179,6 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {{
 #define LUMILANG_FLOW_LOOP_MS_MAX {FLOW_LOOP[1]}
 static const char *const LUMILANG_AMBIENT_KINDS[] = {{{names(AMBIENT_KINDS)}}};
 static const uint8_t LUMILANG_CLASS_ANIMATES[] = {{{", ".join("1" if animates(d) else "0" for d in CLASSES)}}};
-static const char *const LUMILANG_CLASS_NAMES[] = {{{names(CLASSES)}}};
 """
     return emit(text, out)
 

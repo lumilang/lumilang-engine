@@ -1507,15 +1507,29 @@ static void tree_turns_eased(uint16_t binding, uint16_t instance)
     }
 }
 
-/* The layers' trees of the documents no layer holds up dropped: none reads the document freed next. */
-/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per call; as layer_holds and tree_drop */
-static void tree_layers_drop(void)
+/* The screen's tree (`screen`), or the layers' trees of the documents no layer holds up, dropped. */
+/* @cost O(trees x (hosts x dyn x ptx + layers + nodes + icons + events + looks x (node_sets + tracks))) per call; as layer_holds, tlook_carry_going and tree_drop */
+static __attribute__((noinline)) void tree_drops(bool screen)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
-        if (tree->layered && !layer_holds(tree->doc)) tree_drop(tree);
+        if (screen ? tree->dead || tree->layered : !tree->layered || layer_holds(tree->doc)) continue;
+        if (screen) tlook_carry_going(tree);
+        tree_drop(tree);
+        if (screen) surface_dirty_glass();
     }
 }
+
+/* The layers' trees of the documents no layer holds up dropped: none reads the document freed next. */
+/* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx)) per call; as tree_drops */
+static void tree_layers_drop(void) { tree_drops(false); }
+
+/* @lv-obj-del FJ1 tree_root_hook: lv_obj_remove_flag -> tree_screen_drop */
+/* @lv-obj-del SW1 tree_root_hook,tree_unhook: lv_obj_remove_flag lv_obj_add_event_cb lv_obj_remove_event_cb_with_user_data -> tree_screen_drop */
+/* The screen's tree let go of by the entry part, which LVGL's DELETE told before: its looks kept for the build that
+ * replaces it (tlook_carry_going), the glass owed to what comes next. A layer's tree stays (UI-162). */
+/* @cost O(trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tree_drops */
+static void tree_screen_drop(void) { tree_drops(true); }
 
 /* @lv-obj-del OL1 layers_back: lv_obj_has_flag lv_obj_get_child_count lv_obj_get_child lv_obj_send_event -> tree_layers_back */
 /* layers: Back on a layer (UI-111): the topmost one up goes as a tap on its scrim would, its `on.dismiss` reported, where

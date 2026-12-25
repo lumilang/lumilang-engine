@@ -116,7 +116,7 @@ LUMILANG_HOT static bool is_cond_ref(lumiv_t ref)
 /* The class `name` names, in the scope it was written in; out of line, not at each caller. */
 static __attribute__((noinline)) lumiv_t class_named(const ctx_t *context, lumiv_t name)
 {
-    return lumis_style_at(context->scopes, lumiv_scope(name), context->styles, name);
+    return lumis_style_at(context->scopes, lumiv_scope(name), context->styles, name, NULL, 0);
 }
 
 /* The pick signature once a class value picks class handle `handle`: 1 under the leading bit, 33 times the last. */
@@ -182,12 +182,11 @@ static inline lumiv_t class_of(const ctx_t *c, lumiv_t node)
     return lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
 }
 
-/* resolve_node_classes()'s picks of `node`, its classes noted for the resolution that follows. */
+/* resolve_node_classes()'s picks of a node whose `class` is `sref`, its classes noted for the resolution that follows. */
 /* @cost O(texts + instr) per node; as class_walk */
-static uint16_t class_picks(ctx_t *c, lumiv_t node)
+static uint16_t class_picks_of(ctx_t *c, lumiv_t sref)
 {
     s_class_picked.count = s_class_picked.next = 0;
-    lumiv_t sref = class_of(c, node);
     if (!lumiv_ok(sref) || lumiv_is_str(sref)) return 1;   /* most name one class: no walk */
     uint16_t held = c->cls_picks;   /* the resolution `c` still holds keeps its own */
     c->cls_picks = 1;
@@ -196,6 +195,10 @@ static uint16_t class_picks(ctx_t *c, lumiv_t node)
     c->cls_picks = held;
     return picks;
 }
+
+/* class_picks_of() of `node`'s own `class`. */
+/* @cost O(texts + instr) per node; as class_walk */
+static inline uint16_t class_picks(ctx_t *c, lumiv_t node) { return class_picks_of(c, class_of(c, node)); }
 
 /* The keys a pick may move in place, as bits: first the paint apply_paint_in() writes, then the box keys
  * apply_shape_in() writes again, then a font, as one bit per ROLE_LADDER_V role and one for any other. */

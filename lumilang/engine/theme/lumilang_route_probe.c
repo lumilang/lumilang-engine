@@ -15,7 +15,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "lumilang_imath.h"   /* LUMILANG_NAME_INDEX() */
 #include "theme/lumilang_route.h"
+
+/* The probe's own names: the engine reads none of them. */
+static const char *const SHAPE_NAMES[] = {"curve", "ortho", "straight"};
+
+static bool lumilang_route_shape_from(const char *s, lumilang_route_shape_t *out)
+{
+    int index = LUMILANG_NAME_INDEX(SHAPE_NAMES, s);
+    if (index >= 0) *out = (lumilang_route_shape_t) index;
+    return index >= 0;
+}
 
 int main(void)
 {

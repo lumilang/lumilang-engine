@@ -7,20 +7,10 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* A row of a toggle's block as it is drawn: the track's drawn value while the look holds it, else `rest`, the state's own. */
-/* @cost O(tracks) per call; tracks <= LP__N */
-static look_value_t tree_toggle_row(const tlook_t *look, uint8_t row, look_value_t rest)
-{
-    const look_track_t *track = tlook_own_tracks(look);
-    for (uint8_t at = 0; at < look->n_own_tracks; at++)
-        if (track[at].lp == row) return (track[at].flags & LT_DRAWN) ? track[at].drawn : rest;
-    return rest;
-}
-
 /* A toggle record over its ground (a box's, round on the third surface unless a class paints it): the track's fill,
  * the knob (`muted`, on the accent's ink once checked) where toggle_knob_in() puts it. A toggle at rest has no block:
  * its state says the track and the knob; moving, its block says them. */
-/* @cost O(depth x tracks) per draw; as tlook_fade and tree_toggle_row */
+/* @cost O(depth x tracks) per draw; as tlook_fade and tlook_drawn_or */
 /* Out of line: inlined, its locals would widen every level of tree_draw()'s recursion. */
 /* @lv-obj-del WG1 toggle_draw,toggle_event: lv_obj_draw lv_obj_set_state -> tree_draw_toggle */
 /* @req UI-166 */
@@ -31,9 +21,9 @@ static __attribute__((noinline)) void tree_draw_toggle(lv_layer_t *layer, uint16
     look_value_t color = { .color = token_by_id(checked ? LUMIVV_ACCENT : LUMIVV_SURFACE_3) }, opacity = { .num = checked ? LV_OPA_COVER : LV_OPA_TRANSP }, travel = { .num = checked ? TOGGLE_TRAVEL : 0 };
     if (record_get_look(record)) {
         const tlook_t *look = s_tree.look[record_get_look(record) - 1];
-        color = tree_toggle_row(look, LP_SHADE, color);
-        opacity = tree_toggle_row(look, LP_SHADE_OPA, opacity);
-        travel = tree_toggle_row(look, LP_SLIDE, travel);
+        color = tlook_drawn_or(look, LP_SHADE, color);
+        opacity = tlook_drawn_or(look, LP_SHADE_OPA, opacity);
+        travel = tlook_drawn_or(look, LP_SLIDE, travel);
     }
     lv_draw_fill_dsc_t paint;   /* plain fills: no rectangle's border, outline or shadow to describe */
     lv_draw_fill_dsc_init(&paint);

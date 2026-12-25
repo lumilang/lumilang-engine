@@ -266,13 +266,10 @@ static unsigned line_pt_expand_count(lumiv_t pts)
  * ld->n_alloc, the real allocated count, so a mismatch here truncates a
  * render rather than overflowing the allocation. @req UI-32 */
 /* @cost O(items) per line; as line_pt_expand_count */
-static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
+static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed, lumiv_t pts)
 {
-    lumiv_t pts = P(c, node, LUMIK_POINTS);
     if (lumiv_ok(pts) || closed) {
-        unsigned written = lumiv_packed_len(pts);   /* a packed line's at once, as most are */
-        if (!written && !lumiv_is_arr(pts)) return lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH ? PATH_CORNERS : 0;
-        if (!written) written = line_pt_expand_count(pts);
+        unsigned written = line_pt_expand_count(pts);
         return written > LUMILANG_POINTS_MAX_EXPANDED ? 0 : written;   /* refused in build_line_points() */
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
@@ -282,37 +279,56 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
     return (unsigned) clampi(count, 2, LUMILANG_LINE_MAX_POINTS);
 }
 
+/* What line_draw_new() makes a node's line from: read from its node once, the same for every instance of a repeat. */
+typedef struct { lumiv_t points; uint32_t bytes, tail; uint16_t count; bool projects, packed, extension; } line_form_t;
+
 /* `pt[]` (lumilang_line_geom.inc) is sized here, once, to line_points_needed()'s estimate; `ld` never moves after (no
- * realloc), so a route/flow sibling's own reference to it stays valid. Pixels come once the box is laid out:
- * line_settle(). @req UI-29 @req UI-32 */
+ * realloc), so a route/flow sibling's own reference to it stays valid. @req UI-29 @req UI-32 */
 /* @cost O(items) per line; as line_points_needed */
-static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, bool closed)
+static void line_form_read(ctx_t *c, lumiv_t node, bool closed, line_form_t *form)
 {
-    unsigned n_alloc = line_points_needed(c, node, closed);
-    lumiv_t pts = P(c, node, LUMIK_POINTS);
-    bool projects = closed || lumiv_ok(pts), packed = lumiv_packed_len(pts) > 0;
+    bool path = LUMILANG_PATHS && closed && lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH;
+    lumiv_t points = path ? lumiv_none() : P(c, node, LUMIK_POINTS);   /* path_corners() writes a path's own, whatever `points` it states */
+    unsigned count = path ? PATH_CORNERS : line_points_needed(c, node, closed, points);
+    bool projects = closed || lumiv_ok(points), packed = lumiv_packed_len(points) > 0;
     size_t per_point = sizeof(lv_point_precise_t) + (projects && !packed ? 2 * sizeof(float) : 0);
-    bool has_extension = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* route, trend, or a flow */
-    size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
-    line_draw_t *line = lumilang_calloc(1, tail + (has_extension ? sizeof(line_ext_t) : 0));
+    bool extension = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* route, trend, or a flow */
+    size_t tail = (sizeof(line_draw_t) + count * per_point + 7u) & ~(size_t) 7u;
+    *form = (line_form_t) { .points = points, .bytes = (uint32_t) (tail + (extension ? sizeof(line_ext_t) : 0)), .tail = (uint32_t) tail,
+                            .count = (uint16_t) count, .projects = projects, .packed = packed, .extension = extension };
+}
+
+/* `form`'s line in a block of its own, set as built, NULL with no memory: pixels come once the box is laid out, line_settle(). */
+/* @cost O(bytes) per line; bytes as line_form_read() sizes them */
+static line_draw_t *line_draw_new(ctx_t *c, const line_form_t *form, bool closed)
+{
+    line_draw_t *line = lumilang_calloc(1, form->bytes);
     if (!line) return NULL;
-    line->x = has_extension ? (line_ext_t *) ((char *) line + tail) : (line_ext_t *) &line_ext_none;
-    line->projects = projects;
+    line->x = form->extension ? (line_ext_t *) ((char *) line + form->tail) : (line_ext_t *) &line_ext_none;
+    line->projects = form->projects;
     line->color = token_by_id(LUMIVV_OUTLINE);
     line->fill_color = line->color;
     line->closed = closed;
     line->stroke = !closed;
     line->width = LUMILANG_PX(2);
-    line->n_alloc = (uint16_t) n_alloc;
+    line->n_alloc = form->count;
     line->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
     line->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
     line->repeat_i = (uint8_t) repeat_i_of(c);
-    if (packed) {
+    if (form->packed) {
         line->packed = true;
-        line->packed_pts = pts;
+        line->packed_pts = form->points;
     }
     line->lay_w = line->lay_h = -1;
     return line;
+}
+
+/* @cost O(items) per line; as line_form_read */
+static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, bool closed)
+{
+    line_form_t form;
+    line_form_read(c, node, closed, &form);
+    return line_draw_new(c, &form, closed);
 }
 
 /* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as `{"expr": "..."}` (UI-43): its document's one
@@ -418,7 +434,7 @@ static uint16_t line_pt_expr_store(line_draw_t *ld, unsigned pt_idx, unsigned co
  * @req UI-43 */
 /* @cost O(xnames x names) per point; as line_pt_expr_store */
 static uint16_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, unsigned seen,   // namecheck: ok names as before; the line only widens a point count past 255
-                                     unsigned n_expanded, uint16_t n_dyn, uint16_t next_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
+                                     unsigned n_expanded, uint16_t n_dyn, uint16_t next_dyn, pt_names_t *memo)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     lumiv_t comp[2];
     if (line_pt_comps(item, comp)) {
@@ -443,7 +459,7 @@ static uint16_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, un
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
         pt_expr_lookup_ctx_t lookup = { .axis = coord, .tick = lv_tick_get(), .context = c, .tx = &entry->e };
-        line_pt_put(ld, seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lookup));
+        line_pt_put(ld, seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lookup, POINT_BOX_FIND, memo));
         next_dyn = line_pt_expr_store(ld, seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
     }
     return next_dyn;
@@ -456,7 +472,7 @@ static uint16_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, un
  * near-identical ones. Returns the updated `next_dyn`. @req UI-43 */
 /* @cost O(count x instr) per point; count <= LUMILANG_REPEAT_MAX_COUNT points, instr <= 64 */
 static uint16_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsigned seen,   // namecheck: ok names as before; the line only widens a point count past 255
-                                    unsigned count, uint16_t n_dyn, uint16_t next_dyn)   // namecheck: ok names as before; the line only widens a point count past 255
+                                    unsigned count, uint16_t n_dyn, uint16_t next_dyn, pt_names_t *memo)   // namecheck: ok names as before; the line only widens a point count past 255
 {
     lumis_expr_t *ex = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_X), true);
     lumis_expr_t *ey = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_Y), true);
@@ -470,10 +486,10 @@ static uint16_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsi
         unsigned point = seen + k;
         lookup.axis = 0;
         lookup.tx = ex ? &ex->e : NULL;
-        line_pt_put(ld, point, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
+        line_pt_put(ld, point, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lookup, POINT_BOX_FIND, memo) : 0.0f);
         lookup.axis = 1;
         lookup.tx = ey ? &ey->e : NULL;
-        line_pt_put(ld, point, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
+        line_pt_put(ld, point, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lookup, POINT_BOX_FIND, memo) : 0.0f);
     }
     next_dyn = line_pt_expr_store(ld, seen, count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
     next_dyn = line_pt_expr_store(ld, seen, count, 1, ey, period_ms, !c->shapes, n_dyn, next_dyn);
@@ -491,18 +507,20 @@ static uint16_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_
 {
     uint16_t next_run = 0;
     unsigned seen = 0;
+    pt_names_t memo;   /* one line's names, read once for all its points (as line_pt_expr_apply()) */
+    memo.n = 0;
     LUMIV_FOREACH(item, pts) {
         if (seen >= n_expanded) break;
         unsigned count = line_pt_item_count_clamped(item, seen, n_expanded);
         if (line_pt_is_position(item)) {
             if (count == 0) break;
-            next_run = line_pt_seed_literal(c, ld, item, seen, n_expanded, n_dyn, next_run);
+            next_run = line_pt_seed_literal(c, ld, item, seen, n_expanded, n_dyn, next_run, &memo);
             seen += count;
             continue;
         }
         lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
         if (!lumiv_is_obj(rep) || count == 0) continue;
-        next_run = line_pt_seed_repeat(c, ld, rep, seen, count, n_dyn, next_run);
+        next_run = line_pt_seed_repeat(c, ld, rep, seen, count, n_dyn, next_run, &memo);
         seen += count;
     }
     return next_run;

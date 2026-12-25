@@ -70,20 +70,8 @@ static float float_build(uint32_t mantissa, int exponent, bool negative)
 
 /* An int32 as a float from its bits: exact under 2^24, past it rounded to nearest even as a cast rounds; no int-to-float
  * helper on a soft-float chip. */
-/* @cost O(bits) per call; bits <= 32 (the search for the leading one) */
-static float number_of_int(int32_t whole)
-{
-    bool negative = whole < 0;
-    uint32_t magnitude = negative ? 0u - (uint32_t) whole : (uint32_t) whole;
-    if (!magnitude) return 0.0f;
-    int top = 31 - __builtin_clz(magnitude);   /* the leading bit, as big_bits() finds it */
-    if (top <= 23) return float_build(magnitude << (23 - top), top - 23, negative);
-    int drop = top - 23;
-    uint32_t mantissa = magnitude >> drop, rest = magnitude & ((1u << drop) - 1u), half = 1u << (drop - 1);
-    if (rest > half || (rest == half && (mantissa & 1u))) mantissa++;
-    if (mantissa == 0x1000000u) mantissa >>= 1, drop++;
-    return float_build(mantissa, drop, negative);
-}
+/* @cost O(bits) per call; as fixed_to_float */
+static inline float number_of_int(int32_t whole) { return fixed_to_float(whole, 0); }
 
 /* `steps` x 2^-`shift` as a float, as `steps / (float) (1 << shift)` rounds: a reading on its grid or a slot's sweep
  * (shift -99..127), with no helper; held past +-3.4e38 and 0 under 2^-126, as float_build(). */
