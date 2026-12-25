@@ -471,12 +471,6 @@ ALLOW = {
         "the settings sheet, built widget by widget (UI-10); the body is "
         "already a lumilang document and what is left is the lv_layer_top() "
         "holder around it"),
-    "panel/main/ui_clock.c": (MIGRATE,
-        "the idle clock, built widget by widget (UI-10); every site is a "
-        "redraw timer, a screen-identity check or an LV_SYMBOL_* codepoint"),
-    "panel/main/ui_lock.c": (MIGRATE,
-        "the lock screen, built widget by widget (UI-10); same shape as the "
-        "clock"),
 
     # System chrome the core draws. UI-6 says the way out of an app belongs
     # to the system, and today the system draws it with lv_obj_create()
@@ -552,13 +546,13 @@ ALLOW = {
 # than getting rewritten.
 #
 # These two are the gate. The distinct LVGL names each entry still holds are
-# printed beside them as the gauge, because a file only leaves ALLOW at zero:
-# ui_clock.c and ui_lock.c are nine names each and most of the way out, and the
-# file count reads the same as it did when they were thirty. A number that
-# cannot move until the work is finished says nothing about whether the work is
-# happening. Names per file, summed rather than unioned, so one file dropping a
-# name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 15
+# printed beside them as the gauge, because a file only leaves ALLOW at zero,
+# and the file count reads the same whether an entry holds thirty names or
+# nine. A number that cannot move until the work is finished says nothing
+# about whether the work is happening. Names per file, summed rather than
+# unioned, so one file dropping a name another still uses reads as the
+# progress it is.
+EXPECTED_MIGRATE = 13
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
@@ -724,10 +718,10 @@ def report(allowed, retired):
     Two populations in two sets of words, because a `delete` line is not debt
     owed by whoever owns the file. Each carries its file count - the gate,
     which cannot move until a file reaches zero - and the LVGL names still
-    behind it, which is the gauge that can: ui_clock.c and ui_lock.c are nine
-    names each and most of the way out, and the file count reads exactly as it
-    did when they were thirty. Names per file, summed rather than unioned, so
-    one file dropping a name another still uses reads as the progress it is.
+    behind it, which is the gauge that can: the file count reads exactly the
+    same whether an entry holds thirty names or nine. Names per file, summed
+    rather than unioned, so one file dropping a name another still uses reads
+    as the progress it is.
     @req UI-20
     """
     print(f"migrate: {len(allowed[MIGRATE])} file(s) and "
