@@ -68,8 +68,8 @@ carousel; the emulator has no radio, so a board with Wi-Fi up has less.
 The local key: it builds one page, its dots are live and tappable, and a
 change on another page costs nothing. A carousel follows the finger, which
 the key cannot (a page appears, it does not slide in), so keep it for a
-short strip of light cards. The trade-offs, and what panels elsewhere do, are
-in [the page navigation research](https://github.com/OWNER/display-fleet/blob/main/research/page-navigation.md).
+short strip of light cards. The trade-offs, and what panels elsewhere do, were
+weighed in a page navigation study before this example was written.
 
 ## Look at
 

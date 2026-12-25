@@ -6,7 +6,7 @@
 
 A stand-in `node_modules/.bin/lumilanglib` that sleeps is run through libdoc._node() with a 2 s limit, in a child process held
 to 60 s: the child must exit non-zero well inside that, naming the tool and the limit. Before the limit existed, the shadow
-torture step waited 4,103 s on a resolve that spun (OWNER/display-fleet#4225).
+torture step waited 4,103 s on a resolve that spun.
 """
 import subprocess
 import sys

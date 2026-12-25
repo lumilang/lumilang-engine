@@ -60,8 +60,8 @@ rendered by anything before these fixtures.
 ## The failure output is the point
 
 A boolean pass/fail would be nearly useless here. What makes a layout change
-safe to land is knowing *which node moved and by how much* - the table in
-`~/research/lumilang-track.md` is what a person had to produce by hand to land a
+safe to land is knowing *which node moved and by how much* - the table a person
+once had to produce by hand to land a
 one-line change, and this is that table, generated. So a failure names the
 document, the geometry, the node, the axis and the delta.
 

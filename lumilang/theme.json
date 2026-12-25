@@ -1,5 +1,5 @@
 {
-  "_": "The design language's colour data. One file, two readers: lumilang/theme.py derives from it on a host, and `python3 lumilang/theme.py header` turns the same numbers into panel/main/theme/lumilang_theme_data.h so panel/main/theme/lumilang_theme.c derives the same tokens on the panel. Nothing here is a colour a document may name; documents name the tokens below, and these are what the tokens are made out of. See lumilang/SPEC.md section 5 and ~/research/design-language.md section 4.",
+  "_": "The design language's colour data. One file, two readers: lumilang/theme.py derives from it on a host, and `python3 lumilang/theme.py header` turns the same numbers into panel/main/theme/lumilang_theme_data.h so panel/main/theme/lumilang_theme.c derives the same tokens on the panel. Nothing here is a colour a document may name; documents name the tokens below, and these are what the tokens are made out of. See lumilang/SPEC.md section 5.",
   "version": 1,
 
   "tokens": ["bg", "surface-1", "surface-2", "surface-3", "outline", "muted", "fg",

@@ -1,5 +1,5 @@
 #pragma once
-/* The frame-timing stamps a lab build's module reads (display-fleet-private: lumilang-mcp/debug/framebench). Unless
+/* The frame-timing stamps a lab build's timing module reads. Unless
  * LUMILANG_FRAMEBENCH is defined, which PANEL_FRAMEBENCH alone does, every stamp is nothing: no CI or release image, no
  * render.wasm and no default host build holds one. @req MEA-12 */
 #ifndef LUMILANG_FRAMEBENCH
