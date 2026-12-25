@@ -434,7 +434,7 @@ def apca(txt, bg):
     what an auditor will ask for and because the two disagree in a way that is
     itself informative: WCAG is generous to light-on-dark, which is most of
     this design language, so a pair that passes WCAG and fails APCA is a pair
-    that will read badly at two metres in a lit room.
+    that will read badly in a lit room.
     """
     return apca_fixed(txt, bg) / CONTRAST_ONE
 
