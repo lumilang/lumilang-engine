@@ -122,7 +122,7 @@ either. A board with no PSRAM pays the idle frame every tick (no cache to blit);
 the accent's own `shapes` group is never cached - the point of keeping it outside `wall()`. **Use when** a screen
 would otherwise sit dead for minutes (a scene with no live reading, a kiosk idle page); pick `drift_dot` for the
 cheaper of the two, `radar_sweep` where "scanning" reads better than "orbiting". **Do not use** over e-paper (G2/G3 in
-`~/research/backdrops-and-surfaces-2026-10.md`'s catalogue: dynamic, never static, and a 1-bit panel's refresh is the
+the backdrop catalogue: dynamic, never static, and a 1-bit panel's refresh is the
 one budget an ambient accent is not worth spending) or layered with more than one accent on a small board (each is its
 own `shapes` group and its own per-frame cost; two is twice the idle-frame tax for one "alive" impression).
 

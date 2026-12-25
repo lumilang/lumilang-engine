@@ -17,7 +17,7 @@ generators). No llms-style dump exists yet; one is built from this corpus.
 - existing findings sit in `lumilang/examples/practice-baseline.json`, dated, each with an issue; a count above it, below it, or for a gone document fails; `shrink` only lowers; a raise is a hand edit in a PR that names its issue, approved by the lumilang owner in review
 - no example is shrunk or deleted to pass (DEC-78); a budget breach stays recorded (#2998)
 - `practicecheck.py selftest` plants each defect and sees it caught
-- lumilang-mcp's guide examples pass the same rules in its CI (display-fleet-private#105)
+- lumilang-mcp's guide examples pass the same rules in its CI
 - clipping, overflow and targets under 7 mm after layout are graded by uicheck over every example (#3000)
 
 ## note

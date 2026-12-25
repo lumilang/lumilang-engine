@@ -406,7 +406,6 @@ VENDORED = []
 #    the arm; `arm_lumilang.c` reaches lvgl.h only for lv_color_t and the
 #    find-by-id walk the scroll step needs. Like vividbench.c there is no day
 #    on which this stops being true, so it is a class and not a migration.
-#    ~/research/reports/lumilang-vs-raw-lvgl.md is what it produced.
 BENCHMARK = [
     "lumilang/vivid/vividbench.c",
     "panel/test/lvglcmp/cmp_main.c",

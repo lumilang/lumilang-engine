@@ -14,8 +14,7 @@ against `lumilang/engine/lumilang_*.inc`) found the gaps; `research/lumilang-wid
 **UX and visual quality outrank physical constraints, because a physical
 constraint can usually be engineered around** — and re-decided every
 "deliberate exclusion" against that. Both are committed copies of
-`~/research/` originals, per `research/README.md`'s convention for a report
-a committed document (this one) cites.
+research notes, as a report a committed document (this one) cites must be.
 
 ## Refused outright
 

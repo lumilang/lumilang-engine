@@ -444,8 +444,8 @@ def apca(txt, bg):
 # The panel cannot show anything but a lattice point, so the ideal OKLCH value is
 # an intermediate: a constraint is evaluated on the REPRESENTABLE value and the
 # token walks until that satisfies it. Snapping afterwards and checking that
-# nothing broke is the same work in the wrong order (~/research/hearth.md: two
-# constants hand-tuned until a snap landed clear of a floor).
+# nothing broke is the same work in the wrong order (two constants were once
+# hand-tuned until a snap landed clear of a floor).
 
 LAT = DATA["lattice"]
 STEP_Q36 = round(LAT["step_L"] * (1 << 36))   # finer than Q28, so k steps land within one unit of k * step_L

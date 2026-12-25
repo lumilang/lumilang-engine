@@ -25,8 +25,8 @@ carrying `# <reason>`, approved in its PR's review. `HELD` names a function whos
 waits, with its reason, on the open PRs that edit its file; `check` fails once an entry needs none.
 
 Not seen: function pointers, a macro that loops without being a `#define NAME(...) for (...)`, callees
-outside FILES (luminode_get walks a node's <= 48 keys). Engine chosen against clang-tidy, lizard -ENS, Infer and pmccabe
-(~/research/complexity-scan-2026-10-06.md): none reports loop depth alone.
+outside FILES (luminode_get walks a node's <= 48 keys). Engine chosen against clang-tidy, lizard -ENS, Infer and pmccabe:
+none reports loop depth alone.
 
 CI-26 (lumilang-firmware's register until it moves to the shared one)
 """
