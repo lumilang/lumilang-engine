@@ -127,4 +127,24 @@ static void quiet_document(void)
     expect("a document that writes nothing holds no table: the last one's went with it", lumilang_local_debug_slots() == 0);
 }
 
-RUN_ALL(reserved_at_press, written_before, full_heap_mid_drag, another_writer_mid_drag, quiet_document)
+/* Three alike keys written once: each tap's `set` reads its own instance's `i`, `total` and `binding` name. @req UI-51 */
+static const char *const KEYS =
+    "{\"lumilang\":1,\"id\":\"keys\",\"root\":{\"type\":\"col\",\"children\":["
+    "{\"type\":\"repeat\",\"count\":3,\"binding\":{\"step\":{\"$\":\"steps\"}},\"children\":["
+    "{\"type\":\"button\",\"id\":\"key\",\"text\":\"k\",\"on\":{\"tap\":{\"set\":{\"bin\":\"{i}\",\"far\":\"{total - i + step}\"}}}}]},"
+    "{\"type\":\"label\",\"id\":\"shown\",\"text\":\"{bin + 0} {far + 0}\"}]}}";
+
+static void repeat_index_set(void)
+{
+    world();
+    lumilang_report_t report;
+    rig_load(KEYS, "{\"bin\":9,\"far\":0,\"steps\":[10,20,30]}", &report);
+    tap("key_1");
+    char first[32];
+    snprintf(first, sizeof first, "%s", rig_text("shown"));
+    tap("key_2");
+    snprintf(got, sizeof got, "key_1 shows '%s', key_2 '%s'", first, rig_text("shown"));
+    expect("a repeated key's set reads its own i, total and binding name", !strcmp(first, "1 22") && !strcmp(rig_text("shown"), "2 31"));
+}
+
+RUN_ALL(reserved_at_press, written_before, full_heap_mid_drag, another_writer_mid_drag, quiet_document, repeat_index_set)

@@ -1782,7 +1782,7 @@ its place, as siblings in its parent (`UI-51`):
 `count` is 0 to 255, a literal integer so a document's node budget stays
 countable without evaluating anything. Building one instance binds `i`
 (0-indexed) and `total` (`== count`) into every expression anywhere in the
-repeat's subtree. `binding` names arrays of the state, of any type and one
+repeat's subtree, a tap's `set` included (§7). `binding` names arrays of the state, of any type and one
 element per instance; each name reads this instance's element, in an
 expression as `value` below reads `levels[i]`, and in any `$` - a `text`,
 an `emit`, a `hidden` - as that element itself:
@@ -2090,6 +2090,9 @@ and the value is pending as a released drag's is (§6, Drag): it holds until
 the server's value equals it, or until the server's value has changed and
 about 3 s have passed since the write (`UI-57`). A value
 is a literal or an expression over state: `{"set": {"sp": "{clamp(sp + 0.5, 16, 30)}"}}`.
+Inside a `repeat` it also reads the tapped instance's `i`, `total` and `binding` names, so alike keys are written once:
+`{"type": "repeat", "count": 3, "children": [{"type": "box", "id": "bin", "on": {"tap": {"set": {"bin": "{i}"}}}}]}`
+(`UI-51`).
 Every expression of one action reads the state from before the action, and
 then all its keys are written together (`FMT-16`), so key order means nothing:
 `{"a": "{b}", "b": "{a}"}` swaps them. One action writes at

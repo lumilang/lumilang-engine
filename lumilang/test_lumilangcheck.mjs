@@ -821,7 +821,11 @@ function testSetRules() {
   if (found(step).length) fail(`a set expression with an emit beside it is sendable: ${JSON.stringify(found(step))}`);
   if (!found({ set: { sp: 1 }, nav: "other" }).length) fail("set beside nav is refused");
   if (!found({ set: { sp: "{sp +}" } }).length) fail("a set expression that does not compile is refused");
-  if (!found({ set: { sp: "{sp + i}" } }).some((f) => /this `set` reads 'i', which has no value at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
+  if (!found({ set: { sp: "{sp + i}" } }).some((f) => /this `set` reads 'i', which has no value at the tap/.test(f.message))) fail("a set expression reading `i` outside a repeat is refused");
+  const keys = { lumilang: 1, id: "k", root: { type: "col", children: [{ type: "repeat", count: 3, binding: { step: { $: "steps" } }, children: [
+    { type: "button", id: "key", text: "k", on: { tap: { set: { bin: "{i}", far: "{total - i + step}" }, emit: "bin.set" } } }] }] } };
+  const keyErrors = fc.check(keys, { manifest: MANIFEST, state: { bin: 0, far: 0, steps: [1, 2, 3] } }).filter((f) => f.severity === "error");
+  if (keyErrors.length) fail(`a repeated control's set may read its repeat's i, total and binding names (UI-51): ${JSON.stringify(keyErrors)}`);
 }
 
 /* @req UI-58 */
