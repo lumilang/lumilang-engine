@@ -30,7 +30,8 @@ static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t
 static bool set_value(const ctx_t *context, lumiv_t value, double *number)
 {
     float read = 0.0f;
-    bool known = value_number(context, value, 0, 0, &read, NULL);
+    /* a tapped repeat instance's `i` and `total` (UI-51); a direct repeat_numbers() call un-inlines it from every build read */
+    bool known = value_number(context, value, repeat_i_of(context), repeat_total_of(context), &read, NULL);
     *number = number_to_double(read);
     if (known && *number > -1e9 && *number < 1e9)   /* to 4 decimals: the Q16 step 299.4 - 300 lands on prints as -0.6 */
         *number = (*number < 0 ? -floor(-*number * 10000.0 + 0.5) : floor(*number * 10000.0 + 0.5)) / 10000.0;   /* llround() without its libm member */
@@ -98,15 +99,21 @@ static size_t set_keys(const ctx_t *context, lumiv_t set, char *json, size_t cap
     return length;
 }
 
-/* Each key of the screen document's `set` at `h`, scope `fs`, written locally, the screen redrawn. @req FMT-16 */
+/* Each key of the screen document's `set`, its expressions read in `context` (a tapped repeat instance's `i`, `total`
+ * and `binding` names with them), written locally, the screen redrawn. @req FMT-16 @req UI-51 */
 /* @cost O(keys x instr + keys x locals + fp x names + groups x shapes x ptx x instr) per action; as set_keys, then local_repaint()'s patch, as local_patch */
-static lumiv_t set_write(uint16_t h, uint16_t fs)
+static void set_write_in(const ctx_t *context, lumiv_t set)
 {
-    lumiv_t set = lumiv_at_scope(s_doc_owned, h, fs);
-    ctx_t context = screen_ctx(fs);
-    set_keys(&context, set, NULL, 0);
+    set_keys(context, set, NULL, 0);
     local_repaint(false, false);
-    return set;
+}
+
+/* Each key of the screen document's `set` at `h`, scope `fs`, read against the state alone (a swipe, a drag's threshold). */
+/* @cost O(keys x instr + keys x locals + fp x names + groups x shapes x ptx x instr) per action; as set_write_in */
+static void set_write(uint16_t h, uint16_t fs)
+{
+    ctx_t context = screen_ctx(fs);
+    set_write_in(&context, lumiv_at_scope(s_doc_owned, h, fs));
 }
 
 /* An `emit` beside a `set` reports each number it wrote, `from` its key, as `on.drag-end` does, once every key is

@@ -1694,8 +1694,7 @@ static lumilang_err_t sheet_patch(int slot, const char *state_json, bool later)
 static __attribute__((noinline)) luminode_doc_t *sheet_written(const ctx_t *context, lumiv_t set)
 {
     char text[LUMILANG_SET_KEYS * (LUMILANG_LOCAL_KEY + LUMILANG_LOCAL_SHORT + 4) + 2];   /* every member at its longest: snprintf never cuts one */
-    ctx_t reading = doc_ctx(context->doc, set.s);   /* in the set's scope, as set_write() reads the screen's */
-    size_t length = set_keys(&reading, set, text, sizeof text - 1);
+    size_t length = set_keys(context, set, text, sizeof text - 1);   /* in the tapped record's scope and repeat instance, as the screen's */
     if (!length) return NULL;
     text[0] = '{';   /* over the first member's comma */
     text[length++] = '}';
