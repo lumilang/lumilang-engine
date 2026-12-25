@@ -11,8 +11,9 @@ costs).
 `python3 lumilang/examples/check_examples.py` runs every `generate.py --check` or `generate.mjs --check`
 in one command and refuses if this file's listing drifts from the
 directories on disk. `lumilang/fixtures/` is the sibling role for parser and
-renderer test coverage ("assert this parses"); this directory is "look at
-this and see what it looks like".
+renderer test coverage ("assert this parses"); this directory shows what
+LumiLang draws and is measured while it does, so an example earns its place
+by the coverage it adds (`CLAUDE.md`).
 
 ## LumiLang capabilities
 

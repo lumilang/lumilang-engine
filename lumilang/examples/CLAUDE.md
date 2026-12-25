@@ -5,6 +5,25 @@
 `@lumilang/scenes` has a `generate.mjs` of four lines instead, and its generator
 is a registry entry there (pure JavaScript: no clock, file, network or environment).
 
+## An example earns its place by what it tests
+
+This directory is the measurement corpus as well as the showcase, and every
+document here is rendered, checked and measured on every change for as long as
+it stays. So adding one is a standing cost, and it is paid by coverage:
+
+- Before adding an example, say which coverage it adds that no existing example
+  gives: a property, a composition, a path through the renderer, a refusal, a
+  budget edge, a board that nothing else reaches. `INDEX.md` and
+  `check_boards.py --all` are how you find out, not memory.
+- Coverage no existing example gives is the whole test. Looking good is not one,
+  and neither is being asked for.
+- A screen built to be shown rather than to be measured belongs in the website's
+  gallery (`lumilang-web`), which draws documents from here but may also hold its own.
+- An example that turns out to test nothing another already tests is removed, not
+  kept for sentiment. Check `benchmarks/band.json`, the cap digests, the practice
+  baseline and `representative.json` before claiming one carries weight: a
+  document in none of them moves no figure anyone reads.
+
 ## NOTES.md ships to a public reader
 
 `NOTES.md` renders on the public docs site beside the live document. Its
