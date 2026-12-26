@@ -94,6 +94,7 @@ static void dump_fields(const node_fields_t *fields, FILE *out)
  * uicheck and the MCP grade it by its shape. @req UI-88 */
 static void dump_shape(const lumilang_dump_record_t *row, FILE *out)
 {
+    if (row->grab_pad >= 0 && row->knob > 0) fprintf(out, ",\"knob\":%d", row->knob);
     if (row->outline) {
         fputs(",\"outline\":[", out);
         for (int vertex = 0; vertex < row->outline_count; vertex++)
@@ -101,6 +102,7 @@ static void dump_shape(const lumilang_dump_record_t *row, FILE *out)
         fprintf(out, "],\"pad\":%d", row->grab_pad);
         return;
     }
+    if (row->grab_pad > 0) fprintf(out, ",\"pad\":%d", row->grab_pad);
     if (!row->hit) return;
     fputs(",\"hit\":[", out);
     const int16_t *word = row->hit + 1;
