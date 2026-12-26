@@ -297,9 +297,9 @@ class Widget:
             return uihit.outline_contains(self.outline, x - self.x, y - self.y, 0)
         return not self.hit or uihit.contains(self.hit, self.w, self.h, x - self.x, y - self.y)
 
-    def area(self, panel):
-        """The touchable area as a uihit.Region, clipped to what is on the glass: a shape, its pad round it, or the rectangle."""
-        vx, vy, vw, vh = self.visible_rect(panel)
+    def area(self, panel, grown=False):
+        """The touchable area as a uihit.Region, clipped to what is on the glass: a shape, its pad round it, or the rectangle, `grown` to its hit area."""
+        vx, vy, vw, vh = self.touch_rect(panel) if grown and not self.hit else self.visible_rect(panel)
         on = lambda x, y: vx <= x < vx + vw and vy <= y < vy + vh   # noqa: E731
         if self.outline:
             on = lambda x, y: 0 <= x < panel.w and 0 <= y < panel.h   # noqa: E731  a pad reaches past its parent's box
@@ -311,12 +311,12 @@ class Widget:
         return uihit.Region((vx, vy, vx + vw, vy + vh), on)
 
     def touch_rect(self, panel, rect=None):
-        """The hit area (TOUCH.md 1): `rect`, by default the visible one, grown by the dumped pad and a slider's knob, on the glass."""
-        x, y, w, h = rect or self.visible_rect(panel)
+        """The hit area (TOUCH.md 1): `rect`, by default the visible one with a slider's knob, grown by the dumped pad, on the glass."""
+        x, y, w, h = rect or self.visible_rect(panel, self.knob)
         if w <= 0 or h <= 0 or self.outline:
             return x, y, w, h
-        left, top = max(0, x - self.pad), max(0, y - self.pad - self.knob)
-        return left, top, min(panel.w, x + w + self.pad) - left, min(panel.h, y + h + self.pad + self.knob) - top
+        left, top = max(0, x - self.pad), max(0, y - self.pad)
+        return left, top, min(panel.w, x + w + self.pad) - left, min(panel.h, y + h + self.pad) - top
 
     def region(self, panel, grown=False):
         """What a finger can touch of this node on the glass, as convex polygons: the visible rectangle, or the shape in it."""
@@ -343,8 +343,8 @@ class Widget:
             return vx + vw // 2, vy + vh // 2
         return self.pole(panel)[:2]
 
-    def visible_rect(self, panel):
-        """The rect after every ancestor has clipped it, and then the screen.
+    def visible_rect(self, panel, knob=0):
+        """The rect, `knob` px taller at either end, after every ancestor has clipped it, and then the screen.
 
         `lv_obj_get_coords` reports where a widget *would* be. A child of a
         container that ran out of room is dumped at its full size and drawn at
@@ -352,7 +352,7 @@ class Widget:
         pass a button that is two thirds off the bottom of the panel. This is
         the rect that is actually on the glass.
         """
-        x1, y1, x2, y2 = self.x, self.y, self.x + self.w, self.y + self.h
+        x1, y1, x2, y2 = self.x, self.y - knob, self.x + self.w, self.y + self.h + knob
         a = self.parent
         while a is not None:
             x1, y1 = max(x1, a.x), max(y1, a.y)
@@ -362,8 +362,8 @@ class Widget:
         x2, y2 = min(x2, panel.w), min(y2, panel.h)
         return (x1, y1, max(0, x2 - x1), max(0, y2 - y1))
 
-    def reachable_rect(self, panel):
-        """The rect a drag could bring onto the glass — the size to grade.
+    def reachable_rect(self, panel, knob=0):
+        """The rect, `knob` px taller at either end, a drag could bring onto the glass — the size to grade.
 
         `visible_rect` is what is on the glass now, and for a pinned layout
         that is also everything there will ever be. Inside a scrolling
@@ -377,7 +377,7 @@ class Widget:
         container it scrolls in really is unshowable, and comes out short here
         the way it deserves to.
         """
-        x1, y1, x2, y2 = self.x, self.y, self.x + self.w, self.y + self.h
+        x1, y1, x2, y2 = self.x, self.y - knob, self.x + self.w, self.y + self.h + knob
         set_x = set_y = False
         a = self.parent
         while a is not None:
@@ -938,11 +938,11 @@ def check_size_floor(screen, floor_millimetres=None):
         # The rect a drag can bring onto the glass, not the rect on it now.
         # Inside a scrolling container these differ, and grading the second
         # fails a correct row for being scrolled halfway past.
-        box = target.reachable_rect(screen.panel)
+        box = target.reachable_rect(screen.panel, target.knob)
         # A scrolled row may be dragged anywhere, so only the panel's own edges cut its hit area where it stands on the glass.
         grown = 2 * target.pad if target.scrolled_under() is not None else None
         _, _, visible_width, visible_height = (box if target.outline else
-                                               (0, 0, box[2] + grown, box[3] + grown + 2 * target.knob) if grown is not None else
+                                               (0, 0, box[2] + grown, box[3] + grown) if grown is not None else
                                                target.touch_rect(screen.panel, box))
         # A shaped target is measured by the widest disc it holds (UI-88): the same number as the short side of a
         # rectangle, and a star's thin arm adds nothing to it.
@@ -980,7 +980,7 @@ def _shared(s, a, b):
 def _distance(s, a, b):
     """The shortest distance between two targets' touchable areas, in the same terms."""
     if a.outline or b.outline:
-        return uihit.raster_gap(a.area(s.panel), b.area(s.panel))
+        return uihit.raster_gap(a.area(s.panel, True), b.area(s.panel, True))
     if a.shaped or b.shaped:
         return uihit.gap(a.region(s.panel, True), b.region(s.panel, True))
     return _gap(a.touch_rect(s.panel), b.touch_rect(s.panel))
@@ -1209,7 +1209,7 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
       a *misfire* — some of the spread resolves to a different target, so a
       mis-aim does something the person did not ask for. This is the failure
       the millimetre floors exist to prevent, and it is the one thing here
-      that no cheaper check finds: a keypad can pass the 7 mm floor on every
+      that no cheaper check finds: a keypad can pass the size floor on every
       key and still misfire, because the floor is about the target and the
       misfire is about the gap.
 
