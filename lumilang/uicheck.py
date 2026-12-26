@@ -310,12 +310,20 @@ class Widget:
             return uihit.Region((self.x, self.y, self.x + self.w, self.y + self.h), lambda x, y: on(x, y) and self.hit_at(x, y))
         return uihit.Region((vx, vy, vx + vw, vy + vh), on)
 
-    def region(self, panel):
+    def touch_rect(self, panel, rect=None):
+        """The hit area (TOUCH.md 1): `rect`, by default the visible one, grown by the dumped pad and a slider's knob, on the glass."""
+        x, y, w, h = rect or self.visible_rect(panel)
+        if w <= 0 or h <= 0 or self.outline:
+            return x, y, w, h
+        left, top = max(0, x - self.pad), max(0, y - self.pad - self.knob)
+        return left, top, min(panel.w, x + w + self.pad) - left, min(panel.h, y + h + self.pad + self.knob) - top
+
+    def region(self, panel, grown=False):
         """What a finger can touch of this node on the glass, as convex polygons: the visible rectangle, or the shape in it."""
         vx, vy, vw, vh = self.visible_rect(panel)
         box = uihit.rect_poly(vx, vy, vw, vh)
         if not self.hit:
-            return [box]
+            return [uihit.rect_poly(*self.touch_rect(panel))] if grown else [box]
         return [c for c in (uihit.clip(p, box) for p in uihit.polygons(self.hit, self.x, self.y, self.w, self.h)) if len(c) >= 3]
 
     def pole(self, panel):
@@ -651,7 +659,7 @@ class Template:
 def _widget(d, index):
     w = Widget(d, index)
     w.hit = d.get("hit", [])
-    w.outline, w.pad = d.get("outline", []), d.get("pad", 0)
+    w.outline, w.pad, w.knob = d.get("outline", []), d.get("pad", 0), d.get("knob", 0)
     return w
 
 
@@ -920,7 +928,7 @@ def check_ids(s):
 
 
 def check_size_floor(screen, floor_millimetres=None):
-    """TOUCH.md rule 1: a target is at least touch.json's min_target_mm on the glass."""
+    """TOUCH.md rule 1: a target's hit area is at least touch.json's min_target_mm on its short side."""
     floor_millimetres = float(TOUCH["min_target_mm"]) if floor_millimetres is None else floor_millimetres
     out = []
     floor = screen.panel.px(floor_millimetres)
@@ -930,14 +938,19 @@ def check_size_floor(screen, floor_millimetres=None):
         # The rect a drag can bring onto the glass, not the rect on it now.
         # Inside a scrolling container these differ, and grading the second
         # fails a correct row for being scrolled halfway past.
-        _, _, visible_width, visible_height = target.reachable_rect(screen.panel)
+        box = target.reachable_rect(screen.panel)
+        # A scrolled row may be dragged anywhere, so only the panel's own edges cut its hit area where it stands on the glass.
+        grown = 2 * target.pad if target.scrolled_under() is not None else None
+        _, _, visible_width, visible_height = (box if target.outline else
+                                               (0, 0, box[2] + grown, box[3] + grown + 2 * target.knob) if grown is not None else
+                                               target.touch_rect(screen.panel, box))
         # A shaped target is measured by the widest disc it holds (UI-88): the same number as the short side of a
         # rectangle, and a star's thin arm adds nothing to it.
         small = target.pole(screen.panel)[2] if target.shaped else min(visible_width, visible_height)
         if small >= floor:
             continue
         got = screen.panel.mm(small)
-        message = (f"{visible_width}x{visible_height} px is {got:.1f} mm on its short side; the floor is "
+        message = (f"its hit area of {visible_width}x{visible_height} px is {got:.1f} mm on its short side; the floor is "
                f"{floor_millimetres} mm ({floor} px at {screen.panel.dpi} dpi)")
         if target.shaped:
             message = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
@@ -969,8 +982,8 @@ def _distance(s, a, b):
     if a.outline or b.outline:
         return uihit.raster_gap(a.area(s.panel), b.area(s.panel))
     if a.shaped or b.shaped:
-        return uihit.gap(a.region(s.panel), b.region(s.panel))
-    return _gap(a.visible_rect(s.panel), b.visible_rect(s.panel))
+        return uihit.gap(a.region(s.panel, True), b.region(s.panel, True))
+    return _gap(a.touch_rect(s.panel), b.touch_rect(s.panel))
 
 
 def check_overlap(s):
@@ -1494,7 +1507,7 @@ def check_scroll_affordance(s):
 
 
 def check_round(s):
-    """TOUCH.md rule 13: on a round panel the corners are not there.
+    """TOUCH.md rule 13: on a round panel a hit area lies wholly on the glass disc.
 
     Cheap, and it catches a class of bug that otherwise waits for hardware:
     a layout that fills a bounding box puts controls in pixels the glass does
@@ -1525,12 +1538,16 @@ def check_round(s):
             # finding, and check_reachable's - "on screen in the tree, absent
             # from the glass" - not a statement about corners.
             continue
-        corners = [(vx, vy), (vx + vw, vy), (vx, vy + vh), (vx + vw, vy + vh)]
+        if w.hit:
+            corners = [point for piece in w.region(s.panel) for point in piece]
+        else:
+            vx, vy, vw, vh = w.touch_rect(s.panel)
+            corners = [(vx, vy), (vx + vw, vy), (vx, vy + vh), (vx + vw, vy + vh)]
         outside = [c for c in corners if math.hypot(c[0] - cx, c[1] - cy) > rad]
         if outside:
             level = "advice" if _excused(w, "TOUCH-13") else "error"
             out.append(Finding(level, "TOUCH-13", w.name or "?",
-                               f"{len(outside)} of its corners fall outside "
+                               f"{len(outside)} corners of its hit area fall outside "
                                f"the glass on a round panel"))
     return out
 

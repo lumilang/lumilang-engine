@@ -209,6 +209,7 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, l
     if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
         row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, mm_milli_px(ZONE_FLOOR_MILLI_MM)) : -1;
+    row->knob = tree_knob_reach(r);
     tree_dump_shape(r, row);
 }
 
