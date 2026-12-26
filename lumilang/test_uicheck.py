@@ -494,6 +494,9 @@ def test_engine_floor(fail):
     found = re.search(r"#define ZONE_FLOOR_MILLI_MM (\d+)", header)
     if not found or int(found.group(1)) != round(float(uicheck.TOUCH["min_target_mm"]) * 1000):
         fail(f"ZONE_FLOOR_MILLI_MM ({found and found.group(1)}) is not touch.json's min_target_mm ({uicheck.TOUCH['min_target_mm']} mm)")
+    reach = re.search(r"#define ZONE_EDGE_REACH_MILLI_MM (\d+)", header)
+    if not reach or int(reach.group(1)) != uicheck.TOUCH.get("edge_reach_mm", 1) * 1000:
+        fail(f"ZONE_EDGE_REACH_MILLI_MM ({reach and reach.group(1)}) is not touch.json's edge_reach_mm")
 
 
 def test_touch_numbers(fail):

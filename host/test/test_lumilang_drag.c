@@ -292,6 +292,16 @@ static void slop(void)
     near(zone_pad_auto(300, 36, 36), 0, "a 6 mm one needs no pad");
 }
 
+/* A press in a gap: the squared distance to a hit area's edge. */
+static void edge_reach(void)
+{
+    zone_box_t key = { 10, 10, 19, 19 };
+    near(zone_edge_d2(key, 0, 15, 15), 0, "inside a box its edge distance is 0");
+    near(zone_edge_d2(key, 0, 22, 15), 9, "3 px right of it");
+    near(zone_edge_d2(key, 2, 22, 15), 1, "1 px past its 2 px pad");
+    near(zone_edge_d2(key, 0, 7, 6), 25, "3 and 4 px off a corner");
+}
+
 /* The key padded 9 px whose grab area holds (x, y) with the nearest centre, as zone_walk() picks; -1 none. */
 static int pick(const zone_box_t *k, int n, int32_t x, int32_t y)
 {
@@ -967,6 +977,7 @@ int main(void)
     zones();
     slop();
     grab();
+    edge_reach();
     snapping();
     narrow_fader();
     circled();

@@ -18,26 +18,35 @@ millimetres and converted per panel:
 
     px = mm x dpi / 25.4          dpi = sqrt(w_px^2 + h_px^2) / diagonal_inch
 
+A **hit area** is where a press lands, not the drawing: the target's box grown
+by its `zone.pad`, or its `hit` shape. The standard, one for every panel size:
+
+- **Size (S1).** Every hit area is at least **6.5 mm** on its short side; for a
+  shaped target, the widest disc that fits inside. The drawing may be smaller:
+  the engine grows the box (the auto pad). A `polygon` or shaped node is not grown.
+- **Spacing (S2).** Hit areas do not overlap and stay at least **0.2 mm** apart
+  (rule 3). Overlap is on purpose only: a tap node drawn over a drag node (rule 2).
+- **A press (S3).** Inside one hit area, that target's. Inside two, the nearest
+  centre's. In the space between, the nearest hit-area edge's within 1 mm, else
+  nobody's (rule 3).
+- **Frequent and primary controls (S4):** 9 mm advised.
+- **Destructive actions (S5):** a confirmation or undo step, or at least 9 mm
+  with 3 mm to any other hit area; never beside the screen's most used control.
+  The format cannot mark them yet, so a reviewer checks this, not a tool.
+- **Sliders, arcs, knobs, drags (S6):** at least 6.5 mm across the track, an arc's
+  ring at least 6.5 mm thick; along the track the length is the track's. Where a
+  value must be exact and a step is under about 1.5 mm, add +/- steps.
+- **Round screens (S7):** a hit area lies wholly on the glass disc.
+- **Edges (S8):** a target at a rectangular panel's edge may reach to the edge;
+  the gesture strips (rule 21) stay.
+- **Exemptions (S9):** rule 17's `note`, never for a destructive target.
+
 **Rounded up**, because these are minima: 6.5 mm at 167 dpi is 42.7 px, so 43.
 `lumilang.c` and `uicheck.py` both round up with a twentieth of a pixel of
 tolerance (46.02 stays 46); `test_uicheck.py` asserts it.
 
-| | Physical | Why |
-|---|---|---|
-| **Floor** | **6.5 mm** | Below this the miss rate climbs sharply, and misses land on the neighbour. |
-| **Between touch areas** | **0.2 mm** | Two areas never meet (rule 3). |
-| **Comfortable** | **9 mm** | What a frequently-hit control should be. |
-| **Destructive or primary** | **10 mm**, with 3 mm clear | Worth the space. Design advice: no check reads it. |
-
-A **touch area** is where a press lands, not the drawing: the target's box, its
-stated `zone.pad` or its `hit` shape. The engine grows a smaller box's grab area
-to the floor (`zone.pad`'s default); where grab areas then overlap, the press
-goes to the nearest centre (rule 2). A box drawn at the floor or above has no
-such growth. `uicheck` grades the drawn box and reads no pad of a box (only a
-polygon's); `tools/lumilangdump/test_ha_dump.py` reads the engine's grab areas.
-The floor and the distance are written in lumilang-tools' `touch.json`.
-
-An earlier draft carried a flat pixel floor, which is wrong on some panels:
+`uicheck` and lumilang-tools' checker read the numbers from its `touch.json`.
+`uicheck` does not check an arc ring's thickness, and S4 and S5 are a reviewer's.
 
 | Panel | dpi | 6.5 mm is | 7 mm is | A flat 44 px would be |
 |---|---|---|---|---|
@@ -81,13 +90,13 @@ names the pad; rules 2 and 3 count the shared area and the distance between the 
 Cell size is `(content box - gaps) / cols`; column count and panel width
 decide the target. Four columns in the 244 px a 320x240 panel gives a
 document, with 2 mm gaps, is a 59 px cell — 9.0 mm. Eight is 24 px — 3.6 mm —
-and nothing in the document says so. So **`columns` is at most `usable_mm / 7`
+and nothing in the document says so. So **`columns` is at most `usable_mm / 6.7`
 on the narrowest panel the document claims** (§14); `uicheck` is the
 backstop, not the design.
 
 ## 2. Touch surfaces must not overlap, and structure must be transparent
 
-Two tappable things should not share a pixel. Where they do, the press goes to
+Two hit areas do not overlap (rule 1, S2). Where they do, the press goes to
 the node whose centre is nearest (a tie to the one drawn later) and a tap-only node
 drawn over a `drag` node hands a press that moves to the drag (`UI-57`, SPEC §7):
 well defined, so `uicheck` says it as advice, not an error. A `drag` node drawn
@@ -108,9 +117,12 @@ Touch is this rule for a library.
 
 ## 3. Leave a gap between adjacent targets
 
-At least **0.2 mm** between two touch areas, so they never meet; **3 mm** beside
-a destructive one, which is design advice. The distance is between touch areas
-(rule 1), which for a box at the floor or above are the drawn boxes.
+At least **0.2 mm** between two hit areas, so they never meet. A press in the
+gap is not lost: it goes to the nearest hit-area edge within 1 mm, so each
+target owns half of every gap and the pitch from centre to centre is its real
+width. Shapes and polygons take no press outside their area. The distance is
+between hit areas, not drawn boxes: a 4 mm icon is grown to 6.5 mm and needs
+1.45 mm of drawn gap to its neighbour.
 
 ## 4. Put nothing important where the finger is
 
@@ -225,6 +237,7 @@ pixel targets and the least room for them.
 
 - **The usable area is the inscribed square**, about 70% of the diameter —
   170x170 on a 240 px round panel. That is the budget, not 240x240.
+- **A hit area lies wholly on the disc** (rule 1, S7).
 - **Edges cost more than centres.** Text near the rim clips on the curve
   first; a corner target may be half absent.
 
@@ -588,15 +601,15 @@ stays a plain `slider`, `arc` or `drag` node and writes no steps (`android/READM
 
 ## Checklist
 
-- [ ] Every touch area is at least 6.5 mm on the glass, target not glyph
-- [ ] Frequently-hit controls are 9 mm; destructive ones 10 mm with 3 mm clear
+- [ ] Every hit area is at least 6.5 mm on the glass
+- [ ] Frequently-hit controls are 9 mm; a destructive one confirms, or is 9 mm with 3 mm to any other
 - [ ] Anything under the floor carries a stated reason
 - [ ] Rendered and looked at on 320x240, 480x320 and a 240x240 round panel
 - [ ] The manifest declares `designed_for`, and the layout matches the claim
 - [ ] `when` patches properties only, and the base case is the smallest panel
-- [ ] No two tappable nodes overlap
+- [ ] No two hit areas overlap
 - [ ] Containers that do not act are not clickable
-- [ ] At least 0.2 mm between touch areas; 3 mm near destructive ones
+- [ ] At least 0.2 mm between hit areas; on a round panel every one on the disc
 - [ ] Feedback is outside the contact area
 - [ ] Nothing depends on hover, long-press or double-tap alone
 - [ ] On a keyed board every action has a key route (stops, `SPEC.md` §12 Keys); a screen has at most 8 stops on one key, 12 on two or three
