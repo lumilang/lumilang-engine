@@ -131,8 +131,11 @@ shorter side, polys wound with positive area. `uicheck` resolves a press by it
 with the panel's own integer test, and grades size, overlap and gap by the
 shape, not the box; `grab` is the box, since a shaped node takes no pad.
 
-**`outline`, `pad`** (a polygon target only). Its laid-out vertices, flat `x, y` px of its
-own box, and the pad in px round them (`UI-88`). `uicheck` resolves a press by the even-odd
+**`pad`, `knob`** (a target). The px its hit area reaches past its box on every side, and the
+further px a slider's knob adds above and below; absent is 0. `uicheck` grades the box grown by them.
+
+**`outline`** (a polygon target only). Its laid-out vertices, flat `x, y` px of its
+own box, with `pad` round them (`UI-88`). `uicheck` resolves a press by the even-odd
 rule on the outline and grades the area it, and its pad, make; `grab` is still the box.
 
 **`panel.dpi`.** Without it every millimetre is a guess, wrong by a factor of

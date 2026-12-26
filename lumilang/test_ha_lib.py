@@ -4,8 +4,7 @@
 
     python3 lumilang/test_ha_lib.py
 
-TOUCH.md 1's floor is 6 mm on every panel, and a target under 7 mm needs a clear 7 mm
-square that 1 mm between keys does not give, so the library's keys stay 7 mm and a round
+TOUCH.md 1's floor is 6.5 mm on every panel; the library's keys stay 7 mm and a round
 face shows fewer keys rather than smaller ones:
 
 - the `key` and `seg` classes are never under 7 mm, round or not, and a row of keys keeps
@@ -66,7 +65,7 @@ def hidden_on_round(n):
 
 
 def check_key_class(lib):
-    """A key and a segment are tap targets: neither under 7 mm, TOUCH.md's clear square, on any class, round included."""
+    """A key and a segment are tap targets: neither under the library's 7 mm on any class, round included."""
     for name, axes in (("key", ("width", "height")), ("seg", ("height",))):
         cls = lib["classes"][name]
         sizes = [cls.get(a) for a in axes]
@@ -74,7 +73,7 @@ def check_key_class(lib):
             sizes += [patch.get(a) for a in axes]
         small = [s for s in sizes if s is not None and (mm(s) or 0) < 7]
         if small:
-            fail(f"the {name} class is under TOUCH.md's 7 mm square somewhere: {small}")
+            fail(f"the {name} class is under the library's 7 mm somewhere: {small}")
 
 
 def round_of(n, key, default=None):

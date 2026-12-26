@@ -155,13 +155,13 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static int32_t tree_knob_reach(const tree_node_t *r) { return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) : 0; }   /* a slider's knob stands out of its bar */
 
-/* A target's pad in px: none around a shape, the stated one, else enough to grow its shorter side to the 6 mm floor. */
+/* A target's pad in px: none around a shape, the stated one, else enough to grow its shorter side to rule 1's floor. */
 static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
 {
     const tree_grab_t *grab = tree_grab(r);
     if (grab && (grab->words || (record_get_press_kind(r) & TIN_ITEMS))) return 0;   /* the shape or 3D items alone */
     if (grab && grab->pad >= 0) return grab->pad;
-    if (r->kind == TK_TOGGLE || r->kind == TK_POLYGON) return 0;   /* a control's or a polygon's drawn area alone, but a stated pad */
+    if (r->kind == TK_POLYGON) return 0;   /* a polygon's drawn area alone, but a stated pad */
     return zone_pad_auto(r->w, r->h + 2 * tree_knob_reach(r), floor);
 }
 

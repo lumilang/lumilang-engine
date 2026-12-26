@@ -106,12 +106,11 @@ Each is one assertion the check makes per control, per board, per condition.
 
 **Taps**
 
-- **T1 Size.** Every tappable is at least 6 mm across its widest inscribed disc
-  at the board's dpi, and one under 7 mm keeps a 7 mm square centred on it clear of
-  every other target's hit area, or it carries a `note` (TOUCH §1, `uicheck` TOUCH-1, TOUCH-1/room).
+- **T1 Size.** Every touch area is at least rule 1's floor across its widest
+  inscribed disc at the board's dpi, or the node carries a `note` (TOUCH §1,
+  `uicheck` TOUCH-1).
 - **T2 Separation.** No two tappables share a pixel unless the press goes to
-  the documented one, and 2 mm separate their edges (3 mm beside destructive),
-  TOUCH §2-3.
+  the documented one, and rule 3's distance separates their areas, TOUCH §2-3.
 - **T3 Aimed taps land.** A tap at a target's centre, and at each point 1 mm
   inside its edge, fires that target's action once and no neighbour's.
 - **T4 Feedback.** On a colour panel the target's pixels change in the first
@@ -247,7 +246,7 @@ From the exploration run on `main` 7d05287d; each cause names its issue or fix.
 rule cited)
 
 - `toggle-settings`: the three toggles are 52x28 px, 4.3 mm on the bench and
-  under the 6 mm floor on every board; the row with the label is not the target
+  under the touch floor on every board; the row with the label is not the target
   (§1).
 - `ha_concepts`, which the docs page opens: at 320x240 two scene chips are
   clipped to nothing, the third is 5.5 mm, and the dial's sweep ends are
