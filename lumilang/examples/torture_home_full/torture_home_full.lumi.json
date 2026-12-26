@@ -620,19 +620,12 @@
             "children": [
               {
                 "type": "row",
-                "class": "key",
-                "id": "minus",
-                "on": { "tap": { "set": { "v": "{clamp(v - step, lo, hi)}" }, "emit": "set" } },
-                "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
-              },
-              {
-                "type": "row",
                 "gap": "0.3mm",
                 "align": "center",
                 "children": [
                   {
                     "type": "label",
-                    "style": { "font": "numeral" },
+                    "style": { "font": "title" },
                     "text": {
                       "$": "v",
                       "min": { "param": "lo" },
@@ -648,12 +641,23 @@
               {
                 "type": "row",
                 "class": "key",
+                "id": "minus",
+                "on": { "tap": { "set": { "v": "{clamp(v - step, lo, hi)}" }, "emit": "set" } },
+                "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }],
+                "width": "8mm",
+                "height": "8mm"
+              },
+              {
+                "type": "row",
+                "class": "key",
                 "id": "plus",
                 "on": { "tap": { "set": { "v": "{clamp(v + step, lo, hi)}" }, "emit": "set" } },
-                "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
+                "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }],
+                "width": "8mm",
+                "height": "8mm"
               }
             ],
-            "when": { "round": { "wrap": true } }
+            "wrap": true
           },
           {
             "type": "row",
