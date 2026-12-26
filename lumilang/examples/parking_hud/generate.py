@@ -3,12 +3,13 @@
 rushing past, a port that grows as the car closes and brackets that meet round it; the port then lights as a
 green NICE sign, turns to a red STOP too far in, and to BACK with running chevrons beyond that.
 
-One state key: d, the distance to the mark in cm, below 0 past it.
+One state key: d, the distance to the mark in cm, below 0 past it. While it has no value the glass shows three
+dashes and no sign, so a silent sensor never says that the car stands well.
 
 Every group fills the glass and reads its own size, so one document lays itself out on every panel. The scope
-is S px high and drawn in units of S / 100 from its centre ("u": x right, y down). A glass wider than 1.15
-times its height is `wide`: the scope is as high as the glass, the figures left of it and a phrase right of it.
-Any other glass holds a square as wide as itself: large figures on top, the scope below them.
+is drawn in units of 1 / 100 of its own height from its centre ("u": x right, y down). A glass wider than high has
+the figures and a phrase in a column at the left and the scope beside it, as high as the glass; any other glass has
+large figures on top and the scope below them.
 """
 import math
 import sys
@@ -31,39 +32,45 @@ R = 28            # port: octagon apothem at the mark
 B = 31.5          # bracket ring: octagon apothem at the mark
 T = math.tan(math.radians(22.5))
 STUB = 8.5        # the two stubs of a bracket
-CLOSE_CM, CLOSE_U = 40, 43   # the brackets close over the last 40 cm, travelling 43 u each, and meet at the mark
+CLOSE_CM, CLOSE_U = 40, 43   # the brackets close over the last 40 cm, travelling 43 u each (less in a narrow view), and meet at the mark
 PORT_CM = 150     # the port's own perspective: ahead of the tunnel's, so it is large while the brackets close
 CLEAR = 8.5       # from the port's line to a bracket's: the bracket's core stays off the port's glow
 
-WIDE = "w > h * 1.15"
-SCOPE = 67.5      # the scope's height in percent of the square, its centre at SCOPE_Y
-SCOPE_Y = 65.4
 TO_GO = "max(d, 0)"
+KNOWN = "has(d)"
+COLUMN = 33       # a wide glass: the figures' column, in percent of its width
 
 
-def by_shape(wide, square):
-    return f"{WIDE} ? {wide} : {square}"
+def by_shape(wide, square, tall):
+    return f"w > h ? {wide} : w < h ? {tall} : {square}"
 
 
 # Names bound once per update; one cannot read another, so each is written out.
 LAYOUT = {
-    "ux": by_shape("100 * h / w / 100", SCOPE / 100),             # percent of the width per u
-    "uy": by_shape("1", f"{SCOPE / 100} * w / h"),                # percent of the height per u
-    "reach": by_shape("0.8", "1"),                                # of the glow
-    "cy": by_shape("50", f"50 + {round(SCOPE_Y - 50, 2)} * w / h"),
+    "ux": by_shape("h / w", "0.675", "0.44 * h / w"),      # percent of the width per u
+    "uy": by_shape("1", "0.675", "0.44"),                  # percent of the height per u: the scope's share of it
+    "cx": by_shape(50 + COLUMN / 2, 50, 50),               # the scope's centre
+    "cy": by_shape("50", "65.4", "62"),
 }
+CENTRE = tuple(LAYOUT)
+LAYOUT |= {
+    "out": f"min({CLOSE_U}, (" + by_shape(f"{(100 - COLUMN) / 2} * w / h", "50 / 0.675", "50 / 0.44 * w / h") + ") - 31)",   # the brackets' travel: they stay beside the column
+    "reach": "w > h ? 0.82 : 1",                           # of the light: less on a wide glass, where every u has most pixels
+}
+ZONE = [f"(d <= {limit})" for limit in (SLOW, NEAR, 0, STOP, BACK)]   # one flag for each zone the car has reached
 FOLLOW = {
     "e": TO_GO,
+    "size": f"clamp(13800 / ({TO_GO} + {F}), 66, 146)",
     "p": f"{F} / ({TO_GO} + {F})",
     "pp": f"{PORT_CM} / ({TO_GO} + {PORT_CM})",
     "q": f"clamp({TO_GO} / {CLOSE_CM}, 0, 1)",
-    "s": f"max(1, ({R} * {PORT_CM} / ({TO_GO} + {PORT_CM}) + {CLEAR}) / {B})",
 }
 FADE = {   # 0 or 1 by zone, eased, so a colour crosses over instead of jumping
-    "slow": f"d <= {SLOW} ? 1 : 0", "near": f"d <= {NEAR} ? 1 : 0", "nice": "d <= 0 ? 1 : 0",
-    "stop": f"d <= {STOP} ? 1 : 0", "back": f"d <= {BACK} ? 1 : 0",
+    "zone": " + ".join(ZONE[:2]), "mood": " + ".join(ZONE),      # 0 far, 1 slow, 2 near, and 3 nice, 4 stop, 5 back
+    "nice": "d <= 0 ? 1 : 0", "stop": f"d <= {STOP} ? 1 : 0", "back": f"d <= {BACK} ? 1 : 0",
 }
 FADE_MS = 260
+AT_ONCE = {"stop"}   # a stop signal is red from its first frame
 
 
 def tight(e):
@@ -75,6 +82,8 @@ def names(*keys):
     for key in keys:
         if key in LAYOUT:
             out[key] = "{" + tight(LAYOUT[key]) + "}"
+        elif key in AT_ONCE:
+            out[key] = "{" + tight(FADE[key]) + "}"
         elif key in FOLLOW:
             out[key] = {"expr": tight(FOLLOW[key]), "ease": "follow"}
         else:
@@ -94,7 +103,7 @@ def u(v):
 def point(p):
     """A point in u as percent of the glass."""
     x, y = p
-    return {"x": 50 if x == 0 else "{" + tight(f"50 + {u(x)} * ux") + "}", "y": "{" + tight("cy" if y == 0 else f"cy + {u(y)} * uy") + "}"}
+    return {"x": "{" + tight("cx" if x == 0 else f"cx + {u(x)} * ux") + "}", "y": "{" + tight("cy" if y == 0 else f"cy + {u(y)} * uy") + "}"}
 
 
 def line(pts, cls, hidden=None, repeat=None, kind="line"):
@@ -116,6 +125,9 @@ def octagon(a, scale=None, close=True):
         return a * k if scale is None else f"{num(a * k)} * {scale}"
     pts = [(m(-T), m(-1)), (m(T), m(-1)), (m(1), m(-T)), (m(1), m(T)), (m(T), m(1)), (m(-T), m(1)), (m(-1), m(T)), (m(-1), m(-T))]
     return pts + pts[:1] if close else pts
+
+
+S = f"max(1, {num(R * 1.0 / B)} * pp + {num(CLEAR / B)})"   # the brackets' scale, never closer to the port than CLEAR
 
 
 # ---------------------------------------------------------------- the stroke alphabet
@@ -147,7 +159,7 @@ DIGIT = [
 ]
 
 
-def word(text, stem, hidden, cy=0.0, h=17.0, w=10.1, gap=2.5):
+def word(text, stem, hidden, cy=0.0, h=17.0, w=9.7, gap=3.0):
     x0 = -(len(text) * w + (len(text) - 1) * gap) / 2
     return [line([(x0 + n * (w + gap) + x * w / 4, cy - h / 2 + y * h / 6) for x, y in stroke], f"{stem}_{layer}", hidden=hidden)
             for layer in "gc"      # all the glow first, so no letter's glow dims its neighbour's core
@@ -196,7 +208,7 @@ def port():
     sx, sy = "(2 * (k % 2) - 1)", "(2 * floor(k / 2) - 1)"
 
     def at(x, y):
-        return f"{sx} * ({num(x - (bt - STUB))} * s + q * {CLOSE_U})", f"{sy} * {num(y)} * s"   # met at q = 0
+        return f"{sx} * ({num(x - (bt - STUB))} * {S} + q * out)", f"{sy} * {num(y)} * {S}"   # met at q = 0
     out = trace([at(bt - STUB, B), at(bt, B), at(B, bt), at(B, bt - STUB)], "bk", repeat=4)
     out.append(line(octagon(R * 0.8, "pp"), "pt_i"))
     out += trace(octagon(R, "pp"), "pt")
@@ -208,6 +220,7 @@ def port():
 CHEVRONS = [[(-8, y0), (0, y0 + 4.3), (8, y0)] for y0 in (7.9, 12.9, 17.9)]   # three, pointing down
 RUN = "floor(g.uptime % 800 / 200)"   # the chevron that is lit
 LIT, OUT = f"d > 0 || d <= {BACK}", f"d > {BACK}"   # `hidden` of the lit sign and of BACK
+GONE = "d > 0 || nice == 1"
 
 
 def ring(cls, hidden, latched=False):
@@ -223,42 +236,49 @@ def ring(cls, hidden, latched=False):
 def sign():
     """NICE and STOP are one lit octagon in its ring: the colour crosses over and the word changes. For BACK its light
     goes out, the latches open and the outline draws in from the ring to the port."""
-    lit = [line(octagon(R, close=False), "field", LIT, kind="polygon"), line(octagon(R - 4.5, close=False), "field_hot", LIT, kind="polygon"),
+    left = [line([(-80, y), (80, y)], "bye_fn", GONE) for y in (-50, 50)] + [line([(-LANE, 50), (LANE, 50)], "bye_mk", GONE)]   # the tunnel's mouth goes out softly
+    lit = [*left, line(octagon(R, close=False), "field", LIT, kind="polygon"), line(octagon(R - 4.5, close=False), "field_hot", LIT, kind="polygon"),
            line(octagon(B), "rg_g", LIT), line(octagon(B), "rg_m", LIT), *ring("rg_c", LIT, latched=True),
            *word("NICE", "lt", f"d > 0 || d <= {STOP}"), *word("STOP", "lt", f"d > {STOP} || d <= {BACK}")]
-    out = [line(octagon(R, close=False), "ember", OUT, kind="polygon"), *trace(octagon(R, "(1.125 - 0.125 * back)"), "ov", hidden=OUT),
-           *ring("bd_c", OUT), *[line(pts, "ov_dim", OUT) for pts in CHEVRONS], *word("BACK", "lt", OUT, cy=-6.2, h=14.5, w=9.1, gap=2.2)]
+    out = [line(octagon(R, close=False), "ember", OUT, kind="polygon"), *ring("bd_c", OUT), *trace(octagon(R, "(1.125 - 0.125 * back)"), "ov", hidden=OUT),
+           *[line(pts, "ov_dim", OUT) for pts in CHEVRONS], *word("BACK", "lt", OUT, cy=-6.2, h=14.5, w=8.6, gap=2.8)]
     return lit + out
 
 
 # ---------------------------------------------------------------- the figures and the words
-MAGNITUDE = "(d<0?min(abs(d),99):min(d,999))"   # past the mark the first cell is the minus
-# the figures' grid in percent of the glass: left edge, step per grid column, per grid row and per figure
+DIGITS = 3
+# the figures' grid in percent of the glass: left edge, step per grid column and row, step per figure
 FIGURES = {
-    "dx": by_shape("12 - 13.7 * h / w", "10.1"), "gx": by_shape("1.93 * h / w", "4.15"), "kx": by_shape("9.8 * h / w", "25.4"),
-    "dy": by_shape("50 - 5.3", "50 - 44.4 * w / h"), "gy": by_shape("2.17", "3.42 * w / h"), "sq": f"{WIDE} ? 0 : 1",
+    "gx": "w > h ? 1.6 : 4.15",   # above 2 on a glass with the large figures
+    "dy": "w > h ? 44 - 4.8 * w / h : 50 - 44.4 * w / h", "gy": "(w > h ? 1.6 : 3.42) * w / h",
+    "v": "clamp(ceil(d), -99, 999)",   # whole cm, in the same zone as d
 }
+OFF = "!has(d)"
 
 
 def figures():
     def cls(stem):
-        return f"(sq?'{stem}_big':'{stem}')"
-    def at(x, y, k="*k"):
-        return {"x": "{dx+%s*gx%s}" % (num(x), "+kx" + k if k else ""), "y": "{dy+%s*gy}" % num(y)}
+        return f"(gx>2?'{stem}_big':'{stem}')"
+    def at(x, y):
+        return {"x": "{(%s+6.12*k)*gx}" % num(x + 2.45), "y": "{dy+%s*gy}" % num(y)}
     out = []
     for n, glyph in enumerate(DIGIT):
         lit = cls("nd")
-        out.append({"type": "repeat", "count": 3, "as": "k", "children": [{
+        out.append({"type": "repeat", "count": DIGITS, "as": "k", "children": [{
             "type": "line",
-            "class": "{" + (f"k<2&&{MAGNITUDE}<pow(10,2-k)?{cls('nz')}:{lit}" if n == 0 else lit) + "}",
-            "hidden": "{(k==0&&d<0)||wrap(floor(%s/pow(10,2-k)),10)!=%d}" % (MAGNITUDE, n),
+            "class": "{" + (f"k<2&&abs(v)<pow(10,2-k)?{cls('nz')}:{lit}" if n == 0 else lit) + "}",
+            "hidden": "{" + tight(f"{OFF} || (k == 0 && v < 0) || wrap(floor(abs(v) / pow(10, 2 - k)), 10) != {n}") + "}",
             "points": [at(x, y) for x, y in glyph]}]})
-    out.append({"type": "line", "class": "{" + cls("nd") + "}", "hidden": "{d>=0}", "points": [at(.4, 3, ""), at(3.6, 3, "")]})
+    # the minus; without a reading a dash in every cell
+    out.append({"type": "repeat", "count": DIGITS, "as": "k", "children": [{
+        "type": "line", "class": "{" + tight(OFF) + "?" + cls("nz") + ":" + cls("nd") + "}", "hidden": "{" + tight("has(d) && (v >= 0 || k > 0)") + "}", "points": [at(.4, 3), at(3.6, 3)]}]})
     return out
 
 
-PHRASES = [(f"d > {SLOW}", "KEEP", "COMING"), (f"d <= {SLOW} && d > 0", "SLOW", "DOWN"), (f"d <= 0 && d > {STOP}", "NICE", "PARK"),
-           (f"d <= {STOP} && d > {BACK}", "STOP", "NOW"), (f"d <= {BACK}", "BACK", "UP")]
+PHRASES = [(f"d > {SLOW}", "KEEP", "COMING"), (f"d <= {SLOW} && d > {NEAR}", "SLOW", "DOWN"), (f"d <= {NEAR} && d > 0", "ALMOST", "THERE"),
+           (f"d <= 0 && d > {STOP} && {KNOWN}", "WELL", "PARKED"), (f"d <= {STOP} && d > {BACK}", "STOP", "NOW"), (f"d <= {BACK}", "BACK", "UP"),
+           (f"!{KNOWN}", "NO", "SIGNAL")]
+TONES = ("far", "slow", "near", "near", "stop", "stop", "far")
 
 
 def words():
@@ -268,13 +288,14 @@ def words():
             n["hidden"] = "{" + tight(hidden) + "}"
         return n
 
-    # plates keep the tunnel's lines off the text beside the scope; on the mark there are none
-    plates = [{"type": "box", "class": "plate", "at": {"x": x, "y": 50}, "width": "{%s*tall*1%%}" % size, "height": "38%", "hidden": "{sq==1||d<=0}"}
-              for x, size in ((12, 32), (88, 30))]
-    out = plates + [label("CM", "{sq?'cm':'cap'}", "{sq?89.1:12}", "{sq?50-23.7*r:62}"), label("BAY 1", "cap", 88, 40, "sq==1"),
-           label("RANGE", "cap", 12, 38, "sq==1 || d < 0"), label("OVER", "cap", 12, 38, "sq==1 || d >= 0")]
-    for (shown, *phrase), tone in zip(PHRASES, ("far", "slow", "near", "stop", "stop")):
-        out += [label(text, ["phr", f"tone_{tone}"], 88, y, f"sq==1 || !({shown})") for text, y in zip(phrase, (48, 56))]
+    mid = 17   # the column's middle
+    # the tunnel ends at the column
+    out = [{"type": "box", "class": "column", "at": {"x": COLUMN / 2, "y": 50}, "width": f"{COLUMN}%", "height": "100%", "hidden": "{sq==1||d<=0}"},
+           {"type": "line", "class": "fm", "points": [[COLUMN, 0], [COLUMN, 100]], "hidden": "{sq==1||d<=0}"},
+           label("CM", "{sq?'cm':'cap'}", "{sq?89.1:%d}" % mid, "{sq?50-23.7*r:59}"),
+           label("RANGE", "cap", mid, 27, "sq==1 || d < 0"), label("OVER", "cap", mid, 27, "sq==1 || d >= 0")]
+    for (shown, *phrase), tone in zip(PHRASES, TONES):
+        out += [label(text, ["phr", f"tone_{tone}"], mid, y, f"sq==1 || !({shown})") for text, y in zip(phrase, (72, 80))]
     return out
 
 
@@ -285,7 +306,7 @@ RED, STOP_RED, WHITE = "#ff4a38", "#d62f22", "#fff4ef"
 
 
 def approach(blue, yellow, green):
-    return "{mix(mix(%s,%s,slow),%s,near)}" % (blue, yellow, green)
+    return "{ramp(zone,0,%s,1,%s,2,%s)}" % (blue, yellow, green)
 
 
 def over(green, red):
@@ -296,45 +317,48 @@ def lit(dark, green, red):
     return "{mix(mix(%s,%s,nice),%s,stop)}" % (dark, green, red)
 
 
-def stroke(color, compact, regular, wide, opacity=None):
-    """Widths in px on small and middle glass, in mm (`wide`) on large glass, whose density differs most."""
-    c = {"stroke-color": color, "stroke-width": compact, "when": {"regular": {"stroke-width": regular}, "wide": {"stroke-width": f"{wide}mm"}}}
-    if opacity is not None:
-        c["opacity"] = opacity
-    return c
+def stroke(color, px, compact=.6, small=.42):
+    """`px` is the width on a 480x480 glass. A px width per size class follows the scope: a wide panel's u has 1.47 times
+    the pixels of that glass, a small round one's 0.42 times."""
+    def w(f):
+        return max(1, math.floor(px * f + .5))
+    return {"stroke-color": color, "stroke-width": w(compact),
+            "when": {"round": {"stroke-width": w(small)}, "regular": {"stroke-width": px}, "wide": {"stroke-width": w(1.47)}}}
 
 
 GLOW = approach(BLUE, YELLOW, GREEN)
 DIM = approach("#2974b8", "#bd9a18", "#1c9a66")
 CORE = approach("#d4e8fc", "#fff4c0", "#c8ffe0")
+def see_through(color, px, opacity):
+    return {**stroke(color, px), "opacity": opacity}
+
+
 CLASSES = {
-    "fn": stroke("#6c98be", 3, 5, .9), "fm": stroke("#4a6e8e", 2, 4, .7), "ff": stroke("#2a4356", 2, 3, .5),
-    "mk_g": stroke(GLOW, 14, 22, 4.3, 20), "mk_c": stroke(GLOW, 6, 10, 2), "mk_f": stroke(DIM, 6, 10, 2),
-    "pt_g": stroke(GLOW, 20, 36, 7, 14), "pt_m": stroke(GLOW, 12, 22, 4.2, 45), "pt_c": stroke(CORE, 7, 12, 2.3),
-    "pt_i": stroke(DIM, 4, 6, 1.2),
-    "bk_g": stroke(GLOW, 24, 40, 7.7, 14), "bk_m": stroke(GLOW, 14, 24, 4.7, 45), "bk_c": stroke(CORE, 8, 14, 2.7),
-    "rg_g": stroke(over(GREEN, RED), 24, 40, 7.7, 15), "rg_m": stroke(over("#c0eed6", "#ff9a8a"), 14, 24, 4.7, 50), "rg_c": stroke("{mix(#c8ffe0,#fff4ef,nice)}", 8, 14, 2.7),
+    "fn": stroke("#6c98be", 4), "fm": stroke("#4a6e8e", 4), "ff": stroke("#2a4356", 3),
+    "bye_fn": stroke("{mix(#6c98be,%s,nice)}" % GLASS, 4), "bye_mk": stroke("{mix(#34f59a,%s,nice)}" % GLASS, 10),
+    "mk_g": see_through(GLOW, 22, 20), "mk_c": stroke(GLOW, 10), "mk_f": stroke(DIM, 10),
+    "pt_g": see_through(GLOW, 36, 14), "pt_m": see_through(GLOW, 22, 45), "pt_c": stroke(CORE, 12), "pt_i": stroke(DIM, 6),
+    "bk_g": see_through(GLOW, 40, 14), "bk_m": see_through(GLOW, 24, 45), "bk_c": stroke(CORE, 14),
+    "rg_g": see_through(over(GREEN, RED), 40, 15), "rg_m": see_through(over("#c0eed6", "#ff9a8a"), 24, 50), "rg_c": stroke("{mix(#c8ffe0,#fff4ef,nice)}", 14),
     "field": {"fill-color": lit("#0a2a1a", "#0a8248", "#b01f16")}, "field_hot": {"fill-color": lit("#0a2a1a", "#12a45c", STOP_RED)},
     "ember": {"fill-color": "{mix(#b01f16,#360b08,back)}"},
-    "ov_g": stroke(RED, 24, 40, 7.7, 14), "ov_m": stroke(RED, 14, 22, 4.3, 50), "ov_c": stroke("{g.uptime%800<400?#fff4ef:#ffd5cd}", 8, 12, 2.4),
-    "bd_c": stroke("#c23a2d", 4, 6, 1.2), "ov_dim": stroke("#a02a20", 6, 10, 2), "ov_hot": stroke(WHITE, 8, 14, 2.7),
-    "lt_g": stroke(over("#c0eed6", "#ff9a8a"), 12, 18, 3.5, 35), "lt_c": stroke(WHITE, 7, 10, 2),
-    **{f"halo_{k}": {"background-color": c, "fill-glow": 100}
-       for k, c in (("approach", approach("#071c30", "#2a2608", "#0a2a1a")), ("sign", "{mix(mix(mix(#0a2a1a,#082c18,nice),#54190f,stop),#34120c,back)}"))},
-    "nd": stroke("{mix(mix(#ecf4fc,#34f59a,nice),#d62f22,stop)}", 5, 8, 1.7), "nz": stroke("{mix(mix(#2a4356,#0c5a32,nice),#5a1712,stop)}", 4, 7, 1.5),
-    "nd_big": stroke("{mix(mix(#ecf4fc,#34f59a,nice),#d62f22,stop)}", 10, 28, 3.6), "nz_big": stroke("{mix(mix(#2a4356,#0c5a32,nice),#5a1712,stop)}", 9, 26, 3.4),
+    "ov_g": see_through(RED, 40, 14), "ov_m": see_through(RED, 22, 50), "ov_c": stroke("{g.uptime%800<400?#fff4ef:#ffd5cd}", 12),
+    "bd_c": stroke("#c23a2d", 6), "ov_dim": stroke("#a02a20", 10), "ov_hot": stroke(WHITE, 14),
+    "lt_g": see_through(over("#c0eed6", "#ff9a8a"), 18, 35), "lt_c": stroke(WHITE, 10),
+    "halo": {"background-color": "{ramp(mood,0,#071c30,1,#2a2608,2,#0a2a1a,3,#082c18,4,#54190f,5,#34120c)}", "fill-glow": 100},
+    "nd": stroke("{mix(mix(#ecf4fc,#34f59a,nice),#d62f22,stop)}", 9), "nz": stroke("{mix(mix(#2a4356,#0c5a32,nice),#5a1712,stop)}", 8),
+    "nd_big": stroke("{mix(mix(#ecf4fc,#34f59a,nice),#d62f22,stop)}", 28, .47, .36), "nz_big": stroke("{mix(mix(#2a4356,#0c5a32,nice),#5a1712,stop)}", 26, .47, .36),
     "cap": {"font": "caption", "color": "#93b9d8", "when": {"wide": {"font": "body"}}},
     "cm": {"font": "caption", "color": "#93b9d8", "when": {"regular": {"font": "title"}}},
-    "plate": {"background-color": "#020504", "background-opacity": 80, "border-radius": "1.5mm"},
+    "column": {"background-color": GLASS},
     "phr": {"font": "label", "when": {"regular": {"font": "body"}, "wide": {"font": "title"}}},
     "tone_far": {"color": "#d8ecff"}, "tone_slow": {"color": "#fff5c4"}, "tone_near": {"color": "#c8ffe0"}, "tone_stop": {"color": "#ffd5cd"},
 }
 
 
-def halo(cls, size="104", hidden=None):
-    """The one glow, a soft light at the vanishing point, as big as the port is near."""
-    n = {"type": "box", "class": cls, "at": {"x": 50, "y": "{cy}"}, "width": "{" + tight(size) + "*reach*ux*1%}", "height": "{" + tight(size) + "*reach*uy*1%}"}
-    return {**n, "hidden": "{" + tight(hidden) + "}"} if hidden else n
+def light():
+    """The one light, soft and wide, behind the port and the sign: it widens as the car comes near."""
+    return [{"type": "box", "class": "halo", "at": {"x": "{cx}", "y": "{cy}"}, "width": "{size*reach*ux*1%}", "height": "{size*reach*uy*1%}", "hidden": "{!%s}" % KNOWN}]
 
 
 def group(name, children, keys, hidden=None, **more):
@@ -345,18 +369,17 @@ def group(name, children, keys, hidden=None, **more):
 
 
 def build_doc():
-    layout = ("ux", "uy", "cy")
-    text_names = {"sq": "{" + tight(FIGURES["sq"]) + "}"}
     running = [line(pts, "ov_hot", hidden=f"{RUN} != {k}") for k, pts in enumerate(CHEVRONS)]
     glass = {"type": "box", "id": "glass", "width": "fill", "height": "fill", "padding": 0, "background-color": GLASS,
              "border-radius": "2mm", "clip": True, "children": [
              {"type": "box", "id": "scope", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0, "background-opacity": 0,
               "when": {"round": {"width": "78%", "height": "78%"}}, "children": [   # a round glass cuts the corners off
-                 group("tunnel", [halo("halo_approach", f"clamp({F} / (e + {F}) * 146, 36, 101)"), *tunnel()], layout + ("reach", "e", "p", "slow", "near"), "d <= 0"),
-                 group("port", port(), layout + ("pp", "q", "s", "slow", "near"), "d <= 0"),
-                 group("sign", [halo("halo_sign", hidden="d > 0"), *sign()], layout + ("reach", "nice", "stop", "back"), f"d > {NEAR}"),   # awake before the mark: a group just shown does not ease
-                 group("alarm", running, layout, f"d > {BACK}"),
-                 group("words", words(), (), **text_names, r="{w/h}", tall="{h/w}"),
+                 group("light", light(), (*CENTRE, "reach", "size", "mood")),
+                 group("tunnel", tunnel(), (*CENTRE, "e", "p", "zone"), "d <= 0"),
+                 group("port", port(), (*CENTRE, "pp", "q", "out", "zone"), "d <= 0"),
+                 group("sign", sign(), (*CENTRE, "nice", "stop", "back"), f"d > {NEAR} || !{KNOWN}"),   # awake before the mark: a group just shown does not ease
+                 group("alarm", running, CENTRE, f"d > {BACK}"),
+                 group("words", words(), (), sq="{w>h?0:1}", r="{w/h}"),
                  group("figures", figures(), ("nice", "stop"), **{k: "{" + tight(v) + "}" for k, v in FIGURES.items()})]},
              {"type": "box", "id": "rim", "at": [50, 50], "width": "100%", "height": "100%", "background-opacity": 0,
                   "border-width": 1, "border-color": "outline", "border-radius": "2mm", "when": {"round": {"hidden": True}}}]}
