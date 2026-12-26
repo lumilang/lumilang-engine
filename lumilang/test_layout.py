@@ -14,7 +14,7 @@ It matters because `lumilang/engine/lumilang.c` has produced four layout defects
 test found any of them - `align` never placing its track, `wrap` accepted and
 never implemented, `%` plus `gap` overflowing the parent, `resolve_classes()`
 never setting `round`. Each was found by a person reading code or looking at a
-render. The `align` one had been in the tree long enough that `ui_lock.c`
+render. The `align` one had been in the tree long enough that a firmware screen
 carried a workaround whose comment stated the defect as if it were the
 renderer's contract. That is what an undetected layout bug turns into: first
 documentation, then a foundation.
