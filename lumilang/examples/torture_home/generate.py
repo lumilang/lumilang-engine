@@ -273,6 +273,15 @@ def _overview(document, full):
     climate = document.imported("ha_widgets_climate", "oc")
     if not full:
         return _page(1, {"type": "row", "width": "fill", "height": "fill", "gap": "1mm", "children": [tiles, climate]})
+    # this page leaves the card a third of its width: the set point comes before its keys, in a size that fits, and they wrap
+    dial = _find(lambda node: node.get("class") == "panel" and "plus" in {child.get("id") for child in node["children"]})(
+        document.components["climate_card"])["children"][0]
+    minus, figure, plus = dial["children"]
+    figure["children"][0]["style"] = {"font": "title"}
+    dial.pop("when")
+    for key in (minus, plus):
+        key.update(width="8mm", height="8mm")   # a row that wraps would stretch a key without a height
+    dial.update(wrap=True, children=[figure, minus, plus])
     header_state = {key: value for key, value in _read("ha_widgets_header", ".state.json").items()
                     if key.startswith("top.")}
     return _page(
