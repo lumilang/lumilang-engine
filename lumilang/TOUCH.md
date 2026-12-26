@@ -590,7 +590,7 @@ a panel where half the presses do nothing, and nobody reports that.
 ## 24. A slider track in a still surface is a row of taps, 3.5 mm apart
 
 A surface that gets a press and no drag (an Android home-screen widget) cannot move a slider, an arc or a pad, so the
-runtime lays a tap area at each position along them, half rule 1's 7 mm square apart: floor(length / 3.5 mm) + 1
+runtime lays a tap area at each position along them, 3.5 mm apart: floor(length / 3.5 mm) + 1
 from 0 % to 100 %, both ends included. The owner decided this on 2026-12-03, and it is below rule 1 on purpose: a
 person chooses among many steps, one of which is under the finger, and a step is never the only target. The document
 stays a plain `slider`, `arc` or `drag` node and writes no steps (`android/README.md`, DEV-66).

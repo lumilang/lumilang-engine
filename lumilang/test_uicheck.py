@@ -488,6 +488,24 @@ def test_exemptions(fail):
              "that disappears from the output is an exemption nobody reviews")
 
 
+def test_grown_area(fail):
+    """TOUCH.md 1 and 3 grade the hit area: the box and a slider's knob, cut by their ancestors, then grown by the pad. @req UI-2"""
+    small = lambda **more: [f.where for f in uicheck.check_size_floor(_shaped([_target("a", 60, 60, 30, 30, **more)]))]
+    if small(pad=7) or small() != ["a"]:   # 167 dpi: 6.5 mm is 43 px
+        fail(f"a 30 px box is 44 px with its 7 px pad and too small without: {small(pad=7)} {small()}")
+    row = {"name": "row", "type": "obj", "depth": 1, "x": 20, "y": 60, "w": 200, "h": 10}
+    track = _target("track", 20, 60, 200, 10, depth=2, pad=11, knob=6)
+    if uicheck.check_size_floor(_shaped([track])):
+        fail("a 10 px track with a 6 px knob and an 11 px pad is 44 px")
+    if [f.where for f in uicheck.check_size_floor(_shaped([row, track]))] != ["track"]:
+        fail("a row as low as its track cuts the knob: 32 px")
+    ring = _target("ring", 20, 20, 60, 60, outline=[0, 0, 60, 0, 60, 60, 0, 60], pad=0)
+    for left, close in ((84, True), (100, False)):
+        screen = _shaped([ring, _target("key", left, 30, 30, 30, pad=7)])
+        if (("TOUCH-3", "") in _errs(screen)) != close:
+            fail(f"a key {left - 80} px beside a polygon, padded 7 px: too close is {close}")
+
+
 def test_engine_floor(fail):
     """The engine grows a grab area to touch.json's floor: lumilang_zone_math.h's ZONE_FLOOR_MILLI_MM is min_target_mm. @req UI-64"""
     header = (Path(__file__).absolute().parent / "engine" / "lumilang_zone_math.h").read_text()
@@ -1124,7 +1142,7 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_hit_shapes, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_rule, test_touch_numbers, test_engine_floor, test_swipe_claims,
+              test_exemptions, test_exit_rule, test_touch_numbers, test_grown_area, test_engine_floor, test_swipe_claims,
               test_scrolling,
               test_scroll_state,
               test_millimetres_agree, test_derived_documents,
