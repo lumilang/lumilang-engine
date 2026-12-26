@@ -3,10 +3,6 @@
  "date": "2026-10-21",
  "documents": {
   "lumilang/examples/animations/animations.lumi.json": {
-   "lumilangcheck:touch-gap": {
-    "count": 1,
-    "issue": 3703
-   },
    "lumilangcheck:while": {
     "count": 2,
     "issue": 2997
@@ -308,10 +304,6 @@
    "lumilangcheck:stable-text": {
     "count": 3,
     "issue": 3217
-   },
-   "lumilangcheck:touch-gap": {
-    "count": 1,
-    "issue": 3703
    }
   },
   "lumilang/examples/lichtenstein_house/lichtenstein_house.lumi.json": {
@@ -324,10 +316,6 @@
    "lumilangcheck:stable-text": {
     "count": 1,
     "issue": 3217
-   },
-   "lumilangcheck:touch-gap": {
-    "count": 2,
-    "issue": 3703
    }
   },
   "lumilang/examples/lowpoly_house/lowpoly_house.lumi.json": {
@@ -379,10 +367,6 @@
    }
   },
   "lumilang/examples/pages/pages.lumi.json": {
-   "lumilangcheck:touch-size": {
-    "count": 4,
-    "issue": 3703
-   },
    "lumilangcheck:while": {
     "count": 2,
     "issue": "lumilang-tools#308"
@@ -395,10 +379,6 @@
    }
   },
   "lumilang/examples/pages_drill/pages_drill.lumi.json": {
-   "lumilangcheck:touch-gap": {
-    "count": 1,
-    "issue": 3703
-   },
    "lumilangcheck:while": {
     "count": 2,
     "issue": "lumilang-tools#308"
@@ -417,10 +397,6 @@
    }
   },
   "lumilang/examples/pages_sheet/pages_sheet.lumi.json": {
-   "lumilangcheck:touch-size": {
-    "count": 4,
-    "issue": 3703
-   },
    "lumilangcheck:while": {
     "count": 2,
     "issue": "lumilang-tools#308"
@@ -433,10 +409,6 @@
    }
   },
   "lumilang/examples/pages_sonos/pages_sonos.lumi.json": {
-   "lumilangcheck:touch-size": {
-    "count": 4,
-    "issue": 3703
-   },
    "lumilangcheck:while": {
     "count": 2,
     "issue": "lumilang-tools#308"
@@ -446,10 +418,6 @@
    "lumilangcheck:stable-text": {
     "count": 3,
     "issue": 3217
-   },
-   "lumilangcheck:touch-gap": {
-    "count": 1,
-    "issue": 3703
    }
   },
   "lumilang/examples/physical_controls/physical_controls-instruments.lumi.json": {
@@ -549,10 +517,6 @@
     "count": 2,
     "issue": 3217
    },
-   "lumilangcheck:touch-gap": {
-    "count": 1,
-    "issue": 3703
-   },
    "lumilangcheck:while": {
     "count": 9,
     "issue": "lumilang-tools#308"
@@ -578,10 +542,6 @@
    "lumilangcheck:stable-text": {
     "count": 2,
     "issue": 3217
-   },
-   "lumilangcheck:touch-gap": {
-    "count": 1,
-    "issue": 3703
    },
    "lumilangcheck:while": {
     "count": 9,
