@@ -470,8 +470,7 @@ def vessel(page, dish, hob0, pitch, row):
     ears = 2 * (p["r"] + 16)
     kids.append({"type": "box", "id": f"{dish}_lid", "width": s.size(ears, w), "height": s.size(ears, h), "at": [50, 50],
                  "hit": [{"shape": "circle", "at": [50, 50], "radius": 50}],
-                 "drag": {"mode": "relative", "slop": "1mm", "zone": {"ring": {"inner": "7mm", "outer": f"{ears / 2 * 25.4 / 134:.1f}mm"}},
-                          "angle": {"set": dish, "min": 0, "max": 30, "step": 1, "min-angle": 270, "max-angle": 270}},
+                 "drag": {"slop": "1mm", "angle": {"set": dish, "min": 0, "max": 30, "step": 1}},
                  "on": {"drag-end": f"{dish}.set"}})
     kids[-1].pop("hit")
     kids.append({"type": "box", "id": f"{dish}_grip", "width": s.size(76, w), "height": s.size(76, h), "at": [50, 50], "drag": slide, "on": {"drag-end": f"{dish}.hob"}})
@@ -600,8 +599,7 @@ def oven_knob(page, x, y, r):
     s.line(["white", "stack"], [ring(((r - 11) * 100 / w,) * 2, a("5 * round(oven_set / 5)")), ring(((r - 4) * 100 / w,) * 2, a("5 * round(oven_set / 5)"))])
     return {"type": "box", "id": "knob", "width": page.size(w, page.w), "height": page.size(w, page.h), "at": [page.x(x), page.y(y)], "children": [
         s.group(id="knob_look"), number(s, "set_n", "warmth", "{5 * round(oven_set / 5)}", 0, 0, 27),
-        {"type": "box", "id": "oven_turn", **FULL, "drag": {"mode": "relative", "slop": "1mm", "zone": {"ring": {"inner": "2mm", "outer": f"{w / 2 * 25.4 / 134:.1f}mm"}},
-         "angle": {"set": "oven_set", "min": 50, "max": 250, "step": 5, "min-angle": 135, "max-angle": 45}}, "on": {"drag-end": "oven.set"}}]}
+        {"type": "box", "id": "oven_turn", **FULL, "drag": {"slop": "1mm", "angle": {"set": "oven_set", "min": 50, "max": 250, "step": 5}}, "on": {"drag-end": "oven.set"}}]}
 
 
 def paint(doc):

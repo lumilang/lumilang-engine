@@ -1,8 +1,8 @@
 /* A drag's arithmetic, asked directly: position to value, the gesture range
  * against the value range, wrap and accumulate, relative travel, the step a
  * release snaps to, and where the finger is read: the slop, the dead zone
- * and the grab area; and a knob's blend of turn and height by the finger's distance
- * from it (#1268); lumilang_math.h's integer forms and the arc's value map, exactly.
+ * and the grab area; and a circled value, which follows the finger's angle alone at any
+ * distance; lumilang_math.h's integer forms and the arc's value map, exactly.
  * @req UI-57 @req UI-68 @req UI-7 @req FMT-30 @req SEC-22
  *
  *     python3 host/test/test_lumilang_drag.py
@@ -67,9 +67,7 @@ static double turned(const drag_axis_t *a, double deg, double turn)
 
 static void polar(void)
 {
-    float radius;
-    drag_reach(0, -80, 100, 100, 0, &radius, NULL);
-    near(radius, 40, "a point above the centre is 40 out");
+    near(drag_reach(0, -80, 100), 40, "a point above the centre is 40 out");
     near(drag_angle(0, -80), 270, "at twelve o'clock, 270 degrees");
     near(drag_angle(60, 60), 45, "equal px offsets are 45 degrees, however wide the box: the angle is the finger's, not the box's");
     drag_axis_t k = knob();
@@ -154,9 +152,8 @@ static void chk(double got, double want, const char *what)
 
 static void yes(bool cond, const char *what) { chk(cond ? 1 : 0, 1, what); }
 
-/* A finger path in px from a knob's centre, y down, and the knob: diameter, centre height and display height in px. */
+/* A finger path in px from an arc slider's centre, y down. */
 typedef struct { double dx, dy; } pt_t;
-typedef struct { double d, cy, h, pad; } geom_t;   /* pad: the knob's grab pad, px */
 typedef struct { bool rel, rev; } how_t;   /* relative or absolute; counter-clockwise or not */
 
 enum { MAXPT = 2000 };
@@ -175,33 +172,28 @@ static pt_t at(double rad, double deg)
     return (pt_t) { rad * cos(deg * PI / 180.0), rad * sin(deg * PI / 180.0) };
 }
 
-/* Sample `sample` of `path` as the drag reads it: radius, angle and rho about the knob's centre, for a finger anywhere (the
- * path's points are not whole px: polar_in_integers() holds the integer read to this one). */
-static void read_at(geom_t geometry, int sample, double *radius, double *angle, double *touch)
+/* Sample `sample` of `path` as the drag reads it on a ring `diameter` px across: radius and angle about its centre, for a
+ * finger anywhere (the path's points are not whole px: polar_in_integers() holds the integer read to this one). */
+static void read_at(double diameter, int sample, double *radius, double *angle)
 {
-    double distance = hypot(path[sample].dx, path[sample].dy);
-    *radius = distance * 100 / geometry.d;
+    *radius = hypot(path[sample].dx, path[sample].dy) * 100 / diameter;
     *angle = drag_wrap360(atan2(path[sample].dy, path[sample].dx) * 180 / PI);
-    *touch = (2 * distance - 2 * geometry.pad) / geometry.d;
 }
 
-/* `path[0..n)` stepped as the renderer does, into `val`: a turn by its angle, a rise by its height. */
-static void run(const drag_axis_t *a, bool relative, geom_t g, int n, double value)
+/* `path[0..n)` stepped as the renderer does, into `val`. */
+static void run(const drag_axis_t *a, bool relative, double diameter, int n, double value)
 {
-    double radius, ang, touch;
-    read_at(g, 0, &radius, &ang, &touch);
-    double prev = ang, py_prev = g.cy + path[0].dy;
-    value = drag_angle_step(a, relative, true, radius, value, ang, 0);   /* the press: an absolute knob lands */
+    double radius, ang;
+    read_at(diameter, 0, &radius, &ang);
+    double prev = ang;
+    value = drag_angle_step(a, relative, true, radius, value, ang, 0);   /* the press: an absolute one lands */
     val[0] = drag_written(a, relative, value);
     bool dead = radius < a->min_radius;
     for (int s = 1; s < n; s++) {
-        read_at(g, s, &radius, &ang, &touch);
-        double py = g.cy + path[s].dy;
-        value = drag_angle_step(a, relative, dead, radius, value, ang,
-                                drag_blend(a, touch, drag_turn(prev, ang), py_prev - py, g.d, g.cy, g.h));
+        read_at(diameter, s, &radius, &ang);
+        value = drag_angle_step(a, relative, dead, radius, value, ang, drag_frac(a, drag_turn(prev, ang)));
         dead = radius < a->min_radius;
         prev = ang;
-        py_prev = py;
         val[s] = drag_written(a, relative, value);
     }
 }
@@ -224,36 +216,34 @@ static int arc(double rad, double from, double to)
     return n;
 }
 
-/* The biggest single change, and the lowest and highest, over the samples from `first`, out to at least `rho` radii. */
-typedef struct { double big, lo, hi; } span_t;
+/* The lowest and the highest single change over the samples from `first`. */
+typedef struct { double lo, hi; } span_t;
 
-static span_t steps(int n, int first, double rho, double radius)
+static span_t steps(int n, int first)
 {
-    span_t s = { 0, 1e9, -1e9 };
+    span_t s = { 1e9, -1e9 };
     for (int i = first > 0 ? first : 1; i < n; i++) {
-        if (hypot(path[i].dx, path[i].dy) / radius < rho) continue;
         double d = val[i] - val[i - 1];
-        s.big = fmax(s.big, fabs(d));
         s.lo = fmin(s.lo, d);
         s.hi = fmax(s.hi, d);
     }
     return s;
 }
 
-/* `path[0..n)` through mode `m` from `start`, and its steps from sample `first` at `rho` radii out. */
-static span_t trace(how_t m, geom_t g, int n, double start, int first, double rho)
+/* `path[0..n)` through mode `m` on a ring `diameter` px across from `start`, and its steps from sample `first`. */
+static span_t trace(how_t m, double diameter, int n, double start, int first)
 {
     drag_axis_t kn = knob();
     kn.reverse = m.rev;
-    run(&kn, m.rel, g, n, start);
-    return steps(n, first, rho, g.d / 2);
+    run(&kn, m.rel, diameter, n, start);
+    return steps(n, first);
 }
 
 /* A finger's samples {radius, angle} in the box's 0-100 through a knob, fed as drag_track() feeds them; the value it ends on. */
 static double drive(const drag_axis_t *a, bool relative, const double pts[][2], int n, double value)
 {
     for (int s = 0; s < n; s++) path[s] = at(pts[s][0], pts[s][1]);
-    run(a, relative, (geom_t) { 100, 50, 100, 0 }, n, value);
+    run(a, relative, 100, n, value);
     return val[n - 1];
 }
 
@@ -341,40 +331,9 @@ static void snapping(void)
     near(drag_snap(&cont, 33.3), 33.3, "no step: continuous");
 }
 
-static void weight(void)
-{
-    chk(drag_turn_weight(0.0), 1, "the turn owns a finger in the knob");
-    chk(drag_turn_weight(1.0), 1, "and on its rim");
-    chk(drag_turn_weight(2.0), 0, "and none of it 2 radii out");
-    chk(drag_turn_weight(5.0), 0, "or beyond");
-    bool falls = true, beside = true;
-    double big = 0;
-    for (double rho = 0.0; rho < 3.0; rho += 0.001) {
-        double w = drag_turn_weight(rho), w2 = drag_turn_weight(rho + 0.001);
-        if (w2 > w + 1e-12 || w < 0 || w > 1) falls = false;
-        big = fmax(big, fabs(w2 - w));
-        /* beside a knob a turn is at most 1/rho of the height's gain, so height wins while w <= rho * (1 - w) */
-        if (rho >= 1.25 && w > rho * (1 - w) + 1e-12) beside = false;
-    }
-    yes(drag_turn_weight(1.1) > 0.75 && drag_turn_weight(1.15) > 0.65, "a finger just outside the ring (1.1, 1.15 radii) still mostly turns it");
-    yes(falls, "the weight only ever falls, from 1 to 0");
-    yes(big < 0.005, "and falls smoothly: no step of 1/1000 radius moves it by half a percent");
-    yes(beside, "from 1.25 radii out the height outweighs a turn that runs against it");
-}
-
-/* Circling at 0.6..1 radii, a finger's height never counts: the turn alone moves the value. */
-static void inside(void)
-{
-    drag_axis_t a = knob();
-    bool alone = true;
-    for (double rho = 0.6; rho <= 1.0001; rho += 0.1)
-        for (double up = -30; up <= 30; up += 15) alone &= drag_blend(&a, rho, 27, up, 100, 120, 240) == drag_frac(&a, 27);
-    yes(alone, "at 0.6 to 1 radii a finger's rise, up or down, adds exactly nothing to the turn");
-}
-
 static float coord_at(drag_box_t area, int32_t px, int32_t py, int which)
 {
-    return drag_coordinates(area, px, py, DRAG_PART(which), 1, 0).c[which];
+    return drag_coordinates(area, px, py, DRAG_PART(which)).c[which];
 }
 
 /* A fader's value with the pointer at row `py`: 11 wide, `bh` tall at the origin, `pad` on every side (audio_mixer on 320x240: 16 padded), -60..10 to-top. */
@@ -406,176 +365,54 @@ static void narrow_fader(void)
     yes(coord_at(none, 9, 9, DRAG_X) == 50 && coord_at(none, 9, 9, DRAG_Y) == 50 && coord_at(none, 9, 9, DRAG_RADIUS) == 0, "a box empty on both axes is all centre");
 }
 
-static void vertical(void)
-{
-    chk(drag_vertical_travel(270, 100, 120, 240), 170, "a knob's travel is capped by the room from its far edge: 170 of 240 px");
-    chk(drag_vertical_travel(270, 100, 20, 240), 70, "and by the far edge below it at the top of the display");
-    chk(drag_vertical_travel(270, 20, 120, 240), 270 * PI / 360 * 20, "a small knob's is the length of its rim's arc");
-    chk(drag_vertical_travel(360, 20, 120, 240), 20 * PI, "a full-turn knob's is half its rim: its sweep's arc");
-    chk(drag_vertical_travel(270, 100, -50, 240), 50, "a centre off the display counts as at its edge");
-    drag_axis_t cw = knob(), rev = knob();
-    rev.reverse = true;
-    chk(drag_rise(17, 170), 0.1, "a rise of a tenth of the travel is a tenth of the range");
-    chk(drag_blend(&cw, 3, 90, 17, 100, 120, 240), 0.1, "and it is all of a finger's move 3 radii out");
-    chk(drag_blend(&rev, 3, 90, 17, 100, 120, 240), 0.1, "a reversed part's too, so that up still raises its value");
-    chk(drag_rise(17, 0), 0, "no travel, no rise");
-}
-
-static const geom_t BIG = { 200, 120, 240, 0 };    /* a 34 mm knob on a 240 px display at 150 dpi */
-static const geom_t SMALL = { 100, 120, 240, 0 };   /* a 17 mm one */
-static const geom_t PADDED = { 71, 120, 240, 12 };   /* a 12 mm one with a 2 mm grab pad, audio_mixer's */
-
 #define LO (knob().min)
 #define HI (knob().max)
 
-/* `path` as one straight run from (x0, y0) to (x1, y1); its count. */
-static int seg(double x0, double y0, double x1, double y1)
+/* Round an arc slider at `radii` radii of its ring, inside it, on it and well outside: the value turns the finger's way at every step, to both ends. */
+static void circle(how_t m, double radii)
 {
-    path[0] = (pt_t) { x0, y0 };
-    return line(1, x1, y1);
-}
-
-/* The height travel of the knob on the display `g`, and `path[0..n)` run through it by height alone. */
-static double room(geom_t g)
-{
-    drag_axis_t ra = knob();
-    return drag_vertical_travel(drag_travel(&ra), g.d, g.cy, g.h);
-}
-
-static void by_height(geom_t g, int n, double start)
-{
-    drag_axis_t bh = knob();
-    run(&bh, true, g, n, start);
-}
-
-/* The path in `path[0..n)` from the value 23: no step of it over 0.1, so no jump. */
-static void smooth(how_t m, int n, const char *what)
-{
-    yes(trace(m, BIG, n, 23, 1, 0).big < 0.1, what);
-}
-
-static void circle(how_t m)
-{
-    int n = arc(0.8 * BIG.d / 2, 180, 540);
-    span_t s = trace(m, BIG, n, 23, 1, 0);
-    yes(m.rev ? s.hi <= 1e-9 : s.lo >= -1e-9, "a full circle inside the knob only turns it the finger's way");
+    enum { RING = 200 };   /* px across: 34 mm at 150 dpi */
+    snprintf(ctx, sizeof ctx, "%s at %.1f radii: ", name(m), radii);
+    int n = arc(radii * RING / 2, 180, 540);
+    span_t s = trace(m, RING, n, 23, 1);
+    yes(m.rev ? s.hi <= 1e-9 : s.lo >= -1e-9, "a full circle only turns it the finger's way");
     chk(val[n - 1], m.rev ? LO : HI, "and takes it to the end of its range");
+    n = arc(radii * RING / 2, 270, 135);
+    trace(m, RING, n, 23, 1);
+    chk(val[n - 1], m.rev ? HI : LO, "counter-clockwise to its start at 135 degrees reaches the other");
+    int turn = arc(radii * RING / 2, 0, -150);
+    n = turn;
+    for (int deg = -149; deg <= -60; deg++) path[n++] = at(radii * RING / 2, deg);
+    trace(m, RING, turn, 23, 1);
+    s = trace(m, RING, n, 23, turn);
+    yes(m.rev ? s.hi <= 1e-9 : s.lo >= -1e-9, "reversed mid-turn, the value reverses with the finger");
 }
 
-/* Leave over the rim, then up: no jump, and from `rho` radii out on the way up it never falls. */
-static void leave(how_t m, double a0, double a1, double up, double rho, const char *what)
+/* A finger that leaves the ring along a ray, and one that climbs beside it: only the angle counts, however high the finger goes. @req UI-68 */
+static void outside(how_t m)
 {
-    double R = BIG.d / 2;
-    int arcn = arc(0.9 * R, a0, a1), n = line(arcn, path[arcn - 1].dx, -up * R);
-    smooth(m, n, what);
-    span_t s = trace(m, BIG, n, 23, arcn, rho);
-    yes(s.lo >= -1e-9 && (rho > 0 || s.hi > 0.005), "and on up it never falls");
-}
-
-/* Straight up and down beside the small knob, each side, at several distances. */
-static void beside(how_t m)
-{
-    double R = SMALL.d / 2;
-    for (int side = -1; side <= 1; side += 2)
-        for (double dist = 1.25; dist < 3.1; dist += 0.25) {
-            double x = side * dist * R;
-            snprintf(ctx, sizeof ctx, "%s, %s of it at %.2f radii: ", name(m), side < 0 ? "left" : "right", dist);
-            span_t up = trace(m, SMALL, seg(x, 1.6 * R, x, -1.6 * R), LO, 1, 0);
-            span_t dn = trace(m, SMALL, seg(x, -1.6 * R, x, 1.6 * R), HI, 1, 0);
-            yes(up.lo >= -1e-9 && dn.hi <= 1e-9 && (!m.rel || (up.hi > 0 && dn.lo < 0)), "up never lowers it, down never raises it");
-            yes(up.big < 0.1 && dn.big < 0.1, "and a step of a pixel moves it by under a percent of its range");
-        }
-}
-
-/* From 2 radii out the height alone moves it: two radii of rise is 2R / travel of the range. */
-static void beyond(void)
-{
-    double half = SMALL.d / 2;
-    int n = seg(2.5 * half, half, 2.5 * half, -half);
-    by_height(SMALL, n, LO);
-    chk(val[n - 1], LO + (HI - LO) * 2 * half / room(SMALL), "beyond 2 radii, the rise alone moves the value: 2R of the travel");
-}
-
-/* A finger circling a padded knob at `rho` radii of its grab area, each way: it turns the value the finger's way at every step. */
-static void grab_circle(how_t m, double rho)
-{
-    double rad = rho * PADDED.d / 2 + PADDED.pad;   /* px from the centre: `rho` radii of the box grown by its pad */
-    for (int dir = -1; dir <= 1; dir += 2) {
-        int n = arc(rad, dir < 0 ? 360 : 0, dir < 0 ? 0 : 360);
-        span_t s = trace(m, PADDED, n, 23, 1, 0);
-        bool up = (dir > 0) != m.rev;   /* clockwise raises a knob, unless counter-clockwise */
-        snprintf(ctx, sizeof ctx, "%s, %s at %.2f radii of its grab area: ", name(m), dir < 0 ? "counter-clockwise" : "clockwise", rho);
-        yes(up ? s.lo >= -1e-9 && s.hi > 0 : s.hi <= 1e-9 && s.lo < 0, "the finger circling a padded knob only turns it its way");
-    }
-}
-
-/* Turned one way, then back from the middle of the turn, at the grab area's edge: the value follows the finger, and never runs on. */
-static void grab_reverse(how_t m)
-{
-    double rad = PADDED.d / 2 + PADDED.pad;
-    int turn = arc(rad, 0, -150), n = turn;
-    for (int deg = -149; deg <= -60; deg++) path[n++] = at(rad, deg);
-    span_t there = trace(m, PADDED, turn, 23, 1, 0), back = trace(m, PADDED, n, 23, turn, 0);
     snprintf(ctx, sizeof ctx, "%s: ", name(m));
-    yes(m.rev ? there.lo >= -1e-9 && back.hi <= 1e-9 : there.hi <= 1e-9 && back.lo >= -1e-9, "reversed mid-turn, the value reverses with the finger");
+    path[0] = at(90, 300);
+    pt_t far = at(300, 300);
+    int n = line(1, far.dx, far.dy);
+    span_t s = trace(m, 200, n, 23, 1);
+    yes(fabs(s.lo) < 1e-3 && fabs(s.hi) < 1e-3, "out along a ray, up and away, moves nothing");
+    path[0] = (pt_t) { 150, 100 };
+    n = line(1, 150, -100);
+    trace(m, 200, n, 23, 1);
+    double turned_by = 2 * atan2(100, 150) * 180 / PI, moved_by = (HI - LO) * turned_by / 270;
+    double from = m.rel ? 23 : val[0];
+    chk(val[n - 1], drag_clamp(from + (m.rev ? moved_by : -moved_by), LO, HI), "200 px straight up at one and a half radii moves it by the angle it turned alone");
 }
 
-/* Circling just outside the ring, where the turn still leads, each way from twelve o'clock to the end of the sweep: it reaches that end. */
-static void ends(how_t how)
-{
-    for (double radii = 1.0; radii <= 1.2001; radii += 0.1) {
-        snprintf(ctx, sizeof ctx, "%s at %.1f radii: ", name(how), radii);
-        int count = arc(radii * BIG.d / 2, 270, 405);
-        trace(how, BIG, count, 23, 1, 0);
-        chk(val[count - 1], how.rev ? LO : HI, "clockwise to the sweep's end at 45 degrees reaches its end");
-        count = arc(radii * BIG.d / 2, 270, 135);
-        trace(how, BIG, count, 23, 1, 0);
-        chk(val[count - 1], how.rev ? HI : LO, "counter-clockwise to its start at 135 degrees reaches the other");
-    }
-}
-
-static void blend(void)
+static void circled(void)
 {
     for (int mode = 0; mode < 4; mode++) {
         how_t m = { mode & 1, mode & 2 };
-        snprintf(ctx, sizeof ctx, "%s: ", name(m));
-        circle(m);
-        leave(m, 180, 270, 3, 0, "leaving at the top the value has no jump");
-        leave(m, 0, -60, 2.5, 1.25, "leaving at the right the value has no jump");
-        beside(m);
-        for (double rho = 1.0; rho <= 1.1001; rho += 0.1) grab_circle(m, rho);
-        grab_reverse(m);
-        ends(m);
+        for (double radii = 0.6; radii <= 3.01; radii += 0.4) circle(m, radii);
+        outside(m);
     }
     ctx[0] = 0;
-    beyond();
-}
-
-/* From the far edge `from` a full travel `t` toward the other, by height alone: min to max, inside the display. */
-static bool leg(geom_t g, double t, double from, double dir, double start, double end)
-{
-    double to = from + dir * t;
-    int n = seg(g.d, from, g.d, to);
-    by_height(g, n, start);
-    /* travel is single precision: 51.2 px as a float overshoots by ~1e-6, so allow a thousandth of a pixel */
-    return g.cy + to >= -1e-3 && g.cy + to <= g.h + 1e-3 && fabs(val[n - 1] - end) < 1e-3;
-}
-
-/* A full sweep fits the display: a knob of each size in each place, on a display `h` px high. */
-static void sweep(double h)
-{
-    int cases = 0, bad = 0;
-    for (double f = 0.1; f <= 1.0001; f += 0.1)
-        for (double c = 0.0; c <= 1.0001; c += 0.125) {
-            geom_t g = { f * h, c * h, h, 0 };
-            g.cy = drag_clamp(g.cy, g.d / 2, h - g.d / 2);
-            cases++;
-            if (room(g) > 0 && leg(g, room(g), g.d / 2, -1, LO, HI) && leg(g, room(g), -g.d / 2, 1, HI, LO)) continue;
-            bad++;
-            printf("  FAIL  a %g px knob centred at %g px does not sweep on a display %g px high\n", g.d, g.cy, h);
-        }
-    printf("  (%d knob sizes and places on a display %g px high)\n", cases, h);
-    chk(bad, 0, "from a knob's far edge, height alone runs it min to max and back without leaving the display");
 }
 
 /* A fling's landing step is chosen up front from speed x tau, capped, snapped, eased into an end stop or unwrapped on a
@@ -849,21 +686,16 @@ static double apart(double first, double second)
     return gap < 180 ? gap : 360 - gap;
 }
 
-/* Whether the offset (across, down) half px out on a knob `diameter` px across reads outside its bounds: 1.7e-5 degrees, and 6.1e-8 of the radius and of rho, from exact; 3.1e-5, 2.3e-7 and 3e-7 from the float read it replaced. `skew_*` bends the read, so a sweep can be seen to fail. */
+/* Whether the offset (across, down) half px out on a knob `diameter` px across reads outside its bounds: 1.7e-5 degrees, and 6.1e-8 of the radius, from exact; 3.1e-5 and 2.3e-7 from the float read it replaced. `skew_*` bends the read, so a sweep can be seen to fail. */
 static int polar_miss(int32_t across, int32_t down, int32_t diameter, double skew_angle, double skew_radius)
 {
-    float radius, rho;
-    int32_t box = diameter + 13, pad = diameter / 7 + 1;
-    drag_reach(across, down, diameter, box, pad, &radius, &rho);
+    float radius = drag_reach(across, down, diameter);
     double angle = (double) drag_angle(across, down) + skew_angle, exact_angle = across || down ? atan2(down, across) * 180 / PI : 0;
     if (exact_angle < 0) exact_angle += 360;
     double distance = sqrt((double) across * across + (double) down * down), exact_radius = distance * 50 / diameter, bent = radius * (1 + skew_radius);
-    double exact_touch = (distance - 2.0 * pad) / box, weight = 1 + fabs(exact_touch);
     double old_angle = reference_angle(down / 2.0f, across / 2.0f), old_radius = reference_radius(across / 2.0f, down / 2.0f, (float) diameter);
-    double old_touch = (old_radius / 50.0f * diameter - 2.0f * pad) / box;
     return apart(angle, exact_angle) > 1.7e-5 || apart(angle, old_angle) > 3.1e-5
-           || fabs(bent - exact_radius) > 6.1e-8 * exact_radius || fabs(bent - old_radius) > 2.3e-7 * exact_radius
-           || fabs(rho - exact_touch) > 6.1e-8 * weight || fabs(rho - old_touch) > 3e-7 * weight;
+           || fabs(bent - exact_radius) > 6.1e-8 * exact_radius || fabs(bent - old_radius) > 2.3e-7 * exact_radius;
 }
 
 /* Every offset within `span` half px of the centre, `random` more out to 4095 (2047 px), and every axis and diagonal point, each on a few diameters. */
@@ -888,14 +720,11 @@ static long polar_misses(int span, long random, double skew_angle, double skew_r
 
 static void polar_in_integers(void)
 {
-    yes(polar_misses(255, 1000000, 0, 0) == 0, "the integer polar read is within 1.7e-5 degrees and 6.1e-8 of the exact one, and 3.1e-5 degrees and 2.3e-7 (rho 3e-7) of the float it replaced");
+    yes(polar_misses(255, 1000000, 0, 0) == 0, "the integer polar read is within 1.7e-5 degrees and 6.1e-8 of the exact one, and 3.1e-5 degrees and 2.3e-7 of the float it replaced");
     yes(polar_misses(40, 0, 1e-4, 0) > 0, "an angle 1e-4 degrees off fails that sweep");
     yes(polar_misses(40, 0, 0, 1e-6) > 0, "and a radius a millionth high");
-    float radius, rho;
-    drag_reach(120, 160, 250, 250, 0, &radius, &rho);
-    yes(radius == 40.0f, "a 3-4-5 offset on a 250 px knob is exactly 40 out: a square root that is whole is read whole");
-    drag_reach(0, 0, 192, 192, 6, &radius, &rho);
-    chk(rho, -12.0 / 192, "at the centre rho is minus the pad's two sides, to a float's precision");
+    yes(drag_reach(120, 160, 250) == 40.0f, "a 3-4-5 offset on a 250 px knob is exactly 40 out: a square root that is whole is read whole");
+    yes(drag_reach(0, 0, 192) == 0.0f, "and the centre is 0");
     chk(drag_angle(-5, 0), 180, "an offset along an axis is its angle exactly");
     chk(drag_angle(0, 7), 90, "down is 90");
     chk(drag_angle(0, 0), 0, "and no offset reads 0");
@@ -905,15 +734,15 @@ static void polar_in_integers(void)
 static void polar_parts(void)
 {
     drag_box_t box = { 24, 24, 215, 215 };
-    drag_pt_t all = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_X) | DRAG_PART(DRAG_Y) | DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS), 192, 6);
-    drag_pt_t slider = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_X), 192, 6);
-    drag_pt_t turn = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_ANGLE), 192, 6);
-    drag_pt_t ring = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_RADIUS), 192, 6);
+    drag_pt_t all = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_X) | DRAG_PART(DRAG_Y) | DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS));
+    drag_pt_t slider = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_X));
+    drag_pt_t turn = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_ANGLE));
+    drag_pt_t ring = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_RADIUS));
     yes(all.c[DRAG_X] == (150 - 24) * 100.0f / 192.0f && all.c[DRAG_Y] == (80 - 24) * 100.0f / 192.0f, "a linear coordinate is its px share of the box, in single precision as before");
-    yes(slider.c[DRAG_X] == all.c[DRAG_X] && !slider.c[DRAG_Y] && !slider.c[DRAG_ANGLE] && !slider.c[DRAG_RADIUS] && !slider.rho, "a slider's read leaves the polar fields unread");
-    yes(turn.c[DRAG_ANGLE] == all.c[DRAG_ANGLE] && turn.c[DRAG_RADIUS] == all.c[DRAG_RADIUS] && turn.rho == all.rho && turn.diam == 192 && turn.cy == 120 && !turn.c[DRAG_X],
-        "a knob's read is its angle, radius, rho, diameter and centre height");
-    yes(ring.c[DRAG_RADIUS] == all.c[DRAG_RADIUS] && !ring.c[DRAG_ANGLE] && !ring.rho, "a radius part reads the radius alone");
+    yes(slider.c[DRAG_X] == all.c[DRAG_X] && !slider.c[DRAG_Y] && !slider.c[DRAG_ANGLE] && !slider.c[DRAG_RADIUS], "a slider's read leaves the polar fields unread");
+    yes(turn.c[DRAG_ANGLE] == all.c[DRAG_ANGLE] && turn.c[DRAG_RADIUS] == all.c[DRAG_RADIUS] && !turn.c[DRAG_X],
+        "an angle part's read is its angle and radius");
+    yes(ring.c[DRAG_RADIUS] == all.c[DRAG_RADIUS] && !ring.c[DRAG_ANGLE], "a radius part reads the radius alone");
 }
 
 static int64_t rounded_reference(int64_t numerator, int64_t divisor)
@@ -1130,7 +959,7 @@ static void double_steps_and_value_map_are_exact(void)
     near(misses, 0, "a value mapped between ranges with ends in +-2^30 is the 64-bit product's, exactly, three million draws");
 }
 
-int main(int nargs, const char *argv[])
+int main(void)
 {
     linear();
     polar();
@@ -1139,11 +968,8 @@ int main(int nargs, const char *argv[])
     slop();
     grab();
     snapping();
-    weight();
-    inside();
-    vertical();
     narrow_fader();
-    blend();
+    circled();
     fling();
     fling_accuracy();
     exact_remainder_and_round();
@@ -1152,16 +978,6 @@ int main(int nargs, const char *argv[])
     placement_rounds_exactly();
     wide_products_are_exact();
     double_steps_and_value_map_are_exact();
-    /* every argument is a display height in px, a shipped board's (test_drag_boards.py passes them) */
-    for (int i = 1; i < nargs; i++) {
-        double h = 0;
-        if (sscanf(argv[i], "%lf", &h) != 1 || !(h >= 1 && h <= MAXPT - 2)) {
-            printf("  FAIL  display height '%s' is not 1..%d px\n", argv[i], MAXPT - 2);
-            return 1;
-        }
-        sweep(h);
-    }
-    if (nargs < 2) sweep(240);
     printf("UI-57 drag maths: %d check(s), %d failure(s)\n", checks, fails);
     return fails ? 1 : 0;
 }

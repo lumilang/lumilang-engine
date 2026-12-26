@@ -229,7 +229,7 @@ def m_dial(p, compact=False):
     """Climate: a large dial whose thumb morphs from a rounded square to a circle while held; modes as a connected group."""
     k = lambda s: f"{p}.{s}"
     dial = {"type": "box", "id": f"{p}_dial", "width": "24mm", "height": "24mm",
-            "drag": {"angle": {"set": k("sp"), "min": 16, "max": 28, "step": 0.5, "min-angle": 135, "max-angle": 45},
+            "drag": {"angle": {"set": k("sp"), "min": 16, "max": 28, "step": 0.5, "gesture": "circle", "min-angle": 135, "max-angle": 45},
                      "zone": {"ring": {"inner": "5mm"}}, "pressed": k("held")},
             "on": {"drag-end": k("sp")},
             "children": [

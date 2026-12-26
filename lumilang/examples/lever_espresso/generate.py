@@ -187,8 +187,8 @@ def touch():
             children=[{"type": "box", "id": f"take{k}", "width": "fill", "height": "fill", "style": {"while": [{"state": "pressed", "background-opacity": 0}]}, "on": {"tap": {"set": {"cup": k}, "emit": "cup.set"}}}]))
     s = "(pull*0.0112-0.95)"
     out.append(box("lever", f"{X}+100*sqrt(1-{s}*{s})", f"{Y}+100*{s}", 64, 64, drag={"mode": "relative", "slop": "1mm", "x": aside, "y": {"set": "pull", "min": 0, "max": 100, "step": 100, "travel": mm(112), "threshold": 50}}, on={"threshold": "shot.start", "drag-end": "shot.stop"}, **dead))
-    out.append(box("steam", 200, 302, 66, 66, drag={"mode": "relative", "angle": {"set": "steam", "min": 0, "max": 100, "step": 1, "min-angle": 135, "max-angle": 45}}, on={"drag": "steam.set", "drag-end": "steam.set"}, **dead))
-    out.append(box("clock", CX, CY, 84, 84, drag={"mode": "relative", "slop": "1mm", "angle": {"set": "wake", "min": 0, "max": 720, "step": 5, "cyclic": True}}, on={"drag-end": "wake.set"}, **dead))
+    out.append(box("steam", 200, 302, 66, 66, drag={"angle": {"set": "steam", "min": 0, "max": 100, "step": 1}}, on={"drag": "steam.set", "drag-end": "steam.set"}, **dead))
+    out.append(box("clock", CX, CY, 84, 84, drag={"slop": "1mm", "angle": {"set": "wake", "min": 0, "max": 720, "step": 5, "cyclic": True}}, on={"drag-end": "wake.set"}, **dead))
     out.append(box("timer", CX, 112, 84, 48, style={"while": [{"state": "pressed", "background-opacity": 0}]}, on={"tap": {"set": {"timer": "{!timer}"}, "emit": "timer.set"}}, **dead))
     out.append(box("power", 146, 184, 150, 90, style={"while": [{"state": "pressed", "background-opacity": 0}]}, on={"tap": {"set": {"on": "{!on}"}, "emit": "power.set"}}, **dead))
     return out

@@ -173,6 +173,7 @@
             "max": 28,
             "step": 0.5,
             "ease": { "duration": 240 },
+            "gesture": "circle",
             "min-angle": 135,
             "max-angle": 45
           }

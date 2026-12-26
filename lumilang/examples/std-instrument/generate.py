@@ -86,8 +86,7 @@ def face(bezel, batons, lance, dome):
     numbers = [{"type": "label", "class": "num", "at": {"radius": 33.5, "angle": angle}, "text": text}
                for angle, text in ((45, "30"), (351, "26"), (297, "22"), (243, "18"), (189, "14"), (135, "10"))]
     dial = {"type": "box", "id": "dial", **CENTRE,
-            "drag": {"mode": "relative", "slop": "1mm", "zone": {"ring": {"inner": "5mm"}},
-                     "angle": {"set": "sp", "min": 10, "max": 30, "step": 0.5, "min-angle": 135, "max-angle": 45}},
+            "drag": {"slop": "1mm", "angle": {"set": "sp", "min": 10, "max": 30, "step": 0.5}},
             "on": {"drag-end": "climate.setpoint"}}
     pip = {"type": "box", "id": "now_pip", "width": "0.9mm", "height": "0.9mm",
            "at": {"radius": 46.6, "angle": calc("135 + clamp(cur - 10, 0, 20) * 13.5")},

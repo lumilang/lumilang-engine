@@ -378,21 +378,6 @@ LUMIM_FN float fixed_to_float(int32_t raw, int fraction)
     return value;
 }
 
-/* `numerator` / `divisor` / 2^`fraction` (both under 2^31, divisor not 0) as a float, rounded once: 31 quotient bits, the
- * rest jammed into the last (round to odd), so fixed_to_float() rounds as the exact value rounds. */
-/* @cost O(61) per call; bounded: one quotient bit a step past the whole part */
-LUMIM_CALL float fixed_quotient_to_float(uint32_t numerator, uint32_t divisor, int fraction)
-{
-    if (!numerator) return 0.0f;
-    uint32_t quotient = numerator / divisor, rest = numerator % divisor;
-    for (; quotient < 1u << 30; fraction++) {
-        rest <<= 1;
-        quotient = quotient << 1 | (rest >= divisor);
-        if (rest >= divisor) rest -= divisor;
-    }
-    return fixed_to_float((int32_t) (quotient | (rest != 0)), fraction);
-}
-
 /* floor(sqrt((high x 2^32 + low) / divisor) x 2^*fraction) in [2^30, 2^31), and in `*inexact` whether that dropped
  * anything; divisor in [1, 2^31), the radicand not 0. A long division feeds a restoring square root two quotient bits a
  * step, so neither word passes 32 bits and the floor of the floor is the floor. */

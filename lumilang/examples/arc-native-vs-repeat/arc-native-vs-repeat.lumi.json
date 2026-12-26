@@ -84,6 +84,7 @@
                         "set": "v",
                         "min": 0,
                         "max": 100,
+                        "gesture": "circle",
                         "min-angle": 135,
                         "max-angle": 45
                       }

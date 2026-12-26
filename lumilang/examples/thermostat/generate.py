@@ -38,7 +38,7 @@ def build_doc():
                 {"type": "box", "id": "sp", "width": "34mm", "height": "34mm", "padding": "1.5mm",
                  # absolute: a ring this size is aimed at; its middle, where the angle is noise, holds the value
                  "drag": {"zone": {"ring": {"inner": "5mm"}},
-                          "angle": {"set": "sp", "min": LO, "max": HI, "step": STEP,
+                          "angle": {"set": "sp", "min": LO, "max": HI, "step": STEP, "gesture": "circle",
                                     "min-angle": FROM, "max-angle": (FROM + SWEEP) % 360}},
                  "on": {"drag-end": VERB},
                  "children": [

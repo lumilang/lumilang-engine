@@ -16,7 +16,7 @@ for a round panel.
 - **Sizes are shares of the ring.** Button and radius are percentages of the
   box, so the ring keeps its shape on any round panel; the time sits at
   `at: [50, 50]` inside it.
-- **The ring spins under a finger.** A relative `angle` drag on the ring
+- **The ring spins under a finger.** A relative `angle` drag with `gesture: circle` on the ring
   writes `spin`, which every button's angle adds; the ring turns with the
   finger and settles on one app per 45 degrees when it lifts. A tap on a
   button still opens it; a turn that starts on one does not. `max-angle`

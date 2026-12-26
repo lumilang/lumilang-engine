@@ -559,7 +559,7 @@ Each layer cancels the one below differently:
 |---|---|---|
 | lifts under the slop (2 mm) | an `x`/`y` drag sets where it landed; others move nothing | the tap fires; the drag moves nothing |
 | passes the slop along a drag's axis | the drag takes the press to the lift: no scroll, no tap | the same |
-| passes it across a 1-D drag's axis first | the page scroll takes it, else nobody; nothing written | the same; the tap never fires |
+| passes it across a 1-D drag's axis first (a knob's axis is up and down) | the page scroll takes it, else nobody; nothing written | the same; the tap never fires |
 | drifts across the axis after the drag took it | still the drag's | still the drag's |
 
 Enforced in `lumilang/engine/lumilang_drag.inc` (the claim takes the scroll chain off the pressed node until the lift);

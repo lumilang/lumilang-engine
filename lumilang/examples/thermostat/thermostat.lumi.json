@@ -36,6 +36,7 @@
             "min": 16,
             "max": 30,
             "step": 0.5,
+            "gesture": "circle",
             "min-angle": 135,
             "max-angle": 45
           }

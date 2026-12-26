@@ -205,8 +205,7 @@ def fling_dial():
                     caption("Station", width="fill"), caption({"$": "dial", "min": 0, "max": 360, "step": 30})]},
                 {"type": "box", "id": "dial_knob", "width": "15mm", "height": "15mm", "padding": 0,
                  # flung, the dial runs on with the finger's speed and lands on a station; a touch stops it
-                 "drag": {"angle": {"set": "dial", "min": 0, "max": 360, "step": 30, "cyclic": True},
-                          "mode": "relative", "release": "fling"},
+                 "drag": {"angle": {"set": "dial", "min": 0, "max": 360, "step": 30, "cyclic": True}, "release": "fling"},
                  "on": {"drag-end": "radio.tune"},
                  "children": [
                      {"type": "box", "width": "fill", "height": "fill",

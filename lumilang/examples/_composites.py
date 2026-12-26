@@ -143,8 +143,7 @@ def thermostat(marks=True):
                  "value": {"$": "setpoint", "min": 16, "max": 30}, "children": [reading]}
     dial = on_round(surfaces.plate(material(surfaces.engraved("rings", alpha=22, level=20, pitch="0.8mm"), marks, True), size="32mm",
                             children=[ring_node, rim()], id="dial"), width="30mm", height="30mm")
-    dial.update(drag={"zone": {"ring": {"inner": "5mm"}}, "angle": {"set": "setpoint", "min": 16, "max": 30, "step": 0.5,
-                                                                     "min-angle": 135, "max-angle": 45}},
+    dial.update(drag={"angle": {"set": "setpoint", "min": 16, "max": 30, "step": 0.5}},
                 on={"drag-end": "thermostat.setpoint"})
     keys = rectangle_only(side_column("keys", [
         text("Living room", "label", "muted"),

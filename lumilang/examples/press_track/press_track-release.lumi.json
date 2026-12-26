@@ -260,7 +260,6 @@
                 "padding": 0,
                 "drag": {
                   "angle": { "set": "dial", "min": 0, "max": 360, "step": 30, "cyclic": true },
-                  "mode": "relative",
                   "release": "fling"
                 },
                 "on": { "drag-end": "radio.tune" },

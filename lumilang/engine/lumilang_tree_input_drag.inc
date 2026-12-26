@@ -88,10 +88,7 @@ static void tree_drag_shift(const void *owner, lv_point_t *point)
 /* @cost O(trees) per call; as tree_drag_area */
 static drag_pt_t tree_drag_point_at_in(lv_point_t point)
 {
-    const tree_node_t *r = &s_tree.n[s_tree_input.host];
-    int32_t side = LV_MAX(LV_MIN(r->w, r->h), 1);
-    return drag_coordinates(tree_drag_area(), point.x, point.y, s_drag.parts & DRAG_PARTS_BUILT, side,
-                            s_drag.parts & DRAG_PARTS_BUILT & DRAG_PART(DRAG_ANGLE) ? tree_grab_pad(r, mm_milli_px(ZONE_FLOOR_MILLI_MM)) : 0);
+    return drag_coordinates(tree_drag_area(), point.x, point.y, s_drag.parts & DRAG_PARTS_BUILT);
 }
 
 /* @cost O(trees) per call; as tree_drag_point_at_in */

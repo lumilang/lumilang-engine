@@ -21,8 +21,9 @@ Counts are instances in `lumilang/examples` (143 documents on 2026-10-25) after
 |---|---|---|---|---|
 | `drag.x`/`drag.y` absolute | `lumilang_drag.inc` `drag_value_at` (272), `lumilang_drag_math.h` `drag_coordinates` (302) | SPEC §6 Drag, UI-57 | x 13, y 4 | `test_drag_gesture.mjs` on a hand-made 200 px slider |
 | `drag.x`/`drag.y` relative, `travel` | `drag_relative`, `drag_written` | UI-57 | x 7, y 23; 26 with `travel` | same |
-| `drag.angle` absolute, limited sweep | `drag_angle_step` (156), `drag_land` (89), `drag_blend` (149) | UI-57, UI-68 | 6 | `test_lumilang_drag.c` synthetic paths |
-| `drag.angle` relative / full turn / `cyclic` | same | UI-57 | 9 / 2 / 3 | same |
+| `drag.angle` knob, the default | `drag_axis_read` reads it as a relative `y` part | UI-68 | 13 | `test_drag_path.py` strokes from five starts on two sizes |
+| `drag.angle` with `gesture: circle`, absolute, limited sweep | `drag_angle_step`, `drag_land` | UI-57, UI-68 | 7 | `test_lumilang_drag.c` synthetic paths |
+| the same, relative / full turn / `cyclic` | same | UI-57 | 2 / 1 / 1 | same |
 | `release` spring, fling, restore; `start: press`; `threshold` | `drag_release` (699), `drag_sweep_off` | UI-91 | 4, 1, 2; 6; 1 | `test_drag_gesture.mjs` |
 | native `slider` | `lumilang_slider.inc` `slider_value_under` (75) | UI-124 | 1 | none for its ends |
 | native `arc` | `lumilang_arc.inc` `arc_turn_in` | UI-26, UI-124 | 1 interactive of 9 | none for its ends |
@@ -71,15 +72,28 @@ Each is one assertion the check makes per control, per board, per condition.
   centre is reported.
 - **R2 Overrun.** As D3.
 
-**Drag, angle (and native arc)**
+**Drag, knob** (an angle part with no `gesture: circle`)
+
+- **V1 Up raises, down lowers.** A straight stroke from the centre, the left,
+  the right, the top and the bottom of the knob, slow and fast, with 3 px of
+  sideways waver, never steps back, whatever `direction` says, and goes on past
+  the knob's edge.
+- **V2 One travel.** The same stroke moves the same share of the range from
+  every start and on every size: all of it in `travel`, 40 mm by default. Strokes
+  add up, as R1 counts them.
+- **V3 A press moves nothing**, and a first movement mostly to the side moves no
+  value and leaves the press to a scroller.
+- **V4 One gesture.** A mode, a ring, a dead zone or an angle range the drag
+  states changes nothing in V1 to V3.
+
+**Drag, circled angle (and native arc)**
 
 - **A1 Both ways round.** On a limited sweep, clockwise from `min-angle` to
   past `max-angle` commits the clockwise end exactly, counter-clockwise the
   other, slow (3° a sample) and fast (45° a sample).
 - **A2 Wherever the finger circles.** A1 holds with the finger at the middle of
-  the ring, at the knob's edge, and just outside it at 1.1 and 1.2 radii of the
-  knob's box, where turning and rising are blended (UI-68). The 2026-10-25 stall
-  lives here.
+  the ring, at its edge and out to 3 radii: the angle alone counts, and the
+  finger's height never does (UI-68).
 - **A3 The gap holds the end it was left from.** A finger that goes on past an
   end into the gap, up to and past the gap's midpoint, keeps that end; the value
   never jumps to the other end across the gap, in either direction.
@@ -87,7 +101,7 @@ Each is one assertion the check makes per control, per board, per condition.
   not a float residue of it (a continuous part reported `5.00679e-06` for 0).
 - **A5 Dead zone.** Entering the centre holds the value; leaving it re-anchors
   with no jump larger than one step (relative) or onto the finger (absolute).
-- **A6 Relative and cyclic.** A relative knob reaches each end within 1.3 times
+- **A6 Relative and cyclic.** A relative arc slider reaches each end within 1.3 times
   its travel of turning; a cyclic part wraps once per travel and never stops.
 
 **Taps**
@@ -125,7 +139,8 @@ Each is one assertion the check makes per control, per board, per condition.
 | Tier | Proves | Cost |
 |---|---|---|
 | C unit, `host/test/test_lumilang_drag.c`; `test_lumilangcheck.mjs` | D2, A2-A5 on the math alone, each found defect as a fixed case; D4 as a refusal | ms |
-| render.wasm corpus check (section 4) | D1-D3, D5-D7, R1-R2, A1-A6, T3-T7, K1-K3 on every document, board and condition | minutes; the PR gate |
+| host renderer, `lumilang/test_drag_path.py` | V1-V4 as finger paths through the pointer | seconds |
+| render.wasm corpus check (section 4) | D1-D3, D5-D7, R1-R2, V1-V4, A1-A6, T3-T7, K1-K3 on every document, board and condition | minutes; the PR gate |
 | `uicheck` over the same run's `@@W` dumps | T1, T2, D7's geometry | seconds |
 | QEMU (`espsim`, full lab) | one control per kind on the bench reaches both ends through the target's input path and arithmetic (soft-float, Q16 once #3311 lands) | one proof set per engine change |
 | Glass | the touch controller's edge dead band (does it report the last pixels?), sampling rate, a real finger's wobble on 1.28" round and resistive panels | owner test per board class |
@@ -156,8 +171,8 @@ gains `shape`, `theme` and `nav` parameters):
 4. **Into view.** A control in a scroller is scrolled onto the glass first. One
    that cannot be brought onto it is a finding, counted, never a skip.
 5. **Strokes**, derived from the part's own `min`, `max`, `step`, `direction`,
-   `mode`, `travel`, `min-angle`, `max-angle`, `zone.ring` and the laid-out box:
-   the D, R and A scenarios above, each run from the opposite end (reached first by
+   `gesture`, `mode`, `travel`, `min-angle`, `max-angle`, `zone.ring` and the laid-out box:
+   the D, R, V and A scenarios above, each run from the opposite end (reached first by
    the reverse scenario, which is itself checked). Samples are 16 ms apart; the
    finger is clamped to the screen and, on a round panel, to its disc; it is held
    300 ms before the lift so `on.drag` reports what is shown, and the release ease
@@ -210,8 +225,8 @@ From the exploration run on `main` 7d05287d; each cause names its issue or fix.
   control-board pairs. `ha_concepts#md_dial` reaches 25.5 of 28 clockwise and 17.5
   of 16 counter-clockwise at 1.1 radii, and 22.5 and 19.5 at 1.2 radii;
   `thermostat#sp` and `arc-native-vs-repeat#turn` (57 of 100 at 1.2 radii) do the
-  same. This is the reported bug. Its fix is on branch `drag-reach-100` (no issue);
-  the check must hold both directions.
+  same. This is the reported bug. It is gone since a circled part reads the angle
+  alone; the check must hold both directions.
 - **D2: the last pixel falls one pixel short of the end** (#3519). 12 controls,
   42 pairs; `touch_arbitration#blind` gives 1 for 0 on six boards. The native
   slider rounds the same way.

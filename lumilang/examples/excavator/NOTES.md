@@ -17,10 +17,10 @@ it moves.
 - **A cylinder keeps its barrel.** Its chrome rod runs from the base to the pin it pushes; the barrel is a line of
   fixed length in a box centred on the base, turned by `atan2` towards that pin, so the rod shows more as the joint
   opens.
-- **A part turns under the finger about its own pin.** Each part's drag node is a box three scenes wide, centred
-  on the pin, with a relative `angle` drag whose gesture range equals the value range: the part turns as far as the
-  finger turns round the pin. The box's own `hit` is a corner off the glass; an 8 mm grip riding the part takes the
-  press. The angle is reported once on release (`boom.set`, `arm.set`, `bucket.set`).
+- **A part moves up and down with the finger.** Each part is a knob (`drag.angle`): 40 mm of finger height cover its
+  whole range, up raises the angle and down lowers it. Its drag node is a box three scenes wide, centred on the pin,
+  whose own `hit` is a corner off the glass; an 8 mm grip riding the part takes the press. The angle is reported once on
+  release (`boom.set`, `arm.set`, `bucket.set`).
 - **The limit is a place, not only a number.** The rated load at a reach is 24 t·m over the reach, at most 6 t. A
   dashed line stands at the reach where the rated load equals the load in the bucket; the bar beside the scene
   fills to its mark at that reach. Past it the bar turns red, and the sign above it turns into a red plate with

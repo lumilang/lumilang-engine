@@ -23,11 +23,6 @@ static inline float drag_clamp(float v, float lo, float hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-static inline float drag_min(float a, float b)
-{
-    return a < b ? a : b;
-}
-
 static inline float drag_wrap360(float a)
 {
     a = lumilang_remainder_float(a, 360.0f);
@@ -94,21 +89,6 @@ static inline float drag_land(const drag_axis_t *a, float angle)
     return drag_from_frac(a, t / sweep);
 }
 
-/* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out, (u^2 + u^3) / 2 between: the height wins from 1.25 radii (#1268), and a finger just outside the ring still mostly turns. @req UI-68 */
-static inline float drag_turn_weight(float rho)
-{
-    float u = drag_clamp(2.0f - rho, 0.0f, 1.0f);
-    return u * u * (1.0f + u) * 0.5f;
-}
-
-/* Finger travel (px) for the whole range by height: the rim's arc, capped by the room from the knob's far edge so a sweep fits. */
-static inline float drag_vertical_travel(float sweep, float diameter, float cy, float screen_h)
-{
-    float rim = sweep * 3.14159265358979323846f / 360.0f * diameter;
-    float edge = drag_min(cy, screen_h - cy);   /* the centre's distance to the nearer display edge */
-    return drag_min(rim, drag_min(screen_h, diameter / 2.0f + (edge > 0.0f ? edge : 0.0f)));
-}
-
 /* An absolute linear or radius part's value at coordinate `c`: 0-100 of the box on its axis, or a radius, mapped over its gesture range. */
 static inline float drag_absolute(const drag_axis_t *a, float c)
 {
@@ -132,20 +112,6 @@ static inline float drag_relative(const drag_axis_t *a, float v, float delta)
 static inline float drag_written(const drag_axis_t *a, bool relative, float run)
 {
     return drag_fold(a, run, relative ? a->wrap : a->kind == DRAG_ANGLE && drag_sweep(a) >= 360.0f);
-}
-
-/* The fraction of the range a finger rising `up_px` moves a knob whose whole range takes `travel_px` of height: up raises the value whatever the direction. */
-static inline float drag_rise(float up_px, float travel_px)
-{
-    return travel_px > 0.0f ? up_px / travel_px : 0.0f;
-}
-
-/* A sample's move as a fraction of the range: w * turn + (1 - w) * rise, an increment, so a change of w moves nothing. While the turn leads (w >= 1/2) a rise against it is dropped: summed, a finger circling just outside the ring stalls short of an end where turning and rising disagree. `turn` degrees, `up_px` the finger's rise. @req UI-68 */
-static inline float drag_blend(const drag_axis_t *a, float rho, float turn, float up_px, float diam, float centre_y, float display_h)
-{
-    float weight = drag_turn_weight(rho), rise = drag_rise(up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
-    if (weight >= 0.5f && drag_frac(a, turn) * rise < 0.0f) return drag_frac(a, turn);
-    return drag_frac(a, weight * turn) + (1.0f - weight) * rise;
 }
 
 /* One angle-part sample at radius `r`: the running value `v` moved by `frac`. Inside the dead zone it holds; the first sample out (`was_dead`) re-anchors: a relative part holds what it wrote, an absolute one lands on the finger. */
@@ -281,25 +247,19 @@ static inline float drag_angle(int32_t dx, int32_t dy)
     return halves < 1u << 25 ? (float) (2 * halves + odd) * 0x1p-24f : (float) (halves | odd) * 0x1p-23f;
 }
 
-/* A finger `dx`, `dy` half px out: its `radius` (50 = the rim of a knob `diameter` px across), the exact value rounded
- * once, and `touch_radii` (rho, unless NULL), its distance in radii of the `box` px across grown by `pad` px each side,
- * within 2^-29 of its terms. 32-bit integers; past 2^15 an offset or a diameter is read at that limit. */
-static inline void drag_reach(int32_t dx, int32_t dy, int32_t diameter, int32_t box, int32_t pad, float *radius, float *touch_radii)
+/* The radius of a finger `dx`, `dy` half px out (50 = the rim of a knob `diameter` px across), the exact value rounded once.
+ * 32-bit integers; past 2^15 an offset or a diameter is read at that limit. */
+static inline float drag_reach(int32_t dx, int32_t dy, int32_t diameter)
 {
     dx = dx < -32767 ? -32767 : dx > 32767 ? 32767 : dx, dy = dy < -32767 ? -32767 : dy > 32767 ? 32767 : dy;
     diameter = diameter > 32767 ? 32767 : diameter;
-    uint32_t sum = (uint32_t) (dx * dx) + (uint32_t) (dy * dy), high, low, root = 0;   /* half px squared, under 2^31 */
+    uint32_t sum = (uint32_t) (dx * dx) + (uint32_t) (dy * dy), high, low;   /* half px squared, under 2^31 */
+    if (!sum) return 0.0f;
     int fraction = 30;
     bool inexact = false;
     fixed_multiply_wide(sum, 2500, &high, &low);
-    if (sum) root = fixed_root_of_quotient(high, low, (uint32_t) (diameter * diameter), &fraction, &inexact);
-    *radius = sum ? fixed_to_float((int32_t) (root | inexact), fraction) : 0.0f;   /* round to odd: rounded once */
-    if (!touch_radii) return;
-    if (sum) root = fixed_root_of_quotient(0, sum, 1, &fraction, &inexact);   /* the distance x 2^fraction */
-    int room = pad ? __builtin_clz((uint32_t) (2 * pad)) - 1 : fraction, scale = room < fraction ? room : fraction;   /* 2 pad x 2^scale under 2^31 */
-    int32_t past = (int32_t) (root >> (fraction - scale)) - (int32_t) ((uint32_t) (2 * pad) << scale);
-    float rho = fixed_quotient_to_float(past < 0 ? 0u - (uint32_t) past : (uint32_t) past, (uint32_t) box, scale);
-    *touch_radii = past < 0 ? -rho : rho;
+    uint32_t root = fixed_root_of_quotient(high, low, (uint32_t) (diameter * diameter), &fraction, &inexact);
+    return fixed_to_float((int32_t) (root | inexact), fraction);   /* round to odd: rounded once */
 }
 
 #include "lumilang_zone_math.h"
@@ -314,13 +274,12 @@ static inline drag_box_t drag_area(drag_box_t content, drag_box_t box)
     return content;
 }
 
-/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
-typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
+/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), and in px. */
+typedef struct { float c[4]; int32_t px, py; } drag_pt_t;
 #define DRAG_PART(kind) (1u << (kind))
 
-/* The pointer at (x, y) over `area`, read for the part kinds `parts` (an OR of DRAG_PART) and no more: the rest of `c` is 0, and
- * diam, cy and rho are read with an angle. `box` px is the whole box's shorter side, `pad` px its grab pad. An empty box is all centre. */
-static inline drag_pt_t drag_coordinates(drag_box_t area, int32_t x, int32_t y, unsigned parts, int32_t box, int32_t pad)
+/* The pointer at (x, y) over `area`, read for the part kinds `parts` (an OR of DRAG_PART) and no more: the rest of `c` is 0. An empty box is all centre. */
+static inline drag_pt_t drag_coordinates(drag_box_t area, int32_t x, int32_t y, unsigned parts)
 {
     int32_t width = area.x2 - area.x1 + 1, height = area.y2 - area.y1 + 1;
     bool empty = width <= 0 || height <= 0;
@@ -334,11 +293,7 @@ static inline drag_pt_t drag_coordinates(drag_box_t area, int32_t x, int32_t y, 
     if (!(parts & (DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS)))) return pointer;
     int32_t dx = 2 * x - (area.x1 + area.x2 + 1), dy = 2 * y - (area.y1 + area.y2 + 1), side = width < height ? width : height;   /* half px from the centre */
     side = side > 1 ? side : 1;
-    drag_reach(empty ? 0 : dx, empty ? 0 : dy, side, box, pad, &pointer.c[DRAG_RADIUS], parts & DRAG_PART(DRAG_ANGLE) ? &pointer.rho : NULL);
-    if (parts & DRAG_PART(DRAG_ANGLE)) {
-        pointer.c[DRAG_ANGLE] = drag_angle(dx, dy);
-        pointer.diam = (float) side;
-        pointer.cy = fixed_to_float(area.y1 + area.y2 + 1, 1);
-    }
+    pointer.c[DRAG_RADIUS] = drag_reach(empty ? 0 : dx, empty ? 0 : dy, side);
+    if (parts & DRAG_PART(DRAG_ANGLE)) pointer.c[DRAG_ANGLE] = drag_angle(dx, dy);
     return pointer;
 }
