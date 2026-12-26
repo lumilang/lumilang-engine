@@ -60,8 +60,8 @@ static void extra_fields(const lumilang_dump_record_t *row, FILE *out)
     if (row->starved) fputs(",\"starved\":true", out);
     if (node_offscreen(row)) fputs(",\"off\":true", out);
     if (row->grab_pad >= 0) {
-        fprintf(out, ",\"grab\":[%d,%d,%d,%d]", (int) area->x1 - row->grab_pad, (int) area->y1 - row->grab_pad,
-                (int) lv_area_get_width(area) + 2 * row->grab_pad, (int) lv_area_get_height(area) + 2 * row->grab_pad);
+        fprintf(out, ",\"grab\":[%d,%d,%d,%d]", (int) area->x1 - row->grab_pad, (int) area->y1 - row->grab_pad - row->knob,
+                (int) lv_area_get_width(area) + 2 * row->grab_pad, (int) lv_area_get_height(area) + 2 * (row->grab_pad + row->knob));
     }
     /* A transformed node is drawn through one ARGB layer allocated whole: its box and 5 px a side (#1173). */
     if (row->transformed)
