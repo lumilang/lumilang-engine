@@ -45,7 +45,7 @@ def test_scope():
     every = {folder.name for folder in check_examples.example_dirs()}
     for path in check_examples.OWN_SCOPE_FILES:
         check(not check_examples.everything_moved([path]), f"{path} alone does not take every example")
-    for path in ("lumilang/examples/render.sh", "lumilang/theme.py"):
+    for path in ("lumilang/examples/render.sh", "lumilang/theme.py", "lumilang-tools"):
         check(check_examples.everything_moved([path]), f"{path} still takes every example")
 
     examples, boards = planted(["lumilang/examples/renders.lock", f"lumilang/examples/{OUTSIDER}/{OUTSIDER}.lumi.json"])
