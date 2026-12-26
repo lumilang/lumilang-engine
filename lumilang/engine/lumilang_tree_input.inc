@@ -160,11 +160,11 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     s_tree_input.target = -1;
 }
 
-/* Whether the entered tree takes a press at `point`: a record that answers it, or a scroller its walk found there. */
+/* Whether the entered tree takes a press at `point`: a record whose hit area holds it, or a scroller its walk found
+ * there. A gap press does not count, so a layer that leaves the glass uncovered takes nothing beside its own targets. */
 /* @cost O(nodes x depth + cands x cands x depth) per press; as tree_hit */
 static bool tree_takes_point(lv_point_t point)
 {
-    lv_point_t shift;
-    int under;
-    return tree_hit(point, &shift, &under) >= 0 || s_tree_input.scroller >= 0;
+    tree_gather(point);
+    return s_tree_input.n_candidates > 0 || s_tree_input.scroller >= 0;
 }
