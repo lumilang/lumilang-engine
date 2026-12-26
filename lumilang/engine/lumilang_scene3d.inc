@@ -2406,6 +2406,7 @@ static bool scene_reread(s3_t *scene, lumiv_t state, bool all, bool *moved, bool
 
 #ifdef LUMILANG_FULL_COLOUR   /* two lights laid the other way round differ by a level the panel's 16 bits mostly round away */
 /* Each top-level item's place in the draw order as last drawn; NULL without memory: a changed order then shows where something moved. */
+/* @cost O(items) per update that moved something; items <= 4096 */
 static uint16_t *scene_places_kept(const s3_t *scene)
 {
     uint16_t *place = malloc((size_t) scene->n_item * sizeof *place + 1);
@@ -2414,7 +2415,7 @@ static uint16_t *scene_places_kept(const s3_t *scene)
 }
 
 /* Where two items that overlap changed their order since `place`, which it frees: that part repaints, though neither may have moved. @req UI-219 */
-/* @cost O(items^2) per update that changed the order, O(items) else; items <= 4096, pairs only behind an item that fell back */
+/* @cost O(items^2) per update that changed the order, O(items) else; items <= 4096; bounded: pairs are looked at only behind an item that fell back, and dirty_add() holds LUMILANG_SHAPES_DIRTY areas */
 static void scene_order_moved(const s3_t *scene, uint16_t *place, shapes_dirty_t *dirty)
 {
     uint16_t farthest = 0;
