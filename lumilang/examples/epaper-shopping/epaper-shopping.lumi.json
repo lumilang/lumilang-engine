@@ -145,7 +145,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len1*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<1||done1!=1}",
             "at": ["{(38+min(156, len1*10+4)/2)*100/400}", 38.55]
           },
@@ -193,7 +193,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len2*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<2||done2!=1}",
             "at": ["{(38+min(156, len2*10+4)/2)*100/400}", 50]
           },
@@ -241,7 +241,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len3*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<3||done3!=1}",
             "at": ["{(38+min(156, len3*10+4)/2)*100/400}", 61.45]
           },
@@ -289,7 +289,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len4*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<4||done4!=1}",
             "at": ["{(38+min(156, len4*10+4)/2)*100/400}", 72.9]
           },
@@ -337,7 +337,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len5*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<5||done5!=1}",
             "at": ["{(38+min(156, len5*10+4)/2)*100/400}", 84.35]
           },
@@ -385,7 +385,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len6*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<6||done6!=1}",
             "at": ["{(226+min(156, len6*10+4)/2)*100/400}", 38.55]
           },
@@ -433,7 +433,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len7*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<7||done7!=1}",
             "at": ["{(226+min(156, len7*10+4)/2)*100/400}", 50]
           },
@@ -481,7 +481,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len8*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<8||done8!=1}",
             "at": ["{(226+min(156, len8*10+4)/2)*100/400}", 61.45]
           },
@@ -529,7 +529,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len9*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<9||done9!=1}",
             "at": ["{(226+min(156, len9*10+4)/2)*100/400}", 72.9]
           },
@@ -577,7 +577,7 @@
             "type": "box",
             "class": "inkbox",
             "width": "{min(156, len10*10+4)}",
-            "height": 2,
+            "height": 1,
             "hidden": "{count<10||done10!=1}",
             "at": ["{(226+min(156, len10*10+4)/2)*100/400}", 84.35]
           },
