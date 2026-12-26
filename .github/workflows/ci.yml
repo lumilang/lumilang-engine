@@ -25,8 +25,7 @@ env:
 jobs:
   engine:
     name: engine
-    # Our runners for trusted code, GitHub's for a fork's pull request (lumilang/.github README, Runner choice).
-    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +74,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/tools
         with:
-          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+          token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
       - uses: ./.github/actions/graphics
       - name: The tests that need a graphics host (tools/ci_tests.py GRAPHICS)
         run: python3 tools/ci_tests.py run graphics
@@ -88,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/tools
         with:
-          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+          token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
       # A pull request checks the documents its change can reach; main, the nightly and a dispatch check them all.
       - name: Which documents to check
         env:
@@ -128,7 +127,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/tools
         with:
-          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+          token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
       - name: The one committed picture a test reads
         run: git lfs pull --include=lumilang/examples/espresso/espresso-480.png
       - name: The test files of shard ${{ matrix.shard }} (tools/ci_tests.py)
