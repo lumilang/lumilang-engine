@@ -220,7 +220,7 @@ static lumilang_dump_value_part_t tree_dump_part_of(const drag_axis_t *axis)
 
 /* The parts the node's `drag` and `bind` state, as drag_config() reads them, up to two, into `row`. */
 /* @cost O(parts) per record; parts <= 2, as drag_axis_read */
-static void tree_dump_drag_parts(const tree_node_t *record, lumilang_dump_record_t *row, lumiv_t node, lumiv_t drag_node, double width, double height)
+static void tree_dump_drag_parts(const tree_node_t *record, lumilang_dump_record_t *row, lumiv_t node, lumiv_t drag_node, int32_t width, int32_t height)
 {
     const tree_arc_t *block = record->kind == TK_ARC ? tree_host_of((uint16_t) (record - s_tree.n)) : NULL;
     for (size_t index = 0; index < sizeof PARTS / sizeof PARTS[0] && row->value_parts < 2; index++) {
@@ -250,7 +250,7 @@ static void tree_dump_value(const tree_node_t *record, lumilang_dump_record_t *r
     drag_box_t box = { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 };
     box = drag_area((drag_box_t) { box.x1 + tree_inset(record, 3), box.y1 + tree_inset(record, 0), box.x2 - tree_inset(record, 1), box.y2 - tree_inset(record, 2) }, box);
     row->value_box = (lv_area_t) { box.x1, box.y1, box.x2, box.y2 };
-    const double width = LV_MAX(box.x2 - box.x1 + 1, 1), height = LV_MAX(box.y2 - box.y1 + 1, 1);
+    const int32_t width = LV_MAX(box.x2 - box.x1 + 1, 1), height = LV_MAX(box.y2 - box.y1 + 1, 1);
     double inner, outer;
     drag_ring(drag_node, LV_MIN(width, height) / 100.0, &inner, &outer);
     row->ring_inner = (float) inner;
