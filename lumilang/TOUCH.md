@@ -27,8 +27,7 @@ by its `zone.pad`, or its `hit` shape. The standard, one for every panel size:
 - **Spacing (S2).** Hit areas do not overlap and stay at least **0.2 mm** apart
   (rule 3). Overlap is on purpose only: a tap node drawn over a drag node (rule 2).
 - **A press (S3).** Inside one hit area, that target's. Inside two, the nearest
-  centre's. In the space between, the nearest hit-area edge's within 1 mm, else
-  nobody's (rule 3).
+  centre's. In no hit area, nobody's (rule 3).
 - **Frequent and primary controls (S4):** 9 mm advised.
 - **Destructive actions (S5):** a confirmation or undo step, or at least 9 mm
   with 3 mm to any other hit area; never beside the screen's most used control.
@@ -118,11 +117,8 @@ Touch is this rule for a library.
 ## 3. Leave a gap between adjacent targets
 
 At least **0.2 mm** between two hit areas, so they never meet. A press in the
-gap is not lost: it goes to the nearest hit-area edge within 1 mm, so each
-target owns half of every gap and the pitch from centre to centre is its real
-width. Shapes and polygons take no press outside their area. The distance is
-between hit areas, not drawn boxes: a 4 mm icon is grown to 6.5 mm and needs
-1.45 mm of drawn gap to its neighbour.
+gap goes to neither. The distance is between hit areas, not drawn boxes: a 4 mm
+icon is grown to 6.5 mm and needs 1.45 mm of drawn gap to its neighbour.
 
 ## 4. Put nothing important where the finger is
 
