@@ -197,7 +197,7 @@ static void tree_dump_shape(const tree_node_t *r, lumilang_dump_record_t *row)
 
 /* What a press does with the record, as the dump tells it of an object: a drag's node (clickable), a gesture strip
  * claimed back, clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad
- * over the 6 mm floor a press uses. */
+ * over the floor a press uses. */
 /* @cost O(lines) per record; as tree_dump_shape */
 static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
