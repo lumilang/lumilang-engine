@@ -36,6 +36,9 @@ it out for its own glass. This repository holds the language and the engine that
 
 You can touch live screens and read the language's documentation at [lumilang.ai](https://lumilang.ai).
 
+Have an ESP32 board with a screen? [Install LumiLang on it from your browser](https://lumilang.ai/install/): plug it
+into your computer by USB, nothing to download (Chrome or Edge on a computer).
+
 ## Quick start
 
 Draw an example on Linux. You need Python 3.11 or newer, a C compiler and Git. The first command fetches LVGL at its
@@ -78,7 +81,8 @@ Assistant integration sends it to a panel together with the values it shows.
 | [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement and the organisation profile. |
 
 The engine, the tools and the Home Assistant integration each hold lumilang-interfaces as a submodule; the engine
-also holds lumilang-tools. The panel firmware and LumiLang for Android are not public yet.
+also holds lumilang-tools. The [organisation page](https://github.com/lumilang)
+says what is not public yet.
 
 ## Contributing
 
