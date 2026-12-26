@@ -336,10 +336,12 @@ by the coverage it adds (`CLAUDE.md`).
   rings and spokes, a ruby lamp whose glow is a coloured shadow, odometer
   drums. Refused where the firmware has no shadows or patterns, and on a
   32 KB pool for its budget (`boards.json`).
-- `parking_hud/` — as a phosphor docking scope: tunnel frames, chevrons and
-  cross bars from `repeat`s whose points are expressions of eased bindings, in
-  units of the glass's shorter side, a port that grows as the car closes and
-  an alarm on `g.uptime` past the line. Draws on every board.
+- `parking_hud/` — as a wireframe docking scope: tunnel frames, chevrons and
+  cross bars from `repeat`s whose points are expressions of eased bindings, a
+  port that lights as a green NICE sign on the mark and turns to STOP and BACK
+  past it, zone colours that cross over by `mix` with eased 0-or-1 names, and
+  one layout for every panel shape from the groups' own `w` and `h`. It has six
+  zones of its own. Draws on every board.
 - `parking_diorama/` — as a 3D night diorama: three `shapes` groups sharing one
   `camera` hold the garage, the car and the lamp in metres; the car's group
   moves by its camera's `position`, each surface picks one of three light

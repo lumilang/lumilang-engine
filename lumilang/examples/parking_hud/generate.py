@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Generate parking_hud.lumi.json - a garage parking aid as a phosphor docking
-scope: a tunnel of frames rushing past, a port that grows as the car closes,
-brackets that lock on the mark and an alarm past it.
+"""Generate parking_hud.lumi.json - a garage parking aid as a wireframe docking scope: a tunnel of frames
+rushing past, a port that grows as the car closes and brackets that meet round it; the port then lights as a
+green NICE sign, turns to a red STOP too far in, and to BACK with running chevrons beyond that.
 
-Every shape is written in units of the glass's shorter side from its centre ("u"): x right, y down,
-the glass is 100 u high. One state key: d, the distance to the stop line in cm.
+One state key: d, the distance to the mark in cm, below 0 past it.
 
-Five shapes groups share that unit. `tunnel` is as wide as the glass and S px high, so 1 u is 1 % of
-its height and `min(vh, vw)` percent of its width; `port`, `lock`, `over` and `alarm` are S x S px
-squares, so there 1 u is 1 % on both axes and a point is two plain numbers. S is the glass height of
-the board class.
+Every group fills the glass and reads its own size, so one document lays itself out on every panel. The scope
+is S px high and drawn in units of S / 100 from its centre ("u": x right, y down). A glass wider than 1.15
+times its height is `wide`: the scope is as high as the glass, the figures left of it and a phrase right of it.
+Any other glass holds a square as wide as itself: large figures on top, the scope below them.
 """
-import json
 import math
 import sys
 from pathlib import Path
@@ -20,41 +18,68 @@ sys.path.insert(0, str(Path(__file__).absolute().parent.parent))
 from _common import tidy  # noqa: E402
 from _parking import parking  # noqa: E402
 
-# ---------------------------------------------------------------- geometry constants (u)
-F = 60            # perspective constant: a thing D cm ahead is drawn at scale F / (D + F)
+# ---------------------------------------------------------------- the zones, in cm to the mark
+SLOW, NEAR, STOP, BACK = 50, 5, -5, -10   # yellow from 50, green from 5, NICE from 0, STOP from -5, BACK from -10
+STATES = {"far": 150, "slow": 30, "near": 5, "nice": 0, "stop": -5, "back": -10}
+DEFAULT = "nice"
+
+# ---------------------------------------------------------------- geometry (u)
 WT, HT, CH = 106, 62, 14   # tunnel half width, half height and chamfer at scale 1
+F = 60            # a thing D cm ahead is drawn at scale F / (D + F)
 LANE = 30         # half width of the lane painted on the tunnel floor
-R = 28            # port: octagon apothem at lock
-B = 31.5          # bracket ring: octagon apothem at lock
+R = 28            # port: octagon apothem at the mark
+B = 31.5          # bracket ring: octagon apothem at the mark
 T = math.tan(math.radians(22.5))
 STUB = 8.5        # the two stubs of a bracket
-TX, TY = 28, 11   # how far a bracket is parked from its lock position
-S = {"compact": 232, "regular": 308, "wide": 464}   # glass height in px = 100 u
-PAD = {"compact": 4, "regular": 6, "wide": 8}        # page margin round the glass
+CLOSE_CM, CLOSE_U = 40, 43   # the brackets close over the last 40 cm, travelling 43 u each, and meet at the mark
+PORT_CM = 150     # the port's own perspective: ahead of the tunnel's, so it is large while the brackets close
+CLEAR = 8.5       # from the port's line to a bracket's: the bracket's core stays off the port's glow
 
-# names bound once per update in a shapes group, each eased towards its new value. A binding cannot
-# read another binding, so each is written out from d.
-E = "max(d - 15, 0)"
-BIND = [
-    ("e", E),                                         # cm still to go to the stop zone's edge
-    ("p", f"60 / ({E} + 60)"),                        # the port's scale
-    ("q", f"clamp((1 - 60 / ({E} + 60)) * 1.25, 0, 1)"),  # how far the brackets are from lock, 0..1
-    ("pb", "1.22 + max(-15 - d, 0) * 0.0056"),        # the port's scale in over-travel (1.36 at -40: clear of the text)
-]
-USES = {"tunnel": ("e", "p", "q"), "port": ("p",), "lock": (), "over": ("pb",)}
-SQUARE = ("port", "lock", "over", "alarm")
-SHOWN = {"tunnel": "d<=15", "port": "d<=15", "lock": "d>15||d<-15", "over": "d>=-15"}   # each group's `hidden`
-
-ZONE = "d > 100 ? '%s' : '%s'"            # inside the two approach groups: keep coming or slow down
+WIDE = "w > h * 1.15"
+SCOPE = 67.5      # the scope's height in percent of the square, its centre at SCOPE_Y
+SCOPE_Y = 65.4
+TO_GO = "max(d, 0)"
 
 
-def pick(choice):
-    """A class picked by state, as the LumiLang value."""
-    return "{" + choice + "}"
+def by_shape(wide, square):
+    return f"{WIDE} ? {wide} : {square}"
 
 
-def zpick(g, a):
-    return pick(ZONE % (g, a))
+# Names bound once per update; one cannot read another, so each is written out.
+LAYOUT = {
+    "ux": by_shape("100 * h / w / 100", SCOPE / 100),             # percent of the width per u
+    "uy": by_shape("1", f"{SCOPE / 100} * w / h"),                # percent of the height per u
+    "reach": by_shape("0.8", "1"),                                # of the glow
+    "cy": by_shape("50", f"50 + {round(SCOPE_Y - 50, 2)} * w / h"),
+}
+FOLLOW = {
+    "e": TO_GO,
+    "p": f"{F} / ({TO_GO} + {F})",
+    "pp": f"{PORT_CM} / ({TO_GO} + {PORT_CM})",
+    "q": f"clamp({TO_GO} / {CLOSE_CM}, 0, 1)",
+    "s": f"max(1, ({R} * {PORT_CM} / ({TO_GO} + {PORT_CM}) + {CLEAR}) / {B})",
+}
+FADE = {   # 0 or 1 by zone, eased, so a colour crosses over instead of jumping
+    "slow": f"d <= {SLOW} ? 1 : 0", "near": f"d <= {NEAR} ? 1 : 0", "nice": "d <= 0 ? 1 : 0",
+    "stop": f"d <= {STOP} ? 1 : 0", "back": f"d <= {BACK} ? 1 : 0",
+}
+FADE_MS = 260
+
+
+def tight(e):
+    return e.replace(" ", "")
+
+
+def names(*keys):
+    out = {}
+    for key in keys:
+        if key in LAYOUT:
+            out[key] = "{" + tight(LAYOUT[key]) + "}"
+        elif key in FOLLOW:
+            out[key] = {"expr": tight(FOLLOW[key]), "ease": "follow"}
+        else:
+            out[key] = {"expr": tight(FADE[key]), "ease": {"timing-function": "ease-out", "duration": FADE_MS}}
+    return out
 
 
 def num(v):
@@ -62,33 +87,43 @@ def num(v):
     return str(int(v)) if v == int(v) else str(v)
 
 
-SHAPES = []   # every shape, back to front; "grp" says which shapes group draws it
-GROUP = ["tunnel"]
+def u(v):
+    return num(v) if isinstance(v, (int, float)) else f"({v})"
 
 
-def add(kind, pts=None, cls=None, hidden=None, repeat=None):
-    SHAPES.append({"kind": kind, "pts": pts, "cls": cls, "hidden": hidden, "repeat": repeat, "grp": GROUP[0]})
+def point(p):
+    """A point in u as percent of the glass."""
+    x, y = p
+    return {"x": 50 if x == 0 else "{" + tight(f"50 + {u(x)} * ux") + "}", "y": "{" + tight("cy" if y == 0 else f"cy + {u(y)} * uy") + "}"}
 
 
-def trace(pts, base, hidden=None, repeat=None, layers="gmc"):
-    """A phosphor stroke: wide faint, medium, core. `base` is a class stem or a function of the layer."""
-    for layer in layers:
-        cls = base(layer) if callable(base) else f"{base}_{layer}"
-        add("line", pts, cls, hidden, repeat)
+def line(pts, cls, hidden=None, repeat=None, kind="line"):
+    n = {"type": kind, "class": cls}
+    if hidden:
+        n["hidden"] = "{" + tight(hidden) + "}"
+    n["points"] = [point(p) for p in pts]
+    # inside `points` a bare i is the point's own index, so the repeat names its index k
+    return {"type": "repeat", "count": repeat, "as": "k", "children": [n]} if repeat else n
 
 
-def octagon(a, var=None, close=True):
-    """Octagon of apothem a, flat on top; with `var` each coordinate is `a * var`."""
+def trace(pts, stem, layers="gmc", **more):
+    """A phosphor stroke: wide faint, medium, core."""
+    return [line(pts, f"{stem}_{layer}", **more) for layer in layers]
+
+
+def octagon(a, scale=None, close=True):
     def m(k):
-        return a * k if var is None else f"{num(a * k)} * {var}"
-    pts = [(m(-T), m(-1)), (m(T), m(-1)), (m(1), m(-T)), (m(1), m(T)),
-           (m(T), m(1)), (m(-T), m(1)), (m(-1), m(T)), (m(-1), m(-T))]
+        return a * k if scale is None else f"{num(a * k)} * {scale}"
+    pts = [(m(-T), m(-1)), (m(T), m(-1)), (m(1), m(-T)), (m(1), m(T)), (m(T), m(1)), (m(-T), m(1)), (m(-1), m(T)), (m(-1), m(-T))]
     return pts + pts[:1] if close else pts
 
 
 # ---------------------------------------------------------------- the stroke alphabet
-# On a 4 x 6 grid, bends cut at 45 degrees like the port's corners; the O is the octagon again.
+# On a 4 x 6 grid, bends cut at 45 degrees like the port's corners.
 GLYPH = {
+    "N": [[(0, 6), (0, 0), (4, 6), (4, 0)]],
+    "I": [[(1, 0), (3, 0)], [(2, 0), (2, 6)], [(1, 6), (3, 6)]],
+    "E": [[(4, 0), (0, 0), (0, 6), (4, 6)], [(0, 3), (3.3, 3)]],
     "S": [[(4, .9), (3.1, 0), (.9, 0), (0, .9), (0, 2.1), (.9, 3), (3.1, 3), (4, 3.9), (4, 5.1), (3.1, 6), (.9, 6), (0, 5.1)]],
     "T": [[(0, 0), (4, 0)], [(2, 0), (2, 6)]],
     "O": [[(.9, 0), (3.1, 0), (4, .9), (4, 5.1), (3.1, 6), (.9, 6), (0, 5.1), (0, .9), (.9, 0)]],
@@ -98,17 +133,6 @@ GLYPH = {
     "C": [[(4, .9), (3.1, 0), (.9, 0), (0, .9), (0, 5.1), (.9, 6), (3.1, 6), (4, 5.1)]],
     "K": [[(0, 0), (0, 6)], [(4, 0), (1, 3), (4, 6)], [(0, 3), (1, 3)]],
 }
-
-
-def word(text, base, hidden, cy=0.0, h=16.5, w=9.8, gap=2.5, layers="gc"):
-    x0 = -(len(text) * w + (len(text) - 1) * gap) / 2
-    for layer in layers:      # all the glow first, so no letter's glow dims its neighbour's core
-        for n, ch in enumerate(text):
-            for stroke_ in GLYPH[ch]:
-                pts = [(x0 + n * (w + gap) + x * w / 4, cy - h / 2 + y * h / 6) for x, y in stroke_]
-                add("line", pts, f"{base}_{layer}", hidden)
-
-
 DIGIT = [
     [(.9, 0), (3.1, 0), (4, .9), (4, 5.1), (3.1, 6), (.9, 6), (0, 5.1), (0, .9), (.9, 0)],
     [(1.3, 1.3), (2.6, 0), (2.6, 6)],
@@ -123,280 +147,225 @@ DIGIT = [
 ]
 
 
-def digits():
-    """|d| as three figures of the stroke alphabet, leading zeros dimmed: a shapes group of its own, so
-    its px size per board class sets the size of the figures. Cell k (0 hundreds .. 2 units) is 26 % wide."""
-    figs = []
-    for n, glyph in enumerate(DIGIT):
-        line = {"type": "line", "class": "{k < 2 && abs(d) < pow(10, 2 - k) ? 'nz' : 'nd'}" if n == 0 else "nd",
-                "hidden": "{wrap(floor(abs(d)/pow(10,2-k)),10)!=%d}" % n,
-                "points": [{"x": "{%s+33*k}" % num(4 + x * 6.5), "y": json.loads(num(8 + y * 14))} for x, y in glyph]}
-        figs.append({"type": "repeat", "count": 3, "as": "k", "children": [line]})
-    return {"type": "shapes", "id": "digits", "width": 60, "height": 31,
-            "when": {"regular": {"width": 92, "height": 48}, "wide": {"width": 138, "height": 72}}, "children": figs}
-
-
-def ring(base, hidden, layers="gmc", latched=False):
-    """The bracket ring at lock: four brackets, and four latch bars when it is closed."""
-    bt = B * T
-    for layer in layers:
-        if layer != "c":
-            add("line", octagon(B), f"{base}_{layer}", hidden)
-            continue
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                add("line", [(sx * (bt - STUB), sy * B), (sx * bt, sy * B), (sx * B, sy * bt), (sx * B, sy * (bt - STUB))],
-                    f"{base}_{layer}", hidden)
-        if latched:
-            g = bt - STUB - 1.3
-            for a, b in (((-g, -B), (g, -B)), ((-g, B), (g, B)), ((-B, -g), (-B, g)), ((B, -g), (B, g))):
-                add("line", [a, b], f"{base}_{layer}", hidden)
-
-
-BACK_CHEVRONS = [[(-10, y0), (0, y0 + 5), (10, y0)] for y0 in (7.5, 13.5, 19.5)]   # three, pointing down
+def word(text, stem, hidden, cy=0.0, h=17.0, w=10.1, gap=2.5):
+    x0 = -(len(text) * w + (len(text) - 1) * gap) / 2
+    return [line([(x0 + n * (w + gap) + x * w / 4, cy - h / 2 + y * h / 6) for x, y in stroke], f"{stem}_{layer}", hidden=hidden)
+            for layer in "gc"      # all the glow first, so no letter's glow dims its neighbour's core
+            for n, letter in enumerate(text) for stroke in GLYPH[letter]]
 
 
 # ---------------------------------------------------------------- the scene, back to front
-def scene():
-    SHAPES.clear()
-    GROUP[0] = "tunnel"
-    # tunnel: the end wall (k = 0) and a frame every 50 cm; a thing D cm ahead is at scale 60 / (D + 60)
-    den = "(e - 50 * k + 60)"
-    def fr(kx, ky):
-        return (f"{num(kx * F)} / {den}", f"{num(ky * F)} / {den}")
-    frame = [fr(-(WT - CH), -HT), fr(WT - CH, -HT), fr(WT, -(HT - CH)), fr(WT, HT - CH),
-             fr(WT - CH, HT), fr(-(WT - CH), HT), fr(-WT, HT - CH), fr(-WT, -(HT - CH)), fr(-(WT - CH), -HT)]
-    ahead = "e - 50 * k"
-    depth = pick(f"{ahead} < 60 ? 'fn' : {ahead} < 160 ? 'fm' : 'ff'")
-    add("line", frame, "fn_g", f"{ahead} < 0 || {ahead} >= 60", repeat=8)
-    add("line", frame, depth, f"{ahead} < 0", repeat=8)
-    # four rails through the chamfers and the two edges of the lane on the floor
+def tunnel():
+    out = []
+    # the end wall (k = 0) and a frame every 50 cm; a frame wider than the scope runs along its edge
+    ahead, den = "e - 50 * k", f"(e - 50 * k + {F})"
+
+    def corner(kx, ky):
+        return f"{num(kx * F)} / {den}", f"clamp({num(ky * F)} / {den}, -50, 50)"
+    frame = [corner(-(WT - CH), -HT), corner(WT - CH, -HT), corner(WT, -(HT - CH)), corner(WT, HT - CH),
+             corner(WT - CH, HT), corner(-(WT - CH), HT), corner(-WT, HT - CH), corner(-WT, -(HT - CH)), corner(-(WT - CH), -HT)]
+    out.append(line(frame, "{" + tight(f"{ahead} < 60 ? 'fn' : {ahead} < 160 ? 'fm' : 'ff'") + "}", hidden=f"{ahead} < 0", repeat=8))
+    # four rails through the chamfers and the two edges of the lane
     for sx in (-1, 1):
         for sy in (-1, 1):
             kx, ky = sx * (WT - CH / 2), sy * (HT - CH / 2)
-            k = 50 / abs(ky)      # the rail runs on to the glass's top or bottom edge
-            add("line", [(f"{num(kx)} * p", f"{num(ky)} * p"), (kx * k, ky * k)], "ff")
+            k = 50 / abs(ky)
+            out.append(line([(f"{num(kx)} * min(p, {num(k)})", f"{num(ky)} * min(p, {num(k)})"), (kx * k, ky * k)], "ff"))
     for sx in (-1, 1):
-        add("line", [(f"{num(sx * LANE)} * p", f"{HT} * p"), (sx * LANE * 50 / HT, 50)], "fm")
-
-    # floor marks, painted on the garage floor: chevrons in the "keep coming" stretch ...
+        out.append(line([(f"{num(sx * LANE)} * min(p, {num(50 / HT)})", f"min({HT} * p, 50)"), (sx * LANE * 50 / HT, 50)], "fm"))
+    # chevrons on the floor far out; cross bars that bunch up towards the mark (bar k lies 12 + 10 k + k * k cm before it)
     tip, wing = "(e - 50 * k - 38)", "(e - 50 * k - 62)"
-    chev = [(f"{num(-LANE * F)} / {wing}", f"{num(HT * F)} / {wing}"), (0, f"{num(HT * F)} / {tip}"),
-            (f"{num(LANE * F)} / {wing}", f"{num(HT * F)} / {wing}")]
-    near = "e - 50 * k - 62 < 170"
-    add("line", chev, zpick("mk_g", "mka_g"), "e - 50 * k - 122 < 0 || e - 50 * k - 62 >= 170", repeat=6)
-    add("line", chev, pick(f"d <= 100 ? 'mka_c' : {near} ? 'mk_c' : 'mk_f'"),
-        "e - 50 * k - 122 < 0", repeat=6)
-    # ... cross bars that bunch up towards the stop line in the "slow" stretch, and the stop line
-    # (bar k lies 12 + 10 k + k * k cm before the line: 12, 23, 36, 51, 68)
+    chevron = [(f"{num(-LANE * F)} / {wing}", f"min({num(HT * F)} / {wing}, 50)"), (0, f"min({num(HT * F)} / {tip}, 50)"),
+               (f"{num(LANE * F)} / {wing}", f"min({num(HT * F)} / {wing}, 50)")]
+    away = "e - 50 * k - 62"
+    out.append(line(chevron, "mk_g", hidden=f"{away} < 60 || {away} >= 170", repeat=6))
+    out.append(line(chevron, "{" + tight(f"{away} < 170 ? 'mk_c' : 'mk_f'") + "}", hidden=f"{away} < 60", repeat=6))
     d_ = "(e + 48 - 10 * k - k * k)"
-    bar = [(f"{num(-LANE * F)} / {d_}", f"{num(HT * F)} / {d_}"), (f"{num(LANE * F)} / {d_}", f"{num(HT * F)} / {d_}")]
-    near = "e - 12 - 10 * k - k * k < 90"
-    add("line", bar, zpick("mk_g", "mka_g"), "e < 12 + 10 * k + k * k || e - 12 - 10 * k - k * k >= 90", repeat=5)
-    add("line", bar, pick(f"d <= 100 ? 'mka_c' : {near} ? 'mk_c' : 'mk_f'"),
-        "e < 12 + 10 * k + k * k", repeat=5)
-    line = [(f"{-LANE} * p", f"{HT} * p"), (f"{LANE} * p", f"{HT} * p")]
-    add("line", line, "mka_g", "d > 100")
-    add("line", line, zpick("mk_f", "mka_c"))
+    bar = [(f"{num(-LANE * F)} / {d_}", f"min({num(HT * F)} / {d_}, 50)"), (f"{num(LANE * F)} / {d_}", f"min({num(HT * F)} / {d_}, 50)")]
+    away = "e - 12 - 10 * k - k * k"
+    out.append(line(bar, "mk_g", hidden=f"{away} < 0 || {away} >= 90", repeat=5))
+    out.append(line(bar, "{" + tight(f"{away} < 90 ? 'mk_c' : 'mk_f'") + "}", hidden=f"{away} < 0", repeat=5))
+    mark = [(f"{-LANE} * p", f"min({HT} * p, 50)"), (f"{LANE} * p", f"min({HT} * p, 50)")]
+    out += [line(mark, "mk_g", hidden="e > 12"), line(mark, "{e>12?'mk_f':'mk_c'}")]
+    return out
 
-    # the four brackets while approaching: parked wide, closing with the range (k picks the quadrant)
-    brk = lambda layer: zpick(f"bg_{layer}", f"ba_{layer}")
+
+def port():
+    # the four brackets close with the distance (k picks the quadrant)
     bt = B * T
     sx, sy = "(2 * (k % 2) - 1)", "(2 * floor(k / 2) - 1)"
-    def P(x, y):
-        return (f"{sx} * ({num(x)} + q * {TX})", f"{sy} * ({num(y)} + q * {TY})")
-    trace([P(bt - STUB, B), P(bt, B), P(B, bt), P(B, bt - STUB)], brk, repeat=4)
 
-    GROUP[0] = "port"
-    # the port while approaching: a hollow octagon, a fainter one inside it, a centre cross
-    port = lambda layer: zpick(f"pg_{layer}", f"pa_{layer}")
-    add("line", octagon(R * 0.74, "p"), zpick("pg_i", "pa_i"))
-    trace(octagon(R, "p"), port)
-    k = num(R * 0.2)
-    for a, b in (((f"-{k} * p", 0), (f"{k} * p", 0)), ((0, f"-{k} * p"), (0, f"{k} * p"))):
-        add("line", [a, b], zpick("pg_c", "pa_c"))
+    def at(x, y):
+        return f"{sx} * ({num(x - (bt - STUB))} * s + q * {CLOSE_U})", f"{sy} * {num(y)} * s"   # met at q = 0
+    out = trace([at(bt - STUB, B), at(bt, B), at(B, bt), at(B, bt - STUB)], "bk", repeat=4)
+    out.append(line(octagon(R * 0.8, "pp"), "pt_i"))
+    out += trace(octagon(R, "pp"), "pt")
+    arm = num(R * 0.22)
+    out += [line([(f"-{arm} * pp", 0), (f"{arm} * pp", 0)], "pt_c"), line([(0, f"-{arm} * pp"), (0, f"{arm} * pp")], "pt_c")]
+    return out
 
-    # on the mark: the port lights solid, the ring closes round it, the word is struck across it
-    GROUP[0] = "lock"
-    add("polygon", octagon(R, close=False), "field")
-    add("polygon", octagon(R - 4.5, close=False), "field_hot")
-    ring("bw", None, latched=True)
-    word("STOP", "lt", None)
 
-    # over-travel: the port has swollen past its ring, its light is out, the latches are open
-    GROUP[0] = "over"
-    add("polygon", octagon(R, "pb", close=False), "ember")
-    trace(octagon(R, "pb"), "ov")
-    ring("bd", None, layers="c")
-    for pts in BACK_CHEVRONS:
-        add("line", pts, "ov_dim")
-    word("BACK", "lt", None, cy=-6.5)
+CHEVRONS = [[(-8, y0), (0, y0 + 4.3), (8, y0)] for y0 in (7.9, 12.9, 17.9)]   # three, pointing down
+RUN = "floor(g.uptime % 800 / 200)"   # the chevron that is lit
+LIT, OUT = f"d > 0 || d <= {BACK}", f"d > {BACK}"   # `hidden` of the lit sign and of BACK
+
+
+def ring(cls, hidden, latched=False):
+    """The brackets where they met, with the bars that latch them."""
+    bt, g = B * T, B * T - STUB - 1.3
+    out = [line([(sx * (bt - STUB), sy * B), (sx * bt, sy * B), (sx * B, sy * bt), (sx * B, sy * (bt - STUB))], cls, hidden)
+           for sx in (-1, 1) for sy in (-1, 1)]
+    if latched:
+        out += [line([a, b], cls, hidden) for a, b in (((-g, -B), (g, -B)), ((-g, B), (g, B)), ((-B, -g), (-B, g)), ((B, -g), (B, g)))]
+    return out
+
+
+def sign():
+    """NICE and STOP are one lit octagon in its ring: the colour crosses over and the word changes. For BACK its light
+    goes out, the latches open and the outline draws in from the ring to the port."""
+    lit = [line(octagon(R, close=False), "field", LIT, kind="polygon"), line(octagon(R - 4.5, close=False), "field_hot", LIT, kind="polygon"),
+           line(octagon(B), "rg_g", LIT), line(octagon(B), "rg_m", LIT), *ring("rg_c", LIT, latched=True),
+           *word("NICE", "lt", f"d > 0 || d <= {STOP}"), *word("STOP", "lt", f"d > {STOP} || d <= {BACK}")]
+    out = [line(octagon(R, close=False), "ember", OUT, kind="polygon"), *trace(octagon(R, "(1.125 - 0.125 * back)"), "ov", hidden=OUT),
+           *ring("bd_c", OUT), *[line(pts, "ov_dim", OUT) for pts in CHEVRONS], *word("BACK", "lt", OUT, cy=-6.2, h=14.5, w=9.1, gap=2.2)]
+    return lit + out
+
+
+# ---------------------------------------------------------------- the figures and the words
+MAGNITUDE = "(d<0?min(abs(d),99):min(d,999))"   # past the mark the first cell is the minus
+# the figures' grid in percent of the glass: left edge, step per grid column, per grid row and per figure
+FIGURES = {
+    "dx": by_shape("12 - 13.7 * h / w", "10.1"), "gx": by_shape("1.93 * h / w", "4.15"), "kx": by_shape("9.8 * h / w", "25.4"),
+    "dy": by_shape("50 - 5.3", "50 - 44.4 * w / h"), "gy": by_shape("2.17", "3.42 * w / h"), "sq": f"{WIDE} ? 0 : 1",
+}
+
+
+def figures():
+    def cls(stem):
+        return f"(sq?'{stem}_big':'{stem}')"
+    def at(x, y, k="*k"):
+        return {"x": "{dx+%s*gx%s}" % (num(x), "+kx" + k if k else ""), "y": "{dy+%s*gy}" % num(y)}
+    out = []
+    for n, glyph in enumerate(DIGIT):
+        lit = cls("nd")
+        out.append({"type": "repeat", "count": 3, "as": "k", "children": [{
+            "type": "line",
+            "class": "{" + (f"k<2&&{MAGNITUDE}<pow(10,2-k)?{cls('nz')}:{lit}" if n == 0 else lit) + "}",
+            "hidden": "{(k==0&&d<0)||wrap(floor(%s/pow(10,2-k)),10)!=%d}" % (MAGNITUDE, n),
+            "points": [at(x, y) for x, y in glyph]}]})
+    out.append({"type": "line", "class": "{" + cls("nd") + "}", "hidden": "{d>=0}", "points": [at(.4, 3, ""), at(3.6, 3, "")]})
+    return out
+
+
+PHRASES = [(f"d > {SLOW}", "KEEP", "COMING"), (f"d <= {SLOW} && d > 0", "SLOW", "DOWN"), (f"d <= 0 && d > {STOP}", "NICE", "PARK"),
+           (f"d <= {STOP} && d > {BACK}", "STOP", "NOW"), (f"d <= {BACK}", "BACK", "UP")]
+
+
+def words():
+    def label(text, cls, x, y, hidden=None):
+        n = {"type": "label", "class": cls, "text": text, "at": {"x": x, "y": y}}
+        if hidden:
+            n["hidden"] = "{" + tight(hidden) + "}"
+        return n
+
+    # plates keep the tunnel's lines off the text beside the scope; on the mark there are none
+    plates = [{"type": "box", "class": "plate", "at": {"x": x, "y": 50}, "width": "{%s*tall*1%%}" % size, "height": "38%", "hidden": "{sq==1||d<=0}"}
+              for x, size in ((12, 32), (88, 30))]
+    out = plates + [label("CM", "{sq?'cm':'cap'}", "{sq?89.1:12}", "{sq?50-23.7*r:62}"), label("BAY 1", "cap", 88, 40, "sq==1"),
+           label("RANGE", "cap", 12, 38, "sq==1 || d < 0"), label("OVER", "cap", 12, 38, "sq==1 || d >= 0")]
+    for (shown, *phrase), tone in zip(PHRASES, ("far", "slow", "near", "stop", "stop")):
+        out += [label(text, ["phr", f"tone_{tone}"], 88, y, f"sq==1 || !({shown})") for text, y in zip(phrase, (48, 56))]
+    return out
 
 
 # ---------------------------------------------------------------- paint
+GLASS = "#030605"
+BLUE, YELLOW, GREEN = "#4aabff", "#ffd439", "#34f59a"
+RED, STOP_RED, WHITE = "#ff4a38", "#d62f22", "#fff4ef"
+
+
+def approach(blue, yellow, green):
+    return "{mix(mix(%s,%s,slow),%s,near)}" % (blue, yellow, green)
+
+
+def over(green, red):
+    return "{mix(%s,%s,stop)}" % (green, red)
+
+
+def lit(dark, green, red):
+    return "{mix(mix(%s,%s,nice),%s,stop)}" % (dark, green, red)
+
+
 def stroke(color, compact, regular, wide, opacity=None):
-    c = {"stroke-color": color, "stroke-width": compact}
-    w = {}
-    if regular != compact:
-        w["regular"] = {"stroke-width": regular}
-    if wide != regular:
-        w["wide"] = {"stroke-width": wide}
-    if w:
-        c["when"] = w
+    """Widths in px on small and middle glass, in mm (`wide`) on large glass, whose density differs most."""
+    c = {"stroke-color": color, "stroke-width": compact, "when": {"regular": {"stroke-width": regular}, "wide": {"stroke-width": f"{wide}mm"}}}
     if opacity is not None:
         c["opacity"] = opacity
     return c
 
 
-GLASS = "#030605"
-G, G_CORE = "#34f59a", "#c8ffe0"
-A, A_CORE = "#ffb224", "#ffe9b8"
-RED, RED_CORE = "#ff4a38", "#ffd5cd"
-WHITE = "#fff4ef"
-
+GLOW = approach(BLUE, YELLOW, GREEN)
+DIM = approach("#2974b8", "#bd9a18", "#1c9a66")
+CORE = approach("#d4e8fc", "#fff4c0", "#c8ffe0")
 CLASSES = {
-    # tunnel, three depths of field
-    "fn_g": stroke("#2fae86", 4, 4, 7, 12), "fn": stroke("#2a9f7b", 1, 1, 2),
-    "fm": stroke("#1f7a60", 1, 1, 2), "ff": stroke("#145241", 1, 1, 1),
-    # floor marks
-    "mk_g": stroke(G, 5, 5, 8, 20), "mk_c": stroke(G, 2, 2, 3), "mk_f": stroke("#22b874", 1, 1, 2),
-    "mka_g": stroke(A, 5, 5, 8, 20), "mka_c": stroke(A, 2, 2, 3),
-    # port outline
-    "pg_g": stroke(G, 8, 8, 14, 13), "pg_m": stroke(G, 4, 4, 6, 45), "pg_c": stroke(G_CORE, 2, 2, 2), "pg_i": stroke("#1c9a66", 1, 1, 2),
-    "pa_g": stroke(A, 8, 8, 14, 13), "pa_m": stroke(A, 4, 4, 6, 45), "pa_c": stroke(A_CORE, 2, 2, 2), "pa_i": stroke("#a8740e", 1, 1, 2),
-    # brackets: green, amber, locked white, and the dim ring left behind in over-travel
-    "bg_g": stroke(G, 10, 10, 16, 13), "bg_m": stroke(G, 5, 5, 8, 45), "bg_c": stroke(G_CORE, 2, 2, 3),
-    "ba_g": stroke(A, 10, 10, 16, 13), "ba_m": stroke(A, 5, 5, 8, 45), "ba_c": stroke(A_CORE, 2, 2, 3),
-    "bw_g": stroke(RED, 10, 10, 16, 16), "bw_m": stroke("#ff9a8a", 5, 5, 8, 50), "bw_c": stroke(WHITE, 2, 2, 4),
-    "bd_c": stroke("#c23a2d", 1, 1, 2),
-    # the lit field, and the same field gone out
-    "field": {"fill-color": "#b01f16"}, "field_hot": {"fill-color": "#d62f22"}, "ember": {"fill-color": "#360b08"},
-    # over-travel
-    "ov_g": stroke(RED, 11, 11, 18, 14), "ov_m": stroke(RED, 5, 5, 9, 50), "ov_c": stroke(RED_CORE, 2, 2, 4),
-    "ov_dim": stroke("#a02a20", 3, 3, 5), "ov_hot": stroke(WHITE, 3, 3, 6), "ov_flash": stroke(WHITE, 2, 2, 4),
-    # lettering
-    "lt_g": stroke("#ff9a8a", 8, 8, 14, 35), "lt_c": stroke(WHITE, 5, 5, 9),
-    # the one glow
-    # (a dithered radial ramp from the zone's phosphor, mixed into the glass, to the glass itself:
-    # fill-glow bands into rings)
-    **{f"halo_{k}": {"background-color": c, "gradient-to": GLASS, "gradient-shape": "radial", "fill-dither": True,
-                     "fill-grain": 2, "fill-seed": 5}
-       for k, c in (("g", "#0b2c1d"), ("a", "#2e230a"), ("s", "#591d16"), ("b", "#3a1410"))},
-    # raster
-    "scan": {"background-color": "#000000", "opacity": 28},
-    # annotations
-    "cap": {"font": "caption", "color": "#5dc49f"},     # no dimmer: under contrast Lc 60 on the plate it is hard to read
-    "nd": stroke("#e6fff2", 2, 3, 4), "nz": stroke("#17604a", 1, 2, 2),
+    "fn": stroke("#6c98be", 3, 5, .9), "fm": stroke("#4a6e8e", 2, 4, .7), "ff": stroke("#2a4356", 2, 3, .5),
+    "mk_g": stroke(GLOW, 14, 22, 4.3, 20), "mk_c": stroke(GLOW, 6, 10, 2), "mk_f": stroke(DIM, 6, 10, 2),
+    "pt_g": stroke(GLOW, 20, 36, 7, 14), "pt_m": stroke(GLOW, 12, 22, 4.2, 45), "pt_c": stroke(CORE, 7, 12, 2.3),
+    "pt_i": stroke(DIM, 4, 6, 1.2),
+    "bk_g": stroke(GLOW, 24, 40, 7.7, 14), "bk_m": stroke(GLOW, 14, 24, 4.7, 45), "bk_c": stroke(CORE, 8, 14, 2.7),
+    "rg_g": stroke(over(GREEN, RED), 24, 40, 7.7, 15), "rg_m": stroke(over("#c0eed6", "#ff9a8a"), 14, 24, 4.7, 50), "rg_c": stroke("{mix(#c8ffe0,#fff4ef,nice)}", 8, 14, 2.7),
+    "field": {"fill-color": lit("#0a2a1a", "#0a8248", "#b01f16")}, "field_hot": {"fill-color": lit("#0a2a1a", "#12a45c", STOP_RED)},
+    "ember": {"fill-color": "{mix(#b01f16,#360b08,back)}"},
+    "ov_g": stroke(RED, 24, 40, 7.7, 14), "ov_m": stroke(RED, 14, 22, 4.3, 50), "ov_c": stroke("{g.uptime%800<400?#fff4ef:#ffd5cd}", 8, 12, 2.4),
+    "bd_c": stroke("#c23a2d", 4, 6, 1.2), "ov_dim": stroke("#a02a20", 6, 10, 2), "ov_hot": stroke(WHITE, 8, 14, 2.7),
+    "lt_g": stroke(over("#c0eed6", "#ff9a8a"), 12, 18, 3.5, 35), "lt_c": stroke(WHITE, 7, 10, 2),
+    **{f"halo_{k}": {"background-color": c, "fill-glow": 100}
+       for k, c in (("approach", approach("#071c30", "#2a2608", "#0a2a1a")), ("sign", "{mix(mix(mix(#0a2a1a,#082c18,nice),#54190f,stop),#34120c,back)}"))},
+    "nd": stroke("{mix(mix(#ecf4fc,#34f59a,nice),#d62f22,stop)}", 5, 8, 1.7), "nz": stroke("{mix(mix(#2a4356,#0c5a32,nice),#5a1712,stop)}", 4, 7, 1.5),
+    "nd_big": stroke("{mix(mix(#ecf4fc,#34f59a,nice),#d62f22,stop)}", 10, 28, 3.6), "nz_big": stroke("{mix(mix(#2a4356,#0c5a32,nice),#5a1712,stop)}", 9, 26, 3.4),
+    "cap": {"font": "caption", "color": "#93b9d8", "when": {"wide": {"font": "body"}}},
+    "cm": {"font": "caption", "color": "#93b9d8", "when": {"regular": {"font": "title"}}},
+    "plate": {"background-color": "#020504", "background-opacity": 80, "border-radius": "1.5mm"},
     "phr": {"font": "label", "when": {"regular": {"font": "body"}, "wide": {"font": "title"}}},
-    "tg": {"color": "#d8ffea"}, "ta": {"color": "#ffe9b8"}, "tr": {"color": "#ffd5cd"},
-    "plate": {"background-color": "#020504", "background-opacity": 80, "border-radius": "1.5mm", "padding": "0.5mm",
-              "when": {"regular": {"padding": "1mm"}}},
-    "clear": {"background-opacity": 0},
+    "tone_far": {"color": "#d8ecff"}, "tone_slow": {"color": "#fff5c4"}, "tone_near": {"color": "#c8ffe0"}, "tone_stop": {"color": "#ffd5cd"},
 }
 
 
-# ---------------------------------------------------------------- LumiLang output
-def tight(e):
-    return e.replace(" ", "")
+def halo(cls, size="104", hidden=None):
+    """The one glow, a soft light at the vanishing point, as big as the port is near."""
+    n = {"type": "box", "class": cls, "at": {"x": 50, "y": "{cy}"}, "width": "{" + tight(size) + "*reach*ux*1%}", "height": "{" + tight(size) + "*reach*uy*1%}"}
+    return {**n, "hidden": "{" + tight(hidden) + "}"} if hidden else n
 
 
-def coord(v, x_of_scope):
-    """One coordinate: a plain percent where it can be, else an expression."""
-    if isinstance(v, (int, float)):
-        if not x_of_scope or v == 0:
-            v = round(50 + v, 1)
-            return int(v) if v == int(v) else v
-        return "{50+%s*min(vh,vw)}" % num(v)
-    v = tight(v)
-    if x_of_scope:
-        return "{50+(%s)*min(vh,vw)}" % v
-    return "{50%s}" % v if v[0] == "-" else "{50+%s}" % v
-
-
-def point(p, grp):
-    x, y = coord(p[0], grp == "tunnel"), coord(p[1], False)
-    if isinstance(x, str) or isinstance(y, str):
-        return {"x": x, "y": y}
-    return [x, y]
-
-
-def lumilang_shape(s):
-    n = {"type": s["kind"]}
-    if s["cls"]:
-        n["class"] = s["cls"]
-    if s["hidden"]:
-        n["hidden"] = "{" + tight(s["hidden"]) + "}"
-    if s["pts"]:
-        n["points"] = [point(p, s["grp"]) for p in s["pts"]]
-    # inside `points` a bare i is the point's own index, so the repeat names its index k
-    return {"type": "repeat", "count": s["repeat"], "as": "k", "children": [n]} if s["repeat"] else n
-
-
-def sized(square):
-    n = {"width": S["compact"] if square else "100%", "height": S["compact"], "when": {}}
-    for k in ("regular", "wide"):
-        n["when"][k] = {"width": S[k], "height": S[k]} if square else {"height": S[k]}
-    return n
-
-
-def group(name):
-    n = {"type": "shapes", "id": name, "at": [50, 50], **sized(name in SQUARE), "hidden": "{" + SHOWN[name] + "}"}
-    if USES[name]:
-        n["binding"] = {k: {"expr": tight(v), "ease": "follow"} for k, v in BIND if k in USES[name]}
-    n["children"] = [lumilang_shape(s) for s in SHAPES if s["grp"] == name]
-    return n
-
-
-def label(text, cls, **more):
-    return {"type": "label", "class": cls, "text": text, **more}
+def group(name, children, keys, hidden=None, **more):
+    node = {"type": "shapes", "id": name, "at": [50, 50], "width": "100%", "height": "100%"}
+    if hidden:
+        node["hidden"] = "{" + tight(hidden) + "}"
+    return {**node, "binding": {**names(*keys), **more}, "children": children}
 
 
 def build_doc():
-    scene()
-    # over-travel alarm: the only thing on a clock, in a group of its own that exists only past the mark
-    alarm = {"type": "shapes", "id": "alarm", "at": [50, 50], **sized(True), "hidden": "{d>=-15}",
-             "binding": {"pb": "{1.22+max(-15-d,0)*0.0056}"},
-             "children": [
-                 {"type": "line", "class": "ov_flash", "hidden": "{g.uptime%800>=400}",
-                  "points": [point(p, "over") for p in octagon(R, "pb")]},
-                 *[{"type": "line", "class": "ov_hot", "hidden": "{floor(g.uptime%%800/200)!=%d}" % k,
-                    "points": [point(q, "over") for q in pts]} for k, pts in enumerate(BACK_CHEVRONS)]]}
-
-    raster = {"type": "shapes", "id": "raster", "at": [50, 50], "width": "100%", "height": "100%", "hidden": True,
-              "when": {"wide": {"hidden": False}},
-              "_doc": "116 rules, one every 4 px of the 464 px glass of the 800x480 board",
-              "children": [{"type": "repeat", "count": 116, "children": [
-                  {"type": "box", "class": "scan", "height": 1, "at": {"x": 50, "y": "{i*0.86207+0.431}"}}]}]}
-
-    tones = ("tg", "ta", "tr", "tr")
-    # the one glow: haze at the vanishing point, as big as the port is near. A plain box under the
-    # shapes groups; a radial ramp ends at half the box's shorter side, so the wide box draws a disc.
-    halo = {"type": "box", "id": "halo", "at": [50, 50], "width": "100%",
-            "height": "{(d<=15?98:clamp(60/(max(d-15,0)+60)*150,36,86))*1%}",
-            "class": "{d > 100 ? 'halo_g' : d > 15 ? 'halo_a' : d >= -15 ? 'halo_s' : 'halo_b'}"}
-    # a plate keeps the tunnel's lines off the text; on the mark and past it there are none, so it clears
-    left = {"type": "col", "id": "range", "class": ["plate", "{d <= 15 ? 'clear' : ''}"], "at": [12, 50],
-            "align": "center", "gap": "0.5mm", "children": [
-        label("RANGE", "cap", hidden="{d < -15}"), label("OVER", "cap", hidden="{d >= -15}"), digits(), label("CM", "cap")]}
-    phrases = (("{d <= 100}", "KEEP", "COMING"), ("{d > 100 || d <= 15}", "SLOW", "DOWN"),
-               ("{d > 15 || d < -15}", "ON", "MARK"), ("{d >= -15}", "PAST", "MARK"))
-    right = [{"type": "col", "class": ["plate", "clear"] if t == "tr" else "plate", "at": [88, 50],
-              "align": "center", "gap": 0, "hidden": h, "children": [
-        label("BAY 1", "cap"), label(a, ["phr", t]), label(b, ["phr", t])]} for (h, a, b), t in zip(phrases, tones)]
-
-    glass = {"type": "box", "id": "glass", "width": "fill", "height": "fill", "padding": 0,
-             "background-color": GLASS, "fill-grain": 2, "fill-seed": 5, "border-radius": "2mm", "clip": True,
-             "children": [halo, group("tunnel"), group("port"), group("lock"), group("over"), alarm, left, *right, raster,
-                          {"type": "box", "id": "rim", "at": [50, 50], "width": "100%", "height": "100%",
-                           "background-opacity": 0, "border-width": 1, "border-color": "outline", "border-radius": "2mm"}]}
+    layout = ("ux", "uy", "cy")
+    text_names = {"sq": "{" + tight(FIGURES["sq"]) + "}"}
+    running = [line(pts, "ov_hot", hidden=f"{RUN} != {k}") for k, pts in enumerate(CHEVRONS)]
+    glass = {"type": "box", "id": "glass", "width": "fill", "height": "fill", "padding": 0, "background-color": GLASS,
+             "border-radius": "2mm", "clip": True, "children": [
+             {"type": "box", "id": "scope", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0, "background-opacity": 0,
+              "when": {"round": {"width": "78%", "height": "78%"}}, "children": [   # a round glass cuts the corners off
+                 group("tunnel", [halo("halo_approach", f"clamp({F} / (e + {F}) * 146, 36, 101)"), *tunnel()], layout + ("reach", "e", "p", "slow", "near"), "d <= 0"),
+                 group("port", port(), layout + ("pp", "q", "s", "slow", "near"), "d <= 0"),
+                 group("sign", [halo("halo_sign", hidden="d > 0"), *sign()], layout + ("reach", "nice", "stop", "back"), f"d > {NEAR}"),   # awake before the mark: a group just shown does not ease
+                 group("alarm", running, layout, f"d > {BACK}"),
+                 group("words", words(), (), **text_names, r="{w/h}", tall="{h/w}"),
+                 group("figures", figures(), ("nice", "stop"), **{k: "{" + tight(v) + "}" for k, v in FIGURES.items()})]},
+             {"type": "box", "id": "rim", "at": [50, 50], "width": "100%", "height": "100%", "background-opacity": 0,
+                  "border-width": 1, "border-color": "outline", "border-radius": "2mm", "when": {"round": {"hidden": True}}}]}
     return tidy({
-        "lumilang": 1, "id": "parking_hud",
-        "_doc": "d is the distance to the stop line in cm: above 0 still to go, below 0 past the line.",
+        "lumilang": 1, "id": "parking_hud", "_doc": "d is the distance to the mark in cm: above 0 still to go, below 0 past it.",
         "classes": CLASSES,
-        "root": {"type": "col", "width": "fill", "height": "fill", "gap": 0, "padding": PAD["compact"],
-                 "when": {"regular": {"padding": PAD["regular"]}, "wide": {"padding": PAD["wide"]}},
-                 "background-color": "bg", "children": [glass]}})
+        "root": {"type": "col", "width": "fill", "height": "fill", "gap": 0, "padding": 4,
+                 "when": {"regular": {"padding": 6}, "wide": {"padding": 8}}, "background-color": "bg", "children": [glass]}})
 
 
 if __name__ == "__main__":
-    sys.exit(parking(__file__, build_doc))
+    sys.exit(parking(__file__, build_doc, zones=STATES, default=DEFAULT))
