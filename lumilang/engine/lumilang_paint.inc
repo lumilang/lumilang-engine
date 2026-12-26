@@ -323,6 +323,7 @@ static void paint_blend(uint16_t *destination, const uint16_t *fresh, int32_t re
 
 #ifdef LUMILANG_FULL_COLOUR
 _Static_assert(PIXEL_MIX_LEAST == LV_OPA_MIN, "lumilang_mix_math.h leaves a pixel where LVGL's blends do");
+_Static_assert(PIXEL_MIX_WHOLE == LV_OPA_MAX, "the opacity from which a pixel is the colour alone is the library's");
 
 /* `count` pixels of a layer with alpha at `row`: a run of opaque ones mixed by pixel_mix_row(), each other one composited as rast_span_888() has it. `pixels` NULL: the flat `colour`. */
 /* @cost O(count) per row; count <= 800; bounded: the runs and their pixels share one sweep, and rast_span_888 is given one pixel */
@@ -335,7 +336,7 @@ static void paint_row_composited(uint8_t *row, int32_t count, lv_color_t colour,
             continue;
         }
         for (int32_t index = first; index < first + run; index++) {
-            const lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
+            const lv_opa_t mixed = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity, alpha = mixed >= LV_OPA_MAX ? LV_OPA_COVER : mixed;   /* 255 x 255 is whole, and stored as the pixel's alpha */
             if (alpha > LV_OPA_MIN) rast_span_888(row + (size_t) index * 4, 1, pixels ? paint_color_of(pixels[index]) : colour, alpha, 4, true);
         }
     }

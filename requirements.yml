@@ -491,3 +491,13 @@ requirements:
     projects: [lumilang]
     depends_on: [UI-11, UI-129]
     text: requirements/UI-218.md
+
+  - id: UI-219
+    title: "A picture kept in 32 bits a pixel and repainted where it changed equals the picture drawn whole"
+    status: gap
+    kind: constraint
+    projects: [lumilang, app]
+    depends_on: [APP-28, UI-92]
+    hypothesis: >-
+      Held by the Android app's comparison over every example on the build host; this repository has no 32-bit picture test of its own, so a fault made here shows only when the app pins the engine.
+    text: requirements/UI-219.md
