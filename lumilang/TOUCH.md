@@ -37,8 +37,8 @@ by its `zone.pad`, or its `hit` shape. The standard, one for every panel size:
   ring at least 6.5 mm thick; along the track the length is the track's. Where a
   value must be exact and a step is under about 1.5 mm, add +/- steps.
 - **Round screens (S7):** a hit area lies wholly on the glass disc.
-- **Edges (S8):** a target at a rectangular panel's edge may reach to the edge;
-  the gesture strips (rule 21) stay.
+- **Edges (S8):** a pad may reach a rectangular panel's edge, and only what is
+  on the glass counts; the gesture strips (rule 21) stay.
 - **Exemptions (S9):** rule 17's `note`, never for a destructive target.
 
 **Rounded up**, because these are minima: 6.5 mm at 167 dpi is 42.7 px, so 43.

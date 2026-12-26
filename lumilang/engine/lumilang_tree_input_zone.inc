@@ -217,12 +217,14 @@ static bool tree_press_near(const tree_node_t *r, lv_point_t p, int32_t reach)
 }
 
 /* A press no hit area holds goes to the nearest edge within the reach, a tie to the one drawn above. Shapes, polygons
- * and 3D items take none. */
+ * and 3D items take none, and nothing inside a scroller takes one from outside it. */
 static void tree_near_consider(uint16_t at, zone_box_t visible, lv_point_t p, int32_t pad)
 {
     const tree_node_t *r = &s_tree.n[at];
     const tree_grab_t *grab = tree_grab(r);
     if ((grab && grab->words) || (record_get_press_kind(r) & TIN_ITEMS) || r->kind == TK_POLYGON) return;
+    for (const tree_node_t *over = tree_parent(r); over; over = tree_parent(over))   /* what scrolled out of its list is not under a neighbour */
+        if ((over->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && !zone_holds((zone_box_t) { over->x, over->y, over->x + over->w - 1, over->y + over->h - 1 }, 0, p.x, p.y)) return;
     int32_t reach = mm_milli_px(ZONE_EDGE_REACH_MILLI_MM), d2 = zone_edge_d2(visible, pad, p.x, p.y);
     if (d2 > reach * reach || (s_tree_input.near >= 0 && d2 > s_tree_input.near_d2)) return;
     s_tree_input.near = (int16_t) at;
