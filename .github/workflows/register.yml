@@ -1,0 +1,18 @@
+# No private host, link or business wording is in a file, a file name, a commit or its message (REG-16), checked with the tool of the
+# lumilang-interfaces submodule. This public repository has no token for the private register, so only the public part of the rule runs;
+# with one, take `private-register` out and pass the secret (lumilang/.github, register.yml).
+name: register
+on:
+  push: {branches: [main]}
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+permissions: {contents: read, pull-requests: read}
+concurrency:
+  group: register-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  register:
+    uses: lumilang/.github/.github/workflows/register.yml@7ec664035848bc0b31e7671236b15e40262a63e4 # lumilang/.github#12
+    # trace: false: requirements here still lack their markers, so the trace is not held yet.
+    with: {runs-on: '["ubuntu-latest"]', private-register: "", trace: false}
