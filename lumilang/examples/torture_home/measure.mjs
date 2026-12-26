@@ -156,10 +156,10 @@ for (const [name, docPath, statePath] of DOCUMENTS) {
     entry.tap = await gesture(docText, JSON.stringify({ ...state, page: 1 }), "k3",
       (key) => [[key.cx, key.cy, 1], [key.cx, key.cy, 1], [key.cx, key.cy, 1], [key.cx, key.cy, 0]], 1,
       OUT && join(OUT, `${name}-tap`));
-    // the turntable's stage dragged 200 px right over ten frames
-    entry.drag = await gesture(docText, JSON.stringify({ ...state, page: 3 }), "t.stage",
-      (stage) => [...Array.from({ length: 11 }, (_, index) => [stage.cx - 100 + 20 * index, stage.cy, 1]),
-        [stage.cx + 100, stage.cy, 0]], 6, OUT && join(OUT, `${name}-drag`));
+    // the mixer's master fader dragged 100 px up over ten frames
+    entry.drag = await gesture(docText, JSON.stringify({ ...state, page: 4 }), "m.master",
+      (fader) => [...Array.from({ length: 11 }, (_, index) => [fader.cx, fader.cy + 50 - 10 * index, 1]),
+        [fader.cx, fader.cy - 50, 0]], 6, OUT && join(OUT, `${name}-drag`));
   }
   report.documents[name] = entry;
   console.log(JSON.stringify({ [name]: entry }));
