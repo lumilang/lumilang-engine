@@ -2,6 +2,7 @@
 # packages (alone), the frame list on a graphics host (graphics), the documents (documents) and the other test files in
 # shards (tests). The last three read the private
 # lumilang-tools submodule with the org secret LUMILANG_READ_TOKEN; without it they fail at that step, the first two still answer.
+# Which of these jobs main requires before a merge: @req CI-67
 name: ci
 on:
   push:

@@ -71,6 +71,13 @@ requirements:
     depends_on: [CI-64]
     text: requirements/CI-65.md
 
+  - id: CI-67
+    title: "An engine change cannot reach main while one of its test jobs is red or has not reported"
+    status: gap
+    kind: constraint
+    projects: [lumilang]
+    text: requirements/CI-67.md
+
   - id: DES-1
     title: A scene ingredient animates by stepping at 150 ms or slower, and a document that reads `tick` every frame is refused
     status: open
@@ -476,3 +483,11 @@ requirements:
     projects: [lumilang, panel, app]
     depends_on: [UI-5, UI-7, DEV-25, UI-208]
     text: requirements/UI-209.md
+
+  - id: UI-218
+    title: "A control keeps its place and size while its value changes"
+    status: next
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-11, UI-129]
+    text: requirements/UI-218.md
