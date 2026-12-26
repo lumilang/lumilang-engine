@@ -68,7 +68,7 @@ typedef struct {
     bool drag;        /* a drag's record: its finger is the drag's */
     bool strip_claimed;   /* a drag or `touch-action: none`: a gesture strip keeps away from it (UI-4) */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
-    int grab_pad;     /* a press target's pad in px over the 6 mm floor; -1 no target */
+    int grab_pad;     /* a press target's pad in px over TOUCH.md rule 1's floor; -1 no target */
     const int16_t *hit;       /* a shaped target's pieces, lumilang_hit_math.h's words; NULL none */
     const lv_point_precise_t *outline;   /* a polygon target's laid-out points, px of its box; NULL none */
     int outline_count;

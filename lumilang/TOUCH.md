@@ -11,44 +11,41 @@ Composing onto a different board is `SRV-6`.
 
 ---
 
-## 1. A touch target is at least 6 mm, measured on the glass, and one under 7 mm keeps room
+## 1. A touch area is at least 6.5 mm, measured on the glass
 
 A fingertip is 8-10 mm regardless of resolution, so every target is stated in
 millimetres and converted per panel:
 
     px = mm x dpi / 25.4          dpi = sqrt(w_px^2 + h_px^2) / diagonal_inch
 
-**Rounded up**, because these are minima: 7 mm at 165 dpi is 45.47 px;
-nearest gives 45 px = 6.93 mm, under the square. `lumilang.c` and `uicheck.py`
-both round up with a twentieth of a pixel of tolerance (46.02 stays 46);
-`test_uicheck.py` asserts both against the table below.
+**Rounded up**, because these are minima: 6.5 mm at 167 dpi is 42.7 px, so 43.
+`lumilang.c` and `uicheck.py` both round up with a twentieth of a pixel of
+tolerance (46.02 stays 46); `test_uicheck.py` asserts it.
 
 | | Physical | Why |
 |---|---|---|
-| **Floor** | **6 mm** | Below this the miss rate climbs sharply, and misses land on the neighbour. LumiLang panels are small, so the floor sits a millimetre under the 7 mm common elsewhere, and the room below pays for it. |
-| **Room under 7 mm** | a **7 mm square**, centred on the target, overlaps no other target's hit area | A finger that misses a 6.5 mm target by half a millimetre then lands on nothing, not on the neighbour (spacing as WCAG 2.5.8 counts it). |
+| **Floor** | **6.5 mm** | Below this the miss rate climbs sharply, and misses land on the neighbour. |
+| **Between touch areas** | **0.2 mm** | Two areas never meet (rule 3). |
 | **Comfortable** | **9 mm** | What a frequently-hit control should be. |
-| **Destructive or primary** | **10 mm**, with 3 mm clear | Worth the space. |
+| **Destructive or primary** | **10 mm**, with 3 mm clear | Worth the space. Design advice: no check reads it. |
 
-The room is measured on hit areas, not on drawings: a target's box, its stated
-`zone.pad` or its `hit` shape, and the same of every neighbour. `uicheck` reads no pad
-of a box (only a polygon's); `tools/lumilangdump/test_ha_dump.py` reads the engine's grab areas. A 6.5 mm target
-needs 0.25 mm on each side; a 6 mm one 0.5 mm. Rule 3's 2 mm gap gives that
-room by itself, so the square bites where a gap was cut. `uicheck` and
-`lumilangcheck` (`touch-spacing`) name the target, the neighbour, and how far it
-reaches into the square in mm and px. The floor and the square live in
-lumilang-tools' `touch.json`; the engine grows a target's grab area to the
-floor (`zone.pad`'s default).
+A **touch area** is where a press lands, not the drawing: the target's box, its
+stated `zone.pad` or its `hit` shape. The engine grows a smaller box's grab area
+to the floor (`zone.pad`'s default); where grab areas then overlap, the press
+goes to the nearest centre (rule 2). A box drawn at the floor or above has no
+such growth. `uicheck` grades the drawn box and reads no pad of a box (only a
+polygon's); `tools/lumilangdump/test_ha_dump.py` reads the engine's grab areas.
+The floor and the distance are written in lumilang-tools' `touch.json`.
 
 An earlier draft carried a flat pixel floor, which is wrong on some panels:
 
-| Panel | dpi | 6 mm is | 7 mm is | A flat 44 px would be |
+| Panel | dpi | 6.5 mm is | 7 mm is | A flat 44 px would be |
 |---|---|---|---|---|
-| 320x240 @ 2.4" | 167 | 40 px | 46 px | 6.7 mm — about right |
-| 480x320 @ 3.5" | 165 | 39 px | 46 px | 6.8 mm — about right |
-| 800x480 @ 7" | 133 | 32 px | 37 px | 8.4 mm — generous |
-| 240x240 round @ 1.28" | 188 | 45 px | 52 px | **5.9 mm — too small** |
-| 466x466 round @ 1.43" | 326 | **77 px** | **90 px** | **3.4 mm — unusable** |
+| 320x240 @ 2.4" | 167 | 43 px | 46 px | 6.7 mm — about right |
+| 480x320 @ 3.5" | 165 | 43 px | 46 px | 6.8 mm — about right |
+| 800x480 @ 7" | 133 | 34 px | 37 px | 8.4 mm — generous |
+| 240x240 round @ 1.28" | 188 | 49 px | 52 px | **5.9 mm — too small** |
+| 466x466 round @ 1.43" | 326 | **84 px** | **90 px** | **3.4 mm — unusable** |
 
 Product corollary: **a 1.43" round panel fits about 6 minimum targets
 across, 4.3 inside its inscribed square** — four controls, not eight.
@@ -57,7 +54,7 @@ across, 4.3 inside its inscribed square** — four controls, not eight.
 Half of all "unresponsive" reports are people tapping the word.
 
 **Spend the budget where the taps are.** Constantly-hit controls get 9 mm;
-rare ones may sit at 6, with the room above.
+rare ones may sit at the floor.
 
 ### A shaped target is the widest disc it holds
 
@@ -67,16 +64,16 @@ inside it, which for a rectangle is its short side. A finger lands as a disc, so
 that is the question; a star's arm that a fingertip cannot fit in adds touchable
 area and no target, and a U of two thin arms is two thin targets however wide
 its box. Rule 2 counts the shared area of the shapes, and rule 3 the distance
-between them, so a key can sit in a U's notch if it clears both arms by 2 mm.
+between them, so a key can sit in a U's notch if it clears both arms by 0.2 mm.
 `uicheck` measures to a pixel on the glass.
 
 ### A polygon target is the shape, and grows only when told to
 
 A `polygon` with a press (SPEC.md §7, `UI-88`) is touchable where it is drawn, and rule 1
-measures the widest disc that fits in that area, pad included. It has no automatic 6 mm
+measures the widest disc that fits in that area, pad included. It has no automatic
 pad: a slanted window or door is as big as it is drawn, and a pad of 1 to 2 mm
 (`zone.pad`, `drag.zone.pad` on a drag) is the stated way to make it easier to hit
-without overlapping its neighbours. `uicheck` warns, rather than fails, below 6 mm and
+without overlapping its neighbours. `uicheck` warns, rather than fails, below the floor and
 names the pad; rules 2 and 3 count the shared area and the distance between the real areas.
 
 ### In a grid, the cell is the target
@@ -111,10 +108,9 @@ Touch is this rule for a library.
 
 ## 3. Leave a gap between adjacent targets
 
-At least **2 mm** between two tappable edges, **3 mm** if one is destructive.
-Contact patches are wider than the reported point: two 44 px buttons flush
-together are one 88 px button with an ambiguous middle. The gap is the error
-margin.
+At least **0.2 mm** between two touch areas, so they never meet; **3 mm** beside
+a destructive one, which is design advice. The distance is between touch areas
+(rule 1), which for a box at the floor or above are the drawn boxes.
 
 ## 4. Put nothing important where the finger is
 
@@ -211,15 +207,15 @@ owns the conversion.
 Designing "for any screen" produces a layout tuned for none. A document works
 on all of these and is *looked at* on the starred ones.
 
-| | Geometry | Diagonal | dpi | 6 mm | Shape | Where it comes from |
+| | Geometry | Diagonal | dpi | 6.5 mm | Shape | Where it comes from |
 |---|---|---|---|---|---|---|
-| **★ Bench** | 320x240 | 2.4" | 167 | 40 px | rect | The QEMU machine (`board.h`). Every emulator assertion is at this size. |
-| **★ Small panel** | 320x240 | 2.4" | 167 | 40 px | rect | Elecrow CrowPanel 2.4" (`dis03024h`) turned to landscape. Its published glass, 36.72x48.96 mm, is 166 dpi; the panel stores the 61 mm diagonal. Cheapest board, tightest budget. |
-| **★ Mid panel** | 480x320 | 3.5" | 165 | 39 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
-| Large panel | 800x480 | 7.0" | 133 | 32 px | rect | Elecrow CrowPanel 7.0" (`dis08070h`); its 153.84x85.63 mm glass is 132 dpi across, 142 down. |
-| Square panel | 480x480 | 4.0" | 170 | 41 px | rect | Guition ESP32-4848S040 (`esp32-4848s040c`; dpi from its `boards/esp32-4848s040c.yml`). The `regular` square. |
-| **★ Small round** | 240x240 | 1.28" | 188 | **45 px** | round | GC9A01 1.28", a 32.4 mm disc (`esp32-2424s012`, `m5dial`). About 3 targets across its inscribed square. |
-| Large round | 466x466 | 1.43" | 326 | **77 px** | round | AMOLED, a 36.3 mm disc. Densest panel here. |
+| **★ Bench** | 320x240 | 2.4" | 167 | 43 px | rect | The QEMU machine (`board.h`). Every emulator assertion is at this size. |
+| **★ Small panel** | 320x240 | 2.4" | 167 | 43 px | rect | Elecrow CrowPanel 2.4" (`dis03024h`) turned to landscape. Its published glass, 36.72x48.96 mm, is 166 dpi; the panel stores the 61 mm diagonal. Cheapest board, tightest budget. |
+| **★ Mid panel** | 480x320 | 3.5" | 165 | 43 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
+| Large panel | 800x480 | 7.0" | 133 | 34 px | rect | Elecrow CrowPanel 7.0" (`dis08070h`); its 153.84x85.63 mm glass is 132 dpi across, 142 down. |
+| Square panel | 480x480 | 4.0" | 170 | 44 px | rect | Guition ESP32-4848S040 (`esp32-4848s040c`; dpi from its `boards/esp32-4848s040c.yml`). The `regular` square. |
+| **★ Small round** | 240x240 | 1.28" | 188 | **49 px** | round | GC9A01 1.28", a 32.4 mm disc (`esp32-2424s012`, `m5dial`). About 3 targets across its inscribed square. |
+| Large round | 466x466 | 1.43" | 326 | **84 px** | round | AMOLED, a 36.3 mm disc. Densest panel here. |
 
 The starred rows are rule 16's check set, chosen to be maximally different.
 The round panels are the *densest* and *physically smallest* — the largest
@@ -323,7 +319,7 @@ sit under the floor when the alternative is genuinely worse — but it says so:
 
 ```json
 { "type": "button", "id": "kdot", "height": "5mm",
-  "note": "under the 6 mm floor: the fifth key row does not fit at 6 and dropping the decimal point costs more than 1 mm does" }
+  "note": "under the floor: the fifth key row does not fit and dropping the decimal point costs more than 1 mm does" }
 ```
 
 One JSON string on one line; the height is a physical distance. `note` is a
@@ -422,7 +418,7 @@ is flicked: it turns however far the finger slid, unless something scrolled.
 LVGL's own threshold is a fixed 10 device pixels: 1.5 mm on the bench, **0.78
 mm on the 1.43" round panel**, where a press's tremor swallows the tap. 2 mm
 is above a gloved finger's wobble (rule 10), below the 4 mm an edge gesture
-needs, a third of the 6 mm floor.
+needs, under a third of the floor.
 
 **The fold wins over the floor.** A row straddling the fold is a sliver whose
 tap reaches the neighbour; that depends on scroll position, so the checker
@@ -495,7 +491,7 @@ two answers, in order:
 
 | | Physical | At 167 dpi | Why |
 |---|---|---|---|
-| Strip width | **4 mm** | 26 px | Deliberately under the 6 mm floor in rule 1, which it is allowed to be because it is not a target. Wide enough that a finger arriving from off the glass lands in it; narrow enough to be a minority of any control at the edge. Capped at an eighth of the short axis so a dense little panel is not mostly strip. |
+| Strip width | **4 mm** | 26 px | Deliberately under the floor in rule 1, which it is allowed to be because it is not a target. Wide enough that a finger arriving from off the glass lands in it; narrow enough to be a minority of any control at the edge. Capped at an eighth of the short axis so a dense little panel is not mostly strip. |
 | Claim | **4 mm inward, within 300 ms** | 26 px | The finger has left the strip before anything is taken. The time window is what separates a swipe in from the bezel from somebody dragging a control that happens to start there. |
 | Commit | **12 mm** | 79 px | Far enough to be unambiguous, near enough not to need a second hand. |
 | Floor | **6 mm** | 39 px | Nothing commits below this, however fast. A twitch against the bezel must not navigate. |
@@ -521,7 +517,7 @@ target whose centre a `sys_*` widget takes is an error (`TOUCH-22`), one
 partly under it is advice, what the bar pushed below the fold is ordinary
 clipping. A document that only passes in `gesture` mode is not finished. The
 chrome is itself a LumiLang document in the system layer `sys_nav`,
-graded by the same checker: 7 mm targets, 2 mm gaps.
+graded by the same checker.
 
 ## 23. Four layers can claim a stroke, and a claim is never partial
 
@@ -592,7 +588,7 @@ stays a plain `slider`, `arc` or `drag` node and writes no steps (`android/READM
 
 ## Checklist
 
-- [ ] Every tappable node is at least 6 mm on the glass, target not glyph; one under 7 mm keeps a 7 mm square, centred on it, clear of every other target's hit area
+- [ ] Every touch area is at least 6.5 mm on the glass, target not glyph
 - [ ] Frequently-hit controls are 9 mm; destructive ones 10 mm with 3 mm clear
 - [ ] Anything under the floor carries a stated reason
 - [ ] Rendered and looked at on 320x240, 480x320 and a 240x240 round panel
@@ -600,7 +596,7 @@ stays a plain `slider`, `arc` or `drag` node and writes no steps (`android/READM
 - [ ] `when` patches properties only, and the base case is the smallest panel
 - [ ] No two tappable nodes overlap
 - [ ] Containers that do not act are not clickable
-- [ ] At least 2 mm between adjacent targets; 3 mm near destructive ones
+- [ ] At least 0.2 mm between touch areas; 3 mm near destructive ones
 - [ ] Feedback is outside the contact area
 - [ ] Nothing depends on hover, long-press or double-tap alone
 - [ ] On a keyed board every action has a key route (stops, `SPEC.md` §12 Keys); a screen has at most 8 stops on one key, 12 on two or three

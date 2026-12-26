@@ -167,11 +167,11 @@ def test_hit_neighbours(fail):
     inside = _shaped([_target("u", 20, 20, 150, 150, U), notch])
     got = errs(inside)
     if got:
-        fail(f"a key in the U's notch overlaps its bounding box and not the U, and is 22 px from each arm and the base (2 mm is 14): {got}")
-    close = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 40, 20 + 8, 70, 46)])
+        fail(f"a key in the U's notch overlaps its bounding box and not the U, and is 22 px from each arm and the base (0.2 mm is 2): {got}")
+    close = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 31, 20 + 8, 88, 46)])
     got = errs(close)
     if ("TOUCH-3", "") not in got or any(r == "TOUCH-2" for r, _ in got):
-        fail(f"a key 10 px from each arm is too close and does not overlap: {got}")
+        fail(f"a key 1 px from each arm is too close and does not overlap: {got}")
     onto = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 15, 20 + 8, 50, 46)])
     if not any(f.rule == "TOUCH-2" for f in uicheck.run(onto)):
         fail("a key over the U's arm overlaps it")
@@ -285,8 +285,8 @@ def test_outline_neighbours(fail, tgt, u):
         fail("a key in a polygon U's notch overlaps its box and not the U")
     if not any(f.rule == "TOUCH-2" for f in uicheck.run(key(15, 50))):   # two taps that overlap are advice (UI-57)
         fail("a key over the polygon U's arm overlaps it")
-    if ("TOUCH-3", "") not in _errs(key(40, 70)):
-        fail("a key 10 px from each arm of a polygon U is too close")
+    if ("TOUCH-3", "") not in _errs(key(39, 73)):
+        fail("a key 1 px from each arm of a polygon U is too close")
 
 
 def test_outline_reference(fail, star):
@@ -359,8 +359,8 @@ def test_hit_model(fail):
 def test_geometry(fail):
     """The millimetre conversion is lumilang.c's, not an approximation of it."""
     p = uicheck.Panel({"w": 320, "h": 240, "dpi": 167})
-    if p.px(6.0) != 40:
-        fail(f"the 6 mm floor at 167 dpi is 40 px in lumilang.c and {p.px(6.0)} here")
+    if p.px(6.5) != 43:
+        fail(f"the 6.5 mm floor at 167 dpi is 43 px in lumilang.c and {p.px(6.5)} here")
     if p.px(7.0) != 46:
         fail(f"7 mm at 167 dpi is 46 px in lumilang.c and {p.px(7.0)} here; a "
              f"checker that rounds differently grades against a floor the "
@@ -406,7 +406,7 @@ def test_fixtures(fail):
           [("TOUCH-1", n) for n in ("s1", "s2", "s3", "s4")] +
           [("TOUCH-3", n) for n in ("s1", "s2", "s3", "s4")] +
           [("TOUCH-3", "")],
-          "Four 30 px sources 2 px apart: under the floor, and an 8 mm "
+          "Four 30 px sources 1 px apart: under the floor, and an 8 mm "
           "contact aimed at any of them reaches its neighbour.")
 
     check(fail, "tiny_but_stated.json", [],
@@ -437,7 +437,7 @@ def test_fixtures(fail):
           "the rim. None of these is a finding.")
 
     check(fail, "round_corner.json",
-          [("TOUCH-13", "btn_corner"), ("TOUCH-3", "")],
+          [("TOUCH-13", "btn_corner")],
           "A corner of a round display is not there, and every rectangular "
           "screenshot of it looks fine.")
 
@@ -486,44 +486,6 @@ def test_exemptions(fail):
     if not uicheck.check_size_floor(ok):
         fail("an excused node must still be reported as advice; an exemption "
              "that disappears from the output is an exemption nobody reviews")
-
-
-def test_clear_square(fail):
-    """TOUCH.md rule 1: a target from 6 to 7 mm keeps a 7 mm square, centred on it, clear of other targets' hit areas. @req UI-2"""
-    def room(*widgets):
-        return [f for f in uicheck.check_clear_square(_shaped(list(widgets))) if f.level == "error"]
-    # 167 dpi: 6.5 mm is 43 px, the 7 mm square 46 px, 0.2 mm 1 px, 0.5 mm 3 px
-    if room(_target("a", 20, 20, 43, 43)):
-        fail("a 6.5 mm target alone keeps its square")
-    near = room(_target("a", 20, 20, 43, 60), _target("b", 64, 20, 60, 60))
-    if [f.where for f in near] != ["a"] or "b reaches 0.08 mm (1 px) into the 7 mm square (46 px)" not in near[0].message:
-        fail(f"a 6.5 mm target 0.2 mm from its neighbour: {[(f.where, f.message) for f in near]}")
-    if room(_target("l", 20, 20, 60, 60), _target("a", 83, 20, 43, 60), _target("r", 129, 20, 60, 60)):
-        fail("a 6.5 mm target with 0.5 mm clear on each side keeps its square")
-    if room(_target("a", 20, 20, 46, 46), _target("b", 66, 20, 46, 46)):
-        fail("two 7 mm targets touching need no square")
-    if uicheck.check_clear_square(_shaped([_target("a", 20, 20, 39, 60), _target("b", 60, 20, 60, 60)])):
-        fail("a target under the floor is rule 1's size finding, not the square's")
-    listed = {"name": "list", "type": "obj", "depth": 1, "x": 20, "y": 20, "w": 200, "h": 80, "scroll": "y"}
-    if room(listed, _target("above", 20, 20, 200, 60, depth=2), _target("row", 20, 82, 200, 43, depth=2)):
-        fail("a row the fold cuts keeps the square round its whole box")
-    if room(listed, _target("row", 20, 75, 200, 43, depth=2), _target("save", 20, 115, 200, 60)):
-        fail("a row the fold cuts is judged inside its viewport, not against a button below the list")
-    if room(listed, _target("row", 20, 57, 200, 43, depth=2), _target("save", 20, 101, 200, 60)):
-        fail("a row at its viewport's edge reaches no further than the viewport")
-    if not room(listed, _target("above", 20, 20, 200, 36, depth=2), _target("row", 20, 57, 200, 43, depth=2)):
-        fail("two rows of one list are still held to the square")
-    track = _target("track", 20, 20, 250, 60, drag=True)
-    if room(track, _target("key", 100, 28, 43, 43)):
-        fail("a key over a drag track shares its pixels on purpose")
-    ring = _target("ring", 20, 20, 43, 43, outline=[0, 0, 43, 0, 43, 43, 0, 43], pad=0)
-    if [f.level for f in uicheck.check_clear_square(_shaped([ring, _target("b", 64, 20, 60, 60)]))] != ["advice"]:
-        fail("a polygon's square is advice, as its size is")
-    excused = uicheck.check_clear_square(_shaped([_target("a", 20, 20, 43, 60, note="a keypad on a 1.28 inch face"), _target("b", 64, 20, 60, 60)]))
-    if [f.level for f in excused] != ["advice"]:
-        fail(f"a note turns the square's error into advice: {[(f.level, f.message) for f in excused]}")
-    if ("TOUCH-1/room", "a") not in _errs(_shaped([_target("a", 20, 20, 43, 60), _target("b", 64, 20, 60, 60)])):
-        fail("uicheck.run() reports the square")
 
 
 def test_engine_floor(fail):
@@ -1162,7 +1124,7 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_hit_shapes, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_rule, test_touch_numbers, test_clear_square, test_engine_floor, test_swipe_claims,
+              test_exemptions, test_exit_rule, test_touch_numbers, test_engine_floor, test_swipe_claims,
               test_scrolling,
               test_scroll_state,
               test_millimetres_agree, test_derived_documents,

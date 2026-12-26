@@ -920,7 +920,7 @@ def check_ids(s):
 
 
 def check_size_floor(screen, floor_millimetres=None):
-    """TOUCH.md rule 1: a target is at least touch.json's min_target_mm (6) on the glass."""
+    """TOUCH.md rule 1: a target is at least touch.json's min_target_mm on the glass."""
     floor_millimetres = float(TOUCH["min_target_mm"]) if floor_millimetres is None else floor_millimetres
     out = []
     floor = screen.panel.px(floor_millimetres)
@@ -952,74 +952,6 @@ def check_size_floor(screen, floor_millimetres=None):
                                message + f" — excused: {target.note}"))
         else:
             out.append(Finding("error", "TOUCH-1", target.name, message))
-    return out
-
-
-def _target_size(target, panel):
-    """The size rule 1 grades, in px: the widest disc a shaped area holds, else the short side a drag can bring on."""
-    if target.shaped:
-        return target.pole(panel)[2]
-    _, _, width, height = target.reachable_rect(panel)
-    return min(width, height)
-
-
-def _scroller(target):
-    """The nearest ancestor that scrolls, or None."""
-    box = target.parent
-    while box is not None and not box.scroll:
-        box = box.parent
-    return box
-
-
-def _square_reach(square, other, panel):
-    """How far, in px, `other`'s touchable area reaches into `square` (x1, y1, x2, y2, fractional): the smaller side of the shared box; 0 when none."""
-    region = other.area(panel)
-    x1, y1 = max(square[0], region.bbox[0]), max(square[1], region.bbox[1])
-    x2, y2 = min(square[2], region.bbox[2]), min(square[3], region.bbox[3])
-    if x1 >= x2 or y1 >= y2:
-        return 0
-    pixels = (math.floor(square[0]), math.floor(square[1]), math.ceil(square[2]), math.ceil(square[3]))
-    if other.shaped and not uihit.raster_overlap(uihit.Region(pixels, lambda x, y: True), region):
-        return 0
-    return min(x2 - x1, y2 - y1)
-
-
-def check_clear_square(screen):
-    """TOUCH.md rule 1: a target from min_target_mm (6) to clear_square_mm (7) keeps a 7 mm square, centred on it, clear of every other target's hit area; advice for a polygon, as its size is."""
-    out = []
-    panel = screen.panel
-    floor, side = panel.px(float(TOUCH["min_target_mm"])), panel.px(float(TOUCH["clear_square_mm"]))
-    acts = screen.on_glass
-    for target in acts:
-        small = _target_size(target, panel)
-        if not floor <= small < side:
-            continue
-        if target.shaped:
-            x, y = (value + 0.5 for value in target.pole(panel)[:2])   # the middle of the pole's pixel
-        else:
-            left, top, width, height = target.reachable_rect(panel)   # the whole row, not what the fold leaves of it
-            x, y = left + width / 2, top + height / 2
-        square = (x - side / 2, y - side / 2, x + side / 2, y + side / 2)
-        scroller = _scroller(target)
-        for other in acts:
-            if other is target or target.is_ancestor_of(other) or other.is_ancestor_of(target):
-                continue
-            if target.hands_drag_to(other) or other.hands_drag_to(target):
-                continue                      # a key drawn over a drag shares its pixels on purpose (UI-57)
-            if (target.chrome or target.overlay) != (other.chrome or other.overlay) or target.is_scrim or other.is_scrim:
-                continue                      # a layer or a scrim decides that press, as in check_overlap
-            room = square
-            if scroller and not scroller.is_ancestor_of(other):   # no drag brings the target past its viewport
-                room = (max(square[0], scroller.x), max(square[1], scroller.y), min(square[2], scroller.x + scroller.w), min(square[3], scroller.y + scroller.h))
-            reach = _square_reach(room, other, panel)
-            if not reach:
-                continue
-            message = (f"{other.name or '?'} reaches {math.ceil(panel.mm(reach) * 100) / 100:.2f} mm ({math.ceil(reach)} px) into the "
-                       f"{TOUCH['clear_square_mm']} mm square ({side} px) around it, which is {panel.mm(small):.1f} mm; "
-                       f"a target under {TOUCH['clear_square_mm']} mm keeps that square clear of other targets")
-            excused = _excused(target, "TOUCH-1")
-            out.append(Finding("advice" if excused or target.outline else "error", "TOUCH-1/room", target.name,
-                               message + (f" — excused: {target.note}" if excused else "")))
     return out
 
 
@@ -1371,7 +1303,7 @@ def check_routes(s):
 
 
 def check_separation(screen, gap_millimetres=None):
-    """TOUCH.md rule 3: at least 2 mm between two tappable edges.
+    """TOUCH.md rule 3: at least min_gap_mm between two touch areas.
 
     Two targets each comfortably over the floor, flush against each other,
     behave like one target with an ambiguous middle. The gap is the error
@@ -2211,7 +2143,7 @@ def _check_recycling(screen, box, label):
 
 
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chrome, check_inert_clickable, check_hit_spread,
-            check_overlap, check_onscreen, check_size_floor, check_clear_square, check_round,
+            check_overlap, check_onscreen, check_size_floor, check_round,
             check_scroll_affordance, check_gesture_strips, check_swipes,
             check_contrast, check_theme, check_virtualised]
 # Required too, but they need the manifest, so they take a second argument.
