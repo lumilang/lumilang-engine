@@ -1364,6 +1364,17 @@ static void s3_frame_points(const s3_t *g, const s3_item_t *it, uint32_t *sig, l
     }
 }
 
+/* `signature`, which holds a colour as the panels show it, with what a 32-bit layer shows of it beyond their 16 bits. @req UI-219 */
+static inline uint32_t scene_sign_shade(uint32_t signature, lv_color_t colour)
+{
+#ifdef LUMILANG_FULL_COLOUR
+    return lumim_fnv_word(signature, lv_color_to_u32(colour));
+#else
+    (void) colour;
+    return signature;
+#endif
+}
+
 /* A solid's or face's faces shaded (a decal by its solid's face `pf`), their bounds and signature. */
 /* @cost O(faces x pts) per item; faces <= 18, pts <= 16; bounded: a solid's own faces and corners */
 static void s3_frame_faces(s3_t *g, const s3_item_t *it, const s3_face_t *pf, int32_t cs, int32_t sn, uint32_t *sig,
@@ -1374,7 +1385,7 @@ static void s3_frame_faces(s3_t *g, const s3_item_t *it, const s3_face_t *pf, in
         s3_shade(g, it, f, pf, cs, sn);
         if (!(f->flags & S3F_VIS)) continue;
         for (uint8_t corner = 0; corner < f->n; corner++) scene_take_point(&g->sv[g->idx[f->i0 + corner]], box, sig);
-        *sig = lumim_fnv_word(*sig, (uint32_t) fi << 16 | lv_color_to_u16(f->col));
+        *sig = scene_sign_shade(lumim_fnv_word(*sig, (uint32_t) fi << 16 | lv_color_to_u16(f->col)), f->col);
     }
     if (box->x2 >= box->x1) *box = (lv_area_t) { box->x1 - 1, box->y1 - 1, box->x2 + 1, box->y2 + 1 };   /* a soft edge's last pixel */
 }
@@ -1478,6 +1489,7 @@ static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it
     scene_text_t *x = &scene->texts[it->bill];
     x->drawn = false;
     *signature = lumim_fnv_word(*signature, lumim_fnv(LUMIM_FNV0, x->text, x->length) ^ (uint32_t) lv_color_to_u16(x->color) << 16 ^ (uint32_t) (uintptr_t) x->font);
+    *signature = scene_sign_shade(*signature, x->color);
     if (!x->plain) return;
     const uint16_t *corner = &scene->idx[parent_face->i0];
     for (uint8_t entry = 0; entry < 4; entry++) scene_take_point(&scene->sv[corner[entry]], box, signature);
@@ -1518,6 +1530,7 @@ static void s3_item_frame(s3_t *g, uint16_t k, bool parent_hidden, int32_t cs, i
     else if (it->bill == S3_NONE) s3_frame_faces(g, it, parent_face, cs, sn, sig, box);
     else if (LUMILANG_SCENE_TEXT && parent_face && parent_face->n == 4) scene_text_frame(g, it, parent_face, cs, sn, sig, box);
     *sig = lumim_fnv_word(lumim_fnv_word(*sig, (uint32_t) it->on), (uint32_t) lv_color_to_u16(it->col) ^ (uint32_t) it->ramp << 16 ^ (uint32_t) it->width << 24);
+    *sig = scene_sign_shade(*sig, it->col);
 }
 
 /* 1 when item `b`'s corners all lie on the viewer's side of face `a`'s plane, -1 all behind it, 0 across it or none. */
@@ -2391,6 +2404,33 @@ static bool scene_reread(s3_t *scene, lumiv_t state, bool all, bool *moved, bool
     return changed;
 }
 
+#ifdef LUMILANG_FULL_COLOUR   /* two lights laid the other way round differ by a level the panel's 16 bits mostly round away */
+/* Each top-level item's place in the draw order as last drawn; NULL without memory: a changed order then shows where something moved. */
+static uint16_t *scene_places_kept(const s3_t *scene)
+{
+    uint16_t *place = malloc((size_t) scene->n_item * sizeof *place + 1);
+    for (uint16_t slot = 0; place && slot < scene->n_ord; slot++) place[scene->ord[slot]] = slot;
+    return place;
+}
+
+/* Where two items that overlap changed their order since `place`, which it frees: that part repaints, though neither may have moved. @req UI-219 */
+/* @cost O(items^2) per update that changed the order, O(items) else; items <= 4096, pairs only behind an item that fell back */
+static void scene_order_moved(const s3_t *scene, uint16_t *place, shapes_dirty_t *dirty)
+{
+    uint16_t farthest = 0;
+    for (uint16_t slot = 0; place && slot < scene->n_ord; slot++) {
+        const uint16_t was = place[scene->ord[slot]];
+        for (uint16_t under = 0; was < farthest && under < slot; under++) {
+            lv_area_t both = area_wide(scene->reach[slot]);
+            const lv_area_t other = area_wide(scene->reach[under]);
+            if (place[scene->ord[under]] > was && both.x2 >= both.x1 && other.x2 >= other.x1 && lv_area_intersect(&both, &both, &other)) dirty_add(dirty, &both);
+        }
+        farthest = LV_MAX(farthest, was);
+    }
+    free(place);
+}
+#endif
+
 /* Re-reads what the state moves and repaints what changed: the turn, hidden flags, picked classes, bound points. */
 /* @cost O(items x (cls + faces) + verts + faces x pts) per update; items, verts, faces <= 4096; bounded: as scene_reread and s3_frame_all */
 static int s3_update(s3_t *g, lumiv_t state, bool all)
@@ -2398,6 +2438,9 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     bool moved, turned;
     if (!scene_reread(g, state, all, &moved, &turned)) return 0;
     int32_t cs = scene_cosine(g->turn), sn = scene_sine(g->turn);
+#ifdef LUMILANG_FULL_COLOUR
+    uint16_t *place = moved && !all ? scene_places_kept(g) : NULL;
+#endif
     if (moved) {
         s3_project(g, cs, sn);
         s3_sort(g, cs, sn);
@@ -2408,6 +2451,9 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     shapes_dirty_t dirty;
     dirty.n = 0;
     s3_frame_all(g, all, cs, sn, &dirty);
+#ifdef LUMILANG_FULL_COLOUR
+    scene_order_moved(g, place, &dirty);
+#endif
     if (LUMILANG_SCENE_LEADS && g->pub_due) s3_pub_arm(g);
     if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */
     dirty_flush(g->host, &dirty);

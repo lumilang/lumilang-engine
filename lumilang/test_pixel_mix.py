@@ -10,6 +10,7 @@ SPAN: pixel_mix_span() over every channel value under every colour channel at ev
 places of a vector step and in the scalar tail), at 23 lengths from every start within a step. Tolerance: none.
 ROW: pixel_mix_row() over every coverage under every opacity with random pixels, every RGB565 colour, a flat colour and a
 row of colours, with and without coverage, at every length to 40 from every start to 8. Tolerance: none.
+WHOLE: a whole coverage at a whole opacity leaves nothing of the old pixel. Tolerance: none.
 KEPT: neither writes a byte before or past its pixels, and each keeps the alpha byte.
 BROKEN: the same checks fail on a row body with one rounding changed, so they can fail.
 """
@@ -47,7 +48,7 @@ static uint32_t random_word(void) { state ^= state << 13; state ^= state >> 17; 
 /* The oracle: each channel on its own, no packing. */
 static uint32_t oracle(uint32_t under, uint32_t colour, uint32_t opacity)
 {
-    const uint32_t weight = opacity + opacity / 128;
+    const uint32_t weight = opacity >= 253 ? 256 : opacity + opacity / 128;   /* LV_OPA_MAX and up: the colour alone */
     uint32_t mixed = under & 0xff000000u;
     for (int shift = 0; shift < 24; shift += 8)
         mixed |= ((((under >> shift) & 0xff) * (256 - weight) + ((colour >> shift) & 0xff) * weight) / 256) << shift;
@@ -119,6 +120,7 @@ int main(void)
         const uint32_t under = random_word(), colour = random_word() & 0xffffffu, opacity = random_word() & 0xff;
         expect(pixel_mix_word(under, colour, opacity), oracle(under, colour, opacity), "word", under, colour, opacity);
     }
+    for (uint32_t under = 0; under < 256; under++) expect(pixel_mix_word(under * 0x010101u, 0x0010ff80u, pixel_mix_alpha(255, 255)), 0x0010ff80u, "whole coverage at a whole opacity", under, 0, 0);
     for (uint32_t pixel = 0; pixel < 65536; pixel++) expect(pixel_colour_of((uint16_t) pixel), oracle_colour(pixel), "colour", pixel, 0, 0);
     /* ROW: every coverage under every opacity, 32 pixels a call so each lands in a vector step; flat and by colours */
     for (uint32_t opacity = 0; opacity < 256; opacity++)
