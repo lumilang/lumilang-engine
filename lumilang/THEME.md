@@ -13,7 +13,9 @@ contract.
 The tokens are `SPEC.md`'s table. The first seven are neutrals: `bg` the page; `surface-1..3` cards, each a
 measurably lighter (or darker) tint than the last; `outline` a hairline;
 `muted` secondary text; `fg` text. Depth is that ladder and nothing else — a
-card is a tint, not a border or shadow. The accent four are a family. The last
+card is a tint, not a border or shadow. `surface-1` is a card that is read,
+`surface-2` a thing that is touched, `surface-3` its pressed fill and a track;
+`theme.json`'s `ladder.contrast` says how far each stands off (UI-214). The accent four are a family. The last
 nine are fixed across seeds on purpose: `warn` is not seedable, because a person
 who chose a green theme did not choose a green warning. `ok`..`cool` name a
 condition; `water`, `grass`, `light` and `shade` (an open cover or valve) name

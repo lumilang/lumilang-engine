@@ -476,3 +476,11 @@ requirements:
     projects: [lumilang, panel, app]
     depends_on: [UI-5, UI-7, DEV-25, UI-208]
     text: requirements/UI-209.md
+
+  - id: UI-214
+    title: A button and a card can be told from the page in every built-in theme and mode
+    status: next
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [UI-11]
+    text: requirements/UI-214.md

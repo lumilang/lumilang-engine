@@ -898,12 +898,29 @@ def check(tok, mode="dark", display="colour"):
     return rows, ladder, len(bands)
 
 
+def pressed_surface(tok):
+    """surface-3 as a pressed button shows it: under look_default()'s 35/255 of black (lumilang_look.inc)."""
+    return snap565(tuple(channel * (255 - 35) // 255 for channel in tok["surface-3"]))
+
+
+def step_contrast(tok, mode):
+    """How far a card, a button and a pressed button stand out, against ladder.contrast's floors. @req UI-214"""
+    pairs = {"surface-1": (tok["surface-1"], tok["bg"]), "surface-2": (tok["surface-2"], tok["bg"]),
+             "pressed": (pressed_surface(tok), tok["surface-2"])}
+    rows = []
+    for step, floor in DATA["ladder"]["contrast"][mode].items():
+        ratio = wcag(*pairs[step])
+        rows.append(dict(step=f"{step} contrast", wcag=round(ratio, 3), floor=floor, ok=ratio >= floor))
+    return rows
+
+
 def graded(direction, seed="", mode="dark", display="colour", palette="bwr"):
     tok, meta = derive(direction, seed, mode, display, palette)
     rows, ladder, bands = check(tok, meta["mode"], display)
+    steps = step_contrast(tok, meta["mode"]) if display == "colour" else []
     return dict(id=theme_id(direction, meta["mode"], display, palette), tokens=tok, meta=meta,
-                contrast=rows, ladder=ladder, gradient_565_steps_240px=bands,
-                fails=[r for r in rows if not r["ok"]] + [l for l in ladder if not l["distinct"]])
+                contrast=rows, ladder=ladder, steps=steps, gradient_565_steps_240px=bands,
+                fails=[r for r in rows + steps if not r["ok"]] + [l for l in ladder if not l["distinct"]])
 
 
 # --------------------------------------------------------------- generation --
@@ -1215,6 +1232,8 @@ def _print_theme(g, verbose=True):
             print(f"    {mark} {l['step']:<38} Lc {l['lc']}")
         else:
             print(f"    {mark} {l['step']:<38} dL {l['dL']} (floor {l['floor']})")
+    for s in g["steps"]:
+        print(f"    {'ok  ' if s['ok'] else 'FAIL'} {s['step']:<38} {s['wcag']}:1 (floor {s['floor']})")
     print(f"    gradient bg->surface-3 over 240 px: "
           f"{g['gradient_565_steps_240px']} distinct colours")
 

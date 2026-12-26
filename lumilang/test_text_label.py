@@ -30,7 +30,7 @@ PILL = {"background-color": "surface-2", "border-width": 3, "border-color": "fg"
         "padding": "3mm"}
 CASES = {"rest": [], "held": ["--press", "b"], "focused": ["--key", "next@100"], "repainted": ["--tap", "b@100"],
          "repainted, held": ["--tap", "b@100", "--down", "b@300"]}
-REST_FILL = "#312821"   # surface-2 on the default theme: `repainted` must have left it
+REST_FILL = "#393029"   # surface-2 on the default theme: `repainted` must have left it
 FAILS = []
 
 
