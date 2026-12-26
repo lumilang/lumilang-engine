@@ -11,6 +11,10 @@ it against growth.
 - `lumilang-merge` refuses a merge without it. The skill's `comment_once.py`, `complexcheck.py` and `copycheck.py` live in
   lumilang-firmware's `tools/`.
 
+## main merges through GitHub's merge queue
+
+- A workflow that holds a required check also runs on `merge_group`; without it every queued pull request waits 60 minutes and is dropped.
+
 ## Adding or changing an engine option
 
 An option is a key or value that a document may write. It is defined in one place and restated in many, so walk this list

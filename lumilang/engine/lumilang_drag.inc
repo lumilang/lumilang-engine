@@ -105,7 +105,7 @@ static bool drag_is_knob(lumiv_t cfg, lumiv_t part)
 /* One part of the drag `cfg`, or a control's `bind` (`cfg` none); `w`, `h` the content box, for a relative part's `travel`.
  * A knob is read as a relative y part growing upwards, 40 mm its whole range, and makes the drag relative. */
 /* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
-static void drag_axis_read(lumiv_t cfg, lumiv_t part, unsigned char kind, double w, double h, drag_axis_t *a)
+static void drag_axis_read(lumiv_t cfg, lumiv_t part, unsigned char kind, int32_t w, int32_t h, drag_axis_t *a)
 {
     memset(a, 0, sizeof *a);
     bool knob = LUMILANG_DRAG_POLAR && kind == DRAG_ANGLE && drag_is_knob(cfg, part);
@@ -228,7 +228,7 @@ static bool drag_config(lumiv_t node)
     s_drag.relative = lumiv_is_str(mode) && lumiv_vocab(mode) == LUMIVV_RELATIVE;
     /* @lv-obj-del DR1 drag_area_of: lv_obj_get_content_coords lv_obj_get_coords -> s_drag_hooks.area */
     drag_box_t box = s_drag_hooks.area();
-    double w = LV_MAX(box.x2 - box.x1 + 1, 1), h = LV_MAX(box.y2 - box.y1 + 1, 1);
+    int32_t w = LV_MAX(box.x2 - box.x1 + 1, 1), h = LV_MAX(box.y2 - box.y1 + 1, 1);
     double inner = 0.0, outer = 0.0;
     if (LUMILANG_DRAG_POLAR) drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
     s_drag.n = 0;
@@ -847,7 +847,7 @@ static inline __attribute__((always_inline)) void bind_write(lumiv_t bind, int32
     drag_key_of(lumiv_get(bind, LUMIK__), key, sizeof key);
     if (!key[0]) return;
     drag_axis_t axis;
-    drag_axis_read(lumiv_none(), bind, DRAG_X, 1.0, 1.0, &axis);
+    drag_axis_read(lumiv_none(), bind, DRAG_X, 1, 1, &axis);
     local_put_num(key, number_to_double(drag_snap(&axis, number_of_steps(value, shift))), false);
     local_repaint(false, false);
 }

@@ -3,12 +3,12 @@
 
 Seven pages, each one or more existing examples read from their committed
 documents: an overview of `ha` library cards, energy beside a fuse box,
-the turntable house, the audio mixer, flight controls, the weather and a
+the Gaudi house, the audio mixer, flight controls, the weather and a
 twelve-strip Sonos desk. A header menu `set`s the local key `page`, and every
 page but the one it names is hidden, so only that page is built (#1445).
 
 Every imported document becomes a component used once (UI-58): the instance's
-id scopes its ids, state keys, emits and drag keys (`t.yaw`), so two
+id scopes its ids, state keys, emits and drag keys (`m.xf`), so two
 examples' `living` or `fader` never meet; its classes are renamed
 `<instance>_<class>` and its components `<instance>_<component>`, and a
 `/key` its components read becomes `/<instance>.key`. State merges under the
@@ -303,7 +303,7 @@ def build(full=False):
         _overview(document, full),
         _page(2, {"type": "row", "width": "fill", "height": "fill", "gap": "1mm", "children": [
             document.imported("energy_house", "e"), _fusebox()]}),
-        _page(3, document.imported("turntable_house", "t")),
+        _page(3, document.imported("gaudi_house", "t")),
         _page(4, document.imported("audio_mixer", "m", patch=_short_master)),
         _page(5, document.imported("flight_controls", "f")),
         _page(6, document.imported("weather-epaper", "w")),
