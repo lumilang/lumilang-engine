@@ -29,7 +29,7 @@ jobs:
     runs-on: &runner ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: {fetch-depth: 2}
       # The merge commit's first parent is the main it was built on; the event's base.sha stays where the pull request opened.
       - name: Main
@@ -48,7 +48,7 @@ jobs:
         run: |
           echo "head=$(python3 tools/enginegate.py key)" >> "$GITHUB_OUTPUT"
           echo "main=$(python3 tools/enginegate.py key --ref "${BASE:-HEAD}")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: cached
         if: github.event_name == 'pull_request'
         with:
@@ -59,7 +59,7 @@ jobs:
           HIT: ${{ steps.cached.outputs.cache-hit }}
           SAME: ${{ steps.keys.outputs.head == steps.keys.outputs.main }}
         run: python3 tools/enginegate.py ci speed
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: github.event_name != 'pull_request'
         with:
           path: ${{ runner.temp }}/main
@@ -75,7 +75,7 @@ jobs:
     container: espressif/idf:v6.1
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: {fetch-depth: 2}
       - name: The checkout belongs to the runner
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -90,7 +90,7 @@ jobs:
           . "$IDF_PATH/export.sh" > /dev/null
           echo "head=$(python3 tools/enginegate.py key --kind size)" >> "$GITHUB_OUTPUT"
           echo "main=$(python3 tools/enginegate.py key --kind size --ref "${BASE:-HEAD}")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: cached
         if: github.event_name == 'pull_request'
         with:
@@ -103,7 +103,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           python3 tools/enginegate.py ci size
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: github.event_name != 'pull_request'
         with:
           path: ${{ runner.temp }}/main
@@ -123,7 +123,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: tools
       - name: One comment, edited in place
