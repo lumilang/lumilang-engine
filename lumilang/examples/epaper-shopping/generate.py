@@ -46,8 +46,8 @@ def document():
         sheet.frame(x, y, 16, 16, 2, hidden=hidden)
         sheet.box(x + 4, y + 4, 8, 8, hidden=f"{{count<{item}||done{item}!=1}}")
         sheet.label(f"{{item{item}}}", x + 24, y + 8, COLUMN - 32, "body", hidden=hidden)
-        # crossed off with a ruler, as long as the name: the body face is monospaced, 10 px a character
-        sheet.shapes.append({"type": "box", "class": "inkbox", "width": f"{{min({COLUMN - 32}, len{item}*10+4)}}", "height": 2,
+        # crossed off with a ruler, as long as the name: the body face is monospaced, 10 px a character; 1 px thick, so the name under it still reads
+        sheet.shapes.append({"type": "box", "class": "inkbox", "width": f"{{min({COLUMN - 32}, len{item}*10+4)}}", "height": 1,
                              "hidden": f"{{count<{item}||done{item}!=1}}",
                              "at": [f"{{({x + 22}+min({COLUMN - 32}, len{item}*10+4)/2)*100/{W}}}", sheet.y(y + 9)]})
         sheet.key(f"line{item}", x - 4, y - 7, COLUMN - 6, PITCH - 4,
