@@ -41,7 +41,7 @@ it out for its own glass. This repository holds the language and the engine that
 You can touch live screens and read the language's documentation at [lumilang.ai](https://lumilang.ai).
 
 Have an ESP32 board with a screen? [Install LumiLang on it from your browser](https://lumilang.ai/install/): plug it
-into your computer by USB, nothing to download (Chrome or Edge on a computer).
+into your computer by USB (Chrome or Edge on a computer).
 
 ## Quick start
 

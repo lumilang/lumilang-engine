@@ -20,9 +20,7 @@ by the coverage it adds (`CLAUDE.md`).
   a sequence of readings, and bytes downloaded against the total. The
   worked example of the pipeline itself: proves the `generate.py` / `--check` /
   `render.sh` / `NOTES.md` pipeline against a node kind that already ships,
-  before the first new kind (`line`) needs it to already work. Its card
-  on the documentation site steps through the sequence, so it shows the download climbing rather than a
-  frozen percentage.
+  before the first new kind (`line`) needs it to already work.
 - `button-compare/` — the native `button` beside one composed from `row` +
   `label`, at rest, held (`press`: render.sh holds those ids down), checked
   and disabled: a class's `while` looks (UI-66) and a bound `checked` (UI-56),
@@ -138,8 +136,8 @@ by the coverage it adds (`CLAUDE.md`).
   `line.needle` target notch, the mockup's own round composition), each
   `hidden` unless the device is or is not `round`. One mode key colours the
   headline, the round gauge's lit arc and which of flow/return reads warm,
-  through a nested `class` condition. Confirms two gaps beyond H1-H4
-  (heatpump.md's own survey): a `bar`'s fill has no per-node colour key, and
+  through a nested `class` condition. Confirms two
+  gaps: a `bar`'s fill has no per-node colour key, and
   a `line.points` sized by `grow` inside certain `when`-conditioned
   ancestors silently fails to draw (`lumilangcheck` warns; both documented in
   `NOTES.md` with the working, millimetre-stated fallback used here).
@@ -501,8 +499,6 @@ by the coverage it adds (`CLAUDE.md`).
   targets each board keeps, and every art pixel one flat colour.
 
 ## Home Assistant widgets
-
-The documentation site shows these on a page of their own; every other example is on its index.
 
 - `ha_widgets/` — a tile for each Home Assistant domain, built from
   components (UI-58): the `ha` library, `lumilang/lib/ha/` (FMT-5), defines each widget
