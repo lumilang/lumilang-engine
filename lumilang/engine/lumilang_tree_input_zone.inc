@@ -218,6 +218,7 @@ static bool tree_press_near(const tree_node_t *r, lv_point_t p, int32_t reach)
 
 /* A press no hit area holds goes to the nearest edge within the reach, a tie to the one drawn above. Shapes, polygons
  * and 3D items take none, and nothing inside a scroller takes one from outside it. */
+/* @cost O(depth) per record a press misses; depth <= LUMILANG_MAX_DEPTH */
 static void tree_near_consider(uint16_t at, zone_box_t visible, lv_point_t p, int32_t pad)
 {
     const tree_node_t *r = &s_tree.n[at];
