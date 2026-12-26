@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:  # the required checks report in the merge queue
   schedule:
     - cron: "41 2 * * *"   # every example and document, not only those a change touches
   workflow_dispatch:
@@ -25,7 +26,7 @@ env:
 jobs:
   engine:
     name: engine
-    runs-on: &runner ubuntu-latest
+    runs-on: &runner ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -88,10 +89,10 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
-      # A pull request checks the documents its change can reach; main, the nightly and a dispatch check them all.
+      # A pull request or queued group checks the documents its change can reach; main, the nightly and a dispatch check them all.
       - name: Which documents to check
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           if [ -n "$BASE" ]; then
             git fetch -q --depth 1 origin "$BASE"

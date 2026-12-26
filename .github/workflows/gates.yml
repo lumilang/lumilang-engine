@@ -25,7 +25,8 @@ jobs:
   speed:
     name: speed and RAM against main
     outputs: {report: "${{ steps.compare.outputs.report }}"}
-    runs-on: &runner ubuntu-latest
+    # A fixed image, not ubuntu-latest: benchmarks/instruction-cap.json holds figures of its gcc, and a newer one moves them.
+    runs-on: &runner ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -70,7 +71,7 @@ jobs:
   size:
     name: code and static RAM per chip against main
     outputs: {report: "${{ steps.compare.outputs.report }}"}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container: espressif/idf:v6.1
     timeout-minutes: 15
     steps:
