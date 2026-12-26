@@ -679,8 +679,5 @@ painter's own builder.
   stream, colour and layers follow four numbers, steam as one `repeat`, and words and figures as outlines from
   `letters.json` (Hanken Grotesk, OFL-1.1). `plate.py` turns plate pixels into percent. One composition, 480x480, with a
   German twin.
-- `washing_machine/` — a washing machine's own panel: twelve programmes that bring their limits, six setting tiles one level
-  deep, time and Start always in one place, the running stages, a slide against children, and faults that say what to do;
-  480x320, 480x480 and 800x480, in English and German.
 - `printer/` — a 3D printer's own panel: a part that grows layer by layer as a cut solid, the head and its thread over the
   bed, first-layer height, temperatures, filament change and skipping one part of four; English and German.
