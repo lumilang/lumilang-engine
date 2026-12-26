@@ -6,7 +6,8 @@
 
 #define LUMILANG_PATH_COMMANDS_MAX 255   /* lumilangcheck.js's PATH_COMMANDS_MAX: M, L, C and Z each count one */
 #define LUMILANG_PATH_EDGES_MAX 1024     /* edges one draw cuts a path into (52 B each): past it every curve is cut coarser */
-#define PATH_UNIT 8192                /* a point's steps across its view; a point lies within four views of it */
+#define PATH_UNIT_BITS 13
+#define PATH_UNIT (1 << PATH_UNIT_BITS)   /* a point's steps across its view; a point lies within four views of it */
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
 #define PATH_DEPTH_MAX 5              /* a curve is halved at most five times: 32 pieces */
 #define PATH_CORNERS 4                /* a turned path's line: its bounds' corners, which the polygon's turn places */
@@ -21,8 +22,9 @@ static const uint8_t PATH_PAIRS[] = { 1, 1, 3, 0 };   /* by command: the points 
 typedef struct path_entry {
     struct path_entry *next;
     const void *group;
-    uint16_t node, commands, points;
+    uint16_t node, points;
     int16_t top, bottom;   /* the least and greatest point y: every edge and curve of it lies between them */
+    uint8_t commands;
     bool even_odd;
 #if LUMILANG_FRAME_LIST
     struct path_mesh *mesh;   /* its triangles for the frame list, made at its first draw there */
@@ -44,7 +46,8 @@ static void path_mesh_free(path_mesh_t *mesh)
     free(mesh);
 }
 #else
-_Static_assert(sizeof(void *) != 4 || sizeof(path_entry_t) == 20, "a path costs 20 B, 4 B a point and 1 B a command on a 32-bit target");
+_Static_assert(sizeof(void *) != 4 || offsetof(path_entry_t, point) == 18, "a path costs 18 B, 4 B a point and 1 B a command on a 32-bit target");
+_Static_assert(LUMILANG_PATH_COMMANDS_MAX <= UINT8_MAX, "a path's commands are counted in a byte");
 #endif
 
 static path_entry_t *s_paths;   /* every group's paths, a list: a screen holds a few */
@@ -200,15 +203,16 @@ static __attribute__((noinline)) void path_keep(ctx_t *context, const void *grou
     bool fits = view[2] > 0 && view[3] > 0;
     if (!fits) why = "a view of no width or height";
     else fits = text && path_read(text, length, view, NULL, &commands, &points, &why, &at);
-    path_entry_t *entry = fits ? lumilang_malloc(sizeof *entry + 4u * points + commands) : NULL;
+    path_entry_t *entry = fits ? lumilang_malloc(offsetof(path_entry_t, point) + 4u * points + commands) : NULL;
     if (fits && !entry) return;   /* lumilang_malloc counted it: the build is refused for memory */
     if (!fits) {
         LUMILOG(W, 191, "a path's d holds %s at character %d; it is not drawn", why, (int) at);
         context->rep->ignored_props++;
         return;
     }
-    *entry = (path_entry_t) { .next = s_paths, .group = group, .node = node.h, .commands = commands, .points = points,
+    path_entry_t head = { .next = s_paths, .group = group, .node = node.h, .points = points, .commands = (uint8_t) commands,
                               .even_odd = lumiv_vocab(lumiv_get(node, LUMIK_FILL_RULE)) == LUMIVV_EVEN_ODD };
+    memcpy(entry, &head, offsetof(path_entry_t, point));   /* not `*entry =`: the allocation ends before the struct's tail padding may */
     path_read(text, length, view, entry, &commands, &points, &why, &at);
     path_extent(entry, 1, &entry->top, &entry->bottom);
     s_paths = entry;
@@ -219,15 +223,15 @@ static __attribute__((noinline)) void path_keep(ctx_t *context, const void *grou
 /* @cost O(points) per path; points <= 3 a command */
 static void path_corners(line_draw_t *line, const path_entry_t *entry)
 {
-    float left = 0, top = 0, right = 100, bottom = 100;
+    int32_t bounds[4] = { 0, 0, PATH_UNIT, PATH_UNIT };   /* left, top, right, bottom */
     int16_t least = -1, most = 0;
     if (entry) path_extent(entry, 0, &least, &most);
-    if (least >= 0 && most <= PATH_UNIT && entry->top >= 0 && entry->bottom <= PATH_UNIT) {
-        const float share = 100.0f / PATH_UNIT;
-        left = least * share, right = most * share, top = entry->top * share, bottom = entry->bottom * share;
-    }
-    const float corners[2 * PATH_CORNERS] = { left, top, right, top, right, bottom, left, bottom };
-    memcpy(line_src(line), corners, sizeof corners);
+    if (least >= 0 && most <= PATH_UNIT && entry->top >= 0 && entry->bottom <= PATH_UNIT)
+        bounds[0] = least, bounds[1] = entry->top, bounds[2] = most, bounds[3] = entry->bottom;
+    float *corners = line_src(line);
+    for (unsigned edge = 0; edge < 4; edge++)   /* the first and third corner, percent of the box, from bits: no soft float on an esp32c3 @req FMT-30 */
+        corners[edge + (edge & 2)] = fixed_to_float(bounds[edge] * 100, PATH_UNIT_BITS);
+    corners[2] = corners[4], corners[3] = corners[1], corners[6] = corners[0], corners[7] = corners[5];
     line->n = PATH_CORNERS;
 }
 
