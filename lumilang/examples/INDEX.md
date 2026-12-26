@@ -1,8 +1,7 @@
 # lumilang/examples/ — worked examples
 
 One directory per capability, each regenerable and re-rendered rather than
-hand-typed once (issue #332, design doc §3 —
-`research/lumilang-widget-expansion-design.md`). Every directory here holds
+hand-typed once. Every directory here holds
 `generate.py` (writes the committed `.lumi.json`, and a `.state.json` if the
 example is bound to state), `renders.conf` (the sizes and ticks the shared
 `render.sh` draws it at), and `NOTES.md` (what it demonstrates, what it
@@ -19,16 +18,15 @@ by the coverage it adds (`CLAUDE.md`).
 
 - `bar-progress/` — a firmware download screen: a version, a `bar` bound to
   a sequence of readings, and bytes downloaded against the total. The
-  worked example for #332 itself: proves the `generate.py` / `--check` /
+  worked example of the pipeline itself: proves the `generate.py` / `--check` /
   `render.sh` / `NOTES.md` pipeline against a node kind that already ships,
-  before the first new kind (`line`, #333) needs it to already work. Also
-  on `docs/src/lib/cycles.js`'s index-card list (the same sequence glob
-  `espresso/` uses), so the card shows the download climbing rather than a
+  before the first new kind (`line`) needs it to already work. Its card
+  on the documentation site steps through the sequence, so it shows the download climbing rather than a
   frozen percentage.
 - `button-compare/` — the native `button` beside one composed from `row` +
   `label`, at rest, held (`press`: render.sh holds those ids down), checked
   and disabled: a class's `while` looks (UI-66) and a bound `checked` (UI-56),
-  with the LVGL pool per button measured in `NOTES.md` (#887). The docs
+  with the LVGL pool per button measured in `NOTES.md`. The docs
   page lets a reader press both.
 - `arc-native-vs-repeat/` — one value on an `arc` the device draws itself
   (UI-124) beside the round cookbook's recipe 3: 51 polygons from a `repeat`
@@ -56,8 +54,8 @@ by the coverage it adds (`CLAUDE.md`).
   look snaps. `test_animations.mjs` taps every card through render.wasm.
 - `scale-gauge/` — a `scale` node in `horizontal-bottom` mode: graduated
   ticks under a `bar` fill, no needles (LVGL positions those on a round
-  scale only). The second demonstration of the `scale` node kind (#363,
-  UI-31) - the shipped clock face
+  scale only). The second demonstration of the `scale` node kind
+  (UI-31) - the shipped clock face
   (`plugin/plugins/clock-faces/greenglow.lumi.json`) is the first, round
   and needle-bound; this one is linear and needle-free, the primitive's
   other real shape.
@@ -67,12 +65,12 @@ by the coverage it adds (`CLAUDE.md`).
   twin of an `lv_scale` dial that `benchmarks/arc-scale` measures.
 - `line-gauge/` — a tank-level gauge: a `bar` and, under it, a tick-mark
   scale built from nine `line` nodes through `lumilang/components.py`'s
-  `axis()`. `line`'s first shipped use (#333), and deliberately the
+  `axis()`. `line`'s first shipped use, and deliberately the
   composite case rather than a bare `line` fixture.
 - `line-opacity/` — a dial and a trend whose quieter lines fade by their class's
   `opacity` (UI-29): shadowed ticks, a ghost needle, faint gridlines and a
   translucent flow line, nothing pre-mixed against the card beneath.
-- `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
+- `tank-fill/` — `components.py`'s `tank()` (UI-43) on its own:
   a `polygon` (UI-50) mixing two literal corner points with one `repeat`-generated
   wave, filled via `fill-color` (decoupled from the outline's `stroke-color`),
   animating for real off `g.uptime` rather than a frozen ripple. `espresso/`'s
@@ -82,7 +80,7 @@ by the coverage it adds (`CLAUDE.md`).
   `dial()`) and three hands (`hand()`), hour, minute and second, each bound
   to real state (`h12m`/`mm_n`/`sec_n`). The tick ring's `ticks` shape
   (independent radial segments, not a connected polyline) and the
-  shared-anchor mechanism both worked out for issue #363's clock face.
+  shared-anchor mechanism both worked out for this clock face.
   `clock-face.state.json` and two further times
   (`clock-face-noon.state.json`, `clock-face-quarter-past-three.state.json`)
   let a reader set the time and see it reflected.
@@ -133,9 +131,9 @@ by the coverage it adds (`CLAUDE.md`).
   800x480 - no `round` class (NOTES.md says why a fixed-pixel window
   cannot fit one). The buttons emit (PLG-92); on the docs site
   the page owns the motor they start. `NOTES.md` has the expr formula and
-  what it costs against the class-flip original it replaced (issue #787).
+  what it costs against the class-flip original it replaced.
 - `heatpump/` — a heat pump's screen, built from
-  `research/screens/heatpump.md`'s mockups (#732): two branches in one tree,
+  a design mockup: two branches in one tree,
   `dashboard` (card-based, rect) and `round_face` (concentric `arc`s plus a
   `line.needle` target notch, the mockup's own round composition), each
   `hidden` unless the device is or is not `round`. One mode key colours the
@@ -251,7 +249,7 @@ by the coverage it adds (`CLAUDE.md`).
 - `light_detail/` — a ceiling light whose controls show only while it is on:
   `drag.x` writes `lvl`, an "Off" badge and a detail panel each show by their
   own `hidden`, flipped mid-drag; the detail panel, once built, is kept
-  hidden and shown again without a build (#1769).
+  hidden and shown again without a build.
 - `hit_shapes/` — a star and a U that take a press where they are drawn:
   `hit` lists the convex pieces each outline was cut into (a pentagon and five
   tips, three rectangles), a tap anywhere in their union flips the shape's key
@@ -504,8 +502,7 @@ by the coverage it adds (`CLAUDE.md`).
 
 ## Home Assistant widgets
 
-On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
-`HA_GROUPS`; every other example is on the index.
+The documentation site shows these on a page of their own; every other example is on its index.
 
 - `ha_widgets/` — a tile for each Home Assistant domain, built from
   components (UI-58): the `ha` library, `lumilang/lib/ha/` (FMT-5), defines each widget
@@ -587,19 +584,19 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   tappable dots set it. `measure.py` takes `NOTES.md`'s memory table (wasm32
   heap and pool, host Ir, the CAP-1 charge) for each page alone and every
   variant; `test_pages.mjs` switches pages and works one control a page in
-  every variant. `pages_sonos/` puts `sonos_mixer/` on page 2; it was refused on every board (238 widgets, 117,165 B charged against 90,976 free) until the budget charged the dearest page rather than all four (#1445), and now opens at 154 widgets, 70,818 B. Mechanisms and limits: `research/page-navigation.md`.
+  every variant. `pages_sonos/` puts `sonos_mixer/` on page 2; it was refused on every board (238 widgets, 117,165 B charged against 90,976 free) until the budget charged the dearest page rather than all four, and now opens at 154 widgets, 70,818 B.
 - `pages_sonos/` — `pages/` with `sonos_mixer/` as page 2; refused on every board until the budget charged
-  the page a key shows rather than all four (#1445).
+  the page a key shows rather than all four.
 - `pages_carousel/` — the four pages in a `scroll: x` + `scroll-snap: child`
   row: follows the finger, builds every page, dots inside each page because
-  the scroll position is not state (#1446); a fast flick skips pages (#1460).
+  the scroll position is not state; a fast flick skips pages.
 - `pages_scroll/` — the four pages in a `scroll: y` column, no snap.
 - `pages_snap/` — the same column with `scroll-snap: child`.
 - `pages_overview/` — page 0 a grid of keys setting `page`, each page a back key.
 - `pages_drill/` — page 0 a list of rows setting `page`, each page a back key.
 - `pages_sheet/` — `pages/` plus a `layers` sheet raised by a key, its list an
   `each` (only the rows in view built), closed by a key inside it because a
-  layer's `on.dismiss` drops `set` (#1459).
+  layer's `on.dismiss` drops `set`.
 - `torture_home/` — a stress document: six pages of existing examples in one 258 KB document (ha_widgets tiles
   and climate card, energy_house beside a 14-breaker fuse box built from one `breaker` component, the
   turntable house, audio_mixer, flight_controls, weather-epaper), every imported document a component used once so
@@ -608,7 +605,7 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   ha_widgets_* card on the overview (390 widgets, 213 KB). `measure.mjs` takes each
   page's figures on five board classes, a menu tap and a turntable drag from a pinned render.wasm bundle.
 - `torture_home_full/` — `torture_home/` with every ha_widgets_* card on the overview, 390 widgets in a 213 KB document;
-  lumilangcheck accepts it, and the boards with too little heap to build it hold the refusal in `boards.json` (#4259).
+  lumilangcheck accepts it, and the boards with too little heap to build it hold the refusal in `boards.json`.
 
 ## Art
 
