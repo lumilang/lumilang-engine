@@ -10,13 +10,13 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/host
-    - uses: lumilang/.github/actions/submodules@v1.1.0
+    - uses: lumilang/.github/actions/submodules@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
       with:
         token: ${{ inputs.token }}
         paths: lumilang-tools
         depth: '1'
         recursive: 'false'
-    - uses: lumilang/.github/actions/node@v1.1.0
+    - uses: lumilang/.github/actions/node@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
       with:
         node-version: '22'
         install: lumilang-tools .

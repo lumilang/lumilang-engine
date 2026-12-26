@@ -28,7 +28,7 @@ jobs:
     runs-on: &runner ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/host
       # The plain and --label-check builds are the test jobs' first step.
       - name: The renderer builds at 24- and 32-bit colour, with sanitisers, and as the minimal engine
@@ -58,7 +58,7 @@ jobs:
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/host
       # lizard at the firmware's pin: test_loopscan compares its function list with lizard's.
       - name: lizard
@@ -71,7 +71,7 @@ jobs:
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/tools
         with:
           token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
@@ -84,7 +84,7 @@ jobs:
     runs-on: *runner
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/tools
         with:
           token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
@@ -124,7 +124,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/tools
         with:
           token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
