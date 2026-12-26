@@ -18,8 +18,7 @@ runs:
         folder=chrome-headless-shell-linux64
         chrome=/opt/chrome-headless-shell-$CHROME_VERSION/$folder/chrome-headless-shell
         if [ ! -x "$chrome" ]; then
-          cache=/arc-cache/lumilang
-          [ -w /arc-cache ] || cache=$RUNNER_TEMP/cache
+          cache=$RUNNER_TEMP/cache
           chrome=$cache/chrome-headless-shell-$CHROME_VERSION/$folder/chrome-headless-shell
         fi
         if [ ! -x "$chrome" ]; then

@@ -1,5 +1,5 @@
-# What every job that compiles the renderer needs: the fetched sources and the compiler cache on the runner node's own
-# disk (/arc-cache, absent on GitHub's runners), so a node fetches LVGL once and recompiles only what changed; gdb for the tests that read the renderer's memory.
+# What every job that compiles the renderer needs: a folder for the fetched sources and the compiler cache, and gdb for
+# the tests that read the renderer's memory.
 name: host
 description: the fetched sources' cache and ccache on the node's disk
 runs:
@@ -10,7 +10,6 @@ runs:
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)   # GitHub's runners run as a user with sudo, ours as root
         command -v ccache > /dev/null && command -v gdb > /dev/null || { $sudo apt-get update -qq && $sudo apt-get install -y -qq --no-install-recommends ccache gdb gperf > /dev/null; }
-        cache=/arc-cache/lumilang
-        [ -w /arc-cache ] || cache=$RUNNER_TEMP/cache
+        cache=$RUNNER_TEMP/cache
         mkdir -p "$cache/fetchdep" "$cache/ccache"
         { echo "FETCHDEP_CACHE=$cache/fetchdep"; echo "CCACHE_DIR=$cache/ccache"; echo "CC_LAUNCHER=ccache"; } >> "$GITHUB_ENV"

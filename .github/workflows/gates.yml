@@ -25,7 +25,7 @@ jobs:
   speed:
     name: speed and RAM against main
     outputs: {report: "${{ steps.compare.outputs.report }}"}
-    runs-on: &runner ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang"]') || 'ubuntu-latest' }}
+    runs-on: &runner ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
         run: echo "BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/tools
         with:
-          token: ${{ secrets.LUMILANG_READ_TOKEN }}
+          token: ${{ secrets.LUMILANG_READ_TOKEN || github.token }}
       - name: valgrind and the comparison's own test
         run: |
           sudo=$([ "$(id -u)" = 0 ] || echo sudo)
@@ -70,17 +70,21 @@ jobs:
   size:
     name: code and static RAM per chip against main
     outputs: {report: "${{ steps.compare.outputs.report }}"}
-    runs-on: ${{ (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (startsWith(github.event_name, 'pull_request') && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","lumilang-esp32","esp32"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 2}
+      - name: The checkout belongs to the runner
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Main
         if: github.event_name == 'pull_request'
         run: echo "BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/host
       - name: The content keys of head and main
         id: keys
+        shell: bash
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           echo "head=$(python3 tools/enginegate.py key --kind size)" >> "$GITHUB_OUTPUT"
@@ -105,6 +109,7 @@ jobs:
           key: enginegate-${{ steps.keys.outputs.head }}
       - name: Head against main and the caps
         id: compare
+        shell: bash
         run: python3 tools/enginegate.py compare --main "$RUNNER_TEMP/main/figures.json" --head "$RUNNER_TEMP/head/figures.json" ${BASE:+--base "$BASE"}
 
   report:
