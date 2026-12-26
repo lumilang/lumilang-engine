@@ -14,8 +14,12 @@
 <p align="center"><a href="https://lumilang.ai">lumilang.ai</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <strong>Engine</strong> · <a href="https://github.com/lumilang/lumilang-tools">Tools</a> · <a href="https://github.com/lumilang/lumilang-interfaces">Interfaces</a> · <a href="https://github.com/lumilang/lumilang-homeassistant">Home Assistant</a></p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/engine-examples.png" width="800" alt="Three screens the engine drew from example documents: a thermostat set to 21.5 degrees, an espresso machine brewing at 93 degrees, and a garden with its three beds.">
+  <a href="https://lumilang.ai/gallery/#thermostat"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/screens/thermostat.webp" width="32%" alt="A round thermostat: 19.0 degrees in the room, set to 22.5"></a>
+  <a href="https://lumilang.ai/gallery/#espresso"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/screens/espresso.webp" width="32%" alt="An espresso machine cut open, its boiler at 93 degrees"></a>
+  <a href="https://lumilang.ai/gallery/#printer"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/screens/printer.webp" width="32%" alt="A 3D printer with an orange planter half printed, 1:28 left"></a>
 </p>
+
+<p align="center">Tap a picture to try that screen in your browser.</p>
 
 > LumiLang is an early preview. The language and the engine may still change.
 
@@ -53,7 +57,7 @@ lumilang/render_harness/build/render_harness \
   --size 480x480 --out thermostat.png
 ```
 
-`thermostat.png` is the left screen in the picture above. `--state` gives the document its values, here the set
+`thermostat.png` shows a dial set to 21.5 degrees. `--state` gives the document its values, here the set
 temperature. Try `--size 240x240 --shape round`, or another directory under `lumilang/examples/`.
 
 ## Tests
