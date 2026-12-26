@@ -233,6 +233,35 @@ def test_variants(directory):
         fail(f"variants drew sizes {sizes} and states {states}")
 
 
+def test_covers(directory):
+    """A `# covers` line silences what its node hides inside itself, or what its layer hides, and nothing beside it; a line without a reason, or naming no node, raises."""
+    example = Path(directory, "covers")
+    example.mkdir(exist_ok=True)
+    doc, conf = example / "covers.lumi.json", example / "renders.conf"
+    classes = {"ink": INK, "slab": {"background-color": "#c04040"}, "faint": {"color": "#26323f", "font": "title"}}
+    tape = block("tape", None, "44mm", "30mm", [40, 30], children=[label("Mark", [50, 30]), label("Pale", [50, 90], "faint"), block("reading", "slab", "20mm", "6mm", [50, 30])])
+    page = document(classes, [tape, label("Beside", [90, 90]), block("stray", "slab", "20mm", "4mm", [90, 93])])
+    sheet = {**document(classes, [label("Under it", [50, 80])]), "layers": [{"id": "sheet", "anchor": "fill", "root": {"type": "box", "class": "slab", "width": "fill", "height": "fill"}}]}
+
+    def kinds_with(body, line):
+        doc.write_text(json.dumps(body))
+        conf.write_text(line)
+        return {finding["text"]: finding["kind"] for finding in labelcheck.check(doc, "480x480")}
+    for line, expect in (("", {"Mark": "covered", "Pale": "contrast", "Beside": "covered"}), ("# covers tape: a window\n", {"Pale": "contrast", "Beside": "covered"}),
+                         ("# covers reading: a window\n", {"Mark": "covered", "Pale": "contrast", "Beside": "covered"}),
+                         ("# covers stray: a window\n", {"Mark": "covered", "Pale": "contrast", "Beside": "covered"})):
+        if kinds_with(page, line) != expect:
+            fail(f"covers with {line!r}: {kinds_with(page, line)}, expected {expect}")
+    if kinds_with(sheet, "") != {"Under it": "covered"} or kinds_with(sheet, "# covers sheet: an open sheet\n"):
+        fail(f"a label under a layer: {kinds_with(sheet, '')} without a line, {kinds_with(sheet, '# covers sheet: an open sheet')} with it")
+    for line in ("# covers tape\n", "# covers nobody: a window\n"):
+        try:
+            kinds_with(page, line)
+            fail(f"{line!r} was accepted")
+        except SystemExit:
+            pass
+
+
 def test_no_check(directory):
     """A harness that accepts the flag and draws no label lines must raise, so a harness built without the check cannot pass as clean."""
     stub = Path(directory, "stub_harness")
@@ -255,7 +284,7 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         directory = options.keep or scratch
         Path(directory).mkdir(parents=True, exist_ok=True)
-        for test in (test_cases, test_ratios, test_near, test_floor, test_variants, test_no_check):
+        for test in (test_cases, test_ratios, test_near, test_floor, test_variants, test_covers, test_no_check):
             test(directory)
         test_rules()
         test_table()

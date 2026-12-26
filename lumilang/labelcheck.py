@@ -8,6 +8,9 @@
 `--variants` draws each document at every size its renders.conf names (480x480 when it names none), with each of its state files (the German
 ones aside) and in lumen-dark and lumen-light, and reports a label under `--floor` (default 3.0:1) or covered in any of them.
 
+A line `# covers NODE: REASON` in a renders.conf names an overlap the design wants: a label inside NODE that only nodes inside NODE hide (a
+tape under its reading), or a label of the page that only the open layer NODE hides (a sheet). Every other label, covered or faint, stays a finding.
+
 One line a finding: `covered` (5 % or more of the ink hidden, with the nodes drawn after it that meet the lost pixels) or `contrast` (the tenth-worst
 pixel under the glyphs below 3.0:1, WCAG's ratio); `near` adds normal-size text between 3.0 and 4.5. Exit 1 when any covered or contrast finding
 stands. Draws with the harness `python3 lumilang/render_harness/build.py --label-check` builds; a harness without the check is an error, never "no findings".
@@ -65,11 +68,11 @@ def match_row(label, rows):
     return best
 
 
-def covering_nodes(own, label, rows, limit=3):
-    """The nodes drawn after row `own` (its own subtree aside) whose boxes meet the pixels the text lost, the largest meeting first."""
+def covering_rows(own, label, rows):
+    """(-pixels met, row index) of the nodes drawn after row `own` (its own subtree aside) whose boxes meet the pixels the text lost, the largest first."""
     left, top, right, bottom = label["covered_box"]
     found = []
-    for row in rows[own + 1:]:
+    for index, row in enumerate(rows[own + 1:], own + 1):
         walker = row.get("parent")
         while walker not in (None, own):
             walker = rows[walker].get("parent")
@@ -77,12 +80,36 @@ def covering_nodes(own, label, rows, limit=3):
             continue
         meet = max(0, min(row["x"] + row["w"] - 1, right) - max(row["x"], left) + 1) * max(0, min(row["y"] + row["h"] - 1, bottom) - max(row["y"], top) + 1)
         if meet:
-            found.append((-meet, row.get("name") or row.get("type"), row.get("type")))
-    return [f"{name} ({kind})" for _, name, kind in sorted(found)[:limit]]
+            found.append((-meet, index))
+    return sorted(found)
 
 
-def findings(labels, rows, near=False, floor=FLOOR):
-    """One dict a finding: kind, the node's name, its text and box, and what to say about it."""
+def covering_nodes(own, label, rows, limit=3):
+    nodes = sorted((meet, rows[index].get("name") or rows[index].get("type"), rows[index].get("type")) for meet, index in covering_rows(own, label, rows))
+    return [f"{name} ({kind})" for _, name, kind in nodes[:limit]]
+
+
+def inside(index, name, rows):
+    """Whether row `index` is the node `name` or in its subtree."""
+    while index is not None:
+        if rows[index].get("name") == name:
+            return True
+        index = rows[index].get("parent")
+    return False
+
+
+def wanted_cover(own, label, rows, covers, layers):
+    """Whether a `# covers` line speaks for this overlap. A layer is in no dump row, so a page label nothing on its page meets lies under one."""
+    if own is None:
+        return False
+    hiding = [index for _, index in covering_rows(own, label, rows)]
+    if not hiding:
+        return any(name in layers for name in covers)
+    return any(all(inside(index, name, rows) for index in (own, *hiding)) for name in covers)
+
+
+def findings(labels, rows, near=False, floor=FLOOR, covers=(), layers=()):
+    """One dict a finding: kind, the node's name, its text and box, and what to say about it; `covers` and `layers` as wanted_cover() reads them."""
     found = []
     for label in merge_twins(labels):
         if not label["px"]:
@@ -91,6 +118,8 @@ def findings(labels, rows, near=False, floor=FLOOR):
         row = rows[own] if own is not None else {}
         entry = {"id": row.get("name") or "", "text": label["text"], "box": label["box"], "ratio": label["p10"], "worst": label["worst"], "fg": label["fg"]}
         if label["ink"] >= MIN_INK and label["covered"] * 100 >= COVER_PERCENT * label["ink"]:
+            if wanted_cover(own, label, rows, covers, layers):
+                continue
             by = covering_nodes(own, label, rows) if own is not None else []
             found.append(dict(entry, kind="covered", hidden_percent=round(100 * label["covered"] / label["ink"]), by=by))
         elif label["p10"] < floor:
@@ -101,6 +130,34 @@ def findings(labels, rows, near=False, floor=FLOOR):
 
 
 THEMES = ("lumen-dark", "lumen-light")
+
+
+def declared_covers(document):
+    """({node: reason} of the `# covers NODE: REASON` lines in the document's renders.conf, the ids of its layers); a line with no reason or a node the
+    document does not have raises, so none outlives its overlap."""
+    document = Path(document)
+    conf, covers = document.with_name("renders.conf"), {}
+    for line in conf.read_text().splitlines() if conf.is_file() else []:
+        if line.split()[:2] != ["#", "covers"]:
+            continue
+        found = re.fullmatch(r"#\s+covers\s+(\S+):\s+(\S.*)", line)
+        if not found:
+            raise SystemExit(f"{conf}: {line!r} is not `# covers NODE: REASON`")
+        covers[found[1]] = found[2]
+    if not covers:
+        return covers, ()
+    tree = json.loads(document.read_text())
+    for name in covers:
+        # an instance's node is scoped: `f.spd_tape` is the node `spd_tape` of the instance `f`
+        if not all(has_node(tree, part) for part in name.split(".")):
+            raise SystemExit(f"{conf}: `# covers {name}` names no node of {document.name}")
+    return covers, tuple(layer["id"] for layer in tree.get("layers", []) if layer.get("id"))
+
+
+def has_node(value, name):
+    if isinstance(value, dict):
+        return value.get("id") == name or any(has_node(item, name) for item in value.values())
+    return isinstance(value, list) and any(has_node(item, name) for item in value)
 
 
 def variants(document):
@@ -141,7 +198,7 @@ def measure(document, size="480x480", harness=HARNESS, state=None, theme=None):
 
 
 def check(document, size="480x480", harness=HARNESS, near=False, state=None, theme=None, floor=FLOOR):
-    return findings(*measure(document, size, harness, state, theme), near, floor)
+    return findings(*measure(document, size, harness, state, theme), near, floor, *declared_covers(document))
 
 
 def describe(finding):
