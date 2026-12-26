@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @req UI-57 @req UI-27
+# @req UI-57 @req UI-27 @req UI-68
 """A finger's path through a drag: down, moves, up, as pixels, through the pointer a board's touch driver feeds.
 
     python3 lumilang/test_drag_path.py
@@ -39,8 +39,8 @@ def near(got, want, tolerance=1.0):
     return want if got is not None and abs(got - want) <= tolerance else got
 
 
-def drag(document, steps, state=None, tick=1200):
-    return hostscenario.render(document, state=state or {"grip": 0}, args=(*steps, "--tick", tick))
+def drag(document, steps, state=None, tick=1200, size="320x240"):
+    return hostscenario.render(document, state=state or {"grip": 0}, size=size, args=(*steps, "--tick", tick))
 
 
 def ended(frame):
@@ -49,8 +49,8 @@ def ended(frame):
     return reports[-1][1] if reports else None
 
 
-def settled(document):
-    return hostscenario.render(document, state={"grip": 0}, args=("--tick", 300)).node("grip")
+def settled(document, size="320x240"):
+    return hostscenario.render(document, state={"grip": 0}, size=size, args=("--tick", 300)).node("grip")
 
 
 def linear(check):
@@ -102,8 +102,98 @@ def releases(check, along):
     check("start: press writes from the moment the finger lands", landed.node("shown")["text"][:2], "69")
 
 
+def straight(box, start, millimetres, waver=0, count=11):
+    """A straight stroke of `millimetres` up (negative: down) from `start` on a 12 mm or wider knob, `waver` px to each side in turn."""
+    pixels = millimetres * PIXELS_PER_MM
+    return [(start[0] + (waver if index % 2 else 0), round(start[1] - pixels * index / (count - 1))) for index in range(count)]
+
+
+ROOMY = "480x480"   # a 20 mm stroke up and down from a knob in the middle
+PIXELS_PER_MM = 150 / 25.4   # hostscenario draws at 150 dpi
+
+
+def knob_page(side, drag_part=None, **drag_keys):
+    document = drag_document({"angle": part(**(drag_part or {})), **drag_keys}, side)
+    document["root"]["children"].insert(0, {"type": "box", "id": "room", "height": "24mm", "width": "fill"})
+    return document
+
+
+def knobs(check):
+    """A knob is dragged up and down, the same from every start point and on every size, and never steps back. @req UI-68"""
+    for side in ("12mm", "24mm"):
+        page = knob_page(side)
+        box = settled(page, ROOMY)
+        reach = box["w"] * 2 // 5
+        starts = {"the centre": (0, 0), "the left": (-reach, 0), "the right": (reach, 0), "the top": (0, -reach), "the bottom": (0, reach)}
+        for name, (across, down) in starts.items():
+            for way, value, want in ((1, 20, 70), (-1, 80, 30)):
+                start = (box["cx"] + across, box["cy"] + down)
+                for waver in (0, 3):
+                    drawn = drag(page, path(*straight(box, start, 20 * way, waver), every=300), {"grip": value}, tick=5000, size=ROOMY)
+                    live = [value] + [event[1] for event in drawn.events]
+                    steps = [(after - before) * way for before, after in zip(live, live[1:])]
+                    check(f"20 mm {'up' if way > 0 else 'down'} from {name} of a {side} knob, {waver} px of waver, moves half its range",
+                          near(ended(drawn), want, 1.0), want)
+                    check("and no step of it runs back", (len(steps) > 6, min(steps, default=-1) >= 0), (True, True))
+
+    page = knob_page("12mm")
+    box = settled(page, ROOMY)
+    centre = (box["cx"], box["cy"])
+    check("a press on a knob moves and reports nothing", drag(page, path(centre, centre), {"grip": 40}, size=ROOMY).events, [])
+    rim = (box["cx"] + box["w"] * 2 // 5, box["cy"])
+    check("nor does a press beside its centre", drag(page, path(rim, rim), {"grip": 40}, size=ROOMY).events, [])
+    for keys, drag_keys, want, note in (({"travel": "20mm"}, {}, 100, "`travel` states a knob's whole range in finger height"),
+                                        ({"direction": "counter-clockwise"}, {}, 50, "up raises a knob whatever its direction"),
+                                        ({"min-angle": 135, "max-angle": 45}, {"mode": "relative"}, 50, "a mode and angles change nothing"),
+                                        ({}, {"zone": {"ring": {"inner": "3mm"}}}, 50, "nor does a dead zone, from the centre")):
+        turned = drag(knob_page("12mm", keys, **drag_keys), path(*straight(box, centre, 20)), {"grip": 0}, tick=3000, size=ROOMY)
+        check(note, near(ended(turned), want, 1.0), want)
+    for still in ({"slop": 0}, {"start": "press"}, {"slop": 0, "start": "press"}):
+        pressed = drag(knob_page("12mm", {"step": 5}, **still), path(centre, centre, centre), {"grip": 42}, size=ROOMY)
+        check(f"nor does a press with {still}", (pressed.events, pressed.node("shown")["text"]), ([], "42"))
+    for across, down in ((1, 0), (2, -1), (0, -1)):
+        first = path(centre, (centre[0] + across, centre[1] + down), *straight(box, (centre[0] + across, centre[1]), 20)[1:])
+        started = drag(knob_page("12mm", slop=0), first, {"grip": 40}, tick=3000, size=ROOMY)
+        check(f"a knob with slop 0 takes a first move of {across}, {down} px and the whole stroke after it", near(ended(started), 90, 1.0), 90)
+    tapped = knob_page("12mm", slop=0)
+    tapped["root"]["children"][-1]["children"] = [{"type": "box", "id": "cap", "width": "fill", "height": "fill", "on": {"tap": "tapped"}}]
+    aside = path(centre, (centre[0] + 20, centre[1]), (centre[0] + 60, centre[1] - 60), (centre[0] + 60, centre[1] - 100))
+    check("one with a tap on it still gives a sideways stroke away",
+          [event for event in drag(tapped, aside, {"grip": 40}, size=ROOMY).events if event[0].startswith("grip")], [])
+    turned = drag(knob_page("12mm", {"travel": 0}), path(*straight(box, centre, 20)), {"grip": 0}, tick=3000, size=ROOMY)
+    check("a travel of nothing is the default one", near(ended(turned), 50, 1.0), 50)
+    wrapped = drag(knob_page("12mm", {"cyclic": True}), path(*straight(box, centre, 20)), {"grip": 80}, tick=3000, size=ROOMY)
+    check("a cyclic knob goes on past its end", near(ended(wrapped), 30, 1.0), 30)
+    snapping = drag(knob_page("12mm", {"step": 50, "ease": {"duration": 1000}}), path(*straight(box, centre, 8), every=50), {"grip": 0}, tick=1100, size=ROOMY)
+    check("a knob's release eases to its step", (ended(snapping), 0 < float(snapping.node("shown")["text"]) < 20), (0.0, True))
+
+    for scroll, children, across, down, moves in (("x", "row", -1, 0, True), ("y", "col", 0, -1, False)):
+        scroller = knob_page("12mm")
+        scroller["root"].update(type=children, scroll=scroll)
+        scroller["root"]["children"].append({"type": "box", "id": "tail", "height": "120mm", "width": "120mm"})
+        grip = drag(scroller, (), {"grip": 40}, size=ROOMY).node("grip")
+        stroke = [(grip["cx"] + across * travel, grip["cy"] + down * travel) for travel in (0, 15, 30, 60, 60)]
+        moved = drag(scroller, path(*stroke), {"grip": 40}, size=ROOMY)
+        check(f"a stroke along {scroll} from a knob {'scrolls the page and moves nothing' if moves else 'moves the knob and never the page'}",
+              ((moved.node("grip")["cx"], moved.node("grip")["cy"]) != (grip["cx"], grip["cy"]), bool(moved.events)), (moves, not moves))
+    sideways = path(centre, (centre[0] + 20, centre[1]), (centre[0] + 60, centre[1] - 60), (centre[0] + 60, centre[1] - 100))
+    check("a first movement to the side gives a knob's press away", drag(page, sideways, {"grip": 40}, size=ROOMY).events, [])
+
+    arc_knob = {"lumilang": 1, "id": "arc_knob", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "4mm", "children": [
+        {"type": "arc", "id": "grip", "width": "30mm", "height": "30mm", "bind": {"$": "grip", "min": 0, "max": 100, "gesture": "vertical"}},
+        {"type": "label", "id": "shown", "text": "{grip}"}]}}
+    face = settled(arc_knob, ROOMY)
+    del arc_knob["root"]["children"][0]["bind"]["gesture"]
+    rim = (face["cx"] - face["w"] * 2 // 5, face["cy"])
+    circled = drag(arc_knob, path(rim, (rim[0], rim[1] - 20), (face["cx"], face["cy"] - face["h"] * 2 // 5)), {"grip": 70}, tick=3000, size=ROOMY)
+    check("and one that says nothing is set to where the finger is on it", near(float(circled.node("shown")["text"]), 50, 2.0), 50)
+    arc_knob["root"]["children"][0]["bind"]["gesture"] = "vertical"
+    turned = drag(arc_knob, path(*straight(face, (face["cx"] + face["w"] * 2 // 5, face["cy"] + 40), 20)), {"grip": 20}, tick=3000, size=ROOMY)
+    check("an arc bound with gesture vertical is a knob", near(float(turned.node("shown")["text"]), 70, 1.0), 70)
+
+
 def polar(check):
-    dial = drag_document({"angle": part()})
+    dial = drag_document({"angle": part(gesture="circle")})
     ring = settled(dial)
     radius = ring["w"] * 3 // 4 // 2
 
@@ -116,6 +206,15 @@ def polar(check):
         turned = drag(dial, path(round_at(degrees - 30), round_at(degrees - 15), round_at(degrees)))
         want = ((degrees - 90) % 360) / 3.6
         check(f"an angle part reads the finger {degrees} degrees round", near(ended(turned), want, 1.5), want)
+    # Straight up at one and a half radii: the value is the finger's angle there, and its height adds nothing.
+    aside = ring["cx"] + ring["w"] * 3 // 4
+    outside = drag(dial, path(round_at(90), (aside, ring["cy"]), (aside, ring["cy"] + ring["w"] * 3 // 4)))
+    check("a circled drag reads the angle alone outside its ring too", near(ended(outside), 12.5, 1.0), 12.5)
+    wheel = drag_document({"angle": part(), "radius": {"set": "far", "min": 0, "max": 100}})
+    turned = drag(wheel, path(round_at(150), round_at(165), round_at(180)))
+    check("an angle beside a radius circles", near([value for verb, value in turned.events if verb == "grip.end"][0], 25, 1.5), 25)
+    spread = drag(drag_document({"mode": "relative", "radius": part(travel="10mm")}), path((ring["cx"] + 30, ring["cy"]), (ring["cx"] + 45, ring["cy"]), (ring["cx"] + 60, ring["cy"])))
+    check("a relative radius part moves by its travel", near(ended(spread), 50.8, 2.0), 50.8)
     out = drag(drag_document({"radius": part()}), path((ring["cx"], ring["cy"] - 3), (ring["cx"] + radius // 2, ring["cy"]), (ring["cx"] + radius, ring["cy"])))
     check("a radius part grows with the distance from the centre", 0 < (ended(out) or 0) <= 100, True)
 
@@ -163,6 +262,7 @@ def main():
     scenarios = hostscenario.Scenarios()
     along = linear(scenarios.check)
     releases(scenarios.check, along)
+    knobs(scenarios.check)
     polar(scenarios.check)
     zones(scenarios.check)
     scenarios.finish()

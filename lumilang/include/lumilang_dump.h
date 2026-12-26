@@ -38,7 +38,7 @@ extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 
 /* One record as a dump row. `parent` counts the record rows from 0, -1 the plane that draws them; `depth` is its depth
  * under that plane, from 1 (0: the plane's own row); `grounded`: a record over it paints `ground`. */
-/* One value a finger sets: x, y, angle or radius (0 to 3, as the drag's parts are numbered), its range and step (0
+/* One value a finger sets: x, y, angle or radius (0 to 3, as the drag's parts are numbered; a knob, an angle part that does not circle, is a relative reversed y), its range and step (0
  * continuous), and an angle part's track in degrees clockwise from three o'clock. */
 typedef struct {
     unsigned char kind;

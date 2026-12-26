@@ -15,8 +15,8 @@ boiler with its heating coil, the piston in the group, the cup. Everything is to
   `shot` 2 lets the crema settle to a fifth in two seconds. The cup's sides are one expression, so every layer fits it.
 - **Facts in the things themselves.** Beans in the jar, water at a cup's mark, lime on the coil as descaling comes
   nearer, a coil that glows while it heats, a needle in the green at 9 bar.
-- **A clock you set by its hand.** Turn the dial and the red hand goes with the finger, five minutes a step; tap the time
-  to switch it off or on.
+- **A clock you set by its dial.** Drag the dial up and the red hand runs on, down and it runs back, five minutes a step;
+  tap the time to switch it off or on.
 
 ## What the server answers
 

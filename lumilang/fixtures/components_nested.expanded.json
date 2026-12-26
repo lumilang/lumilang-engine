@@ -22,9 +22,7 @@
               "angle": {
                 "set": "a.gain.v",
                 "min": 0,
-                "max": 60,
-                "min-angle": 135,
-                "max-angle": 45
+                "max": 60
               }
             },
             "on": {
@@ -62,9 +60,7 @@
               "angle": {
                 "set": "a.pan.v",
                 "min": 0,
-                "max": 100,
-                "min-angle": 135,
-                "max-angle": 45
+                "max": 100
               }
             },
             "on": {
@@ -120,9 +116,7 @@
               "angle": {
                 "set": "b.gain.v",
                 "min": 0,
-                "max": 60,
-                "min-angle": 135,
-                "max-angle": 45
+                "max": 60
               }
             },
             "on": {
@@ -160,9 +154,7 @@
               "angle": {
                 "set": "b.pan.v",
                 "min": 0,
-                "max": 100,
-                "min-angle": 135,
-                "max-angle": 45
+                "max": 100
               }
             },
             "on": {

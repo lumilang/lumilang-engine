@@ -3,9 +3,9 @@
 
 The machine stands in a cut of earth, drawn from the side. Three joint angles in state (`boom_deg`, `arm_deg`,
 `bucket_deg`) pose the boom, the arm and the bucket: each part is one drawing in its own box, placed by `at` and
-turned by `rotate`, both expressions of the eased angles in the scene's `binding`. A finger turns a part about its
-pin; the reach and the depth of the bucket's teeth are measured on the drawing, and the load in the bucket is held
-against the rated load at that reach, which falls as the arm goes out.
+turned by `rotate`, both expressions of the eased angles in the scene's `binding`. A finger drags a part up and down
+to turn it about its pin; the reach and the depth of the bucket's teeth are measured on the drawing, and the load in
+the bucket is held against the rated load at that reach, which falls as the arm goes out.
 """
 import math
 import sys
@@ -359,18 +359,18 @@ def equipment(scene):
 
 # ---- touch -----------------------------------------------------------------------------------------------------
 GRIP_MM = 8
-DRAGS = [   # key, frame of the part, where on the part the grip rides (u, v), direction, verb
-    ("boom_deg", "boom", (3.3, 0.52), "counter-clockwise", "boom.set"),
-    ("arm_deg", "arm", (1.55, 0.05), "counter-clockwise", "arm.set"),
-    ("bucket_deg", "bucket", (0.62, 0.3), "clockwise", "bucket.set"),
+DRAGS = [   # key, frame of the part, where on the part the grip rides (u, v), verb
+    ("boom_deg", "boom", (3.3, 0.52), "boom.set"),
+    ("arm_deg", "arm", (1.55, 0.05), "arm.set"),
+    ("bucket_deg", "bucket", (0.62, 0.3), "bucket.set"),
 ]
 def drags(scene):
-    """Each part turns under the finger about its own pin: a box far wider than the panel, centred on the pin, whose
-    relative angle drag reads the finger's turn about it, one degree for one degree. Its own hit is a corner off the
-    glass; the grip riding the part takes the press."""
+    """Each part is a knob: a finger on its grip drags it up to raise its angle and down to lower it. Its drag node is a
+    box far wider than the panel, centred on the part's pin, whose own hit is a corner off the glass; the grip riding the
+    part takes the press."""
     size = 300   # % of the scene's width; the same px tall
     out = []
-    for n, (key, frame, (u, v), direction, verb) in enumerate(DRAGS):
+    for n, (key, frame, (u, v), verb) in enumerate(DRAGS):
         low, high = RANGES[key]
         x, y = pin(frame, STATE)
         centre = scene.at(*FOOT) if frame == "boom" else {"x": place(scene, x, y)[0], "y": place(scene, x, y)[1]}
@@ -383,9 +383,7 @@ def drags(scene):
         out.append({
             "type": "box", "id": "turn_" + frame, "width": f"{{{size}%}}", "height": f"{{{f(box_h / scene.height * 100)}%}}",
             "at": centre, "hit": {"shape": "poly", "points": [[0, 0], [4, 0], [0, 4]]},
-            "drag": {"mode": "relative", "slop": "1.5mm", "min-radius": 0.5,
-                     "angle": {"set": key, "min": low, "max": high, "step": 1, "direction": direction,
-                               "min-angle": 0, "max-angle": high - low}},
+            "drag": {"slop": "1.5mm", "angle": {"set": key, "min": low, "max": high, "step": 1}},
             "on": {"drag-end": verb},
             "children": [{"type": "box", "id": "grip_" + frame, "class": "grip", "width": f"{GRIP_MM}mm", "height": f"{GRIP_MM}mm",
                           "at": {"x": grip_x, "y": grip_y}, "on": {"tap": {"set": {"part": n + 1}}}}],
@@ -396,7 +394,7 @@ def drags(scene):
 def grip_marks(scene):
     """Where a finger takes each part: a ring on its steel that turns with it."""
     return [{"type": "box", "class": ["grip_ring", f"{{part == {n + 1} ? 'grip_on' : ''}}"], "at": at_point(scene, frame, u, v),
-             "width": "6mm", "height": "6mm"} for n, (_, frame, (u, v), _, _) in enumerate(DRAGS)]
+             "width": "6mm", "height": "6mm"} for n, (_, frame, (u, v), _) in enumerate(DRAGS)]
 
 
 # ---- the readings beside the scene -------------------------------------------------------------------------------
@@ -462,14 +460,13 @@ def load_block(lang, square):
 
 
 def slew_dial(lang, mm, under=False):
-    """The machine from above: the tracks stay, the upper structure turns by `slew_deg`; a turn of the finger slews."""
+    """The machine from above: the tracks stay, the upper structure turns by `slew_deg`; a knob, dragged up and down, slews it."""
     w = TEXT[lang]
     turn = {"$": "slew_deg", "ease": POSE_EASE}
     upper = [("body", [[35, 50], [65, 50], [65, 76], [35, 76]]), ("weight", [[36, 74], [64, 74], [62, 80], [38, 80]]),
              ("body", [[46, 52], [54, 52], [53, 12], [47, 12]]), ("glass", [[36, 51], [44, 51], [44, 61], [36, 61]])]
     dial = {"type": "box", "id": "slew", "width": f"{mm}mm", "height": f"{mm}mm",
-            "drag": {"mode": "relative", "slop": "1.5mm", "angle": {"set": "slew_deg", "min": -180, "max": 180, "step": 1, "cyclic": True,
-                                                                   "min-angle": 0, "max-angle": 360}, "zone": {"pad": "1.5mm"}},
+            "drag": {"slop": "1.5mm", "angle": {"set": "slew_deg", "min": -180, "max": 180, "step": 1, "cyclic": True}, "zone": {"pad": "1.5mm"}},
             "on": {"drag-end": "slew.set"},
             "children": [{"type": "shapes", "width": "100%", "height": "100%", "children": [
                 {"type": "box", "class": "dial", "width": "100%", "height": "100%"},
@@ -479,7 +476,7 @@ def slew_dial(lang, mm, under=False):
                 {"type": "box", "class": "track_top", "width": "13%", "height": "62%", "at": [69, 50]},
                 *({"type": "polygon", "class": look, "width": "100%", "height": "100%", "rotate": turn, "points": points}
                   for look, points in upper),
-                # a ring at the boom's end, as on the arm's grips: here a finger turns it
+                # a ring at the boom's end, as on the arm's grips: here a finger takes it
                 {"type": "line", "class": "dial_ring", "width": "100%", "height": "100%", "rotate": turn, "points": [[59.0, 17.0], [57.79, 21.5], [54.5, 24.79], [50.0, 26.0], [45.5, 24.79], [42.21, 21.5], [41.0, 17.0], [42.21, 12.5], [45.5, 9.21], [50.0, 8.0], [54.5, 9.21], [57.79, 12.5], [59.0, 17.0]]}]}]}
     words = [{"type": "row", "gap": "1mm", "align": "end", "children": [
                 {"type": "label", "class": "mid", "text": "{abs(round(slew_deg))}", "reserve": "188"},

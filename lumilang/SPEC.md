@@ -655,7 +655,7 @@ concentric is the only placement that means anything:
 An arc is *not* a container: no cross-axis stretch, no scroll, and `each`
 stays a container's.
 
-The device draws an arc itself, one widget however it is styled: each stroke is a ring sector with round ends, and a finger on the ring turns it as a `drag` angle part does.
+The device draws an arc itself, one widget however it is styled: each stroke is a ring sector with round ends, and a finger on the ring turns it as a `drag` angle part with `gesture: circle` does.
 
 ### A scale is a group of repeats written from its parameters
 
@@ -1601,20 +1601,21 @@ bindings of that key:
 
 | key | on | meaning |
 |---|---|---|
-| `x`, `y` / `angle`, `radius` | `drag` | the parts: one or both of a pair, never both pairs. Linear parts read the travel across the content box; polar ones the angle round its centre and the distance from it, in the Coordinates' units |
+| `x`, `y` / `angle`, `radius` | `drag` | the parts: one or both of a pair, never both pairs. Linear parts read the travel across the content box; polar ones the angle round its centre and the distance from it, in the Coordinates' units. An `angle` alone is a knob, moved by the finger's height unless its `gesture` is `circle` |
+| `gesture` | `angle` | how a finger moves the value from press to release: `vertical`, a knob dragged up to raise and down to lower, or `circle`, an arc slider whose point follows the finger round the arc (below) |
 | `set` | part | the state key it writes, the same local state the `set` action writes |
 | `min`, `max`, `step` | part | the value range; `step` snaps on release, the live value is continuous |
 | `direction` | part | where the value grows: `to-right`/`to-left`, `to-bottom`/`to-top`, `clockwise`/`counter-clockwise`, `outward`/`inward`; the first is the default |
-| `min-angle`, `max-angle` | `angle` | the gesture range, travelled clockwise; omitted, a full turn. A finger that goes on into the gap stays at the end |
+| `min-angle`, `max-angle` | `angle` | `circle` only: the gesture range, travelled clockwise; omitted, a full turn. A finger that goes on into the gap stays at the end |
 | `cyclic` | part | the value runs from max back to min instead of stopping |
 | `ease` | part | the release snap sweeps with it; never during the drag |
-| `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, an `angle` part's 270 degrees unless `min-angle`/`max-angle` state its own) |
-| `travel` | `x`, `y` | a length, `relative` only: the finger distance that moves the value from min to max, whatever the node's size; the finger keeps the drag past the node's edge |
+| `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, a circled `angle` part's 270 degrees unless `min-angle`/`max-angle` state its own). A knob always moves by the travel and reads no `mode` |
+| `travel` | `x`, `y`, `radius`, a knob's `angle` | a length above 0, not an expression, `relative` only but on a knob: the finger distance that moves the value from min to max, whatever the node's size; the finger keeps the drag past the node's edge |
 | `slop` | `drag` | a length: until the finger has travelled this far no value moves, and a release is a tap; past it a relative part counts the whole travel from the press. A drag with one linear part whose first travel runs along the other axis gives the press to the parent scroll |
 | `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves; the same as a tappable node's `zone.pad` (§7) |
 | `zone.ring.inner`, `.outer` | `drag` | lengths, polar only: the centre dead zone's radius and the ring's outer edge. Inside `inner` the value holds, and leaving it re-anchors the angle - a relative part moves only by the turn after it, an absolute one reads the finger afresh |
 | `min-radius`, `max-radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
-| `start` | `drag` | `slop` or `press`: when the parts start writing (below) |
+| `start` | `drag` | `slop` or `press`: when the parts start writing (below); a knob moves once the finger has passed the slop, whatever it says, and with `slop: 0` at its first move, to any side |
 | `pressed` | `drag` | a state key that is 1 while the finger is down; with no parts, the drag is this flag alone |
 | `release` | `drag` | `keep`, `restore`, `clear`, `spring` or `fling`: what the parts' keys do once the finger lifts (below) |
 | `rest` | part | `spring` only: the value the part springs back to; default the one it had before the press |
@@ -1626,13 +1627,14 @@ and 0 turns a length off:
 
 | key | default |
 |---|---|
+| `gesture` | `vertical` on an `angle` part, `circle` on an arc's `bind` (§6 Bind) and on an `angle` beside a `radius` |
 | `mode` | `absolute` |
 | `slop` | `2mm` |
-| axis handoff | on for a drag with one linear part; off for `x`+`y` and polar |
+| axis handoff | on for a drag with one linear part and for a knob, as for a `y` part; off for `x`+`y` and polar |
 | `zone.pad` | enough to make the box's shorter side 6 mm (`TOUCH.md`), else 0 |
 | `zone.ring.inner` | max(`3mm`, 25% of the outer radius) |
 | `zone.ring.outer` | the box's edge |
-| `travel` | the node's own length |
+| `travel` | the node's own length; a knob's is `40mm` on every size |
 | `start` | `slop` |
 | `release` | `keep` |
 
@@ -1659,7 +1661,7 @@ while the finger moves it. A reflective or 1-bit panel computes the value
 and writes it once, on release. A press released below the slop is a tap. On a
 tappable node inside or over the drag it fires that node and moves nothing; on an
 absolute `x`/`y` drag it sets the value where it landed and `on.drag-end`
-reports it; on an angle, radius or relative drag nothing moves or is
+reports it; on a knob, an angle, radius or relative drag nothing moves or is
 reported. Past the slop the drag keeps the press to the lift, a later
 travel across its axis included, and no tap under it fires (`TOUCH.md` §23). A drag inside a drag, a list,
 a repeat or a layer is refused; so are `on.tap` and `on.change` beside
@@ -1757,18 +1759,31 @@ before lifting stays where it lifted. `on.drag-end` reports
 where it lands, once; a touch stops it where it stands, snapped, and reports
 that. A panel that draws no motion springs and lands at once. @req UI-91
 
-An `angle` part is turned by the finger's angle and, once the finger leaves the
-knob, by its height: each move changes the value by `w` times the angular
-change plus `1 - w` times the height's, an increment on the value, so a change
-of `w` moves nothing. `w` is 1 while the finger is inside the knob (its shorter
-side's half is one radius) and falls smoothly to 0 at 2 radii. The finger's
-height for the whole range is the rim's arc length over the gesture range, or
-less where the display has less room above and below the knob, so a full sweep
-always fits. Up raises the value whatever `direction` says. From 1.25 radii out
-beside the knob the height wins, so up never lowers it; between 1 and 1.25 a
-finger rising on the side that turns the knob down still turns it that way. The
-knob keeps the touch wherever the finger goes, in `absolute` and `relative`
-alike.
+**Knobs and arc sliders.** An `angle` part is one of two controls, and a stroke
+keeps its one gesture from press to release:
+
+```json
+{ "type": "box", "id": "gain", "width": "12mm", "height": "12mm",
+  "drag": { "angle": { "set": "gain", "min": 0, "max": 60 } }, "on": { "drag-end": "gain.set" } }
+{ "type": "box", "id": "sp", "width": "40mm", "height": "40mm",
+  "drag": { "angle": { "set": "sp", "min": 16, "max": 30, "gesture": "circle", "min-angle": 135, "max-angle": 45 } },
+  "on": { "drag-end": "sp.set" } }
+```
+
+- A **knob** (`vertical`, the default) is dragged up to raise its value and down
+  to lower it, whatever `direction` says, from anywhere on it and on past its
+  edge. A press moves nothing: the value moves by the finger's height, `travel`
+  (40 mm) for the whole range on a knob of any size. It is a relative `y` part in
+  every other way: a first movement mostly to the side gives the press to the
+  scroll. It reads no `mode`, `min-angle`, `max-angle`, ring or dead zone.
+- An **arc slider** (`circle`) has a point on its arc, and the point follows the
+  finger's angle round the centre. The finger's height never counts, however far
+  from the ring it goes. A hand-built arc slider says `circle`; an `arc` with
+  `bind` or `on.change` circles by itself, and a `bind` that says `vertical` makes
+  it a knob.
+
+An `angle` beside a `radius` part always circles; lumilangcheck refuses
+`vertical` there, and `travel` on a circled part. @req UI-68
 
 ### Repeat
 
@@ -1894,7 +1909,7 @@ A `slider` or `arc` takes `bind` in place of `value`: it shows one key and a fin
 ```
 
 `bind` is a one-part drag with no `drag` object: `x` on a slider at least as wide as tall, else `y` running upwards,
-and `angle` over an arc's track, all as Drag says for the press, the slop, a tap, the release and a server value. So a
+and `angle` over an arc's track, circled unless its `gesture` is `vertical` (then a knob, its `travel` a knob's), all as Drag says for the press, the slop, a tap, the release and a server value. So a
 finger writes the key each move, every node reading the key follows in that frame, a fractional `step` works, a release
 lands on the step, and a press anywhere on a slider's track counts. `bind` reaches nothing outside the panel: nothing is
 reported, and `on.tap` or `on.change` beside it is refused. A key edit (§12) writes the key on the commit, on the step.

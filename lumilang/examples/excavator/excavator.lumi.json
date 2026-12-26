@@ -685,18 +685,8 @@
             "at": [32, 47.28],
             "hit": { "shape": "poly", "points": [[0, 0], [4, 0], [0, 4]] },
             "drag": {
-              "mode": "relative",
               "slop": "1.5mm",
-              "min-radius": 0.5,
-              "angle": {
-                "set": "boom_deg",
-                "min": -30,
-                "max": 50,
-                "step": 1,
-                "direction": "counter-clockwise",
-                "min-angle": 0,
-                "max-angle": 80
-              }
+              "angle": { "set": "boom_deg", "min": -30, "max": 50, "step": 1 }
             },
             "on": { "drag-end": "boom.set" },
             "children": [
@@ -722,18 +712,8 @@
             "at": { "x": "{24+8*(1+5*cos(boom_deg))}", "y": "{61.79-9.07*(1.6+5*sin(boom_deg))}" },
             "hit": { "shape": "poly", "points": [[0, 0], [4, 0], [0, 4]] },
             "drag": {
-              "mode": "relative",
               "slop": "1.5mm",
-              "min-radius": 0.5,
-              "angle": {
-                "set": "arm_deg",
-                "min": 35,
-                "max": 160,
-                "step": 1,
-                "direction": "counter-clockwise",
-                "min-angle": 0,
-                "max-angle": 125
-              }
+              "angle": { "set": "arm_deg", "min": 35, "max": 160, "step": 1 }
             },
             "on": { "drag-end": "arm.set" },
             "children": [
@@ -762,18 +742,8 @@
             },
             "hit": { "shape": "poly", "points": [[0, 0], [4, 0], [0, 4]] },
             "drag": {
-              "mode": "relative",
               "slop": "1.5mm",
-              "min-radius": 0.5,
-              "angle": {
-                "set": "bucket_deg",
-                "min": 0,
-                "max": 150,
-                "step": 1,
-                "direction": "clockwise",
-                "min-angle": 0,
-                "max-angle": 150
-              }
+              "angle": { "set": "bucket_deg", "min": 0, "max": 150, "step": 1 }
             },
             "on": { "drag-end": "bucket.set" },
             "children": [
@@ -987,16 +957,13 @@
                 "width": "14mm",
                 "height": "14mm",
                 "drag": {
-                  "mode": "relative",
                   "slop": "1.5mm",
                   "angle": {
                     "set": "slew_deg",
                     "min": -180,
                     "max": 180,
                     "step": 1,
-                    "cyclic": true,
-                    "min-angle": 0,
-                    "max-angle": 360
+                    "cyclic": true
                   },
                   "zone": { "pad": "1.5mm" }
                 },

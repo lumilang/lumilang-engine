@@ -34,7 +34,7 @@ def repeat():
         {"type": "shapes", "id": "repeat", "width": "100%", "height": "100%", "at": [50, 50], "children": [
             {"type": "repeat", "count": 4, "as": "k", "children": [{"type": "repeat", "count": 13, "children": [hatch]}]}]},
         {"type": "box", "id": "turn", "width": "100%", "height": "100%", "at": [50, 50],
-         "drag": {"angle": {"set": "v", "min": 0, "max": 100, "min-angle": 135, "max-angle": 45}},
+         "drag": {"angle": {"set": "v", "min": 0, "max": 100, "gesture": "circle", "min-angle": 135, "max-angle": 45}},
          "on": {"drag-end": "demo.repeat"}}]}
 
 

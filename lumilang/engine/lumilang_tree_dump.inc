@@ -227,7 +227,7 @@ static void tree_dump_drag_parts(const tree_node_t *record, lumilang_dump_record
         lumiv_t part = lumiv_get(control ? node : drag_node, PARTS[index].key);
         if (!lumiv_is_str(lumiv_get(part, PARTS[index].set))) continue;
         drag_axis_t axis;
-        drag_axis_read(part, control ? (record->kind == TK_ARC ? DRAG_ANGLE : record->w >= record->h ? DRAG_X : DRAG_Y) : PARTS[index].kind, width, height, &axis);
+        drag_axis_read(control ? lumiv_none() : drag_node, part, control ? (record->kind == TK_ARC ? DRAG_ANGLE : record->w >= record->h ? DRAG_X : DRAG_Y) : PARTS[index].kind, width, height, &axis);
         if (control && axis.kind == DRAG_ANGLE && block) arc_track_in(&block->shape, &axis);
         if (control) axis.reverse = axis.kind == DRAG_Y;
         row->value_part[row->value_parts++] = tree_dump_part_of(&axis);
@@ -246,7 +246,6 @@ static void tree_dump_value(const tree_node_t *record, lumilang_dump_record_t *r
     lumiv_t mode = lumiv_get(drag_node, LUMIK_MODE);
     const bool was_relative = s_drag.relative;
     s_drag.relative = lumiv_is_str(mode) && lumiv_vocab(mode) == LUMIVV_RELATIVE;
-    row->value_relative = s_drag.relative;
     drag_box_t box = { record->x, record->y, record->x + record->w - 1, record->y + record->h - 1 };
     box = drag_area((drag_box_t) { box.x1 + tree_inset(record, 3), box.y1 + tree_inset(record, 0), box.x2 - tree_inset(record, 1), box.y2 - tree_inset(record, 2) }, box);
     row->value_box = (lv_area_t) { box.x1, box.y1, box.x2, box.y2 };
@@ -256,6 +255,7 @@ static void tree_dump_value(const tree_node_t *record, lumilang_dump_record_t *r
     row->ring_inner = (float) inner;
     row->ring_outer = (float) outer;
     tree_dump_drag_parts(record, row, node, drag_node, width, height);
+    row->value_relative = s_drag.relative;   /* as the parts leave it: a knob is relative */
     const tree_reading_t *reading = plain ? tree_reading_of((uint16_t) (record - s_tree.n)) : NULL;
     if (!row->value_parts && reading) {   /* a slider with a `value` or an arc with a change: its own track */
         const tree_arc_t *block = record->kind == TK_ARC ? tree_host_of((uint16_t) (record - s_tree.n)) : NULL;

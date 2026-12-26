@@ -5,8 +5,8 @@ A thermostat: turn the ring round its centre, or tap + and -, to set
 
 ## What this demonstrates
 
-- **The gesture's range is not the value's.** `drag.angle` reads the
-  finger's angle over `min-angle` 135 to `max-angle` 45, 270 degrees
+- **The gesture's range is not the value's.** `drag.angle` with
+  `gesture: circle`, for the point rides the arc, reads the finger's angle over `min-angle` 135 to `max-angle` 45, 270 degrees
   clockwise with the gap at the bottom, and maps that onto 16 to 30. A
   finger that carries on into the gap stays at the end; it never jumps
   from 30 to 16.

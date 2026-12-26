@@ -13,7 +13,7 @@ turned by a `drag` box, the round cookbook's third recipe.
   a finger that leaves an end across the gap holds that end. Each move
   reports the value through `on.change`.
 - **The repeat is the same gesture, built by hand.** Its `drag.angle`
-  part maps the same 135 to 45 degree sweep onto `v`; each hatch takes
+  part sets `gesture: circle`, as every hand-built arc slider does, and maps the same 135 to 45 degree sweep onto `v`; each hatch takes
   the `dim` class past the value. At a 2.7 degree pitch it moves in
   steps of 2.
 

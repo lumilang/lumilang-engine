@@ -148,7 +148,7 @@ by the coverage it adds (`CLAUDE.md`).
 - `excavator/` — a crawler excavator's working screen: the machine from the
   side in a cut of earth, its boom, arm and bucket each one `path` placed by
   `at` and turned by `rotate` over three eased joint angles, turned by finger
-  about its pin through a relative `angle` drag on a box centred there. The
+  up and down through an `angle` drag on a box centred on its pin. The
   reach and depth of the teeth are measured on the drawing; the load in the
   bucket is held against the rated load at that reach, a dashed line marks
   where it runs out, and past it a red striped plate with a warning sign says

@@ -130,7 +130,7 @@ RIM = [{"shape": "poly", "points": points} for points in (
 DIAL = {
     "type": "box", "id": "dial", "hit": RIM, "width": "fill", "height": "fill",
     "drag": {"mode": "relative", "start": "press", "pressed": "held",
-             "angle": {"set": "target", "min": 16, "max": 28, "step": 0.5, "ease": {"duration": 240},
+             "angle": {"set": "target", "min": 16, "max": 28, "step": 0.5, "ease": {"duration": 240}, "gesture": "circle",
                        "min-angle": 135, "max-angle": 45}},
     "on": {"drag-end": "target.set"},
     "children": [{"type": "shapes", "width": "fill", "height": "fill",

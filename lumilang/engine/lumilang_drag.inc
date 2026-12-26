@@ -28,6 +28,7 @@ typedef struct {
     bool        has_rest[2], crossed;
     int8_t      thr_part, thr_side;   /* the part with a threshold, else -1; the side the press began on */
     uint8_t     hist_n;
+    uint8_t     first;      /* the first part's place in PARTS */
     bool        past_on;
     double      rest[2], threshold;   /* as the document states them */
     float       cur[2];   /* where a release sweep stands */
@@ -43,7 +44,7 @@ typedef struct {
     char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_SHORT];   /* `pressed`, composed, "" none; and what it replaced */
     char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_SHORT];   /* `past`, the same */
     float       previous[4];         /* the last sample's coordinates in the node's box as it now stands, by DRAG_X..DRAG_RADIUS */
-    int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
+    int32_t     px0, py0;   /* px: where the press began */
     uint32_t    emitted_ms;
     float       emitted[2];
 } drag_live_t;
@@ -93,11 +94,22 @@ static double num_or(lumiv_t v, double d)
     return lumiv_is_num(v) ? lumiv_dbl(v) : d;
 }
 
-/* One part; `w`, `h` the content box, for a relative linear part's `travel`. */
+/* Whether an angle part is a knob, moved by the finger's height: a drag's is one unless it circles or a radius is beside it, a control's `bind` (`cfg` none) only when it says so. @req UI-68 */
+static bool drag_is_knob(lumiv_t cfg, lumiv_t part)
+{
+    lumiv_t gesture = lumiv_get(part, LUMIK_GESTURE);
+    int how = lumiv_is_str(gesture) ? lumiv_vocab(gesture) : -1;
+    return lumiv_ok(cfg) ? how != LUMIVV_CIRCLE && !lumiv_ok(lumiv_get(cfg, LUMIK_RADIUS)) : how == LUMIVV_VERTICAL;
+}
+
+/* One part of the drag `cfg`, or a control's `bind` (`cfg` none); `w`, `h` the content box, for a relative part's `travel`.
+ * A knob is read as a relative y part growing upwards, 40 mm its whole range, and makes the drag relative. */
 /* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
-static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h, drag_axis_t *a)
+static void drag_axis_read(lumiv_t cfg, lumiv_t part, unsigned char kind, double w, double h, drag_axis_t *a)
 {
     memset(a, 0, sizeof *a);
+    bool knob = LUMILANG_DRAG_POLAR && kind == DRAG_ANGLE && drag_is_knob(cfg, part);
+    if (knob) kind = DRAG_Y, s_drag.relative = true;
     a->kind = kind;
     a->min = num_or(lumiv_get(part, LUMIK_MIN), 0.0);
     a->max = num_or(lumiv_get(part, LUMIK_MAX), 100.0);
@@ -106,13 +118,14 @@ static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h,
     a->min_angle = num_or(from, 0.0);
     a->max_angle = num_or(to, a->min_angle);
     if (s_drag.relative && kind == DRAG_ANGLE && !lumiv_ok(from) && !lumiv_ok(to)) a->travel = 270.0;
-    lumiv_t travel = s_drag.relative && kind <= DRAG_Y ? lumiv_get(part, LUMIK_TRAVEL) : lumiv_none();
+    lumiv_t travel = s_drag.relative && kind != DRAG_ANGLE ? lumiv_get(part, LUMIK_TRAVEL) : lumiv_none();
     int32_t px = length_of(NULL, travel, LUMIK_TRAVEL, "drag part", 0);
-    if (px > 0) a->travel = px * 100.0 / (kind == DRAG_X ? w : h);
+    if (px <= 0 && knob) px = mm_milli_px(40000);
+    if (px > 0) a->travel = px * 100.0 / (kind == DRAG_X ? w : kind == DRAG_Y ? h : LV_MIN(w, h));
     a->wrap = lumiv_is_true(lumiv_get(part, LUMIK_CYCLIC));
     lumiv_t dir = lumiv_get(part, LUMIK_DIRECTION);
     int d = lumiv_is_str(dir) ? lumiv_vocab(dir) : -1;
-    a->reverse = d == LUMIVV_TO_LEFT || d == LUMIVV_TO_TOP || d == LUMIVV_COUNTER_CLOCKWISE || d == LUMIVV_INWARD;
+    a->reverse = knob || d == LUMIVV_TO_LEFT || d == LUMIVV_TO_TOP || d == LUMIVV_COUNTER_CLOCKWISE || d == LUMIVV_INWARD;
 }
 
 /* One edge of the ring in the box's units: `ring`'s length at `key`, else the number at `num` on the drag, else `dflt`. */
@@ -230,7 +243,7 @@ static bool drag_config(lumiv_t node)
         /* @lv-obj-del FK1 slider_across: lv_obj_get_width lv_obj_get_height -> s_drag_hooks.bind_kind */
         unsigned char kind = control ? s_drag_hooks.bind_kind() : PARTS[i].kind;
         if (!LUMILANG_DRAG_POLAR && kind > DRAG_Y) continue;   /* the part is left out: its document was refused */
-        drag_axis_read(part, kind, w, h, a);
+        drag_axis_read(control ? lumiv_none() : cfg, part, kind, w, h, a);
         if (control) drag_bind_track(a);
         a->min_radius = inner;
         a->max_radius = outer;
@@ -242,12 +255,20 @@ static bool drag_config(lumiv_t node)
         }
         s_drag.key[s_drag.n] = s_drag.keys[s_drag.n];
         drag_part_ends(part, s_drag.n);
+        if (!s_drag.n) s_drag.first = (uint8_t) i;
         s_drag.parts |= DRAG_PART(a->kind);
         s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
     s_drag.slop = length_of(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", mm_milli_px(2000));
     drag_ends(cfg);
+    if (LUMILANG_DRAG_POLAR && s_drag.n && PARTS[s_drag.first].kind == DRAG_ANGLE && s_drag.axis[0].kind == DRAG_Y) {   /* a knob: a press alone, however it starts, moves nothing */
+        if (s_drag.slop <= 0) {   /* the first move is the knob's, whichever way it goes */
+            s_drag.slop = 1;
+            s_drag.lock = -1;
+        }
+        s_drag.early = false;
+    }
     return s_drag.n > 0 || s_drag.flag[0];
 }
 
@@ -274,10 +295,7 @@ static float drag_value_at(int k, const drag_pt_t *f)
     const drag_axis_t *a = &s_drag.axis[k];
     float c = f->c[a->kind], v = s_drag.run[k];
     if (!LUMILANG_DRAG_POLAR || a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.previous[a->kind]) : drag_absolute(a, c);
-    float turn = drag_turn(s_drag.previous[DRAG_ANGLE], c);
-    return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
-                           drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
-                                      surface_height()));
+    return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c, drag_frac(a, drag_turn(s_drag.previous[DRAG_ANGLE], c)));
 }
 
 /* The dragged node in the held document. */
@@ -315,7 +333,6 @@ static void drag_anchor(const drag_pt_t *f)
 {
     s_drag.dead = drag_in_centre(f->c[DRAG_RADIUS]);
     memcpy(s_drag.previous, f->c, sizeof s_drag.previous);
-    s_drag.py_prev = f->py;
 }
 
 /* A move's values and time, the last four kept for a fling's speed. */
@@ -650,6 +667,7 @@ static void drag_press(const void *owner, uint16_t node, uint16_t fs)
     drag_begin(owner, node);
     if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
         s_drag.slop = LV_MAX(s_drag.slop, mm_milli_px(2000));
+        if (s_drag.n == 1 && s_drag.axis[0].kind == DRAG_Y) s_drag.lock = DRAG_Y;   /* a knob's `slop: 0` had freed it */
         s_drag.early = false;
     }
     drag_flag(true);
@@ -688,9 +706,7 @@ static void drag_move(void)
 /* The release snap's motion: the first part's `ease`, else none. */
 static lumilang_motion_t drag_release_motion(lumiv_t node)
 {
-    lumiv_t part0 = lumiv_get(lumiv_get(node, LUMIK_DRAG), s_drag.axis[0].kind == DRAG_X ? LUMIK_X
-                  : s_drag.axis[0].kind == DRAG_Y ? LUMIK_Y : s_drag.axis[0].kind == DRAG_ANGLE ? LUMIK_ANGLE : LUMIK_RADIUS);
-    lumiv_t ease = lumiv_get(part0, LUMIK_EASE);
+    lumiv_t ease = lumiv_get(lumiv_get(lumiv_get(node, LUMIK_DRAG), PARTS[s_drag.first].key), LUMIK_EASE);
     if (!LUMILANG_DRAG_EASE || !lumiv_is_obj(ease)) return (lumilang_motion_t) { 0, LUMILANG_CURVE_STEP };
     return ease_object_motion(ease);
 }
@@ -831,7 +847,7 @@ static inline __attribute__((always_inline)) void bind_write(lumiv_t bind, int32
     drag_key_of(lumiv_get(bind, LUMIK__), key, sizeof key);
     if (!key[0]) return;
     drag_axis_t axis;
-    drag_axis_read(bind, DRAG_X, 1.0, 1.0, &axis);
+    drag_axis_read(lumiv_none(), bind, DRAG_X, 1.0, 1.0, &axis);
     local_put_num(key, number_to_double(drag_snap(&axis, number_of_steps(value, shift))), false);
     local_repaint(false, false);
 }

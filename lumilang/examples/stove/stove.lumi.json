@@ -1662,17 +1662,8 @@
             "height": "100%",
             "at": [50, 50],
             "drag": {
-              "mode": "relative",
               "slop": "1mm",
-              "zone": { "ring": { "inner": "2mm", "outer": "12.1mm" } },
-              "angle": {
-                "set": "oven_set",
-                "min": 50,
-                "max": 250,
-                "step": 5,
-                "min-angle": 135,
-                "max-angle": 45
-              }
+              "angle": { "set": "oven_set", "min": 50, "max": 250, "step": 5 }
             },
             "on": { "drag-end": "oven.set" }
           }
@@ -2147,19 +2138,7 @@
             "width": "56.47%",
             "height": "40.85%",
             "at": [50, 50],
-            "drag": {
-              "mode": "relative",
-              "slop": "1mm",
-              "zone": { "ring": { "inner": "7mm", "outer": "18.2mm" } },
-              "angle": {
-                "set": "sauce",
-                "min": 0,
-                "max": 30,
-                "step": 1,
-                "min-angle": 270,
-                "max-angle": 270
-              }
-            },
+            "drag": { "slop": "1mm", "angle": { "set": "sauce", "min": 0, "max": 30, "step": 1 } },
             "on": { "drag-end": "sauce.set" }
           },
           {
@@ -2777,19 +2756,7 @@
             "width": "60%",
             "height": "43.4%",
             "at": [50, 50],
-            "drag": {
-              "mode": "relative",
-              "slop": "1mm",
-              "zone": { "ring": { "inner": "7mm", "outer": "19.3mm" } },
-              "angle": {
-                "set": "pasta",
-                "min": 0,
-                "max": 30,
-                "step": 1,
-                "min-angle": 270,
-                "max-angle": 270
-              }
-            },
+            "drag": { "slop": "1mm", "angle": { "set": "pasta", "min": 0, "max": 30, "step": 1 } },
             "on": { "drag-end": "pasta.set" }
           },
           {
@@ -3261,19 +3228,7 @@
             "width": "60%",
             "height": "43.4%",
             "at": [50, 50],
-            "drag": {
-              "mode": "relative",
-              "slop": "1mm",
-              "zone": { "ring": { "inner": "7mm", "outer": "19.3mm" } },
-              "angle": {
-                "set": "meat",
-                "min": 0,
-                "max": 30,
-                "step": 1,
-                "min-angle": 270,
-                "max-angle": 270
-              }
-            },
+            "drag": { "slop": "1mm", "angle": { "set": "meat", "min": 0, "max": 30, "step": 1 } },
             "on": { "drag-end": "meat.set" }
           },
           {

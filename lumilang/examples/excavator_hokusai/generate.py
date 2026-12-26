@@ -417,10 +417,10 @@ scene_children = [
 DRAG_W = 160                       # box width, % of the scene: 768 px on 480x320
 DRAG_H = round(DRAG_W * W / HR, 2)  # the same px tall: square on 480x320
 GRAB_MM, PXMM = 7, 165 / 25.4      # handle box (the 7 mm floor); 480x320 is 165 dpi
-DRAGS = [  # id, key, frame, pivot, handle (mm from pivot, ref angle), direction, verb
-    ("drag_boom", "boom_deg", "b", P(F), (13, B0 + 25), "counter-clockwise", "boom.set"),
-    ("drag_arm", "arm_deg", "a", T, (6, A0 + 15), "counter-clockwise", "arm.set"),
-    ("drag_bkt", "bucket_deg", "k", Kp, (3, -110), "clockwise", "bucket.set"),
+DRAGS = [  # id, key, frame, pivot, handle (mm from pivot, ref angle), verb
+    ("drag_boom", "boom_deg", "b", P(F), (13, B0 + 25), "boom.set"),
+    ("drag_arm", "arm_deg", "a", T, (6, A0 + 15), "arm.set"),
+    ("drag_bkt", "bucket_deg", "k", Kp, (3, -110), "bucket.set"),
 ]
 
 
@@ -443,16 +443,14 @@ def local(frame, pivot, r_px, psi):
 
 
 DRAG_NODES = []
-for did, key, frame, pivot, (r_mm, psi), direction, verb in DRAGS:
+for did, key, frame, pivot, (r_mm, psi), verb in DRAGS:
     lo, hi = RANGES[key]
     xy = pivot.xy()
     DRAG_NODES.append({
         "type": "box", "id": did, "width": calc(f"{DRAG_W}%"), "height": calc(f"{DRAG_H}%"),
         "at": {"x": xy[0], "y": xy[1]} if pivot.t else xy,
         "hit": {"shape": "poly", "points": [[0, 0], [15, 0], [0, 15]]},
-        "drag": {"mode": "relative", "slop": 0, "min-radius": 1,
-                 "angle": {"set": key, "min": lo, "max": hi, "step": 1, "direction": direction,
-                           "min-angle": 0, "max-angle": hi - lo}},
+        "drag": {"slop": 0, "angle": {"set": key, "min": lo, "max": hi, "step": 1}},
         "on": {"drag-end": verb},
         "children": [{"type": "box", "id": did + "_h", "width": f"{GRAB_MM}mm", "height": f"{GRAB_MM}mm",
                       "at": local(frame, pivot, r_mm * PXMM, psi), "class": "grip", "on": {"tap": {"set": {"grab": key}}},

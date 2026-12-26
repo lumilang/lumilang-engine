@@ -189,7 +189,7 @@ def build(kit, words):
         low = 0 if key == "blind" else 1
         return {"type": "box", "width": SIZE, "height": SIZE, "at": [50, 50], "hidden": f"{{ring != {place}}}", "children": [
             {"type": "box", "id": f"{key}_arc", "width": SIZE, "height": SIZE, "at": [50, 50], "hit": sector(180, 360, TOUCH, SIZE / 2 + 6, pieces=6),
-             "drag": {"angle": {"set": f"{key}.v", "min": low, "max": 100, "step": 1, "min-angle": round(START + (END - START) * low / 100, 2), "max-angle": END}, "start": "press"}, "on": {"drag-end": f"{key}.set"}},
+             "drag": {"angle": {"set": f"{key}.v", "min": low, "max": 100, "step": 1, "gesture": "circle", "min-angle": round(START + (END - START) * low / 100, 2), "max-angle": END}, "start": "press"}, "on": {"drag-end": f"{key}.set"}},
             {"type": "box", "id": f"{key}_disc", "width": DISC - 2, "height": DISC - 2, "at": [50, 50], "hit": {"shape": "circle", "at": [50, 50], "radius": round(100 * TOUCH / (DISC - 2), 2)}, "class": "round",
              "style": {"background-color": kit.GREY, "background-opacity": 0, "while": [{"state": "pressed", "background-opacity": 16, "duration": [0, 200]}]},
              "on": {"tap": {"set": {f"{key}.v": f"{{{key}.v > 0 ? 0 : {key}.was}}", f"{key}.was": f"{{{key}.v > 0 ? {key}.v : {key}.was}}"}, "emit": f"{key}.toggle"}}}]}

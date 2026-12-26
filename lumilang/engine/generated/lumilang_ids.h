@@ -244,7 +244,8 @@ enum lumilang_key {
     LUMIK_OVERSCROLL             = 230,   /* "overscroll" */
     LUMIK_PULL                   = 231,   /* "pull" */
     LUMIK_REFRESHING             = 232,   /* "refreshing" */
-    LUMIK__COUNT = 233,
+    LUMIK_GESTURE                = 233,   /* "gesture" */
+    LUMIK__COUNT = 234,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -408,14 +409,15 @@ enum lumilang_value {
     LUMIVV_NON_ZERO              = 154,   /* "non-zero" */
     LUMIVV_EVEN_ODD              = 155,   /* "even-odd" */
     LUMIVV_CLAMP                 = 156,   /* "clamp" */
+    LUMIVV_VERTICAL              = 157,   /* "vertical" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                    = 157,   /* a bare integer: device pixels */
-    LUMIVV_MM                    = 158,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                   = 159,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                   = 160,   /* #rrggbb */
-    LUMIVV__COUNT = 161,
+    LUMIVV_PX                    = 158,   /* a bare integer: device pixels */
+    LUMIVV_MM                    = 159,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                   = 160,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                   = 161,   /* #rrggbb */
+    LUMIVV__COUNT = 162,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -428,10 +430,10 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      231
-#define LUMILANG_N_VALUES    156
+#define LUMILANG_N_KEYS      232
+#define LUMILANG_N_VALUES    157
 #define LUMILANG_N_PATTERNS  8
-#define LUMILANG_N_VOCABS    39
+#define LUMILANG_N_VOCABS    40
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
 #define LUMILANG_N_SYNTAXES  4
 
