@@ -2141,9 +2141,8 @@ drawn box on every side, past its parent's box too; by default a node drawn
 under 6.5 mm grows to 6.5 mm (`TOUCH.md`), and `pad: 0` keeps it to its box. It
 is hit test only: nothing moves or draws differently. A press on a node's
 drawn box (or hit shape, §7) is that node's; one in grab areas only goes to the node whose
-centre is nearest. A press in no area at all goes to the node whose grab area's
-edge is nearest, within 1 mm (never a shape or a polygon), so a keypad's gap is
-split between its keys. A drag says it in `drag.zone`.
+centre is nearest, so a keypad's gap between rows belongs to the key the
+finger was closer to. A drag says it in `drag.zone`.
 
 **Overlapping touch areas (`UI-57`).** A press is one gesture's and one node's,
 decided when the finger goes down, among the nodes whose drawn area holds the
