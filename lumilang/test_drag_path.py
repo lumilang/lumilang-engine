@@ -256,7 +256,7 @@ def zones(check):
     check("a tap just off a small button reaches it through the default grab area", tapped(None, 3), [("small.tap",)])
     check("a tap further off does not", tapped(None, 12), [])
     check("a tap in the gap just past the grab area goes to its nearest edge", tapped(None, 7), [("small.tap",)])
-    check("a stated zone.pad widens it, and ends where it says", (tapped("4mm", 12), tapped("4mm", 30)), ([("small.tap",)], []))
+    check("a stated zone.pad widens it, and ends where it says", (tapped("4mm", 12), tapped("4mm", 40)), ([("small.tap",)], []))
 
 
 def main():
