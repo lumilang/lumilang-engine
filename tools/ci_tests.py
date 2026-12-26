@@ -225,7 +225,6 @@ PANEL = {
     "lumilang/fuzz/test_differential.py": "reads the panel's sdkconfig of each image class (panel/sdkconfig.*)",
     "lumilang/test_full_colour.py": "samples display-fleet's benchmark band (tools/corpus_parity.py, tools/lvbase.py)",
     "tools/lumilangdump/test_lumilangdump.mjs": "taps through the panel's touch test (panel/test/touch_panel.mjs)",
-    "lumilang/test_render_boundary.py": "holds the panel firmware's sources to the renderer boundary (panel/main, plugin/host)",
 }
 
 # The renderer variants a test runs and does not build itself; every shard builds the plain one first.

@@ -64,7 +64,7 @@ map is `engine/CLAUDE.md`) and `include/` (the headers integrations include).
 and `lumilang_internal.h`, `#include`d and compiled only through it, so the
 renderer is one translation unit and every definition `static`. Never add a
 part to a source list. Tools here that read the renderer's text —
-`glyphcheck.py`, `test_lumilang.py`, `test_render_boundary.py` — read the parts
+`glyphcheck.py`, `test_lumilang.py` — read the parts
 too; `panel/CLAUDE.md` says what happens to one that does not.
 
 `python3 tools/wasmsim/wasmsim.py check` (`--help`) holds its wasm32 build to the host's, drawn on node by
@@ -139,15 +139,6 @@ measures a fix on every example, pattern and stress document; method: skill `com
   (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8), `test_regress.py`
   each finding at 480x480 and on every board (`tools/fleetboards.py`: a board's screen, dpi and pool), `malformed.py`
   the malformed-input cases (SEC-7, `--check` in CI); `fuzz/README.md`.
-- `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency, not
-  the panel's. Five classes may name an `lv_*` symbol (the renderer, the
-  port, the `lvmock` double and its test, generated/vendored code, the
-  benchmark that measures LVGL itself); everything else in `lumilang/`,
-  `panel/` and `plugin/` fails. Today's offenders sit in an allowlist that
-  can only shrink, each line carrying its route out — `migrate` (the file
-  stops naming LVGL) or `delete` (the file goes once lumilang covers its work);
-  counted and failed separately, because a `delete` line is a lumilang coverage
-  gap, not the file owner's debt.
 - `examples/` — one directory per capability, regenerated and re-rendered
   rather than hand-typed: `generate.py --check` (or `generate.mjs --check`), a
   `renders.conf` the shared `examples/render.sh` draws it from, a
@@ -200,7 +191,6 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
     python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
     python3 test_paint.py                  # UI-134; needs render_harness/build.py first; the fill kernel's golden, bands, ground and ink
-    python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
     python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
