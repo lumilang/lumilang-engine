@@ -129,7 +129,7 @@ def sweep(n):
 
 # The derivation's exact output, pinned (#3301): theme.py's sweep(SWEEP) hashes to this and the panel's is the same
 # lines. Anything that moves a token, a walk or a refusal moves it - if that was meant, say so in the PR and re-pin.
-SWEEP, SWEEP_SHA256 = 12, "377fbae0a3122bdc3091a9b167dd07ad2211579cf2c608e9ad7106bfac968f81"
+SWEEP, SWEEP_SHA256 = 12, "b6ca7e1b5ee5c9641ced527f212e8563c36c90c860225a05b91efc8c18d469a1"
 
 # Each direction's own seed in each mode, as the panel shows it: what a panel nobody themed looks like.
 DEFAULTS = {
@@ -142,7 +142,7 @@ DEFAULTS = {
     "lumen-dark": "101818 212829 313439 4a4d52 5a616b b5bace eff3f7 a5c7ff 080c10 29416b d6e7ff 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
     "lumen-light": "dee3ef efeff7 ffffff c6cbce a5aab5 4a5563 212421 3161bd fffbff bdd3ff 103063 107539 845d10 bd3031 a54908 086d94 085d63 394900 845d00 7b51ad",
     "lumen-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 d69273 100c00 422818 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
-    "enamel-dark": "001c21 002c31 003c42 185552 107173 52d3de defbff 52e3ef 001010 29696b b5fbff 6bcb84 ffba42 f76d63 ff965a 52baef 10aaad 84a608 efb221 ad8ae7",
+    "enamel-dark": "001c21 002c31 003c42 21555a 107173 52d3de defbff 52e3ef 001010 29696b b5fbff 6bcb84 ffba42 f76d63 ff965a 52baef 10aaad 84a608 efb221 ad8ae7",
     "enamel-light": "b5ebef c6f7ff efffff 9ccfd6 52aeb5 08555a 001c21 106d73 efffff a5dfe7 003031 087131 845d10 b53031 a54908 086994 085d63 394900 845d00 7351ad",
     "enamel-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 bda263 100c00 392c08 e7cfa5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
     "signal-dark": "080808 212021 312c31 4a494a 63595a c6b2b5 fff7f7 ff96c6 100c08 ef9abd 100000 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",

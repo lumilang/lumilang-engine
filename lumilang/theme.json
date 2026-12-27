@@ -31,7 +31,7 @@
       "_": "Colour in the ground. Every neutral is tinted three and a half times as hard as Hearth (0.055 against 0.016), so the room itself is the colour the user picked and a card is a lighter shade of it rather than a lighter grey. The accent is bright rather than merely saturated - L 0.84 in dark - because a mark has to beat a coloured ground, not a black one. Cost, measured over 186 seeds: `danger/bg` in dark comes within 0.9 Lc of its floor at cyan seeds, because a tinted ground is nearer every mark than a neutral one is.",
       "name": "Enamel", "default_hue": 190.0, "tint": 0.055, "accent_c": [0.12, 0.20],
       "seed": "#0f8f96",
-      "dark":  {"bg": 0.22,  "s1": 0.274,  "s2": 0.331, "s3": 0.411, "outline": 0.5, "muted": 0.80, "fg": 0.96, "accent": 0.84, "acc_c": 0.48,  "on_acc_c": 0.94},
+      "dark":  {"bg": 0.22,  "s1": 0.274,  "s2": 0.331, "s3": 0.42, "outline": 0.5, "muted": 0.80, "fg": 0.96, "accent": 0.84, "acc_c": 0.48,  "on_acc_c": 0.94},
       "light": {"bg": 0.9, "s1": 0.94, "s2": 0.985, "s3": 0.818, "outline": 0.7, "muted": 0.415, "fg": 0.22, "accent": 0.53, "acc_c": 0.865, "on_acc_c": 0.28}
     },
     "signal": {
