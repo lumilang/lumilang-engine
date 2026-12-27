@@ -597,9 +597,11 @@ stays a plain `slider`, `arc` or `drag` node and writes no steps (`android/READM
 
 ## 25. A slider jumps to a tap, unless a jump can hurt
 
-A `drag` has two modes (`SPEC.md` §6 Drag). `absolute`, the default, puts the value where the finger lands: a tap on
-the track sets it, and a drag that starts anywhere on the track takes it from there. `relative` moves the value only by
-the finger's travel: a tap moves nothing and grabbing never jumps. Take `absolute` for a track whose value is
+A linear (`x`/`y`) `drag` has two modes (`SPEC.md` §6 Drag). `absolute`, the default, puts the value where the finger
+lands: a tap on the track sets it, and once a finger passes the slop (at once with `start: press`) the value follows it,
+wherever on the track it started. `relative` moves the value only by the finger's travel: a tap moves nothing and
+grabbing never jumps. A knob (`angle` alone) always moves by travel and reads no `mode`; a tappable node inside or over
+a drag takes its own tap. Take `absolute` for a track whose value is
 quick to set and harmless to set at once (the level of a light, a channel's gain on a desk before it is live, a
 progress position). Take `relative` where a sudden jump can hurt or break something, because a finger that lands
 by mistake, a wet glass or a child's hand then moves nothing:
@@ -608,8 +610,9 @@ by mistake, a wet glass or a child's hand then moves nothing:
 - **heat** (a heater's, a nozzle's or a bed's target, a thermostat's set point);
 - **motors and moving parts** (blinds, awnings, hatches, jacks, an arm, a pump, a fan, a feed speed).
 
-A slider is relative in a whole screen family or in none: one UX concept takes one mode for one kind of control,
-because a person who learnt on one screen that a tap sets the level taps on the next one too. Where both modes
+All sliders of one kind of control (every volume, every heat target, every light level) take the same mode across a
+design: one UX concept takes one mode for one kind of control, because a person who learnt on one screen that a tap
+sets the level taps on the next one too. Where both modes
 appear on one screen, the document's `_doc` says why each control has its mode.
 
 ## Checklist
