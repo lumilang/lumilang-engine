@@ -123,8 +123,10 @@ def layer_findings(document, layer):
 def check_corpus():
     layers = 0
     for path in sorted((HERE / "examples").glob("*/*.lumi.json")):
+        if not json.loads(path.read_text()).get("layers"):
+            continue  # a library adds components and classes, never a layer; inlining starts a process or two a document
         document = json.loads(inlined(path))
-        for layer in document.get("layers") or []:
+        for layer in document["layers"]:
             layers += 1
             for finding in layer_findings(document, layer):
                 fail(f"{path.parent.name}: layer '{layer.get('id')}': {finding}")
