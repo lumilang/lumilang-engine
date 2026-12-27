@@ -23,7 +23,7 @@ TEST_FILE = re.compile(r"(^|/)test_[^/]*\.(py|mjs)$")
 
 # (command, seconds measured in a 16-CPU lab; the shard balance only needs the proportions)
 TESTS = [
-    ("python3 lumilang/test_example_labels.py", 60),
+    ("python3 lumilang/test_example_labels.py", 168),   # on CI: 4 CPUs
     ("python3 lumilang/test_layer_dismiss.py", 51),
     ("python3 lumilang/test_paint.py", 49),
     ("python3 lumilang/test_lazy.py", 39),
