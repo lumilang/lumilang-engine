@@ -13,6 +13,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   register:
-    uses: lumilang/.github/.github/workflows/register.yml@29b9fabfc2d0ecf53d6bf0efb921206a327911dc # lumilang/.github#12
+    uses: lumilang/.github/.github/workflows/register.yml@686563513cb90f062bdae970522ef23daf9f2ada # after v1.2.0
     # trace: false: requirements here still lack their markers, so neither the trace nor the check that a new id is free runs yet.
     with: {runs-on: '["ubuntu-latest"]', private-register: "", trace: false}
