@@ -39,7 +39,7 @@ import displaysim as D                                     # noqa: E402
 
 # Moves with a token added, removed or renamed in theme.json as well as with sim_rgb: re-pin it
 # only after test_spot_values holds, or research/vivid.md's contrast figures lose their model.
-EMISSIVE_SHA = "1c25bd028bb4f899a8d47f15a1c2bcc114070e7f17484b572045f3dacf3e2c9e"
+EMISSIVE_SHA = "d5d180290985ad8681db2d0073abfc6938c40fa0638b27df82b91de70340446a"
 EMISSIVE_SPOTS = {
     # class: (black, white, a saturated red)
     "tn":     ("#0d0d0d", "#ffffff", "#ba3e3e"),

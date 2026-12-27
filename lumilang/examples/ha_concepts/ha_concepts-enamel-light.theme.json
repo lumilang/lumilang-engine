@@ -9,18 +9,18 @@
     "outline": "#52aeb5",
     "muted": "#08555a",
     "fg": "#001c21",
-    "accent": "#107984",
+    "accent": "#106d73",
     "on-accent": "#efffff",
     "accent-container": "#a5dfe7",
     "on-accent-container": "#003031",
-    "ok": "#187d39",
-    "warn": "#ad7500",
-    "danger": "#bd3839",
-    "heat": "#ce5908",
-    "cool": "#187dad",
+    "ok": "#087131",
+    "warn": "#845d10",
+    "danger": "#b53031",
+    "heat": "#a54908",
+    "cool": "#086994",
     "water": "#085d63",
     "grass": "#394900",
-    "light": "#a57908",
-    "shade": "#8c61bd"
+    "light": "#845d00",
+    "shade": "#7351ad"
   }
 }

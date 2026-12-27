@@ -46,4 +46,6 @@ a WCAG 2 ratio for every pair `theme.json` lists, and a ladder step that survive
 panel's quantisation. `lumilang/uicheck.py` runs the same check on a real screen
 and also sees whether the *document* named a readable pair — four tokens
 exist to be read (`fg`, `muted`, `on-accent`, `on-accent-container`), the
-other sixteen are marks; a label coloured `accent` is unreadable at night.
+other sixteen are marks; a label coloured `accent` is unreadable at night. By day
+the accent and the nine condition and kind colours still read as text on the
+page (4.5:1 against `bg`), because documents write labels in them.
