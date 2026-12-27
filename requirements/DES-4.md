@@ -16,3 +16,10 @@ false flag teaches the agent to ignore the report.
 - a label whose tenth-worst pixel has under 3.0:1 against its text colour is reported, on flat, gradient, stippled and picture grounds alike; text of normal size (a line box under 6 mm at the render's dpi) between 3.0 and 4.5 is counted as near the floor, not reported
 - ratios are WCAG's relative-luminance ratio in 32-bit integers: white on black reads 21.00, #767676 on white 4.54, and the luminance table is its formula's (`lumilang/test_label_check.py`)
 - the check is linked only into a harness built to carry it; board images, `render.wasm` and the plugin host build from unchanged sources, and a harness without it draws the same frame
+- every document in a folder of `lumilang/examples/` is drawn at each size its renders.conf names, in each state file and in lumen-dark and lumen-light, and a label under 4.5:1 or covered turns the engine's required tests red before the merge (`lumilang/test_example_labels.py`); so does a harness that cannot draw one
+- a document that already had such labels when this check began is listed in `lumilang/examples/label-baseline.json` with their number and its digest: a higher number, an edit of the document that leaves a finding, or a lower number not recorded is red, and `record` adds no document and raises no number
+
+## not covered
+
+- readings a document can reach but no state file holds: a needle over a numeral is seen only at the readings the state files give
+- the listed documents' own faint labels, until each is redrawn
