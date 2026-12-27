@@ -23,6 +23,7 @@ TEST_FILE = re.compile(r"(^|/)test_[^/]*\.(py|mjs)$")
 
 # (command, seconds measured in a 16-CPU lab; the shard balance only needs the proportions)
 TESTS = [
+    ("python3 lumilang/test_example_labels.py", 168),   # on CI: 4 CPUs
     ("python3 lumilang/test_layer_dismiss.py", 51),
     ("python3 lumilang/test_paint.py", 49),
     ("python3 lumilang/test_lazy.py", 39),
@@ -232,6 +233,7 @@ NEEDS = {
     "test_bound_range.py": "--sanitize",
     "test_reload.py": "--sanitize",
     "test_label_check.py": "--label-check",
+    "test_example_labels.py": "--label-check",
     "test_minimal.py": "--minimal",
     "test_frame_list.py": "--frame-list",
 }
