@@ -78,7 +78,7 @@
         "at": [50, 50],
         "needle": {
           "value": { "$": "sp", "min": 10, "max": 30 },
-          "length": 43,
+          "length": 29,
           "from": 135,
           "to": 45
         },

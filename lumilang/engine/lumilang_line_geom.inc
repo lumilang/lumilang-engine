@@ -277,13 +277,22 @@ static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
     return dir == LV_GRAD_DIR_NONE;
 }
 
+#ifdef LUMILANG_FULL_COLOUR
+/* Whether lv_draw_sw_border.c fills a rounded border's top and bottom between the corners (SPLIT_LIMIT) or draws them under its
+ * mask, `inset` its corner or its width: through the mask a see-through border comes out one step of opacity lighter. @req UI-219 */
+static bool border_split(const lv_area_t *box, int32_t inset) { return lv_area_get_width(box) - 2 * inset >= 50; }
+#endif
+
 /* How far in from an edge that moved, `a` to `b`, a box's pixels follow it: its corner radius `r` as LVGL draws it,
  * clamped to half its shorter side, or its `border` where wider, and a pixel; 0 when `a` and `b` clamp `r` differently,
- * which reshapes the corners of an edge that held too. */
+ * which reshapes the corners of an edge that held too, or where its border is drawn another way. */
 static int32_t edge_reach(int32_t r, int32_t border, const lv_area_t *a, const lv_area_t *b)
 {
     int32_t side_a = LV_MIN(a->x2 - a->x1, a->y2 - a->y1) + 1, side_b = LV_MIN(b->x2 - b->x1, b->y2 - b->y1) + 1;
     int32_t ra = LV_MIN(r, side_a / 2), rb = LV_MIN(r, side_b / 2);
+#ifdef LUMILANG_FULL_COLOUR   /* a level the panel's 16 bits round away */
+    if (border && ra > 0 && border_split(a, LV_MAX(ra, border)) != border_split(b, LV_MAX(rb, border))) return 0;
+#endif
     return ra == rb ? LV_MAX(ra, border) + 1 : 0;
 }
 

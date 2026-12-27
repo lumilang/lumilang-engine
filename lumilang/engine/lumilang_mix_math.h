@@ -9,11 +9,22 @@ _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "a pixel's bytes B G R
 
 #define PIXEL_MIX_LEAST 2   /* the opacity at or under which the library's blends leave a pixel: one is left here too (lumilang_paint.inc asserts the two equal) */
 
-/* `under` (B low, alpha byte kept) with `colour` (0x00RRGGBB) mixed in at `opacity` 0..255: weight (opacity + opacity / 128) / 256. */
+/* The opacity from which a pixel is the colour alone, as the library's blends have it (LV_OPA_MAX): a whole coverage at a whole opacity
+ * multiplies to 254, and 1/256 of the old pixel kept would show where only a part of a picture is drawn again. */
+#define PIXEL_MIX_WHOLE 253
+
+/* An opacity's or a coverage's weight in 256ths. */
+/* @cost O(1) per call */
+static inline __attribute__((always_inline)) uint32_t pixel_mix_weight(uint32_t opacity)
+{
+    return opacity >= PIXEL_MIX_WHOLE ? 256 : opacity + (opacity >> 7);
+}
+
+/* `under` (B low, alpha byte kept) with `colour` (0x00RRGGBB) mixed in at `opacity` 0..255, by pixel_mix_weight(). */
 /* @cost O(1) per pixel */
 static inline __attribute__((always_inline)) uint32_t pixel_mix_word(uint32_t under, uint32_t colour, uint32_t opacity)
 {
-    const uint32_t weight = opacity + (opacity >> 7), rest = 256 - weight;
+    const uint32_t weight = pixel_mix_weight(opacity), rest = 256 - weight;
     const uint32_t red_blue = (((under & 0x00ff00ffU) * rest + (colour & 0x00ff00ffU) * weight) >> 8) & 0x00ff00ffU;
     const uint32_t green = ((((under & 0x0000ff00U) * rest + (colour & 0x0000ff00U) * weight) >> 16) << 8) & 0xff00U;
     return (under & 0xff000000U) | red_blue | green;
@@ -70,11 +81,11 @@ static inline __attribute__((always_inline)) void pixel_mix_few(uint8_t *pixels,
     }
 }
 
-/* pixel_mix_span() for four pixels or more: a whole weight (opacity 255) stores the colour under the kept alpha byte, no multiply. */
+/* pixel_mix_span() for four pixels or more: a whole weight stores the colour under the kept alpha byte, no multiply. */
 /* @cost O(count) per call; count <= 800, no division */
 static __attribute__((noinline)) void pixel_mix_long(uint8_t *pixels, int32_t count, uint32_t colour, uint32_t opacity)
 {
-    const uint32_t weight = opacity + (opacity >> 7);
+    const uint32_t weight = pixel_mix_weight(opacity);
     int32_t index = 0;
     if (weight == 256) {
         const uint16_t low = (uint16_t) colour, high = (uint16_t) ((colour >> 16) & 0xff);
@@ -129,7 +140,8 @@ static void pixel_mix_row(uint8_t *pixels, int32_t count, uint32_t colour, const
             green = green_bits << 2 | green_bits >> 4;
             blue = blue_bits << 3 | blue_bits >> 2;
         }
-        const pixel_lanes_t weight = alpha + (alpha >> 7), rest = 256 - weight, blue_add = blue * weight, green_add = green * weight, red_add = red * weight;
+        const pixel_lanes_t opaque = (pixel_lanes_t) (alpha >= PIXEL_MIX_WHOLE), weight = ((alpha + (alpha >> 7)) & ~opaque) | (opaque & 256);
+        const pixel_lanes_t rest = 256 - weight, blue_add = blue * weight, green_add = green * weight, red_add = red * weight;
         pixel_mix_four(pixels + (size_t) index * 4, __builtin_shufflevector(rest, rest, 0, 8, 1, 9, 2, 10, 3, 11),
                        __builtin_shufflevector(blue_add, red_add, 0, 8, 1, 9, 2, 10, 3, 11), __builtin_shufflevector(rest, whole, 0, 8, 1, 9, 2, 10, 3, 11),
                        __builtin_shufflevector(green_add, none, 0, 8, 1, 9, 2, 10, 3, 11));

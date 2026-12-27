@@ -431,7 +431,7 @@ static inline __attribute__((always_inline)) void rast_span_words(uint8_t *pixel
     for (int32_t first = 0, run; first < count; first += run) {
         run = rast_opaque_run(pixels, first, count);
         if (pixels[(size_t) first * 4 + 3] != 0xff) {
-            rast_span_888(pixels + (size_t) first * 4, run, colour, opacity, 4, true);
+            rast_span_888(pixels + (size_t) first * 4, run, colour, opacity >= LV_OPA_MAX ? LV_OPA_COVER : opacity, 4, true);   /* it stores the opacity as the pixel's alpha */
             continue;
         }
         PIXEL_METER_SPAN(run);
