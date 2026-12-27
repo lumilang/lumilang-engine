@@ -286,9 +286,10 @@ CYL_TAGS = [
 
 
 def tag(tid, key, name, unit, lo, hi, step):
+    # 37 px: at 36 the 2 px warning border cut the g and y of the name; at 38 the top tags lose their upper border to the scene's edge.
     return {
         "type": "col", "id": tid, "class": conds(key, "tag", "tag_w", "tag_a"),
-        "width": 80 if key == "eng_rpm" else 72, "height": 36, "gap": 0, "align": "start", "justify": "center",
+        "width": 80 if key == "eng_rpm" else 72, "height": 37, "gap": 0, "align": "start", "justify": "center",
         "children": [
             {"type": "row", "gap": "0.6mm", "align": "end", "children": [
                 {"type": "label", "id": tid + "_v", "class": conds(key, "val", None, "val_a"),
