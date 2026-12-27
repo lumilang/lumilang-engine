@@ -1313,14 +1313,14 @@ against another firmware's. How this panel derives them is its reference
 theme, Hearth: `THEME.md`, a guide, not the format.
 
 <!-- theme-contract:begin -->
-_display-fleet-panel v3, generated from theme-contract.json by `python3 lumilang/theme_contract.py write`._
+_display-fleet-panel v4, generated from theme-contract.json by `python3 lumilang/theme_contract.py write`._
 
 | token | type | kind | default | |
 |---|---|---|---|---|
 | `bg` | color | neutral | `#181008` | firmware |
 | `surface-1` | color | neutral | `#292421` |  |
 | `surface-2` | color | neutral | `#393029` | firmware |
-| `surface-3` | color | neutral | `#5a4d4a` | firmware |
+| `surface-3` | color | neutral | `#524942` | firmware |
 | `outline` | color | neutral | `#63554a` | firmware |
 | `muted` | color | neutral | `#ceb2a5` | text, firmware |
 | `fg` | color | neutral | `#f7efef` | text, firmware |
