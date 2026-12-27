@@ -2,6 +2,7 @@
 # @req UI-11
 # @req UI-61
 # @req UI-46
+# @req UI-214
 """
 The two derivations have to agree, so this compiles one and runs the other.
 
@@ -128,28 +129,28 @@ def sweep(n):
 
 # The derivation's exact output, pinned (#3301): theme.py's sweep(SWEEP) hashes to this and the panel's is the same
 # lines. Anything that moves a token, a walk or a refusal moves it - if that was meant, say so in the PR and re-pin.
-SWEEP, SWEEP_SHA256 = 12, "17bfbd04d8457142fdad95c40b59b2ea4ad29f5acb3987dc307a204fc5057fb3"
+SWEEP, SWEEP_SHA256 = 12, "b6ca7e1b5ee5c9641ced527f212e8563c36c90c860225a05b91efc8c18d469a1"
 
 # Each direction's own seed in each mode, as the panel shows it: what a panel nobody themed looks like.
 DEFAULTS = {
-    "hearth-dark": "181008 211c18 312821 423831 5a4942 ceb2a5 f7efef ffa66b 100800 522c10 ffd7bd 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
-    "hearth-light": "ffefe7 ffffff f7e7de e7dbd6 c6b2ad 735d52 211c18 a55510 fffbf7 ffd7bd 4a2000 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
-    "hearth-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 ce966b 100c00 311c08 efcbad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
-    "instrument-dark": "080400 100c08 181818 292821 423c39 bdb2b5 f7f7f7 ff9a73 080c08 521800 ffdfce 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
-    "instrument-light": "fffbff f7efef e7e3de d6d3d6 adaaad 635d5a 100c08 bd4508 fffbff ffdfd6 4a1400 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
-    "instrument-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 d6966b 100c00 311c08 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
-    "lumen-dark": "101818 212429 293031 394142 4a515a b5bace eff3f7 a5c7ff 080c10 213c63 d6e7ff 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
-    "lumen-light": "eff3ff ffffff e7ebef d6dbe7 b5bac6 5a6573 212421 3965c6 fffbff d6e3ff 103063 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
-    "lumen-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 d69273 100c00 311c08 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
-    "enamel-dark": "001c21 002c31 003c42 104d52 08656b 52d3de defbff 52e3ef 001010 18555a b5fbff 6bcb84 ffba42 f76d63 ff965a 52baef 10aaad 84a608 efb221 ad8ae7",
-    "enamel-light": "c6fbff efffff b5ebef a5d7de 63bec6 106d73 001c21 107984 efffff ade7ef 003031 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
-    "enamel-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 bda263 100c00 292000 e7cfa5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
-    "signal-dark": "080808 181410 212021 313031 4a454a bdb2b5 fff7f7 ff96c6 100c08 ef9abd 100000 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
-    "signal-light": "fffbff f7ebef e7dfe7 d6d3d6 b5aaad 63555a 100c08 b5106b fffbff a55573 fffbff 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
-    "signal-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 d69273 100c00 311c08 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
-    "lantern-dark": "100c00 211408 292010 393021 5a4931 d6b694 fff3e7 ffc784 100800 735121 ffefde 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
-    "lantern-light": "ffebde ffffff f7e3ce e7d3bd c6ae94 735939 181408 945d00 fffbf7 ffd7ad 392000 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
-    "lantern-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 ce9a63 100c00 311c00 efcba5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "hearth-dark": "181008 292421 393029 524942 63554a ceb2a5 f7efef ffa66b 100800 633c21 ffd7bd 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "hearth-light": "efdfd6 f7ebe7 ffffff cec3bd bda69c 634d42 211c18 9c4d00 fffbf7 f7c7ad 4a2000 087131 845d10 b53031 a54908 086994 085d63 394900 845d00 7351ad",
+    "hearth-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 ce966b 100c00 422810 efcbad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "instrument-dark": "080400 211c18 312c29 4a4542 525152 bdb2b5 f7f7f7 ff9a73 080c08 632c10 ffdfce 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "instrument-light": "fffbff f7efef e7e3de d6d3d6 adaaad 635d5a 100c08 bd4508 fffbff ffdfd6 4a1400 187d39 9c6900 bd3839 bd5510 1079ad 085d63 394900 946d10 8461bd",
+    "instrument-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 d6966b 100c00 422810 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "lumen-dark": "101818 212829 313439 4a4d52 5a616b b5bace eff3f7 a5c7ff 080c10 29416b d6e7ff 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "lumen-light": "dee3ef efeff7 ffffff c6cbce a5aab5 4a5563 212421 3161bd fffbff bdd3ff 103063 107539 845d10 bd3031 a54908 086d94 085d63 394900 845d00 7b51ad",
+    "lumen-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 d69273 100c00 422818 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "enamel-dark": "001c21 002c31 003c42 21555a 107173 52d3de defbff 52e3ef 001010 29696b b5fbff 6bcb84 ffba42 f76d63 ff965a 52baef 10aaad 84a608 efb221 ad8ae7",
+    "enamel-light": "b5ebef c6f7ff efffff 9ccfd6 52aeb5 08555a 001c21 106d73 efffff a5dfe7 003031 087131 845d10 b53031 a54908 086994 085d63 394900 845d00 7351ad",
+    "enamel-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 bda263 100c00 392c08 e7cfa5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "signal-dark": "080808 212021 312c31 4a494a 63595a c6b2b5 fff7f7 ff96c6 100c08 ef9abd 100000 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "signal-light": "fffbff f7ebef e7dfe7 d6d3d6 b5aaad 63555a 100c08 b5106b fffbff a55573 fffbff 187d39 9c6900 bd3839 bd5510 1079ad 085d63 394900 946d10 8461bd",
+    "signal-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 d69273 100c00 422818 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "lantern-dark": "100c00 292010 392c21 524531 6b5539 d6b694 fff3e7 ffc784 100800 735121 ffefde 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "lantern-light": "efdfce ffebde ffffff d6c7b5 bda28c 634929 181408 8c5910 fffbf7 f7cb9c 392000 087131 845d10 b53031 a54908 086994 085d63 394900 845d00 7351ad",
+    "lantern-night": "080400 181410 292018 423831 524942 8c7d6b e7cfb5 ce9a63 100c00 422810 efcba5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
 }
 
 
@@ -372,6 +373,39 @@ class TestChecksActuallyRun(unittest.TestCase):
                         for f in g["fails"]:
                             bad.append(f"{g['id']} seed={seed}: {f}")
         self.assertEqual(bad, [], "\n".join(bad[:30]))
+
+    def test_a_button_stands_out_in_every_built_in_theme(self):
+        """UI-214: test_every_theme_passes_its_floors holds ladder.contrast for a person's own seed; a theme as it ships,
+        Graphite (Instrument at its slate tint) with it, holds 1.44:1 in dark."""
+        for direction, seed in [(direction, "") for direction in T.DATA["directions"]] + [("instrument", "#6e7b8c")]:
+            for mode in T.MODES:
+                with self.subTest(theme=f"{direction}-{mode}", seed=seed):
+                    self.assertEqual([step for step in T.graded(direction, seed, mode)["steps"] if not step["ok"]], [])
+            tokens, _ = T.derive(direction, seed, "dark")
+            self.assertGreaterEqual(T.wcag(tokens["surface-2"], tokens["bg"]), 1.44, f"{direction} {seed}")
+
+    def test_a_selected_fill_is_no_surface(self):
+        """`accent-container` on or beside a button and a track: 0.03 of OKLab apart, in lightness or in colour. UI-214"""
+        for direction, seed in [(direction, "") for direction in T.DATA["directions"]] + [("instrument", "#6e7b8c")]:
+            for mode in T.MODES:
+                tokens, _ = T.derive(direction, seed, mode)
+                for surface in ("surface-1", "surface-2", "surface-3"):
+                    with self.subTest(theme=f"{direction}-{mode}", seed=seed, surface=surface):
+                        self.assertGreaterEqual(math.dist(T.oklab(tokens["accent-container"]), T.oklab(tokens[surface])), T.q(0.03))
+
+    def test_the_pressed_shade_is_the_engines(self):
+        look = (PANEL / "lumilang_look.inc").read_text()
+        self.assertRegex(look, r"LP_BG, LK_TOKEN, LUMIVV_SURFACE_3 \}, \{ LP_SHADE, LK_COLOUR, 0x000000 \}, \{ LP_SHADE_OPA, LK_NUMBER, 35 \}")
+
+    def test_a_faint_surface_is_caught(self):
+        """The dark steps Instrument had until UI-214: they pass colour_dL and are 1.05:1 and 1.15:1 on the page."""
+        saved = dict(T.DATA["directions"]["instrument"]["dark"])
+        try:
+            T.DATA["directions"]["instrument"]["dark"].update(s1=0.17, s2=0.22, s3=0.28, outline=0.36)
+            fails = [failure["step"] for failure in T.graded("instrument")["fails"]]
+            self.assertEqual(fails, ["surface-1 contrast", "surface-2 contrast", "pressed contrast"])
+        finally:
+            T.DATA["directions"]["instrument"]["dark"] = saved
 
     def test_a_deliberately_bad_ramp_is_caught(self):
         # A check nobody has seen fail is a check nobody should trust.

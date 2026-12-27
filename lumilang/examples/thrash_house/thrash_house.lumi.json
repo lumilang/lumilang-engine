@@ -78,7 +78,7 @@
     "tabt_on": { "font": "body", "color": "#181008" },
     "tabs": { "font": "body", "color": "danger" },
     "tab": {
-      "background-color": "#211c18",
+      "background-color": "#292421",
       "border-color": "muted",
       "border-width": 1,
       "while": [{ "state": "pressed", "background-color": "danger" }]
@@ -105,7 +105,7 @@
     "zno": { "font": "title", "color": "heat" },
     "deg": { "font": "body", "color": "fg" },
     "lc_c1554d": { "color": "#c1554d" },
-    "lc_fa9f98": { "color": "#fa9f98" },
+    "lc_faa29b": { "color": "#faa29b" },
     "lc_f7efef": { "color": "#f7efef" }
   },
   "root": {
@@ -1606,7 +1606,7 @@
         "children": [
           {
             "type": "label",
-            "class": ["tabs", "lc_fa9f98", "{view == 0 ? 'lc_c1554d' : 'lc_fa9f98'}"],
+            "class": ["tabs", "lc_faa29b", "{view == 0 ? 'lc_c1554d' : 'lc_faa29b'}"],
             "text": "Energy",
             "id": "tab_e_sh",
             "at": [51, 53]
@@ -1631,7 +1631,7 @@
         "children": [
           {
             "type": "label",
-            "class": ["tabs", "lc_fa9f98", "{view == 1 ? 'lc_c1554d' : 'lc_fa9f98'}"],
+            "class": ["tabs", "lc_faa29b", "{view == 1 ? 'lc_c1554d' : 'lc_faa29b'}"],
             "text": "Heat pump",
             "id": "tab_h_sh",
             "at": [51, 53]

@@ -1313,20 +1313,20 @@ against another firmware's. How this panel derives them is its reference
 theme, Hearth: `THEME.md`, a guide, not the format.
 
 <!-- theme-contract:begin -->
-_display-fleet-panel v2, generated from theme-contract.json by `python3 lumilang/theme_contract.py write`._
+_display-fleet-panel v4, generated from theme-contract.json by `python3 lumilang/theme_contract.py write`._
 
 | token | type | kind | default | |
 |---|---|---|---|---|
 | `bg` | color | neutral | `#181008` | firmware |
-| `surface-1` | color | neutral | `#211c18` |  |
-| `surface-2` | color | neutral | `#312821` | firmware |
-| `surface-3` | color | neutral | `#423831` | firmware |
-| `outline` | color | neutral | `#5a4942` | firmware |
+| `surface-1` | color | neutral | `#292421` |  |
+| `surface-2` | color | neutral | `#393029` | firmware |
+| `surface-3` | color | neutral | `#524942` | firmware |
+| `outline` | color | neutral | `#63554a` | firmware |
 | `muted` | color | neutral | `#ceb2a5` | text, firmware |
 | `fg` | color | neutral | `#f7efef` | text, firmware |
 | `accent` | color | accent | `#ffa66b` | firmware |
 | `on-accent` | color | accent | `#100800` | text, firmware |
-| `accent-container` | color | accent | `#522c10` |  |
+| `accent-container` | color | accent | `#633c21` |  |
 | `on-accent-container` | color | accent | `#ffd7bd` | text |
 | `ok` | color | condition | `#6bcb84` |  |
 | `warn` | color | condition | `#ffba42` |  |

@@ -12,41 +12,41 @@
     "hearth": {
       "name": "Hearth", "default_hue": 40.0, "tint": 0.016, "accent_c": [0.08, 0.15],
       "seed": "#c9743a",
-      "dark":  {"bg": 0.19,  "s1": 0.24,  "s2": 0.29, "s3": 0.35,  "outline": 0.42, "muted": 0.78, "fg": 0.95, "accent": 0.80, "acc_c": 0.34, "on_acc_c": 0.90},
-      "light": {"bg": 0.955, "s1": 0.995, "s2": 0.93, "s3": 0.895, "outline": 0.78, "muted": 0.50, "fg": 0.24, "accent": 0.54, "acc_c": 0.90, "on_acc_c": 0.30}
+      "dark":  {"bg": 0.19,  "s1": 0.276,  "s2": 0.323, "s3": 0.413,  "outline": 0.47, "muted": 0.78, "fg": 0.95, "accent": 0.80, "acc_c": 0.395, "on_acc_c": 0.90},
+      "light": {"bg": 0.905, "s1": 0.943, "s2": 0.996, "s3": 0.824, "outline": 0.74, "muted": 0.44, "fg": 0.24, "accent": 0.54, "acc_c": 0.86, "on_acc_c": 0.30}
     },
     "instrument": {
       "name": "Instrument", "default_hue": 38.0, "tint": 0.004, "accent_c": [0.10, 0.18],
       "seed": "#e8632b",
-      "dark":  {"bg": 0.13,  "s1": 0.17,  "s2": 0.22, "s3": 0.28, "outline": 0.36, "muted": 0.77, "fg": 0.97, "accent": 0.78, "acc_c": 0.30, "on_acc_c": 0.92},
+      "dark":  {"bg": 0.13,  "s1": 0.237,  "s2": 0.303, "s3": 0.395, "outline": 0.44, "muted": 0.77, "fg": 0.97, "accent": 0.78, "acc_c": 0.37, "on_acc_c": 0.92},
       "light": {"bg": 0.985, "s1": 0.948, "s2": 0.91, "s3": 0.87, "outline": 0.74, "muted": 0.48, "fg": 0.17, "accent": 0.55, "acc_c": 0.92, "on_acc_c": 0.28}
     },
     "lumen": {
       "name": "Lumen", "default_hue": 250.0, "tint": 0.011, "accent_c": [0.09, 0.16],
       "seed": "#5b8def",
-      "dark":  {"bg": 0.21,  "s1": 0.26, "s2": 0.31, "s3": 0.37, "outline": 0.44, "muted": 0.79, "fg": 0.96, "accent": 0.82, "acc_c": 0.36, "on_acc_c": 0.92},
-      "light": {"bg": 0.955, "s1": 1.0,  "s2": 0.93, "s3": 0.89, "outline": 0.78, "muted": 0.50, "fg": 0.26, "accent": 0.53, "acc_c": 0.91, "on_acc_c": 0.32}
+      "dark":  {"bg": 0.21,  "s1": 0.279, "s2": 0.33, "s3": 0.42, "outline": 0.49, "muted": 0.79, "fg": 0.96, "accent": 0.82, "acc_c": 0.38, "on_acc_c": 0.92},
+      "light": {"bg": 0.911, "s1": 0.95,  "s2": 1, "s3": 0.831, "outline": 0.74, "muted": 0.45, "fg": 0.26, "accent": 0.53, "acc_c": 0.865, "on_acc_c": 0.32}
     },
     "enamel": {
       "_": "Colour in the ground. Every neutral is tinted three and a half times as hard as Hearth (0.055 against 0.016), so the room itself is the colour the user picked and a card is a lighter shade of it rather than a lighter grey. The accent is bright rather than merely saturated - L 0.84 in dark - because a mark has to beat a coloured ground, not a black one. Cost, measured over 186 seeds: `danger/bg` in dark comes within 0.9 Lc of its floor at cyan seeds, because a tinted ground is nearer every mark than a neutral one is.",
       "name": "Enamel", "default_hue": 190.0, "tint": 0.055, "accent_c": [0.12, 0.20],
       "seed": "#0f8f96",
-      "dark":  {"bg": 0.22,  "s1": 0.27,  "s2": 0.325, "s3": 0.385, "outline": 0.46, "muted": 0.80, "fg": 0.96, "accent": 0.84, "acc_c": 0.42,  "on_acc_c": 0.94},
-      "light": {"bg": 0.945, "s1": 0.985, "s2": 0.895, "s3": 0.845, "outline": 0.75, "muted": 0.49, "fg": 0.22, "accent": 0.53, "acc_c": 0.885, "on_acc_c": 0.28}
+      "dark":  {"bg": 0.22,  "s1": 0.274,  "s2": 0.331, "s3": 0.42, "outline": 0.5, "muted": 0.80, "fg": 0.96, "accent": 0.84, "acc_c": 0.48,  "on_acc_c": 0.94},
+      "light": {"bg": 0.9, "s1": 0.94, "s2": 0.985, "s3": 0.818, "outline": 0.7, "muted": 0.415, "fg": 0.22, "accent": 0.53, "acc_c": 0.865, "on_acc_c": 0.28}
     },
     "signal": {
       "_": "Colour where the state is, and nowhere else. The room is the most neutral of any direction (tint 0.008) and the darkest ground after Instrument, and then `accent-container` is a lit tile: L 0.78 in dark, which is brighter than the accent, with near-black text on it. That number is not a taste, it is a floor - a saturated block below L 0.78 cannot carry legible text in dark mode at any hue, measured over 186 seeds - and it is why a lit tile on this direction is a lamp and not a tint.",
       "name": "Signal", "default_hue": 335.0, "tint": 0.008, "accent_c": [0.14, 0.24],
       "seed": "#e0398f",
-      "dark":  {"bg": 0.150, "s1": 0.205, "s2": 0.255, "s3": 0.315, "outline": 0.40, "muted": 0.77, "fg": 0.97, "accent": 0.79, "acc_c": 0.78, "on_acc_c": 0.11},
+      "dark":  {"bg": 0.150, "s1": 0.254, "s2": 0.31, "s3": 0.41, "outline": 0.47, "muted": 0.77, "fg": 0.97, "accent": 0.79, "acc_c": 0.78, "on_acc_c": 0.11},
       "light": {"bg": 0.985, "s1": 0.945, "s2": 0.905, "s3": 0.865, "outline": 0.74, "muted": 0.47, "fg": 0.17, "accent": 0.50, "acc_c": 0.55, "on_acc_c": 0.99}
     },
     "lantern": {
       "_": "Colour in the light. A dim, warmly tinted ground with the brightest accent of any direction (L 0.86) and a mid-lightness `accent-container` (0.46) chosen so that a pane of it drawn at 40-60% alpha over `bg` still lands above the ladder floor - the depth is meant to come from stacked translucent planes rather than from the tonal ladder, which is deliberately shallow here. Hearth's warmth, restated as lit glass.",
       "name": "Lantern", "default_hue": 58.0, "tint": 0.030, "accent_c": [0.13, 0.21],
       "seed": "#f0a23c",
-      "dark":  {"bg": 0.165, "s1": 0.215, "s2": 0.265, "s3": 0.325, "outline": 0.42, "muted": 0.79, "fg": 0.96, "accent": 0.86, "acc_c": 0.46, "on_acc_c": 0.96},
-      "light": {"bg": 0.945, "s1": 0.995, "s2": 0.915, "s3": 0.865, "outline": 0.76, "muted": 0.49, "fg": 0.21, "accent": 0.53, "acc_c": 0.90, "on_acc_c": 0.27}
+      "dark":  {"bg": 0.165, "s1": 0.26, "s2": 0.313, "s3": 0.403, "outline": 0.47, "muted": 0.79, "fg": 0.96, "accent": 0.86, "acc_c": 0.46, "on_acc_c": 0.96},
+      "light": {"bg": 0.906, "s1": 0.945, "s2": 0.995, "s3": 0.828, "outline": 0.73, "muted": 0.43, "fg": 0.21, "accent": 0.53, "acc_c": 0.86, "on_acc_c": 0.27}
     }
   },
 
@@ -54,7 +54,7 @@
     "_": "One table for every direction and every seed. Night is not a dark theme with the lights down; it is a different intent, and a seed that made the room blue at noon must not make it blue at 03:00. The seed may pull the accent hue at most 20 degrees off amber and does nothing else here.",
     "hue": 68.0, "tint": 0.014, "hue_pull_max": 40.0, "hue_pull_factor": 0.5,
     "semantic_chroma": 0.55,
-    "L": {"bg": 0.12, "s1": 0.16, "s2": 0.20, "s3": 0.245, "outline": 0.33, "muted": 0.60, "fg": 0.86, "accent": 0.72, "acc_c": 0.26, "on_acc_c": 0.86}
+    "L": {"bg": 0.12, "s1": 0.206, "s2": 0.259, "s3": 0.354, "outline": 0.42, "muted": 0.60, "fg": 0.86, "accent": 0.72, "acc_c": 0.31, "on_acc_c": 0.86}
   },
 
   "semantic": {
@@ -113,14 +113,14 @@
   ],
 
   "floors": {
-    "_": "APCA Lc floor and WCAG 2 ratio floor per pair. 75 is body text, 60 large or secondary, 45 a non-text mark that must still read, 15 a hairline. Night relaxes the floors because the whole point of it is less light in a dark room; mono and palette are graded by the two-colour tables below.",
+    "_": "APCA Lc floor and WCAG 2 ratio floor per pair. 75 is body text, 60 large or secondary, 45 a non-text mark that must still read, 15 a hairline. The accent and the nine condition and kind colours against bg carry 4.5:1 although their Lc is a mark's: documents write labels in them, and the page that UI-214 darkened in light took ok to 4.0:1 and danger to 4.3:1 (DES-4). Night relaxes the floors because the whole point of it is less light in a dark room; mono and palette are graded by the two-colour tables below.",
     "colour": {
       "fg/bg": [75, 7.0], "fg/surface-1": [75, 7.0], "fg/surface-2": [75, 4.5], "fg/surface-3": [60, 4.5],
       "muted/bg": [60, 4.5], "muted/surface-1": [60, 4.5], "muted/surface-3": [45, 3.0],
       "on-accent/accent": [60, 4.5], "on-accent-container/accent-container": [60, 4.5],
-      "accent/bg": [45, 3.0], "accent/surface-1": [45, 3.0],
-      "ok/bg": [45, 3.0], "warn/bg": [45, 3.0], "danger/bg": [45, 3.0], "heat/bg": [45, 3.0], "cool/bg": [45, 3.0],
-      "water/bg": [45, 3.0], "grass/bg": [45, 3.0], "light/bg": [45, 3.0], "shade/bg": [45, 3.0],
+      "accent/bg": [45, 4.5], "accent/surface-1": [45, 3.0],
+      "ok/bg": [45, 4.5], "warn/bg": [45, 4.5], "danger/bg": [45, 4.5], "heat/bg": [45, 4.5], "cool/bg": [45, 4.5],
+      "water/bg": [45, 4.5], "grass/bg": [45, 4.5], "light/bg": [45, 4.5], "shade/bg": [45, 4.5],
       "outline/bg": [0, 1.3], "outline/surface-1": [0, 1.3]
     },
     "night": {
@@ -162,6 +162,12 @@
     "_": "bg -> surface-1 -> surface-2 -> surface-3 is the whole depth model: a card is a tint, not a border and not a shadow. A step has to survive the panel's quantisation, so the floor is stated on the SNAPPED values and, since the lattice block above, MET on them too: surface-3 is the nearest representable colour a full step from the snapped surface-2, not the snap of a colour that was a full step above an ideal one. The step is also signed and the four surfaces must be mutually distinct, because the ramp is deliberately not monotone - light mode raises surface-1 above the page - and three consecutive steps can otherwise be satisfied by a ladder that folds back onto itself. 0.030 of OKLCH L is about one and a half 5-bit steps at these luminances. On 4-bit grey the step is coarser and the floor with it; mono has no ladder at all and is graded on the outline instead.",
     "colour_dL": 0.030,
     "grey_dL": 0.050,
-    "mono_outline_lc": 75
+    "mono_outline_lc": 75,
+    "contrast": {
+      "_": "What a step has to be worth to an eye, as a WCAG ratio on the snapped colours; colour_dL only says that it survives the quantisation, and near black 0.05 of L is hardly any light (1.05:1). surface-1 is a card that is read, surface-2 a thing that is touched, both against bg; pressed is surface-3 under the engine's own press shade, against surface-2. The ramps above are placed to clear these for any seed; `check` and test_theme.py hold them, the walk does not, so a server's own colours are left alone. The dark ramps aim at 1.5 and light's floor is 1.23: a filled card on its page in Material 3 (tones 22 on 6, 90 on 98). Night, the read-only card and the pressed step have no source: they were chosen by eye from host renders, 2026-12-26. @req UI-214",
+      "dark":  {"surface-1": 1.1, "surface-2": 1.34, "pressed": 1.1},
+      "light": {"surface-1": 1.09, "surface-2": 1.23, "pressed": 1.4},
+      "night": {"surface-1": 1.1, "surface-2": 1.25, "pressed": 1.2}
+    }
   }
 }
