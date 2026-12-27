@@ -201,6 +201,20 @@ def check(document, size="480x480", harness=HARNESS, near=False, state=None, the
     return findings(*measure(document, size, harness, state, theme), near, floor, *declared_covers(document))
 
 
+def variant_jobs(documents):
+    """(document, size, state, theme) for every way `--variants` draws `documents`."""
+    return [(document, size, state, theme) for document in documents for size, state in variants(document) for theme in THEMES]
+
+
+def sweep(jobs, harness=HARNESS, near=False, floor=FLOOR):
+    """(job, its findings) for each of variant_jobs()'s jobs, in their order, drawn on every CPU up to 8."""
+    def run(job):
+        document, size, state, theme = job
+        return job, check(document, size, harness, near, state, theme, floor)
+    with concurrent.futures.ThreadPoolExecutor(max(1, min(8, os.cpu_count() or 1))) as pool:
+        yield from pool.map(run, jobs)
+
+
 def describe(finding):
     where = f"{finding['id'] or '?'} {finding['text']!r}"
     if finding["kind"] == "covered":
@@ -218,18 +232,13 @@ def main():
     parser.add_argument("--floor", type=float, default=FLOOR / 100, help="the ratio a label's tenth-worst pixel must reach (default 3.0)")
     options = parser.parse_args()
     floor = round(options.floor * 100)
-    jobs = [(document, size, state, theme) for document in options.documents
-            for size, state in (variants(document) if options.variants else [(options.size, None)]) for theme in (THEMES if options.variants else [None])]
-    def run(job):
-        document, size, state, theme = job
-        return job, check(document, size, Path(options.harness), options.near, state, theme, floor)
+    jobs = variant_jobs(options.documents) if options.variants else [(document, options.size, None, None) for document in options.documents]
     failed = False
-    with concurrent.futures.ThreadPoolExecutor(max(1, min(8, os.cpu_count() or 1))) as pool:
-        for (document, size, state, theme), found in pool.map(run, jobs):
-            for finding in found:
-                where = " ".join(part for part in (size, Path(state).name if state else "", theme or "") if part)
-                print(f"{document} {where} {describe(finding)}")
-                failed |= finding["kind"] != "near"
+    for (document, size, state, theme), found in sweep(jobs, Path(options.harness), options.near, floor):
+        for finding in found:
+            where = " ".join(part for part in (size, Path(state).name if state else "", theme or "") if part)
+            print(f"{document} {where} {describe(finding)}")
+            failed |= finding["kind"] != "near"
     return 1 if failed else 0
 
 

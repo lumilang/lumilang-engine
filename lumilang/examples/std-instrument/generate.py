@@ -14,7 +14,7 @@ from _values import calc, pick, read  # noqa: E402
 SETPOINT = {"$": "sp", "min": 10, "max": 30}
 SWEEP = {"from": 135, "to": 45}
 BATONS = {"count": 11, **SWEEP, "inner": 37.5, "outer": 41.6}
-LANCE = {"value": SETPOINT, "length": 43, **SWEEP}
+LANCE = {"value": SETPOINT, "length": 29, **SWEEP}   # ends inside the numerals (radius 33.5), so it crosses none at any setpoint
 CENTRE = {"width": "100%", "height": "100%", "at": [50, 50]}
 # The cookbook's hex art, passed to std's colour params: std's defaults are theme tokens.
 BEZEL = {"steel_top": "#dfe2e6", "steel_bottom": "#24272b", "bevel_top": "#2c2f34", "bevel_bottom": "#c9cdd2",
