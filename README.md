@@ -9,9 +9,9 @@
 
 <h1 align="center">LumiLang engine</h1>
 
-<p align="center">LumiLang describes a screen in one small file, and this engine draws it on microcontrollers like the ESP32.</p>
+<p align="center">One small file describes a screen. This engine draws it, down to a microcontroller like the ESP32.</p>
 
-<p align="center"><a href="https://lumilang.ai">lumilang.ai</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <strong>Engine</strong> · <a href="https://github.com/lumilang/lumilang-tools">Tools</a> · <a href="https://github.com/lumilang/lumilang-interfaces">Interfaces</a> · <a href="https://github.com/lumilang/lumilang-homeassistant">Home Assistant</a></p>
+<p align="center"><a href="https://lumilang.ai">lumilang.ai</a> · <a href="https://lumilang.ai/docs/">Docs</a> · <strong>Engine</strong> · <a href="https://github.com/lumilang/lumilang-tools">Tools</a> · <a href="https://github.com/lumilang/lumilang-interfaces">Interfaces</a> · <a href="https://github.com/lumilang/lumilang-firmware">Firmware</a> · <a href="https://github.com/lumilang/lumilang-homeassistant">Home Assistant</a></p>
 
 <p align="center">
   <a href="https://lumilang.ai/gallery/#thermostat"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/screens/thermostat.webp" width="32%" alt="A round thermostat: 19.0 degrees in the room, set to 22.5"></a>
@@ -19,34 +19,31 @@
   <a href="https://lumilang.ai/gallery/#printer"><img src="https://raw.githubusercontent.com/lumilang/.github/main/profile/images/screens/printer.webp" width="32%" alt="A 3D printer with an orange planter half printed, 1:28 left"></a>
 </p>
 
-<p align="center">Tap a picture to try that screen in your browser.</p>
+<p align="center"><sub>Real renders by the LumiLang engine. Tap one to try it in your browser.</sub></p>
 
 > LumiLang is an early preview. The language and the engine may still change.
 
-## What this repository is
+## What it is
 
-A LumiLang document (`.lumi.json`) says what a screen shows, not where its pixels go. Sizes are in millimetres, so
-the same document draws on a round watch face, a square wall panel or a black-and-white e-paper, and each device lays
-it out for its own glass. This repository holds the language and the engine that draws it:
+A LumiLang document (`.lumi.json`) says **what** a screen shows, not where its pixels go. Sizes are in millimetres, so one
+document draws on a round dial, a square wall panel or a black-and-white e-paper, and each device lays it out for its own
+glass. This repository holds the language and the renderer, written in C on top of LVGL.
 
-- `lumilang/SPEC.md` is the language. `TOUCH.md`, `THEME.md`, `INTERACTION.md` and `DESIGN.md` beside it say how
-  screens behave and look.
-- `lumilang/engine/` and `lumilang/include/` are the renderer, written in C on top of LVGL.
-  `lumilang/ports/esp-idf/lumilang/` is the ESP-IDF component (`REQUIRES lumilang`); `host/` builds the same engine
-  and LVGL on Linux.
-- `lumilang/examples/` holds the example screens, each written by its `generate.py`; `INDEX.md` lists them.
-- `lumilang/render_harness/` is a command line renderer: document in, PNG out.
-- `requirements/` and `requirements.yml` say what the engine promises, traced to code by `@req` markers.
-
-You can touch live screens and read the language's documentation at [lumilang.ai](https://lumilang.ai).
-
-Have an ESP32 board with a screen? [Install LumiLang on it from your browser](https://lumilang.ai/install/): plug it
-into your computer by USB (Chrome or Edge on a computer).
+| In here | What you find |
+|---|---|
+| [`lumilang/SPEC.md`](lumilang/SPEC.md) | The language. |
+| [`DESIGN.md`](lumilang/DESIGN.md) · [`TOUCH.md`](lumilang/TOUCH.md) · [`THEME.md`](lumilang/THEME.md) · [`INTERACTION.md`](lumilang/INTERACTION.md) | How screens look and behave. |
+| [`lumilang/RECIPES.md`](lumilang/RECIPES.md) | How to build common things. |
+| [`lumilang/examples/`](lumilang/examples/INDEX.md) | Example screens, each written by its own generator. |
+| `lumilang/engine/`, `lumilang/include/` | The renderer. |
+| `lumilang/ports/esp-idf/lumilang/`, `host/` | The ESP-IDF component, and the same engine built on Linux. |
+| `lumilang/render_harness/` | A command line renderer: document in, PNG out. |
+| `requirements.yml`, `requirements/` | What the engine promises, traced to code by `@req` markers. |
 
 ## Quick start
 
-Draw an example on Linux. You need Python 3.11 or newer, a C compiler and Git. The first command fetches LVGL at its
-pin (`host/deps/lvgl.json`) and builds the renderer, which takes about a minute.
+Draw an example on Linux. You need Python 3.11 or newer, a C compiler and Git. The first command fetches LVGL and builds
+the renderer, which takes about a minute.
 
 ```sh
 git clone https://github.com/lumilang/lumilang-engine.git && cd lumilang-engine
@@ -57,10 +54,14 @@ lumilang/render_harness/build/render_harness \
   --size 480x480 --out thermostat.png
 ```
 
-`thermostat.png` shows a dial set to 21.5 degrees. `--state` gives the document its values, here the set
-temperature. Try `--size 240x240 --shape round`, or another directory under `lumilang/examples/`.
+`thermostat.png` shows a dial set to 21.5 degrees; `--state` gives the document its values. Try
+`--size 240x240 --shape round`, or another example.
 
-## Tests
+No build at all: touch live screens and read the language on [lumilang.ai](https://lumilang.ai). With an ESP32 display
+board, [lumilang.ai/install](https://lumilang.ai/install/) puts LumiLang on it from Chrome or Edge on a computer.
+
+<details>
+<summary><strong>Running the tests</strong></summary>
 
 ```sh
 python3 tools/ci_tests.py run alone               # the tests that need no Node packages
@@ -69,32 +70,24 @@ npm ci --prefix lumilang-tools && npm ci          # the checker and the formatte
 python3 tools/ci_tests.py run 1/1                 # every test; needs Node 22
 ```
 
-`.github/workflows/ci.yml` runs the same steps. A pull request from a fork runs on GitHub's own runners.
+</details>
 
-## How the repositories fit together
+## The LumiLang family
 
-A document says what a screen shows. The tools check it, the engine draws it, and a server such as the Home
-Assistant integration sends it to a panel together with the values it shows.
+**A document** says what a screen shows. The **tools** check it, the **engine** draws it, the **firmware** puts it on a
+board, and a server such as **Home Assistant** sends it there together with the values it shows.
 
-| Repository | What it holds |
+| Repository | Its part |
 |---|---|
-| [lumilang-engine](https://github.com/lumilang/lumilang-engine) | The LumiLang language and the engine that draws it. |
-| [lumilang-tools](https://github.com/lumilang/lumilang-tools) | The document checker, the formatter and the editor support. |
-| [lumilang-interfaces](https://github.com/lumilang/lumilang-interfaces) | The contracts the repositories share: requirements, ids and test vectors. |
-| [lumilang-homeassistant](https://github.com/lumilang/lumilang-homeassistant) | LumiLang for Home Assistant: your devices on LumiLang screens. |
-| [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement and the organisation profile. |
+| **lumilang-engine** (you are here) | The LumiLang language, and the engine that draws it. |
+| [lumilang-tools](https://github.com/lumilang/lumilang-tools) | Checks and formats a document before a panel gets it. |
+| [lumilang-firmware](https://github.com/lumilang/lumilang-firmware) | Turns an ESP32 board with a display into a panel. |
+| [lumilang-homeassistant](https://github.com/lumilang/lumilang-homeassistant) | Puts your Home Assistant devices on panels. |
+| [lumilang-interfaces](https://github.com/lumilang/lumilang-interfaces) | What the repositories agree on: requirements, ids, test vectors. |
+| [.github](https://github.com/lumilang/.github) | Shared workflows, the contributor agreement, the organisation page. |
 
-The engine, the tools and the Home Assistant integration each hold lumilang-interfaces as a submodule; the engine
-also holds lumilang-tools. The [organisation page](https://github.com/lumilang)
-says what is not public yet.
+## Contributing and licence
 
-## Contributing
+Pull requests are welcome, see [CONTRIBUTING.md](https://github.com/lumilang/.github/blob/main/CONTRIBUTING.md). Report a security problem as [SECURITY.md](https://github.com/lumilang/.github/blob/main/SECURITY.md) says.
 
-Pull requests are welcome. Each author signs the contributor licence agreement once; the CLA check on the pull request
-links it. See [CONTRIBUTING.md](https://github.com/lumilang/.github/blob/main/CONTRIBUTING.md). Report a security
-problem as [SECURITY.md](https://github.com/lumilang/.github/blob/main/SECURITY.md) says.
-
-## Licence
-
-AGPL-3.0-only, see [LICENSE](LICENSE). [NOTICE](NOTICE) lists the third-party fonts and icons and their licences. The
-licence does not grant the LumiLang name or logo.
+AGPL-3.0-only, see [LICENSE](LICENSE). [NOTICE](NOTICE) lists the third-party fonts and icons. The licence does not grant the LumiLang name or logo.
