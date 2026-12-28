@@ -3,6 +3,7 @@
 #include "lumilang_records_rig.h"
 #include "luminode.h"
 #include "cmp_heap.c"
+#include <time.h>
 
 static cmp_heap_t s_heap;
 static size_t s_cap = SIZE_MAX;
@@ -157,6 +158,76 @@ static void no_room(void)
     s_cap = SIZE_MAX;
 }
 
+/* A wrapping list's patch reads each row's item onward from the one before: items that move, or a row's own binding
+ * that parks, must still read their own. */
+static void repatched(void)
+{
+    static char reversed[1 << 14];
+    size_t at = (size_t) snprintf(reversed, sizeof reversed, "{\"items\":[");
+    for (int index = 299; index >= 0; index--)
+        at += (size_t) snprintf(reversed + at, sizeof reversed - at, "{\"n\":\"i%d\",\"v\":\"t%d\"}%s", index, index, index ? "," : "]}");
+    boot();
+    rig_load(LIST("row", "\"wrap\":true,", ""), items(300), &report);
+    holds_true(lumilang_patch(reversed, &report) == ESP_OK, "a wrapping list takes its items reversed", "refused");
+    static const int slots[] = { 0, 1, 150, 299 };
+    for (size_t n = 0; n < sizeof slots / sizeof slots[0]; n++) {
+        window(slots[n] * 60);
+        char name[32], want[32];
+        snprintf(name, sizeof name, "name_%d", slots[n]);
+        snprintf(want, sizeof want, "i%d", 299 - slots[n]);
+        holds_true(!strcmp(rig_text(name), want), "each row shows its own item", "%s shows %s, not %s", name, rig_text(name), want);
+    }
+}
+
+/* CPU time of one patch of a wrapping list of `count` rows whose row reads `hidden`, the fastest of 5. */
+static double patch_ms(int count)
+{
+    static const char *const doc = "{\"lumilang\":1,\"root\":{\"type\":\"row\",\"wrap\":true,\"width\":\"fill\",\"height\":\"fill\",\"scroll\":\"y\","
+        "\"each\":{\"$\":\"items\"},\"children\":[{\"type\":\"row\",\"width\":60,\"height\":30,\"hidden\":\"{.h > 0}\","
+        "\"children\":[{\"type\":\"label\",\"text\":\"{.h}\"}]}]}}";
+    static char state[2][1 << 16];
+    for (int which = 0; which < 2; which++) {
+        size_t at = (size_t) snprintf(state[which], sizeof state[which], "{\"items\":[");
+        for (int index = 0; index < count; index++)
+            at += (size_t) snprintf(state[which] + at, sizeof state[which] - at, "%s{\"h\":%d}", index ? "," : "", which && !index);
+        snprintf(state[which] + at, sizeof state[which] - at, "]}");
+    }
+    boot();
+    rig_load(doc, state[0], &report);
+    double best = 1e9;
+    for (int run = 1; run <= 5; run++) {
+        struct timespec from, to;
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &from);
+        holds_true(lumilang_patch(state[run % 2], &report) == ESP_OK, "a wrapping list is patched", "refused");
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &to);
+        double ms = 1e3 * (double) (to.tv_sec - from.tv_sec) + 1e-6 * (double) (to.tv_nsec - from.tv_nsec);
+        if (ms < best) best = ms;
+    }
+    return best;
+}
+
+/* 4 times the rows: a linear patch takes 4 times as long, a quadratic one 16. */
+static void linear(void)
+{
+    double small = patch_ms(1000), large = patch_ms(4000);
+    printf("@@PATCH 1000 rows %.2f ms, 4000 rows %.2f ms\n", small, large);
+    holds_true(large < 8 * small, "a wrapping list's patch grows as its rows do", "%.2f ms at 1000 rows, %.2f ms at 4000", small, large);
+}
+
+/* Growing past the room there is: the patch is refused and the rows that were up stay. */
+static void no_room_to_grow(void)
+{
+    boot();
+    rig_load(LIST("row", "\"wrap\":true,", ""), items(100), &report);
+    s_cap = live() + 40 * 1024;
+    lumilang_err_t err = lumilang_patch(items(900), &report);
+    holds_true(err == ESP_ERR_NO_MEM, "a patch to 900 wrapped rows in 40 KB more is refused", "%s", esp_err_to_name(err));
+    s_cap = SIZE_MAX;
+    rig_run(rig_now() + 20);
+    row_is_itself("and a row that was up stays", 99);
+    holds_true(window(0)->items == 100, "with the 100 rows it had", "%d", window(0)->items);
+}
+
 /* RAM a screen holds, by the rows of its list: the figures for a row. */
 static void measured(const char *what, const char *keys, const char *flow)
 {
@@ -189,7 +260,10 @@ int main(void)
     patched();
     wrapping();
     far();
+    repatched();
+    linear();
     no_room();
+    no_room_to_grow();
     measured("scrolling", "", "col");
     measured("wrapping", "\"wrap\":true,", "row");
     return tally();
