@@ -241,7 +241,7 @@ static bool tree_parked(uint16_t at)
     const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
     if (!v) return false;
     const tree_frame_t *row = tree_frame_find(at), *first = tree_frame_find(s_tree.n[list].first);
-    return row && first && row - first >= v->pub.real_n;
+    return row && first && (row - first + v->slots) % v->slots >= v->pub.real_n;
 }
 
 /* The item a run of an `each` in place was built for put into `c` as its scope, as build_each_in_place() has it: the

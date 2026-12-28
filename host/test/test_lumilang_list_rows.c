@@ -130,6 +130,42 @@ static void wrapping(void)
     for (size_t row = 0; row < sizeof rows / sizeof rows[0]; row++) row_is_itself("a wrapping list's row", rows[row]);
 }
 
+/* A patch of a list scrolled to its end shows no parked row: the rows have rotated through the slots by then. */
+static const char *unhidden(int count, int turn)
+{
+    static char state[1 << 14];
+    size_t at = (size_t) snprintf(state, sizeof state, "{\"items\":[");
+    for (int index = 0; index < count; index++)
+        at += (size_t) snprintf(state + at, sizeof state - at, "%s{\"n\":\"%d.%d\",\"h\":false}", index ? "," : "", turn, index);
+    snprintf(state + at, sizeof state - at, "]}");
+    return state;
+}
+
+static void parked_stay(void)
+{
+    static const char *const doc = "{\"lumilang\":1,\"id\":\"rows\",\"root\":{\"type\":\"col\",\"id\":\"list\",\"width\":\"fill\",\"height\":\"fill\","
+        "\"padding\":0,\"gap\":0,\"scroll\":\"y\",\"each\":{\"$\":\"items\"},\"children\":[{\"type\":\"row\",\"id\":\"row\",\"width\":480,"
+        "\"height\":60,\"padding\":0,\"hidden\":\"{.h}\",\"children\":[{\"type\":\"label\",\"id\":\"name\",\"text\":\"{.n}\"}]}]}}";
+    for (int count = 100; count <= 104; count++) {
+        boot();
+        rig_load(doc, unhidden(count, 0), &report);
+        for (int px = 0; px < count * 60; px += 97) window(px);
+        window(count * 60);
+        int shown[2] = { 0, 0 };
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass) holds_true(lumilang_patch(unhidden(count, 1), &report) == ESP_OK, "a patch at the list's end", "refused");
+            rig_run(rig_now() + 40);
+            for (int index = 0; index < count; index++) {
+                char id[32];
+                snprintf(id, sizeof id, "row_%d", index);
+                shown[pass] += rig_record(id, &(lumilang_dump_record_t) { 0 });
+            }
+        }
+        holds_true(shown[0] && shown[1] == shown[0], "a patch shows no parked row", "%d items: %d rows before, %d after", count, shown[0],
+              shown[1]);
+    }
+}
+
 /* 600 rows of 60 px are 36,000 px: the list scrolls 32,767 px, said, and nothing wraps round. */
 static void far(void)
 {
@@ -258,6 +294,7 @@ int main(void)
     holds("limit 64, 200 items", LIST("col", "", ",\"limit\":64"), 200, 64);
     holds("limit 200, 200 items", LIST("col", "", ",\"limit\":200"), 200, 200);
     patched();
+    parked_stay();
     wrapping();
     far();
     repatched();
