@@ -49,7 +49,7 @@ static unsigned decimal_digits(int32_t v)
 /* Nested repeats multiply past 2^32 widgets: a count of numbered ids is held here, never wrapped. @req CAP-1 */
 #define LUMILANG_COUNT_HELD (1 << 22)   /* 2^23 times a 255 repeat's 257 overflows int32 */
 _Static_assert(LUMILANG_COUNT_HELD <= INT32_MAX / (LUMILANG_REPEAT_MAX_COUNT + 2), "a count plus a held count times a repeat's must fit int32");
-_Static_assert(LUMILANG_EACH_LIMIT_MAX <= LUMILANG_REPEAT_MAX_COUNT, "a held count times an each's must fit int32");
+_Static_assert(LUMILANG_INSTANCE_IDS <= LUMILANG_REPEAT_MAX_COUNT, "a held count times an each's names must fit int32");
 
 /* repeat_count() of a repeat in the document, counted in sizes_clamped and logged when its written count is past the
  * schema's cap and so held there: numbered_walk() meets each repeat once per load. @req CAP-1 @req SEC-22 */
@@ -85,7 +85,7 @@ static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
     } else if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_REPEAT) {
         own = repeat_count_reported(node);
     }
-    below = own ? below * own : mult;
+    below = own ? below * LV_MIN(own, LUMILANG_INSTANCE_IDS) : mult;   /* the arena keeps no more names than that */
     if (below > LUMILANG_COUNT_HELD) below = LUMILANG_COUNT_HELD;
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) n += numbered_walk(k, below, left);
     return n;
@@ -898,7 +898,7 @@ static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *
 
 /* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of many: an `each` item or a `repeat` instance. @req UI-51 */
 /* @cost O(1) per instance; bounded: a scoped name */
-static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root)
+static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root, char *spare)
 {
     if (!((c->scope.d || c->in_repeat) && !c->template_mode))
         return root ? root : scoped_name(c, idv, LUMIS_ID);
@@ -909,13 +909,18 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root)
     const char *isp = id_text(c, idv, root, full, sizeof full, &ilen);
     int n = c->scope.d ? c->scope_idx : (int) c->repeat_i;
     char id[LUMILANG_INSTANCE_ID_LEN];
-    snprintf(id, sizeof id, "%.*s_%d", (int) (ilen > 19 ? 19u : ilen), isp, n);
+    int keep = LV_MIN(19, LUMILANG_INSTANCE_ID_LEN - 2 - (int) decimal_digits(n));   /* a row's number is never cut */
+    snprintf(id, sizeof id, "%.*s_%d", LV_MIN((int) ilen, keep), isp, n);
     /* A rebuild from the retained tree (a local write, DEV-9's restore) finds
      * the ids the first build numbered rather than running out. */
     names_t *names = c->names;
     const char *out = names ? names_find(names, id) : NULL;
     if (out) return out;
     out = names && names->numbered < LUMILANG_INSTANCE_IDS ? names_append(names, id) : NULL;
+    if (!out && spare) {   /* past the names kept: in the caller's own buffer, so a row of any number is named */
+        strlcpy(spare, id, sizeof id);
+        return spare;
+    }
     if (!out) {
         LUMILOG(W, 33, "each: no room to number '%.*s'; %d is the bound",
                  (int) ilen, isp, LUMILANG_INSTANCE_IDS);
@@ -1132,9 +1137,10 @@ static void placeholder_filed(ctx_t *c, const char *tname, unsigned tlen)
     c->rep->unknown_types++;
 }
 
-/* A node's id as the names arena keeps it; NULL with none. */
+/* A node's id as the names arena keeps it; past the numbered ids it keeps, in `spare` (LUMILANG_INSTANCE_ID_LEN)
+ * where the caller gives one; NULL with none. */
 /* @cost O(1) per node; bounded: a scoped name */
-static const char *node_id_of(ctx_t *context, lumiv_t node)
+static const char *node_id_of(ctx_t *context, lumiv_t node, char *spare)
 {
     lumiv_t id_value = P(context, node, LUMIK_ID);
     const char *root = NULL;
@@ -1146,7 +1152,7 @@ static const char *node_id_of(ctx_t *context, lumiv_t node)
     } else if (!lumiv_is_str(id_value)) {
         return NULL;
     }
-    return instance_id_of(context, id_value, root);
+    return instance_id_of(context, id_value, root, spare);
 }
 
 /* `wrap` on a grid: logged and counted. */

@@ -58,7 +58,7 @@ static const char *tree_route_id(const line_draw_t *line, uint16_t anchor)
         ctx_t c = tree_ctx();
         repeat_scope_t frame = tree_frame_enter(&c, (uint16_t) (record - s_tree.n));
         scope_read_in(&c, record->scope);
-        id = node_id_of(&c, lumiv_at_scope(c.doc, record->node, record->scope));
+        id = node_id_of(&c, lumiv_at_scope(c.doc, record->node, record->scope), NULL);
         repeat_scope_swap(&c, &frame);
     }
     tree_leave(was);

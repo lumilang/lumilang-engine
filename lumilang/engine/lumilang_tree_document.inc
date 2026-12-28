@@ -121,6 +121,15 @@ static bool tree_layers_moved(ctx_t *c)
 
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
+/* A list longer than a scroll offset holds (int16 px): said at its build and as it grows; its end is out of reach. */
+/* @cost O(1) per call; as tree_virt_state */
+static void tree_virt_reach(const tree_virt_t *v)
+{
+    lumilang_virt_state_t vt = tree_virt_state(v, &s_tree.n[v->record]);
+    if (vt.total_extent > INT16_MAX)
+        LUMILOG(W, 246, "each: %d items span %d px; a list scrolls %d px, the rest is out of reach", vt.pub.items, vt.total_extent, INT16_MAX);
+}
+
 /* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured
  * lines (tree_virt_state()), line by line or a page at a time, into its `pub`. False: none is measured. */
 /* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() or virt_view_pages() and virt_clamp() */
@@ -174,6 +183,7 @@ static unsigned tree_virt_settle(void)
         v->pitch = (int16_t) LV_MAX(1, v->row + gap);
         v->frame0 = (uint16_t) (tree_virt_frame(r->first) - s_tree.shapes.frame);
         tree_virt_view(v);
+        tree_virt_reach(v);
         moved |= tree_virt_park(v);
         for (uint16_t slot = r->first; slot != TREE_NONE; slot = s_tree.n[slot].next) {
             const tree_frame_t *frame = (s_tree.n[slot].flags & TF_HIDDEN) ? tree_virt_frame(slot) : NULL;
@@ -1040,6 +1050,7 @@ static bool tree_list_follow(ctx_t *context, lumiv_t was, uint16_t at, lumiv_t n
     lumilang_virt_state_t view = tree_virt_state(list, record);
     int32_t at_px = LV_ABS(record_get_scroll(record)), into = at_px - first / view.items_per_line * view.pitch;
     list->pub.items = count;
+    if (count > counted) tree_virt_reach(list);
     int32_t lead = tree_list_lead(list, record, tree_key_index(items, tree_item_key(lumiv_at(bound(&before, each), (unsigned) first)), first), into);
     if (lead == at_px && count == counted) return false;
     tree_list_put(context, at, lead);
@@ -1288,7 +1299,7 @@ static bool tree_row_park(uint16_t row, bool parked)
  * parks the rest (tree_row_park()), so a shorter array stays a patch (SPEC section 6, Lists: a length change is a state
  * update). 1: more items than rows, which a patch reads in (tree_rows_more); -1: a list realised as it scrolls whose
  * count moved, which only a build takes; 0: else, `*relayout` set where a row parked or showed. @req HA-2 */
-/* @cost O(rows x (nodes x tracks + areas x areas)) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_row_park */
+/* @cost O(rows x (nodes x tracks + areas x areas)) per list; rows <= LUMILANG_EACH_ITEMS, as tree_row_park */
 static int tree_rows_fit(uint16_t at, int listed, bool *relayout)
 {
     if (listed < 0) return 0;
@@ -1348,8 +1359,8 @@ static void tree_patch_one(lumiv_t was)
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per slot; nodes = the slot's run, as tree_patch_record */
 static void tree_virt_bind(ctx_t *c, tree_frame_t *frame, int item, uint32_t now, bool *relayout)
 {
-    if (frame->packed == 1 + item) return;
-    frame->packed = 1 + item;
+    if (frame->packed == tree_row_pack(item)) return;
+    frame->packed = tree_row_pack(item);
     for (uint16_t at = frame->first; at < frame->end; at++) {
         tree_node_t *r = &s_tree.n[at];
         r->state &= (uint8_t) ~TST_FOCUSED;

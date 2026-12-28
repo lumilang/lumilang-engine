@@ -553,7 +553,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
     line->record = at;
     int32_t gap_outer = c->route_gap;
     if (!closed && line_is_route(c, node)) {   /* motion: read ahead of the shape, which registers the route by its id */
-        line->x->r_own = node_id_of(c, node);
+        line->x->r_own = node_id_of(c, node, NULL);
         c->route_gap = tree_route_gap(c, at);
         scope_read_in(c, node.s);
         c->cls_valid = false;

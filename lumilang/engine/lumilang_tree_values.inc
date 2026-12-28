@@ -89,11 +89,12 @@ static bool tree_motion_is(lumiv_t motion, const char *word)
 static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char *out, size_t capacity)
 {
     scope_read_in(context, record->scope);
-    const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
+    char numbered[LUMILANG_INSTANCE_ID_LEN];
+    const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope), numbered);
     const char *part = tree_scrim(record) ? ".scrim" : tree_sheet(record) ? ".sheet" : NULL;   /* layers: named after their layer, as a report and a test's finger name them */
     size_t whole = strlcpy(out, given ? given : "", part ? LV_MIN(capacity, LUMILANG_LAYER_ID_KEEP + 1u) : capacity);
     if (part) strlcat(out, part, capacity);
-    return part || !given || whole >= capacity ? out : given;   /* the arena's name lives as long as the document */
+    return part || !given || given == numbered || whole >= capacity ? out : given;   /* the arena's name lives as long as the document */
 }
 
 /* Record `at` if it is still the one that read `node` in `scope`, else NULL: a `set` between may move the records or

@@ -12,7 +12,7 @@ static int tree_virt_item(uint16_t at)
 {
     uint16_t list = s_tree.n[at].parent;
     const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
-    return frame ? (int) frame->packed - 1 : -1;
+    return frame ? tree_row_item(frame->packed) : -1;
 }
 
 /* What a dump gives field record `at` as its text: what it shows, a password's bullets. */
@@ -507,7 +507,7 @@ static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_recor
     scope_read_in(&c, r->scope);
     lumiv_t layer = lumiv_at_scope(c.doc, r->node, r->scope);
     if (hold) {
-        const char *given = node_id_of(&c, layer);
+        const char *given = node_id_of(&c, layer, NULL);
         strlcpy(name, given ? given : "", sizeof name);
         row->id = name;
         row->clickable = row->grounded = false;

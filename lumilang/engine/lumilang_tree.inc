@@ -618,7 +618,7 @@ static tree_virt_t *tree_virt_of(uint16_t at)
 static tree_frame_t *tree_virt_frame(uint16_t first)
 {
     for (uint16_t index = 0; index < s_tree.shapes.frames; index++)
-        if (s_tree.shapes.frame[index].first == first && s_tree.shapes.frame[index].packed > 0) return &s_tree.shapes.frame[index];
+        if (s_tree.shapes.frame[index].first == first && tree_row_item(s_tree.shapes.frame[index].packed) >= 0) return &s_tree.shapes.frame[index];
     return NULL;
 }
 
