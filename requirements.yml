@@ -517,3 +517,11 @@ requirements:
     hypothesis: >-
       Held by the Android app's comparison over every example on the build host; this repository has no 32-bit picture test of its own, so a fault made here shows only when the app pins the engine.
     text: requirements/UI-219.md
+
+  - id: UI-220
+    title: A finger on the last pixel of a slider's track sets exactly its end value
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-57]
+    text: requirements/UI-220.md

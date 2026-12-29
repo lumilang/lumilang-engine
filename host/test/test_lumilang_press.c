@@ -1,5 +1,5 @@
 /* What a drag's parts hold and report when the finger lifts or is taken away, that a `pressed` key never outlives its
- * press, and which actions a button's press delivers, and when. Numbers: 5 value units to a pixel on a 200 px track, a
+ * press, and which actions a button's press delivers, and when. Numbers: 5 value units to a pixel on a 201 px track (200 px end to end), a
  * step of 30. @req UI-57 @req UI-196 @req UI-197 */
 #include <stdlib.h>
 
@@ -29,10 +29,10 @@ static void on_value(const char *verb, const char *from, double value)
     "{\"type\":\"label\",\"id\":\"level-text\",\"text\":\"{lv + 0}\"},{\"type\":\"label\",\"id\":\"down-text\",\"text\":\"{flag + 0}\"}," \
     "{\"type\":\"label\",\"id\":\"lone-text\",\"text\":\"{lv}\"}"
 
-/* A 200 px track writing `lv` from 0 to 1000 in steps of 30; `extra` is more of the drag object; bars show `lv` and `down`. */
+/* A 201 px track (200 px from end to end) writing `lv` from 0 to 1000 in steps of 30; `extra` is more of the drag object; bars show `lv` and `down`. */
 #define DOC(extra, part_extra, events) \
     "{\"lumilang\":1,\"id\":\"press\",\"root\":{\"type\":\"col\",\"children\":[" \
-    "{\"type\":\"box\",\"id\":\"track\",\"width\":200,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000," \
+    "{\"type\":\"box\",\"id\":\"track\",\"width\":201,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000," \
     "\"step\":30" part_extra "}" extra "}" events "}," \
     "{\"type\":\"bar\",\"id\":\"level\",\"height\":\"6mm\",\"value\":{\"$\":\"lv\",\"min\":0,\"max\":1000}}," \
     "{\"type\":\"bar\",\"id\":\"down\",\"height\":\"6mm\",\"value\":{\"$\":\"flag\",\"min\":0,\"max\":1}}," SHOWN "]}}"
@@ -53,8 +53,8 @@ static const char *const RELATIVE = DOC(",\"mode\":\"relative\"", "", ALL_EVENTS
 /* Two tracks on the one key: `a` keeps what it writes, `b` releases as stated. */
 #define PAIR(release) \
     "{\"lumilang\":1,\"id\":\"pair\",\"root\":{\"type\":\"col\",\"children\":[" \
-    "{\"type\":\"box\",\"id\":\"a\",\"width\":200,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000,\"step\":30}}}," \
-    "{\"type\":\"box\",\"id\":\"b\",\"width\":200,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000,\"step\":30}," \
+    "{\"type\":\"box\",\"id\":\"a\",\"width\":201,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000,\"step\":30}}}," \
+    "{\"type\":\"box\",\"id\":\"b\",\"width\":201,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000,\"step\":30}," \
     "\"release\":\"" release "\"}}," \
     "{\"type\":\"bar\",\"id\":\"level\",\"height\":\"6mm\",\"value\":{\"$\":\"lv\",\"min\":0,\"max\":1000}}," SHOWN "]}}"
 

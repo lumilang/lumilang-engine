@@ -352,13 +352,13 @@ static void narrow_fader(void)
     chk(fader_at(100, 16, 0), 10, "narrow padded fader: a finger above its content reads max");
     chk(fader_at(100, 16, 99), -60, "and below it, min");
     chk(fader_at(100, 16, 16), 10, "the content's top row is max");
-    chk(fader_at(100, 16, 50), 10 - 70 * (50 - 16) / 68.0, "row 50 is its share of the content height");
+    chk(fader_at(100, 16, 50), 10 - 70 * (50 - 16) / 67.0, "row 50 is its share of the content height");
     int steady = 0;
     for (int y = 1; y < 100; y++)
         steady += fader_at(100, 16, y) <= fader_at(100, 16, y - 1);
     chk(steady, 99, "each row down lowers the value, so each row up raises it");
     yes(fader_at(100, 16, 20) > -25 && fader_at(100, 16, 80) < -25, "above the middle reads above -25, below it below");
-    chk(fader_at(100, 0, 25), 10 - 70 * 0.25, "an unpadded one follows the same rule");
+    chk(fader_at(100, 0, 25), 10 - 70 * 25 / 99.0, "an unpadded one follows the same rule");
     drag_box_t a = drag_area((drag_box_t) { 16, 16, -6, 83 }, (drag_box_t) { 0, 0, 10, 99 });
     yes(a.x1 == 0 && a.x2 == 10 && a.y1 == 16 && a.y2 == 83, "only the emptied axis falls back to the whole box");
     drag_box_t none = { 5, 5, 4, 4 };
@@ -730,6 +730,19 @@ static void polar_in_integers(void)
     chk(drag_angle(0, 0), 0, "and no offset reads 0");
 }
 
+/* The first and the last pixel of a track read exactly the ends, whatever its length, on either axis. */
+static void track_ends(void)
+{
+    static const int32_t lengths[] = { 2, 3, 60, 100, 150, 200, 321 };
+    for (unsigned i = 0; i < sizeof lengths / sizeof *lengths; i++) {
+        int32_t n = lengths[i], x0 = 7;
+        drag_box_t across = { x0, 0, x0 + n - 1, 9 }, down = { 0, x0, 9, x0 + n - 1 };
+        yes(coord_at(across, x0, 5, DRAG_X) == 0 && coord_at(across, x0 + n - 1, 5, DRAG_X) == 100, "a track's first and last pixel read 0 and 100 across");
+        yes(coord_at(down, 5, x0, DRAG_Y) == 0 && coord_at(down, 5, x0 + n - 1, DRAG_Y) == 100, "and 0 and 100 down");
+    }
+    yes(coord_at((drag_box_t) { 3, 0, 3, 9 }, 3, 5, DRAG_X) == 0, "a one pixel track reads 0 and never divides by zero");
+}
+
 /* A part reads only what it uses: the others stay 0, and what it reads is what a read of every kind gives. */
 static void polar_parts(void)
 {
@@ -738,7 +751,7 @@ static void polar_parts(void)
     drag_pt_t slider = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_X));
     drag_pt_t turn = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_ANGLE));
     drag_pt_t ring = drag_coordinates(box, 150, 80, DRAG_PART(DRAG_RADIUS));
-    yes(all.c[DRAG_X] == (150 - 24) * 100.0f / 192.0f && all.c[DRAG_Y] == (80 - 24) * 100.0f / 192.0f, "a linear coordinate is its px share of the box, in single precision as before");
+    yes(all.c[DRAG_X] == (150 - 24) * 100.0f / 191.0f && all.c[DRAG_Y] == (80 - 24) * 100.0f / 191.0f, "a linear coordinate is its px share of the box, in single precision as before");
     yes(slider.c[DRAG_X] == all.c[DRAG_X] && !slider.c[DRAG_Y] && !slider.c[DRAG_ANGLE] && !slider.c[DRAG_RADIUS], "a slider's read leaves the polar fields unread");
     yes(turn.c[DRAG_ANGLE] == all.c[DRAG_ANGLE] && turn.c[DRAG_RADIUS] == all.c[DRAG_RADIUS] && !turn.c[DRAG_X],
         "an angle part's read is its angle and radius");
@@ -975,6 +988,7 @@ int main(void)
     exact_remainder_and_round();
     polar_in_integers();
     polar_parts();
+    track_ends();
     placement_rounds_exactly();
     wide_products_are_exact();
     double_steps_and_value_map_are_exact();

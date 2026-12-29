@@ -161,7 +161,7 @@ def wide_slider_fails():
     # box less its padding (`length` px from x = 90 + padding) and a press in the padding reads the end it is past.
     for padding in SLIDER_PADDINGS:
         for x in SLIDER_TAPS:
-            reach, length = x - 90 - padding, 300 - 2 * padding
+            reach, length = x - 90 - padding, 300 - 2 * padding - 1   # first to last pixel: n - 1 px apart
             want = -WIDEST if reach <= 0 else WIDEST if reach >= length else -WIDEST + round(reach * 2 * WIDEST / length)
             if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
                 fails.append(f"a tap at x={x} on a 300 px slider of range +-{WIDEST}, padding {padding}, reports {got}, not {want}")

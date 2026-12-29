@@ -18,7 +18,7 @@ void *cmp_heap_lumilang_realloc(void *block, size_t bytes)   // namecheck: ok lu
 /* A track that drags `lv` and flags `held` while pressed, and a button whose tap writes three keys. */
 static const char *const DOC =
     "{\"lumilang\":1,\"id\":\"local\",\"root\":{\"type\":\"col\",\"children\":["
-    "{\"type\":\"box\",\"id\":\"track\",\"width\":200,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000},"
+    "{\"type\":\"box\",\"id\":\"track\",\"width\":201,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000},"
     "\"pressed\":\"held\",\"start\":\"press\"}},"
     "{\"type\":\"button\",\"id\":\"go\",\"text\":\"go\",\"on\":{\"tap\":{\"set\":{\"a\":1,\"b\":2,\"c\":\"{lv + 1}\"}}}},"
     "{\"type\":\"label\",\"id\":\"shown\",\"text\":\"{lv + 0} {c + 0}\"}]}}";
@@ -26,7 +26,7 @@ static const char *const DOC =
 /* The same drag after a tap has written its keys short; `NOTED` also writes a new key when the finger passes 500. */
 #define WRITTEN_DOC(threshold_action) \
     "{\"lumilang\":1,\"id\":\"written\",\"root\":{\"type\":\"col\",\"children\":[" \
-    "{\"type\":\"box\",\"id\":\"track\",\"width\":200,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000," \
+    "{\"type\":\"box\",\"id\":\"track\",\"width\":201,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000," \
     "\"threshold\":500},\"pressed\":\"held\",\"past\":\"over\",\"start\":\"press\"}" threshold_action "}," \
     "{\"type\":\"button\",\"id\":\"first\",\"text\":\"first\",\"on\":{\"tap\":{\"set\":{\"lv\":1,\"held\":0,\"over\":0}}}}," \
     "{\"type\":\"button\",\"id\":\"go\",\"text\":\"go\",\"on\":{\"tap\":{\"set\":{\"c\":\"{lv + 1}\"}}}}," \
