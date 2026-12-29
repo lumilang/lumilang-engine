@@ -517,3 +517,13 @@ requirements:
     hypothesis: >-
       Held by the Android app's comparison over every example on the build host; this repository has no 32-bit picture test of its own, so a fault made here shows only when the app pins the engine.
     text: requirements/UI-219.md
+
+  - id: WEB-140
+    title: The renderer is built once as WebAssembly in this repository, and every page takes that build
+    status: gap
+    kind: capability
+    projects: [lumilang]
+    depends_on: [WEB-23, CAP-15]
+    hypothesis: >-
+      The module the panel firmware's simulator builds is equal to this one only as measured by hand; no job holds it, since it needs that other build.
+    text: requirements/WEB-140.md
