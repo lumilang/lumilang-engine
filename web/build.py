@@ -56,7 +56,9 @@ def wasi_sdk():
     if (Path("/opt/wasi-sdk/sdk") / "bin" / "clang").exists():
         return Path("/opt/wasi-sdk/sdk")
     try:
-        return harness.fetchdep.source_dir(HERE / "deps" / "wasi-sdk.json")
+        fetched = harness.fetchdep.source_dir(HERE / "deps" / "wasi-sdk.json")
+        # the release unpacks into one folder of its own (wasi-sdk-34.0-x86_64-linux/)
+        return next((one for one in [fetched, *sorted(fetched.iterdir())] if (one / "bin" / "clang").exists()), fetched)
     except harness.fetchdep.FetchError as error:
         raise SystemExit(f"no wasi-sdk: set WASI_SDK, or fetch the pin: python3 tools/fetchdep.py web/deps/wasi-sdk.json\n  {error}")
 
