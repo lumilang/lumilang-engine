@@ -16,7 +16,7 @@ PROGRAM = r'''
 #include <string.h>
 #include <string.h>   /* host/compat/string.h, found first by -I */
 static int bad;
-#define CHECK(call, want_ret, want_text) do { size_t r = (call); if (r != (want_ret) || strcmp(b, want_text)) { \
+#define CHECK(call, want_ret, want_text) do { size_t r = (call); if (r != (want_ret) || strncmp(b, want_text, sizeof b)) { \
     printf("FAIL line %d: %zu \"%s\", wanted %zu \"%s\"\n", __LINE__, r, b, (size_t) (want_ret), want_text); bad = 1; } } while (0)
 int main(void)
 {

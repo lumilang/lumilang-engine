@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tools/fetchdep.py extract_tar: an archive that stays inside its directory unpacks the same, and every way out is
 refused, with tarfile's "data" filter where Python has it and with fetchdep's own checks where it has not (Debian 12's
-Python 3.11.2). Both ways run on every Python. @req CI-68"""
+Python 3.11.2). Both ways run wherever the Python has the filter; 3.11.2 runs the fallback only. @req CI-68"""
 import io
 import stat
 import sys
@@ -83,11 +83,14 @@ REFUSED = {
     "hardlink out": [("l", tarfile.LNKTYPE, "../evil", 0o644)],
     "device": [("dev", tarfile.CHRTYPE, "", 0o644)],
     "fifo": [("fifo", tarfile.FIFOTYPE, "", 0o644)],
+    "overwrite through a chain": [("d", tarfile.DIRTYPE, "", 0o755), ("d/e", tarfile.SYMTYPE, "..", 0o777), ("s", tarfile.SYMTYPE, "d/e/../victim", 0o777), ("s", tarfile.REGTYPE, b"x", 0o644)],
+    "hardlink to a symlink": [("s", tarfile.SYMTYPE, "d/e/..", 0o777), ("h", tarfile.LNKTYPE, "s", 0o644), ("h/evil", tarfile.REGTYPE, b"x", 0o644)],
     "below a link": [("d", tarfile.SYMTYPE, ".", 0o777), ("d/e", tarfile.SYMTYPE, "../../x", 0o777)],
 }
 
 
 def main():
+    modes_member = [("pkg", tarfile.DIRTYPE, "", 0o000), ("pkg/z", tarfile.REGTYPE, b"x", 0o000)]
     results = {}
     for way, filtered in ways():
         files, modes, error = unpack(GOOD, filtered)
@@ -101,6 +104,8 @@ def main():
             # the data filter makes a leading "/" relative instead of refusing it; either way nothing lands outside
             expect(f"{way}: {what} is refused ({error})", (error is not None and "refused" in error) or (filtered and what == "absolute path"))
             expect(f"{way}: {what} writes nothing beside the directory", not any(not name.startswith("into") for name in files))
+        files, modes, error = unpack(modes_member, filtered)
+        expect(f"{way}: the owner can read what it unpacked ({error})", error is None and modes.get("pkg/z", 0) & 0o400 and modes.get("pkg", 0) & 0o700 == 0o700)
         files, modes, error = unpack([("pkg", tarfile.DIRTYPE, "", 0o4755), ("pkg/s", tarfile.REGTYPE, b"x", 0o6755)], filtered)
         expect(f"{way}: setuid and setgid are dropped ({error})", error is None and not any(m & 0o7000 for m in modes.values()))
     if len(results) == 2:

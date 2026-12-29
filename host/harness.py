@@ -164,12 +164,12 @@ def libc_has_strlcpy():
     2.36), found by compiling and linking a program that calls them, never by the distribution's name."""
     probe = ('#include <string.h>\nint main(void) { char b[4] = ""; return (int) (strlcpy(b, "ab", sizeof b)'
              ' + strlcat(b, "c", sizeof b)); }\n')
-    with tempfile.TemporaryDirectory() as scratch:
-        try:
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
             r = subprocess.run([CC, "-std=gnu17", "-Werror=implicit-function-declaration", "-x", "c", "-", "-o", str(Path(scratch) / "probe")],
-                               input=probe, capture_output=True, text=True)
-        except OSError:   # no compiler at all: every build says so itself
-            return True
+                               input=probe, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):   # no compiler or no scratch space: every build says so itself
+        return True
     return r.returncode == 0
 
 
