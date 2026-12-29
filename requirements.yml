@@ -537,3 +537,11 @@ requirements:
     hypothesis: >-
       The examples run in CI in headless Chromium only; a worker thread, the chip's drawing and icon providers are not built, so a page that needs them still takes the website's own host.
     text: requirements/WEB-141.md
+
+  - id: UI-220
+    title: A finger on the last pixel of a slider's track sets exactly its end value
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-57]
+    text: requirements/UI-220.md

@@ -21,11 +21,11 @@ static void on_value(const char *verb, const char *from, double value)
     snprintf(s_key, sizeof s_key, "%s", from);
 }
 
-/* A 200 px track, 5 value units to the pixel, a step of 10, flung on release; a bar shows the key it writes, and a label
+/* A 201 px track (200 px from end to end), 5 value units to the pixel, a step of 10, flung on release; a bar shows the key it writes, and a label
  * the same key as a sum: a bar's value is not in its dump row, and a lone {lv} reads the snapped readout (UI-57). */
 static const char *const DOC =
     "{\"lumilang\":1,\"id\":\"fling\",\"root\":{\"type\":\"col\",\"children\":["
-    "{\"type\":\"box\",\"id\":\"track\",\"width\":200,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000,"
+    "{\"type\":\"box\",\"id\":\"track\",\"width\":201,\"height\":20,\"drag\":{\"x\":{\"set\":\"lv\",\"min\":0,\"max\":1000,"
     "\"step\":10},\"start\":\"press\",\"release\":\"fling\"},\"on\":{\"drag-end\":\"track.end\"}},"
     "{\"type\":\"bar\",\"id\":\"level\",\"height\":\"6mm\",\"value\":{\"$\":\"lv\",\"min\":0,\"max\":1000}},"
     "{\"type\":\"label\",\"id\":\"level-text\",\"text\":\"{lv + 0}\"}]}}";

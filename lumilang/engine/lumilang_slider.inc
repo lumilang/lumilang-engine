@@ -35,10 +35,10 @@ static lv_area_t slider_knob_in(lv_area_t knob, const lv_area_t *fill, bool back
 static int32_t slider_reach_in(const lv_area_t *box, lv_point_t at, bool backwards, int32_t *length)
 {
     if (lv_area_get_width(box) >= lv_area_get_height(box)) {
-        *length = lv_area_get_width(box);
+        *length = lv_area_get_width(box) - 1;
         return backwards ? box->x2 - at.x : at.x - box->x1;
     }
-    *length = lv_area_get_height(box);
+    *length = lv_area_get_height(box) - 1;
     return backwards ? at.y - box->y1 : box->y2 - at.y;
 }
 

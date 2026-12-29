@@ -287,8 +287,8 @@ static inline drag_pt_t drag_coordinates(drag_box_t area, int32_t x, int32_t y, 
     if (empty) {
         pointer.c[DRAG_X] = pointer.c[DRAG_Y] = 50;
     } else {
-        if (parts & DRAG_PART(DRAG_X)) pointer.c[DRAG_X] = (x - area.x1) * 100.0f / (width > 1 ? (float) width : 1.0f);
-        if (parts & DRAG_PART(DRAG_Y)) pointer.c[DRAG_Y] = (y - area.y1) * 100.0f / (height > 1 ? (float) height : 1.0f);
+        if (parts & DRAG_PART(DRAG_X)) pointer.c[DRAG_X] = (x - area.x1) * 100.0f / (width > 1 ? (float) (width - 1) : 1.0f);
+        if (parts & DRAG_PART(DRAG_Y)) pointer.c[DRAG_Y] = (y - area.y1) * 100.0f / (height > 1 ? (float) (height - 1) : 1.0f);
     }
     if (!(parts & (DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS)))) return pointer;
     int32_t dx = 2 * x - (area.x1 + area.x2 + 1), dy = 2 * y - (area.y1 + area.y2 + 1), side = width < height ? width : height;   /* half px from the centre */
