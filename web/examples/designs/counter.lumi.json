@@ -1,0 +1,17 @@
+{
+  "lumilang": 1,
+  "id": "counter",
+  "classes": {
+    "key": { "background-color": "surface-1", "color": "fg", "font": "body", "border-radius": "1mm", "padding": "1mm" },
+    "cap": { "font": "label", "color": "muted" }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "2mm",
+    "children": [
+      { "type": "label", "text": "{name}", "class": "cap", "width": "fill" },
+      { "type": "label", "id": "value", "text": "{count}", "font": "body", "width": "fill" },
+      { "type": "button", "id": "plus", "width": "fill", "height": "fill", "class": "key", "text": "more",
+        "on": { "tap": { "emit": "counter.more" } } }
+    ]
+  }
+}

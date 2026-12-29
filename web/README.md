@@ -7,15 +7,19 @@ The package stays `"private": true` until its owner publishes it; nothing here p
     python3 web/build.py --check    build twice from nothing and fail unless every file has the same bytes
     python3 web/test/test_package.py        the folder's contents, in CI (tools/ci_tests.py PACKAGE)
     python3 web/test/test_same_pixels.py --against DIR   every document, through these modules and another build's
+    node web/test/test_engine.mjs web/build/package                    the interface in node, against the built folder
+    node web/test/browser/test_examples.mjs web/build/package           the examples, packed and installed, in headless Chromium (tools/ci_tests.py EXAMPLES)
+    node web/test/browser/measure.mjs web/build/package --runs 7        the figures in js/README.md "What it costs"
     python3 web/copies.py TREE      a tree that keeps its own copy of these files (a second implementation)
 
 | Folder | What it is |
 |---|---|
 | `driver/` | `host_render.c`, the program the modules are built from, with the live-frame protocol `js/contexts.js` speaks; the 2x faces (`hidpi/`); `web_stubs.c`, what the web build has no runtime behind |
 | `view/` | the little of the panel's view layer the driver draws through (documents read piece by piece, a view onto the glass, the theme a server sets) and `plug_doc_types.h`, its document types |
-| `js/` | `wasi.js` (the WASI calls the modules import) and `contexts.js` (many documents in one instance) |
+| `js/` | what the package ships beside the modules: `wasi.js` (the WASI calls the modules import), `contexts.js` (many documents in one instance), `args.js` (a frame's command line), `engine.js` (`createEngine`: the pool of instances, the screens in them and their frame loop), `element.js` (`<lumilang-screen>`), `element-define.js` and `index.js` (the entries), the `.d.ts` files and `README.md`, the package's own README (WEB-141) |
+| `examples/` | plain HTML, Vite with TypeScript and React with Vite, and the designs they draw; not in the package, installed from its `.tgz` by the test |
 | `deps/` | the pinned wasi-sdk |
-| `test/` | the node runner and the tests |
+| `test/` | the node runner and the tests; `test/test_engine.mjs` (the interface in plain node), `test/browser/test_examples.mjs` (the examples in headless Chromium) and `test/browser/measure.mjs` (the figures the package README states) |
 
 Built with `-DLUMILANG_WEB=1`: no navigation bar (a panel's own), no plugin runtime and no screen bundle. Everything else is the
 renderer the panel firmware's simulator builds; `test/test_same_pixels.py` holds the two equal.

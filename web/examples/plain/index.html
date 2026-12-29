@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumiLang: plain HTML</title>
+<script type="importmap">{ "imports": { "lumilang-engine/element": "./node_modules/lumilang-engine/element-define.js", "lumilang-engine": "./node_modules/lumilang-engine/index.js" } }</script>
+<style>
+  body { font: 14px system-ui; margin: 16px; background: #111; color: #ddd; }
+  #screens { display: grid; grid-template-columns: repeat(4, 240px); gap: 8px; margin: 12px 0; }
+  lumilang-screen { width: 240px; height: 160px; outline: 1px solid #333; }
+  lumilang-screen[status=error] { outline-color: #c33; }
+</style>
+<p>
+  <button id="bump">more</button>
+  <button id="remove">remove the first</button>
+  <button id="add-broken">add a broken design</button>
+</p>
+<div id="screens"></div>
+<pre id="log"></pre>
+<script type="module">
+  import "lumilang-engine/element";   // registers <lumilang-screen>
+
+  const screens = document.querySelector("#screens");
+  const log = document.querySelector("#log");
+  const say = (text) => { log.textContent = `${text}\n${log.textContent}`.split("\n").slice(0, 12).join("\n"); };
+
+  function add(src, state) {
+    const screen = document.createElement("lumilang-screen");
+    screen.setAttribute("src", src);
+    screen.setAttribute("width", "240");
+    screen.setAttribute("height", "160");
+    screen.state = state;
+    screen.addEventListener("lumilang-action", (event) => say(`${screen.dataset.name} action ${event.detail.verb}`));
+    screen.addEventListener("lumilang-error", (event) => say(`${screen.dataset.name} error ${event.detail.code}`));
+    screen.dataset.name = state?.name ?? "broken";
+    screens.append(screen);
+  }
+
+  for (let i = 0; i < 8; i++) add("./counter.lumi.json", { name: `screen ${i}`, count: i });
+
+  document.querySelector("#bump").onclick = () => {
+    for (const screen of screens.children) screen.patch({ count: (screen.state?.count ?? 0) + 10 });
+  };
+  document.querySelector("#remove").onclick = () => screens.firstElementChild?.remove();
+  document.querySelector("#add-broken").onclick = () => add("./broken.lumi.json", null);
+</script>

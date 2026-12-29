@@ -5,6 +5,7 @@
     python3 tools/ci_tests.py list [K/N|alone|graphics] the commands of shard K of N, of ALONE or of GRAPHICS (TESTS without), one a line
     python3 tools/ci_tests.py run K/N|alone|graphics    build the renderer they need, then run them through tools/ci_par.py -j 1
     python3 tools/ci_tests.py run package              build the browser package (web/build.py), twice, and test it
+    python3 tools/ci_tests.py run examples             build it once, pack it, and run the examples in a browser
 
 ALONE need no lumilang-tools; the shards hold the rest, filled by the measured seconds below, longest first into
 the emptiest shard, so the shards end together. GRAPHICS need a browser and OpenGL ES, which one job has.
@@ -208,6 +209,10 @@ ALONE = {
 # for the same bytes (web/build.py). It needs the wasi-sdk, which web/build.py fetches at web/deps/wasi-sdk.json's pin.
 PACKAGE = ["python3 web/test/test_package.py"]
 
+# The job that runs the package's examples in a browser (`run examples`): the package built, packed, installed into each example (plain HTML, Vite with
+# TypeScript, React with Vite), built and driven in headless Chromium. It needs node 20 and the browser: `npx playwright install --with-deps chromium`.
+EXAMPLES = ["python3 web/build.py", "node web/test/test_engine.mjs web/build/package", "node web/test/browser/test_examples.mjs web/build/package"]
+
 # Test files run by hand, each with what it needs that no job has.
 BY_HAND = {
     "web/test/test_same_pixels.py": "draws every document with the package's modules and with another build's, which a reference directory supplies (web/test/test_same_pixels.py --against DIR)",
@@ -268,13 +273,13 @@ def test_files():
 
 
 def check():
-    named = " ".join([command for command, _ in TESTS] + GRAPHICS + PACKAGE)
+    named = " ".join([command for command, _ in TESTS] + GRAPHICS + PACKAGE + EXAMPLES)
     problems = [f"{path}: in none of TESTS, GRAPHICS, PACKAGE, BY_HAND and PANEL of tools/ci_tests.py" for path in test_files()
                 if path not in named and path not in PANEL and path not in BY_HAND]
     problems += [f"{path}: listed in BY_HAND, and not in the repository" for path in BY_HAND if not (ROOT / path).exists()]
     problems += [f"{path}: listed in PANEL, and not in the repository" for path in PANEL if not (ROOT / path).exists()]
     problems += [f"{command}: in ALONE, and not in TESTS" for command in sorted(ALONE - {command for command, _ in TESTS})]
-    problems += [f"{word}: listed in TESTS or GRAPHICS, and not in the repository" for command in [command for command, _ in TESTS] + GRAPHICS + PACKAGE
+    problems += [f"{word}: listed in TESTS or GRAPHICS, and not in the repository" for command in [command for command, _ in TESTS] + GRAPHICS + PACKAGE + EXAMPLES
                  for word in command.split() if TEST_FILE.search(word) and not (ROOT / word).exists()]
     print("\n".join(problems) or f"ci_tests: {len(test_files())} test files, {len(TESTS) + len(GRAPHICS)} commands here, {len(PANEL)} in display-fleet")
     return 1 if problems else 0
@@ -305,6 +310,8 @@ def main(argv):
         return 0
     if argv[:2] == ["run", "package"]:
         return ci_par.run(PACKAGE, 1, 1500)
+    if argv[:2] == ["run", "examples"]:
+        return ci_par.run(EXAMPLES, 1, 1500)
     if argv[:1] == ["run"] and len(argv) == 2:
         return ci_par.run(with_builds(shard(argv[1])), 1, 600)
     print(__doc__, file=sys.stderr)

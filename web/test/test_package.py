@@ -27,7 +27,7 @@ sys.modules["web_build"] = build
 spec.loader.exec_module(build)
 
 MODULES = ("render.wasm", "render-1x.wasm", "render-list.wasm")
-EXPECTED = {"LICENSE", "NOTICE", "SOURCE.json", "package.json", "contexts.js", "wasi.js", "frame_list_painter.js",
+EXPECTED = {"LICENSE", "NOTICE", "SOURCE.json", "package.json", *build.JS_NAMES, "frame_list_painter.js",
             "frame_list.vert.glsl", "frame_list.frag.glsl", *MODULES}
 
 INSPECT = """
@@ -66,7 +66,10 @@ def main():
     assert package["type"] == "module" and package["version"] == source["version"] and package["license"] == "AGPL-3.0-only"
     assert "dependencies" not in package, "no dependencies"
     for target in package["exports"].values():
-        assert target.lstrip("./") in files, f"exports names {target}, which the package lacks"
+        for path in (target.values() if isinstance(target, dict) else [target]):
+            assert path.lstrip("./") in files, f"exports names {path}, which the package lacks"
+    assert re.search(r'export const version = "%s";' % re.escape(source["version"]), files["engine.js"].decode()), "engine.js says another version than web/VERSION"
+    assert package["sideEffects"] == ["./element-define.js"] and "define" not in files["index.js"].decode().replace("defineLumilangScreen", ""), "only element-define.js has an effect"
 
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)

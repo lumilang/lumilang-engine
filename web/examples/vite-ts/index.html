@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumiLang: Vite and TypeScript</title>
+<style>
+  body { font: 14px system-ui; margin: 16px; background: #111; color: #ddd; }
+  #screens { display: grid; grid-template-columns: repeat(4, 240px); gap: 8px; margin: 12px 0; }
+  lumilang-screen { width: 240px; height: 160px; outline: 1px solid #333; }
+  lumilang-screen[status=error] { outline-color: #c33; }
+</style>
+<p>
+  <button id="bump">more</button>
+  <button id="remove">remove the first</button>
+  <button id="add-broken">add a broken design</button>
+</p>
+<div id="screens"></div>
+<pre id="log"></pre>
+<script type="module" src="/src/main.ts"></script>

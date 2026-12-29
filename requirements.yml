@@ -527,3 +527,13 @@ requirements:
     hypothesis: >-
       The module the panel firmware's simulator builds is equal to this one only as measured by hand; no job holds it, since it needs that other build.
     text: requirements/WEB-140.md
+
+  - id: WEB-141
+    title: A page draws many screens through one engine, with an element, a small JavaScript interface and examples that run in a browser
+    status: gap
+    kind: capability
+    projects: [lumilang]
+    depends_on: [WEB-140, WEB-23]
+    hypothesis: >-
+      The examples run in CI in headless Chromium only; a worker thread, the chip's drawing and icon providers are not built, so a page that needs them still takes the website's own host.
+    text: requirements/WEB-141.md

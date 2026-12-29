@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LumiLang: measure</title>
+<script type="importmap">{ "imports": { "lumilang-engine": "/pkg/index.js", "lumilang-engine/element": "/pkg/element-define.js" } }</script>
+<style>lumilang-screen { display: inline-block; width: 240px; height: 160px; }</style>
+<div id="screens"></div>
+<script type="module">
+  // One page, driven by measure.mjs: window.measure(...) adds screens and reports when each is drawn, on this page's clock.
+  window.draws = [];   // the ms the renderer took for each screen's first frame
+  const screens = document.querySelector("#screens");
+  const design = await (await fetch("/designs/counter.lumi.json")).text();
+  const make = (i, engine) => {
+    const el = document.createElement("lumilang-screen");
+    el.setAttribute("width", "240"); el.setAttribute("height", "160"); el.setAttribute("engine", engine);
+    el.document = design;
+    el.addEventListener("lumilang-ready", (e) => window.draws.push(e.detail.ms));
+    el.state = { name: `screen ${i}`, count: i };
+    return el;
+  };
+  const drawn = (els) => Promise.all(els.map((el) => el.ready));
+  /** Adds `n` screens at once and waits for every picture: the ms from the first one made to the last one drawn. */
+  window.add = async (n, engine = "shared", from = 0) => {
+    const els = Array.from({ length: n }, (_, i) => make(from + i, engine));
+    const t0 = performance.now();
+    screens.append(...els);
+    await drawn(els);
+    return performance.now() - t0;
+  };
+  window.addBroken = async () => {
+    const el = document.createElement("lumilang-screen");
+    el.setAttribute("width", "240"); el.setAttribute("height", "160");
+    el.document = '{"lumilang": 1, "root": {';
+    const t0 = performance.now();
+    screens.append(el);
+    await el.ready.catch(() => {});
+    // the others, which started again, are drawn when every one is ready
+    await new Promise((resolve) => { const check = () => [...screens.children].every((e) => e === el || e.status === "ready") && performance.now() - t0 > 30 ? resolve() : setTimeout(check, 2); check(); });
+    return performance.now() - t0;
+  };
+  window.info = async () => (await import("lumilang-engine")).pageEngine().info();
+  await import("lumilang-engine/element");
+  window.ready = true;
+</script>

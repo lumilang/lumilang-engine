@@ -1,0 +1,20 @@
+{
+  "lumilang": 1,
+  "id": "thermostat",
+  "classes": {
+    "key": { "background-color": "surface-1", "color": "fg", "font": "body", "border-radius": "1mm", "padding": "1mm" },
+    "cap": { "font": "label", "color": "muted" }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "2mm",
+    "children": [
+      { "type": "label", "text": "Living room", "class": "cap", "width": "fill" },
+      { "type": "label", "id": "temp", "text": "{temp} degrees", "font": "body", "width": "fill" },
+      { "type": "row", "width": "fill", "height": "fill", "gap": "2mm",
+        "children": [
+          { "type": "button", "id": "down", "width": "fill", "height": "fill", "class": "key", "text": "colder", "on": { "tap": { "emit": "setpoint.down" } } },
+          { "type": "button", "id": "up", "width": "fill", "height": "fill", "class": "key", "text": "warmer", "on": { "tap": { "emit": "setpoint.up" } } }
+        ] }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumiLang: React and Vite</title>
+<style>
+  body { font: 14px system-ui; margin: 16px; background: #111; color: #ddd; }
+  #screens { display: grid; grid-template-columns: repeat(4, 240px); gap: 8px; margin: 12px 0; }
+  lumilang-screen { width: 240px; height: 160px; outline: 1px solid #333; }
+  lumilang-screen[status=error] { outline-color: #c33; }
+</style>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>

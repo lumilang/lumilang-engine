@@ -1,5 +1,5 @@
 # LumiLang's CI: the renderer's builds and the checks that need nothing else (engine), the test files that need no
-# packages (alone), the browser package (package), the frame list on a graphics host (graphics), the documents (documents) and the other test files in
+# packages (alone), the browser package and its examples (package, package-examples), the frame list on a graphics host (graphics), the documents (documents) and the other test files in
 # shards (tests). The last three read the private
 # lumilang-tools submodule with the org secret LUMILANG_READ_TOKEN; without it they fail at that step, the first two still answer.
 # Which of these jobs main requires before a merge: @req CI-67
@@ -92,6 +92,28 @@ jobs:
       - uses: ./.github/actions/host
       - name: Build the package twice and test it (tools/ci_tests.py PACKAGE)
         run: python3 tools/ci_tests.py run package
+
+  # The package's examples (web/examples): the package packed, installed into plain HTML, Vite with TypeScript and React with Vite, each
+  # built and driven in headless Chromium. Reads no private submodule. Not among the jobs main requires (CI-67).
+  package-examples:
+    name: the package's examples in a browser
+    runs-on: *runner
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/host
+      - name: The browser the examples are driven in
+        run: |
+          mkdir -p "$RUNNER_TEMP/examples-tools" && cd "$RUNNER_TEMP/examples-tools"
+          echo '{"name":"tools","private":true}' > package.json
+          npm install --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Build the package, pack it and run the examples (tools/ci_tests.py EXAMPLES)
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          mkdir -p "$TMPDIR/lumilang-examples" && rm -rf "$TMPDIR/lumilang-examples/tools" && ln -s "$RUNNER_TEMP/examples-tools" "$TMPDIR/lumilang-examples/tools"
+          python3 tools/ci_tests.py run examples
 
   documents:
     name: documents

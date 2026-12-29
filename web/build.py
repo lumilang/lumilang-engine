@@ -270,17 +270,22 @@ def toolchain():
 
 
 def package_json(listed):
-    """package.json as the build writes it: private until the owner publishes, the version from web/VERSION. @req WEB-140"""
-    exports = {"./wasi.js": "./wasi.js", "./contexts.js": "./contexts.js", "./render.wasm": "./render.wasm", "./render-1x.wasm": "./render-1x.wasm",
-               "./package.json": "./package.json"}   # the entry a page imports (`.`, the element, the engine) is the next change's
+    """package.json as the build writes it: private until the owner publishes, the version from web/VERSION. @req WEB-140 @req WEB-141"""
+    exports = {".": {"types": "./index.d.ts", "default": "./index.js"},
+               "./element": {"types": "./element.d.ts", "default": "./element-define.js"},
+               "./react": {"types": "./react.d.ts"},   # types only: the package imports nothing from React
+               "./wasi.js": "./wasi.js", "./contexts.js": "./contexts.js", "./render.wasm": "./render.wasm", "./render-1x.wasm": "./render-1x.wasm",
+               "./package.json": "./package.json"}
     if listed:
         exports.update({"./render-list.wasm": "./render-list.wasm", "./chip": "./frame_list_painter.js"})
     return {"name": "lumilang-engine", "version": VERSION, "private": True, "type": "module", "license": "AGPL-3.0-only",
-            "description": "The LumiLang renderer as WebAssembly with its browser host: many screens in one instance.",
-            "sideEffects": False, "exports": exports, "files": ["*"]}
+            "description": "The LumiLang renderer as WebAssembly with its browser host: one engine, many screens, as an element and a small JavaScript interface.",
+            "sideEffects": ["./element-define.js"], "types": "./index.d.ts", "exports": exports, "files": ["*"]}
 
 
-JS = (("wasi.js", HERE / "js" / "wasi.js"), ("contexts.js", HERE / "js" / "contexts.js"))
+JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "element.js", "element-define.js", "index.js",
+            "index.d.ts", "element.d.ts", "react.d.ts")
+JS = tuple((name, HERE / "js" / name) for name in JS_NAMES)
 CHIP = (("frame_list_painter.js", ROOT / "lumilang" / "frame_list" / "webgl" / "frame_list_painter.js"),
         ("frame_list.vert.glsl", ROOT / "lumilang" / "frame_list" / "shaders" / "frame_list.vert.glsl"),
         ("frame_list.frag.glsl", ROOT / "lumilang" / "frame_list" / "shaders" / "frame_list.frag.glsl"))
