@@ -121,15 +121,6 @@ static bool tree_layers_moved(ctx_t *c)
 
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
-/* A list longer than a scroll offset holds (int16 px): said at its build and as it grows; its end is out of reach. */
-/* @cost O(1) per call; as tree_virt_state */
-static void tree_virt_reach(const tree_virt_t *v)
-{
-    lumilang_virt_state_t vt = tree_virt_state(v, &s_tree.n[v->record]);
-    if (vt.total_extent > INT16_MAX)
-        LUMILOG(W, 246, "each: %d items span %d px; a list scrolls %d px, the rest is out of reach", vt.pub.items, vt.total_extent, INT16_MAX);
-}
-
 /* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured
  * lines (tree_virt_state()), line by line or a page at a time, into its `pub`. False: none is measured. */
 /* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() or virt_view_pages() and virt_clamp() */
@@ -144,6 +135,10 @@ static bool tree_virt_view(tree_virt_t *v)
     real_first -= real_first % vt.items_per_line;   /* the window starts on a line */
     int real_n = virt_clamp(&vt, view.n, LV_MAX(0, real_end - real_first));
     v->logged = vt.underfill_logged;
+    /* A list longer than a scroll offset holds (int16 px), said at its build and as it grows: its end is out of reach. */
+    if (v->pub.items > v->said && vt.total_extent > INT16_MAX)
+        LUMILOG(W, 246, "each: %d items span %d px; a list scrolls %d px, the rest is out of reach", v->pub.items, vt.total_extent, INT16_MAX);
+    v->said = (uint16_t) v->pub.items;
     v->pub = (lumilang_virt_t) { .paged = v->pub.paged, .items = v->pub.items, .margin = v->pub.margin, .real_first = real_first, .real_n = real_n,
                               .view_first = view.first, .view_n = view.n, .offset = view.offset, .offset_max = view.offset_max };
     return true;
@@ -183,7 +178,6 @@ static unsigned tree_virt_settle(void)
         v->pitch = (int16_t) LV_MAX(1, v->row + gap);
         v->frame0 = (uint16_t) (tree_virt_frame(r->first) - s_tree.shapes.frame);
         tree_virt_view(v);
-        tree_virt_reach(v);
         moved |= tree_virt_park(v);
         for (uint16_t slot = r->first; slot != TREE_NONE; slot = s_tree.n[slot].next) {
             const tree_frame_t *frame = (s_tree.n[slot].flags & TF_HIDDEN) ? tree_virt_frame(slot) : NULL;
@@ -1050,7 +1044,6 @@ static bool tree_list_follow(ctx_t *context, lumiv_t was, uint16_t at, lumiv_t n
     lumilang_virt_state_t view = tree_virt_state(list, record);
     int32_t at_px = LV_ABS(record_get_scroll(record)), into = at_px - first / view.items_per_line * view.pitch;
     list->pub.items = count;
-    if (count > counted) tree_virt_reach(list);
     int32_t lead = tree_list_lead(list, record, tree_key_index(items, tree_item_key(lumiv_at(bound(&before, each), (unsigned) first)), first), into);
     if (lead == at_px && count == counted) return false;
     tree_list_put(context, at, lead);

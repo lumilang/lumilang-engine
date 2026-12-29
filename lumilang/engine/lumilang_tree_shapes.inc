@@ -10,13 +10,13 @@
 #ifdef TREE_SHAPES_TYPES
 /* The `repeat` instance records first..end-1 were built in, packed as a patch entry packs it (lumip_repeat_pack()); a nested
  * instance's run is listed before the run that holds it, as it was built. A run built for one item of an `each` in
- * place is listed the same way: `packed` is tree_row_pack() of the item's index, its low 16 bits clear (which no repeat
- * instance packs to: its total is in the second byte), and the list is the parent of the run's first record. */
+ * place is listed the same way: `packed` is tree_row_pack() of the item's index, its second byte clear (a repeat instance
+ * has its total there, never 0), and the list is the parent of the run's first record. */
 typedef struct { uint16_t first, end; int32_t packed; } tree_frame_t;
 
-LUMIV_INLINE int32_t tree_row_pack(int item) { return (int32_t) (item + 1) << 16; }
+LUMIV_INLINE int32_t tree_row_pack(int item) { return (int32_t) item << 16; }
 /* The item a run's `packed` names; -1 for a repeat instance's. */
-LUMIV_INLINE int tree_row_item(int32_t packed) { return packed > 0 && !(packed & 0xFFFF) ? (packed >> 16) - 1 : -1; }
+LUMIV_INLINE int tree_row_item(int32_t packed) { return packed & 0xFF00 ? -1 : packed >> 16; }
 
 typedef struct {
     tree_frame_t *frame;

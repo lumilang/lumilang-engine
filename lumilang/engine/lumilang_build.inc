@@ -908,19 +908,16 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root, char 
     char full[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
     const char *isp = id_text(c, idv, root, full, sizeof full, &ilen);
     int n = c->scope.d ? c->scope_idx : (int) c->repeat_i;
-    char id[LUMILANG_INSTANCE_ID_LEN];
-    int keep = LV_MIN(19, LUMILANG_INSTANCE_ID_LEN - 2 - (int) decimal_digits(n));   /* a row's number is never cut */
-    snprintf(id, sizeof id, "%.*s_%d", LV_MIN((int) ilen, keep), isp, n);
+    char local[LUMILANG_INSTANCE_ID_LEN], *id = spare ? spare : local;
+    int keep = 19 - (n > 999) - (n > 9999);   /* a row's number is never cut */
+    snprintf(id, sizeof local, "%.*s_%d", LV_MIN((int) ilen, keep), isp, n);
     /* A rebuild from the retained tree (a local write, DEV-9's restore) finds
      * the ids the first build numbered rather than running out. */
     names_t *names = c->names;
     const char *out = names ? names_find(names, id) : NULL;
     if (out) return out;
     out = names && names->numbered < LUMILANG_INSTANCE_IDS ? names_append(names, id) : NULL;
-    if (!out && spare) {   /* past the names kept: in the caller's own buffer, so a row of any number is named */
-        strlcpy(spare, id, sizeof id);
-        return spare;
-    }
+    if (!out) out = spare;   /* past the names kept: the caller's own buffer, so a row of any number is named */
     if (!out) {
         LUMILOG(W, 33, "each: no room to number '%.*s'; %d is the bound",
                  (int) ilen, isp, LUMILANG_INSTANCE_IDS);
