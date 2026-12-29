@@ -4,3 +4,6 @@
 **/__pycache__
 **/build
 **/.tmp
+# What the pages' commands draw in this folder: a new picture is no reason to build again.
+/*.png
+/my-design

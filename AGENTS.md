@@ -21,7 +21,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" lumilang render lumilang/
 | `render` | `wrote thermostat.png` | standard error |
 
 `docker run` ends with the command's status: 0 good, 1 the design is refused, 2 wrong usage or a file that cannot be read
-or written.
+or written, which a line on standard error explains.
 
 Your own design works the same in any folder. This one has a title, a value from the state file and a button:
 
@@ -50,7 +50,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" lumilang render garden.lu
 
 - `check` first: it refuses a misspelt node type, while `render` draws a placeholder for it, warns and ends with 0.
 - Paths start at the mounted folder, `/work` in the container; a file above it is not seen. The state file is never guessed.
-- `-u` makes the picture yours; `check` writes nothing and needs none. With rootless Docker or Podman use `-u 0`: there, root in
+- `-u` makes the picture yours. `check` writes nothing and needs none, except with `--fix`, which changes the design's file. With rootless Docker or Podman use `-u 0`: there, root in
   the container is you.
 - Look at the PNG. Any `--size` works, `--shape round` is a panel with round glass, and `lumilang help` lists the other options.
 - Neither command uses the network.

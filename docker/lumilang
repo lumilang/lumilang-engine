@@ -17,7 +17,7 @@ options of render:
   --dpi N               its pixels per inch (150)
   --shape rect|round    its shape (rect)
   --display colour|grey|mono|palette   the kind of glass (colour)
-  --theme NAME-MODE     the theme, for example lumen-dark
+  --theme NAME-MODE     the theme, for example lumen-dark: a name of lumilang/theme.json, and dark, light or night
   --scale F             the text size setting, 0.5 to 2 (1)
   --tick MS             draw the screen MS milliseconds after it appears
 
@@ -30,13 +30,40 @@ fail() { echo "lumilang: $1" >&2; exit 2; }
 
 readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $1. Paths start at the folder mounted at /work (docker run -v \"\$PWD:/work\")"; }
 
-# The design named first, there and JSON: $file.
+may_write() {
+    [ ! -d "$1" ] || fail "$1 is a folder: name a file"
+    [ -d "$(dirname "$1")" ] || fail "there is no folder $(dirname "$1")"
+    if [ -e "$1" ]; then [ -w "$1" ]; else [ -w "$(dirname "$1")" ]; fi ||
+        fail "user $(id -u) may not write $1. Run docker with -u \"\$(id -u):\$(id -g)\""
+}
+
+# The file $2 of the option $1: there, and a JSON object or list.
+json() {
+    readable "$2"
+    node -e 'const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (v === null || typeof v !== "object") throw Error("it is no JSON object")' "$2" 2> "$work/said" ||
+        fail "$1 $2: $(grep -m 1 'Error: ' "$work/said")"
+}
+
+# The value $2 of the option $1 has the form $3 (a whole extended expression); $4 says it in words.
+form() { printf '%s\n' "$2" | grep -Eqx -e "$3" || fail "$1 is $4, not $2"; }
+
+# A theme the engine has: it draws its default for a name it does not know, and says nothing.
+theme() {
+    node -e 'const [file, theme] = process.argv.slice(1), names = Object.keys(JSON.parse(require("fs").readFileSync(file, "utf8")).directions);
+        const themes = names.flatMap((name) => ["dark", "light", "night"].map((mode) => `${name}-${mode}`));
+        if (!themes.includes(theme)) { console.error(`lumilang: --theme is one of ${themes.join(" ")}, not ${theme}`); process.exit(2); }' "$root/lumilang/theme.json" "$1" || exit 2
+}
+
+# The design named first, there and JSON: $file. What is wrong is said where the command says its problems.
 design() {
     case ${1:-} in ''|-*) fail "name the design first: lumilang $command DESIGN.lumi.json" ;; esac
     readable "$1"
     file=$1 status=0
     node "$tools/cli.js" --emit "$1" > /dev/null 2> "$work/said" || status=$?
-    [ "$status" -ne 2 ] || { echo "$1: $(cat "$work/said")" >&2; exit 1; }   # 2: no JSON
+    [ "$status" -eq 2 ] || return 0   # 2: no JSON
+    said="[ FAIL ] json        $1: $(sed 's/^lumilangcheck: //' "$work/said")"
+    if [ "$command" = check ]; then echo "$said"; else echo "$said" >&2; fi
+    exit 1
 }
 
 # A checker's command with the libraries a `use` may name: the engine's, and a folder `lib` beside the design.
@@ -55,17 +82,20 @@ render() {
         [ "$left" -ge 2 ] || fail "$option needs a value, or is no option: lumilang help"
         case $option in
             -o|--out) out=$1 ;;
-            --state) readable "$1"; set -- "$@" "$option" "$1" ;;
-            --size|--dpi|--shape|--display|--theme|--scale|--tick) set -- "$@" "$option" "$1" ;;
+            --state) json "$option" "$1"; set -- "$@" "$option" "$1" ;;
+            --size) form "$option" "$1" '[1-9][0-9]{0,3}x[1-9][0-9]{0,3}' "WIDTHxHEIGHT in pixels, such as 480x320"; set -- "$@" "$option" "$1" ;;
+            --dpi) form "$option" "$1" '[1-9][0-9]{0,3}' "a number from 1 to 9999"; set -- "$@" "$option" "$1" ;;
+            --shape) form "$option" "$1" 'rect|round' "rect or round"; set -- "$@" "$option" "$1" ;;
+            --display) form "$option" "$1" 'colour|grey|mono|palette' "colour, grey, mono or palette"; set -- "$@" "$option" "$1" ;;
+            --theme) theme "$1"; set -- "$@" "$option" "$1" ;;
+            --scale) form "$option" "$1" '[0-9]*[.]?[0-9]+' "a number from 0.5 to 2"; set -- "$@" "$option" "$1" ;;
+            --tick) form "$option" "$1" '[0-9]{1,9}' "a number of milliseconds"; set -- "$@" "$option" "$1" ;;
             *) fail "$option is no option of render: lumilang help" ;;
         esac
         shift; left=$((left - 2))
     done
     [ -n "$out" ] || fail "say where the picture goes: -o PICTURE.png"
-    folder=$(dirname "$out")
-    [ -d "$folder" ] || fail "there is no folder $folder"
-    { [ -e "$out" ] && [ -w "$out" ]; } || { [ ! -e "$out" ] && [ -w "$folder" ]; } ||
-        fail "user $(id -u) may not write $out. Run docker with -u \"\$(id -u):\$(id -g)\""
+    may_write "$out"
 
     with_libraries libcli.js resolve "$file" > "$work/resolved" || exit 1
     node "$tools/cli.js" --emit "$work/resolved" > "$work/design" || exit 1
@@ -73,6 +103,33 @@ render() {
     "$root/lumilang/render_harness/build/render_harness" --doc "$work/design" --out "$out" "$@" 2> "$work/said" || status=$?
     grep -v -e '^@@' -e '^render_harness: wrote' "$work/said" >&2 || :
     case $status in 0) echo "wrote $out" ;; 2) exit 2 ;; *) exit 1 ;; esac
+}
+
+check() {
+    design "${1:-}"
+    left=$# fixes=
+    while [ "$left" -gt 0 ]; do   # each argument looked at and put back, so "$@" ends as it was
+        case $1 in
+            --manifest|--state|--icons|--theme-contract)
+                [ "$left" -ge 2 ] || fail "$1 needs a file"
+                json "$1" "$2"; set -- "$@" "$1"; shift; left=$((left - 1)) ;;
+            --lib)
+                [ "$left" -ge 2 ] || fail "$1 needs a library"
+                [ -e "$2" ] || fail "cannot read $2. Paths start at the folder mounted at /work"
+                set -- "$@" "$1"; shift; left=$((left - 1)) ;;
+            --fix) fixes=${fixes:-yes} ;;
+            --dry-run) fixes=no ;;
+        esac
+        set -- "$@" "$1"; shift; left=$((left - 1))
+    done
+    [ "$fixes" != yes ] || may_write "$file"
+    status=0
+    with_libraries cli.js "$@" 2> "$work/said" || status=$?
+    if grep -q '^Node[.]js v' "$work/said"; then   # it stopped before a verdict: 1 would say the design is refused
+        fail "check could not finish: $(grep -m 1 'Error: ' "$work/said")"
+    fi
+    cat "$work/said" >&2
+    exit "$status"
 }
 
 command=${1:-help}
@@ -83,8 +140,7 @@ case $command in
     render) render "$@" ;;
     check)
         case ${1:-} in -h|--help) node "$tools/cli.js" --help; exit 0 ;; esac
-        design "${1:-}"
-        with_libraries cli.js "$@" ;;
+        check "$@" ;;
     help|-h|--help) usage ;;
     *) usage >&2; exit 2 ;;
 esac

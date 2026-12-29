@@ -16,7 +16,7 @@ COPY --chown=node:node . .
 RUN test -f lumilang-tools/package.json || { echo "The folder lumilang-tools is empty. Run this, then build again: git submodule update --init" >&2; exit 1; }
 RUN npm ci --prefix lumilang-tools --omit=dev && python3 lumilang/render_harness/build.py
 # What the default image takes, without debug symbols.
-RUN mkdir /tmp/image && cp --parents -r docker/lumilang LICENSE NOTICE licenses lumilang/lib lumilang/render_harness/build/render_harness \
+RUN mkdir /tmp/image && cp --parents -r docker/lumilang LICENSE NOTICE licenses lumilang/lib lumilang/theme.json lumilang/render_harness/build/render_harness \
       host/build/liblvgl_host.so lumilang-tools/LICENSE lumilang-tools/node_modules lumilang-tools/packages/lumilangcheck /tmp/image \
     && strip /tmp/image/lumilang/render_harness/build/render_harness /tmp/image/host/build/liblvgl_host.so
 
