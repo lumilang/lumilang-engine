@@ -10,9 +10,13 @@
 #ifdef TREE_SHAPES_TYPES
 /* The `repeat` instance records first..end-1 were built in, packed as a patch entry packs it (lumip_repeat_pack()); a nested
  * instance's run is listed before the run that holds it, as it was built. A run built for one item of an `each` in
- * place is listed the same way: `packed` is 1 + the item's index (below 256, which no repeat instance packs to: that
- * has a total or a binding above the low byte), and the list is the parent of the run's first record. */
+ * place is listed the same way: `packed` is tree_row_pack() of the item's index, its second byte clear (a repeat instance
+ * has its total there, never 0), and the list is the parent of the run's first record. */
 typedef struct { uint16_t first, end; int32_t packed; } tree_frame_t;
+
+LUMIV_INLINE int32_t tree_row_pack(int item) { return (int32_t) item << 16; }
+/* The item a run's `packed` names; -1 for a repeat instance's. */
+LUMIV_INLINE int tree_row_item(int32_t packed) { return packed & 0xFF00 ? -1 : packed >> 16; }
 
 typedef struct {
     tree_frame_t *frame;
@@ -202,7 +206,7 @@ static bool tree_frame_note(const ctx_t *c, uint16_t first, uint16_t end)
 }
 
 /* Records first..end-1 were built for item `row` of the list their first record is a child of. False: no memory. */
-static bool tree_row_note(uint16_t first, uint16_t end, int row) { return tree_frame_add(first, end, 1 + row); }
+static bool tree_row_note(uint16_t first, uint16_t end, int row) { return tree_frame_add(first, end, tree_row_pack(row)); }
 
 /* The first run in the list that holds record `at`, NULL for none. Runs in record order (no nested run noted, the
  * build's order: SPEC lets no repeat nest outside a group) hold `at` in at most one, found by halving; a list with a run
@@ -229,14 +233,14 @@ static const tree_frame_t *tree_frame_find(uint16_t at)
 /* The item a run of an `each` in place was built for put into `c` as its scope, as build_each_in_place() has it: the
  * list's array read again in the state `c` holds, in the list's own scope; `at` is the record being read, whose scope is
  * read in again after. An item the array no longer has leaves no scope: the list's patch has failed by then. */
-/* @cost O(items) per call; items <= 64 (LUMILANG_EACH_LIMIT_MAX), the array walked to the item */
+/* @cost O(items) per call; items <= LUMILANG_EACH_ITEMS, the array walked to the item */
 static void tree_row_enter(ctx_t *c, const tree_frame_t *frame, uint16_t at)
 {
     const tree_node_t *list = &s_tree.n[s_tree.n[frame->first].parent];
     scope_read_in(c, list->scope);
     lumiv_t items = bound(c, lumiv_get_out(lumiv_at_scope(c->doc, list->node, list->scope), LUMIK_EACH));
     scope_read_in(c, s_tree.n[at].scope);
-    c->scope_idx = frame->packed - 1;
+    c->scope_idx = tree_row_item(frame->packed);
     c->scope = lumiv_is_arr(items) ? lumiv_at(items, (unsigned) c->scope_idx) : lumiv_none();
 }
 
@@ -248,7 +252,7 @@ static repeat_scope_t tree_frame_enter(ctx_t *c, uint16_t at)
 {
     c->scope = lumiv_none();
     const tree_frame_t *frame = tree_frame_find(at);
-    if (frame && (frame->packed <= 0 || frame->packed > 0xFF)) return repeat_enter_packed(frame->packed, c);
+    if (frame && tree_row_item(frame->packed) < 0) return repeat_enter_packed(frame->packed, c);
     if (frame) tree_row_enter(c, frame, at);
     return repeat_enter_packed(0, c);
 }

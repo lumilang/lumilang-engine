@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @req DES-4
-"""The label check names a covered label and a faint one, and nothing else.
+"""The label check names a covered label, two texts on each other, a text a mark runs into and a faint one, and nothing else.
 
     python3 lumilang/test_label_check.py [--keep DIR]
 
@@ -119,6 +119,28 @@ def near_document(font):
     return document(classes, [block("band", "white", "fill", "12mm", [0, 20], children=[label("Near the floor", [50, 50], "gray")])])
 
 
+def overlap_document():
+    """Two labels on each other; two texts of a `shapes` group on each other; a shapes text on a label; engraved twins and apart texts, which are none."""
+    def drawn(text, at, colour="#f0f0f0"):
+        return {"type": "label", "text": text, "at": at, "color": colour, "font": "title"}
+    classes = {"ink": INK, "dim": {"color": "#8090a0", "font": "title"}}
+    group = {"type": "shapes", "id": "canvas", "width": "fill", "height": "fill", "at": [50, 50],
+             "children": [drawn("Canvas one", [50, 36]), drawn("Canvas two", [56, 37]), drawn("Over a label", [52, 57]), drawn("Canvas free", [50, 72])]}
+    return document(classes, [group, label("Widget one", [50, 12]), label("Widget two", [55, 13]), label("Under canvas", [50, 56]),
+                              label("Engraved", [50.3, 88.3], "dim"), label("Engraved", [50, 88])])
+
+
+def marks_document(crossing):
+    """White dots over one text and under another on a dark ground: they run through the glyphs, or lie clear of them."""
+    def dots(top):
+        return [{"type": "box", "at": [33 + 6 * i, top], "width": 5, "height": 5, "style": {"border-radius": 3, "background-color": "#ffffff"}} for i in range(6)]
+    words = {"type": "label", "font": "title", "color": "#ffffff"}
+    group = {"type": "shapes", "id": "canvas", "width": "fill", "height": "fill", "at": [50, 50],
+             "children": [*dots(70 if crossing else 82), {**words, "text": "Dots under these words", "at": [50, 70]},
+                          {**words, "text": "Dots over these words", "at": [50, 30]}, *dots(30 if crossing else 42)]}
+    return document({}, [group], "#101418")
+
+
 def run(directory, name, doc, size):
     path = Path(directory, f"{name}.lumi.json")
     path.write_text(json.dumps(doc))
@@ -151,6 +173,13 @@ def test_cases(directory):
         kinds(directory, "ground_more", ground_document([("Brushed ground", "#f4f4f4", STREAKS), ("Dark on stipple", "#101010", FINE_DOTS)]), size, {**brushed, "Dark on stipple": "contrast"})
         kinds(directory, "picture", picture_document(), size, {"White over a picture": "contrast", "Black over a picture": "contrast", "Grey over a picture": "contrast", "White on the ground": None})
         kinds(directory, "culled", culled_document(), size, {"Hidden by a wide bar": "covered", "Visible below": None})
+        found = kinds(directory, "overlap", overlap_document(), size, {"Widget one": "overlap", "Widget two": None, "Canvas one": "overlap", "Canvas two": None,
+                                                                       "Under canvas": None, "Over a label": "overlap", "Canvas free": None, "Engraved": None})
+        for first, second in (("Widget one", "Widget two"), ("Canvas one", "Canvas two"), ("Over a label", "Under canvas")):
+            if found.get(first, {}).get("others") != [second]:
+                fail(f"overlap {size}: {first!r} should name {second!r}: {found.get(first)}")
+        kinds(directory, "crossing", marks_document(True), size, {"Dots under these words": "crossed", "Dots over these words": "crossed"})
+        kinds(directory, "clear", marks_document(False), size, {"Dots under these words": None, "Dots over these words": None})
     kinds(directory, "uncovered", cover_document(covered=False), "480x480", {"Under a button": None, "Half covered here": None, "Under a slab": None, "Free beside": None})
 
 

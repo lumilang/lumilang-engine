@@ -30,7 +30,8 @@ static const char *tree_field_id(ctx_t *c, uint16_t at, bool framed, char *out, 
     repeat_scope_t frame;
     if (framed) frame = tree_frame_enter(c, at);
     scope_read_in(c, s_tree.n[at].scope);
-    const char *given = node_id_of(c, lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope));
+    char numbered[LUMILANG_INSTANCE_ID_LEN];
+    const char *given = node_id_of(c, lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope), numbered);
     strlcpy(out, given ? given : "", capacity);
     if (framed) repeat_scope_swap(c, &frame);
     return out;

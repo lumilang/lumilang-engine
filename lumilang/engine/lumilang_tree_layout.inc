@@ -1011,7 +1011,7 @@ static int32_t tree_place_flow(tree_node_t *record, const tree_flow_t *flow)
     const tree_virt_t *list = tree_virt_measured(record);
     int32_t lead = 0, start = flow->row ? flow->cx : flow->cy;
     if (list) {   /* the window's first line, down a wrapping list's lines; its length is the whole list's, not its window's reach */
-        record_set_extent(record, (int16_t) tree_virt_place(list, record, &lead));
+        record_set_extent(record, (int16_t) LV_MIN(tree_virt_place(list, record, &lead), INT16_MAX));
         if (tree_scrolls_across(record)) track_at += lead;
         else start += lead;
     }

@@ -88,7 +88,7 @@ requirements:
     text: requirements/DES-1.md
 
   - id: DES-4
-    title: A label whose text is covered by a later draw or too faint against what is under it is named by a host render check
+    title: A text covered, lying on another, crossed by a mark of its colour or too faint is named by a host render check
     status: done
     kind: capability
     projects: [lumilang]

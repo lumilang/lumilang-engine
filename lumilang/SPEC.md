@@ -1850,10 +1850,17 @@ A container may be built once per item of a state array:
 
 The one child is the **template**. A binding key beginning with `.` reads the
 current item; a plain key reads the state. `emit` may be bound, so a list of
-rooms emits `room.kitchen` rather than one verb per row. `limit` (default 16,
-at most the device's `each_max`) caps the rows built; items past it are
-dropped, counted as `truncated` in the report, and logged. A length change is
-a state update, not a new document.
+rooms emits `room.kitchen` rather than one verb per row. A list holds every item
+unless `limit` (0, the default: none) or the device's `each_max` (none where
+unstated) caps it; items past a cap are dropped, counted as `truncated` in the
+report, and logged. A length change is a state update, not a new document.
+
+What bounds a list that states no `limit` is the panel: a state holds at most
+32 KiB (`LUMILANG_STATE_MAX_BYTES`), a screen at most 32,767 records and as many
+as the heap takes (a build that does not fit is refused whole and the screen
+kept), and a list scrolls at most 32,767 px of content (the rest is logged and
+out of reach). A firmware build may set its own cap with
+`LUMILANG_EACH_LIMIT_MAX` (0, the default: none).
 
 A scrolling container keeps its place across a new document or a state
 update by the item it showed: the node's `id`, else, in an `each`, the
@@ -1870,7 +1877,7 @@ viewport plus `overscan` either side and rebinds those objects as the viewport
 moves. Any other `each` (a grid, a plain or wrapping row, a col that hugs or
 does not scroll) builds its items in place, laid out as the same template
 written out as children would be, and builds at most the window below (17
-items at the default `overscan`, a wrapping list its whole `limit`); further
+items at the default `overscan`, a wrapping list every item up to its `limit`); further
 items are counted as `truncated` and logged with the list's `id`.
 Three properties, and they are the requirement (`TREEDUMP.md`, "A
 virtualised container", is the dump side):
@@ -1893,10 +1900,9 @@ may not encode a page count or a grid size** — it knows it has twenty-seven
 equal keys, and `wrap` plus mm sizes do the rest at every geometry;
 `fixtures/each_paged.lumi.json` is that shape.
 
-The budget (§8) still counts the template once per `limit`: until the renderer
-builds windows rather than lists, that is what the pool sees, and
-under-counting would exhaust it silently (`CAP-1`). `UI-15` carries which
-half has landed.
+The checker's budget (§8) counts the template once per row the list builds: a
+scrolling list's window, a wrapping list's `limit` where it states one
+(`CAP-1`).
 
 ### Bind
 
@@ -2205,7 +2211,7 @@ with anything its writes start.
   `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
   (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (a `$`) move paint only; an
   action beside a watched change is refused.
-- **Every iteration is capped before it runs.** A `repeat` count is a literal 0-255, an `each` its `limit`,
+- **Every iteration is capped before it runs.** A `repeat` count is a literal 0-255, an `each` the items of its state array,
   components never recurse, and a held `repeat` runs at the device's rate, at most 50 steps, while the
   finger stays down.
 
