@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .tmp/
 lumilang/render_harness/build/
+web/build/

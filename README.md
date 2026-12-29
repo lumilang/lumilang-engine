@@ -38,6 +38,7 @@ glass. This repository holds the language and the renderer, written in C on top 
 | `lumilang/engine/`, `lumilang/include/` | The renderer. |
 | `lumilang/ports/esp-idf/lumilang/`, `host/` | The ESP-IDF component, and the same engine built on Linux. |
 | `lumilang/render_harness/` | A command line renderer: document in, PNG out. |
+| [`web/`](web/README.md) | The renderer in a web page: many screens in one engine, as an npm package that is not published yet. |
 | `requirements.yml`, `requirements/` | What the engine promises, traced to code by `@req` markers. |
 
 ## Quick start

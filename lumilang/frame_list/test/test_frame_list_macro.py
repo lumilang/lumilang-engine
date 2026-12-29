@@ -10,8 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 NAME = re.compile(r"LUMILANG_FRAME_LIST\b")
 SETS = re.compile(r"#\s*(define|undef)\s+LUMILANG_FRAME_LIST\b|-D\s*LUMILANG_FRAME_LIST\b|CONFIG_LUMILANG_FRAME_LIST\b")
-MAY_SET = ("lumilang/frame_list/", "lumilang/render_harness/build.py")
-MAY_NAME = (*MAY_SET, "lumilang/render_harness/render_harness.c", "lumilang/include/lumilang_frame_list.h", "lumilang/CLAUDE.md", "lumilang/engine/CLAUDE.md",
+MAY_SET = ("lumilang/frame_list/", "lumilang/render_harness/build.py", "web/build.py")   # web/build.py builds the browser package's chip module
+MAY_NAME = (*MAY_SET, "web/driver/host_render.c", "lumilang/render_harness/render_harness.c", "lumilang/include/lumilang_frame_list.h", "lumilang/CLAUDE.md", "lumilang/engine/CLAUDE.md",
             *(f"lumilang/engine/lumilang_{part}" for part in ("frame_", "poly_raster.inc", "paint.inc", "path.inc", "shadow.inc", "tree_refresh.inc")))
 SHADER = "lumilang/frame_list/shaders/frame_list.frag.glsl"
 SOURCES = "lumilang/engine/sources.cmake"

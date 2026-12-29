@@ -1,0 +1,13 @@
+# The compiler of the browser package's WebAssembly modules: the wasi-sdk release web/deps/wasi-sdk.json pins, fetched once onto the
+# node's disk (tools/fetchdep.py checks its sha256), and Node. Run after ./.github/actions/host, which makes the cache folder.
+name: wasi-sdk
+description: the pinned wasi-sdk and Node, for web/build.py
+runs:
+  using: composite
+  steps:
+    - name: The pinned wasi-sdk
+      shell: bash
+      run: python3 tools/fetchdep.py web/deps/wasi-sdk.json
+    - uses: lumilang/.github/actions/node@5a7011e8d0c29d446c98316bd930885569cbb8fb # v1.1.0
+      with:
+        node-version: '22'

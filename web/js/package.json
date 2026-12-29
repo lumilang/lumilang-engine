@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "These .js files are ES modules: a tree that holds the engine as a submodule imports them from here. The package has its own package.json (web/build.py).",
+  "type": "module"
+}

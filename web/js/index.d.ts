@@ -1,0 +1,134 @@
+/** The version of this build of the package (web/VERSION). */
+export const version: string;
+
+export type DesignSource = string | Uint8Array | object;
+export type Values = Record<string, unknown>;
+export type Phase = "down" | "move" | "up";
+export type ScreenStatus = "empty" | "loading" | "ready" | "error" | "unsupported";
+
+/** Where the renderer's module lies: a URL, a Response, its bytes, a compiled module, or a promise of any. */
+export type WasmSource = string | URL | Response | ArrayBuffer | Uint8Array | WebAssembly.Module | Promise<string | URL | Response | ArrayBuffer | Uint8Array | WebAssembly.Module>;
+
+export interface EngineOptions {
+    /** Screens one shared instance takes before the next opens a second one. Default 200. */
+    maxScreens?: number;
+    /** `"first"` (default): the module is fetched at the first screen; `"now"`: at createEngine. */
+    start?: "first" | "now";
+    /** Device pixels per panel pixel: 2 (default, render.wasm) or 1 (render-1x.wasm). */
+    density?: 1 | 2;
+    /** The theme of a screen that names none. Default `"hearth-dark"`. */
+    theme?: string;
+    /** Where the module lies. Default: beside this file (`render.wasm`, `render-1x.wasm`). */
+    wasm?: WasmSource;
+}
+
+export interface ShowOptions {
+    document: DesignSource;
+    /** The values the design reads: an object or JSON text. */
+    state?: Values | string | null;
+    theme?: string;
+    /** Panel pixels, "WxH". Default "480x320". */
+    size?: string;
+    shape?: "rect" | "round";
+    /** Pixels per inch. Default 96. */
+    dpi?: number;
+    /** Feed g.time.* from the page's clock, once a minute. */
+    clock?: boolean;
+    /** `"own"`: an instance of its own instead of a place in the shared one. */
+    engine?: "shared" | "own";
+}
+
+export interface ScreenError { code: "load" | "design" | "engine" | "crash" | "unsupported"; message: string }
+/** `value`: a number; `text`: what was typed in a text field; `length`: how long a secret field's text is. */
+export interface Action { verb: string; from?: string; value?: unknown; text?: string; length?: number }
+export interface ScreenEvents {
+    ready: { ms: number };
+    action: Action;
+    frame: { ms: number; first: boolean };
+    error: ScreenError;
+}
+
+/** Pixels over the module's memory: valid for the duration of the call only. */
+export interface Pixels { data: Uint8ClampedArray; width: number; height: number }
+export interface CanvasLike { width: number; height: number; getContext(kind: "2d", options?: object): { putImageData(image: ImageData, dx: number, dy: number, sx: number, sy: number, w: number, h: number): void } | null }
+
+export interface OpenOptions {
+    canvas?: HTMLCanvasElement | CanvasLike | null;
+    /** Instead of a canvas: called with each frame's pixels and the [x, y, width, height] areas that changed. */
+    paint?: (image: Pixels, areas: number[][]) => void;
+}
+
+export class Screen {
+    readonly status: ScreenStatus | "closed";
+    /** A picture has reached the canvas: a refused design then leaves it. */
+    readonly pictured: boolean;
+    /** Draws a design. Resolves with {ms} at its first picture; rejects with the error `error` also reports, or with code
+     * `replaced` (another show came first) or `closed`, which are no `error` event. */
+    show(options: ShowOptions): Promise<{ ms: number }>;
+    /** New values, merged into the screen's own (`replace`: the only ones). */
+    patch(values: Values, options?: { replace?: boolean }): void;
+    /** A pointer sample in panel pixels. False when it was dropped: nothing is drawn to press yet. */
+    touch(x: number, y: number, phase?: Phase): boolean;
+    /** Out of sight a screen draws nothing and keeps its place. */
+    visible(on: boolean): void;
+    on<K extends keyof ScreenEvents>(type: K, listener: (detail: ScreenEvents[K]) => void): () => void;
+    /** Gives the place back; the next screen takes it. */
+    close(): void;
+}
+
+export interface EngineInfo {
+    screens: number;
+    sharing: boolean;
+    ended: number;
+    hosts: { own: boolean; density: number; screens: number; memory: number }[];
+}
+
+export class Engine {
+    constructor(options?: EngineOptions);
+    readonly defaults: Required<Omit<EngineOptions, "wasm">> & { wasm: WasmSource | null };
+    open(options?: OpenOptions): Screen;
+    on(type: "error", listener: (detail: ScreenError) => void): () => void;
+    /** What the engine holds: screens, instances and each instance's memory in bytes. */
+    info(): EngineInfo;
+    /** Closes every screen and lets go of every instance. */
+    close(): void;
+}
+export function createEngine(options?: EngineOptions): Engine;
+
+export class LumilangScreen extends HTMLElement {
+    src: string | null;
+    document: DesignSource | null;
+    state: Values | string | null;
+    theme: string | null;
+    width: number | null;
+    height: number | null;
+    dpi: number;
+    shape: "rect" | "round";
+    engine: "shared" | "own";
+    loading: "eager" | "visible" | "idle";
+    readonly status: ScreenStatus;
+    readonly error: ScreenError | null;
+    readonly screen: Screen | null;
+    readonly ready: Promise<{ ms: number }>;
+    patch(values: Values): void;
+    touch(x: number, y: number, phase?: Phase): boolean;
+    refresh(): void;
+    addEventListener<K extends keyof LumilangScreenEventMap>(type: K, listener: (this: LumilangScreen, event: LumilangScreenEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void;
+    addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+}
+export interface LumilangScreenEventMap {
+    "lumilang-ready": CustomEvent<{ ms: number }>;
+    "lumilang-action": CustomEvent<Action>;
+    "lumilang-frame": CustomEvent<{ ms: number; first: boolean }>;
+    "lumilang-error": CustomEvent<ScreenError>;
+}
+/** Registers <lumilang-screen>. */
+export function defineLumilangScreen(name?: string): typeof LumilangScreen;
+/** The page's engine, made at the first screen that needs it. */
+export function pageEngine(): Engine;
+/** Replaces the page's engine before its first screen. */
+export function setEngine(engine: Engine): void;
+
+declare global {
+    interface HTMLElementTagNameMap { "lumilang-screen": LumilangScreen }
+}
