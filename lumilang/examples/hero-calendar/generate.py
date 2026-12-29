@@ -583,7 +583,7 @@ def build(wide):
                 label(read("w_temp"), [by_width("f_num", "f_disp"), "start"], id="w_temp"),
                 label(read("w_word"), [by_width("f_label", "f_title"), "start"], id="w_word"),
                 label(read("w_detail"), [by_width("f_cap", "f_label"), "start"], id="w_detail")]}]}]}
-    picture_cell = {"type": "box", "width": millimetres(by_width(6.2, 9)), "height": millimetres(by_width(6.2, 9)), "children": picture_groups("t1", False, EVENT_PICTURES)}
+    picture_cell = {"type": "box", "width": millimetres(by_width(6.2, 9)), "height": millimetres(by_width(6.2, 9)), "hidden": calc("t1 < 1"), "children": picture_groups("t1", False, EVENT_PICTURES)}
     row = {"type": "repeat", "count": 4, "binding": {
         "t1": {"$": "l_t1"}, "top": {"$": "l_top"}, "sub": {"$": "l_sub"}, "due": {"$": "l_due"}, "on": {"$": "l_on"}}, "children": [
         {"type": "col", "width": "fill", "gap": 0, "hidden": calc("on < 1"), "children": [

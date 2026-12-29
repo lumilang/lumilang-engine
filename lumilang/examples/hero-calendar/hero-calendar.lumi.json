@@ -1620,6 +1620,7 @@
                             "type": "box",
                             "width": "6.2mm",
                             "height": "6.2mm",
+                            "hidden": "{t1 < 1}",
                             "children": [
                               {
                                 "type": "shapes",
