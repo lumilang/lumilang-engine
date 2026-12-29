@@ -34,15 +34,15 @@
       "when": { "wide": { "stroke-width": "3.16mm" } }
     },
     "hdigit": { "stroke-color": "{mix('fg', 'bg', h_soon)}", "stroke-width": "3.4mm" },
-    "hnum": { "color": "{mix('fg', 'bg', ((h_soon != 0) + (mark == 1) + (mark == 3)) == 1)}" },
+    "hn0": { "font": "label", "color": "fg" },
+    "hn1": { "font": "label", "color": "bg" },
     "f_cap": { "font": "caption" },
     "f_label": { "font": "label" },
     "f_title": { "font": "title" },
     "f_num": { "font": "numeral" },
     "f_disp": { "font": "display" },
     "start": { "width": "fill", "text-align": "start" },
-    "end": { "width": "fill", "text-align": "end" },
-    "mid": { "width": "fill", "text-align": "center" }
+    "end": { "width": "fill", "text-align": "end" }
   },
   "components": {
     "pictures": {
@@ -1064,11 +1064,10 @@
             "when": { "wide": { "hidden": true } }
           },
           {
-            "type": "row",
+            "type": "shapes",
             "id": "ribbon",
             "width": "fill",
-            "height": "10mm",
-            "gap": "0.3mm",
+            "height": "10.6mm",
             "hidden": true,
             "children": [
               {
@@ -1081,57 +1080,42 @@
                 },
                 "children": [
                   {
-                    "type": "col",
-                    "width": "fill",
-                    "gap": "0.3mm",
-                    "align": "center",
-                    "children": [
-                      {
-                        "type": "label",
-                        "text": "{wd}",
-                        "class": ["f_label", "mid", "htxt"],
-                        "hidden": "{i < 1}"
-                      },
-                      {
-                        "type": "shapes",
-                        "width": "2mm",
-                        "height": "2mm",
-                        "hidden": "{i > 0}",
-                        "children": [
-                          {
-                            "type": "polygon",
-                            "class": "hink",
-                            "points": [[0, 0], [100, 0], [50, 100]]
-                          }
-                        ],
-                        "when": { "wide": { "width": "2.4mm", "height": "2.4mm" } }
-                      },
-                      {
-                        "type": "col",
-                        "width": "fill",
-                        "height": "5mm",
-                        "justify": "center",
-                        "align": "center",
-                        "class": [
-                          "{mark == 1 ? 'hcell_solid' : ''}",
-                          "{mark == 2 ? 'hcell_outline' : ''}",
-                          "{mark == 3 ? 'hcell_disc' : ''}",
-                          "hnum"
-                        ],
-                        "children": [
-                          { "type": "label", "text": "{num}", "class": ["f_label", "mid", "hnum"] }
-                        ],
-                        "when": { "wide": { "height": "6.2mm" } }
-                      }
+                    "type": "label",
+                    "text": "{wd}",
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 13.2 },
+                    "hidden": "{i < 1}",
+                    "style": { "font": "label", "color": "{mix('fg', 'bg', h_soon)}" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": "hink",
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 11.3 },
+                    "width": "2.4mm",
+                    "height": "2.4mm",
+                    "hidden": "{i > 0}",
+                    "points": [[0, 0], [100, 0], [50, 100]]
+                  },
+                  {
+                    "type": "box",
+                    "class": [
+                      "{mark == 1 ? 'hcell_solid' : ''}",
+                      "{mark == 2 ? 'hcell_outline' : ''}",
+                      "{mark == 3 ? 'hcell_disc' : ''}"
                     ],
-                    "class": "htxt",
-                    "when": { "wide": { "gap": "0.5mm" } }
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 61.3 },
+                    "width": "6.64%",
+                    "height": "6.2mm"
+                  },
+                  {
+                    "type": "label",
+                    "text": "{num}",
+                    "class": "{((h_soon != 0) + (mark == 1) + (mark == 3)) == 1 ? 'hn1' : 'hn0'}",
+                    "at": { "x": "{3.33 + 7.19 * i}", "y": 61.3 }
                   }
                 ]
               }
             ],
-            "class": "htxt",
-            "when": { "wide": { "height": "10.6mm", "gap": "0.5mm", "hidden": false } }
+            "when": { "wide": { "hidden": false } }
           }
         ],
         "when": { "wide": { "padding": "4mm", "gap": "4.5mm" } },

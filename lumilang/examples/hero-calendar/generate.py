@@ -313,7 +313,7 @@ def classes():
               "hcell_outline": {"background-color": PAPER, "border-color": INK, "border-width": "0.6mm", "border-radius": "1mm"},
               "hword": {"stroke-color": INK, "stroke-width": "1.33mm", "when": {"wide": {"stroke-width": "3.16mm"}}},
               "hdigit": {"stroke-color": INK, "stroke-width": "3.4mm"},
-              "hnum": {"color": "{mix('fg', 'bg', ((h_soon != 0) + (mark == 1) + (mark == 3)) == 1)}"}}
+              "hlab": {"font": "label", "color": INK}, "hn0": {"font": "label", "color": "fg"}, "hn1": {"font": "label", "color": "bg"}}
     for size_key in ("1", "2"):
         styles["hol" + size_key] = {"fill-color": PAPER, "stroke-color": INK, "stroke-width": STROKE[size_key]}
         styles["hln" + size_key] = {"stroke-color": INK, "stroke-width": STROKE[size_key]}
@@ -562,17 +562,17 @@ def build(wide):
     hero = {"type": "col", "id": "hero", "width": "fill", "height": "fill", "padding": millimetres(by_width(2, 4)), "gap": millimetres(by_width(1.5, 4.5)),
             "class": "hcard", "children": [band, body_row,
             label(read("h_name"), ["f_label", "start", text_class], id="h_name_b", **{"max-lines": 3}, **{"text-overflow": "ellipsis"}, hidden=by_width(False, True))]}
-    # --- the next 14 days: a solid square is a day with an event whose picture is a bin or the neutral one, an outlined square a bundle or box, a disc a sack
+    # --- the next 14 days, one shapes group (a label or a box in a group costs a record, not a widget): a solid square is a day with an
+    # event whose picture is a bin or the neutral one, an outlined square a bundle or box, a disc a sack; today has a marker for a weekday
+    day_x = calc("3.33 + 7.19 * i")   # the centre of day i in percent of the strip: 14 columns of 6.64 % and a gap of 0.5 mm
     cell_classes = [pick(calc("mark == 1"), "hcell_solid"), pick(calc("mark == 2"), "hcell_outline"), pick(calc("mark == 3"), "hcell_disc")]
-    number_classes = ["f_label", "mid", "hnum"]
-    cell = {"type": "repeat", "count": 14, "binding": {"wd": {"$": "d_wd"}, "num": {"$": "d_num"}, "mark": {"$": "d_mark"}}, "children": [
-        {"type": "col", "width": "fill", "gap": millimetres(by_width(0.3, 0.5)), "align": "center", "children": [
-            label(read("wd"), ["f_label", "mid", "htxt"], hidden=calc("i < 1")),
-            {"type": "shapes", "width": millimetres(by_width(2, 2.4)), "height": millimetres(by_width(2, 2.4)), "hidden": calc("i > 0"),
-             "children": [polygon("hink", [(0, 0), (100, 0), (50, 100)])]},
-            {"type": "col", "width": "fill", "height": millimetres(by_width(5, 6.2)), "justify": "center", "align": "center", "class": cell_classes + [number_classes[-1]], "children": [
-                label(read("num"), number_classes)]}]}]}
-    ribbon = {"type": "row", "id": "ribbon", "width": "fill", "height": millimetres(by_width(10, 10.6)), "gap": millimetres(by_width(0.3, 0.5)), "hidden": by_width(True, False), "children": [cell]}
+    day = {"type": "repeat", "count": 14, "binding": {"wd": {"$": "d_wd"}, "num": {"$": "d_num"}, "mark": {"$": "d_mark"}}, "children": [
+        {"type": "label", "text": read("wd"), "class": "hlab", "at": {"x": day_x, "y": 13.2}, "hidden": calc("i < 1")},
+        {"type": "polygon", "class": "hink", "at": {"x": day_x, "y": 11.3}, "width": "2.4mm", "height": "2.4mm", "hidden": calc("i > 0"),
+         "points": [[0, 0], [100, 0], [50, 100]]},
+        {"type": "box", "class": cell_classes, "at": {"x": day_x, "y": 61.3}, "width": "6.64%", "height": "6.2mm"},
+        {"type": "label", "text": read("num"), "class": pick(calc("((h_soon != 0) + (mark == 1) + (mark == 3)) == 1"), "hn1", "hn0"), "at": {"x": day_x, "y": 61.3}}]}
+    ribbon = {"type": "shapes", "id": "ribbon", "width": "fill", "height": "10.6mm", "hidden": by_width(True, False), "children": [day]}
     hero["children"].append(ribbon)
     tint(hero, "htxt")
     # --- right column

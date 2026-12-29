@@ -243,6 +243,7 @@ CLASSES = {
     "word": {"font": "title"},
     "small": {"font": "label"},
     "tick": {"font": "body"},
+    "dayname": {"font": "body", "when": {"wide": {"font": "title"}}},
     "cell": {"width": "fill", "text-align": "center"},
     "sq": {"background-color": "fg"},
     "paper_sq": {"background-color": "bg"},
@@ -337,26 +338,29 @@ def build_doc():
     strip_art = {"type": "row", "id": "fart", "width": f"{CELL[0] * 5}mm", "height": f"{ART[0]}mm", "gap": 0,
                  "when": {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{ART[1]}mm"}}, "children": [{
                      "type": "repeat", "count": 5, "binding": {"code": {"$": "codes"}}, "children": [{
-                         "type": "row", "width": "fill", "height": "100%", "justify": "center", "align": "center",
-                         "children": [{"type": "box", "width": f"{ART[0]}mm", "height": f"{ART[0]}mm",
-                                       "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm"}},
-                                       "children": picture("code", 5.5)}]}]}]}
+                         "type": "box", "width": f"{ART[0]}mm", "height": f"{ART[0]}mm",   # centred in a column by its margins
+                         "margin-left": f"{num((CELL[0] - ART[0]) / 2)}mm", "margin-right": f"{num((CELL[0] - ART[0]) / 2)}mm",
+                         "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm", "margin-left": f"{num((CELL[1] - ART[1]) / 2)}mm",
+                                           "margin-right": f"{num((CELL[1] - ART[1]) / 2)}mm"}},
+                         "children": picture("code", 5.5)}]}]}
 
-    def cells(text, cls, gid, wide_cls=None):
-        return {"type": "row", "id": gid, "width": f"{CELL[0] * 5}mm", "gap": 0, "when": {
-            "wide": {"width": f"{CELL[1] * 5}mm"}}, "children": [{
-                "type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
-                    {"type": "label", "class": ["cell", cls], "text": read("t"),
-                     **({"when": {"wide": {"class": ["cell", wide_cls]}}} if wide_cls else {})}]}]}
+    def cells(text, cls, gid, height, wide_height=None):
+        """Five texts in five equal columns, one shapes group (a label of a group costs a record, not a widget); its height is the line's."""
+        group = {"type": "shapes", "id": gid, "width": f"{CELL[0] * 5}mm", "height": height, "when": {"wide": {"width": f"{CELL[1] * 5}mm"}},
+                 "children": [{"type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
+                     {"type": "label", "class": cls, "at": {"x": calc("(i + 0.5) * 20"), "y": 50}, "text": read("t")}]}]}
+        if wide_height:
+            group["when"]["wide"]["height"] = wide_height
+        return group
 
     day = chart("day", 0, calc("view < 1")) | {"when": {"wide": {"hidden": True}}}
     day_wide = chart("day_wide", 1, True) | {"when": {"wide": {"hidden": False}}}
     strip = {"type": "col", "id": "strip", "width": "hug", "gap": "0.5mm", "align": "center",
              "hidden": calc("view > 0"), "when": {"wide": {"hidden": False}}, "children": [
-        cells("days", "tick", "days_row", "word"),  # day names: body, title on the wide panel
+        cells("days", "dayname", "days_row", 18, 22),  # day names: body, title on the wide panel
         strip_art,
-        cells("his", "word", "his_row"),
-        cells("los", "small", "los_row"),
+        cells("his", "word", "his_row", 22),
+        cells("los", "small", "los_row", 14),
     ]}
     return {
         "lumilang": 1, "id": "weather_epaper", "classes": CLASSES,
