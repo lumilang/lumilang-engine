@@ -83,8 +83,49 @@ def _unpack(url, sha256, into):
             z.extractall(into)
     else:
         with tarfile.open(arc) as t:
-            t.extractall(into, filter="data")
+            extract_tar(t, into)
     arc.unlink()
+
+
+def _refuse_member(member, into, links):
+    """Why a tar member may not be extracted under `into`, or None. Stricter than tarfile's "data" filter, which resolves
+    links against the tree: here no name has "..", no link target has "..", is absolute or is a device, and no name is
+    read through, or written over, an earlier link (symlink or hardlink). A link then points only below its own directory,
+    so nothing, however chained, reaches outside `into`."""
+    name = member.name
+    parts = Path(name).parts
+    if os.path.isabs(name) or ".." in parts:
+        return f"{name}: outside the directory"
+    if any(parts[:n] in links for n in range(1, len(parts) + 1)):
+        return f"{name}: below or over a link"
+    if member.isdev():
+        return f"{name}: a device or fifo"
+    if member.issym() or member.islnk():
+        if os.path.isabs(member.linkname) or ".." in Path(member.linkname).parts:
+            return f"{name}: a link to an absolute path or with \"..\""
+        links.add(parts)
+    return None
+
+
+def extract_tar(tar, into):
+    """@req CI-68 `tar` unpacked into `into` with tarfile's "data" filter. Python before 3.11.4 (Debian 12's 3.11.2) has no
+    filters, so there the same refusals are made here (_refuse_member), and no setuid, setgid, sticky or group/other write
+    bits, owner-only access kept, no owner. Refused, nothing is extracted."""
+    if hasattr(tarfile, "data_filter"):
+        try:
+            tar.extractall(into, filter="data")
+        except (tarfile.TarError, OSError) as e:   # a FilterError, or the file system refusing what the filter let through
+            raise FetchError(f"archive refused: {e}") from None
+        return
+    members, links = tar.getmembers(), set()
+    for member in members:
+        why = _refuse_member(member, into, links)
+        if why:
+            raise FetchError(f"archive refused: {why}")
+        member.mode = ((member.mode & 0o755) | 0o700) if member.isdir() or member.mode & 0o100 else ((member.mode & 0o644) | 0o600)
+        member.uid = member.gid = 0
+        member.uname = member.gname = ""
+    tar.extractall(into, members=members)
 
 
 def source_dir(pin):
