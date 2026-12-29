@@ -1,0 +1,6 @@
+# Built or installed on this machine, and git's own data: the image makes its own.
+**/.git
+**/node_modules
+**/__pycache__
+**/build
+**/.tmp

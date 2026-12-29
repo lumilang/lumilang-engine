@@ -1,0 +1,90 @@
+#!/bin/sh
+# The command of the LumiLang image (Dockerfile). `render` hands a design to the renderer as every sender does: its `use`
+# inlined (lumilanglib), its paint moved into `style` (lumilangcheck --emit). @req CI-69
+set -eu
+root=/lumilang
+tools=$root/lumilang-tools/packages/lumilangcheck
+
+usage() {
+    cat <<'END'
+usage: lumilang render DESIGN.lumi.json -o PICTURE.png [options]   draw a design
+       lumilang check DESIGN.lumi.json [options]                   say what is wrong with it, or accept it
+       lumilang check --help                                       the options of check
+
+options of render:
+  --state FILE          the values the design shows, a JSON object
+  --size WxH            the screen in pixels (320x240)
+  --dpi N               its pixels per inch (150)
+  --shape rect|round    its shape (rect)
+  --display colour|grey|mono|palette   the kind of glass (colour)
+  --theme NAME-MODE     the theme, for example lumen-dark
+  --scale F             the text size setting, 0.5 to 2 (1)
+  --tick MS             draw the screen MS milliseconds after it appears
+
+Paths start at the folder mounted at /work. Problems are printed on standard error by render, on standard output by check.
+exit status: 0 drawn or accepted, 1 the design is refused, 2 wrong usage or a file that cannot be read or written
+END
+}
+
+fail() { echo "lumilang: $1" >&2; exit 2; }
+
+readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $1. Paths start at the folder mounted at /work (docker run -v \"\$PWD:/work\")"; }
+
+# The design named first, there and JSON: $file.
+design() {
+    case ${1:-} in ''|-*) fail "name the design first: lumilang $command DESIGN.lumi.json" ;; esac
+    readable "$1"
+    file=$1 status=0
+    node "$tools/cli.js" --emit "$1" > /dev/null 2> "$work/said" || status=$?
+    [ "$status" -ne 2 ] || { echo "$1: $(cat "$work/said")" >&2; exit 1; }   # 2: no JSON
+}
+
+# A checker's command with the libraries a `use` may name: the engine's, and a folder `lib` beside the design.
+with_libraries() {
+    tool=$1; shift
+    own=$(dirname "$file")/lib
+    [ ! -d "$own" ] || set -- "$@" --lib "$own"
+    node "$tools/$tool" "$@" --lib "$root/lumilang/lib"
+}
+
+render() {
+    design "${1:-}"; shift
+    out= left=$#
+    while [ "$left" -gt 0 ]; do
+        option=$1; shift
+        [ "$left" -ge 2 ] || fail "$option needs a value, or is no option: lumilang help"
+        case $option in
+            -o|--out) out=$1 ;;
+            --state) readable "$1"; set -- "$@" "$option" "$1" ;;
+            --size|--dpi|--shape|--display|--theme|--scale|--tick) set -- "$@" "$option" "$1" ;;
+            *) fail "$option is no option of render: lumilang help" ;;
+        esac
+        shift; left=$((left - 2))
+    done
+    [ -n "$out" ] || fail "say where the picture goes: -o PICTURE.png"
+    folder=$(dirname "$out")
+    [ -d "$folder" ] || fail "there is no folder $folder"
+    { [ -e "$out" ] && [ -w "$out" ]; } || { [ ! -e "$out" ] && [ -w "$folder" ]; } ||
+        fail "user $(id -u) may not write $out. Run docker with -u \"\$(id -u):\$(id -g)\""
+
+    with_libraries libcli.js resolve "$file" > "$work/resolved" || exit 1
+    node "$tools/cli.js" --emit "$work/resolved" > "$work/design" || exit 1
+    status=0
+    "$root/lumilang/render_harness/build/render_harness" --doc "$work/design" --out "$out" "$@" 2> "$work/said" || status=$?
+    grep -v -e '^@@' -e '^render_harness: wrote' "$work/said" >&2 || :
+    case $status in 0) echo "wrote $out" ;; 2) exit 2 ;; *) exit 1 ;; esac
+}
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+case $command in
+    render) render "$@" ;;
+    check)
+        case ${1:-} in -h|--help) node "$tools/cli.js" --help; exit 0 ;; esac
+        design "${1:-}"
+        with_libraries cli.js "$@" ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac
