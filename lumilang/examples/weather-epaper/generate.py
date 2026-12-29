@@ -294,16 +294,15 @@ def chart(gid, wide, hidden):
                 "children": [div, base, hours(0), hours(1)]}
 
     def ticks():
-        """A label three columns wide centred on each hour, so two digits fit where one column holds one. One box for
-        both halves: its right padding lets the last label spill past the track without moving any hour."""
+        """A label centred on each hour, in one shapes group of the width of the track and its padding (a label of a group costs a
+        record, not a widget): the right padding lets the last two-digit label spill past the track without moving any hour."""
         pad = TICK_PAD
         scale = 100 / HOURS * 2 * half / (2 * half + pad)
 
         def side(half_name, off):
             return {"type": "repeat", "count": HALF, "binding": {"t": {"$": f"ht_{half_name}"}}, "children": [
-                {"type": "label", "class": ["cell", "tick"], "width": f"{num(half / 3)}mm",
-                 "at": {"x": calc(f"(i + {off + 0.5})*{num(scale)}"), "y": 50}, "text": read("t")}]}
-        return {"type": "box", "width": f"{num(2 * half + pad)}mm", "height": "4.5mm", "children": [
+                {"type": "label", "class": "tick", "at": {"x": calc(f"(i + {off + 0.5})*{num(scale)}"), "y": 50}, "text": read("t")}]}
+        return {"type": "shapes", "width": f"{num(2 * half + pad)}mm", "height": "4.5mm", "children": [
             side("a", 0), side("b", HALF)]}
 
     # the axis column under the temperature labels: "Now" beside the track's left edge, which is the running hour
