@@ -46,8 +46,10 @@ export class LumilangScreen extends Base {
             sheet.replaceSync(STYLE);
             root.adoptedStyleSheets = [sheet];   // no <style>: a page policy without 'unsafe-inline' still styles it
         } else root.innerHTML = `<style>${STYLE}</style>`;
-        root.append(...Object.assign(document.createElement("template"), { innerHTML: '<slot name="placeholder"></slot><canvas part="canvas"></canvas><slot name="fallback"></slot><slot name="error"></slot>' }).content.childNodes);
-        this.#canvas = root.querySelector("canvas");
+        // Made one by one, not as markup: a page that requires trusted types refuses innerHTML.
+        const slot = (name) => Object.assign(document.createElement("slot"), { name });
+        this.#canvas = Object.assign(document.createElement("canvas"), { part: "canvas" });
+        root.append(slot("placeholder"), this.#canvas, slot("fallback"), slot("error"));
         this.#newReady();
         const send = (phase) => (event) => {
             if (!this.#screen || (phase === "move" && !event.buttons)) return;

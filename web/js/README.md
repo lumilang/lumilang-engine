@@ -148,7 +148,8 @@ What a page downloads, each file compressed by itself (node zlib; gzip level 9, 
 - A design's icon provider is not fetched, and one design cannot be laid over another (`grow`): the website's own host still does both.
 - A screen asked for before the module is there is drawn when it is; a press before the first picture is dropped, not queued.
 - Density 2 draws four device pixels per panel pixel: a 480x320 screen holds a 960x640 canvas.
-- Needs `'wasm-unsafe-eval'` in a page's `script-src`; the element's style is a constructed stylesheet, so `style-src` needs no `'unsafe-inline'`.
+- Needs `'wasm-unsafe-eval'` in a page's `script-src`; the element's style is a constructed stylesheet, so `style-src` needs no `'unsafe-inline'`. It makes no markup from strings, so
+  `require-trusted-types-for 'script'` is fine.
   Loaded from another origin the package's files need CORS.
 - Preparing a screen ahead of its being shown is not built; the place for it is marked in `engine.js` ("FIRST-SWITCH").
 - Typed entry, links and icons: a design's text fields report their text in `lumilang-action`; the pictures of image links and icons are not fetched (a design cannot make the page fetch anything), so they stay blank.

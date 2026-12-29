@@ -156,7 +156,7 @@ async function scenario(browser, url, name, reference) {
     await page.close();
 }
 
-/** React markup rendered in Node and hydrated: the values are drawn, the tap is heard, and React reports no mismatch. */
+/** React markup rendered in Node and hydrated, under a strict content security policy: the values are drawn, the tap is heard, and React reports no mismatch. */
 async function hydrated(browser, url, name, dir) {
     const markup = readFileSync(join(dir, "dist", "index.html"), "utf8");
     check(/<lumilang-screen[^>]*src="\.\/counter\.lumi\.json"/.test(markup), `${name}: the server's markup holds the element`);
@@ -205,7 +205,8 @@ async function main() {
             sh("npm", ["run", "build"], dir);
             root = join(dir, "dist");
         } else for (const file of readdirSync(join(EXAMPLES, "designs"))) cpSync(join(EXAMPLES, "designs", file), join(dir, file));   // a page with no build: beside it
-        const server = await serve(root);
+        // this page has no inline script, so it is served as a strict one: scripts of its own origin, the module, no markup from strings
+        const server = await serve(root, name === "react-ssr" ? { headers: { "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; require-trusted-types-for 'script'" } } : {});
         try { await (name === "react-ssr" ? hydrated(browser, server.url, name, dir) : scenario(browser, server.url, name, reference)); } catch (error) { check(false, `${name}: ${error.message.split("\n")[0]}`); }
         await server.close();
     }
