@@ -114,7 +114,7 @@ def extract_tar(tar, into):
     if hasattr(tarfile, "data_filter"):
         try:
             tar.extractall(into, filter="data")
-        except tarfile.FilterError as e:
+        except (tarfile.TarError, OSError) as e:   # a FilterError, or the file system refusing what the filter let through
             raise FetchError(f"archive refused: {e}") from None
         return
     members, links = tar.getmembers(), set()
