@@ -7,18 +7,19 @@ import "./element-define.js";
 
 const EVENTS = { onReady: "lumilang-ready", onAction: "lumilang-action", onFrame: "lumilang-frame", onError: "lumilang-error" };
 const useCommitted = typeof window === "undefined" ? useEffect : useLayoutEffect;   // React 18 warns of a layout effect on a server
-/** One text per design: an object written into the JSX is a new one at every render, and the design is drawn again only when it is another. */
-const textOf = (design) => design == null || typeof design === "string" || design instanceof Uint8Array ? design : JSON.stringify(design);
+/** One text per design or state: an object written into the JSX is a new one at every render, and only another content is passed on. Passing equal values
+    on again would put back a value that a tap wrote on the screen since. */
+const textOf = (value) => value == null || typeof value === "string" || value instanceof Uint8Array ? value : JSON.stringify(value);
 
 export const LumilangScreen = forwardRef(function LumilangScreen({ document, state, className, onReady, onAction, onFrame, onError, ...attributes }, ref) {
     const element = useRef(null), heard = useRef({}), given = useRef({});
     useImperativeHandle(ref, () => element.current, []);
     useCommitted(() => {
         heard.current = { onReady, onAction, onFrame, onError };
-        const design = textOf(document), last = given.current;
-        if (state !== last.state) element.current.state = state;   // before the design, so that its first picture has them
+        const design = textOf(document), values = textOf(state), last = given.current;
+        if (values !== last.values) element.current.state = state;   // before the design, so that its first picture has them
         if (design !== last.design) element.current.document = design;
-        given.current = { state, design };
+        given.current = { values, design };
     });
     // Each kind is listened to while there is a handler for it: the element counts its frames only for a listener.
     for (const [prop, type] of Object.entries(EVENTS)) {

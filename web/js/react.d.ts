@@ -24,6 +24,9 @@ export interface LumilangScreenComponentProps {
     style?: CSSProperties;
     slot?: string;
     id?: string;
+    title?: string;
+    role?: string;
+    tabIndex?: number;
     children?: ReactNode;
     [data: `data-${string}` | `aria-${string}`]: unknown;
 }

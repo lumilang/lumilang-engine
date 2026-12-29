@@ -133,7 +133,7 @@ Eight screens in one engine take 14.37 MiB less wasm memory than eight instances
 the median, which is less than the runs differ among themselves. What the browser keeps for each canvas is not in these figures.
 
 What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,961,449 B raw, 646,328 B gzip,
-525,939 B brotli; the seven scripts of the element and the interface 71,410 B raw, 23,977 B gzip, 20,814 B brotli; `render-1x.wasm` (only with `density: 1`)
+525,939 B brotli; the seven scripts of the element and the interface 71,492 B raw, 23,993 B gzip, 20,829 B brotli; `render-1x.wasm` (only with `density: 1`)
 1,248,960 B raw, 499,911 B gzip, 413,267 B brotli. The packed file (`npm pack`, which gzips) is about 1.9 MB.
 
 ## Limits
@@ -148,7 +148,7 @@ What a page downloads, each file compressed by itself (node zlib; gzip level 9, 
 - A design's icon provider is not fetched, and one design cannot be laid over another (`grow`): the website's own host still does both.
 - A screen asked for before the module is there is drawn when it is; a press before the first picture is dropped, not queued.
 - Density 2 draws four device pixels per panel pixel: a 480x320 screen holds a 960x640 canvas.
-- Needs `'wasm-unsafe-eval'` in a page's `script-src`; the element's style is a constructed stylesheet, so `style-src` needs no `'unsafe-inline'`. It makes no markup from strings, so
+- Needs `'wasm-unsafe-eval'` in a page's `script-src`; the element's style is a constructed stylesheet, so `style-src` needs no `'unsafe-inline'`. In a browser that has those it makes no markup from strings, so
   `require-trusted-types-for 'script'` is fine.
   Loaded from another origin the package's files need CORS.
 - Preparing a screen ahead of its being shown is not built; the place for it is marked in `engine.js` ("FIRST-SWITCH").

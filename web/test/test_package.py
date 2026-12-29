@@ -63,8 +63,29 @@ def notice_names_every_font():
     assert not missing, f"NOTICE does not name {missing}"
 
 
+def a_link_of_unnamed_material_is_refused():
+    """web/build.py's guard, on constructed link maps: what NOTICE names passes, what it does not is refused by name."""
+    named = "| TLSF | web/build/package/render*.wasm |\n| LVGL | web/build/package/render*.wasm |\n| Montserrat | web/build/package/render*.wasm |"
+    known = "/b/lvgl2x/001_lv_tlsf.o:(x)\n/b/lvgl2x/002_lv_font_montserrat_14.o:(x)\n/b/lvgl2x/003_lv_font_fmt_txt.o:(x)\n/b/lvgl2x/004_lv_font.o:(x)\n"
+    with tempfile.TemporaryDirectory() as scratch:
+        linkmap = Path(scratch) / "m.map"
+        linkmap.write_text(known)
+        build.refuse_unnamed_material(linkmap, named)
+        for line, word, notice in ((known, "TLSF", named.replace("| TLSF", "| gone")), (known + "/s/libc.a(x.o):(x)", "wasi-libc", named), (known + "/s/libc++.a(x.o):(x)", "libc++.a", named),
+                                   (known + "/s/libwasi-emulated-mman.a(x.o):(x)", "libwasi-emulated-mman.a", named), (known + "/b/lvgl2x/005_lv_font_unscii_8.o:(x)", "lv_font_unscii_8", named),
+                                   (known + "/b/lvgl2x/006_lodepng.o:(x)", "lodepng", named)):
+            linkmap.write_text(line)
+            try:
+                build.refuse_unnamed_material(linkmap, notice)
+            except build.Refused as error:
+                assert word in str(error), error
+            else:
+                raise AssertionError(f"{word} was linked without a NOTICE row and not refused")
+
+
 def main():
     notice_names_every_font()
+    a_link_of_unnamed_material_is_refused()
     listed = "--no-list" not in sys.argv
     files = build.check(listed)
     expected = EXPECTED if listed else {name for name in EXPECTED if name != "render-list.wasm" and not name.startswith("frame_list")}

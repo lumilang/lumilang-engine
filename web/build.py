@@ -206,7 +206,8 @@ def refuse_unnamed_material(mapfile, notice=None):
     missing = [word for pattern, word in MATERIAL if re.search(pattern, linked) and not any(row.startswith(f"| {word}") for row in rows)]
     libs = {source.stem for source, _, _ in harness.lvgl_units(LVGL) if "/src/libs/" in str(source)}
     missing += sorted({name for name in re.findall(r"/lvgl[^/]*/\d+_(\w+)\.o:", linked) if name in libs - LVGL_OWN})
-    missing += sorted(set(re.findall(r"/(lib[\w.]+\.a)[(:]", linked)) - KNOWN_ARCHIVES)
+    missing += sorted({name for name in re.findall(r"/lvgl[^/]*/\d+_(lv_font_\w+)\.o:", linked) if name not in ("lv_font_fmt_txt",) and "montserrat" not in name})   # another bundled face
+    missing += sorted(set(re.findall(r"/(lib[\w.+-]+\.a)[(:]", linked)) - KNOWN_ARCHIVES)
     if missing:
         raise Refused(f"{mapfile.name}: NOTICE names no web/build/package/render*.wasm row for {', '.join(missing)}")
 

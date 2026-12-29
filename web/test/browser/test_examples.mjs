@@ -183,6 +183,10 @@ async function hydrated(browser, url, name, dir) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.85);
     await page.mouse.down(); await page.waitForTimeout(140); await page.mouse.up();
     check(await drawn(4) && await page.locator("#log").textContent() === "counter.more", `${name}: a tap is heard by React, and the value it changes is drawn`);
+    await page.evaluate(() => document.querySelector("lumilang-screen").patch({ count: 9 }));
+    const written = await drawn(9);
+    await page.locator("#again").click(); await page.waitForTimeout(300);
+    check(written && /2/.test(await page.locator("#again").textContent()) && await drawn(9), `${name}: the page rendered again with equal values keeps what the screen wrote since`);
     check(problems.length === 0, `${name}: no error or warning${problems.length ? ": " + problems.slice(0, 3).join(" | ") : ""}`);
     await page.close();
 }
