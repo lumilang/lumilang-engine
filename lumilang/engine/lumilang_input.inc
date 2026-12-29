@@ -398,13 +398,14 @@ static const char *key_caption(const keyboard_key_t *key, char out[24])
 {
     switch (key->action) {
     case KEY_TYPE:
-        if (s_live->shift) keyboard_upper(key->text, out);
-        else snprintf(out, 24, "%.*s", (int) keyboard_char_bytes(key->text), key->text);
-        return out;
-    case KEY_CYCLE: {
+    case KEY_CYCLE: {   /* one character, a cycle's first four: in the case they will be typed */
         size_t at = 0;
-        for (unsigned index = 0, bytes; (bytes = keyboard_char_bytes(key->text + at)) && index < 4; index++) at += bytes;
-        snprintf(out, 24, "%.*s", (int) at, key->text);
+        unsigned chars = key->action == KEY_TYPE ? 1 : 4;
+        for (unsigned bytes; chars && (bytes = keyboard_char_bytes(key->text + at)); chars--, at += bytes) {
+            if (s_live->shift) keyboard_upper(key->text + at, out + at);
+            else memcpy(out + at, key->text + at, bytes);
+        }
+        out[at] = '\0';
         return out;
     }
     case KEY_SHIFT: return s_live->shift == 2 ? "AA" : "Aa";
@@ -467,19 +468,19 @@ static void keyboard_invalidate_preview(void)
     keyboard_field_repaint();
 }
 
-/* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character; shift shows once and locked. */
+/* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character. */
 static int key_token(const keyboard_key_t *key, bool lit)
 {
-    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? LUMIVV_ACCENT : LUMIVV_SURFACE_2;
     if (lit) return LUMIVV_ACCENT;
     bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
     return special ? LUMIVV_SURFACE_3 : LUMIVV_SURFACE_2;
 }
 
-/* A key's face: accent while pressed (never on paper) and for enter; shift shows once and locked; the ring. */
+/* A key's face: accent while pressed (never on paper), for enter and for shift while on; the ring. */
 static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chosen, lv_draw_rect_dsc_t *face)
 {
-    bool lit = (index == s_live->pressed || key->action == KEY_ENTER || chosen) && !paper;
+    bool on = key->action == KEY_ENTER || chosen || (key->action == KEY_SHIFT && s_live->shift);
+    bool lit = (index == s_live->pressed || on) && !paper;
     lv_draw_rect_dsc_init(face);
     face->radius = mm_milli_px(800);
     face->bg_color = token_by_id(paper ? LUMIVV_BG : key_token(key, lit));

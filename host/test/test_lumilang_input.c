@@ -211,6 +211,90 @@ static bool line_tells(const char *first, const char *second, int32_t width, int
     return one != two;
 }
 
+/* The box of the key called `name`; false: the page has no such key. */
+static bool key_box(const char *name, lv_area_t *at)
+{
+    for (int index = 0; index < keyboard_keys(); index++) {
+        char called[32];
+        lumilang_keyboard_key(NULL, index, at, called);
+        if (!strcmp(called + strlen("sys_kb."), name)) return true;
+    }
+    broke("no key sys_kb.%s on the keyboard", name);
+    return false;
+}
+
+/* A key's pixels as one number (FNV-1a): what it shows, told apart. */
+static uint32_t key_glass(const char *name)
+{
+    lv_area_t at;
+    if (!key_box(name, &at)) return 0;
+    uint32_t hash = 2166136261u;
+    for (int32_t y = at.y1; y <= at.y2; y++)
+        for (int32_t x = at.x1; x <= at.x2; x++) hash = (hash ^ rig_pixel(x, y)) * 16777619u;
+    return hash;
+}
+
+/* The colour a key's face has, read under its top edge. */
+static uint16_t key_ground(const char *name)
+{
+    lv_area_t at;
+    return key_box(name, &at) ? rig_pixel((at.x1 + at.x2) / 2, at.y1 + 3) : 0;
+}
+
+/* With shift off, on for one letter and held for all, every letter key of `names` shows the case it types. */
+static void shift_tells(const char *const *names, int count)
+{
+    uint32_t lower[10];
+    for (int at = 0; at < count; at++) lower[at] = key_glass(names[at]);
+    expect("shift is not lit while off", key_ground("shift") != key_ground("enter"));
+    tap_key("shift");
+    expect("shift lights as OK does", key_ground("shift") == key_ground("enter"));
+    uint32_t once = key_glass("shift");
+    for (int at = 0; at < count; at++) expect("a letter key shows its capital", key_glass(names[at]) != lower[at]);
+    tap_key("shift");
+    for (int at = 0; at < count; at++) expect("and its small letter again", key_glass(names[at]) == lower[at]);
+    int32_t x = 0, y = 0;
+    rig_key("shift", &x, &y);
+    uint32_t down = rig_now() + 20;
+    for (uint32_t at = down; at <= down + 1000; at += 20) rig_finger(x, y, true, at);
+    rig_finger(x, y, false, rig_now() + 20);
+    rig_run(rig_now() + 5);
+    expect("held, shift reads otherwise and stays lit", key_glass("shift") != once && key_ground("shift") == key_ground("enter"));
+    for (int at = 0; at < count; at++) expect("and the capitals stay", key_glass(names[at]) != lower[at]);
+    tap_key("shift");
+}
+
+static void test_shift_shows(void)
+{
+    static const char *const PAD[] = { "abc2", "def3", "ghi4", "jkl5", "mno6", "pqrs7", "tuv8", "wxyz9" };
+    static const char *const ROW[] = { "q", "w", "e", "a", "s", "z", "x", "m" };
+    static const char *const ACCENTS[] = { "\xc3\xa0", "\xc3\xa7", "\xc3\xa9", "\xc3\xb1", "\xc3\xbc" };
+    start("with shift on, every letter key shows the capital it types, and shift is lit (UI-106)");
+    lumilang_set_shape("round");
+    rig_boot(240, 240);
+    lumilang_set_dpi(188);
+    render(FIELD("text", ""), NULL, &rep);
+    tap_on("f", 500);
+    shift_tells(PAD, 8);
+    uint32_t small = key_glass("abc2");
+    tap_key("shift");
+    tap_key("abc2");
+    snprintf(got, sizeof got, "shows '%s'", shown());
+    expect("what the key shows is typed", !strcmp(shown(), "A"));
+    expect("and one letter later the keys are small again", key_glass("abc2") == small);
+    lumilang_focus_back();
+    lumilang_set_shape("rect");
+    rig_boot(480, 480);
+    lumilang_set_dpi(170);
+    render(FIELD("text", ""), NULL, &rep);
+    tap_on("f", 500);
+    shift_tells(ROW, 8);
+    tap_key("accents");
+    shift_tells(ACCENTS, 5);
+    lumilang_focus_back();
+    passed();
+}
+
 static void test_password_glass(void)
 {
     static const struct { int32_t side; int dpi; } ROUND[] = { { 240, 150 }, { 240, 188 }, { 240, 265 }, { 360, 267 }, { 466, 326 },
@@ -543,6 +627,6 @@ static void setup(void)
     lumilang_on_event(on_event);
 }
 
-RUN_ALL(setup, test_back, test_repeat, test_text, test_pin, test_password, test_password_glass, test_language, test_compact, test_rebuild, test_submit_set,
+RUN_ALL(setup, test_back, test_repeat, test_text, test_pin, test_password, test_password_glass, test_shift_shows, test_language, test_compact, test_rebuild, test_submit_set,
         test_number, test_number_parse, test_select, test_segmented,
         test_multiselect, test_pattern)

@@ -2388,7 +2388,7 @@ answer too. Ticked values that would pass 256 bytes are refused and logged.
 QWERTZ, `fr` AZERTY, `it`, `es`), never a document's; each has its accented letters on a
 page of their own, and all of them are in the faces every panel carries. Where ten keys
 across leave at least 6 mm a key, the keyboard has the familiar rows (letters, accents,
-symbols; shift for one capital, held for all; delete, held to clear); narrower, it is a
+symbols; shift for one capital, held for all, lit while on, the keys showing the case they will type; delete, held to clear); narrower, it is a
 phone's multi-tap pad, four keys across, whose taps within a second step through `abc2`
 and the language's letters. A PIN gets the number pad on every panel. The keys sit at the
 bottom, above a navigation bar, 7 to 10 mm tall. Its top line shows the field's text, a close key and the count.
