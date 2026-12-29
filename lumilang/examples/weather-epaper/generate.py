@@ -243,7 +243,6 @@ CLASSES = {
     "word": {"font": "title"},
     "small": {"font": "label"},
     "tick": {"font": "body"},
-    "dayname": {"font": "body", "when": {"wide": {"font": "title"}}},
     "cell": {"width": "fill", "text-align": "center"},
     "sq": {"background-color": "fg"},
     "paper_sq": {"background-color": "bg"},
@@ -344,20 +343,24 @@ def build_doc():
                                            "margin-right": "0.4mm"}},
                          "children": picture("code", 5.5)}]}]}
 
-    def cells(text, cls, gid, height, wide_height=None):
+    def cells(text, cls, gid, height, wide_height=None, only=None):
         """Five texts in five equal columns, one shapes group (a label of a group costs a record, not a widget); its height is the line's."""
         group = {"type": "shapes", "id": gid, "width": f"{CELL[0] * 5}mm", "height": height, "when": {"wide": {"width": f"{CELL[1] * 5}mm"}},
                  "children": [{"type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
                      {"type": "label", "class": cls, "at": {"x": calc("(i + 0.5) * 20"), "y": 50}, "text": read("t")}]}]}
         if wide_height:
             group["when"]["wide"]["height"] = wide_height
+        if only:   # one of a pair, drawn on the regular panel ("regular") or the wide one: the board's copy drops the other
+            group["hidden"] = only == "wide"
+            group["when"]["wide"]["hidden"] = only == "regular"
         return group
 
     day = chart("day", 0, calc("view < 1")) | {"when": {"wide": {"hidden": True}}}
     day_wide = chart("day_wide", 1, True) | {"when": {"wide": {"hidden": False}}}
     strip = {"type": "col", "id": "strip", "width": "hug", "gap": "0.5mm", "align": "center",
              "hidden": calc("view > 0"), "when": {"wide": {"hidden": False}}, "children": [
-        cells("days", "dayname", "days_row", 18, 22),  # day names: body, title on the wide panel
+        cells("days", "tick", "days_row", 18, 22, "regular"),  # day names: body, title on the wide panel
+        cells("days", "word", "days_wide", 22, 22, "wide"),
         strip_art,
         cells("his", "word", "his_row", 22),
         cells("los", "small", "los_row", 14),
