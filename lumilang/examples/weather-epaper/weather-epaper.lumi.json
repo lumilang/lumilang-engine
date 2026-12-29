@@ -828,13 +828,13 @@
                         "width": "8mm",
                         "height": "8mm",
                         "margin-left": "2.25mm",
-                        "margin-right": "2.25mm",
+                        "margin-right": "2.2mm",
                         "when": {
                           "wide": {
                             "width": "26mm",
                             "height": "26mm",
-                            "margin-left": "0.5mm",
-                            "margin-right": "0.5mm"
+                            "margin-left": "0.4mm",
+                            "margin-right": "0.4mm"
                           }
                         },
                         "children": [

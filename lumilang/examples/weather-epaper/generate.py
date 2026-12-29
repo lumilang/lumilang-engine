@@ -339,9 +339,9 @@ def build_doc():
                  "when": {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{ART[1]}mm"}}, "children": [{
                      "type": "repeat", "count": 5, "binding": {"code": {"$": "codes"}}, "children": [{
                          "type": "box", "width": f"{ART[0]}mm", "height": f"{ART[0]}mm",   # centred in a column by its margins
-                         "margin-left": f"{num((CELL[0] - ART[0]) / 2)}mm", "margin-right": f"{num((CELL[0] - ART[0]) / 2)}mm",
-                         "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm", "margin-left": f"{num((CELL[1] - ART[1]) / 2)}mm",
-                                           "margin-right": f"{num((CELL[1] - ART[1]) / 2)}mm"}},
+                         "margin-left": f"{num((CELL[0] - ART[0]) / 2)}mm", "margin-right": f"{num((CELL[0] - ART[0]) / 2 - 0.05)}mm",   # 0.05 mm less: five cells must not round past the row
+                         "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm", "margin-left": "0.4mm",
+                                           "margin-right": "0.4mm"}},
                          "children": picture("code", 5.5)}]}]}
 
     def cells(text, cls, gid, height, wide_height=None):
