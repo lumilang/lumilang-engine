@@ -112,7 +112,7 @@ const errors = [];
 bad.on("error", (e) => errors.push(e));
 let rejected = null;
 const framesBefore = screens.map(({ sink }) => sink.frames);
-await bad.show({ document: design("broken.lumi.json"), size: SIZE }).catch((e) => { rejected = e; });
+await bad.show({ document: design("broken.json"), size: SIZE }).catch((e) => { rejected = e; });
 check(rejected && errors.length === 1 && errors[0].code === "design", `a refused design is rejected with code design: ${JSON.stringify(errors[0])}`);
 await new Promise((r) => setTimeout(r, 300));
 await allEqual("after the refused design", [1, 2, 3]);

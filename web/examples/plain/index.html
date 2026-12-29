@@ -41,5 +41,5 @@
     for (const screen of screens.children) screen.patch({ count: (screen.state?.count ?? 0) + 10 });
   };
   document.querySelector("#remove").onclick = () => screens.firstElementChild?.remove();
-  document.querySelector("#add-broken").onclick = () => add("./broken.lumi.json", null);
+  document.querySelector("#add-broken").onclick = () => add("./broken.json", null);
 </script>

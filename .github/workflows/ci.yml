@@ -90,6 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/host
+      - uses: ./.github/actions/wasi-sdk
       - name: Build the package twice and test it (tools/ci_tests.py PACKAGE)
         run: python3 tools/ci_tests.py run package
 
@@ -102,6 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/host
+      - uses: ./.github/actions/wasi-sdk
       - name: The browser the examples are driven in
         run: |
           mkdir -p "$RUNNER_TEMP/examples-tools" && cd "$RUNNER_TEMP/examples-tools"

@@ -23,4 +23,4 @@ document.querySelector<HTMLButtonElement>("#bump")!.onclick = () => {
   for (const screen of screens.children as HTMLCollectionOf<LumilangScreen>) screen.patch({ count: Number((screen.state as { count?: number } | null)?.count ?? 0) + 10 });
 };
 document.querySelector<HTMLButtonElement>("#remove")!.onclick = () => screens.firstElementChild?.remove();
-document.querySelector<HTMLButtonElement>("#add-broken")!.onclick = () => add("./broken.lumi.json", null);
+document.querySelector<HTMLButtonElement>("#add-broken")!.onclick = () => add("./broken.json", null);

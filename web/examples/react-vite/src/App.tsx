@@ -16,7 +16,7 @@ export function App() {
       <p>
         <button id="bump" onClick={() => setCards((all) => all.map((c) => ({ ...c, count: c.count + 10 })))}>more</button>
         <button id="remove" onClick={() => setCards((all) => all.slice(1))}>remove the first</button>
-        <button id="add-broken" onClick={() => setCards((all) => [...all, card("./broken.lumi.json", "broken", 0)])}>add a broken design</button>
+        <button id="add-broken" onClick={() => setCards((all) => [...all, card("./broken.json", "broken", 0)])}>add a broken design</button>
         <button id="switch" onClick={() => setCards((all) => all.map((c) => (c.src.includes("counter") ? { ...c, src: "./thermostat.lumi.json" } : c)))}>switch designs</button>
       </p>
       <div id="screens">
