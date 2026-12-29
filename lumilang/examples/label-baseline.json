@@ -23,6 +23,10 @@
   "digest": "19b9eec2f89bcf42d7bf6108e49d94c7a5318700e280b6bd3f701b202edf9667",
   "findings": 1
  },
+ "epaper-shopping/epaper-shopping.lumi.json": {
+  "digest": "054402be55ad167ec849c5709844ca13c19ed2caaeb2fd1e92d51b94224f6a97",
+  "findings": 8
+ },
  "garden/garden.lumi.json": {
   "digest": "cbe9e1613f9d6b409641c3fb98bc5899e0957038129292b96435c49924b01e80",
   "findings": 172
@@ -73,7 +77,7 @@
  },
  "haring_house/haring_house.lumi.json": {
   "digest": "53a90d5612c03ea66381a0b8693b228c287b02a13f477b54909ae401795c0e92",
-  "findings": 9
+  "findings": 11
  },
  "illuminated_house/illuminated_house.lumi.json": {
   "digest": "a8f7460e1fae9c6b5be3894ccca4d012971447d75d6241f733a6dcbad7ea6c61",
@@ -121,7 +125,7 @@
  },
  "physical_controls/physical_controls-instruments.lumi.json": {
   "digest": "a097dad1a0494aaed709a52f085596dfdf676936468506024e51ee2a2b10e42f",
-  "findings": 18
+  "findings": 22
  },
  "physical_controls/physical_controls.lumi.json": {
   "digest": "ef60c34deaf95b6a51abba364953379b69be83c9693bf492806ea9acad0afb7b",
@@ -134,6 +138,10 @@
  "procedural-fills/procedural-fills.lumi.json": {
   "digest": "69338359bce22576fa1a482cd33ae8b50f1d84726793a039e5dfd1b2b94addd7",
   "findings": 60
+ },
+ "scale-gauge/scale-gauge.lumi.json": {
+  "digest": "314eb855b8973bc604bc61e0120a989c67719c36f6213feb77033f079a8be64c",
+  "findings": 2
  },
  "shadows/shadows.lumi.json": {
   "digest": "359fb3aa783e9bdf578bb9a7e6544f2ea191b3dc7db6f73cae13c210d4a180f4",
@@ -157,19 +165,23 @@
  },
  "thrash_house/thrash_house.lumi.json": {
   "digest": "3e43f61a7569a5873530bb2e2c72acc9b3714b168f86d2f033e3a626078caf87",
-  "findings": 31
+  "findings": 35
+ },
+ "torture_home/torture_home.lumi.json": {
+  "digest": "8172c01f83c108c4cacb8bee8781b1ece0b37aee7bd1e14e479d314815676d5f",
+  "findings": 2
  },
  "turntable_house/turntable_house.lumi.json": {
   "digest": "95b3a0e7deb7bc3a52a0d2c75497e5ac3def662f600269a55ca6748e32806ff9",
-  "findings": 27
+  "findings": 28
  },
  "turntable_house_3d/turntable_house_3d.lumi.json": {
   "digest": "eb859395822b2bd3f5d1e1b568718e4cefb97aa08e1161f7a99b955bd3e23e09",
-  "findings": 27
+  "findings": 28
  },
  "turntable_house_v2/turntable_house_v2.lumi.json": {
   "digest": "426c008dec1bc53fa9972d911c26cf32c6817dfe998f4a0384fd4f39d01f55d0",
-  "findings": 27
+  "findings": 28
  },
  "voxel_house/voxel_house.lumi.json": {
   "digest": "c5d98434e26b84dd01bc3f6cf54be78931fa2bb971733e55f6db8469f8ca5415",
