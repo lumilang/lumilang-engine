@@ -133,10 +133,10 @@ def rising(rows, checkpoints=CHECKPOINTS):
 
 def lifecycle_control(folder):
     """The positive control: a reading that rises for four cycles and stops is seen rising, then passed as level."""
-    control = lifecycle_rows(EX / "hero-calendar" / "hero-calendar.lumi.json", folder, 5, lists_only=True)
+    control = lifecycle_rows(EX / "turntable_house" / "turntable_house.lumi.json", folder, 5, lists_only=True)
     seen = rising(control, (1, 2, 3))
     control_ok = any(item.startswith("LumiLang heap") for item in seen) and not rising(control, (3, 4, 5))
-    print(f"{'ok  ' if control_ok else 'FAIL'} control: hero-calendar's class index cache fills a slot a cycle and "
+    print(f"{'ok  ' if control_ok else 'FAIL'} control: turntable_house's class index cache fills a slot a cycle and "
           f"stops at its fourth ({' -> '.join(str(control.get(cycle, (0, 0))[1]) for cycle in range(1, 6))} B "
           f"of LumiLang heap at unload); the check sees the rise and lets the level pass")
     return control_ok
