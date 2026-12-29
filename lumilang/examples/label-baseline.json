@@ -167,10 +167,6 @@
   "digest": "3e43f61a7569a5873530bb2e2c72acc9b3714b168f86d2f033e3a626078caf87",
   "findings": 35
  },
- "torture_home/torture_home.lumi.json": {
-  "digest": "8172c01f83c108c4cacb8bee8781b1ece0b37aee7bd1e14e479d314815676d5f",
-  "findings": 2
- },
  "turntable_house/turntable_house.lumi.json": {
   "digest": "95b3a0e7deb7bc3a52a0d2c75497e5ac3def662f600269a55ca6748e32806ff9",
   "findings": 28

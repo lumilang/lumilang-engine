@@ -51,4 +51,4 @@ day marked on the strip that has no event; the strip's marks not matching the li
 Fed by `state_for(today, events, weather, icons, calendar_name)` in `generate.py`: the events of a calendar (a title, a
 start day, the days it covers), a weather reading and the keyword table, which is data given with the screen (the
 example's own is `ICONS`). Nothing else decides what is shown: no weekday rule, no schedule, no place. The integration
-that feeds a panel computes the same 27 keys at each slot and when the calendar or the weather changes.
+that feeds a panel computes the same 26 keys at each slot and when the calendar or the weather changes.

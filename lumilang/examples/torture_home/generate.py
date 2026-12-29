@@ -249,7 +249,7 @@ def _page(number, *children):
 def _fusebox():
     keys = [{"type": "breaker", "id": f"b{number}", "label": name, "amps": rating}
             for number, (name, rating) in enumerate(FUSES, 1)]
-    return {"type": "col", "width": "34%",
+    return {"type": "col", "width": "36%",
             "style": {"background-color": "surface-1", "border-radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "height": "fill", "children": [
         {"type": "row", "width": "fill", "align": "center", "children": [
             {"type": "label", "text": "Fuse box", "class": "h_title", "width": "fill"},

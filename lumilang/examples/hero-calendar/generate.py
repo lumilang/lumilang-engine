@@ -10,6 +10,7 @@ The document is written for the 400x300 panel and patched by `when: wide` for 80
 clock, no file, no network, so the integration that feeds the panel can copy it.
 """
 import datetime
+import json
 import math
 import sys
 from pathlib import Path
@@ -69,11 +70,11 @@ def joined_titles(titles, limit):
     return " / ".join(titles[:limit] + ([f"{len(titles) - limit} weitere"] if len(titles) > limit else []))
 
 
-HERO_NOTHING = {"h_state": 0, "h_soon": 0, "h_n": 0, "h_n1": 0, "h_n10": 0, "h_cnt": 1, "h_t1": NOTHING, "h_t2": 0, "h_wdl": "",
+HERO_NOTHING = {"h_state": 0, "h_soon": 0, "h_n": 0, "h_n1": 0, "h_n10": 0, "h_cnt": 1, "h_t": [NOTHING, 0], "h_wdl": "",
                 "h_wds": "", "h_date": "", "h_name": f"Keine Termine in den nächsten {HORIZON} Tagen", "h_cap": ""}
 
 
-HERO_UNREACHABLE = {**HERO_NOTHING, "h_state": 4, "h_t1": NEUTRAL, "h_name": "Kalender nicht erreichbar"}   # state 4 draws no word
+HERO_UNREACHABLE = {**HERO_NOTHING, "h_state": 4, "h_t": [NEUTRAL, 0], "h_name": "Kalender nicht erreichbar"}   # state 4 draws no word
 
 
 def hero_for(today, hero_day, days, icons):
@@ -84,8 +85,7 @@ def hero_for(today, hero_day, days, icons):
     titles = days[hero_day]
     pictures = [picture_of(title, icons) for title in titles[:2]]
     return {"h_state": 3 if days_off == 0 else 2 if days_off == 1 else 1, "h_soon": int(days_off < 2), "h_n": days_off,
-            "h_n1": days_off % 10, "h_n10": days_off // 10, "h_cnt": len(pictures), "h_t1": pictures[0],
-            "h_t2": pictures[1] if len(pictures) > 1 else 0,
+            "h_n1": days_off % 10, "h_n10": days_off // 10, "h_cnt": len(pictures), "h_t": (pictures + [0])[:2],
             "h_wdl": WEEKDAY_LONG[hero_day.weekday()], "h_wds": WEEKDAY_SHORT[hero_day.weekday()], "h_date": short_date(hero_day),
             "h_name": joined_titles(titles, HERO_TITLES), "h_cap": "Nächster Termin"}
 
@@ -263,7 +263,7 @@ GLYPH = {
 GLYPH["9"] = [[(1 - across, 1 - down) for across, down in chain] for chain in GLYPH["6"]]
 
 
-def glyph_shapes(symbol, x0, y0, cell_width, cell_height, stroke, group_width, group_height, ink, paper, hidden=None):
+def glyph_shapes(symbol, x0, y0, cell_width, cell_height, stroke, group_width, group_height, ink="hink", paper="hgap", hidden=None):
     """One glyph in a group of group_width x group_height mm: its cell at (x0, y0) mm, the stroke in mm. A ring is an ink polygon and a paper one."""
     inks, papers = [], []
     for chain in GLYPH[symbol]:
@@ -289,7 +289,7 @@ def polygon_area(points):
     return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]))) / 2
 
 
-def word_shapes(text, group_width, group_height, stroke, ink, paper):
+def word_shapes(text, group_width, group_height, stroke, cls=None):
     """A word, cells as tall as the group less the stroke, 1.5 strokes between the centre lines of neighbours; left aligned."""
     cell_height = group_height - stroke
     cell_width = 0.55 * cell_height
@@ -297,42 +297,38 @@ def word_shapes(text, group_width, group_height, stroke, ink, paper):
     x = stroke / 2
     out = []
     for symbol in text:
-        out += glyph_shapes(symbol, x, stroke / 2, cell_width, cell_height, stroke, group_width, group_height, ink, paper)
+        out += glyph_shapes(symbol, x, stroke / 2, cell_width, cell_height, stroke, group_width, group_height)
         x += step
     return out
 
 
 # ---------------------------------------------------------------- classes
-STROKE = {"l": "1.0mm", "m": "0.8mm", "s": "0.5mm"}
-
-
-def class_for(name, inverted):
-    """`name` or, in the hero, a condition on the soon flag that swaps ink and paper."""
-    if not inverted:
-        return name
-    return pick(read(inverted if isinstance(inverted, str) else "h_soon", ne=0), name + "_i", name)
+STROKE = {"1": "1.0mm", "2": "0.8mm", "s": "0.5mm"}   # the hero's one picture and its pair, and the list's
+INK = "{mix('fg', 'bg', h_soon)}"   # the hero card turns black when its day is today or tomorrow: ink and paper swap by this
+PAPER = "{mix('bg', 'fg', h_soon)}"
 
 
 def classes():
-    styles = {}
-    for suffix, (foreground, background) in (("", ("fg", "bg")), ("_i", ("bg", "fg"))):
-        styles["ink" + suffix] = {"fill-color": foreground}
-        styles["pap" + suffix] = {"fill-color": background}
-        styles["dink" + suffix] = {"background-color": foreground, "border-radius": "100mm"}
-        styles["dpap" + suffix] = {"background-color": background, "border-radius": "100mm"}
-        for size_key, stroke_width in STROKE.items():
-            styles["ol_" + size_key + suffix] = {"fill-color": background, "stroke-color": foreground, "stroke-width": stroke_width}
-            styles["ln_" + size_key + suffix] = {"stroke-color": foreground, "stroke-width": stroke_width}
-            styles["ring_" + size_key + suffix] = {"background-color": background, "border-color": foreground, "border-width": stroke_width, "border-radius": "100mm"}
-        for size_key, stroke_width in STROKE.items():
-            styles["lnp_" + size_key + suffix] = {"stroke-color": background, "stroke-width": stroke_width}
-        styles["cell_solid" + suffix] = {"background-color": foreground, "border-color": foreground, "border-width": "0.6mm", "border-radius": "1mm"}
-        styles["cell_disc" + suffix] = {"background-color": foreground, "border-color": foreground, "border-width": "0.6mm", "border-radius": "100mm"}
-        styles["cell_outline" + suffix] = {"background-color": background, "border-color": foreground, "border-width": "0.6mm", "border-radius": "1mm"}
-        styles["txt" + suffix] = {"color": foreground}
-        styles["rule" + suffix] = {"background-color": foreground}
-    styles["card"] = {"border-color": "fg", "border-width": "0.8mm", "border-radius": "2mm", "background-color": "bg"}
-    styles["card_i"] = {"border-color": "fg", "border-width": "0.8mm", "border-radius": "2mm", "background-color": "fg"}
+    """The list's and the weather's classes in plain ink; the hero's, h-prefixed, compute ink and paper from `h_soon`."""
+    styles = {"ink": {"fill-color": "fg"}, "pap": {"fill-color": "bg"}, "dink": {"background-color": "fg", "border-radius": "100mm"},
+              "dpap": {"background-color": "bg", "border-radius": "100mm"}, "rule": {"background-color": "fg"},
+              "ol_s": {"fill-color": "bg", "stroke-color": "fg", "stroke-width": STROKE["s"]},
+              "ln_s": {"stroke-color": "fg", "stroke-width": STROKE["s"]},
+              "lnp_s": {"stroke-color": "bg", "stroke-width": STROKE["s"]},
+              "ol_m": {"fill-color": "bg", "stroke-color": "fg", "stroke-width": "0.8mm"},
+              "card": {"border-color": "fg", "border-width": "0.8mm", "border-radius": "2mm", "background-color": "bg"},
+              "hink": {"fill-color": INK}, "hpap": {"fill-color": PAPER},
+              "hdink": {"background-color": INK, "border-radius": "100mm"}, "htxt": {"color": INK},
+              "hcard": {"border-color": "fg", "border-width": "0.8mm", "border-radius": "2mm", "background-color": PAPER},
+              "hcell_solid": {"background-color": INK, "border-color": INK, "border-width": "0.6mm", "border-radius": "1mm"},
+              "hcell_disc": {"background-color": INK, "border-color": INK, "border-width": "0.6mm", "border-radius": "100mm"},
+              "hcell_outline": {"background-color": PAPER, "border-color": INK, "border-width": "0.6mm", "border-radius": "1mm"},
+              "hgap": {"fill-color": PAPER},
+              "hlab": {"font": "label", "color": INK}, "hn0": {"font": "label", "color": "fg"}, "hn1": {"font": "label", "color": "bg"}}
+    for size_key in ("1", "2"):
+        styles["hol" + size_key] = {"fill-color": PAPER, "stroke-color": INK, "stroke-width": STROKE[size_key]}
+        styles["hln" + size_key] = {"stroke-color": INK, "stroke-width": STROKE[size_key]}
+        styles["hlnp" + size_key] = {"stroke-color": PAPER, "stroke-width": STROKE[size_key]}
     styles["f_cap"] = {"font": "caption"}
     styles["f_label"] = {"font": "label"}
     styles["f_body"] = {"font": "body"}
@@ -346,16 +342,17 @@ def classes():
 
 
 # ---------------------------------------------------------------- the pictures, in a 100 x 100 cell
-class Ink:
-    def __init__(self, size_key, inverted=False):
-        self.size_key, self.inverted = size_key, inverted
+CNT = "h_cnt"   # the hero's count of pictures; inside the `pictures` component a document key is written /h_cnt
 
-    def __getattr__(self, name):
-        if name in ("ink", "pap", "dink", "dpap"):
-            return class_for(name, self.inverted)
-        if name in ("ol", "ln", "ring", "lnp"):
-            return class_for(name + "_" + self.size_key, self.inverted)
-        raise AttributeError(name)
+
+class Ink:
+    """The classes one picture is drawn in. The hero's (`hero`) are the computed h-classes, its strokes by `h_cnt`: one
+    picture is large (1), two share the zone (2); the list's are plain and small."""
+    def __init__(self, hero):
+        self.hero = hero
+        self.ink, self.pap, self.dink = ("hink", "hpap", "hdink") if hero else ("ink", "pap", "dink")
+        large = calc("/h_cnt == 1")   # named in quotes, so the integration's optimiser sees every class it keeps
+        self.ol, self.ln, self.lnp = (pick(large, "hol1", "hol2"), pick(large, "hln1", "hln2"), pick(large, "hlnp1", "hlnp2")) if hero else ("ol_s", "ln_s", "lnp_s")
 
 
 def picture_bin(ink):
@@ -368,22 +365,23 @@ def picture_bin(ink):
     return shapes
 
 
-def picture_bundle(ink, cross=None):
-    """A bundle of newspaper tied: the sheet edges as lines; at the large size a strap each way and a knot, else two straps."""
-    cross = ink.size_key == "l" if cross is None else cross
+def picture_bundle(ink):
+    """A bundle of newspaper tied: the sheet edges as lines; one large picture (h_cnt 1) has a strap each way and a knot,
+    a pair's and the list's two straps."""
     shapes = [polygon(ink.ol, [(10, 28), (90, 28), (90, 88), (10, 88)])]
-    for y in ((44, 66) if ink.size_key == "s" else (40, 52, 64, 76)):
+    for y in (40, 52, 64, 76) if ink.hero else (44, 66):
         shapes.append(line(ink.ln, [(10, y), (90, y)]))
-    if cross:
-        shapes.append(polygon(ink.pap, [(37, 22), (53, 22), (53, 94), (37, 94)]))                   # a paper margin round each strap
-        shapes.append(polygon(ink.pap, [(4, 53), (96, 53), (96, 69), (4, 69)]))
-        shapes.append(polygon(ink.ink, [(41, 24), (49, 24), (49, 92), (41, 92)]))
-        shapes.append(polygon(ink.ink, [(6, 57), (94, 57), (94, 65), (6, 65)]))
-        shapes.append(polygon(ink.ink, [(45, 49), (57, 61), (45, 73), (33, 61)]))                   # the knot
-    else:
-        strap_width = 5 if ink.size_key == "s" else 10
-        shapes.append(polygon(ink.ink, [(30 - strap_width / 2, 22), (30 + strap_width / 2, 22), (30 + strap_width / 2, 94), (30 - strap_width / 2, 94)]))
-        shapes.append(polygon(ink.ink, [(70 - strap_width / 2, 22), (70 + strap_width / 2, 22), (70 + strap_width / 2, 94), (70 - strap_width / 2, 94)]))
+    if ink.hero:
+        large = calc("/h_cnt != 1")   # hidden unless the hero's one picture
+        shapes += [dict(shape, hidden=large) for shape in (
+            polygon(ink.pap, [(37, 22), (53, 22), (53, 94), (37, 94)]),                          # a paper margin round each strap
+            polygon(ink.pap, [(4, 53), (96, 53), (96, 69), (4, 69)]),
+            polygon(ink.ink, [(41, 24), (49, 24), (49, 92), (41, 92)]),
+            polygon(ink.ink, [(6, 57), (94, 57), (94, 65), (6, 65)]),
+            polygon(ink.ink, [(45, 49), (57, 61), (45, 73), (33, 61)]))]                         # the knot
+    strap_width = 5 if not ink.hero else 10
+    shapes += [dict(polygon(ink.ink, [(x - strap_width / 2, 22), (x + strap_width / 2, 22), (x + strap_width / 2, 94), (x - strap_width / 2, 94)]),
+                    **({"hidden": calc("/h_cnt == 1")} if ink.hero else {})) for x in (30, 70)]
     return shapes
 
 
@@ -433,14 +431,11 @@ PICTURES = {BIN: picture_bin, BUNDLE: picture_bundle, BOX: picture_box, SACK: pi
 EVENT_PICTURES = (BIN, BUNDLE, BOX, SACK, NEUTRAL)
 
 
-def picture_groups(code_key, size_key, inverted, codes=None):
+def picture_groups(code_key, hero, codes=None):
     """The picture of code `code_key` as gated shapes groups, one per code in `codes`."""
-    ink = Ink(size_key, inverted)
-    out = []
-    for code, draw in PICTURES.items():
-        if codes is None or code in codes:
-            out.append({"type": "shapes", "width": "100%", "height": "100%", "hidden": calc(f"{code_key} != {code}"), "children": draw(ink)})
-    return out
+    ink = Ink(hero)
+    return [{"type": "shapes", "width": "100%", "height": "100%", "hidden": calc(f"{code_key} != {code}"), "children": draw(ink)}
+            for code, draw in PICTURES.items() if codes is None or code in codes]
 
 
 # ---------------------------------------------------------------- weather art, 100 x 100
@@ -457,14 +452,32 @@ def bar(centre_x, centre_y, length, thickness, degrees, cls):
     return polygon(cls, [(centre_x - dx - normal_x, centre_y - dy - normal_y), (centre_x - dx + normal_x, centre_y - dy + normal_y), (centre_x + dx + normal_x, centre_y + dy + normal_y), (centre_x + dx - normal_x, centre_y + dy - normal_y)])
 
 
-def sun(centre_x, centre_y, radius, ray_start, ray_end, thickness, cls, ray_count=8, skip=()):
-    out = []
-    for ray_index in range(ray_count):
-        if ray_index in skip:
-            continue
-        out.append(bar(centre_x + (ray_start + ray_end) / 2 * math.sin(math.radians(ray_index * 360 / ray_count)), centre_y - (ray_start + ray_end) / 2 * math.cos(math.radians(ray_index * 360 / ray_count)),
-                       ray_end - ray_start, thickness, ray_index * 360 / ray_count, cls))
-    return out + [disc("dink", centre_x, centre_y, 2 * radius)]
+def stroke_at(cls, length, thickness, at, rotate):
+    """One bar drawn upright about the middle of its box, which `at` moves to its place and `rotate` turns there: a
+    repeat writes it once for every ray, drop or arm."""
+    return {"type": "polygon", "class": cls, "at": at, "rotate": rotate,
+            "points": [[round_two(50 - thickness / 2), round_two(50 - length / 2)], [round_two(50 + thickness / 2), round_two(50 - length / 2)],
+                       [round_two(50 + thickness / 2), round_two(50 + length / 2)], [round_two(50 - thickness / 2), round_two(50 + length / 2)]]}
+
+
+def sun(centre_x, centre_y, radius, ray_start, ray_end, thickness, cls, skip=()):
+    """Eight rays (less `skip`) as one repeat: a ray upright above the centre, turned about it by 45 degrees an index."""
+    ray = {"type": "polygon", "class": cls, "at": [centre_x, centre_y], "rotate": calc("(i + 3 * (i > 1)) * 45" if skip else "i * 45"),
+           "points": [[round_two(50 - thickness / 2), round_two(50 - ray_end)], [round_two(50 + thickness / 2), round_two(50 - ray_end)],
+                      [round_two(50 + thickness / 2), round_two(50 - ray_start)], [round_two(50 - thickness / 2), round_two(50 - ray_start)]]}
+    return [{"type": "repeat", "count": 8 - len(skip), "children": [ray]}, disc("dink", centre_x, centre_y, 2 * radius)]
+
+
+def drops(xs, y, length, thickness):
+    """Slanted rain strokes, evenly spread along x: one stroke moved to each place by a repeat."""
+    stroke = stroke_at("ink", length, thickness, {"x": calc(f"{xs[0]} + {xs[1] - xs[0]} * i"), "y": y}, -18)
+    return [{"type": "repeat", "count": len(xs), "children": [stroke]}]
+
+
+def flakes(xs, y, length, thickness):
+    """An asterisk of three strokes at each x: the outer repeat moves to a flake, the inner turns a stroke 60 degrees an index."""
+    stroke = stroke_at("ink", length, thickness, {"x": calc(f"{xs[0]} + {xs[1] - xs[0]} * k"), "y": y}, calc("i * 60"))
+    return [{"type": "repeat", "count": len(xs), "as": "k", "children": [{"type": "repeat", "count": 3, "children": [stroke]}]}]
 
 
 def weather_art(code_key):
@@ -479,9 +492,9 @@ def weather_art(code_key):
     add_group([2], sun(34, 36, 14, 22, 33, 5, ink, skip=(2, 3, 4)) + [cloud(60, 62, 0.78, outline)])
     add_group([3], [cloud(36, 40, 0.6, outline), cloud(58, 60, 0.9, outline)])
     add_group([4, 5, 6, 7, 8], [cloud(50, 38, 0.8, outline)])                                       # the cloud every falling weather shares
-    add_group([4], [bar(x, 76, 22, 6, -18, ink) for x in (32, 50, 68)])
-    add_group([5], [bar(x, 76, 26, 6.5, -18, ink) for x in (24, 38, 52, 66, 80)])
-    add_group([6], [bar(x, 78, 20, 4.6, angle, ink) for x in (30, 50, 70) for angle in (0, 60, 120)])
+    add_group([4], drops((32, 50, 68), 76, 22, 6))
+    add_group([5], drops((24, 38, 52, 66, 80), 76, 26, 6.5))
+    add_group([6], flakes((30, 50, 70), 78, 20, 4.6))
     add_group([7], [polygon(ink, [(left, y - 3), (left + width, y - 3), (left + width, y + 3), (left, y + 3)]) for y, left, width in ((68, 20, 60), (79, 30, 50), (90, 22, 58))])
     add_group([8], [polygon(ink, [(54, 56), (34, 80), (48, 80), (40, 100), (66, 72), (52, 72), (60, 56)])])
     add_group([9], [disc("dink", 46, 50, 58), disc("dpap", 64, 40, 50)]
@@ -493,13 +506,13 @@ def weather_art(code_key):
 
 
 # ---------------------------------------------------------------- document
-def digits(key, group_width, group_height, stroke, inverted, hidden, chars="0123456789"):
+def digits(key, group_width, group_height, stroke, hidden, chars="0123456789"):
     """One digit cell: a box holding a shapes group per figure, only the one named by `key` showing."""
-    ink, paper = class_for("ink", inverted), class_for("pap", inverted)
+    ink, paper = "hink", "hpap"
     children = []
     for symbol in chars:
         children.append({"type": "shapes", "width": "100%", "height": "100%", "hidden": calc(f"{key} != {symbol}"),
-                     "children": glyph_shapes(symbol, stroke / 2, stroke / 2, group_width - stroke, group_height - stroke, stroke, group_width, group_height, ink, paper)})
+                     "children": glyph_shapes(symbol, stroke / 2, stroke / 2, group_width - stroke, group_height - stroke, stroke, group_width, group_height)})
     return {"type": "box", "width": None, "height": None, "hidden": hidden, "children": children}
 
 
@@ -516,12 +529,13 @@ def label(text, font, cls=None, **extra):
 def build(wide):
     by_width = (lambda narrow, wide_value: wide_value) if wide else (lambda narrow, wide_value: narrow)
     # --- hero
-    text_class = class_for("txt", True)
+    text_class = "htxt"
+    HERO_CODES = EVENT_PICTURES + (NOTHING,)
     countdown_height = 20                                            # wide: the drawn countdown's figures, 12.4 x 20 mm
     countdown_width = round(countdown_height * 0.62, 2)
 
     def digit_group(key, hidden, chars="0123456789"):
-        group = digits(key, 62, 100, 17.0, True, hidden, chars)
+        group = digits(key, 62, 100, 17.0, hidden, chars)
         group["width"], group["height"] = f"{countdown_width}mm", f"{countdown_height}mm"
         return group
 
@@ -529,7 +543,7 @@ def build(wide):
         shape_width, shape_height = 94.0, 22.0                           # both boards draw the same 4.3:1 shape; the group's mm size scales it
         return {"type": "shapes", "id": f"w_{text.lower()}", "width": millimetres(by_width(38, 90)), "height": millimetres(by_width(8.9, 22)),
                 "hidden": calc(f"h_state != {state}"),
-                "children": word_shapes(text, shape_width, shape_height, 0.15 * shape_height, class_for("ink", True), class_for("pap", True))}
+                "children": word_shapes(text, shape_width, shape_height, 0.15 * shape_height, "hword")}
     # narrow: "in 2 Tagen" in the band with the numeral face; wide: drawn figures beside the picture
     count_narrow = {"type": "row", "id": "count_b", "width": "fill", "align": "end", "gap": "1.5mm", "hidden": by_width(calc("h_state != 1"), True), "children": [
         label("in", ["f_title", text_class], id="count_b_in", width="hug"), label(read("h_n"), ["f_num", text_class], id="count_b_n", width="hug"),
@@ -540,18 +554,13 @@ def build(wide):
     band = {"type": "col", "id": "band", "width": "fill", "height": millimetres(by_width(11, 22)), "justify": "center",
             "hidden": by_width(False, calc("h_state == 1")), "children": [count_narrow, word("MORGEN", 2), word("HEUTE", 3), word("RUHE", 0)]}
 
-    def slot(key, size, at, size_key, codes):
-        return {"type": "box", "width": f"{size}%", "height": f"{size}%", "at": at, "children": picture_groups(key, size_key, True, codes)}
-    HERO_CODES = EVENT_PICTURES + (NOTHING,)
-    zone = {"type": "box", "id": "pics", "width": millimetres(by_width(21, 31)), "height": millimetres(by_width(21, 31)),
-            "hidden": by_width(False, calc("((h_state == 1) + (h_cnt == 1)) == 2")), "children": [
-        {"type": "box", "id": "pics1", "width": "100%", "height": "100%", "at": [50, 50], "hidden": calc("h_cnt != 1"),
-         "children": picture_groups("h_t1", "l", True, HERO_CODES)},
-        {"type": "box", "id": "pics2", "width": "100%", "height": "100%", "at": [50, 50], "hidden": calc("h_cnt != 2"),
-         "children": [slot("h_t1", 56, [28, 50], "m", EVENT_PICTURES), slot("h_t2", 56, [72, 50], "m", EVENT_PICTURES)]}]}
-    # wide, a single pickup and no band: the picture takes the room the band does not
-    zone_single = {"type": "box", "id": "pics_b", "width": millimetres(by_width(21, 42)), "height": millimetres(by_width(21, 42)),
-              "hidden": by_width(True, calc("((h_state == 1) + (h_cnt == 1)) != 2")), "children": picture_groups("h_t1", "l", True, EVENT_PICTURES)}
+    # One picture (large) or two (each 56 % of the zone): a repeat of two over `h_t`, the second shown for a pair. Wide, a
+    # single pickup under the countdown (no band over it) takes the room the band does not: a second, larger zone.
+    big = calc("((h_state == 1) + (h_cnt == 1)) == 2")
+    zone = {"type": "pictures", "id": "pics", "width": millimetres(by_width(21, 31)), "height": millimetres(by_width(21, 31)),
+            "hidden": by_width(False, big)}
+    zone_single = {"type": "pictures", "id": "pics_b", "width": millimetres(by_width(21, 42)), "height": millimetres(by_width(21, 42)),
+                   "hidden": by_width(True, calc(f"!({big.expr})"))}
     info = {"type": "col", "id": "info", "width": "fill", "height": "fill", "gap": millimetres(by_width(1, 1.5)), "justify": by_width("start", "space-between"), "children": [
         label(read("h_cap"), ["f_label", "start", text_class], id="h_cap", hidden=by_width(True, False)),
         count_wide,
@@ -562,21 +571,21 @@ def build(wide):
             label(read("h_name"), ["f_title", "start", text_class], id="h_name", **{"max-lines": 3}, **{"text-overflow": "ellipsis"}, hidden=by_width(True, False))]}]}
     body_row = {"type": "row", "id": "main", "width": "fill", "height": "fill", "gap": millimetres(by_width(1.5, 3)), "align": "center", "children": [zone, zone_single, info]}
     hero = {"type": "col", "id": "hero", "width": "fill", "height": "fill", "padding": millimetres(by_width(2, 4)), "gap": millimetres(by_width(1.5, 4.5)),
-            "class": class_for("card", True), "children": [band, body_row,
+            "class": "hcard", "children": [band, body_row,
             label(read("h_name"), ["f_label", "start", text_class], id="h_name_b", **{"max-lines": 3}, **{"text-overflow": "ellipsis"}, hidden=by_width(False, True))]}
-    # --- the next 14 days: a solid square is a day with an event whose picture is a bin or the neutral one, an outlined square a bundle or box, a disc a sack
-    cell_classes = [pick(calc("mark == 1"), class_for("cell_solid", True)), pick(calc("mark == 2"), class_for("cell_outline", True)), pick(calc("mark == 3"), class_for("cell_disc", True))]
-    number_classes = ["f_label", "mid", pick(calc("((h_soon != 0) + (mark == 1) + (mark == 3)) == 1"), "txt_i", "txt")]
-    cell = {"type": "repeat", "count": 14, "binding": {"wd": {"$": "d_wd"}, "num": {"$": "d_num"}, "mark": {"$": "d_mark"}}, "children": [
-        {"type": "col", "width": "fill", "gap": millimetres(by_width(0.3, 0.5)), "align": "center", "children": [
-            label(read("wd"), ["f_label", "mid", class_for("txt", True)], hidden=calc("i < 1")),
-            {"type": "shapes", "width": millimetres(by_width(2, 2.4)), "height": millimetres(by_width(2, 2.4)), "hidden": calc("i > 0"),
-             "children": [polygon(class_for("ink", True), [(0, 0), (100, 0), (50, 100)])]},
-            {"type": "col", "width": "fill", "height": millimetres(by_width(5, 6.2)), "justify": "center", "align": "center", "class": cell_classes + [number_classes[-1]], "children": [
-                label(read("num"), number_classes)]}]}]}
-    ribbon = {"type": "row", "id": "ribbon", "width": "fill", "height": millimetres(by_width(10, 10.6)), "gap": millimetres(by_width(0.3, 0.5)), "hidden": by_width(True, False), "children": [cell]}
+    # --- the next 14 days, one shapes group (a label or a box in a group costs a record, not a widget): a solid square is a day with an
+    # event whose picture is a bin or the neutral one, an outlined square a bundle or box, a disc a sack; today has a marker for a weekday
+    day_x = calc("3.33 + 7.19 * i")   # the centre of day i in percent of the strip: 14 columns of 6.64 % and a gap of 0.5 mm
+    cell_classes = [pick(calc("mark == 1"), "hcell_solid"), pick(calc("mark == 2"), "hcell_outline"), pick(calc("mark == 3"), "hcell_disc")]
+    day = {"type": "repeat", "count": 14, "binding": {"wd": {"$": "d_wd"}, "num": {"$": "d_num"}, "mark": {"$": "d_mark"}}, "children": [
+        {"type": "label", "text": read("wd"), "class": "hlab", "at": {"x": day_x, "y": 13.2}, "hidden": calc("i < 1")},
+        {"type": "polygon", "class": "hink", "at": {"x": day_x, "y": 11.3}, "width": "2.4mm", "height": "2.4mm", "hidden": calc("i > 0"),
+         "points": [[0, 0], [100, 0], [50, 100]]},
+        {"type": "box", "class": cell_classes, "at": {"x": day_x, "y": 61.3}, "width": "6.64%", "height": "6.2mm"},
+        {"type": "label", "text": read("num"), "class": pick(calc("((h_soon != 0) + (mark == 1) + (mark == 3)) == 1"), "hn1", "hn0"), "at": {"x": day_x, "y": 61.3}}]}
+    ribbon = {"type": "shapes", "id": "ribbon", "width": "fill", "height": "10.6mm", "hidden": by_width(True, False), "children": [day]}
     hero["children"].append(ribbon)
-    tint(hero, class_for("txt", True))
+    tint(hero, "htxt")
     # --- right column
     art = {"type": "box", "id": "wart", "width": millimetres(by_width(7.5, 17)), "height": millimetres(by_width(7.5, 17)), "children": weather_art("w_cond")}
     weather_card = {"type": "col", "id": "weather", "width": "fill", "class": "card", "padding": millimetres(by_width(1.5, 3)), "gap": 0, "children": [
@@ -585,7 +594,7 @@ def build(wide):
                 label(read("w_temp"), [by_width("f_num", "f_disp"), "start"], id="w_temp"),
                 label(read("w_word"), [by_width("f_label", "f_title"), "start"], id="w_word"),
                 label(read("w_detail"), [by_width("f_cap", "f_label"), "start"], id="w_detail")]}]}]}
-    picture_cell = {"type": "box", "width": millimetres(by_width(6.2, 9)), "height": millimetres(by_width(6.2, 9)), "children": picture_groups("t1", "s", False, EVENT_PICTURES)}
+    picture_cell = {"type": "box", "width": millimetres(by_width(6.2, 9)), "height": millimetres(by_width(6.2, 9)), "hidden": calc("t1 < 1"), "children": picture_groups("t1", False, EVENT_PICTURES)}
     row = {"type": "repeat", "count": 4, "binding": {
         "t1": {"$": "l_t1"}, "top": {"$": "l_top"}, "sub": {"$": "l_sub"}, "due": {"$": "l_due"}, "on": {"$": "l_on"}}, "children": [
         {"type": "col", "width": "fill", "gap": 0, "hidden": calc("on < 1"), "children": [
@@ -652,8 +661,24 @@ def strip(node):
     return node
 
 
+PICTURE_OWNED = ("hpap", "hdink", "hol1", "hol2", "hln1", "hln2", "hlnp1", "hlnp2")   # only the pictures component draws with these
+
+
+def pictures_component():
+    """The hero's pictures, one component used by a zone of each size: a repeat of two over `h_t` (the document's own
+    keys are written /key inside a component), the second shown for a pair, each picture by its code."""
+    owned = {name: body for name, body in classes().items() if name == "hink" or name in PICTURE_OWNED}
+    owned = json.loads(json.dumps(owned).replace("h_soon", "/h_soon"))
+    return {"params": {}, "classes": owned, "root": {"type": "box", "children": [
+        {"type": "repeat", "count": 2, "binding": {"code": {"$": "/h_t"}}, "children": [
+            {"type": "box", "width": calc("/h_cnt == 1 ? 100% : 56%"), "height": calc("/h_cnt == 1 ? 100% : 56%"),
+             "at": {"x": calc("/h_cnt == 1 ? 50 : 28 + 44 * i"), "y": 50}, "hidden": calc("i >= /h_cnt"),
+             "children": picture_groups("code", True, EVENT_PICTURES + (NOTHING,))}]}]}}
+
+
 def build_doc():
-    return tidy(strip({"lumilang": 1, "id": "hero_calendar", "classes": classes(), "root": strip(merge(build(False), build(True)))}))
+    return tidy(strip({"lumilang": 1, "id": "hero_calendar", "classes": {name: body for name, body in classes().items() if name not in PICTURE_OWNED},
+                       "components": {"pictures": pictures_component()}, "root": strip(merge(build(False), build(True)))}))
 
 
 # ---------------------------------------------------------------- scenarios
