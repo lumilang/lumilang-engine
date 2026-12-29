@@ -89,6 +89,7 @@ and the esp32s3 with Espressif's image, a download of 4 GB, and ends with JSON: 
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/lumilang" -w /lumilang espressif/idf:v6.1@sha256:81893c71bb5e570088901f21def8684c25cd2a9020281bd01b843a7655edb18c python3 tools/enginegate.py size
 ```
 
-That makes no firmware to flash. The smallest program with the engine, `lumilang/minimal`, takes build files from
-[lumilang-firmware](https://github.com/lumilang/lumilang-firmware) and builds only in a clone of that repository made with
-`--recurse-submodules`: there, the same `docker run` with `python3 tools/lumilangmin.py measure --chip esp32c3 --arm shipped --link-only`.
+That makes no firmware to flash. The component and the smallest program with it, `lumilang/minimal`, still take build files
+from [lumilang-firmware](https://github.com/lumilang/lumilang-firmware), so an ESP-IDF build works only in a clone of that repository
+made with `--recurse-submodules`: there, the same `docker run` with
+`python3 tools/lumilangmin.py measure --chip esp32c3 --arm shipped --link-only` links the program and prints its flash.
