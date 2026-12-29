@@ -4,7 +4,7 @@
     python3 lumilang/examples/check_examples.py [--all | --changed REF]
     python3 lumilang/examples/check_examples.py --names [--all | --changed REF]
 
-Default: the examples in representative.json. --changed REF adds those changed since REF and takes
+Default: the examples in representative.json. --changed REF adds those changed since REF, with the examples built from them, and takes
 all of them when something every example reads moved (REF empty or unreadable: all); a shared
 generator helper (_*.py) does not count, the scheduled run's --all covers it. --names prints
 the chosen example names (CI-12); doclist.py prints the documents a lumilangcheck loop covers.
@@ -170,6 +170,18 @@ def everything_moved(paths):
     return shared_moved(paths) or any(f.startswith("lumilang/examples/") and not narrow(f) for f in paths)
 
 
+BUILT_FROM = re.compile(r'\b(?:imported|example_module)\(\s*"([^"]+)"')
+
+
+def with_built_from(names, dirs):
+    """`names` and every example whose generate.py builds on one of them (torture_home holds weather-epaper)."""
+    parts = {d.name: set(BUILT_FROM.findall((d / "generate.py").read_text())) for d in dirs if (d / "generate.py").exists()}
+    names = set(names)
+    while more := {name for name, of in parts.items() if of & names} - names:
+        names |= more
+    return names
+
+
 def chosen(a, dirs):
     """The example directories this run covers."""
     if a.all:
@@ -179,7 +191,7 @@ def chosen(a, dirs):
         paths = moved(a.changed)
         if paths is None or everything_moved(paths):
             return dirs
-        want |= {f.split("/")[2] for f in paths if f.startswith("lumilang/examples/") and f.count("/") > 2}
+        want |= with_built_from({f.split("/")[2] for f in paths if f.startswith("lumilang/examples/") and f.count("/") > 2}, dirs)
     return [d for d in dirs if d.name in want]
 
 

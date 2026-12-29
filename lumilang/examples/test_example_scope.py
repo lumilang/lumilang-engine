@@ -61,6 +61,9 @@ def test_scope():
     check(examples == REPRESENTATIVE and boards == REPRESENTATIVE | {OUTSIDER},
           "a boards.json change takes the examples its moved keys name, in check_boards alone")
 
+    examples, _ = planted(["lumilang/examples/weather-epaper/weather-epaper.lumi.json"])
+    check({"weather-epaper", "torture_home", "torture_home_full"} <= examples, "a changed example takes the ones built from it, step by step")
+
     _, boards = planted(["lumilang/examples/boards.json"], None)
     check(boards == every, "a base whose boards.json cannot be read takes every example")
     check(check_boards.moved_outcomes({"a/a.lumi.json@x": "check:y"}, {"b/b.lumi.json@x": "check:y"}) == {"a", "b"},
