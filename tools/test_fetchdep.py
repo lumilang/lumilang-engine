@@ -101,8 +101,9 @@ def main():
         results[way] = (files, {k: v for k, v in modes.items() if k != "pkg/in"})
         for what, members in REFUSED.items():
             files, _, error = unpack(members, filtered)
-            # the data filter makes a leading "/" relative instead of refusing it; either way nothing lands outside
-            expect(f"{way}: {what} is refused ({error})", (error is not None and "refused" in error) or (filtered and what == "absolute path"))
+            # the data filter may make a name safe instead of refusing it (a leading "/", a link it resolves inside); the
+            # fallback refuses all of these. Either way nothing lands outside, which the next check reads.
+            expect(f"{way}: {what} is refused ({error})", (error is not None and "refused" in error) or (filtered and what in ("absolute path", "overwrite through a chain")))
             expect(f"{way}: {what} writes nothing beside the directory", not any(not name.startswith("into") for name in files))
         files, modes, error = unpack(modes_member, filtered)
         expect(f"{way}: the owner can read what it unpacked ({error})", error is None and modes.get("pkg/z", 0) & 0o400 and modes.get("pkg", 0) & 0o700 == 0o700)
