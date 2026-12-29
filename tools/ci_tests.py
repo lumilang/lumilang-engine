@@ -138,6 +138,8 @@ TESTS = [
     ("python3 host/test/test_lumilang_value_v5.py", 1),
     ("python3 host/test/test_luminode.py", 15),
     ("node lumilang/test_lumiexpr.mjs", 1),
+    ("python3 host/test/test_strlcpy_compat.py", 1),
+    ("python3 tools/test_fetchdep.py", 1),
     ("python3 tools/test_loopscan.py", 8),
     ("python3 tools/test_partgraph.py", 1),
 ]
@@ -152,6 +154,8 @@ GRAPHICS = [
 
 # The commands that need no lumilang-tools: `run alone` runs them, in the job that reads no private submodule.
 ALONE = {
+    "python3 host/test/test_strlcpy_compat.py",
+    "python3 tools/test_fetchdep.py",
     "python3 tools/test_loopscan.py",
     "python3 tools/test_partgraph.py",
     "python3 lumilang/ports/esp-idf/test_parts_names.py",

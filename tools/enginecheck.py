@@ -92,7 +92,7 @@ def compile_sources(allowed_dir):
     listing = (ENGINE / "sources.cmake").read_text()
     names = re.findall(r'"([^"]+\.c)"', listing)
     flags = ["-std=gnu17", "-fsyntax-only", "-w",
-             f"-I{INCLUDE}", f"-I{ENGINE / 'generated'}", f"-I{ENGINE}", f"-I{harness.lwjson_dir()}", f"-I{allowed_dir}", *harness.lv_flags()]
+             f"-I{INCLUDE}", f"-I{ENGINE / 'generated'}", f"-I{ENGINE}", f"-I{harness.lwjson_dir()}", f"-I{allowed_dir}", *(f"-I{p}" for p in harness.ENGINE_INCS if p.name == "compat"), *harness.lv_flags()]
 
     units = [ENGINE / n for n in names] + sorted(INCLUDE.glob("*.h"))   # a public header compiles on its own too
 
