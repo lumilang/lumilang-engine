@@ -1,0 +1,4 @@
+# lizard for tools/test_loopscan.py, at the version ci.yml installs, with what it needs (Dockerfile, dev).
+lizard==1.24.0 --hash=sha256:a688bc607a891ff4a7836826f25742dc9c1bf648da3075dbd495e199e8848602
+pygments==2.21.1 --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6
+pathspec==1.1.1 --hash=sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189

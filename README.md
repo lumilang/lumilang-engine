@@ -42,11 +42,25 @@ glass. This repository holds the language and the renderer, written in C on top 
 
 ## Quick start
 
-Draw an example on Linux. You need Python 3.11 or newer, a C compiler and Git. The first command fetches LVGL and builds
-the renderer, which takes about a minute.
+Draw an example. You need Git and [Docker](https://docs.docker.com/get-docker/); the first build takes a few minutes.
 
 ```sh
-git clone https://github.com/lumilang/lumilang-engine.git && cd lumilang-engine
+git clone --recurse-submodules https://github.com/lumilang/lumilang-engine.git && cd lumilang-engine
+docker build -t lumilang .
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" lumilang render \
+  lumilang/examples/thermostat/thermostat.lumi.json -o thermostat.png \
+  --state lumilang/examples/thermostat/thermostat.state.json --size 480x480
+```
+
+`thermostat.png` shows a dial set to 21.5 degrees; `--state` gives the design its values. For your own design, run the
+same command in its folder with its name, or `check` it: [AGENTS.md](AGENTS.md) has every command, the tests and the ESP32 build.
+
+<details>
+<summary><strong>Without Docker, on Linux</strong></summary>
+
+You need Python 3.11 or newer and a C compiler. In the clone:
+
+```sh
 python3 lumilang/render_harness/build.py
 lumilang/render_harness/build/render_harness \
   --doc lumilang/examples/thermostat/thermostat.lumi.json \
@@ -54,8 +68,7 @@ lumilang/render_harness/build/render_harness \
   --size 480x480 --out thermostat.png
 ```
 
-`thermostat.png` shows a dial set to 21.5 degrees; `--state` gives the document its values. Try
-`--size 240x240 --shape round`, or another example.
+</details>
 
 No build at all: touch live screens and read the language on [lumilang.ai](https://lumilang.ai). With an ESP32 display
 board, [lumilang.ai/install](https://lumilang.ai/install/) puts LumiLang on it from Chrome or Edge on a computer.
@@ -67,7 +80,7 @@ board, [lumilang.ai/install](https://lumilang.ai/install/) puts LumiLang on it f
 python3 tools/ci_tests.py run alone               # the tests that need no Node packages
 git submodule update --init                       # lumilang-tools and lumilang-interfaces
 npm ci --prefix lumilang-tools && npm ci          # the checker and the formatter, for the other tests
-python3 tools/ci_tests.py run 1/1                 # every test; needs Node 22
+python3 tools/ci_tests.py run 1/1                 # the others; needs Node 22
 ```
 
 </details>

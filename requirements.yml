@@ -86,6 +86,14 @@ requirements:
     depends_on: [REG-7, FMT-12]
     text: requirements/CI-68.md
 
+  - id: CI-69
+    title: With Git and Docker alone, one build and one command draw an example or a person's own design into a PNG
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [REG-7, CI-68]
+    text: requirements/CI-69.md
+
   - id: DES-1
     title: A scene ingredient animates by stepping at 150 ms or slower, and a document that reads `tick` every frame is refused
     status: open

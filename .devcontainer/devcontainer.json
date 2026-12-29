@@ -1,0 +1,6 @@
+{
+  "name": "LumiLang engine",
+  "build": { "dockerfile": "../Dockerfile", "context": "..", "target": "dev" },
+  "remoteUser": "node",
+  "postCreateCommand": "npm ci --prefix lumilang-tools && npm ci && python3 lumilang/render_harness/build.py"
+}

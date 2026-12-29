@@ -1,0 +1,135 @@
+# The way in with Docker, as a newcomer meets it: the README's and AGENTS.md's own commands, read out of the two files and
+# run as printed on both processors; then the exit statuses, and the picture against the build without Docker. Only when a
+# file it depends on changes, so main does not require it. @req CI-69
+name: docker
+on:
+  pull_request:
+    paths: &paths
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - README.md
+      - AGENTS.md
+      - .github/workflows/docker.yml
+      - host/harness.py
+      - host/deps/**
+      - host/patches/**
+      - lumilang/engine/deps/**
+      - lumilang/render_harness/build.py
+      - lumilang-tools
+      - package-lock.json
+      - tools/fetchdep.py
+      - tools/enginegate.py
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: docker on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'   # the copy cloned below serves no LFS pictures; no command reads one
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: The commands of README.md and AGENTS.md, a script for each block
+        run: |
+          mkdir "$RUNNER_TEMP/printed" "$RUNNER_TEMP/newcomer"
+          for page in README AGENTS; do
+            awk -v out="$RUNNER_TEMP/printed/$page-" '/^```sh$/ {n++; on = 1; next} /^```/ {on = 0} on {print > (out n ".sh")}' "$page.md"
+          done
+          cd "$RUNNER_TEMP/printed"; ls; grep -l 'docker build' README-1.sh AGENTS-1.sh AGENTS-3.sh; grep -l garden AGENTS-2.sh; grep -l build.py README-2.sh; grep -l espressif AGENTS-4.sh
+          # The printed address then gives this commit; the submodules still come from GitHub.
+          git config --global url."file://$GITHUB_WORKSPACE".insteadOf https://github.com/lumilang/lumilang-engine.git
+      - name: "README: with Docker, from an empty folder"
+        working-directory: ${{ runner.temp }}/newcomer
+        run: time bash -eux "$RUNNER_TEMP/printed/README-1.sh"
+      - name: The picture is the person's own
+        working-directory: ${{ runner.temp }}/newcomer/lumilang-engine
+        run: |
+          test "$(stat -c %u:%g thermostat.png)" = "$(id -u):$(id -g)"
+          mv thermostat.png "$RUNNER_TEMP/docker.png"
+          docker image ls lumilang
+      - name: "README: without Docker, for the same picture"
+        working-directory: ${{ runner.temp }}/newcomer/lumilang-engine
+        run: |
+          time bash -eux "$RUNNER_TEMP/printed/README-2.sh"
+          cmp thermostat.png "$RUNNER_TEMP/docker.png"
+          rm -r host/build lumilang/render_harness/build
+      - name: What the commands answer, without a network
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir own && cd own
+          cp "$GITHUB_WORKSPACE/lumilang/examples/thermostat/thermostat.lumi.json" good.lumi.json
+          sed 's/"label"/"lable"/' good.lumi.json > typo.lumi.json
+          echo '{"lumilang":1,' > broken.lumi.json
+          says() { want=$1; shift; got=0; docker run --rm --network none -u "$(id -u):$(id -g)" -v "$PWD:/work" lumilang "$@" || got=$?; echo "exit $got: $*"; test "$got" = "$want"; }
+          says 0 check good.lumi.json
+          says 0 render good.lumi.json -o good.png
+          says 1 check typo.lumi.json
+          says 1 check broken.lumi.json
+          says 1 render broken.lumi.json -o broken.png
+          says 2 render missing.lumi.json -o missing.png
+          says 2 render good.lumi.json
+          # An option that is wrong is no refused design, and is never passed over.
+          echo '{bad' > bad.json; echo '{"sp": 21.5}' > state.json; mkdir folder
+          for option in --state --manifest --icons --theme-contract --lib; do says 2 check good.lumi.json "$option" missing.json; done
+          for option in --state --manifest --icons --theme-contract; do says 2 check good.lumi.json "$option" bad.json; done
+          says 2 check good.lumi.json --state
+          says 2 check good.lumi.json --lib state.json
+          says 0 check good.lumi.json --state state.json
+          while read -r option value; do says 2 render good.lumi.json -o wrong.png "$option" "$value" < /dev/null; done <<'END'
+          --shape oval
+          --display purple
+          --dpi abc
+          --dpi 0
+          --tick -5
+          --theme nosuch
+          --theme lumen-noon
+          --scale 3
+          --size 480
+          --state missing.json
+          --state bad.json
+          END
+          says 2 render good.lumi.json -o folder
+          test ! -e wrong.png
+          says 0 render good.lumi.json -o all.png --shape round --display grey --dpi 200 --tick 0 --theme lumen-light --scale 1.5 --size 240x240 --state state.json
+          # --fix writes: refused for another user than the file's, done for its own.
+          cp good.lumi.json fix.lumi.json; chmod 644 fix.lumi.json; got=0
+          docker run --rm --network none -u 4242:4242 -v "$PWD:/work" lumilang check fix.lumi.json --fix || got=$?
+          test "$got" = 2; cmp fix.lumi.json good.lumi.json
+          says 0 check fix.lumi.json --fix --dry-run; cmp fix.lumi.json good.lumi.json
+          says 0 check fix.lumi.json --fix; ! cmp -s fix.lumi.json good.lumi.json
+          test -s good.png
+          test "$(docker run --rm --entrypoint id lumilang -u)" != 0
+          docker run --rm --entrypoint sh lumilang -c '! command -v cc && ! command -v gdb && ! command -v git'
+      - name: "AGENTS.md: draw and check"
+        working-directory: ${{ runner.temp }}/newcomer/lumilang-engine
+        run: |
+          time bash -eux "$RUNNER_TEMP/printed/AGENTS-1.sh"
+          time bash -eux "$RUNNER_TEMP/printed/AGENTS-2.sh"
+          test -s my-design/garden.png && test -s my-design/garden-round.png
+      - name: "AGENTS.md: change and test the engine"
+        working-directory: ${{ runner.temp }}/newcomer/lumilang-engine
+        run: |
+          rm thermostat.png
+          time bash -eux "$RUNNER_TEMP/printed/AGENTS-3.sh"
+          cmp thermostat.png "$RUNNER_TEMP/docker.png"
+          test -z "$(find . ! -user "$(id -un)" -print -quit)"
+      - name: "AGENTS.md: compile for an ESP32"
+        working-directory: ${{ runner.temp }}/newcomer/lumilang-engine
+        run: time bash -eux "$RUNNER_TEMP/printed/AGENTS-4.sh"
