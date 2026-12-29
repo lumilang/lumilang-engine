@@ -623,19 +623,6 @@ static tree_frame_t *tree_virt_frame(uint16_t first)
     return NULL;
 }
 
-/* Whether record `at` is a list's row parked, hidden whatever it reads: a row of a list in place past its array's end
- * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls past its window. */
-/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots = the window's, or every item of a wrapping list */
-static bool tree_parked(uint16_t at)
-{
-    if (s_tree.n[at].bound & TREE_ROW_PARKED) return true;
-    uint16_t list = s_tree.n[at].parent;
-    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
-    int slot = 0;
-    for (uint16_t row = v ? s_tree.n[list].first : at; row != at; row = s_tree.n[row].next) slot++;
-    return v && slot >= v->pub.real_n;
-}
-
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `motion` a record reads */
 #undef TREE_VALUES_COVER

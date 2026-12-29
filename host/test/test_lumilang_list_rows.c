@@ -3,6 +3,7 @@
 #include "lumilang_records_rig.h"
 #include "luminode.h"
 #include "cmp_heap.c"
+#include <time.h>
 
 static cmp_heap_t s_heap;
 static size_t s_cap = SIZE_MAX;
@@ -193,7 +194,8 @@ static void no_room(void)
     s_cap = SIZE_MAX;
 }
 
-/* A wrapping list whose items move under it: each row reads its own. */
+/* A wrapping list's patch reads each row's item onward from the one before: items that move, or a row's own binding
+ * that parks, must still read their own. */
 static void repatched(void)
 {
     static char reversed[1 << 14];
@@ -211,6 +213,41 @@ static void repatched(void)
         snprintf(want, sizeof want, "i%d", 299 - slots[n]);
         holds_true(!strcmp(rig_text(name), want), "each row shows its own item", "%s shows %s, not %s", name, rig_text(name), want);
     }
+}
+
+/* CPU time of one patch of a wrapping list of `count` rows whose row reads `hidden`, the fastest of 5. */
+static double patch_ms(int count)
+{
+    static const char *const doc = "{\"lumilang\":1,\"root\":{\"type\":\"row\",\"wrap\":true,\"width\":\"fill\",\"height\":\"fill\",\"scroll\":\"y\","
+        "\"each\":{\"$\":\"items\"},\"children\":[{\"type\":\"row\",\"width\":60,\"height\":30,\"hidden\":\"{.h > 0}\","
+        "\"children\":[{\"type\":\"label\",\"text\":\"{.h}\"}]}]}}";
+    static char state[2][1 << 16];
+    for (int which = 0; which < 2; which++) {
+        size_t at = (size_t) snprintf(state[which], sizeof state[which], "{\"items\":[");
+        for (int index = 0; index < count; index++)
+            at += (size_t) snprintf(state[which] + at, sizeof state[which] - at, "%s{\"h\":%d}", index ? "," : "", which && !index);
+        snprintf(state[which] + at, sizeof state[which] - at, "]}");
+    }
+    boot();
+    rig_load(doc, state[0], &report);
+    double best = 1e9;
+    for (int run = 1; run <= 5; run++) {
+        struct timespec from, to;
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &from);
+        holds_true(lumilang_patch(state[run % 2], &report) == ESP_OK, "a wrapping list is patched", "refused");
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &to);
+        double ms = 1e3 * (double) (to.tv_sec - from.tv_sec) + 1e-6 * (double) (to.tv_nsec - from.tv_nsec);
+        if (ms < best) best = ms;
+    }
+    return best;
+}
+
+/* 4 times the rows: a linear patch takes 4 times as long, a quadratic one 16. */
+static void linear(void)
+{
+    double small = patch_ms(1000), large = patch_ms(4000);
+    printf("@@PATCH 1000 rows %.2f ms, 4000 rows %.2f ms\n", small, large);
+    holds_true(large < 8 * small, "a wrapping list's patch grows as its rows do", "%.2f ms at 1000 rows, %.2f ms at 4000", small, large);
 }
 
 /* Growing past the room there is: the patch is refused and the rows that were up stay. */
@@ -261,6 +298,7 @@ int main(void)
     wrapping();
     far();
     repatched();
+    linear();
     no_room();
     no_room_to_grow();
     measured("scrolling", "", "col");
