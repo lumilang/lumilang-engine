@@ -114,7 +114,7 @@ def weather_for(weather):
 
 
 def state_for(today, events, weather, icons, calendar_name):
-    """The screen's whole state (26 keys) for the date `today`.
+    """The screen's whole state (27 keys) for the date `today`.
 
     `events` is a list of {"title", "start": "YYYY-MM-DD", "days": 1 or more}, or None when the calendar cannot be read; `icons` maps a keyword of a title to a picture
     name (bin, bundle, box, sack); `weather` is None or {"condition": a Home Assistant weather state, "temperature": C,
@@ -263,10 +263,22 @@ GLYPH = {
 GLYPH["9"] = [[(1 - across, 1 - down) for across, down in chain] for chain in GLYPH["6"]]
 
 
-def glyph_lines(symbol, x0, y0, cell_width, cell_height, group_width, group_height, cls, hidden=None):
-    """One glyph as a stroked line a chain, its cell at (x0, y0) in a group of group_width x group_height; the stroke is the class's."""
-    out = [{"type": "line", "class": cls, "points": [[round_two((x0 + x * cell_width) / group_width * 100), round_two((y0 + y * cell_height) / group_height * 100)]
-                                                     for x, y in chain]} for chain in GLYPH[symbol]]
+def glyph_shapes(symbol, x0, y0, cell_width, cell_height, stroke, group_width, group_height, ink="hink", paper="hgap", hidden=None):
+    """One glyph in a group of group_width x group_height mm: its cell at (x0, y0) mm, the stroke in mm. A ring is an ink polygon and a paper one."""
+    inks, papers = [], []
+    for chain in GLYPH[symbol]:
+        scaled = [(x0 + across * cell_width, y0 + down * cell_height) for across, down in chain]
+        closed = chain[0] == chain[-1]
+        left, right = offset_polygon(scaled, stroke, closed)
+        if closed:
+            inks.append(left if polygon_area(left) > polygon_area(right) else right)
+            papers.append(right if polygon_area(left) > polygon_area(right) else left)
+        else:
+            inks.append(left + right[::-1])
+    def fit(corner):
+        return [(min(max(x, x0 - stroke / 2), x0 + cell_width + stroke / 2) / group_width * 100, min(max(y, y0 - stroke / 2), y0 + cell_height + stroke / 2) / group_height * 100) for x, y in corner]
+    out = [polygon(ink, fit(outline)) for outline in inks]
+    out += [polygon(paper, fit(outline)) for outline in papers]
     if hidden is not None:
         for shape in out:
             shape["hidden"] = hidden
@@ -277,7 +289,7 @@ def polygon_area(points):
     return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]))) / 2
 
 
-def word_shapes(text, group_width, group_height, stroke, cls):
+def word_shapes(text, group_width, group_height, stroke, cls=None):
     """A word, cells as tall as the group less the stroke, 1.5 strokes between the centre lines of neighbours; left aligned."""
     cell_height = group_height - stroke
     cell_width = 0.55 * cell_height
@@ -285,7 +297,7 @@ def word_shapes(text, group_width, group_height, stroke, cls):
     x = stroke / 2
     out = []
     for symbol in text:
-        out += glyph_lines(symbol, x, stroke / 2, cell_width, cell_height, group_width, group_height, cls)
+        out += glyph_shapes(symbol, x, stroke / 2, cell_width, cell_height, stroke, group_width, group_height)
         x += step
     return out
 
@@ -311,8 +323,7 @@ def classes():
               "hcell_solid": {"background-color": INK, "border-color": INK, "border-width": "0.6mm", "border-radius": "1mm"},
               "hcell_disc": {"background-color": INK, "border-color": INK, "border-width": "0.6mm", "border-radius": "100mm"},
               "hcell_outline": {"background-color": PAPER, "border-color": INK, "border-width": "0.6mm", "border-radius": "1mm"},
-              "hword": {"stroke-color": INK, "stroke-width": "1.33mm", "when": {"wide": {"stroke-width": "3.16mm"}}},
-              "hdigit": {"stroke-color": INK, "stroke-width": "3.4mm"},
+              "hgap": {"fill-color": PAPER},
               "hlab": {"font": "label", "color": INK}, "hn0": {"font": "label", "color": "fg"}, "hn1": {"font": "label", "color": "bg"}}
     for size_key in ("1", "2"):
         styles["hol" + size_key] = {"fill-color": PAPER, "stroke-color": INK, "stroke-width": STROKE[size_key]}
@@ -501,7 +512,7 @@ def digits(key, group_width, group_height, stroke, hidden, chars="0123456789"):
     children = []
     for symbol in chars:
         children.append({"type": "shapes", "width": "100%", "height": "100%", "hidden": calc(f"{key} != {symbol}"),
-                     "children": glyph_lines(symbol, stroke / 2, stroke / 2, group_width - stroke, group_height - stroke, group_width, group_height, "hdigit")})
+                     "children": glyph_shapes(symbol, stroke / 2, stroke / 2, group_width - stroke, group_height - stroke, stroke, group_width, group_height)})
     return {"type": "box", "width": None, "height": None, "hidden": hidden, "children": children}
 
 
