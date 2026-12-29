@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @req DES-4
-"""Names the labels of a document that a later draw covers, or whose colour is lost against the pixels under them.
+"""Names the texts of a document that a later draw covers, that lie on another text, that a mark of their own colour runs into, or whose colour is
+lost against the pixels under them.
 
     python3 lumilang/labelcheck.py DOC... [--size 480x480] [--near] [--harness PATH]
     python3 lumilang/labelcheck.py DOC... --variants [--floor 4.5]
@@ -11,9 +12,10 @@ ones aside) and in lumen-dark and lumen-light, and reports a label under `--floo
 A line `# covers NODE: REASON` in a renders.conf names an overlap the design wants: a label inside NODE that only nodes inside NODE hide (a
 tape under its reading), or a label of the page that only the open layer NODE hides (a sheet). Every other label, covered or faint, stays a finding.
 
-One line a finding: `covered` (5 % or more of the ink hidden, with the nodes drawn after it that meet the lost pixels) or `contrast` (the tenth-worst
-pixel under the glyphs below 3.0:1, WCAG's ratio); `near` adds normal-size text between 3.0 and 4.5. Exit 1 when any covered or contrast finding
-stands. Draws with the harness `python3 lumilang/render_harness/build.py --label-check` builds; a harness without the check is an error, never "no findings".
+One line a finding: `covered` (5 % or more of the ink hidden, with the nodes drawn after it that meet the lost pixels), `overlap` (4 pixels or more
+inked by this text and another, named), `contrast` (the tenth-worst pixel under the glyphs below 3.0:1, WCAG's ratio) or `crossed` (2 % or more of
+the glyphs on ground that cannot be told from the text, over or under it: a dot or a line of the text's colour); `near` adds normal-size text between
+3.0 and 4.5. A label's text and a text drawn in a `shapes` group are judged alike. Exit 1 when any finding but `near` stands. Draws with the harness `python3 lumilang/render_harness/build.py --label-check` builds; a harness without the check is an error, never "no findings".
 """
 import argparse
 import concurrent.futures
@@ -36,6 +38,9 @@ NEAR_FLOOR = 450      # normal-size text between FLOOR and this is counted when 
 LARGE_LINE_MILLIMETRES = 6.0   # a line box this tall at the render's dpi is large text, which has no near band
 COVER_PERCENT = 5     # of the ink pixels
 MIN_INK = 20          # ink pixels needed before a cover share means anything
+MIN_SHARED = 4        # pixels two texts both ink before they lie on each other; less is two antialiased edges meeting
+LOST_PERCENT = 2      # of the glyph pixels, on ground of the text's own colour
+MIN_LOST = 4          # and at least this many of them
 ICON_FONTS = ("icon", "icon-fill")
 
 
@@ -89,6 +94,21 @@ def covering_nodes(own, label, rows, limit=3):
     return [f"{name} ({kind})" for _, name, kind in nodes[:limit]]
 
 
+def texts_under(label, labels):
+    """The other texts that ink pixels `label` inks too: those whose glyph box meets the box of what it shares."""
+    if label.get("shared", 0) < MIN_SHARED:
+        return []
+    left, top, right, bottom = label["shared_box"]
+    return [other for other in labels if other is not label and other.get("shared", 0) >= MIN_SHARED
+            and other["glyphs"][0] <= right and left <= other["glyphs"][2] and other["glyphs"][1] <= bottom and top <= other["glyphs"][3]]
+
+
+def crossed(label):
+    lost, mask = label.get("lost", 0), label.get("mask", 0)
+    # half a text and more on its own colour is a text that is not there (under a page or a sheet), which `covered` and `contrast` speak for
+    return lost >= MIN_LOST and LOST_PERCENT * mask <= 100 * lost < 50 * mask
+
+
 def inside(index, name, rows):
     """Whether row `index` is the node `name` or in its subtree."""
     while index is not None:
@@ -110,8 +130,8 @@ def wanted_cover(own, label, rows, covers, layers):
 
 def findings(labels, rows, near=False, floor=FLOOR, covers=(), layers=()):
     """One dict a finding: kind, the node's name, its text and box, and what to say about it; `covers` and `layers` as wanted_cover() reads them."""
-    found = []
-    for label in merge_twins(labels):
+    found, texts, paired = [], merge_twins(labels), []
+    for label in texts:
         if not label["px"]:
             continue
         own = match_row(label, rows)
@@ -122,8 +142,15 @@ def findings(labels, rows, near=False, floor=FLOOR, covers=(), layers=()):
                 continue
             by = covering_nodes(own, label, rows) if own is not None else []
             found.append(dict(entry, kind="covered", hidden_percent=round(100 * label["covered"] / label["ink"]), by=by))
-        elif label["p10"] < floor:
+            continue
+        under = [other for other in texts_under(label, texts) if (id(other), id(label)) not in paired]   # one finding a pair, on the text drawn first
+        if under:
+            paired += [(id(label), id(other)) for other in under]
+            found.append(dict(entry, kind="overlap", others=[other["text"] for other in under], shared=label["shared"]))
+        if label["p10"] < floor:
             found.append(dict(entry, kind="contrast"))
+        elif crossed(label):
+            found.append(dict(entry, kind="crossed", lost_percent=round(100 * label["lost"] / label["mask"])))
         elif near and label["p10"] < NEAR_FLOOR and label["line"] * 25.4 / DPI < LARGE_LINE_MILLIMETRES and row.get("font") not in ICON_FONTS:
             found.append(dict(entry, kind="near"))
     return found
@@ -219,6 +246,10 @@ def describe(finding):
     where = f"{finding['id'] or '?'} {finding['text']!r}"
     if finding["kind"] == "covered":
         return f"covered   {where}: {finding['hidden_percent']} % of its ink is hidden by {', '.join(finding['by']) or 'a later draw'}"
+    if finding["kind"] == "overlap":
+        return f"overlap   {where}: lies on {', '.join(repr(text) for text in finding['others'])} ({finding['shared']} pixels inked by both)"
+    if finding["kind"] == "crossed":
+        return f"crossed   {where}: {finding['lost_percent']} % of its glyphs are lost in a mark of its own colour"
     return f"{finding['kind']:9s} {where}: {finding['ratio'] / 100:.2f}:1 at its tenth-worst pixel (text {finding['fg']} over {finding['worst']})"
 
 
