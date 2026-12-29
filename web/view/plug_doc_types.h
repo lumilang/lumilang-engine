@@ -1,9 +1,8 @@
 /* @req CAP-6 @req WEB-140
- * The document part of the plugin runtime's header (plug.h in the panel firmware), which the browser build's view layer
+ * The document part of the plugin runtime's header (plug.h), which the browser build's view layer
  * (plug_doc.c, plug_view.c) is written against: parsed documents as two opaque handles, their reader, writer and merge,
- * and the parser the core registers. Taken verbatim from plug.h lines 346-367 and 372-480 of lumilang-firmware f34e4dc (unchanged since 4543ee46);
- * the firmware's plug.h includes this file in place of its own copy once it takes the engine's (the move's second step),
- * so one text states them. Every declaration is repeatable: a second identical typedef, extern or define is legal C11. */
+ * and the parser the core registers. Taken verbatim from plug.h lines 346-367 and 372-480; the plugin runtime's own plug.h
+ * includes this file in place of its own copy, so one text states them. Every declaration is repeatable: a second identical typedef, extern or define is legal C11. */
 #pragma once
 
 #include <stdbool.h>

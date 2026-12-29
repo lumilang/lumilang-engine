@@ -1,5 +1,5 @@
 /* The renderer's command line for one live frame, and the theme as the environment the renderer reads it from.
- * From lumilang-web src/lib/args.js (frameArgs, themeEnv), reduced to the live frame the package draws: the picture stays in
+ * Reduced to the live frame the package draws (frameArgs, themeEnv): the picture stays in
  * the module's memory (`--fb`) with the part that changed. @req WEB-141 */
 
 /** `theme` as the renderer's environment: no theme, the document's own look; "hearth-light/mono", that theme derived for a display class (here a 1-bit e-paper's). */

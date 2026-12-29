@@ -5,9 +5,8 @@
  *   <lumilang-screen src="thermostat.lumi.json" state='{"temp":21}' width="480" height="320"></lumilang-screen>
  *   el.state = { temp: 22 };  el.addEventListener("lumilang-action", (e) => e.detail.verb);
  *
- * Taken from lumilang-firmware tools/websim/lumilang-widget.js (the element: attributes, pointer handling, the `lumilang-action` and
- * `lumilang-frame` events, the view observer) and merged with lumilang-web src/lib/screen.js's Screen interface through engine.js; the
- * widget's own runtime is gone, engine.js has its loop. Importing this file on a server touches no browser object. @req WEB-141
+ * The element has the attributes, the pointer handling, the `lumilang-action` and `lumilang-frame` events and the view observer;
+ * engine.js has the loop and the Screen interface. Importing this file on a server touches no browser object. @req WEB-141
  */
 import { createEngine } from "./engine.js";
 

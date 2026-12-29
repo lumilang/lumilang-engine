@@ -22,7 +22,7 @@ The package stays `"private": true` until its owner publishes it; nothing here p
 | `test/` | the node runner and the tests; `test/test_engine.mjs` (the interface in plain node), `test/browser/test_examples.mjs` (the examples in headless Chromium) and `test/browser/measure.mjs` (the figures the package README states) |
 
 Built with `-DLUMILANG_WEB=1`: no navigation bar (a panel's own), no plugin runtime and no screen bundle. Everything else is the
-renderer the panel firmware's simulator builds; `test/test_same_pixels.py` holds the two equal.
+renderer another simulator build draws; `test/test_same_pixels.py` holds the two equal when given that build.
 
-The panel firmware kept copies of this driver, the faces, the view layer and both scripts until the second step of the move; `copies.py`
-is the check that finds one that remains.
+Other trees that once kept copies of this driver, the faces, the view layer and both scripts take the package instead; `copies.py`
+is the check that finds a copy that remains.

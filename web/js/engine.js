@@ -8,15 +8,12 @@
  * One module is compiled and one instance made per theme and density, and every screen is a context in it (contexts.js): its own tree,
  * clock and touch, while the code, the theme, the fonts and one framebuffer are shared. A further screen costs its document.
  *
- * Where each part comes from (nothing here is a second copy of what it was taken from; the hosts it replaces take this):
- *   - the engine's pool, `ENDED_MOST`, the faulty documents and "a trap ends the engine, the others start again": lumilang-web
- *     src/lib/engine.js, with the same rules and names;
- *   - the frame loop (pacing, the press and its lift, `resume`, cold ticks) and the command line of a frame: lumilang-web
- *     src/lib/screen-worker.js and args.js, reduced to the processor's live frame;
- *   - painting only the areas a frame changed, and the names show/patch/touch/visible/close: lumilang-web drawing.js (cpuDrawing)
- *     and screen.js;
- *   - the queue of screens drawn in turn within a time budget, the `@@FEV` verbs and the press report: lumilang-firmware
- *     tools/websim/lumilang-widget.js (LumiLangRuntime).
+ * What it holds, in one place (the pages that drew screens before took this over):
+ *   - the engine pool, `ENDED_MOST`, the faulty documents, and "a trap ends the engine, the others start again";
+ *   - the frame loop (pacing, the press and its lift, `resume`, cold ticks) and the command line of a frame, reduced to the
+ *     processor's live frame;
+ *   - painting only the areas a frame changed, and the names show/patch/touch/visible/close;
+ *   - the queue of screens drawn in turn within a time budget, the `@@FEV` verbs and the press report.
  * The main thread draws; a worker is not in this change. No `await` lies between select() and reading the picture. @req WEB-141
  */
 import { Contexts } from "./contexts.js";
@@ -133,7 +130,7 @@ export class Engine {
     // `prepare` option and the body of `prepare(document, options)`, which builds a screen ahead of its being shown. Nothing is
     // built here before that result is read; see web/README.md "Not yet".
 
-    // ---- the pool, taken from lumilang-web src/lib/engine.js ----
+    // ---- the pool ----
 
     #module(density) {
         if (!this.#modules.has(density)) {
@@ -212,7 +209,7 @@ export class Engine {
         host.screens.clear();
     }
 
-    // ---- the loop, from the widget's runtime: screens due are drawn in turn within a budget ----
+    // ---- the loop, screens due are drawn in turn within a budget ----
 
     _schedule(screen, delay = 0) {
         if (this.#closed) return;

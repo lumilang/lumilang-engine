@@ -1,7 +1,7 @@
 /* @req WEB-140
  * What host_render.c and the view layer reach for that the web build has no runtime behind: the plugin runtime's view
- * buffers and the screen bundle of the panel (taken from tools/wasmsim/wasm_noplug.c of the panel firmware, whose
- * firmware-only half (the hp_* plugin hooks) the driver leaves out under LUMILANG_WEB).
+ * buffers and the screen bundle of the panel (the same stubs the plugin simulator's build uses, whose
+ * plugin-only half (the hp_* hooks) the driver leaves out under LUMILANG_WEB).
  *
  * A document render is the whole of this build: nothing keeps a view between calls and no bundle is carried. If a
  * run reaches one of these it has been given something this build cannot honour, and saying so beats a linker error

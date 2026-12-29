@@ -525,7 +525,7 @@ requirements:
     projects: [lumilang]
     depends_on: [WEB-23, CAP-15]
     hypothesis: >-
-      The module the panel firmware's simulator builds is equal to this one only as measured by hand; no job holds it, since it needs that other build.
+      A module another simulator build makes is equal to this one only as measured by hand; no job holds it, since it needs that other build.
     text: requirements/WEB-140.md
 
   - id: WEB-141

@@ -9,20 +9,20 @@ Third-party material
 
 | Material | Where | Licence | Notice |
 |---|---|---|---|
-| Figtree (Hearth's text faces, rendered to bitmaps) | lumilang/engine/theme/hearth_{body,caption,label,title}_*.c, lumilang/examples/ha_controls/figures.json | OFL-1.1 | below |
-| Young Serif (Hearth's figures, rendered to bitmaps) | lumilang/engine/theme/hearth_{display,numeral}_*.c | OFL-1.1 | below |
+| Figtree (Hearth's text faces, rendered to bitmaps) | lumilang/engine/theme/hearth_{body,caption,label,title}_*.c, web/driver/hidpi/fonts/hearth_{body,caption,label,title}_*_2x.c, lumilang/examples/ha_controls/figures.json | OFL-1.1 | below |
+| Young Serif (Hearth's figures, rendered to bitmaps) | lumilang/engine/theme/hearth_{display,numeral}_*.c, web/driver/hidpi/fonts/hearth_{display,numeral}_*_2x.c | OFL-1.1 | below |
 | Terminus Font 4.49.1, modified as Terminus-DF (adds U+1E9E) | lumilang/engine/theme/mono_d_{body,caption,label,title}_*.c | OFL-1.1 | below |
 | Hanken Grotesk (outlines baked into example data) | outline data in lumilang/examples/{aquarium,camper_van,door-today,kitchen_garden,lever_espresso,thermostat_glass}/ | OFL-1.1 | below |
 | Spleen 2.2.0 (1-bit figures, rendered to bitmaps) | lumilang/engine/theme/mono_d_{display,numeral}_*.c | BSD-2-Clause | below |
-| Phosphor Icons (24 px icon faces, rendered to bitmaps) | lumilang/engine/theme/icons_{fill,regular}_24.c | MIT | below |
+| Phosphor Icons (24 px icon faces, rendered to bitmaps) | lumilang/engine/theme/icons_{fill,regular}_24.c, web/driver/hidpi/fonts/icons_{fill,regular}_24_2x.c | MIT | below |
 | Bricolage Grotesque (outlines baked into example data) | lumilang/examples/bin_day/ | OFL-1.1 | below |
 | Material Design Icons (icon path data) | lumilang/examples/{shipped-icons,vector-path,ha_controls}/ | Apache-2.0 | licenses/Apache-2.0.txt |
-| LVGL (lines quoted and changed by patches) | host/patches/lvgl/*.patch | MIT | below |
-| lwJSON (lines quoted and changed by a patch) | lumilang/engine/deps/lwjson-runtime-sizes.patch | MIT | below |
+| LVGL (lines quoted and changed by patches; compiled whole into the WebAssembly modules of the npm package, which are built from the fetched source) | host/patches/lvgl/*.patch, web/build/package/render*.wasm | MIT | below |
+| lwJSON (lines quoted and changed by a patch; compiled whole into the WebAssembly modules of the npm package) | lumilang/engine/deps/lwjson-runtime-sizes.patch, web/build/package/render*.wasm | MIT | below |
 | ESP-IDF (error codes copied from esp_err.h; Copyright Espressif Systems (Shanghai) Co., Ltd.) | host/shim/esp_err.h | Apache-2.0 | licenses/Apache-2.0.txt |
 
 Fetched at build time (host/deps/*.json records each source and pin), of which only the parts listed above are
-distributed here: LVGL (MIT), cJSON (MIT, a test oracle only), Material Design Icons (Apache-2.0), JSONTestSuite
+distributed here in source form (the npm package's WebAssembly modules also hold the compiled code of LVGL and lwJSON, both MIT, whose notice is below; no Apache-2.0 code is compiled into them, which `web/test/test_package.py` checks): LVGL (MIT), cJSON (MIT, a test oracle only), Material Design Icons (Apache-2.0), JSONTestSuite
 (MIT), lwJSON (MIT). Everything else in this repository is LumiLang's own and AGPL-3.0-only.
 
 ---------------------------------------------------------------------------------------------------------------------
