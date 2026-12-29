@@ -96,12 +96,12 @@ static void finger_writes_the_key(void)
 {
     boot_with(DOC(SLIDER("")), "{\"sp\":20}");
     finger(true, 50, 5, 1000);
-    finger(true, 103, 5, 1020);   /* 16 + 14 x 0.515 = 23.21 */
-    snprintf(got, sizeof got, "key '%s', slider %d, label '%s'; want 23.21, 23, '23'", raw(), stands(), label_text());
+    finger(true, 103, 5, 1020);   /* 16 + 14 x 103 / 199 = 23.25: a 200 px track is 199 px from end to end */
+    snprintf(got, sizeof got, "key '%s', slider %d, label '%s'; want 23.25, 23, '23'", raw(), stands(), label_text());
     expect("a finger writes the key and every bound node follows in the same frame: continuous",
-           !strcmp(raw(), "23.21") && stands() == 23);
+           !strcmp(raw(), "23.25") && stands() == 23);
     expect("and a bound label reads the value a release would land on", !strcmp(label_text(), "23"));
-    finger(true, 105, 5, 1040);   /* 23.35 snaps to 23.5 */
+    finger(true, 105, 5, 1040);   /* 23.39 snaps to 23.5 */
     snprintf(got, sizeof got, "label '%s'; want '23.5'", label_text());
     expect("a step of 0.5 reads in halves", !strcmp(label_text(), "23.5"));
     finger(false, 105, 5, 1060);
@@ -118,8 +118,8 @@ static void a_server_value_waits_for_the_finger(void)
     finger(true, 50, 5, 1000);
     finger(true, 105, 5, 1020);
     server(DOC(SLIDER("")), "{\"sp\":17}");
-    snprintf(got, sizeof got, "key '%s'; want 23.35", raw());
-    expect("a server value for a key the finger holds is kept back", !strcmp(raw(), "23.35"));
+    snprintf(got, sizeof got, "key '%s'; want 23.39", raw());
+    expect("a server value for a key the finger holds is kept back", !strcmp(raw(), "23.39"));
     finger(false, 105, 5, 1040);
     settle();
     server(DOC(SLIDER("")), "{\"sp\":18}");
@@ -143,9 +143,9 @@ static void a_tall_slider_rises(void)
               "{\"sp\":20}");
     lumilang_dump_record_t box = control();
     finger(true, 5, 150, 1000);
-    finger(true, 5, 50, 1020);   /* a quarter from the top */
-    snprintf(got, sizeof got, "key '%s', y1 %d y2 %d; want 26.50", raw(), (int) box.area.y1, (int) box.area.y2);
-    expect("a slider taller than wide runs bottom to top", !strcmp(raw(), "26.50"));
+    finger(true, 5, 50, 1020);   /* a quarter from the top: 149 of 199 px up */
+    snprintf(got, sizeof got, "key '%s', y1 %d y2 %d; want 26.48", raw(), (int) box.area.y1, (int) box.area.y2);
+    expect("a slider taller than wide runs bottom to top", !strcmp(raw(), "26.48"));
     finger(false, 5, 50, 1040);   /* else the next boot's press continues this touch */
 }
 
@@ -189,9 +189,9 @@ static void a_scoped_instance_writes_its_own_key(void)
              "{\"type\":\"label\",\"id\":\"gain\",\"text\":\"{a.gain + 0}\"}]}}", "{}", &report);
     s_boot = rig_now();
     rig_finger_on("a.ctl", true, 50, 5, s_boot + 1000);
-    rig_finger_on("a.ctl", true, 100, 5, s_boot + 1020);   /* 50 of 0..100 */
-    snprintf(got, sizeof got, "a.gain reads '%s'; want 50", rig_text("gain"));
-    expect("an instance's bound key is composed in its scope", !strcmp(rig_text("gain"), "50"));
+    rig_finger_on("a.ctl", true, 100, 5, s_boot + 1020);   /* 100 of 199 px: 50.2513 of 0..100 */
+    snprintf(got, sizeof got, "a.gain reads '%s'; want 50.2513", rig_text("gain"));
+    expect("an instance's bound key is composed in its scope", !strcmp(rig_text("gain"), "50.2513"));
 }
 
 /* The keypad's path: act edits the focused slider, a key moves it one step, act commits. */
