@@ -159,7 +159,7 @@ def check_state_keys():
         today = datetime.date(2026, 9, 1) + datetime.timedelta(offset)
         for weather, events in [(weather, events) for weather in readings for events in (generate.EVENTS, [], None)]:
             state = generate.state_for(today, events, weather, generate.ICONS, generate.CALENDAR)
-            check(set(state) == keys and len(keys) == 27, f"{today}: state_for gives the committed {len(keys)} keys")
+            check(set(state) == keys and len(keys) == 26, f"{today}: state_for gives the committed {len(keys)} keys")
             check(all(len(state[key]) == generate.HORIZON for key in ("d_wd", "d_num", "d_mark"))
                   and all(len(state[key]) == generate.LIST_ROWS for key in state if key.startswith("l_")), f"{today}: the strip's days and the list's rows")
 

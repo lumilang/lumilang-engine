@@ -294,16 +294,15 @@ def chart(gid, wide, hidden):
                 "children": [div, base, hours(0), hours(1)]}
 
     def ticks():
-        """A label three columns wide centred on each hour, so two digits fit where one column holds one. One box for
-        both halves: its right padding lets the last label spill past the track without moving any hour."""
+        """A label centred on each hour, in one shapes group of the width of the track and its padding (a label of a group costs a
+        record, not a widget): the right padding lets the last two-digit label spill past the track without moving any hour."""
         pad = TICK_PAD
         scale = 100 / HOURS * 2 * half / (2 * half + pad)
 
         def side(half_name, off):
             return {"type": "repeat", "count": HALF, "binding": {"t": {"$": f"ht_{half_name}"}}, "children": [
-                {"type": "label", "class": ["cell", "tick"], "width": f"{num(half / 3)}mm",
-                 "at": {"x": calc(f"(i + {off + 0.5})*{num(scale)}"), "y": 50}, "text": read("t")}]}
-        return {"type": "box", "width": f"{num(2 * half + pad)}mm", "height": "4.5mm", "children": [
+                {"type": "label", "class": "tick", "at": {"x": calc(f"(i + {off + 0.5})*{num(scale)}"), "y": 50}, "text": read("t")}]}
+        return {"type": "shapes", "width": f"{num(2 * half + pad)}mm", "height": "4.5mm", "children": [
             side("a", 0), side("b", HALF)]}
 
     # the axis column under the temperature labels: "Now" beside the track's left edge, which is the running hour
@@ -338,26 +337,33 @@ def build_doc():
     strip_art = {"type": "row", "id": "fart", "width": f"{CELL[0] * 5}mm", "height": f"{ART[0]}mm", "gap": 0,
                  "when": {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{ART[1]}mm"}}, "children": [{
                      "type": "repeat", "count": 5, "binding": {"code": {"$": "codes"}}, "children": [{
-                         "type": "row", "width": "fill", "height": "100%", "justify": "center", "align": "center",
-                         "children": [{"type": "box", "width": f"{ART[0]}mm", "height": f"{ART[0]}mm",
-                                       "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm"}},
-                                       "children": picture("code", 5.5)}]}]}]}
+                         "type": "box", "width": f"{ART[0]}mm", "height": f"{ART[0]}mm",   # centred in a column by its margins
+                         "margin-left": f"{num((CELL[0] - ART[0]) / 2)}mm", "margin-right": f"{num((CELL[0] - ART[0]) / 2 - 0.05)}mm",   # 0.05 mm less: five cells must not round past the row
+                         "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm", "margin-left": "0.4mm",
+                                           "margin-right": "0.4mm"}},
+                         "children": picture("code", 5.5)}]}]}
 
-    def cells(text, cls, gid, wide_cls=None):
-        return {"type": "row", "id": gid, "width": f"{CELL[0] * 5}mm", "gap": 0, "when": {
-            "wide": {"width": f"{CELL[1] * 5}mm"}}, "children": [{
-                "type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
-                    {"type": "label", "class": ["cell", cls], "text": read("t"),
-                     **({"when": {"wide": {"class": ["cell", wide_cls]}}} if wide_cls else {})}]}]}
+    def cells(text, cls, gid, height, wide_height=None, only=None):
+        """Five texts in five equal columns, one shapes group (a label of a group costs a record, not a widget); its height is the line's."""
+        group = {"type": "shapes", "id": gid, "width": f"{CELL[0] * 5}mm", "height": height, "when": {"wide": {"width": f"{CELL[1] * 5}mm"}},
+                 "children": [{"type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
+                     {"type": "label", "class": cls, "at": {"x": calc("(i + 0.5) * 20"), "y": 50}, "text": read("t")}]}]}
+        if wide_height:
+            group["when"]["wide"]["height"] = wide_height
+        if only:   # one of a pair, drawn on the regular panel ("regular") or the wide one: the board's copy drops the other
+            group["hidden"] = only == "wide"
+            group["when"]["wide"]["hidden"] = only == "regular"
+        return group
 
     day = chart("day", 0, calc("view < 1")) | {"when": {"wide": {"hidden": True}}}
     day_wide = chart("day_wide", 1, True) | {"when": {"wide": {"hidden": False}}}
     strip = {"type": "col", "id": "strip", "width": "hug", "gap": "0.5mm", "align": "center",
              "hidden": calc("view > 0"), "when": {"wide": {"hidden": False}}, "children": [
-        cells("days", "tick", "days_row", "word"),  # day names: body, title on the wide panel
+        cells("days", "tick", "days_row", 18, 22, "regular"),  # day names: body, title on the wide panel
+        cells("days", "word", "days_wide", 22, 22, "wide"),
         strip_art,
-        cells("his", "word", "his_row"),
-        cells("los", "small", "los_row"),
+        cells("his", "word", "his_row", 22),
+        cells("los", "small", "los_row", 14),
     ]}
     return {
         "lumilang": 1, "id": "weather_epaper", "classes": CLASSES,

@@ -26,12 +26,14 @@ next and how far off that is; fourteen days, the four days after it and the weat
 
 ## What it costs
 
-47.1 KB minified (UTF-8 JSON, no spaces), 6.3 KB gzipped, 127 live widgets at 800x480 and 62 at 400x300.
-Measured on the host (64-bit LVGL, not a board): 42.2 KB of the LVGL pool in use at 800x480 and 21.4 KB at 400x300, the
-engine's charge 85.9 KB of the 96 KB pool. Over the examples' size on purpose. The art is most of it: the card draws its
-pictures for one and for two events, the list draws them again smaller, and the weather has a group per condition.
-It binds 302 properties, past the 256 a state change updates in place, so every change rebuilds the screen, which is fine
-for a screen that changes once a day.
+29.5 KB minified (UTF-8 JSON, no spaces), 5.7 KB gzipped, 72 live widgets at 800x480 and 62 at 400x300 (127 and 62 before
+the strip became one `shapes` group).
+Measured on the host (64-bit LVGL, not a board): heap after the build 28.7 KB at 800x480 and 25.7 KB at 400x300, the build
+16.8 M instructions at 800x480 (callgrind, render_harness --phases), and no state draws more than 0.1 % slower than before.
+The art is still most of it, but written once: the pictures for one and for two events are one repeat over the state's `h_t`
+pair (computed ink, so the solid card needs no second set), the list draws its own small ones, and the weather has a group per
+condition drawn with `at` and `rotate`. The big words and figures are filled polygons, not strokes: a stroke's round ends
+cost 5 to 12 % more draw on the days that show a word (measured, then reverted).
 
 ## Look at
 
