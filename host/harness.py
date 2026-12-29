@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import textwrap
 import threading
 import time
@@ -156,6 +157,24 @@ def mdi_dir():
 
 
 CC = os.environ.get("HOSTCC", "cc")
+
+
+def libc_has_strlcpy():
+    """@req CI-68 Whether this host's libc declares and links strlcpy and strlcat (glibc since 2.38, musl, the BSDs; not Debian 12's
+    2.36), found by compiling and linking a program that calls them, never by the distribution's name."""
+    probe = ('#include <string.h>\nint main(void) { char b[4] = ""; return (int) (strlcpy(b, "ab", sizeof b)'
+             ' + strlcat(b, "c", sizeof b)); }\n')
+    with tempfile.TemporaryDirectory() as scratch:
+        try:
+            r = subprocess.run([CC, "-std=gnu17", "-Werror=implicit-function-declaration", "-x", "c", "-", "-o", str(Path(scratch) / "probe")],
+                               input=probe, capture_output=True, text=True)
+        except OSError:   # no compiler at all: every build says so itself
+            return True
+    return r.returncode == 0
+
+
+if not libc_has_strlcpy():   # the engine's parts call them, as the chips' newlib provides them: host/compat/string.h defines them for this build only
+    ENGINE_INCS.append(HOST / "compat")
 # e.g. `ccache`: the android job sets it, since its widget renders rebuild three variants from a wiped build tree each run (CI-12)
 LAUNCH = os.environ.get("CC_LAUNCHER", "").split()
 JOBS = int(os.environ.get("HOST_JOBS", cpu_quota()))   # the container's CPUs: os.cpu_count() names the node's

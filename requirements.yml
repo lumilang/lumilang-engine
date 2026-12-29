@@ -78,6 +78,14 @@ requirements:
     projects: [lumilang]
     text: requirements/CI-67.md
 
+  - id: CI-68
+    title: The quick start in the README runs on a stock Debian 12 and a stock Ubuntu 24.04, with no step the README does not name
+    status: done
+    kind: constraint
+    projects: [lumilang]
+    depends_on: [REG-7, FMT-12]
+    text: requirements/CI-68.md
+
   - id: DES-1
     title: A scene ingredient animates by stepping at 150 ms or slower, and a document that reads `tick` every frame is refused
     status: open
