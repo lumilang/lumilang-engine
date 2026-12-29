@@ -9479,7 +9479,7 @@
                   { "type": "pg_e", "id": "e", "width": "fill", "height": "fill" },
                   {
                     "type": "col",
-                    "width": "34%",
+                    "width": "36%",
                     "style": {
                       "background-color": "surface-1",
                       "border-radius": "2mm",
