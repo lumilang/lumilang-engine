@@ -119,6 +119,7 @@ TESTS = [
     ("python3 host/test/test_lumilang_input.py", 1),
     ("python3 host/test/test_lumilang_lifetime.py", 24),
     ("python3 host/test/test_lumilang_line_points.py", 1),
+    ("python3 host/test/test_lumilang_list_rows.py", 3),
     ("python3 host/test/test_lumilang_local.py", 1),
     ("python3 host/test/test_lumilang_oom.py", 1),
     ("python3 host/test/test_lumilang_picture_source.py", 23),

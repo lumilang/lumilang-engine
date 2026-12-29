@@ -63,7 +63,7 @@ static tree_rests_t tree_rests(const tree_node_t *r)
     return (tree_rests_t) { r, r->first, 0, LV_MAX(vt.page_count, v && v->pub.paged), vt.viewport, tree_scroll_line(r) - record_get_scroll(r) };
 }
 
-/* @cost O(children) per walk, a call each; children <= TREE_MAX, the scroller's own, or its pages <= 64 (LUMILANG_EACH_LIMIT_MAX) */
+/* @cost O(children) per walk, a call each; children <= TREE_MAX, the scroller's own, or its pages <= LUMILANG_EACH_ITEMS */
 static __attribute__((noinline)) bool tree_rest(tree_rests_t *rests, int32_t *offset)   /* inlined into both callers it costs flash */
 {
     if (rests->pages) {

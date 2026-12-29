@@ -281,7 +281,7 @@ static int tree_rows_count(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, in
  * scope and its run of records noted; a list realised as it scrolls builds its window's slots (tree_virt_add()). False,
  * by name: the list is in a row or a repeat instance, has not the one template, or a row holds a repeat or a part
  * hidden at the build, or refused it. */
-/* @cost O(rows x count x nodes x classes x items x keys) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_add_child for each row */
+/* @cost O(rows x count x nodes x classes x items x keys) per list; rows <= LUMILANG_EACH_ITEMS and the heap's room, as tree_add_child for each row */
 static bool tree_add_rows(ctx_t *context, uint16_t at, lumiv_t node, lumiv_t each, int from, uint16_t *last)
 {
     if (!LUMILANG_LISTS) return tree_reason_once("part", "lists"), false;   /* the part is left out @req UI-208 */

@@ -595,6 +595,7 @@ static void tree_slots_cut(uint16_t from)
  * once, from the first row as laid out; 0 until then. The view and the window are the dump's (`pub`). @req UI-15 */
 typedef struct tree_virt {
     uint16_t record, slots;
+    uint16_t said;            /* the items tree_virt_view() last judged against the scroll range */
     uint16_t frame0;          /* slot k's run is frame frame0 + k (tree_row_note(), in build order); item i lives in slot i mod slots */
     int16_t pitch, row;       /* a wrapping list's along its lines: a line's extent down the scroll */
     bool logged;              /* the window's under-fill was named (W58), as virt_clamp() names it once */
@@ -618,13 +619,13 @@ static tree_virt_t *tree_virt_of(uint16_t at)
 static tree_frame_t *tree_virt_frame(uint16_t first)
 {
     for (uint16_t index = 0; index < s_tree.shapes.frames; index++)
-        if (s_tree.shapes.frame[index].first == first && s_tree.shapes.frame[index].packed > 0) return &s_tree.shapes.frame[index];
+        if (s_tree.shapes.frame[index].first == first && tree_row_item(s_tree.shapes.frame[index].packed) >= 0) return &s_tree.shapes.frame[index];
     return NULL;
 }
 
 /* Whether record `at` is a list's row parked, hidden whatever it reads: a row of a list in place past its array's end
  * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls past its window. */
-/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
+/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots = the window's, or every item of a wrapping list */
 static bool tree_parked(uint16_t at)
 {
     if (s_tree.n[at].bound & TREE_ROW_PARKED) return true;

@@ -59,9 +59,13 @@ static int virt_window(int margin)
     return LUMILANG_VIRT_VIEW_LINES + 1 + 2 * margin;
 }
 
-#define LUMILANG_EACH_DEFAULT_MAX 16   /* an `each` without a `limit` */
-#define LUMILANG_EACH_LIMIT_MAX 64     /* the schema's `limit` and `overscan` maxima, restated: virt_window()'s sum cannot overflow @req UI-15 */
-#define LUMILANG_EACH_MARGIN_MAX 8
+#ifndef LUMILANG_EACH_LIMIT_MAX
+#define LUMILANG_EACH_LIMIT_MAX 0      /* the most items any `each` of this build holds; 0: unlimited @req UI-15 */
+#endif
+/* What "unlimited" is held to: a row is a record at least, and records are int16-indexed. */
+#define LUMILANG_EACH_ITEMS (LUMILANG_EACH_LIMIT_MAX ? LUMILANG_EACH_LIMIT_MAX : 32767)
+_Static_assert(LUMILANG_EACH_ITEMS > 0 && LUMILANG_EACH_ITEMS <= 32767, "an item's index is held in an int16, tree_row_pack()");
+#define LUMILANG_EACH_MARGIN_MAX 8     /* the schema's `overscan` maximum, restated: virt_window()'s sum cannot overflow @req UI-15 */
 
 /* The three knobs on the `each` object itself. None goes through P(): they
  * describe how the list behaves, not a per-class presentation choice, so a
@@ -74,7 +78,8 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
     lumiv_t mg = lumiv_get(each, LUMIK_OVERSCAN);
     *margin = lumiv_is_num(mg) ? held_count(mg, 0, LUMILANG_EACH_MARGIN_MAX)
             : (*paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
-    return held_count(mx, LUMILANG_EACH_DEFAULT_MAX, LUMILANG_EACH_LIMIT_MAX);
+    int limit = held_count(mx, 0, LUMILANG_EACH_ITEMS);   /* none stated, or 0: as many as the build holds */
+    return limit ? limit : LUMILANG_EACH_ITEMS;
 }
 
 #define LUMILANG_VIRT_MAX 8

@@ -32,8 +32,8 @@ static inline __attribute__((always_inline)) bool repeat_due(uint32_t now)
 
 /* ------------------------------------------------------- names that stay -- */
 
-/* At most this many numbered ids (instance_id_of()) per document, each at most
- * LUMILANG_INSTANCE_ID_LEN bytes; numbered_needed() sizes them. @req UI-8 */
+/* At most this many numbered ids (instance_id_of()) the arena keeps per document, each at most
+ * LUMILANG_INSTANCE_ID_LEN bytes; numbered_needed() sizes them. One past them is composed by its reader. @req UI-8 */
 #define LUMILANG_INSTANCE_IDS 64
 #define LUMILANG_INSTANCE_ID_LEN 24
 
