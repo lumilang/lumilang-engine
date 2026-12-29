@@ -394,6 +394,7 @@ static const char *key_option_caption(const keyboard_key_t *key)
 }
 
 /* What a key shows: its character in the shift's case, a cycle's letters, or a word for a special key. */
+/* @cost O(chars) per key drawn; chars <= 4 */
 static const char *key_caption(const keyboard_key_t *key, char out[24])
 {
     switch (key->action) {
