@@ -166,7 +166,7 @@ static bool tree_virt_park(const tree_virt_t *v)
 /* After a build's first layout: each list realised as it scrolls measured from its first row, its window worked out at
  * its start (slot k holds item k, as built) and the tree laid out again where a slot went. The records its parked slots
  * hold, which no node counts: a build realises the window alone. */
-/* @cost O(lists x (frames + slots) + nodes x depth) per build; as tree_virt_park and tree_virt_frame over the tree's lists, tree_layout_all once */
+/* @cost O(lists x slots x frames + nodes x depth) per build; as tree_virt_park and tree_virt_frame over the tree's lists, tree_layout_all once */
 static unsigned tree_virt_settle(void)
 {
     bool moved = false;
@@ -185,10 +185,9 @@ static unsigned tree_virt_settle(void)
         tree_virt_view(v);
         tree_virt_reach(v);
         moved |= tree_virt_park(v);
-        uint16_t at = v->frame0;   /* slot k's run is frame frame0 + k: looked up, not searched for, a list of any length */
-        for (uint16_t slot = r->first; slot != TREE_NONE; slot = s_tree.n[slot].next, at++) {
-            const tree_frame_t *frame = (s_tree.n[slot].flags & TF_HIDDEN) && at < s_tree.shapes.frames ? &s_tree.shapes.frame[at] : NULL;
-            parked += frame && frame->first == slot ? (unsigned) (frame->end - frame->first) : 0;
+        for (uint16_t slot = r->first; slot != TREE_NONE; slot = s_tree.n[slot].next) {
+            const tree_frame_t *frame = (s_tree.n[slot].flags & TF_HIDDEN) ? tree_virt_frame(slot) : NULL;
+            parked += frame ? (unsigned) (frame->end - frame->first) : 0;
         }
     }
     if (moved) tree_layout_all();

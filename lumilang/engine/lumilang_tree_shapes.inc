@@ -230,40 +230,10 @@ static const tree_frame_t *tree_frame_find(uint16_t at)
     return frame && at < frame->end ? frame : NULL;
 }
 
-/* Whether record `at` is a list's row parked, hidden whatever it reads: a row of a list in place past its array's end
- * (TREE_ROW_PARKED), or a slot of a list realised as it scrolls past its window. Its slot is its run's place after the
- * first row's run (slot k's is frame0 + k), found in O(log runs): a list of any length asks this of every row. */
-/* @cost O(LUMILANG_VIRT_MAX + log frames) per call; as tree_virt_of and tree_frame_find */
-static bool tree_parked(uint16_t at)
-{
-    if (s_tree.n[at].bound & TREE_ROW_PARKED) return true;
-    uint16_t list = s_tree.n[at].parent;
-    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
-    if (!v) return false;
-    const tree_frame_t *row = tree_frame_find(at), *first = tree_frame_find(s_tree.n[list].first);
-    return row && first && (row - first + v->slots) % v->slots >= v->pub.real_n;
-}
-
 /* The item a run of an `each` in place was built for put into `c` as its scope, as build_each_in_place() has it: the
  * list's array read again in the state `c` holds, in the list's own scope; `at` is the record being read, whose scope is
  * read in again after. An item the array no longer has leaves no scope: the list's patch has failed by then. */
-/* Item `at` of the array `items`, onward from the one read last in `c` when it is this array and not past it. */
-/* @cost O(at - last) per call, O(at) from the front; a pass in row order walks the array once; bounded: at < LUMILANG_EACH_ITEMS */
-static lumiv_t tree_row_item_at(ctx_t *c, lumiv_t items, int at)
-{
-    int from = 0;
-    uint16_t item = 0;
-    if (c->row_item && c->row_list == items.h && c->row_doc == items.d && c->row_at <= at) item = c->row_item, from = c->row_at;
-    else item = luminode_first(items.d, items.h);
-    for (; from < at && item; from++) item = luminode_next(items.d, item);
-    c->row_doc = items.d;
-    c->row_list = items.h;
-    c->row_item = item;
-    c->row_at = (uint16_t) at;
-    return lumiv_in(items, item);
-}
-
-/* @cost O(items) per call, O(1) for the row after the last one entered; as tree_row_item_at */
+/* @cost O(items) per call; items <= LUMILANG_EACH_ITEMS, the array walked to the item */
 static void tree_row_enter(ctx_t *c, const tree_frame_t *frame, uint16_t at)
 {
     const tree_node_t *list = &s_tree.n[s_tree.n[frame->first].parent];
@@ -271,7 +241,7 @@ static void tree_row_enter(ctx_t *c, const tree_frame_t *frame, uint16_t at)
     lumiv_t items = bound(c, lumiv_get_out(lumiv_at_scope(c->doc, list->node, list->scope), LUMIK_EACH));
     scope_read_in(c, s_tree.n[at].scope);
     c->scope_idx = tree_row_item(frame->packed);
-    c->scope = lumiv_is_arr(items) ? tree_row_item_at(c, items, c->scope_idx) : lumiv_none();
+    c->scope = lumiv_is_arr(items) ? lumiv_at(items, (unsigned) c->scope_idx) : lumiv_none();
 }
 
 /* The `repeat` instance record `at` was built in put into `c` (none outside one; of nested instances the innermost,

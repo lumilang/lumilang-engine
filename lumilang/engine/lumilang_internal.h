@@ -582,10 +582,6 @@ typedef struct {
     struct value_hoist *hoist;    /* a shapes group's repeat values, read once for its instances (value_read()); NULL: none */
     /* `tick` for a binding's expression: the frame's clock inside a group, else 0. @req UI-59 */
     uint32_t tick;
-    /* The `each` item tree_row_item_at() read last, its array and index: a pass reads rows in order, so it walks the
-     * array once. A ctx_t lives no longer than the state it reads. @req UI-15 */
-    const luminode_doc_t *row_doc;
-    uint16_t row_list, row_item, row_at;   /* 0: none read */
 } ctx_t;
 
 /* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
