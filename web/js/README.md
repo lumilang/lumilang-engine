@@ -8,15 +8,33 @@ No dependencies. ESM only.
 
 ## Five lines
 
+A page needs a static server (a `file://` page is refused by the browser's CORS rule for module scripts and for the `.wasm`);
+`python3 -m http.server` is enough.
+
 ```html
 <script type="module" src="./node_modules/lumilang-engine/element-define.js"></script>
-<lumilang-screen src="thermostat.lumi.json" state='{"temp": 21}' width="480" height="320"></lumilang-screen>
+<lumilang-screen src="counter.lumi.json" state='{"name": "Visitors", "count": 3}' width="240" height="160"></lumilang-screen>
 <script>
   document.querySelector("lumilang-screen").addEventListener("lumilang-action", (e) => console.log(e.detail.verb));
 </script>
 ```
 
-With a bundler (Vite, webpack 5, Parcel) write `import "lumilang-engine/element"`; it finds `render.wasm` and emits it beside your script.
+`counter.lumi.json` is a design, a JSON file the renderer reads (the format is `lumilang/SPEC.md` in the engine repository). The package
+ships none; this is a whole one, with `{name}` and `{count}` taken from `state`, and a button that says `counter.more` when it is tapped:
+
+```json
+{ "lumilang": 1, "id": "counter",
+  "classes": { "key": { "background-color": "surface-1", "color": "fg", "font": "body", "border-radius": "1mm", "padding": "1mm" },
+               "cap": { "font": "label", "color": "muted" } },
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "2mm", "children": [
+      { "type": "label", "text": "{name}", "class": "cap", "width": "fill" },
+      { "type": "label", "id": "value", "text": "{count}", "font": "body", "width": "fill" },
+      { "type": "button", "id": "plus", "width": "fill", "height": "fill", "class": "key", "text": "more",
+        "on": { "tap": { "emit": "counter.more" } } } ] } }
+```
+
+With a bundler (Vite, webpack 5, Parcel) write `import "lumilang-engine/element"`; it finds `render.wasm` and emits it beside your script
+(it emits `render-1x.wasm` too, which is only fetched with `density: 1`; leave it out of what you deploy if you never ask for that).
 The same without the element:
 
 ```js
@@ -28,7 +46,29 @@ screen.patch({ temp: 22 });  screen.touch(100, 60, "down");  screen.on("action",
 
 Examples, in the engine repository under `web/examples` (not in the package), built and run in a real browser by CI, each from the packed file: `plain`, `vite-ts` (Vite and TypeScript),
 `react-vite` (React 19 and Vite: several live screens, one shared engine, switching designs). No wrapper packages: React 19 sets
-the element's properties (`state={{...}}`) and listens to its events (`onlumilang-action`) itself; `lumilang-engine/react` is types only.
+the element's properties (`state={{...}}`) and listens to its events (`onlumilang-action`) itself.
+
+### React and TypeScript
+
+The element's JSX types are types only: `import type {} from "lumilang-engine/react";` once in your app (a plain `import "lumilang-engine/react"` is
+refused by a bundler: there is no script behind it). `<lumilang-screen state={{ temp }} onlumilang-action={(e) => ...} />` then type-checks.
+
+React that renders on a server does not set an element's properties or attach its listeners while it hydrates the markup. Checked by hand with Next.js 16.0.0
+(App Router) and React 19.2.0: a client component that renders `<lumilang-screen state={{...}} onlumilang-action={...}>` draws its screen from `src`, but `state` stays
+empty and the listener is never attached, silently. Draw the screens on the client only; in Next.js a client component loaded with `next/dynamic` and `ssr: false`
+(the same page then works, tap included):
+
+```tsx
+"use client";                                   // screens.tsx
+import "lumilang-engine/element";
+import type {} from "lumilang-engine/react";
+export default function Screens({ temp }: { temp: number }) {
+  return <lumilang-screen src="/thermostat.lumi.json" state={{ temp }} width={240} height={160} />;
+}
+// page.tsx (a client component too):  const Screens = dynamic(() => import("./screens"), { ssr: false });
+```
+
+Importing the package on a server is safe (it touches no browser object); only drawing needs a browser.
 
 ## The element `<lumilang-screen>`
 
@@ -39,26 +79,26 @@ Every input is an attribute and a property; every output is an event.
 | `src` | none | URL of a design, fetched like an `<img>` (CORS applies); changed or removed, the fetch is dropped |
 | `document` (property only) | none | the design as text, an object or `Uint8Array`; wins over `src` |
 | `state` | none | the values the design reads: JSON text as an attribute, an object as a property. Setting replaces them; `el.patch(values)` merges |
-| `theme` | `hearth-dark` | a theme name, or `name/display` for a display class (`hearth-light/mono`, 1-bit e-paper) |
-| `width`, `height` | the element's CSS box | panel pixels. With both and no CSS size the element keeps their proportion |
+| `theme` | `hearth-dark` | a theme name, or `name/display` for a display class (`hearth-light/mono`, 1-bit e-paper); a name the renderer does not know draws the design with the default look and reports no error |
+| `width`, `height` | the element's CSS box | panel pixels. With both and no CSS size the element keeps their proportion. With neither, the element is as wide as its container and three quarters of its width high unless your CSS gives it a height; a CSS box then is the panel's size in pixels |
 | `dpi` | `96` | pixels per inch of the panel |
-| `shape` | `rect` | `rect` or `round` |
+| `shape` | `rect` | `rect` or `round`: the design lays itself out for a round glass, and the picture is the whole rectangle around it; clip it yourself (`border-radius: 50%` on the element) |
 | `engine` | `shared` | `shared`: a place in the page's engine; `own`: an instance of its own (for a design you do not trust, see Limits) |
-| `loading` | `visible` | when it starts: `eager`, `visible` (within 200 px of the window), `idle` |
+| `loading` | `visible` | when it starts: `eager`, `visible` (within 200 px of the window; until then `status` is `empty`), `idle` |
 | `status` (read only, reflected) | `empty` | `empty`, `loading`, `ready`, `error`, `unsupported`, for CSS: `lumilang-screen[status=loading]` |
 
 Properties and methods besides: `ready` (a promise: `{ms}` at the first picture), `screen` (the `Screen` below), `error`, `patch(values)`,
 `touch(x, y, "down" | "move" | "up")` (pointer events are wired already), `refresh()`. Slots: `placeholder` (shown until the first picture),
-`fallback` (shown when `status` is `unsupported`). The canvas is `part="canvas"`.
+`fallback` (shown when `status` is `unsupported`), `error` (shown when `status` is `error`: what a visitor sees when a design is refused or not fetched; with none, the element stays empty). The canvas is `part="canvas"`.
 
 | Event (bubbles, composed) | `detail` |
 |---|---|
 | `lumilang-ready` | `{ms}`: the first picture was drawn |
-| `lumilang-action` | `{verb, from?, value?}`: what the design emits on a tap, a hold or a drag; `sys.*` verbs are not passed on |
+| `lumilang-action` | `{verb, from?, value?, text?, length?}`: what the design emits on a tap, a hold, a drag or a typed entry (`value` a number, `text` a text field's text, `length` a secret field's length); `sys.*` verbs are not passed on |
 | `lumilang-frame` | `{ms, first}`: only costs something once a listener exists |
-| `lumilang-error` | `{code, message}`; `code` is `load` (design not fetched), `design` (the renderer refused it: the message is its reason), `engine` (module not loaded), `crash` (this design trapped the renderer), `unsupported` (no WebAssembly, or the page policy forbids it) |
+| `lumilang-error` | `{code, message}`; `code` is `load` (design not fetched), `design` (the renderer refused it: the message is the renderer's own reason, in its words), `engine` (module not loaded), `crash` (this design trapped the renderer), `unsupported` (no WebAssembly, or the page policy forbids it) |
 
-A refused design leaves the picture that was there. A screen removed from the page gives its place back; the next screen takes it.
+A refused design leaves the picture that was there (a first design that is refused leaves the element empty: use the `error` slot). A screen removed from the page gives its place back; the next screen takes it.
 Importing the package on a server (Node) touches no browser object.
 
 ## Engine options (`createEngine(options)`), none needed
@@ -116,4 +156,5 @@ What a page downloads, each file compressed by itself (node zlib; gzip level 9, 
 - Needs `'wasm-unsafe-eval'` in a page's `script-src`; the element's style is a constructed stylesheet, so `style-src` needs no `'unsafe-inline'`.
   Loaded from another origin the package's files need CORS.
 - Preparing a screen ahead of its being shown is not built; the place for it is marked in `engine.js` ("FIRST-SWITCH").
+- Typed entry, links and icons: a design's text fields report their text in `lumilang-action`; the pictures of image links and icons are not fetched (a design cannot make the page fetch anything), so they stay blank.
 - Licence: AGPL-3.0-only. What that means for a page that serves these files to its visitors is a question for the package's owner; nothing here decides it.

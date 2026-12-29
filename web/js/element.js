@@ -24,7 +24,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 slot[name=placeholder]{display:block;position:absolute;inset:0}
 :host([status=ready]) slot[name=placeholder],:host([status=error]) slot[name=placeholder],:host([status=unsupported]) slot[name=placeholder]{display:none}
 slot[name=fallback]{display:none;position:absolute;inset:0}
-:host([status=unsupported]) slot[name=fallback]{display:block}`;
+:host([status=unsupported]) slot[name=fallback]{display:block}
+slot[name=error]{display:none;position:absolute;inset:0}
+:host([status=error]) slot[name=error]{display:block}`;
 
 const intersections = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => { for (const entry of entries) entry.target._seen(entry.isIntersecting); }, { rootMargin: "200px" })
@@ -44,7 +46,7 @@ export class LumilangScreen extends Base {
             sheet.replaceSync(STYLE);
             root.adoptedStyleSheets = [sheet];   // no <style>: a page policy without 'unsafe-inline' still styles it
         } else root.innerHTML = `<style>${STYLE}</style>`;
-        root.append(...Object.assign(document.createElement("template"), { innerHTML: '<slot name="placeholder"></slot><canvas part="canvas"></canvas><slot name="fallback"></slot>' }).content.childNodes);
+        root.append(...Object.assign(document.createElement("template"), { innerHTML: '<slot name="placeholder"></slot><canvas part="canvas"></canvas><slot name="fallback"></slot><slot name="error"></slot>' }).content.childNodes);
         this.#canvas = root.querySelector("canvas");
         this.#newReady();
         const send = (phase) => (event) => {
@@ -107,6 +109,11 @@ export class LumilangScreen extends Base {
 
     // ---- life ----
     connectedCallback() {
+        // A property set before the element was defined (server-rendered markup, a framework that ran first) is an own property that hides the
+        // accessor: put its value through the accessor.
+        for (const name of ["src", "document", "state", "theme", "width", "height", "dpi", "shape", "engine", "loading"]) {
+            if (Object.hasOwn(this, name)) { const value = this[name]; delete this[name]; this[name] = value; }
+        }
         intersections?.observe(this);
         if (this.loading === "eager" || !intersections) this.#seen = true;
         else if (this.loading === "idle") (globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 1)))(() => { this.#seen = true; this.#start(); }, { timeout: 3000 });
@@ -150,7 +157,8 @@ export class LumilangScreen extends Base {
         if (typeof CSSStyleSheet !== "function") return;
         const root = this.shadowRoot;
         if (!this.#boxed) { this.#boxed = new CSSStyleSheet(); root.adoptedStyleSheets = [...root.adoptedStyleSheets, this.#boxed]; }
-        this.#boxed.replaceSync(width && height ? `:host{width:${width}px;max-width:100%;aspect-ratio:${width}/${height}}` : "");
+        // With no size at all the element is as high as a screen of 4:3 is wide (a page's own CSS height or aspect-ratio wins): never 0 px high.
+        this.#boxed.replaceSync(width && height ? `:host{width:${width}px;max-width:100%;aspect-ratio:${width}/${height}}` : `:host{aspect-ratio:${PLACEHOLDER.width}/${PLACEHOLDER.height}}`);
     }
 
     #start() {

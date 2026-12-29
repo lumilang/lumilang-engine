@@ -19,10 +19,10 @@ Third-party material
 | Material Design Icons (icon path data) | lumilang/examples/{shipped-icons,vector-path,ha_controls}/ | Apache-2.0 | licenses/Apache-2.0.txt |
 | LVGL (lines quoted and changed by patches; compiled whole into the WebAssembly modules of the npm package, which are built from the fetched source) | host/patches/lvgl/*.patch, web/build/package/render*.wasm | MIT | below |
 | lwJSON (lines quoted and changed by a patch; compiled whole into the WebAssembly modules of the npm package) | lumilang/engine/deps/lwjson-runtime-sizes.patch, web/build/package/render*.wasm | MIT | below |
-| ESP-IDF (error codes copied from esp_err.h; Copyright Espressif Systems (Shanghai) Co., Ltd.) | host/shim/esp_err.h | Apache-2.0 | licenses/Apache-2.0.txt |
+| ESP-IDF (error codes copied from esp_err.h, also compiled into the npm package's modules; Copyright Espressif Systems (Shanghai) Co., Ltd.) | host/shim/esp_err.h | Apache-2.0 | licenses/Apache-2.0.txt |
 
 Fetched at build time (host/deps/*.json records each source and pin), of which only the parts listed above are
-distributed here in source form (the npm package's WebAssembly modules also hold the compiled code of LVGL and lwJSON, both MIT, whose notice is below; no Apache-2.0 code is compiled into them, which `web/test/test_package.py` checks): LVGL (MIT), cJSON (MIT, a test oracle only), Material Design Icons (Apache-2.0), JSONTestSuite
+distributed here in source form (the npm package's WebAssembly modules also hold the compiled code of LVGL and lwJSON, both MIT, whose notice is below, and the error codes of host/shim/esp_err.h, Apache-2.0: the package carries licenses/Apache-2.0.txt as LICENSE-Apache-2.0; `web/test/test_package.py` checks that this file names every font file the modules hold): LVGL (MIT), cJSON (MIT, a test oracle only), Material Design Icons (Apache-2.0), JSONTestSuite
 (MIT), lwJSON (MIT). Everything else in this repository is LumiLang's own and AGPL-3.0-only.
 
 ---------------------------------------------------------------------------------------------------------------------

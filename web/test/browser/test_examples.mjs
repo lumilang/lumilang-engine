@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "./serve.mjs";
+import { reference } from "../reference.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXAMPLES = resolve(HERE, "../../examples");
@@ -45,18 +46,7 @@ export function pack(dir, into) {
 }
 
 /** What a one-shot render of the counter design draws: the reference the browser's pixels are held to. Returns RGB bytes. */
-async function native(dir, state, size, density) {
-    const { run } = await import(pathToFileURL(join(dir, "wasi.js")).href);
-    const { frameArgs } = await import(pathToFileURL(join(dir, "args.js")).href);
-    const module = await WebAssembly.compile(readFileSync(join(dir, density === 2 ? "render.wasm" : "render-1x.wasm")));
-    const live = frameArgs({ size, shape: "rect", dpi: 96, density, tick: 1000, state, globals: null, resume: false });
-    const argv = live.filter((a, i, all) => a !== "--fb" && a !== "--partial" && !(all[i - 1] === "--color")).concat(["--raw", "/f"]);
-    const files = new Map([["doc.lumi.json", readFileSync(join(EXAMPLES, "designs", "counter.lumi.json"))]]);
-    const done = await run(module, { args: ["render", ...argv], env: ["LUMILANG_THEME=hearth-dark"], files });
-    if (done.code !== 0) throw new Error(`native render: ${done.stderr}`);
-    const [file] = [...done.files.keys()].filter((name) => name.endsWith(".rgb"));
-    return done.files.get(file);
-}
+const native = (dir, state, size, density) => reference(dir, readFileSync(join(EXAMPLES, "designs", "counter.lumi.json")), state, size, density);
 
 const COUNT_INSTANCES = `(() => {
   window.__instances = 0;
@@ -94,6 +84,21 @@ async function scenario(browser, url, name, reference) {
     for (let i = 0, j = 0; i < mine.length; i += 4, j += 3) { rgb[j] = mine[i]; rgb[j + 1] = mine[i + 1]; rgb[j + 2] = mine[i + 2]; }
     check(first.width === 480 && first.height === 320 && Buffer.compare(rgb, Buffer.from(reference)) === 0,
         `${name}: screen 0 is the picture a native render of the same design draws (${first.width}x${first.height}, ${rgb.length.toLocaleString("en")} B compared)`);
+    // an element made before its tag was defined (server-rendered markup, a framework that ran first) keeps the property it was given, and an element with no size is not 0 px high
+    const early = await page.evaluate(async () => {
+        const template = document.createElement("template");
+        template.innerHTML = `<lumilang-screen src="${document.querySelector("#screens > lumilang-screen").getAttribute("src")}"></lumilang-screen>`;
+        const el = template.content.firstChild;
+        el.state = { name: "early", count: 3 };   // no accessor yet: an own property
+        const own = Object.hasOwn(el, "state");
+        document.body.append(el);
+        await el.ready;
+        const result = { own, kept: JSON.stringify(el.state), unowned: !Object.hasOwn(el, "state"), height: el.getBoundingClientRect().height, status: el.status };
+        el.remove();
+        return result;
+    });
+    check(early.own && early.unowned && early.kept === '{"name":"early","count":3}' && early.status === "ready", `${name}: a property set before the element was defined reaches it (${early.kept})`);
+    check(early.height > 100, `${name}: an element with no width, height or CSS size is ${Math.round(early.height)} px high, not 0`);
     const hashes = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(hash));
     check(new Set(hashes).size === 8, `${name}: eight different states draw eight different pictures`);
     check(await page.evaluate(() => window.__instances) === 1, `${name}: one WebAssembly instance serves the eight (instances made: ${await page.evaluate(() => window.__instances)})`);

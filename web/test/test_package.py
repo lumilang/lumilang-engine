@@ -27,7 +27,7 @@ sys.modules["web_build"] = build
 spec.loader.exec_module(build)
 
 MODULES = ("render.wasm", "render-1x.wasm", "render-list.wasm")
-EXPECTED = {"LICENSE", "NOTICE", "SOURCE.json", "package.json", *build.JS_NAMES, "frame_list_painter.js",
+EXPECTED = {"LICENSE", "LICENSE-Apache-2.0", "NOTICE", "SOURCE.json", "package.json", *build.JS_NAMES, "frame_list_painter.js",
             "frame_list.vert.glsl", "frame_list.frag.glsl", *MODULES}
 
 INSPECT = """
@@ -48,7 +48,23 @@ def inspect(path):
     return json.loads(out.stdout)
 
 
+def notice_names_every_font():
+    """NOTICE's table names each font file the modules hold (web/driver/hidpi/fonts), by its brace patterns."""
+    import fnmatch, re
+    def expand(pattern):
+        match = re.search(r"\{([^{}]*)\}", pattern)
+        if not match:
+            return [pattern]
+        return [item for choice in match.group(1).split(",") for item in expand(pattern[:match.start()] + choice + pattern[match.end():])]
+    patterns = [one for cell in (ROOT / "NOTICE").read_text().splitlines() if cell.startswith("|")
+                for part in cell.split("|")[1:-1] for piece in part.split(", ") if "web/driver/hidpi/fonts/" in piece for one in expand(piece.strip())]
+    missing = [path.name for path in sorted((ROOT / "web" / "driver" / "hidpi" / "fonts").glob("*.c"))
+               if not any(fnmatch.fnmatch(f"web/driver/hidpi/fonts/{path.name}", pattern) for pattern in patterns)]
+    assert not missing, f"NOTICE does not name {missing}"
+
+
 def main():
+    notice_names_every_font()
     listed = "--no-list" not in sys.argv
     files = build.check(listed)
     expected = EXPECTED if listed else {name for name in EXPECTED if name != "render-list.wasm" and not name.startswith("frame_list")}

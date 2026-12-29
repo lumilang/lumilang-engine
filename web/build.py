@@ -300,6 +300,7 @@ def assemble(out, modules, listed=True):
         files[name] = path.read_bytes()
     files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
     files["NOTICE"] = (ROOT / "NOTICE").read_bytes()
+    files["LICENSE-Apache-2.0"] = (ROOT / "licenses" / "Apache-2.0.txt").read_bytes()   # host/shim/esp_err.h is compiled into the modules (NOTICE)
     files["package.json"] = (json.dumps(package_json(listed), indent=2) + "\n").encode()
     hashed = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}
     source = {"version": VERSION, "engine": git("rev-parse", "HEAD"), "lvgl": json.loads((HOST / "deps" / "lvgl.json").read_text())["commit"],

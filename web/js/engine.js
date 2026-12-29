@@ -24,6 +24,7 @@ import { resident, timeGlobals } from "./wasi.js";
 export const version = "0.1.0";
 
 const ENDED_MOST = 3;       // this many shared engines ended by their screens, and the page's screens go back to one each (web engine.js)
+const FAULTY_MOST = 256;    // designs remembered as ending an engine, as 64-bit fingerprints
 const BUDGET_MS = 12;       // frames drawn in one turn of the loop; the rest wait for the next (the widget's runtime)
 // 60 frames a second under a finger and for a moment after it, 30 for a screen that moves by itself, then slower and slower (screen-worker.js).
 const TOUCHED_FRAME_MS = 16, FRAME_MS = 33, STILL_MS = 125, ASLEEP_MS = 1000, STEP_MAX_MS = 100, PRESS_TICK_MS = 40, PRESS_SHOWN_MS = 100;
@@ -36,6 +37,12 @@ const DEFAULT_WASM = { 2: () => new URL("./render.wasm", import.meta.url), 1: ()
 const encoder = new TextEncoder();
 const textOf = (document) => document instanceof Uint8Array ? new TextDecoder().decode(document) : typeof document === "string" ? document : JSON.stringify(document);
 const message = (error) => String(error?.message ?? error);
+/** A 64-bit FNV-1a fingerprint of a design's text (two 32-bit lanes), so that the faulty set holds a few bytes per design, not the design. */
+function fingerprint(text) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ text.length;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x85ebca6b) ^ (b >>> 13); }
+    return `${text.length}:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
 
 /** A compiled module from a URL, a Response, bytes, a Module or a promise of any. Node reads a file: URL itself, which fetch cannot. */
 async function compiled(source) {
@@ -124,6 +131,9 @@ export class Engine {
         for (const screen of [...this.#screens]) screen.close();
         clearTimeout(this.#timer);
         this.#pools.clear();
+        this.#owned.clear();
+        this.#due.clear();
+        this.#faulty.clear();
     }
 
     // FIRST-SWITCH: the result of the first-switch workflow (why the first further screen is slow) enters here: the default of a
@@ -144,7 +154,7 @@ export class Engine {
     /** A place for `screen` in an engine: a shared one with room, else a new one; its own when it is asked to be alone, or its document ended an engine before. */
     async _join(screen) {
         const { density, env, alone, text } = screen;
-        const own = alone || !this.#sharing || this.#faulty.has(text);
+        const own = alone || !this.#sharing || this.#faulty.has(fingerprint(text));
         const key = [density, ...env].join("\n");
         let host;
         if (own) { host = new Host(key, true); this.#owned.add(host); }
@@ -196,7 +206,8 @@ export class Engine {
         if (host.over) return;
         host.over = true;
         this.#owned.delete(host);
-        this.#faulty.add(screen.text);
+        this.#faulty.add(fingerprint(screen.text));
+        if (this.#faulty.size > FAULTY_MOST) this.#faulty.delete(this.#faulty.values().next().value);   // the oldest goes: an editor that types designs keeps no history
         // web's engine.js counts every ended engine; here a design the renderer refuses (it exits) does not count: someone typing a design refuses many, and
         // only a crash is a reason for the page's screens to stop sharing.
         if (host.contexts && crashed && ++this.#ended >= ENDED_MOST && this.#sharing) {
@@ -271,6 +282,12 @@ export class Screen {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));
         if (document == null) return Promise.reject(Object.assign(new Error("show needs a document"), { code: "design" }));
         const defaults = this.#engine.defaults;
+        // Everything that can be refused is read before any field changes: a bad call leaves the screen as it was.
+        let values;
+        try { values = state == null ? null : typeof state === "string" ? JSON.parse(state) : { ...state }; }
+        catch (error) { return Promise.reject(Object.assign(new Error(`state is not JSON: ${message(error)}`), { code: "design" })); }
+        const [width, height] = typeof size === "string" ? size.split("x").map(Number) : [];
+        if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
         this.text = textOf(document);
         this.bytes = encoder.encode(this.text);
         this.theme = theme ?? defaults.theme;
@@ -281,11 +298,9 @@ export class Screen {
         this.dpi = dpi;
         this.clock = clock;
         this.alone = place === "own";
-        this.state = state == null ? null : typeof state === "string" ? JSON.parse(state) : { ...state };
+        this.state = values;
         this.stateText = this.state && JSON.stringify(this.state);
         this.rests = !clock && !MOVES_BY_ITSELF.test(this.text);
-        const [width, height] = size.split("x").map(Number);
-        if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
         this.width = width * this.density;
         this.height = height * this.density;
         this.drawn = false;
@@ -355,7 +370,7 @@ export class Screen {
         if (on) { this.whole = true; this.#wake(); } else this.#engine._unschedule(this);
     }
 
-    /** `type`: ready {ms} | action {verb, from?, value?} | frame {ms, first} | error {code, message}. Returns what stops listening. */
+    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first} | error {code, message}. Returns what stops listening. */
     on(type, listener) {
         if (!this.#listeners.has(type)) this.#listeners.set(type, new Set());
         this.#listeners.get(type).add(listener);
@@ -446,7 +461,7 @@ export class Screen {
         const first = !this.drawn;
         this.drawn = true;
         host.live = this;
-        for (const event of tagged(out.stdout, "FEV")) if (event.verb && !event.verb.startsWith("sys.")) this.#emit("action", { verb: event.verb, ..."value" in event ? { from: event.from, value: event.value } : {} });
+        for (const event of tagged(out.stdout, "FEV")) if (event.verb && !event.verb.startsWith("sys.")) this.#emit("action", event);   // verb, from, and value (a number), text (a field) or length (a secret field)
         const { memory, lumilang_fb, lumilang_fb_dirty } = instance.exports;
         const areas = whole || first ? [[0, 0, this.width, this.height]]
             : contexts ? contexts.areas() : [[...new Int32Array(memory.buffer, lumilang_fb_dirty(), 4)]].filter(([, , wide]) => wide);

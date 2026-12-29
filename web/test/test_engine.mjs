@@ -1,5 +1,6 @@
 #!/usr/bin/env -S node --no-warnings
-// The JavaScript interface in plain Node, against a built package folder: many screens in one instance, their pictures, a press, a refused design. @req WEB-141
+// The JavaScript interface in plain Node, against a built package folder: many screens of two designs in one instance, each picture held to a one-shot
+// render of its own design and values after every step (a patch, a tap, a removal, a refused design, a design that traps the module). @req WEB-141
 // usage: test_engine.mjs PACKAGE_DIR
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -9,6 +10,8 @@ import { pathToFileURL } from "node:url";
 const dir = resolve(process.argv[2] ?? "web/build/package");
 const here = new URL("../examples/designs/", import.meta.url);
 const { createEngine } = await import(pathToFileURL(`${dir}/engine.js`).href);
+const { tagged } = await import(pathToFileURL(`${dir}/args.js`).href);
+const { reference, rgb, same } = await import("./reference.mjs");
 const design = (name) => readFileSync(new URL(name, here), "utf8");
 let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) failed++; };
@@ -39,60 +42,113 @@ for (const name of ["index.js", "element.js", "element-define.js", "engine.js", 
     check(typeof LumilangScreen === "function" && defineLumilangScreen() === LumilangScreen && /^\d+\.\d+\.\d+/.test(version), `defineLumilangScreen() is a no-op where there are no custom elements; version ${version}`);
 }
 
+
+// what a text field and a number say reaches the listener whole: the line is parsed with every key it carries
+{
+    const [field] = tagged('@@FEV {"verb":"wifi.ssid","from":"ssid","text":"h\\u00e9llo"}\n@@FEV {"verb":"code","from":"pin","length":4}\nnoise\n', "FEV");
+    check(field?.text === "h\u00e9llo" && field.from === "ssid", `a text field's event carries its text: ${JSON.stringify(field)}`);
+}
+
 const engine = createEngine({ wasm: pathToFileURL(`${dir}/render.wasm`) });
+const DESIGNS = [design("counter.lumi.json"), design("thermostat.lumi.json")];
+const SIZE = "240x160";
+const states = [{ name: "screen 0", count: 0 }, { temp: 21 }, { name: "screen 2", count: 2 }, { temp: 19 }];
 const screens = [];
 for (let i = 0; i < 4; i++) {
     const sink = sheet(), screen = engine.open({ paint: sink.paint });
     const actions = [];
     screen.on("action", (e) => actions.push(e));
-    screens.push({ sink, screen, actions });
+    screens.push({ sink, screen, actions, text: DESIGNS[i % 2], state: states[i] });
 }
+const rgbOf = ({ sink }) => rgb(sink.image.data);
+/** Waits until screen i's picture is the one-shot render of its design and values; false at the timeout. */
+async function equalsReference(i, ms = 4000) {
+    const item = screens[i], want = await reference(dir, item.text, item.state, SIZE);
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) { if (item.sink.image && same(rgbOf(item), want)) return true; await new Promise((r) => setTimeout(r, 10)); }
+    return false;
+}
+const allEqual = async (what, which = [0, 1, 2, 3]) => { const results = await Promise.all(which.map((i) => equalsReference(i))); check(results.every(Boolean), `${what}: ${which.map((i, j) => `screen ${i} ${results[j] ? "=" : "differs from"} its own reference`).join(", ")}`); };
 const t0 = performance.now();
-const shown = await Promise.all(screens.map(({ screen }, i) => screen.show({ document: design("counter.lumi.json"), state: { name: `screen ${i}`, count: i }, size: "240x160" })));
-check(shown.every(({ ms }) => ms > 0), `four screens drew a first picture (${Math.round(performance.now() - t0)} ms for all)`);
+const shown = await Promise.all(screens.map(({ screen, text, state }) => screen.show({ document: text, state, size: SIZE })));
+check(shown.every(({ ms }) => ms > 0), `four screens of two designs drew a first picture (${Math.round(performance.now() - t0)} ms for all)`);
 let info = engine.info();
 check(info.hosts.length === 1 && info.hosts[0].screens === 4, `one instance holds four screens: ${JSON.stringify(info.hosts)}`);
-const hashes = new Set(screens.map(({ sink }) => hash(sink.image)));
-check(hashes.size === 4, "four different states draw four different pictures");
+await allEqual("first pictures");
 
-// a state change is drawn on that screen only
-const before = screens.map(({ sink }) => hash(sink.image));
-screens[1].screen.patch({ count: 99 });
-await until("patch drawn", () => hash(screens[1].sink.image) !== before[1]);
-check(screens.filter((_, i) => i !== 1).every(({ sink }, i) => hash(sink.image) === before[i >= 1 ? i + 1 : i]), "a patch redraws its own screen and no other");
+// patches on different screens, in turn and together: each lands on its own tree
+screens[1].state = { temp: 25 }; screens[1].screen.patch(screens[1].state);
+screens[0].state = { name: "screen 0", count: 5 }; screens[0].screen.patch({ count: 5 });
+screens[3].state = { temp: 12 }; screens[3].screen.patch(screens[3].state);
+screens[2].state = { name: "screen 2", count: 6 }; screens[2].screen.patch({ count: 6 });
+await allEqual("after four patches, one on each screen");
+screens[0].screen.patch({ count: 7 }); screens[0].state = { name: "screen 0", count: 7 };
+await allEqual("after a second patch on screen 0 alone");
 
-// a tap gives its event: the button is in the lower part
+// a tap gives its event on its own screen, then the screen is as before
 const target = screens[2];
-const settled = target.sink.frames;
 for (const phase of ["down", "up"]) { target.screen.touch(120, 130, phase); await new Promise((r) => setTimeout(r, 160)); }
 await until("tap event", () => target.actions.length > 0);
-check(target.actions[0].verb === "counter.more", `a tap gives its event: ${JSON.stringify(target.actions[0])}`);
+check(target.actions[0].verb === "counter.more", `a tap on the counter gives its event: ${JSON.stringify(target.actions[0])}`);
 check(screens.filter((_, i) => i !== 2).every(({ actions }) => actions.length === 0), "no other screen heard it");
+const warmer = screens[1];
+for (const phase of ["down", "up"]) { warmer.screen.touch(190, 130, phase); await new Promise((r) => setTimeout(r, 160)); }
+await until("thermostat event", () => warmer.actions.length > 0);
+check(warmer.actions[0].verb === "setpoint.up" && screens[2].actions.length === 1 && screens[0].actions.length === 0 && screens[3].actions.length === 0, `a tap on the thermostat gives its own event: ${JSON.stringify(warmer.actions[0])}`);
+await allEqual("after the taps");
 
 // removing one leaves the others
-const kept = [0, 1, 3].map((i) => hash(screens[i].sink.image));
 screens[0].screen.close();
 await new Promise((r) => setTimeout(r, 200));
-check([1, 3].every((i, j) => hash(screens[i].sink.image) === kept[j + 1]) && engine.info().hosts[0].screens === 3, "removing one leaves the others");
+check(engine.info().hosts[0].screens === 3, "removing one leaves three in the instance");
+await allEqual("after removing screen 0", [1, 2, 3]);
 const again = engine.open({ paint: sheet().paint });
-await again.show({ document: design("counter.lumi.json"), state: { name: "again", count: 7 }, size: "240x160" });
+await again.show({ document: DESIGNS[0], state: { name: "again", count: 7 }, size: SIZE });
 check(engine.info().hosts.length === 1 && engine.info().hosts[0].screens === 4, "a new screen takes the freed place in the same instance");
 
-// a broken document: the others stay
+// a design the renderer refuses: the others stay as they are
 const bad = engine.open({ paint: sheet().paint });
 const errors = [];
 bad.on("error", (e) => errors.push(e));
 let rejected = null;
-await bad.show({ document: design("broken.lumi.json"), size: "240x160" }).catch((e) => { rejected = e; });
-check(rejected && errors.length === 1 && ["design", "crash"].includes(errors[0].code), `a broken design is refused: ${JSON.stringify(errors[0])}`);
-await new Promise((r) => setTimeout(r, 600));
-check([1, 2, 3].every((i) => screens[i].screen.status === "ready" && screens[i].sink.image), "the others are still drawn after it");
-const later = hash(screens[3].sink.image);
-screens[3].screen.patch({ count: 5 });
-await until("still alive", () => hash(screens[3].sink.image) !== later);
-check(true, "and still answer a patch");
+const framesBefore = screens.map(({ sink }) => sink.frames);
+await bad.show({ document: design("broken.lumi.json"), size: SIZE }).catch((e) => { rejected = e; });
+check(rejected && errors.length === 1 && errors[0].code === "design", `a refused design is rejected with code design: ${JSON.stringify(errors[0])}`);
+await new Promise((r) => setTimeout(r, 300));
+await allEqual("after the refused design", [1, 2, 3]);
+check(screens[1].sink.frames - framesBefore[1] < 4, "and the others were not redrawn from the start");
+
+// a design that traps the module (a screen of 20000x20000 panel pixels runs it out of memory): in a shared instance every other screen starts again
+// from its own design and values, and the one that trapped is told so
+const frames = screens.map(({ sink }) => sink.frames);
+const TRAPPER = DESIGNS[0].replace('"id": "counter"', '"id": "trapper"');   // its own text: the engine remembers a design that ended an instance by its text
+const trap = engine.open({ paint: sheet().paint });
+const trapped = [];
+trap.on("error", (e) => trapped.push(e));
+let crashed = null;
+await trap.show({ document: TRAPPER, state: states[0], size: "20000x20000" }).catch((e) => { crashed = e; });
+check(crashed?.code === "crash" && trapped[0]?.code === "crash", `a design that traps the module is rejected with code crash: ${crashed?.message}`);
+await until("restart", () => [1, 2, 3].every((i) => screens[i].sink.frames > frames[i]));
+await allEqual("after the trap, the other screens started again and are drawn", [1, 2, 3]);
 info = engine.info();
-console.log("hosts after the broken design:", JSON.stringify(info));
+check(info.ended === 1 && info.hosts.some((h) => !h.own && h.screens >= 3), `the engine counts one ended instance and the others share a new one: ${JSON.stringify(info)}`);
+// the same design again goes to an instance of its own: the shared one is not touched
+const frames2 = screens.map(({ sink }) => sink.frames);
+const again2 = engine.open({ paint: sheet().paint });
+let crashed2 = null;
+await again2.show({ document: TRAPPER, state: states[0], size: "20000x20000" }).catch((e) => { crashed2 = e; });
+await new Promise((r) => setTimeout(r, 300));
+check(crashed2?.code === "crash" && [1, 2, 3].every((i) => screens[i].sink.frames === frames2[i]), "the same design again traps in an instance of its own and the shared one is not redrawn");
+await allEqual("and the others are still right", [1, 2, 3]);
+check(engine.info().ended === 1, "a design that traps alone does not count as another ended shared instance");
+
+// a bad call leaves the screen as it was
+const keep = screens[1];
+let threw = [];
+for (const call of [{ document: DESIGNS[1], size: "not WxH" }, { document: DESIGNS[1], state: "{not json", size: SIZE }]) await keep.screen.show(call).catch((e) => threw.push(e.code));
+check(threw.join() === "design,design" && keep.screen.status === "ready", `a state that is not JSON and a size that is not WxH are rejected before anything changes: ${threw}`);
+screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
+await allEqual("and it still takes its own patches", [1]);
 
 engine.close();
 console.log(failed ? `${failed} FAILED` : "all passed");
