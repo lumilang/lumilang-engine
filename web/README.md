@@ -16,8 +16,8 @@ The package stays `"private": true` until its owner publishes it; nothing here p
 |---|---|
 | `driver/` | `host_render.c`, the program the modules are built from, with the live-frame protocol `js/contexts.js` speaks; the 2x faces (`hidpi/`); `web_stubs.c`, what the web build has no runtime behind |
 | `view/` | the little of the panel's view layer the driver draws through (documents read piece by piece, a view onto the glass, the theme a server sets) and `plug_doc_types.h`, its document types |
-| `js/` | what the package ships beside the modules: `wasi.js` (the WASI calls the modules import), `contexts.js` (many documents in one instance), `args.js` (a frame's command line), `engine.js` (`createEngine`: the pool of instances, the screens in them and their frame loop), `element.js` (`<lumilang-screen>`), `element-define.js` and `index.js` (the entries), the `.d.ts` files and `README.md`, the package's own README (WEB-141) |
-| `examples/` | plain HTML, Vite with TypeScript and React with Vite, and the designs they draw; not in the package, installed from its `.tgz` by the test |
+| `js/` | what the package ships beside the modules: `wasi.js` (the WASI calls the modules import), `contexts.js` (many documents in one instance), `args.js` (a frame's command line), `engine.js` (`createEngine`: the pool of instances, the screens in them and their frame loop), `element.js` (`<lumilang-screen>`), `element-define.js`, `index.js` and `react.js` (the entries; only the last imports React, an optional peer), the `.d.ts` files and `README.md`, the package's own README (WEB-141) |
+| `examples/` | plain HTML, Vite with TypeScript, React with Vite and React rendered on a server, and the designs they draw; not in the package, installed from its `.tgz` by the test |
 | `deps/` | the pinned wasi-sdk |
 | `test/` | the node runner and the tests; `test/test_engine.mjs` (the interface in plain node), `test/browser/test_examples.mjs` (the examples in headless Chromium) and `test/browser/measure.mjs` (the figures the package README states) |
 

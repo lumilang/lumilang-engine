@@ -1,28 +1,29 @@
 #!/usr/bin/env -S node --no-warnings
 // The examples, built from the packed file and run in a real headless browser. @req WEB-141
 //
-//   node web/test/browser/test_examples.mjs PACKAGE_DIR [--work DIR] [--only plain,vite-ts,react-vite]
+//   node web/test/browser/test_examples.mjs PACKAGE_DIR [--work DIR] [--only plain,vite-ts,react-vite,react-ssr]
 //
 // For each example: `npm pack` the built package once, install that .tgz into a copy of the example, build it, serve its output and
 // drive it in Chromium (playwright, installed into DIR/tools; the browser itself by `npx playwright install chromium`).
-// Every example has the same page: eight <lumilang-screen> of the counter design, three buttons (#bump, #remove, #add-broken) and a log.
+// Every example but react-ssr has the same page: eight <lumilang-screen> of the counter design, three buttons (#bump, #remove, #add-broken) and a log.
 // What is checked, per example: a screen appears; its pixels are those a one-shot native render of the same design draws; one WebAssembly
 // instance serves the eight; a tap gives its event on that screen only; a state change is drawn on the screen it is for; removing one leaves the
-// other seven drawn and a new one takes its place; a broken design leaves the others drawn and still answering.
+// other seven drawn and a new one takes its place; a broken design leaves the others drawn and still answering. react-ssr is one screen, rendered in
+// Node and hydrated: its values are drawn and its tap is heard.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "./serve.mjs";
-import { reference } from "../reference.mjs";
+import { reference, rgb } from "../reference.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXAMPLES = resolve(HERE, "../../examples");
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args.splice(at, 2)[1]; };
 const work = resolve(flag("--work", join(process.env.TMPDIR ?? "/tmp", "lumilang-examples")));
-const only = (flag("--only", "plain,vite-ts,react-vite")).split(",");
+const only = (flag("--only", "plain,vite-ts,react-vite,react-ssr")).split(",");
 const packageDir = resolve(args[0] ?? "web/build/package");
 
 const sh = (command, argv, cwd) => execFileSync(command, argv, { cwd, stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
@@ -155,6 +156,37 @@ async function scenario(browser, url, name, reference) {
     await page.close();
 }
 
+/** React markup rendered in Node and hydrated: the values are drawn, the tap is heard, and React reports no mismatch. */
+async function hydrated(browser, url, name, dir) {
+    const markup = readFileSync(join(dir, "dist", "index.html"), "utf8");
+    check(/<lumilang-screen[^>]*src="\.\/counter\.lumi\.json"/.test(markup), `${name}: the server's markup holds the element`);
+    const page = await browser.newPage();
+    const problems = [];
+    page.on("pageerror", (error) => problems.push(String(error)));
+    page.on("console", (message) => { if (["error", "warning"].includes(message.type()) && !/willReadFrequently/.test(message.text())) problems.push(message.text()); });
+    await page.goto(url);
+    const drawn = async (count) => {
+        const want = Buffer.from(await native(packageDir, JSON.stringify({ name: "from the server", count }), "240x160", 2));
+        for (let i = 0; i < 80; i++) {
+            const { status, base64 } = await page.evaluate((read) => { const el = document.querySelector("lumilang-screen"), canvas = el.shadowRoot?.querySelector("canvas");
+                if (!canvas?.width) return {};
+                const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+                let bytes = ""; for (let i = 0; i < data.length; i += 4096) bytes += String.fromCharCode(...data.subarray(i, i + 4096));
+                return { status: el.status, base64: btoa(bytes) }; });
+            if (status === "ready" && Buffer.compare(Buffer.from(rgb(Buffer.from(base64, "base64"))), want) === 0) return true;
+            await page.waitForTimeout(50);
+        }
+        return false;
+    };
+    check(await drawn(3), `${name}: after hydration the screen shows its values, the picture a native render of them draws`);
+    const box = await page.locator("lumilang-screen").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.85);
+    await page.mouse.down(); await page.waitForTimeout(140); await page.mouse.up();
+    check(await drawn(4) && await page.locator("#log").textContent() === "counter.more", `${name}: a tap is heard by React, and the value it changes is drawn`);
+    check(problems.length === 0, `${name}: no error or warning${problems.length ? ": " + problems.slice(0, 3).join(" | ") : ""}`);
+    await page.close();
+}
+
 async function main() {
     const { chromium } = await tools(join(work, "tools"));
     const tgz = pack(packageDir, join(work, "pack"));
@@ -174,7 +206,7 @@ async function main() {
             root = join(dir, "dist");
         } else for (const file of readdirSync(join(EXAMPLES, "designs"))) cpSync(join(EXAMPLES, "designs", file), join(dir, file));   // a page with no build: beside it
         const server = await serve(root);
-        try { await scenario(browser, server.url, name, reference); } catch (error) { check(false, `${name}: ${error.message.split("\n")[0]}`); }
+        try { await (name === "react-ssr" ? hydrated(browser, server.url, name, dir) : scenario(browser, server.url, name, reference)); } catch (error) { check(false, `${name}: ${error.message.split("\n")[0]}`); }
         await server.close();
     }
     await browser.close();

@@ -84,6 +84,8 @@ screens[2].state = { name: "screen 2", count: 6 }; screens[2].screen.patch({ cou
 await allEqual("after four patches, one on each screen");
 screens[0].screen.patch({ count: 7 }); screens[0].state = { name: "screen 0", count: 7 };
 await allEqual("after a second patch on screen 0 alone");
+screens[0].state = { name: "renamed", count: 8 }; screens[0].screen.patch(screens[0].state);
+await allEqual("after a patch that changes two places of screen 0 in one frame");
 
 // a tap gives its event on its own screen, then the screen is as before
 const target = screens[2];
@@ -106,17 +108,67 @@ const again = engine.open({ paint: sheet().paint });
 await again.show({ document: DESIGNS[0], state: { name: "again", count: 7 }, size: SIZE });
 check(engine.info().hosts.length === 1 && engine.info().hosts[0].screens === 4, "a new screen takes the freed place in the same instance");
 
+// contexts are given back: opening and closing screens does not grow the instance
+{
+    const churn = async (n) => { for (let i = 0; i < n; i++) { const one = engine.open({ paint: sheet().paint }); await one.show({ document: DESIGNS[1], state: { temp: i }, size: SIZE }); one.close(); } };
+    await churn(5);
+    const before = engine.info().hosts[0].memory;
+    await churn(60);
+    check(engine.info().hosts[0].memory === before, `sixty screens opened and closed in turn take no memory of their own: ${before} B before, ${engine.info().hosts[0].memory} B after`);
+}
+
+// what a screen holds that no value of the page does: a place written by a tap (`set`), which a restart would lose
+const local = { sink: sheet(), text: JSON.stringify({ lumilang: 1, id: "local", root: { type: "col", width: "fill", height: "fill", children: [
+    { type: "label", id: "at", text: "page {page}", width: "fill" }, { type: "button", id: "next", width: "fill", height: "fill", text: "next", on: { tap: { set: { page: "{page + 1}" } } } }] } }) };
+local.screen = engine.open({ paint: local.sink.paint });
+await local.screen.show({ document: local.text, state: { page: 2 }, size: SIZE });
+const settle = () => new Promise((r) => setTimeout(r, 900));
+await settle();
+const fresh = hash(local.sink.image);
+for (const phase of ["down", "up"]) { local.screen.touch(120, 100, phase); await new Promise((r) => setTimeout(r, 160)); }
+await settle();
+const turned = hash(local.sink.image);
+check(turned !== fresh, "a tap that writes a value on the screen itself is drawn");
+
 // a design the renderer refuses: the others stay as they are
 const bad = engine.open({ paint: sheet().paint });
 const errors = [];
 bad.on("error", (e) => errors.push(e));
 let rejected = null;
 const framesBefore = screens.map(({ sink }) => sink.frames);
+const instancesBefore = JSON.stringify(engine.info().hosts.map(({ own, screens }) => [own, screens]));
+let restarts = 0;
+for (const { screen } of screens.slice(1)) screen.on("ready", () => restarts++);
 await bad.show({ document: design("broken.json"), size: SIZE }).catch((e) => { rejected = e; });
 check(rejected && errors.length === 1 && errors[0].code === "design", `a refused design is rejected with code design: ${JSON.stringify(errors[0])}`);
 await new Promise((r) => setTimeout(r, 300));
 await allEqual("after the refused design", [1, 2, 3]);
-check(screens[1].sink.frames - framesBefore[1] < 4, "and the others were not redrawn from the start");
+for (let i = 0; i < 100; i++) await bad.show({ document: `{"lumilang": 1, "root": {"type": ${i}`, size: SIZE }).catch(() => {});
+await settle();
+check([1, 2, 3].every((i) => screens[i].sink.frames === framesBefore[i]) && restarts === 0 && hash(local.sink.image) === turned,
+    "after a hundred more refused designs no other screen was drawn again, and the value a tap wrote is still there");
+bad.close();
+check(JSON.stringify(engine.info().hosts.map(({ own, screens }) => [own, screens])) === instancesBefore && engine.info().ended === 0,
+    `a refused design ends no instance and makes none: ${JSON.stringify(engine.info())}`);
+{
+    const refusedThenGood = engine.open({ paint: sheet().paint });
+    await refusedThenGood.show({ document: "{", size: SIZE }).catch(() => {});
+    const sink = sheet(), item = { sink, text: DESIGNS[0], state: { name: "after a refusal", count: 1 }, screen: engine.open({ paint: sink.paint }) };
+    await refusedThenGood.show({ document: DESIGNS[1], state: { temp: 1 }, size: SIZE });
+    refusedThenGood.close();
+    await item.screen.show({ document: item.text, state: item.state, size: SIZE });
+    screens.push(item);
+    await allEqual("a design shown in a place a refused one was in", [4]);
+    item.screen.close();
+}
+// a show() that another one overtakes is answered, not left waiting
+{
+    const quick = engine.open({ paint: sheet().paint });
+    const [first, second] = await Promise.allSettled([quick.show({ document: DESIGNS[0], size: SIZE }), quick.show({ document: DESIGNS[1], state: { temp: 1 }, size: SIZE })]);
+    check(first.reason?.code === "replaced" && second.value?.ms > 0, `a show() overtaken by another is rejected with code replaced: ${first.reason?.code}`);
+    quick.close();
+}
+local.screen.close();
 
 // a design that traps the module (a screen of 20000x20000 panel pixels runs it out of memory): in a shared instance every other screen starts again
 // from its own design and values, and the one that trapped is told so

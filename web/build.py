@@ -191,6 +191,26 @@ def ctx_table(mapfile, shared_objs):
     return blocks
 
 
+# Third-party material a link can bring in: the objects of a map that show it, and the word its NOTICE row starts with. The licences are
+# read off here because the package distributes the compiled code; LVGL's own libs/ carry other licences each, so any of them is refused.
+LVGL_OWN = {"lv_bin_decoder"}   # of src/libs, LVGL's own
+MATERIAL = ((r"/lvgl[^/]*/\d+_", "LVGL"), (r"/app[^/]*/lwjson\w*\.o", "lwJSON"), (r"/lvgl[^/]*/\d+_lv_tlsf\.o", "TLSF"), (r"/lvgl[^/]*/\d+_lv_font_montserrat", "Montserrat"),
+            (r"/app[^/]*/icons_compiled\.o:\(\.rodata\.mdi", "Material Design Icons"), (r"/libc\.a\(", "wasi-libc"), (r"/libc\.a\(", "cloudlibc"))
+KNOWN_ARCHIVES = {"libc.a", "libm.a", "libclang_rt.builtins.a"}
+
+
+def refuse_unnamed_material(mapfile, notice=None):
+    """A module that links third-party code or faces without a row of NOTICE that names the package's modules is not built. @req WEB-141"""
+    linked = mapfile.read_text()
+    rows = [line for line in (notice or (ROOT / "NOTICE").read_text()).splitlines() if line.startswith("| ") and "web/build/package/render*.wasm" in line]
+    missing = [word for pattern, word in MATERIAL if re.search(pattern, linked) and not any(row.startswith(f"| {word}") for row in rows)]
+    libs = {source.stem for source, _, _ in harness.lvgl_units(LVGL) if "/src/libs/" in str(source)}
+    missing += sorted({name for name in re.findall(r"/lvgl[^/]*/\d+_(\w+)\.o:", linked) if name in libs - LVGL_OWN})
+    missing += sorted(set(re.findall(r"/(lib[\w.]+\.a)[(:]", linked)) - KNOWN_ARCHIVES)
+    if missing:
+        raise Refused(f"{mapfile.name}: NOTICE names no web/build/package/render*.wasm row for {', '.join(missing)}")
+
+
 # The three modules: (file in the package, density 2?, frame list?).
 MODULES = (("render.wasm", True, False), ("render-1x.wasm", False, False), ("render-list.wasm", True, True))
 
@@ -224,6 +244,7 @@ def build_module(build, name, density, frame_list):
     if linked.returncode != 0:
         raise Refused(f"{name}: wasm link failed\n{linked.stderr.strip()}")
     refuse_build_directories(out, build)
+    refuse_unnamed_material(mapfile)
     return out, ctx_table(mapfile, CTX_SHARED_OBJS | {t.stem for t in harness.theme_sources()})
 
 
@@ -275,17 +296,18 @@ def package_json(listed):
     """package.json as the build writes it: private until the owner publishes, the version from web/VERSION. @req WEB-140 @req WEB-141"""
     exports = {".": {"types": "./index.d.ts", "default": "./index.js"},
                "./element": {"types": "./element.d.ts", "default": "./element-define.js"},
-               "./react": {"types": "./react.d.ts"},   # types only: the package imports nothing from React
+               "./react": {"types": "./react.d.ts", "default": "./react.js"},   # the only file that imports React, an optional peer
                "./wasi.js": "./wasi.js", "./contexts.js": "./contexts.js", "./render.wasm": "./render.wasm", "./render-1x.wasm": "./render-1x.wasm",
                "./package.json": "./package.json"}
     if listed:
         exports.update({"./render-list.wasm": "./render-list.wasm", "./chip": "./frame_list_painter.js"})
     return {"name": "lumilang-engine", "version": VERSION, "private": True, "type": "module", "license": "AGPL-3.0-only",
             "description": "The LumiLang renderer as WebAssembly with its browser host: one engine, many screens, as an element and a small JavaScript interface.",
-            "sideEffects": ["./element-define.js"], "types": "./index.d.ts", "exports": exports, "files": ["*"]}
+            "sideEffects": ["./element-define.js"], "types": "./index.d.ts", "exports": exports, "files": ["*"],
+            "peerDependencies": {"react": ">=18"}, "peerDependenciesMeta": {"react": {"optional": True}}}
 
 
-JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "element.js", "element-define.js", "index.js",
+JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "element.js", "element-define.js", "index.js", "react.js",
             "index.d.ts", "element.d.ts", "react.d.ts")
 JS = tuple((name, HERE / "js" / name) for name in JS_NAMES)
 CHIP = (("frame_list_painter.js", ROOT / "lumilang" / "frame_list" / "webgl" / "frame_list_painter.js"),

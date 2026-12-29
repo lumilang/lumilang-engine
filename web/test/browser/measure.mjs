@@ -61,7 +61,7 @@ for (let run = 0; run < runs; run++) {
             rows[`${engine}8Mem`].push(info.hosts.reduce((sum, h) => sum + h.memory, 0));
             rows[`${engine}8Inst`].push(info.hosts.length);
             rows[`${engine}8Heap`].push((await heap(cdp)) - before);
-            if (engine === "shared") {   // a refused design among the eight: the others start again in a new engine
+            if (engine === "shared") {   // a refused design among the eight: told so, the others untouched
                 rows.refusal.push(await page.evaluate(() => window.addBroken()));
                 rows.afterBroken.push((await page.evaluate(() => window.info())).hosts.length);
             }
@@ -88,6 +88,6 @@ console.log(`the renderer's own time for a first frame (lumilang-ready ms): the 
 console.log(`eight screens added at once, one shared engine, all drawn: ${show(stats(rows.shared8))}; wasm memory ${mb(stats(rows.shared8Mem))} in ${stats(rows.shared8Inst).median} instance`);
 console.log(`eight screens added at once, each with its own engine, all drawn: ${show(stats(rows.own8))}; wasm memory ${mb(stats(rows.own8Mem))} in ${stats(rows.own8Inst).median} instances`);
 console.log(`JavaScript heap added by the eight (CDP JSHeapUsedSize after minus before): shared ${mb(stats(rows.shared8Heap))}, own ${mb(stats(rows.own8Heap))}`);
-console.log(`a refused design added among the eight shared: until the other eight are drawn again ${show(stats(rows.refusal))}; instances afterwards ${stats(rows.afterBroken).median}`);
+console.log(`a refused design added among the eight shared: until it is told so ${show(stats(rows.refusal), "ms", 1)}; instances afterwards ${stats(rows.afterBroken).median}`);
 const scripts = ["index.js", "element.js", "element-define.js", "engine.js", "args.js", "contexts.js", "wasi.js"];
 console.log(`wire size of the files of a page that uses the element, each compressed by itself [host, node zlib]: render.wasm ${sizes(["render.wasm"])}; the seven scripts ${sizes(scripts)}; render-1x.wasm (only with density 1) ${sizes(["render-1x.wasm"])}`);

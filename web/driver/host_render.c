@@ -1413,6 +1413,8 @@ static esp_err_t open_doc(const render_opts_t *o, const char *state, lumilang_re
     return render_file(o->doc_path, state, rep);
 }
 
+static bool s_refused;   /* a resident frame's document was refused cold: render_geometry() answers 3 and draws nothing */
+
 /* The first render of this geometry: either a document directly
  * (`--doc`), or the plugin/set path (`hp_boot()`/`hp_open()`/ticks/
  * emits). Returns the node count a `--doc` render put up (for
@@ -1432,7 +1434,9 @@ static int open_screen(render_opts_t *o)
         }
         if (err != ESP_OK) {
             fprintf(stderr, "lumilang_load: %s\n", esp_err_to_name(err));
-            exit(3);
+            if (!s_resident) exit(3);
+            s_refused = true;   /* the same code 3, by return: an exit would end the instance under every other document in it. WEB-141 */
+            return -1;
         }
         char id[sizeof s_doc_name * 6];
         lumilang_json_escape(id, sizeof id, s_doc_name);
@@ -2142,7 +2146,9 @@ static int render_geometry(render_opts_t *o, const char *tok, int *done)
     int before = lumilang_builds_debug();
     if (o->theme) apply_theme(o->theme, "before");
     int first_nodes = 0;
+    s_refused = false;
     if (!open_with_globals(o, &first_nodes)) return 2;
+    if (s_refused) return 3;
     printf("@@FRAME {\"rebuilt\":%s}\n",
            lumilang_builds_debug() == before ? "false" : "true");
     if (o->doc_path && o->bracket_ms >= 0 && o->again_state) {

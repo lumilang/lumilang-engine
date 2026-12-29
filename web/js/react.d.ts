@@ -1,7 +1,33 @@
-/** Types only: <lumilang-screen> in JSX for React 19 and 18.3. The package imports nothing from React.
- * In React 19 `state` and `document` reach the element as properties and `onlumilang-action` is a listener; React 18 sets attributes only. */
-import type { CSSProperties, ReactNode, Ref } from "react";
-import type { Action, DesignSource, LumilangScreen, ScreenError, Values } from "./index.js";
+/** <LumilangScreen> for React 18 and 19, and the types of the bare <lumilang-screen> tag in JSX. Importing this file registers the element.
+ * Use the component: the bare tag gets its `state`, `document` and listeners from React 19 only, and not on markup a server rendered. */
+import type { CSSProperties, ForwardRefExoticComponent, ReactNode, Ref, RefAttributes } from "react";
+import type { Action, DesignSource, LumilangScreen as LumilangScreenElement, ScreenError, Values } from "./index.js";
+
+export interface LumilangScreenComponentProps {
+    src?: string;
+    /** The design as text, an object or bytes; wins over `src`. */
+    document?: DesignSource | null;
+    /** The values the design reads; a new object replaces them. */
+    state?: Values | string | null;
+    theme?: string;
+    width?: number | string;
+    height?: number | string;
+    dpi?: number | string;
+    shape?: "rect" | "round";
+    engine?: "shared" | "own";
+    loading?: "eager" | "visible" | "idle";
+    onReady?: (event: CustomEvent<{ ms: number }>) => void;
+    onAction?: (event: CustomEvent<Action>) => void;
+    onFrame?: (event: CustomEvent<{ ms: number; first: boolean }>) => void;
+    onError?: (event: CustomEvent<ScreenError>) => void;
+    className?: string;
+    style?: CSSProperties;
+    slot?: string;
+    id?: string;
+    children?: ReactNode;
+    [data: `data-${string}` | `aria-${string}`]: unknown;
+}
+export const LumilangScreen: ForwardRefExoticComponent<LumilangScreenComponentProps & RefAttributes<LumilangScreenElement>>;
 
 export interface LumilangScreenProps {
     src?: string;
@@ -18,7 +44,7 @@ export interface LumilangScreenProps {
     "onlumilang-action"?: (event: CustomEvent<Action>) => void;
     "onlumilang-frame"?: (event: CustomEvent<{ ms: number; first: boolean }>) => void;
     "onlumilang-error"?: (event: CustomEvent<ScreenError>) => void;
-    ref?: Ref<LumilangScreen>;
+    ref?: Ref<LumilangScreenElement>;
     className?: string;
     style?: CSSProperties;
     slot?: string;

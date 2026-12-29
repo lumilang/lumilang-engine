@@ -39,7 +39,8 @@ export interface ShowOptions {
 }
 
 export interface ScreenError { code: "load" | "design" | "engine" | "crash" | "unsupported"; message: string }
-export interface Action { verb: string; from?: string; value?: unknown }
+/** `value`: a number; `text`: what was typed in a text field; `length`: how long a secret field's text is. */
+export interface Action { verb: string; from?: string; value?: unknown; text?: string; length?: number }
 export interface ScreenEvents {
     ready: { ms: number };
     action: Action;
@@ -61,7 +62,8 @@ export class Screen {
     readonly status: ScreenStatus | "closed";
     /** A picture has reached the canvas: a refused design then leaves it. */
     readonly pictured: boolean;
-    /** Draws a design. Resolves with {ms} at its first picture; rejects with the error `error` also reports. */
+    /** Draws a design. Resolves with {ms} at its first picture; rejects with the error `error` also reports, or with code
+     * `replaced` (another show came first) or `closed`, which are no `error` event. */
     show(options: ShowOptions): Promise<{ ms: number }>;
     /** New values, merged into the screen's own (`replace`: the only ones). */
     patch(values: Values, options?: { replace?: boolean }): void;

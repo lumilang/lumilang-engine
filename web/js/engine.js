@@ -208,8 +208,7 @@ export class Engine {
         this.#owned.delete(host);
         this.#faulty.add(fingerprint(screen.text));
         if (this.#faulty.size > FAULTY_MOST) this.#faulty.delete(this.#faulty.values().next().value);   // the oldest goes: an editor that types designs keeps no history
-        // web's engine.js counts every ended engine; here a design the renderer refuses (it exits) does not count: someone typing a design refuses many, and
-        // only a crash is a reason for the page's screens to stop sharing.
+        // Only a crash counts: a refused design leaves the instance as it was (#refused), and an exit is not a reason for the page's screens to stop sharing.
         if (host.contexts && crashed && ++this.#ended >= ENDED_MOST && this.#sharing) {
             this.#sharing = false;
             console.warn("LumiLang: three shared engines ended; the page's screens now have one engine each");
@@ -277,7 +276,8 @@ export class Screen {
     }
 
     /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96),
-     * clock (feed g.time.*), engine ("shared"|"own"). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted. */
+     * clock (feed g.time.*), engine ("shared"|"own"). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
+     * and with code `replaced` or `closed`, which are no `error` event, when another show() or close() comes first. */
     show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared" } = {}) {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));
         if (document == null) return Promise.reject(Object.assign(new Error("show needs a document"), { code: "design" }));
@@ -316,8 +316,10 @@ export class Screen {
         this.last = performance.now();
         this.minute = null;
         this.missed = false;
+        const replaced = this.#settle;
         this.first = new Promise((resolve, reject) => { this.#settle = { resolve, reject }; });
         this.first.catch(() => {});   // the caller may not wait for it; `error` is the other way to hear
+        replaced?.reject(Object.assign(new Error("another design was shown before this one was drawn"), { code: "replaced" }));
         const shown = this.first, turn = ++this.#turn;
         this.#acquire(turn);
         return shown;
@@ -488,11 +490,11 @@ export class Screen {
         return lifting ? Math.min(wait, Math.max(0, this.pressedAt + PRESS_SHOWN_MS - performance.now())) : this.queue.length ? 0 : wait;
     }
 
-    /** The module refused this document without ending: the picture on the canvas stays. */
+    /** The module refused this document and goes on: the picture on the canvas stays, and so does every other screen. */
     #refused(out) {
         const line = tagged(out.stdout, "LUMILANG").find((one) => one.ok === false)?.err;
         this.drawn = false;   // the next frame is a cold one
-        this.#fail("design", line || out.stderr.split("\n").filter(Boolean).slice(0, 3).join(" ") || `the renderer stopped (code ${out.code})`);
+        this.#fail("design", out.stderr.split("\n").filter(Boolean).slice(0, 3).join(" ") || line || `the renderer stopped (code ${out.code})`);
         return null;
     }
 

@@ -33,8 +33,6 @@
     const t0 = performance.now();
     screens.append(el);
     await el.ready.catch(() => {});
-    // the others, which started again, are drawn when every one is ready
-    await new Promise((resolve) => { const check = () => [...screens.children].every((e) => e === el || e.status === "ready") && performance.now() - t0 > 30 ? resolve() : setTimeout(check, 2); check(); });
     return performance.now() - t0;
   };
   window.info = async () => (await import("lumilang-engine")).pageEngine().info();

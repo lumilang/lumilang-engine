@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LumilangScreen } from "lumilang-engine/react";   // registers <lumilang-screen> too
 
 type Card = { key: number; src: string; name: string; count: number };
 
@@ -21,15 +22,15 @@ export function App() {
       </p>
       <div id="screens">
         {cards.map((c) => (
-          <lumilang-screen
+          <LumilangScreen
             key={c.key}
             src={c.src}
             width={240}
             height={160}
             state={{ name: c.name, count: c.count, temp: 20 + c.count }}
             data-name={c.name}
-            onlumilang-action={(event) => say(`${c.name} action ${event.detail.verb}`)}
-            onlumilang-error={(event) => say(`${c.name} error ${event.detail.code}`)}
+            onAction={(event) => say(`${c.name} action ${event.detail.verb}`)}
+            onError={(event) => say(`${c.name} error ${event.detail.code}`)}
           />
         ))}
       </div>

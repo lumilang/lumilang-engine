@@ -45,28 +45,22 @@ screen.patch({ temp: 22 });  screen.touch(100, 60, "down");  screen.on("action",
 ```
 
 Examples, in the engine repository under `web/examples` (not in the package), built and run in a real browser by CI, each from the packed file: `plain`, `vite-ts` (Vite and TypeScript),
-`react-vite` (React 19 and Vite: several live screens, one shared engine, switching designs). No wrapper packages: React 19 sets
-the element's properties (`state={{...}}`) and listens to its events (`onlumilang-action`) itself.
+`react-vite` (React 19 and Vite: several live screens, one shared engine, switching designs) and `react-ssr` (React markup rendered on a server
+and hydrated).
 
 ### React and TypeScript
 
-The element's JSX types are types only: `import type {} from "lumilang-engine/react";` once in your app (a plain `import "lumilang-engine/react"` is
-refused by a bundler: there is no script behind it). `<lumilang-screen state={{ temp }} onlumilang-action={(e) => ...} />` then type-checks.
-
-React that renders on a server does not set an element's properties or attach its listeners while it hydrates the markup. Checked by hand with Next.js 16.0.0
-(App Router) and React 19.2.0: a client component that renders `<lumilang-screen state={{...}} onlumilang-action={...}>` draws its screen from `src`, but `state` stays
-empty and the listener is never attached, silently. Draw the screens on the client only; in Next.js a client component loaded with `next/dynamic` and `ssr: false`
-(the same page then works, tap included):
-
 ```tsx
-"use client";                                   // screens.tsx
-import "lumilang-engine/element";
-import type {} from "lumilang-engine/react";
-export default function Screens({ temp }: { temp: number }) {
-  return <lumilang-screen src="/thermostat.lumi.json" state={{ temp }} width={240} height={160} />;
-}
-// page.tsx (a client component too):  const Screens = dynamic(() => import("./screens"), { ssr: false });
+import { LumilangScreen } from "lumilang-engine/react";   // registers the element too
+<LumilangScreen src="/thermostat.lumi.json" state={{ temp }} width={240} height={160} onAction={(e) => console.log(e.detail.verb)} />
 ```
+
+A small component for React 18 and 19: the element's inputs as props, `onReady`, `onAction`, `onFrame` and `onError` with the element's events, and a `ref` to the
+element. It works where a server renders the page (Next.js: put it in a client component): the screen is drawn after hydration, with its values and its listeners.
+React is an optional peer dependency; only this file imports it.
+
+The bare tag works in React 19 too, with `state={{...}}` and `onlumilang-action={...}`, but only on pages no server renders: React does not set an element's properties or
+listeners while it hydrates markup, and says nothing, so the screen would show no values and hear no tap. Its JSX types come with the same import.
 
 Importing the package on a server is safe (it touches no browser object); only drawing needs a browser.
 
@@ -124,32 +118,33 @@ levels on that machine, not comparisons with another build; on a phone they are 
 
 | Quantity | Of what | Measured |
 |---|---|---|
-| First screen, from adding the element to its picture | module fetched, compiled, instance made, first frame | 54 ms (52 to 57) |
-| Second screen, same measure | added to the engine that is running | 9.7 ms (5.1 to 12.6) |
-| The renderer's own time for a first frame (`lumilang-ready` `ms`) | the first screen of a page | 12.7 ms (12.3 to 14.8) |
-| Same | each of eight screens added at once to one engine, 56 frames | 1.0 ms median (0.7 to 17.8; the large one is the page's first frame) |
-| Eight screens added at once, until all are drawn | one shared engine | 71 ms (66 to 87) |
-| Same | `engine="own"`: eight instances | 81 ms (79 to 93) |
+| First screen, from adding the element to its picture | module fetched, compiled, instance made, first frame | 75 ms (58 to 96) |
+| Second screen, same measure | added to the engine that is running | 11.0 ms (4.2 to 20.2) |
+| The renderer's own time for a first frame (`lumilang-ready` `ms`) | the first screen of a page | 13.5 ms (11.6 to 31.0) |
+| Same | each of eight screens added at once to one engine, 56 frames | 1.0 ms median (0.7 to 25.2; the large one is the page's first frame) |
+| Eight screens added at once, until all are drawn | one shared engine | 88 ms (68 to 100) |
+| Same | `engine="own"`: eight instances | 96 ms (86 to 120) |
 | Wasm linear memory after the eight are drawn (sum of `memory.buffer.byteLength`, `engine.info()`) | one shared engine | 2.13 MiB in 1 instance |
 | Same | eight own instances | 16.50 MiB in 8 instances (8 times 2.06 MiB) |
-| JavaScript heap the eight add (CDP `JSHeapUsedSize`, after minus before) | shared / own | 0.78 MiB (0.31 to 0.78) / 0.76 MiB (0.75 to 0.77) |
-| A refused design added among eight shared, until the other eight are drawn again | the others start again in a new instance | 32 ms (30 to 34) |
+| JavaScript heap the eight add (CDP `JSHeapUsedSize`, after minus before) | shared / own | 0.41 MiB (0.39 to 0.45) / 0.83 MiB (0.81 to 0.85) |
+| A refused design added among eight shared, until it is told so | the eight are not drawn again | 7.6 ms (6.3 to 15.6) |
 
-Eight screens in one engine take 14.37 MiB less wasm memory than eight instances (87 % of the 16.50 MiB) and are drawn 10 ms (12 % of 81 ms) sooner at
-the median. The heap the page's own objects need does not differ. What the browser keeps for each canvas is not in these figures.
+Eight screens in one engine take 14.37 MiB less wasm memory than eight instances (87 % of the 16.50 MiB) and are drawn 8 ms (8 % of 96 ms) sooner at
+the median, which is less than the runs differ among themselves. What the browser keeps for each canvas is not in these figures.
 
-What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,961,347 B raw, 646,302 B gzip,
-526,414 B brotli; the seven scripts of the element and the interface 69,733 B raw, 23,468 B gzip, 20,361 B brotli; `render-1x.wasm` (only with `density: 1`)
-1,248,860 B raw, 499,870 B gzip, 413,383 B brotli. The packed file (`npm pack`, which gzips) is 1,874,308 B.
-
+What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,961,449 B raw, 646,328 B gzip,
+525,939 B brotli; the seven scripts of the element and the interface 71,410 B raw, 23,977 B gzip, 20,814 B brotli; `render-1x.wasm` (only with `density: 1`)
+1,248,960 B raw, 499,911 B gzip, 413,267 B brotli. The packed file (`npm pack`, which gzips) is about 1.9 MB.
 
 ## Limits
 
 - The main thread draws. There is no worker yet; a screen's frame blocks the page for the time it takes to draw it (the figures above).
 - The processor draws every pixel. The graphics chip's drawing (`render-list.wasm`, `lumilang-engine/chip`) ships in the package, but the element and the
   engine do not use it.
-- A design the renderer refuses ends the shared instance: its other screens start again from their designs in a new one, and the refused design gets an
-  instance of its own (figures above). A page of screens whose designs people type sees this on every refusal.
+- A design the renderer refuses changes nothing for the other screens. A design that crashes the renderer (a screen of 20000x20000
+  pixels does, by running it out of memory) ends the shared instance: the other screens start again at once from their designs and the page's newest values, so what
+  only the screen held is lost: a scroll position, text typed and not sent, a value a tap wrote with `set`, a press in progress. That design then gets an instance of
+  its own. `engine="own"` keeps a design you do not trust apart from the start.
 - A design's icon provider is not fetched, and one design cannot be laid over another (`grow`): the website's own host still does both.
 - A screen asked for before the module is there is drawn when it is; a press before the first picture is dropped, not queued.
 - Density 2 draws four device pixels per panel pixel: a 480x320 screen holds a 960x640 canvas.
