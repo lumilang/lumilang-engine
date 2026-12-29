@@ -2357,7 +2357,7 @@ keyboard is up (§5 Looks).
 | Property | Values | Meaning |
 |---|---|---|
 | `id` | required | Typing survives a rebuild of the same document; a key board focuses it by it |
-| `kind` | `text` (default), `password`, `pin`, `number`, `select`, `segmented`, `multiselect` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero; `number` and the choice kinds are below |
+| `kind` | `text` (default), `password`, `pin`, `number`, `select`, `segmented`, `multiselect` | `password` and `pin` draw a bullet a character and are reported as secret; a `password` shows as typed on the keyboard's top line only, until a tap on that line hides it; `pin` types from a number pad and is text, so `0420` keeps its zero; `number` and the choice kinds are below |
 | `value` | text up to 64, or a `$` key | Shown until someone types; a server change shows again after enter. Refused on a `password` |
 | `placeholder` | text up to 48 | Shown, muted, while the field is empty |
 | `max-length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
@@ -2394,17 +2394,18 @@ answer too. Ticked values that would pass 256 bytes are refused and logged.
 QWERTZ, `fr` AZERTY, `it`, `es`), never a document's; each has its accented letters on a
 page of their own, and all of them are in the faces every panel carries. Where ten keys
 across leave at least 6 mm a key, the keyboard has the familiar rows (letters, accents,
-symbols; shift for one capital, held for all; delete, held to clear); narrower, it is a
+symbols; shift for one capital, held for all, lit while on, the keys showing the case they will type; delete, held to clear); narrower, it is a
 phone's multi-tap pad, four keys across, whose taps within a second step through `abc2`
 and the language's letters. A PIN gets the number pad on every panel. The keys sit at the
-bottom, above a navigation bar, 7 to 10 mm tall; on a round panel the keyboard fills the
-inscribed square. Its top line shows the field's text, a close key and the count.
+bottom, above a navigation bar, 7 to 10 mm tall. Its top line shows the field's text, a close key and the count.
+On a round panel the keyboard takes the whole glass: the close key in a cap at the top, the text line under it, four
+rows each as wide as the circle is there, and the count under them, so no key or label leaves the circle.
 
 **Limits, said.** The field holds at most 64 characters; a server value is cut at
 `max-length` and cleaned of control characters, each logged. A document holds at most 8
 fields. The text is never part of a verb, a state key or an expression. A password's or
 PIN's text is reported once, with `secret`, is printed nowhere (`@@FEV` gives its length),
-draws as bullets in every dump, and is wiped from the panel after enter and when its
+draws as bullets in the field and in every dump, and is wiped from the panel after enter and when its
 field goes. The manifest type is `input`, the feature `text_input`, the state `edited`.
 
 Actions are a closed vocabulary the firmware declares: a document selects

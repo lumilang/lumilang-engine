@@ -206,21 +206,35 @@ typedef struct {
     keyboard_plan_t *plan;
     int16_t left, top, width, key_height, gap;
     uint8_t row, column;   /* the column the next key starts at */
+    int16_t disc, centre_y;   /* a round panel's diameter (0: rectangular) and its centre's y in the sheet */
 } keyboard_builder_t;
+
+/* Half the width a disc of `disc` px around `centre_y` has over the whole of the rows `top`..`bottom`. */
+static inline int32_t keyboard_half_chord(int32_t disc, int32_t centre_y, int32_t top, int32_t bottom)
+{
+    int32_t radius = disc / 2, above = centre_y - top, below = bottom - centre_y, far = above > below ? above : below;
+    return far < radius ? (int32_t) lumim_isqrt((uint32_t) (radius * radius - far * far)) : 0;
+}
 
 static inline void keyboard_put(keyboard_builder_t *builder, keyboard_key_t key)
 {
     keyboard_plan_t *plan = builder->plan;
     if (plan->count >= KEYBOARD_MAX_KEYS) return;
     builder->column += key.offset;
-    int32_t columns = plan->columns, usable = builder->width;
-    int32_t x0 = builder->left + usable * builder->column / columns;
-    int32_t x1 = builder->left + usable * (builder->column + key.span) / columns;
+    int32_t columns = plan->columns, left = builder->left, usable = builder->width;
+    int32_t y = builder->top + builder->row * builder->key_height + builder->gap / 2, height = builder->key_height - builder->gap;
+    if (builder->disc) {   /* each row as wide as the circle is there, so no key leaves the glass */
+        int32_t half = keyboard_half_chord(builder->disc, builder->centre_y, y, y + height);
+        left += usable / 2 - half;
+        usable = 2 * half;
+    }
+    int32_t x0 = left + usable * builder->column / columns;
+    int32_t x1 = left + usable * (builder->column + key.span) / columns;
     keyboard_place_t *place = &plan->keys[plan->count++];
     place->x = (int16_t) (x0 + builder->gap / 2);
     place->w = (int16_t) (x1 - x0 - builder->gap);
-    place->y = (int16_t) (builder->top + builder->row * builder->key_height + builder->gap / 2);
-    place->h = (int16_t) (builder->key_height - builder->gap);
+    place->y = (int16_t) y;
+    place->h = (int16_t) height;
     place->key = key;
     builder->column += key.span;
 }
@@ -376,16 +390,18 @@ static inline void keyboard_plan_choices(keyboard_builder_t *builder, unsigned o
     keyboard_put(builder, KEYBOARD_SPECIAL(KEY_ENTER, "enter", 1));
 }
 
-/* Where every key of `page` sits in a `width` x (4 x `key_height`) area at (`left`, `top`), `gap` between keys. */
+/* Where every key of `page` sits in a `width` x (4 x `key_height`) area at (`left`, `top`), `gap` between keys; on a
+ * round panel (`disc` its diameter, `centre_y` its centre) each row takes the circle's width there, else `disc` 0. */
 static inline void keyboard_plan(keyboard_plan_t *plan, keyboard_form_t form, keyboard_page_t page,
                                  keyboard_language_t language, const keyboard_cycles_t *cycles,
-                                 int16_t left, int16_t top, int16_t width, int16_t key_height, int16_t gap, unsigned number_keys)
+                                 int16_t left, int16_t top, int16_t width, int16_t key_height, int16_t gap, unsigned number_keys,
+                                 int16_t disc, int16_t centre_y)
 {
     memset(plan, 0, sizeof *plan);
     plan->rows = KEYBOARD_MAX_ROWS;
     plan->columns = page == KEYBOARD_DIGITS ? 3 : page == KEYBOARD_NUMBER || form == KEYBOARD_COMPACT ? 4 : 20;
     if (page == KEYBOARD_CHOICES) plan->columns = (uint8_t) keyboard_choice_columns(number_keys);
-    keyboard_builder_t builder = { plan, left, top, width, key_height, gap, 0, 0 };
+    keyboard_builder_t builder = { plan, left, top, width, key_height, gap, 0, 0, disc, centre_y };
     if (KEYBOARD_WITH_CHOICES && page == KEYBOARD_CHOICES) keyboard_plan_choices(&builder, number_keys);
     else if (KEYBOARD_WITH_NUMBER && page == KEYBOARD_NUMBER) keyboard_plan_number(&builder, number_keys);
     else if (page == KEYBOARD_DIGITS) keyboard_plan_digits(&builder);

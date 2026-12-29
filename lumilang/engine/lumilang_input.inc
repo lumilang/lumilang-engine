@@ -82,7 +82,9 @@ typedef struct {
     uint8_t cycle_index, cycle_shift;
     uint32_t cycle_at;
     bool held, short_of_min;            /* a hold acted already; enter found too few characters */
-    int16_t preview_height;
+    int16_t preview_height;             /* where the keys start */
+    int16_t disc, cap_height;           /* a round panel's diameter and its close key's cap above the text line; else 0 */
+    bool masked;                        /* a password shows bullets on the preview line; off when the keyboard opens */
 } keyboard_live_t;
 static keyboard_live_t *s_live;
 
@@ -392,17 +394,19 @@ static const char *key_option_caption(const keyboard_key_t *key)
 }
 
 /* What a key shows: its character in the shift's case, a cycle's letters, or a word for a special key. */
+/* @cost O(chars) per key drawn; chars <= 4 */
 static const char *key_caption(const keyboard_key_t *key, char out[24])
 {
     switch (key->action) {
     case KEY_TYPE:
-        if (s_live->shift) keyboard_upper(key->text, out);
-        else snprintf(out, 24, "%.*s", (int) keyboard_char_bytes(key->text), key->text);
-        return out;
-    case KEY_CYCLE: {
+    case KEY_CYCLE: {   /* one character, a cycle's first four: in the case they will be typed */
         size_t at = 0;
-        for (unsigned index = 0, bytes; (bytes = keyboard_char_bytes(key->text + at)) && index < 4; index++) at += bytes;
-        snprintf(out, 24, "%.*s", (int) at, key->text);
+        unsigned chars = key->action == KEY_TYPE ? 1 : 4;
+        for (unsigned bytes; chars && (bytes = keyboard_char_bytes(key->text + at)); chars--, at += bytes) {
+            if (s_live->shift) keyboard_upper(key->text + at, out + at);
+            else memcpy(out + at, key->text + at, bytes);
+        }
+        out[at] = '\0';
         return out;
     }
     case KEY_SHIFT: return s_live->shift == 2 ? "AA" : "Aa";
@@ -465,19 +469,19 @@ static void keyboard_invalidate_preview(void)
     keyboard_field_repaint();
 }
 
-/* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character; shift shows once and locked. */
+/* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character. */
 static int key_token(const keyboard_key_t *key, bool lit)
 {
-    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? LUMIVV_ACCENT : LUMIVV_SURFACE_2;
     if (lit) return LUMIVV_ACCENT;
     bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
     return special ? LUMIVV_SURFACE_3 : LUMIVV_SURFACE_2;
 }
 
-/* A key's face: accent while pressed (never on paper) and for enter; shift shows once and locked; the ring. */
+/* A key's face: accent while pressed (never on paper), for enter and for shift while on; the ring. */
 static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chosen, lv_draw_rect_dsc_t *face)
 {
-    bool lit = (index == s_live->pressed || key->action == KEY_ENTER || chosen) && !paper;
+    bool on = key->action == KEY_ENTER || chosen || (key->action == KEY_SHIFT && s_live->shift);
+    bool lit = (index == s_live->pressed || on) && !paper;
     lv_draw_rect_dsc_init(face);
     face->radius = mm_milli_px(800);
     face->bg_color = token_by_id(paper ? LUMIVV_BG : key_token(key, lit));
@@ -518,7 +522,23 @@ static __attribute__((noinline)) void keyboard_draw_keys(lv_layer_t *layer)
     }
 }
 
-/* The keyboard's top line: a close key at the start, what the field holds, and its count at the end. */
+/* A password the preview line shows as typed, unless the person hid it (@req UI-106). */
+static bool keyboard_revealable(const input_field_t *field)
+{
+    return field && field->kind == LUMIVV_PASSWORD;
+}
+
+/* `text` in the middle of `area` when it fits, else its tail, as draw_text_line(). */
+static void draw_text_middle(lv_layer_t *layer, const lv_area_t *area, const char *text, const lv_font_t *font, lv_color_t colour,
+                             bool caret)
+{
+    lv_area_t box = *area;
+    box.x1 += LV_MAX(0, (lv_area_get_width(area) - text_width(text, font)) / 2);
+    draw_text_line(layer, &box, text, font, colour, caret);
+}
+
+/* The keyboard's top line: a close key, what the field holds, on a password the key that hides or shows it, and the
+ * count. On a round panel the close key is in the cap above the line and the count under the keys. */
 /* @cost O(options x chars) per draw; as input_shown */
 /* Out of line: inlined, its locals would widen tree_draw_all()'s frame at every band. */
 static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
@@ -526,25 +546,53 @@ static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, c
     if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     input_field_t *field = keyboard_field();
     if (!field) return;
-    lv_area_t row = { sheet->x1, sheet->y1, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
     const lv_font_t *font = font_role_v(LUMIVV_BODY), *small = font_role_v(LUMIVV_CAPTION);
-    int32_t pad = mm_milli_px(1500);
+    int32_t pad = mm_milli_px(1500), disc = s_live->disc;
+    lv_area_t line = { sheet->x1, sheet->y1 + s_live->cap_height, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
     char count[40];
     if (input_choice(field)) count[0] = '\0';
     else if (LUMILANG_INPUT_PATTERNS && s_live->short_of_min && !keyboard_pattern_matches(field->text, field->pattern))
         snprintf(count, sizeof count, "%s", KEYBOARD_PATTERN_HINT[field->pattern]);   /* @req UI-112 */
     else if (INPUT_IS(field, LUMIVV_NUMBER)) snprintf(count, sizeof count, "%.*f \xe2\x80\x93 %.*f", field->decimals, field->min, field->decimals, field->max);
     else snprintf(count, sizeof count, "%u/%u", keyboard_char_count(field->text), field->max_chars);
-    int32_t count_width = text_width(count, small);
-    lv_area_t count_box = { row.x2 - pad - count_width, row.y1, row.x2 - pad, row.y2 };
-    draw_text_line(layer, &count_box, count, small, token_by_id(s_live->short_of_min ? LUMIVV_DANGER : LUMIVV_MUTED), false);
-    lv_area_t close = { row.x1, row.y1, row.x1 + s_live->preview_height - 1, row.y2 };
-    draw_text_line(layer, &(lv_area_t) { close.x1 + pad, close.y1, close.x2, close.y2 }, "\xc3\x97", font_role_v(LUMIVV_TITLE), token_by_id(LUMIVV_FG), false);
+    lv_area_t close = { line.x1 + pad, line.y1, line.x1 + s_live->preview_height - 1, line.y2 }, count_box = line;
+    if (disc) {
+        int32_t middle = (sheet->x1 + sheet->x2 + 1) / 2;
+        int32_t half = keyboard_half_chord(disc, disc / 2, line.y1 - sheet->y1, line.y2 - sheet->y1);
+        line.x1 = middle - half;
+        line.x2 = middle + half - 1;
+        close = (lv_area_t) { middle - pad, sheet->y1 + s_live->cap_height - lv_font_get_line_height(font), middle + pad,
+                              sheet->y1 + s_live->cap_height - 1 };
+        int32_t foot = sheet->y1 + s_live->preview_height + KEYBOARD_MAX_ROWS * (s_live->plan.keys[0].h + LV_MAX(2, mm_milli_px(800)));
+        count_box = (lv_area_t) { sheet->x1, foot, sheet->x2, foot + lv_font_get_line_height(small) - 1 };
+        draw_text_middle(layer, &count_box, count, small, token_by_id(s_live->short_of_min ? LUMIVV_DANGER : LUMIVV_MUTED), false);
+    } else {
+        count_box.x2 -= pad;
+        count_box.x1 = count_box.x2 - text_width(count, small);
+        draw_text_line(layer, &count_box, count, small, token_by_id(s_live->short_of_min ? LUMIVV_DANGER : LUMIVV_MUTED), false);
+        line.x1 += s_live->preview_height;
+        line.x2 = count_box.x1 - pad;
+    }
+    draw_text_middle(layer, &close, "\xc3\x97", font_role_v(LUMIVV_TITLE), token_by_id(LUMIVV_FG), false);
+    if (keyboard_revealable(field)) {
+        /* What a tap on the line turns it into: bullets while it shows, letters while it is hidden. */
+        const char *mark = s_live->masked ? "abc" : "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2";
+        lv_area_t chip = { line.x2 - text_width(mark, small) - 2 * pad, line.y1 + 2, line.x2, line.y2 - 2 };
+        lv_draw_rect_dsc_t face;
+        lv_draw_rect_dsc_init(&face);
+        face.radius = mm_milli_px(800);
+        face.bg_color = token_by_id(keyboard_epaper() ? LUMIVV_BG : LUMIVV_SURFACE_3);
+        face.border_color = token_by_id(LUMIVV_FG);
+        face.border_width = keyboard_epaper() ? 1 : 0;
+        lv_draw_rect(layer, &face, &chip);
+        draw_text_middle(layer, &chip, mark, small, token_by_id(LUMIVV_FG), false);
+        line.x2 = chip.x1 - pad;
+    }
     char mask[LUMILANG_INPUT_BYTES];
     bool placeholder;
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
-    lv_area_t text = { close.x2 + 1, row.y1, count_box.x1 - pad, row.y2 };
-    draw_text_line(layer, &text, shown, font, token_by_id(placeholder ? LUMIVV_MUTED : LUMIVV_FG), !placeholder && !input_choice(field));
+    if (!placeholder && keyboard_revealable(field) && !s_live->masked) shown = field->text;
+    draw_text_middle(layer, &line, shown, font, token_by_id(placeholder ? LUMIVV_MUTED : LUMIVV_FG), !placeholder && !input_choice(field));
 }
 
 /* records: the sheet as its object's own style draws it (`bg`, a 1 px `outline` edge on top), its preview line and its
@@ -556,7 +604,7 @@ static void keyboard_draw_sheet(lv_layer_t *layer)
     lv_draw_rect_dsc_init(&sheet);
     sheet.bg_color = token_by_id(LUMIVV_BG);
     sheet.border_color = token_by_id(LUMIVV_OUTLINE);
-    sheet.border_width = 1;
+    sheet.border_width = s_live->disc ? 0 : 1;   /* a round panel's sheet is the whole glass: it has no edge */
     sheet.border_side = LV_BORDER_SIDE_TOP;
     lv_draw_rect(layer, &sheet, &s_kb.box);
     keyboard_draw_preview(layer, &s_kb.box);
@@ -590,33 +638,39 @@ static void keyboard_layout(void)
     keyboard_sheet_box(&sheet);
     int16_t width = (int16_t) lv_area_get_width(&sheet), height = (int16_t) lv_area_get_height(&sheet);
     int16_t gap = (int16_t) LV_MAX(2, mm_milli_px(800));
-    s_live->form = px_versus_tenth_millimetres(width, 600) >= 0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;   /* 6 cm */
+    int32_t keys_bottom = height, narrowest = width, disc = s_live->disc, centre = disc / 2;
+    if (disc) {   /* the last row ends where a foot for the count is left under it */
+        keys_bottom = LV_MIN(height - lv_font_get_line_height(font_role_v(LUMIVV_CAPTION)), disc * 88 / 100);
+        narrowest = 2 * keyboard_half_chord(disc, centre, keys_bottom - 1, keys_bottom);
+    }
+    s_live->form = px_versus_tenth_millimetres(narrowest, 600) >= 0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;   /* 6 cm */
     if (field && keyboard_is_pad(field)) s_live->page = keyboard_pad_of(field);
     keyboard_plan(&s_live->plan, s_live->form, (keyboard_page_t) s_live->page, s_kb.language, &s_live->cycles, 0,
-                  s_live->preview_height, width, (int16_t) ((height - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,
-                  field ? keyboard_number_keys(field) : 0);
+                  s_live->preview_height, width, (int16_t) ((keys_bottom - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,
+                  field ? keyboard_number_keys(field) : 0, (int16_t) disc, (int16_t) centre);
     if (s_live->cursor >= s_live->plan.count) s_live->cursor = s_live->plan.count - 1;
 }
 
 /* Where the keyboard sits: the full width at the bottom, above a navigation bar, at most three quarters of the
- * height, keys 7 to 10 mm tall where they fit; on a round panel the inscribed square, whose corners are the
- * standing exemption (TOUCH.md rule 17). */
+ * height, keys 7 to 10 mm tall where they fit; on a round panel the whole glass, a cap for the close key, the text line,
+ * and four rows each as wide as the circle is there (TOUCH.md rule 17). */
 static void keyboard_place(void)
 {
     int32_t width = surface_width(), height = surface_height();
     int32_t bottom = height - lumilang_bar_inset();
     s_live->preview_height = (int16_t) LV_MAX(mm_milli_px(8000), lv_font_get_line_height(font_role_v(LUMIVV_BODY)) + 8);
     int32_t key = LV_MAX(mm_milli_px(7000), LV_MIN((bottom * 3 / 4 - s_live->preview_height) / KEYBOARD_MAX_ROWS, mm_milli_px(10000)));
-    int32_t sheet_height = LV_MIN(bottom, s_live->preview_height + KEYBOARD_MAX_ROWS * key), x = 0, y = bottom - sheet_height;
+    int32_t sheet_height = LV_MIN(bottom, s_live->preview_height + KEYBOARD_MAX_ROWS * key), y = bottom - sheet_height;
+    s_live->disc = s_live->cap_height = 0;
     if (!strcmp(lumilang_shape(), "round")) {
-        int32_t side = LV_MIN(width, height) * 707 / 1000;
-        x = (width - side) / 2;
-        y = (height - side) / 2;
-        width = sheet_height = side;
-        s_live->preview_height = (int16_t) LV_MIN(s_live->preview_height, side / 5);
+        s_live->disc = (int16_t) LV_MIN(width, height);
+        s_live->cap_height = (int16_t) (s_live->disc / 10);
+        s_live->preview_height = (int16_t) (s_live->disc * 22 / 100);
+        y = 0;
+        sheet_height = bottom;
     }
     /* @lv-obj-del FI1 keyboard_place.arm: lv_obj_set_pos lv_obj_set_size lv_obj_update_layout -> s_kb.box */
-    s_kb.box = (lv_area_t) { x, y, x + width - 1, y + sheet_height - 1 };
+    s_kb.box = (lv_area_t) { 0, y, width - 1, y + sheet_height - 1 };
 }
 
 static void keyboard_type(input_field_t *field, const char *character)
@@ -771,7 +825,8 @@ static void keyboard_act(int index, bool hold)
     keyboard_invalidate_preview();
 }
 
-#define KEYBOARD_CLOSE_KEY 100   /* the preview line's close key: no index of the plan's */
+#define KEYBOARD_CLOSE_KEY 100    /* the preview line's close key: no index of the plan's */
+#define KEYBOARD_REVEAL_KEY 101   /* a password's line: hides it, or shows it again */
 
 /* The key under the finger: the plan's, the close key, or -1. */
 static int keyboard_point_key(void)
@@ -780,7 +835,10 @@ static int keyboard_point_key(void)
     lv_area_t sheet;
     keyboard_sheet_box(&sheet);
     int32_t x = point.x - sheet.x1, y = point.y - sheet.y1;
-    if (y < s_live->preview_height) return x < s_live->preview_height ? KEYBOARD_CLOSE_KEY : -1;
+    if (y < s_live->preview_height) {
+        bool close = s_live->disc ? y < s_live->cap_height : x < s_live->preview_height;
+        return close ? KEYBOARD_CLOSE_KEY : keyboard_revealable(keyboard_field()) ? KEYBOARD_REVEAL_KEY : -1;
+    }
     return keyboard_key_at(&s_live->plan, x, y, mm_milli_px(3000));
 }
 
@@ -805,7 +863,10 @@ static void keyboard_lifted(lv_event_code_t code)
     keyboard_invalidate_key(key);
     if (code != LV_EVENT_RELEASED) return;
     if (key == KEYBOARD_CLOSE_KEY) keyboard_close();
-    else if (!s_live->held) keyboard_act(key, false);
+    else if (key == KEYBOARD_REVEAL_KEY) {
+        s_live->masked = !s_live->masked;
+        keyboard_invalidate_preview();
+    } else if (!s_live->held) keyboard_act(key, false);
 }
 
 /* records: the keyboard opened on the field record whose block is `field` (its id `id`), or moved there, as

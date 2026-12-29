@@ -154,6 +154,200 @@ static void test_password(void)
     passed();
 }
 
+/* The keyboard up: its keys on the records sheet. */
+static int keyboard_keys(void)
+{
+    return lumilang_keyboard_keys(NULL);
+}
+
+/* The glass above the keys as one number (FNV-1a of its pixels): what the preview line shows, told apart. */
+static uint32_t glass_above(int32_t width, int32_t bottom)
+{
+    uint32_t hash = 2166136261u;
+    for (int32_t y = 0; y < bottom; y++)
+        for (int32_t x = 0; x < width; x++) hash = (hash ^ rig_pixel(x, y)) * 16777619u;
+    return hash;
+}
+
+static void tap_key(const char *name)
+{
+    int32_t x = 0, y = 0;
+    if (rig_key(name, &x, &y)) rig_tap(x, y);
+    else broke("no key sys_kb.%s on the keyboard", name);
+}
+
+/* The keyboard's topmost key row and its smallest key; `outside`: how many key corners leave the round glass. */
+static int32_t key_rows(int32_t disc, int *outside, int32_t *low, int32_t *narrow)
+{
+    int32_t top = disc * 4;
+    *outside = 0;
+    *low = *narrow = disc * 4;
+    for (int index = 0; index < keyboard_keys(); index++) {
+        lv_area_t at;
+        char name[32];
+        lumilang_keyboard_key(NULL, index, &at, name);
+        if (at.y1 < top) top = at.y1;
+        if (lv_area_get_height(&at) < *low) *low = lv_area_get_height(&at);
+        if (lv_area_get_width(&at) < *narrow) *narrow = lv_area_get_width(&at);
+        for (int corner = 0; corner < 4; corner++) {   /* twice the distance from the centre, in pixel corners */
+            int64_t dx = 2 * (corner & 1 ? at.x2 + 1 : at.x1) - disc, dy = 2 * (corner & 2 ? at.y2 + 1 : at.y1) - disc;
+            *outside += dx * dx + dy * dy > (int64_t) disc * disc;
+        }
+    }
+    return top;
+}
+
+/* Whether two passwords of one length leave different glass above the keys: the line shows letters, not bullets. */
+static bool line_tells(const char *first, const char *second, int32_t width, int32_t top)
+{
+    tap_key(first);
+    uint32_t one = glass_above(width, top);
+    tap_key("delete");
+    rig_run(rig_now() + KEYBOARD_CYCLE_MS + 100);
+    tap_key(second);
+    uint32_t two = glass_above(width, top);
+    tap_key("delete");
+    rig_run(rig_now() + KEYBOARD_CYCLE_MS + 100);
+    return one != two;
+}
+
+/* The box of the key called `name`; false: the page has no such key. */
+static bool key_box(const char *name, lv_area_t *at)
+{
+    for (int index = 0; index < keyboard_keys(); index++) {
+        char called[32];
+        lumilang_keyboard_key(NULL, index, at, called);
+        if (!strcmp(called + strlen("sys_kb."), name)) return true;
+    }
+    broke("no key sys_kb.%s on the keyboard", name);
+    return false;
+}
+
+/* A key's pixels as one number (FNV-1a): what it shows, told apart. */
+static uint32_t key_glass(const char *name)
+{
+    lv_area_t at;
+    if (!key_box(name, &at)) return 0;
+    uint32_t hash = 2166136261u;
+    for (int32_t y = at.y1; y <= at.y2; y++)
+        for (int32_t x = at.x1; x <= at.x2; x++) hash = (hash ^ rig_pixel(x, y)) * 16777619u;
+    return hash;
+}
+
+/* The colour a key's face has, read under its top edge. */
+static uint16_t key_ground(const char *name)
+{
+    lv_area_t at;
+    return key_box(name, &at) ? rig_pixel((at.x1 + at.x2) / 2, at.y1 + 3) : 0;
+}
+
+/* With shift off, on for one letter and held for all, every letter key of `names` shows the case it types. */
+static void shift_tells(const char *const *names, int count)
+{
+    uint32_t lower[10];
+    for (int at = 0; at < count; at++) lower[at] = key_glass(names[at]);
+    expect("shift is not lit while off", key_ground("shift") != key_ground("enter"));
+    tap_key("shift");
+    expect("shift lights as OK does", key_ground("shift") == key_ground("enter"));
+    uint32_t once = key_glass("shift");
+    for (int at = 0; at < count; at++) expect("a letter key shows its capital", key_glass(names[at]) != lower[at]);
+    tap_key("shift");
+    for (int at = 0; at < count; at++) expect("and its small letter again", key_glass(names[at]) == lower[at]);
+    int32_t x = 0, y = 0;
+    rig_key("shift", &x, &y);
+    uint32_t down = rig_now() + 20;
+    for (uint32_t at = down; at <= down + 1000; at += 20) rig_finger(x, y, true, at);
+    rig_finger(x, y, false, rig_now() + 20);
+    rig_run(rig_now() + 5);
+    expect("held, shift reads otherwise and stays lit", key_glass("shift") != once && key_ground("shift") == key_ground("enter"));
+    for (int at = 0; at < count; at++) expect("and the capitals stay", key_glass(names[at]) != lower[at]);
+    tap_key("shift");
+}
+
+static void test_shift_shows(void)
+{
+    static const char *const PAD[] = { "abc2", "def3", "ghi4", "jkl5", "mno6", "pqrs7", "tuv8", "wxyz9" };
+    static const char *const ROW[] = { "q", "w", "e", "a", "s", "z", "x", "m" };
+    static const char *const ACCENTS[] = { "\xc3\xa0", "\xc3\xa7", "\xc3\xa9", "\xc3\xb1", "\xc3\xbc" };
+    start("with shift on, every letter key shows the capital it types, and shift is lit (UI-106)");
+    lumilang_set_shape("round");
+    rig_boot(240, 240);
+    lumilang_set_dpi(188);
+    render(FIELD("text", ""), NULL, &rep);
+    tap_on("f", 500);
+    shift_tells(PAD, 8);
+    uint32_t small = key_glass("abc2");
+    tap_key("shift");
+    tap_key("abc2");
+    snprintf(got, sizeof got, "shows '%s'", shown());
+    expect("what the key shows is typed", !strcmp(shown(), "A"));
+    expect("and one letter later the keys are small again", key_glass("abc2") == small);
+    lumilang_focus_back();
+    lumilang_set_shape("rect");
+    rig_boot(480, 480);
+    lumilang_set_dpi(170);
+    render(FIELD("text", ""), NULL, &rep);
+    tap_on("f", 500);
+    shift_tells(ROW, 8);
+    tap_key("accents");
+    shift_tells(ACCENTS, 5);
+    lumilang_focus_back();
+    passed();
+}
+
+static void test_password_glass(void)
+{
+    static const struct { int32_t side; int dpi; } ROUND[] = { { 240, 150 }, { 240, 188 }, { 240, 265 }, { 360, 267 }, { 466, 326 },
+                                                               { 480, 229 }, { 720, 254 } };
+    start("a password shows as typed until its line is tapped; on round glass every key is inside the circle (UI-106)");
+    for (size_t size = 0; size < sizeof ROUND / sizeof ROUND[0]; size++) {
+        int32_t side = ROUND[size].side, narrow, low;
+        rig_boot(side, side);
+        lumilang_set_dpi(ROUND[size].dpi);
+        lumilang_set_shape("round");
+        render(FIELD("password", ""), NULL, &rep);
+        tap_on("f", 500);
+        int outside;
+        int32_t top = key_rows(side, &outside, &low, &narrow);
+        snprintf(got, sizeof got, "%dpx %ddpi: %d corner(s) outside, smallest key %dx%d", (int) side, ROUND[size].dpi, outside,
+                 (int) narrow, (int) low);
+        printf("  %s\n", got);
+        expect("no key leaves the circle", !outside);
+        expect("every key at least an eighth of the glass each way", narrow * 8 >= side && low * 8 >= side);
+        for (int32_t y = 0; y < side; y += 3)      /* nothing but the sheet's own ground outside the circle */
+            for (int32_t x = 0; x < side; x += 3) {
+                int64_t dx = 2 * x + 1 - side, dy = 2 * y + 1 - side;
+                if (dx * dx + dy * dy > (int64_t) side * side && rig_pixel(x, y) != rig_pixel(0, 0)) outside++;
+            }
+        expect("nothing is drawn outside the circle", !outside);
+        expect("the password shows as typed", line_tells("abc2", "def3", side, top));
+        rig_tap(side / 2, top - 6);
+        expect("a tap on its line hides it", !line_tells("abc2", "def3", side, top) && lumilang_keyboard_open());
+        rig_tap(side / 2, top - 6);
+        expect("another shows it", line_tells("abc2", "def3", side, top));
+        rig_tap(side / 2, side / 20);
+        expect("the cap above closes", !lumilang_keyboard_open());
+    }
+    lumilang_set_shape("rect");
+    rig_boot(480, 480);
+    lumilang_set_dpi(170);
+    render(FIELD("password", ""), NULL, &rep);
+    tap_on("f", 500);
+    int32_t x = 0, y = 0;
+    rig_key("q", &x, &y);
+    int32_t top = y - rig_key_width(0);
+    expect("a rectangular panel shows it too", line_tells("q", "w", 480, top));
+    rig_tap(240, top - 10);
+    expect("and hides it", !line_tells("q", "w", 480, top) && lumilang_keyboard_open());
+    lumilang_focus_back();
+    render(FIELD("pin", ""), NULL, &rep);
+    tap_on("f", 500);
+    rig_key("1", &x, &y);
+    expect("a PIN stays in bullets", !line_tells("1", "2", 480, y - 40));
+    lumilang_focus_back();
+    passed();
+}
+
 static void test_language(void)
 {
     start("a German keyboard is QWERTZ");
@@ -167,12 +361,6 @@ static void test_language(void)
     lumilang_focus_back();
     lumilang_set_keyboard_language("en");
     passed();
-}
-
-/* The keyboard up: its keys on the records sheet. */
-static int keyboard_keys(void)
-{
-    return lumilang_keyboard_keys(NULL);
 }
 
 static void test_compact(void)
@@ -439,6 +627,6 @@ static void setup(void)
     lumilang_on_event(on_event);
 }
 
-RUN_ALL(setup, test_back, test_repeat, test_text, test_pin, test_password, test_language, test_compact, test_rebuild, test_submit_set,
+RUN_ALL(setup, test_back, test_repeat, test_text, test_pin, test_password, test_password_glass, test_shift_shows, test_language, test_compact, test_rebuild, test_submit_set,
         test_number, test_number_parse, test_select, test_segmented,
         test_multiselect, test_pattern)

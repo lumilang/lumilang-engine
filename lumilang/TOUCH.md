@@ -234,6 +234,8 @@ pixel targets and the least room for them.
 - **The usable area is the inscribed square**, about 70% of the diameter —
   170x170 on a 240 px round panel. That is the budget, not 240x240.
 - **A hit area lies wholly on the disc** (rule 1, S7).
+- The system keyboard is the one surface that uses the whole disc: each key row is as wide as the circle is there
+  (SPEC 7, Text entry), because the square's keys are too small to hit.
 - **Edges cost more than centres.** Text near the rim clips on the curve
   first; a corner target may be half absent.
 
