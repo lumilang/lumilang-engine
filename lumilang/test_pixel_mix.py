@@ -16,6 +16,7 @@ BROKEN: the same checks fail on a row body with one rounding changed, so they ca
 """
 from pathlib import Path
 import argparse
+import platform
 import subprocess
 import sys
 import tempfile
@@ -177,7 +178,8 @@ def main():
         scratch.mkdir(parents=True, exist_ok=True)
         (scratch / "broken_bodies.h").write_text(broken_bodies())
         failures = 0
-        for name, flags in (("pixel_mix", ()), ("pixel_mix_scalar", ("-fno-tree-vectorize", "-mno-avx", "-O1"))):
+        no_avx = ("-mno-avx",) if platform.machine() in ("x86_64", "AMD64", "i686") else ()   # an x86 compiler's flag alone
+        for name, flags in (("pixel_mix", ()), ("pixel_mix_scalar", ("-fno-tree-vectorize", *no_avx, "-O1"))):
             lines = built(scratch, name, flags)
             verdict, wrong, checked = lines[-1].split()
             if verdict != "equal" or int(checked) < 256 ** 3:
