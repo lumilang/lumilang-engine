@@ -93,6 +93,15 @@ def crop(tmp):
         check(got == want, f"crop: {position!r} does not draw the piece at {left},{top}")
 
 
+def odd(tmp):
+    # a box and a picture of odd difference: `fit: none` centres by halves of each, the ends stay on the box's edges
+    for box, size in (((47, 25), (96, 48)), ((47, 25), (95, 47)), ((48, 24), (95, 47))):
+        for position, left, top in (("left top", 0, 0), ("right bottom", size[0] - box[0], size[1] - box[1])):
+            got = render(tmp, image(picture(*size), *box, position=position))
+            want = render(tmp, image(picture(*box, left, top), *box))
+            check(got == want, f"odd: {box} of {size}, {position!r} does not draw the piece at {left},{top}")
+
+
 def defaults(tmp):
     for fit in ("contain", "cover", "fill", "none"):
         plain = render(tmp, image(picture(96, 48), 60, 40, fit))
@@ -149,7 +158,7 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         tmp = Path(keep or scratch)
         tmp.mkdir(parents=True, exist_ok=True)
-        for part in (crop, defaults, ends, bound, drag):
+        for part in (crop, odd, defaults, ends, bound, drag):
             part(tmp)
     print(f"test_image_position: {RUNS[0]} frames, {len(FAILS)} failed")
     return 1 if FAILS else 0

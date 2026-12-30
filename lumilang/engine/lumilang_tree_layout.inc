@@ -1199,14 +1199,22 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
-/* What `object-position` adds to a centred picture drawn `width` x `height`: it puts the point at p % of the picture on
- * the point at p % of the box, as CSS does, so 0 and 100 % are exact whatever the centring's halves rounded. */
-static lv_point_t tree_object_offset(const tree_node_t *r, int32_t width, int32_t height)
+/* What `object-position` adds to a centred picture drawn `size`: it puts the point at p % of the picture on the point at
+ * p % of the box, as CSS does. `halved`: `fit: none`'s centring halves box and picture apart (picture_place()), which at
+ * odd sizes is a px off the halved difference, so 0 and 100 % are exact only less the one that placed it. */
+/* @cost O(1) per call; two axes */
+static lv_point_t tree_object_offset(const tree_node_t *r, const int32_t size[2], bool halved)
 {
-    const tree_lay_t *lay = record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1] : NULL;
-    int32_t across = r->w - width, down = r->h - height;
-    return lay ? (lv_point_t) { across * (500 + lay->wrap_w) / 1000 - across / 2, down * (500 + lay->object_y) / 1000 - down / 2 }
-               : (lv_point_t) { 0, 0 };
+    int32_t moved[2] = { 0, 0 };
+    if (record_get_layout(r)) {
+        const tree_lay_t *lay = &s_tree.lay[record_get_layout(r) - 1];
+        const int32_t box[2] = { r->w, r->h }, tenths[2] = { lay->wrap_w, lay->object_y };
+        for (int i = 0; i < 2; i++) {
+            int32_t across = box[i] - size[i];
+            if (tenths[i]) moved[i] = across * (500 + tenths[i]) / 1000 - (halved ? box[i] / 2 - size[i] / 2 : across / 2);
+        }
+    }
+    return (lv_point_t) { moved[0], moved[1] };
 }
 
 /* How an image record's picture is drawn: its scales, pivot, turn and area. At rest by its fit about its corner
@@ -1229,7 +1237,8 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
     if (!LUMILANG_IMAGE_TRANSFORM) draw->scale_x = draw->scale_y = LV_SCALE_NONE;   /* the part is left out @req UI-208 */
     draw->rotation = 0;
     draw->pivot = (lv_point_t) { 0, 0 };
-    lv_point_t moved = tree_object_offset(r, picture_width * draw->scale_x / LV_SCALE_NONE, picture_height * draw->scale_y / LV_SCALE_NONE);
+    const int32_t drawn[2] = { picture_width * draw->scale_x / LV_SCALE_NONE, picture_height * draw->scale_y / LV_SCALE_NONE };
+    lv_point_t moved = tree_object_offset(r, drawn, fit == LV_IMAGE_ALIGN_CENTER && !(turn && turn->freed));   /* a freed one is centred by the difference below */
     if (!turn || (!turn->freed && picture_align_fits(fit))) {
         picture_place(&box, picture_width, picture_height, fit, draw->scale_x, moved, &draw->image_area);
         return;

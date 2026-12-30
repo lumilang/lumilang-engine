@@ -1193,7 +1193,9 @@ document's own bytes plus that copy, so it suits icons, not photographs.
 **Panning.** A bound `object-position` moves the picture under its box: the box
 alone is redrawn and the picture is not fetched or decoded again. It pans as far
 as the picture overhangs, so a link picture must arrive larger than the box (scaled
-to cover it, not cut to it); it takes width x height x 2 bytes in `RGB565`. A
+to cover it, not cut to it); it takes width x height x 2 bytes in `RGB565`. `radius` rounds the
+corners of the picture, not of the box it is cut at: a picture larger than its box shows square corners, or one
+rounded corner where the two meet, and a `clip` on a box around it does not round them. A
 `drag` on a box around the image writes the keys under a finger, `to-left` and
 `to-top` so the picture follows it:
 
