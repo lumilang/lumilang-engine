@@ -27,7 +27,7 @@
 
 A LumiLang document (`.lumi.json`) says **what** a screen shows, not where its pixels go. Sizes are in millimetres, so one
 document draws on a round dial, a square wall panel or a black-and-white e-paper, and each device lays it out for its own
-glass. This repository holds the language and the renderer, written in C on top of LVGL.
+glass. This repository holds the language and the renderer, written in C. LumiLang's own renderer; [LVGL](https://lvgl.io) still draws some parts.
 
 | In here | What you find |
 |---|---|
