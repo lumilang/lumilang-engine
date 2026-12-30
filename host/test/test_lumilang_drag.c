@@ -743,6 +743,21 @@ static void track_ends(void)
     yes(coord_at((drag_box_t) { 3, 0, 3, 9 }, 3, 5, DRAG_X) == 0, "a one pixel track reads 0 and never divides by zero");
 }
 
+/* A stated `travel` is the finger's distance over the whole range, whatever the node's size: a window dragged by a 40 px bar stays under the finger. */
+static void travel_in_px(void)
+{
+    static const int32_t lengths[] = { 1, 2, 16, 40, 200 };
+    for (unsigned i = 0; i < sizeof lengths / sizeof *lengths; i++) {
+        int32_t n = lengths[i], travel = 200;
+        drag_box_t bar = { 7, 7, 7 + n - 1, 7 + n - 1 };
+        float share = travel * 100.0f / drag_steps(n);   /* as drag_axis_read() keeps it */
+        for (int kind = DRAG_X; kind <= DRAG_Y; kind++) {
+            float from = coord_at(bar, 7, 7, kind), to = kind == DRAG_X ? coord_at(bar, 7 + 160, 7, kind) : coord_at(bar, 7, 7 + 160, kind);
+            yes(fabsf((to - from) / share - 0.8f) < 1e-5f, "160 px of a 200 px travel is 80 % of the range");
+        }
+    }
+}
+
 /* A part reads only what it uses: the others stay 0, and what it reads is what a read of every kind gives. */
 static void polar_parts(void)
 {
@@ -989,6 +1004,7 @@ int main(void)
     polar_in_integers();
     polar_parts();
     track_ends();
+    travel_in_px();
     placement_rounds_exactly();
     wide_products_are_exact();
     double_steps_and_value_map_are_exact();

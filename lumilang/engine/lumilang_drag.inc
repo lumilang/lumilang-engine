@@ -121,7 +121,7 @@ static void drag_axis_read(lumiv_t cfg, lumiv_t part, unsigned char kind, int32_
     lumiv_t travel = s_drag.relative && kind != DRAG_ANGLE ? lumiv_get(part, LUMIK_TRAVEL) : lumiv_none();
     int32_t px = length_of(NULL, travel, LUMIK_TRAVEL, "drag part", 0);
     if (px <= 0 && knob) px = mm_milli_px(40000);
-    if (px > 0) a->travel = px * 100.0 / (kind == DRAG_X ? w : kind == DRAG_Y ? h : LV_MIN(w, h));
+    if (px > 0) a->travel = px * 100.0 / (kind == DRAG_X ? drag_steps(w) : kind == DRAG_Y ? drag_steps(h) : LV_MIN(w, h));
     a->wrap = lumiv_is_true(lumiv_get(part, LUMIK_CYCLIC));
     lumiv_t dir = lumiv_get(part, LUMIK_DIRECTION);
     int d = lumiv_is_str(dir) ? lumiv_vocab(dir) : -1;
