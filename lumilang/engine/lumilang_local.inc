@@ -56,7 +56,7 @@ LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 /* @cost O(keys + names) per read; keys as local_find, names = the local tree's members as lumiv_get_name */
 LUMILANG_HOT static lumiv_t local_get(const char *name, unsigned len)
 {
-    if (!s_local_doc || (!local_find(name, len) && !age_is(name, len))) return lumiv_none();
+    if (!s_local_doc || !local_find(name, len)) return lumiv_none();
     return lumiv_get_name(lumiv_of(s_local_doc, luminode_root(s_local_doc)), name, len);
 }
 
@@ -90,9 +90,8 @@ static void local_reparse(void)
     s_local_stale = false;
     luminode_free(s_local_doc);
     s_local_doc = NULL;
-    size_t ages = age_members(NULL, 0, 0);
-    if (!s_local_count && !ages) return;
-    size_t lacking = local_text(s_local_count, ages);
+    if (!s_local_count) return;
+    size_t lacking = local_text(s_local_count, 0);
     if (lacking) {
         LUMILOG(W, 237, "no memory for %u bytes of locally written keys: they read as the server's", (unsigned) lacking);
         return;
@@ -102,7 +101,6 @@ static void local_reparse(void)
     for (unsigned index = 0; index < s_local_count; index++)
         at += (size_t) snprintf(s_local_text + at, s_local_text_room - at, "%s\"%s\":%s", index ? "," : "", s_local[index].key,
                                 s_local[index].literal);
-    at += age_members(s_local_text, s_local_text_room, at);
     s_local_text[at++] = '}';
     s_local_doc = luminode_parse(s_local_text, at, NULL);
 }
@@ -263,7 +261,6 @@ static void local_clear(void)
     s_local_text = NULL;
     s_local_count = s_local_room = s_local_scripted = 0;
     s_local_text_room = 0;
-    age_forget();
     local_reparse();
 }
 

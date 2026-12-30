@@ -582,6 +582,10 @@ static void tree_slots_cut(uint16_t from)
             at = &slot->next;
             continue;
         }
+        if (slot->key[0]) {   /* age_tick() frees it */
+            slot->tree = NULL;
+            continue;
+        }
         *at = slot->next;
         free(slot);
     }

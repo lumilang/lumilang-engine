@@ -728,7 +728,6 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
         v = local_get(k, plen + len);
     }
     if (!lumiv_ok(v)) v = lumiv_get_name2(state, pre, plen, name, len);
-    if (!lumiv_ok(v) && device_keys && !plen) age_read(name, len);
     if (keys_noting()) rd_bucket(s_rd_last = key_bucket(state, v, pre, plen, name, len));
     return v;
 }

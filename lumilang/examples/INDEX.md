@@ -255,6 +255,8 @@ by the coverage it adds (`CLAUDE.md`).
   is only the paint.
 - `level/` — a vertical tank level: `drag.y` growing `to-top`, the water a
   percentage height stood on the floor with `at`.
+- `camera_age/` — an image's `age` and `pause`: a camera that hides when its
+  picture is older than 30 s, goes on loading, and says how old it is.
 - `coalesce/` — `||` and `&&` in an expression: a bar that shows half until a
   reading arrives (`level || 50`), and two pills lit by `door || window` and
   `door && window`.

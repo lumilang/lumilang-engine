@@ -204,34 +204,91 @@ static image_slot_t *tree_slot_of(uint16_t at)
     return slot;
 }
 
-/* Record `at`'s slot names link `src`: the same link keeps it, another takes its id, `src` NULL drops it. False: no
- * memory for it. */
-/* @cost O(slots + length) per call; as tree_slot_of and image_slot_drop */
-static bool tree_slot_set(uint16_t at, const char *src, unsigned length)
+/* Each key's age written as the panel's own, held: no server value takes its place. -1 where the record went. */
+/* @cost O(slots x keys + trees x nodes x (classes + len + entries x tracks x entries x sets)) per second while an image has an `age`; keys as local_put, the rest as local_repaint, where a key moved */
+static void age_tick(lv_timer_t *timer)
 {
-    image_slot_t *had = tree_slot_of(at);
-    if (had && src && strlen(had->src) == length && !memcmp(had->src, src, length)) return true;
-    uint32_t id = had ? had->id : 0;
+    bool counts = false;
+    for (image_slot_t *slot = s_slots, *next; slot; slot = next) {
+        next = slot->next;
+        if (slot->tree) continue;
+        if (local_find(slot->key, (unsigned) strlen(slot->key))) local_put_num(slot->key, -1, true);   /* not into another document's keys */
+        image_slot_drop(slot);
+    }
+    for (image_slot_t *slot = s_slots; slot; slot = slot->next) {
+        if (!slot->key[0]) continue;
+        counts = true;
+        if (slot->age >= 0) {
+            uint32_t seconds = (lv_tick_get() - slot->at) / 1000u;
+            slot->age += (int32_t) seconds;
+            slot->at += seconds * 1000u;
+        }
+        local_put_num(slot->key, slot->age, true);
+    }
+    if (!counts) lv_timer_pause(timer);
+    if (s_local_keys) local_repaint(false, false);
+}
+
+/* age_tick() at the next timer pass, and each second from then on. */
+static void age_run(void)
+{
+    static lv_timer_t *timer;
+    if (!timer) timer = lv_timer_create(age_tick, 1000, NULL);
+    if (!timer) return;
+    lv_timer_resume(timer);
+    lv_timer_ready(timer);
+}
+
+/* The key image `node` writes its age to, in its instance's scope, into its new `slot`, a screen's image alone. The
+ * slots of one key have one age: that of the picture that came last, also over a build of the same document. */
+/* @cost O(slots + keys + key) per slot made; keys as local_find */
+static void age_key_read(const ctx_t *context, lumiv_t node, image_slot_t *slot)
+{
+    unsigned length = 0;
+    lumiv_t age = lumiv_get(node, LUMIK_AGE);
+    const char *name = lumiv_is_str(age) && screen_table(context->scopes) ? lumiv_span(age, &length) : NULL;
+    if (!name) return;
+    if (lumis_compose(context->scopes, LUMIS_INDEX(age.s), LUMIS_KEY, name, length, slot->key, sizeof slot->key) < 0) {
+        slot->key[0] = '\0';
+        LUMILOG(W, 247, "age: '%.*s' composed in its instance does not fit %d bytes: not written", (int) length, name, LUMILANG_LOCAL_KEY - 1);
+        return;
+    }
+    bool kept = local_find(slot->key, (unsigned) strlen(slot->key));   /* the document's still */
+    for (const image_slot_t *other = s_slots; kept && other; other = other->next)
+        if (!strcmp(other->key, slot->key)) slot->age = other->age, slot->at = other->at;
+    age_run();
+}
+
+/* Image record `at`'s slot names link `src` ("" none), paused or not: the same link keeps it, another takes its place
+ * and its id; with no link and no `age` it has none. False: no memory for it. */
+/* @cost O(slots + length + key) per call; as tree_slot_of, image_slot_drop and age_key_read */
+static bool tree_slot_set(const ctx_t *context, uint16_t at, lumiv_t node, const char *src, unsigned length, bool paused)
+{
+    image_slot_t *had = tree_slot_of(at), *slot = NULL;
+    if (had) had->paused = paused;
+    if (had && strlen(had->src) == length && !memcmp(had->src, src, length)) return true;
+    bool wanted = length || tree_aged(node);
+    if (wanted && (slot = lumilang_malloc(sizeof *slot + length + 1))) {
+        if (had) *slot = *had;
+        else {
+            *slot = (image_slot_t) { .tree = s_tree_now, .id = ++s_slot_ids, .age = -1, .record = at, .paused = paused };
+            if (!s_tree_trial) age_key_read(context, node, slot);
+        }
+        memcpy(slot->src, src, length);
+        slot->src[length] = '\0';
+    }
     if (had) image_slot_drop(had);
-    if (!src) return true;
-    image_slot_t *slot = lumilang_malloc(sizeof *slot + length + 1);
-    if (!slot) return false;
-    *slot = (image_slot_t) { .next = s_slots, .tree = s_tree_now, .id = id ? id : ++s_slot_ids, .record = at };
-    memcpy(slot->src, src, length);
-    slot->src[length] = '\0';
+    if (!slot) return !wanted;
+    slot->next = s_slots;
     s_slots = slot;
     return true;
 }
 
 /* A link's picture (image_resolve()): the last frame its slot was given, else the placeholder until one comes; the host
- * fetches into the slot (lumilang_image_want()). Refused: no memory for the slot. */
-/* @cost O(slots + len + blocks + reasons x len) per call; as tree_slot_set, tree_block_of and tree_placeholder_put; a refusal counted as tree_refused */
-static int tree_picture_link(ctx_t *context, tree_node_t *record, lumiv_t node, const char *name, unsigned bytes, bool build)
+ * fetches into the slot (lumilang_image_want()). */
+/* @cost O(blocks + reasons x len) per call; as tree_block_of and tree_placeholder_put */
+static int tree_picture_link(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
-    if (!tree_slot_set((uint16_t) (record - s_tree.n), name, bytes)) {
-        tree_refused("memory");
-        return TB_REFUSED;
-    }
     int at = tree_block_of(record);
     if (at >= 0 && s_tree.blocks[at]->frame) return 0;   /* a rotated link keeps its frame */
     return tree_placeholder_put(context, record, node, build);
@@ -330,17 +387,22 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     lumiv_t source = P(context, node, LUMIK_SRC);
     lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = (binding_key(source, &length) && length) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;   /* a state name or a row's `.item` */
+    lumiv_t pause = lumiv_get(node, LUMIK_PAUSE);
+    if (LUMILANG_IMAGE_PICTURES && (state_binding(pause) || expr_reads(context, pause))) reads = TB_READS;
     bool remote = name && image_is_link(name, bytes);
     if (!LUMILANG_IMAGE_PICTURES && (remote || (!name && lumiv_is_obj(value))))   /* the part is left out: a build refuses it, a patch builds again @req UI-208 */
         return build ? tree_reason_once("part", "pictures"), TB_REFUSED : TB_REFUSED;
-    if (LUMILANG_IMAGE_PICTURES && !remote) tree_slot_set((uint16_t) (record - s_tree.n), NULL, 0);
+    if (LUMILANG_IMAGE_PICTURES && !tree_slot_set(context, (uint16_t) (record - s_tree.n), node, remote ? name : "", remote ? bytes : 0, truthy(context, pause))) {
+        tree_refused("memory");
+        return TB_REFUSED;
+    }
     if (!name && lumiv_ok(value)) {
         if (lumiv_is_obj(value)) return reads | tree_picture_inline(context, record, node, value, build);
         kind_refused();   /* a number or a flag names no picture: the placeholder, counted (UI-142) */
     }
     if (LUMILANG_IMAGE_PICTURES && name && !remote) tree_block_drop(record);   /* a link keeps its last frame (tree_picture_link()) */
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
-    if (remote) return reads | tree_picture_link(context, record, node, name, bytes, build);
+    if (remote) return reads | tree_picture_link(context, record, node, build);
     return reads | tree_picture_put(context, record, node, name, bytes, build);
 }
 
@@ -360,76 +422,42 @@ static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block
     return true;
 }
 
-/* The link the key of `age` holds in the server's state, NULL when it holds none. */
-/* @cost O(names) per call; as lumiv_get_name */
-static const char *age_link(const age_t *age)
+/* A paused image is passed over, but not while a fetch writes into the frame it shows: a host that forgets the slot
+ * then drops that frame. The size is the box's, last laid out; an image with an `age` that has not shown yet takes the
+ * px it states, else those of what holds it. */
+/* @cost O(slots x (blocks + depth)) per call; as tree_slot_enter, the host asks index by index; depth <= LUMILANG_MAX_DEPTH */
+bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
 {
-    if (!age->read || !s_state_owned) return NULL;
-    unsigned len = 0;
-    lumiv_t value = lumiv_get_name(lumiv_of(s_state_owned, luminode_root(s_state_owned)), age->name,
-                                   (unsigned) (strlen(age->name) - AGE_SUFFIX_LENGTH));
-    const char *link = lumiv_is_str(value) ? lumiv_span(value, &len) : NULL;
-    return link && image_is_link(link, len) ? link : NULL;
-}
-
-/* A link's check slot id: what an answer is matched by. */
-static uint32_t age_id(const char *link)
-{
-    return lumim_fnv(LUMIM_FNV0, link, strlen(link)) | AGE_CHECK_SLOT;
-}
-
-/* A frame or "unchanged" for the link of id `id`: every key holding it is new again. */
-/* @cost O(AGE_KEYS x (names + link)) per answer; as age_link */
-static void age_confirm(uint32_t id)
-{
-    for (age_t *age = s_ages; age && age < s_ages + AGE_KEYS; age++) {
-        const char *link = age_link(age);
-        if (link && age_id(link) == id) age->at = lv_tick_get(), age->seen = true;
-    }
-}
-
-/* The `index`th check: a read age's link that no node fetches, not answered in AGE_CHECK_MS, once a link. */
-/* @cost O(AGE_KEYS x (AGE_KEYS x names + slots)) per call; bounded: AGE_KEYS <= 8 */
-static bool age_want(size_t index, lumilang_image_want_t *out)
-{
-    for (const age_t *age = s_ages; age && age < s_ages + AGE_KEYS; age++) {
-        const char *link = age_link(age);
-        if (!link || (age->seen && lv_tick_get() - age->at < AGE_CHECK_MS)) continue;
-        bool held = false;
-        for (const age_t *before = s_ages; before < age; before++) {
-            const char *other = age_link(before);
-            held |= other && !strcmp(other, link);
+    if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: no link has a slot */
+    for (const image_slot_t *slot = s_slots; slot; slot = slot->next) {
+        image_block_t *frame;
+        tree_t *was;
+        if (!slot->src[0] || !tree_slot_enter(slot, &was, &frame)) continue;
+        bool listed = (!slot->paused || (frame && atomic_load(&frame->lent))) && !index--;
+        const tree_node_t *record = &s_tree.n[slot->record];
+        int32_t width = record->w, height = record->h;
+        for (; slot->key[0] && record && (width <= 0 || height <= 0); record = tree_parent(record)) {
+            if (width <= 0) width = LV_MAX(record->w, record->w_spec);
+            if (height <= 0) height = LV_MAX(record->h, record->h_spec);
         }
-        for (const image_slot_t *slot = s_slots; slot; slot = slot->next) held |= !strcmp(slot->src, link);
-        if (held || index--) continue;
-        *out = (lumilang_image_want_t) { .slot = age_id(link), .src = link, .w = AGE_CHECK_BOX, .h = AGE_CHECK_BOX };
+        tree_leave(was);
+        if (!listed) continue;
+        *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) width, .h = (uint16_t) height,
+                                     .full = width >= surface_width() && height >= surface_height() };
         return true;
     }
     return false;
 }
 
-/* @cost O(slots + AGE_KEYS x (names + link)) per answer; as slot_of and age_confirm; bounded: AGE_KEYS <= 8 */
+/* The answer is every slot's that writes the same key. */
+/* @cost O(slots x key) per answer; as slot_of */
 void lumilang_image_unchanged(uint32_t slot)
 {
     const image_slot_t *entry = slot_of(slot);
-    age_confirm(entry ? age_id(entry->src) : slot);
-}
-
-/* @cost O(slots + blocks + AGE_KEYS x (AGE_KEYS x names + slots)) per call; as tree_slot_enter and age_want, the host asks index by index; bounded: AGE_KEYS <= 8 */
-bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
-{
-    if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: no link has a slot */
-    image_slot_t *slot = s_slots;
-    while (slot && index) slot = slot->next, index--;
-    if (!slot) return age_want(index, out);
-    image_block_t *frame;
-    tree_t *was;
-    if (!tree_slot_enter(slot, &was, &frame)) return false;
-    const tree_node_t *record = &s_tree.n[slot->record];
-    *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) record->w, .h = (uint16_t) record->h,
-                                 .full = record->w >= surface_width() && record->h >= surface_height() };
-    tree_leave(was);
-    return true;
+    if (!entry || !entry->key[0]) return;
+    for (image_slot_t *other = s_slots; other; other = other->next)
+        if (!strcmp(other->key, entry->key)) other->age = 0, other->at = lv_tick_get();
+    age_run();
 }
 
 /* @cost O(slots + blocks) per frame; as tree_slot_enter */
@@ -448,14 +476,6 @@ void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
     if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: lumilang_image_begin() gave no frame */
-    if (slot & AGE_CHECK_SLOT) {   /* a check's frame is not for the glass */
-        if (image && bytes > IMAGE_HEADER) {
-            lv_image_header_t header = header_of(image);
-            if (image_bytes(&header) == bytes - IMAGE_HEADER) age_confirm(slot);
-        }
-        lumilang_image_abandon(image);
-        return true;
-    }
     image_slot_t *entry = slot_of(slot);
     image_block_t *blk = block_of(image), *frame = NULL;
     tree_t *was = NULL;
@@ -478,10 +498,10 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
         if (!shown) lumilang_image_abandon(image);
     }
     if (record) {
-        tree_invalidate(record, 0);
+        if (tree_shown_up(entry->record)) tree_invalidate(record, 0);
         tree_leave(was);
     }
-    if (shown) age_confirm(age_id(entry->src));
+    if (shown) lumilang_image_unchanged(slot);
     return shown;
 }
 

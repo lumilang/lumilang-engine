@@ -82,7 +82,6 @@ static bool s_keys_reading;   /* inside the port's key read: a focus move is a k
 #include "lumilang_claim.inc"
 #include "lumilang_stamp.inc"
 #include "lumilang_global.inc"
-#include "lumilang_age.inc"
 #include "lumilang_local.inc"
 #include "lumilang_scope.inc"
 #include "lumilang_value_use.inc"
@@ -1357,37 +1356,6 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
     return render_tree_doc(doc, fp, len, state_json, report);
 }
 
-/* The ages that moved are put with the device keys and what reads them is drawn again. */
-/* @cost O(AGE_KEYS) per tick, then one local_reparse and local_repaint when a second turned; bounded: AGE_KEYS <= 8, the pass as local_repaint states */
-static void age_tick(lv_timer_t *timer)
-{
-    uint32_t moved = 0;
-    bool read = false;
-    for (age_t *age = s_ages; age < s_ages + AGE_KEYS; age++) {
-        if (!age->read) continue;
-        read = true;
-        int32_t now = age->seen ? (int32_t) ((lv_tick_get() - age->at) / 1000u) : -1;
-        if (now == age->shown) continue;
-        moved |= age->shown == AGE_UNSHOWN ? LUMIP_KEYS_ALL : 1u;
-        age->shown = now;
-    }
-    if (!read) lv_timer_pause(timer);
-    if (!moved) return;
-    s_local_keys |= moved;
-    local_reparse();
-    local_repaint(false, false);
-}
-
-static lv_timer_t *s_age_timer;
-
-/* A key's first read: age_tick() publishes it at the next timer pass. */
-static void age_wake(void)
-{
-    if (!s_age_timer && !(s_age_timer = lv_timer_create(age_tick, 250, NULL))) return;
-    lv_timer_resume(s_age_timer);
-    lv_timer_ready(s_age_timer);
-}
-
 /* The screen built from `p` goes up, or the one before stays. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
@@ -1398,7 +1366,6 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
         screen_keyboard_close();
         s_n_keep = 0;
     } else tree_scroll_keep(SCREEN_VIEWS);
-    s_age_wake = age_wake;
     /* Local state is the document's: another document starts without it. */
     if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint || crossing) {
         drag_stop();

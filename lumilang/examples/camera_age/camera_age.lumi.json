@@ -1,0 +1,42 @@
+{
+  "lumilang": 1,
+  "id": "camera_age",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "align": "center",
+        "justify": "center",
+        "children": [
+          {
+            "type": "label",
+            "id": "lost",
+            "font": "label",
+            "color": "muted",
+            "reserve": "No picture for 9999 s",
+            "text-align": "center",
+            "text": "No picture for {cam_age} s",
+            "hidden": "{cam_age <= 30}"
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "id": "cam",
+        "src": "{cam}",
+        "alt": "Front door",
+        "width": "fill",
+        "height": "fill",
+        "fit": "cover",
+        "age": "cam_age",
+        "hidden": "{cam_age > 30}",
+        "pause": "{away == 1}"
+      }
+    ]
+  }
+}
