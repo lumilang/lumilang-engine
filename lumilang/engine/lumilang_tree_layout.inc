@@ -1199,6 +1199,16 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
+/* What `object-position` adds to a centred picture drawn `width` x `height`: it puts the point at p % of the picture on
+ * the point at p % of the box, as CSS does, so 0 and 100 % are exact whatever the centring's halves rounded. */
+static lv_point_t tree_object_offset(const tree_node_t *r, int32_t width, int32_t height)
+{
+    const tree_lay_t *lay = record_get_layout(r) ? &s_tree.lay[record_get_layout(r) - 1] : NULL;
+    int32_t across = r->w - width, down = r->h - height;
+    return lay ? (lv_point_t) { across * (500 + lay->wrap_w) / 1000 - across / 2, down * (500 + lay->object_y) / 1000 - down / 2 }
+               : (lv_point_t) { 0, 0 };
+}
+
 /* How an image record's picture is drawn: its scales, pivot, turn and area. At rest by its fit about its corner
  * (tree_fit_scales(), picture_place()). Freed by a look (tlook_turn_put()): at its fit's scale times the look's about
  * its source's centre, turned, that centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot
@@ -1219,20 +1229,21 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
     if (!LUMILANG_IMAGE_TRANSFORM) draw->scale_x = draw->scale_y = LV_SCALE_NONE;   /* the part is left out @req UI-208 */
     draw->rotation = 0;
     draw->pivot = (lv_point_t) { 0, 0 };
+    lv_point_t moved = tree_object_offset(r, picture_width * draw->scale_x / LV_SCALE_NONE, picture_height * draw->scale_y / LV_SCALE_NONE);
     if (!turn || (!turn->freed && picture_align_fits(fit))) {
-        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, draw->pivot, &draw->image_area);
+        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, moved, &draw->image_area);
         return;
     }
     draw->rotation = turn->rotation;
     draw->pivot = (lv_point_t) { (picture_width - 1) / 2, (picture_height - 1) / 2 };
     if (!turn->freed) {   /* `fit: none` at rest: where it lies, at the turn and the scale a look left it */
         draw->scale_x = draw->scale_y = turn->scale;
-        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, (lv_point_t) { 0, 0 }, &draw->image_area);
+        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, moved, &draw->image_area);
         return;
     }
     int32_t fit_x = draw->scale_x, fit_y = draw->scale_y;
-    int32_t whole_x = ((r->w - picture_width * fit_x / LV_SCALE_NONE) / 2 - draw->pivot.x) * 512 + (picture_width - 1) * fit_x;   /* the centre less the pivot, in 512ths */
-    int32_t whole_y = ((r->h - picture_height * fit_y / LV_SCALE_NONE) / 2 - draw->pivot.y) * 512 + (picture_height - 1) * fit_y;
+    int32_t whole_x = ((r->w - picture_width * fit_x / LV_SCALE_NONE) / 2 + moved.x - draw->pivot.x) * 512 + (picture_width - 1) * fit_x;   /* the centre less the pivot, in 512ths */
+    int32_t whole_y = ((r->h - picture_height * fit_y / LV_SCALE_NONE) / 2 + moved.y - draw->pivot.y) * 512 + (picture_height - 1) * fit_y;
     uint32_t high, low;
     fixed_multiply_signed(turn->scale, fit_x, &high, &low);
     fit_x = fixed_wide_floor(high, low, 8);
@@ -1247,22 +1258,17 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
     picture_place(&box, picture_width, picture_height, LV_IMAGE_ALIGN_TOP_LEFT, draw->scale_x, offset, &draw->image_area);
 }
 
-/* How far an image record's picture may draw past its box: the image object's ext draw size, its box scaled by the
- * fit about its corner (a picture that covers a box larger than itself overhangs it by that much), or turned and
- * scaled about its pivot as a look has it. */
+/* How far an image record's picture may draw past its box: nothing at its fit, whose box crops it (`cover` and `none`
+ * as CSS's object-fit), else as far as a look's turn and scale about its pivot take it. */
 /* @cost O(1) per call; as tree_picture_place */
 static int32_t tree_fit_reach(const tree_node_t *r)
 {
     if (!LUMILANG_IMAGE_TRANSFORM || r->kind != TK_IMAGE || !tree_picture_of(r)) return 0;   /* unscaled, a picture reaches no further than its box */
+    const tlook_turn_t *turn = tree_turn_of(r);
+    if (!turn || (!turn->freed && picture_align_fits(tree_fit(r)))) return 0;
     lv_draw_image_dsc_t draw;
     lv_area_t scaled;
-    if (tree_turn_of(r)) {
-        tree_picture_place(r, &draw);
-    } else {
-        tree_fit_scales(r, &draw.scale_x, &draw.scale_y);
-        draw.rotation = 0;
-        draw.pivot = (lv_point_t) { 0, 0 };
-    }
+    tree_picture_place(r, &draw);
     lv_image_buf_get_transformed_area(&scaled, r->w, r->h, draw.rotation, (uint16_t) draw.scale_x, (uint16_t) draw.scale_y, &draw.pivot);
     return LV_MAX(picture_box_reach(&scaled, r->w, r->h), 0);
 }
