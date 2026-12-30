@@ -449,7 +449,10 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
     if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: lumilang_image_begin() gave no frame */
     if (slot & AGE_CHECK_SLOT) {   /* a check's frame is not for the glass */
-        if (image && bytes > IMAGE_HEADER) age_confirm(slot);
+        if (image && bytes > IMAGE_HEADER) {
+            lv_image_header_t header = header_of(image);
+            if (image_bytes(&header) == bytes - IMAGE_HEADER) age_confirm(slot);
+        }
         lumilang_image_abandon(image);
         return true;
     }

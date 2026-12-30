@@ -79,6 +79,11 @@ static void a_picture_no_node_shows(void)
     size_t bytes = 0;
     check("a check lends no frame", !lumilang_image_lend(want.slot, &bytes), "one was lent");
     uint32_t slot = want.slot;
+    void *junk = lumilang_image_begin(sizeof FRAME);
+    memset(junk, '<', sizeof FRAME);
+    lumilang_image_put(slot, junk, sizeof FRAME);
+    later(400);
+    reads("an answer that is no picture confirms nothing", "-1");
     check("a check takes its frame", put(slot), "refused");
     later(400);
     reads("0 after the check", "0");

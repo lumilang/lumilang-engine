@@ -1200,7 +1200,8 @@ in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws 
 provides `<key>.secondsSinceUpdate`, a whole number: the seconds since the host last reported a frame or an "unchanged"
 answer (HTTP 304) for that link, and -1 before the first. It holds for every linked image, a camera as much as album art.
 It counts on while the server is unreachable and while the state takes the link away (`<key>` empty), and goes back to 0
-with the next answer. A document reads it like any state key, in any expression on any node and page; inside a component
+with the next answer. The age is the key's: a link that changes under the same key keeps the count until the new link
+answers. A document reads it like any state key, in any expression on any node and page; inside a component
 write `/<key>.secondsSinceUpdate` (a plain name is scoped to the instance), and in a list item it reads the screen's key,
 not a field. A link held only in a list item, or written literally in `src`, has no age. The server sends no such key; a
 checker given the state accepts it when `<key>` is declared. While no node's picture of the link is being fetched (hidden,
