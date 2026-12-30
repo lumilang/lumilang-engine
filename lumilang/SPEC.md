@@ -1214,7 +1214,8 @@ a camera never reached since the panel started shows no warning from `>` alone.
 ```
 
 Nothing is fetched or redrawn for a key the document does not read. A panel reads at most 8 such keys, each name of at most
-32 bytes. A build without this draws the document with the key absent: the whole binding keeps its default.
+32 bytes. A build without this has no such key, and reads it as any absent key: a comparison takes it as 0 (`> 30` is
+false), a brace that only writes it writes nothing, and a number slot keeps its default.
 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.
@@ -1981,8 +1982,12 @@ name:
   item's `.key`, a `nav` target. **`/gain` is the global key**, in any of
   those places (`gain * /master`); outside a component it is refused.
 - **Ids are scoped the same way**: the root takes the instance's id (`ch1`),
-  an inner id becomes `ch1.fader`; a definition's root states none. A name
-  in an `expr` is at most 15 bytes scoped, so keep instance ids short.
+  an inner id becomes `ch1.fader`; a definition's root states none. An
+  expression reads a name of at most 63 bytes as written (the instance prefix
+  is not counted; a value with a longer one is not compiled, and a label shows
+  it as written). Keys the panel writes are shorter: a `set` or a drag holds
+  at most 31 bytes scoped; a global, a drag key `lumilangcheck` accepts and a
+  key reported by an `emit` beside a `set` at most 15. Keep instance ids short.
 - **A component owns its classes**: it may declare `classes`, seen by its
   body only, which reads them before the document's; two components may each
   define `cell`, told apart as `<component>.cell` once written out. A style
