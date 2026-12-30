@@ -348,23 +348,26 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
 
 /* CSS `object-position` as words and percentages, one or two: `x y`, two words also as `y x`, and one alone leaves
  * the other axis centred; in tenths of a percent from the centre. A word is read by its first letter, the spelling is
- * lumilangcheck's. False, and nothing written: the text is none of these. */
+ * lumilangcheck's. False: the text is none of these. */
 /* @cost O(length) per text; bounded: the inner loops move the one cursor through <= 47 bytes */
 static bool position_parse(const char *s, int16_t at[2])
 {
-    int32_t found[2] = { 0, 0 };
-    bool swapped = false;
-    unsigned n = 0;
-    for (; *s; s++) {
-        if (*s == ' ') continue;
+    int16_t found[2] = { 0, 0 };
+    unsigned n = 0, swapped = 0;
+    for (;;) {
+        while (*s == ' ') s++;
+        if (!*s) break;
         if (n == 2) return false;
         int32_t tenths = 0;
         if (*s >= 'a') {
-            char word = *s;
-            if (!strchr("lrtbc", word)) return false;
-            if (word != 'c') tenths = word == 'l' || word == 't' ? -500 : 500;
-            swapped |= (n == 0 && (word == 't' || word == 'b')) || (n == 1 && (word == 'l' || word == 'r'));
-            while (s[1] >= 'a') s++;
+            const char *word = strchr("cltrb", *s);
+            if (!word) return false;
+            unsigned side = (unsigned) (word - "cltrb");   /* c, left, top, right, bottom */
+            if (side) {
+                tenths = side > 2 ? 500 : -500;
+                swapped |= (side & 1u) == n;   /* right is odd, top even */
+            }
+            while (*s >= 'a') s++;
         } else {
             bool negative = *s == '-';
             s += negative;
@@ -375,39 +378,32 @@ static bool position_parse(const char *s, int16_t at[2])
                 while (s[1] >= '0' && s[1] <= '9') s++;
                 s++;
             }
-            if (*s != '%') {
-                if (tenths) return false;   /* only 0 goes without its sign */
-                s--;
-            }
+            if (*s == '%') s++;
+            else if (tenths) return false;   /* only 0 goes without its sign */
             tenths = (negative ? -tenths : tenths) - 500;
         }
-        found[n++] = tenths;
+        found[n++] = (int16_t) tenths;
     }
-    if (!n) return false;
-    at[0] = (int16_t) found[swapped];
-    at[1] = (int16_t) found[!swapped];
-    return true;
+    at[0] = found[swapped];
+    at[1] = found[!swapped];
+    return n != 0;
 }
 
-/* An image's `object-position`: a literal, a binding or a value string (`"{x}% 50%"`), kept on the layout block. A text
- * that is none keeps what was there, as no room for the block does. A move repaints the box alone. @req UI-60 */
+/* An image's `object-position`: a literal, a binding or a value string (`"{x}% 50%"`), kept on the layout block and
+ * read again by every patch. A text that is none keeps what was there, as no room for the block does. @req UI-60 */
 /* @cost O(texts + instr) per read; as value_name and bound */
 static int tree_bound_position(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
     lumiv_t stated = P(context, node, LUMIK_OBJECT_POSITION);
     if (!lumiv_ok(stated)) return 0;
     char line[48];
-    unsigned length = 0;
-    bool value = value_is(stated);
-    const char *text = value ? value_name(context, stated, line, sizeof line) : lumiv_text(bound(context, stated), line, sizeof line);
-    int reads = (binding_key(stated, &length) && length) || (value && expr_reads(context, stated)) ? TB_READS : 0;
+    const char *text = value_is(stated) ? value_name(context, stated, line, sizeof line) : lumiv_text(bound(context, stated), line, sizeof line);
     int16_t at[2];
-    if (!text || !position_parse(text, at)) return reads;
-    tree_lay_t *lay = at[0] || at[1] || record_get_layout(record) ? tree_lay_make(record) : NULL;
-    if (!lay || (lay->wrap_w == at[0] && lay->object_y == at[1])) return reads;
+    tree_lay_t *lay = text && position_parse(text, at) ? tree_lay_make(record) : NULL;
+    if (!lay || (lay->wrap_w == at[0] && lay->object_y == at[1])) return TB_READS;
     lay->wrap_w = at[0];
     lay->object_y = at[1];
-    return reads | TB_PAINT;
+    return TB_READS | TB_PAINT;
 }
 
 /* ------------------------------------------------------------------------------------- delivery (PLG-95) -- */

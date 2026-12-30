@@ -1199,22 +1199,13 @@ static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int3
     return negative ? -rounded : rounded;
 }
 
-/* What `object-position` adds to a centred picture drawn `size`: it puts the point at p % of the picture on the point at
- * p % of the box, as CSS does. `halved`: `fit: none`'s centring halves box and picture apart (picture_place()), which at
- * odd sizes is a px off the halved difference, so 0 and 100 % are exact only less the one that placed it. */
-/* @cost O(1) per call; two axes */
-static lv_point_t tree_object_offset(const tree_node_t *r, const int32_t size[2], bool halved)
+/* How far `object-position` moves a centred picture `size` px long in a box of `box` px on one axis: it puts the point at
+ * p % of the picture on the point at p % of the box, as CSS does; `tenths` from the centre, 0: not at all. `halved`:
+ * `fit: none` centres by halves of each (picture_place()), a px off the halved difference at odd sizes. */
+/* @cost O(1) per call; out of line: its two calls cost less than it inlined twice */
+static __attribute__((noinline)) int32_t tree_object_shift(int32_t box, int32_t size, int32_t tenths, bool halved)
 {
-    int32_t moved[2] = { 0, 0 };
-    if (record_get_layout(r)) {
-        const tree_lay_t *lay = &s_tree.lay[record_get_layout(r) - 1];
-        const int32_t box[2] = { r->w, r->h }, tenths[2] = { lay->wrap_w, lay->object_y };
-        for (int i = 0; i < 2; i++) {
-            int32_t across = box[i] - size[i];
-            if (tenths[i]) moved[i] = across * (500 + tenths[i]) / 1000 - (halved ? box[i] / 2 - size[i] / 2 : across / 2);
-        }
-    }
-    return (lv_point_t) { moved[0], moved[1] };
+    return tenths ? (box - size) * (500 + tenths) / 1000 - (halved ? box / 2 - size / 2 : (box - size) / 2) : 0;
 }
 
 /* How an image record's picture is drawn: its scales, pivot, turn and area. At rest by its fit about its corner
@@ -1237,22 +1228,26 @@ static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
     if (!LUMILANG_IMAGE_TRANSFORM) draw->scale_x = draw->scale_y = LV_SCALE_NONE;   /* the part is left out @req UI-208 */
     draw->rotation = 0;
     draw->pivot = (lv_point_t) { 0, 0 };
-    const int32_t drawn[2] = { picture_width * draw->scale_x / LV_SCALE_NONE, picture_height * draw->scale_y / LV_SCALE_NONE };
-    lv_point_t moved = tree_object_offset(r, drawn, fit == LV_IMAGE_ALIGN_CENTER && !(turn && turn->freed));   /* a freed one is centred by the difference below */
+    if (record_get_layout(r) && fit != LV_IMAGE_ALIGN_STRETCH) {   /* the box is moved, so every placement below follows */
+        const tree_lay_t *lay = &s_tree.lay[record_get_layout(r) - 1];
+        bool halved = fit == LV_IMAGE_ALIGN_CENTER && !(turn && turn->freed);   /* a freed one is centred by the difference below */
+        lv_area_move(&box, tree_object_shift(r->w, picture_width * draw->scale_x / LV_SCALE_NONE, lay->wrap_w, halved),
+                     tree_object_shift(r->h, picture_height * draw->scale_y / LV_SCALE_NONE, lay->object_y, halved));
+    }
     if (!turn || (!turn->freed && picture_align_fits(fit))) {
-        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, moved, &draw->image_area);
+        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, (lv_point_t) { 0, 0 }, &draw->image_area);
         return;
     }
     draw->rotation = turn->rotation;
     draw->pivot = (lv_point_t) { (picture_width - 1) / 2, (picture_height - 1) / 2 };
     if (!turn->freed) {   /* `fit: none` at rest: where it lies, at the turn and the scale a look left it */
         draw->scale_x = draw->scale_y = turn->scale;
-        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, moved, &draw->image_area);
+        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, (lv_point_t) { 0, 0 }, &draw->image_area);
         return;
     }
     int32_t fit_x = draw->scale_x, fit_y = draw->scale_y;
-    int32_t whole_x = ((r->w - picture_width * fit_x / LV_SCALE_NONE) / 2 + moved.x - draw->pivot.x) * 512 + (picture_width - 1) * fit_x;   /* the centre less the pivot, in 512ths */
-    int32_t whole_y = ((r->h - picture_height * fit_y / LV_SCALE_NONE) / 2 + moved.y - draw->pivot.y) * 512 + (picture_height - 1) * fit_y;
+    int32_t whole_x = ((r->w - picture_width * fit_x / LV_SCALE_NONE) / 2 - draw->pivot.x) * 512 + (picture_width - 1) * fit_x;   /* the centre less the pivot, in 512ths */
+    int32_t whole_y = ((r->h - picture_height * fit_y / LV_SCALE_NONE) / 2 - draw->pivot.y) * 512 + (picture_height - 1) * fit_y;
     uint32_t high, low;
     fixed_multiply_signed(turn->scale, fit_x, &high, &low);
     fit_x = fixed_wide_floor(high, low, 8);

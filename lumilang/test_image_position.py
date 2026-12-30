@@ -22,6 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "tools"))
+from lumilangvalues import read  # noqa: E402
 
 BIN = HERE / "render_harness" / "build" / "render_harness"
 W, H = 320, 240
@@ -110,6 +112,9 @@ def defaults(tmp):
                   f"default: fit {fit}, {position!r} moves the picture")
     check(render(tmp, image(picture(96, 48), 60, 40, "fill", "left top")) == render(tmp, image(picture(96, 48), 60, 40, "fill")),
           "fill: a position moves a stretched picture")
+    looked = [render(tmp, image(picture(95, 47), 47, 25, "fill", position, **{"while": [{"state": read("on"), "rotate": 30}]}),
+                     state={"on": 1}) for position in (None, "right bottom")]
+    check(looked[0] == looked[1], "fill: a position moves a stretched picture a look turns")
 
 
 def ends(tmp):
