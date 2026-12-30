@@ -117,6 +117,26 @@ check(engine.info().hosts.length === 1 && engine.info().hosts[0].screens === 4, 
     check(engine.info().hosts[0].memory === before, `sixty screens opened and closed in turn take no memory of their own: ${before} B before, ${engine.info().hosts[0].memory} B after`);
 }
 
+// a window dragged by its own 40 px title bar stays under the finger: `travel` is the finger's distance over the range, whatever the bar's size
+{
+    const sink = sheet(), dragged = engine.open({ paint: sink.paint }), reports = [];
+    dragged.on("action", (event) => reports.push(event));
+    const bar = { type: "box", width: "fill", height: 16, on: { "drag-end": "win.set" },
+        drag: { mode: "relative", x: { set: "wx", min: 0, max: 100, travel: 200 }, y: { set: "wy", min: 0, max: 100, travel: 120 } } };
+    const text = JSON.stringify({ lumilang: 1, id: "window", root: { type: "box", width: 200, height: 120, children: [
+        { type: "col", width: 40, height: 40, style: { background: "accent" }, at: { x: "{wx}", y: "{wy}" }, children: [bar] }] } });
+    await dragged.show({ document: text, state: { wx: 20, wy: 20 }, size: SIZE });
+    const [x, y] = [40, 32];   // on the bar: the window's centre is at 20 % of 200 x 120, its bar the top 16 px
+    dragged.touch(x, y - 12, "down");
+    for (let i = 1; i <= 5; i++) { await new Promise((r) => setTimeout(r, 40)); dragged.touch(x + 20 * i, y - 12 + 12 * i, "move"); }
+    await new Promise((r) => setTimeout(r, 40));
+    dragged.touch(x + 100, y + 48, "up");
+    await until("the window's report", () => reports.length > 1);
+    const ends = reports.map((event) => event.value).join(" ");
+    check(ends === "70 70", `a window dragged 100/60 px over a travel of 200/120 px moves by half its range: ${ends}, want 70 70`);
+    dragged.close();
+}
+
 // what a screen holds that no value of the page does: a place written by a tap (`set`), which a restart would lose
 const local = { sink: sheet(), text: JSON.stringify({ lumilang: 1, id: "local", root: { type: "col", width: "fill", height: "fill", children: [
     { type: "label", id: "at", text: "page {page}", width: "fill" }, { type: "button", id: "next", width: "fill", height: "fill", text: "next", on: { tap: { set: { page: "{page + 1}" } } } }] } }) };
