@@ -51,7 +51,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | # | layer | parts |
 |---|---|---|
 | 0 | base | `lumilang_display.inc` `lumilang_pixel_meter.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_claim.inc` `lumilang_stamp.inc` |
-| 1 | value | `lumilang_value.inc` `lumilang_value_number.inc` `lumilang_value_use.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
+| 1 | value | `lumilang_value.inc` `lumilang_value_number.inc` `lumilang_value_use.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` `lumilang_age.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_path.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_hit.inc` `lumilang_tree_input_seam.inc` `lumilang_drag.inc` |
@@ -84,6 +84,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_claim.inc` — a press that became a drag: the claim, its release one timer pass late, and `press_answer`, which a tap or hold asks before it answers.
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
+- `lumilang_age.inc` — a linked picture's age (`<key>.secondsSinceUpdate`), published with the device keys; not the fetching, nor the frames.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
 - `lumilang_scope.inc` — the document's one compile table (every node, instance and line point reads a text's one compile; what only a build read is freed at its end, `lumis_trim`); component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, what a repeat's instances read alike and so read once (`value_hoist_t`), the room escaped texts are decoded into, the class a name picks); not their table's types (`lumilang_document.inc`) or a widget.
 - `lumilang_value_use.inc` — a value where it goes once read: a number slot, a flag, a text, a name (class, colour, icon), a pick's texts and a parameter's typed value; not the language or the lookup (`lumilang_scope.inc`).

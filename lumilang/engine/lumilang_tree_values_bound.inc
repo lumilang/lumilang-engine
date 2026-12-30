@@ -360,12 +360,68 @@ static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block
     return true;
 }
 
-/* @cost O(slots + blocks) per call; as tree_slot_enter, the host asks index by index */
+/* The link the key of `age` holds in the server's state, NULL when it holds none. */
+/* @cost O(names) per call; as lumiv_get_name */
+static const char *age_link(const age_t *age)
+{
+    if (!age->read || !s_state_owned) return NULL;
+    unsigned len = 0;
+    lumiv_t value = lumiv_get_name(lumiv_of(s_state_owned, luminode_root(s_state_owned)), age->name,
+                                   (unsigned) (strlen(age->name) - AGE_SUFFIX_LENGTH));
+    const char *link = lumiv_is_str(value) ? lumiv_span(value, &len) : NULL;
+    return link && image_is_link(link, len) ? link : NULL;
+}
+
+/* A link's check slot id: what an answer is matched by. */
+static uint32_t age_id(const char *link)
+{
+    return lumim_fnv(LUMIM_FNV0, link, strlen(link)) | AGE_CHECK_SLOT;
+}
+
+/* A frame or "unchanged" for the link of id `id`: every key holding it is new again. */
+/* @cost O(AGE_KEYS x (names + link)) per answer; as age_link */
+static void age_confirm(uint32_t id)
+{
+    for (age_t *age = s_ages; age && age < s_ages + AGE_KEYS; age++) {
+        const char *link = age_link(age);
+        if (link && age_id(link) == id) age->at = lv_tick_get(), age->seen = true;
+    }
+}
+
+/* The `index`th check: a read age's link that no node fetches, not answered in AGE_CHECK_MS, once a link. */
+/* @cost O(AGE_KEYS x (AGE_KEYS x names + slots)) per call; bounded: AGE_KEYS <= 8 */
+static bool age_want(size_t index, lumilang_image_want_t *out)
+{
+    for (const age_t *age = s_ages; age && age < s_ages + AGE_KEYS; age++) {
+        const char *link = age_link(age);
+        if (!link || (age->seen && lv_tick_get() - age->at < AGE_CHECK_MS)) continue;
+        bool held = false;
+        for (const age_t *before = s_ages; before < age; before++) {
+            const char *other = age_link(before);
+            held |= other && !strcmp(other, link);
+        }
+        for (const image_slot_t *slot = s_slots; slot; slot = slot->next) held |= !strcmp(slot->src, link);
+        if (held || index--) continue;
+        *out = (lumilang_image_want_t) { .slot = age_id(link), .src = link, .w = AGE_CHECK_BOX, .h = AGE_CHECK_BOX };
+        return true;
+    }
+    return false;
+}
+
+/* @cost O(slots + AGE_KEYS x (names + link)) per answer; as slot_of and age_confirm; bounded: AGE_KEYS <= 8 */
+void lumilang_image_unchanged(uint32_t slot)
+{
+    const image_slot_t *entry = slot_of(slot);
+    age_confirm(entry ? age_id(entry->src) : slot);
+}
+
+/* @cost O(slots + blocks + AGE_KEYS x (AGE_KEYS x names + slots)) per call; as tree_slot_enter and age_want, the host asks index by index; bounded: AGE_KEYS <= 8 */
 bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
 {
     if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: no link has a slot */
     image_slot_t *slot = s_slots;
-    while (slot && index--) slot = slot->next;
+    while (slot && index) slot = slot->next, index--;
+    if (!slot) return age_want(index, out);
     image_block_t *frame;
     tree_t *was;
     if (!tree_slot_enter(slot, &was, &frame)) return false;
@@ -392,6 +448,11 @@ void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
     if (!LUMILANG_IMAGE_PICTURES) return false;   /* the part is left out: lumilang_image_begin() gave no frame */
+    if (slot & AGE_CHECK_SLOT) {   /* a check's frame is not for the glass */
+        if (image && bytes > IMAGE_HEADER) age_confirm(slot);
+        lumilang_image_abandon(image);
+        return true;
+    }
     image_slot_t *entry = slot_of(slot);
     image_block_t *blk = block_of(image), *frame = NULL;
     tree_t *was = NULL;
@@ -417,6 +478,7 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
         tree_invalidate(record, 0);
         tree_leave(was);
     }
+    if (shown) age_confirm(age_id(entry->src));
     return shown;
 }
 

@@ -1196,26 +1196,27 @@ delivered or refused draws a `surface-2` box of that size with `alt` in it and
 is counted in the report's `image_placeholders`; its arrival swaps the pixels
 in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws the placeholder.
 
-**A live picture's age** (PLG-95). A link whose query names `stand=N` is a picture meant to be of now: the panel takes it
-off the glass when no new frame and no "unchanged" answer has confirmed it for N seconds. For such a link held by the
-state key `<key>`, the panel provides the key `<key>.secondsSinceUpdate`, a whole number: the seconds since it last got a
-frame or an "unchanged" answer, and -1 before the first. It counts on while the server or the camera is unreachable and
-while the server takes the link away (`<key>` empty), and goes back to 0 with the next answer. A document reads it like any
-state key, in any expression on any node and page; inside a component write `/<key>.secondsSinceUpdate` (a plain name is
-scoped to the instance), and in a list item it reads the screen's key, not a field. A link held only in a list item has no
-age. The server sends no such key; a checker given the state accepts it when `<key>` is declared. While no picture of
-`<key>` is being fetched (hidden, on another page, never drawn), the panel asks the link itself at 16 x 16 pixels, at most
-every five seconds or as slowly as the server says, and draws nothing, so the number stays true. A healthy picture's age
-stays under half its `stand` (under 15 with `stand=30`), so a warning starts at `stand` or later. -1 is below every limit:
-a camera never reached since the panel started shows no warning from `>` alone.
+**A linked picture's age** (PLG-95). For an image whose `src` is a link held by the state key `<key>`, the engine
+provides `<key>.secondsSinceUpdate`, a whole number: the seconds since the host last reported a frame or an "unchanged"
+answer (HTTP 304) for that link, and -1 before the first. It holds for every linked image, a camera as much as album art.
+It counts on while the server is unreachable and while the state takes the link away (`<key>` empty), and goes back to 0
+with the next answer. A document reads it like any state key, in any expression on any node and page; inside a component
+write `/<key>.secondsSinceUpdate` (a plain name is scoped to the instance), and in a list item it reads the screen's key,
+not a field. A link held only in a list item, or written literally in `src`, has no age. The server sends no such key; a
+checker given the state accepts it when `<key>` is declared. While no node's picture of the link is being fetched (hidden,
+on another page), the link is listed for the host at 16 x 16 pixels once its last answer is 5 s old, and nothing is drawn,
+so the number stays true. -1 is below every limit: a link never answered shows no warning from `>` alone.
 
 ```json
 { "type": "label", "text": "{door.secondsSinceUpdate > 30 ? 'Camera not updated for {door.secondsSinceUpdate} s' : ''}" }
 ```
 
-Nothing is fetched or redrawn for a key the document does not read. A panel reads at most 8 such keys, each name of at most
-32 bytes. A build without this has no such key, and reads it as any absent key: a comparison takes it as 0 (`> 30` is
+Nothing is fetched or redrawn for a key the document does not read. A document reads at most 8 such keys, each name of at
+most 32 bytes. A build without this has no such key, and reads it as any absent key: a comparison takes it as 0 (`> 30` is
 false), a brace that only writes it writes nothing, and a number slot keeps its default.
+
+A link whose query names `stand=N` is a live picture: the panel takes it off the glass when nothing has confirmed it for
+N seconds. Its healthy age stays under half of `stand`, so a warning starts at `stand` or later.
 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.

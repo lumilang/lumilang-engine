@@ -18,4 +18,7 @@ bool  lumilang_image_want(size_t i, lumilang_image_want_t *out);   /* the `i`th 
 void *lumilang_image_begin(size_t bytes);   /* room for one LVGL binary image, or NULL over the limit */
 void *lumilang_image_lend(uint32_t slot, size_t *bytes);   /* the slot's frame to write in place, or NULL */
 bool  lumilang_image_put(uint32_t slot, void *image, size_t bytes);   /* drawn, or refused and freed */
+/* The slot's link answered that its picture has not changed (an HTTP 304). With lumilang_image_put(), all a host says for
+ * `<key>.secondsSinceUpdate`; lumilang_image_want() also lists, at 16 x 16, a link whose age is read and no node shows. */
+void  lumilang_image_unchanged(uint32_t slot);
 void  lumilang_image_abandon(void *image);
