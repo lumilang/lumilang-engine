@@ -75,11 +75,12 @@ def distance(first, second):
 
 
 class Picture:
-    """One document drawn at a reading: pixels by (x, y). `value` may be a list of readings applied 100 ms apart."""
+    """One document drawn at a reading: pixels by (x, y). `value` may be a list of readings applied 100 ms apart, each
+    in a state of its own (`n`)."""
 
     def __init__(self, run, doc, value, *extra):
         steps = ("--step-ms", 100, "--tick", 100 * len(value) + 300) if isinstance(value, list) else ("--tick", 0)
-        state = [{"v": reading} for reading in value] if isinstance(value, list) else {"v": value}
+        state = [{"v": reading, "n": n} for n, reading in enumerate(value)] if isinstance(value, list) else {"v": value}
         out = run.png(doc, "--state", run.state("bound", state), *steps, *extra)
         self.rows = read_png(out)[2] if out else None
         self.log = run.log
@@ -286,15 +287,20 @@ def check_flow_and_trend_patch(run):
          "motion": {"kind": "flow", "count": 5, "value": {"$": "v", "min": 0, "max": 1}}}]}}
     if not differs(Picture(run, flow(), 0, "--tick", 1500), Picture(run, flow(), [0, 0.5], "--tick", 1500)):
         fail("a flow of 0..1 patched from 0 to 0.5 draws what it draws at rest")
-    trend = lambda high: {"lumilang": 1, "id": "t", "root": {"type": "col", "padding": "3mm", "children": [
+    trend = lambda high, key="trend": {"lumilang": 1, "id": "t", "root": {"type": "col", "padding": "3mm", "children": [
         {"type": "line", "id": "l", "width": "60mm", "height": "30mm", "style": {"stroke-width": 2},
-         "poc-trend": {"value": {"$": "v"}, "count": 4, "min": 0, "max": high}}]}}
+         key: {"value": {"$": "v"}, "count": 4, "min": 0, "max": high}}]}}
     readings = [0.25, 0.5, 0.75, 0.25]
     mismatch = differs(Picture(run, trend(1), readings), Picture(run, trend(WHOLE), [reading * WHOLE for reading in readings]))
     if mismatch:
         fail(f"a trend of 0..1 draws {mismatch} pixels other than one of 0..{WHOLE} at the same fractions")
     if not differs(Picture(run, trend(1), readings), Picture(run, trend(1), [0.25] * 4)):
         fail("a trend of 0..1 draws a flat line for readings that rise and fall")
+    if differs(Picture(run, trend(1), readings), Picture(run, trend(1, "poc-trend"), readings)):   # @req FMT-4: its name before
+        fail("a trend written `poc-trend` does not draw what `trend` draws")
+    for gone in ("unavailable", "", None):   # @req UI-38
+        if differs(Picture(run, trend(1), [0.25, 0.75, gone]), Picture(run, trend(1), [0.25, 0.75, 0.75])):
+            fail(f"a trend whose value turns {gone!r} does not hold its last reading")
 
 
 def check_component_range(run):

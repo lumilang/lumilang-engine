@@ -728,7 +728,7 @@ static void a_checked_tap_asks_and_does_not_flip(void)
 static const char *TREND_DOC =
     "{\"lumilang\":1,\"root\":{\"type\":\"col\",\"children\":["
     "{\"type\":\"line\",\"id\":\"tr\",\"width\":100,\"height\":100,"
-    "\"poc-trend\":{\"value\":{\"$\":\"v\"},\"count\":4,\"min\":0,\"max\":100}}]}}";
+    "\"trend\":{\"value\":{\"$\":\"v\"},\"count\":4,\"min\":0,\"max\":100}}]}}";
 
 static void a_trend_keeps_the_readings_and_draws_them(void)
 {

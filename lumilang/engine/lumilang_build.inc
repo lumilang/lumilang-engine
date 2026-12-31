@@ -273,7 +273,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed, lumiv_t 
         return written > LUMILANG_POINTS_MAX_EXPANDED ? 0 : written;   /* refused in build_line_points() */
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
-    lumiv_t trend = P(c, node, LUMIK_POC_TREND);
+    lumiv_t trend = P(c, node, LUMIK_TREND);
     if (!lumiv_ok(trend)) return 0;
     int32_t count = lumiv_is_obj(trend) ? lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16) : 16;
     return (unsigned) clampi(count, 2, LUMILANG_LINE_MAX_POINTS);
@@ -615,16 +615,16 @@ static void build_line_points(ctx_t *c, lumiv_t node, line_draw_t *ld)
 /* `trend`: its points are recomputed from the live box every paint. This
  * seeds the ring with the reading the document arrived with (so the first
  * frame is a flat line at the current value, not a spike from zero) and
- * registers the one scalar binding that feeds it. @req UI-38 */
+ * registers the one scalar binding that feeds it. @req UI-38 @lumilang-cap trend */
 /* @cost O(trend) per node; trend <= 32 */
 static void build_line_trend(ctx_t *c, lumiv_t node, line_draw_t *ld)
 {
-    lumiv_t trend = P(c, node, LUMIK_POC_TREND);
+    lumiv_t trend = P(c, node, LUMIK_TREND);
     if (!lumiv_is_obj(trend)) return;
     int32_t count = lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16);
     /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS: line_points_needed() sized it. @req UI-32 */
     if (count < 2 || count > ld->n_alloc) {
-        LUMILOG(W, 27, "line: 'poc-trend.count' %d is outside 2..%d; not drawn",
+        LUMILOG(W, 27, "line: 'trend.count' %d is outside 2..%d; not drawn",
                  (int) count, ld->n_alloc);
         c->rep->ignored_props++;
         return;
@@ -720,7 +720,7 @@ static void build_line_shape_in(ctx_t *c, lumiv_t node, bool closed, line_draw_t
         c->rep->ignored_props++;
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, node, ld);
-    else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, node, ld);
+    else if (lumiv_ok(P(c, node, LUMIK_TREND))) build_line_trend(c, node, ld);
 }
 
 /* The schema's `max-lines` maximum, restated: more lines times a line height overflowed int32 (fuzz #2078). @req SEC-22 */

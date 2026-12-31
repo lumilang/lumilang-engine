@@ -179,7 +179,7 @@ requirements:
     text: requirements/UI-12.md
 
   - id: UI-38
-    title: "`poc-trend`: a line whose points are one bound value's own recent history (POC)"
+    title: "`trend`: a line whose points are one bound value's own recent history"
     status: next
     kind: capability
     projects: [lumilang, panel]
