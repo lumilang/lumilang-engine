@@ -272,11 +272,11 @@ static bool path_hull_misses(const int32_t *control, const lv_area_t *clip)
     return path_rows_miss(top, bottom, clip);
 }
 
-/* The edge scratch with room for `needed` edges, those in it kept; NULL out of memory. */
-static inline rast_edge_t *path_room(uint32_t needed)
+/* The edge scratch, full, grown for `needed` edges and those in it kept, *room the edges it holds; NULL out of memory. */
+static __attribute__((noinline)) rast_edge_t *path_grow(uint32_t needed, uint32_t *room)
 {
-    if (needed <= s_raster_scratch.edge_bytes / sizeof(rast_edge_t)) return s_raster_scratch.edges;
-    return raster_edges((needed + PATH_EDGES_MORE) * (uint32_t) sizeof(rast_edge_t));
+    *room = needed + PATH_EDGES_MORE;
+    return raster_edges(*room * (uint32_t) sizeof(rast_edge_t));
 }
 
 /* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into `edges` at *count, which has room,
@@ -327,7 +327,7 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
     const uint8_t *codes = path_commands(entry);
     const int16_t *point = entry->point;
     int32_t x = 0, y = 0, start_x = 0, start_y = 0;
-    uint32_t count = 0;
+    uint32_t count = 0, room = edges ? s_raster_scratch.edge_bytes / sizeof *edges : UINT32_MAX;   /* the edges the scratch holds */
     bool open = false;
     for (uint16_t index = 0; index <= entry->commands; index++) {
         uint8_t code = index < entry->commands ? codes[index] : PATH_CLOSE;   /* the last contour closes as a Z would */
@@ -344,13 +344,13 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
             depth = depth > less ? (uint8_t) (depth - less) : 0;
             if (!edges) count += 1u << depth;   /* counted whole, so `less` does not change with the band */
             else if (!path_hull_misses(control, clip)) {
-                if (!(edges = path_room(count + (1u << depth)))) return 0;
+                if (count + (1u << depth) > room && !(edges = path_grow(count + (1u << depth), &room))) return 0;
                 path_cubic(edges, &count, control, depth, clip);
             }
             x = control[6];
             y = control[7];
             open = true;   /* a segment after a Z opens a contour at the last start */
-        } else if (edges && !(edges = path_room(count + 1))) {
+        } else if (count >= room && !(edges = path_grow(count + 1, &room))) {
             return 0;
         } else if (code == PATH_LINE) {
             path_edge(edges, &count, x, y, control[2], control[3], clip);
