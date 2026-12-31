@@ -6,6 +6,7 @@
 
 #define LUMILANG_PATH_COMMANDS_MAX 255   /* lumilangcheck.js's PATH_COMMANDS_MAX: M, L, C and Z each count one */
 #define LUMILANG_PATH_EDGES_MAX 1024     /* edges one draw cuts a path into (52 B each): past it every curve is cut coarser */
+#define PATH_EDGES_WHOLE 64            /* an outline of up to this many edges (3.3 KB) takes room for all: an icon's curves are walked once */
 #define PATH_UNIT_BITS 13
 #define PATH_UNIT (1 << PATH_UNIT_BITS)   /* a point's steps across its view; a point lies within four views of it */
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
@@ -512,7 +513,8 @@ static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_are
     uint8_t less = 0;
     uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, NULL);   /* counted whole: how coarse a path is drawn is no matter of the area repainted */
     while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, NULL);
-    if (wanted * sizeof(rast_edge_t) > s_raster_scratch.edge_bytes) wanted = path_cut(entry, area, &turn, less, NULL, &target.clip);   /* room for this band's edges alone @req UI-59 */
+    if (wanted > PATH_EDGES_WHOLE && wanted * sizeof(rast_edge_t) > s_raster_scratch.edge_bytes)
+        wanted = path_cut(entry, area, &turn, less, NULL, &target.clip);   /* room for this band's edges alone @req UI-59 */
     rast_edge_t *cut = raster_edges(wanted * (uint32_t) sizeof *cut);
     if (!cut) return;   /* out of memory: not drawn */
     uint32_t edges = path_cut(entry, area, &turn, less, cut, &target.clip);
