@@ -67,7 +67,9 @@ LUMILANG_HOT_END
  * its text in every program. A key is its own block, so its pointer holds while a lookup runs. Programs and the pool
  * outlive documents (a sheet over a screen), so a key is the table's, never a document's text. */
 typedef struct { uint16_t refs; uint8_t length; char text[]; } value_key_t;   /* text: length + 1 bytes */
-static value_key_t **s_value_keys;   /* by id; NULL a free id */
+/* By id; NULL a free id. In LVGL's pool: the table outlives screens, and grown on the heap it would lie among their blocks
+ * and split the room they give back. */
+static value_key_t **s_value_keys;
 static uint16_t s_value_key_room, s_value_keys_live;
 static uint16_t s_value_key_frees;   /* keys freed so far: a memo naming a key by its pointer is stale once it moves */
 
@@ -90,15 +92,18 @@ static bool value_key_take(const char *key, unsigned length, uint16_t *id)
     if (free_id == s_value_key_room) {   /* no free id: the table doubles, from one */
         unsigned room = s_value_key_room ? s_value_key_room * 2u : 1u;
         if (room > UINT16_MAX) return false;
-        value_key_t **table = lumilang_realloc(s_value_keys, room * sizeof *table);
-        if (!table) return false;
+        value_key_t **table = lv_realloc(s_value_keys, room * sizeof *table);
+        if (!table) {
+            memory_refused(room * sizeof *table);
+            return false;
+        }
         memset(table + s_value_key_room, 0, (room - s_value_key_room) * sizeof *table);
         s_value_keys = table;
         s_value_key_room = (uint16_t) room;
     }
     value_key_t *made = lumilang_malloc(offsetof(value_key_t, text) + length + 1u);
     if (!made) {
-        if (!s_value_keys_live) { free(s_value_keys); s_value_keys = NULL; s_value_key_room = 0; }   /* holds nothing */
+        if (!s_value_keys_live) { lv_free(s_value_keys); s_value_keys = NULL; s_value_key_room = 0; }   /* holds nothing */
         return false;
     }
     made->refs = 1;
@@ -126,7 +131,7 @@ static void value_key_drop(uint16_t id)
     s_value_keys[id] = NULL;
     s_value_key_frees++;
     if (--s_value_keys_live) return;
-    free(s_value_keys);
+    lv_free(s_value_keys);
     s_value_keys = NULL;
     s_value_key_room = 0;
 }
