@@ -185,7 +185,7 @@
                     "id": "heap_trend",
                     "width": "fill",
                     "grow": 1,
-                    "poc-trend": {
+                    "trend": {
                       "value": { "$": "g.sys.heap" },
                       "count": 30,
                       "min": 0,

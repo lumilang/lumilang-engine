@@ -501,7 +501,7 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
     unsigned names = 0;
     for (unsigned run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
     if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
-    return tree_value_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE)));
+    return tree_value_reads(c, P(c, node, LUMIK_ROTATE)) || (line->trend_val && state_binding(lumiv_get(P(c, node, LUMIK_TREND), LUMIK_VALUE)));
 }
 
 /* motion: an eased `rotate` that reads the state keeps a slot for its sweep: a patch then reads the turn through it
@@ -537,7 +537,7 @@ static int32_t tree_route_gap(ctx_t *c, uint16_t at)
 }
 
 /* Record `at`'s line, built as build() builds one on an object: its shape read (points, a turn or a route), its classes laid over it. A routed line keeps its own id and the gap its classes above state; a `motion`
- * flow runs as apply_flow() starts an object's; a `poc-trend` keeps its samples as build_line_trend() seeds them. False: no room. */
+ * flow runs as apply_flow() starts an object's; a `trend` keeps its samples as build_line_trend() seeds them. False: no room. */
 /* @cost O(pts x (count x instr + xnames x names) + classes + depth x classes) per build; as build_line_shape_in, tree_line_style and tree_route_gap; depth <= LUMILANG_MAX_DEPTH, the parts above a flow that runs */
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
@@ -807,9 +807,9 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes, b
     line_draw_t *line = tree_line_of(at);
     if (!line) return;
     int moved = 0;
-    if (sample && line->trend_val) {   /* a repeated reading is a sample too: no skip of an unchanged one */
+    if (sample && line->trend_val) {   /* a repeated reading is a sample too: no skip of an unchanged one; what is no number holds the last one */
         bound_range_t range = { line->x->trend_min, line->x->trend_max, line->x->trend_shift };
-        line_trend_push(line, bound_value_reading(c, lumiv_get(P(c, node, LUMIK_POC_TREND), LUMIK_VALUE), range, range.min));
+        line_trend_push(line, bound_value_reading(c, lumiv_get(P(c, node, LUMIK_TREND), LUMIK_VALUE), range, line->trend_val[line->x->trend_count - 1]));
     }
     if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);

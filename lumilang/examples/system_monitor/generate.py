@@ -85,7 +85,7 @@ def build_doc():
                     {"type": "col", "grow": 2, "height": "fill", "gap": "1mm", "children": [
                         card(1, heading("Internal, 30 s"),
                              {"type": "line", "id": "heap_trend", "width": "fill", "grow": 1,
-                              "poc-trend": {"value": {"$": "g.sys.heap"}, "count": TREND_SAMPLES, "min": 0,
+                              "trend": {"value": {"$": "g.sys.heap"}, "count": TREND_SAMPLES, "min": 0,
                                             "max": INTERNAL_FULL}}, tall=False),
                         card(0, heading("Load"), figure_row("Cores", ("cpu", "{g.sys.cpu} %", "100 %", None)),
                              {"type": "bar", "id": "cpu_bar", "width": "fill", "height": 10,
