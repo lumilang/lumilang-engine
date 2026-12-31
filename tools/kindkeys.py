@@ -61,6 +61,8 @@ STRUCTURAL = {
     "when": "carries size-class patches, probed key by key in `when`",
     "children": "carries the children every kind's probe already has or lacks",
     "camera": "a 3D scene, held by test_scene3d.mjs",
+    "age": "the state key an image's age is written to, held by test_lumilang_picture_age.py; no pixel",
+    "pause": "stops the fetch of a linked picture, which the renderer never starts; held by test_lumilang_picture_age.py",
 }
 
 FILL = {"type": "box", "width": 16, "height": 16, "class": "fill"}
