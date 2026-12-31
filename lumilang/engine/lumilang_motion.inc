@@ -59,13 +59,13 @@ static lumilang_motion_t ease_motion(ease_slot_t *s)
 }
 
 /* `s` toward `to` from `from`, both steps x 2^-`shift`: from where the value is now, not where the last sweep was headed;
- * a finger's write lands at once, past the ease, and so does a value of the screen being built: nothing of it has been
- * drawn to sweep from, and its document is not yet the one ease_motion() reads. */
+ * a finger's write lands at once, past the ease, and so does a value of a new screen being built: nothing of it has been
+ * drawn to sweep from, and its document is not yet the one ease_motion() reads. A screen built again for a state is. */
 /* @cost O(eases) per retarget; as ease_tick */
 static void ease_go(ease_slot_t *s, int32_t from, int32_t to, int shift)
 {
     lv_anim_delete(s, s_patch_hooks.ease_frame);
-    lumilang_motion_t m = s_local_finger || s_doc_building ? (lumilang_motion_t) { 0 } : ease_motion(s);
+    lumilang_motion_t m = s_local_finger || (s_doc_building && s_doc_building != s_doc_owned) ? (lumilang_motion_t) { 0 } : ease_motion(s);
     s->shift = (int8_t) shift;
     s->from = from;
     s->to = to;

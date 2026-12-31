@@ -165,6 +165,10 @@ static void parked(void)
     load(BARS, "{\"level\":50,\"plain\":10,\"other\":0,\"show\":1}");
     snprintf(got, sizeof got, "g %d after the sweep finished while it was hidden; want 50", bar("g"));
     expect("a node shown after the sweep shows the value it ended on", bar("g") == 50);
+    int before = rig_sweeps();
+    load(BARS, "{\"level\":80,\"plain\":10,\"other\":0,\"show\":1}");
+    snprintf(got, sizeof got, "%d animation(s) more, a %d once its value moved on the screen built again; want some, 50", rig_sweeps() - before, bar("a"));
+    expect("a value still sweeps after its screen was built again for a state", rig_sweeps() > before && bar("a") == 50);
 }
 
 static void instances(void)
