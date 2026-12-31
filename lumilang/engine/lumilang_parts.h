@@ -127,6 +127,10 @@
 #ifndef LUMILANG_EASE
 #define LUMILANG_EASE !LUMILANG_MINIMAL         /* a value's `ease`; 0: refused as part:ease */
 #endif
+#ifndef LUMILANG_DENSE_TEXT
+/* the panel's own text (the keyboard, a document it ships) in the title face from LUMILANG_DENSE_DPI on; 0: in its stated roles on every glass */
+#define LUMILANG_DENSE_TEXT !LUMILANG_MINIMAL
+#endif
 #ifndef LUMILANG_FACES
 #define LUMILANG_FACES !LUMILANG_MINIMAL        /* every face switch below that the build does not state; hearth_caption_12 is always kept */
 #endif

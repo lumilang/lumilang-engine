@@ -147,6 +147,17 @@ static const unsigned char ROLE_LADDER_V[] = {
 };
 #define N_ROLES (sizeof ROLE_LADDER_V)
 
+/* The pixel density from which the faces, cut for about 170 dpi, are nearer their size in millimetres doubled. */
+#define LUMILANG_DENSE_DPI 240
+
+/* The role the panel's own text draws in, the keyboard's and a document's the host shipped: on a dense panel `title`, the largest face with
+ * letters, for each smaller one. A design's text keeps the roles it states. @req UI-237 */
+static int panel_role_v(int voc)
+{
+    bool smaller = voc == LUMIVV_BODY || voc == LUMIVV_LABEL || voc == LUMIVV_CAPTION;
+    return LUMILANG_DENSE_TEXT && smaller && s_dpi >= LUMILANG_DENSE_DPI ? LUMIVV_TITLE : voc;
+}
+
 /* @cost O(1) per call */
 const lv_font_t *lumilang_font_rung(int rung)
 {

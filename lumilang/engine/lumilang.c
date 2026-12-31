@@ -646,6 +646,7 @@ static lumilang_err_t render_tree(bool layered, const parsed_t *p,
     s_doc_building = p->doc;
     s_scopes_building = p->scopes;
     s_state_building = p->state;
+    if (LUMILANG_DENSE_TEXT) s_building_local = p->local;
     ctx_t c = { .doc = p->doc,
                 .styles = lumiv_get(doc, LUMIK_CLASSES),
                 .state = parsed_state(p),

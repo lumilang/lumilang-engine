@@ -180,6 +180,7 @@ typedef struct tree_s {
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
+    bool local;                        /* its document shipped with the host: its text is the panel's own (tree_role_font()) */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
     struct { int16_t x, y; } down;     /* the press point, px on the glass: 16 bits a coordinate, room for any screen */
     uint32_t down_ms;
@@ -456,11 +457,18 @@ static tree_t *tree_enter_of(const void *record)
 
 static __attribute__((noinline)) int32_t tree_slop(void) { return mm_milli_px(2000); }   /* SCROLL_LIMIT_MILLI: the drag threshold main sets on LVGL's pointer */
 
+/* The face the entered tree draws a role in: the reader's text size, and the panel's own where the host shipped its document. */
+static const lv_font_t *tree_role_font(int voc)
+{
+    voc = scaled_role_v(voc);
+    return font_role_v(LUMILANG_DENSE_TEXT && s_tree.local ? panel_role_v(voc) : voc);
+}
+
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors; bounded: scaled_role_v walks the six roles */
 static const lv_font_t *tree_font(const tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (record_get_font(r)) return font_role_v(scaled_role_v(record_get_font(r)));
+        if (record_get_font(r)) return tree_role_font(record_get_font(r));
     return s_tree.font;
 }
 

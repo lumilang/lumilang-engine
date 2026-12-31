@@ -22,6 +22,7 @@ static tree_t *tree_new(const luminode_doc_t *doc, bool layered)
     tree->press = tree->scroller = -1;
     tree->doc = doc;
     tree->layered = layered;
+    if (LUMILANG_DENSE_TEXT) tree->local = s_building_local;
     tree->next = s_tree_list;
     s_tree_list = tree;
     return tree;
@@ -142,7 +143,7 @@ static bool tree_open(void)
         tree_refused("memory");
         return false;
     }
-    s_tree.font = font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: the theme's body font, no object asked */
+    s_tree.font = tree_role_font(LUMIVV_BODY);   /* focus: the theme's body font, no object asked */
     s_tree.color = token_by_id(LUMIVV_FG);
     card_values_set();   /* every record reader of s_box runs under an opened tree */
     s_tree.theme_gap = s_box.gap;
