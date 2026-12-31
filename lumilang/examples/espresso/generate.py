@@ -218,7 +218,7 @@ def _shot_card():
                  "style": {"stroke-color": "accent", "stroke-width": "0.5mm"},
                  "width": "fill", "grow": 1,
                  "when": gone_on("round"),
-                 "poc-trend": {"value": {"$": "shot_ml"}, "count": 16,
+                 "trend": {"value": {"$": "shot_ml"}, "count": 16,
                            "min": 0, "max": 40}},
             ]}
 

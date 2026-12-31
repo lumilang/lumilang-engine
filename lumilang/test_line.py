@@ -242,13 +242,13 @@ def doc_trend(count=8):
     """A trend: the fourth alternative, its own point count read from the
     document rather than the schema's worst case. @req UI-32"""
     node = {"type": "line", "id": "tr", "width": 100, "height": 60,
-            "poc-trend": {"value": {"$": "reading"}, "count": count,
+            "trend": {"value": {"$": "reading"}, "count": count,
                       "min": 0, "max": 100}}
     return box_doc(node, "trend_probe", h=60)
 
 
 def test_trend(tmp):
-    """Every `poc-trend.count` the schema allows (2..32) must actually draw -
+    """Every `trend.count` the schema allows (2..32) must actually draw -
     not just the small end line_draw_t used to pay for regardless: 32 is
     now this node's own allocation, not a slice of a 32-wide array every
     line got whether it needed it or not. 33 (one past the schema's own
@@ -261,10 +261,10 @@ def test_trend(tmp):
         src.write_text(json.dumps(doc_trend(count)))
         r = pixelrun.draw("--doc", str(src), "--png", str(tmp / name), "--no-tree")
         if r.returncode != 0:
-            fail(f"{name}: harness refused a schema-legal poc-trend.count:\n"
+            fail(f"{name}: harness refused a schema-legal trend.count:\n"
                  f"{r.stdout}\n{r.stderr}")
         elif "not drawn" in r.stderr:
-            fail(f"{name}: a schema-legal poc-trend.count {count} was not "
+            fail(f"{name}: a schema-legal trend.count {count} was not "
                  f"drawn: {r.stderr.strip()}")
         sendable(tmp, name, doc_trend(count))
 
@@ -272,11 +272,11 @@ def test_trend(tmp):
     too_many.write_text(json.dumps(doc_trend(33)))
     r = pixelrun.draw("--doc", str(too_many), "--png", str(tmp / "trend_toomany"), "--no-tree")
     if "not drawn" not in r.stderr:
-        fail("poc-trend.count 33 is above the schema maximum (32) and the "
+        fail("trend.count 33 is above the schema maximum (32) and the "
              "renderer's own defensive clamp must refuse it too")
     r = pixelrun.lumilangcheck(too_many)
     if r.returncode != 1:
-        fail("`poc-trend.count` 33 is above the maximum (schema 2..32) and "
+        fail("`trend.count` 33 is above the maximum (schema 2..32) and "
              "lumilangcheck must refuse it")
 
 
