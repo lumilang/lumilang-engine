@@ -96,6 +96,10 @@ static luminode_doc_t *s_doc_owned, *s_state_owned;
 static bool s_screen_tracked;   /* the screen's tree is the held document's, built and shown */
 static bool s_screen_rests;     /* the held document's tree is let go of while a layer covers it (lumilang_screen_rest()) */
 static bool s_rest_newer;       /* and what its controls read has moved since */
+#ifndef LUMILANG_SCREEN_RESTS
+#define LUMILANG_SCREEN_RESTS 1   /* 0: a build whose every board has external RAM, where no screen ever rests */
+#endif
+static bool screen_rests(void) { return LUMILANG_SCREEN_RESTS && s_screen_rests; }
 
 /* The screen up is the retained document's, so it can be built again from that tree. */
 static bool retained_up(void)

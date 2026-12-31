@@ -425,7 +425,7 @@ static struct { scroll_pos_t *views; theme_kept_t *shown; __typeof__(s_lost) *fo
 /* @cost O(fields x chars) per document */
 static void rest_end(void)
 {
-    if (!s_screen_rests) return;
+    if (!screen_rests()) return;
     lv_timer_delete(s_rest.timer);
     free(s_rest.views);
     theme_kept_free(s_rest.shown, s_rest.n_shown);
@@ -1375,7 +1375,7 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
 {
     lumilang_err_t opened = load_open(NULL, false, false, report);
     if (opened != LUMILANG_OK) return opened;
-    if (s_screen_rests && same_document(doc_json)) return rest_state(state_json, report);
+    if (screen_rests() && same_document(doc_json)) return rest_state(state_json, report);
     if (same_keys() && same_document(doc_json)) {
         if (patch_or_skip(state_json, report)) return LUMILANG_OK;
         if (retained_up()) return rebuild_retained(state_json, report);
@@ -1415,7 +1415,7 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
 {
     lumilang_err_t opened = load_open(doc, true, false, report);
     if (opened != LUMILANG_OK) return opened;
-    if (s_screen_rests && same_identity(fp, len)) {
+    if (screen_rests() && same_identity(fp, len)) {
         luminode_free(doc);
         return rest_state(state_json, report);
     }
@@ -1438,7 +1438,7 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (crossing) {
         screen_keyboard_close();
         s_n_keep = 0;
-    } else if (s_screen_rests) rest_views_give();
+    } else if (screen_rests()) rest_views_give();
     else tree_scroll_keep(SCREEN_VIEWS);
     /* Local state is the document's: another document starts without it. */
     if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint || crossing) {
@@ -1454,7 +1454,7 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 
     lumilang_err_t err = screen_build(p, report);
     if (err != LUMILANG_OK) {
-        if (s_screen_rests && !crossing) rest_views_take();
+        if (screen_rests() && !crossing) rest_views_take();
         return err;
     }
 
@@ -1474,7 +1474,7 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
     if (!report) return LUMILANG_ERR_INVALID_ARG;
     memset(report, 0, sizeof(*report));
     /* An app's state never reaches a local screen, whose bound verbs its host trusts. @req SEC-20 */
-    if (s_screen_rests) return rest_state(state_json, report);   /* never a local screen */
+    if (screen_rests()) return rest_state(state_json, report);   /* never a local screen */
     if (!retained_up() || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
     if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
@@ -2038,7 +2038,7 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
 static void screen_wake(lv_timer_t *timer)
 {
     (void) timer;
-    if (!s_screen_rests) return;
+    if (!screen_rests()) return;
     if (layer_cover() >= 0) {
         s_rest.tries = 0;
         return;
@@ -2074,7 +2074,7 @@ static void layer_free(void *unused)
 /* @cost O(scrollers x (children + bytes + keeps) + nodes x (log hosts + anims + kept) + trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tree_scroll_keep, tree_theme_carry and swap_out; bounded: once when Settings opens, less than the build it saves */
 void lumilang_screen_rest(void)
 {
-    if (lumilang_port_has_external_ram() || !retained_up() || s_doc_local || s_tree_now != &s_tree_none) return;
+    if (!LUMILANG_SCREEN_RESTS || lumilang_port_has_external_ram() || !retained_up() || s_doc_local || s_tree_now != &s_tree_none) return;
     if (!(s_rest.timer = lv_timer_create(screen_wake, REST_RETRY_MS, NULL))) return;
     screen_keyboard_close();
     tree_scroll_keep(SCREEN_VIEWS);

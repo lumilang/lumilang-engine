@@ -74,6 +74,11 @@ else()
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_CACHE=${lumilang_cache})
 
+# @req MEA-4. Every ESP32-P4 board has external RAM, so no screen ever rests there and the code for it stays out.
+if(IDF_TARGET STREQUAL "esp32p4")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SCREEN_RESTS=0)
+endif()
+
 # @req MEA-20. paint_meter.h reads no sdkconfig.h (CI-56): the bench's CONFIG_PAINT_METER reaches it, and the bench's own file, from here.
 if(CONFIG_PAINT_METER)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC CONFIG_PAINT_METER=1)

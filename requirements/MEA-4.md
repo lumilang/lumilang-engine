@@ -14,5 +14,6 @@ passed that NULL on, where NULL means dropped.
 - every example and fixture, through its states, lists resized, theme, dpi, turn, taps, drags, keys, overlay, layer and a teardown with them up, ends each cycle with LumiLang's counted heap, LVGL's pool, timers and animations level by cycle 5, and three of them run clean under LeakSanitizer; a 24 B leak in `lumilang_patch` fails it (`lumilang/test_reload.py`)
 - without external RAM a screen under a layer gives up its records (`lumilang_screen_rest()`); when the layer closes, 262 examples show the picture they had, with scroll, controls, typed text and a state that came meanwhile, but for five that move by their own clock (`lumilang/test_screen_rest.py`)
 - with no room to build it again the last picture stays, it is tried for 10 s, then the glass says why (`lumilang/test_screen_rest.py`)
+- an ESP32-P4 image leaves this out (`LUMILANG_SCREEN_RESTS=0`): every such board has external RAM
 - a cleared retained document, delivered as esp-mqtt delivers it (NULL data), brings the placeholder back and frees the tree (`plugin/plugins/lumilang-remote/test_lumilang_remote.c`)
 - on the glass, heap_int, `lv_used` and `lv_frag_pct` (`HEALTH`) after 50 replace and clear cycles read as after the first: NOT YET MEASURED on an esp32s3, which is why this is a gap

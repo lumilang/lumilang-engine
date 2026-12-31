@@ -130,5 +130,5 @@ const char *lumilang_nav(void)
 
 uint64_t lumilang_doc_id(void)
 {
-    return retained_up() || s_screen_rests ? s_doc_fingerprint : 0;
+    return retained_up() || screen_rests() ? s_doc_fingerprint : 0;
 }

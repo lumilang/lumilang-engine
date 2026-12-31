@@ -567,7 +567,7 @@ static void tree_refresh(lv_display_t *d)
 /* @cost O(areas + bands x layers x (nodes x tracks + shapes x pts x rows x w)) per frame; as tree_refr_area */
 static void tree_refr_ground(lv_display_t *d)
 {
-    if (!d->inv_p || !tree_refr_drawable(d) || (s_screen_rests && layer_cover() < 0)) return;   /* its layer closed: the glass stays until it is built */
+    if (!d->inv_p || !tree_refr_drawable(d) || (screen_rests() && layer_cover() < 0)) return;   /* its layer closed: the glass stays until it is built */
     lv_area_t box = d->inv_areas[0];
     for (uint32_t kept = 1; kept < d->inv_p; kept++) lv_area_join(&box, &box, &d->inv_areas[kept]);
     if (tree_refr_syncs(d)) tree_refr_sync_owed(d);
