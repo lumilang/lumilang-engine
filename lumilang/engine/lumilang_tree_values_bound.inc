@@ -218,7 +218,7 @@ static void age_tick(lv_timer_t *timer)
     for (image_slot_t *slot = s_slots, *next; slot; slot = next) {
         next = slot->next;
         if (slot->tree) continue;
-        if (local_find(slot->key, (unsigned) strlen(slot->key))) local_put_num(slot->key, -1, true);   /* not into another document's keys */
+        if (local_find(slot->key, (unsigned) strlen(slot->key))) local_put_int(slot->key, -1, true);   /* not into another document's keys */
         image_slot_drop(slot);
     }
     for (image_slot_t *slot = s_slots; slot; slot = slot->next) {
@@ -229,7 +229,7 @@ static void age_tick(lv_timer_t *timer)
             slot->age += (int32_t) seconds;
             slot->at += seconds * 1000u;
         }
-        local_put_num(slot->key, slot->age, true);
+        local_put_int(slot->key, slot->age, true);
     }
     if (!counts) lv_timer_pause(timer);
     local_repaint(false, true);   /* the readers of a key that moved alone: any other would take the pass for a state change */
