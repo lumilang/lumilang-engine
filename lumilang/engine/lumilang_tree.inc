@@ -179,6 +179,7 @@ typedef struct tree_s {
     uint16_t virt_count;               // namecheck: ok an existing field, read as s_tree.virt_count in four parts; the lists in `virt`
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
+    bool by_length;                    /* as its document's (lumilang_scopes_t); in the room beside eased_at */
     bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
     struct { int16_t x, y; } down;     /* the press point, px on the glass: 16 bits a coordinate, room for any screen */
@@ -419,6 +420,9 @@ static tree_t *tree_enter(tree_t *tree)
     if (tree != &s_tree_none) tree->entered++;
     s_tree_now = tree;
     s_layer_entered = tree->layered;
+#if LUMILANG_LARGE_TEXT
+    s_by_length = tree->by_length;
+#endif
     return was;
 }
 
@@ -440,6 +444,9 @@ static void tree_leave(tree_t *was)
     tree_t *tree = s_tree_now;
     s_tree_now = was;
     s_layer_entered = was->layered;
+#if LUMILANG_LARGE_TEXT
+    s_by_length = was->by_length;
+#endif
     if (tree != &s_tree_none && --tree->entered == 0 && tree->dead) tree_release(tree);
 }
 

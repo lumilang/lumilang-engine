@@ -105,6 +105,14 @@ if(NOT lumilang_overscroll MATCHES "^[01]$")
     message(FATAL_ERROR "lumilang: PANEL_OVERSCROLL=${lumilang_overscroll} is neither 0 nor 1")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_OVERSCROLL=${lumilang_overscroll})
+# @req UI-237. The larger text of a panel denser than 198 dpi: every such panel is an esp32p4's (tools/test_boards.py in lumilang-firmware),
+# so no other image carries it.
+if(IDF_TARGET STREQUAL "esp32p4")
+    set(lumilang_large_text 1)
+else()
+    set(lumilang_large_text 0)
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_LARGE_TEXT=${lumilang_large_text})
 # @req UI-208. The parts a build leaves out (lumilang/engine/CLAUDE.md): LUMILANG_PARTS in the shell, a list such as
 # "LUMILANG_MINIMAL=1 LUMILANG_SHAPES=1"; unset, as every shipped image is built, the engine keeps every part. The names a build
 # may give are the header's `#ifndef LUMILANG_<PART>` lines, read here, so a new part needs no second list (lumilang/ports/esp-idf/test_parts_names.py).

@@ -144,6 +144,10 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
  * local keys and a script's writes never pass between such a screen and one that arrived. @req SEC-20 @req SEC-32 */
 lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json, lumilang_report_t *report);
 
+/* Whether the documents lumilang_load() takes from now on are the host's own screens, whose text a panel denser than 198 dpi
+ * draws larger, so it stays readable; off at first. A local document and a layer always are. @req UI-237 */
+void lumilang_text_by_length(bool on);
+
 /* The host's own parts as local documents in named layers over the glass; `names`, outliving them, is given once,
  * bottom to top. A layer's room is the whole glass. A press no widget takes goes below, unless the layer covers the
  * glass. A load closes an arrived document's keyboard. A layer reads and writes no local key. A refused load leaves none up;

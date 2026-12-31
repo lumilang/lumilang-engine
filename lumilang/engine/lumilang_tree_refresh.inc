@@ -376,7 +376,7 @@ static void ground_words(lv_layer_t *layer)
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
     label.base.layer = layer;
-    label.font = font_role_v(scaled_role_v(LUMIVV_BODY));
+    label.font = font_own_v(scaled_role_v(LUMIVV_BODY));
     label.color = token_by_id(LUMIVV_FG);
     label.align = LV_TEXT_ALIGN_CENTER;
     label.text = s_said;

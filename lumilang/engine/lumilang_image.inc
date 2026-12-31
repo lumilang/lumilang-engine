@@ -175,6 +175,7 @@ static void image_slot_drop(image_slot_t *slot)
 }
 
 /* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
+/* @cost O(icons) per call; as icon_sized */
 static const lv_image_dsc_t *trig_swap_pic(const char *str, unsigned len)
 {
     bool fades = str && !image_is_link(str, len) && !s_local_pass && trig_state_motion().ms > 1;
@@ -182,6 +183,7 @@ static const lv_image_dsc_t *trig_swap_pic(const char *str, unsigned len)
 }
 
 /* An icon by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
+/* @cost O(icons) per call; as icon_sized */
 static const lv_image_dsc_t *image_icon(const char *want, unsigned len, lumilang_icon_t *held)
 {
     const lv_image_dsc_t *pic = icon_get(want, len, held);

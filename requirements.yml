@@ -553,3 +553,11 @@ requirements:
     projects: [lumilang, panel]
     depends_on: [UI-57]
     text: requirements/UI-220.md
+
+  - id: UI-237
+    title: On a panel denser than 198 dpi the host's own screens draw text at the size it has on a 170 dpi panel; designs keep theirs
+    status: done
+    kind: constraint
+    projects: [lumilang, panel]
+    depends_on: [UI-96, UI-92]
+    text: requirements/UI-237.md

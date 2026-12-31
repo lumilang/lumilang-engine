@@ -513,7 +513,7 @@ static __attribute__((noinline)) void keyboard_draw_keys(lv_layer_t *layer)
         lv_draw_label_dsc_t label;
         lv_draw_label_dsc_init(&label);
         label.text = text;
-        label.font = font_role_v(key->action == KEY_CYCLE || key->action == KEY_PAGE ? LUMIVV_CAPTION : LUMIVV_BODY);
+        label.font = font_own_v(key->action == KEY_CYCLE || key->action == KEY_PAGE ? LUMIVV_CAPTION : LUMIVV_BODY);
         label.color = token_by_id(lit ? LUMIVV_ON_ACCENT : LUMIVV_FG);
         label.align = LV_TEXT_ALIGN_CENTER;
         int32_t line = lv_font_get_line_height(label.font), height = lv_area_get_height(&area);
@@ -546,7 +546,7 @@ static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, c
     if (!LUMILANG_TEXT_INPUT) return;   /* the part is left out */
     input_field_t *field = keyboard_field();
     if (!field) return;
-    const lv_font_t *font = font_role_v(LUMIVV_BODY), *small = font_role_v(LUMIVV_CAPTION);
+    const lv_font_t *font = font_own_v(LUMIVV_BODY), *small = font_own_v(LUMIVV_CAPTION);
     int32_t pad = mm_milli_px(1500), disc = s_live->disc;
     lv_area_t line = { sheet->x1, sheet->y1 + s_live->cap_height, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
     char count[40];
@@ -573,7 +573,7 @@ static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, c
         line.x1 += s_live->preview_height;
         line.x2 = count_box.x1 - pad;
     }
-    draw_text_middle(layer, &close, "\xc3\x97", font_role_v(LUMIVV_TITLE), token_by_id(LUMIVV_FG), false);
+    draw_text_middle(layer, &close, "\xc3\x97", font_own_v(LUMIVV_TITLE), token_by_id(LUMIVV_FG), false);
     if (keyboard_revealable(field)) {
         /* What a tap on the line turns it into: bullets while it shows, letters while it is hidden. */
         const char *mark = s_live->masked ? "abc" : "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2";
@@ -640,7 +640,7 @@ static void keyboard_layout(void)
     int16_t gap = (int16_t) LV_MAX(2, mm_milli_px(800));
     int32_t keys_bottom = height, narrowest = width, disc = s_live->disc, centre = disc / 2;
     if (disc) {   /* the last row ends where a foot for the count is left under it */
-        keys_bottom = LV_MIN(height - lv_font_get_line_height(font_role_v(LUMIVV_CAPTION)), disc * 88 / 100);
+        keys_bottom = LV_MIN(height - lv_font_get_line_height(font_own_v(LUMIVV_CAPTION)), disc * 88 / 100);
         narrowest = 2 * keyboard_half_chord(disc, centre, keys_bottom - 1, keys_bottom);
     }
     s_live->form = px_versus_tenth_millimetres(narrowest, 600) >= 0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;   /* 6 cm */
@@ -658,7 +658,7 @@ static void keyboard_place(void)
 {
     int32_t width = surface_width(), height = surface_height();
     int32_t bottom = height - lumilang_bar_inset();
-    s_live->preview_height = (int16_t) LV_MAX(mm_milli_px(8000), lv_font_get_line_height(font_role_v(LUMIVV_BODY)) + 8);
+    s_live->preview_height = (int16_t) LV_MAX(mm_milli_px(8000), lv_font_get_line_height(font_own_v(LUMIVV_BODY)) + 8);
     int32_t key = LV_MAX(mm_milli_px(7000), LV_MIN((bottom * 3 / 4 - s_live->preview_height) / KEYBOARD_MAX_ROWS, mm_milli_px(10000)));
     int32_t sheet_height = LV_MIN(bottom, s_live->preview_height + KEYBOARD_MAX_ROWS * key), y = bottom - sheet_height;
     s_live->disc = s_live->cap_height = 0;

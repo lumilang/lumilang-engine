@@ -49,6 +49,16 @@ def arches(count):
     return " ".join(f"M{x} 950C{x} -250 {x + 500} -250 {x + 500} 950L{x + 485} 980C{x + 485} -220 {x + 15} -220 {x + 15} 980Z" for x in range(10, 10 + 14 * count, 14))
 
 
+# Texts of one size that trade letters, at the stored sizes and larger: a letter's ink reaches past its advance (f, j, W) and
+# moves with its neighbour (AV, Tö).
+WORDS = [("fjgj 10:24", "AVLA", "Tör Wj"), ("jfgj 10:24", "AVLA", "Tör jW"), ("jgfj 10:42", "ALVA", "röT Wj"), ("jgjf 01:42", "AVAL", "Töj Wr"), ("fjgj 24:10", "VALA", "jör WT")]
+LETTERS = {"type": "col", "width": "fill", "height": "fill", "children": [
+    {"type": "label", "style": {"font": face, "color": "#FFFFFF", "align": align, "padding": pad}, "text": text, **({"reserve": "MMMMMMMMMMMM"} if align != "left" else {})}
+    for face, align, pad, text in (("caption", "left", 0, "{a}"), ("label", "left", 3, "{b} {c}"), ("body", "left", 0, "{a} {b}"), ("title", "left", 0, "{c}{b}"),
+                                   ("title", "center", 4, "{a}"), ("body", "right", 2, "{c} {b}"), ("numeral", "left", 0, "{n}:{m}"), ("display", "left", 0, "{m}"))]}
+LETTER_STATES = [{"a": a, "b": b, "c": c, "n": 1069 + 27 * at, "m": 6910 - 27 * at} for at, (a, b, c) in enumerate(WORDS)]
+DPI = {"letters": 167, "letters-199": 199, "letters-294": 294}   # drawn as a host's own screen, whose text sizes follow the dpi
+
 # One small document a fault, and its states: what a repaint once missed.
 FAULTS = {
     "path-changes-size": (screen("path-changes-size", shapes(
@@ -121,6 +131,7 @@ FAULTS = {
          "while": [{"state": "{on == 1}", "opacity": 100, "duration": 400}, {"state": "{on == 2}", "border-color": "#30C060", "opacity": 60, "duration": 200}]}}
         for at, radius in ((26, 400), (76, 12)))), [{"on": 0}, {"on": 1}, {"on": 2}, {"on": 0}]),
 }
+FAULTS.update({name: ({"lumilang": 1, "id": name, "root": LETTERS}, LETTER_STATES) for name in DPI})
 
 # One fault a host's layer (`layer leak`, a tree of its own) stays up over: what the screen's tree repaints while another
 # tree is alive and newer.
@@ -192,7 +203,7 @@ def fresh_differs(binary, document, taken, folder, size, dpi, layer=None):
         steps += [f"wait {SETTLE_MS}", f"shot {folder / f'fresh{index}.png'}"] + (["layer-close leak"] if layer else []) + ["unload"]
     script = folder / "fresh.script"
     script.write_text("\n".join(steps) + "\n")
-    run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)],
+    run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)] + ["--own"] * (Path(document).name.split(".")[0] in DPI),
                          capture_output=True, text=True, timeout=600)
     if run.returncode:
         return [("not-loaded " + run.stderr[-200:].replace("\n", " "), 0)]
@@ -215,7 +226,7 @@ def replayed(binary, document, states, folder, size, dpi, fault=False, layer=Non
         shots.mkdir()
     text, taken = replay_script(document, states, width, height, shots, layer)
     script.write_text(text)
-    run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)],
+    run = subprocess.run([str(binary), "--cycle", "1", "--partial", "--script", str(script), "--size", size, "--dpi", str(dpi)] + ["--own"] * (Path(document).name.split(".")[0] in DPI),
                          capture_output=True, text=True, timeout=600)
     samples = [(match[1], int(match[2]), tuple(map(int, match.group(3, 4, 5, 6)))) for match in LEFTOVERS.finditer(run.stdout)]
     if run.returncode or not samples or "stage=s0.load-" in run.stdout:
@@ -247,7 +258,7 @@ def main():
             work.append((name, path, states, folder / f"{name}.layer.lumi.json" if layer else None))
         work += [(name, examples[name], compact_states(examples[name]), None) for name in names]
         with ThreadPoolExecutor(chosen.jobs) as pool:
-            results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, chosen.dpi, row[0] in FAULTS or row[0] in UNDER_LAYER, row[3]), work)
+            results = pool.map(lambda row: replayed(chosen.binary, row[1], row[2], folder, chosen.size, DPI.get(row[0], chosen.dpi), row[0] in FAULTS or row[0] in UNDER_LAYER, row[3]), work)
             for (name, *_), (wrong, taken) in zip(work, results):
                 if name in FRESH_ONLY:
                     wrong = [sample for sample in wrong if sample[0].startswith(("fresh", "not-"))]

@@ -30,6 +30,7 @@ void lumilang_set_dpi(int dpi)
      * refusing keeps one bad board file from shrinking every target. */
     if (dpi >= 60 && dpi <= 700) {
         s_dpi = dpi;
+        if (LUMILANG_LARGE_TEXT) lumilang_type_dpi(dpi);
     }
 }
 

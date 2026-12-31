@@ -47,7 +47,7 @@ bool lumilang_touch_down(void)
  * (lumilang_parts.h) is named as the face it draws, caption. @req UI-11 @req UI-208 */
 const char *lumilang_font_role(const lv_font_t *f)
 {
-    f = lumilang_face_swap(f);   /* a copy as its table */
+    f = lumilang_face_table(f);
 #if !LUMILANG_EVERY_FACE
     if (f == &lumilang_caption_12)   return "caption";
 #endif
@@ -134,11 +134,24 @@ static const lv_font_t *font_role_table(int word)
     }
 }
 
+#if LUMILANG_LARGE_TEXT
+static bool s_by_length;   /* the records entered are a host's own screen's: tree_enter() and tree_leave() say */
+static const lv_font_t *font_role_at(int voc, bool by_length)
+{
+    lumilang_fonts_ready();
+    return lumilang_face_drawn(font_role_table(voc), by_length);
+}
+static const lv_font_t *font_role_v(int voc) { return font_role_at(voc, s_by_length); }
+/* A role as the engine's own words draw in it, the keyboard's and the ground's, whatever screen is under them. */
+static const lv_font_t *font_own_v(int voc) { return font_role_at(voc, true); }
+#else
 static const lv_font_t *font_role_v(int voc)
 {
     lumilang_fonts_ready();
     return lumilang_face_swap(font_role_table(voc));
 }
+#define font_own_v font_role_v
+#endif
 
 /* `display` and `numeral` are both rungs and neither is a scaled copy of the
  * other: a round panel wants both at once. @req UI-11 */

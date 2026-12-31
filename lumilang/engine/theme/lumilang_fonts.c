@@ -65,10 +65,30 @@ const lv_font_t *lumilang_face_swap(const lv_font_t *face)
 {
     for (unsigned i = 0; s_copies && i < FACE_COUNT; i++) {
         if (CHAIN[i].base == face) return &s_copies[i];
+    }
+    return face;
+}
+
+const lv_font_t *lumilang_face_table(const lv_font_t *face)
+{
+    for (unsigned i = 0; s_copies && i < FACE_COUNT; i++) {
         if (&s_copies[i] == face) return CHAIN[i].base;
     }
     return face;
 }
+
+#if LUMILANG_DENSITY || LUMILANG_LARGE_TEXT
+static void metrics_twice(lv_font_t *w, const lv_font_t *one)
+{
+    w->user_data = (void *) one;
+    w->line_height = 2 * one->line_height;
+    w->base_line = 2 * one->base_line;
+    w->cap_height = 2 * one->cap_height;
+    w->x_height = 2 * one->x_height;
+    w->underline_position = (int8_t) (2 * one->underline_position);
+    w->underline_thickness = (int8_t) (2 * one->underline_thickness);
+}
+#endif
 
 #if LUMILANG_DENSITY
 /* d = 2 (lumilang.h): each face's picture from plugin/host/render/hidpi, its
@@ -109,16 +129,121 @@ static void fonts_2x(void)
         const lv_font_t *one = CHAIN[i].base;
         *w = *TWICE[i];
         w->get_glyph_dsc = glyph_2x;
-        w->user_data = (void *) one;
-        w->line_height = 2 * one->line_height;
-        w->base_line = 2 * one->base_line;
-        w->cap_height = 2 * one->cap_height;
-        w->x_height = 2 * one->x_height;
-        w->underline_position = (int8_t) (2 * one->underline_position);
-        w->underline_thickness = (int8_t) (2 * one->underline_thickness);
+        metrics_twice(w, one);
         w->kerning = one->kerning;
         /* Not exactly 2x: a fallback glyph is the error path lumilang/glyphcheck.py reports. */
         w->fallback = CHAIN[i].behind == &lv_font_montserrat_14 ? &lv_font_montserrat_28 : lumilang_face_swap(CHAIN[i].behind);
+    }
+}
+#endif
+
+#if LUMILANG_LARGE_TEXT
+/* A text size is a length: above 198 dpi a role draws the nearest of the stored sizes and their doubles, never a smaller
+ * one than its own, a weight 100 off counting as 10 % of size. A doubled glyph is smoothed as it is drawn. @req UI-237 */
+/* The sizes of caption, label, body and title from a dpi on, a nibble each: 0 to 3 are 12 14 17 22 px, 4 to 7 their doubles. */
+static const struct { uint16_t dpi, sizes; } STEPS[] = {
+    { 199, 0x5421 }, { 233, 0x5432 }, { 251, 0x6432 }, { 258, 0x6542 }, { 271, 0x7542 }, { 274, 0x7543 }, { 294, 0x7643 }, { 313, 0x7654 },
+};
+#define DIGITS_TWICE 0x6432   /* from these sizes on display, numeral, icons and the Montserrat fallback, whose next size is the double */
+static uint16_t s_sizes;      /* 0: every role its own table */
+static bool s_stepped;        /* the copies hold the steps */
+
+void lumilang_type_dpi(int dpi)
+{
+    s_sizes = 0;
+    for (unsigned i = 0; i < sizeof STEPS / sizeof STEPS[0] && dpi >= STEPS[i].dpi; i++) s_sizes = STEPS[i].sizes;
+}
+
+bool lumilang_digits_twice(void) { return s_sizes >= DIGITS_TWICE; }
+
+const lv_font_t *lumilang_face_drawn(const lv_font_t *table, bool by_length)
+{
+    return s_stepped && !by_length ? table : lumilang_face_swap(table);
+}
+
+/* The w x h picture `bits` (`bytes_a_row` of A8, or 0: 4 bpp, unpadded rows) at twice its size, A8, rows first_row..end_row alone: a pixel weighs its
+ * four nearest 9 3 3 1, so it is one of 241 sums, then the edge is drawn steeper by half. */
+/* @cost O(w x rows) per picture */
+void lumilang_twice(const uint8_t *bits, int32_t bytes_a_row, int32_t w, int32_t h, uint8_t *out, int32_t stride, int32_t first_row, int32_t end_row)
+{
+    enum { WIDEST = 72 };
+    if (w > WIDEST - 2) return;
+    uint8_t held[2][WIDEST];
+    int32_t held_row[2] = { -1, -1 };
+    static const uint8_t none[WIDEST];
+    out += first_row * stride;
+    for (int32_t y = first_row; y < end_row; y++, out += stride) {
+        const uint8_t *row_of[2];
+        const int32_t near = y >> 1;
+        for (int32_t k = 0; k < 2; k++) {
+            const int32_t row = k ? near + (y & 1 ? 1 : -1) : near;
+            uint8_t *to = held[row & 1];
+            row_of[k] = row < 0 || row >= h ? none : to;
+            if (row_of[k] == none || held_row[row & 1] == row) continue;
+            held_row[row & 1] = row;
+            uint32_t cell = (uint32_t) (row * (bytes_a_row ? bytes_a_row : w));
+            to[0] = to[w + 1] = 0;
+            for (int32_t x = 1; x <= w; x++, cell++) to[x] = bytes_a_row ? bits[cell] >> 4 : cell & 1 ? bits[cell >> 1] & 15 : bits[cell >> 1] >> 4;
+        }
+        const uint8_t *a = row_of[0] + 1, *b = row_of[1] + 1;
+        int32_t left = 0, here = 3 * a[0] + b[0];
+        for (int32_t x = 0; x < w; x++) {
+            const int32_t right = x + 1 < w ? 3 * a[x + 1] + b[x + 1] : 0;
+            for (int32_t side = 0; side < 2; side++) {
+                const int32_t v = ((((3 * here + (side ? right : left)) * 17 >> 4) - 128) * 3 >> 1) + 128;
+                out[2 * x + side] = (uint8_t) LV_CLAMP(0, v, 255);
+            }
+            left = here, here = right;
+        }
+    }
+}
+
+static bool glyph_twice(const lv_font_t *face, lv_font_glyph_dsc_t *g, uint32_t cp, uint32_t next)
+{
+    const lv_font_t *one = face->user_data;
+    if (!one->get_glyph_dsc(one, g, cp, next)) return false;
+    const int32_t own = ((const lv_font_fmt_txt_dsc_t *) one->dsc)->glyph_dsc[g->gid.index].adv_w;   /* 1/16 px, doubled before it is rounded; the kerning is whole px already */
+    g->adv_w = (uint16_t) (2 * (g->adv_w - ((own + 8) >> 4)) + ((2 * own + 8) >> 4));
+    g->box_w = (uint16_t) (2 * g->box_w), g->box_h = (uint16_t) (2 * g->box_h);
+    g->ofs_x = (int16_t) (2 * g->ofs_x), g->ofs_y = (int16_t) (2 * g->ofs_y);
+    return true;
+}
+
+extern int32_t lv_font_fmt_txt_rows[2];   /* the rows of the glyph the clip leaves (host/patches/lvgl) */
+
+static const void *bitmap_twice(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf)
+{
+    const lv_font_fmt_txt_dsc_t *table = ((const lv_font_t *) g->resolved_font->user_data)->dsc;
+    if (!buf || !g->gid.index || !g->box_w || !g->box_h) return NULL;
+    const int32_t first = LV_CLAMP(0, lv_font_fmt_txt_rows[0], g->box_h), last = LV_CLAMP(first - 1, lv_font_fmt_txt_rows[1], g->box_h - 1);
+    lumilang_twice(&table->glyph_bitmap[table->glyph_dsc[g->gid.index].bitmap_index], 0, g->box_w / 2, g->box_h / 2, buf->data,
+                      (int32_t) lv_draw_buf_width_to_stride(g->box_w, LV_COLOR_FORMAT_A8), first, last + 1);
+    return buf;
+}
+
+/* `one` at twice its size into *w. */
+static void face_twice(lv_font_t *w, const lv_font_t *one)
+{
+    *w = *one;
+    metrics_twice(w, one);
+    w->get_glyph_dsc = glyph_twice;
+    w->get_glyph_bitmap = bitmap_twice;
+    w->static_bitmap = 0;
+}
+
+/* The roles' copies at the panel's steps. */
+static void fonts_steps(void)
+{
+#if LUMILANG_FACE_MONTSERRAT_14
+    face_twice(&s_copies[FACE_COUNT], &lv_font_montserrat_14);
+#endif
+    for (unsigned i = 0; i < FACE_COUNT; i++) {
+        const unsigned size = i > 1 && i < 6 ? s_sizes >> 4 * (5 - i) & 15 : 0;
+        const lv_font_t *one = CHAIN[size ? 5 - (size & 3) : i].base;
+        if (i > 1 && i < 6 ? size > 3 : lumilang_digits_twice()) face_twice(&s_copies[i], one);
+        else s_copies[i] = *one;
+        if (i > 5) s_copies[i].fallback = &s_copies[3];
+        else if (s_copies[i].fallback && lumilang_digits_twice()) s_copies[i].fallback = &s_copies[FACE_COUNT];
     }
 }
 #endif
@@ -236,6 +361,9 @@ void lumilang_fonts_ready(void)
 #if LUMILANG_DENSITY
     key |= lumilang_density_d << 1;
 #endif
+#if LUMILANG_LARGE_TEXT
+    if (!mono && !(key & 4)) key |= s_sizes << 3;
+#endif
     static int done = -1;
     if (done == key) return;
     /* The first mono or 2x text (key 2 is d = 1 in colour) makes the copies, used from then on; none to be had draws the
@@ -251,5 +379,8 @@ void lumilang_fonts_ready(void)
     {
         for (unsigned i = 0; i < FACE_COUNT; i++) s_copies[i] = *CHAIN[i].base;   /* an icon's fallback the table, as drawn */
     }
+#if LUMILANG_LARGE_TEXT
+    if ((s_stepped = key >> 3)) fonts_steps();
+#endif
     if (mono) fonts_mono(key >> 1 == 2);
 }

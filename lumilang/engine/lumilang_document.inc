@@ -65,6 +65,7 @@ typedef struct lumilang_scopes_s {
     uint16_t n, text, n_u;        /* u holds n_u rounded up to its step (lumis_grow()) */
     bool rewrites;
     bool sizes_own;               /* proven: no class of the document states a size (shapes_drop_defaults()) */
+    bool by_length;               /* its text sizes are lengths: a dense panel draws them larger. @req UI-237 */
     uint32_t names;               /* the arena bytes the names its scopes compose take */
     lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
     lumis_expr_t **u;                /* the compiles, n_u of them, by key; each its own block: a line and an eval in flight hold one */
@@ -108,6 +109,7 @@ static uint64_t s_doc_fingerprint;
 static size_t s_doc_len;
 /* The screen's document shipped with the host, and so does the one being loaded now. @req SEC-20 */
 static bool s_doc_local, s_loading_local;
+static bool s_text_by_length;   /* lumilang_text_by_length() */
 
 /* @cost O(len) per document; len = the document's bytes (kusama 498,713) */
 static uint64_t fingerprint(const char *text, size_t len)

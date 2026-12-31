@@ -152,11 +152,36 @@ void lumilang_icons_set(const lumilang_icon_store_t *s)
     luminode_pack_points = true;
 }
 
+#if LUMILANG_LARGE_TEXT
+/* The firmware's own icon at twice its size on a dense panel, made once and kept as the table is. @req UI-237 */
+typedef struct icon_copy { struct icon_copy *next; const lv_image_dsc_t *from; lv_image_dsc_t dsc; uint8_t px[]; } icon_copy_t;
+/* @cost O(icons) per call; icons = the firmware's own drawn since boot */
+static const lv_image_dsc_t *icon_sized(const lv_image_dsc_t *one)
+{
+    static icon_copy_t *made;
+    const uint32_t side = one->header.w, to = 2 * side;
+    if (!s_by_length || !lumilang_digits_twice() || one->header.cf != LV_COLOR_FORMAT_A8 || one->header.h != side || side > 48) return one;
+    for (icon_copy_t *c = made; c; c = c->next) if (c->from == one) return &c->dsc;
+    icon_copy_t *c = luminode_mem(NULL, sizeof *c + to * to, true);
+    if (!c) return one;
+    *c = (icon_copy_t) { .next = made, .from = one, .dsc = *one };
+    c->dsc.header.w = c->dsc.header.h = c->dsc.header.stride = to;
+    c->dsc.data_size = to * to;
+    c->dsc.data = c->px;
+    lumilang_twice(one->data, one->header.stride, (int32_t) side, (int32_t) side, c->px, (int32_t) to, 0, (int32_t) to);
+    return &(made = c)->dsc;
+}
+#else
+#define icon_sized(one) (one)
+#endif
+
 /* `v`'s picture, held until icon_release(*held); NULL when the store has none. */
+/* @cost O(icons) per call; as icon_sized */
 static const lv_image_dsc_t *icon_get(const char *key, unsigned len, lumilang_icon_t *held)
 {
     *held = 0;
-    return key && s_icons->get ? s_icons->get(key, len, held) : NULL;
+    const lv_image_dsc_t *pic = key && s_icons->get ? s_icons->get(key, len, held) : NULL;
+    return pic && !*held ? icon_sized(pic) : pic;
 }
 
 static void icon_release(lumilang_icon_t h)
@@ -165,6 +190,7 @@ static void icon_release(lumilang_icon_t h)
 }
 
 /* The icon `key` names where nothing need hold it, or NULL - not logged. A fade lands only these. */
+/* @cost O(icons) per call; as icon_sized */
 static const lv_image_dsc_t *image_icon_static(const char *key, unsigned len)
 {
     lumilang_icon_t held;

@@ -78,8 +78,11 @@ LV_FONT_DECLARE(lv_font_montserrat_14)
                              && LUMILANG_FACE_LABEL_14 && LUMILANG_FACE_ICON_24 && LUMILANG_FACE_ICON_FILL_24)
 #endif
 
-/* Once a mono or 2x panel has made its RAM copies, a table's copy (the face drawn) or a copy's table; before, `face`. */
+/* Once a mono, 2x or dense panel has made its RAM copies: a table's copy, and a copy's table; else `face`. */
 const lv_font_t *lumilang_face_swap(const lv_font_t *face);
+const lv_font_t *lumilang_face_table(const lv_font_t *face);
+/* The face a role's table is drawn with; a dense panel's larger one only `by_length`. */
+const lv_font_t *lumilang_face_drawn(const lv_font_t *table, bool by_length);
 void lumilang_fonts_ready(void);
 /* The face of rung `rung` of the role ladder, 0 caption to 5 display, as a document's role draws in it. */
 const lv_font_t *lumilang_font_rung(int rung);

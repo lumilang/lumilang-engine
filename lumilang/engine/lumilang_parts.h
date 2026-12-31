@@ -245,3 +245,14 @@
 #if defined(LUMILANG_LV_NO_PICTURES) && LUMILANG_LV_NO_PICTURES && (LUMILANG_IMAGES || LUMILANG_BAR || LUMILANG_SLIDER || LUMILANG_LOOK_SCALE)
 #error "LUMILANG_LV_NO_PICTURES cuts LVGL's picture and layer drawing, which an image, a bar's or a slider's fill and a look's scale draw through"
 #endif
+
+/* The host's own screens' text larger on a panel denser than 198 dpi (theme/lumilang_fonts.c), which only an image for such a
+ * panel needs (lumilang/ports/esp-idf); 0: the stored sizes on every panel. @req UI-237 */
+#ifndef LUMILANG_LARGE_TEXT
+#define LUMILANG_LARGE_TEXT !LUMILANG_MINIMAL
+#endif
+#include <stdbool.h>
+#include <stdint.h>
+void lumilang_type_dpi(int dpi);
+bool lumilang_digits_twice(void);
+void lumilang_twice(const uint8_t *bits, int32_t bytes_a_row, int32_t w, int32_t h, uint8_t *out, int32_t stride, int32_t first_row, int32_t end_row);

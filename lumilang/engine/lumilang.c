@@ -292,6 +292,7 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         return scope_error == LUMINODE_E_NOMEM ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_INVALID_SIZE;
     }
     p->scopes->sizes_own = !class_sized;
+    if (LUMILANG_LARGE_TEXT) p->scopes->by_length = s_loading_local || s_text_by_length;
     p->doc = tree;
     p->doc_len = len;
     p->doc_fingerprint = fp;
@@ -1626,6 +1627,8 @@ static lumilang_err_t layer_build(int layer, luminode_doc_t *doc, uint64_t finge
     s_layers.loading = 0;
     return err;
 }
+
+void lumilang_text_by_length(bool on) { s_text_by_length = on; }
 
 /* A document that shipped with the host: as the entry point each wraps, its events marked local. @req SEC-20 */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load */

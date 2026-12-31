@@ -823,7 +823,7 @@ static void usage(void)
 {
     fprintf(stderr,
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
-        "                      [--dpi N] [--shape rect|round] [--scale F]  (F: the text size setting, 0.5 to 2)\n"
+        "                      [--dpi N] [--shape rect|round] [--scale F] [--own]  (F: the text size setting, 0.5 to 2; --own: a host's own screen)\n"
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--color rgb565|rgb565s|i1|l8]  (the board's colour format, rgb565)\n"
         "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
@@ -1356,6 +1356,7 @@ static int parse_arg_group1(const char *a, int i, int argc, char **argv,
 {
     if (!strcmp(a, "--doc") && i + 1 < argc)   { o->doc = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--size") && i + 1 < argc)  { o->size = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--own")) { lumilang_text_by_length(true); return i; }
     if (!strcmp(a, "--dpi") && i + 1 < argc)   { o->dpi = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--step-ms") && i + 1 < argc) { s_step_ms = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--shape") && i + 1 < argc) { o->shape = argv[i + 1]; return i + 1; }
