@@ -12,6 +12,9 @@
  * step once each, not once a tick. The other codes are lumis_expr_param()'s. @req UI-58 */
 #define MEMO_NUMBER 4
 
+/* Whether the document `c` reads is a host's own screen, its text sizes lengths. @req UI-237 */
+static inline bool text_by_length(const ctx_t *c) { return LUMILANG_LARGE_TEXT && c->scopes->by_length; }
+
 static void parameter_memo_keep(lumis_pm_t *memo, bool keep, float number)
 {
     if (!memo || !keep) return;

@@ -740,7 +740,7 @@ bool lumilang_dump_template(int list, lumilang_dump_emit_fn emit)
     tree_leave(was);
     tree_t *scratch = listed ? tree_new(c.doc, false) : NULL;
     if (!scratch) return false;
-    if (LUMILANG_LARGE_TEXT) scratch->by_length = c.scopes->by_length;
+    if (LUMILANG_LARGE_TEXT) scratch->by_length = text_by_length(&c);
     was = tree_enter(scratch);
     c.scope = item;
     c.scope_idx = 0;

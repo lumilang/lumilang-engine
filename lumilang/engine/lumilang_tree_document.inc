@@ -1207,7 +1207,7 @@ static bool tree_build(ctx_t *c, bool layered, lumiv_t root, uint8_t marks)
         return false;
     }
     tree->marks = marks;
-    if (LUMILANG_LARGE_TEXT) tree->by_length = c->scopes->by_length;
+    if (LUMILANG_LARGE_TEXT) tree->by_length = text_by_length(c);
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
     unsigned refused = s_memory_refused;
