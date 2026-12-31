@@ -419,7 +419,7 @@ static void line_frame_ready_cb(lv_event_t *e)
 
 /* What a screen that rests keeps beside its document and state: its scrolled views, each control as shown,
  * what its fields hold and, on a board with keys, the stop that had focus. @req MEA-4 */
-static struct { scroll_pos_t *views; theme_kept_t *shown; typed_kept_t *typed; __typeof__(s_lost) *focus; lv_timer_t *timer;
+static struct { scroll_pos_t *views; theme_kept_t *shown; __typeof__(s_lost) *focus; lv_timer_t *timer;
                 uint32_t n_shown; int n_views; uint8_t tries; } s_rest;
 
 /* @cost O(fields x chars) per document */
@@ -428,9 +428,8 @@ static void rest_end(void)
     if (!s_screen_rests) return;
     lv_timer_delete(s_rest.timer);
     free(s_rest.views);
-    free(s_rest.shown);
+    theme_kept_free(s_rest.shown, s_rest.n_shown);
     free(s_rest.focus);
-    while (s_rest.typed) typed_kept_drop(&s_rest.typed);
     memset(&s_rest, 0, sizeof s_rest);
     s_screen_rests = false;
     lv_display_t *display = surface_display();
@@ -1262,22 +1261,30 @@ static void screen_lost(lumilang_err_t err, lumilang_err_t restore)
     s_have_last_report = false;
 }
 
+/* The held document's screen built from its trees and tracked; the pool it held before is not asked for again. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
+static lumilang_err_t retained_build(lumilang_report_t *report)
+{
+    parsed_t q = retained_parsed();
+    s_restoring = true;
+    lumilang_err_t err = build_screen(&q, report);
+    s_restoring = false;
+    if (err == LUMILANG_OK) track_screen(report);
+    return err;
+}
+
 /* The previous compact tree back up in the refused replacement's place, laid out
  * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static void restore_screen(lumilang_err_t err)
 {
-    parsed_t q = retained_parsed();
     lumilang_report_t back;
     /* @lv-obj-del SW1 restore_screen.arm: lv_obj_clean lv_obj_add_event_cb -> build_screen */
-    s_restoring = true;
-    lumilang_err_t restore = build_screen(&q, &back);
-    s_restoring = false;
+    lumilang_err_t restore = retained_build(&back);
     if (restore == LUMILANG_OK) {
         LUMILOG(W, 6, "the previous screen is back up (%d nodes) after "
                       "its replacement was refused (%s)",
                  back.nodes, lumilang_err_name(err));
-        track_screen(&back);
         return;
     }
     screen_lost(err, restore);
@@ -1489,12 +1496,12 @@ static void local_rebuild(void *themed)
     parsed_t q = retained_parsed();
     tree_scroll_keep(SCREEN_VIEWS);
     theme_kept_t *kept = NULL;
-    uint32_t n = themed ? tree_theme_carry(&kept, 0, false) : 0;
+    uint32_t n = themed ? tree_theme_carry(&kept, 0, false, false) : 0;
     swap_out();
     lumilang_err_t err = build_screen(&q, &report);
     if (kept) {
-        if (err == LUMILANG_OK) tree_theme_carry(&kept, n, true);
-        free(kept);
+        if (err == LUMILANG_OK) tree_theme_carry(&kept, n, true, false);
+        theme_kept_free(kept, n);
     }
     if (err != LUMILANG_OK) {
         restore_screen(err);
@@ -2043,16 +2050,11 @@ static void screen_wake(lv_timer_t *timer)
         s_lost = *s_rest.focus;
         s_lost.queued = queued;   /* focus_return() may have run since */
     }
-    parsed_t q = retained_parsed();
     lumilang_report_t report = {0};
-    s_restoring = true;   /* the pool it held until it rested */
-    lumilang_err_t err = build_screen(&q, &report);
-    s_restoring = false;
+    lumilang_err_t err = retained_build(&report);
     if (err == LUMILANG_OK) {
-        if (!s_rest_newer) tree_theme_carry(&s_rest.shown, s_rest.n_shown, true);
-        tree_typed_put(&s_rest.typed, s_rest_newer);
+        tree_theme_carry(&s_rest.shown, s_rest.n_shown, true, s_rest_newer);
         rest_end();
-        track_screen(&report);
         return;
     }
     tree_screen_drop();
@@ -2069,7 +2071,7 @@ static void layer_free(void *unused)
     screen_wake(NULL);
 }
 
-/* @cost O(scrollers x (children + bytes + keeps) + nodes x (log hosts + anims + kept) + trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tree_scroll_keep, tree_theme_carry, tree_typed_keep and swap_out; bounded: once when Settings opens, less than the build it saves */
+/* @cost O(scrollers x (children + bytes + keeps) + nodes x (log hosts + anims + kept) + trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tree_scroll_keep, tree_theme_carry and swap_out; bounded: once when Settings opens, less than the build it saves */
 void lumilang_screen_rest(void)
 {
     if (lumilang_port_has_external_ram() || !retained_up() || s_doc_local || s_tree_now != &s_tree_none) return;
@@ -2078,8 +2080,7 @@ void lumilang_screen_rest(void)
     tree_scroll_keep(SCREEN_VIEWS);
     s_rest.n_views = s_n_keep;
     rest_views_take();
-    s_rest.n_shown = tree_theme_carry(&s_rest.shown, 0, false);
-    tree_typed_keep(&s_rest.typed);
+    s_rest.n_shown = tree_theme_carry(&s_rest.shown, 0, false, false);
     swap_out();
     if (s_lost.valid && (s_rest.focus = lumilang_mem(NULL, sizeof *s_rest.focus))) *s_rest.focus = s_lost;
     s_screen_rests = true;
