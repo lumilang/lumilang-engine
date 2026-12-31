@@ -426,6 +426,68 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     return reads | tree_picture_put(context, record, node, name, bytes, build);
 }
 
+/* ----------------------------------------------------------------------------------- object-position (UI-60) -- */
+
+/* CSS `object-position` as words and percentages, one or two: `x y`, two words also as `y x`, and one alone leaves
+ * the other axis centred; in tenths of a percent from the centre. A word is read by its first letter, the spelling is
+ * lumilangcheck's. False: the text is none of these. */
+/* @cost O(length) per text; bounded: the inner loops move the one cursor through <= 47 bytes */
+static bool position_parse(const char *s, int16_t at[2])
+{
+    int16_t found[2] = { 0, 0 };
+    unsigned n = 0, swapped = 0;
+    for (;;) {
+        while (*s == ' ') s++;
+        if (!*s) break;
+        if (n == 2) return false;
+        int32_t tenths = 0;
+        if (*s >= 'a') {
+            const char *word = strchr("cltrb", *s);
+            if (!word) return false;
+            unsigned side = (unsigned) (word - "cltrb");   /* c, left, top, right, bottom */
+            if (side) {
+                tenths = side > 2 ? 500 : -500;
+                swapped |= (side & 1u) == n;   /* right is odd, top even */
+            }
+            while (*s >= 'a') s++;
+        } else {
+            bool negative = *s == '-';
+            s += negative;
+            if (*s < '0' || *s > '9') return false;
+            for (; *s >= '0' && *s <= '9'; s++) tenths = LV_MIN(tenths * 10 + 10 * (*s - '0'), 30000);
+            if (*s == '.') {
+                if (s[1] >= '0' && s[1] <= '9') tenths += s[1] - '0';
+                while (s[1] >= '0' && s[1] <= '9') s++;
+                s++;
+            }
+            if (*s == '%') s++;
+            else if (tenths) return false;   /* only 0 goes without its sign */
+            tenths = (negative ? -tenths : tenths) - 500;
+        }
+        found[n++] = (int16_t) tenths;
+    }
+    at[0] = found[swapped];
+    at[1] = found[!swapped];
+    return n != 0;
+}
+
+/* An image's `object-position`: a literal, a binding or a value string (`"{x}% 50%"`), kept on the layout block and
+ * read again by every patch. A text that is none keeps what was there, as no room for the block does. @req UI-60 */
+/* @cost O(texts + instr) per read; as value_name and bound */
+static int tree_bound_position(ctx_t *context, tree_node_t *record, lumiv_t node)
+{
+    lumiv_t stated = P(context, node, LUMIK_OBJECT_POSITION);
+    if (!lumiv_ok(stated)) return 0;
+    char line[48];
+    const char *text = value_is(stated) ? value_name(context, stated, line, sizeof line) : lumiv_text(bound(context, stated), line, sizeof line);
+    int16_t at[2];
+    tree_lay_t *lay = text && position_parse(text, at) ? tree_lay_make(record) : NULL;
+    if (!lay || (lay->wrap_w == at[0] && lay->object_y == at[1])) return TB_READS;
+    lay->wrap_w = at[0];
+    lay->object_y = at[1];
+    return TB_READS | TB_PAINT;
+}
+
 /* ------------------------------------------------------------------------------------- delivery (PLG-95) -- */
 
 /* @lv-obj-del IS1 lumilang_image_want.arm: lv_obj_get_width lv_obj_get_height -> tree_slot_enter */
@@ -545,6 +607,13 @@ static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bo
     return lv_color_eq(was, record_get_color(record)) ? answer : answer | TB_PAINT;
 }
 
+/* The second row of an image: its tint and its place, both paint alone (the mask has no bit for a third). */
+/* @cost O(texts + instr + classes + nodes x tracks) per read; as tree_bound_tint and tree_bound_position */
+static int tree_bound_look(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
+{
+    return tree_bound_tint(context, record, node, build) | tree_bound_position(context, record, node);
+}
+
 /* ------------------------------------------------------------------------------------------ the table, the patch -- */
 
 /* One row per key a record reads again when the state moves: the kinds that carry it and its reader, which a build
@@ -554,7 +623,7 @@ static const tree_bound_row_t TREE_BOUND[] = {
     { TCK_ALL, tree_bound_height },
 #if LUMILANG_IMAGES   /* the part is left out: no record is an image */
     { TCK(TK_IMAGE), tree_bound_source },
-    { TCK(TK_IMAGE), tree_bound_tint },
+    { TCK(TK_IMAGE), tree_bound_look },
 #endif
 };
 #define TREE_BOUND_ROWS (sizeof TREE_BOUND / sizeof TREE_BOUND[0])

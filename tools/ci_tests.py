@@ -69,6 +69,7 @@ TESTS = [
     ("python3 lumilang/test_focus_spatial.py", 1),
     ("python3 lumilang/test_hit_golden.py && node lumilang/test_hit_golden.mjs", 1),   # the .mjs reads what the .py writes
     ("python3 lumilang/test_image_pivot.py", 1),
+    ("python3 lumilang/test_image_position.py", 1),
     ("python3 lumilang/test_keyboard_keys.py", 1),
     ("python3 lumilang/test_label_check.py", 1),
     ("python3 lumilang/test_motion.py", 1),

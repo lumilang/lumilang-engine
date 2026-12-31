@@ -140,7 +140,7 @@ PROBES = {
     "d": ["M10 10 L90 90 L10 90 Z"], "view": [[0, 0, 50, 50]], "fill-rule": ["even-odd"],
     "needle": [{"value": 40, "length": 40}], "ticks": [{"count": 6, "inner": 30, "outer": 45}],
     "poc-trend": [{"value": {"$": "v"}}], "route": [{"from": "a", "to": "b"}],
-    "src": ["mdi:plus"], "fit": ["cover", "fill", "none"], "alt": ["plus"], "age": ["cam_age"], "pause": [True], "tint": ["danger"], "radius": [12],
+    "src": ["mdi:plus"], "fit": ["cover", "fill", "none"], "alt": ["plus"], "age": ["cam_age"], "pause": [True], "tint": ["danger"], "radius": [12], "object-position": ["left top"],
     "kind": ["password", "number", "pin"], "decimals": [2], "max-length": [3], "min-length": [3],
     "options": [["one", "two"]], "pattern": ["digits"], "placeholder": ["Type here"],
     "count": [3], "as": ["k"], "binding": [{"x": {"$": "xs"}}, {"level": "{8}"}, {"level": {"$": "xs"}}], "cache": [True],   # write-back: binding
@@ -186,6 +186,7 @@ COMPANIONS = {
     "border-radius": [{"background-color": "accent"}, {"border-width": 3}],
     "clip": [{"border-radius": 40}], "alt": [{"node.src": "mdi:not-an-icon"}],
     "radius": [{"class.background-color": "accent"}],
+    "object-position": [{"fit": "none"}],
     **{key: [{"text-overflow": "wrap"}] for key in ("height", "max-height", "min-height")},
     "route-gap": [{"node.route": {"from": "a", "to": "b"}}],
     "as": [{"node.children": [{"type": "box", "class": "fill", "width": 10, "height": 10,

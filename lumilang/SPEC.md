@@ -1173,7 +1173,8 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 |---|---|
 | `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates, unless `pause` holds (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
-| `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
+| `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). A picture larger than its box is cut at it. |
+| `object-position` | which part of the picture the box keeps under `contain`, `cover` and `none`, as CSS `object-position`: one or two of `left`, `center`, `right`, `top`, `bottom` and percentages (`x y`; one alone centres the other axis). Default `50% 50%`; `0%` puts the picture's left or top edge on the box's, `100%` its right or bottom edge. May be a value string (`"{panx}% 50%"`). `fill` ignores it. |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
 | `age` | the name of a state key the panel writes the picture's age to, for a picture that comes by a link: whole seconds (six digits, so in steps of 10 s after 11 days) since the link last brought a frame or an "unchanged" answer, -1 before the first. An image with an `age` keeps loading while it is hidden. See below (PLG-95). |
@@ -1190,6 +1191,22 @@ its format is not in `image_formats`, or when holding it would leave less than
 internal RAM (§8); the rest of the document stays
 up. The decoded copy lives as long as the widget; an inline image is the
 document's own bytes plus that copy, so it suits icons, not photographs.
+
+**Panning.** A bound `object-position` moves the picture under its box: the box alone is redrawn and the picture is not
+fetched or decoded again. It pans as far as the picture overhangs, so a link picture must arrive larger than the box
+(scaled to cover it, not cut to it); it takes width x height x 2 bytes in `RGB565`. `radius` rounds the corners of the
+picture, not of the box it is cut at: a picture larger than its box shows square corners, or one rounded corner where the
+two meet, and a `clip` on a box around it does not round them. A `drag` on a box around the image writes the keys under a
+finger, `to-left` and `to-top` so the picture follows it:
+
+```json
+{ "type": "box", "width": 240, "height": 140,
+  "drag": { "x": { "set": "panx", "min": 0, "max": 100, "direction": "to-left", "travel": 240 },
+            "y": { "set": "pany", "min": 0, "max": 100, "direction": "to-top", "travel": 140 },
+            "mode": "relative" },
+  "children": [ { "type": "image", "src": "{camera}", "alt": "Camera", "fit": "none",
+                  "width": "fill", "height": "fill", "object-position": "{panx}% {pany}%" } ] }
+```
 
 **The box never moves.** A side the node does not state takes the picture's
 own size when the source is there as the node is built, and 48 px when it is
