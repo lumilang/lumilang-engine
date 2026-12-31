@@ -244,15 +244,7 @@ static void age_run(void)
 /* @cost O(slots + keys + key) per slot made; keys as local_find */
 static void age_key_read(const ctx_t *context, lumiv_t node, image_slot_t *slot)
 {
-    unsigned length = 0;
-    lumiv_t age = lumiv_get(node, LUMIK_AGE);
-    const char *name = lumiv_is_str(age) && screen_table(context->scopes) ? lumiv_span(age, &length) : NULL;
-    if (!name) return;
-    if (lumis_compose(context->scopes, LUMIS_INDEX(age.s), LUMIS_KEY, name, length, slot->key, sizeof slot->key) < 0) {
-        slot->key[0] = '\0';
-        LUMILOG(W, 247, "age: its key in its instance is over %d bytes: not written", LUMILANG_LOCAL_KEY - 1);
-        return;
-    }
+    if (!written_key(context, lumiv_get(node, LUMIK_AGE), slot->key, sizeof slot->key)) return;
     const image_slot_t *other = local_find(slot->key, (unsigned) strlen(slot->key)) ? s_slots : NULL;   /* the document's still */
     while (other && strcmp(other->key, slot->key)) other = other->next;
     if (other) slot->age = other->age, slot->at = other->at;
