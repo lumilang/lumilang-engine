@@ -163,6 +163,7 @@ float lumilang_scale(void);
 void lumilang_set_seed(uint32_t seed);
 #if LUMILANG_DENSITY
 void lumilang_set_density(int d);
+void lumilang_set_layers_twice(bool on);
 #endif
 
 /* The renderer's one random source, seeded by lumilang_set_seed(): the picture at tick N the same picture twice. */

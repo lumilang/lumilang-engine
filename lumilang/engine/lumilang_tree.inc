@@ -413,6 +413,17 @@ LUMIV_INLINE tree_t *tree_numbered(uint8_t number)
     return tree;
 }
 
+#if LUMILANG_DENSITY
+static void tree_density(bool twice)
+{
+    if (!density_switch(twice)) return;
+    card_values_set();
+    s_scroll_lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
+}
+#else
+#define tree_density(twice) ((void) 0)
+#endif
+
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
 {
@@ -420,6 +431,7 @@ static tree_t *tree_enter(tree_t *tree)
     if (tree != &s_tree_none) tree->entered++;
     s_tree_now = tree;
     s_layer_entered = tree->layered;
+    tree_density(tree->layered);
     return was;
 }
 
@@ -441,6 +453,7 @@ static void tree_leave(tree_t *was)
     tree_t *tree = s_tree_now;
     s_tree_now = was;
     s_layer_entered = was->layered;
+    tree_density(was->layered);
     if (tree != &s_tree_none && --tree->entered == 0 && tree->dead) tree_release(tree);
 }
 

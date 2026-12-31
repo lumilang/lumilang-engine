@@ -10,6 +10,14 @@
 #define KEYBOARD_WITH_CHOICES (LUMILANG_INPUT_SELECT || LUMILANG_INPUT_MULTISELECT)   /* a segmented field opens no list */
 #define KEYBOARD_WITH_NUMBER LUMILANG_INPUT_NUMBER
 #include "lumilang_keyboard_math.h"
+/* The keyboard's own density: what was entered, put back by KEYBOARD_AS. */
+#if LUMILANG_DENSITY
+#define KEYBOARD_TWICE(was) bool was = density_switch(true)
+#define KEYBOARD_AS(was) do { if (was) density_switch(false); } while (0)
+#else
+#define KEYBOARD_TWICE(was) ((void) 0)
+#define KEYBOARD_AS(was) ((void) 0)
+#endif
 
 #define LUMILANG_INPUT_CHARS     64                                   /* $defs/node_input max-length's maximum */
 #define LUMILANG_INPUT_BYTES     (LUMILANG_INPUT_CHARS * KEYBOARD_CHAR_MAX + 1)
@@ -600,6 +608,7 @@ static __attribute__((noinline)) void keyboard_draw_preview(lv_layer_t *layer, c
 /* @cost O(keys x chars) per draw; as keyboard_draw_keys */
 static void keyboard_draw_sheet(lv_layer_t *layer)
 {
+    KEYBOARD_TWICE(was);
     lv_draw_rect_dsc_t sheet;
     lv_draw_rect_dsc_init(&sheet);
     sheet.bg_color = token_by_id(LUMIVV_BG);
@@ -609,6 +618,7 @@ static void keyboard_draw_sheet(lv_layer_t *layer)
     lv_draw_rect(layer, &sheet, &s_kb.box);
     keyboard_draw_preview(layer, &s_kb.box);
     keyboard_draw_keys(layer);
+    KEYBOARD_AS(was);
 }
 
 /* The pad a pin or a number types on, and which of the number pad's optional keys its range asks for. */
@@ -633,6 +643,7 @@ static unsigned keyboard_number_keys(const input_field_t *field)
 
 static void keyboard_layout(void)
 {
+    KEYBOARD_TWICE(was);
     input_field_t *field = keyboard_field();
     lv_area_t sheet;
     keyboard_sheet_box(&sheet);
@@ -649,6 +660,7 @@ static void keyboard_layout(void)
                   s_live->preview_height, width, (int16_t) ((keys_bottom - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,
                   field ? keyboard_number_keys(field) : 0, (int16_t) disc, (int16_t) centre);
     if (s_live->cursor >= s_live->plan.count) s_live->cursor = s_live->plan.count - 1;
+    KEYBOARD_AS(was);
 }
 
 /* Where the keyboard sits: the full width at the bottom, above a navigation bar, at most three quarters of the
@@ -656,6 +668,7 @@ static void keyboard_layout(void)
  * and four rows each as wide as the circle is there (TOUCH.md rule 17). */
 static void keyboard_place(void)
 {
+    KEYBOARD_TWICE(was);
     int32_t width = surface_width(), height = surface_height();
     int32_t bottom = height - lumilang_bar_inset();
     s_live->preview_height = (int16_t) LV_MAX(mm_milli_px(8000), lv_font_get_line_height(font_role_v(panel_role_v(LUMIVV_BODY))) + 8);
@@ -671,6 +684,7 @@ static void keyboard_place(void)
     }
     /* @lv-obj-del FI1 keyboard_place.arm: lv_obj_set_pos lv_obj_set_size lv_obj_update_layout -> s_kb.box */
     s_kb.box = (lv_area_t) { 0, y, width - 1, y + sheet_height - 1 };
+    KEYBOARD_AS(was);
 }
 
 static void keyboard_type(input_field_t *field, const char *character)

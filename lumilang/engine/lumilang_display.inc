@@ -96,6 +96,19 @@ static int32_t mm_milli_px(uint32_t milli)
 
 #if LUMILANG_DENSITY
 int lumilang_density_d = 1;
+static bool s_layers_twice;   /* the host's layers and the keyboard at density 2 over a screen at 1 */
+
+void lumilang_set_layers_twice(bool on) { s_layers_twice = on; }
+bool lumilang_layers_twice(void) { return s_layers_twice; }
+
+/* What is entered from here on is drawn at density 2 (`twice`) or 1, the millimetre unmoved: true when that changed. */
+static bool density_switch(bool twice)
+{
+    if (!s_layers_twice || twice == (lumilang_density_d == 2)) return false;
+    lumilang_density_d = twice ? 2 : 1;
+    s_dpi = twice ? s_dpi / 2 : s_dpi * 2;
+    return true;
+}
 
 void lumilang_set_density(int d)
 {

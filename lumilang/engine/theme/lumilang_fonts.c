@@ -60,11 +60,18 @@ static const struct {
 /* A mono or 2x panel's faces, CHAIN's order, then the cut montserrat_14: made at its first text and kept, so a record's
  * face never dangles. NULL: the tables themselves are drawn. */
 static lv_font_t *s_copies;
+#if LUMILANG_DENSITY
+extern int lumilang_density_d;
+extern bool lumilang_layers_twice(void);   /* the copies are the 2x faces for good, drawn while the density is 2 */
+#define COPIES_HIDDEN() (lumilang_layers_twice() && lumilang_density_d == 1)
+#else
+#define COPIES_HIDDEN() false
+#endif
 
 const lv_font_t *lumilang_face_swap(const lv_font_t *face)
 {
     for (unsigned i = 0; s_copies && i < FACE_COUNT; i++) {
-        if (CHAIN[i].base == face) return &s_copies[i];
+        if (CHAIN[i].base == face) return COPIES_HIDDEN() ? face : &s_copies[i];
         if (&s_copies[i] == face) return CHAIN[i].base;
     }
     return face;
@@ -237,6 +244,11 @@ void lumilang_fonts_ready(void)
     key |= lumilang_density_d << 1;
 #endif
     static int done = -1;
+#if LUMILANG_DENSITY
+    if (lumilang_layers_twice()) {
+        if (lumilang_density_d == 1 || done == key) return;
+    }
+#endif
     if (done == key) return;
     /* The first mono or 2x text (key 2 is d = 1 in colour) makes the copies, used from then on; none to be had draws the
      * tables as they are and is asked for again at the next text. */
