@@ -6,7 +6,9 @@
 
 #define LUMILANG_PATH_COMMANDS_MAX 255   /* lumilangcheck.js's PATH_COMMANDS_MAX: M, L, C and Z each count one */
 #define LUMILANG_PATH_EDGES_MAX 1024     /* edges one draw cuts a path into (52 B each): past it every curve is cut coarser */
-#define PATH_EDGES_WHOLE 64            /* an outline of up to this many edges (3.3 KB) takes room for all: an icon's curves are walked once */
+#define PATH_EDGES_FIRST 64    /* edges a draw's scratch starts with, and how many it grows by: the rows painted cross few of a large path's */
+#define PATH_EDGES_MORE 32
+#define PATH_REFUSED UINT32_MAX   /* the count once the scratch could not grow */
 #define PATH_UNIT_BITS 13
 #define PATH_UNIT (1 << PATH_UNIT_BITS)   /* a point's steps across its view; a point lies within four views of it */
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
@@ -271,19 +273,26 @@ static bool path_hull_misses(const int32_t *control, const lv_area_t *clip)
     return path_rows_miss(top, bottom, clip);
 }
 
-/* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into `edges` at *count,
- * none when it is level or misses the clip's; only counted when `edges` is NULL, all of them when `clip` is. */
+/* Whether the edge scratch, full at *count, took more; refused once, the path is given up whole. @req UI-59 */
+static __attribute__((noinline)) bool path_room(uint32_t *count)
+{
+    if (*count != PATH_REFUSED && raster_edges(s_raster_scratch.edge_bytes + PATH_EDGES_MORE * (uint32_t) sizeof(rast_edge_t))) return true;
+    *count = PATH_REFUSED;
+    return false;
+}
+
+/* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into the scratch at *count,
+ * none when it is level or misses the clip's; only counted, all of them, when `edges` is NULL. */
 static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y0, int32_t x1, int32_t y1, const lv_area_t *clip)
 {
     int32_t top = LV_MIN(y0, y1), bottom = LV_MAX(y0, y1);
-    if (clip) {
+    if (edges) {   /* else counted whatever the clip, as a curve is: how coarse a path is drawn is no matter of the area repainted */
         if (top == bottom || path_rows_miss(top, bottom, clip)) return;
         if (LV_MIN(x0, x1) >> RAST_FX > clip->x2) return;   /* right of every column drawn: it covers none of them */
-    }
-    if (edges) {
-        if (*count >= s_raster_scratch.edge_bytes / sizeof *edges) return;
-        rast_edge_init(&edges[*count], (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
-        edges[*count].run = NULL;
+        if (*count >= s_raster_scratch.edge_bytes / sizeof *edges && !path_room(count)) return;
+        rast_edge_t *edge = (rast_edge_t *) s_raster_scratch.edges + *count;   /* not `edges`: the scratch may have moved */
+        rast_edge_init(edge, (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
+        edge->run = NULL;
     }
     (*count)++;
 }
@@ -311,7 +320,7 @@ static void path_cubic(rast_edge_t *edges, uint32_t *count, const int32_t *contr
 }
 
 /* `entry` cut into edges for a box `area` (screen px) over the rows of `clip`, every curve `less` levels coarser than
- * its tolerance asks, into `edges`, or only counted when `edges` is NULL: the whole path's when `clip` is too; how many. */
+ * its tolerance asks, into the scratch `edges`, or only counted (an upper bound) when `edges` is NULL; how many. */
 /* @cost O(commands x pieces) per cut; commands <= 255, pieces <= 32 a cubic; bounded: a cubic is cut into at most 32 pieces */
 static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const path_turn_t *turn, uint8_t less, rast_edge_t *edges,
                          const lv_area_t *clip)
@@ -336,7 +345,7 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
         if (code == PATH_CUBIC) {
             uint8_t depth = path_depth(control);
             depth = depth > less ? (uint8_t) (depth - less) : 0;
-            if (!clip) count += 1u << depth;
+            if (!edges) count += 1u << depth;   /* counted whole, so `less` does not change with the band */
             else if (!path_hull_misses(control, clip)) path_cubic(edges, &count, control, depth, clip);
             x = control[6];
             y = control[7];
@@ -511,16 +520,15 @@ static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_are
         if (path_rows_miss(upper + ((entry->top * height + 16) >> 5), upper + ((entry->bottom * height + 16) >> 5), &target.clip)) return;
     }
     uint8_t less = 0;
-    uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, NULL);   /* counted whole: how coarse a path is drawn is no matter of the area repainted */
-    while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, NULL);
-    if (wanted > PATH_EDGES_WHOLE && wanted * sizeof(rast_edge_t) > s_raster_scratch.edge_bytes)
-        wanted = path_cut(entry, area, &turn, less, NULL, &target.clip);   /* room for this band's edges alone @req UI-59 */
-    rast_edge_t *cut = raster_edges(wanted * (uint32_t) sizeof *cut);
+    uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, &target.clip);
+    while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, &target.clip);
+    rast_edge_t *cut = raster_edges(LV_MIN(wanted, PATH_EDGES_FIRST) * (uint32_t) sizeof *cut);
     if (!cut) return;   /* out of memory: not drawn */
     uint32_t edges = path_cut(entry, area, &turn, less, cut, &target.clip);
     rast_row_t row = { .lo = target.clip.x1, .hi = target.clip.x2, .cells = target.clip.x2 - target.clip.x1 + 1,
                        .even_odd = entry->even_odd, .hard = target.whole };
-    if (!edges || !rast_scratch(row.cells)) return;
+    if (!edges || edges == PATH_REFUSED || !rast_scratch(row.cells)) return;
+    cut = s_raster_scratch.edges;
     row.acc = s_raster_scratch.cells;
     PIXEL_METER_CALL(s_pixel_meter_kind);
     target.pend = &pending;
