@@ -6,6 +6,8 @@
 
 #define LUMILANG_PATH_COMMANDS_MAX 255   /* lumilangcheck.js's PATH_COMMANDS_MAX: M, L, C and Z each count one */
 #define LUMILANG_PATH_EDGES_MAX 1024     /* edges one draw cuts a path into (52 B each): past it every curve is cut coarser */
+#define PATH_EDGES_FIRST 64    /* edges a draw's scratch starts with, and how many it grows by: the rows painted cross few of a large path's */
+#define PATH_EDGES_MORE 32
 #define PATH_UNIT_BITS 13
 #define PATH_UNIT (1 << PATH_UNIT_BITS)   /* a point's steps across its view; a point lies within four views of it */
 #define PATH_TOLERANCE (RAST_PX / 16) /* a curve's straight pieces stay within 1/16 px of it */
@@ -270,7 +272,14 @@ static bool path_hull_misses(const int32_t *control, const lv_area_t *clip)
     return path_rows_miss(top, bottom, clip);
 }
 
-/* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into `edges` at *count,
+/* The edge scratch, full, grown for `needed` edges and those in it kept, *room the edges it holds; NULL out of memory. */
+static __attribute__((noinline)) rast_edge_t *path_grow(uint32_t needed, uint32_t *room)
+{
+    *room = needed + PATH_EDGES_MORE;
+    return raster_edges(*room * (uint32_t) sizeof(rast_edge_t));
+}
+
+/* The edge from (x0, y0) to (x1, y1) as the polygon rasteriser's, stood at the clip's first row, into `edges` at *count, which has room,
  * none when it is level or misses the clip's; only counted, all of them, when `edges` is NULL. */
 static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y0, int32_t x1, int32_t y1, const lv_area_t *clip)
 {
@@ -278,7 +287,6 @@ static void path_edge(rast_edge_t *edges, uint32_t *count, int32_t x0, int32_t y
     if (edges) {   /* else counted whatever the clip, as a curve is: how coarse a path is drawn is no matter of the area repainted */
         if (top == bottom || path_rows_miss(top, bottom, clip)) return;
         if (LV_MIN(x0, x1) >> RAST_FX > clip->x2) return;   /* right of every column drawn: it covers none of them */
-        if (*count >= s_raster_scratch.edge_bytes / sizeof *edges) return;
         rast_edge_init(&edges[*count], (rast_pt_t) { x0, y0 }, (rast_pt_t) { x1, y1 }, clip->y1);
         edges[*count].run = NULL;
     }
@@ -308,7 +316,8 @@ static void path_cubic(rast_edge_t *edges, uint32_t *count, const int32_t *contr
 }
 
 /* `entry` cut into edges for a box `area` (screen px) over the rows of `clip`, every curve `less` levels coarser than
- * its tolerance asks, into `edges`, or only counted (an upper bound) when `edges` is NULL; how many. */
+ * its tolerance asks, into the scratch `edges`, grown a command at a time, or only counted (an upper bound) when `edges` is NULL;
+ * how many, 0 when it could not grow. */
 /* @cost O(commands x pieces) per cut; commands <= 255, pieces <= 32 a cubic; bounded: a cubic is cut into at most 32 pieces */
 static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const path_turn_t *turn, uint8_t less, rast_edge_t *edges,
                          const lv_area_t *clip)
@@ -318,7 +327,7 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
     const uint8_t *codes = path_commands(entry);
     const int16_t *point = entry->point;
     int32_t x = 0, y = 0, start_x = 0, start_y = 0;
-    uint32_t count = 0;
+    uint32_t count = 0, room = edges ? s_raster_scratch.edge_bytes / sizeof *edges : UINT32_MAX;   /* the edges the scratch holds */
     bool open = false;
     for (uint16_t index = 0; index <= entry->commands; index++) {
         uint8_t code = index < entry->commands ? codes[index] : PATH_CLOSE;   /* the last contour closes as a Z would */
@@ -334,10 +343,15 @@ static uint32_t path_cut(const path_entry_t *entry, const lv_area_t *area, const
             uint8_t depth = path_depth(control);
             depth = depth > less ? (uint8_t) (depth - less) : 0;
             if (!edges) count += 1u << depth;   /* counted whole, so `less` does not change with the band */
-            else if (!path_hull_misses(control, clip)) path_cubic(edges, &count, control, depth, clip);
+            else if (!path_hull_misses(control, clip)) {
+                if (count + (1u << depth) > room && !(edges = path_grow(count + (1u << depth), &room))) return 0;
+                path_cubic(edges, &count, control, depth, clip);
+            }
             x = control[6];
             y = control[7];
             open = true;   /* a segment after a Z opens a contour at the last start */
+        } else if (count >= room && !(edges = path_grow(count + 1, &room))) {
+            return 0;
         } else if (code == PATH_LINE) {
             path_edge(edges, &count, x, y, control[2], control[3], clip);
             x = control[2];
@@ -510,12 +524,13 @@ static void path_fill(lv_layer_t *layer, const path_entry_t *entry, const lv_are
     uint8_t less = 0;
     uint32_t wanted = path_cut(entry, area, &turn, 0, NULL, &target.clip);
     while (wanted > LUMILANG_PATH_EDGES_MAX && less < PATH_DEPTH_MAX) wanted = path_cut(entry, area, &turn, ++less, NULL, &target.clip);
-    rast_edge_t *cut = raster_edges(wanted * (uint32_t) sizeof *cut);
+    rast_edge_t *cut = raster_edges(LV_MIN(wanted, PATH_EDGES_FIRST) * (uint32_t) sizeof *cut);
     if (!cut) return;   /* out of memory: not drawn */
     uint32_t edges = path_cut(entry, area, &turn, less, cut, &target.clip);
     rast_row_t row = { .lo = target.clip.x1, .hi = target.clip.x2, .cells = target.clip.x2 - target.clip.x1 + 1,
                        .even_odd = entry->even_odd, .hard = target.whole };
     if (!edges || !rast_scratch(row.cells)) return;
+    cut = s_raster_scratch.edges;   /* it may have moved as it grew */
     row.acc = s_raster_scratch.cells;
     PIXEL_METER_CALL(s_pixel_meter_kind);
     target.pend = &pending;
