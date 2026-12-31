@@ -1208,7 +1208,7 @@ back with the next picture:
 
 | the image | without `age` | with `age` | `pause` true |
 |---|---|---|---|
-| shown | loads and is drawn | loads and is drawn, the age counts | keeps the last picture, asks for none, the age counts on |
+| shown | loads and is drawn | loads and is drawn, the age counts | keeps the last picture, asks for none (but see `pause` below), the age counts on |
 | hidden, shown before on this screen | goes on loading, not drawn | loads at its own size, not drawn, the age counts | asks for none, the age counts on |
 | hidden since the screen was built | asked for at no useful size until it shows | loads at its own size, not drawn, the age counts | asks for none, the age stays |
 | in a box, page or layer that has not been shown yet | not loaded | not loaded, the key is not written | not loaded |
@@ -1229,9 +1229,9 @@ back with the next picture:
   states, and on a side it does not state in px at the size of what holds it; it is asked for again if its box differs
   once shown. A picture the panel has no memory for is refused as ever, hidden or not: the last one stays and the age
   goes on counting. A frame that comes while the image is hidden redraws nothing.
-- **`pause` wins over `age`.** A fetch under way when it turns true may still bring its picture. A build of the screen,
-  as a theme change makes, drops every fetched picture: a paused image whose `age` says it had one asks for one more,
-  the source's present one; without an `age` it shows the placeholder until `pause` ends. A link that changes
+- **`pause` wins over `age`.** A fetch under way when it turns true may still bring its picture. A paused
+  image that shows no picture while its `age` is 0 or more asks for one and then stops: a theme change builds the
+  screen again and drops every fetched picture. One without an `age` shows the placeholder until `pause` ends. A link that changes
   while the image is paused keeps the picture on the glass, because the panel cannot tell a rotated link to the same
   camera from a link to another one. So a design that switches cameras must not pause across the switch, or gives each
   camera an image of its own. An `src` that names no link shows the placeholder, paused or not. An image that hides by
