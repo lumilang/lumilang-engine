@@ -99,8 +99,8 @@ bool lumibundle_entry(const lumibundle_t *b, int i, lumibundle_entry_t *out);
 const void *lumibundle_view(const lumibundle_t *b, int i, size_t *len);
 /* The entry into `out`: a compressed one hashed before it is inflated, then checked against its decoded length. */
 lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t cap, size_t *got);
-/* Entry `i` as lumibundle_pour() hands one over. @req FMT-31 */
-lumibundle_err_t lumibundle_pour_entry(const lumibundle_t *b, int i, lumibundle_sink_t sink, void *context);
+/* An `entry` of `b` as lumibundle_pour() hands one over. @req FMT-31 */
+lumibundle_err_t lumibundle_pour_entry(const lumibundle_t *b, const lumibundle_entry_t *entry, lumibundle_sink_t sink, void *context);
 /* The one entry of the bundle `bytes`, neither longer than `limit`, handed to `sink` piece by piece, so the decoded entry
  * is never held whole. NULL `bytes`, a bundle there was no memory to hold, is LUMIBUNDLE_ERR_SPACE. A decoder that ran
  * may have handed bytes over before it found the entry corrupt: only LUMIBUNDLE_OK makes them good. */

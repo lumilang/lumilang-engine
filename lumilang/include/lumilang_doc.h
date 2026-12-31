@@ -8,12 +8,12 @@
 #include "luminode.h"
 
 /* As lumilang_load(), for a tree parsed as it arrived - `fp` and `len` are its text's fingerprint and length, standing
- * in for the text. `doc` is taken: kept while it is on the glass, freed when refused or already up. */
+ * in for the text, or any two numbers no other document has. `doc` is taken: kept while it is on the glass, freed when
+ * refused or already up. NULL `doc`: the one of `fp` and `len` with a new state, or LUMILANG_ERR_INVALID_STATE, and nothing
+ * changed, when it is not the one up. */
 lumilang_err_t lumilang_load_parsed(struct luminode_doc *doc, uint64_t fp, size_t len,
                               const char *state_json, lumilang_report_t *report);
-/* As lumilang_load_local(), for a tree parsed as it arrived; `doc` is taken. With no `doc`: the local document of `fp` and
- * `len`, when it is the one up, with the new state; LUMILANG_ERR_INVALID_STATE, and nothing changed, when it is not. So a
- * host reads its own document's text twice and never holds it, nor a second tree beside the first. @req FMT-31 @req SEC-20 */
+/* As lumilang_load_local(), for a tree parsed as it arrived. @req FMT-31 @req SEC-20 */
 lumilang_err_t lumilang_load_local_parsed(struct luminode_doc *doc, uint64_t fp, size_t len,
                                     const char *state_json, lumilang_report_t *report);
 /* The document up replaced by `doc`, a version of it grown or shrunk by lumilazy.h: its identity and local state kept,
