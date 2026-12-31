@@ -18,6 +18,7 @@ and so does a phase summed over the band above benchmarks/instruction-cap.json. 
 peak, summed over the band [host, 64-bit], against benchmarks/ram-cap.json, and with `size` each chip's static RAM. Flash: the
 engine's sources (lumilang/engine/sources.cmake) compiled alone, -Os, by each chip's compiler: text + rodata against
 benchmarks/flash-cap.json, .data + .bss against ram-cap.json; not the linked image, which the firmware's size report measures.
+While main itself is over a flash cap, only a pull request that makes that chip's code larger than main's fails.
 A `Cause:` line in the pull request body accepts slower rows; a cap only rises with the owner's `flash-go` label and a `Cause:`
 line; `critical-fix` with a `Critical:` line passes over a cap, loudly. Labels and body come from GITHUB_EVENT_PATH.
 @req CI-64 @req CI-65
@@ -519,7 +520,8 @@ def cap_problems(kind, base, labels, body):
     return []
 
 
-def over_caps(kind, figures, labels, body, problems, notes):
+def over_caps(kind, figures, labels, body, problems, notes, main=None):
+    """Judge `figures` against the caps of `kind`. With `main`, a row over its cap fails only where it is larger than main's."""
     caps = cap_rows(kind)
     if caps is None:
         problems.append(f"{CAP_FILES[kind].relative_to(ROOT)} is missing: `enginegate.py freeze` writes it from main's figures")
@@ -534,6 +536,8 @@ def over_caps(kind, figures, labels, body, problems, notes):
         if value > cap:
             if "critical-fix" in labels and line_of(body, "Critical:"):
                 notes.append(f"**over its cap, passed as a critical fix**: {row} {value:,} > {cap:,}")
+            elif value <= (main or {}).get(row, 0):
+                notes.append(f"**over its cap, as main already is**: {row} {value:,} > {cap:,}, not larger than main's {main[row]:,}")
             else:
                 problems.append(f"{row} {value:,} is {value - cap:,} over its cap {cap:,} ({CAP_FILES[kind].name})")
 
@@ -592,7 +596,8 @@ def compare_size(main, head, labels, body, problems, notes, lines):
         then = main["chips"].get(chip, now)
         lines.append(f"| {chip} | {then['code']:,} → {now['code']:,} B ({signed(now['code'] - then['code'])} B) "
                      f"| {then['static']:,} → {now['static']:,} B ({signed(now['static'] - then['static'])} B) |")
-    over_caps("flash", {f"code_{chip}": now["code"] for chip, now in head["chips"].items()}, labels, body, problems, notes)
+    over_caps("flash", {f"code_{chip}": now["code"] for chip, now in head["chips"].items()}, labels, body, problems, notes,
+              main={f"code_{chip}": then["code"] for chip, then in main["chips"].items()})
     over_caps("ram", {f"static_{chip}": now["static"] for chip, now in head["chips"].items()}, labels, body, problems, notes)
 
 
@@ -701,8 +706,15 @@ def selftest():
         cases.append(("a chip's code and static RAM under their caps pass", not compare(chip, chip)[0]))
         grown = json.loads(json.dumps(chip)); grown["chips"]["esp32c3"]["code"] += 600
         cases.append(("code over its cap fails", bool(compare(chip, grown)[0])))
-        grown = json.loads(json.dumps(chip)); grown["chips"]["esp32c3"]["static"] += 6
-        cases.append(("static RAM over its cap fails", bool(compare(chip, grown)[0])))
+        def built(code, static=1_000):
+            return {"kind": "size", "toolchain": ["t"], "chips": {"esp32c3": {"code": code, "static": static}}}
+        cases.append(("main over the flash cap: equal code passes, with a note",
+                      not compare(built(100_600), built(100_600))[0] and "as main already is" in "\n".join(compare(built(100_600), built(100_600))[1])))
+        cases.append(("... smaller code passes", not compare(built(100_600), built(100_590))[0]))
+        cases.append(("... larger code fails", bool(compare(built(100_600), built(100_601))[0])))
+        cases.append(("... and a chip main has no figure for fails", bool(compare(dict(built(0), chips={}), built(100_600))[0])))
+        cases.append(("static RAM over its cap fails", bool(compare(chip, built(100_000, 1_006))[0])))
+        cases.append(("... also where main's is over it too", bool(compare(built(100_000, 1_006), built(100_000, 1_006))[0])))
         cases.append(("a Cause: line needs words after it", not line_of("Cause:", "Cause:") and line_of("x\nCause: y", "Cause:")))
     finally:
         cap_rows = real
