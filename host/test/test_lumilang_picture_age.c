@@ -379,6 +379,22 @@ static void who_writes_the_key(void)
     expect("each instance has its own", !strcmp(got, "3 and -1") || !strcmp(got, "-1 and 3"));
 }
 
+/* The age is written as a whole number: past six digits it still counts single seconds. */
+static void an_age_of_eleven_days(void)
+{
+    boot(COL(IMAGE("{cam}", HIDES) "," AGE_LABEL), "{\"cam\":\"" CAM "\"}");
+    put_first();
+    rig_slow_draws(1000003000u);   /* the next frame, which draws the age, takes that long */
+    rig_run(rig_now() + 1100);
+    rig_slow_draws(0);
+    later(1100);
+    int before = atoi(rig_text("age"));
+    later(3000);
+    int after = atoi(rig_text("age"));
+    snprintf(got, sizeof got, "%d, then %d after 3 s", before, after);
+    expect("counted in whole seconds after 11 days", before > 1000000 && after == before + 3);
+}
+
 /* An image that states neither: listed as it was, hidden or not, and no timer runs for it. */
 static void an_image_with_neither(void)
 {
@@ -393,5 +409,5 @@ static void an_image_with_neither(void)
     expect("it costs no tick", passes <= bare + 1);
 }
 
-RUN_ALL(an_image_with_neither, an_image_that_hides_by_its_age, an_image_hidden_from_the_start, an_image_on_a_page_or_in_a_box, a_paused_image, a_link_that_changes_during_a_pause, a_link_that_changes_without_a_pause, a_paused_image_built_again, a_trend_beside_an_age, an_image_on_a_layer, a_source_that_goes,
+RUN_ALL(an_image_with_neither, an_age_of_eleven_days, an_image_that_hides_by_its_age, an_image_hidden_from_the_start, an_image_on_a_page_or_in_a_box, a_paused_image, a_link_that_changes_during_a_pause, a_link_that_changes_without_a_pause, a_paused_image_built_again, a_trend_beside_an_age, an_image_on_a_layer, a_source_that_goes,
         who_writes_the_key)

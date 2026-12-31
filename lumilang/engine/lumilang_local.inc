@@ -372,3 +372,12 @@ static void local_put_num(const char *key, double v, bool held)
     snprintf(lit, sizeof lit, "%.6g", v);
     local_put(key, (unsigned) strlen(key), lit, held);
 }
+
+/* A whole number, with no double on the way: for a key written every second (FMT-30). */
+/* @cost O(keys + names + globals) per write; as local_put */
+static void local_put_int(const char *key, int32_t v, bool held)
+{
+    char lit[LUMILANG_LOCAL_SHORT];
+    snprintf(lit, sizeof lit, "%d", (int) v);
+    local_put(key, (unsigned) strlen(key), lit, held);
+}
