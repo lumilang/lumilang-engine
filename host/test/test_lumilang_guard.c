@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#include "lumilang_doc.h"
+#include "lumilang_imath.h"
 #include "lumilang_records_rig.h"
 
 static char got[256];
@@ -128,6 +130,40 @@ static void every_event_says_where_its_document_came_from(void)
     snprintf(got, sizeof got, "%d local, built %d times", s_heard_local, s_builds - before);
     expect("an app sending a local document's text verbatim is rebuilt as its own, not patched into the local one",
            s_heard_local == 0 && s_builds == before + 1);
+    free(doc);
+    free(state);
+}
+
+/* The host's own document as a tree parsed while it arrived. @req FMT-31 */
+static void a_local_tree_answers_as_its_text_does(void)
+{
+    char *doc = verbs_document(), *state = corpus("ac_sys_verbs.state.json");
+    size_t length = strlen(doc);
+    uint64_t identity = lumilang_fnv64(LUMILANG_FNV64_BASIS, doc, length);
+    lumilang_report_t report;
+    world();
+    rig_load(doc, state, &report);
+    int before = s_builds;
+    lumilang_err_t asked = lumilang_load_local_parsed(NULL, identity, length, state, &report);
+    use_all(NULL);
+    snprintf(got, sizeof got, "answered %d, %d local, built %d times", asked, s_heard_local, s_builds - before);
+    expect("an app's document of the same text is not taken for the local one: asked by identity, nothing changes",
+           asked == LUMILANG_ERR_INVALID_STATE && s_heard == 5 && s_heard_local == 0 && s_builds == before);
+
+    lumilang_err_t loaded = lumilang_load_local_parsed(luminode_parse(doc, length, NULL), identity, length, state, &report);
+    rig_run(rig_now() + 5);
+    use_all(NULL);
+    snprintf(got, sizeof got, "answered %d, %d local", loaded, s_heard_local);
+    expect("the tree loaded as the host's own: all five marked local", loaded == LUMILANG_OK && s_heard_local == 5);
+
+    before = s_builds;
+    asked = lumilang_load_local_parsed(NULL, identity, length, "{\"verb\":\"own\"}", &report);
+    lumilang_err_t other = lumilang_load_local_parsed(NULL, identity + 1, length, state, &report);
+    use_all(NULL);
+    snprintf(got, sizeof got, "answered %d and %d, last '%s', %d local, built %d times", asked, other, s_last, s_heard_local, s_builds - before);
+    /* four: the slider already stands where it is pressed */
+    expect("up, it takes a new state by its identity alone, without a build; another identity changes nothing",
+           asked == LUMILANG_OK && other == LUMILANG_ERR_INVALID_STATE && !strcmp(s_last, "own") && s_heard == 4 && s_heard_local == 4 && s_builds == before);
     free(doc);
     free(state);
 }
@@ -631,7 +667,7 @@ static void a_map_over_a_full_stack_stays_inside_it(void)
 
 static void builds_counted(void) { lumilang_built_hook = built; }
 
-RUN_ALL(builds_counted, every_event_says_where_its_document_came_from, a_layer_answers_for_its_own_document,
+RUN_ALL(builds_counted, every_event_says_where_its_document_came_from, a_local_tree_answers_as_its_text_does, a_layer_answers_for_its_own_document,
         a_swipe_says_where_its_screen_came_from, a_verb_reaches_the_host_unchanged,
         a_percent_of_a_hugging_parent_is_content,
         a_size_out_of_range_is_held_at_its_edge, a_size_is_held_only_past_the_edge,

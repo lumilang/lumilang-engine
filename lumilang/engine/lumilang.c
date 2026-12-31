@@ -1299,6 +1299,17 @@ static __attribute__((noinline)) lumilang_err_t load_open(luminode_doc_t *doc, b
     return err;
 }
 
+/* The document up is the one loaded: its state patched, or its screen built again. False: neither can be. */
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + nodes x (cls x keys + pts x count x instr)) per load; as patch_or_skip and rebuild_retained */
+static bool again(const char *state_json, lumilang_report_t *report, lumilang_err_t *result)
+{
+    *result = LUMILANG_OK;
+    if (patch_or_skip(state_json, report)) return true;
+    if (!retained_up()) return false;
+    *result = rebuild_retained(state_json, report);
+    return true;
+}
+
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
 /* @cost O(len + trees x nodes x (classes + len + entries x tracks x entries x sets) + nodes x (cls x keys + pts x count x instr)) per load; len = the document's bytes, a patch when it is the document already up */
@@ -1307,10 +1318,7 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
 {
     lumilang_err_t opened = load_open(NULL, false, false, report);
     if (opened != LUMILANG_OK) return opened;
-    if (same_keys() && same_document(doc_json)) {
-        if (patch_or_skip(state_json, report)) return LUMILANG_OK;
-        if (retained_up()) return rebuild_retained(state_json, report);
-    }
+    if (same_keys() && same_document(doc_json) && again(state_json, report, &opened)) return opened;
 
     /* Before anything on the glass is touched, so a document that fits no panel
      * costs a log line in either ordering below. */
@@ -1633,6 +1641,16 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 {
     s_loading_local = true;
     lumilang_err_t result = lumilang_load(doc_json, state_json, report);
+    s_loading_local = false;
+    return result;
+}
+
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets) + nodes x (cls x keys + pts x count x instr)) per load; as lumilang_load_parsed */
+lumilang_err_t lumilang_load_local_parsed(luminode_doc_t *doc, uint64_t fp, size_t len, const char *state_json, lumilang_report_t *report)
+{
+    s_loading_local = true;
+    lumilang_err_t result = doc ? lumilang_load_parsed(doc, fp, len, state_json, report) : load_open(NULL, false, false, report);
+    if (!doc && result == LUMILANG_OK && (!same_keys() || !same_identity(fp, len) || !again(state_json, report, &result))) result = LUMILANG_ERR_INVALID_STATE;
     s_loading_local = false;
     return result;
 }
