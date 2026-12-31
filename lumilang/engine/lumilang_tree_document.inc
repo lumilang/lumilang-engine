@@ -381,6 +381,57 @@ static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put)
     return done;
 }
 
+/* What a text field held when its screen's records went, from the node it was built from. */
+typedef struct typed_kept_s { struct typed_kept_s *next; uint16_t node; bool typed; char text[]; } typed_kept_t;
+
+/* The first of `*list` taken off it, wiped as a field's block is. */
+static void typed_kept_drop(typed_kept_t **list)
+{
+    typed_kept_t *kept = *list;
+    *list = kept->next;
+    lv_memzero(kept, sizeof *kept + strlen(kept->text));
+    free(kept);
+}
+
+/* The surface's fields read into `*list`, in record order; a refused block is counted by lumilang_mem and its field starts anew. */
+/* @cost O(nodes x log hosts + fields x chars) per call; as tree_field_of; bounded: log hosts is a binary search */
+static void tree_typed_keep(typed_kept_t **list)
+{
+    tree_t *tree = surface_tree(), *was = tree ? tree_enter(tree) : NULL;
+    if (!tree) return;
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        const input_field_t *field = tree_field_of(at);
+        typed_kept_t *kept = field ? lumilang_mem(NULL, sizeof *kept + strlen(field->text) + 1) : NULL;
+        if (!kept) continue;
+        *kept = (typed_kept_t) { .node = s_tree.n[at].node, .typed = field->typed };
+        strcpy(kept->text, field->text);
+        *list = kept;
+        list = &kept->next;
+    }
+    tree_leave(was);
+}
+
+/* The fields of the surface's new tree given back what `*list` holds, which is emptied; after a `newer` state only what
+ * was typed and not entered, as a patch leaves it (tree_field_patch()). */
+/* @cost O(nodes x log hosts + fields x fields + chars) per call; as tree_field_of */
+static void tree_typed_put(typed_kept_t **list, bool newer)
+{
+    tree_t *tree = surface_tree(), *was = tree ? tree_enter(tree) : NULL;
+    for (uint16_t at = 0; tree && *list && at < s_tree.count; at++) {
+        input_field_t *field = tree_field_of(at);
+        typed_kept_t **kept = list;
+        while (field && *kept && (*kept)->node != s_tree.n[at].node) kept = &(*kept)->next;
+        if (!field || !*kept) continue;
+        if ((*kept)->typed || !newer) {
+            strlcpy(field->text, (*kept)->text, sizeof field->text);
+            field->typed = (*kept)->typed;
+        }
+        typed_kept_drop(kept);
+    }
+    if (tree) tree_leave(was);
+    while (*list) typed_kept_drop(list);
+}
+
 /* Where view `kept` starts in scroller `at`, no list realised as it scrolls: its item's start plus the pixels into
  * it, else the pixels kept. */
 /* @cost O(children x bytes) per scroller; as tree_keep_key over its children */

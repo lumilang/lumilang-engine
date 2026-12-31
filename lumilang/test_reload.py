@@ -100,6 +100,8 @@ def lifecycle_script(document, width, height, lists_only=False):
     steps += ["theme lumen-light", "theme lumen-dark", "dpi 200", "dpi 150", "turn", "wait 100", "turn", "wait 100"]
     steps += finger_steps(width, height)
     steps += [f"overlay {document}{first}", "overlay-close", "wait 100", f"layer leak {document}", "layer-close leak", "wait 100"]
+    steps += [f"layer-rest leak {document}", f"patch {line(states[-1])}" if states else "wait 1", "layer-close leak", "wait 100"]
+    steps += [f"layer-rest leak {document}", "unload", "layer-close leak", f"load {document}{first}"]
     steps += [f"down {width // 2}:{height // 2}", f"move {width // 2}:{height // 3}", f"layer leak {document}",
               f"overlay {document}{first}", f"load {document}{first}", f"move {width // 3}:{height // 3}", "unload",
               f"up {width // 3}:{height // 3}", "layer-close leak", "overlay-close", "wait 300", "mem settled"]

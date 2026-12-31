@@ -155,6 +155,10 @@ lumilang_err_t lumilang_layer_load(const char *name, const char *doc_json, const
  * (a merge patch). LUMILANG_ERR_INVALID_STATE, logged, when none is up there. @req UI-162 */
 lumilang_err_t lumilang_layer_patch(const char *name, const char *state_json);
 void lumilang_layer_close(const char *name);
+/* Before a load of a layer that covers the glass, on a board without external RAM: the screen's records are let go of, so the
+ * layer has their memory. Its document, state, views and controls are kept, a new state is taken, and it is built again once no
+ * layer covers the glass. Nothing with external RAM, or on a local screen. @req MEA-4 */
+void lumilang_screen_rest(void);
 /* The layer `sys_overlay`, the tree dump naming its document `name` (a literal). @req UI-118 @req UI-20 */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
 lumilang_err_t lumilang_overlay_patch(const char *state_json);

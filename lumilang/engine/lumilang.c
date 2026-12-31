@@ -417,10 +417,27 @@ static void line_frame_ready_cb(lv_event_t *e)
     if (s_frame) lumis_frame_refreshed(frame_follows());   /* param finds and answers: kept while one runs on */
 }
 
+/* What a screen that rests keeps beside its document and state: its scrolled views, each control as shown,
+ * what its fields hold and, on a board with keys, the stop that had focus. @req MEA-4 */
+static struct { scroll_pos_t *views; theme_kept_t *shown; typed_kept_t *typed; __typeof__(s_lost) *focus; uint32_t n_shown;
+                int n_views; uint8_t tries; bool newer; } s_rest;
+
+/* @cost O(fields x chars) per document */
+static void rest_end(void)
+{
+    free(s_rest.views);
+    free(s_rest.shown);
+    free(s_rest.focus);
+    while (s_rest.typed) typed_kept_drop(&s_rest.typed);
+    memset(&s_rest, 0, sizeof s_rest);
+    s_screen_rests = false;
+}
+
 /* Where the screen is gone or unbuildable: its trees go first, so no record reads what this lets go of. */
 /* @cost O(eases + keys + compiles x tmpls + memos) per document; as eases_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
 static void forget_document(void)
 {
+    rest_end();
     eases_stop();
     trig_forget();
     drag_stop();
@@ -747,6 +764,7 @@ static void track_screen(const lumilang_report_t *report)
 /* @cost O(compiles x tmpls + memos + bytes) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
 static void adopt_screen(parsed_t *p, const lumilang_report_t *report)
 {
+    rest_end();
     /* Tree and names move across together: ONE LIFETIME, see parsed_t. */
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
@@ -1210,6 +1228,18 @@ static parsed_t retained_parsed(void)
                         .doc_len = s_doc_len, .local = s_doc_local };
 }
 
+/* The held document's screen would not go back up: the reason on the glass. The held tree no longer describes a screen that
+ * fits, and the report no longer describes the glass. */
+/* @cost O(eases + keys + compiles x tmpls + memos) per call; as forget_document */
+static void screen_lost(lumilang_err_t err, lumilang_err_t restore)
+{
+    LUMILOG(E, 7, "the previous screen would not go back up either "
+                  "(%s); saying so on the glass", lumilang_err_name(restore));
+    reason_screen(err, restore);
+    forget_document();
+    s_have_last_report = false;
+}
+
 /* The previous compact tree back up in the refused replacement's place, laid out
  * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
@@ -1228,13 +1258,7 @@ static void restore_screen(lumilang_err_t err)
         track_screen(&back);
         return;
     }
-    LUMILOG(E, 7, "the previous screen would not go back up either "
-                  "(%s); saying so on the glass", lumilang_err_name(restore));
-    reason_screen(err, restore);
-    /* The held tree no longer describes a screen that fits, and the report no
-     * longer describes the glass. */
-    forget_document();
-    s_have_last_report = false;
+    screen_lost(err, restore);
 }
 
 /* The screen built from `p` goes up. ONE QUESTION picks what a refusal leaves: whether this file can put the screen on
@@ -1281,6 +1305,21 @@ static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t
     return LUMILANG_OK;
 }
 
+/* A screen that rests takes its new state without a build: it is built at that state when its layer closes. @req MEA-4 */
+/* @cost O(len + keys x (names + keys)) per state; as parse_state and local_on_server */
+static lumilang_err_t rest_state(const char *state_json, lumilang_report_t *report)
+{
+    bool nomem;
+    luminode_doc_t *state = parse_state(state_json, &nomem);
+    if (nomem) return LUMILANG_ERR_NO_MEM;
+    s_rest.newer |= !state_unchanged(state);   /* than what the controls showed */
+    local_on_server(state);
+    luminode_free(s_state_owned);
+    s_state_owned = state;
+    *report = s_last_report;
+    return LUMILANG_OK;
+}
+
 static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report);
 
@@ -1307,6 +1346,7 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
 {
     lumilang_err_t opened = load_open(NULL, false, false, report);
     if (opened != LUMILANG_OK) return opened;
+    if (s_screen_rests && same_document(doc_json)) return rest_state(state_json, report);
     if (same_keys() && same_document(doc_json)) {
         if (patch_or_skip(state_json, report)) return LUMILANG_OK;
         if (retained_up()) return rebuild_retained(state_json, report);
@@ -1346,6 +1386,10 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
 {
     lumilang_err_t opened = load_open(doc, true, false, report);
     if (opened != LUMILANG_OK) return opened;
+    if (s_screen_rests && same_identity(fp, len)) {
+        luminode_free(doc);
+        return rest_state(state_json, report);
+    }
     if (same_keys() && same_identity(fp, len)) {
         bool done = patch_or_skip(state_json, report);
         if (done || retained_up()) {
@@ -1397,6 +1441,7 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
     if (!report) return LUMILANG_ERR_INVALID_ARG;
     memset(report, 0, sizeof(*report));
     /* An app's state never reaches a local screen, whose bound verbs its host trusts. @req SEC-20 */
+    if (s_screen_rests) return rest_state(state_json, report);   /* never a local screen */
     if (!retained_up() || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
     if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
@@ -1951,12 +1996,66 @@ void lumilang_input(int32_t x, int32_t y, bool down, uint32_t ms)
     reports_release();
 }
 
+#define REST_TRIES    20    /* then the reason goes on the glass: what holds the memory does not end */
+#define REST_RETRY_MS 500
+
+/* The screen that rests built again, its layer closed; refused for memory something else holds for now, tried again. @req MEA-4 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
+static void screen_wake(lv_timer_t *timer)
+{
+    if (timer) lv_timer_delete(timer);
+    if (!s_screen_rests || layer_cover() >= 0) return;
+    when_memo_clear();
+    free(s_keep);
+    s_keep = s_rest.views;
+    s_n_keep = s_room_keep = s_rest.n_views;
+    if (s_rest.focus) s_lost = *s_rest.focus;
+    parsed_t q = retained_parsed();
+    lumilang_report_t report = {0};
+    s_restoring = true;   /* the pool it held until it rested */
+    lumilang_err_t err = build_screen(&q, &report);
+    s_restoring = false;
+    s_rest.views = NULL;
+    if (err == LUMILANG_OK) {
+        if (!s_rest.newer) tree_theme_carry(&s_rest.shown, s_rest.n_shown, true);
+        tree_typed_put(&s_rest.typed, s_rest.newer);
+        rest_end();
+        track_screen(&report);
+        surface_dirty_glass();
+        return;
+    }
+    tree_screen_drop();
+    s_rest.views = s_keep;
+    s_keep = NULL;
+    s_n_keep = s_room_keep = 0;
+    if (++s_rest.tries == REST_TRIES || !lv_timer_create(screen_wake, REST_RETRY_MS, NULL)) screen_lost(err, err);
+}
+
 /* Out of the event that closed a layer, or after a refused load: what the system layer holds that no layer holds up. */
 /* @cost O(trees x (layers + nodes + looks + icons + events + hosts x dyn x ptx) + slots x (layers + compiles x tmpls + memos)) per call; as layers_drop */
 static void layer_free(void *unused)
 {
     (void) unused;
     if (s_layers.drawn) layers_drop();   /* else its display went, and every layer with it */
+    screen_wake(NULL);
+}
+
+/* @cost O(scrollers x (children + bytes + keeps) + nodes x (log hosts + anims + kept) + trees x (hosts x dyn x ptx + nodes + looks x (node_sets + tracks))) per call; as tree_scroll_keep, tree_theme_carry, tree_typed_keep and swap_out; bounded: once when Settings opens, less than the build it saves */
+void lumilang_screen_rest(void)
+{
+    if (lumilang_port_has_external_ram() || !retained_up() || s_doc_local || s_tree_now != &s_tree_none) return;
+    screen_keyboard_close();
+    tree_scroll_keep(SCREEN_VIEWS);
+    s_rest.views = s_keep;
+    s_rest.n_views = s_n_keep;
+    s_keep = NULL;
+    s_n_keep = s_room_keep = 0;
+    s_rest.n_shown = tree_theme_carry(&s_rest.shown, 0, false);
+    tree_typed_keep(&s_rest.typed);
+    swap_out();
+    if (s_lost.valid && (s_rest.focus = lumilang_mem(NULL, sizeof *s_rest.focus))) *s_rest.focus = s_lost;
+    s_screen_rests = true;
+    lv_async_call(layer_free, NULL);   /* after the layer's load: refused, or a layer that covers nothing, the screen is built again */
 }
 
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size lv_obj_remove_flag -> layer_load */

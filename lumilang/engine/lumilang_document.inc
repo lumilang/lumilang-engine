@@ -94,6 +94,7 @@ static const luminode_doc_t *s_state_building;   /* the state it is built from: 
  * long as the widgets that can emit it. */
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static bool s_screen_tracked;   /* the screen's tree is the held document's, built and shown */
+static bool s_screen_rests;     /* the held document's tree is let go of while a layer covers it (lumilang_screen_rest()) */
 
 /* The screen up is the retained document's, so it can be built again from that tree. */
 static bool retained_up(void)
