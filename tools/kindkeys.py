@@ -61,8 +61,6 @@ STRUCTURAL = {
     "when": "carries size-class patches, probed key by key in `when`",
     "children": "carries the children every kind's probe already has or lacks",
     "camera": "a 3D scene, held by test_scene3d.mjs",
-    "age": "the state key an image's age is written to, held by test_lumilang_picture_age.py; no pixel",
-    "pause": "stops the fetch of a linked picture, which the renderer never starts; held by test_lumilang_picture_age.py",
 }
 
 FILL = {"type": "box", "width": 16, "height": 16, "class": "fill"}
@@ -142,7 +140,7 @@ PROBES = {
     "d": ["M10 10 L90 90 L10 90 Z"], "view": [[0, 0, 50, 50]], "fill-rule": ["even-odd"],
     "needle": [{"value": 40, "length": 40}], "ticks": [{"count": 6, "inner": 30, "outer": 45}],
     "poc-trend": [{"value": {"$": "v"}}], "route": [{"from": "a", "to": "b"}],
-    "src": ["mdi:plus"], "fit": ["cover", "fill", "none"], "alt": ["plus"], "tint": ["danger"], "radius": [12],
+    "src": ["mdi:plus"], "fit": ["cover", "fill", "none"], "alt": ["plus"], "age": ["cam_age"], "pause": [True], "tint": ["danger"], "radius": [12],
     "kind": ["password", "number", "pin"], "decimals": [2], "max-length": [3], "min-length": [3],
     "options": [["one", "two"]], "pattern": ["digits"], "placeholder": ["Type here"],
     "count": [3], "as": ["k"], "binding": [{"x": {"$": "xs"}}, {"level": "{8}"}, {"level": {"$": "xs"}}], "cache": [True],   # write-back: binding
