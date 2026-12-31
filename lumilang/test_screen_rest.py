@@ -55,22 +55,28 @@ def check(document, folder):
     return document, bad, kept
 
 
-def short_of_room(folder):
-    """What the glass shows with no room for the records: the cover's picture, then the screen's; or the reason, then a load."""
+def on_the_glass(folder):
+    """What the frames themselves draw, no redraw asked for: with no room for the records the cover's picture stays, then the
+    screen or the reason, then a load; and a layer that no longer covers shows the screen as if it had never rested."""
     document = EX / "thermostat" / "thermostat.lumi.json"
-    shots = {name: folder / f"room-{name}.png" for name in ("whole", "cover", "waits", "back", "said", "again")}
-    shot = lambda name: f"shot {shots[name]}"   # noqa: E731
+    strip = folder / "strip.json"
+    strip.write_text(json.dumps({**COVER, "root": {**COVER["root"], "height": 40}}))
+    names = ("whole", "cover", "waits", "back", "said", "again", "plain", "strip")
+    shots = {name: folder / f"glass-{name}.png" for name in names}
+    shot = lambda name: f"glass {shots[name]}"   # noqa: E731
     cover = [f"layer-rest leak {folder / 'cover.json'}", "wait 100"]
-    steps = [f"load {document}", "wait 1000", shot("whole"), *cover, shot("cover"), "room 1", "layer-close leak", "wait 2000", shot("waits"),
-             "room 9000000", "wait 1000", shot("back"),
+    small = [f"layer leak {strip}", "wait 1500"]
+    steps = [f"load {document}", "wait 1000", shot("whole"), *small, shot("plain"), *cover, shot("cover"), *small, shot("strip"),
+             *cover, "room 1", "layer-close leak", "wait 2000", shot("waits"), "room 9000000", "wait 1000", shot("back"),
              *cover, "room 1", "layer-close leak", "wait 15000", shot("said"), "room 9000000", f"load {document}", "wait 1000", shot("again")]
-    script = folder / "room.script"
+    script = folder / "glass.script"
     script.write_text("\n".join(steps) + "\n")
     done = subprocess.run([str(BIN), "--cycle", "1", "--script", str(script), "--size", "%dx%d" % SIZE], capture_output=True, text=True, timeout=300)
     if done.returncode:
         return [f"exit {done.returncode}: {done.stderr[-300:]}"]
     seen = {name: path.read_bytes() for name, path in shots.items()}
     return [text for wrong, text in (
+        (seen["strip"] != seen["plain"], "a layer that no longer covers leaves the screen away"),
         (seen["waits"] != seen["cover"], "with no room the glass does not keep its last picture"),
         (seen["back"] != seen["whole"], "with room again the screen does not come back"),
         (seen["said"] in (seen["cover"], seen["whole"]), "with no room for long the glass says nothing"),
@@ -83,17 +89,17 @@ def main():
     with tempfile.TemporaryDirectory() as name, ThreadPoolExecutor() as pool:
         folder = Path(name)
         (folder / "cover.json").write_text(json.dumps(COVER))
-        room = short_of_room(folder)
+        glass = on_the_glass(folder)
         results = list(pool.map(lambda document: check(document, folder), documents))
     failed = [(document, bad) for document, bad, _ in results if bad]
-    for text in room:
-        print(f"FAIL no room: {text}")
+    for text in glass:
+        print(f"FAIL on the glass: {text}")
     for document, bad in failed:
         print(f"FAIL {document.name}: {'; '.join(bad)}")
     less = sorted(before - after for _, _, (before, after) in results)
     print(f"{len(results) - len(failed)} of {len(results)} documents come back as they were; covered, they hold "
           f"{less[0]} to {less[-1]} B less, {less[len(less) // 2]} B in the middle")
-    return bool(failed or room) or less[len(less) // 2] <= 0
+    return bool(failed or glass) or less[len(less) // 2] <= 0
 
 
 if __name__ == "__main__":

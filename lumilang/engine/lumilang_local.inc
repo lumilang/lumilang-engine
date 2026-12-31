@@ -153,6 +153,7 @@ static local_t *local_room(void)
 /* @cost O(keys) per drop; as local_reparse */
 static void local_drop(local_t *local)
 {
+    s_rest_newer = true;
     s_local_keys = LUMIP_KEYS_ALL;
     s_local_scripted -= local->scripted;
     local_t gone = *local;
@@ -254,6 +255,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
 /* @cost O(keys) per document; as local_drop */
 static void local_clear(void)
 {
+    s_rest_newer = true;
     for (unsigned index = 0; index < s_local_room; index++) free(s_local[index].literal);
     free(s_local);
     free(s_local_text);

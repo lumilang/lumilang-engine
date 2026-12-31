@@ -1627,6 +1627,7 @@ static esp_err_t script_document(const char *verb, const char *first, const char
     }
     else if (!strcmp(verb, "held")) script_held(first);
     else if (!strcmp(verb, "shot")) return script_shot(first);
+    else if (!strcmp(verb, "glass")) return png_write_rgb(first, s_rgb, s_w, s_h) ? ESP_OK : ESP_FAIL;   /* what the frames so far drew */
     else if (!strcmp(verb, "leftovers")) return script_leftovers(word, rest);
     else return ESP_ERR_NOT_FOUND;
     return ESP_OK;
