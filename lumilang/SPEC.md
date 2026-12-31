@@ -913,11 +913,11 @@ every frame, only by what reads it. `type`, `id`, `side`, `lie`, `children` and 
 and `motion`'s `value`, the flow value, takes only a state key.
 A solid placed by an expression keeps its sides as written: they merge with no neighbour and no decal replaces a face.
 
-### A trend is a line whose points are a value's own recent history (POC)
+### A trend is a line whose points are a value's own recent history
 
 ```json
 { "type": "line", "class": "trace", "width": "fill", "grow": 1,
-  "poc-trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
+  "trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
 ```
 
 The document names **one** ordinary scalar - the newest reading - and the
@@ -929,7 +929,18 @@ format and this is the reason there does not need to be one.
 A trend never eases. SPEC 9's `history` role is a step, on every display
 class: a trace that slid between its old and new shape would be showing a
 reading that never happened. A repeated value is still a sample - a flat
-stretch means nothing changed, which is information.
+stretch means nothing changed, which is information. A reading that is
+missing or no number holds the last one.
+
+`count` is 2 to 32, 16 where it is left out; `min` and `max` are 0 and 100
+where they are left out, and a reading past them is drawn at the edge. The
+history lives with the line: after a restart, or when the document is loaded
+again, the trace starts flat at the value of that moment, or in the middle of
+the range while there is none.
+
+The property was called `poc-trend`. A panel still reads that name and
+lumilangcheck names the new one (section 10); a panel that reads `trend`
+announces it in `caps`.
 
 It is the only line shape that states no geometry at all: the points are
 recomputed from the box on every paint, never cached.
@@ -2721,7 +2732,7 @@ visibly incomplete panel and a report naming exactly what was dropped.
 
 A member whose key begins with `_` is a note (`"_doc": "why this is 62%"`): ignored in every object, never reported, and dropped by a sender before it costs a byte (`FMT-6`).
 
-Names are not aliased across versions: a device needs firmware from the same commit as the documents it is sent (`FMT-4`).
+Names are not aliased across versions: a device needs firmware from the same commit as the documents it is sent (`FMT-4`). The one exception is `poc-trend`, the old name of a line's `trend`: Home Assistant and a panel are updated apart, so a panel reads both until the oldest supported version of each knows `trend`, and not before 2027-07-01.
 
 ## 11. Layers
 

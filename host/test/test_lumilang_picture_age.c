@@ -305,7 +305,7 @@ static void a_paused_image_built_again(void)
 /* The age's own repaint reads what reads the age: a trend beside it takes no sample from it. */
 static void a_trend_beside_an_age(void)
 {
-#define TREND "{\"type\":\"line\",\"id\":\"tr\",\"width\":100,\"height\":100,\"poc-trend\":{\"value\":{\"$\":\"v\"},\"count\":4,\"min\":0,\"max\":100}}"
+#define TREND "{\"type\":\"line\",\"id\":\"tr\",\"width\":100,\"height\":100,\"trend\":{\"value\":{\"$\":\"v\"},\"count\":4,\"min\":0,\"max\":100}}"
 #define SAMPLE(v) "{\"cam\":\"" CAM "\",\"v\":" v "}"
     boot(COL(IMAGE("{cam}", HIDES) "," TREND "," AGE_LABEL), SAMPLE("0"));
     put_first();

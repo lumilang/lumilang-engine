@@ -22,7 +22,7 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
   fills the shape independently of the outline's `stroke-color`; `clip: true`
   on the container masks the fill to its own rounded corners. See
   `tank-fill/` for this mechanism on its own.
-- **A `poc-trend` is history the device keeps**, not the document: `{"poc-trend":
+- **A `trend` is history the device keeps**, not the document: `{"trend":
   {"value": ..., "count": 16}}` names the newest reading, and the panel
   keeps the rest.
 - **A gradient states two colour stops, not a whole ramp.** `{"gradient-to":
