@@ -226,7 +226,7 @@ static void age_tick(lv_timer_t *timer)
         local_put_num(slot->key, slot->age, true);
     }
     if (!counts) lv_timer_pause(timer);
-    if (s_local_keys) local_repaint(false, false);
+    local_repaint(false, true);   /* the readers of a key that moved alone: any other would take the pass for a state change */
 }
 
 /* age_tick() at the next timer pass, and each second from then on. */
@@ -250,12 +250,12 @@ static void age_key_read(const ctx_t *context, lumiv_t node, image_slot_t *slot)
     if (!name) return;
     if (lumis_compose(context->scopes, LUMIS_INDEX(age.s), LUMIS_KEY, name, length, slot->key, sizeof slot->key) < 0) {
         slot->key[0] = '\0';
-        LUMILOG(W, 247, "age: '%.*s' composed in its instance does not fit %d bytes: not written", (int) length, name, LUMILANG_LOCAL_KEY - 1);
+        LUMILOG(W, 247, "age: its key in its instance is over %d bytes: not written", LUMILANG_LOCAL_KEY - 1);
         return;
     }
-    bool kept = local_find(slot->key, (unsigned) strlen(slot->key));   /* the document's still */
-    for (const image_slot_t *other = s_slots; kept && other; other = other->next)
-        if (!strcmp(other->key, slot->key)) slot->age = other->age, slot->at = other->at;
+    const image_slot_t *other = local_find(slot->key, (unsigned) strlen(slot->key)) ? s_slots : NULL;   /* the document's still */
+    while (other && strcmp(other->key, slot->key)) other = other->next;
+    if (other) slot->age = other->age, slot->at = other->at;
     age_run();
 }
 
@@ -423,7 +423,7 @@ static bool tree_slot_enter(const image_slot_t *entry, tree_t **was, image_block
 }
 
 /* A paused image is passed over, but not while a fetch writes into the frame it shows: a host that forgets the slot
- * then drops that frame. The size is the box's, last laid out; an image with an `age` that has not shown yet takes the
+ * then drops that frame; nor when its age says that it had a picture and a build of the screen took the frame. The size is the box's, last laid out; an image with an `age` that has not shown yet takes the
  * px it states, else those of what holds it. */
 /* @cost O(slots x (blocks + depth)) per call; as tree_slot_enter, the host asks index by index; depth <= LUMILANG_MAX_DEPTH */
 bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
@@ -433,7 +433,9 @@ bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
         image_block_t *frame;
         tree_t *was;
         if (!slot->src[0] || !tree_slot_enter(slot, &was, &frame)) continue;
-        bool listed = (!slot->paused || (frame && atomic_load(&frame->lent))) && !index--;
+        tree_leave(was);
+        if ((slot->paused && (frame ? !atomic_load(&frame->lent) : slot->age < 0)) || index--) continue;
+        tree_enter(slot->tree);
         const tree_node_t *record = &s_tree.n[slot->record];
         int32_t width = record->w, height = record->h;
         for (; slot->key[0] && record && (width <= 0 || height <= 0); record = tree_parent(record)) {
@@ -441,7 +443,6 @@ bool lumilang_image_want(size_t index, lumilang_image_want_t *out)
             if (height <= 0) height = LV_MAX(record->h, record->h_spec);
         }
         tree_leave(was);
-        if (!listed) continue;
         *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) width, .h = (uint16_t) height,
                                      .full = width >= surface_width() && height >= surface_height() };
         return true;

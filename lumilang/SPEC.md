@@ -1176,7 +1176,7 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
-| `age` | the name of a state key the panel writes the picture's age to, for a picture that comes by a link: whole seconds since the link last brought a frame or an "unchanged" answer, -1 before the first. An image with an `age` keeps loading while it is hidden. See below (PLG-95). |
+| `age` | the name of a state key the panel writes the picture's age to, for a picture that comes by a link: whole seconds (six digits, so in steps of 10 s after 11 days) since the link last brought a frame or an "unchanged" answer, -1 before the first. An image with an `age` keeps loading while it is hidden. See below (PLG-95). |
 | `pause` | a flag, `true` or an expression (`"{away == 1}"`): while it holds, the panel stops loading the picture and keeps the last one. Unstated, a picture loads. See below (PLG-95). |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -1218,7 +1218,8 @@ back with the next picture:
   `"{cam_age < 0 ? 'Waiting for the camera' : cam_age > 30 ? 'No picture for {cam_age} s' : ''}"`.
 - **The key is the panel's own**, local as a drag's `set` key is: no event reports it, it is scoped inside a component
   (`cam_age` of instance `v1` is `v1.cam_age`), and `lumilangcheck` takes at most 15 characters. The state need not declare
-  it; where the server sends the same key, the panel's value stands. A layer the host puts over the screen writes none.
+  it; it reads as absent until the panel's first pass after the build, a frame at most; where the server sends the same key, the panel's value stands. An image in a layer the host puts over the screen writes none
+  and loads as one without an `age`. The value snaps where it is read, without `ease`.
 - **One key an image.** Two images that write one key share it, and it holds the age of the picture that came last,
   whichever of them it was. `lumilangcheck` warns.
 - **The age is the image's, not the link's.** It counts on while the link rotates, while `src` names no link (the
@@ -1228,15 +1229,14 @@ back with the next picture:
   states, and on a side it does not state in px at the size of what holds it; it is asked for again if its box differs
   once shown. A picture the panel has no memory for is refused as ever, hidden or not: the last one stays and the age
   goes on counting. A frame that comes while the image is hidden redraws nothing.
-- **`pause` wins over `age`.** A fetch under way when it turns true may still bring its picture. A link that changes
+- **`pause` wins over `age`.** A fetch under way when it turns true may still bring its picture. A build of the screen,
+  as a theme change makes, drops every fetched picture: a paused image whose `age` says it had one asks for one more,
+  the source's present one; without an `age` it shows the placeholder until `pause` ends. A link that changes
   while the image is paused keeps the picture on the glass, because the panel cannot tell a rotated link to the same
   camera from a link to another one. So a design that switches cameras must not pause across the switch, or gives each
   camera an image of its own. An `src` that names no link shows the placeholder, paused or not. An image that hides by
   its own age and states `"pause": true` never comes back; `lumilangcheck` warns.
 - An image that states neither costs no timer. A build without these fields ignores them: nothing writes the key.
-
-A link whose query names `stand=N` is a live picture: the panel takes it off the glass when nothing has confirmed it for
-N seconds. Its healthy age stays under half of `stand`, so a warning starts at `stand` or later.
 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.

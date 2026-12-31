@@ -203,6 +203,68 @@ static void a_paused_image(void)
     check("paused from the start, nothing is fetched", !wants(), "it is");
 }
 
+/* A build of the screen takes every frame. A paused image that had a picture asks for one again, and for no other. */
+static void a_paused_image_built_again(void)
+{
+    boot(PAUSES, "{\"cam\":\"" CAM "\",\"off\":1}");
+    build_again();
+    later(100);
+    check("one that never had a picture is still not fetched", wants() == 1 && asks(OTHER, 40), "it is");
+    patch("{\"cam\":\"" CAM "\",\"off\":0}");
+    uint32_t slot = 0;
+    for (size_t index = 0; lumilang_image_want(index, &want); index++) if (!strcmp(want.src, CAM)) slot = want.slot;
+    put(slot);
+    patch("{\"cam\":\"" CAM "\",\"off\":1}");
+    check("paused with its picture", red() && wants() == 1, "no picture, or fetched");
+    build_again();
+    later(100);
+    check("built again it asks for its picture", !red() && wants() == 2, "it does not");
+    for (size_t index = 0; lumilang_image_want(index, &want); index++) if (!strcmp(want.src, CAM)) slot = want.slot;
+    put(slot);
+    check("shows it, and asks for no other", red() && wants() == 1, "no picture, or fetched on");
+}
+
+/* The age's own repaint reads what reads the age: a trend beside it takes no sample from it. */
+static void a_trend_beside_an_age(void)
+{
+#define TREND "{\"type\":\"line\",\"id\":\"tr\",\"width\":100,\"height\":100,\"poc-trend\":{\"value\":{\"$\":\"v\"},\"count\":4,\"min\":0,\"max\":100}}"
+#define SAMPLE(v) "{\"cam\":\"" CAM "\",\"v\":" v "}"
+    boot(COL(IMAGE("{cam}", HIDES) "," TREND "," AGE_LABEL), SAMPLE("0"));
+    put_first();
+    patch(SAMPLE("100"));
+    patch(SAMPLE("0"));
+    patch(SAMPLE("50"));
+    later(1100);
+    static uint16_t before[100 * 100];
+    for (int y = 0; y < 100; y++) for (int x = 0; x < 100; x++) before[y * 100 + x] = (uint16_t) rig_pixel(x, 40 + y);
+    later(5000);
+    int moved = 0, drawn = 0;
+    for (int y = 0; y < 100; y++) for (int x = 0; x < 100; x++) {
+        moved += before[y * 100 + x] != (uint16_t) rig_pixel(x, 40 + y);
+        drawn += before[y * 100 + x] != before[0];
+    }
+    snprintf(got, sizeof got, "%d px drawn, %d moved in 5 s", drawn, moved);
+    expect("a trend stands still while an age counts", drawn > 20 && !moved);
+    check("which it does", atoi(rig_text("age")) >= 5, "the age stands");
+}
+
+/* A layer's image writes no key, and is fetched as one without an `age`. */
+static void an_image_on_a_layer(void)
+{
+    boot(COL("{\"type\":\"label\",\"text\":\"x\"}"), "{}");
+    if (rig_sheet_load(COL(IMAGE("{cam}", ",\"age\":\"cam_age\",\"hidden\":\"{open < 1}\"")), "{\"cam\":\"" CAM "\",\"open\":0}", &report) != ESP_OK) broke("no layer");
+    later(100);
+    lumilang_image_want_t plain[1];
+    bool aged = lumilang_image_want(0, &want);
+    lumilang_layer_close(RIG_SHEET);
+    if (rig_sheet_load(COL(IMAGE("{cam}", ",\"hidden\":\"{open < 1}\"")), "{\"cam\":\"" CAM "\",\"open\":0}", &report) != ESP_OK) broke("no layer");
+    later(100);
+    bool bare = lumilang_image_want(0, plain);
+    snprintf(got, sizeof got, "with %d %dx%d, without %d %dx%d", aged, want.w, want.h, bare, bare ? plain->w : 0, bare ? plain->h : 0);
+    expect("on a layer it is asked for as one without an age", aged == bare && (!aged || (want.w == plain->w && want.h == plain->h)));
+    lumilang_layer_close(RIG_SHEET);
+}
+
 static void a_source_that_goes(void)
 {
     boot(COL(IMAGE("{cam}", HIDES) "," AGE_LABEL), "{\"cam\":\"" CAM "\"}");
@@ -246,12 +308,12 @@ static void an_image_with_neither(void)
     put_first();
     patch("{\"cam\":\"" CAM "\",\"open\":0}");
     expect("built, it stays listed while hidden", asks(CAM, 40));
-    int passes = rig_pump(10000);
+    int passes = rig_pump(rig_now() + 10000);
     boot(COL("{\"type\":\"label\",\"text\":\"x\"}"), "{}");
-    int bare = rig_pump(10000);
+    int bare = rig_pump(rig_now() + 10000);
     snprintf(got, sizeof got, "%d timer passes in 10 s, %d without an image", passes, bare);
     expect("it costs no tick", passes <= bare + 1);
 }
 
-RUN_ALL(an_image_with_neither, an_image_that_hides_by_its_age, an_image_hidden_from_the_start, an_image_on_a_page_or_in_a_box, a_paused_image, a_source_that_goes,
+RUN_ALL(an_image_with_neither, an_image_that_hides_by_its_age, an_image_hidden_from_the_start, an_image_on_a_page_or_in_a_box, a_paused_image, a_paused_image_built_again, a_trend_beside_an_age, an_image_on_a_layer, a_source_that_goes,
         who_writes_the_key)
