@@ -19,7 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+from displaysim import read_png
 
 HERE = Path(__file__).absolute().parent
 BINARY = HERE / "render_harness" / "build" / "render_harness"
@@ -60,10 +60,15 @@ def drawn(folder, dpi, own=True, binary=BINARY):
 
 def ink_rows(picture, box):
     """The rows from the first to the last with ink in `box` of `picture`, whose first pixel is the ground."""
-    part = Image.open(picture).convert("L").crop(box)
-    ground = part.getpixel((0, 0))
-    ink = part.point(lambda value: 255 * (abs(value - ground) > 60)).getbbox()
-    return ink[3] - ink[1] if ink else 0
+    left, top, right, bottom = box
+    _, height, rows = read_png(picture)
+
+    def grey(x, y):
+        red, green, blue = rows[y][3 * x:3 * x + 3]
+        return (299 * red + 587 * green + 114 * blue) // 1000
+    ground = grey(left, top)
+    ink = [y for y in range(top, min(bottom, height)) if any(abs(grey(x, y) - ground) > 60 for x in range(left, right))]
+    return ink[-1] + 1 - ink[0] if ink else 0
 
 
 def layered(folder):
