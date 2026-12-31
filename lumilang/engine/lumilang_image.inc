@@ -22,12 +22,18 @@ _Static_assert(offsetof(image_block_t, px) % 2 == 0, "16-bit pixels are read fro
 #define IMAGE_LENT 1
 #define IMAGE_ORPHAN 2
 
-/* An image node whose `src` is a link: a plugin fetches it into the slot. @req PLG-95 */
+/* An image node whose `src` is a link: a plugin fetches it into the slot. One with an `age` keeps its slot while `src`
+ * names no link, and after its record goes until age_tick() has said so. @req PLG-95 */
 typedef struct image_slot {
     struct image_slot *next;
-    struct tree_s *tree;   /* the tree whose image record `record` is: layers share their root object */
+    struct tree_s *tree;   /* the tree whose image record `record` is: layers share their root object; NULL: the record is gone */
     uint32_t id;
+    int32_t age;           /* whole seconds from the last answer to tick `at`; -1 before the first */
+    uint32_t at;
     uint16_t record;
+    bool paused;
+    bool moved;            /* the link changed since the last answer: the frame it shows may be another source's */
+    char key[LUMILANG_LOCAL_KEY];   /* the local key its age is written to; "" none */
     char src[];
 } image_slot_t;
 static image_slot_t *s_slots;
