@@ -364,6 +364,45 @@ static void a_replaced_document_gives_back_its_expressions(void)
     else passed();
 }
 
+/* A layer of 80 boxes, box `n` placed by name `n % names`, put up over the screen and closed; the heap's bytes after. */
+static long held_after_layer(int names)
+{
+    static char doc[80 * 96];
+    size_t at = (size_t) snprintf(doc, sizeof doc, "{\"lumilang\":1,\"root\":{\"type\":\"shapes\",\"width\":100,\"height\":100,\"children\":[");
+    for (int n = 0; n < 80; n++)
+        at += (size_t) snprintf(doc + at, sizeof doc - at, "%s{\"type\":\"box\",\"width\":9,\"height\":9,\"at\":[\"{name%02d + 1}\",5]}", n ? "," : "", n % names);
+    snprintf(doc + at, sizeof doc - at, "]}}");
+    lumilang_report_t report;
+    lumilang_err_t result = rig_sheet_load(doc, NULL, &report);
+    if (result != LUMILANG_OK || lumilang_value_debug_keys_live() != names + 1)
+        broke("the layer: %s, %d names live, want %d", lumilang_err_name(result), lumilang_value_debug_keys_live(), names + 1);
+    lumilang_layer_close(RIG_SHEET);
+    rig_run(rig_now() + 100);
+    cmp_heap_t heap;
+    cmp_heap_read(&heap);
+    return (long) heap.live;
+}
+
+/* @req DEV-22: the name table grown by a layer over a screen that keeps a name stays until that screen goes, so it is no
+ * block of the heap the screens share. */
+static void many_names_leave_no_block_among_screens(void)
+{
+    static const char *one_name = "{\"lumilang\":1,\"root\":{\"type\":\"col\",\"children\":[{\"type\":\"label\",\"text\":\"{kept + 1}\"},"
+        "{\"type\":\"shapes\",\"width\":50,\"height\":50,\"children\":[{\"type\":\"box\",\"width\":9,\"height\":9,\"at\":[\"{kept + 1}\",5]}]}]}}";
+    lumilang_report_t report;
+    world();
+    render(one_name, "{\"kept\":1}", &report);
+    held_after_layer(8);   /* what a first layer leaves for the next ones */
+    long few = held_after_layer(8), many = held_after_layer(80);
+    start("80 names over a screen that keeps one leave no more behind than 8");
+    if (many != few || lumilang_value_debug_keys_live() != 1) broke("%ld B more, %d names", many - few, lumilang_value_debug_keys_live());
+    else passed();
+    start("and the screen under them still reads its own");
+    render(one_name, "{\"kept\":6}", &report);
+    if (!strstr(rig_all_text(), "7")) broke("it shows \"%s\"", rig_all_text());
+    else passed();
+}
+
 /* A box whose `at` and `hidden` read state, with no other expression: kept as a record, evaluated through a stack copy. */
 static const char *DOC_REC =
     "{\"lumilang\":1,\"classes\":{\"c\":{\"background-color\":\"ok\"}},\"root\":{\"type\":\"box\",\"width\":200,\"height\":200,\"children\":["
@@ -2259,6 +2298,7 @@ int main(void)
     records_repaint_only_what_changed();
     stated_defaults_draw_as_none();
     a_replaced_document_gives_back_its_expressions();
+    many_names_leave_no_block_among_screens();
     each_instance_reads_its_own_param();
     one_compile_per_text();
     point_names_resolve_once_a_pass();
