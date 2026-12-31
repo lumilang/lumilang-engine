@@ -93,10 +93,14 @@ LV_FONT_DECLARE(icons_fill_24_2x)
 
 /* A face left out has caption's 2x face, as its row draws caption's table. */
 #define TWICE_OF(base) (LUMILANG_KEPT_##base ? &base##_2x : &hearth_caption_12_2x)
+#if LUMILANG_OWN_TWICE
+static const lv_font_t *const TWICE[] = { NULL, NULL, &hearth_title_22_2x, &hearth_body_17_2x, &hearth_label_14_2x, &hearth_caption_12_2x, NULL, NULL };
+#else
 static const lv_font_t *const TWICE[] = {
     TWICE_OF(hearth_display_62), TWICE_OF(hearth_numeral_44), TWICE_OF(hearth_title_22), TWICE_OF(hearth_body_17),
     TWICE_OF(hearth_label_14), &hearth_caption_12_2x, TWICE_OF(icons_regular_24), TWICE_OF(icons_fill_24),
 };
+#endif
 _Static_assert(sizeof TWICE / sizeof TWICE[0] == sizeof CHAIN / sizeof CHAIN[0], "one 2x face per face");
 
 static bool glyph_2x(const lv_font_t *f, lv_font_glyph_dsc_t *g, uint32_t cp, uint32_t next)
@@ -114,6 +118,12 @@ static void fonts_2x(void)
     for (unsigned i = 0; i < FACE_COUNT; i++) {
         lv_font_t *w = &s_copies[i];
         const lv_font_t *one = CHAIN[i].base;
+#if LUMILANG_OWN_TWICE   /* the four text faces alone: digits and icons as they are */
+        if (!TWICE[i]) {
+            *w = *one;
+            continue;
+        }
+#endif
         *w = *TWICE[i];
         w->get_glyph_dsc = glyph_2x;
         w->user_data = (void *) one;

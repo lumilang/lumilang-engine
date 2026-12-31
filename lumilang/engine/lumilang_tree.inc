@@ -431,7 +431,7 @@ static tree_t *tree_enter(tree_t *tree)
     if (tree != &s_tree_none) tree->entered++;
     s_tree_now = tree;
     s_layer_entered = tree->layered;
-    tree_density(tree->layered);
+    tree_density(tree->local);
     return was;
 }
 
@@ -453,7 +453,7 @@ static void tree_leave(tree_t *was)
     tree_t *tree = s_tree_now;
     s_tree_now = was;
     s_layer_entered = was->layered;
-    tree_density(was->layered);
+    tree_density(was->local);
     if (tree != &s_tree_none && --tree->entered == 0 && tree->dead) tree_release(tree);
 }
 
