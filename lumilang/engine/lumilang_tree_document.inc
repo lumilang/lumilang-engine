@@ -195,8 +195,12 @@ static unsigned tree_virt_settle(void)
 static uint32_t tree_keep_key(ctx_t *context, uint16_t at, uint32_t place)
 {
     char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    names_t *names = context->names, before = names ? *names : (names_t) { 0 };
     const char *id = tree_node_id(context, &s_tree.n[at], composed, sizeof composed);
-    if (id && *id) return lumim_fnv(LUMIM_FNV0, id, strlen(id));
+    uint32_t key = id && *id ? lumim_fnv(LUMIM_FNV0, id, strlen(id)) : 0;
+    if (names && names->buf != before.buf) free(names->buf);
+    if (names) *names = before;   /* only the hash is kept: the name's room is given back */
+    if (key) return key;
     uint8_t kind = s_tree.n[at].kind;
     return lumim_fnv(lumim_fnv(LUMIM_FNV0, &place, sizeof place), &kind, sizeof kind);
 }
