@@ -72,6 +72,13 @@ static bool put(uint32_t slot)
 
 static void put_first(void) { if (!lumilang_image_want(0, &want) || !put(want.slot)) broke("no slot took the frame"); }
 
+/* The slot that asks for `src`; 0 none. */
+static uint32_t slot_for(const char *src)
+{
+    for (size_t index = 0; lumilang_image_want(index, &want); index++) if (!strcmp(want.src, src)) return want.slot;
+    return 0;
+}
+
 static void reads(const char *what, const char *age)
 {
     snprintf(got, sizeof got, "the age reads %s, not %s", rig_text("age"), age);
@@ -187,20 +194,91 @@ static void a_paused_image(void)
     check("the last picture stays", red(), "it went");
     later(5000);
     reads("the age counts on", "5");
-    patch("{\"cam\":\"" CAM "2\",\"off\":1}");
-    check("a rotated link keeps the picture and fetches nothing", red() && wants() == 1, "it went, or is fetched");
-    reads("nor starts the age again", "5");
-    patch("{\"cam\":\"" CAM "2\",\"off\":0}");
-    bool listed = false;
-    for (size_t index = 0; lumilang_image_want(index, &want); index++) listed |= want.slot == slot && !strcmp(want.src, CAM "2");
-    check("resumed, the same slot asks for the link it has now", listed, "it does not");
+    patch("{\"cam\":\"" CAM "\",\"off\":0}");
+    check("resumed, the same slot asks for the same link, with its picture", red() && slot_for(CAM) == slot, "it does not");
     size_t bytes = 0;
     void *lent = lumilang_image_lend(slot, &bytes);
-    patch("{\"cam\":\"" CAM "2\",\"off\":1}");
+    patch("{\"cam\":\"" CAM "\",\"off\":1}");
     check("paused under a fetch that writes into its frame, it is listed until that ends", wants() == 2, "it is not");
     check("which draws it", lumilang_image_put(slot, lent, bytes) && wants() == 1, "refused, or still listed");
     boot(COL(IMAGE("{cam}", ",\"pause\":true")), "{\"cam\":\"" CAM "\"}");
     check("paused from the start, nothing is fetched", !wants(), "it is");
+}
+
+#define LINK(link, off) "{\"cam\":\"" link "\",\"off\":" off "}"
+/* The placeholder at age -1, nothing but the other image fetched. */
+static void stands_for_nothing(const char *what)
+{
+    snprintf(got, sizeof got, "%s, %d fetched, age %s", red() ? "the old picture" : "no picture", wants(), rig_text("age"));
+    expect(what, !red() && wants() == 1 && !strcmp(rig_text("age"), "-1"));
+}
+
+/* A link that changes during a pause may name another camera: the old picture goes, and only the end of the pause
+ * brings the next. The panel cannot tell a renewed link from a switch, so both are one. */
+static void a_link_that_changes_during_a_pause(void)
+{
+    static const char *const next[] = { LINK(CAM "?token=2", "1"), LINK("http://example.invalid/c", "1") };
+    for (int at = 0; at < 2; at++) {
+        boot(PAUSES, LINK(CAM, "0"));
+        uint32_t slot = slot_for(CAM);
+        put(slot);
+        patch(LINK(CAM, "1"));
+        later(3000);
+        reads("paused, the age counts on", "3");
+        check("with the picture", red(), "it went");
+        size_t bytes = 0;
+        void *lent = lumilang_image_lend(slot, &bytes);
+        patch(next[at]);
+        later(1100);
+        stands_for_nothing(at ? "a switch during a pause leaves the placeholder" : "a renewed link during a pause leaves the placeholder");
+        check("a fetch of the link before that ends now is refused", !lumilang_image_put(slot, lent, bytes) && !put(slot), "it is drawn");
+        later(5000);
+        stands_for_nothing("so it stays");
+        build_again();
+        later(1100);
+        stands_for_nothing("also when the screen is built again");
+    }
+    patch(LINK(CAM "3", "1"));
+    patch(LINK(CAM "3", "0"));
+    uint32_t slot = slot_for(CAM "3");
+    check("the end of the pause asks for the link it has now", slot && !red(), "it does not");
+    reads("the age waits for it", "-1");
+    put(slot);
+    check("which is drawn", red(), "it is not");
+    reads("at age 0", "0");
+}
+
+/* Not paused, the old picture stays until the next is there; paused before that, it goes. */
+static void a_link_that_changes_without_a_pause(void)
+{
+    boot(PAUSES, LINK(CAM, "0"));
+    uint32_t slot = slot_for(CAM);
+    put(slot);
+    later(3000);
+    for (int renewal = 0; renewal < 3; renewal++) {
+        patch(renewal & 1 ? LINK(CAM, "0") : LINK(CAM "2", "0"));
+        check("a renewed link keeps the picture until the next is there", red() && slot_for(renewal & 1 ? CAM : CAM "2") == slot, "it flashes, or another slot asks");
+    }
+    reads("and the age of the picture shown", "3");
+    lumilang_image_unchanged(slot);
+    patch(LINK(CAM "2", "1"));
+    check("answered, then paused, it keeps its picture", red() && wants() == 1, "it went");
+    patch(LINK(CAM "2", "0"));
+    patch(LINK("http://example.invalid/c", "0"));
+    patch(LINK("http://example.invalid/c", "1"));
+    later(1100);
+    stands_for_nothing("a switch that no picture came for before the pause leaves the placeholder");
+    boot(PAUSES, LINK(CAM, "0"));
+    put(slot_for(CAM));
+    patch(LINK("http://example.invalid/c", "1"));
+    later(1100);
+    stands_for_nothing("a switch and a pause in one patch do too");
+    boot(COL(IMAGE("{cam}", ",\"pause\":\"{off == 1}\"")), LINK(CAM, "0"));
+    put_first();
+    patch(LINK(CAM, "1"));
+    check("without an `age` a pause keeps the picture", red() && !wants(), "it went");
+    patch(LINK(OTHER, "1"));
+    check("and a switch takes it", !red() && !wants(), "it stays, or is fetched");
 }
 
 /* A build of the screen takes every frame. A paused image that had a picture asks for one again, and for no other. */
@@ -277,7 +355,7 @@ static void a_source_that_goes(void)
     reads("the age counts on", "5");
     patch("{\"cam\":\"" OTHER "\"}");
     expect("the next link is fetched into the same slot", asks(OTHER, 40) && want.slot == slot);
-    reads("the age is the last answer's until it answers", "5");
+    reads("not paused, the age is the last answer's until it answers", "5");
     lumilang_image_unchanged(9999);
     reads("an answer for no slot is none", "5");
 }
@@ -315,5 +393,5 @@ static void an_image_with_neither(void)
     expect("it costs no tick", passes <= bare + 1);
 }
 
-RUN_ALL(an_image_with_neither, an_image_that_hides_by_its_age, an_image_hidden_from_the_start, an_image_on_a_page_or_in_a_box, a_paused_image, a_paused_image_built_again, a_trend_beside_an_age, an_image_on_a_layer, a_source_that_goes,
+RUN_ALL(an_image_with_neither, an_image_that_hides_by_its_age, an_image_hidden_from_the_start, an_image_on_a_page_or_in_a_box, a_paused_image, a_link_that_changes_during_a_pause, a_link_that_changes_without_a_pause, a_paused_image_built_again, a_trend_beside_an_age, an_image_on_a_layer, a_source_that_goes,
         who_writes_the_key)

@@ -32,6 +32,7 @@ typedef struct image_slot {
     uint32_t at;
     uint16_t record;
     bool paused;
+    bool moved;            /* the link changed since the last answer: the frame it shows may be another source's */
     char key[LUMILANG_LOCAL_KEY];   /* the local key its age is written to; "" none */
     char src[];
 } image_slot_t;
