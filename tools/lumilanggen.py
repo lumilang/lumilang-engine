@@ -232,6 +232,7 @@ def dim_facts(pattern):
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "lumilang-tools/packages/lumilangcheck" / "lumilang.schema.json"
 NAMES = ROOT / "lumilang-tools/packages/lumilangcheck" / "names.json"
+OLD_FORMS = ROOT / "lumilang-tools/packages/lumilangcheck" / "old-form-exceptions.json"   # keys still read under an old name
 KIND_KEYS = ROOT / "lumilang-tools/packages/lumilangcheck" / "kind-keys.json"   # which keys each kind reads (FMT-24)
 # kebab-case, the wire spelling; `$` is the
 # binding sigil.
@@ -647,6 +648,16 @@ def vocabulary_tables(words, word_masks):
     return lines + ["};", ""]
 
 
+# @req FMT-4
+def renamed_keys(keys):
+    """{old name: key id} for each key read under its old name too: the kebab-case ones of old-form-exceptions.json."""
+    renamed = json.loads(OLD_FORMS.read_text())["renamed"]
+    for old, new in renamed.items():
+        if new not in keys or old in keys:
+            sys.exit("lumilanggen: old-form-exceptions.json renames %r to %r, but only the new name may be a key" % (old, new))
+    return {old: cid(new, "LUMIK_") for old, new in renamed.items() if WORD.match(old)}
+
+
 def emit_words(keys, vals, keyvoc, keycls, wordvoc):
     """Every word the schema names, sorted by length then bytes, found by a
     binary search among the words of the span's own length.
@@ -654,7 +665,8 @@ def emit_words(keys, vals, keyvoc, keycls, wordvoc):
     One table, not one per role: a word that is both a key and a value carries
     both meanings in one row. The words share one NUL-separated pool, so a
     name is a C string and every table indexes the pool instead of pointing."""
-    words = sorted(set(keys) | set(vals), key=lambda w: (len(w.encode()), w.encode()))
+    old_names = renamed_keys(keys)
+    words = sorted(set(keys) | set(vals) | set(old_names), key=lambda w: (len(w.encode()), w.encode()))
     longest = len(words[-1].encode())
     word_room(words, keys, vals)
     at, off = {}, []
@@ -665,6 +677,7 @@ def emit_words(keys, vals, keyvoc, keycls, wordvoc):
         pool += w + "\0"
     assert len(pool) < 65536
     key_of = {w: cid(w, "LUMIK_") for w in keys}
+    word_key = {**key_of, **old_names}   # a key's own name (lumilang_key_word) is the new one
     val_of = {w: cid(w, "LUMIVV_") for w in vals}
 
     lines = [BANNER, "#include <stdint.h>", "#include <string.h>",
@@ -684,7 +697,7 @@ def emit_words(keys, vals, keyvoc, keycls, wordvoc):
     lines += ["    %d," % len(pool), "};", "",
               "/* A word as a key (LUMIK_UNKNOWN when it is not one) and as a value (LUMIVV_FREE). */",
               "static const uint8_t lumilang_word_key[N_WORDS] = {"]
-    lines += ["    %s," % key_of.get(word, "LUMIK_UNKNOWN") for word in words]
+    lines += ["    %s," % word_key.get(word, "LUMIK_UNKNOWN") for word in words]
     lines += ["};", "", "static const uint8_t lumilang_word_val[N_WORDS] = {"]
     lines += ["    %s," % val_of.get(word, "LUMIVV_FREE") for word in words]
     lines += ["};", ""] + vocabulary_tables(words, wordvoc)
@@ -925,6 +938,20 @@ def selftest_mask_room(want):
         want(refused == (count > 256), "%d distinct masks %s" % (count, "are refused, cleanly" if count > 256 else "fit"))
 
 
+def selftest_renamed(want):
+    """An old name in the word table gives its new name's id; a name that is a key itself, or renames to none, is refused."""
+    renamed = json.loads(OLD_FORMS.read_text())["renamed"]
+    old, new = next(iter(renamed.items()))
+    want(renamed_keys([new])[old] == cid(new, "LUMIK_"), "`%s` is read as `%s`" % (old, new))
+    for keys, what in (([], "to no key"), ([old, new], "from a key")):
+        try:
+            renamed_keys(keys)
+            refused = False
+        except SystemExit:
+            refused = True
+        want(refused, "a renaming %s is refused" % what)
+
+
 def selftest():
     """Prove --check, by breaking things and watching it fail.
 
@@ -994,6 +1021,8 @@ def selftest():
 
         rc, out = check(d)
         want(rc == 0, "and the tree passes again once it is put back")
+
+        selftest_renamed(want)
 
         # @req FMT-4 - the word list and the schema cannot drift apart.
         names = json.loads(NAMES.read_text())

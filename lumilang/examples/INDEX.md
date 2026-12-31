@@ -95,7 +95,7 @@ by the coverage it adds (`CLAUDE.md`).
   free block, free PSRAM, the last half minute as a trend, the cores' load and the chip's
   temperature. Each figure is a `g.sys.*` global the panel's firmware
   feeds once a second while the screen declares one, read in text, a
-  `bar` and a `poc-trend`; where a panel has no such figure the declared
+  `bar` and a `trend`; where a panel has no such figure the declared
   default shows.
 - `energy-flow/` — three sources feeding a house: every link is a `line`
   with a `route` (UI-37), so the document names no coordinate and the same
