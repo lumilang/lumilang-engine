@@ -21,7 +21,8 @@
 
 <p align="center"><sub>Real renders by the LumiLang engine. Tap one to try it in your browser.</sub></p>
 
-> LumiLang is an early preview. The language and the engine may still change.
+> LumiLang is growing fast, and your feedback shapes it: [tell us](https://github.com/lumilang/lumilang-engine/issues) what works and what you would like next.
+> The language and the engine may still change between versions.
 
 ## What it is
 
