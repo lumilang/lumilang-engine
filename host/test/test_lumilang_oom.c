@@ -296,6 +296,24 @@ static void a_long_outline_refused_its_scratch_is_counted_and_logged(void)
     expect("and with the memory back they draw, counted no more", lumilang_guard().outlines_refused - before == counted);
 }
 
+/* @req UI-59 - a path's draw asks the heap for the edges in the rows it paints, not for the whole path's: a figure drawn
+ * large on a board without PSRAM has no 16 KB to spare. The ring below is 256 edges of 52 B or more. */
+static void a_path_drawn_in_rows_holds_those_rows_edges(void)
+{
+    show("{\"lumilang\":1,\"root\":{\"type\":\"col\",\"children\":[{\"type\":\"shapes\",\"width\":110,\"height\":110,\"children\":["
+         "{\"type\":\"path\",\"width\":\"100%\",\"height\":\"100%\",\"view\":[0,0,100,100],\"fill-rule\":\"evenodd\","
+         "\"d\":\"M100 50C100 78 78 100 50 100 22 100 0 78 0 50 0 22 22 0 50 0 78 0 100 22 100 50Z"
+         "M80 50C80 33 67 20 50 20 33 20 20 33 20 50 20 67 33 80 50 80 67 80 80 67 80 50Z\"}]}]}}", &err);
+    static uint8_t rows[LV_DRAW_BUF_SIZE(480, 10, LV_COLOR_FORMAT_XRGB8888)] __attribute__((aligned(LV_DRAW_BUF_ALIGN)));   /* ten rows a pass, as such a board draws */
+    lv_display_set_buffers(lv_display_get_default(), rows, NULL, sizeof rows, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    cmp_heap_mark();
+    size_t base = heap()->live;
+    rig_run(rig_now() + 50);
+    size_t scratch = heap()->peak - base;
+    snprintf(got, sizeof got, "%s, %u B asked while drawing", esp_err_to_name(err), (unsigned) scratch);
+    expect("a ring of 256 edges is drawn with less than half of them held", err == ESP_OK && scratch && scratch < 128 * 52);
+}
+
 /* @req CAP-1 - no document is costed: the pool is asked for one fixed figure before a load, whatever the document. */
 static void a_load_waits_for_the_pools_fixed_room(void)
 {
@@ -327,4 +345,5 @@ static void setup(void)
 RUN_ALL(setup, the_widget_ceiling_is_the_records_not_the_pool, the_big_document_costs_its_build, a_build_that_would_cut_into_the_reserve_is_refused,
         any_allocation_failing_refuses_the_document, a_layer_that_would_cut_into_it_is_refused,
         the_ram_store_reclaims_oldest_first_never_a_pinned_icon, a_worker_is_refused_never_reclaimed_for,
-        a_long_outline_refused_its_scratch_is_counted_and_logged, a_load_waits_for_the_pools_fixed_room)
+        a_long_outline_refused_its_scratch_is_counted_and_logged, a_path_drawn_in_rows_holds_those_rows_edges,
+        a_load_waits_for_the_pools_fixed_room)
