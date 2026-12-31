@@ -438,7 +438,7 @@ LUMIV_INLINE int tree_add_read(ctx_t *context, uint16_t at, lumiv_t node, uint16
     scope_read_in(context, node.s);
     context->cls_valid = false;
     s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
-    if (!tree_hidden(context, r, node) || parent == TREE_NONE || s_tree_trial)
+    if (!tree_hidden(context, r, node) || parent == TREE_NONE || s_tree_trial || (tree_aged(node) && screen_table(context->scopes)))
         return tree_read(context, at, node, parent_kind) && tree_children(context, at, node) ? at : -1;
     if (s_tree_showing || r->bound & TREE_UNBUILT) {   /* under a part first shown, whose build's trial read it; a page the build shows last */
         r->bound = (uint16_t) (TREE_UNBUILT | (s_param_read ? TREE_READS_PARAM : 0u));   /* what its `hidden` read */

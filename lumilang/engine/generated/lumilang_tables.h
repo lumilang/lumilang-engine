@@ -29,6 +29,7 @@ enum {
 
 /* Which kinds read a key: those whose schema branch declares it and kind-keys.json finds read. */
 static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
+    [LUMIK_AGE] = K_IMAGE,
     [LUMIK_ALIGN] = K_ROW,
     [LUMIK_ALT] = K_IMAGE,
     [LUMIK_AT] = K_ANY,
@@ -80,6 +81,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_OVERSCROLL] = K_BOX | K_ROW | K_BUTTON,
     [LUMIK_PADDING] = K_BOX | K_ROW | K_BUTTON | K_BAR | K_SLIDER | K_SHAPES,
     [LUMIK_PATTERN] = K_INPUT,
+    [LUMIK_PAUSE] = K_IMAGE,
     [LUMIK_PLACEHOLDER] = K_INPUT,
     [LUMIK_POC_TREND] = K_LINE,
     [LUMIK_POINTS] = K_LINE | K_POLYGON,

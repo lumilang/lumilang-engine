@@ -125,6 +125,7 @@ TESTS = [
     ("python3 host/test/test_lumilang_list_rows.py", 3),
     ("python3 host/test/test_lumilang_local.py", 1),
     ("python3 host/test/test_lumilang_oom.py", 1),
+    ("python3 host/test/test_lumilang_picture_age.py", 3),
     ("python3 host/test/test_lumilang_picture_source.py", 23),
     ("python3 host/test/test_lumilang_press.py", 1),
     ("python3 host/test/test_lumilang_repeat.py", 2),

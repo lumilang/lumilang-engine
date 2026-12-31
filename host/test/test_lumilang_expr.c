@@ -5,7 +5,8 @@
  *
  *     python3 host/test/test_lumilang_expr.py
  *
- * Names no `lv_*`/`LV_*` symbol (UI-20). Links lumilang.c only because lumilang_value.inc is one of its parts.
+ * Of LVGL only lv_init() (UI-20): the name table is in its pool. Links lumilang.c only because lumilang_value.inc is one of
+ * its parts.
  */
 #include <float.h>
 #include <math.h>
@@ -18,6 +19,7 @@
 #include "lumilang_debug.h"
 #include "lumilang_imath.h"
 #include "lumilang_math.h"
+#include "lvgl.h"
 
 static int fails, checks;
 
@@ -26,9 +28,9 @@ void *__real_malloc(size_t size);
 void *__real_calloc(size_t count, size_t size);
 void *__real_realloc(void *block, size_t size);
 void __real_free(void *block);
-static long s_blocks;
+static long s_blocks, s_asked;   /* blocks live; allocations asked for so far */
 static int s_fail_in;
-static bool refused_now(void) { return s_fail_in && !--s_fail_in; }
+static bool refused_now(void) { s_asked++; return s_fail_in && !--s_fail_in; }
 void *__wrap_malloc(size_t size)
 {
     void *block = refused_now() ? NULL : __real_malloc(size);
@@ -585,6 +587,23 @@ static void compile_short_of_memory(void)
     ok(run_full(source, 0, 1, 0, NULL) == 0 && lumilang_value_debug_keys_live() == keys, "and the next one compiles whole");
 }
 
+/* The allocations `source` asks for. */
+static long asked_by(const char *source)
+{
+    long before = s_asked;
+    ok(run_full(source, 0, 1, 0, NULL) == 0, source);
+    return s_asked - before;
+}
+
+/* The name table outlives screens, so it is no block among theirs: a name costs its own text's block and nothing more. */
+static void names_need_no_table_block(void)
+{
+    long none = asked_by("1 + 2 + 3 + 4 + 5"), five = asked_by("a + b + c + d + e");
+    char what[120];
+    snprintf(what, sizeof what, "five names ask for five blocks (%ld)", five - none);
+    ok(five - none == 5, what);
+}
+
 /* ------------------------------------------------------------------ the number's width */
 
 static void number_width(void)
@@ -732,6 +751,7 @@ static void report_size(void)
 int main(void)
 {
     esp_log_level_set("*", ESP_LOG_NONE);
+    lv_init();
     arithmetic();
     arithmetic_is_ieee_single();
     comparisons();
@@ -754,6 +774,7 @@ int main(void)
     constants();
     index_classes();
     compile_short_of_memory();
+    names_need_no_table_block();
     number_width();
     literal_digits();
     number_text();

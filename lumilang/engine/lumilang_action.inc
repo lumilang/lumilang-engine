@@ -186,6 +186,17 @@ static const char *scoped_name(ctx_t *c, lumiv_t v, lumis_kind_t kind)
     return sp && lumis_compose(c->scopes, s, kind, sp, n, full, sizeof full) >= 0 ? names_keep(c->names, full) : NULL;
 }
 
+/* The key string `named` says the panel writes, composed into `out`; false, `out` empty: no string, a layer's, or too long. */
+static bool written_key(const ctx_t *context, lumiv_t named, char *out, size_t cap)
+{
+    unsigned length = 0;
+    const char *name = lumiv_is_str(named) && screen_table(context->scopes) ? lumiv_span(named, &length) : NULL;
+    if (name && lumis_compose(context->scopes, LUMIS_INDEX(named.s), LUMIS_KEY, name, length, out, cap) >= 0) return true;
+    if (name) LUMILOG(W, 247, "age: its key in its instance is over %d bytes: not written", (int) cap - 1);
+    *out = '\0';
+    return false;
+}
+
 /* The verb an `emit` names: a document literal as its scoped name, a bound one in a room the next bound verb reuses. */
 /* @cost O(keys + bytes) per node; as bound, scoped_name */
 static const char *emit_verb(ctx_t *context, lumiv_t emit)

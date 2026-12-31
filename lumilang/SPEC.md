@@ -1171,12 +1171,14 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 
 | key | means |
 |---|---|
-| `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
+| `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates, unless `pause` holds (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). A picture larger than its box is cut at it. |
 | `object-position` | which part of the picture the box keeps under `contain`, `cover` and `none`, as CSS `object-position`: one or two of `left`, `center`, `right`, `top`, `bottom` and percentages (`x y`; one alone centres the other axis). Default `50% 50%`; `0%` puts the picture's left or top edge on the box's, `100%` its right or bottom edge. May be a value string (`"{panx}% 50%"`). `fill` ignores it. |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
+| `age` | the name of a state key the panel writes the picture's age to, for a picture that comes by a link: whole seconds (six digits, so in steps of 10 s after 11 days) since the link last brought a frame or an "unchanged" answer, -1 before the first. An image with an `age` keeps loading while it is hidden. See below (PLG-95). |
+| `pause` | a flag, `true` or an expression (`"{away == 1}"`): while it holds, the panel stops loading the picture and keeps the last one as long as the link stays the same. Unstated, a picture loads. See below (PLG-95). |
 
 The panel decodes nothing: a server converts to the size and format the
 manifest's `image_formats` lists (`RGB565`, `RGB565A8`, `A8`, `I1`, `I2`, `I4`,
@@ -1190,14 +1192,12 @@ internal RAM (§8); the rest of the document stays
 up. The decoded copy lives as long as the widget; an inline image is the
 document's own bytes plus that copy, so it suits icons, not photographs.
 
-**Panning.** A bound `object-position` moves the picture under its box: the box
-alone is redrawn and the picture is not fetched or decoded again. It pans as far
-as the picture overhangs, so a link picture must arrive larger than the box (scaled
-to cover it, not cut to it); it takes width x height x 2 bytes in `RGB565`. `radius` rounds the
-corners of the picture, not of the box it is cut at: a picture larger than its box shows square corners, or one
-rounded corner where the two meet, and a `clip` on a box around it does not round them. A
-`drag` on a box around the image writes the keys under a finger, `to-left` and
-`to-top` so the picture follows it:
+**Panning.** A bound `object-position` moves the picture under its box: the box alone is redrawn and the picture is not
+fetched or decoded again. It pans as far as the picture overhangs, so a link picture must arrive larger than the box
+(scaled to cover it, not cut to it); it takes width x height x 2 bytes in `RGB565`. `radius` rounds the corners of the
+picture, not of the box it is cut at: a picture larger than its box shows square corners, or one rounded corner where the
+two meet, and a `clip` on a box around it does not round them. A `drag` on a box around the image writes the keys under a
+finger, `to-left` and `to-top` so the picture follows it:
 
 ```json
 { "type": "box", "width": 240, "height": 140,
@@ -1214,6 +1214,53 @@ not; either way the box is fixed then. A picture that is absent, not yet
 delivered or refused draws a `surface-2` box of that size with `alt` in it and
 is counted in the report's `image_placeholders`; its arrival swaps the pixels
 in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws the placeholder.
+
+**A camera that stops answering** (PLG-95). `age` names a state key, and the panel keeps the picture's age in it, so any
+node can say or do something about an old picture. This one goes away when nothing has come for 30 seconds, and comes
+back with the next picture:
+
+```json
+{ "type": "image", "src": "{cam}", "alt": "Front door", "age": "cam_age", "hidden": "{cam_age > 30}", "width": 160, "height": 120 }
+```
+
+| the image | without `age` | with `age` | `pause` true |
+|---|---|---|---|
+| shown | loads and is drawn | loads and is drawn, the age counts | keeps the last picture while the link stays the same, asks for none (but see `pause` below), the age counts on |
+| hidden, shown before on this screen | goes on loading, not drawn | loads at its own size, not drawn, the age counts | asks for none, the age counts on |
+| hidden since the screen was built | asked for at no useful size until it shows | loads at its own size, not drawn, the age counts | asks for none, the age stays |
+| in a box, page or layer that has not been shown yet | not loaded | not loaded, the key is not written | not loaded |
+
+- **-1: nothing has come yet.** -1 is below every limit, so `{cam_age > 30}` alone never fires for a camera that was
+  dead from the start: its image shows the placeholder with `alt`. Test for it where that matters:
+  `"{cam_age < 0 ? 'Waiting for the camera' : cam_age > 30 ? 'No picture for {cam_age} s' : ''}"`.
+- **The key is the panel's own**, local as a drag's `set` key is: no event reports it, it is scoped inside a component
+  (`cam_age` of instance `v1` is `v1.cam_age`), and `lumilangcheck` takes at most 15 characters. The state need not declare
+  it; it reads as absent until the panel's first pass after the build, a frame at most; where the server sends the same key, the panel's value stands. An image in a layer the host puts over the screen writes none
+  and loads as one without an `age`. The value snaps where it is read, without `ease`.
+- **One key an image.** Two images that write one key share it, and it holds the age of the picture that came last,
+  whichever of them it was. `lumilangcheck` warns.
+- **The age is that of the last answer.** It counts on while the link rotates, while `src` names no link (the
+  placeholder shows then) and while the panel is offline, and is 0 again with the next answer. A theme change, which
+  builds the screen again, keeps it; another document starts at -1. A link that changes while `pause` holds sets it to
+  -1, for the picture is gone too; without a pause it stays the age of the old picture, which is still shown, until the
+  new link answers. An image that goes with what held it leaves -1.
+- **The size asked for** is the box as last laid out. An image that has not been shown yet is asked for at the px it
+  states, and on a side it does not state in px at the size of what holds it; it is asked for again if its box differs
+  once shown. A picture the panel has no memory for is refused as ever, hidden or not: the last one stays and the age
+  goes on counting. A frame that comes while the image is hidden redraws nothing.
+- **`pause` wins over `age`.** A fetch under way when it turns true may still bring its picture. A paused
+  image that shows no picture while its `age` is 0 or more asks for one and then stops: a theme change builds the
+  screen again and drops every fetched picture. One without an `age` shows the placeholder until `pause` ends.
+- **`pause` keeps the last picture only while the link stays the same.** The panel cannot tell a renewed link to the same
+  camera from a link to another one, and an old picture must not stand for a new source. So when the link changes while
+  the image is paused, or is paused before a changed link has answered, the placeholder shows until `pause` has ended and
+  a new picture has loaded, and the `age` is -1 until then. A server that renews its links, as Home Assistant does about
+  every minute, therefore loses a paused picture at the next renewal. An image that is not paused keeps the old picture
+  until the new one is there. One gap is left: a fetch of the old link that ends just after the change counts as an
+  answer, so a pause that begins before the next fetch keeps that picture.
+- An `src` that names no link shows the placeholder, paused or not. An image that hides by its own age and states
+  `"pause": true` never comes back; `lumilangcheck` warns.
+- An image that states neither costs no timer. A build without these fields ignores them: nothing writes the key.
 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.
@@ -1980,8 +2027,13 @@ name:
   item's `.key`, a `nav` target. **`/gain` is the global key**, in any of
   those places (`gain * /master`); outside a component it is refused.
 - **Ids are scoped the same way**: the root takes the instance's id (`ch1`),
-  an inner id becomes `ch1.fader`; a definition's root states none. A name
-  in an `expr` is at most 15 bytes scoped, so keep instance ids short.
+  an inner id becomes `ch1.fader`; a definition's root states none. An
+  expression reads a name of at most 63 bytes as written (the instance prefix
+  is not counted; a value with a longer one is not compiled, and a label shows
+  it as written). Keys the panel writes are shorter: a `set`, a drag or an
+  `age` holds at most 31 bytes scoped; a global, a drag key or an `age`
+  `lumilangcheck` accepts and a key reported by an `emit` beside a `set` at
+  most 15. Keep instance ids short.
 - **A component owns its classes**: it may declare `classes`, seen by its
   body only, which reads them before the document's; two components may each
   define `cell`, told apart as `<component>.cell` once written out. A style

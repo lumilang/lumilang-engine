@@ -149,6 +149,9 @@ static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node, bool patched)
     return was != r->state;
 }
 
+/* An image with an `age` is built and fetched though hidden, and is no page. @req PLG-95 */
+static bool tree_aged(lumiv_t node) { return LUMILANG_IMAGE_PICTURES && lumiv_ok(lumiv_get(node, LUMIK_AGE)); }
+
 #define TREE_PAGE_SHOWS 4u   /* the pages a walk or a build shows as its last steps; one more shows where it meets it */
 static uint16_t s_page_shows[TREE_PAGE_SHOWS];
 static uint8_t s_page_show_count;
@@ -158,7 +161,7 @@ static uint8_t s_page_show_count;
 static __attribute__((noinline)) bool tree_page_queue(uint16_t at, lumiv_t node)
 {
     page_t page;
-    if (s_page_show_count >= TREE_PAGE_SHOWS || !page_of(node, &page)) return false;
+    if (s_page_show_count >= TREE_PAGE_SHOWS || tree_aged(node) || !page_of(node, &page)) return false;
     s_page_shows[s_page_show_count++] = at;
     return true;
 }
