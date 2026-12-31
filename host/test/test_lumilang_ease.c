@@ -54,6 +54,17 @@ static const char *const FOLLOW =
     "{\"lumilang\":1,\"id\":\"follow\",\"root\":{\"type\":\"col\",\"children\":["
     BAR("f", "v", ",\"ease\":\"follow\"") "]}}";
 
+/* What stands before OPENING: a document of fewer nodes, whose easing is not OPENING's. */
+static const char *const BEFORE = "{\"lumilang\":1,\"id\":\"before\",\"root\":{\"type\":\"box\"}}";
+
+/* A drawing that eases a share of its own width, which the layout settles while the screen is built. */
+static const char *const OPENING =
+    "{\"lumilang\":1,\"id\":\"opening\",\"root\":{\"type\":\"col\",\"width\":\"fill\",\"height\":\"fill\",\"padding\":8,\"children\":["
+    "{\"type\":\"row\",\"width\":\"fill\",\"children\":[{\"type\":\"box\",\"width\":60,\"height\":20},"
+    "{\"type\":\"box\",\"width\":\"fill\",\"height\":60,\"children\":["
+    "{\"type\":\"shapes\",\"width\":\"fill\",\"height\":\"fill\",\"binding\":{\"end\":{\"expr\":\"v * w / 100\",\"ease\":" EASE "}},"
+    "\"children\":[{\"type\":\"box\",\"width\":\"{round(end)}\",\"height\":\"100%\",\"at\":{\"x\":50,\"y\":50}}]}]}]}]}}";
+
 static lumilang_report_t report;
 
 /* On the records build a bar's value is read off its drawn fill, a place off its record's box against its parent's. */
@@ -280,6 +291,19 @@ static void ranges(void)
     }
 }
 
+static void opening(void)
+{
+    boot();
+    snprintf(got, sizeof got, "one of the two documents was not built");
+    expect("a screen whose drawing eases a share of its width builds over another",
+           load(BEFORE, "{}") && load(OPENING, "{\"v\":50}"));
+    snprintf(got, sizeof got, "%d animation(s) on a screen just built", rig_sweeps());
+    expect("and opens at rest: its width settling while it is built sweeps nothing", rig_sweeps() == 0);
+    load(OPENING, "{\"v\":80}");
+    snprintf(got, sizeof got, "%d animation(s) once its value moved; want 1", rig_sweeps());
+    expect("a value that moves afterwards sweeps", rig_sweeps() == 1);
+}
+
 /* A slot keeps the tick's low 24 bits: 4 h 40 min is 2^24 ms + 22,784 ms, so a cadence of 22,784 ms is what it
  * would read if the gap were not held (ease_tick()). */
 #define CADENCE_MS 22784u
@@ -308,4 +332,4 @@ static void late(void)
     expect("and sweeps for the value role, not a follow period it never had", bar("f") == 30);
 }
 
-RUN_ALL(late, bars, parked, instances, snapped, placed, shared, ranges)
+RUN_ALL(late, bars, parked, instances, snapped, placed, shared, ranges, opening)
