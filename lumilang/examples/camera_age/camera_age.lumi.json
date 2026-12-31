@@ -33,6 +33,7 @@
         "width": "fill",
         "height": "fill",
         "fit": "cover",
+        "object-position": "50% 20%",
         "age": "cam_age",
         "hidden": "{cam_age > 30}",
         "pause": "{away == 1}"

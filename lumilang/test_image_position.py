@@ -52,7 +52,7 @@ def picture(width, height, left=0, top=0):
 def image(src, width, height, fit="none", position=None, **more):
     node = {"type": "image", "id": "p", "alt": "p", "src": src, "width": width, "height": height, "fit": fit, **more}
     if position is not None:
-        node["object-position"] = position
+        node.update({"object-position": position})
     return node
 
 

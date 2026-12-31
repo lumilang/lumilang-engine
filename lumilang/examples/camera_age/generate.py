@@ -25,7 +25,8 @@ def build_doc():
                      "text-align": "center", "text": "No picture for {cam_age} s",
                      "hidden": f"{{cam_age <= {LIMIT}}}"}]},
                 {"type": "image", "id": "cam", "src": "{cam}", "alt": "Front door", "width": "fill", "height": "fill",
-                 "fit": "cover", "age": "cam_age", "hidden": f"{{cam_age > {LIMIT}}}",
+                 "fit": "cover", "object-position": "50% 20%",   # a wide screen cuts more of the ground than of the faces
+                 "age": "cam_age", "hidden": f"{{cam_age > {LIMIT}}}",
                  "pause": "{away == 1}"},   # nobody is there to look
             ],
         },
