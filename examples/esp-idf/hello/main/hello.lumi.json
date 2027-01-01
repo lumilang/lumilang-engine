@@ -1,0 +1,22 @@
+{
+  "lumilang": 1,
+  "id": "hello",
+  "classes": {
+    "big": { "font": "display", "text-align": "center", "color": "accent" },
+    "small": { "font": "caption", "color": "muted" },
+    "key": {
+      "font": "label", "color": "on-accent", "background-color": "accent", "border-radius": "3mm",
+      "while": [{ "state": "pressed", "background-color": "accent-container", "color": "on-accent-container" }]
+    }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "4mm", "gap": "3mm", "align": "center", "justify": "center",
+    "children": [
+      { "type": "label", "text": "Hello from {chip}" },
+      { "type": "label", "class": "big", "width": "fill", "text": "{seconds}" },
+      { "type": "label", "class": "small", "text": "seconds since it started" },
+      { "type": "button", "id": "tap", "class": "key", "width": "34mm", "height": "11mm", "text": "Tap me",
+        "on": { "tap": { "emit": "hello.tap" } } }
+    ]
+  }
+}
