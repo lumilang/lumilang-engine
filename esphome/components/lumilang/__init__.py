@@ -1,8 +1,10 @@
 """LumiLang as an ESPHome component: draws a design (one JSON file) on any ESPHome display. ESPHome keeps the display,
-the touchscreen, the network and updates; the engine itself comes as an ESP-IDF component from the same repository."""
+the touchscreen, the network and updates; the engine itself is an ESP-IDF component in the same checkout, so `ref:` in the
+YAML is the one version of both."""
 
 import json
 import logging
+from pathlib import Path
 
 from esphome import automation
 import esphome.codegen as cg
@@ -18,13 +20,13 @@ from esphome.const import (
 )  # fmt: skip
 from esphome.core import CORE
 import esphome.final_validate as fv
+from esphome.helpers import write_file_if_changed
 
 from .parts import FONT_DOCS, ICON_SETS, NUMBER_SIZES, PARTS, TEXT_SIZES, left_out, needed, roles
 
 _LOGGER = logging.getLogger(__name__)
 
-ENGINE = "https://github.com/lumilang/lumilang-engine.git"
-ENGINE_REF = "336a9c5d7b8993ca66a6d56fc4ebf5f8db39befe"
+ROOT = Path(__file__).resolve().parents[3]  # of the checkout that holds this file
 # What LumiLang never asks of LVGL: its widgets' layouts, and drawing for colour formats no 16-bit display has.
 LVGL_OFF = [
     "BUILD_EXAMPLES", "BUILD_DEMOS", "USE_THEME_DEFAULT", "USE_THEME_SIMPLE", "USE_THEME_MONO", "USE_FLEX", "USE_GRID", "USE_OBSERVER",
@@ -146,6 +148,8 @@ CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _designs_fit)
 
 
 def _final_validate(config):
+    if not (ROOT / "idf_component.yml").exists():
+        raise cv.Invalid(f"lumilang needs the whole lumilang-engine repository, not a copy of this folder: {ROOT} has no engine")
     if fv.full_config.get()["esp32"]["framework"]["advanced"]["loop_task_stack_size"] < STACK:
         raise cv.Invalid(f"lumilang needs more stack. Add under esp32: framework: advanced: loop_task_stack_size: {STACK}")
     if display.get_display_metadata(config[CONF_DISPLAY_ID]).has_writer:
@@ -211,8 +215,17 @@ async def give_globals(var, config, designs):
         add_idf_sdkconfig_option("CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS", True)
 
 
+def add_engine():
+    """The checkout's engine as a component called lumilang: ESP-IDF names a local one after its folder, and a checkout's is a hash."""
+    folder = CORE.relative_build_path("lumilang")
+    write_file_if_changed(folder / "CMakeLists.txt", f'include("{ROOT.as_posix()}/CMakeLists.txt")\n')
+    write_file_if_changed(folder / "Kconfig", f'source "{ROOT.as_posix()}/Kconfig"\n')
+    write_file_if_changed(folder / "idf_component.yml", (ROOT / "idf_component.yml").read_text())
+    add_idf_component(name="lumilang", path=str(folder))
+
+
 async def to_code(config):
-    add_idf_component(name="lumilang", repo=ENGINE, ref=ENGINE_REF)
+    add_engine()
     add_idf_sdkconfig_option("CONFIG_LUMILANG_EPAPER", False)
     add_idf_sdkconfig_option("CONFIG_LV_USE_CUSTOM_FONT_DEFAULT", True)
     for option in LVGL_OFF:

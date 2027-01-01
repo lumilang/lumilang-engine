@@ -2,7 +2,7 @@ esphome:
   name: lumilang-4848s040
 
 external_components:
-  - source: github://lumilang/lumilang-engine@esphome-trial
+  - source: github://lumilang/lumilang-engine@main   # the one version, of the component and its engine: a branch or a commit
     components: [lumilang]
 
 packages:
