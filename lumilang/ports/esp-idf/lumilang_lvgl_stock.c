@@ -13,6 +13,8 @@
 void lv_draw_sw_mask_age(void);
 void lv_draw_sw_mask_age(void) { lv_draw_sw_mask_cleanup(); }
 #endif
+bool lv_draw_sw_mask_reclaim(void);
+bool lv_draw_sw_mask_reclaim(void) { return false; }   /* none is kept between frames */
 
 /* Patch 0005 asks this hook for a scaled icon kept from an earlier frame. Nothing asks here: the icon is scaled again. */
 const uint8_t *(*lv_draw_sw_mask_hook)(const lv_draw_image_dsc_t *dsc, const lv_area_t *img_coords, const void *src,

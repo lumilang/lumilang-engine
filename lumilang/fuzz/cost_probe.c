@@ -180,6 +180,8 @@ void cost_probe_begin(void)
     }
 }
 
+bool lv_draw_sw_mask_reclaim(void);   /* patch 0007 */
+
 void cost_probe_end(uint64_t counts[COST_COUNTERS])
 {
     uint64_t edges = s_edges;   /* before anything below adds to it */
@@ -187,6 +189,7 @@ void cost_probe_end(uint64_t counts[COST_COUNTERS])
     engine_counts(counts);
     for (int counter = COST_LAYOUTS; counter < COST_COUNTERS; counter++)
         if (counter != COST_SCOPE_COMPILES) counts[counter] -= s_engine_before[counter];   /* the document's own */
+    while (lv_draw_sw_mask_reclaim()) { }   /* idle corner circles are free room */
     lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
     size_t used = monitor.total_size - monitor.free_size;
