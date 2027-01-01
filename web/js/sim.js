@@ -26,7 +26,7 @@ for (let words = process.argv.slice(2), at = 0; at < words.length; at++) {
     else design = words[at];
 }
 if (!design) quit(USAGE, 2);
-if (!/^\d+x\d+$/.test(options["--size"]) || !["rect", "round"].includes(options["--shape"])) quit(USAGE, 2);
+if (!/^\d+x\d+$/.test(options["--size"]) || !/^\d+$/.test(options["--port"]) || !(Number(options["--dpi"]) > 0) || !["rect", "round"].includes(options["--shape"])) quit(USAGE, 2);
 for (const file of [design, options["--state"]]) if (file && !existsSync(file)) quit(`${file}: no such file`, 2);
 
 const [width, height] = options["--size"].split("x").map(Number);
@@ -106,13 +106,24 @@ for (;;) {
 </script>`;
 
 const TYPES = { ".js": "text/javascript", ".wasm": "application/wasm" };
+/** What a request gets, [type, body]. A file that is being saved is gone for a moment, and a path may be malformed: null then, and the page asks again. */
+function answered(request) {
+    try {
+        const name = new URL(request.url, "http://localhost").pathname.slice(1), local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? "");
+        const type = /^[\w-]+\.(js|wasm)$/.test(name) ? TYPES[name.slice(name.lastIndexOf("."))] : null;
+        if (!local) return null;
+        if (!name) return ["text/html; charset=utf-8", PAGE];
+        if (name !== "now") return type ? [type, readFileSync(new URL(name, import.meta.url))] : null;
+        const text = readFileSync(design, "utf8");
+        return ["application/json", JSON.stringify({ design: text, state: values(), clock: clocked(text) })];
+    } catch {
+        return null;
+    }
+}
+
 function serve(port) {
     createServer((request, response) => {
-        const name = new URL(request.url, "http://localhost").pathname.slice(1), local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? "");
-        const type = /^[\w-]+\.(js|wasm)$/.test(name) ? TYPES[name.slice(name.lastIndexOf("."))] : null, file = type && new URL(name, import.meta.url);
-        const answer = !local ? null : !name ? ["text/html; charset=utf-8", PAGE]
-            : name === "now" ? ["application/json", JSON.stringify({ design: readFileSync(design, "utf8"), state: values(), clock: clocked(readFileSync(design, "utf8")) })]
-            : file && existsSync(file) ? [type, readFileSync(file)] : null;
+        const answer = answered(request);
         response.writeHead(answer ? 200 : 404, { "Content-Type": answer?.[0] ?? "text/plain", "Cache-Control": "no-store" });
         response.end(answer?.[1] ?? "not here");
     }).on("error", (error) => quit(`port ${port}: ${error.message}; choose another with --port`, 2))
