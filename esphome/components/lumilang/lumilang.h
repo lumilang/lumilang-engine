@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "esphome/components/display/display.h"
+#include "esphome/components/json/json_util.h"
 #include "esphome/components/touchscreen/touchscreen.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
@@ -47,6 +48,8 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   /// Shows a design given as text and keeps it over a restart. Refused, the one before stays and error() says why.
   bool load(const std::string &design);
   const std::string &error() const { return this->error_; }
+  /// What a sender needs to know before it lays out a design: the screen, and what this engine can draw.
+  void describe(JsonObject display, JsonArray capabilities) const;
 
   void add_design(const char *name, const char *design) { this->designs_.emplace_back(name, design); }
 
@@ -86,7 +89,7 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   std::string error_;
   bool ready_{false}, changed_{false}, down_{false};
   int16_t x_{0}, y_{0};
-  LazyCallbackManager<void(std::string, float)> event_callback_;
+  LazyCallbackManager<void(std::string, std::string, float)> event_callback_;
   LazyCallbackManager<void(std::string)> error_callback_;
 };
 

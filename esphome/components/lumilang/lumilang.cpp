@@ -3,7 +3,6 @@
 #include <lvgl.h>
 #include <nvs.h>
 
-#include "esphome/components/json/json_util.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -124,13 +123,24 @@ bool LumiLang::show(const std::string &name) {
   return false;
 }
 
+void LumiLang::describe(JsonObject display, JsonArray capabilities) const {
+  display["w"] = this->display_->get_width();
+  display["h"] = this->display_->get_height();
+  display["dpi"] = lumilang_screen().dpi;
+  display["shape"] = "rect";
+  JsonDocument names;
+  deserializeJson(names, lumilang_capabilities());
+  for (JsonVariant name : names.as<JsonArray>())
+    capabilities.add(name);
+}
+
 void LumiLang::on_screen_event(const char *event, const char *value_name, float value) {
   if (value_name != nullptr) {
     if (auto writer = this->writers_.find(value_name); writer != this->writers_.end())
       writer->second(value);
   }
   if (event != nullptr && event[0] != '\0')
-    this->event_callback_.call(event, value);
+    this->event_callback_.call(event, value_name == nullptr ? "" : value_name, value);
 }
 
 void LumiLang::set_values(const std::string &json) {

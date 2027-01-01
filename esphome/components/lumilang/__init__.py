@@ -90,7 +90,7 @@ async def to_code(config):
         cg.add(var.tie(name, await cg.get_variable(entity_id)))
     for conf in config.get(CONF_ON_EVENT, []):
         only = conf.get(CONF_EVENT)
-        args = [(cg.std_string, "event"), (cg.float_, "value")]
+        args = [(cg.std_string, "event"), (cg.std_string, "key"), (cg.float_, "value")]  # key: the value a slider set
         when = f"event == {cg.safe_exp(only)}" if only else None
         await automation.build_callback_automation(var, "add_on_event_callback", args, conf, when=when)
     for conf in config.get(CONF_ON_ERROR, []):
