@@ -62,12 +62,12 @@ for line in emulator.stdout:
         say(b"\n" + line_sent + b"\n")
     if (b"and kept" if design else b"showing the") in line:
         threading.Timer(7, finish, (f"screendump {PICTURE}",)).start()   # the finger of display_qemu.c has come down once by then
-    if design and (b"back to the built-in" in line or b"do not fit" in line):
+    if design and (b"back to the built-in" in line or b"do not fit" in line or b"not kept" in line):
         refused = True
         finish()
 guard.cancel()
 if refused:
-    sys.exit(f"{design} was refused: the lines above say why")
+    sys.exit(f"{design} was refused or not kept: the lines above say why")
 if not PICTURE.exists():
     sys.exit("no picture: the lines above say how far the program got")
 write_png(PICTURE, result)

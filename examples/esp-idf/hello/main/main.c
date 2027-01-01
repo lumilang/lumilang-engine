@@ -65,8 +65,8 @@ static void show_received(const char *design)
 {
     if (show(design)) {
         lumilang_refresh_now();
-        design_keep(design);
-        ESP_LOGI(TAG, "new design on the screen, and kept");
+        if (design_keep(design)) ESP_LOGI(TAG, "new design on the screen, and kept");
+        else ESP_LOGE(TAG, "new design shown, but not kept: it is gone after a restart");
     } else {
         design_keep(NULL);
         show(built_in);

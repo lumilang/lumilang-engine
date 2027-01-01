@@ -34,6 +34,7 @@ Without a board, the command of step 1 with `./picture.py mine.lumi.json` at its
 
 The board keeps the design over a restart. When a design is refused, the program goes back to the built-in one and you see why.
 A design may have up to 8,191 bytes.
+On a used board, settings storage that is full or in a newer format is erased at the first start: the old settings are lost.
 
 The program publishes four values by name, and a design shows any of them: `{seconds}`, `{free_kb}`, `{taps}`, `{chip}`.
 Put fonts and colours into `classes`, as both designs do; written on a part itself they are ignored. Fonts: `caption`, `label`, `body`,

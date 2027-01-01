@@ -23,14 +23,14 @@ def main():
     port.dtr = port.rts = False   # these two lines restart most boards: leave them alone
     port.open()
     port.write(b"\n" + line + b"\n")
-    give_up = time.monotonic() + 10
+    give_up = time.monotonic() + 30   # a nearly full settings storage takes its time
     while time.monotonic() < give_up:
         answer = port.readline().decode(errors="replace").strip()
         if "design" in answer or answer.startswith(("E (", "W (")):   # an E or W line says what is wrong with it
             print(answer)
         if "and kept" in answer:
             sys.exit(0)
-        if "back to the built-in" in answer or "do not fit" in answer:
+        if "back to the built-in" in answer or "do not fit" in answer or "not kept" in answer:
             sys.exit(1)
     sys.exit("no answer: is the program running, and is no other program using the port?")
 

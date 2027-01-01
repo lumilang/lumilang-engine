@@ -17,7 +17,13 @@ static nvs_handle_t s_storage;
 
 void receive_start(void)
 {
-    ESP_ERROR_CHECK(nvs_flash_init());
+    esp_err_t error = nvs_flash_init();
+    if (error == ESP_ERR_NVS_NO_FREE_PAGES || error == ESP_ERR_NVS_NEW_VERSION_FOUND) {   /* left by another program: full, or newer */
+        ESP_LOGW(TAG, "erasing the settings another program left on this board");
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        error = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(error);
     ESP_ERROR_CHECK(nvs_open("lumilang", NVS_READWRITE, &s_storage));
     ESP_ERROR_CHECK(uart_driver_install(PORT, 4096, 0, 0, NULL, 0));   /* 4096: what arrives while a screen is drawn */
 }
@@ -49,9 +55,11 @@ const char *design_kept(void)
     return nvs_get_blob(s_storage, "design", s_design, &length) == ESP_OK ? s_design : NULL;
 }
 
-void design_keep(const char *design)
+bool design_keep(const char *design)
 {
     esp_err_t error = design ? nvs_set_blob(s_storage, "design", design, strlen(design) + 1) : nvs_erase_key(s_storage, "design");
     if (error == ESP_OK) error = nvs_commit(s_storage);
-    if (error != ESP_OK && error != ESP_ERR_NVS_NOT_FOUND) ESP_LOGE(TAG, "the design is not kept: %s", esp_err_to_name(error));
+    if (error == ESP_OK || error == ESP_ERR_NVS_NOT_FOUND) return true;
+    ESP_LOGE(TAG, "the settings storage did not take the change: %s", esp_err_to_name(error));
+    return false;
 }
