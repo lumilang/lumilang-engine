@@ -654,23 +654,7 @@ static void box_corner_pixel(const rast_target_t *target, uint16_t *pixels, int3
 #ifndef BOX_TABLE_RADIUS
 #define BOX_TABLE_RADIUS 128
 #endif
-#define BOX_ROUND_RADIUS 16000   /* below it a cell's squares fit 32 bits */
-
-/* Columns [x, last] of a row at one corner of such a box. The quarter circle's centre is on column edge `centre_x`, `down` half pixels
- * from the row's middle. Near the edge (d^2 - r^2) / 2r is the distance past it, a straight edge's cover within 1/16. */
-/* @cost O(columns) per call; columns <= the clip's */
-static void box_round_cells(const rast_target_t *target, uint16_t *row, int32_t radius, int32_t centre_x, int32_t down,
-                            int32_t x, int32_t last, lv_opa_t opacity)
-{
-    const int32_t rest = down * down - 4 * radius * radius;
-    last = LV_MIN(last, target->clip.x2);
-    for (x = LV_MAX(x, target->clip.x1); x <= last; x++) {
-        const int32_t across = 2 * (x - centre_x) + 1;   /* half pixels too */
-        const int32_t past = LV_CLAMP(-4 * radius, across * across + rest, 4 * radius);   /* 1/8r px: half a pixel either way */
-        const int32_t cover = (4 * radius - past) * 255 / (8 * radius);
-        if (cover) box_corner_pixel(target, row, x, opacity < LV_OPA_MAX ? (lv_opa_t) LV_UDIV255(cover * opacity) : (lv_opa_t) cover);
-    }
-}
+#define BOX_ROUND_RADIUS 8000   /* up to it a cell's squares and shares fit 32 bits */
 
 /* A box of corner radius `radius` (0: square) filled in an RGB565 target as lv_draw_sw_fill() fills it, without a mask a row: the
  * corners' covers are LVGL's own circle (lv_draw_sw_mask_radius_init()), each written where it falls; the rest of such a row and the
@@ -687,14 +671,28 @@ static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int
     }
     lv_draw_sw_blend_fill_dsc_t fill = { .dest_stride = target->stride, .color = target->color, .opa = opacity };
     uint8_t *row = target->base;
+    const uint32_t share = table || !radius ? 0 : (255u << 16) / (uint32_t) (8 * radius) + 1;
+    int32_t edge = -1;   /* without a table: the first column of the row before that the circle reaches */
     for (int32_t y = clip->y1; y <= clip->y2; y += fill.dest_h, row += (size_t) fill.dest_h * target->stride) {
         int32_t up = radius - 1 - LV_MIN(y - box->y1, box->y2 - y), inset = 0;   /* the circle's row, counted from its middle */
         fill.dest_h = up >= 0 ? 1 : LV_MIN(box->y2 - radius, clip->y2) - y + 1;
         if (up >= 0 && !table) {
-            const int32_t outer = box_round_inset(radius, 2 * up) - 1;
-            inset = LV_MIN(box_round_inset(radius, 2 * up + 2) + 1, radius);   /* whole from here: half a pixel inside the circle */
-            box_round_cells(target, (uint16_t *) row, radius, box->x1 + radius, 2 * up + 1, box->x1 + outer, box->x1 + inset - 1, opacity);
-            box_round_cells(target, (uint16_t *) row, radius, box->x2 + 1 - radius, 2 * up + 1, box->x2 - inset + 1, box->x2 - outer, opacity);
+            /* Near its edge a circle is (d^2 - r^2) / 2r past a point, and a straight edge covers that much less than half of a pixel:
+             * `BOX_PAST` is it at the middle of `column`, 8r to the pixel. Within 1/14 of the exact cover. */
+            const int32_t half = 4 * radius, rest = (2 * up + 1) * (2 * up + 1) - half * radius;
+#define BOX_PAST(column) ((2 * (radius - (column)) - 1) * (2 * (radius - (column)) - 1) + rest)
+            if (edge < 0) edge = box_round_inset(radius, 2 * up);
+            while (edge < radius && BOX_PAST(edge) >= half) edge++;
+            while (edge > 0 && BOX_PAST(edge - 1) < half) edge--;
+            for (inset = edge; inset < radius; inset++) {
+                const int32_t past = BOX_PAST(inset);
+                if (past <= -half) break;
+                lv_opa_t cover = (lv_opa_t) ((uint32_t) (half - past) * share >> 16);
+                if (opacity < LV_OPA_MAX) cover = (lv_opa_t) LV_UDIV255(cover * opacity);
+                box_corner_pixel(target, (uint16_t *) row, box->x1 + inset, cover);
+                box_corner_pixel(target, (uint16_t *) row, box->x2 - inset, cover);
+            }
+#undef BOX_PAST
         } else if (up >= 0) {
             const uint16_t *first = &corner.circle->opa_start_on_y[up];
             inset = radius - corner.circle->x_start_on_y[up];

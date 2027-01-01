@@ -425,6 +425,7 @@ static void tlook_layer_guard(void)
     if (!LUMILANG_LOOK_SCALE || !s_layer_dirty || !(s_tree.fades & TREE_SCALES)) return;
     s_layer_dirty = false;
     lv_mem_monitor_t pool = { 0 };
+    while (lv_draw_sw_mask_reclaim()) { }   /* the layers may have the idle corner circles' room */
     lv_mem_monitor(&pool);
     if (!pool.total_size) return;   /* no LVGL pool to ask: the system heap's own failures are not ours */
     uint32_t largest, peak, need;

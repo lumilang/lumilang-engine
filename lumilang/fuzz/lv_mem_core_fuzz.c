@@ -42,12 +42,15 @@ lv_mem_pool_t lv_mem_add_pool(void *mem, size_t bytes)
 
 void lv_mem_remove_pool(lv_mem_pool_t pool) { (void) pool; }
 
+bool lv_draw_sw_mask_reclaim(void);   /* patch 0007 */
+
 static void *account(uint8_t *raw, size_t size)
 {
     if (!raw) return NULL;
     memcpy(raw, &size, sizeof size);
     s_used += charged(size);
     s_count++;
+    while (s_used > s_max_used && lv_draw_sw_mask_reclaim()) { }   /* the high water is what a draw needs: a short pool has the idle circles back */
     if (s_used > s_max_used) s_max_used = s_used;
     return raw + HDR;
 }

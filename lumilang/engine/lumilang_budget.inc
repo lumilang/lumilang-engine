@@ -81,12 +81,15 @@ int lumilang_max_nodes(void)
 /* What a load must find free in the pool: that, and the headroom the frame draws in. */
 #define LUMILANG_LOAD_POOL_BYTES (LUMILANG_SCREEN_POOL_BYTES + LUMILANG_POOL_RESERVE)
 
-/* The pool's free bytes; with `want` short, after the icon store gave back what it keeps there (UI-71). */
+bool lv_draw_sw_mask_reclaim(void);   /* patch 0007 */
+
+/* The pool's free bytes; with `want` short, after the corner circles no draw holds went, and the icon store gave back what it keeps there (UI-71). */
 /* @cost O(blocks) per call; blocks = the pool's, walked by lv_mem_monitor() */
 static size_t pool_free(size_t want)
 {
     lv_mem_monitor_t memory;
     lv_mem_monitor(&memory);
+    while (want > memory.free_size && lv_draw_sw_mask_reclaim()) lv_mem_monitor(&memory);
     if (want > memory.free_size && icons_reclaim(want - memory.free_size)) lv_mem_monitor(&memory);
     return memory.free_size;
 }
@@ -94,7 +97,7 @@ static size_t pool_free(size_t want)
 /* @cost O(blocks) per call; as pool_free */
 int lumilang_fit_nodes(void)
 {
-    return pool_free(0) >= LUMILANG_LOAD_POOL_BYTES ? lumilang_max_nodes() : 0;
+    return pool_free(LUMILANG_LOAD_POOL_BYTES) >= LUMILANG_LOAD_POOL_BYTES ? lumilang_max_nodes() : 0;
 }
 
 /* The document pool_room() last refused: the same one is not built again until the pool has the room, so a state
@@ -103,7 +106,7 @@ static uint64_t s_refused_fingerprint;
 /* @cost O(blocks) per load of the document last refused; as pool_free */
 static bool refused_again(uint64_t fingerprint)
 {
-    return fingerprint && fingerprint == s_refused_fingerprint && pool_free(0) < LUMILANG_LOAD_POOL_BYTES;
+    return fingerprint && fingerprint == s_refused_fingerprint && pool_free(LUMILANG_LOAD_POOL_BYTES) < LUMILANG_LOAD_POOL_BYTES;
 }
 
 /* The screen that was up is being built again after its replacement was refused (restore_screen()). */
