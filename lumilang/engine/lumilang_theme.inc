@@ -134,8 +134,19 @@ static const lv_font_t *font_role_table(int word)
     }
 }
 
+/* A role whose face this image leaves out; NULL for one it has. Named only where LUMILANG_FACE_REFUSE asks for a refusal. */
+static const char *face_left_out(int word)
+{
+    if (!LUMILANG_FACE_REFUSE) return NULL;
+    return word == LUMIVV_DISPLAY && !LUMILANG_FACE_DISPLAY_62 ? "font-display" : word == LUMIVV_NUMERAL && !LUMILANG_FACE_NUMERAL_44 ? "font-numeral"
+         : word == LUMIVV_TITLE && !LUMILANG_FACE_TITLE_22 ? "font-title" : word == LUMIVV_LABEL && !LUMILANG_FACE_LABEL_14 ? "font-label"
+         : word == LUMIVV_ICON && !LUMILANG_FACE_ICON_24 ? "font-icon" : word == LUMIVV_ICON_FILL && !LUMILANG_FACE_ICON_FILL_24 ? "font-icon-fill" : NULL;
+}
+
 static const lv_font_t *font_role_v(int voc)
 {
+    const char *missing = face_left_out(voc);
+    if (missing) s_part_left_out = missing;
     lumilang_fonts_ready();
     return lumilang_face_swap(font_role_table(voc));
 }

@@ -304,7 +304,7 @@ def chain_symbols():
 
 def check_table_fallback(path, want):
     """The panel draws a generated table itself, so the table must name the fallback its chain row states."""
-    table = strip_c_comments(path.read_text(errors="replace"))
+    table = strip_c_comments(path.read_text(errors="replace")).replace("LUMILANG_SYMBOLS", "&symbols_14")   # lumilang_symbols.h
     named = re.findall(r"\.fallback\s*=\s*&?([A-Za-z_][A-Za-z0-9_]*)\s*,", table)
     if named != [want]:
         raise Refused(f"{path.name}: lv_font_t.fallback is {named or 'missing'}, lumilang_fonts.c's chain says {want}: "
@@ -798,10 +798,11 @@ def main(argv):
     probe.__dict__.update(c.__dict__)
     probe.bad, probe.checked = [], 0
     probe.text("\uE0FF", {"body"}, "selftest", "selftest")
-    probe.tabular("lv_font_montserrat_14")
+    probe.faces = {**c.faces, "uneven": {**c.faces["hearth_body_17"], "cps": {0x30 + digit: 100 + digit for digit in range(10)}}}
+    probe.tabular("uneven")
     if len(probe.bad) != 2:
         print("glyphcheck: the self-test codepoint U+E0FF was reported as present "
-              "in hearth_body_17, or Montserrat 14's proportional digits as tabular, "
+              "in hearth_body_17, or digits of ten widths as tabular, "
               "and neither is so. This check is not checking anything and its pass "
               "means nothing.", file=sys.stderr)
         return 2

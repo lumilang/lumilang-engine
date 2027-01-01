@@ -130,6 +130,9 @@
 #ifndef LUMILANG_FACES
 #define LUMILANG_FACES !LUMILANG_MINIMAL        /* every face switch below that the build does not state; hearth_caption_12 is always kept */
 #endif
+#ifndef LUMILANG_FACE_REFUSE
+#define LUMILANG_FACE_REFUSE 0   /* 1: a document naming a role whose face is left out is refused as part:font-<role>; 0: caption draws it */
+#endif
 #ifndef LUMILANG_FACE_DISPLAY_62
 #define LUMILANG_FACE_DISPLAY_62 LUMILANG_FACES   /* hearth_display_62; 0: the display role draws hearth_caption_12, as every face left out */
 #endif
@@ -151,9 +154,12 @@
 #ifndef LUMILANG_FACE_ICON_FILL_24
 #define LUMILANG_FACE_ICON_FILL_24 LUMILANG_FACES /* icons_fill_24, the icon-fill role */
 #endif
+#ifndef LUMILANG_FACE_SYMBOLS_14
+#define LUMILANG_FACE_SYMBOLS_14 LUMILANG_FACES   /* symbols_14: LVGL's LV_SYMBOL_* without Montserrat's letters, where Montserrat 14 is left out */
+#endif
 #ifndef LUMILANG_FACE_MONTSERRAT_14
-/* LVGL's Montserrat 14 behind the text faces: display's and numeral's letters land on it (their subsets carry digits and
- * `: . , - % ° +`); the other text faces carry all of its text, so nothing else reaches it. 0: a letter there draws no glyph */
+/* LVGL's Montserrat 14 behind the text faces, for LV_SYMBOL_* alone: symbols_14 holds the same pictures at a third of the
+ * flash, so a build whose LVGL draws nothing with Montserrat states 0. */
 #define LUMILANG_FACE_MONTSERRAT_14 (LUMILANG_FACE_DISPLAY_62 || LUMILANG_FACE_NUMERAL_44)
 #endif
 #ifndef LUMILANG_THEME_DERIVE

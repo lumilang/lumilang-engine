@@ -12,6 +12,8 @@ if(DEFINED ENV{PANEL_EPAPER})
     set(lumilang_epaper "$ENV{PANEL_EPAPER}")
 elseif(DEFINED PANEL_EPAPER)
     set(lumilang_epaper "${PANEL_EPAPER}")
+elseif(LUMILANG_STANDALONE AND NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT CONFIG_LUMILANG_EPAPER)
+    set(lumilang_epaper 0)
 else()
     set(lumilang_epaper 1)
 endif()
@@ -34,6 +36,13 @@ if(LUMILANG_STANDALONE)
     set(lumilang_private_includes "${lumilang_dir}/../host/lvhook")
     if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         idf_build_get_property(python PYTHON)
+        if(CONFIG_LUMILANG_LETTERS)   # the faces with these letters alone, in place of the whole ones
+            set(lumilang_cut "${CMAKE_CURRENT_BINARY_DIR}/faces")
+            execute_process(COMMAND ${python} "${LUMILANG_ENGINE_DIR}/theme/fontcut.py" "${lumilang_cut}" "${CONFIG_LUMILANG_LETTERS}"
+                            COMMAND_ERROR_IS_FATAL ANY)
+            list(TRANSFORM lumilang_sources REPLACE ".*/theme/((hearth|icons|symbols)_[a-z_0-9]+\\.c)$" "${lumilang_cut}/\\1")
+            list(APPEND lumilang_private_includes "${LUMILANG_ENGINE_DIR}/theme")
+        endif()
         execute_process(COMMAND ${CMAKE_COMMAND} -E env "FETCHDEP_CACHE=${CMAKE_BINARY_DIR}/lumilang-deps"
                                 ${python} "${lumilang_dir}/../tools/fetchdep.py" "${LUMILANG_ENGINE_DIR}/deps/lwjson.json"
                         OUTPUT_VARIABLE lwjson_dir OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE lwjson_failed)
@@ -61,6 +70,7 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Werror=designated-init)
 
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FACE_MONTSERRAT_14=0)   # symbols_14 holds what a text would ask it for
 if(LUMILANG_STANDALONE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_LOG_NUMBERED=0)   # messages in words: no tool to look a number up
 endif()
@@ -78,6 +88,8 @@ endif()
 # conic ramp and the patterns. An esp32c3 builds 1; the announce's caps say which, and lumilangcheck refuses what is missing.
 if(DEFINED ENV{PANEL_FILL})
     set(lumilang_fill "$ENV{PANEL_FILL}")
+elseif(LUMILANG_STANDALONE)
+    set(lumilang_fill "${CONFIG_LUMILANG_FILL}")
 elseif(IDF_TARGET STREQUAL "esp32c3")
     set(lumilang_fill 1)
 else()
@@ -87,6 +99,10 @@ if(NOT lumilang_fill MATCHES "^[012]$")
     message(FATAL_ERROR "lumilang: PANEL_FILL=${lumilang_fill} is none of 0 1 2")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill} LUMILANG_LAZY=0)   # DEV-36: no panel loads a bundle yet
+
+if(NOT DEFINED ENV{LUMILANG_PARTS} AND CONFIG_LUMILANG_PARTS)
+    set(ENV{LUMILANG_PARTS} "${CONFIG_LUMILANG_PARTS}")
+endif()
 
 # @req UI-94. Whether an image builds `cache`: its copies live in external RAM alone (lumilang_port_cache_policy()), so an image whose
 # sdkconfig has none (CONFIG_SPIRAM unset: the esp32c3, the 4 MB classes) leaves the part out, as LUMILANG_MINIMAL does (UI-208).
@@ -108,6 +124,8 @@ if(DEFINED ENV{PANEL_SHADOW})
     set(lumilang_shadow "$ENV{PANEL_SHADOW}")
 elseif(DEFINED PANEL_SHADOW)
     set(lumilang_shadow "${PANEL_SHADOW}")
+elseif(LUMILANG_STANDALONE AND NOT CONFIG_LUMILANG_SHADOW)
+    set(lumilang_shadow 0)
 else()
     set(lumilang_shadow 1)
 endif()
@@ -121,6 +139,8 @@ if(DEFINED ENV{PANEL_OVERSCROLL})
     set(lumilang_overscroll "$ENV{PANEL_OVERSCROLL}")
 elseif(DEFINED PANEL_OVERSCROLL)
     set(lumilang_overscroll "${PANEL_OVERSCROLL}")
+elseif(LUMILANG_STANDALONE AND NOT CONFIG_LUMILANG_OVERSCROLL)
+    set(lumilang_overscroll 0)
 else()
     set(lumilang_overscroll 1)
 endif()
@@ -208,4 +228,15 @@ endif()
 if(lumilang_records AND NOT LUMILANG_STANDALONE)
     idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
     target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
+endif()
+
+# LVGL's default face is the engine's label face, so an image links no Montserrat. In anybody's project LVGL is theirs: only
+# where its sdkconfig asks for a face of one's own (LV_USE_CUSTOM_FONT_DEFAULT).
+if(NOT LUMILANG_STANDALONE OR CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)
+    set(lumilang_default hearth_label_14)
+    if(" $ENV{LUMILANG_PARTS} " MATCHES " LUMILANG_MINIMAL=1 ")
+        set(lumilang_default hearth_caption_12)   # the one face every engine keeps
+    endif()
+    idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+    target_compile_definitions(${lvgl_lib} PUBLIC "LV_FONT_DEFAULT=&${lumilang_default}" "LV_FONT_CUSTOM_DECLARE=LV_FONT_DECLARE(${lumilang_default})")
 endif()
