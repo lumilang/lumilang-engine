@@ -11,22 +11,34 @@ packages:
   common: !include ../common.yaml
 
 esp32:
-  variant: esp32s3
-  flash_size: 16MB
+  variant: esp32                       # the emulator has a network for this chip only
+  flash_size: 4MB
   framework:
     type: esp-idf
     advanced:
       loop_task_stack_size: 16384
 
 psram:
-  mode: octal
-  speed: 80MHz
+  mode: quad
 
 logger:
   hardware_uart: UART0
 
 ethernet:
   type: OPENETH
+
+api:
+  actions:
+    - action: tap                      # the emulator has no touch: a finger on x, y
+      variables: {x: int, y: int}
+      then:
+        - lambda: |-
+            touchscreen::TouchPoint finger;
+            finger.x = x;
+            finger.y = y;
+            id(screen).update({finger});
+        - delay: 150ms
+        - lambda: id(screen).release();
 
 debug:
   update_interval: 10s

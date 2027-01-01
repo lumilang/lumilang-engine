@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstdio>
 #include <functional>
 #include <map>
 #include <string>
@@ -30,7 +31,10 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   /// Gives the design a value: id(screen).set("temp", 21.5). A number, a bool or a text.
   template<typename V> void set(const std::string &name, const V &value) {
     if constexpr (std::is_arithmetic_v<V>) {
-      this->set_json_(name, std::isfinite((double) value) ? str_sprintf("%.6g", (double) value) : "null");
+      char number[24] = "null";
+      if (std::isfinite((double) value))
+        snprintf(number, sizeof number, "%.6g", (double) value);
+      this->set_json_(name, number);
     } else {
       this->set_json_(name, quote_(std::string(value)));
     }

@@ -96,7 +96,7 @@ bool LumiLang::draw_(const char *design) {
   }
   this->error_ = lumilang_err_name(error);
   if (report.err_line > 0)
-    this->error_ += str_sprintf(" at line %d, column %d", report.err_line, report.err_col);
+    this->error_ += " at line " + std::to_string(report.err_line) + ", column " + std::to_string(report.err_col);
   ESP_LOGE(TAG, "Design refused: %s", this->error_.c_str());  // the engine has logged the reason
   this->error_callback_.call(this->error_);
   return false;

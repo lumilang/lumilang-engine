@@ -16,7 +16,7 @@
         "children": [
           { "type": "col", "align": "center",
             "children": [
-              { "type": "label", "class": "number", "width": "30mm", "text": "{room:.1f}" },
+              { "type": "label", "class": "number", "width": "30mm", "text": "{fixed(room, 1)}" },
               { "type": "label", "class": "small", "text": "degrees" }
             ] }
         ] },

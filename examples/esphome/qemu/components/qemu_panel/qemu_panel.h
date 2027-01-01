@@ -40,7 +40,7 @@ class QemuPanel : public display::Display {
   }
 
  protected:
-  void draw_absolute_pixel_internal(int x, int y, Color color) override {}
+  void draw_pixel_at(int x, int y, Color color) override {}
   int get_width_internal() override { return this->width_; }
   int get_height_internal() override { return this->height_; }
   int width_, height_;

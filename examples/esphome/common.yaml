@@ -12,7 +12,7 @@ api:
 
 switch:
   - platform: template
-    id: light
+    id: lamp
     name: Light
     optimistic: true
 
@@ -24,7 +24,7 @@ lumilang:
     other: other.lumi.json
   values:
     room: room                        # a sensor: the design shows {room}
-    light: light                      # a switch: the design shows it, and its button switches it
+    light: lamp                       # a switch: the design shows it, and its button switches it
   on_event:
     - event: next                     # a button says "next"; what that does is decided here
       then:
