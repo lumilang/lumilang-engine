@@ -2,10 +2,8 @@
  * so a codepoint a subset lacks resolves instead of drawing LVGL's hollow
  * placeholder box; lumilang/glyphcheck.py reads CHAIN and holds the tables to it.
  * A mono or 2x panel draws RAM copies, made once at its first text.
- * Text falls back to montserrat_14 only: a shipped image links it anyway (LV_FONT_DEFAULT),
- * while naming Montserrat 20/28 would pull ~59 KB into the image (UI-11's note).
- * display and numeral carry digits and `: . , - % ° +` only; letters there land
- * on montserrat_14, so only they keep it (LUMILANG_FACE_MONTSERRAT_14). Icons fall back to body text, which a word in `icon` wants.
+ * Text falls back to LVGL's symbols (lumilang_symbols.h). display and numeral carry digits and `: . , - % ° +`
+ * only; letters there come from title. Icons fall back to body text, which a word in `icon` wants.
  * A role whose face the build leaves out (lumilang_parts.h) draws hearth_caption_12 and falls back as caption does.
  * @req UI-11
  * @req UI-14
@@ -14,6 +12,7 @@
 #include "lumilang_parts.h"   /* first: lumilang_fonts.h names the roles by LUMILANG_FACES */
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
+#include "lumilang_symbols.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -32,32 +31,29 @@
 #define LUMILANG_KEPT_hearth_caption_12 1
 #define LUMILANG_KEPT_icons_regular_24 LUMILANG_FACE_ICON_24
 #define LUMILANG_KEPT_icons_fill_24 LUMILANG_FACE_ICON_FILL_24
-#if LUMILANG_FACE_MONTSERRAT_14
-#define LUMILANG_BEHIND_lv_font_montserrat_14 &lv_font_montserrat_14
-#else
-#define LUMILANG_BEHIND_lv_font_montserrat_14 NULL
-#endif
+#define LUMILANG_BEHIND_symbols_14 LUMILANG_SYMBOLS
 #define LUMILANG_BEHIND_lumilang_body_17 &lumilang_body_17
+#define LUMILANG_BEHIND_lumilang_title_22 &lumilang_title_22
 #define LUMILANG_FALLBACK(role, base, behind) \
-    { &role, LUMILANG_KEPT_##base ? LUMILANG_BEHIND_##behind : LUMILANG_BEHIND_lv_font_montserrat_14 },
+    { &role, LUMILANG_KEPT_##base ? LUMILANG_BEHIND_##behind : LUMILANG_SYMBOLS },
 
 static const struct {
     const lv_font_t *base;
     const lv_font_t *behind;
 } CHAIN[] = {
-    LUMILANG_FALLBACK(lumilang_display_62,   hearth_display_62,  lv_font_montserrat_14)
-    LUMILANG_FALLBACK(lumilang_numeral_44,   hearth_numeral_44,  lv_font_montserrat_14)
-    LUMILANG_FALLBACK(lumilang_title_22,     hearth_title_22,    lv_font_montserrat_14)
-    LUMILANG_FALLBACK(lumilang_body_17,      hearth_body_17,     lv_font_montserrat_14)
-    LUMILANG_FALLBACK(lumilang_label_14,     hearth_label_14,    lv_font_montserrat_14)
-    LUMILANG_FALLBACK(lumilang_caption_12,   hearth_caption_12,  lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_display_62,   hearth_display_62,  lumilang_title_22)
+    LUMILANG_FALLBACK(lumilang_numeral_44,   hearth_numeral_44,  lumilang_title_22)
+    LUMILANG_FALLBACK(lumilang_title_22,     hearth_title_22,  symbols_14)
+    LUMILANG_FALLBACK(lumilang_body_17,      hearth_body_17,  symbols_14)
+    LUMILANG_FALLBACK(lumilang_label_14,     hearth_label_14,  symbols_14)
+    LUMILANG_FALLBACK(lumilang_caption_12,   hearth_caption_12,  symbols_14)
     LUMILANG_FALLBACK(lumilang_icon_24,      icons_regular_24,   lumilang_body_17)
     LUMILANG_FALLBACK(lumilang_icon_fill_24, icons_fill_24,      lumilang_body_17)
 };
 
 #define FACE_COUNT (sizeof CHAIN / sizeof CHAIN[0])
 
-/* A mono or 2x panel's faces, CHAIN's order, then the cut montserrat_14: made at its first text and kept, so a record's
+/* A mono or 2x panel's faces, CHAIN's order, then the cut symbols: made at its first text and kept, so a record's
  * face never dangles. NULL: the tables themselves are drawn. */
 static lv_font_t *s_copies;
 
@@ -118,14 +114,14 @@ static void fonts_2x(void)
         w->underline_thickness = (int8_t) (2 * one->underline_thickness);
         w->kerning = one->kerning;
         /* Not exactly 2x: a fallback glyph is the error path lumilang/glyphcheck.py reports. */
-        w->fallback = CHAIN[i].behind == &lv_font_montserrat_14 ? &lv_font_montserrat_28 : lumilang_face_swap(CHAIN[i].behind);
+        w->fallback = CHAIN[i].behind == LUMILANG_SYMBOLS ? &lv_font_montserrat_28 : lumilang_face_swap(CHAIN[i].behind);
     }
 }
 #endif
 
 /* @req UI-96. A 1-bit panel's faces. Option D, the default, is 1 bpp bitmap faces (tools/monofonts.py):
  * Terminus-DF text, Spleen digits. Option T cuts each Hearth glyph's coverage to ink or paper at
- * LUMILANG_MONO_INK of 255. Icons and the Montserrat fallback are always cut. */
+ * LUMILANG_MONO_INK of 255. Icons and the symbols are always cut. */
 #define LUMILANG_MONO_INK 96
 
 /* Role order: display, numeral, title, body, label, caption; NULL is T's cut. A face left out has caption's 1-bit face. */
@@ -173,14 +169,10 @@ static void cut(lv_font_t *f)
 static lv_font_t s_cut28;
 #endif
 
-/* A chain's Montserrat, cut; a fallback that is one of the copies is cut where it is filled. */
+/* A chain's symbols, cut; a fallback that is one of the copies is cut where it is filled. */
 static const lv_font_t *fallback_cut(const lv_font_t *f)
 {
-#if LUMILANG_FACE_MONTSERRAT_14
-    lv_font_t *c = f == &lv_font_montserrat_14 ? &s_copies[FACE_COUNT] : NULL;
-#else   /* no face falls back to it, so the image need not link it */
-    lv_font_t *c = NULL;
-#endif
+    lv_font_t *c = f && f == LUMILANG_SYMBOLS ? &s_copies[FACE_COUNT] : NULL;
 #if LUMILANG_DENSITY
     if (f == &lv_font_montserrat_28) c = &s_cut28;
 #endif

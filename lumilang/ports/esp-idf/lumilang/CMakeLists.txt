@@ -41,6 +41,7 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Werror=designated-init)
 
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FACE_MONTSERRAT_14=0)   # symbols_14 holds what a text would ask it for
 
 # An esp32s3 fuses a float a*b+c into one rounding (madd.s), a host and an esp32c3 round twice: unfused, an
 # expression and a polygon edge come out the same on the glass as in a host render. @req UI-42
@@ -185,3 +186,11 @@ if(lumilang_records)
     idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
     target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
 endif()
+
+# LVGL's default face is the engine's label face, so an image links no Montserrat.
+set(lumilang_default hearth_label_14)
+if(" $ENV{LUMILANG_PARTS} " MATCHES " LUMILANG_MINIMAL=1 ")
+    set(lumilang_default hearth_caption_12)   # the one face every engine keeps
+endif()
+idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+target_compile_definitions(${lvgl_lib} PUBLIC "LV_FONT_DEFAULT=&${lumilang_default}" "LV_FONT_CUSTOM_DECLARE=LV_FONT_DECLARE(${lumilang_default})")
