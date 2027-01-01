@@ -26,8 +26,8 @@ static struct {
 static tree_t *s_enter;                  /* the group layer's tree being walked, while focus is inside it */
 static int8_t s_group = -1;              /* the layer that is one stop (lumilang_focus_group()), or -1 */
 static int8_t s_top = -1;                /* the layer whose sheet confines focus, or -1 */
-static struct { focus_stop_t on; int32_t entry, step; bool dragged, turned; } s_edit;   /* the control being edited; dragged: its value is the drag part's (lumilang_turn.inc); turned: a knob entered it, no press */
-static struct { bool on, first, marked; } s_knob;   /* the board has one; a turn is for the stop focus was handed to, not for the focus; that stop wears the edit ring */
+static struct { focus_stop_t on; int32_t entry, step; bool dragged, turned, moved; } s_edit;   /* the control being edited; dragged: its value is the drag part's (lumilang_turn.inc); turned: a knob entered it, no press; moved: a step is not told yet, without a knob always set */
+static struct { bool first, marked; } s_knob;   /* a turn is for the stop focus was handed to, not for the focus; that stop wears the edit ring */
 static uint32_t s_prev_key;               /* the id key (focus_key) of the node focused before this move */
 /* The places focus went up into, each with the id key of the stop it came from; a place past the bound drops the lowest. */
 static struct { uint8_t count; struct { int32_t place; uint32_t key; } at[LUMILANG_MAX_LAYERS]; } s_openers;
@@ -302,10 +302,13 @@ static void focus_on(focus_stop_t o)
     focus_move(o);
 }
 
-/* The entered tree's records from `from` on are going: an edit of one's value goes with it, nothing committed. */
+static void edit_gone(void);
+
+/* The entered tree's records from `from` on are going: an edit of one's value goes with it. */
+/* @cost O(readings + len) per cut; as edit_gone */
 static void focus_edit_cut(uint16_t from)
 {
-    if (s_edit.on.tree == s_tree_now && s_edit.on.record >= from) s_edit.on = tree_focus_none();
+    if (s_edit.on.tree == s_tree_now && s_edit.on.record >= from) edit_gone();
 }
 
 /* The focused record's tree is going (its sheet closed or drawn again); focus returns once that is over. */
@@ -437,11 +440,12 @@ static void edit_enter(focus_stop_t stop, bool turned)
 {
     int32_t min, max;
     const tree_node_t *record = &stop.tree->n[stop.record];
-    bool dragged = LUMILANG_KNOB && (record_get_press_kind(record) & TIN_DRAG);
+    bool dragged = knob_on() && (record_get_press_kind(record) & TIN_DRAG);
     if (dragged && !turn_open(record->node, record->scope)) return;
     s_edit.on = stop;
     s_edit.dragged = dragged;
     s_edit.turned = turned;
+    s_edit.moved = !knob_on();
     s_edit.entry = tree_focus_value(stop, &min, &max);
     s_edit.step = LV_MAX(1, (max - min) / 20);
     if (!turned) tree_focus_edited(stop, true);   /* knob_mark() did, for a turn */
@@ -457,7 +461,9 @@ static void edit_commit(void)
         return;
     }
     focus_stop_t on = s_edit.on;
-    if (!stop_ok(on) || (now = tree_focus_value(on, &min, &max)) == s_edit.entry) return;
+    bool moved = s_edit.moved;
+    s_edit.moved = false;   /* what the host changes from here on is no person's */
+    if (!stop_ok(on) || !moved || (now = tree_focus_value(on, &min, &max)) == s_edit.entry) return;
     s_edit.entry = now;
     tree_focus_commit(on);
 }
@@ -472,23 +478,36 @@ static void edit_end(bool commit)
     if (!edit_turned()) tree_focus_edited(on, false);
     if (commit) edit_commit();
     else if (edit_dragged()) turn_release(false);
-    else tree_focus_value_set(on, s_edit.entry);
+    else if (s_edit.moved) tree_focus_value_set(on, s_edit.entry);
     s_edit.on = tree_focus_none();
 }
 
-/* A finger, a new document or the focus takes over: what was turned is sent, and the edit is over. */
+/* A finger takes over from a knob, or the focus left its control: what was turned is sent, and the edit is over. */
 /* @cost O(looks x entries x tracks x node_sets) per call; as edit_end */
-static void focus_turn_end(bool shown)
+static void focus_turn_end(void)
 {
-    if (!LUMILANG_KNOB) return;   /* the part is left out */
-    if (shown && stop_ok(s_edit.on)) edit_end(true);
+    if (!knob_on()) return;
+    if (stop_ok(s_edit.on)) edit_end(true);
     else turn_release(true);   /* its record went: the value is still the person's */
+}
+
+/* The edited record is going: with a knob a value turned and not sent yet is reported, its `set` and `bind` not written; a drag
+ * part's stays held until its release. */
+/* @cost O(readings + len) per loss; as tree_focus_commit, which writes nothing here */
+static void edit_gone(void)
+{
+    if (knob_on() && !s_edit.dragged) {
+        s_tree_going = true;
+        edit_commit();
+        s_tree_going = false;
+    }
+    s_edit.on = tree_focus_none();
 }
 
 /* @cost O(looks x entries x tracks x node_sets) per cancel; as edit_end */
 void lumilang_focus_cancel_edit(void)
 {
-    if (stop_ok(s_edit.on)) edit_end(false);
+    if (stop_ok(s_edit.on)) edit_end(edit_turned());
 }
 
 /* How far a key moves, in stops or in an edited value's steps: next, up and right one ahead, previous, down and left one
@@ -508,6 +527,7 @@ static void edit_by(int steps)
         return;
     }
     int32_t min, max, v = tree_focus_value(s_edit.on, &min, &max);
+    if (!s_edit.moved) s_edit.entry = v, s_edit.moved = true;   /* from the value now: the host may have moved it since */
     int32_t to = v + steps * s_edit.step;
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
@@ -516,10 +536,25 @@ static void edit_by(int steps)
 
 /* ------------------------------------------------------------------ keys */
 
+static void scope_update(focus_stop_t f);
+
+/* Before a press or a turn acts on a board with a knob: a release still sweeping lands, as under a new finger, and an edit
+ * whose control lost the focus, or its place on the glass, is over. */
+/* @cost O(layers x (trees + nodes) + looks x entries x tracks x node_sets + parts x locals + fp x names + groups x shapes x ptx x instr) per call; as scope_update, edit_end and drag_settle */
+static void knob_before(void)
+{
+    if (!knob_on()) return;
+    if (!s_drag.owner) drag_settle();
+    focus_stop_t f = focused();
+    scope_update(f);
+    if (!stop_is(s_edit.on, f) || !is_stop(f)) focus_turn_end();
+}
+
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
 /* @cost O(looks x entries x tracks x node_sets + trees x (layers + keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames)) per back; as edit_end, focus_move and tree_layers_back */
 static bool focus_back_rungs(void)
 {
+    knob_before();
     focus_stop_t f = focused();
     if (lumilang_keyboard_back()) return true;   /* @req UI-106 */
     if (stop_ok(s_edit.on)) {
@@ -628,6 +663,7 @@ static void knob_mark(void)
 /* @cost O(want x stops x (trees x nodes + depth x siblings)) per key; as key_target */
 static void focus_key_role(lumilang_key_role_t role)
 {
+    knob_before();
     focus_stop_t f = focused();
     bool typing = lumilang_keyboard_open();   /* the keyboard is up: the keys type @req UI-106 */
     if (!typing && !stop_ok(f)) return;
@@ -677,19 +713,20 @@ static lv_timer_t *s_turn_rest;
 static void turn_rest_cb(lv_timer_t *timer)
 {
     lv_timer_pause(timer);
-    edit_commit();
+    if (edit_turned()) focus_turn_end();   /* no press holds it open: the next click starts from the value then */
+    else edit_commit();
 }
 
-void lumilang_focus_knob(void) { s_knob.on = LUMILANG_KNOB; }
+void lumilang_focus_knob(void) { s_knob_on = LUMILANG_KNOB; }
 
 /* A turn changes the control focus was handed to, or one a press entered; else it moves the focus, or walks the
  * keyboard's keys. */
 /* @cost O(clicks x want x stops x (trees x nodes + depth x siblings)) per turn; as focus_key_role; clicks: what one read of the knob found */
 static void focus_turn(int clicks)
 {
+    knob_before();
     focus_stop_t f = focused();
     if (LUMILANG_KNOB && !lumilang_keyboard_open() && stop_ok(f)) {
-        scope_update(f);
         if (!stop_ok(s_edit.on) && knob_dials(f)) {
             edit_enter(f, true);
             if (!stop_ok(s_edit.on)) return;   /* a finger is on a drag */
@@ -717,14 +754,14 @@ void lumilang_focus_turn(int clicks)
 static void focus_want(uint64_t fp, bool record);
 
 /* Focus may return to its id only in a rebuild of the same document, or of the same sheet. */
-/* @cost O(bytes + parts x locals + fp x names + groups x shapes x ptx x instr) per render; as focus_want and focus_turn_end */
+/* @cost O(bytes + parts x locals + fp x names + groups x shapes x ptx x instr) per render; as focus_want, turn_release and edit_gone */
 static void focus_begin(uint64_t fp, bool record)
 {
     s_fb.placing = s_keys;
     s_fb.want[0] = '\0';
     if (record) {
-        focus_turn_end(false);
-        s_edit.on = tree_focus_none();
+        if (knob_on()) turn_release(true);
+        edit_gone();
     }
     focus_want(fp, record);
 }
@@ -766,7 +803,7 @@ static void focus_end(const luminode_doc_t *doc, bool record)
     if (record) tree_focus_page(built);
     focus_stop_t to = focus_end_target(built, place);
     bool group = s_layers.loading && s_layers.loading == s_group + 1;
-    if (LUMILANG_KNOB && !s_fb.want[0] && !group) s_knob.first = s_knob.on && is_stop(to) && tree_focus_editable(to);
+    if (knob_on() && !s_fb.want[0] && !group) s_knob.first = is_stop(to) && tree_focus_editable(to);
     if (stop_ok(to) && (s_fb.want[0] || !group)) focus_on(to);   /* the bar drawn again takes focus only to give it back */
     else if (stop_ok(focused())) focus_move(focused());
     knob_mark();

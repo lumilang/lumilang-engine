@@ -196,7 +196,7 @@
 #define LUMILANG_FOCUS !LUMILANG_MINIMAL        /* keys and an encoder: focus stops, the ring, edit mode (lumilang_focus_start) */
 #endif
 #ifndef LUMILANG_KNOB
-#define LUMILANG_KNOB LUMILANG_FOCUS            /* a knob's turns, and a drag or a `bind` stepped by a key (lumilang_turn.inc) */
+#define LUMILANG_KNOB LUMILANG_FOCUS            /* a knob's turns, and a drag or a `bind` stepped (lumilang_turn.inc) */
 #endif
 #if (LUMILANG_SLIDER || LUMILANG_BAR || LUMILANG_ARC || LUMILANG_TOGGLE) && !LUMILANG_CONTROLS
 #error "LUMILANG_SLIDER, LUMILANG_BAR, LUMILANG_ARC and LUMILANG_TOGGLE need LUMILANG_CONTROLS 1: each is a value control"

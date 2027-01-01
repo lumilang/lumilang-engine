@@ -1948,7 +1948,7 @@ static __attribute__((noinline)) void pointer_sample(const lumilang_sample_t *sa
     }
     if (s_pointer.lost) return;
     if (!was_down) {
-        focus_turn_end(true);   /* a finger takes over from a key or a knob */
+        focus_turn_end();   /* a finger takes over from a knob */
         s_pointer.at = point;
         s_pointer.tree = pointer_target(point);
         pointer_send(LV_EVENT_PRESSED);

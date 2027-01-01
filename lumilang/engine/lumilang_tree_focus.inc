@@ -101,7 +101,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 {
     if ((r->flags & (TF_TAP | TF_HOLD)) && r->kind != TK_TOGGLE) return true;
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
-    if (LUMILANG_KNOB && (record_get_press_kind(r) & TIN_DRAG)) return turn_part(node) >= 0;
+    if (knob_on() && (record_get_press_kind(r) & TIN_DRAG)) return turn_part(node) >= 0;
     if (r->kind != TK_SLIDER && r->kind != TK_ARC && r->kind != TK_TOGGLE) return false;   /* an arc: one bound with no value */
     scope_read_in(c, r->scope);
     c->cls_valid = false;
@@ -403,7 +403,7 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 static bool tree_focus_editable(focus_stop_t stop)
 {
     const tree_node_t *record = &stop.tree->n[stop.record];
-    return record->kind == TK_SLIDER || record->kind == TK_ARC || (LUMILANG_KNOB && (record_get_press_kind(record) & TIN_DRAG));
+    return record->kind == TK_SLIDER || record->kind == TK_ARC || (knob_on() && (record_get_press_kind(record) & TIN_DRAG));
 }
 
 /* @lv-obj-del NV1 native_event,native_kind_of,native_holds_value,native_value: lv_obj_event_base lv_obj_get_class -> tree_focus_value */
@@ -451,7 +451,7 @@ static void tree_focus_commit(focus_stop_t stop)
     uint32_t node = r->node;
     uint16_t scope = r->scope;
     const tree_reading_t *reading = tree_reading_of(stop.record);
-    if (reading) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
+    if (reading && !s_tree_going) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
     r = tree_record_still(stop.record, node, scope);   /* the write's patch may have moved the records, or taken this one */
     if (r) tree_fire(&c, r, LUMIK_CHANGE);
     tree_leave(was);

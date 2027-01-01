@@ -133,6 +133,8 @@ static bool tree_set(const ctx_t *context, lumiv_t set, const char *name)
     return name && set_reported(set.h, set.s, name);
 }
 
+static bool s_tree_going;   /* the record that fires is being cut: it reports and writes nothing, as a patch would move the records under the cut */
+
 /* A tap, a hold, a run's step or a field's enter (LUMIK_TAP, LUMIK_HOLD, LUMIK_REPEAT, LUMIK_SUBMIT) on record `r`, as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
  * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
@@ -153,7 +155,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     repeat_scope_t frame = tree_frame_enter(context, at);
     scope_read_in(context, record->scope);
     lumiv_t node = lumiv_at_scope(context->doc, record->node, record->scope);
-    lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
+    lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = LUMILANG_KNOB && s_tree_going ? lumiv_none() : action_set(action);
     const char *name = verb == LUMIK_SUBMIT ? NULL : action_verb(context, action);   /* controls: enter reported the field's verb */
     /* the `set` may take this record: what a report needs of it is read ahead */
     uint32_t read_node = record->node;

@@ -6,6 +6,8 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+static bool s_knob_on;     /* the board has a knob (lumilang_focus_knob()); without one its keys move what they always did */
+static bool knob_on(void) { return LUMILANG_KNOB && s_knob_on; }
 static bool s_turn_held;   /* a step was written and its release not yet */
 
 /* The one part of a drag node, or the control's `bind`, that steps can move, as its place in PARTS; -1 for two parts, a
@@ -13,7 +15,7 @@ static bool s_turn_held;   /* a step was written and its release not yet */
 /* @cost O(parts) per node; parts <= 5, the rows of PARTS */
 static int turn_part(lumiv_t node)
 {
-    if (!LUMILANG_DRAG || !LUMILANG_KNOB) return -1;   /* the part is left out */
+    if (!LUMILANG_DRAG) return -1;   /* the part is left out */
     lumiv_t cfg = lumiv_get(node, LUMIK_DRAG), release = lumiv_get(cfg, LUMIK_RELEASE);
     int ends = lumiv_is_str(release) ? lumiv_vocab(release) : LUMIVV_KEEP, found = -1;
     if (ends != LUMIVV_KEEP && ends != LUMIVV_FLING) return -1;
@@ -32,7 +34,8 @@ static float turn_step(const drag_axis_t *axis)
     return span >= 2.0f ? LV_MAX(1.0f, lumilang_round_float_whole(step)) : step;
 }
 
-/* The node's part made the one steps move; false when it has none or a finger is on a drag. */
+/* The node's part made the one steps move; false when it has none or a finger is on a drag. What was open before is over by
+ * then (knob_before()). */
 /* @cost O(bytes) per edit; as drag_axis_read and set_key */
 static bool turn_open(uint16_t node, uint16_t scope)
 {
