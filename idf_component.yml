@@ -1,0 +1,22 @@
+description: LumiLang draws a screen from one small JSON file, on top of LVGL
+url: https://lumilang.ai
+repository: https://github.com/lumilang/lumilang-engine.git
+license: AGPL-3.0-only
+dependencies:
+  idf: ">=6.1"
+  lvgl/lvgl: "~9.6.1"
+# What a build reads; the rest of the repository stays out of your project.
+files:
+  exclude: ["**/*"]
+  include:
+    - CMakeLists.txt
+    - idf_component.yml
+    - README.md
+    - LICENSE
+    - NOTICE
+    - licenses/**/*
+    - lumilang/engine/**/*
+    - lumilang/include/**/*
+    - lumilang/ports/esp-idf/**/*
+    - host/lvhook/color_fill_rgb565.h
+    - tools/fetchdep.py
