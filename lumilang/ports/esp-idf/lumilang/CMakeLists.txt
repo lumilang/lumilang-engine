@@ -223,6 +223,13 @@ if(lumilang_records AND NOT LUMILANG_STANDALONE)
     target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
 endif()
 
+# LVGL's pool in PSRAM, its size kept (lumilang_lv_pool.h): LVGL as its maker ships it has no switch for it.
+if(LUMILANG_STANDALONE AND CONFIG_LUMILANG_LV_POOL_PSRAM)
+    idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
+    target_include_directories(${lvgl_lib} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/..")
+    target_compile_definitions(${lvgl_lib} PRIVATE "LV_MEM_POOL_INCLUDE=\"lumilang_lv_pool.h\"")
+endif()
+
 # LVGL's default face is the engine's label face where a project's sdkconfig asks for a face of one's own
 # (LV_USE_CUSTOM_FONT_DEFAULT), so its program links no Montserrat.
 if(LUMILANG_STANDALONE AND CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)

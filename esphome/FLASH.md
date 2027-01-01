@@ -16,7 +16,7 @@ LumiLang and one design.
 | The same program without LumiLang and LVGL | 791 KB | |
 
 An example with the two designs of [examples/esphome](../examples/esphome): 1,353 KB with everything, and 1,187 KB when it
-keeps only what they use (`parts: {include: [dials]}` and `icons: none`). Both draw the same two screens. RAM hardly changes.
+keeps only what they use (`parts: {include: [dials]}` and `icons: none`). Both draw the same two screens. What you leave out hardly changes the RAM.
 
 ## What you can leave out
 
@@ -92,6 +92,32 @@ and the log say why. The rest of each message is the line to change and a link, 
 A text size you left out is not refused: the next smaller size draws the text. Without 62, a number of that size is drawn
 at 44; without both number sizes, at 22. One icon set stands in for the other. With `icons: none`, a design with an icon is
 refused.
+
+## RAM: LVGL's pool
+
+What is on the screen lives in one pool of memory, which LVGL takes at the start. Whether your YAML has `psram:` decides
+where it is, with nothing to write:
+
+| The program | The pool | Static RAM, ESP32 | Static RAM, ESP32-S3 |
+|---|---|---|---|
+| with `psram:` | 64 KB in PSRAM; 20 KB of internal RAM if the PSRAM does not start | 40 KB | 127 KB |
+| without `psram:` | 20 KB of internal RAM | 61 KB | 138 KB |
+
+- The static RAM figures are what ESPHome prints at the end of a build, in units of 1,000 bytes, for two small programs on
+  each chip. With LVGL's own default of 64 KB in internal RAM they were 66 KB higher with `psram:` and 45 KB higher without.
+- The example designs draw completely in 20 KB on a 480x480 screen (tried in Espressif's emulator, not on a board).
+- A pool too small for a design does not stop the device. The design is refused, `id(screen).error()` says
+  `ESP_ERR_NO_MEM`, `on_error` runs and the log names what was needed and what was free. The screen keeps what it showed
+  before: at the start that is nothing.
+- For another size, set it yourself; it stays as you write it:
+
+```yaml
+esp32:
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_LV_MEM_SIZE: "32768"   # bytes
+```
 
 ## A 3D scene
 

@@ -225,11 +225,15 @@ void LumiLang::loop() {
 }
 
 void LumiLang::dump_config() {
+  lv_mem_monitor_t pool;
+  lv_mem_monitor(&pool);
   ESP_LOGCONFIG(TAG,
                 "LumiLang:\n"
                 "  Screen: %dx%d, %.1f inches\n"
-                "  Values: %u",
-                this->display_->get_width(), this->display_->get_height(), this->diagonal_, (unsigned) this->values_.size());
+                "  Values: %u\n"
+                "  LVGL pool: %u bytes, %u free",
+                this->display_->get_width(), this->display_->get_height(), this->diagonal_, (unsigned) this->values_.size(),
+                (unsigned) pool.total_size, (unsigned) pool.free_size);
 }
 
 }  // namespace esphome::lumilang

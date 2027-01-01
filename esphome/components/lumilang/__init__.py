@@ -224,8 +224,19 @@ def add_engine():
     add_idf_component(name="lumilang", path=str(folder))
 
 
+def lvgl_pool():
+    """LVGL's pool: 64 KB in PSRAM where the YAML has `psram:`, else 20 KB of internal RAM; a size set in sdkconfig_options stays."""
+    psram = "psram" in CORE.config
+    if psram:
+        add_idf_sdkconfig_option("CONFIG_LUMILANG_LV_POOL_PSRAM", True)
+    own = CORE.config["esp32"]["framework"].get("sdkconfig_options", {})
+    if not {"CONFIG_LV_MEM_SIZE", "CONFIG_LV_MEM_SIZE_KILOBYTES"} & own.keys():
+        add_idf_sdkconfig_option("CONFIG_LV_MEM_SIZE", 65536 if psram else 20480)
+
+
 async def to_code(config):
     add_engine()
+    lvgl_pool()
     add_idf_sdkconfig_option("CONFIG_LUMILANG_EPAPER", False)
     add_idf_sdkconfig_option("CONFIG_LV_USE_CUSTOM_FONT_DEFAULT", True)
     for option in LVGL_OFF:

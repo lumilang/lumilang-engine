@@ -15,6 +15,13 @@ menu "LumiLang"
     config LUMILANG_OVERSCROLL
         bool "Lists that swing at their end"
         default y
+    config LUMILANG_LV_POOL_PSRAM
+        bool "LVGL's pool in PSRAM"
+        default n
+        depends on SPIRAM && LV_USE_BUILTIN_MALLOC
+        help
+            LVGL's own pool (LV_MEM_SIZE bytes) is taken from PSRAM, or 20 KB of internal RAM when the PSRAM does not
+            start. Off, it is a static array in internal RAM.
     config LUMILANG_PARTS
         string "Parts to leave out"
         default ""
