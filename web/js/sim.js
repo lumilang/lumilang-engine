@@ -30,6 +30,8 @@ if (!/^\d+x\d+$/.test(options["--size"]) || !["rect", "round"].includes(options[
 for (const file of [design, options["--state"]]) if (file && !existsSync(file)) quit(`${file}: no such file`, 2);
 
 const [width, height] = options["--size"].split("x").map(Number);
+/* The clock comes to a design that declares it, as on a panel. */
+const clocked = (text) => { try { return Object.keys(JSON.parse(text).globals ?? {}).some((name) => name.startsWith("g.time.")); } catch { return false; } };
 const values = () => options["--state"] ? readFileSync(options["--state"], "utf8") : "{}";
 
 /** PNG's CRC; Node before 22 has no crc32 of its own. */
@@ -66,7 +68,7 @@ async function shot(path) {
     const engine = createEngine({ density: 1, wasm: new URL("./render-1x.wasm", import.meta.url) });
     const screen = engine.open({ paint: (image) => { picture ??= { ...image, data: image.data.slice() }; } });
     try {
-        await screen.show({ document: readFileSync(design, "utf8"), state: values(), size: options["--size"], shape: options["--shape"], dpi: Number(options["--dpi"]) });
+        await screen.show({ document: readFileSync(design, "utf8"), state: values(), clock: clocked(readFileSync(design, "utf8")), size: options["--size"], shape: options["--shape"], dpi: Number(options["--dpi"]) });
     } catch (error) {
         quit(`${design}: ${error.message}`, 1);
     }
@@ -91,7 +93,7 @@ for (;;) {
     if (text !== shown) {
       shown = text;
       const now = JSON.parse(text), screen = document.createElement("lumilang-screen");
-      for (const [name, value] of Object.entries({ width: ${width}, height: ${height}, dpi: ${Number(options["--dpi"])}, shape: "${options["--shape"]}", state: now.state })) screen.setAttribute(name, value);
+      for (const [name, value] of Object.entries({ width: ${width}, height: ${height}, dpi: ${Number(options["--dpi"])}, shape: "${options["--shape"]}", state: now.state, ...(now.clock && { clock: "" }) })) screen.setAttribute(name, value);
       screen.document = now.design;
       byId("error").textContent = "";
       screen.addEventListener("lumilang-action", (event) => { byId("log").prepend(JSON.stringify(event.detail) + "\\n"); });
@@ -109,7 +111,7 @@ function serve(port) {
         const name = new URL(request.url, "http://localhost").pathname.slice(1), local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? "");
         const type = /^[\w-]+\.(js|wasm)$/.test(name) ? TYPES[name.slice(name.lastIndexOf("."))] : null, file = type && new URL(name, import.meta.url);
         const answer = !local ? null : !name ? ["text/html; charset=utf-8", PAGE]
-            : name === "now" ? ["application/json", JSON.stringify({ design: readFileSync(design, "utf8"), state: values() })]
+            : name === "now" ? ["application/json", JSON.stringify({ design: readFileSync(design, "utf8"), state: values(), clock: clocked(readFileSync(design, "utf8")) })]
             : file && existsSync(file) ? [type, readFileSync(file)] : null;
         response.writeHead(answer ? 200 : 404, { "Content-Type": answer?.[0] ?? "text/plain", "Cache-Control": "no-store" });
         response.end(answer?.[1] ?? "not here");
