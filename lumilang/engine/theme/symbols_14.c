@@ -1,11 +1,12 @@
 /* LVGL's lv_font_montserrat_14.c, its symbols (LV_SYMBOL_*) alone: Font Awesome Free 5, OFL-1.1. What a text falls back to. */
 
 #include "lvgl.h"
+#include "lumilang_symbols.h"
 
 
 
 #ifndef SYMBOLS_14
-    #define SYMBOLS_14 1
+    #define SYMBOLS_14 (LUMILANG_FACE_SYMBOLS_14 && !(LUMILANG_FACE_MONTSERRAT_14 && LV_FONT_MONTSERRAT_14))   /* not beside Montserrat 14 */
 #endif
 
 #if SYMBOLS_14
