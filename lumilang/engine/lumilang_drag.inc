@@ -217,6 +217,24 @@ static const struct { uint16_t key, set; unsigned char kind; } PARTS[] = {
     { LUMIK_X, LUMIK_SET, DRAG_X }, { LUMIK_Y, LUMIK_SET, DRAG_Y }, { LUMIK_ANGLE, LUMIK_SET, DRAG_ANGLE }, { LUMIK_RADIUS, LUMIK_SET, DRAG_RADIUS },
     { LUMIK_BIND, LUMIK__, DRAG_BIND } };
 
+/* Row `row` of PARTS as `node` states it, read into s_drag's next place: its range, and its key composed in its instance; false
+ * when it has none that fits. */
+static bool drag_part_read(lumiv_t node, size_t row, unsigned char kind, int32_t w, int32_t h)
+{
+    lumiv_t cfg = PARTS[row].kind == DRAG_BIND ? lumiv_none() : lumiv_get(node, LUMIK_DRAG);
+    lumiv_t part = lumiv_get(PARTS[row].kind == DRAG_BIND ? node : cfg, PARTS[row].key), set = lumiv_get(part, PARTS[row].set);
+    if (!lumiv_is_str(set)) return false;
+    drag_axis_read(cfg, part, kind, w, h, &s_drag.axis[s_drag.n]);
+    unsigned len = 0;
+    const char *sp = lumiv_span(set, &len);
+    if (!set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])) {   /* never the unscoped key: it is every instance's */
+        LUMILOG(W, 62, "drag: '%.*s' composed in its instance does not fit %d bytes: part not dragged", (int) len, sp, LUMILANG_LOCAL_KEY - 1);
+        return false;
+    }
+    s_drag.key[s_drag.n] = s_drag.keys[s_drag.n];
+    return true;
+}
+
 /* The node's drag parts, up to two, in s_drag, their lengths read against the drag record's content box, and how it
  * starts and ends; false when it has no part and no `pressed`. `bind` is the control's one part, on its own axis: its
  * `$` the key, its range in the key's units (s_drag_hooks.bind_kind). @req UI-141 */
@@ -237,23 +255,15 @@ static bool drag_config(lumiv_t node)
     for (size_t i = 0; i < sizeof PARTS / sizeof PARTS[0] && s_drag.n < 2; i++) {
         bool control = PARTS[i].kind == DRAG_BIND;
         lumiv_t part = lumiv_get(control ? node : cfg, PARTS[i].key);
-        lumiv_t set = lumiv_get(part, PARTS[i].set);
-        if (!lumiv_is_str(set)) continue;
+        if (!lumiv_ok(part)) continue;
         drag_axis_t *a = &s_drag.axis[s_drag.n];
         /* @lv-obj-del FK1 slider_across: lv_obj_get_width lv_obj_get_height -> s_drag_hooks.bind_kind */
         unsigned char kind = control ? s_drag_hooks.bind_kind() : PARTS[i].kind;
         if (!LUMILANG_DRAG_POLAR && kind > DRAG_Y) continue;   /* the part is left out: its document was refused */
-        drag_axis_read(control ? lumiv_none() : cfg, part, kind, w, h, a);
+        if (!drag_part_read(node, i, kind, w, h)) continue;
         if (control) drag_bind_track(a);
         a->min_radius = inner;
         a->max_radius = outer;
-        unsigned len = 0;
-        const char *sp = lumiv_span(set, &len);
-        if (!set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])) {   /* never the unscoped key: it is every instance's */
-            LUMILOG(W, 62, "drag: '%.*s' composed in its instance does not fit %d bytes: part not dragged", (int) len, sp, LUMILANG_LOCAL_KEY - 1);
-            continue;
-        }
-        s_drag.key[s_drag.n] = s_drag.keys[s_drag.n];
         drag_part_ends(part, s_drag.n);
         if (!s_drag.n) s_drag.first = (uint8_t) i;
         s_drag.parts |= DRAG_PART(a->kind);

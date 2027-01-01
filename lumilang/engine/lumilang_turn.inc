@@ -34,20 +34,16 @@ static float turn_step(const drag_axis_t *axis)
 }
 
 /* The node's part made the one steps move; false when it has none or a finger is on a drag. */
-/* @cost O(bytes) per edit; as drag_axis_read and set_key */
+/* @cost O(bytes) per edit; as drag_part_read */
 static bool turn_open(uint16_t node, uint16_t scope)
 {
     lumiv_t at = lumiv_at_scope(s_doc_owned, node, scope);
     int index = s_drag.owner ? -1 : turn_part(at);
     if (index < 0) return false;
-    lumiv_t part = lumiv_get(PARTS[index].kind == DRAG_BIND ? at : lumiv_get(at, LUMIK_DRAG), PARTS[index].key), set = lumiv_get(part, PARTS[index].set);
-    unsigned length = 0;
-    const char *name = lumiv_is_str(set) ? lumiv_span(set, &length) : NULL;
-    if (!name || !set_key(set.s, name, length, s_drag.keys[0], sizeof s_drag.keys[0])) return false;
+    s_drag.n = 0;
+    if (!drag_part_read(at, (size_t) index, DRAG_X, 1, 1)) return false;   /* its range and step: no finger reads its geometry */
     drag_axis_t *axis = &s_drag.axis[0];
-    drag_axis_read(lumiv_none(), part, DRAG_X, 1, 1, axis);   /* its range and step: no finger reads its geometry */
     if (!(axis->step > 0.0f)) axis->step = turn_step(axis);
-    s_drag.key[0] = s_drag.keys[0];
     s_drag.node = node;
     s_drag.fs = scope;
     s_drag.n = 1;
