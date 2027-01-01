@@ -147,6 +147,7 @@ TESTS = [
     ("python3 tools/test_fetchdep.py", 1),
     ("python3 tools/test_loopscan.py", 8),
     ("python3 tools/test_partgraph.py", 1),
+    ("python3 tools/test_version.py", 1),
     ("python3 web/test/test_copies.py", 1),
 ]
 

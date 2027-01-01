@@ -1,3 +1,4 @@
+version: "0.1.0"
 description: LumiLang draws a screen from one small JSON file, on top of LVGL
 url: https://lumilang.ai
 repository: https://github.com/lumilang/lumilang-engine.git

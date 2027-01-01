@@ -25,6 +25,13 @@
 /* Bumped by a change that breaks a caller of this header or a group header. */
 #define LUMILANG_API_VERSION 1
 
+/* This release of the engine, for a log, an about page and a comparison: an app or a firmware that carries it says so. web/VERSION is
+ * the same (tools/test_version.py). It rises with every change of what a design may hold or how one looks. @req FMT-12 */
+#define LUMILANG_VERSION "0.1.0"
+/* The number a design writes as `lumilang`. Another one is refused with LUMILANG_ERR_NOT_SUPPORTED. What was added since stays within a
+ * number and is named by lumilang_capabilities(). */
+#define LUMILANG_FORMAT 1
+
 /* What a lumilang call returns: 0 or a code numerically equal to ESP-IDF's, so an esp_err_t caller stays right. */
 typedef int lumilang_err_t;
 #define LUMILANG_OK                   0
