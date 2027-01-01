@@ -2872,7 +2872,8 @@ a knob (`LUMILANG_KNOB` 0) has no `drag` stop, and steps a bound control by the 
 **A knob.** When a screen or a sheet hands focus to a slider, an arc or a drag node, its first stop, a
 turn changes that value at once, with no press before it: a screen with one ring needs nothing
 more to work by finger and by knob. The value is reported once the knob has rested 600 ms, as a
-finger's release reports it, and the next turn goes on from there. A press lets go of it, and turning then moves the
+finger's release reports it, and the next turn goes on from there. While a turn would change it, before the first click too and
+after a finger, the control wears the edit ring and the state `edited`. A press lets go of it, and turning then moves the
 focus; another control is taken by a press on it. A control that is the only stop is always
 turned. A hold is back, and keeps what was turned.
 

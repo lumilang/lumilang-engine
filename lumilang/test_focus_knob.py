@@ -77,6 +77,8 @@ def main():
               events([RING, button("more")], 21, "--key", "turn+1@100,act@200,turn+1@900,act@1000"), ["value sp.set sp 21.5", "verb more.tap more"])
         check("back on the ring a press takes it again",
               events([RING, button("more")], 21, "--key", "act@100,turn+1@200,turn+1@300,act@400,turn+2@500"), ["value sp.set sp 22"])
+        check("one ring alone is let go by no press", events([RING], 21, "--key", "act@100,turn+1@200"), ["value sp.set sp 21.5"])
+        check("a slider walked to waits for its press", events([button("one"), VALUE], 50, "--key", "turn+1@100,turn+1@200"), [])
         check("with a button first a turn walks", events([button("one"), button("two")], 21, "--key", "turn+1@100,act@200"), ["verb two.tap two"])
         check("holding goes back at once, the turned value sent", events([RING, button("more")], 21, "--key", "turn+1@100,back@200"),
               ["value sp.set sp 21.5", "app back"])
