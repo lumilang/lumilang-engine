@@ -2,11 +2,12 @@
 """What esphome/components/lumilang/parts.py says a design needs, held to the engine: an engine without a part draws every example
 that does not need it as the whole engine does, and refuses the others by a name the component knows, and no example else.
 
-    python3 lumilang/test_esphome_parts.py [--all]      # --all: every example, not one of each set of parts
+    python3 lumilang/test_esphome_parts.py [--all]      # --all: every example and every engine
     python3 lumilang/test_esphome_parts.py --links      # the links a refusal gives, on the live site
 
-The engines are the whole one, each part alone left out, each part alone kept, and none: so each two parts are built together,
-apart and not at all, without the 256 engines the switches could make. An example that needs a part only on a page it does not
+The engines are the whole one, each part alone left out and none; with --all also each part alone kept, so each two parts are
+built together, apart and not at all, without the 512 engines the switches could make. Without --all one example stands for each
+set of parts. An example that needs a part only on a page it does not
 start with is drawn here and refused there: it counts as either. A link into this repository is held to its heading; one to the
 site to SEEN, the links --links found there, so no run but that one asks the site.
 """
@@ -64,7 +65,7 @@ def draw(program: Path, design: Path) -> tuple[bytes, str]:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "screen.ppm"
         command = [str(program), "--doc", str(design), "--size", "480x480", "--out", str(out)] + (["--state", str(state)] if state.exists() else [])
-        ran = subprocess.run(command, capture_output=True, text=True, errors="replace")
+        ran = subprocess.run(command, check=False, capture_output=True, text=True, errors="replace")
         refused = [word for word in (ran.stderr + ran.stdout).replace(",", " ").split() if word.startswith(("part:", "kind:"))]
         return (out.read_bytes() if out.exists() and not ran.returncode else b""), (refused[0] if refused else "")
 
@@ -83,7 +84,9 @@ def main() -> int:
             designs[path] = needs
     whole = engine(set())
     pictures = {path: draw(whole, path)[0] for path in designs}
-    builds = [left_out({"exclude": [name]}) for name in PARTS] + [left_out({"include": [name]}) for name in PARTS] + [set(PARTS)]
+    builds = [left_out({"exclude": [name]}) for name in PARTS] + [set(PARTS)]
+    if "--all" in sys.argv:
+        builds += [left_out({"include": [name]}) for name in PARTS]
     failed = refused = 0
     for out in builds:
         program = engine(out)
