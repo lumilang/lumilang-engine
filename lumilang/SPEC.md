@@ -2864,15 +2864,16 @@ panel) is one group, last.
 **Edit mode.** Act on a slider or drag node doubles its ring and sets the state
 `edited`; next/previous (or rotation) step by `step`, else a twentieth of the
 range (on a range at least two wide, whole numbers, at least one); act commits, once; back restores the entry value; going idle cancels. A
-one-key board steps up and wraps, a hold commits. A `drag` of one part (`x`, `y` or `angle`, its
-`release` `keep` or `fling`) and a `bind` move as under a finger: the key is written at each step,
-and a commit reports `on.drag-end`. A drag of two parts or a `radius` is no stop. An image built without
-a knob (`LUMILANG_KNOB` 0) has no `drag` stop, and steps a bound control by the twentieth, its key written at the commit.
+one-key board steps up and wraps, a hold commits. On a board with
+a knob a `drag` of one part (`x`, `y` or `angle`, its `release` `keep` or `fling`) and a `bind` move as under a
+finger: the key is written at each step, and a commit reports `on.drag-end`; a drag of two parts or a `radius` is no
+stop. On a board with keys alone no `drag` is a stop yet, and a bound control steps by the twentieth, its key written at the commit.
 
 **A knob.** When a screen or a sheet hands focus to a slider, an arc or a drag node, its first stop, a
 turn changes that value at once, with no press before it: a screen with one ring needs nothing
 more to work by finger and by knob. The value is reported once the knob has rested 600 ms, as a
-finger's release reports it, and the next turn goes on from there. While a turn would change it, before the first click too and
+finger's release reports it, and the next turn goes on from there. A state from the host before the rest leaves the turned
+value, one after it is no person's change. A finger, a sheet that takes the focus and a screen built again end the turn, its value reported. While a turn would change it, before the first click too and
 after a finger, the control wears the edit ring and the state `edited`. A press lets go of it, and turning then moves the
 focus; another control is taken by a press on it. A control that is the only stop is always
 turned. A hold is back, and keeps what was turned.
