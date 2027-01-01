@@ -240,7 +240,7 @@ export class LumilangScreen extends Base {
         if (!this.#settle) this.#newReady();
         if (!screen.pictured) this.#setStatus("loading");
         const [width, height] = this.#size = this.#panel();
-        screen.show({ document, state: this.#state, theme: this.theme ?? undefined, size: `${width}x${height}`, shape: this.shape, dpi: this.dpi, engine: this.engine }).catch(() => {});   // `lumilang-error` is how a failure is heard
+        screen.show({ document, state: this.#state, theme: this.theme ?? undefined, size: `${width}x${height}`, shape: this.shape, dpi: this.dpi, clock: this.hasAttribute("clock"), engine: this.engine }).catch(() => {});   // `lumilang-error` is how a failure is heard
     }
 }
 

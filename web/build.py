@@ -304,11 +304,11 @@ def package_json(listed):
         exports.update({"./render-list.wasm": "./render-list.wasm", "./chip": "./frame_list_painter.js"})
     return {"name": "lumilang-engine", "version": VERSION, "private": True, "type": "module", "license": "AGPL-3.0-only",
             "description": "The LumiLang renderer as WebAssembly with its browser host: one engine, many screens, as an element and a small JavaScript interface.",
-            "sideEffects": ["./element-define.js"], "types": "./index.d.ts", "exports": exports, "files": ["*"],
+            "sideEffects": ["./element-define.js"], "types": "./index.d.ts", "bin": {"lumilang-sim": "./sim.js"}, "exports": exports, "files": ["*"],
             "peerDependencies": {"react": ">=18"}, "peerDependenciesMeta": {"react": {"optional": True}}}
 
 
-JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "element.js", "element-define.js", "index.js", "react.js",
+JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "element.js", "element-define.js", "index.js", "react.js", "sim.js",
             "index.d.ts", "element.d.ts", "react.d.ts")
 JS = tuple((name, HERE / "js" / name) for name in JS_NAMES)
 CHIP = (("frame_list_painter.js", ROOT / "lumilang" / "frame_list" / "webgl" / "frame_list_painter.js"),

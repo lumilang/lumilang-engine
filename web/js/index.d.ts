@@ -64,7 +64,7 @@ export class Screen {
     readonly pictured: boolean;
     /** Draws a design. Resolves with {ms} at its first picture; rejects with the error `error` also reports, or with code
      * `replaced` (another show came first) or `closed`, which are no `error` event. */
-    show(options: ShowOptions): Promise<{ ms: number }>;
+    show(options: ShowOptions): Promise<{ ms: number; notes: string[] }>;
     /** New values, merged into the screen's own (`replace`: the only ones). */
     patch(values: Values, options?: { replace?: boolean }): void;
     /** A pointer sample in panel pixels. False when it was dropped: nothing is drawn to press yet. */

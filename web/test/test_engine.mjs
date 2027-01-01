@@ -107,6 +107,11 @@ await allEqual("after removing screen 0", [1, 2, 3]);
 const again = engine.open({ paint: sheet().paint });
 await again.show({ document: DESIGNS[0], state: { name: "again", count: 7 }, size: SIZE });
 check(engine.info().hosts.length === 1 && engine.info().hosts[0].screens === 4, "a new screen takes the freed place in the same instance");
+{
+    const { notes } = await again.show({ document: '{"lumilang":1,"root":{"type":"label","text":"hi","padding":"2mm"}}', size: SIZE });
+    check(notes.length === 1 && notes[0].includes("'padding' on a label"), `show() names what the renderer left out: ${JSON.stringify(notes)}`);
+    await again.show({ document: DESIGNS[0], state: { name: "again", count: 7 }, size: SIZE });
+}
 
 // contexts are given back: opening and closing screens does not grow the instance
 {

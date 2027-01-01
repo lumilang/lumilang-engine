@@ -64,6 +64,13 @@ listeners while it hydrates markup, and says nothing, so the screen would show n
 
 Importing the package on a server is safe (it touches no browser object); only drawing needs a browser.
 
+### Without a page: one command
+
+    npx ./lumilang-engine-0.1.0.tgz design.json --size 480x480 --state values.json
+
+shows a design of yours on `http://localhost:8900` and follows the file as you save it; `npx` takes the packed file's URL too. `--shot out.png` writes a
+picture and ends, with exit code 1 and the renderer's reason when it refuses the design; `--shape round` and `--dpi` say what the panel is. Needs Node 18.
+
 ## The element `<lumilang-screen>`
 
 Every input is an attribute and a property; every output is an event.
@@ -76,6 +83,7 @@ Every input is an attribute and a property; every output is an event.
 | `theme` | `hearth-dark` | a theme name, or `name/display` for a display class (`hearth-light/mono`, 1-bit e-paper); a name the renderer does not know draws the design with the default look and reports no error |
 | `width`, `height` | the element's CSS box | panel pixels. With both and no CSS size the element keeps their proportion. With neither, the element is as wide as its container and three quarters of its width high unless your CSS gives it a height; a CSS box then is the panel's size in pixels |
 | `dpi` | `96` | pixels per inch of the panel |
+| `clock` (attribute only, read when the design is shown) | off | feeds `g.time.*` from the page's clock, once a minute |
 | `shape` | `rect` | `rect` or `round`: the design lays itself out for a round glass, and the picture is the whole rectangle around it; clip it yourself (`border-radius: 50%` on the element) |
 | `engine` | `shared` | `shared`: a place in the page's engine; `own`: an instance of its own (for a design you do not trust, see Limits) |
 | `loading` | `visible` | when it starts: `eager`, `visible` (within 200 px of the window; until then `status` is `empty`), `idle` |
