@@ -15,7 +15,7 @@ from esphome.core import CORE
 import esphome.final_validate as fv
 
 ENGINE = "https://github.com/lumilang/lumilang-engine.git"
-ENGINE_REF = "565e3575dbb15d9a5110fd2f67dbf5b7dcb043fc"
+ENGINE_REF = "e40084c7f875d817c4e773c748fd9ce0df9fd734"
 STACK = 16384  # LumiLang draws on ESPHome's loop task
 
 CONF_DESIGN = "design"
