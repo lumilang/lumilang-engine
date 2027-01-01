@@ -102,7 +102,7 @@ def main():
     assert package["private"] is True, "the package is private until the owner publishes"
     assert package["type"] == "module" and package["version"] == source["version"] and package["license"] == "AGPL-3.0-only"
     assert "dependencies" not in package and package["peerDependenciesMeta"] == {name: {"optional": True} for name in package["peerDependencies"]}, "no dependencies, and no peer an install must have"
-    assert [name for name, data in files.items() if name.endswith(".js") and re.search(rb"from \"(?![./])", data)] == ["react.js"], "only react.js imports another package"
+    assert [name for name, data in files.items() if name.endswith(".js") and re.search(rb"from \"(?![./]|node:)", data)] == ["react.js"], "only react.js imports another package"
     for target in package["exports"].values():
         for path in (target.values() if isinstance(target, dict) else [target]):
             assert path.lstrip("./") in files, f"exports names {path}, which the package lacks"

@@ -64,6 +64,13 @@ listeners while it hydrates markup, and says nothing, so the screen would show n
 
 Importing the package on a server is safe (it touches no browser object); only drawing needs a browser.
 
+### Without a page: one command
+
+    npx ./lumilang-engine-0.1.0.tgz design.json --size 480x480 --state values.json
+
+shows a design of yours on `http://localhost:8900` and follows the file as you save it; `npx` takes the packed file's URL too. `--shot out.png` writes a
+picture and ends, with exit code 1 and the renderer's reason when it refuses the design; `--shape round` and `--dpi` say what the panel is. Needs Node 18.
+
 ## The element `<lumilang-screen>`
 
 Every input is an attribute and a property; every output is an event.
