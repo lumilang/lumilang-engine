@@ -3,6 +3,7 @@
 #ifndef LUMILANG_AMALGAMATION
 #error "lumilang_poly_raster.inc is a part of lumilang.c, not a unit of its own"
 #endif
+#include "lumilang_shadow_math.h"   /* a large corner's cover */
 
 /* Signed-area accumulation, as font rasterisers do: an edge leaves in each cell of a row the share of that row's
  * height it covers there, and a running sum along the row is each pixel's coverage. Vertices are in 1/256 px: a
@@ -650,6 +651,29 @@ static void box_corner_pixel(const rast_target_t *target, uint16_t *pixels, int3
     *pixel = target->swapped ? lv_color_swap_16(under) : under;
 }
 
+/* A corner past this radius is not drawn from LVGL's table, which takes 22 B of pool a pixel of radius: a box far larger than the
+ * screen would take more than a load is admitted with. @req CAP-1 */
+#define BOX_TABLE_RADIUS 200
+#define BOX_ROUND_RADIUS 4096   /* what shadow_round_row() holds in 32 bits */
+
+/* Row `y`'s columns [x, last] at one corner of such a box, its quarter circle centred on column and row edge (`centre_x`, `centre_y`). */
+/* @cost O(columns) per call; columns <= the clip's */
+static void box_round_cells(const rast_target_t *target, uint8_t *row, int32_t radius, int32_t centre_x, int32_t centre_y,
+                            int32_t x, int32_t last, int32_t y, lv_opa_t opacity)
+{
+    shadow_fall_t edge;
+    shadow_round_t disc;
+    shadow_fall_make(&edge, 0, 0, opacity);
+    shadow_round_make(&disc, centre_x * SHADOW_UNIT, centre_y * SHADOW_UNIT, radius * SHADOW_UNIT, radius * SHADOW_UNIT,
+                      radius * SHADOW_UNIT, SHADOW_TURN_ONE, 0, &edge);
+    last = LV_MIN(last, target->clip.x2);
+    for (x = LV_MAX(x, target->clip.x1); x <= last; x++) {
+        uint8_t cover;
+        shadow_round_row(&disc, x, y, 1, &cover);
+        if (cover) box_corner_pixel(target, (uint16_t *) row, x, cover);
+    }
+}
+
 /* A box of corner radius `radius` (0: square) filled in an RGB565 target as lv_draw_sw_fill() fills it, without a mask a row: the
  * corners' covers are LVGL's own circle (lv_draw_sw_mask_radius_init()), each written where it falls; the rest of such a row and the
  * rows between the corners are each one fill by the function LVGL's task ends in (lv_draw_sw_blend() of one colour). */
@@ -658,7 +682,8 @@ static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int
 {
     const lv_area_t *clip = &target->clip;
     lv_draw_sw_mask_radius_param_t corner;
-    if (radius > 0) {
+    const bool table = radius > 0 && (radius <= BOX_TABLE_RADIUS || radius > BOX_ROUND_RADIUS);
+    if (table) {
         lv_draw_sw_mask_radius_init(&corner, box, radius, false);
         if (!corner.circle) return;   /* no room for it, and LVGL draws nothing either */
     }
@@ -667,7 +692,12 @@ static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int
     for (int32_t y = clip->y1; y <= clip->y2; y += fill.dest_h, row += (size_t) fill.dest_h * target->stride) {
         int32_t up = radius - 1 - LV_MIN(y - box->y1, box->y2 - y), inset = 0;   /* the circle's row, counted from its middle */
         fill.dest_h = up >= 0 ? 1 : LV_MIN(box->y2 - radius, clip->y2) - y + 1;
-        if (up >= 0) {
+        if (up >= 0 && !table) {
+            const int32_t centre_y = y - box->y1 < box->y2 - y ? box->y1 + radius : box->y2 + 1 - radius, outer = box_round_inset(radius, 2 * up) - 1;
+            inset = LV_MIN(box_round_inset(radius, 2 * up + 2) + 1, radius);   /* whole from here: half a pixel inside the circle */
+            box_round_cells(target, row, radius, box->x1 + radius, centre_y, box->x1 + outer, box->x1 + inset - 1, y, opacity);
+            box_round_cells(target, row, radius, box->x2 + 1 - radius, centre_y, box->x2 - inset + 1, box->x2 - outer, y, opacity);
+        } else if (up >= 0) {
             const uint16_t *first = &corner.circle->opa_start_on_y[up];
             inset = radius - corner.circle->x_start_on_y[up];
             for (int32_t cell = 0; cell < first[1] - first[0]; cell++) {
@@ -690,7 +720,7 @@ static void box_fill_rows(const rast_target_t *target, const lv_area_t *box, int
         lv_draw_sw_blend_color_to_rgb565(&fill);
 #endif
     }
-    if (radius > 0) lv_draw_sw_mask_free_param(&corner);
+    if (table) lv_draw_sw_mask_free_param(&corner);
 }
 
 /* A box's plain fill blended into the layer's own buffer as LVGL's fill task would, without the task; false: LVGL
