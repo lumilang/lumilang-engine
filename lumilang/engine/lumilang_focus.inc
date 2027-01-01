@@ -305,7 +305,7 @@ static void focus_on(focus_stop_t o)
 static void edit_gone(void);
 
 /* The entered tree's records from `from` on are going: an edit of one's value goes with it. */
-/* @cost O(readings + len) per cut; as edit_gone */
+/* @cost O(looks x entries x tracks x node_sets) per cut; as edit_gone */
 static void focus_edit_cut(uint16_t from)
 {
     if (s_edit.on.tree == s_tree_now && s_edit.on.record >= from) edit_gone();
@@ -495,7 +495,7 @@ static void focus_turn_end(void)
 
 /* The edited record is going: with a knob a value turned and not sent yet is reported, its `set` and `bind` not written; a drag
  * part's stays held until its release. */
-/* @cost O(readings + len) per loss; as tree_focus_commit, which writes nothing here */
+/* @cost O(looks x entries x tracks x node_sets) per loss; as edit_commit, which writes nothing here */
 static void edit_gone(void)
 {
     if (knob_on() && !s_edit.dragged) {
@@ -547,7 +547,7 @@ static void scope_update(focus_stop_t f);
 
 /* Before a press or a turn acts on a board with a knob: a release still sweeping lands, as under a new finger, and an edit
  * whose control lost the focus, or its place on the glass, is over. */
-/* @cost O(layers x (trees + nodes) + looks x entries x tracks x node_sets + parts x locals + fp x names + groups x shapes x ptx x instr) per call; as scope_update, edit_end and drag_settle */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x node_sets + layers x trees) per call; as drag_settle, edit_end and scope_update */
 static void knob_before(void)
 {
     if (!knob_on()) return;
