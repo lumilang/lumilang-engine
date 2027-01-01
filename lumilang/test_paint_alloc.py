@@ -10,6 +10,9 @@ Builds render_harness-lvfail (lumilang/render_harness/lvfail.c linked with --wra
 FAIL_REFUSED the block's size is refused every time: the final picture is the PNG of the normal run (the exact
 per-pixel path), and the number refused equals the number of blocks the normal run asked for; FREED every block asked for is
 given back by the end (live 0), and the run asked for at least 1000 (the plane's run, 100).
+BAR a bar's or slider's fill that its track's round end cuts is the same picture when the pool holds only a few of its rows at a
+time, and is drawn, without the cut, when the pool holds none. When the room ends within a fill, the rows drawn by then are the cut
+fill's and the rest the uncut one's, none drawn twice.
 """
 import argparse
 import json
@@ -22,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).absolute().parent
 sys.path.insert(0, str(HERE / "render_harness"))
 import build  # noqa: E402
+import pngread  # noqa: E402
 
 EXE = HERE / "render_harness" / "build" / "render_harness-lvfail"
 FAILS = []
@@ -34,7 +38,7 @@ def fail(message):
 
 def make():
     link = build.harness.link
-    build.harness.link = lambda objects, exe, extra=(): link(objects, exe, extra=list(extra) + ["-Wl,--wrap=lv_malloc,--wrap=lv_free"])
+    build.harness.link = lambda objects, exe, extra=(): link(objects, exe, extra=list(extra) + ["-Wl,--wrap=lv_malloc,--wrap=lv_free,--wrap=lv_mem_monitor"])
     build.main(variant="-lvfail", extra_srcs=[HERE / "render_harness" / "lvfail.c"])
     build.harness.link = link
 
@@ -115,6 +119,50 @@ def check_grain(size, dpi, keep):
             (Path(keep) / f"alloc-grain-{size}.png").write_bytes(refused.read_bytes())
 
 
+def bar_document(path, kind, ramp):
+    style = {"border-radius": 200, **({"gradient-to": "#20ff40"} if ramp else {})}
+    bar = {"type": kind, "id": "b", "at": [50, 50], "width": "80%", "height": "40%", "value": 30, "style": style}
+    path.write_text(json.dumps({"lumilang": 1, "id": "bar", "root": {"type": "box", "width": "fill", "height": "fill", "children": [bar]}}))
+
+
+def differing(one, other):
+    """How many pixels of two PNGs of one size differ."""
+    (width, _, a), (_, _, b) = pngread.decode_png(one.read_bytes()), pngread.decode_png(other.read_bytes())
+    a, b = b"".join(map(bytes, a)), b"".join(map(bytes, b))
+    return sum(a[at:at + 3] != b[at:at + 3] for at in range(0, len(a), 3))
+
+
+def check_bar(keep):
+    """The fill of a large bar with all of the pool, with room for a few rows, for none, and for a few rows only once."""
+    with tempfile.TemporaryDirectory() as scratch:
+        scratch = Path(scratch)
+        doc, state = scratch / "b.lumi.json", scratch / "s.json"
+        state.write_text("{}")
+        for kind, ramp in (("bar", False), ("bar", True), ("slider", False), ("slider", True)):
+            bar_document(doc, kind, ramp)
+            shown = {}
+            for name, leave in (("all", None), ("few", "14000"), ("none", "5000"), ("once", "14000,5000")):
+                shown[name] = scratch / f"{name}.png"
+                counts = run(doc, state, "480x480", 150, shown[name], {"LUMILANG_TEST_LV_LEAVE": leave} if leave else {})
+                if leave and counts.get("held") != len(leave.split(",")):
+                    fail(f"{kind}: the fill was drawn without asking how much the pool has left")
+                if keep:
+                    (Path(keep) / f"bar-{kind}-{'ramp' if ramp else 'flat'}-{name}.png").write_bytes(shown[name].read_bytes())
+            empty = scratch / "empty.png"
+            doc.write_text(doc.read_text().replace('"value": 30', '"value": 0'))
+            run(doc, state, "480x480", 150, empty, {})
+            fill, few, none = differing(shown["all"], empty), differing(shown["all"], shown["few"]), differing(shown["none"], empty)
+            print(f"{kind}{' ramp' if ramp else ''}: fill {fill} px; with a few rows' room {few} px differ; with none {none} px drawn")
+            if few:
+                fail(f"{kind}: {few} px differ when the fill is drawn a few rows at a time")
+            whole, uncut, once = (pngread.decode_png(shown[name].read_bytes())[2] for name in ("all", "none", "once"))
+            cut = next((y for y, row in enumerate(once) if row != whole[y]), len(once))
+            if whole == once or once[cut:] != uncut[cut:]:
+                fail(f"{kind}: the room ended within the fill, and from row {cut} on it is not the uncut fill")
+            if none < fill * 9 // 10:
+                fail(f"{kind}: {none} px of a fill of {fill} are drawn when there is no room for its layer")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep")
@@ -126,6 +174,7 @@ def main():
     check("1280x720", 294, args.keep)
     check_grain("480x480", 150, args.keep)
     check_grain("1280x720", 294, args.keep)
+    check_bar(args.keep)
     print("test_paint_alloc:", "FAIL" if FAILS else "ok")
     return 1 if FAILS else 0
 
