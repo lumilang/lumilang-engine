@@ -117,6 +117,8 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   void on_screen_event(const char *event, const char *value_name, float value);
 
  protected:
+  /// Notes that the design of this mark goes up; false when it was set aside, and error() then says so.
+  bool admit_(uint64_t mark);
   void set_json_(const std::string &name, std::string json);
   std::string state_() const;
   bool draw_(const char *design);

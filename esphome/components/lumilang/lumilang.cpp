@@ -1,5 +1,7 @@
 #include "lumilang.h"
 
+#include <esp_attr.h>
+#include <esp_system.h>
 #include <lvgl.h>
 #include <nvs.h>
 
@@ -16,6 +18,39 @@ namespace esphome::lumilang {
 static const char *const TAG = "lumilang";
 static constexpr uint32_t KEEP_AFTER = 60000;  ///< ms a loaded design runs before it is kept
 static LumiLang *s_lumilang;  // the engine has one screen, and its callbacks carry no pointer
+
+// A loaded design that keeps restarting the device is set aside, as the panel firmware's doc_guard.c does it. The record
+// is in RTC memory: it outlives a crash, and pulling the plug forgets it.
+static constexpr uint32_t GUARD_MAGIC = 0x4C4C4744, WELL_AFTER = 600000;  ///< ms a design runs to be forgiven
+static constexpr uint8_t CRASHES = 3;                                     ///< in a row, and it is set aside
+struct Guard {
+  uint32_t magic;
+  uint64_t shown, suspect, aside;  ///< marks: the loaded design on the screen, the one counted against, the one not drawn
+  uint8_t crashes;
+};
+static RTC_NOINIT_ATTR Guard s_guard;
+
+/// At the start: counts the restart against the design that was on the screen, if it was a crash.
+static void guard_boot() {
+  const esp_reset_reason_t why = esp_reset_reason();
+  if (s_guard.magic != GUARD_MAGIC || why == ESP_RST_POWERON)
+    s_guard = Guard{GUARD_MAGIC, 0, 0, 0, 0};
+  const bool crash = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT;
+  if (!crash) {
+    s_guard.crashes = 0;
+  } else if (s_guard.shown != 0) {
+    if (s_guard.shown != s_guard.suspect) {
+      s_guard.suspect = s_guard.shown;
+      s_guard.crashes = 0;
+    }
+    if (++s_guard.crashes >= CRASHES) {
+      s_guard.aside = s_guard.suspect;
+      s_guard.crashes = 0;
+      ESP_LOGE(TAG, "The device restarted %u times in a row while a design was shown: that design is set aside", CRASHES);
+    }
+  }
+  s_guard.shown = 0;
+}
 
 static void flush(lv_display_t *lv, const lv_area_t *area, uint8_t *pixels) {
   auto *display = static_cast<display::Display *>(lv_display_get_user_data(lv));
@@ -60,6 +95,7 @@ void LumiLang::setup() {
   this->start_globals_();
   this->ready_ = true;
 
+  guard_boot();
   nvs_handle_t storage;
   std::string kept;
   size_t length = 0;
@@ -70,9 +106,10 @@ void LumiLang::setup() {
     }
     nvs_close(storage);
   }
-  if (!kept.empty() && this->draw_(kept.c_str())) {
+  if (!kept.empty() && this->admit_(mark(kept)) && this->draw_(kept.c_str())) {
     this->loaded_ = mark(kept);
   } else {
+    s_guard.shown = 0;
     this->draw_(this->designs_[0].second);
   }
 }
@@ -120,15 +157,37 @@ bool LumiLang::draw_(const char *design) {
   return false;
 }
 
+bool LumiLang::admit_(uint64_t mark) {
+  if (mark == s_guard.aside) {
+    this->error_ = "This design is set aside: the device kept restarting while it was shown";
+    ESP_LOGE(TAG, "Design refused: %s", this->error_.c_str());
+    this->error_callback_.call(this->error_);
+    return false;
+  }
+  s_guard.shown = mark;
+  this->set_timeout("well", WELL_AFTER, [] {
+    if (s_guard.shown == s_guard.suspect)
+      s_guard.crashes = 0;
+  });
+  return true;
+}
+
 bool LumiLang::load(const std::string &design) {
-  if (design.empty())
+  if (design.empty()) {  // taking the loaded design away also lets a set aside one be tried again
+    s_guard.aside = s_guard.crashes = 0;
     return this->show(this->designs_[0].first);
+  }
   if (this->loaded_ == mark(design)) {
     this->error_.clear();
     return true;
   }
-  if (!this->ready_ || !this->draw_(design.c_str()))
+  const uint64_t before = s_guard.shown;
+  if (!this->ready_ || !this->admit_(mark(design)))
     return false;
+  if (!this->draw_(design.c_str())) {
+    s_guard.shown = before;
+    return false;
+  }
   this->loaded_ = mark(design);
   if (this->keep_) {
     // Not before it has run: one that restarts the device is then gone, and the one kept before comes back.
@@ -150,6 +209,7 @@ bool LumiLang::show(const std::string &name) {
       std::string().swap(this->pending_);
       keep("");
       this->loaded_ = 0;
+      s_guard.shown = 0;
       return this->ready_ && this->draw_(design);
     }
   }

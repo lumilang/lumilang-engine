@@ -59,6 +59,12 @@ inline void lv_display_set_flush_cb(lv_display_t *, void (*)(lv_display_t *, con
 inline void lv_mem_monitor(lv_mem_monitor_t *) {}
 inline void lv_timer_handler() {}
 
+// ---- the chip: why it started
+#define RTC_NOINIT_ATTR
+typedef enum { ESP_RST_POWERON, ESP_RST_SW, ESP_RST_PANIC, ESP_RST_INT_WDT, ESP_RST_TASK_WDT, ESP_RST_WDT } esp_reset_reason_t;
+inline esp_reset_reason_t g_reset = ESP_RST_SW;
+inline esp_reset_reason_t esp_reset_reason() { return g_reset; }
+
 // ---- NVS: what is here survives a restart
 typedef int esp_err_t;
 typedef int nvs_handle_t;
@@ -289,12 +295,15 @@ struct Device {
     screen.setup();
     link.open();
   }
-  void a_minute() {
+  void run(uint32_t ms) {
     const auto due = screen.timers;
-    screen.timers.clear();
     for (const auto &[name, timer] : due)
-      timer.second();
+      if (timer.first <= ms) {
+        screen.timers.erase(name);
+        timer.second();
+      }
   }
+  void a_minute() { this->run(60000); }
 };
 
 static void tap(const char *verb) {
@@ -362,6 +371,67 @@ int main() {
     tap("next");
     check("a tap that shows another design is still reported", sent("up/lumilang/emit").find("doc=first;") != std::string::npos);
     check("and shows it", g_drawn == "home");
+  }
+  // A design that restarts the device after it was kept: three crashes in a row, and it stays off.
+  const std::string good = R"({"id":"good"})", crashing = R"({"id":"crashing"})";
+  g_flash.clear();
+  g_reset = ESP_RST_POWERON;
+  {
+    Device device;
+    g_reset = ESP_RST_PANIC;
+    device.link.design(crashing);
+    device.a_minute();
+  }
+  for (int restart = 1; restart <= 2; restart++) {
+    Device device;
+    check("after one and two crashes it is drawn again", g_drawn == crashing);
+  }
+  {
+    g_log.clear();
+    Device device;
+    check("after the third the start screen is there", g_drawn == "home");
+    check("and the log says why", g_log.find("is set aside") != std::string::npos);
+    api::g_sent.clear();
+    device.link.design(crashing);
+    check("sent again it is not drawn", g_drawn == "home");
+    check("and Home Assistant is told", sent("up/lumilang/report").find("set aside") != std::string::npos);
+    device.run(600000);
+  }
+  {
+    Device device;
+    check("it stays off over later restarts", g_drawn == "home");
+    device.link.design(good);
+    check("another design is drawn", g_drawn == good);
+  }
+  {  // a design that crashes before it is kept, and is sent again after every start
+    const std::string early = R"({"id":"early"})";
+    for (int restart = 0; restart < 3; restart++) {
+      Device device;
+      device.link.design(early);
+      check("it is drawn three times", g_drawn == early);
+    }
+    Device device;
+    device.link.design(early);
+    check("and then no more", g_drawn != early);
+  }
+  g_flash.clear();
+  g_reset = ESP_RST_POWERON;
+  {
+    Device device;
+    device.link.design(crashing);
+    device.a_minute();
+  }
+  g_reset = ESP_RST_PANIC;
+  for (int restart = 0; restart < 6; restart++) {
+    Device device;
+    check("ten minutes of running start the count again", g_drawn == crashing);
+    if (restart % 2)
+      device.run(600000);
+  }
+  g_reset = ESP_RST_SW;
+  for (int restart = 0; restart < 6; restart++) {
+    Device device;
+    check("restarts that are no crash count nothing", g_drawn == crashing);
   }
   printf("%s\n", failed ? "test_esphome_screen: FAILED" : "test_esphome_screen: ok");
   return failed ? 1 : 0;

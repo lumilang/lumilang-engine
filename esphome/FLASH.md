@@ -8,6 +8,9 @@ LumiLang in ESPHome has not run on a real board yet: the programs here are built
 A design given with `lumilang.load`, or sent by Home Assistant, is kept over a restart once it has run for a minute. Over
 ESPHome's own connection a design can be at most 32 KB; a longer message does not arrive.
 
+A screen that keeps restarting the device is set aside: after three restarts in a row it is not drawn any more, the design
+of your YAML is shown and the log says so. Ten minutes of running start the count again, and so does pulling the plug.
+
 ## The largest and the smallest
 
 One program for an ESP32-S3 board with a 480x480 display: WiFi, the Home Assistant connection, updates over the air, LVGL,
