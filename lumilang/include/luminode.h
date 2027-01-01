@@ -254,6 +254,8 @@ size_t luminode_mem_free(void);
 luminode_stream_t *luminode_stream_new(void);   /* NULL: no memory */
 /* False once the document is refused; later pieces are ignored. */
 bool            luminode_stream_feed(luminode_stream_t *s, const char *p, size_t n);
+/* The text broke off: the document is refused for `why`, unless it already was for another reason. */
+void            luminode_stream_fail(luminode_stream_t *s, luminode_err_t why);
 /* The document, or NULL with *err set. Frees the stream either way. */
 luminode_doc_t    *luminode_stream_finish(luminode_stream_t *s, luminode_err_t *err);
 /* The stream reads a document, not state: a string holding a brace is a value program (FMT-29). */

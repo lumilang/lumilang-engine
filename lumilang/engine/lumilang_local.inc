@@ -48,8 +48,8 @@ static lv_timer_t *s_settle_timer;
 /* @cost O(keys) per call; keys = the keys the document wrote */
 LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 {
-    for (local_t *local = s_local; local < s_local + s_local_count; local++)
-        if (strlen(local->key) == len && !memcmp(local->key, name, len)) return local;
+    for (unsigned index = 0; index < s_local_count; index++)
+        if (strlen(s_local[index].key) == len && !memcmp(s_local[index].key, name, len)) return &s_local[index];
     return NULL;
 }
 
@@ -312,9 +312,9 @@ static void local_repaint(bool live, bool finger)
 /* @cost O(keys) per call; keys = the keys the document wrote */
 static bool local_waiting(void)
 {
-    const local_t *local = s_local, *end = s_local + s_local_count;
-    while (local < end && (local->held || !local->moved)) local++;
-    return local < end;
+    for (unsigned index = 0; index < s_local_count; index++)
+        if (!s_local[index].held && s_local[index].moved) return true;
+    return false;
 }
 
 /* With no new server message: a due key gives way and the server's value is drawn. UI task. */

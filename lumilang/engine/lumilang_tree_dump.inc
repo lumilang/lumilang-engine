@@ -662,7 +662,8 @@ uint32_t lumilang_dump_local(void)
 {
     lumiv_t server = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
     uint32_t digest = 0;
-    for (const local_t *local = s_local; local < s_local + s_local_count; local++) {
+    for (unsigned index = 0; index < s_local_count; index++) {
+        const local_t *local = &s_local[index];
         unsigned length = (unsigned) strlen(local->key);
         if (local_equal(lumiv_get_name(server, local->key, length), local_get(local->key, length))) continue;
         digest += lumim_fnv(lumim_fnv(LUMIM_FNV0, local->key, length + 1), local->literal, strlen(local->literal));
