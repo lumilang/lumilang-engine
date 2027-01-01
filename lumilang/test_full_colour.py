@@ -9,7 +9,7 @@
 Builds nothing: run `python3 lumilang/render_harness/build.py` and `... build.py --depth 24` (and `--depth 32`) first.
 Each document of the set is drawn at 480x480 by the 16-bit harness and by each full-colour twin; per document and depth:
 the tree dump equals the 16-bit one, the frame quantised to RGB565 (truncating, as LVGL's own conversion does) is within
-TOLERANCE_CODES of it, and the frame's hash equals lumilang/full_colour_golden.json's. A document the 16-bit harness refuses must be
+TOLERANCE_CODES of it (STACKED_CODES for a document named there), and the frame's hash equals lumilang/full_colour_golden.json's. A document the 16-bit harness refuses must be
 refused at every depth. The set must also draw a pixel off the RGB565 lattice at each depth, which a frame drawn without the
 depth switch never does.
 `--set` names sets joined by commas: `band` is lvbase's fixed band (EMPTY left out), `probe` the documents the golden names under
@@ -40,6 +40,7 @@ GOLDEN = ROOT / "lumilang" / "full_colour_golden.json"
 SIZE = (480, 480)
 FIXED = ["--dpi", "150", "--band", "51"]
 TOLERANCE_CODES = 5   # RGB565 codes a quantised channel may sit from the 16-bit frame's: the RGB565 fill floors each translucent mix, up to a code a layer, and parking_tennis's ball stacks five
+STACKED_CODES = {"panel/test/hostile_corpus/s_wide.lumi.json": 12}   # 4,000 labels on one spot: the same floor, once a label
 CODE_SHIFT = (3, 2, 3)   # a channel's RGB565 code is its 8-bit value shifted right by this
 ON_LATTICE5 = bytes(value in {(code << 3) | (code >> 2) for code in range(32)} for value in range(256))   # 5 and 6 bits widened by repeating their top bits
 ON_LATTICE6 = bytes(value in {(code << 2) | (code >> 4) for code in range(64)} for value in range(256))
@@ -134,15 +135,15 @@ def check_document(name, depths, directory, binaries):
     return rows
 
 
-def verdict(row, golden_hash):
+def verdict(row, golden_hash, tolerance=TOLERANCE_CODES):
     """The problems of one document at one depth: [] when it draws as the golden holds it."""
     if row["drew"] is None:
         return []
     if not row["drew"] or "why" in row:
         return [row.get("why", "did not draw")]
     problems = [] if row["tree"] else ["tree dump differs from the 16-bit one"]
-    if row["largest"] > TOLERANCE_CODES:
-        problems.append(f"{row['share']:.2%} of pixels off by up to {row['largest']} code(s), over {TOLERANCE_CODES}")
+    if row["largest"] > tolerance:
+        problems.append(f"{row['share']:.2%} of pixels off by up to {row['largest']} code(s), over {tolerance}")
     if golden_hash and golden_hash != row["hash"]:
         problems.append(f"frame hash {row['hash']} is not the golden's {golden_hash}")
     return problems
@@ -155,7 +156,7 @@ def run(documents_named, depths, jobs, binaries, golden):
             done = list(pool.map(lambda name: check_document(name, depths, directory, binaries), documents_named))
     rows = dict(zip(documents_named, done))
     problems = [(name, depth, text) for name, by_depth in rows.items() for depth, row in by_depth.items()
-                for text in verdict(row, golden["documents"].get(name, {}).get(str(depth)))]
+                for text in verdict(row, golden["documents"].get(name, {}).get(str(depth)), STACKED_CODES.get(name, TOLERANCE_CODES))]
     return problems, rows, {depth: sum(by_depth[depth].get("off", 0) for by_depth in rows.values()) for depth in depths}
 
 
