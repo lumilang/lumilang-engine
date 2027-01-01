@@ -71,7 +71,7 @@ def main():
         check("turned there and back sends nothing", events([RING], 21, "--key", "turn+1@100,turn-1@200"), [])
         check("a bound slider shows each click and reports nothing, as under a finger", events([BOUND], 21, "--key", "turn+2@100"), [])
         check("its label follows", says([BOUND], 21, "--key", "turn+2@100", tick=300), "22.0")
-        check("a slider with a value reports at the rest", events([VALUE], 50, "--key", "turn+1@100"), ["value sp.set sp 55"])
+        check("a slider with a value reports at the rest", events([VALUE], 50, "--key", "turn+1@100"), ["value sp.set value 55"])
         check("a second button does not take the turn", events([RING, button("more")], 21, "--key", "turn+1@100"), ["value sp.set sp 21.5"])
         check("a press lets go, a turn goes to the button, a press taps it",
               events([RING, button("more")], 21, "--key", "turn+1@100,act@200,turn+1@900,act@1000"), ["value sp.set sp 21.5", "verb more.tap more"])

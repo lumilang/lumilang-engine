@@ -54,7 +54,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | 1 | value | `lumilang_value.inc` `lumilang_value_number.inc` `lumilang_value_use.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_path.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
-| 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_hit.inc` `lumilang_tree_input_seam.inc` `lumilang_drag.inc` |
+| 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_hit.inc` `lumilang_tree_input_seam.inc` `lumilang_drag.inc` `lumilang_turn.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_focus.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_tree_values.inc` `lumilang_tree_island_cover.inc` `lumilang_tree_read.inc` `lumilang_tree_layout_read.inc` `lumilang_tree_paint_read.inc` `lumilang_tree_build.inc` `lumilang_tree_layout.inc` `lumilang_tree_refresh.inc` `lumilang_tree_kinds.inc` `lumilang_tree_paint.inc` `lumilang_tree_repeat.inc` `lumilang_tree_shapes.inc` `lumilang_tree_toggle.inc` `lumilang_tree_field.inc` `lumilang_tree_input_value.inc` `lumilang_tree_looks.inc` `lumilang_tree_compose.inc` `lumilang_tree_values_bound.inc` `lumilang_tree_route.inc` `lumilang_tree_input_zone.inc` `lumilang_tree_input_drag.inc` `lumilang_tree_input_scroll.inc` `lumilang_tree_input.inc` `lumilang_tree_focus.inc` `lumilang_tree_island.inc` `lumilang_tree_dump.inc` `lumilang_tree_document.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
@@ -134,6 +134,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - the names arena ids, notes and verbs are copied into
 - `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into the words a record's grab holds; not a grab pad (a shaped node takes none) or which record a press lands on (`lumilang_tree_input_zone.inc`).
 - `lumilang_drag.inc` — the drag gesture and `bind`, a control's one-part drag: press, move, release, its ease and readout; not a grab area or local storage.
+- `lumilang_turn.inc` — a dragged value moved in steps by a key or a knob, on the drag's own state and report; not who steps it, nor when it rests (`lumilang_focus.inc`).
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
   - the clock every look runs on and `lumilang_look.inc`'s build hooks

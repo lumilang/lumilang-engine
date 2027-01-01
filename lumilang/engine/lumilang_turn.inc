@@ -10,6 +10,7 @@ static bool s_turn_held;   /* a step was written and its release not yet */
 
 /* The one part of a drag node, or the control's `bind`, that steps can move, as its place in PARTS; -1 for two parts, a
  * radius, or a drag whose release puts the value back. */
+/* @cost O(parts) per node; parts <= 5, the rows of PARTS */
 static int turn_part(lumiv_t node)
 {
     if (!LUMILANG_DRAG) return -1;   /* the part is left out */

@@ -664,7 +664,7 @@ void lumilang_focus_knob(void) { s_knob.on = s_knob.first = true; }
 
 /* A turn changes the control focus was handed to, or one a press entered, or the only one there is; else it moves the
  * focus, or walks the keyboard's keys. */
-/* @cost O(clicks x stops x (trees x nodes + depth x siblings)) per turn; as focus_key_role; clicks: what one read of the knob found */
+/* @cost O(clicks x want x stops x (trees x nodes + depth x siblings)) per turn; as focus_key_role; clicks: what one read of the knob found */
 static void focus_turn(int clicks)
 {
     focus_stop_t f = focused();
@@ -683,7 +683,7 @@ static void focus_turn(int clicks)
     for (int left = LV_ABS(clicks); left > 0; left--) focus_key_role(clicks > 0 ? LUMILANG_KEY_NEXT : LUMILANG_KEY_PREV);
 }
 
-/* @cost O(clicks x stops x (trees x nodes + depth x siblings) + waiting x len) per turn; as focus_turn and reports_deliver */
+/* @cost O(clicks x want x stops x (trees x nodes + depth x siblings) + waiting x len) per turn; as focus_turn and reports_deliver */
 void lumilang_focus_turn(int clicks)
 {
     reports_hold();
@@ -696,7 +696,7 @@ void lumilang_focus_turn(int clicks)
 static void focus_want(uint64_t fp, bool record);
 
 /* Focus may return to its id only in a rebuild of the same document, or of the same sheet. */
-/* @cost O(bytes) per render; as focus_want */
+/* @cost O(bytes + parts x locals + fp x names + groups x shapes x ptx x instr) per render; as focus_want and focus_turn_end */
 static void focus_begin(uint64_t fp, bool record)
 {
     s_fb.placing = s_keys;
