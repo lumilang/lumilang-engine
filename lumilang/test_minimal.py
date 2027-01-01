@@ -621,7 +621,7 @@ def face_object(source, defines, scratch, syntax_only=False):
 
 
 def face_object_failures(scratch):
-    """LVGL's Montserrat 14 named by the minimal engine's faces only where display or numeral keeps it, on e-paper too, where
+    """LVGL's Montserrat 14 named by the minimal engine's chain only where display or numeral keeps it, on e-paper too, where
     lumilang/minimal's LVGL builds it; and the switches that cannot hold refused at compile time. @req UI-208"""
     fonts, label, numeral = (ROOT / "lumilang" / "engine" / "theme" / name for name in ("lumilang_fonts.c", "hearth_label_14.c", "hearth_numeral_44.c"))
     minimal, montserrat, absent = ["LUMILANG_MINIMAL=1", "LUMILANG_EPAPER=1"], "lv_font_montserrat_14", "LV_FONT_MONTSERRAT_14=0"
@@ -630,7 +630,7 @@ def face_object_failures(scratch):
         ("the label face's chain", fonts, minimal + ["LUMILANG_FACE_LABEL_14=1"], True, False),
         ("the label face", label, minimal + ["LUMILANG_FACE_LABEL_14=1"], True, False),
         ("the numeral face's chain", fonts, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, True),
-        ("the numeral face", numeral, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, True),
+        ("the numeral face", numeral, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, False),
         ("the numeral face with no Montserrat in LVGL", fonts, minimal + ["LUMILANG_FACE_NUMERAL_44=1", absent], False, False),
         ("an icon face without the body face", fonts, minimal + ["LUMILANG_FACE_ICON_24=1"], False, False),
     ]

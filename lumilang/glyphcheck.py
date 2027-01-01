@@ -304,7 +304,7 @@ def chain_symbols():
 
 def check_table_fallback(path, want):
     """The panel draws a generated table itself, so the table must name the fallback its chain row states."""
-    table = strip_c_comments(path.read_text(errors="replace")).replace("LUMILANG_SYMBOLS", "&symbols_14")   # lumilang_symbols.h
+    table = strip_c_comments(path.read_text(errors="replace")).replace("LUMILANG_SYMBOLS", "&symbols_14").replace("LUMILANG_LETTERS", "&hearth_title_22")   # lumilang_symbols.h
     named = re.findall(r"\.fallback\s*=\s*&?([A-Za-z_][A-Za-z0-9_]*)\s*,", table)
     if named != [want]:
         raise Refused(f"{path.name}: lv_font_t.fallback is {named or 'missing'}, lumilang_fonts.c's chain says {want}: "

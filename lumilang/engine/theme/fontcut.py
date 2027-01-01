@@ -1,4 +1,4 @@
-"""Copies of the packed faces with ASCII and the letters asked for alone, for a build that names its letters.
+"""Copies of the faces with ASCII and the letters asked for alone, for a build that names its letters.
 
     python3 fontcut.py <folder to write> "ä ö 20ac f015"        # letters, or their numbers in hex
 """
@@ -9,7 +9,11 @@ from pathlib import Path
 import re
 import sys
 
-from fontpack import BITMAP, FACES, GLYPH, HERE
+HERE = Path(__file__).resolve().parent
+FACES = ["hearth_display_62", "hearth_numeral_44", "hearth_title_22", "hearth_body_17", "hearth_label_14", "hearth_caption_12",
+         "icons_regular_24", "icons_fill_24", "symbols_14"]  # fmt: skip
+BITMAP = re.compile(r"(glyph_bitmap\[\] = \{)(.*?)(\n\};)", re.S)
+GLYPH = re.compile(r"\.bitmap_index = (\d+), \.adv_w = (\d+), \.box_w = (\d+), \.box_h = (\d+)")
 
 CMAP = re.compile(r"\.range_start = (\d+), \.range_length = (\d+), \.glyph_id_start = (\d+),\s*\.unicode_list = (\w+)")
 CLASSES = re.compile(r"(const uint8_t \w+_k[lr]c\[\]\s*=\s*\{)(.*?)(\n\};)", re.S)
@@ -37,13 +41,13 @@ def cut(text: str, letters: set[int]) -> str:
     known = codes(text)
     kept = [0] + [index for index, code in enumerate(known, 1) if code <= 0x7E or code in letters]
     glyph = list(GLYPH.finditer(text))
-    data = re.findall(r"0x[0-9a-f]+", BITMAP.search(text)[2])
-    ends = [int(row[1]) for row in glyph[1:]] + [len(data)]
+    data = re.findall(r"0x[0-9a-f]+", re.sub(r"/\*.*?\*/", "", BITMAP.search(text)[2], flags=re.S))
     bitmap, described = [], []
     for index in kept:
         line = text[text.rindex("{", 0, glyph[index].start()) : text.index("}", glyph[index].end()) + 1]
         described.append(re.sub(r"\.bitmap_index = \d+", f".bitmap_index = {len(bitmap)}", line))
-        bitmap += data[int(glyph[index][1]) : ends[index]]
+        start, _, width, height = map(int, glyph[index].groups())
+        bitmap += data[start : start + (width * height + 1) // 2]   # 4 bpp; a glyph may share another's bytes
     first, last = glyph[0], glyph[-1]
     before, after = text.rindex("{", 0, first.start()), text.index("}", last.end()) + 1
     text = text[:before] + ",\n    ".join(described) + text[after:]

@@ -210,7 +210,6 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `theme/lumilang_theme_probe.c` — host test main over `lumilang_theme.c`; not shipped.
 - `../include/lumilang_fonts.h` — the faces this build carries and the six roles; not glyph data.
 - `theme/lumilang_fonts.c` — generated face tables each with a fallback; not role choice.
-- `theme/lumilang_glyph.c` — a packed face's glyph, unpacked per draw; `theme/fontpack.py` packs lv_font_conv's faces and writes `theme/lumilang_glyph_tables.h`.
 - `theme/symbols_14.c` — LVGL's symbols without Montserrat's letters, behind every text face (`theme/lumilang_symbols.h`).
 - `theme/fontcut.py` — copies of the faces with the letters a build names (`CONFIG_LUMILANG_LETTERS`).
 - `theme/lumilang_motion.h` — the motion model: timing and curve by role and class, no LVGL; not an animation.

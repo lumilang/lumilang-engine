@@ -352,12 +352,11 @@ static const char *s3_last_name(ctx_t *c, lumiv_t ref, unsigned *len, int depth,
     return out;
 }
 
-/* Whether the glyph's bitmap is packed, or lv_font_conv's plain table at 1, 2, 4 or 8 bpp: what scene_text_draw reads. */
+/* Whether the glyph's bitmap is lv_font_conv's plain table at 1, 2, 4 or 8 bpp, which scene_text_draw reads in place. */
 static bool scene_glyph_plain(const lv_font_glyph_dsc_t *glyph)
 {
     const lv_font_t *face = glyph->resolved_font;
     const lv_font_fmt_txt_dsc_t *table = face ? face->dsc : NULL;
-    if (face && face->get_glyph_bitmap == lumilang_glyph_bitmap) return true;
     return table && face->get_glyph_bitmap == lv_font_get_bitmap_fmt_txt && table->bitmap_format == LV_FONT_FMT_TXT_PLAIN
         && (table->bpp == 1 || table->bpp == 2 || table->bpp == 4 || table->bpp == 8);
 }
@@ -2581,10 +2580,13 @@ static void scene_ink_box(const scene_ink_t *ink, const lv_font_glyph_dsc_t *gly
 
 /* One glyph whose box has its top left at text pixel (glyph_x, glyph_y): each pixel of its parallelogram through the inverse map. */
 /* @cost O(bbox px) per glyph; the parallelogram's box, 2 x 2 taps a px at RAST_FULL; bounded: one pixel a span */
-static void scene_text_coverage(scene_ink_t *ink, const lv_font_glyph_dsc_t *glyph, scene_bitmap_t tx, int32_t glyph_x, int32_t glyph_y)
+static void scene_text_glyph(scene_ink_t *ink, const lv_font_glyph_dsc_t *glyph, int32_t glyph_x, int32_t glyph_y)
 {
     const scene_text_t *x = ink->text;
     rast_target_t *target = &ink->target;
+    const lv_font_fmt_txt_dsc_t *table = glyph->resolved_font->dsc;
+    scene_bitmap_t tx = { &table->glyph_bitmap[table->glyph_dsc[glyph->gid.index].bitmap_index], glyph->box_w, glyph->box_h, table->bpp,
+                       glyph->stride ? (uint32_t) glyph->stride * 8u : (uint32_t) glyph->box_w * table->bpp, 255u / ((1u << table->bpp) - 1) };
     int32_t at[2];
     lv_area_t box;
     scene_ink_box(ink, glyph, glyph_x, glyph_y, at, &box);
@@ -2609,25 +2611,6 @@ static void scene_text_coverage(scene_ink_t *ink, const lv_font_glyph_dsc_t *gly
             else rast_span_slow(target, px, y, 1, (lv_opa_t) alpha);
         }
     }
-}
-
-/* One glyph, a packed one unpacked first; one there is no memory to unpack is not drawn. */
-/* @cost O(bbox px) per glyph; as scene_text_coverage */
-static void scene_text_glyph(scene_ink_t *ink, const lv_font_glyph_dsc_t *glyph, int32_t glyph_x, int32_t glyph_y)
-{
-    const lv_font_fmt_txt_dsc_t *table = glyph->resolved_font->dsc;
-    if (table->bitmap_format != LUMILANG_GLYPH_PACKED) {
-        scene_bitmap_t tx = { &table->glyph_bitmap[table->glyph_dsc[glyph->gid.index].bitmap_index], glyph->box_w, glyph->box_h, table->bpp,
-                           glyph->stride ? (uint32_t) glyph->stride * 8u : (uint32_t) glyph->box_w * table->bpp, 255u / ((1u << table->bpp) - 1) };
-        scene_text_coverage(ink, glyph, tx, glyph_x, glyph_y);
-        return;
-    }
-    uint8_t *coverage = lv_malloc((size_t) glyph->box_w * glyph->box_h);
-    if (!coverage) return;
-    lumilang_glyph_unpack(glyph, coverage, glyph->box_w);
-    scene_bitmap_t tx = { coverage, glyph->box_w, glyph->box_h, 8, (uint32_t) glyph->box_w * 8u, 1 };
-    scene_text_coverage(ink, glyph, tx, glyph_x, glyph_y);
-    lv_free(coverage);
 }
 
 /* The target for a text drawn into `clip`, its taps and its origin in the layer; false: nothing of it is drawn. */

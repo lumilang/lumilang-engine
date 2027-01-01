@@ -12,7 +12,6 @@
 #include "lumilang_parts.h"   /* first: lumilang_fonts.h names the roles by LUMILANG_FACES */
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
-#include "lumilang_glyph.h"
 #include "lumilang_symbols.h"
 
 #include <stdlib.h>
@@ -150,8 +149,7 @@ static const char *const MONO_TAG[LUMILANG_MONO_N] = { "T", "D" };
 static const void *glyph_mono(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf)
 {
     /* Every face here is lv_font_conv's fmt_txt; another kind would need its own reader. */
-    const lv_font_fmt_txt_dsc_t *face = g->resolved_font->dsc;
-    const void *drawn = face->bitmap_format == LUMILANG_GLYPH_PACKED ? lumilang_glyph_bitmap(g, buf) : lv_font_get_bitmap_fmt_txt(g, buf);
+    const void *drawn = lv_font_get_bitmap_fmt_txt(g, buf);
     if (!drawn || drawn != buf) return drawn;
     uint32_t stride = lv_draw_buf_width_to_stride(g->box_w, LV_COLOR_FORMAT_A8);
     for (uint32_t y = 0; y < g->box_h; y++) {

@@ -39,7 +39,6 @@
 
 #include "lumilang_parts.h"   /* first: lumilang_fonts.h names the roles by LUMILANG_FACES */
 #include "lumilang_fonts.h"
-#include "theme/lumilang_glyph.h"
 #include "lumilang_theme.h"
 #include "theme/lumilang_motion.h"
 #include "theme/lumilang_route.h"
