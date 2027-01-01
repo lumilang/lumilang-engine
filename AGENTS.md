@@ -96,3 +96,15 @@ The component the panel firmware builds, `lumilang/ports/esp-idf/lumilang`, and 
 build files and a smaller LVGL from [lumilang-firmware](https://github.com/lumilang/lumilang-firmware), so they build only in a clone of that
 repository made with `--recurse-submodules`: there, the same `docker run` with
 `python3 tools/lumilangmin.py measure --chip esp32c3 --arm shipped --link-only` links the program and prints its flash.
+
+## Use it in ESPHome
+
+[examples/esphome](examples/esphome/guition-4848s040.yaml) is a whole ESPHome program with a LumiLang screen, and
+`examples/esphome/qemu` the same one for Espressif's emulator. The component is `esphome/components/lumilang`; it compiles the engine
+of its own checkout, so the `ref:` in the YAML is the one version. [esphome/FLASH.md](esphome/FLASH.md) says what a program can
+leave out. After a change, with `pip install esphome`:
+
+```sh
+python3 tools/esphome_check.py             # reads the three programs' YAML and writes their C++, seconds
+python3 tools/esphome_check.py --compile   # compiles them too, and prints their flash
+```
