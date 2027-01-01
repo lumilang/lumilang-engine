@@ -82,14 +82,17 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/lumilang" lumilang-dev sh -c 'n
 
 ## Compile the engine for an ESP32
 
-The engine and its port are the ESP-IDF component `lumilang/ports/esp-idf/lumilang`. This compiles its sources for the esp32c3
-and the esp32s3 with Espressif's image, a download of 4 GB, and ends with JSON: `code` and `static` RAM in bytes per chip.
+[examples/esp-idf/hello](examples/esp-idf/hello/README.md) is a whole program for an ESP32 with the engine in it. This repository is an
+ESP-IDF component: a project names it in its `idf_component.yml`, and LVGL comes from Espressif's registry, unchanged.
+
+To see only what the engine costs, this compiles its sources for the esp32c3 and the esp32s3 with Espressif's image, a download of 4 GB,
+and ends with JSON: `code` and `static` RAM in bytes per chip.
 
 ```sh
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/lumilang" -w /lumilang espressif/idf:v6.1@sha256:81893c71bb5e570088901f21def8684c25cd2a9020281bd01b843a7655edb18c python3 tools/enginegate.py size
 ```
 
-That makes no firmware to flash. The component and the smallest program with it, `lumilang/minimal`, still take build files
-from [lumilang-firmware](https://github.com/lumilang/lumilang-firmware), so an ESP-IDF build works only in a clone of that repository
-made with `--recurse-submodules`: there, the same `docker run` with
+The component the panel firmware builds, `lumilang/ports/esp-idf/lumilang`, and the smallest program with it, `lumilang/minimal`, take
+build files and a smaller LVGL from [lumilang-firmware](https://github.com/lumilang/lumilang-firmware), so they build only in a clone of that
+repository made with `--recurse-submodules`: there, the same `docker run` with
 `python3 tools/lumilangmin.py measure --chip esp32c3 --arm shipped --link-only` links the program and prints its flash.

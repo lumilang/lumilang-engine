@@ -1,0 +1,28 @@
+{
+  "lumilang": 1,
+  "id": "mine",
+  "classes": {
+    "number": { "font": "numeral", "text-align": "center" },
+    "small": { "font": "caption", "color": "muted" },
+    "key": {
+      "font": "label", "background-color": "surface-2", "border-radius": "5.5mm",
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
+    }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "4mm", "gap": "4mm", "align": "center", "justify": "center",
+    "children": [
+      { "type": "arc", "width": "32mm", "height": "32mm", "value": { "$": "free_kb", "min": 0, "max": 320 },
+        "children": [
+          { "type": "col", "align": "center",
+            "children": [
+              { "type": "label", "class": "number", "width": "24mm", "text": "{free_kb}" },
+              { "type": "label", "class": "small", "text": "KB free" }
+            ] }
+        ] },
+      { "type": "button", "id": "count", "class": "key", "width": "34mm", "height": "11mm",
+        "text": "Taps: {taps}",
+        "on": { "tap": { "emit": "mine.tap" } } }
+    ]
+  }
+}
