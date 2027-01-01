@@ -407,6 +407,7 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 
 /* @lv-obj-del FA1 native_is: lv_obj_check_type -> tree_focus_editable */
 /* @lv-obj-del WG1 native_look_made,native_range_set: lv_obj_check_type*12 lv_obj_is_editable lv_obj_report_style_change -> tree_focus_editable */
+/* @cost O(parts) per call; as tree_focus_turns */
 static bool tree_focus_editable(focus_stop_t stop)
 {
     const tree_node_t *record = &stop.tree->n[stop.record];

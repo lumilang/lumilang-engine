@@ -89,11 +89,12 @@ def main():
         check("a finger ends the turn, its value sent first", events([RING, button("more")], 21, "--key", "turn+1@100", "--tap", "more@200"),
               ["value sp.set sp 21.5", "verb more.tap more"])
         check("a two-part drag is no stop", events([PAIR, button("one")], 21, "--key", "act@100"), ["verb one.tap one"])
+        edit_ring = run(folder, [VALUE], 21, "--key", "turn+1@100")[1]["value"]["ring"]
         radius = {"radius": {"set": "a", "min": 0, "max": 9}}
         for what, drag in (("two parts", PAIR["drag"]), ("a radius", radius), ("a release that puts it back", {**ANGLE, "release": "restore"})):
             tapped = {**PAIR, "drag": drag, "on": {"tap": "pair.tap"}}
             got, nodes = run(folder, [tapped], 21, "--key", "turn+1@100,act@200")
-            check(f"a drag of {what} with a tap is tapped by a press and wears no edit ring", (got, nodes["pair"].get("edited", False)), (["verb pair.tap pair"], False))
+            check(f"a drag of {what} with a tap is tapped by a press and wears no edit ring", (got, nodes["pair"].get("ring", 0) < edit_ring), (["verb pair.tap pair"], True))
         sheet = [{"id": "sheet", "anchor": "center", "hidden": read("open", eq=0), "root": {"type": "col", "children": [button("in")]}}]
         opens = [{"sp": 21, "open": 0}, {"sp": 21, "open": 1}]
         check("a sheet that opens after the rest takes the turn and the first press",
