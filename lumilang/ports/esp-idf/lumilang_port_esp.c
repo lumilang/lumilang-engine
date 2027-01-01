@@ -72,10 +72,18 @@ void *lumilang_port_thread_id(void)
     return xTaskGetCurrentTaskHandle();
 }
 
+#if ESP_LOG_VERSION == 2
+/* ESP-IDF's log v2 puts colour, letter, time, tag and newline round a message itself. */
+void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, va_list arguments)
+{
+    if (LOG_LOCAL_LEVEL != ESP_LOG_NONE && _ESP_LOG_ENABLED(level))
+        esp_log_va(ESP_LOG_CONFIG_INIT(level | ESP_LOG_CONFIGS_DEFAULT), tag, format, arguments);
+}
+#else
 /* The engine's log line, byte for byte what ESP_LOGx prints under log v1 (esp_log.h's LOG_FORMAT: colour, letter, time, tag, text,
  * reset, newline), made here once and not at each of the engine's sites. One format goes to esp_log_va(), so the tag filter, the
  * vprintf hook and one write per line stay ESP-IDF's. */
-#if ESP_LOG_VERSION != 1 || !CONFIG_LOG_TIMESTAMP_SOURCE_RTOS
+#if !CONFIG_LOG_TIMESTAMP_SOURCE_RTOS
 #error "lumilang_port_log() builds the log v1 line with the RTOS timestamp"
 #endif
 #define LOG_FORMAT_BYTES 112   /* the line's format: the longest message format is 62 bytes, a tag 5 */
@@ -99,3 +107,4 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
     }
     esp_log_va(ESP_LOG_CONFIG_INIT(level), tag, line, arguments);
 }
+#endif
