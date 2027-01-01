@@ -23,7 +23,7 @@ static const char *const BATTERY[] = {"g.batt.present", "g.batt.level", "g.batt.
 enum { HEAP, HEAP_MIN, PSRAM, BLOCK, CHIP, CPU };
 static const char *const SYSTEM[] = {"g.sys.heap", "g.sys.heap_min", "g.sys.psram", "g.sys.block", "g.sys.temp", "g.sys.cpu"};
 
-static constexpr int LOW = 20, CRITICAL = 8, LEAVE = 3;  // percent; an alert ends this far above where it began
+static constexpr int ALERT_LOW = 20, ALERT_CRITICAL = 8, ALERT_LEAVE = 3;  // percent; an alert ends this far above where it began
 
 /// The keys the design on the screen declares, a bit each.
 template<size_t N> static unsigned wanted(const char *const (&keys)[N]) {
@@ -103,7 +103,7 @@ void LumiLang::feed_globals_() {
     if (this->battery_ != nullptr && std::isfinite(this->battery_->state)) {
       const int level = (int) std::round(clamp(this->battery_->state, 0.0f, 100.0f));
       const int before = this->alert_;
-      this->alert_ = level <= CRITICAL + (before == 2 ? LEAVE - 1 : 0) ? 2 : level <= LOW + (before != 0 ? LEAVE - 1 : 0) ? 1 : 0;
+      this->alert_ = level <= ALERT_CRITICAL + (before == 2 ? ALERT_LEAVE - 1 : 0) ? 2 : level <= ALERT_LOW + (before != 0 ? ALERT_LEAVE - 1 : 0) ? 1 : 0;
       values[PRESENT] = 1;
       values[LEVEL] = level;
       values[STATE] = 0;  // a percentage does not say whether it charges
