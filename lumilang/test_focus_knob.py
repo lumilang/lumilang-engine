@@ -105,17 +105,26 @@ def main():
               events([button("one"), VALUE], moved, "--key", "turn+1@100,act@200,turn+1@300,state@1500,act@2500"), ["value sp.set value 55"])
         check("nor does the glass going dark put the older one back",
               events([VALUE], moved, "--key", "turn+1@100,state@1000,turn+1@1500", "--focus", "off@1200"), ["value sp.set value 55", "value sp.set value 85"])
+        check("a state that comes before the rest leaves the turned value, which is sent",
+              events([VALUE], [{"sp": 50, "x": 0}, {"sp": 50, "x": 1}], "--key", "turn+1@100,state@300"), ["value sp.set value 55"])
         check("the next click goes on from the host's value",
               events([VALUE], moved, "--key", "turn+1@100,state@1000,turn+1@1500"), ["value sp.set value 55", "value sp.set value 85"])
         check("a slider turned just before the screen is built again is reported",
               events([VALUE], 50, "--key", "turn+1@100", "--rebuild-at", "200@300"), ["value sp.set value 55"])
-        rows = [{"type": "repeat", "id": "rows", "count": read("n"), "child": {**VALUE, "id": "row"}}, button("more")]
-        check("and before its records go", len(events(rows, [{"sp": 50, "n": 1}, {"sp": 50, "n": 0}], "--key", "turn+1@100,state@300")), 1)
+
+        def page(child):   # a page is read when it shows and its records go when it hides (UI-15)
+            return {"type": "box", "id": "page", "width": "35mm", "height": "35mm", "hidden": read("page", eq=0), "children": [child]}
+
+        pages = [{"a": 28, "sp": 21, "page": 0}, {"a": 28, "sp": 21, "page": 1}, {"a": 28, "sp": 21, "page": 0}]
+        check("and before its records go",
+              events([page({**VALUE, "value": {"$": "a", "min": 0, "max": 100}})], pages, "--key", "state@100,act@200,turn+1@300,state@400"), ["value sp.set value 33"])
         first = {**RING, "id": "first", "drag": {"angle": {**ANGLE["angle"], "set": "a"}}, "on": {"drag-end": "a.set"}}
-        rows = [{"type": "repeat", "id": "rows", "count": read("n"), "child": first}, RING]
         check("a ring whose records go leaves the next one its own value",
-              events(rows, [{"a": 28, "sp": 21, "n": 1}, {"a": 28, "sp": 21, "n": 0}], "--key", "turn+1@100,state@300,turn+1@400,turn+1@500"),
+              events([page(first), RING], pages, "--key", "state@100,act@150,turn+1@200,act@250,turn+1@300,state@350,act@500,act@550,turn+1@600"),
               ["value a.set a 28.5", "value sp.set sp 21.5"])
+        again = [*opens, *opens]
+        check("a sheet shown again, patched and not built, takes them too",
+              events([RING], again, "--key", "state@100,state@200,turn+1@1000,state@1200,turn+1@1900,act@2000", layers=sheet), ["value sp.set sp 21.5", "verb in.tap in"])
         flung = {**RING, "drag": {"x": {"set": "sp", "min": 0, "max": 100, "step": 1}, "release": "fling"}}
         after = events([flung], 20, "--down", "20:60@100", "--move", "40:60@120,60:60@140", "--up", "60:60@150", "--key", "turn+1@170")
         check("a turn while a fling runs stops it where it is, one step on", (len(after), round(float(after[-1].split()[-1]) - float(after[0].split()[-1]), 3) if len(after) > 1 else None), (2, 1.0))

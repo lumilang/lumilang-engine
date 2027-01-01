@@ -8,6 +8,7 @@
 
 static bool s_knob_on;     /* the board has a knob (lumilang_focus_knob()); without one its keys move what they always did */
 static bool knob_on(void) { return LUMILANG_KNOB && s_knob_on; }
+static struct { const void *tree; uint16_t record; } s_turned;   /* the record whose value a knob moved and has not sent: a state from the host leaves it */
 static bool s_turn_held;   /* a step was written and its release not yet */
 
 /* The one part of a drag node, or the control's `bind`, that steps can move, as its place in PARTS; -1 for two parts, a

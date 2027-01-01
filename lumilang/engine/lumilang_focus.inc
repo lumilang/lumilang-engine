@@ -463,6 +463,7 @@ static void edit_commit(void)
     focus_stop_t on = s_edit.on;
     bool moved = s_edit.moved;
     s_edit.moved = false;   /* what the host changes from here on is no person's */
+    s_turned.tree = NULL;
     if (!stop_ok(on) || !moved || (now = tree_focus_value(on, &min, &max)) == s_edit.entry) return;
     s_edit.entry = now;
     tree_focus_commit(on);
@@ -480,6 +481,7 @@ static void edit_end(bool commit)
     else if (edit_dragged()) turn_release(false);
     else if (s_edit.moved) tree_focus_value_set(on, s_edit.entry);
     s_edit.on = tree_focus_none();
+    s_turned.tree = NULL;
 }
 
 /* A finger takes over from a knob, or the focus left its control: what was turned is sent, and the edit is over. */
@@ -527,7 +529,12 @@ static void edit_by(int steps)
         return;
     }
     int32_t min, max, v = tree_focus_value(s_edit.on, &min, &max);
-    if (!s_edit.moved) s_edit.entry = v, s_edit.moved = true;   /* from the value now: the host may have moved it since */
+    if (!s_edit.moved) {   /* from the value now: the host may have moved it since */
+        s_edit.entry = v;
+        s_edit.moved = true;
+        s_turned.tree = s_edit.on.tree;
+        s_turned.record = s_edit.on.record;
+    }
     int32_t to = v + steps * s_edit.step;
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
