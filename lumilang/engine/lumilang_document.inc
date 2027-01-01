@@ -115,7 +115,7 @@ static uint64_t fingerprint(const char *text, size_t len)
     return lumilang_fnv64(LUMILANG_FNV64_BASIS, text, len);
 }
 
-#define LUMILANG_LAYERS 6   /* the panel's six parts (UI-162) */
+#define LUMILANG_LAYERS 7   /* the panel's seven parts (UI-162) */
 
 /* The layers' documents, layer n's in slot n. */
 static struct sheet_slot {
