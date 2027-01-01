@@ -10,7 +10,7 @@ const USAGE = `usage: lumilang-sim DESIGN.json [--size 480x480] [--shape rect|ro
                     [--shot OUT.png] [--port 8900]
 
 Without --shot: a page on http://localhost:8900 that shows the design, follows both files as they are saved, and lists what a press sends.
-With --shot: writes the picture and ends. Exit 1 and the reason when the renderer refuses the design.`;
+With --shot: writes the picture and ends. It names what the renderer left out. Exit 1 and the reason when the renderer refuses the design.`;
 
 const options = { "--size": "480x480", "--shape": "rect", "--dpi": "150", "--state": "", "--shot": "", "--port": "8900" };
 let design = "";
@@ -64,18 +64,18 @@ function png(image) {
 }
 
 async function shot(path) {
-    let picture = null;
+    let picture = null, notes = [];
     const engine = createEngine({ density: 1, wasm: new URL("./render-1x.wasm", import.meta.url) });
     const screen = engine.open({ paint: (image) => { picture ??= { ...image, data: image.data.slice() }; } });
     try {
-        await screen.show({ document: readFileSync(design, "utf8"), state: values(), clock: clocked(readFileSync(design, "utf8")), size: options["--size"], shape: options["--shape"], dpi: Number(options["--dpi"]) });
+        ({ notes } = await screen.show({ document: readFileSync(design, "utf8"), state: values(), clock: clocked(readFileSync(design, "utf8")), size: options["--size"], shape: options["--shape"], dpi: Number(options["--dpi"]) }));
     } catch (error) {
         quit(`${design}: ${error.message}`, 1);
     }
     if (options["--shape"] === "round") for (let y = 0; y < height; y++) for (let x = 0; x < width; x++)
         if (Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2) > Math.min(width, height) / 2) picture.data[(y * width + x) * 4 + 3] = 0;
     writeFileSync(path, png(picture));
-    quit(`${path}: ${width}x${height}`, 0);
+    quit([...notes, `${path}: ${width}x${height}`].join("\n"), 0);
 }
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>LumiLang design</title>

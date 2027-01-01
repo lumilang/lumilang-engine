@@ -478,7 +478,7 @@ export class Screen {
         if (first) {
             this.failed = false;
             this.#emit("ready", { ms });
-            this.#settle?.resolve({ ms });
+            this.#settle?.resolve({ ms, notes: out.stderr.split("\n").filter(Boolean) });   // what the renderer left out, in its own words
             this.#settle = null;
         }
         const held = (this.touchSample?.down) || began - this.touchedAt < TOUCHED_FOR_MS;
