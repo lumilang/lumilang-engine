@@ -618,7 +618,10 @@ static void knob_mark(void)
     focus_stop_t f = focused();
     bool was = s_knob.marked;
     s_knob.marked = knob_dials(f);
-    if (s_knob.marked) tree_focus_edited(f, true);
+    if (s_knob.marked) {
+        s_tree_focus.key = true;   /* the ring shows, though no key put the focus there */
+        tree_focus_edited(f, true);
+    }
     if (s_knob.marked || was) lumilang_focus_ring(s_knob.marked || !s_ring_idles);
 }
 
