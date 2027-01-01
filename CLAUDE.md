@@ -15,6 +15,13 @@ it against growth.
 
 - A workflow that holds a required check also runs on `merge_group`; without it every queued pull request waits 60 minutes and is dropped.
 
+## Changes work in both directions
+
+A panel, a home, a website and an app each carry an engine of their own age. A design made for the last release still draws, and
+what is new is added beside the old: `lumilang-interfaces` `contracts/README.md` has the rule. A change of what a design may hold, or
+of how one looks, raises `LUMILANG_VERSION` and `web/VERSION` (`tools/test_version.py` keeps them equal). `LUMILANG_FORMAT` rises
+only for a change that an older engine cannot survive; talk about it first.
+
 ## Adding or changing an engine option
 
 An option is a key or value that a document may write. It is defined in one place and restated in many, so walk this list
