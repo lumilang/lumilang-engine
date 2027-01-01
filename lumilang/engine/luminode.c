@@ -1263,6 +1263,8 @@ void luminode_stream_document(luminode_stream_t *s)
     s->document = true;
 }
 
+void luminode_stream_fail(luminode_stream_t *s, luminode_err_t why) { fail(s, why); }
+
 static luminode_doc_t *parse_whole(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at, bool document)
 {
     luminode_err_t dummy;

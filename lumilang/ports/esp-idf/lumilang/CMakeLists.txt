@@ -25,12 +25,32 @@ if(NOT lumilang_epaper)
     list(FILTER lumilang_sources EXCLUDE REGEX "/theme/mono_d_[a-z_0-9]+\\.c$")
 endif()
 
+# In anybody's project (the repository's CMakeLists.txt sets LUMILANG_STANDALONE) one component holds all: LVGL is unpatched
+# (lumilang_lvgl_stock.c), and LwJSON is fetched here at its pin. In the firmware it is ../lwjson, which json_stream shares.
+set(lumilang_json lwjson)
+if(LUMILANG_STANDALONE)
+    set(lumilang_json "")
+    list(APPEND lumilang_sources "${CMAKE_CURRENT_LIST_DIR}/../lumilang_lvgl_stock.c")
+    set(lumilang_private_includes "${lumilang_dir}/../host/lvhook")
+    if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+        idf_build_get_property(python PYTHON)
+        execute_process(COMMAND ${CMAKE_COMMAND} -E env "FETCHDEP_CACHE=${CMAKE_BINARY_DIR}/lumilang-deps"
+                                ${python} "${lumilang_dir}/../tools/fetchdep.py" "${LUMILANG_ENGINE_DIR}/deps/lwjson.json"
+                        OUTPUT_VARIABLE lwjson_dir OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE lwjson_failed)
+        if(lwjson_failed)
+            message(FATAL_ERROR "lumilang: LwJSON could not be fetched (above); the first build needs the network")
+        endif()
+        list(APPEND lumilang_sources "${lwjson_dir}/lwjson/src/lwjson/lwjson_stream.c")
+        list(APPEND lumilang_private_includes "${lwjson_dir}/lwjson/src/include")
+    endif()
+endif()
+
 idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lumilang_port_esp.c"
                             "${CMAKE_CURRENT_LIST_DIR}/../lumibundle_esp.c"
                        INCLUDE_DIRS "${lumilang_dir}/include" "${LUMILANG_ENGINE_DIR}/generated"
-                       PRIV_INCLUDE_DIRS "${LUMILANG_ENGINE_DIR}" "${CMAKE_CURRENT_LIST_DIR}/.."
+                       PRIV_INCLUDE_DIRS "${LUMILANG_ENGINE_DIR}" "${CMAKE_CURRENT_LIST_DIR}/.." ${lumilang_private_includes}
                        REQUIRES lvgl
-                       PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls lwjson)   # lwjson: ../lwjson, luminode.c's parser
+                       PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls ${lumilang_json})
 
 # Padding stays unset in an initialiser, as C has it (ESP-IDF sets =all): a type compared whole holds none (tools/paddingcheck.py).
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
@@ -41,6 +61,9 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Werror=designated-init)
 
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
+if(LUMILANG_STANDALONE)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_LOG_NUMBERED=0)   # messages in words: no tool to look a number up
+endif()
 
 # An esp32s3 fuses a float a*b+c into one rounding (madd.s), a host and an esp32c3 round twice: unfused, an
 # expression and a polygon edge come out the same on the glass as in a host render. @req UI-42
@@ -181,7 +204,8 @@ if(DEFINED ENV{PANEL_MONO_FACES})
 endif()
 
 # @req UI-33. A records image builds no LVGL chart; PUBLIC, so every unit including lvgl.h agrees with LVGL's own objects.
-if(lumilang_records)
+# In anybody's project LVGL is theirs: its chart stays.
+if(lumilang_records AND NOT LUMILANG_STANDALONE)
     idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)
     target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
 endif()

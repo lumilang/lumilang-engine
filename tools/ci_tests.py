@@ -107,6 +107,7 @@ TESTS = [
     ("python3 lumilang/test_unrun_paths.py", 20),
     ("python3 lumilang/ports/esp-idf/test_parts_names.py", 1),
     ("python3 lumilang/minimal/test_log_level.py", 1),
+    ("python3 host/test/test_stock_lvgl.py", 10),
     # The engine's C tests (host/test), each linked with the whole engine over the host LVGL; 30 s more for the first
     # in a job, which compiles the engine for them all.
     ("python3 host/test/test_lumilang_action.py", 2),
@@ -167,6 +168,7 @@ ALONE = {
     "python3 web/test/test_copies.py",
     "python3 lumilang/ports/esp-idf/test_parts_names.py",
     "python3 lumilang/minimal/test_log_level.py",
+    "python3 host/test/test_stock_lvgl.py",
     "python3 lumilang/examples/scene3d_text/test_scene3d_text.py",
     "python3 lumilang/fuzz/test_triage_file.py",
     "python3 lumilang/test_bind_native.py",

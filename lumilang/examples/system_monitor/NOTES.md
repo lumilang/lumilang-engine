@@ -10,7 +10,7 @@ the chip's temperature.
 Every figure is a global the panel's firmware feeds (`g.sys.heap`,
 `g.sys.heap_min`, `g.sys.block`, `g.sys.psram`, `g.sys.temp`), declared in
 `globals` with the value shown where a panel has no such figure, and read
-like any state key: in text, in a `bar`'s value and in a `poc-trend`. The
+like any state key: in text, in a `bar`'s value and in a `trend`. The
 panel reads them once a second, and only while a document on the glass
 declares one; a screen that declares none pays nothing for them.
 

@@ -21,7 +21,8 @@
 
 <p align="center"><sub>Real renders by the LumiLang engine. Tap one to try it in your browser.</sub></p>
 
-> LumiLang is an early preview. The language and the engine may still change.
+> LumiLang is growing fast, and your feedback shapes it: [tell us](https://github.com/lumilang/lumilang-engine/issues) what works and what you would like next.
+> The language and the engine may still change between versions.
 
 ## What it is
 
@@ -37,6 +38,7 @@ glass. This repository holds the language and the renderer, written in C. LumiLa
 | [`lumilang/examples/`](lumilang/examples/INDEX.md) | Example screens, each written by its own generator. |
 | `lumilang/engine/`, `lumilang/include/` | The renderer. |
 | `lumilang/ports/esp-idf/lumilang/`, `host/` | The ESP-IDF component, and the same engine built on Linux. |
+| [`examples/esp-idf/hello/`](examples/esp-idf/hello/README.md) | The engine in your own ESP32 program, also without a board. |
 | `lumilang/render_harness/` | A command line renderer: document in, PNG out. |
 | [`web/`](web/README.md) | The renderer in a web page: many screens in one engine, as an npm package that is not published yet. |
 | `requirements.yml`, `requirements/` | What the engine promises, traced to code by `@req` markers. |
@@ -72,7 +74,8 @@ lumilang/render_harness/build/render_harness \
 </details>
 
 No build at all: touch live screens and read the language on [lumilang.ai](https://lumilang.ai). With an ESP32 display
-board, [lumilang.ai/install](https://lumilang.ai/install/) puts LumiLang on it from Chrome or Edge on a computer.
+board, [lumilang.ai/install](https://lumilang.ai/install/) puts LumiLang on it from Chrome or Edge on a computer. Writing your own
+ESP32 firmware? [One small program](examples/esp-idf/hello/README.md) shows the engine in it, with or without a board.
 
 <details>
 <summary><strong>Running the tests</strong></summary>

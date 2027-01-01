@@ -166,8 +166,8 @@ const void *lumibundle_view(const lumibundle_t *b, int i, size_t *len)
     return e.stored;
 }
 
-/* Entry `e` into `out`, or with no `out` to `sink`. */
-static lumibundle_err_t decode(const lumibundle_t *b, const lumibundle_entry_t *e, void *out, lumibundle_sink_t sink, void *context)
+/* Entry `e` into `out`, or with no `out` to `sink`. Out of line: both readers call the one copy. */
+static __attribute__((noinline)) lumibundle_err_t decode(const lumibundle_t *b, const lumibundle_entry_t *e, void *out, lumibundle_sink_t sink, void *context)
 {
     if (e->codec == LUMIBUNDLE_CODEC_NONE) {
         if (out) memcpy(out, e->stored, e->raw_len);
@@ -193,15 +193,17 @@ lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t
     return err;
 }
 
-lumibundle_err_t lumibundle_pour(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit,
-                                 lumibundle_sink_t sink, void *context)
+lumibundle_err_t lumibundle_pour_named(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit, const char *name,
+                                       lumibundle_sink_t sink, void *context)
 {
     const lumibundle_limits_t limits = { .max_bytes = limit, .max_raw = limit };
     lumibundle_t b;
     lumibundle_entry_t e;
     lumibundle_err_t err = bytes ? lumibundle_open(&b, bytes, len, ops, &limits) : len > limit ? LUMIBUNDLE_ERR_LIMIT : LUMIBUNDLE_ERR_SPACE;
     if (err != LUMIBUNDLE_OK) return err;
-    return b.count == 1 && lumibundle_entry(&b, 0, &e) ? decode(&b, &e, NULL, sink, context) : LUMIBUNDLE_ERR_ENTRY;
+    int index = name ? lumibundle_find(&b, name, strlen(name)) : b.count == 1 ? 0 : -1;
+    if (lumibundle_entry(&b, index, &e)) return decode(&b, &e, NULL, sink, context);
+    return name ? LUMIBUNDLE_ERR_NOT_FOUND : LUMIBUNDLE_ERR_ENTRY;
 }
 
 bool lumibundle_signature(const lumibundle_t *b, uint16_t *algorithm, const uint8_t **signature, size_t *signature_len)

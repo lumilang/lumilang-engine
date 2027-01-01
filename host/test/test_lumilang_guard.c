@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#include "lumilang_doc.h"
+#include "lumilang_imath.h"
 #include "lumilang_records_rig.h"
 
 static char got[256];
@@ -128,6 +130,71 @@ static void every_event_says_where_its_document_came_from(void)
     snprintf(got, sizeof got, "%d local, built %d times", s_heard_local, s_builds - before);
     expect("an app sending a local document's text verbatim is rebuilt as its own, not patched into the local one",
            s_heard_local == 0 && s_builds == before + 1);
+    free(doc);
+    free(state);
+}
+
+/* A text read in pieces of seven bytes, counted, and cut short with `s_cut`. */
+static const char *s_pieces;
+static int s_reads;
+static luminode_err_t s_cut;
+static void in_pieces(const char *name, luminode_stream_t *stream)
+{
+    (void) name;
+    s_reads++;
+    size_t length = strlen(s_pieces) / (s_cut ? 2 : 1);
+    for (size_t at = 0; at < length; at += 7)
+        if (!luminode_stream_feed(stream, s_pieces + at, length - at < 7 ? length - at : 7)) return;
+    if (s_cut) luminode_stream_fail(stream, s_cut);
+}
+
+/* The host's own document poured: screen and layer, a state for the one up, and a source that fails. @req FMT-31 */
+static void a_poured_document_answers_as_its_text_does(void)
+{
+    char *doc = verbs_document(), *state = corpus("ac_sys_verbs.state.json");
+    lumilang_poured = (lumilang_poured_t) { "one", in_pieces };
+    lumilang_report_t report;
+    world();
+    s_pieces = doc;
+    rig_load(doc, state, &report);
+    s_reads = 0;
+    lumilang_err_t loaded = lumilang_load_local(LUMILANG_POURED, state, &report);
+    rig_run(rig_now() + 5);
+    use_all(NULL);
+    snprintf(got, sizeof got, "answered %d, read %d times, %d local", loaded, s_reads, s_heard_local);
+    expect("over an app's document of the same text it is read and loaded as the host's own: all five marked local",
+           loaded == LUMILANG_OK && s_reads == 1 && s_heard_local == 5);
+
+    int before = s_builds;
+    loaded = lumilang_load_local(LUMILANG_POURED, "{\"verb\":\"own\"}", &report);
+    use_all(NULL);
+    snprintf(got, sizeof got, "answered %d, read %d times, last '%s', built %d times", loaded, s_reads, s_last, s_builds - before);
+    expect("up, it takes a new state and is neither read nor built", loaded == LUMILANG_OK && s_reads == 1 && !strcmp(s_last, "own") && s_builds == before);
+
+    const luminode_err_t cuts[] = { LUMINODE_E_NOMEM, LUMINODE_E_SYNTAX };
+    const lumilang_err_t answers[] = { LUMILANG_ERR_NO_MEM, LUMILANG_ERR_INVALID_ARG };
+    lumilang_poured.name = "another";
+    for (int at = 0; at < 2; at++) {
+        s_cut = cuts[at];
+        lumilang_err_t screen = lumilang_load_local(LUMILANG_POURED, state, &report);
+        lumilang_err_t layer = rig_sheet_load(LUMILANG_POURED, state, &report);
+        use_all(NULL);
+        snprintf(got, sizeof got, "cut by %d: answered %d and %d, built %d times, %d local", cuts[at], screen, layer, s_builds - before, s_heard_local);
+        expect("cut short, its reason is the answer and the screen up stays", screen == answers[at] && layer == answers[at] && s_builds == before && s_heard_local == s_heard && s_heard);
+    }
+    s_cut = LUMINODE_OK;
+    loaded = rig_sheet_load(LUMILANG_POURED, state, &report);
+    snprintf(got, sizeof got, "answered %d", loaded);
+    expect("whole again, a layer takes it", loaded == LUMILANG_OK);
+    lumilang_dump_record_t row;
+    s_cut = LUMINODE_E_NOMEM;
+    loaded = rig_sheet_load(LUMILANG_POURED, state, &report);
+    rig_run(rig_now() + 5);
+    bool stays = lumilang_dump_row(true, 0, &row);
+    snprintf(got, sizeof got, "answered %d, the layer has records %d", loaded, stays);
+    expect("cut short over a layer that is up, that layer stays", loaded == LUMILANG_ERR_NO_MEM && stays);
+    s_cut = LUMINODE_OK;
+    lumilang_layer_close(RIG_SHEET);
     free(doc);
     free(state);
 }
@@ -631,7 +698,7 @@ static void a_map_over_a_full_stack_stays_inside_it(void)
 
 static void builds_counted(void) { lumilang_built_hook = built; }
 
-RUN_ALL(builds_counted, every_event_says_where_its_document_came_from, a_layer_answers_for_its_own_document,
+RUN_ALL(builds_counted, every_event_says_where_its_document_came_from, a_poured_document_answers_as_its_text_does, a_layer_answers_for_its_own_document,
         a_swipe_says_where_its_screen_came_from, a_verb_reaches_the_host_unchanged,
         a_percent_of_a_hugging_parent_is_content,
         a_size_out_of_range_is_held_at_its_edge, a_size_is_held_only_past_the_edge,

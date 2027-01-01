@@ -1,0 +1,7 @@
+dependencies:
+  lumilang:
+    git: https://github.com/lumilang/lumilang-engine.git
+    version: f6f9f32361085937607fc4d2e0dc3e8a955eab5e
+  espressif/esp_lcd_ili9341: "^2.1.0"
+  atanisoft/esp_lcd_touch_xpt2046: "^1.0.6"
+  espressif/esp_lcd_qemu_rgb: "^1.0.2"

@@ -332,6 +332,21 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     return LUMILANG_OK;
 }
 
+lumilang_poured_t lumilang_poured;
+enum { POURED_LENGTH = 1 };   /* no text of one byte is a document: a poured one's identity is no other's */
+
+/* A poured document read piece by piece into its tree. */
+/* @cost O(len) per document; as luminode_stream_feed */
+static luminode_doc_t *parse_poured(luminode_err_t *error, luminode_pos_t *at)
+{
+    luminode_stream_t *stream = luminode_stream_new();
+    if (stream) {
+        luminode_stream_document(stream);
+        lumilang_poured.pour(lumilang_poured.name, stream);
+    }
+    return luminode_stream_finish_at(stream, error, at);
+}
+
 /* The text parsed, with the identity a streamed tree carries: its FNV-1a
  * fingerprint and length. NULL, `*err` and where it broke when refused. */
 /* @cost O(len) per document; len = the document's bytes */
@@ -342,9 +357,16 @@ static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, l
     *err = LUMILANG_ERR_INVALID_ARG;
     *at = (luminode_pos_t) { 0, 0, 0 };
     if (!json) return NULL;
-    *len = strlen(json);
-    *fp = fingerprint(json, *len);
-    luminode_doc_t *doc = luminode_parse_document_at(json, *len, &ferr, at);
+    luminode_doc_t *doc;
+    if (json == LUMILANG_POURED) {
+        *len = POURED_LENGTH;
+        *fp = (uintptr_t) lumilang_poured.name;
+        doc = parse_poured(&ferr, at);
+    } else {
+        *len = strlen(json);
+        *fp = fingerprint(json, *len);
+        doc = luminode_parse_document_at(json, *len, &ferr, at);
+    }
     /* luminode separates "not well-formed" from "over a documented limit", so a
      * document that is valid JSON and simply too large says which, and where. */
     if (!doc) LUMILOG(E, 1, "document refused at line %u, column %u: %s", at->line, at->col,
@@ -1112,6 +1134,7 @@ static bool same_identity(uint64_t fp, size_t len)
 /* @cost O(len) per document; len = the document's bytes */
 static bool same_document(const char *json)
 {
+    if (json == LUMILANG_POURED) return same_identity((uintptr_t) lumilang_poured.name, POURED_LENGTH);   /* not read to know it is up */
     return json && same_identity(fingerprint(json, strlen(json)), strlen(json));
 }
 
@@ -1963,7 +1986,8 @@ static void layer_free(void *unused)
 
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_create lv_obj_set_size lv_obj_remove_flag -> layer_load */
 /* @lv-obj-del LY1 lumilang_overlay_load.arm: lv_obj_set_user_data lv_obj_move_to_index lv_obj_get_child_count -> layer_load */
-/* `doc_json` built local in `layer`, replacing the one up; refused, none is up. */
+/* `doc_json` built local in `layer`, replacing the one up; refused, none is up, but a poured one that could not be read
+ * leaves the one up. */
 /* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as parse_text and layer_build */
 static lumilang_err_t layer_load(int layer, const char *label, const char *doc_json, const char *state_json, lumilang_report_t *report)
 {
@@ -1990,10 +2014,11 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
         tree_scroll_keep(layer);   /* @req HA-2: over a layer that is up, its views; a closed one has none */
         result = layer_build(layer, doc, fingerprint, length, state_json, report);
     } else {
-        s_layers.up &= (uint8_t) ~(1u << layer);
-        tree_layers_drop();   /* never records pointing into a freed document */
         memset(report, 0, sizeof(*report));
         broke_at(report, at);
+        if (doc_json == LUMILANG_POURED) return result;
+        s_layers.up &= (uint8_t) ~(1u << layer);
+        tree_layers_drop();   /* never records pointing into a freed document */
     }
     if (result != LUMILANG_OK) lv_async_call(layer_free, NULL);   /* the old document, after the event that may still read it */
     s_layers.label[layer] = label;
