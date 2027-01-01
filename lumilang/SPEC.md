@@ -832,7 +832,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | Light | A `box` whose class states `fill-glow` (1-100) draws the node glow's soft light instead of a flat box: at `fill-glow` 100 the ellipse inscribed in its box (below 100 the rest of the opacity fills the whole box, its edge a hard line, so a light states 100), in its `background-color` at its fill opacity (`opacity` over the colour), densest at `fill-glow-at`, dithered, a stipple on two inks. It draws no ramp, border, corner, shadow or hairline (lumilangcheck warns); moved or resized, it repaints whole. The fill's own kernel draws it, so it needs `fill_ramp`, which every board image has, and lumilangcheck refuses it on a panel without. A record keeps it (`fill-glow` in its free byte, `fill-glow-at` in its bits), so each light of a run is one record. A run of 40-60 thin lights is an aurora curtain; one light behind a round control is its glow. A shapes child is never its own cache surface. Cost: about 70 host instructions a pixel of its box over the flat box, every pixel of the box (callgrind, -Os native renderer: a 140 px light 1.38 M, a 20 x 140 px ray at 50 % 0.19 M; an aurora curtain of 56 at 320x240 6.3 M, 2.3 C3 frames at 0.92 x host) (UI-134). |
-| Label | A `label` child is one line of text: `text` a string or a value string, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 16-byte record and its text, not a widget; each instance of a `repeat` is its own record. |
+| Label | A `label` child is one line of text: `text` a string or a value string, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, alignment or overflow, and costs a 16-byte record and its text, not a widget; each instance of a `repeat` is its own record. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. An entry may read the group's size as `w` and `h` (px), read again when the group is resized: `"r": "{floor(min(w, h) / 2)}"` is the radius of a dial the group fills. |
 | `g.uptime` | Any expression inside may read it, a component parameter's too; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
@@ -878,9 +878,16 @@ the grid written out), and lumilangcheck notes that.
 
 ### A group with a camera is a 3D scene (`UI-104`)
 
-A `shapes` group with a `camera` holds a scene in world units (x east, y
-north, z up) that the panel projects, culls, shades and sorts itself, so a
-document states a house once and the panel turns it (feature `scene3d`).
+A `shapes` group with a `camera` holds a scene in world units that the panel
+projects, culls, shades and sorts itself, so a document states a house once
+and the panel turns it (feature `scene3d`). At `angle` 0, x runs to the right,
+y toward the viewer and z up: the back of a room has the smaller y. A point
+(x, y, z) lands, in percent of the group from its top-left, at
+
+```
+across = at[0] + scale[0] * (x * cos(angle) + y * sin(angle))
+down   = at[1] + scale[1] * ((y * cos(angle) - x * sin(angle)) * sin(pitch) - z * cos(pitch))
+```
 
 ```json
 { "type": "shapes", "width": "100%", "height": "100%",
@@ -889,15 +896,16 @@ document states a house once and the panel turns it (feature `scene3d`).
   "children": [
     { "type": "cuboid", "id": "walls", "class": "wall", "position": [0, 0, 0], "size": [8, 6, 4], "children": [
       { "type": "face", "class": "door", "on-face": 1, "points": [[-1, 3, 0], [1, 3, 0], [1, 3, 2], [-1, 3, 2]] } ] },
-    { "type": "prism", "class": "roof", "position": [0, 0, 4], "size": [8, 6, 4, 6, 0.5] } ] }
+    { "type": "prism", "class": "roof", "position": [0, 0, 0], "size": [8, 6, 4, 6, 0.5] } ] }
 ```
 
 | | |
 |---|---|
-| Camera | `angle` (degrees about z), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own (an entry past -3..3 is held there), `shadow` a cast shadow's length per unit of height; each number a number or a binding, and a new one but the angle lays the scene out once. Orthographic. |
-| Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn; cuboids that meet draw as one solid (a side lying wholly against others is not drawn, an edge they cover in a T is filled hard), and a decal covering its whole face replaces it. |
+| Camera | `angle` (degrees about z: 0 looks straight from the front, 20 to 35 shows the front and the left side), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000; a group that is not square takes `[s, s * width / height]`), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); `light` toward the light in the camera's frame (right, toward the viewer, up), `levels` a ramp's thresholds, `ramps` a ramp's own (an entry past -3..3 is held there), `shadow` a cast shadow's length per unit of height; each number a number or a binding, and a new one but the angle lays the scene out once. Orthographic. |
+| Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang], eave and ridge as heights above its `position`; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's 0 back -y, 1 front +y, 2 left -x, 3 right +x, 4 top; its inner sides are never drawn, so an opened cuboid shows what lies behind it, not its inside); `cast` draws only the solid's shadow. A solid's back faces are not drawn; cuboids that meet draw as one solid (a side lying wholly against others is not drawn, an edge they cover in a T is filled hard), and a decal covering its whole face replaces it. |
 | Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on-face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
 | Boxes | A `box` with `position` is centred on that projected world point (a coordinate may be a binding) at its own pixel size; its child boxes draw right after it, each at its own `position`. |
+| Labels | A solid's child `label` with `on-face` and `lie` lies flat in that side (`UI-136`). An upright label in a scene is not drawn: put it after the group, over the scene, its `at` the point the formula above gives. |
 | Shade | A class `wall` with classes `wall0`..`wall7` is a ramp: each face blends between them by its normal against the light. Any other class paints flat. |
 | Order | Top-level solids, faces and boxes draw back to front by a plane between their world boxes, else by a face's own plane when the other lies wholly on one side, else by centroid depth, and never a pair that two planes put each on the viewer's side (they cannot overlap); a run past 32 is ordered in windows, its items deeper than a window placed against all of it (after every item a plane says each must follow, the ones it must precede moved after it, with every item between that must follow one of them, unless such an item must precede it); two faces in one axis-aligned plane, and polylines and shadows, in document order; children in document order after their parent. |
 | Press | A node with `hit-items` (an id or a list) takes a press only where a named solid, face or box (or a face on it) is what shows. |
