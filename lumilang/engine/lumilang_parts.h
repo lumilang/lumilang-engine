@@ -158,8 +158,8 @@
 #define LUMILANG_FACE_SYMBOLS_14 LUMILANG_FACES   /* symbols_14: LVGL's LV_SYMBOL_* without Montserrat's letters, where Montserrat 14 is left out */
 #endif
 #ifndef LUMILANG_FACE_MONTSERRAT_14
-/* LVGL's Montserrat 14 behind the text faces, for LV_SYMBOL_* alone: symbols_14 holds the same pictures at under
- * half the flash, so a build whose LVGL draws nothing with Montserrat states 0. */
+/* LVGL's Montserrat 14 behind the text faces: LV_SYMBOL_*, and the letters of display and numeral. 0: symbols_14 holds the
+ * same symbols at under half the flash, and those letters come from title. */
 #define LUMILANG_FACE_MONTSERRAT_14 (LUMILANG_FACE_DISPLAY_62 || LUMILANG_FACE_NUMERAL_44)
 #endif
 #ifndef LUMILANG_THEME_DERIVE

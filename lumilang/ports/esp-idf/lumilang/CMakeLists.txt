@@ -63,8 +63,8 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Werror=designated-init)
 
 # The engine's log lines end in lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
-target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FACE_MONTSERRAT_14=0)   # symbols_14 holds what a text would ask it for
 if(LUMILANG_STANDALONE)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FACE_MONTSERRAT_14=0)   # symbols_14 and title hold what a text would ask it for
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_LOG_NUMBERED=0)   # messages in words: no tool to look a number up
 endif()
 
@@ -223,9 +223,9 @@ if(lumilang_records AND NOT LUMILANG_STANDALONE)
     target_compile_definitions(${lvgl_lib} PUBLIC LV_USE_CHART=0)
 endif()
 
-# LVGL's default face is the engine's label face, so an image links no Montserrat. In anybody's project LVGL is theirs: only
-# where its sdkconfig asks for a face of one's own (LV_USE_CUSTOM_FONT_DEFAULT).
-if(NOT LUMILANG_STANDALONE OR CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)
+# LVGL's default face is the engine's label face where a project's sdkconfig asks for a face of one's own
+# (LV_USE_CUSTOM_FONT_DEFAULT), so its program links no Montserrat.
+if(LUMILANG_STANDALONE AND CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)
     set(lumilang_default hearth_label_14)
     if(" $ENV{LUMILANG_PARTS} " MATCHES " LUMILANG_(MINIMAL=1|FACE_LABEL_14=0) ")
         set(lumilang_default hearth_caption_12)   # the one face every engine keeps

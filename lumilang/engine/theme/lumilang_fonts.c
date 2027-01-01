@@ -3,7 +3,7 @@
  * placeholder box; lumilang/glyphcheck.py reads CHAIN and holds the tables to it.
  * A mono or 2x panel draws RAM copies, made once at its first text.
  * Text falls back to LVGL's symbols (lumilang_symbols.h). display and numeral carry digits and `: . , - % ° +`
- * only; letters there come from title. Icons fall back to body text, which a word in `icon` wants.
+ * only; letters there come from title, or from Montserrat 14 where the build keeps it (LUMILANG_FACE_MONTSERRAT_14). Icons fall back to body text, which a word in `icon` wants.
  * A role whose face the build leaves out (lumilang_parts.h) draws the next smaller size there is (lumilang_fonts.h).
  * @req UI-11
  * @req UI-14
