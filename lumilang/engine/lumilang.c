@@ -331,30 +331,19 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     return LUMILANG_OK;
 }
 
-static const lumilang_poured_t *s_poured;
-const char lumilang_document_poured[] = "";
-
-const char *lumilang_document_pour(const lumilang_poured_t *document)
-{
-    s_poured = document;
-    return document ? lumilang_document_poured : NULL;
-}
+lumilang_poured_t lumilang_poured;
+enum { POURED_LENGTH = 1 };   /* no text of one byte is a document: a poured one's identity is no other's */
 
 /* A poured document read piece by piece into its tree. */
 /* @cost O(len) per document; as luminode_stream_feed */
 static luminode_doc_t *parse_poured(luminode_err_t *error, luminode_pos_t *at)
 {
     luminode_stream_t *stream = luminode_stream_new();
-    luminode_err_t cut = LUMINODE_OK;
     if (stream) {
         luminode_stream_document(stream);
-        cut = s_poured->pour(s_poured, stream);
+        lumilang_poured.pour(lumilang_poured.name, stream);
     }
-    luminode_doc_t *doc = luminode_stream_finish_at(stream, error, at);
-    if (cut == LUMINODE_OK) return doc;
-    luminode_free(doc);   /* what came through is not the text that was packed */
-    *error = cut;
-    return NULL;
+    return luminode_stream_finish_at(stream, error, at);
 }
 
 /* The text parsed, with the identity a streamed tree carries: its FNV-1a
@@ -368,9 +357,9 @@ static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, l
     *at = (luminode_pos_t) { 0, 0, 0 };
     if (!json) return NULL;
     luminode_doc_t *doc;
-    if (json == lumilang_document_poured) {
-        *len = s_poured->length;
-        *fp = s_poured->fingerprint;
+    if (json == LUMILANG_POURED) {
+        *len = POURED_LENGTH;
+        *fp = (uintptr_t) lumilang_poured.name;
         doc = parse_poured(&ferr, at);
     } else {
         *len = strlen(json);
@@ -1144,7 +1133,7 @@ static bool same_identity(uint64_t fp, size_t len)
 /* @cost O(len) per document; len = the document's bytes */
 static bool same_document(const char *json)
 {
-    if (json == lumilang_document_poured) return same_identity(s_poured->fingerprint, s_poured->length);   /* not read to know it is up */
+    if (json == LUMILANG_POURED) return same_identity((uintptr_t) lumilang_poured.name, POURED_LENGTH);   /* not read to know it is up */
     return json && same_identity(fingerprint(json, strlen(json)), strlen(json));
 }
 
@@ -2025,7 +2014,7 @@ static lumilang_err_t layer_load(int layer, const char *label, const char *doc_j
     } else {
         memset(report, 0, sizeof(*report));
         broke_at(report, at);
-        if (doc_json == lumilang_document_poured) return result;
+        if (doc_json == LUMILANG_POURED) return result;
         s_layers.up &= (uint8_t) ~(1u << layer);
         tree_layers_drop();   /* never records pointing into a freed document */
     }

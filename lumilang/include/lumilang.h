@@ -147,7 +147,7 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 /* The host's own parts as local documents in named layers over the glass; `names`, outliving them, is given once,
  * bottom to top. A layer's room is the whole glass. A press no widget takes goes below, unless the layer covers the
  * glass. A load closes an arrived document's keyboard. A layer reads and writes no local key. A refused load leaves none up,
- * but one whose lumilang_document_pour() document could not be read leaves the one up. Close frees after the event. A name
+ * but one whose LUMILANG_POURED document could not be read leaves the one up. Close frees after the event. A name
  * that is no layer is refused and logged. @req UI-162 @req SEC-32 */
 lumilang_err_t lumilang_layers_name(const char *const *names, unsigned count);
 /* A load over a layer that is up keeps each scroller's view: close it first to show the document from its top. @req HA-2 */

@@ -82,9 +82,3 @@ const lumibundle_ops_t *lumibundle_port_ops(void)
     }
     return operations.sha256 ? &operations : NULL;
 }
-
-const lumibundle_ops_t *lumibundle_port_ops_in(void *(*take)(size_t bytes), void (*give)(void *block))
-{
-    (void) take, (void) give;   /* zlib takes its own */
-    return lumibundle_port_ops();
-}

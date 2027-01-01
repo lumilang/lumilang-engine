@@ -138,26 +138,27 @@ static void every_event_says_where_its_document_came_from(void)
 static const char *s_pieces;
 static int s_reads;
 static luminode_err_t s_cut;
-static luminode_err_t in_pieces(const lumilang_poured_t *document, luminode_stream_t *stream)
+static void in_pieces(const char *name, luminode_stream_t *stream)
 {
+    (void) name;
     s_reads++;
-    size_t length = s_cut ? document->length / 2 : document->length;
+    size_t length = strlen(s_pieces) / (s_cut ? 2 : 1);
     for (size_t at = 0; at < length; at += 7)
-        if (!luminode_stream_feed(stream, s_pieces + at, length - at < 7 ? length - at : 7)) return LUMINODE_OK;
-    return s_cut;
+        if (!luminode_stream_feed(stream, s_pieces + at, length - at < 7 ? length - at : 7)) return;
+    if (s_cut) luminode_stream_fail(stream, s_cut);
 }
 
 /* The host's own document poured: screen and layer, a state for the one up, and a source that fails. @req FMT-31 */
 static void a_poured_document_answers_as_its_text_does(void)
 {
     char *doc = verbs_document(), *state = corpus("ac_sys_verbs.state.json");
-    lumilang_poured_t poured = { lumilang_fnv64(LUMILANG_FNV64_BASIS, doc, strlen(doc)), strlen(doc), in_pieces };
+    lumilang_poured = (lumilang_poured_t) { "one", in_pieces };
     lumilang_report_t report;
     world();
     s_pieces = doc;
     rig_load(doc, state, &report);
     s_reads = 0;
-    lumilang_err_t loaded = lumilang_load_local(lumilang_document_pour(&poured), state, &report);
+    lumilang_err_t loaded = lumilang_load_local(LUMILANG_POURED, state, &report);
     rig_run(rig_now() + 5);
     use_all(NULL);
     snprintf(got, sizeof got, "answered %d, read %d times, %d local", loaded, s_reads, s_heard_local);
@@ -165,36 +166,35 @@ static void a_poured_document_answers_as_its_text_does(void)
            loaded == LUMILANG_OK && s_reads == 1 && s_heard_local == 5);
 
     int before = s_builds;
-    loaded = lumilang_load_local(lumilang_document_pour(&poured), "{\"verb\":\"own\"}", &report);
+    loaded = lumilang_load_local(LUMILANG_POURED, "{\"verb\":\"own\"}", &report);
     use_all(NULL);
     snprintf(got, sizeof got, "answered %d, read %d times, last '%s', built %d times", loaded, s_reads, s_last, s_builds - before);
     expect("up, it takes a new state and is neither read nor built", loaded == LUMILANG_OK && s_reads == 1 && !strcmp(s_last, "own") && s_builds == before);
 
     const luminode_err_t cuts[] = { LUMINODE_E_NOMEM, LUMINODE_E_SYNTAX };
     const lumilang_err_t answers[] = { LUMILANG_ERR_NO_MEM, LUMILANG_ERR_INVALID_ARG };
-    poured.fingerprint++;
+    lumilang_poured.name = "another";
     for (int at = 0; at < 2; at++) {
         s_cut = cuts[at];
-        lumilang_err_t screen = lumilang_load_local(lumilang_document_pour(&poured), state, &report);
-        lumilang_err_t layer = rig_sheet_load(lumilang_document_pour(&poured), state, &report);
+        lumilang_err_t screen = lumilang_load_local(LUMILANG_POURED, state, &report);
+        lumilang_err_t layer = rig_sheet_load(LUMILANG_POURED, state, &report);
         use_all(NULL);
         snprintf(got, sizeof got, "cut by %d: answered %d and %d, built %d times, %d local", cuts[at], screen, layer, s_builds - before, s_heard_local);
         expect("cut short, its reason is the answer and the screen up stays", screen == answers[at] && layer == answers[at] && s_builds == before && s_heard_local == s_heard && s_heard);
     }
     s_cut = LUMINODE_OK;
-    loaded = rig_sheet_load(lumilang_document_pour(&poured), state, &report);
+    loaded = rig_sheet_load(LUMILANG_POURED, state, &report);
     snprintf(got, sizeof got, "answered %d", loaded);
     expect("whole again, a layer takes it", loaded == LUMILANG_OK);
     lumilang_dump_record_t row;
     s_cut = LUMINODE_E_NOMEM;
-    loaded = rig_sheet_load(lumilang_document_pour(&poured), state, &report);
+    loaded = rig_sheet_load(LUMILANG_POURED, state, &report);
     rig_run(rig_now() + 5);
     bool stays = lumilang_dump_row(true, 0, &row);
     snprintf(got, sizeof got, "answered %d, the layer has records %d", loaded, stays);
     expect("cut short over a layer that is up, that layer stays", loaded == LUMILANG_ERR_NO_MEM && stays);
     s_cut = LUMINODE_OK;
     lumilang_layer_close(RIG_SHEET);
-    lumilang_document_pour(NULL);
     free(doc);
     free(state);
 }

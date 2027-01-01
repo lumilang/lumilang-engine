@@ -84,9 +84,10 @@ typedef struct {
 
 /* The platform's ops: lumilang/ports/esp-idf answers PSA and ROM tinfl. A host passes its own to lumibundle_open(). */
 const lumibundle_ops_t *lumibundle_port_ops(void);
-/* The same, a poured entry's decoder and window (16 KB on a chip) in a block from `take`, which `give` gets back, NULL too.
- * For one task: the last two given hold for every such ops. @req FMT-31 */
-const lumibundle_ops_t *lumibundle_port_ops_in(void *(*take)(size_t bytes), void (*give)(void *block));
+/* Where a chip's image defines them, its decoder (11 KB, poured 16 KB) works in a block lumibundle_borrow() lends, NULL for
+ * none, and lumibundle_return() gets back; else in the document heap. @req FMT-31 */
+void *lumibundle_borrow(size_t bytes) __attribute__((weak));
+void lumibundle_return(void *block) __attribute__((weak));
 
 const char *lumibundle_err_name(lumibundle_err_t err);
 
@@ -102,13 +103,17 @@ bool lumibundle_entry(const lumibundle_t *b, int i, lumibundle_entry_t *out);
 const void *lumibundle_view(const lumibundle_t *b, int i, size_t *len);
 /* The entry into `out`: a compressed one hashed before it is inflated, then checked against its decoded length. */
 lumibundle_err_t lumibundle_read(const lumibundle_t *b, int i, void *out, size_t cap, size_t *got);
-/* An `entry` of `b` as lumibundle_pour() hands one over. @req FMT-31 */
-lumibundle_err_t lumibundle_pour_entry(const lumibundle_t *b, const lumibundle_entry_t *entry, lumibundle_sink_t sink, void *context);
-/* The one entry of the bundle `bytes`, neither longer than `limit`, handed to `sink` piece by piece, so the decoded entry
- * is never held whole. NULL `bytes`, a bundle there was no memory to hold, is LUMIBUNDLE_ERR_SPACE. A decoder that ran
- * may have handed bytes over before it found the entry corrupt: only LUMIBUNDLE_OK makes them good. */
-lumibundle_err_t lumibundle_pour(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit,
-                                 lumibundle_sink_t sink, void *context);
+/* The entry `name` of the bundle `bytes` (NULL: its only one), neither longer than `limit`, handed to `sink` piece by
+ * piece, so the decoded entry is never held whole. NULL `bytes`, a bundle there was no memory to hold, is
+ * LUMIBUNDLE_ERR_SPACE. A decoder that ran may have handed bytes over before it found the entry corrupt: only
+ * LUMIBUNDLE_OK makes them good. */
+lumibundle_err_t lumibundle_pour_named(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit, const char *name,
+                                       lumibundle_sink_t sink, void *context);
+static inline lumibundle_err_t lumibundle_pour(const void *bytes, size_t len, const lumibundle_ops_t *ops, uint32_t limit,
+                                               lumibundle_sink_t sink, void *context)
+{
+    return lumibundle_pour_named(bytes, len, ops, limit, NULL, sink, context);
+}
 /* The signature block, when the bundle carries one: its algorithm and bytes, over lumibundle_digest(), the bundle's id. */
 bool lumibundle_signature(const lumibundle_t *b, uint16_t *algorithm, const uint8_t **signature, size_t *signature_len);
 const uint8_t *lumibundle_digest(const lumibundle_t *b);

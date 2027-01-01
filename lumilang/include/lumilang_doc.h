@@ -11,18 +11,16 @@
  * in for the text. `doc` is taken: kept while it is on the glass, freed when refused or already up. */
 lumilang_err_t lumilang_load_parsed(struct luminode_doc *doc, uint64_t fp, size_t len,
                               const char *state_json, lumilang_report_t *report);
-/* A document whose text is never held whole: `pour` feeds it to the parse a piece at a time and says what cut it short,
- * LUMINODE_OK also when the parse refused a piece. `fingerprint` and `length` name it, two numbers no other document has:
- * one already up is not read again. */
-typedef struct lumilang_poured {
-    uint64_t fingerprint;
-    size_t   length;
-    luminode_err_t (*pour)(const struct lumilang_poured *document, luminode_stream_t *stream);
+/* A document whose text is never held whole: `pour` feeds it to the parse a piece at a time; one it could not read to its end it
+ * ends with luminode_stream_fail(). The address of `name` is the document's identity: one already up is not read again. Fill this
+ * in and hand LUMILANG_POURED as the `doc_json` of any load (lumilang_load(), its local, layer and overlay forms).
+ * @req FMT-31 @req CAP-6 */
+typedef struct {
+    const char *name;
+    void (*pour)(const char *name, luminode_stream_t *stream);
 } lumilang_poured_t;
-/* The `doc_json` for which every load (lumilang_load(), its local, layer and overlay forms) reads `document`, which is
- * the caller's and stays until the next call; NULL for NULL. @req FMT-31 @req CAP-6 */
-extern const char lumilang_document_poured[];
-const char *lumilang_document_pour(const lumilang_poured_t *document);
+extern lumilang_poured_t lumilang_poured;
+#define LUMILANG_POURED ((const char *) &lumilang_poured)
 /* The document up replaced by `doc`, a version of it grown or shrunk by lumilazy.h: its identity and local state kept,
  * `state_json` (lumilang_state_tree after giving a copy of lumilang_state_up()) not news to the local keys.
  * LUMILANG_ERR_INVALID_STATE when no document is up. `doc` is taken. @req FMT-15 */

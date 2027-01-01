@@ -24,8 +24,11 @@ typedef struct { tinfl_decompressor decoder; uint8_t window[]; } work_t;
 
 /* Poured, the window is one flat block that slides a step whenever it is full: tinfl checks each distance against what the
  * block holds, but only where a match starts, so one cut by the full block must still reach it after the slide. @req FMT-14 */
-static long inflate_in(work_t *work, void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
+static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
 {
+    size_t size = sizeof(work_t) + (dst ? 0 : POURED_ROOM);
+    work_t *lent = lumibundle_borrow ? lumibundle_borrow(size) : NULL;
+    work_t *work = lent ? lent : luminode_mem(NULL, size, !dst);   /* poured: the parse's rule @req DEV-24 */
     if (!work) return -LUMIBUNDLE_ERR_SPACE;
     tinfl_init(&work->decoder);
     uint8_t *out = dst ? dst : work->window;
@@ -44,39 +47,15 @@ static long inflate_in(work_t *work, void *dst, size_t raw, const void *src, siz
             at = LUMIBUNDLE_WINDOW;
             continue;
         } else if (status != TINFL_STATUS_DONE || src_len) total = -LUMIBUNDLE_ERR_CORRUPT;
-        return total;
+        break;
     }
-}
-
-static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
-{
-    work_t *work = luminode_mem(NULL, sizeof *work + (dst ? 0 : POURED_ROOM), !dst);   /* poured: the parse's rule @req DEV-24 */
-    long total = inflate_in(work, dst, raw, src, src_len, sink, context);
-    free(work);
-    return total;
-}
-
-static void *(*s_take)(size_t bytes);
-static void (*s_give)(void *block);
-
-static long inflate_lent(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
-{
-    work_t *work = s_take(sizeof *work + POURED_ROOM);
-    long total = inflate_in(work, dst, raw, src, src_len, sink, context);
-    s_give(work);
+    if (lent) lumibundle_return(lent);
+    else free(work);
     return total;
 }
 
 const lumibundle_ops_t *lumibundle_port_ops(void)
 {
     static const lumibundle_ops_t ops = { sha256, inflate_rom };
-    return &ops;
-}
-
-const lumibundle_ops_t *lumibundle_port_ops_in(void *(*take)(size_t bytes), void (*give)(void *block))
-{
-    static const lumibundle_ops_t ops = { sha256, inflate_lent };
-    s_take = take;
-    s_give = give;
     return &ops;
 }
