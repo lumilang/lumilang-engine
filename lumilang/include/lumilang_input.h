@@ -17,6 +17,10 @@ bool lumilang_swipe(const char *dir);
  * returns 0: void costs esp32c3 412 B, a register restore before each tail call. */
 void lumilang_focus_start(bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
+/* A knob (a rotary encoder): lumilang_focus_knob() once, after lumilang_focus_start(); then lumilang_focus_turn() from the
+ * key read with the clicks since the last one, clockwise above 0. Its press is a LUMILANG_KEY_ACT. */
+void lumilang_focus_knob(void);
+void lumilang_focus_turn(int clicks);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
  * shown when its `dismiss` is `tap-outside`. False: the system's back. */
 bool lumilang_focus_back(void);
