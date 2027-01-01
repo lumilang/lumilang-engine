@@ -10,12 +10,12 @@ LumiLang and one design.
 
 | The program | Flash | Compared with the one before |
 |---|---|---|
-| The largest: nothing left out | 1,356 KB | |
-| `parts: {include: []}`: all nine parts left out, every font and icon stays | 1,208 KB | 148 KB less |
-| The smallest: no icons either, and text of size 12 alone | 1,128 KB | 80 KB less |
+| The largest: nothing left out | 1,359 KB | |
+| `parts: {include: []}`: all nine parts left out, every font and icon stays | 1,210 KB | 148 KB less |
+| The smallest: no icons either, and text of size 12 alone | 1,131 KB | 79 KB less |
 | The same program without LumiLang and LVGL | 791 KB | |
 
-An example with the two designs of [examples/esphome](../examples/esphome): 1,358 KB with everything, and 1,191 KB when it
+An example with the two designs of [examples/esphome](../examples/esphome): 1,353 KB with everything, and 1,187 KB when it
 keeps only what they use (`parts: {include: [dials]}` and `icons: none`). Both draw the same two screens. RAM hardly changes.
 
 ## What you can leave out
