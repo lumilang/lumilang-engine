@@ -13,8 +13,30 @@
 #include "esphome/components/touchscreen/touchscreen.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
+#ifdef USE_SENSOR
+#include "esphome/components/sensor/sensor.h"
+#endif
+#ifdef USE_TIME
+#include "esphome/components/time/real_time_clock.h"
+#endif
 
 namespace esphome::lumilang {
+
+/// A number, a bool or a text on its way to the design, as JSON.
+struct Value {
+  template<typename V> Value(const V &value) {  // NOLINT(google-explicit-constructor): set("temp", 21.5)
+    if constexpr (std::is_arithmetic_v<V>) {
+      char number[24] = "null";
+      if (std::isfinite((double) value))
+        snprintf(number, sizeof number, "%.6g", (double) value);
+      this->json = number;
+    } else {
+      this->json = quote(std::string(value));
+    }
+  }
+  static std::string quote(const std::string &text);
+  std::string json;
+};
 
 class LumiLang : public Component, public touchscreen::TouchListener {
  public:
@@ -30,22 +52,14 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   void release() override { this->down_ = false; }
 
   /// Gives the design a value: id(screen).set("temp", 21.5). A number, a bool or a text.
-  template<typename V> void set(const std::string &name, const V &value) {
-    if constexpr (std::is_arithmetic_v<V>) {
-      char number[24] = "null";
-      if (std::isfinite((double) value))
-        snprintf(number, sizeof number, "%.6g", (double) value);
-      this->set_json_(name, number);
-    } else {
-      this->set_json_(name, quote_(std::string(value)));
-    }
-  }
+  void set(const std::string &name, const Value &value) { this->set_json_(name, value.json); }
   /// Several values at once, as one JSON object: {"temp": 21.5, "name": "Bath"}.
   void set_values(const std::string &json);
 
   /// Shows one of the designs in the YAML and forgets one that was loaded.
   bool show(const std::string &name);
   /// Shows a design given as text and keeps it over a restart. Refused, the one before stays and error() says why.
+  /// The one already loaded is not drawn or stored again; an empty text forgets it and shows the first one in the YAML.
   bool load(const std::string &design);
   const std::string &error() const { return this->error_; }
   /// What a sender needs to know before it lays out a design: the screen, and what this engine can draw.
@@ -70,6 +84,29 @@ class LumiLang : public Component, public touchscreen::TouchListener {
     }
   }
 
+  /// A value the YAML computes: calculated at the start and again every `interval` milliseconds.
+  template<typename F> void compute(const char *name, uint32_t interval, F calculate) {
+    this->values_[name] = "null";
+    auto update = [this, name, calculate] { this->set(name, calculate()); };
+    this->set_timeout(0, update);
+    this->set_interval(interval, update);
+  }
+
+#ifdef USE_TIME
+  void set_clock(time::RealTimeClock *clock) { this->clock_ = clock; }
+#endif
+#ifdef USE_SENSOR
+  void set_battery(sensor::Sensor *percent) {
+    this->battery_ = percent;
+    percent->add_on_state_callback([this, known = false](float state) mutable {
+      if (std::isfinite(state) != known)
+        this->fed_at_ = 0;  // the first value, and losing it, show at once; a new level at the next minute
+      known = std::isfinite(state);
+    });
+  }
+  void set_chip_temperature(sensor::Sensor *celsius) { this->chip_ = celsius; }
+#endif
+
   template<typename F> void add_on_event_callback(F &&callback) { this->event_callback_.add(std::forward<F>(callback)); }
   template<typename F> void add_on_error_callback(F &&callback) { this->error_callback_.add(std::forward<F>(callback)); }
   /// What a person did on the screen: the design's event, or a value it wrote.
@@ -77,9 +114,12 @@ class LumiLang : public Component, public touchscreen::TouchListener {
 
  protected:
   void set_json_(const std::string &name, std::string json);
-  static std::string quote_(const std::string &text);
   std::string state_() const;
   bool draw_(const char *design);
+  // globals.cpp: the time, battery and system values the design on the screen declares
+  void start_globals_();
+  void feed_globals_();
+  void follow_globals_();
 
   display::Display *display_;
   bool swap_bytes_;
@@ -90,8 +130,18 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   std::map<std::string, std::string> values_;                   ///< name -> value as JSON
   std::map<std::string, std::function<void(float)>> writers_;
   std::string error_;
+  uint64_t loaded_{0};  ///< the design load() put on the screen; 0: one of the YAML's
   bool ready_{false}, changed_{false}, down_{false};
   int16_t x_{0}, y_{0};
+#ifdef USE_TIME
+  time::RealTimeClock *clock_{nullptr};
+#endif
+#ifdef USE_SENSOR
+  sensor::Sensor *battery_{nullptr}, *chip_{nullptr};
+#endif
+  time_t fed_at_{0};
+  uint8_t alert_{0};
+  bool every_second_{false};
   LazyCallbackManager<void(std::string, std::string, float)> event_callback_;
   LazyCallbackManager<void(std::string)> error_callback_;
 };

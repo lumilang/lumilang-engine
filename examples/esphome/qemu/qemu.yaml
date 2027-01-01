@@ -29,6 +29,14 @@ ethernet:
 
 api:
   actions:
+    - action: show_design             # a design sent as text, for tests: anyone on the network may call it
+      supports_response: only
+      variables:
+        design: string
+      then:
+        - lumilang.load: !lambda return design;
+        - api.respond:
+            data: !lambda root["error"] = id(screen).error();
     - action: tap                      # the emulator has no touch: a finger on x, y
       variables: {x: int, y: int}
       then:

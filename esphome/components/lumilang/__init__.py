@@ -6,12 +6,16 @@ import logging
 
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import display, touchscreen
+from esphome.components import display, sensor, touchscreen
+from esphome.components import time as time_
 from esphome.components.const import BYTE_ORDER_BIG
 from esphome.components.esp32 import add_idf_component, add_idf_sdkconfig_option
+from esphome.components.internal_temperature.sensor import InternalTemperatureSensor
 from esphome.components.touchscreen import CONF_TOUCHSCREEN_ID
 import esphome.config_validation as cv
-from esphome.const import CONF_DISPLAY_ID, CONF_ID, CONF_NAME, CONF_ON_ERROR, CONF_ON_EVENT, CONF_VALUE
+from esphome.const import (
+    CONF_DISPLAY_ID, CONF_ID, CONF_LAMBDA, CONF_NAME, CONF_ON_ERROR, CONF_ON_EVENT, CONF_TIME_ID, CONF_UPDATE_INTERVAL, CONF_VALUE,
+)  # fmt: skip
 from esphome.core import CORE
 import esphome.final_validate as fv
 
@@ -29,6 +33,8 @@ LVGL_OFF = [
 ]  # fmt: skip
 STACK = 16384  # LumiLang draws on ESPHome's loop task
 
+CONF_BATTERY = "battery"
+CONF_CHIP_TEMPERATURE = "chip_temperature"
 CONF_DESIGN = "design"
 CONF_DESIGNS = "designs"
 CONF_DIAGONAL = "diagonal"
@@ -47,6 +53,7 @@ DEPENDENCIES = ["display", "esp32"]
 AUTO_LOAD = ["json", "touchscreen"]
 CONFLICTS_WITH = ["lvgl"]  # one LVGL per program, and LumiLang draws the whole display
 
+Value = cg.esphome_ns.namespace("lumilang").struct("Value")
 LumiLang = cg.esphome_ns.namespace("lumilang").class_("LumiLang", cg.Component)
 
 
@@ -92,6 +99,16 @@ def _designs_fit(config):
     return config
 
 
+def _computed(value):
+    """A value the YAML computes: {lambda: "return ...;", update_interval: 10s}."""
+    every = cv.All(cv.positive_not_null_time_period, cv.positive_time_period_milliseconds)
+    return cv.Schema({cv.Required(CONF_LAMBDA): cv.returning_lambda, cv.Optional(CONF_UPDATE_INTERVAL, default="1s"): every})(value)
+
+
+def _value(value):
+    return _computed(value) if isinstance(value, dict) else cv.use_id(cg.EntityBase)(value)
+
+
 def _sizes(known):
     return cv.All(cv.ensure_list(cv.one_of(*known, int=True)), cv.Unique())
 
@@ -116,7 +133,11 @@ CONFIG_SCHEMA = cv.Schema(
             cv.has_exactly_one_key(CONF_EXCLUDE, CONF_INCLUDE),
         ),
         cv.Optional(CONF_KEEP, default=True): cv.boolean,
-        cv.Optional(CONF_VALUES, default={}): cv.Schema({cv.valid_name: cv.use_id(cg.EntityBase)}),
+        cv.Optional(CONF_VALUES, default={}): cv.Schema({cv.valid_name: _value}),
+        # Where the values come from that a design has without being given them (g.time.*, g.batt.*, g.sys.*).
+        cv.OnlyWith(CONF_TIME_ID, "time"): cv.use_id(time_.RealTimeClock),
+        cv.Optional(CONF_BATTERY): cv.use_id(sensor.Sensor),  # percent
+        cv.OnlyWith(CONF_CHIP_TEMPERATURE, "internal_temperature"): cv.use_id(InternalTemperatureSensor),
         cv.Optional(CONF_ON_EVENT): automation.validate_automation({cv.Optional(CONF_EVENT): cv.string_strict}),
         cv.Optional(CONF_ON_ERROR): automation.validate_automation(),
     }
@@ -166,6 +187,30 @@ def leave_out(config, used):
     return out
 
 
+def paint_beside_type(part, own):
+    """Whether a design writes colours or fonts on a node itself: the form for people, which a tool turns into the engine's."""
+    if isinstance(part, dict) and isinstance(kind := part.get("type"), str) and {"color", "background-color", "font"} & part.keys():
+        if "." not in kind and kind not in own:  # a component of the design takes any name as its parameter
+            return True
+    return isinstance(part, (dict, list)) and any(paint_beside_type(inner, own) for inner in (part.values() if isinstance(part, dict) else part))
+
+
+async def give_globals(var, config, designs):
+    """The values every LumiLang device gives its designs by itself."""
+    declared = {key for design in designs for key in design.get("globals", {})}
+    for name, key, setter, missing in (
+        ("g.time.", CONF_TIME_ID, var.set_clock, "a `time:` component, such as `time: [{platform: homeassistant}]`"),
+        ("g.batt.", CONF_BATTERY, var.set_battery, "`battery:` under lumilang: with the id of a sensor in percent"),
+        ("g.sys.temp", CONF_CHIP_TEMPERATURE, var.set_chip_temperature, "a sensor with `platform: internal_temperature`"),
+    ):
+        if key in config:
+            cg.add(setter(await cg.get_variable(config[key])))
+        elif any(each.startswith(name) for each in declared):
+            _LOGGER.warning("lumilang: a design shows %s, which needs %s", name + "*" * name.endswith("."), missing)
+    if "g.sys.cpu" in declared:
+        add_idf_sdkconfig_option("CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS", True)
+
+
 async def to_code(config):
     add_idf_component(name="lumilang", repo=ENGINE, ref=ENGINE_REF)
     add_idf_sdkconfig_option("CONFIG_LUMILANG_EPAPER", False)
@@ -174,6 +219,9 @@ async def to_code(config):
         add_idf_sdkconfig_option(f"CONFIG_LV_{option}", False)
 
     designs = {name: read_design(path) for name, path in config[CONF_DESIGNS].items()}
+    for name, design in designs.items():
+        if paint_beside_type(design, design.get("components", {})):
+            _LOGGER.warning('lumilang: `%s` writes colours or fonts beside "type" and will lose them: the engine reads them inside "style"', name)
     out = leave_out(config, set().union(*map(needed, designs.values())))
 
     swap = display.get_display_metadata(config[CONF_DISPLAY_ID]).byte_order == BYTE_ORDER_BIG
@@ -190,8 +238,12 @@ async def to_code(config):
     if touch_id := config.get(CONF_TOUCHSCREEN_ID):
         touch = await cg.get_variable(touch_id)
         cg.add(touch.register_listener(var))
-    for name, entity_id in config[CONF_VALUES].items():
-        cg.add(var.tie(name, await cg.get_variable(entity_id)))
+    for name, source in config[CONF_VALUES].items():
+        if isinstance(source, dict):
+            cg.add(var.compute(name, source[CONF_UPDATE_INTERVAL], await cg.process_lambda(source[CONF_LAMBDA], [], capture="")))
+        else:
+            cg.add(var.tie(name, await cg.get_variable(source)))
+    await give_globals(var, config, designs.values())
     for conf in config.get(CONF_ON_EVENT, []):
         only = conf.get(CONF_EVENT)
         args = [(cg.std_string, "event"), (cg.std_string, "key"), (cg.float_, "value")]  # key: the value a slider set
@@ -219,5 +271,5 @@ automation.register_apply_action(
             cv.Required(CONF_VALUE): cv.templatable(cv.Any(cv.float_, cv.boolean, cv.string_strict)),
         }
     ),
-    automation.ApplyCall("set({}, {})", ((CONF_NAME, cg.std_string), (CONF_VALUE, "auto"))),
+    automation.ApplyCall("set({}, {})", ((CONF_NAME, cg.std_string), (CONF_VALUE, Value))),
 )

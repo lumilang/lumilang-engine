@@ -32,6 +32,9 @@ static void on_event(const lumilang_event_t *event) {
   s_lumilang->on_screen_event(event->verb, event->kind == LUMILANG_EVENT_VALUE ? event->from : nullptr, (float) event->value);
 }
 
+/// Tells one loaded design from another without keeping its text; never 0.
+static uint64_t mark(const std::string &design) { return (uint64_t) design.size() << 32 | fnv1_hash(design.c_str()); }
+
 void LumiLang::setup() {
   s_lumilang = this;
   const int width = this->display_->get_width(), height = this->display_->get_height();
@@ -53,6 +56,7 @@ void LumiLang::setup() {
   lumilang_theme_init();
   LUMILANG_SCREEN_SET(dpi, (int) (std::hypot(width, height) / this->diagonal_));
   lumilang_on_event(on_event);
+  this->start_globals_();
   this->ready_ = true;
 
   nvs_handle_t storage;
@@ -65,8 +69,11 @@ void LumiLang::setup() {
     }
     nvs_close(storage);
   }
-  if (kept.empty() || !this->draw_(kept.c_str()))
+  if (!kept.empty() && this->draw_(kept.c_str())) {
+    this->loaded_ = mark(kept);
+  } else {
     this->draw_(this->designs_[0].second);
+  }
 }
 
 /// Keeps a design over a restart; an empty one forgets it.
@@ -112,8 +119,15 @@ bool LumiLang::draw_(const char *design) {
 }
 
 bool LumiLang::load(const std::string &design) {
+  if (design.empty())
+    return this->show(this->designs_[0].first);
+  if (this->loaded_ == mark(design)) {
+    this->error_.clear();
+    return true;
+  }
   if (!this->ready_ || !this->draw_(design.c_str()))
     return false;
+  this->loaded_ = mark(design);
   if (this->keep_) {
     const esp_err_t error = keep(design);
     if (error != ESP_OK)
@@ -126,6 +140,7 @@ bool LumiLang::show(const std::string &name) {
   for (const auto &[known, design] : this->designs_) {
     if (name == known) {
       keep("");
+      this->loaded_ = 0;
       return this->ready_ && this->draw_(design);
     }
   }
@@ -172,7 +187,7 @@ void LumiLang::set_json_(const std::string &name, std::string json) {
   this->changed_ = true;
 }
 
-std::string LumiLang::quote_(const std::string &text) {
+std::string Value::quote(const std::string &text) {
   std::string json;
   JsonDocument document;
   document.set(text);
@@ -205,6 +220,7 @@ void LumiLang::loop() {
     lumilang_report_t report;
     lumilang_patch(this->state_().c_str(), &report);
   }
+  this->follow_globals_();
   lv_timer_handler();
 }
 
