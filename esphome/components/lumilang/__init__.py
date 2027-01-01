@@ -17,7 +17,7 @@ import esphome.final_validate as fv
 from .cut import cut
 
 ENGINE = "https://github.com/lumilang/lumilang-engine.git"
-ENGINE_REF = "d61de529828133711430061c0bef13bdd3b4eb0f"
+ENGINE_REF = "18507c55a5aef068d63a0ea3e75d9d14fcaf480a"
 # What LumiLang never asks of LVGL: its widgets' layouts, and drawing for colour formats no 16-bit display has.
 LVGL_OFF = [
     "BUILD_EXAMPLES", "BUILD_DEMOS", "USE_THEME_DEFAULT", "USE_THEME_SIMPLE", "USE_THEME_MONO", "USE_FLEX", "USE_GRID", "USE_OBSERVER",
