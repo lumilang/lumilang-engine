@@ -1,5 +1,5 @@
 # LumiLang's CI: the renderer's builds and the checks that need nothing else (engine), the test files that need no
-# packages (alone), the browser package and its examples (package, package-examples), the frame list on a graphics host (graphics), the documents (documents) and the other test files in
+# packages (alone), the ESPHome examples (esphome), the browser package and its examples (package, package-examples), the frame list on a graphics host (graphics), the documents (documents) and the other test files in
 # shards (tests). The last three read the private
 # lumilang-tools submodule with the org secret LUMILANG_READ_TOKEN; without it they fail at that step, the first two still answer.
 # Which of these jobs main requires before a merge: @req CI-67
@@ -152,6 +152,21 @@ jobs:
             'python3 lumilang/theme_js.py check' \
             'python3 lumilang/fixtures/colour_sweep.py --check' \
             'python3 tools/kindkeys.py selftest && python3 lumilang/render_harness/build.py --trace && python3 tools/kindkeys.py check'
+
+  # The ESPHome component's examples with ESPHome itself: its reading of the YAML and the C++ it writes on a pull request (seconds),
+  # the whole programs each night and on a dispatch. Reads no private submodule. A failed night is this workflow's failed run.
+  esphome:
+    name: the ESPHome examples
+    runs-on: *runner
+    timeout-minutes: 45
+    env:
+      COMPILE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--compile' || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: ESPHome, at the version the examples are measured with
+        run: python3 -m venv "$RUNNER_TEMP/esphome" && "$RUNNER_TEMP/esphome/bin/pip" install --quiet esphome==2026.12.3
+      - name: The examples build (tools/esphome_check.py)
+        run: PATH="$RUNNER_TEMP/esphome/bin:$PATH" python3 tools/esphome_check.py $COMPILE
 
   tests:
     name: tests ${{ matrix.shard }}/4
