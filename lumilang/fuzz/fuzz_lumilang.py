@@ -146,7 +146,7 @@ def compiled(name, units, flags, edges=False):
     objects, count = harness.compile_all(units, flags, directory, name)
     renamed = directory / ".renamed"   # a build stopped between compiling and renaming leaves no stamp
     if edges and (count or not renamed.exists()):   # renaming an already renamed object changes nothing
-        rename = shutil.which("llvm-objcopy") or sys.exit("fuzz_lumilang needs llvm-objcopy: apt-get install -y llvm")
+        rename = shutil.which("objcopy") or shutil.which("llvm-objcopy") or sys.exit("fuzz_lumilang needs objcopy: apt-get install -y binutils")
         for object_file in objects:
             subprocess.run([rename, "--redefine-sym", EDGE_HOOK, str(object_file)], check=True)
         renamed.touch()
