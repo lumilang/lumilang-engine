@@ -9,7 +9,7 @@
 #else
 #include "lvgl.h"
 #endif
-#include "lumilang_symbols.h"   /* LUMILANG_LETTERS: the face behind it */
+#include "lumilang_symbols.h"   /* lumilang_title_22: the face behind it */
 
 #ifndef HEARTH_DISPLAY_62
 #define HEARTH_DISPLAY_62 1
@@ -735,7 +735,7 @@ lv_font_t hearth_display_62 = {
     .underline_thickness = 3,
 #endif
     .dsc = &hearth_display_62_font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
-    .fallback = LUMILANG_LETTERS,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
+    .fallback = &lumilang_title_22,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
     .user_data = NULL,
 };
 

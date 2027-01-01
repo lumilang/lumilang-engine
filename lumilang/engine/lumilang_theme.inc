@@ -48,15 +48,12 @@ bool lumilang_touch_down(void)
 const char *lumilang_font_role(const lv_font_t *f)
 {
     f = lumilang_face_swap(f);   /* a copy as its table */
-#if !LUMILANG_EVERY_FACE
-    if (f == &lumilang_caption_12)   return "caption";
-#endif
-    if (f == &lumilang_display_62)   return "display";
-    if (f == &lumilang_numeral_44)   return "numeral";
-    if (f == &lumilang_title_22)     return "title";
-    if (f == &lumilang_body_17)      return "body";
+    if (f == &lumilang_caption_12)   return "caption";   /* smallest first: a size left out draws a smaller one's face */
     if (f == &lumilang_label_14)     return "label";
-    if (f == &lumilang_caption_12)   return "caption";
+    if (f == &lumilang_body_17)      return "body";
+    if (f == &lumilang_title_22)     return "title";
+    if (f == &lumilang_numeral_44)   return "numeral";
+    if (f == &lumilang_display_62)   return "display";
     if (f == &lumilang_icon_24)      return "icon";
     if (f == &lumilang_icon_fill_24) return "icon-fill";
     return "";
@@ -134,19 +131,9 @@ static const lv_font_t *font_role_table(int word)
     }
 }
 
-/* A role whose face this image leaves out; NULL for one it has. Named only where LUMILANG_FACE_REFUSE asks for a refusal. */
-static const char *face_left_out(int word)
-{
-    if (!LUMILANG_FACE_REFUSE) return NULL;
-    return word == LUMIVV_DISPLAY && !LUMILANG_FACE_DISPLAY_62 ? "font-display" : word == LUMIVV_NUMERAL && !LUMILANG_FACE_NUMERAL_44 ? "font-numeral"
-         : word == LUMIVV_TITLE && !LUMILANG_FACE_TITLE_22 ? "font-title" : word == LUMIVV_LABEL && !LUMILANG_FACE_LABEL_14 ? "font-label"
-         : word == LUMIVV_ICON && !LUMILANG_FACE_ICON_24 ? "font-icon" : word == LUMIVV_ICON_FILL && !LUMILANG_FACE_ICON_FILL_24 ? "font-icon-fill" : NULL;
-}
-
 static const lv_font_t *font_role_v(int voc)
 {
-    const char *missing = face_left_out(voc);
-    if (missing) s_part_left_out = missing;
+    if (LUMILANG_ICON_REFUSE && !LUMILANG_FACE_ICON_24 && !LUMILANG_FACE_ICON_FILL_24 && (voc == LUMIVV_ICON || voc == LUMIVV_ICON_FILL)) s_part_left_out = "icons";
     lumilang_fonts_ready();
     return lumilang_face_swap(font_role_table(voc));
 }

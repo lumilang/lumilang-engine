@@ -16,7 +16,7 @@ switch:
     name: Light
     optimistic: true
 
-lumilang:
+lumilang:                             # short of flash? esphome/FLASH.md says what can be left out
   id: screen
   diagonal: 4.0                       # inches
   designs:                            # the first one is shown at the start

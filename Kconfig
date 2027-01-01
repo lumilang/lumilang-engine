@@ -15,12 +15,6 @@ menu "LumiLang"
     config LUMILANG_OVERSCROLL
         bool "Lists that swing at their end"
         default y
-    config LUMILANG_LETTERS
-        string "Letters to keep beyond ASCII"
-        default ""
-        help
-            Empty keeps every letter and icon. Else the numbers in hex of those to keep, as "b0 e4 20ac"; a lone "20" keeps ASCII
-            alone. A letter left out is not drawn.
     config LUMILANG_PARTS
         string "Parts to leave out"
         default ""

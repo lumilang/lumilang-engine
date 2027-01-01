@@ -211,7 +211,6 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `../include/lumilang_fonts.h` — the faces this build carries and the six roles; not glyph data.
 - `theme/lumilang_fonts.c` — generated face tables each with a fallback; not role choice.
 - `theme/symbols_14.c` — LVGL's symbols without Montserrat's letters, behind every text face (`theme/lumilang_symbols.h`).
-- `theme/fontcut.py` — copies of the faces with the letters a build names (`CONFIG_LUMILANG_LETTERS`).
 - `theme/lumilang_motion.h` — the motion model: timing and curve by role and class, no LVGL; not an animation.
 - `theme/lumilang_motion.c` — motion derivation over the data table; not LVGL animation.
 - `theme/lumilang_motion_data.h` — generated numbers behind motion (`lumilang/motion.py header`); not edited by hand.

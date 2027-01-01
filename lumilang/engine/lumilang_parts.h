@@ -13,10 +13,10 @@
 #endif
 #ifndef LUMILANG_LINES
 /* a `line` or `polygon`, alone or in a shapes group, and what draws as one; 0: refused as kind:line, kind:polygon, part:lines */
-#define LUMILANG_LINES LUMILANG_SHAPES
+#define LUMILANG_LINES (LUMILANG_SHAPES || !LUMILANG_MINIMAL)
 #endif
 #ifndef LUMILANG_SCENE3D
-#define LUMILANG_SCENE3D LUMILANG_LINES         /* a shapes group's 3D scene */
+#define LUMILANG_SCENE3D (LUMILANG_LINES && LUMILANG_SHAPES)   /* a shapes group's 3D scene */
 #endif
 #ifndef LUMILANG_ROUTES
 #define LUMILANG_ROUTES LUMILANG_LINES          /* a line's `route`, laid around boxes; 0: refused as part:routes */
@@ -130,11 +130,11 @@
 #ifndef LUMILANG_FACES
 #define LUMILANG_FACES !LUMILANG_MINIMAL        /* every face switch below that the build does not state; hearth_caption_12 is always kept */
 #endif
-#ifndef LUMILANG_FACE_REFUSE
-#define LUMILANG_FACE_REFUSE 0   /* 1: a document naming a role whose face is left out is refused as part:font-<role>; 0: caption draws it */
+#ifndef LUMILANG_ICON_REFUSE
+#define LUMILANG_ICON_REFUSE 0   /* 1: with both icon faces left out, a document that draws an icon is refused as part:icons; 0: it draws none */
 #endif
 #ifndef LUMILANG_FACE_DISPLAY_62
-#define LUMILANG_FACE_DISPLAY_62 LUMILANG_FACES   /* hearth_display_62; 0: the display role draws hearth_caption_12, as every face left out */
+#define LUMILANG_FACE_DISPLAY_62 LUMILANG_FACES   /* hearth_display_62; 0: the display role draws the next smaller face there is, as every face left out */
 #endif
 #ifndef LUMILANG_FACE_NUMERAL_44
 #define LUMILANG_FACE_NUMERAL_44 LUMILANG_FACES   /* hearth_numeral_44, the numeral role */
@@ -223,11 +223,8 @@
 #if LUMILANG_LISTS && !LUMILANG_SCROLL
 #error "LUMILANG_LISTS 1 needs LUMILANG_SCROLL 1: a scrolling list realises its rows as it scrolls"
 #endif
-#if (LUMILANG_FACE_ICON_24 || LUMILANG_FACE_ICON_FILL_24) && !LUMILANG_FACE_BODY_17
-#error "an icon face needs LUMILANG_FACE_BODY_17 1: its table falls back to hearth_body_17, which a word in `icon` draws"
-#endif
-#if (LUMILANG_LINES || LUMILANG_SHAPE_TEXT) && !LUMILANG_SHAPES
-#error "LUMILANG_LINES and LUMILANG_SHAPE_TEXT need LUMILANG_SHAPES 1: each is a part of shapes"
+#if (LUMILANG_SCENE3D || LUMILANG_SHAPE_TEXT) && !LUMILANG_SHAPES
+#error "LUMILANG_SCENE3D and LUMILANG_SHAPE_TEXT need LUMILANG_SHAPES 1: each is a part of a shapes group"
 #endif
 #if (LUMILANG_SCENE3D || LUMILANG_ROUTES || LUMILANG_FLOWS || LUMILANG_PATHS) && !LUMILANG_LINES
 #error "LUMILANG_SCENE3D, LUMILANG_ROUTES, LUMILANG_FLOWS and LUMILANG_PATHS need LUMILANG_LINES 1: each draws as a line or polygon"

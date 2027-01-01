@@ -9,6 +9,7 @@
 #else
 #include "lvgl.h"
 #endif
+#include "lumilang_symbols.h"   /* lumilang_body_17: the face behind it */
 
 #ifndef ICONS_FILL_24
 #define ICONS_FILL_24 1
@@ -966,7 +967,6 @@ static lv_font_fmt_txt_dsc_t icons_fill_24_font_dsc = {
  *----------------*/
 
 /*Initialize a public general font descriptor*/
-extern const lv_font_t hearth_body_17;   /* the fallback below */
 #if LVGL_VERSION_MAJOR >= 8
 const lv_font_t icons_fill_24 = {
 #else
@@ -985,7 +985,7 @@ lv_font_t icons_fill_24 = {
 #endif
     .dsc = &icons_fill_24_font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = &hearth_body_17,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
+    .fallback = &lumilang_body_17,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
 #endif
     .user_data = NULL,
 };

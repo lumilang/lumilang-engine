@@ -37,45 +37,48 @@ LV_FONT_DECLARE(icons_fill_24)
  * sources read lumilang_parts.h first. */
 LV_FONT_DECLARE(lv_font_montserrat_14)
 
-#ifdef LUMILANG_FACES   /* lumilang_parts.h's switches: a role whose face is left out draws hearth_caption_12 */
+/* lumilang_parts.h's switches: a size left out draws the next smaller one there is, one icon set the other's. */
+#ifdef LUMILANG_FACES
 #if LUMILANG_FACE_DISPLAY_62
 #define lumilang_display_62 hearth_display_62
 #else
-#define lumilang_display_62 hearth_caption_12
+#define lumilang_display_62 lumilang_numeral_44
 #endif
 #if LUMILANG_FACE_NUMERAL_44
 #define lumilang_numeral_44 hearth_numeral_44
 #else
-#define lumilang_numeral_44 hearth_caption_12
+#define lumilang_numeral_44 lumilang_title_22
 #endif
 #if LUMILANG_FACE_TITLE_22
 #define lumilang_title_22 hearth_title_22
 #else
-#define lumilang_title_22 hearth_caption_12
+#define lumilang_title_22 lumilang_body_17
 #endif
 #if LUMILANG_FACE_BODY_17
 #define lumilang_body_17 hearth_body_17
 #else
-#define lumilang_body_17 hearth_caption_12
+#define lumilang_body_17 lumilang_label_14
 #endif
 #if LUMILANG_FACE_LABEL_14
 #define lumilang_label_14 hearth_label_14
 #else
-#define lumilang_label_14 hearth_caption_12
+#define lumilang_label_14 lumilang_caption_12
 #endif
 #if LUMILANG_FACE_ICON_24
 #define lumilang_icon_24 icons_regular_24
+#elif LUMILANG_FACE_ICON_FILL_24
+#define lumilang_icon_24 icons_fill_24
 #else
 #define lumilang_icon_24 hearth_caption_12
 #endif
 #if LUMILANG_FACE_ICON_FILL_24
 #define lumilang_icon_fill_24 icons_fill_24
+#elif LUMILANG_FACE_ICON_24
+#define lumilang_icon_fill_24 icons_regular_24
 #else
 #define lumilang_icon_fill_24 hearth_caption_12
 #endif
 #define lumilang_caption_12 hearth_caption_12
-#define LUMILANG_EVERY_FACE (LUMILANG_FACE_DISPLAY_62 && LUMILANG_FACE_NUMERAL_44 && LUMILANG_FACE_TITLE_22 && LUMILANG_FACE_BODY_17 \
-                             && LUMILANG_FACE_LABEL_14 && LUMILANG_FACE_ICON_24 && LUMILANG_FACE_ICON_FILL_24)
 #endif
 
 /* Once a mono or 2x panel has made its RAM copies, a table's copy (the face drawn) or a copy's table; before, `face`. */

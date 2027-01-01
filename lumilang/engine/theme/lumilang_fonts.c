@@ -4,7 +4,7 @@
  * A mono or 2x panel draws RAM copies, made once at its first text.
  * Text falls back to LVGL's symbols (lumilang_symbols.h). display and numeral carry digits and `: . , - % ° +`
  * only; letters there come from title. Icons fall back to body text, which a word in `icon` wants.
- * A role whose face the build leaves out (lumilang_parts.h) draws hearth_caption_12 and falls back as caption does.
+ * A role whose face the build leaves out (lumilang_parts.h) draws the next smaller size there is (lumilang_fonts.h).
  * @req UI-11
  * @req UI-14
  */
@@ -21,26 +21,10 @@
 #error "LUMILANG_FACE_MONTSERRAT_14 1 needs LVGL's Montserrat 14 (CONFIG_LV_FONT_MONTSERRAT_14): display's and numeral's letters land on it"
 #endif
 
-/* A role, the table it draws and that table's fallback; a row whose face is left out draws caption's table and fallback,
- * so its copy is caption's. Montserrat is named only where a face keeps it: the e-paper cut below names it too. */
-#define LUMILANG_KEPT_hearth_display_62 LUMILANG_FACE_DISPLAY_62
-#define LUMILANG_KEPT_hearth_numeral_44 LUMILANG_FACE_NUMERAL_44
-#define LUMILANG_KEPT_hearth_title_22 LUMILANG_FACE_TITLE_22
-#define LUMILANG_KEPT_hearth_body_17 LUMILANG_FACE_BODY_17
-#define LUMILANG_KEPT_hearth_label_14 LUMILANG_FACE_LABEL_14
-#define LUMILANG_KEPT_hearth_caption_12 1
-#define LUMILANG_KEPT_icons_regular_24 LUMILANG_FACE_ICON_24
-#define LUMILANG_KEPT_icons_fill_24 LUMILANG_FACE_ICON_FILL_24
-#define LUMILANG_BEHIND_symbols_14 LUMILANG_SYMBOLS
-#define LUMILANG_BEHIND_lumilang_body_17 &lumilang_body_17
-#define LUMILANG_BEHIND_lumilang_title_22 &lumilang_title_22
-#define LUMILANG_FALLBACK(role, base, behind) \
-    { &role, LUMILANG_KEPT_##base ? LUMILANG_BEHIND_##behind : LUMILANG_SYMBOLS },
+/* A role; the table it draws in a build with every face, and that table's fallback, which lumilang/glyphcheck.py holds the tables to. */
+#define LUMILANG_FALLBACK(role, base, behind) &role,
 
-static const struct {
-    const lv_font_t *base;
-    const lv_font_t *behind;
-} CHAIN[] = {
+static const lv_font_t *const CHAIN[] = {
     LUMILANG_FALLBACK(lumilang_display_62,   hearth_display_62,  lumilang_title_22)
     LUMILANG_FALLBACK(lumilang_numeral_44,   hearth_numeral_44,  lumilang_title_22)
     LUMILANG_FALLBACK(lumilang_title_22,     hearth_title_22,  symbols_14)
@@ -60,8 +44,8 @@ static lv_font_t *s_copies;
 const lv_font_t *lumilang_face_swap(const lv_font_t *face)
 {
     for (unsigned i = 0; s_copies && i < FACE_COUNT; i++) {
-        if (CHAIN[i].base == face) return &s_copies[i];
-        if (&s_copies[i] == face) return CHAIN[i].base;
+        if (CHAIN[i] == face) return &s_copies[i];
+        if (&s_copies[i] == face) return CHAIN[i];
     }
     return face;
 }
@@ -80,13 +64,14 @@ LV_FONT_DECLARE(hearth_caption_12_2x)
 LV_FONT_DECLARE(icons_regular_24_2x)
 LV_FONT_DECLARE(icons_fill_24_2x)
 
-/* A face left out has caption's 2x face, as its row draws caption's table. */
-#define TWICE_OF(base) (LUMILANG_KEPT_##base ? &base##_2x : &hearth_caption_12_2x)
-static const lv_font_t *const TWICE[] = {
-    TWICE_OF(hearth_display_62), TWICE_OF(hearth_numeral_44), TWICE_OF(hearth_title_22), TWICE_OF(hearth_body_17),
-    TWICE_OF(hearth_label_14), &hearth_caption_12_2x, TWICE_OF(icons_regular_24), TWICE_OF(icons_fill_24),
+/* The 2x face of the table a role draws. */
+#define TWICE(table) &table##_2x
+#define TWICE_OF(role) TWICE(role)
+static const lv_font_t *const TWICES[] = {
+    TWICE_OF(lumilang_display_62), TWICE_OF(lumilang_numeral_44), TWICE_OF(lumilang_title_22), TWICE_OF(lumilang_body_17),
+    TWICE_OF(lumilang_label_14), &hearth_caption_12_2x, TWICE_OF(lumilang_icon_24), TWICE_OF(lumilang_icon_fill_24),
 };
-_Static_assert(sizeof TWICE / sizeof TWICE[0] == sizeof CHAIN / sizeof CHAIN[0], "one 2x face per face");
+_Static_assert(sizeof TWICES / sizeof TWICES[0] == sizeof CHAIN / sizeof CHAIN[0], "one 2x face per face");
 
 static bool glyph_2x(const lv_font_t *f, lv_font_glyph_dsc_t *g, uint32_t cp, uint32_t next)
 {
@@ -102,8 +87,8 @@ static void fonts_2x(void)
 {
     for (unsigned i = 0; i < FACE_COUNT; i++) {
         lv_font_t *w = &s_copies[i];
-        const lv_font_t *one = CHAIN[i].base;
-        *w = *TWICE[i];
+        const lv_font_t *one = CHAIN[i];
+        *w = *TWICES[i];
         w->get_glyph_dsc = glyph_2x;
         w->user_data = (void *) one;
         w->line_height = 2 * one->line_height;
@@ -114,7 +99,7 @@ static void fonts_2x(void)
         w->underline_thickness = (int8_t) (2 * one->underline_thickness);
         w->kerning = one->kerning;
         /* Not exactly 2x: a fallback glyph is the error path lumilang/glyphcheck.py reports. */
-        w->fallback = CHAIN[i].behind == LUMILANG_SYMBOLS ? &lv_font_montserrat_28 : lumilang_face_swap(CHAIN[i].behind);
+        w->fallback = CHAIN[i]->fallback == LUMILANG_SYMBOLS ? &lv_font_montserrat_28 : lumilang_face_swap(CHAIN[i]->fallback);
     }
 }
 #endif
@@ -124,12 +109,19 @@ static void fonts_2x(void)
  * LUMILANG_MONO_INK of 255. Icons and the symbols are always cut. */
 #define LUMILANG_MONO_INK 96
 
-/* Role order: display, numeral, title, body, label, caption; NULL is T's cut. A face left out has caption's 1-bit face. */
-#define MONO_OF(base, face) (LUMILANG_KEPT_##base ? &face : &mono_d_caption_12)
+/* The 1-bit face of each table. */
+#define MONO_hearth_display_62 &mono_d_display_64
+#define MONO_hearth_numeral_44 &mono_d_numeral_32
+#define MONO_hearth_title_22 &mono_d_title_22
+#define MONO_hearth_body_17 &mono_d_body_18
+#define MONO_hearth_label_14 &mono_d_label_14
+#define MONO_hearth_caption_12 &mono_d_caption_12
+#define MONO_TABLE(table) MONO_##table
+#define MONO_OF(role) MONO_TABLE(role)
+/* Role order: display, numeral, title, body, label, caption; NULL is T's cut. */
 #define MONO_ROW_0 { 0 }
-#define MONO_ROW_1 { MONO_OF(hearth_display_62, mono_d_display_64), MONO_OF(hearth_numeral_44, mono_d_numeral_32), \
-                     MONO_OF(hearth_title_22, mono_d_title_22), MONO_OF(hearth_body_17, mono_d_body_18), \
-                     MONO_OF(hearth_label_14, mono_d_label_14), &mono_d_caption_12 }
+#define MONO_ROW_1 { MONO_OF(lumilang_display_62), MONO_OF(lumilang_numeral_44), MONO_OF(lumilang_title_22), \
+                     MONO_OF(lumilang_body_17), MONO_OF(lumilang_label_14), MONO_OF(lumilang_caption_12) }
 #define MONO_ROWX(n) MONO_ROW_##n
 #define MONO_ROW(n) MONO_ROWX(n)
 
@@ -187,9 +179,9 @@ static void mono_face(int opt, unsigned i)
 {
     lv_font_t *out = &s_copies[i];
     const lv_font_t *own = i < 6 ? MONO[opt][i] : NULL;
-    *out = own ? *own : *CHAIN[i].base;
+    *out = own ? *own : *CHAIN[i];
     if (!own) cut(out);
-    out->fallback = fallback_cut(lumilang_face_swap(CHAIN[i].behind));
+    out->fallback = fallback_cut(lumilang_face_swap(CHAIN[i]->fallback));
 }
 
 /* LUMILANG_MONO_FACES at build time; a host build (LUMILANG_MONO_ALL) also takes $LUMILANG_MONO_FACES. */
@@ -241,7 +233,7 @@ void lumilang_fonts_ready(void)
     } else
 #endif
     {
-        for (unsigned i = 0; i < FACE_COUNT; i++) s_copies[i] = *CHAIN[i].base;   /* an icon's fallback the table, as drawn */
+        for (unsigned i = 0; i < FACE_COUNT; i++) s_copies[i] = *CHAIN[i];   /* an icon's fallback the table, as drawn */
     }
     if (mono) fonts_mono(key >> 1 == 2);
 }

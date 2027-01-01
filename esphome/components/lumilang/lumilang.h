@@ -51,8 +51,8 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   /// What a sender needs to know before it lays out a design: the screen, and what this engine can draw.
   void describe(JsonObject display, JsonArray capabilities) const;
 
-  /// The letters beyond ASCII this program has, when it has only those of its own designs (features: designs).
-  void set_letters(const char *letters) { this->letters_ = letters; }
+  /// What this program was built without: how the engine's name for it starts, and what to tell a person.
+  void add_left_out(const char *start_of, const char *needs) { this->left_out_.emplace_back(start_of, needs); }
   void add_design(const char *name, const char *design) { this->designs_.emplace_back(name, design); }
 
   /// Ties a value to an entity: the design follows its state, and a number or switch follows what a person sets on the screen.
@@ -80,14 +80,13 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   static std::string quote_(const std::string &text);
   std::string state_() const;
   bool draw_(const char *design);
-  std::string missing_letter_(const char *design) const;
 
   display::Display *display_;
   bool swap_bytes_;
   float diagonal_;
-  const char *letters_{nullptr};  // null: all of them
   bool keep_;
   std::vector<std::pair<const char *, const char *>> designs_;  ///< name, JSON
+  std::vector<std::pair<const char *, const char *>> left_out_;
   std::map<std::string, std::string> values_;                   ///< name -> value as JSON
   std::map<std::string, std::function<void(float)>> writers_;
   std::string error_;

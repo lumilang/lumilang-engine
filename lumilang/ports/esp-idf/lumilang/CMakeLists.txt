@@ -36,13 +36,6 @@ if(LUMILANG_STANDALONE)
     set(lumilang_private_includes "${lumilang_dir}/../host/lvhook")
     if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         idf_build_get_property(python PYTHON)
-        if(CONFIG_LUMILANG_LETTERS)   # the faces with these letters alone, in place of the whole ones
-            set(lumilang_cut "${CMAKE_CURRENT_BINARY_DIR}/faces")
-            execute_process(COMMAND ${python} "${LUMILANG_ENGINE_DIR}/theme/fontcut.py" "${lumilang_cut}" "${CONFIG_LUMILANG_LETTERS}"
-                            COMMAND_ERROR_IS_FATAL ANY)
-            list(TRANSFORM lumilang_sources REPLACE ".*/theme/((hearth|icons|symbols)_[a-z_0-9]+\\.c)$" "${lumilang_cut}/\\1")
-            list(APPEND lumilang_private_includes "${LUMILANG_ENGINE_DIR}/theme")
-        endif()
         execute_process(COMMAND ${CMAKE_COMMAND} -E env "FETCHDEP_CACHE=${CMAKE_BINARY_DIR}/lumilang-deps"
                                 ${python} "${lumilang_dir}/../tools/fetchdep.py" "${LUMILANG_ENGINE_DIR}/deps/lwjson.json"
                         OUTPUT_VARIABLE lwjson_dir OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE lwjson_failed)
@@ -234,7 +227,7 @@ endif()
 # where its sdkconfig asks for a face of one's own (LV_USE_CUSTOM_FONT_DEFAULT).
 if(NOT LUMILANG_STANDALONE OR CONFIG_LV_USE_CUSTOM_FONT_DEFAULT)
     set(lumilang_default hearth_label_14)
-    if(" $ENV{LUMILANG_PARTS} " MATCHES " LUMILANG_MINIMAL=1 ")
+    if(" $ENV{LUMILANG_PARTS} " MATCHES " LUMILANG_(MINIMAL=1|FACE_LABEL_14=0) ")
         set(lumilang_default hearth_caption_12)   # the one face every engine keeps
     endif()
     idf_component_get_property(lvgl_lib lvgl__lvgl COMPONENT_LIB)

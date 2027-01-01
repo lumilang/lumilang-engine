@@ -43,6 +43,7 @@ TESTS = [
     ("python3 lumilang/test_reload.py", 14),
     ("python3 lumilang/test_lumilang.py", 12),
     ("python3 lumilang/test_minimal.py", 12),
+    ("python3 lumilang/test_esphome_parts.py", 240),
     ("python3 lumilang/test_glow_soft.py", 10),
     ("python3 lumilang/test_inline_style.py", 6),
     ("python3 lumilang/test_shapes.py", 6),

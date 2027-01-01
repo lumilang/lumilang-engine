@@ -17,7 +17,6 @@ panel would) and theme_sources() (the compiled theme's faces, read out of lumila
 runtime is linked. See render_harness.c's header and lumilang/CLAUDE.md's "Where the renderer is".
 """
 import argparse
-import hashlib
 import importlib.util
 import sys
 from pathlib import Path
@@ -52,7 +51,7 @@ SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=(), frame_list=False):
+         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=(), without=(), frame_list=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -63,7 +62,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     the worked example.
     """
     if minimal or minimal_shapes or minimal_boxes or minimal_icons or minimal_controls:   # LumiLang-minimal (MEA-22): every optional part out, as lumilang/minimal builds the engine for a chip
-        fill, shadow, cache, epaper = fill or 0, shadow or 0, 0, 0
+        fill, shadow, cache, epaper = 0, 0, 0, 0
     if minimal_boxes:   # with ramps but no fill keys (LUMILANG_FILL_KEYS 0), as the Home Assistant cards build keeps them
         fill = 1
     if minimal_inputs_paint:   # the minimal engine with text input, fills, shadows, the faces, ease, timed and math, but none of their own parts (UI-208)
@@ -71,9 +70,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper, records=records,
                                              overscroll=overscroll, exact_motion=exact_motion)
     if minimal:   # `keep`: the parts of lumilang_parts.h it keeps, each in the binary's name (render_harness-minimal-face_title_22)
-        given, parts_suffix = parts_suffix, "-minimal" + "".join("-" + part.lower() for part in keep)
-        if len(parts_suffix) > 120:   # a file's name has room for no more
-            parts_suffix = "-minimal-" + hashlib.sha256((given + parts_suffix).encode()).hexdigest()[:16]
+        parts_suffix = "-minimal" + "".join("-" + part.lower() for part in keep)
         parts_flags = parts_flags + ["-DLUMILANG_MINIMAL=1"] + [f"-DLUMILANG_{part}=1" for part in keep]
     if minimal_icons:   # and `image` kept without its own parts: pictures and their transform (UI-208); the grid, which stretches an image
         parts_suffix, parts_flags = "-minimal-icons", parts_flags + ["-DLUMILANG_MINIMAL=1", "-DLUMILANG_IMAGES=1", "-DLUMILANG_GRID=1"] + [
@@ -93,6 +90,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
             f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
     if scene_out:   # a 3D scene without its parts (UI-208): what lumilang/test_minimal.py holds the refusals to
         parts_suffix, parts_flags = parts_suffix + "-scene-out", parts_flags + [f"-DLUMILANG_SCENE_{part}=0" for part in SCENE_PARTS]
+    if without:   # every part but these of lumilang_parts.h, as an ESPHome program leaves them out
+        parts_suffix, parts_flags = parts_suffix + "-without-" + "-".join(without).lower(), parts_flags + [f"-DLUMILANG_{part}=0" for part in without]
     if frame_list:   # @req CAP-15 every draw into the list a graphics chip draws, at the phones' 32-bit colour
         depth, variant = "android", variant + "-list"
         extra_srcs = [*extra_srcs, harness.ENGINE / "lumilang_frame_list.c", harness.ENGINE / "lumilang_frame_mesh.c", FRAME_LIST / "test" / "frame_list_file.c"]

@@ -48,7 +48,7 @@ static void tree_refused(const char *name)
 }
 
 /* Every part met through s_part_left_out kept: neither a build nor a show (tree_show()) need ask. */
-#define TREE_PARTS_ALL_KEPT (!LUMILANG_FACE_REFUSE && LUMILANG_EASE && LUMILANG_TIMED && LUMILANG_MATH && LUMILANG_COLOR_VALUES && (!LUMILANG_TEXT_INPUT || INPUT_PARTS_KEPT) && (!LUMILANG_FILL || FILL_PARTS_KEPT) \
+#define TREE_PARTS_ALL_KEPT (!LUMILANG_ICON_REFUSE && LUMILANG_EASE && LUMILANG_TIMED && LUMILANG_MATH && LUMILANG_COLOR_VALUES && (!LUMILANG_TEXT_INPUT || INPUT_PARTS_KEPT) && (!LUMILANG_FILL || FILL_PARTS_KEPT) \
                              && (!LUMILANG_IMAGES || LUMILANG_IMAGE_TRANSFORM) && (!LUMILANG_SCENE3D || SCENE3D_PARTS_KEPT) \
                              && (!LUMILANG_SHAPES || SHAPE_PARTS_KEPT))
 
