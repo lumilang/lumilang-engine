@@ -2863,7 +2863,7 @@ panel) is one group, last.
 
 **Edit mode.** Act on a slider or drag node doubles its ring and sets the state
 `edited`; next/previous (or rotation) step by `step`, else a twentieth of the
-range (on a range of whole numbers at least two wide, whole numbers, at least one); act commits, once; back restores the entry value; going idle cancels. A
+range (on a range at least two wide, whole numbers, at least one); act commits, once; back restores the entry value; going idle cancels. A
 one-key board steps up and wraps, a hold commits. A `drag` of one part (`x`, `y` or `angle`, its
 `release` `keep` or `fling`) and a `bind` move as under a finger: the key is written at each step,
 and a commit reports `on.drag-end`. A drag of two parts or a `radius` is no stop. An image built without

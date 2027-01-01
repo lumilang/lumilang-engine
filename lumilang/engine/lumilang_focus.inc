@@ -690,9 +690,10 @@ static void focus_turn(int clicks)
     focus_stop_t f = focused();
     if (LUMILANG_KNOB && !lumilang_keyboard_open() && stop_ok(f)) {
         scope_update(f);
-        bool takes = knob_dials(f);
-        if (!stop_ok(s_edit.on) && takes) edit_enter(f, true);
-        if (!stop_ok(s_edit.on) && takes) return;   /* a finger is on a drag */
+        if (!stop_ok(s_edit.on) && knob_dials(f)) {
+            edit_enter(f, true);
+            if (!stop_ok(s_edit.on)) return;   /* a finger is on a drag */
+        }
         if (stop_ok(s_edit.on)) {
             epd_hold_refresh();
             edit_by(clicks);

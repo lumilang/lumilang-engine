@@ -25,25 +25,28 @@ static int turn_part(lumiv_t node)
     return found;
 }
 
-/* The step of a part that states none: a twentieth of its range, and between whole ends at least two apart a whole one. */
+/* The step of a part that states none: a twentieth of its range, and on one at least two wide a whole number. */
 static float turn_step(const drag_axis_t *axis)
 {
     float span = axis->max - axis->min, step = span / 20.0f;
-    bool whole = span >= 2.0f && lumilang_round_float_whole(axis->min) == axis->min && lumilang_round_float_whole(axis->max) == axis->max;
-    return whole ? LV_MAX(1.0f, lumilang_round_float_whole(step)) : step;
+    return span >= 2.0f ? LV_MAX(1.0f, lumilang_round_float_whole(step)) : step;
 }
 
 /* The node's part made the one steps move; false when it has none or a finger is on a drag. */
-/* @cost O(bytes) per edit; as drag_part_read */
+/* @cost O(bytes) per edit; as drag_axis_read and set_key */
 static bool turn_open(uint16_t node, uint16_t scope)
 {
     lumiv_t at = lumiv_at_scope(s_doc_owned, node, scope);
     int index = s_drag.owner ? -1 : turn_part(at);
     if (index < 0) return false;
-    s_drag.n = 0;
-    if (!drag_part_read(at, (size_t) index, DRAG_X, 1, 1)) return false;   /* its range and step: no finger reads its geometry */
+    lumiv_t part = lumiv_get(PARTS[index].kind == DRAG_BIND ? at : lumiv_get(at, LUMIK_DRAG), PARTS[index].key), set = lumiv_get(part, PARTS[index].set);
+    unsigned length = 0;
+    const char *name = lumiv_is_str(set) ? lumiv_span(set, &length) : NULL;
+    if (!name || !set_key(set.s, name, length, s_drag.keys[0], sizeof s_drag.keys[0])) return false;
     drag_axis_t *axis = &s_drag.axis[0];
+    drag_axis_read(lumiv_none(), part, DRAG_X, 1, 1, axis);   /* its range and step: no finger reads its geometry */
     if (!(axis->step > 0.0f)) axis->step = turn_step(axis);
+    s_drag.key[0] = s_drag.keys[0];
     s_drag.node = node;
     s_drag.fs = scope;
     s_drag.n = 1;
