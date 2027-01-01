@@ -4,14 +4,16 @@
     ./picture.py                   the built-in design, as hello.png
     ./picture.py mine.lumi.json    that design sent to the running program, as mine.png
 """
-import json
 import os
+import signal
 import struct
 import subprocess
 import sys
 import threading
 import zlib
 from pathlib import Path
+
+from send import one_line
 
 IDF = ["idf.py", "-B", "build-qemu", "-DQEMU=1"]
 PICTURE = Path("build-qemu/hello.ppm")
@@ -31,13 +33,14 @@ def write_png(ppm, png):
 
 
 design = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-line_sent = json.dumps(json.loads(design.read_text())).encode() if design else b""
+line_sent = one_line(design) if design else b""
 result = Path(design.name.split(".")[0] if design else "hello").with_suffix(".png")
 
 subprocess.run([*IDF, "build"], check=True)
 PICTURE.unlink(missing_ok=True)
-emulator = subprocess.Popen([*IDF, "qemu", "--graphics"], env=NO_WINDOW, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-guard = threading.Timer(120, emulator.terminate)   # a program that never starts ends here
+emulator = subprocess.Popen([*IDF, "qemu", "--graphics"], env=NO_WINDOW, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            start_new_session=True)
+guard = threading.Timer(120, os.killpg, (emulator.pid, signal.SIGKILL))   # a program that never starts ends here, idf.py and emulator
 guard.start()
 
 
@@ -46,19 +49,25 @@ def say(text):
     emulator.stdin.flush()
 
 
-def take_picture():
+def finish(command=""):
     say(b"\x01c")      # Ctrl-A C: from here on the emulator itself listens
-    say(f"screendump {PICTURE}\nquit\n".encode())
+    say(f"{command}\nquit\n".encode())
 
 
+refused = False
 for line in emulator.stdout:
     sys.stdout.buffer.write(line)
     sys.stdout.flush()
     if design and b"showing the" in line:
         say(b"\n" + line_sent + b"\n")
     if (b"and kept" if design else b"showing the") in line:
-        threading.Timer(7, take_picture).start()   # the button has been tapped once by then
+        threading.Timer(7, finish, (f"screendump {PICTURE}",)).start()   # the finger of display_qemu.c has come down once by then
+    if design and (b"back to the built-in" in line or b"do not fit" in line):
+        refused = True
+        finish()
 guard.cancel()
+if refused:
+    sys.exit(f"{design} was refused: the lines above say why")
 if not PICTURE.exists():
     sys.exit("no picture: the lines above say how far the program got")
 write_png(PICTURE, result)

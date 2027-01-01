@@ -4,3 +4,4 @@
 *.gif filter=lfs diff=lfs merge=lfs -text
 lumilang/test_displaysim/*.png -filter -diff -merge -text
 lumilang/fuzz/regress/M-*.json -diff
+examples/esp-idf/hello/pictures/*.png -filter -diff -merge -text

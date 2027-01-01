@@ -16,7 +16,8 @@ cp -r lumilang-engine/examples/esp-idf/hello . && cd hello
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/project" -w /project espressif/idf:v6.1.1 ./picture.py
 ```
 
-This builds the program, runs it in Espressif's emulator, taps the button and saves the screen as `hello.png`.
+This builds the program, runs it in Espressif's emulator, puts a finger on the button and saves the screen
+as `hello.png`.
 
 **On a board:** the program is wired for the ESP32-2432S028R, the "Cheap Yellow Display" (2.8 inch, ILI9341, resistive touch). With
 [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/) installed: `idf.py -p /dev/ttyUSB0 flash monitor`.
@@ -31,22 +32,28 @@ This builds the program, runs it in Espressif's emulator, taps the button and sa
 
 Without a board, the command of step 1 with `./picture.py mine.lumi.json` at its end sends it to the emulator and saves `mine.png`.
 
-The board keeps the design over a restart. When a design is refused, the program goes back to the built-in one and `send.py` says why.
-`send.py` sends at most 8,191 bytes.
+The board keeps the design over a restart. When a design is refused, the program goes back to the built-in one and you see why.
+A design may have up to 8,191 bytes.
 
 The program publishes four values by name, and a design shows any of them: `{seconds}`, `{free_kb}`, `{taps}`, `{chip}`.
-Put fonts and colours into `classes`, as both designs do. [SPEC.md](../../../lumilang/SPEC.md) is the language;
-[AGENTS.md](../../../AGENTS.md#draw-and-check-a-design) has the command that checks a design.
+Put fonts and colours into `classes`, as both designs do; written on a part itself they are ignored. Fonts: `caption`, `label`, `body`,
+`title`, and for digits alone `numeral` and `display`. Colours: `fg`, `muted`, `accent`, `surface-2`, `ok`, `warn`, `danger`
+([all](../../../lumilang/THEME.md)). This screen is 42 mm wide and 56 mm high; what does not fit is cut off.
+[SPEC.md](../../../lumilang/SPEC.md) is the whole language, and [AGENTS.md](../../../AGENTS.md#draw-and-check-a-design) shows how to check and draw
+a design before you send it.
 
 ## 3. Use it in your own project
 
 1. Add the engine to `main/idf_component.yml`; copy the `lumilang` lines from [this one](main/idf_component.yml). LVGL comes with it, unchanged.
 2. Copy the settings from [sdkconfig.defaults](sdkconfig.defaults). The task that draws needs a 16 KB stack.
-3. Start your display as an LVGL display, then do what [main.c](main/main.c) does: `lumilang_load()` a design, `lumilang_patch()` the
-   values, `lumilang_on_event()` for taps, `lumilang_input()` for the finger.
+3. Start your display as an LVGL display, then do what [main.c](main/main.c) does: `lumilang_load()` a design,
+   `lumilang_patch("{\"room\":21.5}", &report)` when a value changes, `lumilang_on_event()` for taps, `lumilang_input()` for the finger.
 
 [receive.c](main/receive.c) is the place for your product's own way to take a design: a web page, an app, MQTT. This one reads the serial cable
 and trusts whoever holds it. Your display goes where [display_cyd.c](main/display_cyd.c) is.
+
+To run your project in the emulator too, take `picture.py`, `send.py`, `main/display_qemu.c` and the `QEMU` lines of
+[main/CMakeLists.txt](main/CMakeLists.txt). The emulator's finger comes down every five seconds at one fixed place, set in `display_qemu.c`.
 
 ## What it needs
 
@@ -68,3 +75,4 @@ On the ESP32, 498 KB of the flash is LumiLang with its fonts and icons and 270 K
 ## Licence
 
 The engine and this example are licensed under AGPL-3.0-only: see [LICENSE](../../../LICENSE). [NOTICE](../../../NOTICE) lists the fonts and icons.
+In short: who gets a device with this program in it may ask for the program's whole source code, under the same licence.
