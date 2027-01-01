@@ -13,7 +13,7 @@ static bool s_turn_held;   /* a step was written and its release not yet */
 /* @cost O(parts) per node; parts <= 5, the rows of PARTS */
 static int turn_part(lumiv_t node)
 {
-    if (!LUMILANG_DRAG) return -1;   /* the part is left out */
+    if (!LUMILANG_DRAG || !LUMILANG_KNOB) return -1;   /* the part is left out */
     lumiv_t cfg = lumiv_get(node, LUMIK_DRAG), release = lumiv_get(cfg, LUMIK_RELEASE);
     int ends = lumiv_is_str(release) ? lumiv_vocab(release) : LUMIVV_KEEP, found = -1;
     if (ends != LUMIVV_KEEP && ends != LUMIVV_FLING) return -1;
@@ -75,7 +75,7 @@ static void turn_by(int steps, bool wraps)
 /* @cost O(locals + depth x sheets + fp x names + groups x shapes x ptx x instr) per release; as drag_report and drag_write */
 static void turn_release(bool commit)
 {
-    if (!s_turn_held) return;
+    if (!LUMILANG_KNOB || !s_turn_held) return;
     s_turn_held = false;
     if (commit) {
         if (s_drag.v[0] != s_drag.v0[0]) drag_report(drag_verb(drag_node(), LUMIK_DRAG_END), s_drag.key[0], s_drag.v[0]);

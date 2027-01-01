@@ -2855,7 +2855,8 @@ panel) is one group, last.
 range (on a range of whole numbers at least two wide, whole numbers, at least one); act commits, once; back restores the entry value; going idle cancels. A
 one-key board steps up and wraps, a hold commits. A `drag` of one part (`x`, `y` or `angle`, its
 `release` `keep` or `fling`) and a `bind` move as under a finger: the key is written at each step,
-and a commit reports `on.drag-end`. A drag of two parts or a `radius` is no stop.
+and a commit reports `on.drag-end`. A drag of two parts or a `radius` is no stop. An image built without
+a knob (`LUMILANG_KNOB` 0) has no `drag` stop, and steps a bound control by the twentieth, its key written at the commit.
 
 **A knob.** When a screen or a sheet hands focus to a slider, an arc or a drag node, its first stop, a
 turn changes that value at once, with no press before it: a screen with one ring needs nothing

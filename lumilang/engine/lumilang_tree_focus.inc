@@ -101,7 +101,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 {
     if ((r->flags & (TF_TAP | TF_HOLD)) && r->kind != TK_TOGGLE) return true;
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
-    if (record_get_press_kind(r) & TIN_DRAG) return turn_part(node) >= 0;
+    if (LUMILANG_KNOB && (record_get_press_kind(r) & TIN_DRAG)) return turn_part(node) >= 0;
     if (r->kind != TK_SLIDER && r->kind != TK_ARC && r->kind != TK_TOGGLE) return false;   /* an arc: one bound with no value */
     scope_read_in(c, r->scope);
     c->cls_valid = false;
@@ -403,7 +403,7 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 static bool tree_focus_editable(focus_stop_t stop)
 {
     const tree_node_t *record = &stop.tree->n[stop.record];
-    return record->kind == TK_SLIDER || record->kind == TK_ARC || (record_get_press_kind(record) & TIN_DRAG);
+    return record->kind == TK_SLIDER || record->kind == TK_ARC || (LUMILANG_KNOB && (record_get_press_kind(record) & TIN_DRAG));
 }
 
 /* @lv-obj-del NV1 native_event,native_kind_of,native_holds_value,native_value: lv_obj_event_base lv_obj_get_class -> tree_focus_value */
