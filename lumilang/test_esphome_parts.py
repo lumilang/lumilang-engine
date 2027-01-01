@@ -5,12 +5,12 @@ that does not need it as the whole engine does, and refuses the others by a name
     python3 lumilang/test_esphome_parts.py [--all]      # --all: every example and every engine
     python3 lumilang/test_esphome_parts.py --links      # the links a refusal gives, on the live site
 
-The engines are the whole one, each part alone left out and none; with --all also each part alone kept, so each two parts are
-built together, apart and not at all, without the 512 engines the switches could make. Without --all one example stands for each
-set of parts. An example that needs a part only on a page it does not
+Four engines without about half the parts each, no two parts out of the same ones, and one example for each set of parts. --all
+is for a quiet hour: each part alone out, each alone kept and none kept, and every example. An example that needs a part only on a page it does not
 start with is drawn here and refused there: it counts as either. A link into this repository is held to its heading; one to the
 site to SEEN, the links --links found there, so no run but that one asks the site.
 """
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 from pathlib import Path
@@ -59,6 +59,10 @@ def engine(out: set[str]) -> Path:
     return build.BUILD / f"render_harness{suffix}"
 
 
+# For each of PARTS, the engines it is out of. 3d goes with lines and with shapes, so it is out wherever one of them is.
+OUT_OF = ("012", "01", "02", "12", "03", "13", "23", "013", "023")
+
+
 def draw(program: Path, design: Path) -> tuple[bytes, str]:
     """The picture, and the first reason the engine gives for a refusal."""
     state = design.with_name(design.name.replace(".lumi.json", ".state.json"))
@@ -82,14 +86,15 @@ def main() -> int:
         if "--all" in sys.argv or needs not in sets:
             sets.add(needs)
             designs[path] = needs
-    whole = engine(set())
-    pictures = {path: draw(whole, path)[0] for path in designs}
-    builds = [left_out({"exclude": [name]}) for name in PARTS] + [set(PARTS)]
+    builds = [left_out({"exclude": [name for name, engines in zip(PARTS, OUT_OF, strict=True) if number in engines]}) for number in "0123"]
     if "--all" in sys.argv:
-        builds += [left_out({"include": [name]}) for name in PARTS]
+        builds = [left_out({key: [name]}) for key in ("exclude", "include") for name in PARTS] + [set(PARTS)]
+    build.main()
+    with ThreadPoolExecutor(4) as pool:   # an engine is one long compile
+        programs = list(pool.map(engine, builds))
+    pictures = {path: draw(build.BUILD / "render_harness", path)[0] for path in designs}
     failed = refused = 0
-    for out in builds:
-        program = engine(out)
+    for out, program in zip(builds, programs, strict=True):
         for path, needs in designs.items():
             picture, reason = draw(program, path)
             known = any(reason.startswith(start) for name in needs & out for start in PARTS[name].refused.split())
