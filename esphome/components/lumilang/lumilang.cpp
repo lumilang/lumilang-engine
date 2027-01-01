@@ -82,10 +82,38 @@ static esp_err_t keep(const std::string &design) {
   return error;
 }
 
+/// The first letter beyond ASCII in `design` that this program has no picture of; empty when it has them all.
+std::string LumiLang::missing_letter_(const char *design) const {
+  if (this->letters_ == nullptr)
+    return "";
+  for (const char *at = design; *at != '\0'; at++) {
+    std::string letter;
+    if ((uint8_t) *at >= 0xC0) {
+      do
+        letter += *at++;
+      while (((uint8_t) *at & 0xC0) == 0x80);
+      at--;
+    } else if (at[0] == '\\' && at[1] != '\0') {
+      at++;
+      const uint32_t code = *at == 'u' ? strtoul(std::string(at + 1, strnlen(at + 1, 4)).c_str(), nullptr, 16) : 0;
+      if (code >= 0x80 && code < 0x800)
+        letter = {(char) (0xC0 | code >> 6), (char) (0x80 | (code & 63))};
+      else if (code >= 0x800)
+        letter = {(char) (0xE0 | code >> 12), (char) (0x80 | (code >> 6 & 63)), (char) (0x80 | (code & 63))};
+    }
+    if (!letter.empty() && strstr(this->letters_, letter.c_str()) == nullptr)
+      return letter;
+  }
+  return "";
+}
+
 bool LumiLang::draw_(const char *design) {
   const uint32_t start = millis();
-  lumilang_report_t report;
-  const lumilang_err_t error = lumilang_load(design, this->state_().c_str(), &report);
+  lumilang_report_t report{};
+  const char *reason = nullptr;
+  const unsigned refused = lumilang_records_refused(nullptr);
+  const std::string letter = this->missing_letter_(design);
+  const lumilang_err_t error = letter.empty() ? lumilang_load(design, this->state_().c_str(), &report) : LUMILANG_ERR_NOT_SUPPORTED;
   this->changed_ = false;
   if (error == LUMILANG_OK) {
     this->error_.clear();
@@ -96,6 +124,13 @@ bool LumiLang::draw_(const char *design) {
   this->error_ = lumilang_err_name(error);
   if (report.err_line > 0)
     this->error_ += " at line " + std::to_string(report.err_line) + ", column " + std::to_string(report.err_col);
+#ifdef USE_LUMILANG_CUT
+  std::string missing = letter.empty() ? "" : "the letter " + letter;
+  if (missing.empty() && lumilang_records_refused(&reason) != refused)
+    missing = reason;  // part:drag, kind:slider
+  if (!missing.empty())
+    this->error_ = "This design needs " + missing + ", and this program has only what its own designs use. Build it with features: full";
+#endif
   ESP_LOGE(TAG, "Design refused: %s", this->error_.c_str());  // the engine has logged the reason
   this->error_callback_.call(this->error_);
   return false;
