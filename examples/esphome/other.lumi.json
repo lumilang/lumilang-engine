@@ -1,0 +1,27 @@
+{
+  "lumilang": 1,
+  "id": "other",
+  "classes": {
+    "number": { "font": "numeral", "text-align": "center" },
+    "small": { "font": "label", "color": "muted" },
+    "key": {
+      "font": "label", "background-color": "surface-2", "border-radius": "6mm",
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
+    }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "5mm", "gap": "4mm", "align": "center", "justify": "center",
+    "children": [
+      { "type": "arc", "width": "42mm", "height": "42mm", "value": { "$": "room", "min": 10, "max": 30 },
+        "children": [
+          { "type": "col", "align": "center",
+            "children": [
+              { "type": "label", "class": "number", "width": "30mm", "text": "{room:.1f}" },
+              { "type": "label", "class": "small", "text": "degrees" }
+            ] }
+        ] },
+      { "type": "button", "id": "light", "class": "key", "width": "50mm", "height": "12mm", "text": "Light on or off",
+        "on": { "tap": { "set": { "light": "{light ? 0 : 1}" }, "emit": "light" } } }
+    ]
+  }
+}

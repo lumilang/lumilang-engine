@@ -1,0 +1,46 @@
+# The same program without a board, in Espressif's emulator.
+esphome:
+  name: lumilang-qemu
+
+external_components:
+  - source: ../../../esphome/components
+    components: [lumilang]
+  - source: components
+
+packages:
+  common: !include ../common.yaml
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    advanced:
+      loop_task_stack_size: 16384
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  hardware_uart: UART0
+
+ethernet:
+  type: OPENETH
+
+debug:
+  update_interval: 10s
+
+display:
+  - platform: qemu_panel
+    dimensions: 480x480
+    update_interval: 50ms
+
+sensor:
+  - platform: template
+    id: room
+    lambda: return 21.5 + (millis() / 5000) % 5 * 0.1;
+    update_interval: 5s
+  - platform: debug
+    free:
+      name: Free RAM

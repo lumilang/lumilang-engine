@@ -1,0 +1,37 @@
+# What both programs share.
+api:
+  actions:
+    - action: show_design             # in Home Assistant: esphome.<device name>_show_design
+      supports_response: only
+      variables:
+        design: string
+      then:
+        - lumilang.load: !lambda return design;
+        - api.respond:
+            data: !lambda root["error"] = id(screen).error();
+
+switch:
+  - platform: template
+    id: light
+    name: Light
+    optimistic: true
+
+lumilang:
+  id: screen
+  diagonal: 4.0                       # inches
+  designs:                            # the first one is shown at the start
+    home: home.lumi.json
+    other: other.lumi.json
+  values:
+    room: room                        # a sensor: the design shows {room}
+    light: light                      # a switch: the design shows it, and its button switches it
+  on_event:
+    - event: next                     # a button says "next"; what that does is decided here
+      then:
+        - lumilang.show: other
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: |-                    # a value of your own
+          id(screen).set("fahrenheit", id(room).state * 1.8f + 32);
