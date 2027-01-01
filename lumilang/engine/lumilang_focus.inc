@@ -437,7 +437,7 @@ static void edit_enter(focus_stop_t stop, bool turned)
     s_edit.on = stop;
     s_edit.dragged = dragged;
     s_edit.turned = turned;
-    s_edit.moved = !knob_on();
+    if (LUMILANG_KNOB) s_edit.moved = !knob_on();
     s_edit.entry = tree_focus_value(stop, &min, &max);
     s_edit.step = LV_MAX(1, (max - min) / 20);
     if (!turned) tree_focus_edited(stop, true);   /* knob_mark() did, for a turn */
@@ -454,12 +454,14 @@ static void edit_commit(void)
     }
     focus_stop_t on = s_edit.on;
     bool moved = edit_moved();
-    s_edit.moved = false;   /* what the host changes from here on is no person's */
-    s_turned.tree = NULL;
+    if (LUMILANG_KNOB) {   /* what the host changes from here on is no person's */
+        s_edit.moved = false;
+        s_turned.tree = NULL;
+    }
     if (!stop_ok(on) || !moved) return;
     now = tree_focus_value(on, &min, &max);
     if (now == s_edit.entry && (!knob_on() || now == s_turned.said)) return;   /* back where it began, and the host holds no other by now */
-    s_edit.entry = now;
+    if (LUMILANG_KNOB) s_edit.entry = now;
     tree_focus_commit(on);
 }
 
