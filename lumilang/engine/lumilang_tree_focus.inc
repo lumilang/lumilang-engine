@@ -94,6 +94,13 @@ static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_are
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
 
+/* Whether a knob steps the record's drag part or `bind` (turn_part()): not one of two parts, a radius or a `release` that puts it back. */
+/* @cost O(parts) per call; as turn_part */
+static bool tree_focus_turns(const tree_node_t *record, const luminode_doc_t *doc)
+{
+    return knob_on() && (record_get_press_kind(record) & TIN_DRAG) && turn_part(lumiv_at_scope(doc, record->node, record->scope)) >= 0;
+}
+
 /* Whether a record is a keypad stop, as focus_join() makes an object one: a tap or a hold it sets, a slider bound with no
  * value (control_bound) and an arc bound so, a slider, an arc or a toggle with `on.change` (a toggle takes the press without). */
 /* @cost O(classes) per record; as P */
@@ -101,7 +108,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 {
     if ((r->flags & (TF_TAP | TF_HOLD)) && r->kind != TK_TOGGLE) return true;
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
-    if (knob_on() && (record_get_press_kind(r) & TIN_DRAG)) return turn_part(node) >= 0;
+    if (tree_focus_turns(r, c->doc)) return true;
     if (r->kind != TK_SLIDER && r->kind != TK_ARC && r->kind != TK_TOGGLE) return false;   /* an arc: one bound with no value */
     scope_read_in(c, r->scope);
     c->cls_valid = false;
@@ -403,7 +410,7 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 static bool tree_focus_editable(focus_stop_t stop)
 {
     const tree_node_t *record = &stop.tree->n[stop.record];
-    return record->kind == TK_SLIDER || record->kind == TK_ARC || (knob_on() && (record_get_press_kind(record) & TIN_DRAG));
+    return record->kind == TK_SLIDER || record->kind == TK_ARC || tree_focus_turns(record, stop.tree->doc);
 }
 
 /* @lv-obj-del NV1 native_event,native_kind_of,native_holds_value,native_value: lv_obj_event_base lv_obj_get_class -> tree_focus_value */

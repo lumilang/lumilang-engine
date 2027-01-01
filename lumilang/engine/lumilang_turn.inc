@@ -8,8 +8,10 @@
 
 static bool s_knob_on;     /* the board has a knob (lumilang_focus_knob()); without one its keys move what they always did */
 static bool knob_on(void) { return LUMILANG_KNOB && s_knob_on; }
-static struct { const void *tree; uint16_t record; } s_turned;   /* the record whose value a knob moved and has not sent: a state from the host leaves it */
-static bool s_turn_held;   /* a step was written and its release not yet */
+/* The record whose value a knob moved and has not sent: a state from the host leaves it. `said`: the value the host holds. */
+static struct { const void *tree; int32_t said; uint16_t record; } s_turned;
+static bool s_turn_held;       /* a step was written and its release not yet */
+static uint32_t s_turn_server; /* the host's value of the held key as the turn began (local_t.server) */
 
 /* The one part of a drag node, or the control's `bind`, that steps can move, as its place in PARTS; -1 for two parts, a
  * radius, or a drag whose release puts the value back. */
@@ -57,6 +59,14 @@ static bool turn_open(uint16_t node, uint16_t scope)
     return true;
 }
 
+/* The host's value of the held key, as its signature. */
+/* @cost O(keys) per call; as local_find */
+static uint32_t turn_server(void)
+{
+    const local_t *local = local_find(s_drag.key[0], (unsigned) strlen(s_drag.key[0]));
+    return local ? local->server : 0;
+}
+
 /* The open value `steps` steps on, held to its range (a cyclic one runs round); with `wraps` a step past the top is the
  * bottom. Every node reading the key follows at once, as under a finger. */
 /* @cost O(locals + fp x names + groups x shapes x ptx x instr) per turn; as drag_part_start and drag_write */
@@ -66,6 +76,7 @@ static void turn_by(int steps, bool wraps)
     if (!s_turn_held) {   /* from the value now: the server may have moved it since */
         ctx_t context = screen_ctx(0);
         drag_part_start(0, &context);
+        s_turn_server = turn_server();
         s_turn_held = true;
     }
     float to = wraps && steps > 0 && s_drag.v[0] >= axis->max ? axis->min : drag_keep(axis, drag_snap(axis, s_drag.v[0] + (float) steps * axis->step));
@@ -74,14 +85,14 @@ static void turn_by(int steps, bool wraps)
     drag_write(true);
 }
 
-/* The steps are over: the value is released and reported as a finger's lift does, or with `commit` off put back. */
+/* The steps are over: the value is released and reported as a finger's lift does, also back where it began when the host moved it meanwhile, or with `commit` off put back. */
 /* @cost O(locals + depth x sheets + fp x names + groups x shapes x ptx x instr) per release; as drag_report and drag_write */
 static void turn_release(bool commit)
 {
     if (!LUMILANG_KNOB || !s_turn_held) return;
     s_turn_held = false;
     if (commit) {
-        if (s_drag.v[0] != s_drag.v0[0]) drag_report(drag_verb(drag_node(), LUMIK_DRAG_END), s_drag.key[0], s_drag.v[0]);
+        if (s_drag.v[0] != s_drag.v0[0] || s_turn_server != turn_server()) drag_report(drag_verb(drag_node(), LUMIK_DRAG_END), s_drag.key[0], s_drag.v[0]);
         drag_write(false);
         return;
     }

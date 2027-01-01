@@ -89,6 +89,11 @@ def main():
         check("a finger ends the turn, its value sent first", events([RING, button("more")], 21, "--key", "turn+1@100", "--tap", "more@200"),
               ["value sp.set sp 21.5", "verb more.tap more"])
         check("a two-part drag is no stop", events([PAIR, button("one")], 21, "--key", "act@100"), ["verb one.tap one"])
+        radius = {"radius": {"set": "a", "min": 0, "max": 9}}
+        for what, drag in (("two parts", PAIR["drag"]), ("a radius", radius), ("a release that puts it back", {**ANGLE, "release": "restore"})):
+            tapped = {**PAIR, "drag": drag, "on": {"tap": "pair.tap"}}
+            got, nodes = run(folder, [tapped], 21, "--key", "turn+1@100,act@200")
+            check(f"a drag of {what} with a tap is tapped by a press and wears no edit ring", (got, nodes["pair"].get("edited", False)), (["verb pair.tap pair"], False))
         sheet = [{"id": "sheet", "anchor": "center", "hidden": read("open", eq=0), "root": {"type": "col", "children": [button("in")]}}]
         opens = [{"sp": 21, "open": 0}, {"sp": 21, "open": 1}]
         check("a sheet that opens after the rest takes the turn and the first press",
@@ -107,6 +112,11 @@ def main():
               events([VALUE], moved, "--key", "turn+1@100,state@1000,turn+1@1500", "--focus", "off@1200"), ["value sp.set value 55", "value sp.set value 85"])
         check("a state that comes before the rest leaves the turned value, which is sent",
               events([VALUE], [{"sp": 50, "x": 0}, {"sp": 50, "x": 1}], "--key", "turn+1@100,state@300"), ["value sp.set value 55"])
+        check("turned there and back while the host moved it, it is sent: the glass and the host agree",
+              events([VALUE], moved, "--key", "turn+1@100,state@300,turn-1@400"), ["value sp.set value 50"])
+        check("a ring alike", events([RING], [{"sp": 21}, {"sp": 28}], "--key", "turn+1@100,state@300,turn-1@400"), ["value sp.set sp 21"])
+        check("another key's state is no such move",
+              [events([child], [{"sp": 21, "x": 0}, {"sp": 21, "x": 1}], "--key", "turn+1@100,state@300,turn-1@400") for child in (VALUE, RING)], [[], []])
         check("the next click goes on from the host's value",
               events([VALUE], moved, "--key", "turn+1@100,state@1000,turn+1@1500"), ["value sp.set value 55", "value sp.set value 85"])
         check("a slider turned just before the screen is built again is reported",
