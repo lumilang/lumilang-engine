@@ -1,75 +1,14 @@
 # Makes this screen a panel of the LumiLang integration in Home Assistant, over ESPHome's own connection: no broker.
-# The integration sends designs and values, and hears the taps. Needs `id: screen` under lumilang:.
-globals:
-  - id: lumilang_design
-    type: std::string
-
-script:
-  - id: lumilang_say                 # one message to the integration
-    mode: queued
-    max_runs: 8
-    parameters: {topic: string, message: string}
-    then:
-      - homeassistant.event:
-          event: esphome.lumilang
-          data:
-            panel: !lambda return App.get_name().str();
-            topic: !lambda return topic;
-            message: !lambda return message;
-  - id: lumilang_hello
-    then:
-      - lambda: |-
-          auto message = json::build_json([](JsonObject root) {
-            root["v"] = 1;
-            root["id"] = App.get_name().str();
-            root["name"] = App.get_friendly_name().str();
-            root["model"] = "ESPHome";
-            root["fw"] = ESPHOME_VERSION;
-            root["lumilang"] = 1;
-            root["remote"] = true;       // the integration may send designs
-            id(screen).describe(root["display"].to<JsonObject>(), root["caps"].to<JsonArray>());
-          });
-          id(lumilang_say).execute("up/announce", std::string(message.c_str(), message.size()));
-          id(lumilang_say).execute("up/status", "online");
-
+# The integration finds it by itself, sends designs and values, and hears the taps. Needs `encryption:` under api:.
 api:
+  custom_services: true
   homeassistant_services: true
   on_client_synced:
-    - script.execute: lumilang_hello
-  actions:
-    - action: lumilang               # one message from the integration
-      variables: {topic: string, message: string}
-      then:
-        - lambda: |-
-            if (topic == "dn/lumilang/state" || topic == "dn/lumilang/patch")
-              id(screen).set_values(message);
-            if (topic != "dn/lumilang/doc" || message.empty())
-              return;
-            json::parse_json(message, [](JsonObject root) -> bool {
-              id(lumilang_design) = root["id"].as<std::string>();
-              return true;
-            });
-            const bool shown = id(screen).load(message);
-            auto report = json::build_json([shown](JsonObject root) {
-              root["t"] = shown ? "built" : "refused";
-              root["id"] = id(lumilang_design);
-              if (!shown) {
-                root["what"] = "screen";
-                root["why"] = id(screen).error();
-              }
-            });
-            id(lumilang_say).execute("up/lumilang/report", std::string(report.c_str(), report.size()));
+    - lambda: id(lumilang_home_assistant).hello();
 
-lumilang:
-  on_event:
-    - then:
-        - lambda: |-
-            auto message = json::build_json([&](JsonObject root) {
-              root["doc"] = id(lumilang_design);
-              root["v"] = event;
-              if (!key.empty()) {
-                root["from"] = key;
-                root["value"] = value;
-              }
-            });
-            id(lumilang_say).execute("up/lumilang/emit", std::string(message.c_str(), message.size()));
+lumilang_link:
+  id: lumilang_home_assistant
+
+time:  # the clock on a design
+  - platform: homeassistant
+    id: lumilang_home_assistant_time
