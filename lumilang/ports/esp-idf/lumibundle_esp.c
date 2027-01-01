@@ -10,6 +10,8 @@
 #include "lumibundle.h"
 #include "luminode.h"
 
+enum { POURED_ROOM = LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP };
+
 /* The SHA engine through PSA; a failed compute leaves zeros, which match no digest. */
 static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
 {
@@ -18,16 +20,19 @@ static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
         memset(out, 0, LUMIBUNDLE_DIGEST);
 }
 
+typedef struct { tinfl_decompressor decoder; uint8_t window[]; } work_t;
+
 /* Poured, the window is one flat block that slides a step whenever it is full: tinfl checks each distance against what the
  * block holds, but only where a match starts, so one cut by the full block must still reach it after the slide. @req FMT-14 */
 static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
 {
-    struct { tinfl_decompressor decoder; uint8_t window[]; } *work =
-        luminode_mem(NULL, sizeof *work + (dst ? 0 : LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP), !dst);   /* poured: the parse's rule @req DEV-24 */
+    size_t size = sizeof(work_t) + (dst ? 0 : POURED_ROOM);
+    work_t *lent = lumibundle_borrow ? lumibundle_borrow(size) : NULL;
+    work_t *work = lent ? lent : luminode_mem(NULL, size, !dst);   /* poured: the parse's rule @req DEV-24 */
     if (!work) return -LUMIBUNDLE_ERR_SPACE;
     tinfl_init(&work->decoder);
     uint8_t *out = dst ? dst : work->window;
-    size_t at = 0, room = dst ? raw : LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP;
+    size_t at = 0, room = dst ? raw : POURED_ROOM;
     long total = 0;
     for (;;) {
         size_t in = src_len, made = room - at;
@@ -42,9 +47,11 @@ static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, 
             at = LUMIBUNDLE_WINDOW;
             continue;
         } else if (status != TINFL_STATUS_DONE || src_len) total = -LUMIBUNDLE_ERR_CORRUPT;
-        free(work);
-        return total;
+        break;
     }
+    if (lent) lumibundle_return(lent);
+    else free(work);
+    return total;
 }
 
 const lumibundle_ops_t *lumibundle_port_ops(void)
