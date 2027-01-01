@@ -1,14 +1,16 @@
-# The same program without a board, in Espressif's emulator.
+# The same program without a board, in Espressif's emulator, as a panel of the LumiLang integration in Home Assistant.
+# Beside this file it needs a secrets.yaml with `api_key:`, 32 bytes of your own in base64 (openssl rand -base64 32).
 esphome:
   name: lumilang-qemu
 
 external_components:
   - source: ../../../esphome/components
-    components: [lumilang]
+    components: [lumilang, lumilang_link]
   - source: components
 
 packages:
   common: !include ../common.yaml
+  home_assistant: !include ../../../esphome/home-assistant.yaml
 
 esp32:
   variant: esp32                       # the emulator has a network for this chip only
@@ -28,6 +30,8 @@ ethernet:
   type: OPENETH
 
 api:
+  encryption:
+    key: !secret api_key
   actions:
     - action: show_design             # a design sent as text, for tests: anyone on the network may call it
       supports_response: only
