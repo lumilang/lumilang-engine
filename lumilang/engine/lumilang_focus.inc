@@ -302,15 +302,6 @@ static void focus_on(focus_stop_t o)
     focus_move(o);
 }
 
-static void edit_gone(void);
-
-/* The entered tree's records from `from` on are going: an edit of one's value goes with it. */
-/* @cost O(looks x entries x tracks x node_sets) per cut; as edit_gone */
-static void focus_edit_cut(uint16_t from)
-{
-    if (s_edit.on.tree == s_tree_now && s_edit.on.record >= from) edit_gone();
-}
-
 /* The focused record's tree is going (its sheet closed or drawn again); focus returns once that is over. */
 /* @cost O(depth) per loss; as stop_place */
 /* @lv-obj-del FG1 focus_track: lv_obj_remove_event_cb lv_obj_add_event_cb -> focus_record_lost */
@@ -506,6 +497,13 @@ static void edit_gone(void)
     s_edit.on = tree_focus_none();
 }
 
+/* The entered tree's records from `from` on are going: an edit of one's value goes with it. */
+/* @cost O(looks x entries x tracks x node_sets) per cut; as edit_gone */
+static void focus_edit_cut(uint16_t from)
+{
+    if (s_edit.on.tree == s_tree_now && s_edit.on.record >= from) edit_gone();
+}
+
 /* @cost O(looks x entries x tracks x node_sets) per cancel; as edit_end */
 void lumilang_focus_cancel_edit(void)
 {
@@ -543,7 +541,26 @@ static void edit_by(int steps)
 
 /* ------------------------------------------------------------------ keys */
 
-static void scope_update(focus_stop_t f);
+/* The topmost layer up, beside the group's, whose sheet holds a stop; it confines the keys. -1 with none. */
+/* @cost O(layers x (trees + nodes)) per key; layers <= LUMILANG_LAYERS, as layer_tree and tree_focus_any */
+/* @lv-obj-del KL1 record_sheet_top: lv_obj_get_index*2 lv_obj_get_parent lv_obj_has_flag -> sheet_top */
+static int8_t sheet_top(void)
+{
+    for (int layer = s_layers.count - 1; layer >= 0; layer--) {
+        const tree_t *tree = layer == s_group ? NULL : layer_tree(layer);
+        if (tree && tree_focus_any(tree)) return (int8_t) layer;
+    }
+    return -1;
+}
+
+/* The sheet nearest the top that holds a stop, which confines the keys; the group walked, only while focus is in it. */
+/* @cost O(layers x (trees + nodes)) per key; as sheet_top */
+/* @lv-obj-del FG1 scope_update.arm: lv_obj_get_index*2 -> scope_update */
+static void scope_update(focus_stop_t f)
+{
+    if (s_enter && f.tree != s_enter) s_enter = NULL;
+    s_top = sheet_top();
+}
 
 /* Before a press or a turn acts on a board with a knob: a release still sweeping lands, as under a new finger, and an edit
  * whose control lost the focus, or its place on the glass, is over. */
@@ -594,27 +611,6 @@ bool lumilang_back(void)
     bool took = lumilang_keyboard_back() || tree_layers_back();
     reports_release();
     return took;
-}
-
-/* The topmost layer up, beside the group's, whose sheet holds a stop; it confines the keys. -1 with none. */
-/* @cost O(layers x (trees + nodes)) per key; layers <= LUMILANG_LAYERS, as layer_tree and tree_focus_any */
-/* @lv-obj-del KL1 record_sheet_top: lv_obj_get_index*2 lv_obj_get_parent lv_obj_has_flag -> sheet_top */
-static int8_t sheet_top(void)
-{
-    for (int layer = s_layers.count - 1; layer >= 0; layer--) {
-        const tree_t *tree = layer == s_group ? NULL : layer_tree(layer);
-        if (tree && tree_focus_any(tree)) return (int8_t) layer;
-    }
-    return -1;
-}
-
-/* The sheet nearest the top that holds a stop, which confines the keys; the group walked, only while focus is in it. */
-/* @cost O(layers x (trees + nodes)) per key; as sheet_top */
-/* @lv-obj-del FG1 scope_update.arm: lv_obj_get_index*2 -> scope_update */
-static void scope_update(focus_stop_t f)
-{
-    if (s_enter && f.tree != s_enter) s_enter = NULL;
-    s_top = sheet_top();
 }
 
 /* @cost O(want x stops x (trees x nodes + depth x siblings)) per key; as stop_from */
