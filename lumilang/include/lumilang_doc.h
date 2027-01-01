@@ -8,14 +8,21 @@
 #include "luminode.h"
 
 /* As lumilang_load(), for a tree parsed as it arrived - `fp` and `len` are its text's fingerprint and length, standing
- * in for the text, or any two numbers no other document has. `doc` is taken: kept while it is on the glass, freed when
- * refused or already up. NULL `doc`: the one of `fp` and `len` with a new state, or LUMILANG_ERR_INVALID_STATE, and nothing
- * changed, when it is not the one up. */
+ * in for the text. `doc` is taken: kept while it is on the glass, freed when refused or already up. */
 lumilang_err_t lumilang_load_parsed(struct luminode_doc *doc, uint64_t fp, size_t len,
                               const char *state_json, lumilang_report_t *report);
-/* As lumilang_load_local(), for a tree parsed as it arrived. @req FMT-31 @req SEC-20 */
-lumilang_err_t lumilang_load_local_parsed(struct luminode_doc *doc, uint64_t fp, size_t len,
-                                    const char *state_json, lumilang_report_t *report);
+/* A document whose text is never held whole: `pour` feeds it to the parse a piece at a time and says what cut it short,
+ * LUMINODE_OK also when the parse refused a piece. `fingerprint` and `length` name it, two numbers no other document has:
+ * one already up is not read again. */
+typedef struct lumilang_poured {
+    uint64_t fingerprint;
+    size_t   length;
+    luminode_err_t (*pour)(const struct lumilang_poured *document, luminode_stream_t *stream);
+} lumilang_poured_t;
+/* The `doc_json` for which every load (lumilang_load(), its local, layer and overlay forms) reads `document`, which is
+ * the caller's and stays until the next call; NULL for NULL. @req FMT-31 @req CAP-6 */
+extern const char lumilang_document_poured[];
+const char *lumilang_document_pour(const lumilang_poured_t *document);
 /* The document up replaced by `doc`, a version of it grown or shrunk by lumilazy.h: its identity and local state kept,
  * `state_json` (lumilang_state_tree after giving a copy of lumilang_state_up()) not news to the local keys.
  * LUMILANG_ERR_INVALID_STATE when no document is up. `doc` is taken. @req FMT-15 */

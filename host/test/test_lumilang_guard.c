@@ -134,36 +134,67 @@ static void every_event_says_where_its_document_came_from(void)
     free(state);
 }
 
-/* The host's own document as a tree parsed while it arrived. @req FMT-31 */
-static void a_local_tree_answers_as_its_text_does(void)
+/* A text read in pieces of seven bytes, counted, and cut short with `s_cut`. */
+static const char *s_pieces;
+static int s_reads;
+static luminode_err_t s_cut;
+static luminode_err_t in_pieces(const lumilang_poured_t *document, luminode_stream_t *stream)
+{
+    s_reads++;
+    size_t length = s_cut ? document->length / 2 : document->length;
+    for (size_t at = 0; at < length; at += 7)
+        if (!luminode_stream_feed(stream, s_pieces + at, length - at < 7 ? length - at : 7)) return LUMINODE_OK;
+    return s_cut;
+}
+
+/* The host's own document poured: screen and layer, a state for the one up, and a source that fails. @req FMT-31 */
+static void a_poured_document_answers_as_its_text_does(void)
 {
     char *doc = verbs_document(), *state = corpus("ac_sys_verbs.state.json");
-    size_t length = strlen(doc);
-    uint64_t identity = lumilang_fnv64(LUMILANG_FNV64_BASIS, doc, length);
+    lumilang_poured_t poured = { lumilang_fnv64(LUMILANG_FNV64_BASIS, doc, strlen(doc)), strlen(doc), in_pieces };
     lumilang_report_t report;
     world();
+    s_pieces = doc;
     rig_load(doc, state, &report);
-    int before = s_builds;
-    lumilang_err_t asked = lumilang_load_local_parsed(NULL, identity, length, state, &report);
-    use_all(NULL);
-    snprintf(got, sizeof got, "answered %d, %d local, built %d times", asked, s_heard_local, s_builds - before);
-    expect("an app's document of the same text is not taken for the local one: asked by identity, nothing changes",
-           asked == LUMILANG_ERR_INVALID_STATE && s_heard == 5 && s_heard_local == 0 && s_builds == before);
-
-    lumilang_err_t loaded = lumilang_load_local_parsed(luminode_parse(doc, length, NULL), identity, length, state, &report);
+    s_reads = 0;
+    lumilang_err_t loaded = lumilang_load_local(lumilang_document_pour(&poured), state, &report);
     rig_run(rig_now() + 5);
     use_all(NULL);
-    snprintf(got, sizeof got, "answered %d, %d local", loaded, s_heard_local);
-    expect("the tree loaded as the host's own: all five marked local", loaded == LUMILANG_OK && s_heard_local == 5);
+    snprintf(got, sizeof got, "answered %d, read %d times, %d local", loaded, s_reads, s_heard_local);
+    expect("over an app's document of the same text it is read and loaded as the host's own: all five marked local",
+           loaded == LUMILANG_OK && s_reads == 1 && s_heard_local == 5);
 
-    before = s_builds;
-    asked = lumilang_load_local_parsed(NULL, identity, length, "{\"verb\":\"own\"}", &report);
-    lumilang_err_t other = lumilang_load_local_parsed(NULL, identity + 1, length, state, &report);
+    int before = s_builds;
+    loaded = lumilang_load_local(lumilang_document_pour(&poured), "{\"verb\":\"own\"}", &report);
     use_all(NULL);
-    snprintf(got, sizeof got, "answered %d and %d, last '%s', %d local, built %d times", asked, other, s_last, s_heard_local, s_builds - before);
-    /* four: the slider already stands where it is pressed */
-    expect("up, it takes a new state by its identity alone, without a build; another identity changes nothing",
-           asked == LUMILANG_OK && other == LUMILANG_ERR_INVALID_STATE && !strcmp(s_last, "own") && s_heard == 4 && s_heard_local == 4 && s_builds == before);
+    snprintf(got, sizeof got, "answered %d, read %d times, last '%s', built %d times", loaded, s_reads, s_last, s_builds - before);
+    expect("up, it takes a new state and is neither read nor built", loaded == LUMILANG_OK && s_reads == 1 && !strcmp(s_last, "own") && s_builds == before);
+
+    const luminode_err_t cuts[] = { LUMINODE_E_NOMEM, LUMINODE_E_SYNTAX };
+    const lumilang_err_t answers[] = { LUMILANG_ERR_NO_MEM, LUMILANG_ERR_INVALID_ARG };
+    poured.fingerprint++;
+    for (int at = 0; at < 2; at++) {
+        s_cut = cuts[at];
+        lumilang_err_t screen = lumilang_load_local(lumilang_document_pour(&poured), state, &report);
+        lumilang_err_t layer = rig_sheet_load(lumilang_document_pour(&poured), state, &report);
+        use_all(NULL);
+        snprintf(got, sizeof got, "cut by %d: answered %d and %d, built %d times, %d local", cuts[at], screen, layer, s_builds - before, s_heard_local);
+        expect("cut short, its reason is the answer and the screen up stays", screen == answers[at] && layer == answers[at] && s_builds == before && s_heard_local == s_heard && s_heard);
+    }
+    s_cut = LUMINODE_OK;
+    loaded = rig_sheet_load(lumilang_document_pour(&poured), state, &report);
+    snprintf(got, sizeof got, "answered %d", loaded);
+    expect("whole again, a layer takes it", loaded == LUMILANG_OK);
+    lumilang_dump_record_t row;
+    s_cut = LUMINODE_E_NOMEM;
+    loaded = rig_sheet_load(lumilang_document_pour(&poured), state, &report);
+    rig_run(rig_now() + 5);
+    bool stays = lumilang_dump_row(true, 0, &row);
+    snprintf(got, sizeof got, "answered %d, the layer has records %d", loaded, stays);
+    expect("cut short over a layer that is up, that layer stays", loaded == LUMILANG_ERR_NO_MEM && stays);
+    s_cut = LUMINODE_OK;
+    lumilang_layer_close(RIG_SHEET);
+    lumilang_document_pour(NULL);
     free(doc);
     free(state);
 }
@@ -667,7 +698,7 @@ static void a_map_over_a_full_stack_stays_inside_it(void)
 
 static void builds_counted(void) { lumilang_built_hook = built; }
 
-RUN_ALL(builds_counted, every_event_says_where_its_document_came_from, a_local_tree_answers_as_its_text_does, a_layer_answers_for_its_own_document,
+RUN_ALL(builds_counted, every_event_says_where_its_document_came_from, a_poured_document_answers_as_its_text_does, a_layer_answers_for_its_own_document,
         a_swipe_says_where_its_screen_came_from, a_verb_reaches_the_host_unchanged,
         a_percent_of_a_hugging_parent_is_content,
         a_size_out_of_range_is_held_at_its_edge, a_size_is_held_only_past_the_edge,

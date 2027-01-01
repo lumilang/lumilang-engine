@@ -84,6 +84,9 @@ typedef struct {
 
 /* The platform's ops: lumilang/ports/esp-idf answers PSA and ROM tinfl. A host passes its own to lumibundle_open(). */
 const lumibundle_ops_t *lumibundle_port_ops(void);
+/* The same, a poured entry's decoder and window (16 KB on a chip) in a block from `take`, which `give` gets back, NULL too.
+ * For one task: the last two given hold for every such ops. @req FMT-31 */
+const lumibundle_ops_t *lumibundle_port_ops_in(void *(*take)(size_t bytes), void (*give)(void *block));
 
 const char *lumibundle_err_name(lumibundle_err_t err);
 

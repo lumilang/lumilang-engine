@@ -10,6 +10,8 @@
 #include "lumibundle.h"
 #include "luminode.h"
 
+enum { POURED_ROOM = LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP };
+
 /* The SHA engine through PSA; a failed compute leaves zeros, which match no digest. */
 static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
 {
@@ -18,16 +20,16 @@ static void sha256(const void *data, size_t len, uint8_t out[LUMIBUNDLE_DIGEST])
         memset(out, 0, LUMIBUNDLE_DIGEST);
 }
 
+typedef struct { tinfl_decompressor decoder; uint8_t window[]; } work_t;
+
 /* Poured, the window is one flat block that slides a step whenever it is full: tinfl checks each distance against what the
  * block holds, but only where a match starts, so one cut by the full block must still reach it after the slide. @req FMT-14 */
-static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
+static long inflate_in(work_t *work, void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
 {
-    struct { tinfl_decompressor decoder; uint8_t window[]; } *work =
-        luminode_mem(NULL, sizeof *work + (dst ? 0 : LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP), !dst);   /* poured: the parse's rule @req DEV-24 */
     if (!work) return -LUMIBUNDLE_ERR_SPACE;
     tinfl_init(&work->decoder);
     uint8_t *out = dst ? dst : work->window;
-    size_t at = 0, room = dst ? raw : LUMIBUNDLE_WINDOW + LUMIBUNDLE_WINDOW_STEP;
+    size_t at = 0, room = dst ? raw : POURED_ROOM;
     long total = 0;
     for (;;) {
         size_t in = src_len, made = room - at;
@@ -42,13 +44,39 @@ static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, 
             at = LUMIBUNDLE_WINDOW;
             continue;
         } else if (status != TINFL_STATUS_DONE || src_len) total = -LUMIBUNDLE_ERR_CORRUPT;
-        free(work);
         return total;
     }
+}
+
+static long inflate_rom(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
+{
+    work_t *work = luminode_mem(NULL, sizeof *work + (dst ? 0 : POURED_ROOM), !dst);   /* poured: the parse's rule @req DEV-24 */
+    long total = inflate_in(work, dst, raw, src, src_len, sink, context);
+    free(work);
+    return total;
+}
+
+static void *(*s_take)(size_t bytes);
+static void (*s_give)(void *block);
+
+static long inflate_lent(void *dst, size_t raw, const void *src, size_t src_len, lumibundle_sink_t sink, void *context)
+{
+    work_t *work = s_take(sizeof *work + POURED_ROOM);
+    long total = inflate_in(work, dst, raw, src, src_len, sink, context);
+    s_give(work);
+    return total;
 }
 
 const lumibundle_ops_t *lumibundle_port_ops(void)
 {
     static const lumibundle_ops_t ops = { sha256, inflate_rom };
+    return &ops;
+}
+
+const lumibundle_ops_t *lumibundle_port_ops_in(void *(*take)(size_t bytes), void (*give)(void *block))
+{
+    static const lumibundle_ops_t ops = { sha256, inflate_lent };
+    s_take = take;
+    s_give = give;
     return &ops;
 }
