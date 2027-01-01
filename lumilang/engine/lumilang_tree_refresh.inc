@@ -472,7 +472,7 @@ static void tree_refr_sync_owed(lv_display_t *d)
     for (lv_area_t *owed = lv_ll_get_head(&d->sync_areas); owed; owed = lv_ll_get_next(&d->sync_areas, owed))
         lv_draw_buf_copy(d->buf_act, owed, other, owed);
     lv_ll_clear(&d->sync_areas);
-    s_tree.n_sync = 0;
+    if (s_tree.n_sync) s_tree.n_sync = 0;   /* the ground's empty tree is constant, in flash on a panel */
 }
 
 /* tree_refr_sync_owed(), then this refresh's areas kept for the next: in this tree's list, or with no memory for it in
