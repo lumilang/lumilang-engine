@@ -1,5 +1,6 @@
 /* UI-92: a rounded box with no border is filled straight into an RGB565 band of either byte order, pixel for pixel as LVGL's fill task fills it.
  * The same document is drawn twice: with a blend handler registered the engine leaves every box to LVGL. @req UI-92 */
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -157,4 +158,63 @@ static void inks_stay_whole(void)
     check("a rounded box has whole pixels on a display without antialiasing", smooth > 0 && !whole, counted);
 }
 
-RUN_ALL(rounded_boxes, over_a_scaled_box, corners_are_metered, inks_stay_whole)
+/* The share of a pixel a circle covers, from 32 x 32 points of it. */
+static double circle_cover(double centre_x, double centre_y, double radius, int x, int y)
+{
+    enum { POINTS = 32 };
+    const double far = hypot(x + 0.5 - centre_x, y + 0.5 - centre_y);
+    if (fabs(far - radius) > 1) return far < radius;
+    int inside = 0;
+    for (int down = 0; down < POINTS; down++)
+        for (int across = 0; across < POINTS; across++)
+            inside += hypot(x + (across + 0.5) / POINTS - centre_x, y + (down + 0.5) / POINTS - centre_y) <= radius;
+    return inside / (double) (POINTS * POINTS);
+}
+
+/* A white disc on black against its circle: the largest distance of a pixel's cover from the exact one, and the mean of the edge's. */
+static double worst_cover(int size, int opacity, double *mean)
+{
+    snprintf(document, sizeof document, "{\"lumilang\":1,\"id\":\"disc\",\"root\":{\"type\":\"box\",\"width\":\"fill\",\"height\":\"fill\",\"style\":{\"background-color\":\"#000000\"},"
+             "\"children\":[{\"type\":\"box\",\"width\":%d,\"height\":%d,\"at\":[50,50],\"style\":{\"background-color\":\"#FFFFFF\",\"background-opacity\":%d,\"border-radius\":4096}}]}}",
+             size, size, opacity);
+    draw(direct);
+    const double full = direct[HEIGHT / 2][WIDTH / 2] >> 5 & 63;
+    double worst = 0, sum = 0;
+    long edge = 0;
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++) {
+            const double exact = circle_cover(WIDTH / 2.0, HEIGHT / 2.0, size / 2.0, x, y);
+            const double off = fabs((direct[y][x] >> 5 & 63) / full - exact);
+            if (off > worst) worst = off;
+            if (exact > 0 && exact < 1) sum += off, edge++;
+        }
+    *mean = edge ? sum / edge : 1;
+    return worst;
+}
+
+/* A corner past 128 pixels is drawn from its circle, without a table in the pool; one of 128 stays LVGL's. @req UI-92 @req CAP-1 */
+static void a_large_corner_is_its_circle(void)
+{
+    char counted[120];
+    antialiased = true;
+    format = LV_COLOR_FORMAT_RGB565;
+    for (int size = 258; size <= 318; size += 12) {
+        double mean, half_mean, worst = worst_cover(size, 100, &mean), half = worst_cover(size, 50, &half_mean);
+        snprintf(counted, sizeof counted, "%d px: worst %.3f, edge mean %.3f; at half opacity %.3f, %.3f", size, worst, mean, half, half_mean);
+        check("a large disc's edge covers what its circle covers", worst < 0.1 && mean < 0.04 && half < 0.13 && half_mean < 0.05, counted);
+    }
+    long different = 0;
+    handler.dest_cf = format;
+    snprintf(document, sizeof document, "{\"lumilang\":1,\"id\":\"pill\",\"root\":{\"type\":\"box\",\"width\":\"fill\",\"height\":\"fill\",\"children\":["
+             "{\"type\":\"box\",\"width\":400,\"height\":256,\"at\":[50,50],\"style\":{\"background-color\":\"#C03020\",\"border-radius\":4096}}]}}");
+    draw(direct);
+    lv_draw_sw_register_blend_handler(&handler);
+    draw(task);
+    lv_draw_sw_unregister_blend_handler(format);
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++) different += direct[y][x] != task[y][x];
+    snprintf(counted, sizeof counted, "%ld pixels differ", different);
+    check("a pill 256 pixels high is LVGL's, pixel for pixel", different == 0, counted);
+}
+
+RUN_ALL(rounded_boxes, over_a_scaled_box, a_large_corner_is_its_circle, corners_are_metered, inks_stay_whole)
