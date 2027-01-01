@@ -32,7 +32,6 @@ class LumiLangLink : public Component, public api::CustomAPIDevice {
   std::string next_;           ///< our number of the connection that Home Assistant has not answered yet
   std::string ours_, theirs_;  ///< both numbers of the connection in use
   uint32_t sent_{0}, heard_{0};
-  std::string design_;         ///< id of the design Home Assistant put on the screen
 };
 
 }  // namespace esphome::lumilang_link

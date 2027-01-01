@@ -3,10 +3,18 @@
 Write nothing and a program can draw every LumiLang design, also one sent to it later. That is the right choice for most
 boards. When the flash is short, leave out what your designs do not use.
 
+LumiLang in ESPHome has not run on a real board yet: the programs here are built, and tried in Espressif's emulator.
+
+A design given with `lumilang.load`, or sent by Home Assistant, is kept over a restart once it has run for a minute. Over
+ESPHome's own connection a design can be at most 32 KB; a longer message does not arrive.
+
 ## The largest and the smallest
 
 One program for an ESP32-S3 board with a 480x480 display: WiFi, the Home Assistant connection, updates over the air, LVGL,
 LumiLang and one design.
+
+These programs have no API encryption and no OTA password. With both, as the board example has them, a program is about
+42 KB larger.
 
 | The program | Flash | Compared with the one before |
 |---|---|---|

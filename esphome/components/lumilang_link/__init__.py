@@ -1,5 +1,6 @@
 """Makes a LumiLang screen a panel of the LumiLang integration in Home Assistant, over ESPHome's own connection: no broker
-and no sign-in. Used through the package `esphome/home-assistant.yaml`."""
+and no sign-in. Used through the package `esphome/home-assistant.yaml`. No released version of the integration knows this
+connection yet."""
 
 import esphome.codegen as cg
 from esphome.components.api import CONF_CUSTOM_SERVICES, CONF_HOMEASSISTANT_SERVICES

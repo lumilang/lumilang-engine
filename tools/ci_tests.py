@@ -45,6 +45,7 @@ TESTS = [
     ("python3 lumilang/test_minimal.py", 12),
     ("python3 lumilang/test_esphome_globals.py", 1),
     ("python3 lumilang/test_esphome_parts.py", 42),
+    ("python3 lumilang/test_esphome_screen.py", 4),
     ("python3 lumilang/test_esphome_values.py", 3),
     ("python3 lumilang/test_glow_soft.py", 10),
     ("python3 lumilang/test_inline_style.py", 6),

@@ -14,6 +14,7 @@ extern "C" {
 namespace esphome::lumilang {
 
 static const char *const TAG = "lumilang";
+static constexpr uint32_t KEEP_AFTER = 60000;  ///< ms a loaded design runs before it is kept
 static LumiLang *s_lumilang;  // the engine has one screen, and its callbacks carry no pointer
 
 static void flush(lv_display_t *lv, const lv_area_t *area, uint8_t *pixels) {
@@ -98,6 +99,7 @@ bool LumiLang::draw_(const char *design) {
   this->changed_ = false;
   if (error == LUMILANG_OK) {
     this->error_.clear();
+    this->name_.clear();
     lumilang_refresh_now();
     ESP_LOGI(TAG, "New design on the screen after %u ms", (unsigned) (millis() - start));
     return true;
@@ -129,9 +131,14 @@ bool LumiLang::load(const std::string &design) {
     return false;
   this->loaded_ = mark(design);
   if (this->keep_) {
-    const esp_err_t error = keep(design);
-    if (error != ESP_OK)
-      ESP_LOGE(TAG, "Design shown, but not kept: %s", esp_err_to_name(error));
+    // Not before it has run: one that restarts the device is then gone, and the one kept before comes back.
+    this->pending_ = design;
+    this->set_timeout("keep", KEEP_AFTER, [this] {
+      const esp_err_t error = keep(this->pending_);
+      if (error != ESP_OK)
+        ESP_LOGE(TAG, "Design shown, but not kept: %s", esp_err_to_name(error));
+      std::string().swap(this->pending_);
+    });
   }
   return true;
 }
@@ -139,6 +146,8 @@ bool LumiLang::load(const std::string &design) {
 bool LumiLang::show(const std::string &name) {
   for (const auto &[known, design] : this->designs_) {
     if (name == known) {
+      this->cancel_timeout("keep");
+      std::string().swap(this->pending_);
       keep("");
       this->loaded_ = 0;
       return this->ready_ && this->draw_(design);
@@ -164,6 +173,7 @@ void LumiLang::on_screen_event(const char *event, const char *value_name, float 
     if (auto writer = this->writers_.find(value_name); writer != this->writers_.end())
       writer->second(value);
   }
+  this->event_design_ = this->name_;  // before on_event, which may show another one
   if (event != nullptr && event[0] != '\0')
     this->event_callback_.call(event, value_name == nullptr ? "" : value_name, value);
 }
@@ -200,7 +210,7 @@ std::string LumiLang::state_() const {
   for (const auto &[name, value] : this->values_) {
     if (json.size() > 1)
       json += ',';
-    json += '"' + name + "\":" + value;
+    json += Value::quote(name) + ':' + value;  // a name may hold a quotation mark
   }
   return json + '}';
 }

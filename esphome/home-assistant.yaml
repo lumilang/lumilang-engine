@@ -1,5 +1,8 @@
 # Makes this screen a panel of the LumiLang integration in Home Assistant, over ESPHome's own connection: no broker.
 # The integration finds it by itself, sends designs and values, and hears the taps. Needs `encryption:` under api:.
+#
+# No released version of the integration knows this connection yet (0.4.11 does not): until one does, nothing here
+# reaches Home Assistant beyond what ESPHome itself shows. A design over 32 KB cannot come over this connection.
 api:
   custom_services: true
   homeassistant_services: true

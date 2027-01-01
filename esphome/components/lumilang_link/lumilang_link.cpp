@@ -10,6 +10,8 @@
 namespace esphome::lumilang_link {
 
 static const char *const TAG = "lumilang.link";
+/// ESPHome's connection takes messages of 32 KB, signature and all; what is longer never arrives here.
+static constexpr size_t MAX_DESIGN = 32000;
 
 template<typename F> static std::string object(F &&fill) {
   auto json = json::build_json(fill);
@@ -24,10 +26,11 @@ template<size_t N> static std::string hex(const uint8_t (&bytes)[N]) {
 void LumiLangLink::setup() {
   this->register_service(&LumiLangLink::receive_, "lumilang", {"topic", "message", "seq", "mac"});
   this->screen_->add_on_event_callback([this](const std::string &event, const std::string &key, float value) {
-    if (this->design_.empty())
+    const std::string &design = this->screen_->event_design();
+    if (design.empty())
       return;  // a design of the program's own: its YAML says what its events do
     this->send_("up/lumilang/emit", object([&](JsonObject root) {
-                  root["doc"] = this->design_;
+                  root["doc"] = design;
                   root["v"] = event;
                   if (!key.empty()) {
                     root["from"] = key;
@@ -134,7 +137,6 @@ void LumiLangLink::announce_() {
 
 void LumiLangLink::show_(const std::string &design) {
   if (design.empty()) {  // taken off the panel: the program's own design is back
-    this->design_.clear();
     this->screen_->load("");
     return;
   }
@@ -142,15 +144,19 @@ void LumiLangLink::show_(const std::string &design) {
   filter["id"] = true;
   deserializeJson(head, design, DeserializationOption::Filter(filter));
   const std::string id = head["id"] | "";
-  const bool shown = this->screen_->load(design);
+  const bool fits = design.size() <= MAX_DESIGN;
+  if (!fits)
+    ESP_LOGE(TAG, "Design refused: %u bytes, and at most %u can come over ESPHome's connection", (unsigned) design.size(),
+             (unsigned) MAX_DESIGN);
+  const bool shown = fits && this->screen_->load(design);
   if (shown)
-    this->design_ = id;
+    this->screen_->name_design(id);
   this->send_("up/lumilang/report", object([&](JsonObject root) {
                 root["t"] = shown ? "built" : "refused";
                 root["id"] = id;
                 if (!shown) {
                   root["what"] = "doc";
-                  root["why"] = this->screen_->error();
+                  root["why"] = fits ? this->screen_->error() : "The design is over 32 KB, which ESPHome's connection cannot carry";
                 }
               }));
 }

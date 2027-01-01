@@ -33,7 +33,7 @@ api:
   encryption:
     key: !secret api_key
   actions:
-    - action: show_design             # a design sent as text, for tests: anyone on the network may call it
+    - action: show_design             # a design sent as text, for tests: whoever has the API key may call it
       supports_response: only
       variables:
         design: string

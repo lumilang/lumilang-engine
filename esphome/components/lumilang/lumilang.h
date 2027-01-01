@@ -58,10 +58,14 @@ class LumiLang : public Component, public touchscreen::TouchListener {
 
   /// Shows one of the designs in the YAML and forgets one that was loaded.
   bool show(const std::string &name);
-  /// Shows a design given as text and keeps it over a restart. Refused, the one before stays and error() says why.
+  /// Shows a design given as text; once it has run for a minute it is kept over a restart. Refused, the one before stays and error() says why.
   /// The one already loaded is not drawn or stored again; an empty text forgets it and shows the first one in the YAML.
   bool load(const std::string &design);
   const std::string &error() const { return this->error_; }
+  /// Names the design on the screen for whoever sent it; the next design that is drawn takes the name away.
+  void name_design(const std::string &name) { this->name_ = name; }
+  /// The name of the design the latest event came from, also when the event has shown another one since.
+  const std::string &event_design() const { return this->event_design_; }
   /// What a sender needs to know before it lays out a design: the screen, and what this engine can draw.
   void describe(JsonObject display, JsonArray capabilities) const;
 
@@ -130,6 +134,8 @@ class LumiLang : public Component, public touchscreen::TouchListener {
   std::map<std::string, std::string> values_;                   ///< name -> value as JSON
   std::map<std::string, std::function<void(float)>> writers_;
   std::string error_;
+  std::string name_, event_design_;
+  std::string pending_;  ///< a loaded design that has not run long enough to be kept
   uint64_t loaded_{0};  ///< the design load() put on the screen; 0: one of the YAML's
   bool ready_{false}, changed_{false}, down_{false};
   int16_t x_{0}, y_{0};

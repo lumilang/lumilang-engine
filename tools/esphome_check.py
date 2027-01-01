@@ -29,11 +29,11 @@ def programs(folder):
     if found != 1:
         sys.exit(f"esphome_check: {BOARD} names the repository {found} times, not once")
     (examples / BOARD).write_text(text)
-    (examples / "secrets.yaml").write_text("wifi_ssid: house\nwifi_password: password123\n")
+    (examples / "secrets.yaml").write_text(f"wifi_ssid: house\nwifi_password: password123\napi_key: {KEY}\nota_password: password123\n")
     linked = text.replace("components: [lumilang]", "components: [lumilang, lumilang_link]")
     linked = linked.replace("packages:\n", "packages:\n  home_assistant: !include ../../esphome/home-assistant.yaml\n")
     (examples / "qemu" / "secrets.yaml").write_text(f"api_key: {KEY}\n")
-    (examples / "linked.yaml").write_text(f"{linked}\napi:\n  encryption:\n    key: {KEY}\n")
+    (examples / "linked.yaml").write_text(linked)
     return [examples / BOARD, examples / "qemu" / "qemu.yaml", examples / "linked.yaml"]
 
 
