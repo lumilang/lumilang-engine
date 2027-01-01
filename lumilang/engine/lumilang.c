@@ -299,7 +299,7 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
 
     lumiv_t doc = lumiv_of(p->doc, luminode_root(p->doc));
     lumiv_t ver = lumiv_get(doc, LUMIK_LUMILANG);
-    if (lumiv_type(ver) != LUMIN_INT || lumiv_int(ver, 0) != 1) {
+    if (lumiv_type(ver) != LUMIN_INT || lumiv_int(ver, 0) != LUMILANG_FORMAT) {
         LUMILOG(E, 2, "unsupported document version");
         parsed_free(p);
         return LUMILANG_ERR_NOT_SUPPORTED;
