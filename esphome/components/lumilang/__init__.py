@@ -2,6 +2,7 @@
 the touchscreen, the network and updates; the engine itself comes as an ESP-IDF component from the same repository."""
 
 import json
+import logging
 
 from esphome import automation
 import esphome.codegen as cg
@@ -14,10 +15,12 @@ from esphome.const import CONF_DISPLAY_ID, CONF_ID, CONF_NAME, CONF_ON_ERROR, CO
 from esphome.core import CORE
 import esphome.final_validate as fv
 
-from .cut import cut
+from .parts import FONT_DOCS, ICON_SETS, NUMBER_SIZES, PARTS, TEXT_SIZES, left_out, needed, roles
+
+_LOGGER = logging.getLogger(__name__)
 
 ENGINE = "https://github.com/lumilang/lumilang-engine.git"
-ENGINE_REF = "18507c55a5aef068d63a0ea3e75d9d14fcaf480a"
+ENGINE_REF = "336a9c5d7b8993ca66a6d56fc4ebf5f8db39befe"
 # What LumiLang never asks of LVGL: its widgets' layouts, and drawing for colour formats no 16-bit display has.
 LVGL_OFF = [
     "BUILD_EXAMPLES", "BUILD_DEMOS", "USE_THEME_DEFAULT", "USE_THEME_SIMPLE", "USE_THEME_MONO", "USE_FLEX", "USE_GRID", "USE_OBSERVER",
@@ -30,8 +33,14 @@ CONF_DESIGN = "design"
 CONF_DESIGNS = "designs"
 CONF_DIAGONAL = "diagonal"
 CONF_EVENT = "event"
-CONF_FEATURES = "features"
+CONF_EXCLUDE = "exclude"
+CONF_FONTS = "fonts"
+CONF_ICONS = "icons"
+CONF_INCLUDE = "include"
 CONF_KEEP = "keep"
+CONF_NUMBERS = "numbers"
+CONF_PARTS = "parts"
+CONF_TEXT = "text"
 CONF_VALUES = "values"
 
 DEPENDENCIES = ["display", "esp32"]
@@ -56,6 +65,37 @@ def design_file(value):
     return value
 
 
+def _needs(config, name):
+    """What a design needs that is left out, what to change in the YAML about it, and where it is described."""
+    if name == CONF_ICONS:
+        return f"an icon, which this program leaves out: write `icons: [outline]` under lumilang: ({FONT_DOCS})"
+    if CONF_INCLUDE in config[CONF_PARTS]:
+        change = f"add `{name}` to `include`"
+    else:
+        named = " and ".join(f"`{other}`" for other in (name, *PARTS[name].needs) if other in config[CONF_PARTS][CONF_EXCLUDE])
+        change = f"take {named} out of `exclude`"
+    return f"{PARTS[name].what}, which this program leaves out: {change} under lumilang: parts: ({PARTS[name].docs})"
+
+
+def _designs_fit(config):
+    """A design in the YAML that needs what the same YAML leaves out is found here, not on the device."""
+    out = left_out(config[CONF_PARTS])
+    for name, path in config[CONF_DESIGNS].items():
+        design = read_design(path)
+        missing = needed(design) & out
+        missing = sorted(missing - {around for part in missing for around in PARTS[part].needs})  # 3d names them
+        if not config[CONF_ICONS] and {"icon", "icon-fill"} & roles(design):
+            missing.append(CONF_ICONS)
+        if missing:
+            needs = ", and ".join(_needs(config, part) for part in missing)
+            raise cv.Invalid(f"The design `{name}` needs {needs}", path=[CONF_DESIGNS, name])
+    return config
+
+
+def _sizes(known):
+    return cv.All(cv.ensure_list(cv.one_of(*known, int=True)), cv.Unique())
+
+
 CONFIG_SCHEMA = cv.Schema(
     {
         cv.GenerateID(): cv.declare_id(LumiLang),
@@ -63,14 +103,25 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_TOUCHSCREEN_ID): cv.use_id(touchscreen.Touchscreen),
         cv.Required(CONF_DIAGONAL): cv.float_range(min=0.5, max=32),  # inches: a design gives its sizes in millimetres
         cv.Required(CONF_DESIGNS): cv.All(cv.Schema({cv.valid_name: design_file}), cv.Length(min=1)),  # the first is shown
-        # designs: a smaller program with what these designs use alone; one that needs more is refused when it is sent
-        cv.Optional(CONF_FEATURES, default="full"): cv.one_of("full", CONF_DESIGNS, lower=True),
+        # A smaller program: what is left out of these three. A key not given keeps all of it.
+        cv.Optional(CONF_FONTS, default={}): cv.Schema(
+            {
+                cv.Optional(CONF_TEXT, default=list(TEXT_SIZES)): _sizes(TEXT_SIZES),
+                cv.Optional(CONF_NUMBERS, default=list(NUMBER_SIZES)): _sizes(NUMBER_SIZES),
+            }
+        ),
+        cv.Optional(CONF_ICONS, default=list(ICON_SETS)): cv.Any(cv.All(cv.one_of("none", lower=True), lambda _: []), cv.ensure_list(cv.one_of(*ICON_SETS, lower=True))),
+        cv.Optional(CONF_PARTS, default={CONF_EXCLUDE: []}): cv.All(
+            cv.Schema({cv.Optional(key): cv.ensure_list(cv.one_of(*PARTS, lower=True)) for key in (CONF_EXCLUDE, CONF_INCLUDE)}),
+            cv.has_exactly_one_key(CONF_EXCLUDE, CONF_INCLUDE),
+        ),
         cv.Optional(CONF_KEEP, default=True): cv.boolean,
         cv.Optional(CONF_VALUES, default={}): cv.Schema({cv.valid_name: cv.use_id(cg.EntityBase)}),
         cv.Optional(CONF_ON_EVENT): automation.validate_automation({cv.Optional(CONF_EVENT): cv.string_strict}),
         cv.Optional(CONF_ON_ERROR): automation.validate_automation(),
     }
 ).extend(cv.COMPONENT_SCHEMA)
+CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _designs_fit)
 
 
 def _final_validate(config):
@@ -83,18 +134,36 @@ def _final_validate(config):
 FINAL_VALIDATE_SCHEMA = _final_validate
 
 
-def cut_engine(designs, any_text):
-    """Leaves out of the engine what `designs` do not use; returns the letters beyond ASCII it keeps."""
-    parts, fill, shadow, letters = cut(designs)
-    if any_text:  # a value that is text may hold any letter: all of them stay
-        letters = ""
-    else:
-        add_idf_sdkconfig_option("CONFIG_LUMILANG_LETTERS", " ".join(f"{ord(letter):x}" for letter in letters) or "20")
-    add_idf_sdkconfig_option("CONFIG_LUMILANG_PARTS", " ".join(f"LUMILANG_{part}=1" for part in ["MINIMAL", "FACE_REFUSE", *parts] if part != "OVERSCROLL"))
-    add_idf_sdkconfig_option("CONFIG_LUMILANG_FILL", fill)
-    add_idf_sdkconfig_option("CONFIG_LUMILANG_SHADOW", shadow)
-    add_idf_sdkconfig_option("CONFIG_LUMILANG_OVERSCROLL", "OVERSCROLL" in parts)
-    return letters
+def leave_out(config, used):
+    """Tells the engine's build what this program does without, and the person what that saves; returns the parts."""
+    out = left_out(config[CONF_PARTS])
+    flags = [flag for name in sorted(out) for flag in PARTS[name].flags.split()]
+    flags += [icons.flag for name, icons in ICON_SETS.items() if name not in config[CONF_ICONS]]
+    kept = {12, *config[CONF_FONTS][CONF_TEXT], *config[CONF_FONTS][CONF_NUMBERS]}
+    for size, font in sorted({**TEXT_SIZES, **NUMBER_SIZES}.items()):
+        if size not in kept:
+            flags.append(font.flag)
+            _LOGGER.info("lumilang: size %d is left out (saves %d KB), size %d draws its text", size, font.saves, max(other for other in kept if other < size))
+    for name, part in PARTS.items():
+        if name in out:
+            if gone_with := [f"`{other}`" for other in part.needs if other in out]:
+                _LOGGER.info("lumilang: without %-10s # needs %s, and its saving is counted there", name, " and ".join(gone_with))
+            else:
+                _LOGGER.info("lumilang: without %-10s # saves %d KB", name, part.saves)
+        elif name not in used:
+            _LOGGER.info("lumilang: with    %-10s # no design here uses it, `parts: {exclude: [%s]}` would save %d KB", name, name, part.saves)
+    for name, icons in ICON_SETS.items():
+        if name not in config[CONF_ICONS]:
+            _LOGGER.info("lumilang: without %s icons # saves %d KB", name, icons.saves)
+    if "OVERSCROLL" in flags:  # a switch of its own
+        flags.remove("OVERSCROLL")
+        add_idf_sdkconfig_option("CONFIG_LUMILANG_OVERSCROLL", False)
+    words = [f"LUMILANG_{flag}=0" for flag in sorted(flags)]
+    if not config[CONF_ICONS]:
+        words.append("LUMILANG_ICON_REFUSE=1")
+    if words:
+        add_idf_sdkconfig_option("CONFIG_LUMILANG_PARTS", " ".join(words))
+    return out
 
 
 async def to_code(config):
@@ -105,18 +174,17 @@ async def to_code(config):
         add_idf_sdkconfig_option(f"CONFIG_LV_{option}", False)
 
     designs = {name: read_design(path) for name, path in config[CONF_DESIGNS].items()}
-    small = config[CONF_FEATURES] == CONF_DESIGNS
-    any_text = any(str(entity.type).startswith("text") for entity in config[CONF_VALUES].values())
-    letters = cut_engine(designs.values(), any_text) if small else ""
+    out = leave_out(config, set().union(*map(needed, designs.values())))
 
     swap = display.get_display_metadata(config[CONF_DISPLAY_ID]).byte_order == BYTE_ORDER_BIG
     screen = await cg.get_variable(config[CONF_DISPLAY_ID])
     var = cg.new_Pvariable(config[CONF_ID], screen, swap, config[CONF_DIAGONAL], config[CONF_KEEP])
     await cg.register_component(var, config)
-    if small:
-        cg.add_define("USE_LUMILANG_CUT")
-        if not any_text:
-            cg.add(var.set_letters(letters))
+    for name in sorted(out):
+        for refused in PARTS[name].refused.split():
+            cg.add(var.add_left_out(refused, _needs(config, name)))
+    if not config[CONF_ICONS]:
+        cg.add(var.add_left_out("part:icons", _needs(config, CONF_ICONS)))
     for name, design in designs.items():
         cg.add(var.add_design(name, json.dumps(design, separators=(",", ":"), ensure_ascii=False)))
     if touch_id := config.get(CONF_TOUCHSCREEN_ID):
