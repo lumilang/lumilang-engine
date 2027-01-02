@@ -106,8 +106,8 @@ Importing the package on a server (Node) touches no browser object.
 | `theme` | `"hearth-dark"` | for a screen that names none |
 | `wasm` | beside the script | where the module lies: URL, `Response`, bytes, `WebAssembly.Module`, or a promise of any |
 
-`show({document, state, theme, size, shape, dpi, clock, engine})` takes `size` as `"WxH"` panel pixels (default `"480x320"`); `clock: true` feeds
-`g.time.*` from the page's clock once a minute. `engine.info()` says what the engine holds: screens, instances and each instance's memory in bytes.
+`show({document, state, theme, size, shape, dpi, clock, engine, grow})` takes `size` as `"WxH"` panel pixels (default `"480x320"`); `clock: true` feeds
+`g.time.*` from the page's clock once a minute; `grow: true` lays the next version of a design over the one on the screen, which stays if it is refused. `engine.info()` says what the engine holds: screens, instances and each instance's memory in bytes.
 The page's own engine is `pageEngine()`; `setEngine(createEngine({...}))` before the first screen replaces it, so the element can use your options.
 
 ## Drawn in a worker
@@ -149,7 +149,7 @@ Eight screens in one engine take 14.37 MiB less wasm memory than eight instances
 the median, which is less than the runs differ among themselves. What the browser keeps for each canvas is not in these figures.
 
 What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,967,893 B raw, 648,805 B gzip,
-527,869 B brotli; the nine scripts of the element and the interface 99,277 B raw, 34,104 B gzip, 29,716 B brotli, of which `places.js`, whose
+527,869 B brotli; the nine scripts of the element and the interface 100,760 B raw, 34,514 B gzip, 30,080 B brotli, of which `places.js`, whose
 stroke and press it is, 16,570 B, 6,221 B and 5,513 B; the two scripts only a page that draws in a worker loads 10,398 B, 3,797 B and 3,319 B; `render-1x.wasm` (only with `density: 1`)
 1,255,385 B raw, 502,382 B gzip, 415,306 B brotli. The packed file (`npm pack`, which gzips) is about 1.9 MB.
 
