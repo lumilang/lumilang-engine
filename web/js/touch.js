@@ -36,7 +36,9 @@ export function listen(target, { touch, place, drags }) {
         press = null;
     };
     target.addEventListener("pointerdown", (event) => {
-        if (press || event.button) return;
+        if (event.button) return;
+        if (event.isPrimary) drop();   // a press whose lift never came: the canvas was out of the page by then
+        if (press) return;
         target.setPointerCapture?.(event.pointerId);
         press = { id: event.pointerId, at: place(event), told: false, timer: 0 };
         if (event.pointerType === "touch") press.timer = setTimeout(tell, PRESS_MS); else tell();
