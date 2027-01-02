@@ -242,6 +242,32 @@ check(threw.join() === "design,design" && keep.screen.status === "ready", `a sta
 screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
 await allEqual("and it still takes its own patches", [1]);
 
+// pixels for each screen, a screen that is far away, and a clock with seconds
+{
+    const sink = sheet(), screen = engine.open({ paint: sink.paint });
+    await screen.show({ document: DESIGNS[0], state: states[0], size: SIZE, density: 1 });
+    check(sink.image.width === 240 && await screen.show({ document: DESIGNS[0], size: SIZE, density: 3 }).then(() => false, ({ code }) => code === "design"), `a screen has its own density: ${sink.image.width} pixels across`);
+    screen.close();
+    const put = [], canvas = { width: 0, height: 0, getContext: () => ({ putImageData: (image, x, y, ...area) => put.push(area) }) }, far = engine.open({ canvas });
+    globalThis.ImageData ??= class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
+    await far.show({ document: DESIGNS[0], state: states[0], size: SIZE });
+    far.visible(false);
+    far.near(false);
+    const gone = canvas.width;
+    put.length = 0;
+    far.near(true);
+    await until("the picture", () => canvas.width, 2000).catch(() => {});
+    await new Promise((r) => setTimeout(r, 300));
+    check(gone === 0 && canvas.width === 480 && put.length === 1 && put[0].join() === "0,0,480,320", `far away it holds no pixels; near again it is drawn whole once, still out of sight: ${gone}, ${canvas.width}, ${put.length} times`);
+    far.close();
+    const clock = engine.open({ paint: sheet().paint }), seconds = new Set();
+    await clock.show({ document: { lumilang: 1, id: "clock", globals: ["g.time.second"], root: { type: "label", id: "s", text: "{g.time.second}" } }, size: SIZE, clock: true });
+    const end = Date.now() + 3200;
+    while (Date.now() < end) { seconds.add(clock.tree().find(({ name }) => name === "s")?.text); await new Promise((r) => setTimeout(r, 100)); }
+    check(seconds.size >= 3, `a clock with seconds goes on: ${[...seconds]}`);
+    clock.close();
+}
+
 // the next version of a design goes on from the one on the screen with its values; a press that began on the last one says nothing; a refused one leaves the screen working
 {
     const version = (extra) => ({ lumilang: 1, id: "draft", root: { type: "col", width: "fill", height: "fill", children: [

@@ -116,10 +116,11 @@ export class Engine {
     }
 
     /** A screen of this engine. `canvas`: an HTMLCanvasElement or anything with getContext("2d").putImageData, or `paint(image, areas)`
-     * instead, where `image` is {data, width, height} over the module's memory (valid in the call only) and `areas` the [x, y, w, h] that changed. */
-    open({ canvas = null, paint = null } = {}) {
+     * instead, where `image` is {data, width, height} over the module's memory (valid in the call only) and `areas` the [x, y, w, h] that changed.
+     * `alpha`: the canvas is clear until its first picture; without it, it is black, and the browser lays nothing under it. */
+    open({ canvas = null, paint = null, alpha = false } = {}) {
         if (this.#closed) throw new Error("the engine is closed");
-        const screen = new Screen(this, canvas, paint);
+        const screen = new Screen(this, canvas, paint, alpha);
         this.#screens.add(screen);
         return screen;
     }
@@ -279,9 +280,10 @@ export class Engine {
 export class Screen {
     #engine; #sink; #listeners = new Map(); #host = null; #turn = 0;
 
-    constructor(engine, canvas, paint) {
+    constructor(engine, canvas, paint, alpha) {
         this.#engine = engine;
         this.canvas = canvas;
+        this.alpha = alpha;
         this.#sink = paint ?? (canvas ? this.#toCanvas.bind(this) : null);
         this.closed = false;
         this.pictured = false;   // a picture has reached the sink: a refused design then leaves it
@@ -323,6 +325,7 @@ export class Screen {
         this.state = under && values ? { ...under.state, ...values } : under ? under.state : values;
         this.stateText = this.state && JSON.stringify(this.state);
         this.rests = !clock && !MOVES_BY_ITSELF.test(this.text);
+        this.beats = clock && this.text.includes("g.time.second");
         this.width = width * this.density;
         this.height = height * this.density;
         this.rules = this.listed = null;
@@ -513,7 +516,7 @@ export class Screen {
     #toCanvas(image, areas) {
         const { canvas } = this;
         if (canvas.width !== image.width || canvas.height !== image.height) { canvas.width = image.width; canvas.height = image.height; }
-        const context = canvas.getContext("2d", { alpha: false }), data = new ImageData(image.data, image.width, image.height);
+        const context = canvas.getContext("2d", { alpha: this.alpha }), data = new ImageData(image.data, image.width, image.height);
         for (const area of areas) context.putImageData(data, 0, 0, ...area);
     }
 
@@ -539,8 +542,9 @@ export class Screen {
         const tick = !resume || this.missed ? SETTLED_TICK_MS : Math.max(whole ? REDRAW_TICK_MS : sample && !sample.move ? PRESS_TICK_MS : 1, Math.round(elapsed));
         this.missed = false;
         this.heldMs += tick;
-        const now = new Date(), minute = Math.floor(now.getTime() / 60000);
-        const globals = !resume || (this.clock && minute !== this.minute) ? timeGlobals(now) : null;   // the page's clock, as a panel's host feeds it (UI-89)
+        // The page's clock, as a panel's host feeds it (UI-89): once a minute, and each second to a design that reads them.
+        const now = new Date(), minute = Math.floor(now.getTime() / (this.beats ? 1000 : 60000));
+        const globals = !resume || (this.clock && minute !== this.minute) ? { ...timeGlobals(now), ...(this.beats && { "g.time.second": now.getSeconds() }) } : null;
         const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, theme: this.theme, tick, state: this.stateText,
             globals, resume, grown, touch: resume ? this.touchSample : null, swipe: resume ? this.swiped : null });
         const swiped = resume && this.swiped;
@@ -600,7 +604,7 @@ export class Screen {
         const line = tagged(out.stdout, "LUMILANG").find((one) => one.ok === false)?.err;
         if (under) {   // the version before it is still up
             const { text, bytes, state, clock } = under;
-            Object.assign(this, { text, bytes, clock, state: { ...state, ...this.state }, rules: null, listed: null, rests: !clock && !MOVES_BY_ITSELF.test(text) });
+            Object.assign(this, { text, bytes, clock, state: { ...state, ...this.state }, rules: null, listed: null, rests: !clock && !MOVES_BY_ITSELF.test(text), beats: clock && text.includes("g.time.second") });
             this.stateText = JSON.stringify(this.state);
         } else this.drawn = false;   // the next frame is a cold one
         this.#fail("design", out.stderr.split("\n").filter(Boolean).slice(0, 3).join(" ") || line || `the renderer stopped (code ${out.code})`);
