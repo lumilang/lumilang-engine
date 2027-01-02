@@ -2829,17 +2829,16 @@ fold against the viewport the document actually got.
 
 **Keys (`HW-33`, `UI-100`, `UI-101`).** A board with keys or an encoder declares
 them with roles (`boards/README.md`); documents do not change. Built today: the
-key table below for every class but the encoder (whose driver is parked); a
-`button`, `on.tap`, `on.hold`, `set`, or a `slider`, `arc` or `toggle` with an
-`on.change`, is a stop, in tree order (screen, then sheets, then the nav bar),
+key table below; a
+`button`, `on.tap`, `on.hold`, `set`, a `slider`, `arc` or `toggle` with an
+`on.change`, a `slider` or `arc` with a `bind`, or a `drag` of one part, is a stop, in tree order (screen, then sheets, then the nav bar),
 wrapping (spatial moves do not wrap); a built document focuses its first stop, or
 the node with the focused `id` when the same document or sheet is built again;
 the focused node takes the `focused` state (§5 Looks) and scrolls into view; the
 top shown sheet confines focus (the bar stays reachable) and gives it back to its
-opener; act on a `slider` or `arc` is edit mode; the nav bar is one group and a
+opener; act on a `slider`, `arc` or `drag` node is edit mode; the nav bar is one group and a
 keypad board forces `buttons`. Not yet built: scroller and carousel stops, a
-virtualised list realising its next row, `on.hold` alone as an act, `drag` nodes in
-edit mode, `focus_order`, `focus_group`, `autofocus` and `focusable` (the schema),
+virtualised list realising its next row, `on.hold` alone as an act, `focus_order`, `focus_group`, `autofocus` and `focusable` (the schema),
 the ring (UI-101).
 
 A key is a **short** (under 600 ms, acts on release) or a **hold** (acts once at
@@ -2853,7 +2852,7 @@ tier; two keys down never combine; a key on an off panel only wakes it.
 | `prev`, `next`, `act` | previous, next, act | prev/next: 5 stops, no wrap; act: back |
 | + `back` | + back | + back: home |
 | `up down left right act` | move spatially (Android's weighting; no wrap), act | act: back, unless a `back` key |
-| encoder | rotate: next, previous; press: act | press: back |
+| encoder (a knob) | rotate: the value or the focus (below); press: act | press: back |
 | `system` (touch board, 1 key) | back | home; no ring |
 
 A **stop** is a node with `on.tap`, `on.hold` or `set`, a `slider`, a `drag`
@@ -2872,8 +2871,20 @@ panel) is one group, last.
 
 **Edit mode.** Act on a slider or drag node doubles its ring and sets the state
 `edited`; next/previous (or rotation) step by `step`, else a twentieth of the
-range (on a range of whole numbers at least two wide, whole numbers, at least one); act commits, once; back restores the entry value; going idle cancels. A
-one-key board steps up and wraps, a hold commits.
+range (on a range at least two wide, whole numbers, at least one); act commits, once; back restores the entry value; going idle cancels. A
+one-key board steps up and wraps, a hold commits. On a board with
+a knob a `drag` of one part (`x`, `y` or `angle`, its `release` `keep` or `fling`) and a `bind` move as under a
+finger: the key is written at each step, and a commit reports `on.drag-end`; a drag of two parts or a `radius` is no
+stop. On a board with keys alone no `drag` is a stop yet, and a bound control steps by the twentieth, its key written at the commit.
+
+**A knob.** When a screen or a sheet hands focus to a slider, an arc or a drag node, its first stop, a
+turn changes that value at once, with no press before it: a screen with one ring needs nothing
+more to work by finger and by knob. The value is reported once the knob has rested 600 ms, as a
+finger's release reports it, and the next turn goes on from there. A state from the host before the rest leaves the turned
+value, one after it is no person's change. A finger, a sheet that takes the focus and a screen built again end the turn, its value reported. While a turn would change it, before the first click too and
+after a finger, the control wears the edit ring and the state `edited`. A press lets go of it, and turning then moves the
+focus; another control is taken by a press on it. A control that is the only stop is always
+turned. A hold is back, and keeps what was turned.
 
 **Back** is, in order: leave edit mode, leave a group, dismiss a dismissible
 layer, pop the app's stack, leave the app; at the launcher nothing (an e-paper

@@ -346,6 +346,8 @@ static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t co
 static int s_n_touch;
 
 static bool s_keys;   /* a --key or --focus was asked for: focus starts before the build */
+static bool s_knob;   /* a --key turn was asked for: the board has a knob */
+static int s_state_keyed;   /* a --key state was asked for: 1 + the --state array's step the next one gives */
 static bool s_focus_animated;   /* a --focus was asked for: focus starts animated, as on a keypad board's LCD */
 
 static void touch_parse(const char *spec, lv_event_code_t code)
@@ -360,6 +362,8 @@ static void touch_parse(const char *spec, lv_event_code_t code)
     if (rest && *rest) fprintf(stderr, "render_harness: more than %d touches and keys; '%s' and after not sent\n", MAX_TOUCHES, rest);
     s_keys |= code == LV_EVENT_KEY || code == LV_EVENT_FOCUSED;
     s_focus_animated |= code == LV_EVENT_FOCUSED;
+    s_knob |= code == LV_EVENT_KEY && strstr(spec, "turn");
+    if (code == LV_EVENT_KEY && strstr(spec, "state")) s_state_keyed = 1;
 }
 
 
@@ -398,11 +402,18 @@ static const char *const s_key_roles[] = {
     [LUMILANG_KEY_JUMP_PREV] = "jump_prev", [LUMILANG_KEY_ACT] = "act", [LUMILANG_KEY_BACK] = "back", [LUMILANG_KEY_HOME] = "home",
     [LUMILANG_KEY_UP] = "up", [LUMILANG_KEY_DOWN] = "down", [LUMILANG_KEY_LEFT] = "left", [LUMILANG_KEY_RIGHT] = "right",
 };
+static int s_turn_pending;   /* the clicks keypad_read() hands a knob: `--key turn+3@MS` */
 static int s_key_pending = -1;   /* the role keypad_read() delivers on the next read, as a board's key driver does */
 
 /* LumiLang marks a focus move a key's (the ring shows) only inside its key read. */
 static void keypad_read(void)
 {
+    if (s_turn_pending) {
+        int clicks = s_turn_pending;
+        s_turn_pending = 0;
+        lumilang_focus_turn(clicks);
+        return;
+    }
     if (s_key_pending < 0) return;
     int role = s_key_pending;
     s_key_pending = -1;
@@ -420,6 +431,7 @@ static void keypad_open(void)
     if (!started && lumilang_keys_start(keypad_read)) {
         started = true;
         lumilang_focus_start(s_focus_animated, true);
+        if (s_knob) lumilang_focus_knob();
     }
 }
 
@@ -430,6 +442,16 @@ static bool touch_named(const struct touch *touch, const char *name)
 
 static int64_t key_one(int64_t now, const struct touch *key)
 {
+    if (touch_named(key, "state")) {   /* the host's next state, between two keys */
+        lumilang_report_t report;
+        if (s_state_keyed <= s_n_state_steps) lumilang_patch(s_state_step[s_state_keyed++ - 1], &report);
+        return now;
+    }
+    if (key->len > 4 && !strncmp(key->id, "turn", 4)) {
+        s_turn_pending = atoi(key->id + 4);
+        lumilang_keys_read();
+        return now;
+    }
     for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
         if (touch_named(key, s_key_roles[role])) {
             s_key_pending = role;
@@ -442,11 +464,12 @@ static int64_t key_one(int64_t now, const struct touch *key)
 }
 
 /* --focus ACTION@MS[,...]: what the panel's own code asks of the focus ring at that tick: show and hide (a key, a touch),
- * hold and release (a key held), idles (a touch screen's ten idle seconds). */
+ * hold and release (a key held), idles (a touch screen's ten idle seconds), off (the screen goes dark). */
 static int64_t focus_one(int64_t now, const struct touch *action)
 {
     if (touch_named(action, "show") || touch_named(action, "hide")) lumilang_focus_ring(touch_named(action, "show"));
     else if (touch_named(action, "hold") || touch_named(action, "release")) lumilang_focus_hold(touch_named(action, "hold"));
+    else if (touch_named(action, "off")) lumilang_focus_cancel_edit();
     else if (touch_named(action, "idles")) lumilang_focus_ring_idles(true);
     else fprintf(stderr, "render_harness: no focus action '%.*s'\n", (int) action->len, action->id);
     return now;
@@ -712,10 +735,10 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
                      : s_layer ? lumilang_layer_load("host", doc_json, s_state_json, report)
                                : lumilang_load(doc_json, s_state_json, report);
-    for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
+    for (int step = 0; result == ESP_OK && !s_state_keyed && step < s_n_state_steps; step++)
         result = render_step(doc_json, step, report, now);
     s_loaded_doc = doc_json;
-    s_loaded_state = s_n_state_steps ? s_state_step[s_n_state_steps - 1] : s_state_json;
+    s_loaded_state = s_n_state_steps && !s_state_keyed ? s_state_step[s_n_state_steps - 1] : s_state_json;
     if (s_verdict) verdict_print(result, report, &guard_before, &pool_before);
     records_report(refused_before);
     return result;
@@ -846,8 +869,8 @@ static void usage(void)
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--theme-at NAME@MS[,...]]  (the theme NAME, as --theme says it, derived at MS and the live screen recoloured)\n"
         "                      [--rebuild-at DPI@MS[,...]]  (the dpi becomes DPI and the document is loaded again at MS: a size-class change, its looks carried)\n"
-        "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
-        "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles group; focus starts animated)\n"
+        "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right; turn+N or turn-N: N clicks of a knob; state: the --state array's next step)\n"
+        "                      [--focus ACTION@MS[,...]]  (the panel's ring calls at MS: show hide hold release idles off group; focus starts animated)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--label-check]  (OUT.labels.json beside --out: each text's contrast and covered ink; only in build.py --label-check's render_harness-labels)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"

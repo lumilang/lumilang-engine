@@ -94,14 +94,22 @@ static TREE_LEAF void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, lv_are
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
 
+/* Whether a knob steps the record's drag part or `bind` (turn_part()): not one of two parts, a radius or a `release` that puts it back. */
+/* @cost O(parts) per call; as turn_part */
+static bool tree_focus_turns(const tree_node_t *record, const luminode_doc_t *doc)
+{
+    return knob_on() && (record_get_press_kind(record) & TIN_DRAG) && turn_part(lumiv_at_scope(doc, record->node, record->scope)) >= 0;
+}
+
 /* Whether a record is a keypad stop, as focus_join() makes an object one: a tap or a hold it sets, a slider bound with no
  * value (control_bound) and an arc bound so, a slider, an arc or a toggle with `on.change` (a toggle takes the press without). */
 /* @cost O(classes) per record; as P */
 static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
 {
     if ((r->flags & (TF_TAP | TF_HOLD)) && r->kind != TK_TOGGLE) return true;
-    if (r->kind != TK_SLIDER && r->kind != TK_ARC && r->kind != TK_TOGGLE) return false;   /* an arc: one bound with no value */
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
+    if (tree_focus_turns(r, c->doc)) return true;
+    if (r->kind != TK_SLIDER && r->kind != TK_ARC && r->kind != TK_TOGGLE) return false;   /* an arc: one bound with no value */
     scope_read_in(c, r->scope);
     c->cls_valid = false;
     if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) return true;
@@ -399,7 +407,12 @@ static void tree_focus_show(focus_stop_t stop, bool animate)
 
 /* @lv-obj-del FA1 native_is: lv_obj_check_type -> tree_focus_editable */
 /* @lv-obj-del WG1 native_look_made,native_range_set: lv_obj_check_type*12 lv_obj_is_editable lv_obj_report_style_change -> tree_focus_editable */
-static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER || stop.tree->n[stop.record].kind == TK_ARC; }
+/* @cost O(parts) per call; as tree_focus_turns */
+static bool tree_focus_editable(focus_stop_t stop)
+{
+    const tree_node_t *record = &stop.tree->n[stop.record];
+    return record->kind == TK_SLIDER || record->kind == TK_ARC || tree_focus_turns(record, stop.tree->doc);
+}
 
 /* @lv-obj-del NV1 native_event,native_kind_of,native_holds_value,native_value: lv_obj_event_base lv_obj_get_class -> tree_focus_value */
 /* The record's value on its bound grid (tree_reading_t), its range into `*min` and `*max`. */
@@ -446,7 +459,7 @@ static void tree_focus_commit(focus_stop_t stop)
     uint32_t node = r->node;
     uint16_t scope = r->scope;
     const tree_reading_t *reading = tree_reading_of(stop.record);
-    if (reading) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
+    if (reading && !s_tree_going) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
     r = tree_record_still(stop.record, node, scope);   /* the write's patch may have moved the records, or taken this one */
     if (r) tree_fire(&c, r, LUMIK_CHANGE);
     tree_leave(was);

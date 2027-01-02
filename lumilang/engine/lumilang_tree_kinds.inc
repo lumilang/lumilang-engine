@@ -411,8 +411,16 @@ static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value, bool
 /* @cost O(readings + names + len) per read; as tree_reading_of and tree_reading_set */
 static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    tree_reading_t *have = tree_reading_of((uint16_t) (r - s_tree.n));
+    uint16_t at = (uint16_t) (r - s_tree.n);
+    tree_reading_t *have = tree_reading_of(at);
     lumiv_t value = tree_reading_source(c, r, node, NULL);
+    if (LUMILANG_KNOB && have && s_turned.tree == s_tree_now && s_turned.record == at) {   /* kept, and what the host says noted */
+        tree_reading_t host = *have;
+        if (!tree_value_reads(c, value)) return false;
+        tree_reading_set(c, &host, value, false);
+        s_turned.said = host.value;
+        return false;
+    }
     return have && tree_value_reads(c, value) && tree_reading_set(c, have, value, true);
 }
 

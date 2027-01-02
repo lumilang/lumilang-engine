@@ -33,7 +33,7 @@ Counts are instances in `lumilang/examples` (143 documents on 2026-10-25) after
 | shaped target, polygon press | `lumilang_hit.inc` `apply_hit` (164), `lumilang_zone_math.h` | UI-88, UI-64 | 14 `hit` in 4 docs | `test_hit_shape.mjs`, `test_polygon_touch.mjs` |
 | input: text, number, pin, password, select, segmented, multiselect | `lumilang_input.inc` | UI-106..112 | 9 in 3 docs | `test_lumilang_input.c`, `test_lumilang_input.py` |
 | scroll, carousel, `on.swipe` | LVGL scroll, `lumilang_action.inc` swipe (368) | TOUCH §20-21, UI-53 | 6 scrollers | `test_scroll_keep.mjs`, `stroke-precedence.yml` |
-| keys: focus, edit mode | `lumilang_focus.inc` `act_on` (489), `edit_key` (432) | SPEC §12 Keys, UI-100 | every stop | `test_focus_mono.py` |
+| keys: focus, edit mode | `lumilang_focus.inc` `act_on` (576), `edit_by` (500) | SPEC §12 Keys, UI-100 | every stop | `test_focus_mono.py` |
 
 ## 2. The invariants
 
