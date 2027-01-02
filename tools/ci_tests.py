@@ -133,6 +133,7 @@ TESTS = [
     ("python3 host/test/test_lumilang_scope.py", 14),
     ("python3 host/test/test_lumilang_scroll_room.py", 1),
     ("python3 host/test/test_lumilang_shapes.py", 5),
+    ("python3 host/test/test_lumilang_direct.py", 1),
     ("python3 host/test/test_lumilang_shift.py", 2),
     ("python3 host/test/test_lumilang_round_fill.py", 1),
     ("python3 host/test/test_lumilang_snap.py", 1),
