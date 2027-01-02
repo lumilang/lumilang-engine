@@ -9,7 +9,7 @@
  * engine.js has the loop and the Screen interface. Importing this file on a server touches no browser object. @req WEB-141
  */
 import { createEngine } from "./engine.js";
-import { dragsAt, listen } from "./touch.js";
+import { listen } from "./touch.js";
 
 const Base = globalThis.HTMLElement ?? class {};
 const PLACEHOLDER = { width: 320, height: 240 };   // a box with no size of its own and no width and height
@@ -56,7 +56,7 @@ export class LumilangScreen extends Base {
             const r = this.#canvas.getBoundingClientRect(), [w, h] = this.#panel();
             return [(clientX - r.left) * w / (r.width || w), (clientY - r.top) * h / (r.height || h)];
         };
-        listen(this.#canvas, { place, touch: (x, y, phase) => this.#screen?.touch(x, y, phase), drags: (x, y) => this.#screen ? dragsAt(this.#screen.tree(), x, y) : "" });
+        listen(this.#canvas, { screen: () => this.#screen, place, size: () => this.#panel() });
     }
 
     // ---- inputs: each is an attribute and a property ----

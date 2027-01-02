@@ -17,12 +17,13 @@ const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if
 const DESIGN = { lumilang: 1, id: "touch", root: { type: "col", width: "fill", height: "fill", children: [
     { type: "button", id: "key", width: "fill", height: 80, text: "key", on: { tap: { emit: "key.tap" } } },
     { type: "box", width: "fill", height: 80, padding: 24, children: [{ type: "slider", id: "level", width: "fill", min: 0, max: 100, value: { $: "level" }, on: { change: "level.set" } }] },
+    { type: "box", id: "track", width: "fill", height: 60, drag: { x: { set: "pan", min: 0, max: 100 } }, on: { "drag-end": "pan.set" } },
     { type: "col", id: "list", width: "fill", height: 120, scroll: "y", children: Array.from({ length: 12 }, (_, row) => ({ type: "label", text: `row ${row}`, height: 40 })) } ] } };
 mkdirSync(page, { recursive: true });
 writeFileSync(join(page, "index.html"), `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; height: 3000px; padding-top: 200px }</style>
 <script type="module">import "/package/element-define.js"; window.heard = []; const el = document.querySelector("lumilang-screen");
 el.addEventListener("lumilang-action", (e) => heard.push(e.detail.verb)); el.state = { level: 20 }; el.document = ${JSON.stringify(DESIGN)};</script>
-<lumilang-screen width="320" height="280"></lumilang-screen>`);
+<lumilang-screen width="320" height="340"></lumilang-screen>`);
 
 const { chromium } = await tools(join(work, "tools"));
 const server = await serve(page, { mounts: { "/package/": packageDir } });
@@ -54,10 +55,18 @@ result = await stroke(160, 120, 0, -150);
 check(result.page > 80 && !result.heard.length, `up over a slider that goes sideways scrolls the page and sets nothing ${told(result)}`);
 result = await stroke(100, 120, 120, 0);
 check(result.page === 0 && result.heard.includes("level.set"), `along the slider sets it and the page stands still ${told(result)}`);
-result = await stroke(160, 260, 0, -90);
+result = await stroke(160, 190, 0, -150);
+check(result.page > 80 && !result.heard.length, `up over a part that is dragged sideways scrolls the page ${told(result)}`);
+result = await stroke(100, 190, 120, 0);
+check(result.page === 0 && result.heard.join() === "pan.set", `along that part drags it ${told(result)}`);
+result = await stroke(160, 320, 0, -90);
 check(result.page === 0 && result.list > 30, `up over a list moves the list and the page stands still ${told(result)}`);
 result = await stroke(160, 40, 0, 0, 0);
 check(result.page === 0 && result.heard.join() === "key.tap", `a tap presses the key once ${told(result)}`);
+await tab.evaluate(() => scrollTo(0, 0));
+const cursor = async (y) => { await tab.mouse.move(160, 200 + y); return tab.evaluate(() => document.querySelector("lumilang-screen").shadowRoot.querySelector("canvas").style.cursor); };
+const cursors = [await cursor(40), await cursor(85), await cursor(190)];
+check(cursors.join() === "pointer,default,pointer" || cursors.join() === "pointer,default,ew-resize", `the mouse pointer over a key, bare ground and a sideways part: ${cursors.join(", ")}`);
 // A framework takes the element out of the page under a finger, the finger lifts, and the element comes back: the next tap counts.
 await tab.evaluate(() => { scrollTo(0, 0); const el = document.querySelector("lumilang-screen"), parent = el.parentNode; window.out = () => el.remove(); window.back = () => parent.append(el); });
 await tab.waitForTimeout(100);

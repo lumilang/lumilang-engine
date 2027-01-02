@@ -58,6 +58,9 @@ export interface OpenOptions {
     paint?: (image: Pixels, areas: number[][]) => void;
 }
 
+/** A box that a press or a drag reaches, in panel pixels; `drag.lock`: the one axis it moves along, null for both. The other keys are in places.js. */
+export interface Place { name: string; x: number; y: number; w: number; h: number; tap: boolean; hold?: boolean; scrolls?: boolean; off?: boolean; drag: { lock: "x" | "y" | null; slop: number } | null; [key: string]: unknown }
+
 /** A laid-out node; the other keys are in the engine's lumilang/TREEDUMP.md. */
 export interface TreeNode { name?: string; type: string; depth: number; x: number; y: number; w: number; h: number; hidden?: boolean; text?: string; [key: string]: unknown }
 
@@ -74,6 +77,8 @@ export class Screen {
     touch(x: number, y: number, phase?: Phase): boolean;
     /** The nodes of the last frame as the renderer lists them, in panel pixels; empty before the first picture. */
     tree(): TreeNode[];
+    /** Where the screen takes a finger, in the order it is drawn, at most 200 ms old; empty before the first picture. */
+    places(): Place[];
     /** Out of sight a screen draws nothing and keeps its place. */
     visible(on: boolean): void;
     on<K extends keyof ScreenEvents>(type: K, listener: (detail: ScreenEvents[K]) => void): () => void;

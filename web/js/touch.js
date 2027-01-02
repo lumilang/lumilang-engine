@@ -1,34 +1,16 @@
-/* A finger on a screen that stands in a page that scrolls: the screen's where something under it goes the finger's way, else the page's.
- * The browser asks once, at the finger's first move, so the answer comes from the nodes of the last frame (Screen.tree()). @req WEB-141 */
-
-/** Which ways the nodes under (x, y) go with a finger, both in the tree's pixels: "", "x", "y" or "xy". */
-export function dragsAt(nodes, x, y) {
-    const open = [];   // the box its ancestors leave of a node, by depth: what lies outside it is not there
-    let ways = "", away = Infinity;
-    for (const node of nodes) {
-        if (node.depth > away) continue;   // in a view that is put away
-        away = node.hidden ? node.depth : Infinity;
-        if (node.hidden) continue;
-        const up = open[node.depth - 1] ?? [-Infinity, -Infinity, Infinity, Infinity];
-        const [left, top, right, bottom] = open[node.depth] = [Math.max(up[0], node.x), Math.max(up[1], node.y), Math.min(up[2], node.x + node.w), Math.min(up[3], node.y + node.h)];
-        if (x < left || x >= right || y < top || y >= bottom || node.enabled === false) continue;
-        if (node.drag || node.gesture === "exclude" || node.type === "arc" && node.clickable) ways += "xy";
-        else if (node.type === "slider") ways += node.w >= node.h ? "x" : "y";
-        if (node.scroll_x_max > 0) ways += "x";
-        if (node.scroll_y_max > 0) ways += "y";
-    }
-    return (ways.includes("x") ? "x" : "") + (ways.includes("y") ? "y" : "");
-}
+/* The pointers on a screen that stands in a page that scrolls: who gets a stroke is places.js's rule, this tells the screen and the browser. A finger
+ * is the page's unless something under it goes its way; the browser asks at the finger's first move and never again. @req WEB-141 */
+import { atPageEdge, claim, pointerAt, reached } from "./places.js";
 
 const MOVED_PX = 3;      // less tells no direction
-const PRESS_MS = 90;     // a finger that scrolls the page has moved by then, and the screen never hears of it
+const REST_MS = 120;     // a finger at rest so long on something that answers a long press means it
 const OFF = -1000;       // off the glass: a press lifted there presses nothing
 
-/** Sends the pointers on `target` to a screen: `touch(x, y, phase)` in panel pixels, `place(event)` where one is, `drags(x, y)` as dragsAt. */
-export function listen(target, { touch, place, drags }) {
-    let press = null;   // {id, at: [x, y], told, timer}: the one finger or button the screen follows
-    let finger = null;  // {x, y, ways, mine}: where a touch began in the window, and whose it is once known
-    const tell = () => { if (!press || press.told) return; press.told = true; clearTimeout(press.timer); touch(...press.at, "down"); };
+/** Follows one pointer on `target`. `screen()`: the Screen, or null; `place(event)`: where one is, in panel pixels; `size()`: the screen's [width, height]. */
+export function listen(target, { screen, place, size }) {
+    let press = null;   // {id, from, told, drag, timer, begun: [x, y] in the window, whose: "wait" | "take"}
+    const touch = (x, y, phase) => screen()?.touch(x, y, phase);
+    const tell = () => { if (!press || press.told) return; press.told = true; clearTimeout(press.timer); touch(...press.from, "down"); };
     const drop = () => {
         if (!press) return;
         clearTimeout(press.timer);
@@ -40,12 +22,22 @@ export function listen(target, { touch, place, drags }) {
         if (event.isPrimary) drop();   // a press whose lift never came: the canvas was out of the page by then
         if (press) return;
         target.setPointerCapture?.(event.pointerId);
-        press = { id: event.pointerId, at: place(event), told: false, timer: 0 };
-        if (event.pointerType === "touch") press.timer = setTimeout(tell, PRESS_MS); else tell();
+        const from = place(event), finger = event.pointerType === "touch";
+        press = { id: event.pointerId, from, told: false, drag: null, timer: 0, begun: [event.clientX, event.clientY], whose: "wait" };
+        if (!finger) { tell(); return; }
+        const places = screen()?.places() ?? [], { tap, drag: bound } = reached(places, ...from.map(Math.round)), box = target.getBoundingClientRect();
+        const own = tap?.moves && !tap.off ? { ...tap.moves, atPress: true } : null, drag = bound ?? own;   // a slider or an arc without a `bind` goes with a finger too
+        if (drag && !atPageEdge(places, box, document.documentElement.clientWidth, size()[0], event.clientX, from)) press.drag = drag;
+        // A press the screen knows of ends as a tap wherever the finger lifts, so it hears of one at once only where a drag may take it, and not where
+        // that would set its value now while the page may still scroll.
+        if (press.drag && !(press.drag.atPress && press.drag.lock)) tell(); else if (tap?.hold) press.timer = setTimeout(tell, REST_MS);
     });
     target.addEventListener("pointermove", (event) => {
-        if (event.pointerId !== press?.id) return;
-        if (press.told) touch(...place(event), "move");
+        if (!press && event.pointerType === "mouse") {
+            const places = screen()?.places() ?? [], [width, height] = size();
+            target.style.cursor = pointerAt({ places, width, height }, ...place(event).map(Math.round));
+        }
+        if (event.pointerId === press?.id && press.told) touch(...place(event), "move");
     });
     target.addEventListener("pointerup", (event) => {
         if (event.pointerId !== press?.id) return;
@@ -54,18 +46,15 @@ export function listen(target, { touch, place, drags }) {
         press = null;
     });
     target.addEventListener("pointercancel", (event) => { if (event.pointerId === press?.id) drop(); });   // the browser scrolls the page with it
-    target.addEventListener("touchstart", (event) => {
-        if (event.touches.length > 1) { finger = null; drop(); return; }   // two fingers zoom the page
-        const [{ clientX, clientY }] = event.touches;
-        finger = { x: clientX, y: clientY, ways: drags(...place({ clientX, clientY })), mine: false };
-    }, { passive: true });
+    target.addEventListener("touchstart", (event) => { if (event.touches.length > 1) drop(); }, { passive: true });   // two fingers zoom the page
     target.addEventListener("touchmove", (event) => {
-        if (!finger) return;
-        const across = Math.abs(event.touches[0].clientX - finger.x), down = Math.abs(event.touches[0].clientY - finger.y);
-        if (!finger.mine) {
-            if (Math.max(across, down) < MOVED_PX) return;
-            finger.mine = finger.ways.includes(across > down ? "x" : "y");
-            if (finger.mine) tell(); else { finger = null; return; }
+        if (!press || event.touches.length > 1) return;
+        if (press.whose === "wait") {
+            const across = event.touches[0].clientX - press.begun[0], down = event.touches[0].clientY - press.begun[1];
+            if (Math.hypot(across, down) < MOVED_PX) return;
+            if (claim(press.drag, across, down, 0) !== "take") { drop(); return; }
+            press.whose = "take";
+            tell();
         }
         if (event.cancelable) event.preventDefault();
     }, { passive: false });
