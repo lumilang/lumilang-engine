@@ -79,7 +79,7 @@ Every input is an attribute and a property; every output is an event.
 | `shape` | `rect` | `rect` or `round`: the design lays itself out for a round glass, and the picture is the whole rectangle around it; clip it yourself (`border-radius: 50%` on the element) |
 | `engine` | `shared` | `shared`: a place in the page's engine; `own`: an instance of its own (for a design you do not trust, see Limits) |
 | `loading` | `visible` | when it starts: `eager`, `visible` (within 200 px of the window; until then `status` is `empty`), `idle` |
-| `swipe` | on | a sideways drag turns the pages of a design that has them (`on.swipe`), as on a panel; `off`: it does not, and `el.screen.swipe("left")` still can |
+| `swipe` | on | a sideways drag turns the pages of a design that has them (`on.swipe`), as on a panel; `off`: it does not, and `el.screen.swipe("left")` still can. A carousel around the screen hears no stroke the screen uses; with `off`, it gets those sideways ones |
 | `status` (read only, reflected) | `empty` | `empty`, `loading`, `ready`, `error`, `unsupported`, for CSS: `lumilang-screen[status=loading]` |
 
 Properties and methods besides: `ready` (a promise: `{ms}` at the first picture), `screen` (the `Screen` below), `error`, `patch(values)`,
