@@ -79,6 +79,7 @@ Every input is an attribute and a property; every output is an event.
 | `shape` | `rect` | `rect` or `round`: the design lays itself out for a round glass, and the picture is the whole rectangle around it; clip it yourself (`border-radius: 50%` on the element) |
 | `engine` | `shared` | `shared`: a place in the page's engine; `own`: an instance of its own (for a design you do not trust, see Limits) |
 | `loading` | `visible` | when it starts: `eager`, `visible` (within 200 px of the window; until then `status` is `empty`), `idle` |
+| `swipe` | on | a sideways drag turns the pages of a design that has them (`on.swipe`), as on a panel; `off`: it does not, and `el.screen.swipe("left")` still can |
 | `status` (read only, reflected) | `empty` | `empty`, `loading`, `ready`, `error`, `unsupported`, for CSS: `lumilang-screen[status=loading]` |
 
 Properties and methods besides: `ready` (a promise: `{ms}` at the first picture), `screen` (the `Screen` below), `error`, `patch(values)`,
@@ -161,7 +162,7 @@ What a page downloads, each file compressed by itself (node zlib; gzip level 9, 
   pixels does, by running it out of memory) ends the shared instance: the other screens start again at once from their designs and the page's newest values, so what
   only the screen held is lost: a scroll position, text typed and not sent, a value a tap wrote with `set`, a press in progress. That design then gets an instance of
   its own. `engine="own"` keeps a design you do not trust apart from the start.
-- A design's icon provider is not fetched, and one design cannot be laid over another (`grow`): the website's own host still does both.
+- A design's icon provider is not fetched: the website's own host still does that.
 - A screen asked for before the module is there is drawn when it is; a press before the first picture is dropped, not queued.
 - Density 2 draws four device pixels per panel pixel: a 480x320 screen holds a 960x640 canvas.
 - Needs `'wasm-unsafe-eval'` in a page's `script-src`; the element's style is a constructed stylesheet, so `style-src` needs no `'unsafe-inline'`. In a browser that has those it makes no markup from strings, so

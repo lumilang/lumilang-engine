@@ -87,6 +87,25 @@ check(seen.patched.every((count) => count === 0), `and after new values (${seen.
 check(seen.places.every((count) => count > 0), `and the places where they take a finger (${seen.places} of each)`);
 check(seen.tapped.every((count) => count === 0) && seen.actions.every(([one, other]) => one === other && one !== "[]"), `and after a tap, with the same action (${seen.tapped}; ${seen.actions.map(([one]) => one)})`);
 
+const TURNED = { lumilang: 1, id: "pages", on: { swipe: { left: { emit: "page.show", set: { page: "{page + 1}" } } } }, root: { type: "col", width: "fill", height: "fill", children: [0, 1].map((page) => (
+    { type: "col", width: "fill", height: "fill", hidden: `{page != ${page}}`, children: [{ type: "label", text: `page ${page}` }] })) } };
+const turned = await tab.evaluate(async (document) => {
+    const screens = [], answers = [], heard = [];
+    for (const engine of [pageEngine, workerEngine]) {
+        const screen = engine.open({ canvas: canvasOf() });
+        screen.on("action", ({ verb, value }) => heard.push(`${verb} ${value ?? ""}`));
+        await screen.show({ document, state: { page: 0 }, size: "240x160" });
+        screens.push(screen);
+    }
+    await wait(300);
+    const before = pixels(screens[1].canvas);
+    for (const screen of screens) answers.push(screen.swipe("left"), screen.swipe("right"));
+    await wait(1200);
+    const after = pixels(screens[1].canvas);
+    return { answers, heard, differing: differing(screens[0].canvas, screens[1].canvas), changed: before.some((value, index) => value !== after[index]) };
+}, TURNED);
+check(turned.answers.join() === "true,false,true,false" && turned.heard.length === 2 && turned.heard[0] === turned.heard[1] && turned.differing === 0 && turned.changed, `a page swipe turns the page in both alike: ${JSON.stringify(turned)}`);
+
 const refused = await tab.evaluate(async () => {
     const [, { screen }] = pairs[0], errors = [], say = (error) => error.code;
     workerEngine.on("error", ({ code }) => errors.push(code));

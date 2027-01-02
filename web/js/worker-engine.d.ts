@@ -14,6 +14,8 @@ export class WorkerScreen {
     patch(values: Values, options?: { replace?: boolean }): void;
     touch(x: number, y: number, phase?: Phase): boolean;
     visible(on: boolean): void;
+    readonly swipes: { left: boolean; right: boolean };
+    swipe(way: "left" | "right"): boolean;
     /** Where the screen takes a finger, as the worker sent it last. */
     places(): Place[];
     on<K extends keyof ScreenEvents>(type: K, listener: (detail: ScreenEvents[K]) => void): () => void;

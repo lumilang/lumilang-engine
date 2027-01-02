@@ -82,6 +82,10 @@ export class Screen {
     touch(x: number, y: number, phase?: Phase): boolean;
     /** The nodes of the last frame as the renderer lists them, in panel pixels; empty before the first picture. */
     tree(): TreeNode[];
+    /** The sideways swipes the design answers (`on.swipe`): a panel turns its pages with them. */
+    readonly swipes: { left: boolean; right: boolean };
+    /** A page swipe, as the finger went: the page turns and its verb comes as an `action`. False where the design has none that way. */
+    swipe(way: "left" | "right"): boolean;
     /** Where the screen takes a finger, in the order it is drawn, at most 200 ms old; empty before the first picture. */
     places(): Place[];
     /** Out of sight a screen draws nothing and keeps its place. */
@@ -121,6 +125,8 @@ export class LumilangScreen extends HTMLElement {
     shape: "rect" | "round";
     engine: "shared" | "own";
     loading: "eager" | "visible" | "idle";
+    /** Whether a sideways drag turns the pages of a design that has them. Attribute `swipe="off"`: no. */
+    swipe: boolean;
     readonly status: ScreenStatus;
     readonly error: ScreenError | null;
     readonly screen: Screen | null;

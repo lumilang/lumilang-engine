@@ -99,6 +99,26 @@ await until("thermostat event", () => warmer.actions.length > 0);
 check(warmer.actions[0].verb === "setpoint.up" && screens[2].actions.length === 1 && screens[0].actions.length === 0 && screens[3].actions.length === 0, `a tap on the thermostat gives its own event: ${JSON.stringify(warmer.actions[0])}`);
 await allEqual("after the taps");
 
+// a page swipe turns the page of its own screen and says its verb; a design without one says no
+{
+    const turn = (to) => ({ set: { page: `{${to}}` }, emit: "page.show" });
+    const label = (text, page) => ({ type: "label", id: text, text, hidden: `{page != ${page}}` });
+    const text = JSON.stringify({ lumilang: 1, id: "pages", on: { swipe: { left: turn("page >= 1 ? 0 : page + 1"), right: { emit: "page.back" } } }, root: { type: "col", width: "fill", height: "fill", children: [label("one", 0), label("two", 1)] } });
+    const pair = [0, 1].map(() => engine.open({ paint: sheet().paint })), said = [];
+    await Promise.all(pair.map((screen) => screen.show({ document: text, state: { page: 0 }, size: SIZE })));
+    const shows = (screen) => screen.tree().filter((node) => /^(one|two)$/.test(node.name) && !node.hidden).map((node) => node.name).join();
+    pair[0].on("action", (action) => said.push(JSON.stringify(action)));
+    const swiped = pair[0].swipe("left");
+    await until("the page to turn", () => shows(pair[0]) === "two");
+    pair[0].patch({ other: 1 });   // values that come after it leave the page
+    pair[0].swipe("right");
+    await until("the swipe back to be said", () => said.length > 1);
+    check(swiped && shows(pair[0]) === "two" && shows(pair[1]) === "one", `a swipe turns its own screen's page, and other values leave it there: ${shows(pair[0])}, its neighbour shows ${shows(pair[1])}`);
+    check(said.join() === '{"verb":"page.show","from":"page","value":1},{"verb":"page.back","from":"swipe.right"}', `it says its verb: ${said.join(" ")}`);
+    check(!screens[1].screen.swipe("left"), "a design without pages takes no swipe");
+    for (const screen of pair) screen.close();
+}
+
 // removing one leaves the others
 screens[0].screen.close();
 await new Promise((r) => setTimeout(r, 200));
@@ -221,6 +241,39 @@ for (const call of [{ document: DESIGNS[1], size: "not WxH" }, { document: DESIG
 check(threw.join() === "design,design" && keep.screen.status === "ready", `a state that is not JSON and a size that is not WxH are rejected before anything changes: ${threw}`);
 screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
 await allEqual("and it still takes its own patches", [1]);
+
+// the next version of a design goes on from the one on the screen: its values, its clock, the finger on it; a refused one leaves it working
+{
+    const version = (extra) => ({ lumilang: 1, id: "draft", root: { type: "col", width: "fill", height: "fill", children: [
+        { type: "button", id: "key", width: "fill", height: 60, text: "{name}", on: { tap: { emit: "key.tap" } } }, { type: "label", text: "{count}" }, ...extra] } });
+    const one = version([]), two = version([{ type: "label", text: "more" }]), wrong = { ...one, root: 7 };
+    for (const place of ["shared", "own"]) {
+        const sink = sheet(), screen = engine.open({ paint: sink.paint }), heard = [], errors = [];
+        screen.on("action", ({ verb }) => heard.push(verb));
+        screen.on("error", ({ code }) => errors.push(code));
+        const is = async (values, doc) => { const want = await reference(dir, JSON.stringify(doc), values, SIZE), t0 = Date.now(); while (Date.now() - t0 < 4000) { if (same(rgb(sink.image.data), want)) return true; await new Promise((r) => setTimeout(r, 10)); } return false; };
+        const options = { size: SIZE, engine: place, grow: true };
+        await screen.show({ ...options, document: one, state: { name: "a", count: 1 } });   // nothing is there yet: a new design
+        screen.patch({ count: 2 });
+        const drawn = [await is({ name: "a", count: 2 }, one)];
+        screen.touch(60, 30, "down");
+        await new Promise((r) => setTimeout(r, 200));
+        await screen.show({ ...options, document: two, state: { name: "b" } });
+        screen.touch(60, 30, "up");
+        await until("the tap", () => heard.length, 2000).catch(() => {});
+        drawn.push(await is({ name: "b", count: 2 }, two));
+        const refused = await screen.show({ ...options, document: wrong, state: { count: 5 } }).then(() => "drawn", (error) => error.code);
+        drawn.push(await is({ name: "b", count: 5 }, two));
+        screen.patch({ count: 6 });
+        drawn.push(await is({ name: "b", count: 6 }, two));
+        const replaced = screen.show({ ...options, document: wrong }).catch((error) => error.code);
+        await screen.show({ ...options, document: one });
+        drawn.push(await replaced === "replaced" && await is({ name: "b", count: 6 }, one));
+        check(drawn.every(Boolean) && heard.join() === "key.tap" && refused === "design" && errors.join() === "design" && screen.status === "ready",
+            `${place}: the next version goes on with values and finger, and a refused one leaves the last: pictures ${drawn}, said ${heard}, refused with ${refused}, errors ${errors}, ${screen.status}`);
+        screen.close();
+    }
+}
 
 engine.close();
 console.log(failed ? `${failed} FAILED` : "all passed");
