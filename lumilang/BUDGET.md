@@ -176,7 +176,7 @@ whatever the node count — an optimiser without that guard made **six of
 nine** shipped documents *bigger*. That is the whole "when not to": no class
 has a pool term (above; an earlier draft said only layout classes).
 
-**Applied, on the densest document that ships**, 2026-09-06. `lumilangcheck` had
+**Applied, on the densest document that shipped then**, 2026-09-06 (a TV remote's key page; that remote is gone, its later form is `lumilang/fixtures/samsung_keys_flat.lumi.json`). `lumilangcheck` had
 named the edit — *"written on all 18 nodes that reference 'key' and on no
 others — moving it into 'key' costs nothing and saves 221 value(s)"* — and
 the saving is in the **document**, not the pool `[host, real LVGL]`:
@@ -191,7 +191,7 @@ All three draw byte-identical framebuffers at 320x240, 480x320 and 800x480, both
 breakpoints included.
 
 Two things generalise. **Put the shape in the class that is already there**,
-not in a `*_box` class beside it (`shipped-remote-multiclass` in
+not in a `*_box` class beside it (`dense-remote` in
 `panel/test/lvglcmp` measures the difference on this document). And **emit
 only the classes a document references**: a declaration nothing reads is
 document arena like any other value.

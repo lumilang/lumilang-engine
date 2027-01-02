@@ -156,9 +156,9 @@ GEOM_KEYS = ("x", "y", "w", "h")
 # Unlike the committed dumps above, which project a node down to its geometry,
 # the pair is compared on the whole dump, colour and font included: a class
 # carries paint as well as shape. Both arms render in the same run, so a theme
-# change moves both. The flat arm is the real shipped document.
+# change moves both. The flat arm was the key page of a remote that shipped.
 EQUIVALENT = (
-    (ROOT / "plugin" / "plugins" / "samsung-tv" / "samsung_tv_keys.lumi.json",
+    (FIXTURES / "samsung_keys_flat.lumi.json",
      FIXTURES / "samsung_keys_hoisted.lumi.json"),
 )
 
