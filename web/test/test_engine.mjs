@@ -127,6 +127,26 @@ await until("thermostat event", () => warmer.actions.length > 0);
 check(warmer.actions[0].verb === "setpoint.up" && screens[2].actions.length === 1 && screens[0].actions.length === 0 && screens[3].actions.length === 0, `a tap on the thermostat gives its own event: ${JSON.stringify(warmer.actions[0])}`);
 await allEqual("after the taps");
 
+// a page swipe turns the page of its own screen and says its verb; a design without one says no
+{
+    const turn = (to) => ({ set: { page: `{${to}}` }, emit: "page.show" });
+    const label = (text, page) => ({ type: "label", id: text, text, hidden: `{page != ${page}}` });
+    const text = JSON.stringify({ lumilang: 1, id: "pages", on: { swipe: { left: turn("page >= 1 ? 0 : page + 1"), right: { emit: "page.back" } } }, root: { type: "col", width: "fill", height: "fill", children: [label("one", 0), label("two", 1)] } });
+    const pair = [0, 1].map(() => engine.open({ paint: sheet().paint })), said = [];
+    await Promise.all(pair.map((screen) => screen.show({ document: text, state: { page: 0 }, size: SIZE })));
+    const shows = (screen) => screen.tree().filter((node) => /^(one|two)$/.test(node.name) && !node.hidden).map((node) => node.name).join();
+    pair[0].on("action", (action) => said.push(JSON.stringify(action)));
+    const swiped = pair[0].swipe("left");
+    await until("the page to turn", () => shows(pair[0]) === "two");
+    pair[0].patch({ other: 1 });   // values that come after it leave the page
+    pair[0].swipe("right");
+    await until("the swipe back to be said", () => said.length > 1);
+    check(swiped && shows(pair[0]) === "two" && shows(pair[1]) === "one", `a swipe turns its own screen's page, and other values leave it there: ${shows(pair[0])}, its neighbour shows ${shows(pair[1])}`);
+    check(said.join() === '{"verb":"page.show","from":"page","value":1},{"verb":"page.back","from":"swipe.right"}', `it says its verb: ${said.join(" ")}`);
+    check(!screens[1].screen.swipe("left"), "a design without pages takes no swipe");
+    for (const screen of pair) screen.close();
+}
+
 // removing one leaves the others
 screens[0].screen.close();
 await new Promise((r) => setTimeout(r, 200));

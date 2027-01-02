@@ -56,7 +56,7 @@ export class LumilangScreen extends Base {
             const r = this.#canvas.getBoundingClientRect(), [w, h] = this.#panel();
             return [(clientX - r.left) * w / (r.width || w), (clientY - r.top) * h / (r.height || h)];
         };
-        listen(this.#canvas, { screen: () => this.#screen, place, size: () => this.#panel() });
+        listen(this.#canvas, { screen: () => this.#screen, place, size: () => this.#panel(), turns: () => this.swipe });
     }
 
     // ---- inputs: each is an attribute and a property ----
@@ -76,6 +76,10 @@ export class LumilangScreen extends Base {
     set engine(value) { this.setAttribute("engine", value); }
     get loading() { return ["eager", "idle"].includes(this.getAttribute("loading")) ? this.getAttribute("loading") : "visible"; }
     set loading(value) { this.setAttribute("loading", value); }
+
+    /** Whether a sideways drag turns the pages of a design that has them (`on.swipe`), as on a panel; `swipe="off"` leaves it to the page. */
+    get swipe() { return this.getAttribute("swipe") !== "off"; }
+    set swipe(value) { value === false || value === "off" ? this.setAttribute("swipe", "off") : this.removeAttribute("swipe"); }
 
     /** The design as text, an object or bytes; wins over `src`. */
     get document() { return this.#document; }
@@ -109,7 +113,7 @@ export class LumilangScreen extends Base {
     connectedCallback() {
         // A property set before the element was defined (server-rendered markup, a framework that ran first) is an own property that hides the
         // accessor: put its value through the accessor.
-        for (const name of ["src", "document", "state", "theme", "width", "height", "dpi", "shape", "engine", "loading"]) {
+        for (const name of ["src", "document", "state", "theme", "width", "height", "dpi", "shape", "engine", "loading", "swipe"]) {
             if (Object.hasOwn(this, name)) { const value = this[name]; delete this[name]; this[name] = value; }
         }
         intersections?.observe(this);

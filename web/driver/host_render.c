@@ -27,6 +27,7 @@
 
 #include "esp_err.h"
 #include "lumilang.h"
+#include "lumilang_input.h"
 #include "lumilang_doc.h"
 #include "lumilang_debug.h"
 #include "lumilang_icons.h"
@@ -542,6 +543,8 @@ static void usage(void)
         "                            sample, read by LVGL's indev at this\n"
         "                            frame's tick - a drag is several resumed\n"
         "                            frames, each with its own --touch)\n"
+        "              [--swipe left|right|up]  (resident hosts only: the page\n"
+        "                            swipe a panel's firmware tells the engine)\n"
         "              [--again] [--again-state JSON] [--again-doc FILE]\n"
         "              [--theme-msg JSON] [--again-theme-msg JSON]  (UI-61)\n"
         "              [--patch JSON] [--again-patch JSON]  (--state read in\n"
@@ -782,6 +785,7 @@ typedef struct {
     const char *audit;     /* --carry-audit LEG|LEG...: ID=FROM:TO:STEP walks and state=JSON patches */
 #endif
     int touch_have, touch_x, touch_y, touch_down;
+    const char *swipe;
     int dpi, ticks, want_tree;
     int tick_ms;
     unsigned seed;
@@ -1014,6 +1018,7 @@ static int parse_touch_arg(int argc, char **argv, int *i, render_opts_t *o)
         (*i)++;
         return 1;
     }
+    if (!strcmp(a, "--swipe") && *i + 1 < argc) { o->swipe = argv[++*i]; return 1; }
     if (!strcmp(a, "--touch") && *i + 1 < argc) {
         int x, y, d;
         if (sscanf(argv[++*i], "%d,%d,%d", &x, &y, &d) == 3) {
@@ -2170,6 +2175,7 @@ static int render_geometry(render_opts_t *o, const char *tok, int *done)
      * gesture sends an explicit release rather than just stopping. */
     if (o->touch_have)
         touch_set(DEV(o->touch_x), DEV(o->touch_y), o->touch_down);   /* --touch is in document px */
+    if (o->swipe) lumilang_swipe(o->swipe);
 
     after_first(o, first_nodes);
     bench_audit(o);

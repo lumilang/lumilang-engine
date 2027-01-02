@@ -79,6 +79,7 @@ Every input is an attribute and a property; every output is an event.
 | `shape` | `rect` | `rect` or `round`: the design lays itself out for a round glass, and the picture is the whole rectangle around it; clip it yourself (`border-radius: 50%` on the element) |
 | `engine` | `shared` | `shared`: a place in the page's engine; `own`: an instance of its own (for a design you do not trust, see Limits) |
 | `loading` | `visible` | when it starts: `eager`, `visible` (within 200 px of the window; until then `status` is `empty`), `idle` |
+| `swipe` | on | a sideways drag turns the pages of a design that has them (`on.swipe`), as on a panel; `off`: it does not, and `el.screen.swipe("left")` still can |
 | `status` (read only, reflected) | `empty` | `empty`, `loading`, `ready`, `error`, `unsupported`, for CSS: `lumilang-screen[status=loading]` |
 
 Properties and methods besides: `ready` (a promise: `{ms}` at the first picture), `screen` (the `Screen` below), `error`, `patch(values)`,
@@ -132,9 +133,10 @@ levels on that machine, not comparisons with another build; on a phone they are 
 Eight screens in one engine take 14.37 MiB less wasm memory than eight instances (87 % of the 16.50 MiB) and are drawn 8 ms (8 % of 96 ms) sooner at
 the median, which is less than the runs differ among themselves. What the browser keeps for each canvas is not in these figures.
 
-What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,961,449 B raw, 646,328 B gzip,
-525,939 B brotli; the seven scripts of the element and the interface 71,492 B raw, 23,993 B gzip, 20,829 B brotli; `render-1x.wasm` (only with `density: 1`)
-1,248,960 B raw, 499,911 B gzip, 413,267 B brotli. The packed file (`npm pack`, which gzips) is about 1.9 MB.
+What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,967,375 B raw, 648,653 B gzip,
+528,314 B brotli; the nine scripts of the element and the interface 97,020 B raw, 33,344 B gzip, 29,050 B brotli, of which `places.js`, whose
+stroke and press it is, 16,394 B, 6,158 B and 5,452 B; `render-1x.wasm` (only with `density: 1`)
+1,254,869 B raw, 502,160 B gzip, 415,101 B brotli. The packed file (`npm pack`, which gzips) is about 1.9 MB.
 
 ## Limits
 
