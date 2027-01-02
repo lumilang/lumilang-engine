@@ -10,7 +10,8 @@
 
 /* "rgb565" (or NULL): every LCD board. "i1": LVGL's own luminance threshold, no
  * dithering. "l8": LVGL's 8-bit grey; "epd" is the e-paper board's L8 frame
- * (epd_frame.h); "argb8888" straight alpha, for a page that shows through a screen. A 24-bit or 32-bit picture is the separate `--depth` debug build. */
+ * (epd_frame.h). "argb8888": straight alpha, for a page that shows through a screen.
+ * A 24-bit or 32-bit picture is the separate `--depth` debug build. */
 static inline int fb_format_from(const char *s, lv_color_format_t *out)
 {
     if (!s || !strcmp(s, "rgb565")) *out = LV_COLOR_FORMAT_NATIVE;

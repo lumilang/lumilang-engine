@@ -54,19 +54,26 @@ for (const name of ["index.js", "element.js", "element-define.js", "engine.js", 
     const { resident } = await import(pathToFileURL(`${dir}/wasi.js`).href);
     const see = { lumilang: 1, id: "see", root: { type: "box", width: "fill", height: "fill", children: [
         { type: "box", at: [50, 50], width: 60, height: 40, style: { "background-color": "#ff0000", "border-radius": 12 } }] } };
-    const draw = async (...more) => {
-        const args = ["--size", "120x80", "--dpi", "96", "--shape", "rect", "--nav", "gesture", "--scale", "1", "--tick", "1000", "--doc", "/doc.lumi.json", "--fb", "--partial", "--no-tree", ...more];
-        const files = new Map([["doc.lumi.json", Buffer.from(JSON.stringify(see))], ["cmd", Buffer.from(args.join("\0"))]]);
-        const { call, exports } = await resident(await WebAssembly.compile(readFileSync(`${dir}/render-1x.wasm`)), { files });
-        const { code, stderr } = call();
-        if (code) throw new Error(stderr);
-        return new Uint8Array(exports.memory.buffer, exports.lumilang_fb(), 120 * 80 * 4).slice();
+    const fresh = async () => resident(await WebAssembly.compile(readFileSync(`${dir}/render-1x.wasm`)), { files: new Map() });
+    const draw = (host, text, ...more) => {
+        const args = ["--size", "120x80", "--dpi", "96", "--shape", "rect", "--nav", "gesture", "--scale", "1", "--tick", "1000", "--doc", "/doc.lumi.json", "--partial", "--no-tree", ...more];
+        host.files.set("doc.lumi.json", Buffer.from(JSON.stringify(text)));
+        host.files.set("cmd", Buffer.from(args.join("\0")));
+        const { code, stdout, stderr } = host.call();
+        return { code, said: stdout + stderr, pixels: new Uint8Array(host.exports.memory.buffer, host.exports.lumilang_fb(), 120 * 80 * 4).slice() };
     };
-    const clear = await draw("--color", "argb8888"), solid = await draw(), soft = [];
+    const one = await fresh(), { pixels: clear } = draw(one, see, "--fb", "--color", "argb8888"), { pixels: solid } = draw(await fresh(), see, "--fb"), soft = [];
     for (let i = 0; i < clear.length; i += 4) if (clear[i + 3] && clear[i + 3] < 255) soft.push(clear[i]);
     const middle = [...clear.subarray((40 * 120 + 60) * 4, (40 * 120 + 60) * 4 + 4)].join();
     check(clear[3] === 0 && middle === "255,0,0,255" && soft.length > 0 && soft.every((red) => red > 240), `with alpha a design has nothing under it: corner ${clear[3]}, middle ${middle}, ${soft.length} soft pixels`);
     check(solid.every((v, i) => i % 4 !== 3 || v === 255), "and without it every pixel is solid");
+    const kept = { lumilang: 1, id: "kept", root: { type: "box", width: "fill", height: "fill", cache: true, style: { "background-color": "#203040", "gradient-to": "#a0b0c0" }, children: [{ type: "label", text: "kept" }] } };
+    const phases = ["--fb", "--phases", "2"], counts = (frame) => /"cache_fills":\d+,"cache_blits":\d+,"cache_bytes":\d+/.exec(frame.said)?.[0];
+    const after = draw(one, kept, ...phases), alone = draw(await fresh(), kept, ...phases);
+    check(alone.code === 0 && counts(alone) === counts(after) && !/"cache_bytes":0\b/.test(counts(alone)) && Buffer.compare(alone.pixels, after.pixels) === 0,
+        `a solid screen after one with alpha keeps its caches: ${counts(after)}, alone ${counts(alone)}`);
+    const file = draw(one, see, "--color", "argb8888", "--raw", "/f");
+    check(file.code === 2 && file.said.includes("no alpha"), "a file with no alpha is refused, not written without it");
 }
 
 const engine = createEngine({ wasm: pathToFileURL(`${dir}/render.wasm`) });
