@@ -270,6 +270,43 @@ check(threw.join() === "design,design" && keep.screen.status === "ready", `a sta
 screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
 await allEqual("and it still takes its own patches", [1]);
 
+// the next version of a design goes on from the one on the screen with its values; a press that began on the last one says nothing; a refused one leaves the screen working
+{
+    const version = (extra) => ({ lumilang: 1, id: "draft", root: { type: "col", width: "fill", height: "fill", children: [
+        { type: "button", id: "key", width: "fill", height: 60, text: "{name}", on: { tap: { emit: "key.tap" } } }, { type: "label", text: "{count}" }, ...extra] } });
+    const one = version([]), two = version([{ type: "label", text: "more" }]), wrong = { ...one, root: 7 };
+    for (const place of ["shared", "own"]) {
+        const sink = sheet(), screen = engine.open({ paint: sink.paint }), heard = [], errors = [];
+        screen.on("action", ({ verb }) => heard.push(verb));
+        screen.on("error", ({ code }) => errors.push(code));
+        const is = async (values, doc) => { const want = await reference(dir, JSON.stringify(doc), values, SIZE), t0 = Date.now(); while (Date.now() - t0 < 4000) { if (same(rgb(sink.image.data), want)) return true; await new Promise((r) => setTimeout(r, 10)); } return false; };
+        const options = { size: SIZE, engine: place, grow: true };
+        await screen.show({ ...options, document: one, state: { name: "a", count: 1 } });   // nothing is there yet: a new design
+        screen.patch({ count: 2 });
+        const drawn = [await is({ name: "a", count: 2 }, one)];
+        screen.touch(60, 30, "down");
+        await new Promise((r) => setTimeout(r, 200));
+        await screen.show({ ...options, document: two, state: { name: "b" } });
+        screen.touch(60, 30, "up");
+        await new Promise((r) => setTimeout(r, 300));
+        const across = heard.length;
+        screen.touch(60, 30, "down");
+        screen.touch(60, 30, "up");
+        await until("the tap", () => heard.length, 2000).catch(() => {});
+        drawn.push(await is({ name: "b", count: 2 }, two));
+        const refused = await screen.show({ ...options, document: wrong, state: { count: 5 } }).then(() => "drawn", (error) => error.code);
+        drawn.push(await is({ name: "b", count: 5 }, two));
+        screen.patch({ count: 6 });
+        drawn.push(await is({ name: "b", count: 6 }, two));
+        const replaced = screen.show({ ...options, document: wrong }).catch((error) => error.code);
+        await screen.show({ ...options, document: one });
+        drawn.push(await replaced === "replaced" && await is({ name: "b", count: 6 }, one));
+        check(drawn.every(Boolean) && across === 0 && heard.join() === "key.tap" && refused === "design" && errors.join() === "design" && screen.status === "ready",
+            `${place}: the next version goes on with the values, the next tap counts, and a refused one leaves the last: pictures ${drawn}, said ${heard}, refused with ${refused}, errors ${errors}, ${screen.status}`);
+        screen.close();
+    }
+}
+
 engine.close();
 console.log(failed ? `${failed} FAILED` : "all passed");
 process.exit(failed ? 1 : 0);
