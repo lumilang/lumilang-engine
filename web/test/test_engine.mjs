@@ -49,6 +49,26 @@ for (const name of ["index.js", "element.js", "element-define.js", "engine.js", 
     check(field?.text === "h\u00e9llo" && field.from === "ssid", `a text field's event carries its text: ${JSON.stringify(field)}`);
 }
 
+// with alpha, the page shows where a design draws nothing, and a soft edge keeps the colour of its shape
+{
+    const { resident } = await import(pathToFileURL(`${dir}/wasi.js`).href);
+    const see = { lumilang: 1, id: "see", root: { type: "box", width: "fill", height: "fill", children: [
+        { type: "box", at: [50, 50], width: 60, height: 40, style: { "background-color": "#ff0000", "border-radius": 12 } }] } };
+    const draw = async (...more) => {
+        const args = ["--size", "120x80", "--dpi", "96", "--shape", "rect", "--nav", "gesture", "--scale", "1", "--tick", "1000", "--doc", "/doc.lumi.json", "--fb", "--partial", "--no-tree", ...more];
+        const files = new Map([["doc.lumi.json", Buffer.from(JSON.stringify(see))], ["cmd", Buffer.from(args.join("\0"))]]);
+        const { call, exports } = await resident(await WebAssembly.compile(readFileSync(`${dir}/render-1x.wasm`)), { files });
+        const { code, stderr } = call();
+        if (code) throw new Error(stderr);
+        return new Uint8Array(exports.memory.buffer, exports.lumilang_fb(), 120 * 80 * 4).slice();
+    };
+    const clear = await draw("--color", "argb8888"), solid = await draw(), soft = [];
+    for (let i = 0; i < clear.length; i += 4) if (clear[i + 3] && clear[i + 3] < 255) soft.push(clear[i]);
+    const middle = [...clear.subarray((40 * 120 + 60) * 4, (40 * 120 + 60) * 4 + 4)].join();
+    check(clear[3] === 0 && middle === "255,0,0,255" && soft.length > 0 && soft.every((red) => red > 240), `with alpha a design has nothing under it: corner ${clear[3]}, middle ${middle}, ${soft.length} soft pixels`);
+    check(solid.every((v, i) => i % 4 !== 3 || v === 255), "and without it every pixel is solid");
+}
+
 const engine = createEngine({ wasm: pathToFileURL(`${dir}/render.wasm`) });
 const DESIGNS = [design("counter.lumi.json"), design("thermostat.lumi.json")];
 const SIZE = "240x160";
