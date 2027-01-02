@@ -32,12 +32,14 @@ export interface ShowOptions {
     shape?: "rect" | "round";
     /** Pixels per inch. Default 96. */
     dpi?: number;
+    /** Pixels drawn for each panel pixel, across and down. Default: the engine's. */
+    density?: 1 | 2;
     /** Feed g.time.* from the page's clock, once a minute. */
     clock?: boolean;
     /** `"own"`: an instance of its own instead of a place in the shared one. */
     engine?: "shared" | "own";
     /** The next version of the design on the screen, as while somebody writes it: it is laid over the one there on the same clock;
-     * `state` is merged, and a press begun on the last version says nothing. Refused, the promise rejects and the screen goes on as it was. Of another size, shape, dpi or theme, or before the first picture, it is a new design. */
+     * `state` is merged, and a press begun on the last version says nothing. Refused, the promise rejects and the screen goes on as it was. Of another size, shape, dpi, density or theme, or before the first picture, it is a new design. */
     grow?: boolean;
 }
 
@@ -47,7 +49,8 @@ export interface Action { verb: string; from?: string; value?: unknown; text?: s
 export interface ScreenEvents {
     ready: { ms: number };
     action: Action;
-    frame: { ms: number; first: boolean };
+    /** `still`: nothing has moved for a few frames; `rests`: the last one until a finger, a value or a view wakes the screen. */
+    frame: { ms: number; first: boolean; still: boolean; rests: boolean };
     /** Where the screen takes a finger, each time that changed. */
     places: Place[];
     error: ScreenError;
@@ -90,6 +93,8 @@ export class Screen {
     places(): Place[];
     /** Out of sight a screen draws nothing and keeps its place. */
     visible(on: boolean): void;
+    /** False, out of sight: nobody will see it soon, so its canvas gives its pixels back; true: it is drawn again before it is seen. */
+    near(on: boolean): void;
     on<K extends keyof ScreenEvents>(type: K, listener: (detail: ScreenEvents[K]) => void): () => void;
     /** Gives the place back; the next screen takes it. */
     close(): void;
@@ -107,6 +112,8 @@ export class Engine {
     readonly defaults: Required<Omit<EngineOptions, "wasm">> & { wasm: WasmSource | null };
     open(options?: OpenOptions): Screen;
     on(type: "error", listener: (detail: ScreenError) => void): () => void;
+    /** Its screens no longer share an instance, after three designs ended theirs. */
+    on(type: "alone", listener: () => void): () => void;
     /** What the engine holds: screens, instances and each instance's memory in bytes. */
     info(): EngineInfo;
     /** Closes every screen and lets go of every instance. */
@@ -140,7 +147,7 @@ export class LumilangScreen extends HTMLElement {
 export interface LumilangScreenEventMap {
     "lumilang-ready": CustomEvent<{ ms: number }>;
     "lumilang-action": CustomEvent<Action>;
-    "lumilang-frame": CustomEvent<{ ms: number; first: boolean }>;
+    "lumilang-frame": CustomEvent<ScreenEvents["frame"]>;
     "lumilang-error": CustomEvent<ScreenError>;
 }
 /** Registers <lumilang-screen>. */

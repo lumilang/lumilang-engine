@@ -226,6 +226,7 @@ export class Engine {
         // Only a crash counts: a refused design leaves the instance as it was (#refused), and an exit is not a reason for the page's screens to stop sharing.
         if (host.contexts && crashed && ++this.#ended >= ENDED_MOST && this.#sharing) {
             this.#sharing = false;
+            this.#emit("alone");
             console.warn("LumiLang: three shared engines ended; the page's screens now have one engine each");
         }
         const pool = this.#pools.get(host.key);
@@ -290,11 +291,11 @@ export class Screen {
         this.queue = [];
     }
 
-    /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96),
+    /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96), density (the engine's),
      * clock (feed g.time.*), engine ("shared"|"own"), grow (the next version of the design on the screen, as while somebody writes it: laid over it on the
      * same clock with its values; a press begun on the last version says nothing; refused, the screen goes on as it was). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
      * and with code `replaced` or `closed`, which are no `error` event, when another show() or close() comes first. */
-    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false } = {}) {
+    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false, density = this.#engine.defaults.density } = {}) {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));
         if (document == null) return Promise.reject(Object.assign(new Error("show needs a document"), { code: "design" }));
         const defaults = this.#engine.defaults;
@@ -304,14 +305,15 @@ export class Screen {
         catch (error) { return Promise.reject(Object.assign(new Error(`state is not JSON: ${message(error)}`), { code: "design" })); }
         const [width, height] = typeof size === "string" ? size.split("x").map(Number) : [];
         if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
+        if (!DEFAULT_WASM[density]) return Promise.reject(Object.assign(new Error("density is 1 or 2"), { code: "design" }));
         // Over the last version that was drawn, or else as a new design.
-        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density: this.density, theme: theme ?? defaults.theme })
+        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density, theme: theme ?? defaults.theme })
             ? this.under ?? { text: this.text, bytes: this.bytes, state: this.state, clock: this.clock } : null;
         this.under = under;
         this.text = textOf(document);
         this.bytes = encoder.encode(this.text);
         this.theme = theme ?? defaults.theme;
-        this.density = defaults.density;
+        this.density = density;
         this.env = themeEnv(this.theme);
         this.size = size;
         this.shape = shape;
@@ -452,10 +454,18 @@ export class Screen {
     visible(on) {
         if (on === this.visibleNow) return;
         this.visibleNow = on;
-        if (on) { this.whole = true; this.#wake(); } else this.#engine._unschedule(this);
+        if (on) { this.whole = true; this.#wake(); } else { this.#engine._unschedule(this); if (this.far) this.near(false); }
     }
 
-    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first} | places [place] | error {code, message}. Returns what stops listening. */
+    /** `near(false)`: nobody will see this screen soon. Out of sight, it gives its canvas's pixels back; near again, it is drawn once before it is seen. */
+    near(on) {
+        this.far = !on;
+        const { canvas } = this;
+        if (!on && !this.visibleNow && canvas && this.drawn) { canvas.width = canvas.height = 0; this.emptied = true; }
+        else if (on && this.emptied) { this.emptied = false; this.whole = this.ahead = true; this.#wake(); }
+    }
+
+    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first, still, rests} | places [place] | error {code, message}. Returns what stops listening. */
     on(type, listener) {
         if (!this.#listeners.has(type)) this.#listeners.set(type, new Set());
         this.#listeners.get(type).add(listener);
@@ -476,7 +486,7 @@ export class Screen {
 
     get status() { return this.closed ? "closed" : this.pictured ? "ready" : this.failed ? "error" : this.bytes ? "loading" : "empty"; }
 
-    #wake() { if (this.bytes && this.visibleNow && this.#host && !this.closed) this.#engine._schedule(this, 0); }
+    #wake() { if (this.bytes && (this.visibleNow || this.ahead) && this.#host && !this.closed) this.#engine._schedule(this, 0); }
 
     /** Its engine ended under another screen: it starts again from its document and newest values. */
     _lost() {
@@ -510,7 +520,8 @@ export class Screen {
     /** One frame; the wait before the next, or null when this screen rests until a finger, a patch or a view wakes it. Called by the engine's loop. */
     _frame() {
         const host = this.#host;
-        if (!host || this.closed || !this.bytes || !this.visibleNow) return null;
+        if (!host || this.closed || !this.bytes || !(this.visibleNow || this.ahead)) return null;
+        this.ahead = false;
         const { instance, contexts } = host, began = performance.now();
         const elapsed = Math.min(began - this.last, STEP_MAX_MS);
         this.last = began;
@@ -565,7 +576,6 @@ export class Screen {
             this.drawing++;
         }
         this.sameFrames = still ? this.sameFrames + 1 : 0;
-        if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first });
         if (shown) {
             this.failed = false;
             this.#emit("ready", { ms });
@@ -577,7 +587,9 @@ export class Screen {
         const held = (this.touchSample?.down) || began - this.touchedAt < TOUCHED_FOR_MS;
         const pace = held ? TOUCHED_FRAME_MS : this.sameFrames > ASLEEP_AFTER_FRAMES ? ASLEEP_MS : this.sameFrames > 2 ? STILL_MS : FRAME_MS;
         if (sample?.down && !sample.move && !sample.again) this.pressedAt = performance.now();   // on the glass from now
-        if (pace === ASLEEP_MS && this.rests && !this.queue.length) return null;
+        const rests = pace === ASLEEP_MS && this.rests && !this.queue.length;
+        if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first: shown, still: this.sameFrames > 2, rests });
+        if (rests || !this.visibleNow) return null;
         const wait = Math.max(0, pace - (performance.now() - began));
         const lifting = this.touchSample?.down && !this.touchSample.move && this.queue[0]?.down === false;
         return lifting ? Math.min(wait, Math.max(0, this.pressedAt + PRESS_SHOWN_MS - performance.now())) : this.queue.length ? 0 : wait;

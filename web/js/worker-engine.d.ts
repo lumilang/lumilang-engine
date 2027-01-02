@@ -14,6 +14,7 @@ export class WorkerScreen {
     patch(values: Values, options?: { replace?: boolean }): void;
     touch(x: number, y: number, phase?: Phase): boolean;
     visible(on: boolean): void;
+    near(on: boolean): void;
     readonly swipes: { left: boolean; right: boolean };
     swipe(way: "left" | "right"): boolean;
     /** Where the screen takes a finger, as the worker sent it last. */
@@ -26,6 +27,7 @@ export class WorkerEngine {
     /** The canvas is handed to the worker: nothing else can draw on it afterwards. */
     open(options: { canvas: HTMLCanvasElement }): WorkerScreen;
     on(type: "error", listener: (error: ScreenEvents["error"]) => void): () => void;
+    on(type: "alone", listener: () => void): () => void;
     close(): void;
 }
 

@@ -17,7 +17,7 @@ const posting = (id) => ({ data, width, height }, areas) => {
 };
 
 const tells = {
-    engine({ options, given }) { engine = createEngine({ ...options, wasm: given ? new Promise((resolve, reject) => { moduleCame = { resolve, reject }; }) : null }); },
+    engine({ options, given }) { engine = createEngine({ ...options, wasm: given ? new Promise((resolve, reject) => { moduleCame = { resolve, reject }; }) : null }); engine.on("alone", () => self.postMessage({ kind: "alone" })); },
     wasm({ source, error }) { if (error) moduleCame.reject(new Error(error)); else moduleCame.resolve(source); },
     forget({ key }) { canvases.delete(key); },
     open({ id, key, canvas }) {
