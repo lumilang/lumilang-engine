@@ -1,9 +1,9 @@
 /* The worker's side of worker-engine.js: the package's own engine (engine.js), told by messages. Nothing here draws or keeps a rule of its own.
  * To it: {kind: "engine", options} first, {kind: "wasm", source | error}, {kind: "forget", key}, and with a screen's `id`: open, show, call, listen.
- * From it: {id, kind: "shown" | "failed", turn, ...}, {id, kind: "event", type, detail}, {id, kind: "pixels", ...}. @req WEB-141 */
+ * From it: {id, kind: "shown" | "failed", turn, ...}, {id, kind: "event", type, detail, turn}, {id, kind: "pixels", ...}. @req WEB-141 */
 import { createEngine } from "./engine.js";
 
-const screens = new Map(), canvases = new Map();   // a canvas is handed over once in its life, and its next screen draws on it again
+const screens = new Map(), turns = new Map(), canvases = new Map();   // a canvas is handed over once in its life, and its next screen draws on it again
 let engine = null, moduleCame = null;
 
 const plain = ({ code, message }) => ({ code, message: String(message) });
@@ -26,13 +26,14 @@ const tells = {
         screens.set(id, screen);
         for (const type of ["ready", "action", "error", "places"]) tells.listen({ id, type });
     },
-    listen({ id, type }) { screens.get(id)?.on(type, (detail) => self.postMessage({ id, kind: "event", type, detail })); },
+    listen({ id, type }) { screens.get(id)?.on(type, (detail) => self.postMessage({ id, kind: "event", type, detail, turn: turns.get(id) })); },
     show({ id, turn, options }) {
+        turns.set(id, turn);
         screens.get(id)?.show(options).then(({ ms }) => self.postMessage({ id, kind: "shown", turn, ms, swipes: screens.get(id)?.swipes }), (error) => self.postMessage({ id, kind: "failed", turn, error: plain(error) }));
     },
     call({ id, name, args }) {
         screens.get(id)?.[name](...args);
-        if (name === "close") screens.delete(id);
+        if (name === "close") { screens.delete(id); turns.delete(id); }
     },
 };
 self.onmessage = ({ data }) => tells[data.kind]?.(data);

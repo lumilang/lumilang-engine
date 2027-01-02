@@ -467,7 +467,7 @@ export class Screen {
         else if (on && this.emptied) { this.emptied = false; this.whole = this.ahead = true; this.#wake(); }
     }
 
-    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first, still, rests} | places [place] | error {code, message}. Returns what stops listening. */
+    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first, still, rests, listed} | places [place] | error {code, message}. Returns what stops listening. */
     on(type, listener) {
         if (!this.#listeners.has(type)) this.#listeners.set(type, new Set());
         this.#listeners.get(type).add(listener);
@@ -591,7 +591,7 @@ export class Screen {
         const pace = held ? TOUCHED_FRAME_MS : this.sameFrames > ASLEEP_AFTER_FRAMES ? ASLEEP_MS : this.sameFrames > 2 ? STILL_MS : FRAME_MS;
         if (sample?.down && !sample.move && !sample.again) this.pressedAt = performance.now();   // on the glass from now
         const rests = pace === ASLEEP_MS && this.rests && !this.queue.length;
-        if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first: shown, still: this.sameFrames > 2, rests });
+        if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first: shown, still: this.sameFrames > 2, rests, listed: this.listed?.at >= began });
         if (rests || !this.visibleNow) return null;
         const wait = Math.max(0, pace - (performance.now() - began));
         const lifting = this.touchSample?.down && !this.touchSample.move && this.queue[0]?.down === false;

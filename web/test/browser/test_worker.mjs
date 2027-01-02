@@ -133,6 +133,23 @@ const refused = await tab.evaluate(async () => {
 });
 check(refused.join() === "design,replaced,drawn,design", `a refused design, one that was replaced, and the next are told apart: ${refused}`);
 
+const passed = await tab.evaluate(async () => {
+    const screen = workerEngine.open({ canvas: canvasOf() }), said = [], counter = await design("designs/counter.lumi.json");
+    await screen.show({ document: counter, size: "240x160" });
+    for (const type of ["ready", "frame", "places"]) screen.on(type, () => said.push(type));
+    await wait(200);
+    const went = said.length, slow = { lumilang: 1, id: "slow", root: { type: "label", text: "slow" } };
+    screen.patch({ count: 5 });
+    await wait(40);
+    const from = said.length, shown = screen.show({ document: slow, size: "240x160" }), until = performance.now() + 150;
+    while (performance.now() < until);   // the worker's frames of the design before and its news lie waiting
+    await shown;
+    const first = said[from];
+    screen.close();
+    return [went > 0, first];
+});
+check(passed.join() === "true,ready", `after another design is shown nothing is heard of the one before: ${passed}`);
+
 const again = await tab.evaluate(async () => {
     const [[, { screen }]] = pairs, { canvas } = screen;
     screen.close();

@@ -125,6 +125,7 @@ export class WorkerScreen extends Listeners {
 
     _hear(data) {
         if (data.kind === "event") {
+            if (data.turn !== this.#turn && ["ready", "frame", "places"].includes(data.type)) return;   // of the design before, said while this one was on its way
             if (data.type === "ready") this.pictured = true;
             else if (data.type === "places") this.#places = data.detail;
             else if (data.type === "error") { this.#failed = true; this.#engine._emit("error", data.detail); }

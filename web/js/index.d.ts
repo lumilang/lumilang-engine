@@ -51,8 +51,8 @@ export interface Action { verb: string; from?: string; value?: unknown; text?: s
 export interface ScreenEvents {
     ready: { ms: number };
     action: Action;
-    /** `still`: nothing has moved for a few frames; `rests`: the last one until a finger, a value or a view wakes the screen. */
-    frame: { ms: number; first: boolean; still: boolean; rests: boolean };
+    /** `still`: nothing has moved for a few frames; `rests`: the last one until a finger, a value or a view wakes the screen; `listed`: the places were looked for anew in this one (`places` says only what changed). */
+    frame: { ms: number; first: boolean; still: boolean; rests: boolean; listed: boolean };
     /** Where the screen takes a finger, each time that changed. */
     places: Place[];
     error: ScreenError;
