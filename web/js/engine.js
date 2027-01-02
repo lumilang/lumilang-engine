@@ -14,7 +14,7 @@
  *     processor's live frame;
  *   - painting only the areas a frame changed, and the names show/patch/touch/visible/close;
  *   - the queue of screens drawn in turn within a time budget, the `@@FEV` verbs and the press report.
- * The main thread draws; a worker is not in this change. No `await` lies between select() and reading the picture. @req WEB-141
+ * It draws on the thread it is imported on; worker-engine.js runs it in a worker. No `await` lies between select() and reading the picture. @req WEB-141
  */
 import { Contexts } from "./contexts.js";
 import { frameArgs, tagged, themeEnv } from "./args.js";
@@ -35,7 +35,7 @@ const MOVES_BY_ITSELF = /(?<![\w.])g\.|"period"|"repeat"\s*:\s*-1/;
 // Spelled out, so that a bundler (Vite, webpack 5, Parcel) sees the file and emits it beside the script.
 const DEFAULT_WASM = { 2: () => new URL("./render.wasm", import.meta.url), 1: () => new URL("./render-1x.wasm", import.meta.url) };
 
-const PLACES_MS = 200;
+const PLACES_MS = 200, PLACES_ALONE_MS = 1000;   // between two listings of where a screen takes a finger
 
 const encoder = new TextEncoder();
 const textOf = (document) => document instanceof Uint8Array ? new TextDecoder().decode(document) : typeof document === "string" ? document : JSON.stringify(document);
@@ -318,6 +318,7 @@ export class Screen {
         this.drawn = false;
         this.rules = this.listed = null;
         this.drawing = 0;      // counts the pictures
+        this.placesTold = this.placesMoved = undefined;
         this.identity = null;
         this.whole = true;
         this.sameFrames = 0;
@@ -413,6 +414,18 @@ export class Screen {
         return this.listed.places;
     }
 
+    /** `places` is told when they changed, for a page on another thread: soon after a movement or a touch, else once a second, and never under a finger. */
+    #tellPlaces(now) {
+        if (!this.#listeners.get("places")?.size || this.listed?.told === this.drawing || this.touchSample?.down) return;
+        const soon = this.placesMoved !== false || now - this.touchedAt < TOUCHED_FOR_MS;
+        if (this.listed && this.listed.drawing !== this.drawing && now - this.listed.at < (soon ? PLACES_MS : PLACES_ALONE_MS)) return;
+        const places = this.places(), told = JSON.stringify(places);
+        if (!this.listed) return;
+        this.listed.told = this.listed.drawing;
+        this.placesMoved = told !== this.placesTold;
+        if (this.placesMoved) { this.placesTold = told; this.#emit("places", places); }
+    }
+
     #listing() {
         const host = this.#host;
         if (!host || !this.drawn || (!host.contexts && host.live !== this)) return "";
@@ -432,7 +445,7 @@ export class Screen {
         if (on) { this.whole = true; this.#wake(); } else this.#engine._unschedule(this);
     }
 
-    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first} | error {code, message}. Returns what stops listening. */
+    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first} | places [place] | error {code, message}. Returns what stops listening. */
     on(type, listener) {
         if (!this.#listeners.has(type)) this.#listeners.set(type, new Set());
         this.#listeners.get(type).add(listener);
@@ -546,6 +559,8 @@ export class Screen {
             this.#settle?.resolve({ ms });
             this.#settle = null;
         }
+        this.#tellPlaces(began);
+        if (!this.#host) return null;   // the listing ended its engine: it starts again
         const held = (this.touchSample?.down) || began - this.touchedAt < TOUCHED_FOR_MS;
         const pace = held ? TOUCHED_FRAME_MS : this.sameFrames > ASLEEP_AFTER_FRAMES ? ASLEEP_MS : this.sameFrames > 2 ? STILL_MS : FRAME_MS;
         if (sample?.down && !sample.move && !sample.again) this.pressedAt = performance.now();   // on the glass from now

@@ -45,6 +45,8 @@ export interface ScreenEvents {
     ready: { ms: number };
     action: Action;
     frame: { ms: number; first: boolean };
+    /** Where the screen takes a finger, each time that changed. */
+    places: Place[];
     error: ScreenError;
 }
 
@@ -143,7 +145,7 @@ export function defineLumilangScreen(name?: string): typeof LumilangScreen;
 /** The page's engine, made at the first screen that needs it. */
 export function pageEngine(): Engine;
 /** Replaces the page's engine before its first screen. */
-export function setEngine(engine: Engine): void;
+export function setEngine(engine: Engine | import("./worker-engine.js").WorkerEngine): void;
 
 declare global {
     interface HTMLElementTagNameMap { "lumilang-screen": LumilangScreen }

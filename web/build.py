@@ -297,6 +297,7 @@ def package_json(listed):
     """package.json as the build writes it: private until the owner publishes, the version from web/VERSION. @req WEB-140 @req WEB-141"""
     exports = {".": {"types": "./index.d.ts", "default": "./index.js"},
                "./element": {"types": "./element.d.ts", "default": "./element-define.js"},
+               "./worker": {"types": "./worker-engine.d.ts", "default": "./worker-engine.js"}, "./worker.js": "./worker.js",   # loaded only by a page that imports it
                "./react": {"types": "./react.d.ts", "default": "./react.js"},   # the only file that imports React, an optional peer
                "./wasi.js": "./wasi.js", "./contexts.js": "./contexts.js", "./places.js": "./places.js", "./render.wasm": "./render.wasm", "./render-1x.wasm": "./render-1x.wasm",
                "./package.json": "./package.json"}
@@ -304,12 +305,12 @@ def package_json(listed):
         exports.update({"./render-list.wasm": "./render-list.wasm", "./chip": "./frame_list_painter.js"})
     return {"name": "lumilang-engine", "version": VERSION, "private": True, "type": "module", "license": "AGPL-3.0-only",
             "description": "The LumiLang renderer as WebAssembly with its browser host: one engine, many screens, as an element and a small JavaScript interface.",
-            "sideEffects": ["./element-define.js"], "types": "./index.d.ts", "exports": exports, "files": ["*"],
+            "sideEffects": ["./element-define.js", "./worker.js"], "types": "./index.d.ts", "exports": exports, "files": ["*"],
             "peerDependencies": {"react": ">=18"}, "peerDependenciesMeta": {"react": {"optional": True}}}
 
 
-JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "places.js", "touch.js", "element.js", "element-define.js", "index.js", "react.js",
-            "index.d.ts", "element.d.ts", "react.d.ts")
+JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "places.js", "touch.js", "worker.js", "worker-engine.js", "element.js", "element-define.js", "index.js", "react.js",
+            "index.d.ts", "worker-engine.d.ts", "element.d.ts", "react.d.ts")
 JS = tuple((name, HERE / "js" / name) for name in JS_NAMES)
 CHIP = (("frame_list_painter.js", ROOT / "lumilang" / "frame_list" / "webgl" / "frame_list_painter.js"),
         ("frame_list.vert.glsl", ROOT / "lumilang" / "frame_list" / "shaders" / "frame_list.vert.glsl"),

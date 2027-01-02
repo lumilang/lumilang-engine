@@ -218,7 +218,8 @@ PACKAGE = ["python3 web/test/test_package.py"]
 # TypeScript, React with Vite, React rendered on a server), built and driven in headless Chromium. It needs node 20 and the browser: `npx playwright install --with-deps chromium`.
 EXAMPLES = ["python3 web/build.py", "node web/test/test_engine.mjs web/build/package", "node web/test/test_places.mjs web/build/package",
             "node web/test/browser/test_examples.mjs web/build/package",
-            "node web/test/browser/test_touch.mjs web/build/package"]
+            "node web/test/browser/test_touch.mjs web/build/package",
+            "node web/test/browser/test_worker.mjs web/build/package"]
 
 # Test files run by hand, each with what it needs that no job has.
 BY_HAND = {

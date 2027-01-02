@@ -115,8 +115,40 @@ await expectPage(() => drag(100, 160, 150), "second", "level.set", "so does the 
 await expectPage(() => swipeStroke(160, 50, 0, 0), "second", "second", "a tap presses the key of the second page");
 const up = await swipeStroke(160, 50, 0, -150);
 check(up.page > 80 && !up.heard.length && await shown() === "second", `up over it scrolls the page: ${up.page} px`);
+await expectPage(() => swipeStroke(20, 50, 200, 0), "second", "", "one from the window's side is the browser's");
+// A carousel around the screen listens on the page: it is told of no stroke that turns a page or moves a part, and of every other one.
+await tab.evaluate(() => { window.around = 0; for (const type of ["pointermove", "mousemove", "touchmove"]) document.addEventListener(type, () => { around++; }, true); });
+const told_ = async (act) => { await tab.evaluate(() => { around = 0; }); await act(); return tab.evaluate(() => around); };
+const ours = [await told_(() => swipeStroke(260, 50, -200, 0)), await told_(() => drag(260, 50, -200)), await told_(() => swipeStroke(100, 160, 150, 0))];
+check(ours.every((count) => count <= 2), `a carousel around the screen hears none of a page turn by finger and mouse, and none of a slider's stroke: ${ours}`);   // the mouse's way to where it is pressed is two
 await tab.evaluate(() => { scrollTo(0, 0); document.querySelector("lumilang-screen").swipe = "off"; });
+const theirs = [await told_(() => swipeStroke(260, 50, -200, 0)), await told_(() => drag(260, 50, -200))];
+check(theirs.every((count) => count > 5), `with swipe="off" it hears both: ${theirs}`);
+await tab.evaluate(() => scrollTo(0, 0));
 await expectPage(() => swipeStroke(260, 50, -200, 0), "second", "", 'with swipe="off" a finger turns nothing');
+// The page takes the screen away under a press, for good or for a moment: nobody tells of the lift, and the page hears every stroke from then on.
+const leaves = async (finger, back) => {
+    await tab.evaluate(() => { scrollTo(0, 0); const el = document.querySelector("lumilang-screen"); el.swipe = "on"; window.away = { el, before: el.nextSibling, parent: el.parentNode }; });
+    const input = await tab.context().newCDPSession(tab), send = (type, x, y) => input.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const down = (x, y) => (finger ? send("touchStart", x, y) : tab.mouse.move(x, y).then(() => tab.mouse.down())), move = (x, y) => (finger ? send("touchMove", x, y) : tab.mouse.move(x, y)), up = () => (finger ? send("touchEnd") : tab.mouse.up());
+    await down(260, 250);
+    for (let step = 1; step <= 5; step++) await move(260 - 10 * step, 250);
+    await tab.evaluate((back) => { away.el.remove(); if (back) away.parent.insertBefore(away.el, away.before); around = 0; }, back);
+    const counts = [];
+    if (!finger) { for (let step = 1; step <= 10; step++) await move(200 - 5 * step, 250); counts.push(await tab.evaluate(() => around)); }   // a finger's events go on at what it touched, in the page or not
+    await up();
+    await tab.evaluate(() => { around = 0; });
+    if (finger) await down(200, 600);
+    for (let step = 1; step <= 10; step++) await move(200 - 5 * step, 600);
+    if (finger) await up();
+    counts.push(await tab.evaluate(() => { if (!away.el.isConnected) away.parent.insertBefore(away.el, away.before); return around; }));
+    await tab.waitForTimeout(800);
+    return counts;
+};
+for (const [finger, back] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const counts = await leaves(finger, back);
+    check(counts.every((count) => count >= 9), `the page hears ${finger ? "fingers" : "the mouse"} again after the screen left it under a press${back ? " and came back" : ""}: ${counts}`);
+}
 await browser.close();
 await server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");
