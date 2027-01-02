@@ -36,7 +36,7 @@ export class WorkerEngine extends Listeners {
     constructor({ worker = null, wasm = null, ...options } = {}) {
         super();
         this.#worker = worker ?? new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-        this.#worker.onmessage = ({ data }) => this.#screens.get(data.id)?._hear(data);
+        this.#worker.onmessage = ({ data }) => (data.kind === "alone" ? this._emit("alone") : this.#screens.get(data.id)?._hear(data));
         // A worker that never loads (a page policy, an old browser): every screen says so, and the page's placeholder stays.
         this.#worker.onerror = (event) => {
             this.#broken = { code: "unsupported", message: event.message || "the worker did not start" };
@@ -102,6 +102,7 @@ export class WorkerScreen extends Listeners {
     patch(...args) { this.#call("patch", args); }
     touch(...args) { if (this.pictured) this.#call("touch", args); return this.pictured; }
     visible(...args) { this.#call("visible", args); }
+    near(...args) { this.#call("near", args); }
     /** Turns a page as a sideways drag does; false if the design has none that way. */
     swipe(way) { if (this.swipes[way]) this.#call("swipe", [way]); return !!this.swipes[way]; }
     /** Where the screen takes a finger, as the worker sent it last. */
@@ -124,6 +125,7 @@ export class WorkerScreen extends Listeners {
 
     _hear(data) {
         if (data.kind === "event") {
+            if (data.turn !== this.#turn && ["ready", "frame", "places"].includes(data.type)) return;   // of the design before, said while this one was on its way
             if (data.type === "ready") this.pictured = true;
             else if (data.type === "places") this.#places = data.detail;
             else if (data.type === "error") { this.#failed = true; this.#engine._emit("error", data.detail); }
@@ -131,7 +133,7 @@ export class WorkerScreen extends Listeners {
         } else if (data.kind === "pixels") {
             const { canvas } = this, { width, height } = data;
             if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-            canvas.getContext("2d", { alpha: false }).putImageData(new ImageData(data.pixels, data.w, data.h), data.x, data.y);
+            canvas.getContext("2d").putImageData(new ImageData(data.pixels, data.w, data.h), data.x, data.y);
         } else if (data.turn === this.#waiting?.turn) {
             if (data.kind === "shown") { this.swipes = data.swipes ?? this.swipes; this.#waiting.resolve({ ms: data.ms }); this.#waiting = null; }
             else this.#reject(data.error.code, data.error.message);

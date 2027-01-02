@@ -106,6 +106,23 @@ const turned = await tab.evaluate(async (document) => {
 }, TURNED);
 check(turned.answers.join() === "true,false,true,false" && turned.heard.length === 2 && turned.heard[0] === turned.heard[1] && turned.differing === 0 && turned.changed, `a page swipe turns the page in both alike: ${JSON.stringify(turned)}`);
 
+const SEEN = { lumilang: 1, id: "seen", root: { type: "box", width: "fill", height: "fill", children: [{ type: "box", at: [50, 50], width: 60, height: 40, style: { "background-color": "#ff0000" } }] } };
+const away = await tab.evaluate(async (document) => {
+    const screen = workerEngine.open({ canvas: canvasOf() }), spot = (x, y) => [...pixels(screen.canvas).subarray((y * 240 + x) * 4, (y * 240 + x) * 4 + 4)].join();
+    await screen.show({ document, size: "240x160", density: 1, alpha: true });
+    await wait(300);
+    const clear = [spot(2, 2), spot(120, 80)];
+    screen.visible(false);
+    screen.near(false);
+    await wait(300);
+    screen.near(true);
+    await wait(500);
+    const result = [...clear, screen.canvas.width, spot(120, 80)];
+    screen.close();
+    return result;
+}, SEEN);
+check(away.join("|") === "0,0,0,0|255,0,0,255|240|255,0,0,255", `a screen with its own density and nothing under it, far from the window and near again: ${away.join("|")}`);
+
 const refused = await tab.evaluate(async () => {
     const [, { screen }] = pairs[0], errors = [], say = (error) => error.code;
     workerEngine.on("error", ({ code }) => errors.push(code));
@@ -115,6 +132,17 @@ const refused = await tab.evaluate(async () => {
     return [wrong, await first, await second, errors.join()];
 });
 check(refused.join() === "design,replaced,drawn,design", `a refused design, one that was replaced, and the next are told apart: ${refused}`);
+
+const late = await tab.evaluate(async () => {
+    const { createWorkerEngine } = await import("/package/worker-engine.js");
+    const worker = { postMessage() {} }, screen = createWorkerEngine({ worker }).open({ canvas: {} }), heard = [], document = { lumilang: 1 };
+    for (const type of ["ready", "frame", "places", "action"]) screen.on(type, () => heard.push(type));
+    const say = (turn) => { for (const type of ["action", "ready", "frame", "places"]) worker.onmessage({ data: { id: 1, kind: "event", type, turn, detail: [] } }); return `${heard.splice(0)} ${screen.status}`; };
+    screen.show({ document });
+    screen.show({ document });
+    return [say(1), say(2)];
+});
+check(late.join("|") === "action loading|action,ready,frame,places ready", `what comes late of an earlier design is not taken for the next one's: ${late.join("|")}`);
 
 const again = await tab.evaluate(async () => {
     const [[, { screen }]] = pairs, { canvas } = screen;

@@ -11,10 +11,11 @@ export function themeEnv(theme) {
 
 /** Arguments after argv[0]. `density` 2 draws every panel pixel as two by two finer ones; `resume` patches the tree the instance holds,
  * or with `grown` lays another document over it, which stays if that one is refused; `touch` is {x, y, down}. */
-export function frameArgs({ size, shape, dpi, density, tick, state, globals, resume, grown = false, touch, swipe = null, theme = null }) {
+export function frameArgs({ size, shape, dpi, density, tick, state, globals, resume, grown = false, touch, swipe = null, theme = null, alpha = false }) {
     const args = ["--size", size, "--dpi", String(dpi), "--shape", shape, "--nav", "gesture", "--scale", "1",
         "--tick", String(tick), "--seed", "1", "--doc", "/doc.lumi.json", "--board-loop", "--fb", "--partial", "--no-tree"];
     if (theme?.endsWith("/mono")) args.push("--color", "epd");   // the e-paper glass's own frame: every pixel black or white
+    else if (alpha) args.push("--color", "argb8888");   // nothing under the design
     if (density === 2) args.push("--density", "2");
     if (globals) args.push("--globals", JSON.stringify(globals));
     if (state != null) args.push("--state", typeof state === "string" ? state : JSON.stringify(state));

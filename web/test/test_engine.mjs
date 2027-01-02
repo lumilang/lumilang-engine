@@ -270,6 +270,59 @@ check(threw.join() === "design,design" && keep.screen.status === "ready", `a sta
 screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
 await allEqual("and it still takes its own patches", [1]);
 
+// the same where the next version must start cold, because another screen ended the engine: refused, the last version starts again
+{
+    const shared = createEngine({ wasm: pathToFileURL(`${dir}/render.wasm`) }), sink = sheet(), screen = shared.open({ paint: sink.paint }), other = shared.open({ paint: () => {} });
+    const key = (text) => ({ lumilang: 1, id: "key", root: { type: "button", id: "key", width: "fill", height: 60, text, on: { tap: { emit: text } } } }), wrong = { ...key("x"), root: 7 }, heard = [], said = [];
+    screen.on("action", ({ verb }) => heard.push(verb));
+    await screen.show({ document: key("one"), size: SIZE });
+    const trap = other.show({ document: TRAPPER, state: states[0], size: "20000x20000" }).catch(() => {});
+    while (!shared.info().ended) await new Promise((r) => setImmediate(r));
+    said.push(screen.drawn, await screen.show({ document: wrong, size: SIZE, grow: true }).then(() => "drawn", ({ code }) => code));
+    await until("the last version", () => screen.status === "ready" && screen.tree().length, 4000).catch(() => {});
+    screen.touch(60, 30, "down");
+    screen.touch(60, 30, "up");
+    await until("the tap", () => heard.length, 2000).catch(() => {});
+    check(said.join() === "false,design" && heard.join() === "one" && screen.status === "ready", `a version refused at a cold start leaves the last one working: refused with ${said}, said ${heard}, ${screen.status}`);
+    await trap;
+    shared.close();
+}
+
+// pixels for each screen, a screen that is far away, and a clock with seconds
+{
+    const sink = sheet(), screen = engine.open({ paint: sink.paint });
+    await screen.show({ document: DESIGNS[0], state: states[0], size: SIZE, density: 1 });
+    check(sink.image.width === 240 && await screen.show({ document: DESIGNS[0], size: SIZE, density: 3 }).then(() => false, ({ code }) => code === "design"), `a screen has its own density: ${sink.image.width} pixels across`);
+    screen.close();
+    const through = sheet(), solid = sheet(), before = sheet(), some = engine.open({ paint: through.paint }), other = engine.open({ paint: solid.paint }), same = engine.open({ paint: before.paint });
+    const bare = { lumilang: 1, id: "bare", root: { type: "box", width: "fill", height: "fill", children: [{ type: "box", at: [50, 50], width: 60, height: 40, style: { "background-color": "#ff0000" } }] } };
+    await same.show({ document: bare, size: SIZE });
+    await some.show({ document: bare, size: SIZE, alpha: true });
+    await other.show({ document: bare, size: SIZE });
+    const at = ({ image }, x, y) => [...image.data.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)].join();
+    check(at(through, 2, 2).endsWith(",0") && at(through, 240, 160) === "255,0,0,255" && at(solid, 2, 2).endsWith(",255") && solid.image.data.every((value, index) => value === before.image.data[index]),
+        `with alpha the page shows beside the design, and a solid screen next to it stays solid: ${at(through, 2, 2)} and ${at(solid, 2, 2)}`);
+    for (const one of [some, other, same]) one.close();
+    const put = [], canvas = { width: 0, height: 0, getContext: () => ({ putImageData: (image, x, y, ...area) => put.push(area) }) }, far = engine.open({ canvas });
+    globalThis.ImageData ??= class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
+    await far.show({ document: DESIGNS[0], state: states[0], size: SIZE });
+    far.visible(false);
+    far.near(false);
+    const gone = canvas.width;
+    put.length = 0;
+    far.near(true);
+    await until("the picture", () => canvas.width, 2000).catch(() => {});
+    await new Promise((r) => setTimeout(r, 300));
+    check(gone === 0 && canvas.width === 480 && put.length === 1 && put[0].join() === "0,0,480,320", `far away it holds no pixels; near again it is drawn whole once, still out of sight: ${gone}, ${canvas.width}, ${put.length} times`);
+    far.close();
+    const clock = engine.open({ paint: sheet().paint }), seconds = new Set();
+    await clock.show({ document: { lumilang: 1, id: "clock", globals: { "g.time.second": 0 }, root: { type: "label", id: "s", text: "{g.time.second}" } }, size: SIZE, clock: true });
+    const end = Date.now() + 3200;
+    while (Date.now() < end) { seconds.add(clock.tree().find(({ name }) => name === "s")?.text); await new Promise((r) => setTimeout(r, 100)); }
+    check(seconds.size >= 3, `a clock with seconds goes on: ${[...seconds]}`);
+    clock.close();
+}
+
 // the next version of a design goes on from the one on the screen with its values; a press that began on the last one says nothing; a refused one leaves the screen working
 {
     const version = (extra) => ({ lumilang: 1, id: "draft", root: { type: "col", width: "fill", height: "fill", children: [

@@ -48,7 +48,7 @@ function fingerprint(text) {
 }
 
 /** A screen of another size, density or theme is another tree: the next frame is a cold one. */
-const identityOf = ({ size, shape, dpi, density, theme }) => `${size}|${shape}|${dpi}|${density}|${theme}`;
+const identityOf = ({ size, shape, dpi, density, theme, alpha }) => `${size}|${shape}|${dpi}|${density}|${theme}|${alpha}`;
 
 /** What a design says of its drags that the renderer's list does not (places.js). */
 function rulesOf(text, dpi) {
@@ -116,7 +116,7 @@ export class Engine {
     }
 
     /** A screen of this engine. `canvas`: an HTMLCanvasElement or anything with getContext("2d").putImageData, or `paint(image, areas)`
-     * instead, where `image` is {data, width, height} over the module's memory (valid in the call only) and `areas` the [x, y, w, h] that changed. */
+     * instead, where `image` is {data, width, height} over the module's memory (valid in the call only) and `areas` the [x, y, w, h] that changed. A canvas is clear until its first picture. */
     open({ canvas = null, paint = null } = {}) {
         if (this.#closed) throw new Error("the engine is closed");
         const screen = new Screen(this, canvas, paint);
@@ -168,9 +168,9 @@ export class Engine {
 
     /** A place for `screen` in an engine: a shared one with room, else a new one; its own when it is asked to be alone, or its document ended an engine before. */
     async _join(screen) {
-        const { density, env, alone, text } = screen;
+        const { density, env, alone, text, alpha } = screen;
         const own = alone || !this.#sharing || this.#faulty.has(fingerprint(text));
-        const key = [density, ...env].join("\n");
+        const key = [density, alpha, ...env].join("\n");
         let host;
         if (own) { host = new Host(key, true); this.#owned.add(host); }
         else {
@@ -226,6 +226,7 @@ export class Engine {
         // Only a crash counts: a refused design leaves the instance as it was (#refused), and an exit is not a reason for the page's screens to stop sharing.
         if (host.contexts && crashed && ++this.#ended >= ENDED_MOST && this.#sharing) {
             this.#sharing = false;
+            this.#emit("alone");
             console.warn("LumiLang: three shared engines ended; the page's screens now have one engine each");
         }
         const pool = this.#pools.get(host.key);
@@ -290,11 +291,11 @@ export class Screen {
         this.queue = [];
     }
 
-    /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96),
+    /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96), density (the engine's), alpha (nothing under the design: the page shows through),
      * clock (feed g.time.*), engine ("shared"|"own"), grow (the next version of the design on the screen, as while somebody writes it: laid over it on the
      * same clock with its values; a press begun on the last version says nothing; refused, the screen goes on as it was). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
      * and with code `replaced` or `closed`, which are no `error` event, when another show() or close() comes first. */
-    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false } = {}) {
+    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false, density = this.#engine.defaults.density, alpha = false } = {}) {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));
         if (document == null) return Promise.reject(Object.assign(new Error("show needs a document"), { code: "design" }));
         const defaults = this.#engine.defaults;
@@ -304,14 +305,16 @@ export class Screen {
         catch (error) { return Promise.reject(Object.assign(new Error(`state is not JSON: ${message(error)}`), { code: "design" })); }
         const [width, height] = typeof size === "string" ? size.split("x").map(Number) : [];
         if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
+        if (!DEFAULT_WASM[density]) return Promise.reject(Object.assign(new Error("density is 1 or 2"), { code: "design" }));
         // Over the last version that was drawn, or else as a new design.
-        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density: this.density, theme: theme ?? defaults.theme })
+        const under = grow && this.identity === identityOf({ size, shape, dpi, density, alpha, theme: theme ?? defaults.theme })
             ? this.under ?? { text: this.text, bytes: this.bytes, state: this.state, clock: this.clock } : null;
         this.under = under;
         this.text = textOf(document);
         this.bytes = encoder.encode(this.text);
         this.theme = theme ?? defaults.theme;
-        this.density = defaults.density;
+        this.density = density;
+        this.alpha = alpha;
         this.env = themeEnv(this.theme);
         this.size = size;
         this.shape = shape;
@@ -321,6 +324,7 @@ export class Screen {
         this.state = under && values ? { ...under.state, ...values } : under ? under.state : values;
         this.stateText = this.state && JSON.stringify(this.state);
         this.rests = !clock && !MOVES_BY_ITSELF.test(this.text);
+        this.beats = clock && this.text.includes("g.time.second");
         this.width = width * this.density;
         this.height = height * this.density;
         this.rules = this.listed = null;
@@ -346,7 +350,7 @@ export class Screen {
         this.first.catch(() => {});   // the caller may not wait for it; `error` is the other way to hear
         replaced?.reject(Object.assign(new Error("another design was shown before this one was drawn"), { code: "replaced" }));
         const shown = this.first;
-        if (under) this.#wake(); else this.#acquire(++this.#turn);
+        if (under && this.#host) this.#wake(); else this.#acquire(++this.#turn);
         return shown;
     }
     #settle = null;
@@ -452,10 +456,18 @@ export class Screen {
     visible(on) {
         if (on === this.visibleNow) return;
         this.visibleNow = on;
-        if (on) { this.whole = true; this.#wake(); } else this.#engine._unschedule(this);
+        if (on) { this.whole = true; this.#wake(); } else { this.#engine._unschedule(this); if (this.far) this.near(false); }
     }
 
-    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first} | places [place] | error {code, message}. Returns what stops listening. */
+    /** `near(false)`: nobody will see this screen soon. Out of sight, it gives its canvas's pixels back; near again, it is drawn once before it is seen. */
+    near(on) {
+        this.far = !on;
+        const { canvas } = this;
+        if (!on && !this.visibleNow && canvas && this.drawn) { canvas.width = canvas.height = 0; this.emptied = true; }
+        else if (on && this.emptied) { this.emptied = false; this.whole = this.ahead = true; this.#wake(); }
+    }
+
+    /** `type`: ready {ms} | action {verb, from?, value? | text? | length?} | frame {ms, first, still, rests, listed} | places [place] | error {code, message}. Returns what stops listening. */
     on(type, listener) {
         if (!this.#listeners.has(type)) this.#listeners.set(type, new Set());
         this.#listeners.get(type).add(listener);
@@ -476,12 +488,11 @@ export class Screen {
 
     get status() { return this.closed ? "closed" : this.pictured ? "ready" : this.failed ? "error" : this.bytes ? "loading" : "empty"; }
 
-    #wake() { if (this.bytes && this.visibleNow && this.#host && !this.closed) this.#engine._schedule(this, 0); }
+    #wake() { if (this.bytes && (this.visibleNow || this.ahead) && this.#host && !this.closed) this.#engine._schedule(this, 0); }
 
     /** Its engine ended under another screen: it starts again from its document and newest values. */
     _lost() {
         this.drawn = false;
-        this.under = null;
         this.touchSample = null;
         this.queue = [];
         this.whole = true;
@@ -503,14 +514,15 @@ export class Screen {
     #toCanvas(image, areas) {
         const { canvas } = this;
         if (canvas.width !== image.width || canvas.height !== image.height) { canvas.width = image.width; canvas.height = image.height; }
-        const context = canvas.getContext("2d", { alpha: false }), data = new ImageData(image.data, image.width, image.height);
+        const context = canvas.getContext("2d"), data = new ImageData(image.data, image.width, image.height);
         for (const area of areas) context.putImageData(data, 0, 0, ...area);
     }
 
     /** One frame; the wait before the next, or null when this screen rests until a finger, a patch or a view wakes it. Called by the engine's loop. */
     _frame() {
         const host = this.#host;
-        if (!host || this.closed || !this.bytes || !this.visibleNow) return null;
+        if (!host || this.closed || !this.bytes || !(this.visibleNow || this.ahead)) return null;
+        this.ahead = false;
         const { instance, contexts } = host, began = performance.now();
         const elapsed = Math.min(began - this.last, STEP_MAX_MS);
         this.last = began;
@@ -528,9 +540,10 @@ export class Screen {
         const tick = !resume || this.missed ? SETTLED_TICK_MS : Math.max(whole ? REDRAW_TICK_MS : sample && !sample.move ? PRESS_TICK_MS : 1, Math.round(elapsed));
         this.missed = false;
         this.heldMs += tick;
-        const now = new Date(), minute = Math.floor(now.getTime() / 60000);
-        const globals = !resume || (this.clock && minute !== this.minute) ? timeGlobals(now) : null;   // the page's clock, as a panel's host feeds it (UI-89)
-        const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, theme: this.theme, tick, state: this.stateText,
+        // The page's clock, as a panel's host feeds it (UI-89): once a minute, and each second to a design that reads them.
+        const now = new Date(), minute = Math.floor(now.getTime() / (this.beats ? 1000 : 60000));
+        const globals = !resume || (this.clock && minute !== this.minute) ? { ...timeGlobals(now), ...(this.beats && { "g.time.second": now.getSeconds() }) } : null;
+        const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, alpha: this.alpha, theme: this.theme, tick, state: this.stateText,
             globals, resume, grown, touch: resume ? this.touchSample : null, swipe: resume ? this.swiped : null });
         const swiped = resume && this.swiped;
         if (resume) this.swiped = null;
@@ -545,7 +558,7 @@ export class Screen {
         } catch (error) { trapped = error; }
         const ms = performance.now() - began;
         if (trapped || instance.dead) return this.#ended(host, trapped, out);
-        if (out.code !== 0 || /^@@LUMILANG \{"ok":false/m.test(out.stdout)) return this.#refused(out, grown ? under : null);
+        if (out.code !== 0 || /^@@LUMILANG \{"ok":false/m.test(out.stdout)) return this.#refused(out, under, grown);
         this.minute = minute;
         this.identity = identity;
         const first = !this.drawn, shown = first || grown;
@@ -565,7 +578,6 @@ export class Screen {
             this.drawing++;
         }
         this.sameFrames = still ? this.sameFrames + 1 : 0;
-        if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first });
         if (shown) {
             this.failed = false;
             this.#emit("ready", { ms });
@@ -577,20 +589,23 @@ export class Screen {
         const held = (this.touchSample?.down) || began - this.touchedAt < TOUCHED_FOR_MS;
         const pace = held ? TOUCHED_FRAME_MS : this.sameFrames > ASLEEP_AFTER_FRAMES ? ASLEEP_MS : this.sameFrames > 2 ? STILL_MS : FRAME_MS;
         if (sample?.down && !sample.move && !sample.again) this.pressedAt = performance.now();   // on the glass from now
-        if (pace === ASLEEP_MS && this.rests && !this.queue.length) return null;
+        const rests = pace === ASLEEP_MS && this.rests && !this.queue.length;
+        if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first: shown, still: this.sameFrames > 2, rests, listed: this.listed?.at >= began });
+        if (rests || !this.visibleNow) return null;
         const wait = Math.max(0, pace - (performance.now() - began));
         const lifting = this.touchSample?.down && !this.touchSample.move && this.queue[0]?.down === false;
         return lifting ? Math.min(wait, Math.max(0, this.pressedAt + PRESS_SHOWN_MS - performance.now())) : this.queue.length ? 0 : wait;
     }
 
     /** The module refused this document and goes on: the picture on the canvas stays, and so does every other screen. */
-    #refused(out, under) {
+    #refused(out, under, grown) {
         const line = tagged(out.stdout, "LUMILANG").find((one) => one.ok === false)?.err;
-        if (under) {   // the version before it is still up
+        if (under) {   // the version before it is still up, or starts again where this one had to start cold
             const { text, bytes, state, clock } = under;
-            Object.assign(this, { text, bytes, clock, state: { ...state, ...this.state }, rules: null, listed: null, rests: !clock && !MOVES_BY_ITSELF.test(text) });
+            Object.assign(this, { text, bytes, clock, state: { ...state, ...this.state }, rules: null, listed: null, rests: !clock && !MOVES_BY_ITSELF.test(text), beats: clock && text.includes("g.time.second") });
             this.stateText = JSON.stringify(this.state);
-        } else this.drawn = false;   // the next frame is a cold one
+        }
+        if (!grown) this.drawn = false;   // the next frame is a cold one
         this.#fail("design", out.stderr.split("\n").filter(Boolean).slice(0, 3).join(" ") || line || `the renderer stopped (code ${out.code})`);
         return under ? 0 : null;
     }
