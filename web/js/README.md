@@ -109,6 +109,21 @@ Importing the package on a server (Node) touches no browser object.
 `g.time.*` from the page's clock once a minute. `engine.info()` says what the engine holds: screens, instances and each instance's memory in bytes.
 The page's own engine is `pageEngine()`; `setEngine(createEngine({...}))` before the first screen replaces it, so the element can use your options.
 
+## Drawn in a worker
+
+A page with much to do, or large screens, can have them drawn beside its own thread, by the same engine with the same interface:
+
+```js
+import { createWorkerEngine } from "lumilang-engine/worker";
+const engine = createWorkerEngine();              // options as createEngine, and `worker`: one already started from lumilang-engine/worker.js
+const screen = engine.open({ canvas });
+
+import { setEngine } from "lumilang-engine";      // or for every <lumilang-screen>, before the first one
+setEngine(createWorkerEngine());
+```
+
+Only a page that imports it loads it. A browser that cannot hand a canvas to a worker gets the pixels sent instead. Where a worker may not start, each screen says `error` with the code `unsupported`.
+
 ## What it costs (measured)
 
 Measured by `web/test/browser/measure.mjs` [host: a 16-CPU lab server, headless Chrome for Testing 161.0.8219.4 through playwright, the package served from
@@ -138,7 +153,8 @@ What a page downloads, each file compressed by itself (node zlib; gzip level 9, 
 
 ## Limits
 
-- The main thread draws. There is no worker yet; a screen's frame blocks the page for the time it takes to draw it (the figures above).
+- `createEngine()` draws on the page's own thread, which waits while a frame is drawn (the figures above); `lumilang-engine/worker` draws beside it.
+- A worker's screen takes its canvas for good and has no `tree()`; `places()` is what the worker sent last.
 - The processor draws every pixel. The graphics chip's drawing (`render-list.wasm`, `lumilang-engine/chip`) ships in the package, but the element and the
   engine do not use it.
 - A design the renderer refuses changes nothing for the other screens. A design that crashes the renderer (a screen of 20000x20000

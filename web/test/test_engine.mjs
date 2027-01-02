@@ -32,7 +32,7 @@ function sheet() {
 }
 
 // importing every entry on a server touches no browser object
-for (const name of ["index.js", "element.js", "element-define.js", "engine.js", "args.js"]) {
+for (const name of ["index.js", "element.js", "element-define.js", "engine.js", "args.js", "worker-engine.js"]) {
     let error = null;
     try { await import(pathToFileURL(`${dir}/${name}`).href); } catch (e) { error = e; }
     check(!error && typeof window === "undefined" && typeof customElements === "undefined", `Node imports ${name} without a window${error ? `: ${error.message}` : ""}`);
