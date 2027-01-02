@@ -11,6 +11,7 @@ files:
   exclude: ["**/*"]
   include:
     - CMakeLists.txt
+    - Kconfig
     - idf_component.yml
     - README.md
     - LICENSE

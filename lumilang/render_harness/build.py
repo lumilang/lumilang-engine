@@ -51,7 +51,7 @@ SCENE_PARTS = ("TEXT", "SHADOWS", "LEADS", "PRESS", "TURN")   # lumilang_parts.h
 
 def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
          epaper=None, records=None, label_check=False, overscroll=None, exact_motion=None, minimal=False,
-         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=(), frame_list=False):
+         minimal_shapes=False, minimal_boxes=False, minimal_icons=False, minimal_controls=False, minimal_inputs_paint=False, scene_out=False, keep=(), without=(), frame_list=False):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -90,6 +90,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
             f"-DLUMILANG_{part}=0" for part in SUBPARTS_LEFT_OUT]
     if scene_out:   # a 3D scene without its parts (UI-208): what lumilang/test_minimal.py holds the refusals to
         parts_suffix, parts_flags = parts_suffix + "-scene-out", parts_flags + [f"-DLUMILANG_SCENE_{part}=0" for part in SCENE_PARTS]
+    if without:   # every part but these of lumilang_parts.h, as an ESPHome program leaves them out
+        parts_suffix, parts_flags = parts_suffix + "-without-" + "-".join(without).lower(), parts_flags + [f"-DLUMILANG_{part}=0" for part in without]
     if frame_list:   # @req CAP-15 every draw into the list a graphics chip draws, at the phones' 32-bit colour
         depth, variant = "android", variant + "-list"
         extra_srcs = [*extra_srcs, harness.ENGINE / "lumilang_frame_list.c", harness.ENGINE / "lumilang_frame_mesh.c", FRAME_LIST / "test" / "frame_list_file.c"]

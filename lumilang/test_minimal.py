@@ -19,8 +19,8 @@ parts it leaves out refuse there.
 A fifth build keeps `image` and the grid without the image's own parts (--minimal-icons): it draws an icon at its own size and one placed by a fit of
 none as the full engine does, and refuses a link, an icon scaled to its box, one a grid stretches over its cell and one a look turns by name (part:pictures,
 part:image-transform).
-A sixth build keeps one face (LUMILANG_FACE_TITLE_22): its role draws as the full engine's, every other role in hearth_caption_12
-as the minimal engine's, and the tree dump names the face drawn; the engine's face objects name LVGL's Montserrat 14 only where
+A sixth build keeps one face (LUMILANG_FACE_TITLE_22): its role and the larger ones draw it, every smaller role hearth_caption_12
+as the minimal engine, and the tree dump names the face drawn; the engine's face objects name LVGL's Montserrat 14 only where
 display or numeral keeps it, e-paper included, and a face switch that cannot hold does not compile.
 A seventh build keeps shapes without its own parts (--minimal-shapes): it draws a group and a line as the full engine does, and
 refuses a route, a flow, a path and a group's label by name (part:routes, part:flows, part:paths, part:shape-text). An
@@ -577,10 +577,10 @@ def face_fonts(dump):
 
 
 def face_failures(full, minimal, titled, scratch):
-    """The build that keeps the title face draws a title as the full engine does and a body in hearth_caption_12 as the minimal
-    engine does, and every dump names the face it drew: a role whose face is left out is named caption. @req UI-208"""
+    """The build that keeps the title face draws a title as the full engine does, a numeral in the title face and a body in
+    hearth_caption_12 as the minimal engine does: the next smaller face there is. Every dump names the face it drew. @req UI-208"""
     failures = []
-    for role, kept in (("title", True), ("body", False)):
+    for role, drawn in (("title", "title"), ("numeral", "title"), ("body", "caption")):
         document = scratch / f"face-{role}.lumi.json"
         document.write_text(json.dumps({"lumilang": 1, "id": "faces", "root": {"type": "col", "children": [
             {"type": "label", "id": "words", "style": {"font": role}, "text": "Kitchen 21"}]}}))
@@ -596,9 +596,9 @@ def face_failures(full, minimal, titled, scratch):
             continue
         if pictures["full"] == pictures["minimal"]:
             failures.append(f"faces: the full and the minimal engine draw a {role} alike: the check would pass on an engine without the switch")
-        if pictures["titled"] != pictures["full" if kept else "minimal"]:
-            failures.append(f"faces: the build keeping the title face drew a {role} other than {'the full' if kept else 'the minimal'} engine")
-        wanted = {"full": role, "minimal": "caption", "titled": role if kept else "caption"}
+        if role != "numeral" and pictures["titled"] != pictures["full" if role == drawn else "minimal"]:
+            failures.append(f"faces: the build keeping the title face drew a {role} other than {'the full' if role == drawn else 'the minimal'} engine")
+        wanted = {"full": role, "minimal": "caption", "titled": drawn}
         failures += [f"faces: the {label} engine's dump names a {role} drawn in {fonts[label]!r}, not {wanted[label]!r}"
                      for label in wanted if fonts[label] != wanted[label]]
     return failures
@@ -632,7 +632,7 @@ def face_object_failures(scratch):
         ("the numeral face's chain", fonts, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, True),
         ("the numeral face", numeral, minimal + ["LUMILANG_FACE_NUMERAL_44=1"], True, True),
         ("the numeral face with no Montserrat in LVGL", fonts, minimal + ["LUMILANG_FACE_NUMERAL_44=1", absent], False, False),
-        ("an icon face without the body face", fonts, minimal + ["LUMILANG_FACE_ICON_24=1"], False, False),
+        ("an icon face without the body face", fonts, minimal + ["LUMILANG_FACE_ICON_24=1"], True, False),
     ]
     failures = []
     for what, source, defines, compiles, named in cases:

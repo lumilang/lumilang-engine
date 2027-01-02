@@ -1,0 +1,27 @@
+# What both programs share.
+api:
+
+switch:
+  - platform: template
+    id: lamp
+    name: Light
+    optimistic: true
+
+lumilang:                             # short of flash? esphome/FLASH.md says what can be left out
+  id: screen
+  diagonal: 4.0                       # inches
+  designs:                            # the first one is shown at the start
+    home: home.lumi.json
+    other: other.lumi.json
+  values:
+    room: room                        # a sensor: the design shows {room}
+    light: lamp                       # a switch: the design shows it, and its button switches it with "set"
+    fahrenheit:                       # a value of your own, calculated every 10 seconds
+      lambda: return id(room).state * 1.8f + 32;
+      update_interval: 10s
+                                      # A design that shows the time (g.time.*) needs no line here, only a `time:` in this file.
+                                      # `battery: my_sensor` under lumilang: gives it g.batt.*. Every name: lumilang/SPEC.md, "Global keys".
+  on_event:
+    - event: next                     # a button says "next"; what that does is decided here
+      then:
+        - lumilang.show: other

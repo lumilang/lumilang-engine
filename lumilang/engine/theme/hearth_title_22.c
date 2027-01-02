@@ -9,7 +9,7 @@
 #else
 #include "lvgl.h"
 #endif
-#include "../lumilang_parts.h"   /* LUMILANG_FACE_MONTSERRAT_14: whether a face falls back to LVGL's Montserrat 14 */
+#include "lumilang_symbols.h"   /* LUMILANG_SYMBOLS: the face behind it */
 
 #ifndef HEARTH_TITLE_22
 #define HEARTH_TITLE_22 1
@@ -1385,9 +1385,7 @@ lv_font_t hearth_title_22 = {
     .underline_thickness = 1,
 #endif
     .dsc = &hearth_title_22_font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
-#if (LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9) && LV_FONT_MONTSERRAT_14 && LUMILANG_FACE_MONTSERRAT_14   /* kept by display and numeral alone */
-    .fallback = &lv_font_montserrat_14,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
-#endif
+    .fallback = LUMILANG_SYMBOLS,   /* lumilang_fonts.c CHAIN, checked by lumilang/glyphcheck.py */
     .user_data = NULL,
 };
 

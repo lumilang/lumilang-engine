@@ -1,0 +1,70 @@
+# The same program without a board, in Espressif's emulator, as a panel of the LumiLang integration in Home Assistant.
+# Beside this file it needs a secrets.yaml with `api_key:`, 32 bytes of your own in base64 (openssl rand -base64 32).
+esphome:
+  name: lumilang-qemu
+
+external_components:
+  - source: ../../../esphome/components
+    components: [lumilang, lumilang_link]
+  - source: components
+
+packages:
+  common: !include ../common.yaml
+  home_assistant: !include ../../../esphome/home-assistant.yaml
+
+esp32:
+  variant: esp32                       # the emulator has a network for this chip only
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    advanced:
+      loop_task_stack_size: 16384
+
+psram:
+  mode: quad
+
+logger:
+  hardware_uart: UART0
+
+ethernet:
+  type: OPENETH
+
+api:
+  encryption:
+    key: !secret api_key
+  actions:
+    - action: show_design             # a design sent as text, for tests: whoever has the API key may call it
+      supports_response: only
+      variables:
+        design: string
+      then:
+        - lumilang.load: !lambda return design;
+        - api.respond:
+            data: !lambda root["error"] = id(screen).error();
+    - action: tap                      # the emulator has no touch: a finger on x, y
+      variables: {x: int, y: int}
+      then:
+        - lambda: |-
+            touchscreen::TouchPoint finger;
+            finger.x = x;
+            finger.y = y;
+            id(screen).update({finger});
+        - delay: 150ms
+        - lambda: id(screen).release();
+
+debug:
+  update_interval: 10s
+
+display:
+  - platform: qemu_panel
+    dimensions: 480x480
+    update_interval: 50ms
+
+sensor:
+  - platform: template
+    id: room
+    lambda: return 21.5 + (millis() / 5000) % 5 * 0.1;
+    update_interval: 5s
+  - platform: debug
+    free:
+      name: Free RAM

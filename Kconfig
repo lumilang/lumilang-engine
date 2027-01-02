@@ -1,0 +1,31 @@
+menu "LumiLang"
+    config LUMILANG_EPAPER
+        bool "Draw on e-paper displays"
+        default y
+        help
+            The 1-bit faces and the grey, mono and palette looks. A colour display needs none of them.
+    config LUMILANG_FILL
+        int "Colour ramps and patterns: 0 none, 1 ramps, 2 all"
+        range 0 2
+        default 1 if IDF_TARGET_ESP32C3
+        default 2
+    config LUMILANG_SHADOW
+        bool "Shadows"
+        default y
+    config LUMILANG_OVERSCROLL
+        bool "Lists that swing at their end"
+        default y
+    config LUMILANG_LV_POOL_PSRAM
+        bool "LVGL's pool in PSRAM"
+        default n
+        depends on SPIRAM && LV_USE_BUILTIN_MALLOC
+        help
+            LVGL's own pool (LV_MEM_SIZE bytes) is taken from PSRAM, or 20 KB of internal RAM when the PSRAM does not
+            start. Off, it is a static array in internal RAM.
+    config LUMILANG_PARTS
+        string "Parts to leave out"
+        default ""
+        help
+            Names of lumilang/engine/lumilang_parts.h with =0 or =1, as "LUMILANG_MINIMAL=1 LUMILANG_SHAPES=1". A design that
+            needs a part left out is refused. Empty keeps every part.
+endmenu

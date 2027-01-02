@@ -1,0 +1,25 @@
+{
+  "lumilang": 1,
+  "id": "home",
+  "classes": {
+    "number": { "font": "display", "text-align": "center", "color": "accent" },
+    "small": { "font": "label", "color": "muted" },
+    "key": {
+      "font": "title", "background-color": "surface-2", "border-radius": "4mm",
+      "while": [{ "state": "{light}", "background-color": "accent", "color": "on-accent" },
+                { "state": "pressed", "background-color": "surface-3" }]
+    }
+  },
+  "root": {
+    "type": "col", "width": "fill", "height": "fill", "padding": "5mm", "gap": "4mm", "align": "center", "justify": "center",
+    "children": [
+      { "type": "label", "class": "small", "text": "Living room" },
+      { "type": "label", "class": "number", "width": "fill", "text": "{fixed(room, 1)}" },
+      { "type": "label", "class": "small", "text": "degrees, or {fixed(fahrenheit, 0)} °F" },
+      { "type": "button", "id": "light", "class": "key", "width": "50mm", "height": "12mm", "text": "Light",
+        "on": { "tap": { "set": { "light": "{light ? 0 : 1}" }, "emit": "light" } } },
+      { "type": "button", "id": "next", "class": "small", "width": "50mm", "height": "8mm", "text": "Another design",
+        "on": { "tap": { "emit": "next" } } }
+    ]
+  }
+}

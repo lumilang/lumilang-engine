@@ -48,15 +48,12 @@ bool lumilang_touch_down(void)
 const char *lumilang_font_role(const lv_font_t *f)
 {
     f = lumilang_face_swap(f);   /* a copy as its table */
-#if !LUMILANG_EVERY_FACE
-    if (f == &lumilang_caption_12)   return "caption";
-#endif
-    if (f == &lumilang_display_62)   return "display";
-    if (f == &lumilang_numeral_44)   return "numeral";
-    if (f == &lumilang_title_22)     return "title";
-    if (f == &lumilang_body_17)      return "body";
+    if (f == &lumilang_caption_12)   return "caption";   /* smallest first: a size left out draws a smaller one's face */
     if (f == &lumilang_label_14)     return "label";
-    if (f == &lumilang_caption_12)   return "caption";
+    if (f == &lumilang_body_17)      return "body";
+    if (f == &lumilang_title_22)     return "title";
+    if (f == &lumilang_numeral_44)   return "numeral";
+    if (f == &lumilang_display_62)   return "display";
     if (f == &lumilang_icon_24)      return "icon";
     if (f == &lumilang_icon_fill_24) return "icon-fill";
     return "";
@@ -136,6 +133,7 @@ static const lv_font_t *font_role_table(int word)
 
 static const lv_font_t *font_role_v(int voc)
 {
+    if (LUMILANG_ICON_REFUSE && !LUMILANG_FACE_ICON_24 && !LUMILANG_FACE_ICON_FILL_24 && (voc == LUMIVV_ICON || voc == LUMIVV_ICON_FILL)) s_part_left_out = "icons";
     lumilang_fonts_ready();
     return lumilang_face_swap(font_role_table(voc));
 }
