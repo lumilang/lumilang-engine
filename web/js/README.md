@@ -102,7 +102,7 @@ Importing the package on a server (Node) touches no browser object.
 |---|---|---|
 | `maxScreens` | `200` | screens one instance takes before the next screen opens a second instance |
 | `start` | `"first"` | `"first"`: the module is fetched at the first screen; `"now"`: at `createEngine` |
-| `density` | `2` | device pixels per panel pixel: `2` draws with `render.wasm`, `1` with `render-1x.wasm` |
+| `density` | `2` | device pixels per panel pixel: `2` draws with `render.wasm`, `1` with `render-1x.wasm`; `show({ density })` sets it for one screen |
 | `theme` | `"hearth-dark"` | for a screen that names none |
 | `wasm` | beside the script | where the module lies: URL, `Response`, bytes, `WebAssembly.Module`, or a promise of any |
 

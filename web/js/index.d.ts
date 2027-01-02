@@ -34,6 +34,8 @@ export interface ShowOptions {
     dpi?: number;
     /** Pixels drawn for each panel pixel, across and down. Default: the engine's. */
     density?: 1 | 2;
+    /** Nothing under the design: the page shows wherever it draws nothing. Not with a theme for e-paper. */
+    alpha?: boolean;
     /** Feed g.time.* from the page's clock, once a minute, and each second where the design reads g.time.second. */
     clock?: boolean;
     /** `"own"`: an instance of its own instead of a place in the shared one. */
@@ -64,8 +66,6 @@ export interface OpenOptions {
     canvas?: HTMLCanvasElement | CanvasLike | null;
     /** Instead of a canvas: called with each frame's pixels and the [x, y, width, height] areas that changed. */
     paint?: (image: Pixels, areas: number[][]) => void;
-    /** The canvas is clear until its first picture. Default false: it is black till then, and the browser lays nothing under it. */
-    alpha?: boolean;
 }
 
 /** A box that a press or a drag reaches, in panel pixels; `drag.lock`: the one axis it moves along, null for both. The other keys are in places.js. */

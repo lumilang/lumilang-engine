@@ -48,7 +48,7 @@ function fingerprint(text) {
 }
 
 /** A screen of another size, density or theme is another tree: the next frame is a cold one. */
-const identityOf = ({ size, shape, dpi, density, theme }) => `${size}|${shape}|${dpi}|${density}|${theme}`;
+const identityOf = ({ size, shape, dpi, density, theme, alpha }) => `${size}|${shape}|${dpi}|${density}|${theme}|${alpha}`;
 
 /** What a design says of its drags that the renderer's list does not (places.js). */
 function rulesOf(text, dpi) {
@@ -116,11 +116,10 @@ export class Engine {
     }
 
     /** A screen of this engine. `canvas`: an HTMLCanvasElement or anything with getContext("2d").putImageData, or `paint(image, areas)`
-     * instead, where `image` is {data, width, height} over the module's memory (valid in the call only) and `areas` the [x, y, w, h] that changed.
-     * `alpha`: the canvas is clear until its first picture; without it, it is black, and the browser lays nothing under it. */
-    open({ canvas = null, paint = null, alpha = false } = {}) {
+     * instead, where `image` is {data, width, height} over the module's memory (valid in the call only) and `areas` the [x, y, w, h] that changed. A canvas is clear until its first picture. */
+    open({ canvas = null, paint = null } = {}) {
         if (this.#closed) throw new Error("the engine is closed");
-        const screen = new Screen(this, canvas, paint, alpha);
+        const screen = new Screen(this, canvas, paint);
         this.#screens.add(screen);
         return screen;
     }
@@ -169,9 +168,9 @@ export class Engine {
 
     /** A place for `screen` in an engine: a shared one with room, else a new one; its own when it is asked to be alone, or its document ended an engine before. */
     async _join(screen) {
-        const { density, env, alone, text } = screen;
+        const { density, env, alone, text, alpha } = screen;
         const own = alone || !this.#sharing || this.#faulty.has(fingerprint(text));
-        const key = [density, ...env].join("\n");
+        const key = [density, alpha, ...env].join("\n");
         let host;
         if (own) { host = new Host(key, true); this.#owned.add(host); }
         else {
@@ -280,10 +279,9 @@ export class Engine {
 export class Screen {
     #engine; #sink; #listeners = new Map(); #host = null; #turn = 0;
 
-    constructor(engine, canvas, paint, alpha) {
+    constructor(engine, canvas, paint) {
         this.#engine = engine;
         this.canvas = canvas;
-        this.alpha = alpha;
         this.#sink = paint ?? (canvas ? this.#toCanvas.bind(this) : null);
         this.closed = false;
         this.pictured = false;   // a picture has reached the sink: a refused design then leaves it
@@ -293,11 +291,11 @@ export class Screen {
         this.queue = [];
     }
 
-    /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96), density (the engine's),
+    /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96), density (the engine's), alpha (nothing under the design: the page shows through),
      * clock (feed g.time.*), engine ("shared"|"own"), grow (the next version of the design on the screen, as while somebody writes it: laid over it on the
      * same clock with its values; a press begun on the last version says nothing; refused, the screen goes on as it was). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
      * and with code `replaced` or `closed`, which are no `error` event, when another show() or close() comes first. */
-    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false, density = this.#engine.defaults.density } = {}) {
+    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false, density = this.#engine.defaults.density, alpha = false } = {}) {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));
         if (document == null) return Promise.reject(Object.assign(new Error("show needs a document"), { code: "design" }));
         const defaults = this.#engine.defaults;
@@ -309,13 +307,14 @@ export class Screen {
         if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
         if (!DEFAULT_WASM[density]) return Promise.reject(Object.assign(new Error("density is 1 or 2"), { code: "design" }));
         // Over the last version that was drawn, or else as a new design.
-        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density, theme: theme ?? defaults.theme })
+        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density, alpha, theme: theme ?? defaults.theme })
             ? this.under ?? { text: this.text, bytes: this.bytes, state: this.state, clock: this.clock } : null;
         this.under = under;
         this.text = textOf(document);
         this.bytes = encoder.encode(this.text);
         this.theme = theme ?? defaults.theme;
         this.density = density;
+        this.alpha = alpha;
         this.env = themeEnv(this.theme);
         this.size = size;
         this.shape = shape;
@@ -516,7 +515,7 @@ export class Screen {
     #toCanvas(image, areas) {
         const { canvas } = this;
         if (canvas.width !== image.width || canvas.height !== image.height) { canvas.width = image.width; canvas.height = image.height; }
-        const context = canvas.getContext("2d", { alpha: this.alpha }), data = new ImageData(image.data, image.width, image.height);
+        const context = canvas.getContext("2d"), data = new ImageData(image.data, image.width, image.height);
         for (const area of areas) context.putImageData(data, 0, 0, ...area);
     }
 
@@ -545,7 +544,7 @@ export class Screen {
         // The page's clock, as a panel's host feeds it (UI-89): once a minute, and each second to a design that reads them.
         const now = new Date(), minute = Math.floor(now.getTime() / (this.beats ? 1000 : 60000));
         const globals = !resume || (this.clock && minute !== this.minute) ? { ...timeGlobals(now), ...(this.beats && { "g.time.second": now.getSeconds() }) } : null;
-        const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, theme: this.theme, tick, state: this.stateText,
+        const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, alpha: this.alpha, theme: this.theme, tick, state: this.stateText,
             globals, resume, grown, touch: resume ? this.touchSample : null, swipe: resume ? this.swiped : null });
         const swiped = resume && this.swiped;
         if (resume) this.swiped = null;

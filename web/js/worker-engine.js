@@ -132,7 +132,7 @@ export class WorkerScreen extends Listeners {
         } else if (data.kind === "pixels") {
             const { canvas } = this, { width, height } = data;
             if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-            canvas.getContext("2d", { alpha: false }).putImageData(new ImageData(data.pixels, data.w, data.h), data.x, data.y);
+            canvas.getContext("2d").putImageData(new ImageData(data.pixels, data.w, data.h), data.x, data.y);
         } else if (data.turn === this.#waiting?.turn) {
             if (data.kind === "shown") { this.swipes = data.swipes ?? this.swipes; this.#waiting.resolve({ ms: data.ms }); this.#waiting = null; }
             else this.#reject(data.error.code, data.error.message);

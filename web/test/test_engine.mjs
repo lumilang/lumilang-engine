@@ -276,6 +276,15 @@ await allEqual("and it still takes its own patches", [1]);
     await screen.show({ document: DESIGNS[0], state: states[0], size: SIZE, density: 1 });
     check(sink.image.width === 240 && await screen.show({ document: DESIGNS[0], size: SIZE, density: 3 }).then(() => false, ({ code }) => code === "design"), `a screen has its own density: ${sink.image.width} pixels across`);
     screen.close();
+    const through = sheet(), solid = sheet(), before = sheet(), some = engine.open({ paint: through.paint }), other = engine.open({ paint: solid.paint }), same = engine.open({ paint: before.paint });
+    const bare = { lumilang: 1, id: "bare", root: { type: "box", width: "fill", height: "fill", children: [{ type: "box", at: [50, 50], width: 60, height: 40, style: { "background-color": "#ff0000" } }] } };
+    await same.show({ document: bare, size: SIZE });
+    await some.show({ document: bare, size: SIZE, alpha: true });
+    await other.show({ document: bare, size: SIZE });
+    const at = ({ image }, x, y) => [...image.data.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)].join();
+    check(at(through, 2, 2).endsWith(",0") && at(through, 240, 160) === "255,0,0,255" && at(solid, 2, 2).endsWith(",255") && solid.image.data.every((value, index) => value === before.image.data[index]),
+        `with alpha the page shows beside the design, and a solid screen next to it stays solid: ${at(through, 2, 2)} and ${at(solid, 2, 2)}`);
+    for (const one of [some, other, same]) one.close();
     const put = [], canvas = { width: 0, height: 0, getContext: () => ({ putImageData: (image, x, y, ...area) => put.push(area) }) }, far = engine.open({ canvas });
     globalThis.ImageData ??= class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
     await far.show({ document: DESIGNS[0], state: states[0], size: SIZE });
