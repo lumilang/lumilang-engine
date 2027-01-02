@@ -1394,7 +1394,7 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
         drag_stop();
 #if PANEL_PYTHON
         if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
-        s_python_pending = true;
+        if (lumiv_ok(lumiv_get_name(parsed_doc(p), "script", 6))) LUMILOG(W, 121, "script: a design runs none, it is shown without it");
 #endif
         local_clear();
         shared_set(lumiv_get(parsed_doc(p), LUMIK_SHARED));
@@ -1405,9 +1405,6 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (err != LUMILANG_OK) return err;
 
     adopt_screen(p, report);
-#if PANEL_PYTHON
-    if (s_python_hook) s_python_hook(PYTHON_START, NULL);
-#endif
     return LUMILANG_OK;
 }
 

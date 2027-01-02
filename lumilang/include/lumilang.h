@@ -27,7 +27,7 @@
 
 /* This release of the engine, for a log, an about page and a comparison: an app or a firmware that carries it says so. web/VERSION is
  * the same (tools/test_version.py). It rises with every change of what a design may hold or how one looks. @req FMT-12 */
-#define LUMILANG_VERSION "0.1.0"
+#define LUMILANG_VERSION "0.2.0"
 /* The number a design writes as `lumilang`. Another one is refused with LUMILANG_ERR_NOT_SUPPORTED. What was added since stays within a
  * number and is named by lumilang_capabilities(). */
 #define LUMILANG_FORMAT 1
@@ -291,10 +291,13 @@ void lumilang_get_cache_policy(lumilang_cache_policy_t *policy);
 const char *lumilang_capabilities(void);
 
 #if PANEL_PYTHON
-/* A document's `script` (PLG-102): up() takes the python capability's heap and stack once, before the first
- * announce; ready() says whether `python` is among lumilang_capabilities(). */
+/* A Python app's script beside its document (PLG-102, PLG-130). up() takes the python capability's heap and stack once, before the
+ * first capability announce; false where there is no PSRAM for them, and `python` is then not announced. script() starts
+ * `source` for the document lumilang_load() just put up, once a document: a host may call it after every load. It stops when another
+ * document replaces that one. False: not started, for the log's reason or because this document was given one. UI task only. */
 bool lumilang_python_up(void);
 bool lumilang_python_ready(void);
+bool lumilang_python_script(const char *source, size_t length);
 #endif
 
 /* No document is costed before it is built: a load allocates until one allocation would cut into the heap's

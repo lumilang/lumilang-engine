@@ -524,6 +524,8 @@ static void usage(void)
         "              [--emit VERB]...\n"
         "              [--tick MS] [--seed N]\n"
         "              [--state JSON] [--no-tree] [--doc FILE] [--scroll ID=PX]\n"
+        "              [--app-script FILE]  (a Python app's script beside --doc,\n"
+        "                            where the build has the python capability)\n"
         "              [--picture SLOT=FILE]...  (the LVGL binary image FILE, put through the link slot SLOT as a\n"
         "                            plugin's fetch does; the slots after a frame are named on @@IMAGE lines)\n"
         "              [--icons DIR]  (an icon the build lacks is DIR/<name>.a8;\n"
@@ -772,6 +774,7 @@ typedef struct {
     int fb;
     const char *color;   /* --color: fb_format.h */
     int resume;
+    const char *app_script;
     int same_doc;
     const char *scrolls[8];
     int n_scrolls;
@@ -872,6 +875,7 @@ static int parse_display_arg(int argc, char **argv, int *i, render_opts_t *o)
 #endif
     const struct { const char *flag; const char **to; } str[] = {
         { "--png", &o->png_prefix }, { "--raw", &o->raw_prefix }, { "--app", &o->app_id }, { "--state", &o->state },
+        { "--app-script", &o->app_script },
         { "--globals", &o->globals }, { "--again-globals", &o->again_globals },
         { "--globals-declared", &o->globals_declared },
     };
@@ -1419,6 +1423,19 @@ static esp_err_t open_doc(const render_opts_t *o, const char *state, lumilang_re
     return render_file(o->doc_path, state, rep);
 }
 
+/* --app-script: the app's script beside the document just put up; the engine starts one a document. @req PLG-130 */
+static void app_script_start(const char *path)
+{
+#if PANEL_PYTHON
+    long length = 0;
+    char *source = path ? slurp_len(path, &length) : NULL;
+    if (source) lumilang_python_script(source, (size_t) length);
+    free(source);
+#else
+    (void) path;
+#endif
+}
+
 static bool s_refused;   /* a resident frame's document was refused cold: render_geometry() answers 3 and draws nothing */
 
 /* The first render of this geometry: either a document directly
@@ -1444,6 +1461,7 @@ static int open_screen(render_opts_t *o)
             s_refused = true;   /* the same code 3, by return: an exit would end the instance under every other document in it. WEB-141 */
             return -1;
         }
+        app_script_start(o->app_script);
         char id[sizeof s_doc_name * 6];
         lumilang_json_escape(id, sizeof id, s_doc_name);
         printf("@@LUMILANG {\"ok\":true,\"id\":\"%s\",\"nodes\":%d,\"classes\":\"%s\","
@@ -1698,7 +1716,7 @@ static void engine_init(void)
     ph_theme();
     if (!lv_is_initialized()) lv_init();   /* a context after the first finds LVGL up (lumilang_ctx_select) */
 #if PANEL_PYTHON
-    lumilang_python_up();   /* @req PLG-103: the virtual panel's bundle runs a document's script */
+    lumilang_python_up();   /* @req PLG-103: the virtual panel's bundle runs an app's script */
 #endif
     lv_tick_set_cb(tick_cb);
 #if !LUMILANG_WEB

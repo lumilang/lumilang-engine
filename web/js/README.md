@@ -3,7 +3,7 @@
 The LumiLang renderer in the browser. Many screens on one page, drawn by one engine: the first screen starts it, a further screen
 costs only its design.
 
-This package is private until its owner publishes it; install it from the packed file: `npm install ./lumilang-engine-0.1.0.tgz`.
+This package is private until its owner publishes it; install it from the packed file: `npm install ./lumilang-engine-0.2.0.tgz`.
 No dependencies. ESM only.
 
 ## Five lines
