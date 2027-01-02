@@ -22,7 +22,7 @@ import { dragsOf, onThings, placesIn } from "./places.js";
 import { resident, timeGlobals } from "./wasi.js";
 
 /** The version of this build of the package (web/VERSION), written in by the build. */
-export const version = "0.1.0";
+export const version = "0.2.0";
 
 const ENDED_MOST = 3;       // this many shared engines ended by their screens, and the page's screens go back to one each (web engine.js)
 const FAULTY_MOST = 256;    // designs remembered as ending an engine, as 64-bit fingerprints

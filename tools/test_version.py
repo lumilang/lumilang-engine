@@ -11,6 +11,7 @@ def main():
     header = (ROOT / "lumilang" / "include" / "lumilang.h").read_text()
     said = {"lumilang.h": re.search(r'^#define LUMILANG_VERSION "(.+)"$', header, re.M)[1],
             "web/VERSION": (ROOT / "web" / "VERSION").read_text().strip(),
+            "web/js/engine.js": re.search(r'^export const version = "(.+)";$', (ROOT / "web" / "js" / "engine.js").read_text(), re.M)[1],
             "idf_component.yml": re.search(r'^version: "(.+)"$', (ROOT / "idf_component.yml").read_text(), re.M)[1]}
     assert len(set(said.values())) == 1, f"the engine's version differs: {said}"
     assert re.fullmatch(r"\d+\.\d+\.\d+", said["lumilang.h"]), said
