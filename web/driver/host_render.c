@@ -568,7 +568,8 @@ static void usage(void)
         "              [--partial]  (board-representative RENDER_MODE_PARTIAL,\n"
         "                            two 40-line bands, instead of this rig's\n"
         "                            default RENDER_MODE_FULL)\n"
-        "              [--color rgb565|rgb565-swapped|i1|l8|epd|epd-bwy|epd-bwr]  (the board's colour format, rgb565;\n"
+        "              [--color rgb565|rgb565-swapped|argb8888|i1|l8|epd|epd-bwy|epd-bwr]  (the board's colour format, rgb565;\n"
+        "                            argb8888 is straight alpha with nothing under the screen, for --fb;\n"
         "                            i1 is LVGL's threshold; epd the e-paper board's L8\n"
         "                            frame, antialiasing off, drawn FULL, themed mono light)\n"
         "              [--fb]  (an RGBA panel read through lumilang_fb() and\n"
@@ -2200,6 +2201,8 @@ static int render_cli(int argc, char **argv)
 {
     render_opts_t o;
     opts_defaults(&o);
+    lumilang_cache_policy_t caches = lumilang_port_cache_policy();   /* each command line says its own: the last one may have drawn with alpha */
+    lumilang_set_cache_policy(&caches);
     int rc = parse_args(argc, argv, &o);
     if (rc) return rc;
 
@@ -2209,10 +2212,20 @@ static int render_cli(int argc, char **argv)
     }
     s_epd = o.color && !strncmp(o.color, "epd", 3);
     if (!epd_color_parse(o.color, &s_ink) || !fb_format_from(s_ink ? "rgb565" : o.color, &s_cf)) {
-        fprintf(stderr, "--color is rgb565, rgb565-swapped, i1, l8, epd, epd-bwy or epd-bwr, not %s\n", o.color);
+        fprintf(stderr, "--color is rgb565, rgb565-swapped, argb8888, i1, l8, epd, epd-bwy or epd-bwr, not %s\n", o.color);
+        return 2;
+    }
+    if (s_cf == LV_COLOR_FORMAT_ARGB8888 && (o.png_prefix || o.raw_prefix)) {
+        fprintf(stderr, "--color argb8888 is read through --fb; --png and --raw write no alpha\n");
         return 2;
     }
     if (s_epd) lumilang_theme_for_paper(s_ink);   /* main.c's theme_for_glass() */
+#ifdef LUMILANG_TRANSPARENT_GROUND
+    const bool clear = s_cf == LV_COLOR_FORMAT_ARGB8888;
+    lumilang_ground_opacity_set(clear ? LV_OPA_TRANSP : LV_OPA_COVER);
+    if (clear)   /* a `cache` surface's copy is 16 bits a pixel: it shows beside the same surface drawn */
+        lumilang_set_cache_policy(&(lumilang_cache_policy_t) { .enabled = false });
+#endif
     s_partial = o.partial && s_cf != LV_COLOR_FORMAT_I1 && !s_epd;   /* the e-paper board draws FULL, one whole frame */
     s_board_loop = o.board_loop;
 #if LUMILANG_FRAME_LIST
