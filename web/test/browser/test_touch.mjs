@@ -115,7 +115,16 @@ await expectPage(() => drag(100, 160, 150), "second", "level.set", "so does the 
 await expectPage(() => swipeStroke(160, 50, 0, 0), "second", "second", "a tap presses the key of the second page");
 const up = await swipeStroke(160, 50, 0, -150);
 check(up.page > 80 && !up.heard.length && await shown() === "second", `up over it scrolls the page: ${up.page} px`);
+await expectPage(() => swipeStroke(20, 50, 200, 0), "second", "", "one from the window's side is the browser's");
+// A carousel around the screen listens on the page: it is told of no stroke that turns a page or moves a part, and of every other one.
+await tab.evaluate(() => { window.around = 0; for (const type of ["pointermove", "mousemove", "touchmove"]) document.addEventListener(type, () => { around++; }, true); });
+const told_ = async (act) => { await tab.evaluate(() => { around = 0; }); await act(); return tab.evaluate(() => around); };
+const ours = [await told_(() => swipeStroke(260, 50, -200, 0)), await told_(() => drag(260, 50, -200)), await told_(() => swipeStroke(100, 160, 150, 0))];
+check(ours.every((count) => count <= 2), `a carousel around the screen hears none of a page turn by finger and mouse, and none of a slider's stroke: ${ours}`);   // the mouse's way to where it is pressed is two
 await tab.evaluate(() => { scrollTo(0, 0); document.querySelector("lumilang-screen").swipe = "off"; });
+const theirs = [await told_(() => swipeStroke(260, 50, -200, 0)), await told_(() => drag(260, 50, -200))];
+check(theirs.every((count) => count > 5), `with swipe="off" it hears both: ${theirs}`);
+await tab.evaluate(() => scrollTo(0, 0));
 await expectPage(() => swipeStroke(260, 50, -200, 0), "second", "", 'with swipe="off" a finger turns nothing');
 await browser.close();
 await server.close();
