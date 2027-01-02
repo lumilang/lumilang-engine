@@ -8,8 +8,8 @@ already spent its bytes on the ESP heap, a different arena, and the document
 stays resident while its widgets are up, since the widgets alias its strings.
 Nothing charges it.
 
-The cost is real, measured and unmodelled: `samsung_tv_keys` (666 JSON values)
-holds tens of kilobytes of heap while on the glass, the same order as the
+The cost is real, measured and unmodelled: a TV remote's key page as
+first written (666 JSON values) held tens of kilobytes of heap while on the glass, the same order as the
 whole free internal RAM a real S3 link of the composed set leaves. This entry
 records that and is deliberately not a decision. Fewer values in the document
 (UI-19), a transient parse into an arena, and a ceiling that counts heap as

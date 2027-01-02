@@ -1688,7 +1688,7 @@ def check_designed_for(s, manifest=None):
                            f"scaling fallback rather than the layout"))
     mn = d.get("min")
     if isinstance(mn, str) and "x" in mn:
-        # samsung-tv writes it "320x240"; the fixtures write [320, 240].
+        # Some documents write it "320x240"; the fixtures write [320, 240].
         # Both are a size, and a checker that crashed on one of them graded
         # nothing on that plugin at all.
         mn = [int(v) for v in mn.split("x", 1)]
