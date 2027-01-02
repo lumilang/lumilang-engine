@@ -2,7 +2,7 @@
  * (lumilang_tree_input_zone.inc, drag_slop() in lumilang_drag_math.h), told from the nodes the renderer lists, because the browser wants to know at the
  * finger's first move. The page is the screen's outermost scroller. No browser object is touched here. @req WEB-141
  *
- * A place: {name, x, y, w, h (panel pixels), tap, drag: null or {id: the drag node's, lock: "x" | "y" | null, slop, atPress: it sets its value as
+ * A place: {name, x, y, w, h (panel pixels), cx, cy: its centre, tap, drag: null or {id: the drag node's, lock: "x" | "y" | null, slop, atPress: it sets its value as
  * the finger lands}, scrolls: is that drag a list the screen scrolls itself, pad, hit, outline, clip: the box its ancestors leave of it, where they
  * cut it, off: switched off, inside: the number of the place that holds it, names: of a place that is pressed on things of a 3D scene only
  * (`hit-items`), the boxes of the labels on it, moves: the way {lock, slop} a slider or an arc without a `bind` is moved: a finger still taps it, a
@@ -52,7 +52,7 @@ export function reached(places, x, y) {
     const list = here.findLast((place) => place.scrolls);
     here = here.filter((place) => !place.scrolls);
     // One that holds another of them leaves the press to that one (tree_holds_candidate).
-    const nearest = (list) => list.filter((place) => !list.some((other) => { let at = other.inside; while (at !== undefined && places[at] !== place) at = places[at].inside; return at !== undefined; })).reduce((best, place) => { const far = Math.hypot(place.x + place.w / 2 - x, place.y + place.h / 2 - y); return best && best.far < far ? best : { place, far }; }, null)?.place ?? null;
+    const nearest = (list) => list.filter((place) => !list.some((other) => { let at = other.inside; while (at !== undefined && places[at] !== place) at = places[at].inside; return at !== undefined; })).reduce((best, place) => { const far = Math.hypot(place.cx - x, place.cy - y); return best && best.far < far ? best : { place, far }; }, null)?.place ?? null;
     if (!here.length) here = [nearest(places.filter((place) => place.pad && lands(place, x, y, place.pad)))].filter(Boolean);   // of pads one alone has it, whatever its kind
     const top = here.at(-1), held = nearest(here.filter((place) => place.drag)), drag = together(held?.drag, list?.drag) ?? null;
     return { tap: top?.tap ? nearest(here.filter((place) => place.tap)) : null, drag, held };
@@ -133,17 +133,10 @@ export function dragsOf(document, dpi) {
         }
         else if (node.bind && (node.type === "slider" || node.type === "arc")) {   // a slider goes along its longer side, an arc round it unless it says vertical
             const knob = node.type === "arc" && node.bind.gesture === "vertical";
-            drags.push({ id: within + (node.id ?? ""), lock: knob ? "y" : null, bound: true, taps: node.type === "slider", long: node.type === "slider", slop: tapsWithin(dpi), pad: length(node.zone?.pad, dpi) });
+            drags.push({ id: within + (node.id ?? ""), lock: knob ? "y" : null, bound: true, taps: node.type === "slider", long: node.type === "slider", slop: tapsWithin(dpi) });
         }
     });
     return drags;
-}
-
-/** How far round itself each thing that is tapped answers, where its document says so: the renderer lists it for shaped ones only. {the renderer's name: panel pixels}. */
-export function padsOf(document, dpi) {
-    const pads = {};
-    eachNode(document, (node, within) => { if (node.id && !node.drag && node.zone?.pad !== undefined) pads[within + node.id] = length(node.zone.pad, dpi); });
-    return pads;
 }
 
 /** The names of the boxes that are pressed on things of a 3D scene only: the renderer lists such a box whole. */
@@ -156,13 +149,10 @@ export function onThings(document) {
 /** What two boxes have in common. */
 const shared = (one, other) => { const x = Math.max(one.x, other.x), y = Math.max(one.y, other.y); return { x, y, w: Math.min(one.x + one.w, other.x + other.w) - x, h: Math.min(one.y + one.h, other.y + other.h) - y }; };
 
-/** How far a slider's knob stands out of its bar, in panel pixels: tree_knob_reach(), the same on every board. */
-const KNOB_OUT = 5;
-
 /** The places of the renderer's list (its lines "@@W {...}"), in the order they are drawn. `drags`: dragsOf the document; `density`: 2 where the list counts in
- * finer pixels, two for one of the panel's; `pads`: padsOf the document; `things`: onThings of it. */
-export function placesIn(text, drags, dpi, density = 1, pads = {}, things = new Set()) {
-    const places = [], above = [], around = [], left = [...drags], least = Math.round((6 * dpi) / 25.4);
+ * finer pixels, two for one of the panel's; `things`: onThings of it. */
+export function placesIn(text, drags, dpi, density = 1, things = new Set()) {
+    const places = [], above = [], around = [], left = [...drags];
     let away = Infinity, scrimmed = null;
     for (const [, line] of text.matchAll(/^@@W (.*)$/gm)) {
         let node;
@@ -173,12 +163,12 @@ export function placesIn(text, drags, dpi, density = 1, pads = {}, things = new 
         const scrim = node.note?.startsWith("layer scrim: modal"), sheet = !scrim && scrimmed === node.depth, inert = sheet || (scrim && !node.note.includes("tap outside"));
         if (scrim) places.length = around.length = 0;
         scrimmed = scrim ? node.depth : null;
-        const { name, hit } = node, slides = node.type === "slider", [x, y, w, h] = [node.x, slides ? node.y - KNOB_OUT * density : node.y, node.w, slides ? node.h + 2 * KNOB_OUT * density : node.h].map((value) => value / density), off = node.enabled === false || inert, outline = node.outline?.map((value) => value / density), tap = !!(node.emit || node.emit_hold || (node.clickable && !node.drag && !node.scroll));   // a tap may only set a value of the panel's own
+        const { name, hit, knob = 0 } = node, slides = node.type === "slider", [x, y, w, h, cx, cy] = [node.x, node.y - knob, node.w, node.h + 2 * knob, node.cx, node.cy].map((value) => value / density), off = node.enabled === false || inert, outline = node.outline?.map((value) => value / density), tap = !!(node.emit || node.emit_hold || (node.clickable && !node.drag && !node.scroll));   // a tap may only set a value of the panel's own
         while (around.length && around.at(-1).depth >= node.depth) around.pop();
         const box = around.at(-1)?.box, seen = box ? shared(box, { x, y, w, h }) : { x, y, w, h }, cut = seen.w !== w || seen.h !== h;
         around.push({ depth: node.depth, box: seen, place: around.at(-1)?.place });
         const ways = [..."xy"].filter((way) => node[`scroll_${way}_max`] > 0);   // only a list longer than its box
-        if (ways.length && !node.hidden && w >= 1 && h >= 1) places.push({ name, x, y, w, h, tap: false, scrolls: true, drag: { lock: ways.length === 1 ? ways[0] : null, slop: tapsWithin(dpi) }, pad: 0, ...(cut && { clip: seen }) });
+        if (ways.length && !node.hidden && w >= 1 && h >= 1) places.push({ name, x, y, w, h, cx, cy, tap: false, scrolls: true, drag: { lock: ways.length === 1 ? ways[0] : null, slop: tapsWithin(dpi) }, pad: 0, ...(cut && { clip: seen }) });
         // A finger on a thing drags what it hangs from too.
         while (above.length && above.at(-1).depth >= node.depth) above.pop();
         const own = node.drag ? { ...take(name), off } : null, drag = own ?? above.at(-1)?.drag ?? null;
@@ -186,15 +176,15 @@ export function placesIn(text, drags, dpi, density = 1, pads = {}, things = new 
         if (node.type === "label" && !node.hidden) places[around.at(-1).place]?.names?.push({ x, y, w, h });
         if (!node.clickable || node.hidden || !(tap || own)) continue;
         if (seen.w < 1 || seen.h < 1) continue;
-        const pad = hit || outline ? (node.pad ?? 0) / density : own?.pad ?? pads[name] ?? (node.type === "toggle" ? 0 : Math.max(0, Math.ceil((least - Math.min(w, h)) / 2)));
+        const pad = (node.pad ?? 0) / density;   // how far round itself it answers too
         const moves = !node.drag && (slides || (node.type === "arc" && node.emit_change)) && { lock: !slides ? null : node.w >= node.h ? "x" : "y", slop: tapsWithin(dpi) };
         const inside = sheet ? 0 : around.at(-1).place;
         around.at(-1).place = places.length;
-        places.push({ name, x, y, w, h, tap, hold: !!node.emit_hold, drag: drag && { id: drag.id, lock: drag.long ? (node.w >= node.h ? "x" : "y") : drag.lock, slop: drag.slop, atPress: !!drag.atPress, knob: !!drag.knob, taps: !!drag.taps, goes: drag.goes, ...(drag.off && { off: true }) }, round: !!drag?.round, pad, ...(moves && { moves }), ...(cut && { clip: seen }), ...(off && { off }), ...(inside !== undefined && { inside }), ...(hit && { hit }), ...(outline && { outline }), ...(things.has(name) && { names: [] }) });
+        places.push({ name, x, y, w, h, cx, cy, tap, hold: !!node.emit_hold, drag: drag && { id: drag.id, lock: drag.long ? (node.w >= node.h ? "x" : "y") : drag.lock, slop: drag.slop, atPress: !!drag.atPress, knob: !!drag.knob, taps: !!drag.taps, goes: drag.goes, ...(drag.off && { off: true }) }, round: !!drag?.round, pad, ...(moves && { moves }), ...(cut && { clip: seen }), ...(off && { off }), ...(inside !== undefined && { inside }), ...(hit && { hit }), ...(outline && { outline }), ...(things.has(name) && { names: [] }) });
     }
     return places;
     function take(name) {
         const named = left.findIndex((drag) => drag.id === name), index = named >= 0 ? named : left.findIndex((drag) => !drag.id || drag.id.endsWith("."));   // one without an id has a name of the renderer's
-        return (index >= 0 && left.splice(index, 1)[0]) || { lock: null, slop: tapsWithin(dpi), pad: null };
+        return (index >= 0 && left.splice(index, 1)[0]) || { lock: null, slop: tapsWithin(dpi) };
     }
 }
