@@ -83,7 +83,7 @@ WARNED = []   # (source, the compiler's warnings): printed under --verbose, coun
 # What a wasm runtime of the browsers' reads, and the WAMR the checks used to run: no reference types and no overlong
 # call_indirect encoding, so the module is the one the engine's own runner can load too. Nothing here narrows a browser.
 WASM_FEATURES = ["-mno-reference-types", "-mno-call-indirect-overlong"]
-SOURCE_FLAGS = ["-D__WASMSIM__=1", "-DLUMILANG_WEB=1", "-ffunction-sections", "-fdata-sections"]
+SOURCE_FLAGS = ["-D__WASMSIM__=1", "-DLUMILANG_WEB=1", "-DLUMILANG_TRANSPARENT_GROUND=1", "-ffunction-sections", "-fdata-sections"]
 
 
 def build_roots(build):
