@@ -126,6 +126,29 @@ const theirs = [await told_(() => swipeStroke(260, 50, -200, 0)), await told_(()
 check(theirs.every((count) => count > 5), `with swipe="off" it hears both: ${theirs}`);
 await tab.evaluate(() => scrollTo(0, 0));
 await expectPage(() => swipeStroke(260, 50, -200, 0), "second", "", 'with swipe="off" a finger turns nothing');
+// The page takes the screen away under a press, for good or for a moment: nobody tells of the lift, and the page hears every stroke from then on.
+const leaves = async (finger, back) => {
+    await tab.evaluate(() => { scrollTo(0, 0); const el = document.querySelector("lumilang-screen"); el.swipe = "on"; window.away = { el, before: el.nextSibling, parent: el.parentNode }; });
+    const input = await tab.context().newCDPSession(tab), send = (type, x, y) => input.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const down = (x, y) => (finger ? send("touchStart", x, y) : tab.mouse.move(x, y).then(() => tab.mouse.down())), move = (x, y) => (finger ? send("touchMove", x, y) : tab.mouse.move(x, y)), up = () => (finger ? send("touchEnd") : tab.mouse.up());
+    await down(260, 250);
+    for (let step = 1; step <= 5; step++) await move(260 - 10 * step, 250);
+    await tab.evaluate((back) => { away.el.remove(); if (back) away.parent.insertBefore(away.el, away.before); around = 0; }, back);
+    const counts = [];
+    if (!finger) { for (let step = 1; step <= 10; step++) await move(200 - 5 * step, 250); counts.push(await tab.evaluate(() => around)); }   // a finger's events go on at what it touched, in the page or not
+    await up();
+    await tab.evaluate(() => { around = 0; });
+    if (finger) await down(200, 600);
+    for (let step = 1; step <= 10; step++) await move(200 - 5 * step, 600);
+    if (finger) await up();
+    counts.push(await tab.evaluate(() => { if (!away.el.isConnected) away.parent.insertBefore(away.el, away.before); return around; }));
+    await tab.waitForTimeout(800);
+    return counts;
+};
+for (const [finger, back] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const counts = await leaves(finger, back);
+    check(counts.every((count) => count >= 9), `the page hears ${finger ? "fingers" : "the mouse"} again after the screen left it under a press${back ? " and came back" : ""}: ${counts}`);
+}
 await browser.close();
 await server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

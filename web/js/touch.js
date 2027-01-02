@@ -33,6 +33,7 @@ export function listen(target, { screen, place, size, turns = () => true }) {
     };
     /* Heard first, on the window: something around the screen may go sideways by the same stroke (a carousel), and is told of it only where the screen has no use for it. */
     const moved = (event) => {
+        if (!target.isConnected || event.buttons === 0) return drop();   // it ended where nobody told: the canvas left the page under it
         if (event.type === "pointermove" ? event.pointerId !== press.id : event.touches?.length > 1) return;
         if (press.whose === "wait") settle(event.touches?.[0] ?? event);
         if (!press) return;
@@ -72,5 +73,6 @@ export function listen(target, { screen, place, size, turns = () => true }) {
         end();
     });
     target.addEventListener("pointercancel", (event) => { if (event.pointerId === press?.id) drop(); });   // the browser scrolls the page with it
+    target.addEventListener("lostpointercapture", (event) => { if (event.pointerId === press?.id) drop(); });   // after a lift the press is over already
     target.addEventListener("touchstart", (event) => { if (event.touches.length > 1) drop(); }, { passive: true });   // two fingers zoom the page
 }

@@ -69,6 +69,7 @@ export class WorkerEngine extends Listeners {
         this.#worker = null;
     }
 
+    get _fault() { return this.#broken; }
     _post(message, transfer = []) { this.#worker?.postMessage(message, transfer); }
     _forget(id) { this.#screens.delete(id); }
 }
@@ -95,6 +96,7 @@ export class WorkerScreen extends Listeners {
         const shown = new Promise((resolve, reject) => { this.#waiting = { turn, resolve, reject }; });
         shown.catch(() => {});   // `error` is the other way to hear
         this.#engine._post({ id: this.#id, kind: "show", turn, options });
+        if (this.#engine._fault) queueMicrotask(() => this._broken(this.#engine._fault));
         return shown;
     }
     patch(...args) { this.#call("patch", args); }
@@ -137,6 +139,7 @@ export class WorkerScreen extends Listeners {
     }
     _broken(error) {
         this.#failed = true;
+        this.pictured = false;
         this._emit("error", error);
         this.#engine._emit("error", error);
         this.#reject(error.code, error.message);
