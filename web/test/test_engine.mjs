@@ -261,7 +261,7 @@ await allEqual("and it still takes its own patches", [1]);
     check(gone === 0 && canvas.width === 480 && put.length === 1 && put[0].join() === "0,0,480,320", `far away it holds no pixels; near again it is drawn whole once, still out of sight: ${gone}, ${canvas.width}, ${put.length} times`);
     far.close();
     const clock = engine.open({ paint: sheet().paint }), seconds = new Set();
-    await clock.show({ document: { lumilang: 1, id: "clock", globals: ["g.time.second"], root: { type: "label", id: "s", text: "{g.time.second}" } }, size: SIZE, clock: true });
+    await clock.show({ document: { lumilang: 1, id: "clock", globals: { "g.time.second": 0 }, root: { type: "label", id: "s", text: "{g.time.second}" } }, size: SIZE, clock: true });
     const end = Date.now() + 3200;
     while (Date.now() < end) { seconds.add(clock.tree().find(({ name }) => name === "s")?.text); await new Promise((r) => setTimeout(r, 100)); }
     check(seconds.size >= 3, `a clock with seconds goes on: ${[...seconds]}`);
