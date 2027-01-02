@@ -1613,14 +1613,21 @@ static esp_err_t script_document(const char *verb, const char *first, const char
     if (!strcmp(verb, "patch")) return lumilang_patch(first, &report);
     if (!strcmp(verb, "local")) return lumilang_load_local(script_text(word), rest, &report);
     if (!strcmp(verb, "overlay")) return lumilang_overlay_load("leak", script_text(word), rest, &report);
-    if (!strcmp(verb, "layer")) return lumilang_layer_load(word, script_text(rest ? rest : ""), NULL, &report);
+    bool rests = !strcmp(verb, "layer-rest");   /* the screen under it gives up its records first */
+    if (rests) lumilang_screen_rest();
+    if (rests || !strcmp(verb, "layer")) return lumilang_layer_load(word, script_text(rest ? rest : ""), NULL, &report);
     if (!strcmp(verb, "overlay-patch")) return lumilang_overlay_patch(first);
     if (!strcmp(verb, "overlay-close")) lumilang_overlay_close();
     else if (!strcmp(verb, "layer-close")) lumilang_layer_close(first);
     else if (!strcmp(verb, "unload")) { lumilang_unload(); lumilang_resume(); }
     else if (!strcmp(verb, "resume")) lumilang_resume();
+    else if (!strcmp(verb, "room")) {   /* the bytes the documents may take from here on */
+        s_heap_room = (size_t) atoi(first);
+        luminode_heap_free = heap_held_free;
+    }
     else if (!strcmp(verb, "held")) script_held(first);
     else if (!strcmp(verb, "shot")) return script_shot(first);
+    else if (!strcmp(verb, "glass")) return png_write_rgb(first, s_rgb, s_w, s_h) ? ESP_OK : ESP_FAIL;   /* what the frames so far drew */
     else if (!strcmp(verb, "leftovers")) return script_leftovers(word, rest);
     else return ESP_ERR_NOT_FOUND;
     return ESP_OK;
@@ -1658,7 +1665,7 @@ static int script_read(char *script, char **steps)
     for (int step = 0; step < count; step++) {
         char *copy = strdup(steps[step]), *verb = strtok(copy, " \t"), *first = strtok(NULL, " \t");
         if (first && (!strcmp(verb, "load") || !strcmp(verb, "overlay") || !strcmp(verb, "local"))) script_text(first);
-        char *layer_path = first && !strcmp(verb, "layer") ? strtok(NULL, " \t") : NULL;
+        char *layer_path = first && !strncmp(verb, "layer", 5) ? strtok(NULL, " \t") : NULL;
         if (layer_path) script_text(layer_path);
         s_keys |= !strcmp(verb, "key");
         free(copy);

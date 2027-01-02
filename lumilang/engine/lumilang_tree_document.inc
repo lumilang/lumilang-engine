@@ -195,7 +195,11 @@ static unsigned tree_virt_settle(void)
 static uint32_t tree_keep_key(ctx_t *context, uint16_t at, uint32_t place)
 {
     char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    char room[sizeof composed];
+    names_t *names = context->names, passing = { .buf = room, .cap = sizeof room };   /* only the hash is kept, so no name goes in the arena */
+    context->names = &passing;
     const char *id = tree_node_id(context, &s_tree.n[at], composed, sizeof composed);
+    context->names = names;
     if (id && *id) return lumim_fnv(LUMIM_FNV0, id, strlen(id));
     uint8_t kind = s_tree.n[at].kind;
     return lumim_fnv(lumim_fnv(LUMIM_FNV0, &place, sizeof place), &kind, sizeof kind);
@@ -321,9 +325,19 @@ static void tree_scroll_keep(int layer)
     tree_leave(was);
 }
 
-/* A toggle's TST_CHECKED, a slider's or arc's value as shown, or the tick a flowing line's loop began, and the node it
- * was built from. */
-typedef struct { uint16_t node; int32_t value; } theme_kept_t;
+/* A toggle's TST_CHECKED, a slider's or arc's value as shown, the tick a flowing line's loop began, or what a text field
+ * holds and whether it was typed and not entered; and the node it was built from. */
+typedef struct { uint16_t node; bool typed; int32_t value; char *text; } theme_kept_t;
+
+/* @cost O(kept x chars) per call */
+static void theme_kept_free(theme_kept_t *kept, uint32_t n)
+{
+    for (uint32_t at = 0; at < n; at++) {
+        if (kept[at].text) lv_memzero(kept[at].text, strlen(kept[at].text));   /* as a field's block is wiped */
+        free(kept[at].text);
+    }
+    free(kept);
+}
 
 /* Whether record `at` carries a value across a theme's build: in `*reading` a slider's or arc's, in `*flow` a flowing
  * line's animation, neither a toggle's. */
@@ -340,10 +354,11 @@ static bool tree_carries(uint16_t at, tree_reading_t **reading, lv_anim_t **flow
 /* Across a theme's build, in record order (the same document and state build the same records from the same nodes):
  * each control as shown, each flow on in its loop (kept as the tick its loop began: its last run less its place).
  * `put` false: the surface's tree read into `*kept` before the build, returning how many (a refused block keeps those
- * before it, counted by lumilang_mem); true: the `n` kept put on the new tree, up to a record from another node.
+ * before it, counted by lumilang_mem); true: the `n` kept put on the new tree, up to a record from another node; after a
+ * `newer` state only what was typed and not entered, as a patch leaves it (tree_field_patch()).
  * @req UI-61 */
 /* @cost O(nodes x (log hosts + anims + kept) + kept x areas x areas) per retheme; as tree_carries and tree_reading_moved, a slot grown per record kept; bounded: kept <= nodes, one per record */
-static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put)
+static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put, bool newer)
 {
     tree_t *tree = surface_tree();
     if (!tree) return 0;
@@ -352,21 +367,33 @@ static uint32_t tree_theme_carry(theme_kept_t **kept, uint32_t n, bool put)
     bool moved = false;
     for (uint32_t at = 0; at < s_tree.count && (!put || done < n); at++) {
         tree_node_t *record = &s_tree.n[at];
-        tree_reading_t *reading;
-        lv_anim_t *flow;
-        if (!tree_carries((uint16_t) at, &reading, &flow)) continue;
+        tree_reading_t *reading = NULL;
+        lv_anim_t *flow = NULL;
+        input_field_t *field = tree_field_of((uint16_t) at);
+        if (!field && !tree_carries((uint16_t) at, &reading, &flow)) continue;
         if (!put) {
             theme_kept_t *grown = lumilang_realloc(*kept, (done + 1u) * sizeof *grown);
             if (!grown) break;
             *kept = grown;
-            grown[done++] = (theme_kept_t) { record->node, reading ? reading->value
-                                             : flow ? (int32_t) (flow->last_timer_run - (uint32_t) flow->start_value - (uint32_t) flow->act_time)
-                                             : record->state & TST_CHECKED };
+            theme_kept_t *shown = &grown[done++];
+            *shown = (theme_kept_t) { .node = record->node };
+            if (field) {
+                shown->typed = field->typed;
+                shown->text = lumilang_mem(NULL, strlen(field->text) + 1);
+                if (shown->text) strcpy(shown->text, field->text);
+            } else shown->value = reading ? reading->value
+                                  : flow ? (int32_t) (flow->last_timer_run - (uint32_t) flow->start_value - (uint32_t) flow->act_time)
+                                  : record->state & TST_CHECKED;
             continue;
         }
         const theme_kept_t *shown = &(*kept)[done++];
         if (shown->node != record->node) break;
-        if (reading) {
+        if (newer && !shown->typed) continue;
+        if (field) {
+            if (!shown->text) continue;
+            strcpy(field->text, shown->text);
+            field->typed = shown->typed;
+        } else if (reading) {
             reading->value = shown->value;
             tree_reading_moved(record);
         } else if (flow) flow->act_time = (int32_t) ((flow->last_timer_run - (uint32_t) shown->value) % (uint32_t) flow->duration);   /* from its start, as LVGL runs it on */
