@@ -166,6 +166,21 @@ const element = await tab.evaluate(async () => {
     return [heard.length, el.status];
 });
 check(element.join() === "1,ready", `<lumilang-screen> on the worker: one click gives one action, and it comes back after it was taken out of the page: ${element}`);
+
+const broke = await tab.evaluate(async () => {
+    const { createWorkerEngine } = await import("/package/worker-engine.js");
+    const code = `import "${location.origin}/package/worker.js"; addEventListener("message", ({ data }) => { if (data.breaks) throw new Error("broke"); });`;
+    const worker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })), { type: "module" }), engine = createWorkerEngine({ worker, wasm: "/package/render.wasm" });
+    worker.addEventListener("error", (event) => event.preventDefault());
+    const screen = engine.open({ canvas: document.body.appendChild(document.createElement("canvas")) }), document_ = { lumilang: 1, id: "one", root: { type: "label", text: "one" } }, heard = [];
+    await screen.show({ document: document_, size: "240x160" });
+    screen.on("error", ({ code }) => heard.push(code));
+    const before = screen.status;
+    worker.postMessage({ breaks: true });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return [before, screen.status, heard.join(), await screen.show({ document: document_, size: "240x160" }).then(() => "drawn", ({ code }) => code)];
+});
+check(broke.join() === "ready,error,unsupported,unsupported", `a screen whose worker broke says so, and so does the next design: ${broke}`);
 await browser.close();
 await server.close();
 console.log(failed ? `${failed} FAILED (${browserName})` : `all passed (${browserName})`);
