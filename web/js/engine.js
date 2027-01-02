@@ -51,7 +51,9 @@ function fingerprint(text) {
 function rulesOf(text, dpi) {
     let design = {};
     try { design = JSON.parse(text) ?? {}; } catch { /* the renderer says what is wrong with it */ }
-    return { drags: dragsOf(design, dpi), pads: padsOf(design, dpi), things: onThings(design) };
+    const swipe = design.on?.swipe ?? {};
+    const verbs = Object.fromEntries(["left", "right"].map((way) => [way, typeof swipe[way] === "string" ? swipe[way] : swipe[way]?.emit]));
+    return { verbs, swipes: { left: !!swipe.left, right: !!swipe.right }, drags: dragsOf(design, dpi), pads: padsOf(design, dpi), things: onThings(design) };
 }
 
 /** A compiled module from a URL, a Response, bytes, a Module or a promise of any. Node reads a file: URL itself, which fetch cannot. */
@@ -320,7 +322,7 @@ export class Screen {
         this.identity = null;
         this.whole = true;
         this.sameFrames = 0;
-        this.touchSample = null;
+        this.touchSample = this.swiped = null;
         this.queue = [];
         this.touchedAt = -TOUCHED_FOR_MS;
         this.heldMs = 0;
@@ -375,6 +377,22 @@ export class Screen {
         this.queue.push(sample);
         this.touchedAt = performance.now();
         if (!sample.move) this.#wake();
+        return true;
+    }
+
+    /** The sideways swipes the design answers: {left, right}, each true where it does; a panel turns its pages with them. */
+    get swipes() {
+        if (!this.text) return { left: false, right: false };
+        this.rules ??= rulesOf(this.text, this.dpi);
+        return this.rules.swipes;
+    }
+
+    /** A page swipe, "left" or "right" as the finger went, as a panel's own system layer tells the engine: the page turns and its verb is an `action`. */
+    swipe(way) {
+        if (!this.drawn || !this.swipes[way]) return false;
+        this.swiped = way;
+        this.touchedAt = performance.now();
+        this.#wake();
         return true;
     }
 
@@ -500,7 +518,9 @@ export class Screen {
         const now = new Date(), minute = Math.floor(now.getTime() / 60000);
         const globals = !resume || (this.clock && minute !== this.minute) ? timeGlobals(now) : null;   // the page's clock, as a panel's host feeds it (UI-89)
         const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, theme: this.theme, tick, state: this.stateText,
-            globals, resume, touch: resume ? this.touchSample : null });
+            globals, resume, touch: resume ? this.touchSample : null, swipe: resume ? this.swiped : null });
+        const swiped = resume && this.swiped;
+        if (resume) this.swiped = null;
         instance.files.set("cmd", encoder.encode(args.join("\0")));
         if (!resume) instance.files.set("doc.lumi.json", this.bytes);
         // No `await` from here until the picture is on the canvas: the module's memory is every screen's.
@@ -518,7 +538,9 @@ export class Screen {
         const first = !this.drawn;
         this.drawn = true;
         host.live = this;
-        for (const event of tagged(out.stdout, "FEV")) if (event.verb && !event.verb.startsWith("sys.")) this.#emit("action", event);   // verb, from, and value (a number), text (a field) or length (a secret field)
+        const said = tagged(out.stdout, "FEV"), verb = swiped && this.rules?.verbs[swiped];
+        if (verb && !said.some((event) => event.verb === verb)) said.push({ verb, from: `swipe.${swiped}` });   // the renderer says a swipe that set a value, its host any other
+        for (const event of said) if (event.verb && !event.verb.startsWith("sys.")) this.#emit("action", event);   // verb, from, and value (a number), text (a field) or length (a secret field)
         const { memory, lumilang_fb, lumilang_fb_dirty } = instance.exports;
         const areas = whole || first ? [[0, 0, this.width, this.height]]
             : contexts ? contexts.areas() : [[...new Int32Array(memory.buffer, lumilang_fb_dirty(), 4)]].filter(([, , wide]) => wide);

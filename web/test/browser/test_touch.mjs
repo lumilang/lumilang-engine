@@ -19,6 +19,12 @@ const DESIGN = { lumilang: 1, id: "touch", root: { type: "col", width: "fill", h
     { type: "box", width: "fill", height: 80, padding: 24, children: [{ type: "slider", id: "level", width: "fill", min: 0, max: 100, value: { $: "level" }, on: { change: "level.set" } }] },
     { type: "box", id: "track", width: "fill", height: 60, drag: { x: { set: "pan", min: 0, max: 100 } }, on: { "drag-end": "pan.set" } },
     { type: "col", id: "list", width: "fill", height: 120, scroll: "y", children: Array.from({ length: 12 }, (_, row) => ({ type: "label", text: `row ${row}`, height: 40 })) } ] } };
+const turn = (to) => ({ set: { page: `{${to}}` }, emit: "page.show" });
+const onPage = (page, children) => ({ type: "col", width: "fill", height: 120, hidden: `{page != ${page}}`, children });
+const PAGES = { lumilang: 1, id: "pages", on: { swipe: { left: turn("page >= 1 ? 0 : page + 1"), right: turn("page <= 0 ? 1 : page - 1") } }, root: { type: "col", width: "fill", height: "fill", children: [
+    onPage(0, [{ type: "button", id: "first", width: "fill", height: 100, text: "first", on: { tap: { emit: "first" } } }]),
+    onPage(1, [{ type: "button", id: "second", width: "fill", height: 100, text: "second", on: { tap: { emit: "second" } } }]),
+    { type: "box", width: "fill", height: 80, padding: 24, children: [{ type: "slider", id: "level", width: "fill", min: 0, max: 100, value: { $: "level" }, on: { change: "level.set" } }] } ] } };
 mkdirSync(page, { recursive: true });
 writeFileSync(join(page, "index.html"), `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; height: 3000px; padding-top: 200px }</style>
 <script type="module">import "/package/element-define.js"; window.heard = []; const el = document.querySelector("lumilang-screen");
@@ -67,6 +73,37 @@ await tab.evaluate(() => scrollTo(0, 0));
 const cursor = async (y) => { await tab.mouse.move(160, 200 + y); return tab.evaluate(() => document.querySelector("lumilang-screen").shadowRoot.querySelector("canvas").style.cursor); };
 const cursors = [await cursor(40), await cursor(85), await cursor(190)];
 check(cursors.join() === "pointer,default,pointer" || cursors.join() === "pointer,default,ew-resize", `the mouse pointer over a key, bare ground and a sideways part: ${cursors.join(", ")}`);
+
+// A design with two pages: a sideways drag turns them, by finger and by mouse.
+await tab.evaluate((design) => { const el = document.querySelector("lumilang-screen"); el.state = { page: 0, level: 20 }; el.document = design; return el.ready; }, PAGES);
+await tab.waitForTimeout(800);
+const shown = () => tab.evaluate(() => document.querySelector("lumilang-screen").screen.tree().filter((node) => !node.hidden && /^(first|second)$/.test(node.name)).map((node) => node.name).join());
+async function drag(x, y, dx) {
+    await tab.evaluate(() => { heard.length = 0; });
+    await tab.mouse.move(x, 200 + y);
+    await tab.mouse.down();
+    for (let step = 1; step <= 10; step++) { await tab.mouse.move(x + dx * step / 10, 200 + y); await tab.waitForTimeout(16); }
+    await tab.mouse.up();
+    await tab.waitForTimeout(700);
+    return tab.evaluate(() => ({ heard: [...heard] }));
+}
+const pages = [];
+const expectPage = async (act, page, verbs, what) => { const { heard } = await act(), now = await shown(), said = [...new Set(heard)].join(); pages.push(now); check(now === page && said === verbs, `${what}: ${now}, said ${said || "nothing"}`); };
+const swipeStroke = async (...path) => { const input = await tab.context().newCDPSession(tab); const touch = (type, x, y) => input.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await tab.evaluate(() => { scrollTo(0, 0); heard.length = 0; }); const [x, y, dx, dy] = path;
+    await touch("touchStart", x, 200 + y); for (let step = 1; step <= 10; step++) { await touch("touchMove", x + dx * step / 10, 200 + y + dy * step / 10); await tab.waitForTimeout(16); } await touch("touchEnd"); await tab.waitForTimeout(700);
+    return tab.evaluate(() => ({ heard: [...heard], page: Math.round(scrollY) })); };
+await expectPage(() => drag(260, 300, -200), "second", "page.show", "a mouse that drags left over bare ground turns the page");
+await expectPage(() => drag(60, 50, 200), "first", "page.show", "and right, from a key, turns it back and presses nothing");
+await expectPage(() => swipeStroke(260, 50, -200, 0), "second", "page.show", "a finger that goes left from a key turns the page and presses nothing");
+await expectPage(() => swipeStroke(260, 50, -25, 0), "second", "", "one that goes a little way leaves it");
+await expectPage(() => swipeStroke(100, 160, 150, 0), "second", "level.set", "one along the slider sets it and turns nothing");
+await expectPage(() => drag(100, 160, 150), "second", "level.set", "so does the mouse");
+await expectPage(() => swipeStroke(160, 50, 0, 0), "second", "second", "a tap presses the key of the second page");
+const up = await swipeStroke(160, 50, 0, -150);
+check(up.page > 80 && !up.heard.length && await shown() === "second", `up over it scrolls the page: ${up.page} px`);
+await tab.evaluate(() => { scrollTo(0, 0); document.querySelector("lumilang-screen").swipe = "off"; });
+await expectPage(() => swipeStroke(260, 50, -200, 0), "second", "", 'with swipe="off" a finger turns nothing');
 await browser.close();
 await server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");
