@@ -216,7 +216,8 @@ PACKAGE = ["python3 web/test/test_package.py"]
 
 # The job that runs the package's examples in a browser (`run examples`): the package built, packed, installed into each example (plain HTML, Vite with
 # TypeScript, React with Vite, React rendered on a server), built and driven in headless Chromium. It needs node 20 and the browser: `npx playwright install --with-deps chromium`.
-EXAMPLES = ["python3 web/build.py", "node web/test/test_engine.mjs web/build/package", "node web/test/browser/test_examples.mjs web/build/package",
+EXAMPLES = ["python3 web/build.py", "node web/test/test_engine.mjs web/build/package", "node web/test/test_places.mjs web/build/package",
+            "node web/test/browser/test_examples.mjs web/build/package",
             "node web/test/browser/test_touch.mjs web/build/package",
             "node web/test/browser/test_worker.mjs web/build/package"]
 

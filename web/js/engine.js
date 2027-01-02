@@ -18,7 +18,7 @@
  */
 import { Contexts } from "./contexts.js";
 import { frameArgs, tagged, themeEnv } from "./args.js";
-import { dragsOf, onThings, padsOf, placesIn } from "./places.js";
+import { dragsOf, onThings, placesIn } from "./places.js";
 import { resident, timeGlobals } from "./wasi.js";
 
 /** The version of this build of the package (web/VERSION), written in by the build. */
@@ -56,7 +56,7 @@ function rulesOf(text, dpi) {
     try { design = JSON.parse(text) ?? {}; } catch { /* the renderer says what is wrong with it */ }
     const swipe = design.on?.swipe ?? {};
     const verbs = Object.fromEntries(["left", "right"].map((way) => [way, typeof swipe[way] === "string" ? swipe[way] : swipe[way]?.emit]));
-    return { verbs, swipes: { left: !!swipe.left, right: !!swipe.right }, drags: dragsOf(design, dpi), pads: padsOf(design, dpi), things: onThings(design) };
+    return { verbs, swipes: { left: !!swipe.left, right: !!swipe.right }, drags: dragsOf(design, dpi), things: onThings(design) };
 }
 
 /** A compiled module from a URL, a Response, bytes, a Module or a promise of any. Node reads a file: URL itself, which fetch cannot. */
@@ -419,8 +419,8 @@ export class Screen {
         if (this.listed && (this.listed.drawing === this.drawing || now - this.listed.at < PLACES_MS)) return this.listed.places;
         if (!this.drawn) return [];
         this.rules ??= rulesOf(this.text, this.dpi);
-        const { drags, pads, things } = this.rules;
-        this.listed = { at: now, drawing: this.drawing, places: placesIn(this.#listing(), drags, this.dpi, this.density, pads, things) };
+        const { drags, things } = this.rules;
+        this.listed = { at: now, drawing: this.drawing, places: placesIn(this.#listing(), drags, this.dpi, this.density, things) };
         return this.listed.places;
     }
 
