@@ -28,7 +28,7 @@ const tells = {
     },
     listen({ id, type }) { screens.get(id)?.on(type, (detail) => self.postMessage({ id, kind: "event", type, detail })); },
     show({ id, turn, options }) {
-        screens.get(id)?.show(options).then(({ ms }) => self.postMessage({ id, kind: "shown", turn, ms }), (error) => self.postMessage({ id, kind: "failed", turn, error: plain(error) }));
+        screens.get(id)?.show(options).then(({ ms }) => self.postMessage({ id, kind: "shown", turn, ms, swipes: screens.get(id)?.swipes }), (error) => self.postMessage({ id, kind: "failed", turn, error: plain(error) }));
     },
     call({ id, name, args }) {
         screens.get(id)?.[name](...args);

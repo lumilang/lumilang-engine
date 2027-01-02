@@ -84,6 +84,7 @@ export class WorkerScreen extends Listeners {
         this.canvas = canvas;
         this.closed = false;
         this.pictured = false;
+        this.swipes = { left: false, right: false };   // the ways a sideways drag turns a page of the design on the screen
     }
 
     show(options = {}) {
@@ -99,6 +100,8 @@ export class WorkerScreen extends Listeners {
     patch(...args) { this.#call("patch", args); }
     touch(...args) { if (this.pictured) this.#call("touch", args); return this.pictured; }
     visible(...args) { this.#call("visible", args); }
+    /** Turns a page as a sideways drag does; false if the design has none that way. */
+    swipe(way) { if (this.swipes[way]) this.#call("swipe", [way]); return !!this.swipes[way]; }
     /** Where the screen takes a finger, as the worker sent it last. */
     places() { return this.#places; }
     on(type, listener) {
@@ -128,7 +131,7 @@ export class WorkerScreen extends Listeners {
             if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
             canvas.getContext("2d", { alpha: false }).putImageData(new ImageData(data.pixels, data.w, data.h), data.x, data.y);
         } else if (data.turn === this.#waiting?.turn) {
-            if (data.kind === "shown") { this.#waiting.resolve({ ms: data.ms }); this.#waiting = null; }
+            if (data.kind === "shown") { this.swipes = data.swipes ?? this.swipes; this.#waiting.resolve({ ms: data.ms }); this.#waiting = null; }
             else this.#reject(data.error.code, data.error.message);
         }
     }
