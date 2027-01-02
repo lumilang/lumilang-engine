@@ -70,8 +70,9 @@ for (const name of ["index.js", "element.js", "element-define.js", "engine.js", 
     const kept = { lumilang: 1, id: "kept", root: { type: "box", width: "fill", height: "fill", cache: true, style: { "background-color": "#203040", "gradient-to": "#a0b0c0" }, children: [{ type: "label", text: "kept" }] } };
     const phases = ["--fb", "--phases", "2"], counts = (frame) => /"cache_fills":\d+,"cache_blits":\d+,"cache_bytes":\d+/.exec(frame.said)?.[0];
     const after = draw(one, kept, ...phases), alone = draw(await fresh(), kept, ...phases);
-    check(alone.code === 0 && counts(alone) === counts(after) && !/"cache_bytes":0\b/.test(counts(alone)) && Buffer.compare(alone.pixels, after.pixels) === 0,
-        `a solid screen after one with alpha keeps its caches: ${counts(after)}, alone ${counts(alone)}`);
+    const beside = draw(one, kept, "--fb"), first = draw(await fresh(), kept, "--fb");
+    check(alone.code === 0 && counts(alone) === counts(after) && !/"cache_bytes":0\b/.test(counts(alone)) && new Set(first.pixels).size > 10 && Buffer.compare(first.pixels, beside.pixels) === 0,
+        `a solid screen after one with alpha keeps its caches and its picture: ${counts(after)}, alone ${counts(alone)}`);
     const file = draw(one, see, "--color", "argb8888", "--raw", "/f");
     check(file.code === 2 && file.said.includes("no alpha"), "a file with no alpha is refused, not written without it");
 }
