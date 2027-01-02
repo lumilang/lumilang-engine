@@ -16,6 +16,7 @@ export interface LumilangScreenComponentProps {
     shape?: "rect" | "round";
     engine?: "shared" | "own";
     loading?: "eager" | "visible" | "idle";
+    swipe?: "off";
     onReady?: (event: CustomEvent<{ ms: number }>) => void;
     onAction?: (event: CustomEvent<Action>) => void;
     onFrame?: (event: CustomEvent<{ ms: number; first: boolean }>) => void;
@@ -43,6 +44,7 @@ export interface LumilangScreenProps {
     shape?: "rect" | "round";
     engine?: "shared" | "own";
     loading?: "eager" | "visible" | "idle";
+    swipe?: "off";
     "onlumilang-ready"?: (event: CustomEvent<{ ms: number }>) => void;
     "onlumilang-action"?: (event: CustomEvent<Action>) => void;
     "onlumilang-frame"?: (event: CustomEvent<{ ms: number; first: boolean }>) => void;
