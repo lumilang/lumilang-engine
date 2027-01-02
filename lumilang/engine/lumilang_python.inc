@@ -1,7 +1,7 @@
 #pragma once
-/* A document's top-level `script`, run by the python capability: started once its document is up,
- * stopped when another replaces it; its writes are a tap's `set`, its verbs a tap's emits. Experimental.
- * A part of lumilang.c. @req PLG-102 @lumilang-cap python if PANEL_PYTHON */
+/* What a host needs to run an app's script beside the app's document (lumilang_python_script()): its writes are a tap's `set`,
+ * its verbs a tap's emits, its timer and frame calls; stopped when another document replaces that one. No document carries a
+ * script. Experimental. A part of lumilang.c. @req PLG-102 @req PLG-130 @lumilang-cap python if PANEL_PYTHON */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -132,28 +132,15 @@ static void python_stop(void)
     if (s_python_timer) lv_timer_pause(s_python_timer);
 }
 
-/* The new document's script, read out of its tree and decoded; nothing when it has none. */
-/* @cost O(len + members) per document; len = the script's bytes (<= CAP_PYTHON_SOURCE_MAX), members = the root's */
-static void python_start_pending(void)
+static bool s_python_given;   /* the document up was given its script: a second call starts nothing */
+
+bool lumilang_python_script(const char *source, size_t length)
 {
-    if (!s_python_pending) return;
-    s_python_pending = false;
-    lumiv_t script = lumiv_get_name(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), "script", 6);
-    if (!lumiv_ok(script)) return;
-    unsigned raw = 0;
-    if (!lumiv_is_str(script) || !lumiv_span(script, &raw)) {
-        LUMILOG(W, 121, "script: not a string, not run");
-        return;
-    }
-    if (!cap_python_ready()) {
-        LUMILOG(W, 122, "script: no python heap on this panel, not run");
-        return;
-    }
-    char *source = luminode_mem(NULL, (size_t) raw + 1, true);
-    int length = source ? luminode_str_copy(script.d, script.h, source, (size_t) raw + 1) : -1;
-    if (length < 0) LUMILOG(W, 123, "script: %u bytes found no memory to decode into, not run", raw);
-    else if (cap_python_start(source, (size_t) length)) python_arm();
-    free(source);
+    if (!s_doc_owned || s_doc_local || s_python_given) return false;
+    s_python_given = true;
+    bool started = cap_python_start(source, length);
+    if (started) python_arm();
+    return started;
 }
 
 static void python_verb(const char *verb)
@@ -161,12 +148,12 @@ static void python_verb(const char *verb)
     if (cap_python_verb(verb)) python_arm();
 }
 
-/* @cost O(len + members) per document, as python_start_pending */
 static void python_event(python_event_t event, const char *verb)
 {
-    if (event == PYTHON_STOP) python_stop();
-    else if (event == PYTHON_START) python_start_pending();
-    else if (event == PYTHON_FRAME) {
+    if (event == PYTHON_STOP) {
+        python_stop();
+        s_python_given = false;
+    } else if (event == PYTHON_FRAME) {
         if (cap_python_frame(lv_tick_get())) python_arm();
     } else python_verb(verb);
 }

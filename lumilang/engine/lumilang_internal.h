@@ -648,11 +648,10 @@ typedef struct {
 } patch_hooks_t;
 static const patch_hooks_t s_patch_hooks;   /* defined in lumilang.c, once its functions are */
 #if PANEL_PYTHON
-/* The document's `script` (lumilang_python.inc), passed in by lumilang_python_up(); NULL until then. @req PLG-102 */
-typedef enum { PYTHON_STOP, PYTHON_START, PYTHON_VERB, PYTHON_FRAME } python_event_t;   /* FRAME: one is about to draw, PLG-182 */
+/* An app's script (lumilang_python.inc), passed in by lumilang_python_up(); NULL until then. @req PLG-102 */
+typedef enum { PYTHON_STOP, PYTHON_VERB, PYTHON_FRAME } python_event_t;   /* FRAME: one is about to draw, PLG-182 */
 static void (*s_python_hook)(python_event_t event, const char *verb);
 static bool s_python_emitting;   /* a script's own emit: never dispatched back to it */
-static bool s_python_pending;    /* a new document is going up: its script starts once it is adopted */
 #endif
 
 /* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */

@@ -43,7 +43,6 @@ onto something else.
 | `icons` | optional | Where an icon name resolves from: `provider`, `pushed` (§5, Icons come from somewhere). |
 | `root` | required | The node tree. |
 | `on` | optional | Document-level actions: `swipe` (§7). |
-| `script` | optional | MicroPython the panel runs beside the document, on a panel that announces `python` (§7, `PLG-102`). |
 
 Documents are self-contained: a device caches one and renders it with no
 server present (`DEV-6`).
@@ -1792,7 +1791,7 @@ touch-down while the finger is down, slid off the node included, and puts it
 back when the finger lifts. It goes back earlier, with the finger still down,
 when the node's page is left, another document replaces this one or the
 screen is built again. Nothing is reported for it. A look reads it, and a
-`script` or a Python app follows it:
+Python app follows it:
 
 ```json
 { "type": "col", "id": "talk", "width": "fill", "height": "14mm", "align": "center", "justify": "center",
@@ -1820,7 +1819,7 @@ Act on the key's value, as above: a press shorter than the interval can go
 unseen, but an ended one is never read as held. A script stops when another
 document replaces its own and says nothing then, so what receives `talk.start`
 also needs a time limit. A server never hears the key, and a drag sends no
-event when its node is removed, so without a script a release is not reliably
+event when its node is removed, so without an app a release is not reliably
 reported. @req UI-196
 
 **Springs, thresholds and flings.** `release: spring` sweeps each part from
@@ -2208,7 +2207,7 @@ Every expression of one action reads the state from before the action, and
 then all its keys are written together (`FMT-16`), so key order means nothing:
 `{"a": "{b}", "b": "{a}"}` swaps them. One action writes at
 most 16 keys; a key past them is dropped and logged. A drag reserves its keys
-when it is pressed, so it never waits on memory as it moves, and a document's
+when it is pressed, so it never waits on memory as it moves, and a Python app's
 script may add 64 keys: past them, or with no memory left, `lumilang.set` raises
 MemoryError. `set` and `emit` may share one action. The emit's verb is
 the one built, and once every key is written the emit reports each number the
@@ -2285,8 +2284,8 @@ states, in this order:
   node's page is left, the node turns `disabled`, another document replaces this one, a theme builds the
   screen again, or the panel reads the stroke as a swipe of its own.
 - Of these actions only `tap` marks a release (a drag has `drag-end` and `drag-cancel`, §6). A `hold`, a
-  run and a press taken away send nothing as they end, with or without a `script`. A `pressed` key sends
-  nothing either, so only a `script` or a Python app can report its release: **Hold to act** (§6, Drag).
+  run and a press taken away send nothing as they end. A `pressed` key sends
+  nothing either, so only a Python app can report its release: **Hold to act** (§6, Drag).
 
 `lumilang/examples/button-events/` shows a tap, a hold, a run and a held key, each on the panel. A keypad's
 keys follow §12 instead.
@@ -2306,7 +2305,8 @@ with anything its writes start.
   finger stays down.
 
 Logic that needs more, such as an action when a time or a value is reached or a countdown that rings,
-belongs in the document's `script` (`PLG-102`) or a Python app (`PLG-103`).
+belongs in a Python app (`PLG-103`): a script beside the document, never in it. A design that carries a top-level
+`script`, as designs could until 2027-01, is shown without running it, and the panel's log says so once.
 
 A script runs only when something calls it, so a script at rest costs the panel nothing (`PLG-182`).
 `lumilang.on(verb, fn)` calls `fn()` when a tap's emit fires. `lumilang.every(ms, fn)` calls `fn()` each time `ms` has
@@ -2315,8 +2315,8 @@ and logged. `lumilang.on_frame(fn)` calls `fn(ms)` once before each frame the pa
 frame before (0 the first time). It is one handler: a second call replaces it and `lumilang.on_frame(None)` removes it.
 It runs at the rate the screen really draws, never while nothing is drawn or the screen is hidden. Registering it
 draws one frame, and a frame whose handler changes a key draws the next, so an animation runs while it moves and
-stops when it stops changing anything. After a pause `ms` is long: a step that integrates it should cap it. Only a
-document's script has `on_frame`; a Python app has the rest.
+stops when it stops changing anything. After a pause `ms` is long: a step that integrates it should cap it. Only an
+app without the network has `on_frame`; one with it has the rest.
 
 ```python
 import lumilang
