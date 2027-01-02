@@ -47,6 +47,9 @@ function fingerprint(text) {
     return `${text.length}:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
 }
 
+/** A screen of another size, density or theme is another tree: the next frame is a cold one. */
+const identityOf = ({ size, shape, dpi, density, theme }) => `${size}|${shape}|${dpi}|${density}|${theme}`;
+
 /** What a design says of its drags that the renderer's list does not (places.js). */
 function rulesOf(text, dpi) {
     let design = {};
@@ -286,9 +289,10 @@ export class Screen {
     }
 
     /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96),
-     * clock (feed g.time.*), engine ("shared"|"own"). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
+     * clock (feed g.time.*), engine ("shared"|"own"), grow (the next version of the design on the screen, as while somebody writes it: laid over it on the
+     * same clock, under the same finger and values, and if it is refused the screen goes on as it was). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
      * and with code `replaced` or `closed`, which are no `error` event, when another show() or close() comes first. */
-    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared" } = {}) {
+    show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false } = {}) {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));
         if (document == null) return Promise.reject(Object.assign(new Error("show needs a document"), { code: "design" }));
         const defaults = this.#engine.defaults;
@@ -298,6 +302,10 @@ export class Screen {
         catch (error) { return Promise.reject(Object.assign(new Error(`state is not JSON: ${message(error)}`), { code: "design" })); }
         const [width, height] = typeof size === "string" ? size.split("x").map(Number) : [];
         if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
+        // Over the last version that was drawn, or else as a new design.
+        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density: this.density, theme: theme ?? defaults.theme })
+            ? this.under ?? { text: this.text, bytes: this.bytes, state: this.state, clock: this.clock } : null;
+        this.under = under;
         this.text = textOf(document);
         this.bytes = encoder.encode(this.text);
         this.theme = theme ?? defaults.theme;
@@ -308,33 +316,35 @@ export class Screen {
         this.dpi = dpi;
         this.clock = clock;
         this.alone = place === "own";
-        this.state = values;
+        this.state = under && values ? { ...under.state, ...values } : under ? under.state : values;
         this.stateText = this.state && JSON.stringify(this.state);
         this.rests = !clock && !MOVES_BY_ITSELF.test(this.text);
         this.width = width * this.density;
         this.height = height * this.density;
-        this.drawn = false;
         this.rules = this.listed = null;
-        this.drawing = 0;      // counts the pictures
-        this.placesTold = this.placesMoved = undefined;
-        this.identity = null;
-        this.whole = true;
         this.sameFrames = 0;
-        this.touchSample = null;
-        this.queue = [];
-        this.touchedAt = -TOUCHED_FOR_MS;
-        this.heldMs = 0;
-        this.pressedAt = -PRESS_SHOWN_MS;
         this.failed = false;
-        this.last = performance.now();
-        this.minute = null;
-        this.missed = false;
+        if (!under) {
+            this.drawn = false;
+            this.drawing = 0;      // counts the pictures
+            this.placesTold = this.placesMoved = undefined;
+            this.identity = null;
+            this.whole = true;
+            this.touchSample = null;
+            this.queue = [];
+            this.touchedAt = -TOUCHED_FOR_MS;
+            this.heldMs = 0;
+            this.pressedAt = -PRESS_SHOWN_MS;
+            this.last = performance.now();
+            this.minute = null;
+            this.missed = false;
+        }
         const replaced = this.#settle;
         this.first = new Promise((resolve, reject) => { this.#settle = { resolve, reject }; });
         this.first.catch(() => {});   // the caller may not wait for it; `error` is the other way to hear
         replaced?.reject(Object.assign(new Error("another design was shown before this one was drawn"), { code: "replaced" }));
-        const shown = this.first, turn = ++this.#turn;
-        this.#acquire(turn);
+        const shown = this.first;
+        if (under) this.#wake(); else this.#acquire(++this.#turn);
         return shown;
     }
     #settle = null;
@@ -453,6 +463,7 @@ export class Screen {
     /** Its engine ended under another screen: it starts again from its document and newest values. */
     _lost() {
         this.drawn = false;
+        this.under = null;
         this.touchSample = null;
         this.queue = [];
         this.whole = true;
@@ -485,8 +496,10 @@ export class Screen {
         const { instance, contexts } = host, began = performance.now();
         const elapsed = Math.min(began - this.last, STEP_MAX_MS);
         this.last = began;
-        const identity = `${this.size}|${this.shape}|${this.dpi}|${this.density}|${this.theme}`;
+        const identity = identityOf(this);
         const resume = this.drawn && this.identity === identity && (contexts || host.live === this);
+        const { under } = this, grown = resume && !!under;
+        this.under = null;
         let sample = resume ? this.queue.shift() : null;   // a press that meets a cold start waits for its picture
         const lifts = sample && !sample.down && this.touchSample?.down;
         // The engine reads the finger by its own clock: a lift less than a press tick after a move ends the stroke as a tap where it began.
@@ -500,9 +513,9 @@ export class Screen {
         const now = new Date(), minute = Math.floor(now.getTime() / 60000);
         const globals = !resume || (this.clock && minute !== this.minute) ? timeGlobals(now) : null;   // the page's clock, as a panel's host feeds it (UI-89)
         const args = frameArgs({ size: this.size, shape: this.shape, dpi: this.dpi, density: this.density, theme: this.theme, tick, state: this.stateText,
-            globals, resume, touch: resume ? this.touchSample : null });
+            globals, resume, grown, touch: resume ? this.touchSample : null });
         instance.files.set("cmd", encoder.encode(args.join("\0")));
-        if (!resume) instance.files.set("doc.lumi.json", this.bytes);
+        if (!resume || grown) instance.files.set("doc.lumi.json", this.bytes);
         // No `await` from here until the picture is on the canvas: the module's memory is every screen's.
         let out, trapped = null;
         try {
@@ -512,10 +525,10 @@ export class Screen {
         } catch (error) { trapped = error; }
         const ms = performance.now() - began;
         if (trapped || instance.dead) return this.#ended(host, trapped, out);
-        if (out.code !== 0 || /^@@LUMILANG \{"ok":false/m.test(out.stdout)) return this.#refused(out);
+        if (out.code !== 0 || /^@@LUMILANG \{"ok":false/m.test(out.stdout)) return this.#refused(out, grown ? under : null);
         this.minute = minute;
         this.identity = identity;
-        const first = !this.drawn;
+        const first = !this.drawn, shown = first || grown;
         this.drawn = true;
         host.live = this;
         for (const event of tagged(out.stdout, "FEV")) if (event.verb && !event.verb.startsWith("sys.")) this.#emit("action", event);   // verb, from, and value (a number), text (a field) or length (a secret field)
@@ -531,7 +544,7 @@ export class Screen {
         }
         this.sameFrames = still ? this.sameFrames + 1 : 0;
         if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first });
-        if (first) {
+        if (shown) {
             this.failed = false;
             this.#emit("ready", { ms });
             this.#settle?.resolve({ ms });
@@ -549,11 +562,15 @@ export class Screen {
     }
 
     /** The module refused this document and goes on: the picture on the canvas stays, and so does every other screen. */
-    #refused(out) {
+    #refused(out, under) {
         const line = tagged(out.stdout, "LUMILANG").find((one) => one.ok === false)?.err;
-        this.drawn = false;   // the next frame is a cold one
+        if (under) {   // the version before it is still up
+            const { text, bytes, state, clock } = under;
+            Object.assign(this, { text, bytes, clock, state: { ...state, ...this.state }, rules: null, listed: null, rests: !clock && !MOVES_BY_ITSELF.test(text) });
+            this.stateText = JSON.stringify(this.state);
+        } else this.drawn = false;   // the next frame is a cold one
         this.#fail("design", out.stderr.split("\n").filter(Boolean).slice(0, 3).join(" ") || line || `the renderer stopped (code ${out.code})`);
-        return null;
+        return under ? 0 : null;
     }
 
     /** The instance trapped or exited. In a shared engine, every other screen starts again elsewhere and this one gets an engine of its own;
