@@ -1,6 +1,6 @@
 /* The engine in a worker: a page that scrolls and answers while its screens draw. The same interface as engine.js, drawn by the same code.
  *
- *   import { createWorkerEngine } from "lumilang-engine/worker";
+ *   import { createWorkerEngine } from `lumilang-engine/worker`:
  *   const engine = createWorkerEngine();          // or setEngine(createWorkerEngine()), before the first <lumilang-screen>
  *   const screen = engine.open({ canvas });  await screen.show({ document, state, size: "480x320" });
  *
