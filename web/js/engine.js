@@ -18,6 +18,7 @@
  */
 import { Contexts } from "./contexts.js";
 import { frameArgs, tagged, themeEnv } from "./args.js";
+import { dragsOf, onThings, padsOf, placesIn } from "./places.js";
 import { resident, timeGlobals } from "./wasi.js";
 
 /** The version of this build of the package (web/VERSION), written in by the build. */
@@ -34,6 +35,8 @@ const MOVES_BY_ITSELF = /(?<![\w.])g\.|"period"|"repeat"\s*:\s*-1/;
 // Spelled out, so that a bundler (Vite, webpack 5, Parcel) sees the file and emits it beside the script.
 const DEFAULT_WASM = { 2: () => new URL("./render.wasm", import.meta.url), 1: () => new URL("./render-1x.wasm", import.meta.url) };
 
+const PLACES_MS = 200;
+
 const encoder = new TextEncoder();
 const textOf = (document) => document instanceof Uint8Array ? new TextDecoder().decode(document) : typeof document === "string" ? document : JSON.stringify(document);
 const message = (error) => String(error?.message ?? error);
@@ -42,6 +45,13 @@ function fingerprint(text) {
     let a = 0x811c9dc5, b = 0x01000193 ^ text.length;
     for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x85ebca6b) ^ (b >>> 13); }
     return `${text.length}:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
+/** What a design says of its drags that the renderer's list does not (places.js). */
+function rulesOf(text, dpi) {
+    let design = {};
+    try { design = JSON.parse(text) ?? {}; } catch { /* the renderer says what is wrong with it */ }
+    return { drags: dragsOf(design, dpi), pads: padsOf(design, dpi), things: onThings(design) };
 }
 
 /** A compiled module from a URL, a Response, bytes, a Module or a promise of any. Node reads a file: URL itself, which fetch cannot. */
@@ -304,6 +314,8 @@ export class Screen {
         this.width = width * this.density;
         this.height = height * this.density;
         this.drawn = false;
+        this.rules = this.listed = null;
+        this.drawing = 0;      // counts the pictures
         this.identity = null;
         this.whole = true;
         this.sameFrames = 0;
@@ -367,16 +379,31 @@ export class Screen {
 
     /** The nodes of the last frame as the renderer lists them (lumilang/TREEDUMP.md), their x, y, w and h in panel pixels; empty before the first picture. */
     tree() {
+        const nodes = tagged(this.#listing(), "W");
+        if (this.density !== 1) for (const node of nodes) for (const side of ["x", "y", "w", "h"]) node[side] /= this.density;
+        return nodes;
+    }
+
+    /** Where the screen takes a finger, in the order it is drawn (places.js); asked again at most every PLACES_MS, and only once it has drawn something else. */
+    places() {
+        const now = performance.now();
+        if (this.listed && (this.listed.drawing === this.drawing || now - this.listed.at < PLACES_MS)) return this.listed.places;
+        if (!this.drawn) return [];
+        this.rules ??= rulesOf(this.text, this.dpi);
+        const { drags, pads, things } = this.rules;
+        this.listed = { at: now, drawing: this.drawing, places: placesIn(this.#listing(), drags, this.dpi, this.density, pads, things) };
+        return this.listed.places;
+    }
+
+    #listing() {
         const host = this.#host;
-        if (!host || !this.drawn || (!host.contexts && host.live !== this)) return [];
+        if (!host || !this.drawn || (!host.contexts && host.live !== this)) return "";
         try {
             host.contexts?.select(this.ctx);
-            const nodes = tagged(host.instance.call("lumilang_tree").stdout, "W");
-            if (this.density !== 1) for (const node of nodes) for (const side of ["x", "y", "w", "h"]) node[side] /= this.density;
-            return nodes;
+            return host.instance.call("lumilang_tree").stdout;
         } catch (error) {
             this.#ended(host, error);
-            return [];
+            return "";
         }
     }
 
@@ -487,6 +514,7 @@ export class Screen {
             this.#sink({ data: new Uint8ClampedArray(memory.buffer, lumilang_fb(), this.width * this.height * 4), width: this.width, height: this.height }, areas);
             this.whole = false;
             this.pictured = true;
+            this.drawing++;
         }
         this.sameFrames = still ? this.sameFrames + 1 : 0;
         if (this.#listeners.get("frame")?.size) this.#emit("frame", { ms, first });
