@@ -307,7 +307,7 @@ export class Screen {
         if (!(width > 0 && height > 0)) return Promise.reject(Object.assign(new Error(`size "${size}" is not WxH`), { code: "design" }));
         if (!DEFAULT_WASM[density]) return Promise.reject(Object.assign(new Error("density is 1 or 2"), { code: "design" }));
         // Over the last version that was drawn, or else as a new design.
-        const under = grow && this.drawn && this.#host && this.identity === identityOf({ size, shape, dpi, density, alpha, theme: theme ?? defaults.theme })
+        const under = grow && this.identity === identityOf({ size, shape, dpi, density, alpha, theme: theme ?? defaults.theme })
             ? this.under ?? { text: this.text, bytes: this.bytes, state: this.state, clock: this.clock } : null;
         this.under = under;
         this.text = textOf(document);
@@ -350,7 +350,7 @@ export class Screen {
         this.first.catch(() => {});   // the caller may not wait for it; `error` is the other way to hear
         replaced?.reject(Object.assign(new Error("another design was shown before this one was drawn"), { code: "replaced" }));
         const shown = this.first;
-        if (under) this.#wake(); else this.#acquire(++this.#turn);
+        if (under && this.#host) this.#wake(); else this.#acquire(++this.#turn);
         return shown;
     }
     #settle = null;
@@ -493,7 +493,6 @@ export class Screen {
     /** Its engine ended under another screen: it starts again from its document and newest values. */
     _lost() {
         this.drawn = false;
-        this.under = null;
         this.touchSample = null;
         this.queue = [];
         this.whole = true;
@@ -559,7 +558,7 @@ export class Screen {
         } catch (error) { trapped = error; }
         const ms = performance.now() - began;
         if (trapped || instance.dead) return this.#ended(host, trapped, out);
-        if (out.code !== 0 || /^@@LUMILANG \{"ok":false/m.test(out.stdout)) return this.#refused(out, grown ? under : null);
+        if (out.code !== 0 || /^@@LUMILANG \{"ok":false/m.test(out.stdout)) return this.#refused(out, under, grown);
         this.minute = minute;
         this.identity = identity;
         const first = !this.drawn, shown = first || grown;
@@ -599,13 +598,14 @@ export class Screen {
     }
 
     /** The module refused this document and goes on: the picture on the canvas stays, and so does every other screen. */
-    #refused(out, under) {
+    #refused(out, under, grown) {
         const line = tagged(out.stdout, "LUMILANG").find((one) => one.ok === false)?.err;
-        if (under) {   // the version before it is still up
+        if (under) {   // the version before it is still up, or starts again where this one had to start cold
             const { text, bytes, state, clock } = under;
             Object.assign(this, { text, bytes, clock, state: { ...state, ...this.state }, rules: null, listed: null, rests: !clock && !MOVES_BY_ITSELF.test(text), beats: clock && text.includes("g.time.second") });
             this.stateText = JSON.stringify(this.state);
-        } else this.drawn = false;   // the next frame is a cold one
+        }
+        if (!grown) this.drawn = false;   // the next frame is a cold one
         this.#fail("design", out.stderr.split("\n").filter(Boolean).slice(0, 3).join(" ") || line || `the renderer stopped (code ${out.code})`);
         return under ? 0 : null;
     }

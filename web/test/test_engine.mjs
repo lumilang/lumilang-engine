@@ -270,6 +270,24 @@ check(threw.join() === "design,design" && keep.screen.status === "ready", `a sta
 screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
 await allEqual("and it still takes its own patches", [1]);
 
+// the same where the next version must start cold, because another screen ended the engine: refused, the last version starts again
+{
+    const shared = createEngine({ wasm: pathToFileURL(`${dir}/render.wasm`) }), sink = sheet(), screen = shared.open({ paint: sink.paint }), other = shared.open({ paint: () => {} });
+    const key = (text) => ({ lumilang: 1, id: "key", root: { type: "button", id: "key", width: "fill", height: 60, text, on: { tap: { emit: text } } } }), wrong = { ...key("x"), root: 7 }, heard = [], said = [];
+    screen.on("action", ({ verb }) => heard.push(verb));
+    await screen.show({ document: key("one"), size: SIZE });
+    const trap = other.show({ document: TRAPPER, state: states[0], size: "20000x20000" }).catch(() => {});
+    while (!shared.info().ended) await new Promise((r) => setImmediate(r));
+    said.push(screen.drawn, await screen.show({ document: wrong, size: SIZE, grow: true }).then(() => "drawn", ({ code }) => code));
+    await until("the last version", () => screen.status === "ready" && screen.tree().length, 4000).catch(() => {});
+    screen.touch(60, 30, "down");
+    screen.touch(60, 30, "up");
+    await until("the tap", () => heard.length, 2000).catch(() => {});
+    check(said.join() === "false,design" && heard.join() === "one" && screen.status === "ready", `a version refused at a cold start leaves the last one working: refused with ${said}, said ${heard}, ${screen.status}`);
+    await trap;
+    shared.close();
+}
+
 // pixels for each screen, a screen that is far away, and a clock with seconds
 {
     const sink = sheet(), screen = engine.open({ paint: sink.paint });
